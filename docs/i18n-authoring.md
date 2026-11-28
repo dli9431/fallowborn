@@ -308,6 +308,8 @@ catalogs. If `extract` already modified tracked generated files, restore or excl
 outputs before committing. Missing cache entries remain discoverable by the next successful
 translation run.
 
+Large catch-ups run in stages. python tools/i18n_catalog.py translate --plan fr de it es pt-BR reports each locale's untranslated strings and estimated requests without contacting the endpoint. translate --max-requests N fr de it es pt-BR stops cleanly after N requests shared across all listed locales, and --delay SECONDS sets the pause between requests (default 1.0). A throttle or block response (HTTP 403, 429 or 503, an HTML block page, or an unreachable endpoint) also stops the run at once without retrying. Every finished string, including part of an interrupted batch, is already saved in i18n/i18n-cache/<locale>.json, so rerunning the same command later continues from there. A locale's catalog is written only when its cache covers every leaf; a stopped run writes the catalogs of locales that are already complete and exits with status 3, so do not run validate until translate exits 0. Between stages the cache files grow in the working tree while data/lang_*.js stays as it was, and the extract outputs should stay uncommitted until the final validated set.
+
 **When to run it — authorization and timing are strict.** Do not run `extract`, `translate`, or
 `validate` during ordinary implementation, review, diagnostics, or other uncommitted work merely
 because the checkout is `main`. A commit, merge, edit, or test request is not authorization to

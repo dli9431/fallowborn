@@ -14,6 +14,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -3161,16 +3162,69 @@ def leaf_integrity(source: str, translated: str) -> bool:
     )
 
 
-def translate_by_segments(text: str, target: str) -> str:
+class TranslationStopped(Exception):
+    """The run stopped before its work was done; completed strings stay cached."""
+
+
+class RequestPacer:
+    """Spaces translation requests and enforces an optional per-run budget.
+
+    One pacer is shared by every locale in a run. After it stops, because the
+    budget is spent or the endpoint refused a request, every later request
+    raises immediately so a throttled run never keeps calling the endpoint.
+    """
+
+    def __init__(
+        self,
+        max_requests: int | None = None,
+        delay: float = 0.0,
+        sleep: Any = time.sleep,
+    ) -> None:
+        self.max_requests = max_requests
+        self.delay = delay
+        self.sent = 0
+        self.stop_reason: str | None = None
+        self._sleep = sleep
+
+    def before_request(self) -> None:
+        if self.stop_reason is None and (
+            self.max_requests is not None and self.sent >= self.max_requests
+        ):
+            self.stop_reason = f"request budget of {self.max_requests} reached"
+        if self.stop_reason is not None:
+            raise TranslationStopped(self.stop_reason)
+        if self.sent and self.delay > 0:
+            self._sleep(self.delay)
+        self.sent += 1
+
+    def refuse(self, reason: str) -> TranslationStopped:
+        self.stop_reason = reason
+        return TranslationStopped(reason)
+
+    def usage(self) -> str:
+        if self.max_requests is None:
+            return f"{self.sent} requests"
+        return f"{self.sent}/{self.max_requests} requests"
+
+
+# Status codes the unauthenticated endpoint uses when it throttles or blocks a
+# client. Retrying these only extends the block, so the run stops instead.
+THROTTLE_STATUSES = (403, 429, 503)
+
+
+def translate_by_segments(
+    text: str, target: str, pacer: RequestPacer | None = None
+) -> str:
     """Fallback when MT drops a protected token despite marker protection.
 
     Translate only the prose spans and splice the original placeholders/emoji
     back between them. This is less free to reorder than the normal batch path,
     but it is deterministic and cannot corrupt a runtime message contract.
     """
+    pacer = pacer or RequestPacer()
     matches = list(PROTECTED_RE.finditer(text))
     if not matches:
-        return google_translate_batch([text], target)[0]
+        return google_translate_batch([text], target, pacer)[0]
     spans: list[str] = []
     cursor = 0
     for match in matches:
@@ -3178,7 +3232,9 @@ def translate_by_segments(text: str, target: str) -> str:
         cursor = match.end()
     spans.append(text[cursor:])
     nonempty = [span for span in spans if span]
-    translated_spans = google_translate_batch(nonempty, target) if nonempty else []
+    translated_spans = (
+        google_translate_batch(nonempty, target, pacer) if nonempty else []
+    )
     translated_iter = iter(translated_spans)
     rebuilt: list[str] = []
     for index, span in enumerate(spans):
@@ -3188,7 +3244,33 @@ def translate_by_segments(text: str, target: str) -> str:
     return "".join(rebuilt)
 
 
-def google_translate_batch(texts: list[str], target: str) -> list[str]:
+def fetch_translation(url: str, pacer: RequestPacer) -> Any:
+    pacer.before_request()
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 Fallowborn-i18n"})
+    try:
+        with urllib.request.urlopen(request, timeout=45) as response:
+            raw = response.read()
+    except urllib.error.HTTPError as error:
+        if error.code in THROTTLE_STATUSES:
+            raise pacer.refuse(
+                f"translation endpoint refused the request (HTTP {error.code})"
+            ) from error
+        raise
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        raise pacer.refuse(f"translation endpoint unreachable ({error})") from error
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        # A block page arrives as HTML instead of the JSON array.
+        raise pacer.refuse(
+            "translation endpoint returned a non-JSON response (likely blocked)"
+        ) from error
+
+
+def google_translate_batch(
+    texts: list[str], target: str, pacer: RequestPacer | None = None
+) -> list[str]:
+    pacer = pacer or RequestPacer()
     protected: list[str] = []
     saves: list[dict[str, str]] = []
     for value in texts:
@@ -3205,9 +3287,7 @@ def google_translate_batch(texts: list[str], target: str) -> list[str]:
         {"client": "gtx", "sl": "en", "tl": target, "dt": "t", "q": payload}
     )
     url = "https://translate.googleapis.com/translate_a/single?" + query
-    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 Fallowborn-i18n"})
-    with urllib.request.urlopen(request, timeout=45) as response:
-        body = json.loads(response.read().decode("utf-8"))
+    body = fetch_translation(url, pacer)
     translated = "".join(part[0] for part in body[0] if part and part[0])
     result: list[str] = []
     for index in range(len(texts)):
@@ -3220,20 +3300,57 @@ def google_translate_batch(texts: list[str], target: str) -> list[str]:
     return result
 
 
-def translate_inventory(inv: Inventory, code: str, cache_path: Path) -> dict[str, dict[str, Any]]:
+TRANSLATION_BATCH_CHARS = 3500
+
+
+def load_translation_cache(cache_path: Path) -> dict[str, str]:
     if cache_path.exists():
-        cache: dict[str, str] = json.loads(cache_path.read_text(encoding="utf-8"))
-    else:
-        cache = {}
+        return json.loads(cache_path.read_text(encoding="utf-8"))
+    return {}
 
-    def persist_cache() -> None:
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cache_path.write_text(
-            json.dumps(cache, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-            newline="\n",
-        )
 
+def write_translation_cache(cache_path: Path, cache: dict[str, str]) -> None:
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path.write_text(
+        json.dumps(cache, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
+def translation_batches(pending: list[tuple[str, str]]) -> list[list[tuple[str, str]]]:
+    """Group pending leaves into requests of at most TRANSLATION_BATCH_CHARS."""
+    batches: list[list[tuple[str, str]]] = []
+    batch: list[tuple[str, str]] = []
+    chars = 0
+    for item in pending:
+        estimate = len(item[1]) + 24
+        if batch and chars + estimate > TRANSLATION_BATCH_CHARS:
+            batches.append(batch)
+            batch = []
+            chars = 0
+        batch.append(item)
+        chars += estimate
+    if batch:
+        batches.append(batch)
+    return batches
+
+
+def translation_work(
+    leaves: dict[str, str], cache: dict[str, str]
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Return (cached leaves needing repair, uncached leaves) in source order."""
+    repairs = [
+        (key, source) for key, source in leaves.items()
+        if key in cache and not leaf_integrity(source, cache[key])
+    ]
+    pending = [(key, source) for key, source in leaves.items() if key not in cache]
+    return repairs, pending
+
+
+def translation_leaves(
+    inv: Inventory,
+) -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
     leaves: dict[str, str] = {}
 
     def collect(value: Any) -> None:
@@ -3253,43 +3370,70 @@ def translate_inventory(inv: Inventory, code: str, cache_path: Path) -> dict[str
         unique_records.setdefault(stable_json(source), source)
     for source in unique_records.values():
         collect(source)
+    return leaves, unique_records
 
+
+def translate_inventory(
+    inv: Inventory,
+    code: str,
+    cache_path: Path,
+    pacer: RequestPacer | None = None,
+) -> dict[str, dict[str, Any]] | None:
+    """Translate uncached leaves and return the locale's records.
+
+    Returns None when the pacer stops the run first. Every string finished
+    before the stop is already in the cache file, so rerunning the same
+    command continues where this run ended.
+    """
+    pacer = pacer or RequestPacer()
+    cache = load_translation_cache(cache_path)
+    leaves, unique_records = translation_leaves(inv)
+    repairs, pending = translation_work(leaves, cache)
+    dirty = False
     repaired = 0
-    for key, source in leaves.items():
-        if key not in cache or leaf_integrity(source, cache[key]):
-            continue
-        translated = translate_by_segments(source, code)
-        if not leaf_integrity(source, translated):
-            raise RuntimeError(f"{code}: AI repair could not preserve tokens/emoji for {key}")
-        cache[key] = translated
-        repaired += 1
-    if repaired:
-        persist_cache()
-        print(f"{code}: repaired {repaired} cached strings", flush=True)
-
-    pending = [(key, text) for key, text in leaves.items() if key not in cache]
-    cursor = 0
-    while cursor < len(pending):
-        batch: list[tuple[str, str]] = []
-        chars = 0
-        while cursor < len(pending):
-            item = pending[cursor]
-            estimate = len(item[1]) + 24
-            if batch and chars + estimate > 3500:
-                break
-            batch.append(item)
-            chars += estimate
-            cursor += 1
-        values = google_translate_batch([item[1] for item in batch], code)
-        for (key, source), translated in zip(batch, values):
+    done = 0
+    try:
+        for key, source in repairs:
+            translated = translate_by_segments(source, code, pacer)
             if not leaf_integrity(source, translated):
-                translated = translate_by_segments(source, code)
-            if not leaf_integrity(source, translated):
-                raise RuntimeError(f"{code}: AI translation corrupted tokens/emoji for {key}")
+                raise RuntimeError(f"{code}: AI repair could not preserve tokens/emoji for {key}")
             cache[key] = translated
-        persist_cache()
-        print(f"{code}: translated {cursor}/{len(pending)} new strings", flush=True)
-        time.sleep(0.15)
+            dirty = True
+            repaired += 1
+        if repaired:
+            write_translation_cache(cache_path, cache)
+            dirty = False
+            print(f"{code}: repaired {repaired} cached strings", flush=True)
+
+        for batch in translation_batches(pending):
+            values = google_translate_batch([item[1] for item in batch], code, pacer)
+            for (key, source), translated in zip(batch, values):
+                if not leaf_integrity(source, translated):
+                    translated = translate_by_segments(source, code, pacer)
+                if not leaf_integrity(source, translated):
+                    raise RuntimeError(f"{code}: AI translation corrupted tokens/emoji for {key}")
+                cache[key] = translated
+                dirty = True
+                done += 1
+            write_translation_cache(cache_path, cache)
+            dirty = False
+            print(
+                f"{code}: translated {done}/{len(pending)} new strings "
+                f"({pacer.usage()})",
+                flush=True,
+            )
+    except TranslationStopped as stopped:
+        repairs_left, pending_left = translation_work(leaves, cache)
+        remaining = len(repairs_left) + len(pending_left)
+        print(
+            f"{code}: stopped: {stopped}; {remaining} strings still need translation",
+            flush=True,
+        )
+        return None
+    finally:
+        # Keep every finished string, including part of an interrupted batch.
+        if dirty:
+            write_translation_cache(cache_path, cache)
 
     def translated_record(source: dict[str, Any]) -> dict[str, Any]:
         def walk(value: Any, key: str | None = None) -> Any:
@@ -3487,6 +3631,31 @@ def command_extract(args: argparse.Namespace) -> int:
     return 0
 
 
+TRANSLATE_INCOMPLETE = 3
+
+
+def command_translate_plan(inv: Inventory, locales: Iterable[str]) -> int:
+    """Report remaining translation work without contacting the endpoint."""
+    leaves, _unique_records = translation_leaves(inv)
+    total_requests = 0
+    for code in locales:
+        cache = load_translation_cache(I18N / "i18n-cache" / f"{code}.json")
+        repairs, pending = translation_work(leaves, cache)
+        batches = len(translation_batches(pending))
+        requests = batches + len(repairs)
+        total_requests += requests
+        chars = sum(len(source) for _key, source in pending)
+        print(
+            f"{code}: {len(pending)} new strings ({chars} characters) in about "
+            f"{batches} requests; {len(repairs)} cached strings need repair"
+        )
+    print(
+        f"about {total_requests} requests in total; fallback retries for "
+        "dropped placeholders can add more"
+    )
+    return 0
+
+
 def command_translate(args: argparse.Namespace) -> int:
     inv = build_inventory()
     names = {"fr": "Français", "de": "Deutsch", "it": "Italiano", "es": "Español",
@@ -3494,8 +3663,21 @@ def command_translate(args: argparse.Namespace) -> int:
     for code in args.locales:
         if code not in names:
             raise SystemExit(f"unsupported target locale: {code}")
+    if args.max_requests is not None and args.max_requests < 1:
+        raise SystemExit("--max-requests must be at least 1")
+    if args.delay < 0:
+        raise SystemExit("--delay cannot be negative")
+    if args.plan:
+        return command_translate_plan(inv, args.locales)
+    pacer = RequestPacer(args.max_requests, args.delay)
+    incomplete: list[str] = []
+    for code in args.locales:
         cache = I18N / "i18n-cache" / f"{code}.json"
-        translated = translate_inventory(inv, code, cache)
+        translated = translate_inventory(inv, code, cache, pacer)
+        if translated is None:
+            # The catalog needs every leaf, so it waits for a later stage.
+            incomplete.append(code)
+            continue
         errors: list[str] = []
         for key, source in inv.entries.items():
             errors.extend(validate_translation(source, translated[key], key))
@@ -3504,6 +3686,13 @@ def command_translate(args: argparse.Namespace) -> int:
             raise SystemExit(f"{code}: {len(errors)} validation errors")
         path = write_catalog(code, names[code], inv.entries, None, translated)
         print(f"wrote {path.relative_to(ROOT)} ({len(inv.entries)} entries)")
+    if incomplete:
+        print(
+            f"incomplete after {pacer.usage()}: {' '.join(incomplete)}. Progress is "
+            "saved in i18n/i18n-cache; rerun the same command later to continue.",
+            file=sys.stderr,
+        )
+        return TRANSLATE_INCOMPLETE
     return 0
 
 
@@ -3612,6 +3801,24 @@ def main() -> int:
     extract.set_defaults(func=command_extract)
     translate = sub.add_parser("translate")
     translate.add_argument("locales", nargs="+", choices=("fr", "de", "it", "es", "pt-BR"))
+    translate.add_argument(
+        "--max-requests",
+        type=int,
+        default=None,
+        help="stop cleanly after this many translation requests across all "
+        "locales; rerun later to continue from the cache",
+    )
+    translate.add_argument(
+        "--delay",
+        type=float,
+        default=1.0,
+        help="seconds to wait between translation requests (default 1.0)",
+    )
+    translate.add_argument(
+        "--plan",
+        action="store_true",
+        help="report remaining strings and estimated requests without translating",
+    )
     translate.set_defaults(func=command_translate)
     validate = sub.add_parser("validate")
     validate.add_argument("locales", nargs="*", default=("fr", "de", "it", "es", "pt-BR"))
