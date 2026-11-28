@@ -322,6 +322,29 @@
     row.gold -= amount;
     return true;
   };
+  /* Recurring civilian balance: receipts minus dues paid, upkeep and government,
+     excluding temporary field costs. Reads a fiscal snapshot row when supplied,
+     otherwise the last settled season; null before any settlement. */
+  FB.treasuryCivilianNet = function (state, rid, fiscal) {
+    const row = account(state, rid);
+    const f = fiscal || (row && row.lastSummary);
+    if (!row || !f) return null;
+    return numeric(f.income) + numeric(f.duesIn) - numeric(f.duesOut) -
+      numeric(f.upkeep) - positive(f.government);
+  };
+  // In debt with a recurring civilian deficit: new upkeep is refused and walls decay.
+  FB.treasuryInsolvent = function (state, rid) {
+    const row = active(state, rid), net = FB.treasuryCivilianNet(state, rid);
+    return !!(row && net !== null && net < 0 && numeric(row.gold) - positive(row.militaryAccrued) < 0);
+  };
+  /* New permanent upkeep must leave the recurring civilian balance nonnegative.
+     Before a realm's first settlement only positive coin is required.
+     Inactive accounting keeps the legacy unchecked behavior. */
+  FB.treasuryUpkeepAffordable = function (state, rid, added, fiscal) {
+    if (!active(state, rid)) return true;
+    const net = FB.treasuryCivilianNet(state, rid, fiscal);
+    return (net === null || net - positive(added) >= 0) && FB.treasuryAvailable(state, rid) > 0;
+  };
   FB.treasuryRetrenching = function (state, rid) {
     const row = active(state, rid);
     return !!(row && row.recoverUntil > state.turn);

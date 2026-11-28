@@ -10,8 +10,12 @@ window.FB = window.FB || {};
   G.bootReady = false;
 
   /* version & changelog — numbering and entry rules: docs/VERSIONS.md */
-FB.VERSION = '1.189.20';
+FB.VERSION = '1.189.21';
 FB.CHANGELOG = [
+  { v: '1.189.21', date: '2026-11-28', changes: [
+    'AI realms no longer slide into permanent debt late in the game: they stop building walls and works they cannot maintain, let unaffordable walls fall into disrepair, and grant excess settlements to lords.',
+    'Government administration costs less for every ruler, and a realm’s debt now shows on its ruler sheet.'
+  ] },
   { v: '1.189.20', date: '2026-11-23', changes: [
     'If part of the game data fails to load, the game now names the missing file and offers a reload instead of showing a long list of unit errors when starting a new game.'
   ] },
