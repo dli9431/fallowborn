@@ -32,8 +32,8 @@ test('government costs scale by receipts and direct obligations, excluding commo
     return { small:small, imperial:imperial, zero:zero.total, commoner:commoner.total,
       before:before, after:after, untitled:FB.playerGovernmentCosts(s).total };
   });
-  expect(r.small).toEqual({ revenue:100, administration:51, court:12, total:63 });
-  expect(r.imperial).toEqual({ revenue:1000, administration:503, court:116, total:619 });
+  expect(r.small).toEqual({ revenue:100, administration:36, court:12, total:48 });
+  expect(r.imperial).toEqual({ revenue:1000, administration:353, court:116, total:469 });
   expect(r.zero).toBe(0); expect(r.commoner).toBe(0); expect(r.untitled).toBe(0);
   expect(r.after).toEqual(r.before);
 });

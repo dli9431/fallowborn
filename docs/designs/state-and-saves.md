@@ -510,8 +510,8 @@ project records; unmaterialized counties serialize no settlement cache.
 Fort lookup caches (`byCounty`, `bySite`, active projects) are module-private derived
 state. Repair or an external data merge rebuilds them; construction, demolition, and
 completion update them in place. They never enter serialization. AI realms add the
-compact `fortWorks` balance, `fortWorksYear` annual-accrual guard, and `fortProjectYear`
-start guard. Projects and completed forts remain on the county record, so ordinary
+compact `fortWorks` balance, `fortWorksYear` annual-accrual guard, `fortProjectYear`
+start guard, and `fortDecayYear` annual disrepair guard. Projects and completed forts remain on the county record, so ordinary
 succession and `FB.transferProvince` naturally preserve them without a second ownership
 field or a save-version bump.
 
