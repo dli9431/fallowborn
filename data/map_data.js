@@ -1526,7 +1526,7 @@ FBDATA.balance = {
   armyProvisionDues: 0.10, // paid sales share reaching holder/sovereign
   armyProvisionAIBudgetBase: 10,
   armyProvisionAIBudgetStrength: 2,
-  governmentAdministrationRate: 0.50,
+  governmentAdministrationRate: 0.35,
   governmentCourtRate: 0.10,
   governmentScaleRate: 0.05,
   governmentSeatCost: 0.5,
@@ -1706,6 +1706,7 @@ FBDATA.balance = {
      the cap multiplies the player's OWN income and levy by (1 - overDomainPenalty).
      Grant the surplus to vassals to lift it. */
   settlementDomainBase: 2,
+  aiSettlementGrantsPerVisit: 32, // most excess settlements an over-limit AI realm enfeoffs on its seasonal turn
   domainBase: 4, domainStewPer: 5, overDomainPenalty: 0.15,
   demandTaxSeasons: 4, demandTaxPerSte: 0.015, // extraordinary taxes: seasons squeezed + per-stewardship bonus
   enterpriseRepeatCostGrowth: 1.35, // each further family enterprise of one kind costs this much more

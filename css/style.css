@@ -3848,6 +3848,7 @@ textarea.modjson, textarea.savetext {
 .charcard .ruler-resource-amount {
   color: var(--ui-accent-color); font-weight: bold; font-variant-numeric: tabular-nums;
 }
+.charcard .ruler-resource-amount.op-warn { color: var(--ui-warning-color); }
 .realm-ruler-card .character-card-portrait-button {
   position: relative; padding: 4px; border: 1px solid #c6a243; border-radius: 8px;
   background: linear-gradient(135deg, #342a16, var(--ui-card-color) 62%);

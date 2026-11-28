@@ -954,22 +954,35 @@ window.FB = window.FB || {};
         });
       });
       if (!sites.length) continue;
-      const site = sites[sites.length - 1];
+      /* Each over-limit settlement multiplies the realm's own collection by
+         the domain penalty while its upkeep stays whole, so the visiting
+         realm enfeoffs its whole excess, last listed site first. The
+         recipient pool is read once per visit; a granted lord leaves it. */
       const candidates = Object.keys(state.chars).sort().filter(function (cid) {
         return FB.settlementGrantRecipient(state, cid, rid) &&
           !FB.isHouseholdCharacter(state, cid) && !entriesFor(state, cid).length;
       });
-      let cid = candidates.length ? FB.pick(candidates) : null;
-      if (!cid) {
-        const pr = FB.world.byId[site.provinceId], ruler = state.realms[rid].ruler;
-        const c = FB.makeCharacter(state, { culture:ruler.culture || pr.culture,
-          religion:ruler.religion || pr.religion, born:state.date.year - FB.ri(22, 45),
-          station:2, role:'notable', dyn:pr.name, quality:2 });
-        c.homeProvinceId = site.provinceId;
-        cid = c.id;
+      const grants = Math.min(capacity.over, sites.length,
+        FBDATA.balance.aiSettlementGrantsPerVisit || 32);
+      for (let g = 0; g < grants; g++) {
+        const site = sites[sites.length - 1 - g];
+        let cid = null;
+        while (!cid && candidates.length) {
+          const pick = FB.pick(candidates);
+          candidates.splice(candidates.indexOf(pick), 1);
+          if (FB.settlementGrantRecipient(state, pick, rid) && !entriesFor(state, pick).length) cid = pick;
+        }
+        if (!cid) {
+          const pr = FB.world.byId[site.provinceId], ruler = state.realms[rid].ruler;
+          const c = FB.makeCharacter(state, { culture:ruler.culture || pr.culture,
+            religion:ruler.religion || pr.religion, born:state.date.year - FB.ri(22, 45),
+            station:2, role:'notable', dyn:pr.name, quality:2 });
+          c.homeProvinceId = site.provinceId;
+          cid = c.id;
+        }
+        const quote = FB.settlementGrantQuote(state, site.provinceId, site.settlement, cid, rid);
+        if (quote) FB.confirmSettlementGrant(state, quote);
       }
-      const quote = FB.settlementGrantQuote(state, site.provinceId, site.settlement, cid, rid);
-      if (quote) FB.confirmSettlementGrant(state, quote);
     }
     if (realms.length) root.grantCursor = ((root.grantCursor || 0) + visited) % realms.length;
     const barons = Object.keys(root.accounts || {}).filter(function (cid) {

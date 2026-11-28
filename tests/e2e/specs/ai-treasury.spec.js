@@ -106,6 +106,115 @@ test('annual builder charges an affordable candidate once and skips an exhausted
   expect(r).toEqual({ first:1, final:1, gold:20, invalidated:true, retained:true });
 });
 
+test('annual builder needs recurring receipts for upkeep unless a building pays for itself', async function ({ page }, testInfo) {
+  await setup(page, testInfo);
+  const r = await page.evaluate(function () {
+    const s = FB.state, rid = fiscalIds.enemy, pid = s.realms[rid].capital;
+    const names = ['treasuryConstructionReserves', 'treasurySnapshot', 'realmHeldCounties', 'settlementsOf',
+      'builtIn', 'techRequirementMet', 'buildCost', 'playerDirectlyHoldsCounty'];
+    const saved = {}; names.forEach(function (name) { saved[name] = FB[name]; });
+    const a = s.realms[rid].treasury;
+    let net = 0, tech = null;
+    function attempt(civilianNet, unlocked) {
+      net = civilianNet; tech = unlocked;
+      a.gold = 200; a.militaryAccrued = 0; s.buildings[pid] = [];
+      FB.aiBuildingsYear(s, {});
+      return { built:s.buildings[pid].map(function (b) { return b.id; }), gold:a.gold };
+    }
+    try {
+      s.armies = []; s.greatHolyWar = null; s.dev[pid] = 3;
+      FB.treasuryConstructionReserves = function () { const out = {}; out[rid] = 20; return out; };
+      FB.treasurySnapshot = function () {
+        const rows = {};
+        rows[rid] = { income:net, duesIn:0, duesOut:0, upkeep:0, government:0 };
+        return { rows:rows, holders:{} };
+      };
+      FB.realmHeldCounties = function (state, realm) { return realm === rid ? [pid] : []; };
+      FB.settlementsOf = function () { return [{}]; };
+      FB.builtIn = function () { return []; };
+      FB.techRequirementMet = function (state, id) { return id === tech; };
+      FB.buildCost = function () { return 80; };
+      FB.playerDirectlyHoldsCounty = function () { return false; };
+      return {
+        // A Great Temple adds one gold of upkeep and no tax.
+        short:attempt(FBDATA.buildings.temple.upkeep - 0.5, 'lime_mortar'),
+        covered:attempt(FBDATA.buildings.temple.upkeep, 'lime_mortar'),
+        // A Watermill has tax and no upkeep, so even a deficit realm may buy it.
+        selfFinancing:attempt(-10, 'undershot_watermill'),
+        temple:FBDATA.buildings.temple.upkeep, mill:FBDATA.buildings.mill.upkeep || 0
+      };
+    } finally { names.forEach(function (name) { FB[name] = saved[name]; }); }
+  });
+  expect(r.temple).toBeGreaterThan(0); expect(r.mill).toBe(0);
+  expect(r.short).toEqual({ built:[], gold:200 });
+  expect(r.covered).toEqual({ built:['temple'], gold:120 });
+  expect(r.selfFinancing).toEqual({ built:['mill'], gold:120 });
+});
+
+test('AI walls need recurring receipts and decay one tier a year while the realm is insolvent', async function ({ page }, testInfo) {
+  await setup(page, testInfo);
+  const r = await page.evaluate(function () {
+    const s = FB.state, rid = fiscalIds.enemy, realm = s.realms[rid], a = realm.treasury;
+    s.armies = []; s.greatHolyWar = null;
+    const held = Object.keys(s.dev).filter(function (pid) {
+      return ((s.holder && s.holder[pid]) || s.owner[pid]) === rid;
+    });
+    const capital = realm.capital;
+    const other = held.filter(function (pid) { return pid !== capital; })[0];
+    const tech = FB.realmTechRecord(s, rid);
+    ['ringworks', 'castle_towers', 'stone_castles', 'concentric_defenses', 'fortified_gates'].forEach(function (id) {
+      if (tech.completed.indexOf(id) < 0) tech.completed.push(id);
+    });
+    function clearWalls() {
+      held.forEach(function (pid) {
+        s.buildings[pid] = (s.buildings[pid] || []).filter(function (b) { return !(b && b.id === 'walls'); });
+      });
+      FB.invalidateFortIndex();
+    }
+    function summary(income, upkeep) {
+      return { income:income, duesIn:0, duesOut:0, upkeep:upkeep, government:0 };
+    }
+    function projects() {
+      return FB.fortList(s).filter(function (item) {
+        return held.indexOf(item.pid) >= 0 && item.record.targetLevel;
+      }).length;
+    }
+    function year(gold, last) {
+      a.gold = gold; a.militaryAccrued = 0; a.lastSummary = last;
+      realm.fortWorks = 400;
+      delete realm.fortWorksYear; delete realm.fortProjectYear; delete realm.fortDecayYear;
+      FB.fortAIYear(s);
+    }
+    const ringworkUpkeep = FB.fortLevelDef(1).upkeep;
+    clearWalls();
+    year(100, summary(ringworkUpkeep - 1, 0));
+    const shortProjects = projects(), shortWorks = realm.fortWorks;
+    clearWalls();
+    year(100, summary(ringworkUpkeep, 0));
+    const coveredProjects = projects();
+
+    clearWalls();
+    s.buildings[capital].push({ s:0, id:'walls', level:3 });
+    s.buildings[other].push({ s:0, id:'walls', level:1 });
+    FB.invalidateFortIndex();
+    // Shedding the interior Ringwork (2) and one capital tier (8 to 4) covers a deficit of 5.
+    year(-100, summary(0, 5));
+    const decayed = { capital:FB.fortAt(s, capital) && FB.fortAt(s, capital).level,
+      other:!!FB.fortAt(s, other), projects:projects() };
+    FB.fortAIYear(s);
+    const sameYear = FB.fortAt(s, capital) && FB.fortAt(s, capital).level;
+    return { other:!!other, shortProjects:shortProjects, shortWorks:shortWorks,
+      coveredProjects:coveredProjects, decayed:decayed, sameYear:sameYear,
+      expectedShed:FB.fortLevelDef(1).upkeep + FB.fortLevelDef(3).upkeep - FB.fortLevelDef(2).upkeep };
+  });
+  expect(r.other).toBe(true);
+  expect(r.shortProjects).toBe(0); expect(r.shortWorks).toBe(400);
+  expect(r.coveredProjects).toBe(1);
+  expect(r.expectedShed).toBeGreaterThanOrEqual(5);
+  expect(r.decayed).toEqual({ capital:2, other:false, projects:0 });
+  expect(r.sameYear).toBe(2);
+});
+
 test('activation rebases diagnostic coin once and reserves accrued bills from food spending', async function ({ page }, testInfo) {
   await setup(page, testInfo);
   const r = await page.evaluate(function () {
