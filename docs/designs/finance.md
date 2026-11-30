@@ -107,7 +107,8 @@ ten seasons of necessary civilian expenses, two seasons of existing host costs
 inputs and hosts once; it does not commit military accrual. Each successful building
 debits its live canonical realm quote once and reserves its new upkeep. Food remains
 able to spend below this optional-spending reserve. Recruitment uses the military
-commitment gates described in war.md; fort works retain their existing works budget.
+commitment gates described in war.md; fort works retain their existing works budget
+but each new tier must fit the recurring civilian balance.
 Ruler sheets show available cash, accrued bills, signed balance, latest seasonal
 income/expenses, and recovery status without recomputing fiscal projections.
 Coin & Credit shows the last settled household producer gain, loss and net adjustment.
@@ -445,7 +446,7 @@ Landed players (tier 3+) and AI realms use `FB.governmentCostParts` for the same
 public-government costs. `FB.playerGovernmentCosts` supplies actual player landed
 receipts after liege deductions; AI snapshots use income plus immediate dues received
 minus dues paid. Private enterprises, loans, gifts, asset sales and savings are excluded.
-Administration costs 50% of those nonnegative receipts plus the lesser of 5% and
+Administration costs 35% of those nonnegative receipts plus the lesser of 5% and
 0.5 gold per directly governed county/immediate vassal. The official court costs 10%
 plus the lesser of 5% and a Baron/Count/Duke/King/Emperor allowance of 1/2/4/8/16 gold.
 No sovereign is charged every indirect vassal's territory. Zero revenue means zero
@@ -462,7 +463,14 @@ not new technology gates. Initial parameters aim for ordinary peacetime saving o
 AI construction protects ten seasons of civilian expenses (government, existing upkeep
 and liege dues), with a minimum seasonal basis of 50% of gross landed receipts, plus
 existing two-season field commitments and initial food refill. New construction also
-reserves ten seasons of added upkeep. After annual construction, solvent AI realms
+reserves ten seasons of added upkeep. Savings pay for a building, but recurring receipts
+must carry it: a building whose upkeep exceeds its own tax, counted at the realm's current
+collection rate (settlement and county domain penalties and tax technology), is bought only
+while the realm's civilian balance from the annual snapshot (receipts minus dues paid,
+upkeep and government) still covers that difference. The balance is reduced by each
+purchase in the same pass. Self-financing buildings remain available to any realm that
+passes the reserve check. AI fort tiers follow the same rule from the last settled season,
+and indebted realms in deficit let forts decay (see development.md). After annual construction, solvent AI realms
 outside recovery distribute 10% of uncommitted cash above the target if that exceeds
 one season of government costs or 10 gold, whichever is greater. They may distribute
 only once in 360 days and must directly govern at least one county. Sustained spending
@@ -480,7 +488,8 @@ Technology impact `public_distributions` is `none`: baseline local governance.
 
 Finance separates projected seasonal deployment/provisions from non-food military
 payments already made. AI ruler sheets show available treasury as a plain amount,
-without a treasury tooltip or expandable accounting breakdown.
+without a treasury tooltip or expandable accounting breakdown. A signed shortfall after
+accrued bills appears instead as Treasury debt with the negative amount in the warning tone.
 
 
 ## Seasonal budget subtotals

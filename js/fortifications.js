@@ -1025,6 +1025,58 @@ window.FB = window.FB || {};
     return next <= highest ? next : 0;
   }
 
+  function levelUpkeep(level) {
+    var def = level > 0 ? levelDef(level) : null;
+    return def ? Number(def.upkeep) || 0 : 0;
+  }
+
+  function addedFortUpkeep(state, pid, target) {
+    var fort = FB.fortAt(state, pid);
+    return levelUpkeep(target) - levelUpkeep(fort ? Number(fort.level) || 0 : 0);
+  }
+
+  /* Annual disrepair for an insolvent AI holder: each standing fort may lose
+     one tier, least important first (interior, then frontier, then capital;
+     lower development first), until the shed upkeep covers last season's
+     civilian deficit. A Ringwork that decays is gone. Unfinished projects
+     and contested counties are left alone. */
+  function decayAiForts(state, rid, realm, counties, contested, year) {
+    if (realm.fortDecayYear === year) return 0;
+    realm.fortDecayYear = year;
+    var deficit = -FB.treasuryCivilianNet(state, rid);
+    var forts = [];
+    for (var i = 0; i < counties.length; i++) {
+      var pid = counties[i], fort = FB.fortAt(state, pid);
+      if (!fort || fort.targetLevel || !(Number(fort.level) > 0) || contested[pid]) continue;
+      forts.push({ pid:pid, fort:fort,
+        priority:pid === realm.capital ? 0 : (foreignFrontier(state, pid, rid) ? 1 : 2),
+        development:Number(state.dev[pid]) || 0 });
+    }
+    forts.sort(function (a, b) {
+      return b.priority - a.priority || a.development - b.development ||
+        (a.pid < b.pid ? -1 : a.pid > b.pid ? 1 : 0);
+    });
+    var shed = 0, decayed = 0;
+    for (i = 0; i < forts.length && shed < deficit; i++) {
+      var item = forts[i], level = Number(item.fort.level) || 0;
+      shed += levelUpkeep(level) - levelUpkeep(level - 1);
+      decayed++;
+      delete item.fort.maintenanceGraceUntil;
+      if (level > 1) {
+        item.fort.level = level - 1;
+        syncIndexedRecord(state, item.pid, item.fort);
+      } else {
+        var list = state.buildings[item.pid] || [];
+        var at = list.indexOf(item.fort);
+        if (at >= 0) list.splice(at, 1);
+        FB.invalidateFortIndex();
+      }
+      if (FB.reconcileSettlementCommunities) FB.reconcileSettlementCommunities(state, item.pid);
+    }
+    if (decayed && FB.map) FB.map.request();
+    return decayed;
+  }
+
   /* One annual O(realms + counties) pass accumulates works and builds one
      stable-priority project per living AI holder at most. */
   FB.fortAIYear = function (state) {
@@ -1075,7 +1127,15 @@ window.FB = window.FB || {};
     }
     for (i = 0; i < ids.length; i++) {
       var rid = ids[i], r = state.realms[rid];
-      if (rid === 'player' || !r || !r.alive || r.fortProjectYear === year) continue;
+      if (rid === 'player' || !r || !r.alive) continue;
+      /* Works are free labor, but every completed tier charges seasonal
+         upkeep. An indebted realm in recurring deficit lets walls decay
+         instead of raising more. */
+      if (FB.treasuryInsolvent && FB.treasuryInsolvent(state, rid)) {
+        decayAiForts(state, rid, r, held[rid] || [], contested, year);
+        continue;
+      }
+      if (r.fortProjectYear === year) continue;
       var policy = FB.aiDecisions.resolve(state,rid,'investment');
       var projection = FB.aiDecisions.report(policy,[],FB.aiDecisions.inputs(state,rid));
       var preference = projection.parameters, candidates = [];
@@ -1090,6 +1150,8 @@ window.FB = window.FB || {};
         if (!target) continue;
         var def = levelDef(target);
         if ((Number(r.fortWorks) || 0) < def.work) continue;
+        if (FB.treasuryUpkeepAffordable &&
+            !FB.treasuryUpkeepAffordable(state, rid, addedFortUpkeep(state, pid, target))) continue;
         var existingFort = FB.fortAt(state,pid), settlement = existingFort ? existingFort.s : 0;
         if (!materialQuote && !projectStatus(state,pid,settlement,target,{realm:rid,ai:true,contestedChecked:true}).ok) continue;
         var prior = existingFort && levelDef(existingFort.level) || {};

@@ -181,12 +181,25 @@ test('treasury and producer disclosures remain read-only on a narrow screen', as
   });
   const treasuryLine = page.locator('.realm-ruler-card .realm-ruler-treasury');
   await expect(treasuryLine).toHaveCount(1);
-  await expect(treasuryLine).toContainText('Available treasury:');
-  await expect(treasuryLine.locator('b.ruler-resource-amount')).toHaveCount(1);
+  // A signed shortfall after accrued bills reads as debt, not as an unexplained zero.
+  await expect(treasuryLine).toContainText('Treasury debt:');
+  await expect(treasuryLine).not.toContainText('Available treasury');
+  await expect(treasuryLine.locator('b.ruler-resource-amount.op-warn')).toHaveCount(1);
   await expect(treasuryLine.locator('[aria-hidden="true"]')).toHaveCount(1);
   await expect(page.locator('.realm-ruler-card .realm-ruler-muster b.ruler-resource-amount')).toHaveCount(1);
-  await expect(treasuryLine).toContainText(await page.evaluate(function () { return FB.money(0); }));
+  await expect(treasuryLine.locator('b.ruler-resource-amount')).toHaveText(
+    await page.evaluate(function () { return FB.money(-15); }));
   await expect(page.locator('#realm-treasury')).toHaveCount(0);
+  const colors = await page.evaluate(function () {
+    const amount = document.querySelector('.realm-ruler-card .realm-ruler-treasury b.ruler-resource-amount');
+    const probe = document.createElement('span');
+    probe.className = 'op-warn';
+    document.body.appendChild(probe);
+    const out = { amount:getComputedStyle(amount).color, warning:getComputedStyle(probe).color };
+    probe.remove();
+    return out;
+  });
+  expect(colors.amount).toBe(colors.warning);
   expect(await page.evaluate(function () {
     return accountBefore === JSON.stringify(FB.state.realms[treasuryIds.enemy].treasury);
   })).toBe(true);

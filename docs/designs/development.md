@@ -324,6 +324,15 @@ directly held development, capped at 400; `fortWorksYear` makes that accrual ide
 and at most one project may start per year. The stable priority is capital, foreign
 frontier, then higher development with county-id ties; costs are 60/120/220/400 works and
 construction uses the same durations as player projects.
+Works are free labor, but each completed tier charges seasonal upkeep to the treasury. With
+active accounting, a candidate tier is skipped unless the holder has positive available coin
+and last season's civilian balance (receipts minus dues paid, upkeep and government) still
+covers the added upkeep (before its first settled season, positive coin suffices). A holder in signed debt with a civilian deficit raises nothing and
+lets walls fall into disrepair instead: once per year (`fortDecayYear`) each standing,
+uncontested fort without an active project may lose one tier, interior counties first, then
+frontier, then the capital, lower development first, until the shed upkeep covers the
+deficit. A decaying Ringwork is removed; the holder may rebuild later from works once solvent.
+Player-held forts never decay.
 The planner is one annual realms-plus-counties pass. Legacy `walls` become level-3 Stone
 Castles; player-held copies retain the old one-gold upkeep for four seasons before the
 new eight-gold rate begins.

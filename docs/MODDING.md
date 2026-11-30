@@ -489,7 +489,9 @@ Phase 4 grant interfaces:
   and rank commit. Ordinary petitions separately enforce house, cost and Standing
   requirements through the rank-elevation transaction.
 - `settlementLordshipSeason(state, period)` runs bounded, idempotent delegation
-  and paid baron construction after accounting. Existing building gates apply.
+  and paid baron construction after accounting. Each of the twelve AI realms visited
+  per season enfeoffs its whole grantable excess over the settlement domain limit,
+  up to `aiSettlementGrantsPerVisit`. Existing building gates apply.
 
 The `military_settlement_available` event requirement checks the exact quote in
 `ctx.settlementGrant` and `ctx.protagonistId`; `military_settlement_grant` repeats
@@ -540,6 +542,7 @@ Read-only, detached interfaces:
   ownership, requirements, physical/personal limits, and actual funds before paying.
   It does not schedule AI decisions or confer land. `settleBaronyAccounts(state,season)`
   is the once-per-period treasury mutation. `settlementDomainBase` defaults to 2.
+  `aiSettlementGrantsPerVisit` defaults to 32.
 - `FB.settlementFoundingEligibility(state, pid)` reports established and unused
   physical slots, but `ready:false` and `blocker:'founding_not_integrated'` until Phase 5.
 
@@ -750,7 +753,12 @@ commitment projection for one decision phase; `treasuryApproveHost(state, host,
 policy, defending, purpose)` reserves a proposed composition within that projection
 without debiting coin. `treasuryRetryReady(state, realmId, purpose)` bounds failed
 quotes; `aiTreasuryRetryDays` defaults to 7. `treasuryRetrenching(state, realmId)`
-is a pure recovery-state query. `treasuryFundReplacement(state, realmId, classId,
+is a pure recovery-state query. `treasuryCivilianNet(state, realmId, fiscal?)` returns
+receipts minus dues paid, upkeep and government from a snapshot row or the last
+settled season (null before one). `treasuryUpkeepAffordable(state, realmId, added,
+fiscal?)` requires that balance (when one exists) to cover the added upkeep and
+available coin to be positive; `treasuryInsolvent(state, realmId)` reports a signed shortfall together
+with a civilian deficit. `treasuryFundReplacement(state, realmId, classId,
 men, policy)` pays the existing drilling premium; the cohort caller persists its
 funded flag to prevent repeat payments. `armyProvisionCommitment(state, host,
 seasons)` estimates consumption plus one refill at the current local food price.

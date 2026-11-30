@@ -86,6 +86,8 @@ test('ruler treasury amount uses locale routing without a details tooltip or bal
   const result = await page.evaluate(function (ids) {
     const s = FB.state, row = s.realms[ids.enemy].treasury;
     s.turn += 90; FB.treasurySeason(s);
+    // A solvent account shows available coin; signed debt has its own label.
+    row.gold = Math.max(row.gold, 100); row.militaryAccrued = 0;
     const before = row.gold, translate = FB.T, seen = [];
     // Exercise the new labels through the real localization boundary without changing catalogs.
     FB.T = function (text, params) { seen.push(text); return translate(text, params); };

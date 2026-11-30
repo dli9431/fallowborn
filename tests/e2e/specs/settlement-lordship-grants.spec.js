@@ -447,6 +447,9 @@ test('seasonal delegation protects seats and baron development is affordable, bo
     const lord = FB.realmRulerCharacterSnapshot(original, rid);
     if (lord) lord.skills.ste = 0;
     FBDATA.balance.settlementDomainBase = 1;
+    // One delegation keeps this baron-development case to a single funded lord;
+    // whole-excess enfeoffment has its own case below.
+    FBDATA.balance.aiSettlementGrantsPerVisit = 1;
     // Isolate the existing soft capacity rule from bookmark-specific national bonuses.
     const tech = FB.techBonus;
     FB.techBonus = function (state, key, realm) { return key === 'domain' ? 0 : tech(state, key, realm); };
@@ -718,25 +721,89 @@ test('large-world seasonal work caps grants and funded building projects', async
       FB.assignSettlementLordship(s, pid, 1, c.id);
       s.settlementLordships.accounts[c.id] = { gold:10000, lastSeason:0 };
     }
-    function grants() {
-      let total = 0;
+    function lordshipCounts() {
+      const out = {};
       for (const pid of Object.keys(s.settlementLordships.counties)) {
-        total += Object.keys(s.settlementLordships.counties[pid].lordships).length;
+        out[pid] = Object.keys(s.settlementLordships.counties[pid].lordships).length;
       }
-      return total;
+      return out;
     }
     function buildings() {
       let total = 0;
       for (const pid of Object.keys(s.buildings)) total += s.buildings[pid].length;
       return total;
     }
-    const before = buildings(), oldGrants = grants();
+    const before = buildings(), oldCounts = lordshipCounts();
     FB.settlementLordshipSeason(s, 1);
-    return { fixtures:pids.length, projects:buildings() - before, grants:grants() - oldGrants,
+    const newCounts = lordshipCounts(), grantingRealms = {};
+    let grants = 0;
+    for (const pid of Object.keys(newCounts)) {
+      const added = newCounts[pid] - (oldCounts[pid] || 0);
+      if (added <= 0) continue;
+      grants += added;
+      grantingRealms[FB.settlementCountyHolder(s, pid)] = true;
+    }
+    return { fixtures:pids.length, projects:buildings() - before, grants:grants,
+      realms:Object.keys(grantingRealms).length, perVisit:FBDATA.balance.aiSettlementGrantsPerVisit,
       allSeatsProtected:pids.every(function (pid) { return !FB.settlementLordship(s, pid, 0); }) };
   });
   expect(r.fixtures).toBe(30); expect(r.projects).toBe(24);
-  expect(r.grants).toBeLessThanOrEqual(12); expect(r.allSeatsProtected).toBe(true);
+  // Twelve realms take a seasonal turn; each enfeoffs at most its bounded excess.
+  expect(r.realms).toBeLessThanOrEqual(12);
+  expect(r.grants).toBeLessThanOrEqual(12 * r.perVisit); expect(r.allSeatsProtected).toBe(true);
+});
+
+test('an over-limit AI realm enfeoffs its whole grantable excess on its seasonal turn', async function ({ page }) {
+  const r = await page.evaluate(function () {
+    const original = FB.state;
+    const pid = Object.keys(original.owner).sort().filter(function (id) {
+      const rid = FB.settlementCountyHolder(original, id);
+      return rid && rid !== 'player' && FB.settlementVisibleCount(original, id) >= 4;
+    })[0];
+    const rid = FB.settlementCountyHolder(original, pid);
+    const realm = original.realms[rid];
+    const tech = FB.techBonus, domainBase = FBDATA.balance.settlementDomainBase;
+    const initial = JSON.stringify(original), rng = FB.getRngState(), uid = FB.getUidCounter();
+    function run() {
+      const s = JSON.parse(initial); FB.state = s;
+      FB.setRngState(rng); FB.setUidCounter(uid);
+      const r2 = s.realms[rid];
+      r2.liege = null;
+      s.realms = {}; s.realms[rid] = r2;
+      s.owner = {}; s.owner[pid] = rid;
+      s.holder = {}; s.holder[pid] = rid;
+      if (s.settlementLordships.counties[pid]) s.settlementLordships.counties[pid].lordships = {};
+      s.settlementLordships.grantCursor = 0;
+      FB.invalidateSettlementLordships(s);
+      const lord = FB.realmRulerCharacterSnapshot(s, rid);
+      if (lord) lord.skills.ste = 0;
+      const before = FB.settlementCapacityProjection(s, rid);
+      FB.settlementLordshipSeason(s, 1);
+      const after = FB.settlementCapacityProjection(s, rid);
+      const county = s.settlementLordships.counties[pid] || {};
+      return { over:before.over, granted:Object.keys(county.lordships || {}).length,
+        afterOver:after.over, seat:FB.settlementHolder(s, pid, 0),
+        serialized:JSON.stringify([s.settlementLordships, FB.getRngState()]) };
+    }
+    let a, b;
+    try {
+      FBDATA.balance.settlementDomainBase = 1;
+      FB.techBonus = function (state, key, id) { return key === 'domain' || key === 'settlementDomain' ? 0 : tech(state, key, id); };
+      a = run(); b = run();
+    } finally {
+      FB.techBonus = tech; FBDATA.balance.settlementDomainBase = domainBase;
+      FB.state = original; FB.invalidateSettlementLordships(original);
+    }
+    return { over:a.over, granted:a.granted, afterOver:a.afterOver, seat:a.seat, rid:rid,
+      deterministic:a.serialized === b.serialized, realm:!!realm };
+  });
+  expect(r.realm).toBe(true);
+  // One seat plus at least three grantable sites puts the realm two or more over a limit of one.
+  expect(r.over).toBeGreaterThanOrEqual(2);
+  expect(r.granted).toBe(r.over);
+  expect(r.afterOver).toBe(0);
+  expect(r.seat).toEqual({ kind:'realm', id:r.rid });
+  expect(r.deterministic).toBe(true);
 });
 
 for (const width of [390, 1280]) {

@@ -9014,13 +9014,30 @@ window.FB = window.FB || {};
 
     // Reuse only after a no-purchase pass. Succession and population work have
     // already finished; any construction below invalidates the handoff.
-    if (annualBudget) {
-      annualBudget.snapshot = state.treasuryAccounting && state.treasuryAccounting.mode === 'active'
-        ? FB.treasurySnapshot(state) : null;
-    }
+    const snapshot = state.treasuryAccounting && state.treasuryAccounting.mode === 'active'
+      ? FB.treasurySnapshot(state) : null;
+    if (annualBudget) annualBudget.snapshot = snapshot;
     const reserves = FB.treasuryConstructionReserves ?
-      FB.treasuryConstructionReserves(state, annualBudget && annualBudget.snapshot) : null;
+      FB.treasuryConstructionReserves(state, snapshot) : null;
     if (!reserves) return;
+
+    /* Savings pay the purchase; recurring receipts must carry the upkeep.
+       A building's own tax counts at the realm's current collection rate
+       (domain penalties and tax technology), so over-extended realms do not
+       expect full yields. Net balances track this year's purchases. */
+    const civilianNet = Object.create(null), taxRate = Object.create(null);
+    function upkeepBurden(rid, bdef) {
+      let gain = 0;
+      if (bdef.tax) {
+        if (taxRate[rid] === undefined) {
+          taxRate[rid] = FB.settlementCapacityProjection(state, rid).multiplier *
+            FB.settlementCountyPenalty(state, rid) *
+            Math.max(0, 1 + (FB.techBonus ? FB.techBonus(state, 'tax', FB.topRealm ? FB.topRealm(state, rid) : rid) : 0));
+        }
+        gain = bdef.tax * taxRate[rid];
+      }
+      return (bdef.upkeep || 0) - gain;
+    }
 
     const contested = {};
     const armies = state.armies || [];
@@ -9085,6 +9102,9 @@ window.FB = window.FB || {};
       const reserveSeasons = FB.balanceFor(state, rid, 'realmReserveSeasons');
       const maxPerYear = FB.balanceFor(state,rid,'aiMaxBuildingsPerYear');
       const investment = FB.aiDecisions.parameters(state,rid,'investment');
+      if (civilianNet[rid] === undefined) {
+        civilianNet[rid] = FB.treasuryCivilianNet(state, rid, snapshot && snapshot.rows && snapshot.rows[rid]) || 0;
+      }
 
       let builtThisYear = 0;
       const sortedCounties = held.slice().sort(function (a, b) {
@@ -9129,6 +9149,8 @@ window.FB = window.FB || {};
                   FBDATA.buildingProfiles[q.profileId].replace.aiBuildOrder === undefined;
               });
               const option = options.find(function (q) {
+                const burden = upkeepBurden(rid, q.def);
+                if (burden > 0 && civilianNet[rid] - burden < 0) return false;
                 return q.cost + reserves[rid] + (q.def.upkeep || 0) * reserveSeasons <= FB.treasuryAvailable(state,rid);
               });
               if (option) { chosen = Object.assign({pid:pid,s:slot},option); break; }
@@ -9144,6 +9166,8 @@ window.FB = window.FB || {};
           if (bdef.maxCounty && (countIn[bid] || 0) >= bdef.maxCounty) continue;
           if (bdef.requiresTech && FB.techRequirementMet &&
               !FB.techRequirementMet(state, bdef.requiresTech, rid)) continue;
+          const burden = upkeepBurden(rid, bdef);
+          if (burden > 0 && civilianNet[rid] - burden < 0) continue;
           const cost = reserves ? FB.buildCost(state, pid, bid, rid) : 0;
           if (reserves && cost + reserves[rid] + (bdef.upkeep || 0) * reserveSeasons > FB.treasuryAvailable(state, rid)) continue;
 
@@ -9161,6 +9185,7 @@ window.FB = window.FB || {};
             if (!reserves || !FB.buildRealm(state, rid, chosen.pid, chosen.s, chosen.id,
                 reserves[rid] + (chosen.def.upkeep || 0) * reserveSeasons, chosen.profileId)) continue;
             reserves[rid] += (chosen.def.upkeep || 0) * reserveSeasons;
+            civilianNet[rid] -= upkeepBurden(rid, chosen.def);
             if (annualBudget) annualBudget.snapshot = null;
             builtThisYear++;
             continue;
@@ -9168,6 +9193,7 @@ window.FB = window.FB || {};
           if (reserves && !FB.treasurySpendOptional(state, rid, chosen.cost,
               reserves[rid] + (chosen.def.upkeep || 0) * reserveSeasons)) continue;
           if (reserves) reserves[rid] += (chosen.def.upkeep || 0) * reserveSeasons;
+          civilianNet[rid] -= upkeepBurden(rid, chosen.def);
           state.buildings = state.buildings || {};
           if (annualBudget) annualBudget.snapshot = null;
           const list = state.buildings[chosen.pid] = state.buildings[chosen.pid] || [];

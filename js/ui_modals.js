@@ -14148,9 +14148,14 @@ window.FB = window.FB || {};
   function realmTreasuryHtml(s, rid) {
     const t = FB.treasurySummary && FB.treasurySummary(s, rid);
     if (!t || t.accountingOnly) return '';
-    let h = '<span aria-hidden="true">💰</span> ' + esc(FB.T('Available treasury')) + ': ' +
+    // A signed shortfall is shown as debt rather than an unexplained zero.
+    const balance = t.gold - t.accrued;
+    if (balance < 0) {
+      return '<span aria-hidden="true">💰</span> ' + esc(FB.T('Treasury debt')) + ': ' +
+        '<b class="ruler-resource-amount op-warn">' + esc(FB.money(balance)) + '</b>';
+    }
+    return '<span aria-hidden="true">💰</span> ' + esc(FB.T('Available treasury')) + ': ' +
       '<b class="ruler-resource-amount">' + esc(FB.money(t.available)) + '</b>';
-    return h;
   }
 
   function showRealmInteractionSheet(rid, returnContext, replaceView) {
