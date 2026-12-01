@@ -51,12 +51,15 @@ function requestAllowed(rawUrl) {
   return false;
 }
 
-/* WebKit's media player cancels some of its own byte-range reads of a
-   same-page blob while probing the file, then reads that blob again. The
-   cancellation is engine behavior, not a game fault. Every other failed
-   request, including a blob load without a Range header, still counts. */
+/* A browser's media player cancels some of its own byte-range reads of a
+   same-page blob while probing the file, then reads that blob again. WebKit
+   reports the cancellation as "Load request cancelled" and Chromium as
+   net::ERR_ABORTED. It is engine behavior, not a game fault. Every other failed
+   request, including a cancelled blob load without a Range header, still counts. */
+const mediaRangeCancellations = new Set(['Load request cancelled', 'net::ERR_ABORTED']);
+
 function mediaRangeCancellation(url, headers, errorText) {
-  return /^blob:/.test(String(url || '')) && errorText === 'Load request cancelled' &&
+  return /^blob:/.test(String(url || '')) && mediaRangeCancellations.has(errorText) &&
     !!headers && Object.keys(headers).some(function (name) { return name.toLowerCase() === 'range'; });
 }
 
@@ -85,9 +88,15 @@ function installPageGuards(page) {
   });
   page.on('requestfailed', function (request) {
     const failure = request.failure();
-    if (mediaRangeCancellation(request.url(), request.headers(), failure && failure.errorText)) return;
+    const headers = request.headers();
+    if (mediaRangeCancellation(request.url(), headers, failure && failure.errorText)) return;
+    // A blob fault names its Range header, so an engine cancellation can be told apart.
+    const range = /^blob:/.test(request.url()) && headers ? Object.keys(headers).filter(function (name) {
+      return name.toLowerCase() === 'range';
+    }).map(function (name) { return headers[name]; })[0] : undefined;
     record('failed request', request.url() + ' - ' +
-      (failure && failure.errorText ? failure.errorText : 'unknown failure'));
+      (failure && failure.errorText ? failure.errorText : 'unknown failure') +
+      (/^blob:/.test(request.url()) ? ' (range ' + (range === undefined ? 'none' : range) + ')' : ''));
   });
   page.on('response', function (response) {
     if (response.status() >= 400) {

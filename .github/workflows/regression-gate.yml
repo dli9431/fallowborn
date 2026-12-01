@@ -5,6 +5,10 @@ on:
       full_inventory:
         type: boolean
         default: true
+      ref:
+        description: Branch or commit to check (default the calling commit)
+        type: string
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -12,7 +16,7 @@ jobs:
   smoke:
     uses: ./.github/workflows/e2e.yml
     with:
-      ref: ${{ github.sha }}
+      ref: ${{ inputs.ref || github.sha }}
       label: smoke
       mode: all
       specs: specs/journeys.spec.js:25
@@ -26,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:

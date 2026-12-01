@@ -278,6 +278,8 @@ test('journey departure reviews show names and price and Escape restores the sam
   await expect(page.locator('#gm-body')).toContainText('Excluded from this decision:');
   await page.keyboard.press('Escape');
   await expect(depart).toBeVisible();
+  // The returned sheet restores focus after the dialog closes, so wait for it.
+  await expect(depart).toBeFocused();
   expect(await page.evaluate(function(){return {gold:FB.state.player.gold,travel:FB.state.player.travel,focus:document.activeElement.getAttribute('data-story-choice')};}))
     .toEqual({gold:gold,travel:null,focus:key});
 });
@@ -539,6 +541,7 @@ test('named consent reviews use the shared sheet and Escape leaves the invitatio
   await expect(page.locator('#gm-body')).toContainText('grants no travel or admission');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-story-choice]').filter({hasText:'Invite'}).first()).toBeVisible();
+  await expect(invite).toBeFocused();
   expect(await page.evaluate(function(){return FB.state.stories.harbor_party.members.length;})).toBe(0);
   expect(await page.evaluate(function(){return document.activeElement.getAttribute('data-story-choice');})).toBe(key);
 });
@@ -890,7 +893,7 @@ test('camp review Escape retains focus and leaves named request uncommitted',asy
   const key=await button.getAttribute('data-story-choice');await button.click();
   await expect(page.locator('#gm-body')).toContainText('Companion places');
   await expect(page.locator('#gm-body')).toContainText('separate personal admission');
-  await page.keyboard.press('Escape');await expect(button).toBeVisible();
+  await page.keyboard.press('Escape');await expect(button).toBeVisible();await expect(button).toBeFocused();
   expect(await page.evaluate(function(){return {version:FB.state.stories.harbor_party.version,key:document.activeElement.getAttribute('data-story-choice')};})).toEqual({version:1,key:key});
 });
 

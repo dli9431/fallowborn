@@ -7,7 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const {Readable} = require('node:stream');
 const {spawnSync} = require('node:child_process');
-const {makePlan, learn, runJob, readBlob, readZip, writeZip, zipEntry, attemptArgs, planWorkers} = require('./ci-rolling');
+const {makePlan, learn, jobWalls, wallTimes, cappedAttempt, runJob, readBlob, readZip, writeZip, zipEntry, attemptArgs,
+  planWorkers} = require('./ci-rolling');
 
 function cases(n) {
   return Array.from({length:n}, (_,i) => ({id:'case-' + i, file:'specs/sample.spec.js', project:'chromium-served'}));
@@ -41,6 +42,39 @@ test('only passing measurements update the next plan', () => {
   const timings = learn(report, {old:45000});
   assert.equal(timings.old,45000);
   assert.equal(makePlan(rows,timings).batches.length,1);
+});
+
+test('learned times include the hook and teardown time between a case and the next on its worker', t => {
+  // x begins a scope whose beforeAll takes 16 seconds; y and z follow on the same worker.
+  const begin = (id, start, slot = 0) => ({method:'onTestBegin', params:{testId:id, result:{id:'r-' + id, parallelIndex:slot, startTime:start}}});
+  const end = (id, duration, status = 'passed') => ({method:'onTestEnd', params:{test:{testId:id}, result:{id:'r-' + id, duration, status}}});
+  const events = [begin('x', 0), end('x', 1000), begin('y', 17000), end('y', 1000), begin('f', 19000), end('f', 500, 'failed'),
+    begin('z', 20000), end('z', 2000), begin('w', 0, 1), end('w', 4000), {method:'onEnd', params:{result:{status:'passed', startTime:0, duration:23000}}}];
+  assert.deepEqual(wallTimes({events}), {x:17000, y:2000, z:3000, w:23000});
+  const root = workspace(t);
+  fs.writeFileSync(path.join(root, 'rolling-job-1.json'), JSON.stringify({walls:{x:17000, y:2000}}));
+  fs.writeFileSync(path.join(root, 'rolling-job-2.json'), JSON.stringify({walls:{x:12000, z:3000}}));
+  fs.writeFileSync(path.join(root, 'rolling-job-3.json'), JSON.stringify({job:3}));
+  const walls = jobWalls(root);
+  assert.deepEqual(walls, {x:17000, y:2000, z:3000});
+  assert.deepEqual(jobWalls(path.join(root, 'absent')), {});
+  const tests = ['x', 'y', 'z', 'v'].map(id => ({id, results:[{status:'passed', duration:id === 'z' ? 5000 : 1000}]}));
+  const report = {suites:[{specs:[{tests}], suites:[]}]};
+  // The wall time wins when it is longer; a result duration longer than the wall time stays.
+  assert.deepEqual(learn(report, {}, walls), {x:17000, y:2000, z:5000, v:1000});
+  assert.deepEqual(learn(report, {}), {x:1000, y:1000, z:5000, v:1000});
+});
+
+test('an attempt is capped by its exit, the kill signal or a global timeout run status', () => {
+  assert.equal(cappedAttempt({status:124, signal:null}), true);
+  assert.equal(cappedAttempt({status:137, signal:null}), true);
+  // timeout's kill reaches its own process group, so spawnSync sees the signal and no status.
+  assert.equal(cappedAttempt({status:null, signal:'SIGKILL'}), true);
+  assert.equal(cappedAttempt({status:1, signal:null}, 'timedout'), true);
+  assert.equal(cappedAttempt({status:1, signal:null}, 'failed'), false);
+  assert.equal(cappedAttempt({status:0, signal:null}, 'passed'), false);
+  // A cancelled runner's SIGTERM is not a cap and must not start split reruns.
+  assert.equal(cappedAttempt({status:null, signal:'SIGTERM'}), false);
 });
 
 // Rows from [file, id, seconds, scope]; a case without seconds has no measurement.
@@ -163,8 +197,8 @@ test('the worker count comes from the rolling-all input, accepts one or two and 
   }
   assert.throws(() => makePlan(rows, timings, 0), /1 or 2 browser workers, not 0/);
   assert.deepEqual(attemptArgs('cli.js', 'batch-4-a', 1), ['--signal=INT', '--kill-after=30s', '600s',
-    process.execPath, 'cli.js', 'test', '--last-failed', '--workers=1', '--output=test-results/batch-4-a',
-    '--reporter=blob,line']);
+    process.execPath, 'cli.js', 'test', '--last-failed', '--global-timeout=540000', '--workers=1',
+    '--output=test-results/batch-4-a', '--reporter=blob,line']);
   assert.deepEqual(attemptArgs('cli.js', 'rerun', 2).filter(arg => arg.startsWith('--workers')), ['--workers=2']);
 });
 
@@ -515,6 +549,60 @@ test('global errors, failing exits and missing reports still fail a job whose ca
   assert.deepEqual([summary.passed, summary.unfinished], [false, ['m1']]);
   assert.ok(logs.includes('::error::Attempt batch-1 wrote no blob report.'));
   assert.ok(!fs.existsSync(path.join(missing.root, 'blob-report', 'batch-1.zip')));
+});
+
+test('a killed attempt without a report splits and reruns its groups instead of failing the batch', t => {
+  // The outer kill after the 600 second cap left no blob, as in a stuck shutdown.
+  const sim = simulate(workspace(t), {});
+  const run = sim.exec;
+  sim.exec = (ids, name) => name === 'batch-1' ? {...run(ids, name), status:null, signal:'SIGKILL', capped:true, blob:null} : run(ids, name);
+  const {summary, logs} = job(sim, [{name:'batch-1', groups:[['k1'], ['k2'], ['k3']]}]);
+  assert.deepEqual(sim.calls.map(c => [c.name, c.ids]), [['batch-1', ['k1', 'k2', 'k3']], ['batch-1-a', ['k1', 'k2']], ['batch-1-b', ['k3']]]);
+  assert.deepEqual(summary.attempts[0], {name:'batch-1', cases:3, status:null, capped:true, unfinished:3, signal:'SIGKILL'});
+  assert.ok(!logs.some(line => line.includes('wrote no blob report')));
+  assert.deepEqual(kept(sim, 'batch-1').statuses, {k1:['passed'], k2:['passed'], k3:['passed']});
+  assert.deepEqual([summary.passed, summary.unfinished], [true, []]);
+  assert.deepEqual(Object.keys(summary.walls).sort(), ['k1', 'k2', 'k3']);
+});
+
+test('a global timeout keeps finished results and drops only its own timeout error', t => {
+  // Add Playwright's global timeout error and run status to one attempt's blob.
+  function timedOut(result) {
+    const blob = readBlob(result.blob);
+    const events = blob.events.filter(event => event.method !== 'onEnd');
+    events.push({method:'onError', params:{error:{message:'\u001b[31mTimed out waiting 540s for the test suite to run\u001b[39m'}}});
+    events.push({method:'onEnd', params:{result:{status:'timedout', startTime:1000, duration:540000}}});
+    const jsonl = Buffer.from(events.map(event => JSON.stringify(event) + '\n').join(''));
+    writeZip(result.blob, [zipEntry('report.jsonl', jsonl), ...[...blob.entries.values()].filter(e => e.name !== 'report.jsonl')]);
+    return {...result, status:1, capped:true};
+  }
+  const sim = simulate(workspace(t), {ms:{a:250000, b:250000, c:250000}});
+  const run = sim.exec;
+  sim.exec = (ids, name) => name === 'batch-1' ? timedOut(run(ids, name)) : run(ids, name);
+  const {summary} = job(sim, [{name:'batch-1', groups:[['a'], ['b'], ['c']]}]);
+  assert.deepEqual(sim.calls.map(c => [c.name, c.ids]), [['batch-1', ['a', 'b', 'c']], ['batch-1-a', ['c']]]);
+  const written = kept(sim, 'batch-1');
+  assert.deepEqual(written.statuses, {a:['passed'], b:['passed'], c:['passed']});
+  assert.equal(written.blob.events.filter(e => e.method === 'onError').length, 0);
+  assert.equal(summary.passed, true);
+
+  // A timeout reached in teardown, after every case settled, is still written without its error.
+  const late = simulate(workspace(t), {});
+  const quick = late.exec;
+  late.exec = (ids, name) => timedOut(quick(ids, name));
+  const {summary:after, logs} = job(late, [{name:'batch-1', groups:[['l1'], ['l2']]}]);
+  assert.deepEqual(late.calls.map(c => c.name), ['batch-1']);
+  assert.equal(kept(late, 'batch-1').blob.events.filter(e => e.method === 'onError').length, 0);
+  assert.ok(logs.includes('::warning::Attempt batch-1 reached the 600 second cap after all of its cases settled.'));
+  assert.equal(after.passed, true);
+
+  // Any other error outside a test in the same capped attempt still fails the job.
+  const other = simulate(workspace(t), {ms:{a:250000, b:250000, c:250000}, errors:['batch-1']});
+  const failing = other.exec;
+  other.exec = (ids, name) => name === 'batch-1' ? timedOut(failing(ids, name)) : failing(ids, name);
+  const kept1 = job(other, [{name:'batch-1', groups:[['a'], ['b'], ['c']]}]).summary;
+  assert.equal(kept(other, 'batch-1').blob.events.filter(e => e.method === 'onError').length, 1);
+  assert.equal(kept1.passed, false);
 });
 
 test('an attempt whose report lists other cases than requested stops the job', t => {

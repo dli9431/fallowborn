@@ -481,7 +481,7 @@ jobs:
         if: ${{ !cancelled() && inputs.mode == 'rolling' && github.event_name == 'push' && github.ref_name == '476' && hashFiles('merged/results.json') != '' }}
         run: |
           if [[ -f blobs/case-timings.json ]]; then cp blobs/case-timings.json "$RUNNER_TEMP/"; fi
-          node tooling/tests/e2e/support/ci-rolling.js learn merged/results.json
+          node tooling/tests/e2e/support/ci-rolling.js learn merged/results.json blobs
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && inputs.mode == 'rolling' && github.event_name == 'push' && github.ref_name == '476' && hashFiles('merged/results.json') != '' }}
         with:
@@ -495,7 +495,8 @@ jobs:
         if: ${{ !cancelled() && inputs.mode == 'rolling-all' && inputs.workers == 1 && hashFiles('merged/results.json') != '' }}
         run: |
           if [[ -f blobs/case-timings.json ]]; then cp blobs/case-timings.json "$RUNNER_TEMP/"; fi
-          node tooling/tests/e2e/support/ci-rolling.js learn merged/results.json
+          # The rolling job summaries beside the batch blobs carry each case's wall time.
+          node tooling/tests/e2e/support/ci-rolling.js learn merged/results.json blobs
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && inputs.mode == 'rolling-all' && inputs.workers == 1 && hashFiles('merged/results.json') != '' }}
         with:

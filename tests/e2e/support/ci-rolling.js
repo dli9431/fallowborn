@@ -137,12 +137,36 @@ function reportTests(report) {
   return tests;
 }
 
-function learn(report, previous) {
+/* A passing case's learned time is its wall time from the rolling job summaries when the
+   runner measured one, else its result duration. The wall time includes the beforeAll hooks,
+   worker start and fixture teardown its result duration leaves out. */
+function learn(report, previous, walls = {}) {
   for (const test of reportTests(report)) {
     const result = test.results.find(r => r.status === 'passed');
-    if (result && Number.isFinite(result.duration)) previous[test.id] = Math.max(1000, result.duration);
+    if (!result || !Number.isFinite(result.duration)) continue;
+    const wall = Number.isFinite(walls[test.id]) ? walls[test.id] : 0;
+    previous[test.id] = Math.max(1000, result.duration, wall);
   }
   return previous;
+}
+
+// The largest wall time each case had in the rolling-job-<job>.json files of a folder.
+function jobWalls(folder) {
+  const walls = {};
+  if (!folder || !fs.existsSync(folder)) return walls;
+  for (const name of fs.readdirSync(folder)) {
+    if (!/^rolling-job-\d+\.json$/.test(name)) continue;
+    let summary;
+    try {
+      summary = read(path.join(folder, name));
+    } catch (error) {
+      console.log('::warning::Unreadable rolling job summary ' + name + ': ' + error.message);
+      continue;
+    }
+    for (const [id, ms] of Object.entries(summary.walls || {}))
+      if (Number.isFinite(ms) && ms > (walls[id] || 0)) walls[id] = ms;
+  }
+  return walls;
 }
 
 /* Playwright blob reports are ZIP files holding report.jsonl and attachment resources.
@@ -254,6 +278,58 @@ function blobResults(blob) {
       Object.assign(results.get(params.result.id), {status:params.result.status, expected:params.test.expectedStatus});
   }
   return [...results.values()];
+}
+
+/* Wall time of each passed result in one attempt: from its start to the next start on the
+   same worker slot, or to the end of the run for a slot's last result. beforeAll hooks,
+   worker restarts and fixture teardown then count toward the cases they delay, inside the
+   same scope group, which their result durations leave out. */
+function wallTimes(blob) {
+  const begins = [];
+  const ends = new Map();
+  let runEnd = 0;
+  for (const {method, params} of blob.events) {
+    if (method === 'onTestBegin')
+      begins.push({id:params.result.id, testId:params.testId, slot:params.result.parallelIndex || 0, start:params.result.startTime});
+    else if (method === 'onTestEnd') ends.set(params.result.id, {status:params.result.status, duration:params.result.duration});
+    else if (method === 'onEnd' && params && params.result) runEnd = params.result.startTime + params.result.duration;
+  }
+  const walls = {};
+  const slots = new Map();
+  for (const begin of begins) {
+    if (!Number.isFinite(begin.start)) continue;
+    if (!slots.has(begin.slot)) slots.set(begin.slot, []);
+    slots.get(begin.slot).push(begin);
+  }
+  for (const list of slots.values()) {
+    list.sort((a, b) => a.start - b.start);
+    list.forEach((begin, index) => {
+      const end = ends.get(begin.id);
+      if (!end || end.status !== 'passed' || !Number.isFinite(end.duration)) return;
+      const next = index + 1 < list.length ? list[index + 1].start : runEnd;
+      const wall = Math.max(end.duration, Number.isFinite(next) ? next - begin.start : 0);
+      walls[begin.testId] = Math.max(walls[begin.testId] || 0, Math.round(wall));
+    });
+  }
+  return walls;
+}
+
+// Playwright's own error when its global timeout ends a run, without terminal colors.
+const globalTimeoutError = /^Timed out waiting [\d.]+s for the .* to run/;
+const plain = text => String(text || '').replace(/\u001b\[[0-9;]*m/g, '');
+
+function runStatus(blob) {
+  const end = blob.events.filter(event => event.method === 'onEnd').at(-1);
+  return end && end.params && end.params.result ? end.params.result.status : undefined;
+}
+
+/* Whether an attempt reached its cap. Playwright's global timeout normally ends the run
+   first, with run status timedout and a written blob. If Playwright cannot stop, timeout
+   exits 124 after its interrupt. Its later SIGKILL goes to its whole process group,
+   timeout included, so spawnSync then reports that signal and no exit status, and no blob
+   is written. 137 is the same kill seen through a shell. */
+function cappedAttempt(result, status) {
+  return result.status === 124 || result.status === 137 || result.signal === 'SIGKILL' || status === 'timedout';
 }
 
 function blobTitles(blob) {
@@ -413,10 +489,13 @@ function removeContexts(blob, drop, output) {
   pruneFolders(output);
 }
 
-// The timeout and Playwright arguments of one attempt under the 600 second cap.
+/* The timeout and Playwright arguments of one attempt under the 600 second cap.
+   Playwright's own 540 second global timeout stops the run first and still writes its
+   blob, so the cases that finished keep their results. The outer interrupt at 600 seconds
+   and kill 30 seconds later remain for a run that cannot stop. */
 function attemptArgs(cli, name, workers) {
   return ['--signal=INT', '--kill-after=30s', '600s', process.execPath, cli, 'test', '--last-failed',
-    '--workers=' + workers, '--output=test-results/' + name, '--reporter=blob,line'];
+    '--global-timeout=540000', '--workers=' + workers, '--output=test-results/' + name, '--reporter=blob,line'];
 }
 
 // One Playwright attempt on the plan's browser workers under the 600 second cap.
@@ -430,11 +509,21 @@ function attempt(ids, name, workers) {
     stdio:'inherit', env:{...process.env, PLAYWRIGHT_LAST_RUN_OUTPUT_FILE:filter, PLAYWRIGHT_BLOB_OUTPUT_FILE:blob}
   });
   if (result.error) throw result.error;
-  // timeout exits 124 after the deadline interrupt and 137 when the later kill was needed.
-  return {status:result.status, capped:result.status === 124 || result.status === 137,
-    blob:fs.existsSync(blob) ? blob : null, output:path.resolve('test-results', name)};
+  const file = fs.existsSync(blob) ? blob : null;
+  let status;
+  if (file) {
+    try {
+      status = runStatus(readBlob(file));
+    } catch (error) {
+      status = undefined;
+    }
+  }
+  return {status:result.status, signal:result.signal || null, capped:cappedAttempt(result, status),
+    blob:file, output:path.resolve('test-results', name)};
 }
 
+/* Read an attempt's blob. A capped attempt drops Playwright's global timeout error, which
+   only reports the cap the runner already handles; any other error outside a test stays. */
 function openBlob(run, name, ids, log) {
   let blob = null;
   if (run.blob) {
@@ -445,8 +534,26 @@ function openBlob(run, name, ids, log) {
       log('::warning::Unreadable blob report from capped attempt ' + name + ': ' + error.message);
     }
   }
+  if (blob && run.capped) {
+    const events = blob.events.filter(event => !(event.method === 'onError' && event.params && event.params.error &&
+      globalTimeoutError.test(plain(event.params.error.message))));
+    if (events.length !== blob.events.length) blob = {...blob, events, trimmed:true};
+  }
   if (blob) assert.deepEqual([...blobTitles(blob).keys()].sort(), [...ids].sort(), 'Unexpected browser selection');
   return blob;
+}
+
+// One attempt's entry in the job summary; the signal appears only when one ended the run.
+function attemptEntry(name, cases, result, unfinished) {
+  const entry = {name, cases, status:result.status, capped:result.capped, unfinished};
+  if (result.signal) entry.signal = result.signal;
+  return entry;
+}
+
+// Keep each passed case's largest wall time across the job's attempts.
+function recordWalls(job, blob) {
+  for (const [id, ms] of Object.entries(wallTimes(blob)))
+    if (ms > (job.walls[id] || 0)) job.walls[id] = ms;
 }
 
 /* Run one planned batch. After a capped attempt the finished results stay and only the
@@ -470,8 +577,8 @@ function finish(batch, exec, job, out) {
     const done = new Set(results.filter(settled).map(r => r.testId));
     const open = groups.map(group => group.filter(id => !done.has(id))).filter(group => group.length);
     const split = result.capped && open.length > 0 && groups.length > 1;
-    job.attempts.push({name, cases:requested.length, status:result.status, capped:result.capped,
-      unfinished:open.flat().length});
+    job.attempts.push(attemptEntry(name, requested.length, result, open.flat().length));
+    if (blob) recordWalls(job, blob);
     if (!result.capped && (result.status !== 0 || !blob)) job.failed = true;
     if (!blob && !result.capped) job.log('::error::Attempt ' + name + ' wrote no blob report.');
     if (blob && result.capped && !open.length)
@@ -502,7 +609,7 @@ function finish(batch, exec, job, out) {
   }
   const file = path.join(out, batch.name + '.zip');
   const summary = {name:batch.name, ids, file, kept:[], errors:0};
-  if (parts.length === 1 && !parts[0].drop) {
+  if (parts.length === 1 && !parts[0].drop && !parts[0].blob.trimmed) {
     fs.copyFileSync(parts[0].blob.file, file);
     summary.kept = blobResults(parts[0].blob);
     summary.errors = parts[0].blob.events.filter(event => event.method === 'onError').length;
@@ -521,8 +628,8 @@ function rerunFailures(batches, exec, job) {
   const blob = openBlob(result, 'rerun', job.rerun, job.log);
   const results = blob ? blobResults(blob) : [];
   const good = results.filter(settled);
-  job.attempts.push({name:'rerun', cases:job.rerun.length, status:result.status, capped:result.capped,
-    unfinished:job.rerun.length - good.length});
+  job.attempts.push(attemptEntry('rerun', job.rerun.length, result, job.rerun.length - good.length));
+  if (blob) recordWalls(job, blob);
   if (!blob && !result.capped) {
     job.failed = true;
     job.log('::error::The failure rerun wrote no blob report.');
@@ -552,7 +659,7 @@ function runJob(batches, exec, options) {
   const log = options.log || console.log;
   const deadline = options.deadline === undefined ? Infinity : options.deadline;
   let warned = false;
-  const job = {attempts:[], overBudget:[], rerun:[], rerunUnfinished:[], unfinished:[], failed:false, log,
+  const job = {attempts:[], overBudget:[], rerun:[], rerunUnfinished:[], unfinished:[], walls:{}, failed:false, log,
     expired() {
       if (now() < deadline) return false;
       if (!warned) log('::error::The rolling job deadline passed; remaining attempts did not start.');
@@ -579,7 +686,8 @@ function runJob(batches, exec, options) {
   const passed = !job.failed && !job.overBudget.length && !job.unfinished.length &&
     done.every(batch => !batch.errors && !batch.kept.some(unexpected));
   const summary = {job:options.job, batches:batches.map(b => b.name), passed, attempts:job.attempts,
-    overBudget:job.overBudget, rerun:job.rerun, rerunUnfinished:job.rerunUnfinished, unfinished:job.unfinished};
+    overBudget:job.overBudget, rerun:job.rerun, rerunUnfinished:job.rerunUnfinished, unfinished:job.unfinished,
+    walls:job.walls};
   write(path.join(options.out, 'rolling-job-' + options.job + '.json'), summary);
   log('Rolling job ' + options.job + ': ' + batches.length + ' batches, ' + job.attempts.length + ' attempts, ' +
     job.rerun.length + ' failures rerun, ' + job.overBudget.length + ' over budget, ' + job.unfinished.length + ' unfinished.');
@@ -596,10 +704,12 @@ function run(planFile, number) {
 }
 
 if (require.main === module) {
+  // learn RESULTS [BLOB_FOLDER]: the folder holds the rolling job summaries with wall times.
   if (process.argv[2] === 'learn') {
     const prior = fs.existsSync(historyFile()) ? read(historyFile()) : {};
-    write(historyFile(), learn(read(process.argv[3]), prior));
+    write(historyFile(), learn(read(process.argv[3]), prior, jobWalls(process.argv[4])));
   } else run(process.argv[2], Number(process.argv[3]));
 }
 
-module.exports = {makePlan, learn, historyFile, runJob, readBlob, readZip, writeZip, zipEntry, attemptArgs, planWorkers};
+module.exports = {makePlan, learn, jobWalls, wallTimes, cappedAttempt, historyFile, runJob, readBlob, readZip, writeZip,
+  zipEntry, attemptArgs, planWorkers};
