@@ -21,6 +21,12 @@ test('only a cancelled byte-range read of a page blob is exempt from failed-requ
   expect(mediaRangeCancellation(blob, { range:'bytes=0-1445' }, 'Not allowed to load local resource')).toBe(false);
   expect(mediaRangeCancellation('http://127.0.0.1:4173/music/intro/a.opus', { range:'bytes=0-' }, cancelled)).toBe(false);
   expect(mediaRangeCancellation(blob, null, cancelled)).toBe(false);
+  // Chromium reports the same cancellation as net::ERR_ABORTED, under the same Range rule.
+  expect(mediaRangeCancellation(blob, { range:'bytes=0-' }, 'net::ERR_ABORTED')).toBe(true);
+  expect(mediaRangeCancellation(blob, {}, 'net::ERR_ABORTED')).toBe(false);
+  expect(mediaRangeCancellation('http://127.0.0.1:4173/music/intro/a.opus', { range:'bytes=0-' }, 'net::ERR_ABORTED')).toBe(false);
+  expect(mediaRangeCancellation(blob, { range:'bytes=0-' }, 'net::ERR_FAILED')).toBe(false);
+  expect(mediaRangeCancellation(blob, { range:'bytes=0-' }, 'NS_BINDING_ABORTED')).toBe(false);
 });
 
 test('boots the real game without browser, asset, or network errors',

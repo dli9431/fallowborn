@@ -340,6 +340,7 @@ class SharedPage {
     this.dirty = null;
     this.saved = null;
     this.baseline = null;
+    this.bootMs = 0;
   }
 
   async open(browser, testInfo) {
@@ -391,13 +392,20 @@ class SharedPage {
   }
 
   async start(browser, testInfo) {
+    const begun = Date.now();
     await this.open(browser, testInfo);
     await this.page.evaluate(markBooted);
     this.saved = Object.assign(await this.page.evaluate(captureBaseline), { viewport:this.page.viewportSize() });
     this.baseline = await this.facts();
+    this.bootMs = Date.now() - begun;
   }
 
+  /* A replacement boot runs inside the next case's page fixture, which shares that case's
+     timeout. The case gets the measured group boot time on top, with a margin, so one
+     failure does not leave the next case less than its own time and fail it in turn. */
   async replace(browser, testInfo, reason) {
+    if (testInfo.timeout > 0)
+      testInfo.setTimeout(testInfo.timeout + Math.max(30000, Math.ceil((this.bootMs || 0) * 1.5)));
     testInfo.annotations.push({ type:'shared page', description:'booted a new page: ' + reason });
     const old = this.context;
     this.context = null;

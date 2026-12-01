@@ -332,9 +332,10 @@ for (const journey of reviewJourneys) test(journey.title,async function ({page},
     await expect(page.locator('#genmodal')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
-    expect(await page.evaluate(function () {return document.activeElement === retainedParty.querySelector('[data-event-character]') &&
+    // Focus and scroll return after the dialog closes, so poll for them.
+    await expect.poll(function () {return page.evaluate(function () {return document.activeElement === retainedParty.querySelector('[data-event-character]') &&
       retainedParty === document.querySelector('.event-participant-card') && confirmScroll > 0 &&
-      document.querySelector('#eventmodal .modalcard').scrollTop === confirmScroll;})).toBe(true);
+      document.querySelector('#eventmodal .modalcard').scrollTop === confirmScroll;});}).toBe(true);
     await ready(page);
     if (via === 'cancel') await page.locator('#event-review-cancel').click();
     else if (via === 'escape') await page.keyboard.press('Escape');
@@ -366,6 +367,6 @@ for (const journey of reviewJourneys) test(journey.title,async function ({page},
   });
   await expect(page.locator('#genmodal')).toBeVisible();await page.keyboard.press('Escape');
   await expect(page.locator('#outcome-continue')).toBeVisible();
-  expect(await page.evaluate(function () {return document.activeElement === retainedParty.querySelector('[data-event-character]') &&
-    outcomeScroll > 0 && document.querySelector('#eventmodal .modalcard').scrollTop === outcomeScroll;})).toBe(true);
+  await expect.poll(function () {return page.evaluate(function () {return document.activeElement === retainedParty.querySelector('[data-event-character]') &&
+    outcomeScroll > 0 && document.querySelector('#eventmodal .modalcard').scrollTop === outcomeScroll;});}).toBe(true);
 });

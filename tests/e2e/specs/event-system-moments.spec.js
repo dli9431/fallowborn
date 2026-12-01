@@ -347,8 +347,9 @@ test('event review Cancel, Back and Escape preserve state, choice nodes, disclos
     else if (route==='back') await page.locator('#event-nav-back').click();
     else await page.keyboard.press('Escape');
     await expect(option).toBeVisible();
-    expect(await page.evaluate(function () {return reviewUiBefore===JSON.stringify(FB.state)&&reviewUiRng===FB.getRngState()&&reviewUiUid===FB.getUidCounter()&&reviewUiNode===document.querySelector('#ev-options .evopt')&&document.activeElement===reviewUiNode&&document.querySelector('#eventmodal .modalcard').scrollTop===reviewUiScroll&&
-      (!reviewUiDetails||!reviewUiDetails.classList.contains('hidden'));})).toBe(true);
+    // Focus and scroll return after the review closes, so poll for them.
+    await expect.poll(function () {return page.evaluate(function () {return reviewUiBefore===JSON.stringify(FB.state)&&reviewUiRng===FB.getRngState()&&reviewUiUid===FB.getUidCounter()&&reviewUiNode===document.querySelector('#ev-options .evopt')&&document.activeElement===reviewUiNode&&document.querySelector('#eventmodal .modalcard').scrollTop===reviewUiScroll&&
+      (!reviewUiDetails||!reviewUiDetails.classList.contains('hidden'));});}).toBe(true);
   }
   await readyEvent(page);await option.click();
   await readyEvent(page);

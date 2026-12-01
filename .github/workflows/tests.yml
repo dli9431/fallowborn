@@ -4,9 +4,11 @@
 # branch or commit (target), choose the full suite, a base commit, projects
 # and shard count, or run an exact list of specs. request_id names the run so
 # a caller can find it, and keeps concurrent manual runs from cancelling each
-# other. mode=rolling-all runs every discovered case of the dispatch commit in
-# timing-balanced batches after the regression gate, on one browser worker per
-# batch unless workers is 2.
+# other. mode=rolling-all runs every discovered case of the target (default the
+# dispatch commit) in timing-balanced batches after the regression gate, on one
+# browser worker per batch unless workers is 2. The gate and every rolling mode
+# test the target too; rolling-all's batch runner and every mode's report
+# tooling come from the dispatch commit.
 name: Tests
 run-name: ${{ inputs.request_id && format('Tests {0}', inputs.request_id) || github.event.head_commit.message || github.event.pull_request.title || 'Tests' }}
 
@@ -71,12 +73,13 @@ jobs:
     uses: ./.github/workflows/regression-gate.yml
     with:
       full_inventory: ${{ inputs.mode == 'regression-gate' }}
+      ref: ${{ inputs.target || github.sha }}
   rolling:
     needs: gate
     if: ${{ startsWith(inputs.mode, 'rolling') || (github.event_name == 'push' && github.ref_name == '476') }}
     uses: ./.github/workflows/e2e.yml
     with:
-      ref: ${{ github.sha }}
+      ref: ${{ inputs.target || github.sha }}
       label: tests
       mode: ${{ inputs.mode || 'rolling' }}
       base: ${{ inputs.base || github.event.before || '' }}

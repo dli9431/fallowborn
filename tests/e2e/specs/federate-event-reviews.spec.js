@@ -365,8 +365,9 @@ for (const phone of (kind==='household_refuge'?[false,true]:[false])) test((phon
     if (exit==='cancel') await page.locator('#event-review-cancel').click();
     else if (exit==='escape') await page.keyboard.press('Escape');else await page.locator('#event-nav-back').click();
     await expect(option).toBeVisible();
-    expect(await page.evaluate(function() {return cancelBefore===JSON.stringify(FB.state) && cancelRng===FB.getRngState() && cancelUid===FB.getUidCounter() &&
-      cancelNode===document.querySelector('#ev-options .evopt') && document.activeElement===cancelNode;})).toBe(true);
+    // Focus returns after the review closes, so poll for it; state must stay unchanged throughout.
+    await expect.poll(function() {return page.evaluate(function() {return cancelBefore===JSON.stringify(FB.state) && cancelRng===FB.getRngState() && cancelUid===FB.getUidCounter() &&
+      cancelNode===document.querySelector('#ev-options .evopt') && document.activeElement===cancelNode;});}).toBe(true);
   }
   await expect.poll(function() {return page.evaluate(function() {return !FB.ui.eventInputGuarded();});}).toBe(true);
   await option.click();

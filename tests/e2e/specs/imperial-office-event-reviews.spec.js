@@ -480,10 +480,11 @@ for (const json of [false,true]) test((json?'JSON':'native')+' all office review
       else if (route==='back') await page.locator('#event-nav-back').click();
       else await page.keyboard.press('Escape');
       await expect(option).toBeVisible();
-      expect(await page.evaluate(function () {return cancelBefore===JSON.stringify(FB.state)&&cancelRng===(FB.getRngState()>>>0)&&cancelUid===FB.getUidCounter()&&
-        cancelParty===document.querySelector('[data-event-character="'+cancelPerson+'"]').closest('.event-participant-card')&&document.contains(cancelNode)&&document.activeElement===cancelNode&&cancelScroll>0&&cancelScroll===document.querySelector('#eventmodal .modalcard').scrollTop&&
-        (!cancelDetails||!cancelDetails.classList.contains('hidden'));})).toBe(true);
+      // Focus and scroll return after the review closes, so wait for them before the exact check.
       await expect(option).toBeFocused();
+      await expect.poll(function () {return page.evaluate(function () {return cancelBefore===JSON.stringify(FB.state)&&cancelRng===(FB.getRngState()>>>0)&&cancelUid===FB.getUidCounter()&&
+        cancelParty===document.querySelector('[data-event-character="'+cancelPerson+'"]').closest('.event-participant-card')&&document.contains(cancelNode)&&document.activeElement===cancelNode&&cancelScroll>0&&cancelScroll===document.querySelector('#eventmodal .modalcard').scrollTop&&
+        (!cancelDetails||!cancelDetails.classList.contains('hidden'));});}).toBe(true);
     }
     await expect.poll(function () {return page.evaluate(function () {return !FB.ui.eventInputGuarded();});}).toBe(true);
     if (kind==='confirm') {
