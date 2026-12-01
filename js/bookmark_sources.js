@@ -545,7 +545,13 @@
     result.bookmarks.sort(function (a,b) { return a.date.year - b.date.year || a.date.season - b.date.season; });
     Object.keys(quick).forEach(function (id) {
       var definition = quick[id], world = selected(worlds[definition.bookmarkId]);
-      var scenario = scenarios[definition.scenarioId], preset = presets[definition.familyPreset];
+      /* A date that has not loaded offers its card only through the
+         manifest's display preview; selection loads and rechecks it. */
+      var dated = !!world && !!manifest && own(manifest.dates,world.id);
+      var unloaded = dated && !C.dateLoaded(world.id);
+      var preview = dated && own(manifest.dates[world.id].quickStarts,definition.id) ? manifest.dates[world.id].quickStarts[definition.id] : null;
+      if (unloaded && !preview) return;
+      var scenario = scenarios[definition.scenarioId] || preview && preview.scenario, preset = presets[definition.familyPreset];
       if (!world || world.hidden === true || !world.date || !scenario || !preset ||
           typeof definition.characterName !== 'string' || (definition.sex !== 'm' && definition.sex !== 'f') ||
           !C.matches(scenario,world.id,world.era)) return;
@@ -553,18 +559,31 @@
           !scenario.alwaysUnlocked && !FBDATA.reviewOpenStarts && FB.startProgression &&
           !FB.startProgression.isTierUnlocked(scenario.tier)) return;
       if (scenario.familyPresets && !own(scenario.familyPresets,preset.id)) return;
-      var province = list(world.provinces).find(function (row) { return row && row.id === definition.provinceId; });
-      if (!province || province.wasteland) return;
-      var layout = layouts[world.settlementLayout === undefined ? world.id : world.settlementLayout];
-      var sites = province.settlements || layout && layout[province.id] || [];
-      var index = list(sites).findIndex(function (row) { return row && row.site === definition.settlementSite; });
-      if (index < 0) return;
+      var province = null, site = null, index = -1;
+      if (!unloaded) {
+        province = list(world.provinces).find(function (row) { return row && row.id === definition.provinceId; });
+        if (province && province.wasteland) return;
+        var layout = layouts[world.settlementLayout === undefined ? world.id : world.settlementLayout];
+        var sites = province && (province.settlements || layout && layout[province.id]) || [];
+        index = list(sites).findIndex(function (row) { return row && row.site === definition.settlementSite; });
+        if (index >= 0) site = sites[index];
+      }
+      /* A loaded date whose display view cannot resolve the site still has
+         its preview; selection rechecks the canonical world either way. */
+      if (!site) {
+        if (!preview) return;
+        province = {id:definition.provinceId,name:preview.province};
+        site = {site:definition.settlementSite,name:preview.settlement};
+        index = -1;
+      }
+      var faith = religions[definition.religion], faithPreview = preview && preview.religion || {};
       result.quickStarts.push({definition:copy(definition),details:{bookmark:summary(world),
-        scenario:{tier:scenario.tier,profession:scenario.profession,startAge:scenario.startAge},preset:{age:preset.age},
-        province:{id:province.id,name:province.name},settlement:{site:sites[index].site,name:sites[index].name},settlementIdx:index,
+        scenario:{id:definition.scenarioId,name:scenario.name,tier:scenario.tier,profession:scenario.profession,startAge:scenario.startAge},preset:{age:preset.age},
+        province:{id:province.id,name:province.name},settlement:{site:site.site,name:site.name},settlementIdx:index,
         community:{culture:definition.culture,religion:definition.religion},
+        portraitReligion:faith ? definition.religion : faithPreview.portraitFaith || definition.religion,
         culture:{name:(cultures[definition.culture] || {}).name || definition.culture},
-        religion:{name:(religions[definition.religion] || {}).name || definition.religion}}});
+        religion:{name:(faith || {}).name || faithPreview.name || definition.religion}}});
     });
     return result;
   };
@@ -1102,6 +1121,15 @@
       dates[id] = {summary:{name:row.name,desc:row.desc,date:{year:row.date.year,season:row.date.season,day:row.date.day},era:row.era},
         requires:list(row.requires).slice(),files:[]};
       if (row.hidden === true) dates[id].summary.hidden = true;
+      /* Display-only Quick Start previews for a date that has not loaded.
+         Malformed rows are dropped; the loaded date remains canonical. */
+      var previews = row.quickStarts && typeof row.quickStarts === 'object' ? row.quickStarts : {};
+      dates[id].quickStarts = {};
+      Object.keys(previews).forEach(function (quickId) {
+        var preview = previews[quickId];
+        if (preview && typeof preview.province === 'string' && typeof preview.settlement === 'string')
+          dates[id].quickStarts[quickId] = copy(preview);
+      });
     });
     definition.runs.forEach(function (run) {
       if (!run || typeof run.after !== 'string' || !Array.isArray(run.files) || !run.files.length) throw new Error('Invalid bookmark manifest run.');
@@ -1160,7 +1188,7 @@
   C.manifestReport = function () {
     return {registered:!!manifest,dates:manifest ? Object.keys(manifest.dates).map(function (id) {
       var row = manifest.dates[id];
-      return {id:id,summary:copy(row.summary),requires:row.requires.slice(),files:row.files.slice(),loaded:C.dateLoaded(id)};
+      return {id:id,summary:copy(row.summary),quickStarts:copy(row.quickStarts),requires:row.requires.slice(),files:row.files.slice(),loaded:C.dateLoaded(id)};
     }) : [],files:fileOrder.map(function (path) {
       var file = files[path];
       return {path:path,url:file.url,dates:file.dates.slice(),after:file.after,loaded:file.state === LOADED,boot:file.boot};

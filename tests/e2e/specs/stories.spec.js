@@ -307,7 +307,7 @@ test('the start picker and family presets follow scenario data',
     await page.locator('#btn-pick-back').click();
     if (await page.locator('#pickprov:not(.hidden)').count()) await page.locator('#btn-pick-back').click();
     await page.locator('#btn-ng-back').click();
-    await page.locator('#bookmarklist .scencard', { hasText:/\b476:/ }).click();
+    await page.locator('#bookmarklist [data-bookmark="476"]').click();
     await expect(page.locator('#scenariolist .scen-group')).toHaveText(['Historical starts', 'Story starts', 'Open starts']);
     const cards = page.locator('#scenariolist .scencard');
     // Eighteen public starts plus Observe: four courts, the camp and court households and open roles.

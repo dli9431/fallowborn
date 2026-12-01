@@ -257,9 +257,12 @@ for (const scenario of ['federate_476','curialis_476']) {
     await page.evaluate(function(){FB.game.uiPrefs.hideTips=true;FB.game.uiPrefs.hideBeginnerHints=true;});
     await page.getByRole('button',{name:'New Game',exact:true}).click();
     await expect(page.locator('#bookmarklist [data-bookmark="451"], #bookmarklist [data-bookmark="493"]')).toHaveCount(0);
-    const bookmark=page.locator('#bookmarklist .scencard').filter({hasText:'476: The Last Western Court'});
-    await expect(bookmark).toContainText('Roman cities');
+    const bookmark=page.locator('#bookmarklist [data-bookmark="476"]');
+    await expect(bookmark).toHaveAccessibleName('Spring 476: The Last Western Court');
+    await expect(bookmark).not.toContainText('Roman cities');
     await bookmark.click();
+    await expect(page.locator('#ng-intro .ng-intro-name')).toHaveText('The Last Western Court');
+    await expect(page.locator('#ng-intro .ng-intro-desc')).toContainText('Roman cities');
     const start=page.locator('#scenariolist .scencard').filter({hasText:scenario==='federate_476'?'Federate Soldier':'Curialis'});
     await expect(page.locator('#scenariolist .scen-group')).toHaveText(['Historical starts','Story starts','Open starts']);
     await expect(start).toHaveCount(1);

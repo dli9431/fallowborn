@@ -6,6 +6,11 @@
    Loading replays every contributor in this original order, so a date
    composes exactly as when every script loaded at boot. The summaries are
    the picker's display metadata only; the loaded world remains canonical.
+   A date's optional quickStarts previews let its Quick Start card render
+   before the date loads: the county and settlement names, plus the start and
+   faith summaries a lazily loaded start or faith cannot yet supply.
+   portraitFaith is an already-loaded ancestor used only to dress the preview
+   portrait. Selecting the card loads the date and rechecks the live data.
    Each file is one quoted path: the deployment image stamps these paths and
    adds them to the offline precache. Keep the order of index.html. */
 if (FB.bookmarkSources && FB.bookmarkSources.manifest) FB.bookmarkSources.manifest({
@@ -15,7 +20,8 @@ if (FB.bookmarkSources && FB.bookmarkSources.manifest) FB.bookmarkSources.manife
       date:{year:451,season:0,day:1},era:'late_antique',hidden:true,requires:['476']},
     '476':{name:'The Last Western Court',
       desc:'Roman cities, rival imperial courts and new kingdoms share a changing world, from British communities and northern assemblies to Roman Syria and Sasanian Persia. At Ravenna, unpaid federate soldiers demand a settlement from the western court.',
-      date:{year:476,season:0,day:1},era:'late_antique',requires:[]},
+      date:{year:476,season:0,day:1},era:'late_antique',requires:[],
+      quickStarts:{flavia_476:{province:'Ravenna',settlement:'Ravenna'}}},
     '493':{name:'The Ravenna Settlement',
       desc:'Theoderic rules Italy after the fall of Odoacer. Roman cities and Gothic households negotiate their place among rival Mediterranean courts.',
       date:{year:493,season:0,day:1},era:'late_antique',hidden:true,requires:['476']},
@@ -24,13 +30,17 @@ if (FB.bookmarkSources && FB.bookmarkSources.manifest) FB.bookmarkSources.manife
       date:{year:568,season:0,day:1},era:'late_antique',requires:['476','493']},
     '634':{name:'The Early Conquests',
       desc:'Households keep their livelihoods while the Medinan, Eastern Roman and Sasanian courts face an uncertain autumn.',
-      date:{year:634,season:2,day:1},era:'late_antique',requires:['568']},
+      date:{year:634,season:2,day:1},era:'late_antique',requires:['568'],
+      quickStarts:{zayd_634:{province:'Medina',settlement:'Medina',
+        scenario:{name:'Medinan Farming Household',tier:1,profession:'farmer',startAge:24,alwaysUnlocked:true},
+        religion:{name:'Early Islamic community',portraitFaith:'muslim'}}}},
     '711':{name:'Across the Strait',
       desc:'The Umayyad court rules from Damascus. Across the strait, rival Gothic kings face a crossing from North Africa; conquest and survival depend on living courts and ordinary armies.',
       date:{year:711,season:0,day:1},era:'early_medieval',requires:['476']},
     '800':{name:'The Imperial Coronation',
       desc:'Charlemagne has received the imperial crown at Rome. His sons govern Italy and Aquitaine while Irene and Harun al-Rashid rule rival imperial courts.',
-      date:{year:800,season:3,day:25},era:'early_medieval',requires:['476']},
+      date:{year:800,season:3,day:25},era:'early_medieval',requires:['476'],
+      quickStarts:{bertrada_800:{province:'Aachen',settlement:'Aachen'}}},
     '1096':{name:'The First Crusade',
       desc:'Western households consider the journey east while imperial and local courts pursue their own priorities.',
       date:{year:1096,season:0,day:1},era:'high_medieval',requires:[]},
@@ -39,7 +49,8 @@ if (FB.bookmarkSources && FB.bookmarkSources.manifest) FB.bookmarkSources.manife
       date:{year:1204,season:0,day:76},era:'high_medieval',requires:['476']},
     '1241':{name:'The Mongol Invasion',
       desc:'Hungarian and Rus households face an uncertain spring while rival courts pursue their own priorities.',
-      date:{year:1241,season:0,day:1},era:'high_medieval',requires:['1204']}
+      date:{year:1241,season:0,day:1},era:'high_medieval',requires:['1204'],
+      quickStarts:{ilona_1241:{province:'Székesfehérvár',settlement:'Székesfehérvár'}}}
   },
   runs:[
     {after:'data/bookmark_476_outer.js', files:[

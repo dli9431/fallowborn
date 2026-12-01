@@ -95,7 +95,7 @@ test('New Game telemetry reports each setup screen once per attempt',
       await page.locator('#btn-bm-seed').click();
       await page.getByRole('button', { name:'Close', exact:true }).click();
     }
-    await page.locator('#bookmarklist .scencard', { hasText:/\b867:/ }).click();
+    await page.locator('#bookmarklist [data-bookmark="867"]').click();
     await page.getByRole('button', { name:/Free Farmer/ }).click();
     await page.getByRole('button', { name:'Random Province', exact:true }).click();
     await page.getByRole('button', { name:'Continue', exact:true }).click();
@@ -106,7 +106,7 @@ test('New Game telemetry reports each setup screen once per attempt',
     await page.locator('#btn-pick-back').click();
     await page.locator('#btn-pick-back').click();
     await page.locator('#btn-ng-back').click();
-    await page.locator('#bookmarklist .scencard', { hasText:/\b867:/ }).click();
+    await page.locator('#bookmarklist [data-bookmark="867"]').click();
 
     const events = await page.evaluate(function () {
       return window.__telemetryEvents.filter(function (event) {
@@ -371,7 +371,7 @@ test('campaign telemetry identifies the selected quick start',
     });
 
     await page.getByRole('button', { name:'New Game', exact:true }).click();
-    await page.locator('[data-quick-start="biera_1066"]').click();
+    await page.locator('[data-quick-start="wulfric_1066"]').click();
     await expect(page.getByRole('heading', {
       name:'Your Story Begins', exact:true
     })).toBeVisible({ timeout:30 * 1000 });
@@ -386,20 +386,20 @@ test('campaign telemetry identifies the selected quick start',
     expect(campaignStarted[0].data).toEqual(expect.objectContaining({
       telemetry_schema:2,
       entry_type:'new-campaign',
-      quick_start:'biera_1066',
+      quick_start:'wulfric_1066',
       scenario:'serf',
       start_bookmark:'1066',
-      starting_location:'norrland',
-      starting_culture:'sami',
-      starting_religion:'norse_pagan'
+      starting_location:'lewes',
+      starting_culture:'english',
+      starting_religion:'catholic'
     }));
     expect(await page.evaluate(function () {
       return FB.state.telemetry;
     })).toEqual({
       version:1,
-      quickStart:'biera_1066',
-      startingLocation:'norrland', startingCulture:'sami',
-      startingReligion:'norse_pagan', scenario:'serf', familyPreset:'standard',
+      quickStart:'wulfric_1066',
+      startingLocation:'lewes', startingCulture:'english',
+      startingReligion:'catholic', scenario:'serf', familyPreset:'standard',
       firstDayAdvanced:0,
       firstEventResolved:0
     });
@@ -410,8 +410,8 @@ test('campaign telemetry identifies the selected quick start',
     ]);
 
     const resumed = await page.evaluate(function () {
-      FB.state.player.culture = 'english';
-      FB.state.player.religion = 'catholic';
+      FB.state.player.culture = 'gaelic';
+      FB.state.player.religion = 'norse_pagan';
       FB.state.generation = 7;
       const saved = JSON.parse(FB.save.serialize());
       FB.game.passDay({ deferUi:true });
@@ -431,23 +431,23 @@ test('campaign telemetry identifies the selected quick start',
     });
     expect(resumed.record).toEqual({
       version:1,
-      quickStart:'biera_1066',
-      startingLocation:'norrland', startingCulture:'sami',
-      startingReligion:'norse_pagan', scenario:'serf', familyPreset:'standard',
+      quickStart:'wulfric_1066',
+      startingLocation:'lewes', startingCulture:'english',
+      startingReligion:'catholic', scenario:'serf', familyPreset:'standard',
       firstDayAdvanced:0,
       firstEventResolved:0
     });
     expect(resumed.resumeEvent.data).toEqual(expect.objectContaining({
       entry_type:'resumed-campaign',
-      quick_start:'biera_1066',
-      starting_location:'norrland', starting_culture:'sami',
-      starting_religion:'norse_pagan', scenario:'serf', family_preset:'standard'
+      quick_start:'wulfric_1066',
+      starting_location:'lewes', starting_culture:'english',
+      starting_religion:'catholic', scenario:'serf', family_preset:'standard'
     }));
     expect(resumed.firstDayEvent.data).toEqual(expect.objectContaining({
       entry_type:'new-campaign',
-      quick_start:'biera_1066',
-      starting_location:'norrland', starting_culture:'sami',
-      starting_religion:'norse_pagan', scenario:'serf', family_preset:'standard'
+      quick_start:'wulfric_1066',
+      starting_location:'lewes', starting_culture:'english',
+      starting_religion:'catholic', scenario:'serf', family_preset:'standard'
     }));
   });
 

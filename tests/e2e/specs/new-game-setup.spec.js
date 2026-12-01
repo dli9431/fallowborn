@@ -48,7 +48,7 @@ test('an unconfigured installation keeps earned beginnings locked in the ordinar
       return { review:FBDATA.reviewOpenStarts, progression:FB.startProgression.snapshot(), state:FB.state };
     })).toEqual({ review:false, progression:{ v:1, highestAchievedTier:0, highestStartTier:0 }, state:null });
     await newGame(page);
-    await expect(page.locator('#quickstartlist [data-quick-start]')).toHaveCount(7);
+    await expect(page.locator('#quickstartlist [data-quick-start]')).toHaveCount(6);
     await chooseDate(page, '867');
     await expect(page.locator('#scenariolist [data-scenario="serf"]')).not.toHaveAttribute('aria-disabled');
     for (const id of ['farmer','apprentice','monk','soldier','knight','baron']) {
@@ -132,7 +132,7 @@ test('Quick Start portraits keep their own date’s dress after another date is 
     await newGame(page);
     const before = await quickStartPortraits(page);
     expect(before.length).toBeGreaterThan(0);
-    // 476 dresses its era in late antique costume; Quick Start lives are 867 and 1066.
+    // 476 activates late antique costume; every other date's Quick Start keeps its own era.
     await chooseDate(page, '476');
     await page.locator('#btn-ng-back').click();
     await expect(page.locator('#bookmarks:not(.hidden)')).toBeVisible();
@@ -147,6 +147,11 @@ test('phone setup lists keep Back clear of the music controls and return to the 
     // One Quick Start row leaves the first starting date on the first screen.
     const firstDate = await page.locator('#bookmarklist .scencard').first().boundingBox();
     expect(firstDate.y).toBeLessThan(844);
+    // Compact date tiles pair up on a phone: the second date shares the first row.
+    const secondDate = await page.locator('#bookmarklist .scencard').nth(1).boundingBox();
+    expect(Math.abs(secondDate.y - firstDate.y)).toBeLessThan(1);
+    expect(secondDate.x).toBeGreaterThan(firstDate.x + firstDate.width - 1);
+    expect(firstDate.height).toBeLessThan(160);
     await page.locator('#btn-bm-back').scrollIntoViewIfNeeded();
     expect(await page.evaluate(function () {
       const box = document.getElementById('btn-bm-back').getBoundingClientRect();

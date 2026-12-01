@@ -1645,13 +1645,21 @@ the persistent, localized **New version available** status banner. Its **Save an
 writes the current playable life synchronously before reloading. First worker installation,
 `file://`, localhost, mirrors, and itch never reveal the banner.
 
-New Game opens with seven one-click **Quick Start** lives above the ordinary setup path. Every
-quick life is a Serf with an authored name, sex, county, exact settlement-site birthplace,
-standard young family, and exact county community. Osric of Barcelona leads four 867 cards
-covering Christian, pagan, and Muslim lives; the next three cover those faith groups in 1066.
-Each native-button card shows a
-procedural portrait followed by name, one `Serf | county` line, an explicit `Home: settlement`
-line, culture and faith, and date. A named start's optional portrait profile is used by
+New Game opens with one-click **Quick Start** lives above the ordinary setup path, one per
+headline date in date order. Each begins at the lowest station its date offers, in the place its
+bookmark is about, with an authored name, sex, county, exact settlement-site birthplace, family
+preset and exact county community: Flavia, a colonus at Ravenna in 476; Zayd, a Medinan farming
+household in 634 (that date has no tier-0 beginning); Bertrada, a serf at Aachen in 800; Osric,
+a serf at Barcelona in 867; Wulfric, a serf at Hastings in 1066; and Ilona, a serf at
+Székesfehérvár in 1241. Each native-button card face shows a procedural portrait, the year in
+gold, the name, the station and the home settlement. A tier-0 beginning names its own role
+(Serf, Colonus); a higher one names its station band (Freeholder). County, culture, faith and
+season remain in the card's accessible name. Dates other than 867 and 1066 load on demand, so
+their cards first render from display previews in data/bookmark_manifest.js (county and
+settlement names, plus summaries of a start or faith whose data has not loaded, and a loaded
+ancestor faith that dresses the preview portrait). Selecting such a card loads its date and
+rechecks the live start, site and community before construction; a rejected card reports the
+existing Quick Start unavailable message. A named start's optional portrait profile is used by
 both its preview and campaign character, so Osric retains his defining facial features
 after selection. **OR** and a ruled divider
 keep these shortcuts visually and semantically separate from **Choose a Starting Date**.
@@ -1659,12 +1667,31 @@ Selecting a card activates its bookmark, feeds those choices through the ordinar
 constructor, and reaches the normal story introduction without exposing the intervening setup
 screens. A missing bookmark, county, exact settlement site, or exact community under an active
 mod removes only the invalid shortcut; the ordinary path remains available. This is a setup presentation shortcut
-over existing Serf eligibility, not a new gameplay capability, so it needs no technology-impact
+over existing beginning eligibility, not a new gameplay capability, so it needs no technology-impact
 ledger entry. Each portrait is dressed for its own bookmark's era rather than for whichever date
 was last previewed, so returning from another date never changes a Quick Start face. Card contents
 stack from the top, so a card with fewer wrapped lines stays aligned with its row. At 820 pixels
 and narrower, Quick Start is one horizontally scrolling row with snap points and the next card
 peeking in at the edge, so the starting dates begin on the first phone screen.
+
+**Choose a Starting Date** lists each bookmark as a compact tile in chronological order: a large
+gold year, its season, and the bookmark name, with no description. Tiles fill about five across on
+desktop and exactly two across at 560 pixels and narrower, so every date can be compared at a
+glance. The tile's accessible name is the full `Season year: name` title. The bookmark
+description is not dropped: the beginning screen opens with the chosen bookmark's name and
+description beneath **Choose Your Beginning in year AD**, where the player reads one date's
+situation instead of every date's at once.
+
+Historical start cards show the ruler's procedural portrait beside the start name and up to three
+fact lines: the ruler's realm and seat, then culture, faith and age, then the authored martial
+value and signature trait. The description follows beneath. The picker shows only what the date
+authors before the campaign exists; diplomacy, stewardship, intrigue, learning and further
+traits are rolled when the campaign is created, so they are never displayed here, and a missing
+authored fact is omitted rather than invented. The realm name stands in for a rank word, which
+depends on government state that does not exist yet. On desktop the beginning grid uses six
+tracks: ordinary cards span two (three across) and historical cards span three (two across). At
+760 pixels and narrower ordinary cards are two across and historical cards take the full row,
+and at 520 pixels every card takes the full row; the portrait stays beside the name throughout.
 
 The beginning screen lists existing-ruler and office starts under **Historical starts**, fixed-place households with a player track at home and map-chosen roles whose tracks are bound to named counties under Story starts, and every other map-chosen role under **Open starts**, as full-width gold section headings in the card grid. The headings appear only when a date offers more than one kind, so dates with only open roles keep a plain list. A story-start card adds one gold line, for example "Story start: begins in Ravenna." or "Story start: begins in Cherson.", so the player knows where the story runs before choosing. The card does not discuss other birthplaces; the birthplace bar explains an ordinary household when the player taps a county outside the story. A story start opens the birthplace map with its county already chosen, so Continue goes straight to that settlement choice. A role bound to story counties may tap any other allowed county, while a fixed-place household refuses other counties and chooses only a settlement in its own. Because the county was chosen for the player, Back from that map returns to the beginnings instead of clearing to an empty map; open starts keep the two-stage Back that first clears the chosen county. The birthplace bar says whether the chosen county begins the story or an ordinary household, naming the story’s counties in the second case. When a beginning is offered in only some counties (an estate role, council cities, federate camps or a fixed household), the birthplace map keeps those counties in their realm colors and bakes every other county, wasteland included, toward a dark neutral; the bar adds "Only the counties in color offer this beginning." while no county is chosen, and tapping a muted county still explains that the beginning is unavailable there. The muting is a birthplace-map option of the map renderer that the in-game map never sets. Existing-ruler starts still go straight from the beginning card to character creation, and Back there returns to the beginnings. Before the first locked card, one full-width note explains that locked beginnings open when any life reaches their station and that beginnings written for a specific date are always open. Every later date offers one always-open household at its headline place: Toledo in 711, Aachen in 800 and Constantinople in 1204, alongside the Pontic Household at Cherson in 476.
 
