@@ -72,14 +72,20 @@ test('an extreme fertility trait no longer means a birth every year',
         lustful.fert = realFert;
         FBDATA.balance.mortalityBase = mortality;
       }
-      let babies = 0;
-      for (const id of wives) babies += s.chars[id].childrenIds.length;
-      return { opportunities:couples * years, babies:babies };
+      let babies = 0, wivesAlive = 0;
+      for (const id of wives) {
+        babies += s.chars[id].childrenIds.length;
+        if (!s.chars[id].dead) wivesAlive++;
+      }
+      return { opportunities:couples * years, babies:babies,
+        playerDead:!!s.dead, wivesAlive:wivesAlive, couples:couples };
     });
 
     /* Unclamped, every one of the 24 conception rolls is a certainty. Clamped
        to kinConceiveCap the family is large but probabilistic. The seeded run
        is deterministic; these bounds reject only the certainty outcomes. */
+    expect(result.playerDead).toBe(false);
+    expect(result.wivesAlive).toBe(result.couples);
     expect(result.babies).toBeGreaterThan(0);
     expect(result.babies).toBeLessThan(result.opportunities);
   });

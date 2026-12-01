@@ -3,6 +3,30 @@
   "sourceSha256": "2811d3d7778cbdba11759fbafdda79a59615f11d21fde9cebc5531afffd73006",
   "patches": [
     {
+      "current": "    const mortScale = (FBDATA.balance.mortalityBase == null ? 0.012 : FBDATA.balance.mortalityBase) / 0.012;",
+      "reference": "    const mortScale = (FBDATA.balance.mortalityBase || 0.012) / 0.012;"
+    },
+    {
+      "current": "    const snapshot = state.treasuryAccounting && state.treasuryAccounting.mode === 'active'\n      ? FB.treasurySnapshot(state) : null;\n    if (annualBudget) annualBudget.snapshot = snapshot;\n    const reserves = FB.treasuryConstructionReserves ?\n      FB.treasuryConstructionReserves(state, snapshot) : null;\n    if (!reserves) return;\n\n    /* Savings pay the purchase; recurring receipts must carry the upkeep.\n       A building's own tax counts at the realm's current collection rate\n       (domain penalties and tax technology), so over-extended realms do not\n       expect full yields. Net balances track this year's purchases. */\n    const civilianNet = Object.create(null), taxRate = Object.create(null);\n    function upkeepBurden(rid, bdef) {\n      let gain = 0;\n      if (bdef.tax) {\n        if (taxRate[rid] === undefined) {\n          taxRate[rid] = FB.settlementCapacityProjection(state, rid).multiplier *\n            FB.settlementCountyPenalty(state, rid) *\n            Math.max(0, 1 + (FB.techBonus ? FB.techBonus(state, 'tax', FB.topRealm ? FB.topRealm(state, rid) : rid) : 0));\n        }\n        gain = bdef.tax * taxRate[rid];\n      }\n      return (bdef.upkeep || 0) - gain;\n    }\n",
+      "reference": "    if (annualBudget) {\n      annualBudget.snapshot = state.treasuryAccounting && state.treasuryAccounting.mode === 'active'\n        ? FB.treasurySnapshot(state) : null;\n    }\n    const reserves = FB.treasuryConstructionReserves ?\n      FB.treasuryConstructionReserves(state, annualBudget && annualBudget.snapshot) : null;\n    if (!reserves) return;\n"
+    },
+    {
+      "current": "      if (civilianNet[rid] === undefined) {\n        civilianNet[rid] = FB.treasuryCivilianNet(state, rid, snapshot && snapshot.rows && snapshot.rows[rid]) || 0;\n      }\n",
+      "reference": ""
+    },
+    {
+      "current": "              const option = options.find(function (q) {\n                const burden = upkeepBurden(rid, q.def);\n                if (burden > 0 && civilianNet[rid] - burden < 0) return false;\n                return q.cost + reserves[rid] + (q.def.upkeep || 0) * reserveSeasons <= FB.treasuryAvailable(state,rid);\n              });",
+      "reference": "              const option = options.find(function (q) {\n                return q.cost + reserves[rid] + (q.def.upkeep || 0) * reserveSeasons <= FB.treasuryAvailable(state,rid);\n              });"
+    },
+    {
+      "current": "          const burden = upkeepBurden(rid, bdef);\n          if (burden > 0 && civilianNet[rid] - burden < 0) continue;\n          const cost = reserves ? FB.buildCost(state, pid, bid, rid) : 0;",
+      "reference": "          const cost = reserves ? FB.buildCost(state, pid, bid, rid) : 0;"
+    },
+    {
+      "current": "            reserves[rid] += (chosen.def.upkeep || 0) * reserveSeasons;\n            civilianNet[rid] -= upkeepBurden(rid, chosen.def);\n            if (annualBudget) annualBudget.snapshot = null;\n            builtThisYear++;\n            continue;\n          }\n          if (reserves && !FB.treasurySpendOptional(state, rid, chosen.cost,\n              reserves[rid] + (chosen.def.upkeep || 0) * reserveSeasons)) continue;\n          if (reserves) reserves[rid] += (chosen.def.upkeep || 0) * reserveSeasons;\n          civilianNet[rid] -= upkeepBurden(rid, chosen.def);",
+      "reference": "            reserves[rid] += (chosen.def.upkeep || 0) * reserveSeasons;\n            if (annualBudget) annualBudget.snapshot = null;\n            builtThisYear++;\n            continue;\n          }\n          if (reserves && !FB.treasurySpendOptional(state, rid, chosen.cost,\n              reserves[rid] + (chosen.def.upkeep || 0) * reserveSeasons)) continue;\n          if (reserves) reserves[rid] += (chosen.def.upkeep || 0) * reserveSeasons;"
+    },
+    {
       "current": "    if (window.FB_DATA_FAULTS && window.FB_DATA_FAULTS.length) {\n      /* js/data_check.js: a data file that never ran explains the rest */\n      errors.push('Game data failed to load: ' + window.FB_DATA_FAULTS.join(', ') +\n        '. Reload the page or clear this site\\'s data.');\n    }\n",
       "reference": ""
     },
