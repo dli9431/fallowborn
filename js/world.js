@@ -5415,7 +5415,7 @@ window.FB = window.FB || {};
     const s = preparedSuccession || FB.ensureRealmSuccession(state, rid);
     if (!s) return;
     const kinById = familyLinks && familyLinks.kinById;
-    const mortScale = (FBDATA.balance.mortalityBase || 0.012) / 0.012;
+    const mortScale = (FBDATA.balance.mortalityBase == null ? 0.012 : FBDATA.balance.mortalityBase) / 0.012;
     let changed = false;
     const livingIds = cachedLivingMemberIds(s);
     const memberIds = livingIds ? livingIds.slice() : Object.keys(s.members);

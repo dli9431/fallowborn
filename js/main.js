@@ -5737,7 +5737,7 @@ FB.CHANGELOG = [
       annualContext.courtMortalityHandled;
 
     // player mortality (curve scaled by the balance knob, 0.012 = as-authored)
-    const mortScale = (FBDATA.balance.mortalityBase || 0.012) / 0.012;
+    const mortScale = (FBDATA.balance.mortalityBase == null ? 0.012 : FBDATA.balance.mortalityBase) / 0.012;
     const standardMortality = FB.householdStandardEffect ?
       FB.householdStandardEffect(s, 'mortality') : 0;
     const medicalProtection = FB.householdMedicalProtection ?
@@ -5755,8 +5755,8 @@ FB.CHANGELOG = [
     q -= standardMortality;
     if (!s.player.travel) q -= medicalProtection;
     if (!s.player.travel) q += marketMortality;
-    q = FB.clamp(q, 0.002, 0.6);
-    if (age > 90 || FB.chance(q)) {
+    q = mortScale > 0 ? FB.clamp(q, 0.002, 0.6) : 0;
+    if ((mortScale > 0 && age > 90) || FB.chance(q)) {
       G.die(FB.msg('legend.death.age', {
         forms: {
           select: 'value', param: 'cause', cases: {
@@ -5834,7 +5834,7 @@ FB.CHANGELOG = [
       if (hardshipHere) {
         cq += marketMortality;
       }
-      if (FB.chance(FB.clamp(cq, 0.002, 0.6))) {
+      if (FB.chance(mortScale > 0 ? FB.clamp(cq, 0.002, 0.6) : 0)) {
         const wasSpouse = c.id === me.spouseId || c.spouseId === me.id;
         const wasChild = me.childrenIds.indexOf(c.id) >= 0;
         const wasLord = s.roles.lord === c.id;
