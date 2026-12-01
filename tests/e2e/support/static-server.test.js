@@ -3,7 +3,13 @@
 const assert = require('node:assert/strict');
 const http = require('http');
 const test = require('node:test');
-const { close, host, start } = require('./static-server');
+const {
+  close,
+  headersTimeoutMs,
+  host,
+  keepAliveTimeoutMs,
+  start
+} = require('./static-server');
 
 function requestIndex(port) {
   return new Promise(function (resolve, reject) {
@@ -34,8 +40,18 @@ function requestIndex(port) {
 
 test('the static server starts and closes through its in-process API',
   async function () {
-    const server = await start({ port: 0 });
+    const diagnostics = [];
+    const server = await start({
+      logFile: null,
+      onDiagnostic: function (line) {
+        diagnostics.push(line);
+      },
+      port: 0
+    });
     const address = server.address();
+    assert.equal(server.keepAliveTimeout, keepAliveTimeoutMs);
+    assert.equal(server.headersTimeout, headersTimeoutMs);
+    assert.ok(server.headersTimeout > server.keepAliveTimeout);
     try {
       const response = await requestIndex(address.port);
       assert.equal(response.statusCode, 200);
@@ -44,4 +60,49 @@ test('the static server starts and closes through its in-process API',
       await close(server);
     }
     assert.equal(server.listening, false);
+    assert.deepEqual(diagnostics, []);
+  });
+
+test('the static server reports stalled and close-time unfinished requests',
+  async function () {
+    const diagnostics = [];
+    let resolveStall;
+    const sawStall = new Promise(function (resolve) {
+      resolveStall = resolve;
+    });
+    const server = await start({
+      fs: {
+        stat: function () {
+          // Hold the request open past stallMs and until server close.
+        }
+      },
+      logFile: null,
+      onDiagnostic: function (line) {
+        diagnostics.push(line);
+        if (diagnostics.length === 1) resolveStall();
+      },
+      port: 0,
+      stallMs: 25
+    });
+    const address = server.address();
+    const request = http.get({
+      host,
+      path: '/js/main.js',
+      port: address.port
+    });
+    request.on('error', function () {});
+    try {
+      await sawStall;
+      assert.equal(diagnostics.length, 1);
+      assert.match(diagnostics[0], /^\[static-server\] stall \(>25ms\): 1 stalled/);
+      assert.match(diagnostics[0], /socket=1 start=\S+ age=\d+ms \/js\/main\.js/);
+    } finally {
+      await close(server);
+    }
+    assert.equal(diagnostics.length, 2);
+    assert.match(
+      diagnostics[1],
+      /^\[static-server\] close with 1 unfinished request\(s\) across 1 socket\(s\):/
+    );
+    assert.match(diagnostics[1], /socket=1 start=\S+ age=\d+ms \/js\/main\.js/);
   });
