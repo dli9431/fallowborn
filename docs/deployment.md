@@ -110,6 +110,10 @@ existed report `unknown` after load and are grandfathered past the two campaign-
 events rather than producing false first-day or first-event records. Original setup details
 are recovered from valid saved start codes where available, without sending the code itself or
 guessing that missing quick-start provenance means custom.
+A Quick Start that is replaced in a later release stays a valid saved origin: `js/main.js`
+lists every retired ID beside the telemetry vocabulary, so a campaign begun from one keeps
+reporting it after load. Any other ID that is not a current Quick Start reports `unknown`.
+When removing a Quick Start, add its ID to that retired list.
 Once campaign state exists, every event carrying `start_bookmark` also carries the current
 `game_year`. The pre-campaign New Game screen events are the deliberate exception: they may name
 the selected bookmark before any campaign date exists.

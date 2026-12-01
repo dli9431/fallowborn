@@ -1798,8 +1798,17 @@ FB.CHANGELOG = [
       FB.telemetry.enabled());
   }
 
+  /* Quick Start ids that once shipped and were later replaced. A campaign
+     that began from one keeps that saved origin, so loading it must not
+     rewrite the record to unknown. Retired ids are never offered again. */
+  const RETIRED_QUICK_START_TELEMETRY = [
+    'aed_867', 'freydis_867', 'kahina_867',
+    'gormlaith_1066', 'biera_1066', 'ahmad_1066'
+  ];
+
   function normalizedQuickStartTelemetry(value) {
     if (value === 'custom' || value === 'unknown') return value;
+    if (RETIRED_QUICK_START_TELEMETRY.indexOf(value) >= 0) return value;
     const definitions = FBDATA.quickStarts || [];
     for (let i = 0; i < definitions.length; i++) {
       if (definitions[i] && definitions[i].id === value) return value;
