@@ -1,13 +1,14 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
 const path = require('path');
 const fs = require('fs');
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
+const fixturePath = path.resolve(__dirname, '../fixtures/authoring/building-construction-groups.json');
 
 dependsOnRuntime(__filename, [
   'data/building_profiles.js','js/building_profiles.js',
@@ -18,12 +19,7 @@ dependsOnRuntime(__filename, [
 ]);
 
 test.beforeEach(async function ({ page }, info) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-    '../fixtures/authoring/building-construction-groups.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, fs.readFileSync(fixturePath, 'utf8'));
   await page.waitForFunction(function () {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.buildings.review_guest_house;
   });
@@ -262,10 +258,7 @@ test('changing a stored group under the same mod name rejects the previous save'
     '../fixtures/authoring/building-construction-groups.json'), 'utf8'));
   changed.buildings.review_guest_house.constructionGroup.maxCounty = 2;
   changed.buildings.review_quiet_house.constructionGroup.maxCounty = 2;
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modpaste').fill(JSON.stringify(changed));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page, { paste:JSON.stringify(changed) });
   await page.waitForFunction(function () {
     return window.FB && FB.game && FB.game.bootReady &&
       FBDATA.buildings.review_guest_house.constructionGroup.maxCounty === 2;

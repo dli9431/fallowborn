@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -15,15 +15,14 @@ dependsOnRuntime(__filename,['index.html','data/buildings_early_industry.js','da
   'js/production.js','js/production_economy.js','js/site_resources.js','js/actions.js','js/world.js','js/fortifications.js',
   'js/building_profiles.js','js/building_operations.js','js/building_seasons.js','js/market.js','js/economy.js','js/lordships.js','js/treasury.js',
   'js/technology.js','js/mods.js','js/save.js','js/save_v4.js','js/wars.js','js/util.js','js/ui_modals.js','js/ui_misc.js','js/main.js','js/model.js']);
-/* The real Mods file import keeps its own case per kind, as do cases that
-   restore saves, boot a modified copy or size the page before boot. Runs of
-   the others share one page per kind that stores the exact example text and
-   boots it once with that world active, reset before each case; each case
-   still begins its own campaign. */
+/* The real Mods file import keeps its own case per kind. Cases that restore
+   saves, boot a modified copy or size the page before boot preload their mod
+   into storage before the first boot. Runs of the others share one page per
+   kind that preloads the exact example text and boots it once with that world
+   active, reset before each case; each case still begins its own campaign. */
 function sharedKind(kind) {
   return {boot:async function(page,info){
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/early-industry-'+kind+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/early-industry-'+kind+'.json'),'utf8'));
     await activateBookmark(page,'early_industry_'+kind);
   }};
 }
@@ -31,12 +30,17 @@ async function boot(page,info,kind,options) {
   options=options || {};
   if(isSharedPage(page)&&options.revision)throw new Error('A modified example needs a fresh page');
   if(!isSharedPage(page)){
-  await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-  if(options.revision){const m=JSON.parse(JSON.stringify(examples[kind]));m.bookmarks['early_industry_'+kind].revision=options.revision;
-    await page.locator('#modfile').setInputFiles({name:'early-industry-'+kind+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(m))});
-  }else await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/early-industry-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    const fixturePath=path.resolve(__dirname,'../fixtures/authoring/early-industry-'+kind+'.json');
+    if(options.viaModsScreen){
+      await openGame(page,info);
+      await applyModViaScreen(page,fixturePath);
+    }else if(options.revision){
+      const m=JSON.parse(JSON.stringify(examples[kind]));
+      m.bookmarks['early_industry_'+kind].revision=options.revision;
+      await openGameWithMods(page,info,m);
+    }else{
+      await openGameWithMods(page,info,fs.readFileSync(fixturePath,'utf8'));
+    }
   }
   await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
   // The import reload left a prepared modded title; begin there without reopening.
@@ -58,7 +62,7 @@ async function boot(page,info,kind,options) {
 }
 for(const kind of ['paper','metal']){
   test(kind+' real import retains exact catalogue costs and scope with no passive awards or invented stock',async function({page},info){
-    await boot(page,info,kind);const r=await page.evaluate(function(kind){const s=FB.state,P=FB.production;
+    await boot(page,info,kind,{viaModsScreen:true});const r=await page.evaluate(function(kind){const s=FB.state,P=FB.production;
       const before=JSON.stringify(s),rng=FB.getRngState(),uid=FB.getUidCounter(),rows=P.snapshot(s),plant=rows.find(function(r){return r.site.id===kind+'_plant';});
       const d=FBDATA.buildings[kind==='paper'?'paper_workshop':'bloomery_smithy'];
       const passive=['tax','research','levy','retinue','archers','dev','pop','prestige','piety','populationCapacity'].map(function(k){return d[k] || 0;});

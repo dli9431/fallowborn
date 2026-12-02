@@ -4,7 +4,8 @@ const fs = require('fs');
 const {test,expect} = require('../support/fixture');
 // Each case owns its page and any synthetic records it installs there.
 test.describe.configure({mode:'parallel'});
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startPreparedParityGame} = require('../support/game/parity');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {mockCrazyGames} = require('../support/crazygames');
@@ -27,12 +28,8 @@ dependsOnRuntime(__filename,packFiles.concat(['index.html','data/bookmark_manife
   'js/ui_modals.js','js/save.js','js/save_v4.js','js/mods.js']));
 
 async function start(page,info,bookmark,code) {
-  await openGame(page,info);
+  await openGameWithMods(page,info,fs.readFileSync(fixturePath,'utf8'));
   expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},imported)).toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(fixturePath);
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await startPreparedParityGame(page,{unhide:true,bookmark:bookmark || '476',code:code || 'MOMENTS-476-mobile_household_476-cherson-m-Clerk-established'});
 }
 
