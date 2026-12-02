@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmark,beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -20,27 +20,27 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/travel.js','js/story_household_party.js','js/household_party_travel.js','js/household_party_camp.js',
   'js/story_household.js','js/stories.js','js/ui_mobile.js','js/ui_misc.js','js/save.js','js/save_v4.js']);
 
-/* Each example's import case, and cases that restore saves, boot another
-   example file or boot a second time, keep a fresh page and the Mods file
-   import. Runs of the others share one page that stores the exact harbor file
-   text and boots it once with its world active, reset before each case; each
-   case begins its own start. */
+/* Each example's import case keeps a fresh page and the Mods file import.
+   Other fresh-page cases preload their fixture before boot, and runs of the
+   shared group boot the harbor fixture once with its world active, reset
+   before each case; each case begins its own start. */
 function sharedExample(prefix) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/guarded-following-'+prefix+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/guarded-following-'+prefix+'.json'),'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }
-async function imported(page,info,prefix,ordinary) {
+async function imported(page,info,prefix,ordinary,viaScreen) {
   if (isSharedPage(page) && ordinary) throw new Error('Another example file needs a fresh page');
   if (!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/'+
-    (ordinary?'mobile-hosted-':'guarded-following-')+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    const fixture=path.resolve(__dirname,'../fixtures/authoring/'+
+      (ordinary?'mobile-hosted-':'guarded-following-')+prefix+'.json');
+    if (viaScreen) {
+      await openGame(page,info);
+      await applyModViaScreen(page,fixture);
+    } else {
+      await openGameWithMods(page,info,fs.readFileSync(fixture,'utf8'));
+    }
   }
   await page.waitForFunction(function (p) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[p+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
@@ -48,7 +48,7 @@ async function imported(page,info,prefix,ordinary) {
 
 for (const prefix of ['harbor','dune']) {
   test(prefix+' imports the original guarded party separately and initializes resources once',async function ({page},info) {
-    await imported(page,info,prefix);
+    await imported(page,info,prefix,false,true);
     const result=await page.evaluate(function () {
       const s=FB.state,M=FB.mobile,d=FB.campaignBookmark(s).realms.find(function (v) {return v.mobile;});
       const r=M.row(s,d.id),g=r.guardedParty,ids=g.declaration.actorIds.map(function (id) {return FB.bookmarkActor(s,id).id;});
@@ -322,10 +322,9 @@ test('the same ordinary seed replays the original guarded identity, camp and res
 });
 
 test('protective release uses the shared zero-cost review and retains mobile sheet navigation',async function ({page},info) {
-  await imported(page,info,'harbor');
   // Enter the provider through its ordinary authored ruler start, preserving
   // its actual person rather than replacing the player in a data callback.
-  await openGame(page,info);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/guarded-following-harbor.json'),'utf8'));
   const choose=page.locator('#btn-choose-beginning');
   if (await choose.isVisible()) await choose.click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();

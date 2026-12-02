@@ -1,11 +1,12 @@
 'use strict';
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -22,28 +23,21 @@ dependsOnRuntime(__filename,['index.html','js/bookmark_composition.js','data/mob
   'js/starts.js','js/world.js','js/main.js','js/model.js','js/station.js','js/util.js','js/justice.js',
   'js/mods.js','js/save.js','js/save_v4.js','js/stories.js','js/story_household.js']);
 
-// Stored boots the exact fixture JSON the Mods dialog stores, so the page
-// prepares only the modded catalogue once. The fresh-page cases keep the dialog
-// import and its unmodded admission for both examples.
-async function start(page,info,prefix,input,scenario,stored) {
+// Preloaded boots seed the fixture JSON before the first boot, so the page
+// prepares only the modded catalogue once. The real JSON import cases keep the
+// Mods dialog import and its unmodded admission for both examples.
+async function start(page,info,prefix,input,scenario,viaScreen) {
   const fixture=path.resolve(__dirname,'../fixtures/authoring/mobile-opening-campaigns-'+prefix+'.json');
   // A shared page booted the stored fixture once (sharedOpening below).
   if (isSharedPage(page)) {
     expect(await page.evaluate(function () {return FB.mods.count();})).toBe(1);
-  } else if (stored) {
-    await page.addInitScript(function (source) {
-      if (localStorage.getItem('fb_mods')===null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-    },fs.readFileSync(fixture,'utf8'));
+  } else if (viaScreen) {
     await openGame(page,info);
-    expect(await page.evaluate(function () {return FB.mods.count();})).toBe(1);
-  } else {
-    await openGame(page,info);
-    await page.evaluate(function () {FB.ui.showMods();});
     await expectModAdmission(page,input || examples[prefix]);
-    await page.locator('#modfile').setInputFiles(input ? {name:'campaigns.json',mimeType:'application/json',
+    await applyModViaScreen(page,input ? {name:'campaigns.json',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify(input))} : fixture);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+  } else {
+    await openGameWithMods(page,info,input || fs.readFileSync(fixture,'utf8'));
   }
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   if(scenario){
@@ -86,11 +80,7 @@ async function start(page,info,prefix,input,scenario,stored) {
 function sharedOpening(prefix) {
   return {boot:async function (page,info) {
     const fixture=path.resolve(__dirname,'../fixtures/authoring/mobile-opening-campaigns-'+prefix+'.json');
-    await page.addInitScript(function (source) {
-      if (localStorage.getItem('fb_mods')===null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-    },fs.readFileSync(fixture,'utf8'));
-    await openGame(page,info);
-    expect(await page.evaluate(function () {return FB.mods.count();})).toBe(1);
+    await openGameWithMods(page,info,fs.readFileSync(fixture,'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }
@@ -113,7 +103,7 @@ test('an original opponent adopted by a ruler start retains the canonical player
 
 for (const prefix of ['harbor','dune']) {
   test(prefix+' real JSON import registers only the declared wars and binds conserved columns once',async function ({page},info) {
-    await start(page,info,prefix);
+    await start(page,info,prefix,null,null,true);
     const result=await page.evaluate(function () {
       const C=window.openingCase,M=FB.mobile,s=FB.state,r=C.row(),t=C.d.mobile;
       FB.assignCampaignHosts(s);
@@ -190,7 +180,7 @@ test('detached malformed and incompatible declarations reject without mutating i
 
 describeSharedPage('harbor opening on one booted stored world',sharedOpening('harbor'),function () {
 test('pure whole-opening preflight rejects stale parties, target control, hostile transit and conflicts before allocation',async function ({page},info) {
-  await start(page,info,'harbor',null,null,true);
+  await start(page,info,'harbor');
   const result=await page.evaluate(function () {
     const C=window.openingCase,M=FB.mobile;
     // Every rejection compares the catalogue with one snapshot taken before

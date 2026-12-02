@@ -1,11 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -20,22 +19,22 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/starts.js','js/main.js','js/stories.js','js/armies.js','js/wars.js','js/federates.js','js/population.js',
   'js/market.js','js/treasury.js','js/logistics.js','js/save.js','js/save_v4.js','js/mods.js']);
 
-/* Import, modified, baseline, outside and restore cases validate against the
-   unmodded catalogue and import through the Mods dialog on a fresh page. The
-   other cases share one page per example that stores the same file text the
-   dialog stores and boots it once with the example world active (sharedPolicy);
-   each case begins its own start. */
+/* Each example's ordinary import case validates against the unmodded catalogue
+   and imports through the Mods dialog on a fresh page. Other fresh-page cases
+   preload their JSON before boot, and the shared cases boot one page per
+   example with its world active (sharedPolicy); each case begins its own start. */
 async function start(page,info,prefix,options) {
   options=options || {};
   if (!isSharedPage(page)) {
-  await openGame(page,info);
-  expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},options.mod || examples[prefix]),
-    prefix+' ordinary import validation').toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(options.mod ? {name:'passage-policy.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(options.mod))} : path.resolve(__dirname,'../fixtures/authoring/passage-policy-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    if (options.picker) {
+      await openGame(page,info);
+      expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},options.mod || examples[prefix]),
+        prefix+' ordinary import validation').toEqual([]);
+      await applyModViaScreen(page,options.mod ? {name:'passage-policy.json',mimeType:'application/json',
+        buffer:Buffer.from(JSON.stringify(options.mod))} : path.resolve(__dirname,'../fixtures/authoring/passage-policy-'+prefix+'.json'));
+    } else {
+      await openGameWithMods(page,info,options.mod || examples[prefix]);
+    }
   }
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   if (options.baseline) await page.evaluate(function (prefix) {FBDATA.bookmarks[prefix+'_world'].revision='baseline';},prefix);
@@ -68,15 +67,14 @@ async function start(page,info,prefix,options) {
 }
 function sharedPolicy(prefix) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/passage-policy-'+prefix+'.json'),'utf8'));
+    await openGameWithMods(page,info,examples[prefix]);
     await activateBookmark(page,prefix+'_world');
   }};
 }
 
 for (const prefix of ['harbor','dune']) {
   test(prefix+' ordinary import validates both revisions and leaves existing government AI and offices intact',async function ({page},info) {
-    await start(page,info,prefix);
+    await start(page,info,prefix,{picker:true});
     const r=await page.evaluate(function (prefix) {
       const s=FB.state,E=FB.expeditionPrograms,C=passageCase,b=FBDATA.bookmarks[prefix+'_world'],
         before=JSON.stringify([s,FBDATA]),rng=FB.getRngState(),uid=FB.getUidCounter(),q=E.review(s,C.rid,'permission'),

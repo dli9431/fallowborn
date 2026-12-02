@@ -1,8 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const {test,expect}=require('../support/fixture');
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {expectModAdmission}=require('../support/game/mod-admission');
@@ -18,29 +18,27 @@ dependsOnRuntime(__filename,['index.html','data/technology.js','data/mobile_conf
   'js/authority.js','js/world.js','js/starts.js','js/model.js','js/armies.js','js/mods.js',
   'js/save.js','js/save_v4.js','js/bookmark_composition.js','js/main.js','js/ui_misc.js','js/ui_panels.js','js/i18n.js']);
 
-/* Each example's ordinary import case, and cases that restore saves or import a
-   modified copy, keep a fresh page with the unmodded admission and the Mods
-   file import. Runs of the others share one page that stores the text the
-   Mods screen stores for that example and boots it once with its world active,
-   reset before each case; each case begins its own start. */
+/* Each example's ordinary import case keeps a fresh page with unmodded
+   admission and the Mods file import. Other fresh-page cases preload their JSON
+   before boot, and shared cases boot one page per example with its world
+   active, reset before each case; each case begins its own start. */
 function sharedExample(label,context) {
   return {context:context,boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,JSON.stringify(examples[label]));
+    await openGameWithMods(page,info,examples[label]);
     await activateBookmark(page,(label==='harbor' ? 'harbor' : 'dune')+'_world');
   }};
 }
-async function begin(page,info,label,modified) {
-  if (isSharedPage(page) && modified) throw new Error('A modified example needs a fresh page');
+async function begin(page,info,label,modified,picker) {
+  if (isSharedPage(page) && (modified || picker)) throw new Error('A modified example needs a fresh page');
   const prefix=label==='harbor' ? 'harbor' : 'dune';
   if (!isSharedPage(page)) {
-  await openGame(page,info);
-  await expectModAdmission(page,modified || examples[label]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:'formation-review.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(modified || examples[label]))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    if (picker) {
+      await openGame(page,info);
+      await expectModAdmission(page,modified || examples[label]);
+      await applyModViaScreen(page,modified || examples[label],{name:'formation-review.json'});
+    } else {
+      await openGameWithMods(page,info,modified || examples[label]);
+    }
   }
   await page.waitForFunction(function (p) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[p+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
@@ -71,7 +69,7 @@ async function begin(page,info,label,modified) {
 
 for (const label of ['harbor','upland']) {
   test(label+' ordinary import waits without a host, then reviews the one actual formation',async function ({page},info) {
-    await begin(page,info,label);
+    await begin(page,info,label,null,true);
     const result=await page.evaluate(function () {
       const C=reviewCase,E=FB.expeditionAgreements,s=FB.state,m=C.module(),initial=s.stories[C.id],
         prep=s.stories[C.preparationId],before=JSON.stringify(s),rng=FB.getRngState(),uid=FB.getUidCounter(),

@@ -4,7 +4,9 @@ const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const { beginBookmark, beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen, reloadModAction } = require('../support/game/mod-screen');
 const { installPageGuards } = require('../support/page-contract');
 
 dependsOnRuntime(__filename, ['js/institutions.js','js/religious_institutions.js',
@@ -148,10 +150,7 @@ function institutionMod(replacement) {
 }
 async function importMod(page, mod) {
   expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); }, mod)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'institution-queries.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page, mod, { name:'institution-queries.json' });
 }
 async function modFacts(page) {
   await beginBookmarkFromTitle(page, 'paired_office_world', 'estuary_household_demo'); await inject(page);
@@ -175,14 +174,16 @@ function expectModFacts(facts, city) {
   expect(facts.next.period).toBe(2);
 }
 
-function preparedInstitutionCase(title, body) {
+function preparedInstitutionCase(title, preload, body) {
   test.describe(title,function () {
     let context,page,guard;
     test.beforeAll(async function ({browser},info) {
       context=await browser.newContext();page=await context.newPage();guard=installPageGuards(page);
-      await routeProbe(page);await openGame(page,info);
+      await routeProbe(page);
+      if (preload) await openGameWithMods(page,info,institutionMod(false));
+      else await openGame(page,info);
     });
-    test.beforeAll(async function () {await importMod(page,institutionMod(false));});
+    if (!preload) test.beforeAll(async function () {await importMod(page,institutionMod(false));});
     test.afterAll(async function () {
       if (context) try {expect(guard.faults).toEqual([]);} finally {await context.close();}
     });
@@ -190,17 +191,17 @@ function preparedInstitutionCase(title, body) {
   });
 }
 
-preparedInstitutionCase('ordinary JSON institution import and replacement retain current boundary outcomes and restore', async function (page) {
+preparedInstitutionCase('ordinary JSON institution import and replacement retain current boundary outcomes and restore', false, async function (page) {
   const first = await modFacts(page); expectModFacts(first, 'River Village');
   await importMod(page, institutionMod(true));
   const second = await modFacts(page); expectModFacts(second, 'River Port');
   expect(second.signature).not.toBe(first.signature);
 });
 
-preparedInstitutionCase('ordinary JSON institution removal restores live unmodded queries', async function (page) {
+preparedInstitutionCase('ordinary JSON institution removal restores live unmodded queries', true, async function (page) {
   expectModFacts(await modFacts(page), 'River Village');
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.evaluate(function () { FB.mods.removeAt(0); })]);
-  await prepareGameContent(page); await beginBookmarkFromTitle(page, '476'); await inject(page);
+  await reloadModAction(page, function () { return page.evaluate(function () { FB.mods.removeAt(0); }); });
+  await beginBookmarkFromTitle(page, '476'); await inject(page);
   const result = await page.evaluate(function () {
     const s = FB.state; INSTITUTION_COPIES.stageTurn(s, 90);
     return {count:FB.mods.count(),signature:FB.mods.sig(),

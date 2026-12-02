@@ -1,9 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/expedition-dispatch-harbor.json'),
@@ -17,13 +15,7 @@ dependsOnRuntime(__filename,[
   'js/main.js','js/util.js']);
 
 async function start(page,info,prefix,input) {
-  await openGame(page,info);
-  if(input)expect(await page.evaluate(function(mod){return FB.mods.validate(mod);},input)).toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  if (input) await page.locator('#modfile').setInputFiles({name:'dispatch.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))});
-  else await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/expedition-dispatch-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,input || examples[prefix]);
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await page.evaluate(function () {

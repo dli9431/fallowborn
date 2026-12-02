@@ -1,7 +1,7 @@
 'use strict';
-const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {installRestoreFacts} = require('../support/game/restore-facts');
 const example = require('../fixtures/authoring/mobile-principal-starts-glassroad.json');
@@ -16,12 +16,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js','data/starts_mobile_pri
   'js/modifiers.js','js/holywar.js','js/rebellions.js','js/agency.js']);
 
 async function imported(page,info) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  expect(await page.evaluate(function (input) {return FB.mods.validate(input);},example)).toEqual([]);
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/mobile-principal-starts-glassroad.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,example);
 }
 async function choose(page) {
   await page.evaluate(function () {FB.ui.closeModal();FB.ui.showScreen('title');});

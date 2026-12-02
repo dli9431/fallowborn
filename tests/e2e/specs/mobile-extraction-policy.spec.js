@@ -1,7 +1,7 @@
 'use strict';
-const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {installRestoreFacts} = require('../support/game/restore-facts');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -18,13 +18,7 @@ dependsOnRuntime(__filename,['data/mobile_confederations.js','data/ai_decisions.
   'js/main.js','js/starts.js','js/ui_misc.js','js/bookmark_setup.js','data/bookmark_manifest.js']);
 
 async function imported(page,info,leader) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  expect(await page.evaluate(function (input) {return FB.mods.validate(input);},example)).toEqual([]);
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/mobile-extraction-glassroad.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.evaluate(function () {FB.ui.closeModal();FB.ui.showScreen('title');});
+  await openGameWithMods(page,info,example);
   const full=page.locator('#btn-choose-beginning');
   if (await full.isVisible()) await full.click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();

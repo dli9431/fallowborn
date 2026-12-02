@@ -1,7 +1,8 @@
 'use strict';
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startPreparedParityGame } = require('../support/game/parity');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -16,7 +17,6 @@ dependsOnRuntime(__filename, [
 
 test('an imported chapter and appointer install their qualified candidate once under the declared terms', async function ({ page }, info) {
   await openGame(page,info);
-  await prepareGameContent(page);
   const candidate = await page.evaluate(function (example) {
     const sig = FB.mods.sig(), valid = FB.mods.validate(example);
     const bad = JSON.parse(JSON.stringify(example));
@@ -27,10 +27,7 @@ test('an imported chapter and appointer install their qualified candidate once u
   expect(candidate.valid).toEqual([]);
   expect(candidate.invalid.length).toBeGreaterThan(0);
   expect(candidate.pure).toBe(true);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/local-office-petition-lantern.json'));
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page, path.resolve(__dirname,'../fixtures/authoring/local-office-petition-lantern.json'));
   await startPreparedParityGame(page,{ bookmark:'lantern_petition_world',
     code:'PETITION-lantern_petition_world-lantern_petitioner-lantern_see_county-f-Reader' });
   const opening = await page.evaluate(function () {

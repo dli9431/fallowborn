@@ -1,7 +1,7 @@
 'use strict';
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={glassroad:require('../fixtures/authoring/mobile-seasonal-round-glassroad.json'),
@@ -15,12 +15,7 @@ dependsOnRuntime(__filename,['data/mobile_confederations.js','js/mobile_confeder
   'js/ui_mobile.js','js/government_civic.js','js/government_support.js','js/authority.js','js/model.js']);
 
 async function start(page,info,kind,member) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  expect(await page.evaluate(function (input) {return FB.mods.validate(input);},examples[kind])).toEqual([]);
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/mobile-seasonal-round-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,examples[kind]);
   await prepareOpeningTitle(page);
   await beginExactCode(page,openingCode(kind,member));
   await installRestoreFacts(page);
@@ -84,15 +79,9 @@ for (const kind of Object.keys(examples)) for (const member of [false,true]) {
 }
 
 for (const kind of Object.keys(examples)) test(kind+' replays an exact opening code on a cold page',async function ({page},info) {
-  // Both roles exercise file import above. Seed the persisted mod once so both
-  // replay boots use normal stored-mod admission in this case's fresh context.
-  await page.addInitScript(function (mod) {
-    if (!sessionStorage.getItem('coalitionReplaySeeded')) {
-      localStorage.setItem('fb_mods',JSON.stringify([mod]));
-      sessionStorage.setItem('coalitionReplaySeeded','1');
-    }
-  },JSON.stringify(examples[kind]));
-  await openGame(page,info);
+  // Seed the persisted mod once so both replay boots use normal stored-mod
+  // admission in this case's fresh context.
+  await openGameWithMods(page,info,examples[kind]);
   await prepareOpeningTitle(page);
   await beginExactCode(page,openingCode(kind,true));
   const before=await page.evaluate(function () {

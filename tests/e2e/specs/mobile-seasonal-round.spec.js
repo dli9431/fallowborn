@@ -1,7 +1,7 @@
 'use strict';
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {startHistoricalGame}=require('../support/game/historical-start');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={glassroad:require('../fixtures/authoring/mobile-seasonal-round-glassroad.json'),
@@ -15,12 +15,8 @@ dependsOnRuntime(__filename,['data/mobile_confederations.js','data/climate.js','
   'js/armies.js','js/world.js','js/save.js','js/save_v4.js','js/model.js','js/ai_decisions.js','data/ai_decisions.js']);
 
 async function start(page,info,kind,input) {
-  await openGame(page,info);await page.evaluate(function () {FB.ui.showMods();});
-  expect(await page.evaluate(function (data) {return FB.mods.validate(data);},input || examples[kind])).toEqual([]);
-  await page.locator('#modfile').setInputFiles(input ? {name:'seasonal-round.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))} :
-    path.resolve(__dirname,'../fixtures/authoring/mobile-seasonal-round-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);await page.evaluate(function () {FB.ui.closeModal();FB.ui.showScreen('title');});
+  await openGameWithMods(page,info,input || examples[kind]);
+  await page.evaluate(function () {FB.ui.closeModal();FB.ui.showScreen('title');});
   const pref=kind==='glassroad' ? 'dune' : 'reed',name=kind==='glassroad' ? 'Sela_Vey' : 'Iri_Vale';
   if (await page.locator('#btn-choose-beginning').isVisible()) await page.locator('#btn-choose-beginning').click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();
@@ -246,7 +242,7 @@ test('an opted-in command program pays for a ground route once and completes onl
     terms:{groundId:'flats_ground',countyId:'dune_flats'},requirements:{minMen:1,minFood:0,minTreasury:0,memberIds:[],access:{mode:'camp',countyIds:['dune_flats']}}}]};
   // This independent command uses the ordinary household start; protagonist-only coalition selectors remain elected.
   input.startScenarios=input.startScenarios.filter(function (s) {return !s.mobilePrincipal;});b.starts=['dune_household'];
-  await openGame(page,info);await page.evaluate(function () {FB.ui.showMods();});
+  await openGameWithMods(page,info,input);
   expect(await page.evaluate(function (data) {return FB.mods.validate(data);},input)).toEqual([]);
   expect(await page.evaluate(function (data) {
     const before=JSON.stringify([FBDATA,FB.state,FB.getRngState(),FB.getUidCounter()]);
@@ -260,8 +256,6 @@ test('an opted-in command program pays for a ground route once and completes onl
     });
     return {invalid:invalid,pure:before===JSON.stringify([FBDATA,FB.state,FB.getRngState(),FB.getUidCounter()])};
   },input)).toEqual({invalid:[true,true,true],pure:true});
-  await page.locator('#modfile').setInputFiles({name:'seasonal-command.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);await prepareGameContent(page);
   expect(await page.evaluate(function () {return new Promise(function (resolve) {
     FB.activateBookmark('dune_world',null,function (error) {resolve(error ? error.message : null);});
   });})).toBe(null);

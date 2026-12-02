@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -17,25 +17,26 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/population.js','js/market.js','js/treasury.js','js/federates.js','js/armies.js','js/authority.js',
   'js/world.js','js/mods.js','js/save.js','js/save_v4.js','js/main.js','js/ui_mobile.js']);
 
-/* Each example's import case and the cases that restore saves keep a fresh
-   page and the Mods file import. Runs of the others share one page per
-   example that stores its exact file text and boots it once with its world
-   active, reset before each case; each case begins its own start. */
+/* Each example's import case keeps a fresh page and the Mods file import.
+   Other fresh-page cases preload their fixture before boot, and runs of the
+   shared groups boot each example once with its world active, reset before
+   each case; each case begins its own start. */
 function sharedExample(prefix) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/dispersed-camps-'+prefix+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/dispersed-camps-'+prefix+'.json'),'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }
-async function imported(page,info,prefix,stem) {
+async function imported(page,info,prefix,stem,viaScreen) {
   if (isSharedPage(page) && stem) throw new Error('Another example file needs a fresh page');
   if (!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/'+(stem || 'dispersed-camps')+'-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    const fixture=path.resolve(__dirname,'../fixtures/authoring/'+(stem || 'dispersed-camps')+'-'+prefix+'.json');
+    if (viaScreen) {
+      await openGame(page,info);
+      await applyModViaScreen(page,fixture);
+    } else {
+      await openGameWithMods(page,info,fs.readFileSync(fixture,'utf8'));
+    }
   }
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
@@ -43,7 +44,7 @@ async function imported(page,info,prefix,stem) {
 
 for (const prefix of ['harbor','dune']) {
   test(prefix+' imports actual camp partitions with one public account and no duplicated people or stock',async function ({page},info) {
-    await imported(page,info,prefix);
+    await imported(page,info,prefix,null,true);
     const result=await page.evaluate(function () {
       const s=FB.state,M=FB.mobile,d=FB.campaignBookmark(s).realms.find(function (v) {return v.mobile;}),r=M.row(s,d.id);
       const before=JSON.stringify(s),rng=FB.getRngState(),uid=FB.getUidCounter(),snap=M.campSnapshot(s,d.id);

@@ -1,7 +1,7 @@
 'use strict';
-const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {startHistoricalGame}=require('../support/game/historical-start');
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -17,12 +17,7 @@ dependsOnRuntime(__filename,['data/mobile_confederations.js','js/mobile_confeder
   'js/government_support.js','data/political_institutions.js','data/bookmark_manifest.js']);
 
 async function imported(page,info,leader) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/mobile-cohesion-glassroad.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.evaluate(function () {FB.ui.closeModal();FB.ui.showScreen('title');});
+  await openGameWithMods(page,info,example);
   if (await page.locator('#btn-choose-beginning').isVisible()) await page.locator('#btn-choose-beginning').click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();
   await page.locator('#btn-bm-seed').click();

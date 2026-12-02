@@ -1,8 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -17,13 +16,7 @@ dependsOnRuntime(__filename,[
   'js/technology.js','js/main.js','js/save.js','js/save_v4.js','js/ui_misc.js']);
 
 async function start(page,info,prefix,modified) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(modified ? {
-    name:'mobile-command-'+prefix+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(modified))
-  } : path.resolve(__dirname,'../fixtures/authoring/mobile-command-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,modified || examples[prefix]);
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
 }
@@ -62,7 +55,7 @@ for (const prefix of ['harbor','dune']) {
 // first one, so each half serializes those once and compares after every value.
 /* The two detached validation halves import nothing and start no campaign, so
    they share one prepared title, reset before each case. Every other case
-   imports its example through the Mods screen and keeps a fresh page. */
+   preloads its example mod on a fresh page. */
 describeSharedPage('detached command validation',{boot:async function (page,info) {
   await openGame(page,info);
 }},function () {

@@ -1,4 +1,5 @@
 'use strict';
+const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame}=require('../support/game/navigation');
@@ -18,9 +19,9 @@ async function boot(page,info,kind,opts) {
   const freshStart = viaScreen || !!(opts && opts.freshStart);
   const key = info.project.name + '/' + kind;
   const snapshot = startingSaves.get(key);
-  const mod = examples[kind] || require('../fixtures/authoring/relay-services-'+kind+'.json');
+  const fixturePath = path.resolve(__dirname,'../fixtures/authoring/relay-services-'+kind+'.json');
   if (snapshot && !freshStart) {
-    await openGameWithMods(page,info,mod);
+    await openGameWithMods(page,info,fs.readFileSync(fixturePath,'utf8'));
     await page.evaluate(function (save) {
       window.__relayLoaded = false;
       FB.game.loadData(JSON.parse(save), function () {
@@ -38,9 +39,9 @@ async function boot(page,info,kind,opts) {
   }
   if (viaScreen) {
     await openGame(page,info);
-    await applyModViaScreen(page,path.resolve(__dirname,'../fixtures/authoring/relay-services-'+kind+'.json'));
+    await applyModViaScreen(page,fixturePath);
   } else {
-    await openGameWithMods(page,info,mod);
+    await openGameWithMods(page,info,fs.readFileSync(fixturePath,'utf8'));
   }
   const full=page.locator('#btn-choose-beginning');
   if(await full.isVisible())await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();

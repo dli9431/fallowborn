@@ -1,7 +1,7 @@
 'use strict';
-const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const example = require('../fixtures/authoring/mobile-leadership-glassroad.json');
 
@@ -14,14 +14,8 @@ dependsOnRuntime(__filename,['data/starts_mobile_leaders.js','data/story_mobile_
   'js/actions.js','js/market.js','js/population.js','js/wars.js','js/ai_decisions.js','data/ai_decisions.js','js/treasury.js','js/mods.js','js/save.js','js/save_v4.js']);
 
 async function begin(page,info,role) {
-  await openGame(page,info);
-  if (role) {
-    await page.evaluate(function () {FB.ui.showMods();});
-    expect(await page.evaluate(function (input) {return FB.mods.validate(input);},example)).toEqual([]);
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/mobile-leadership-glassroad.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  }
-  await prepareGameContent(page);
+  if (role) await openGameWithMods(page,info,example);
+  else await openGame(page,info);
   await page.evaluate(function () {FB.ui.closeModal();FB.ui.showScreen('title');});
   if (await page.locator('#btn-choose-beginning').isVisible()) await page.locator('#btn-choose-beginning').click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();

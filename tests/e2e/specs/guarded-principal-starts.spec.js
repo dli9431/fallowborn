@@ -1,11 +1,12 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
 const {installPageGuards} = require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {describeSharedPage, isSharedPage, activateBookmark} = require('../support/shared-page');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {harbor:require('../fixtures/authoring/guarded-principal-harbor.json'),
@@ -40,27 +41,18 @@ dependsOnRuntime(__filename, ['js/bookmark_composition.js','index.html','data/mo
 async function imported(page, info, prefix, modsScreen) {
   if (!modsScreen) { await stored(page, info, prefix); return; }
   await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
+  await applyModViaScreen(page, path.resolve(__dirname,
     '../fixtures/authoring/guarded-principal-' + prefix + '.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await page.waitForFunction(function (p) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[p + '_world'];
   }, prefix);
 }
-/* Stores the fixture text exactly as the Mods screen stores it, before the
-   first boot, so a case that asserts nothing about that screen prepares only
-   the modded catalogue. The session flag keeps a later reload from storing it again. */
+/* Stores the fixture text before the first boot, so a case that asserts
+   nothing about the Mods screen prepares only the modded catalogue. */
 async function stored(page, info, prefix) {
   // A shared page stored this text and booted it once (sharedGuarded below).
   if (!isSharedPage(page)) {
-  await page.addInitScript(function (text) {
-    if (sessionStorage.getItem('guardedPrincipalStored')) return;
-    sessionStorage.setItem('guardedPrincipalStored', '1');
-    localStorage.setItem('fb_mods', JSON.stringify([text]));
-  }, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/guarded-principal-' + prefix + '.json'), 'utf8'));
-  await openGame(page, info);
+    await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/guarded-principal-' + prefix + '.json'), 'utf8'));
   }
   expect(await page.evaluate(function (p) {
     return [FB.mods.count(), !!FBDATA.bookmarks[p + '_world']];

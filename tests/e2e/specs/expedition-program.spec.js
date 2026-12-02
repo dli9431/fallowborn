@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -20,29 +20,27 @@ dependsOnRuntime(__filename,['js/bookmark_sources.js',
   'js/mods.js','js/world.js','js/bookmark_setup.js','js/starts.js','js/save.js','js/save_v4.js','js/home_authority.js',
   'js/main.js','js/util.js']);
 
-/* Each example's import case, and cases that restore saves or import a
-   modified copy, keep a fresh page with the unmodded validation and the Mods
-   file import. Runs of the others share one page per example that stores its
-   exact file text and boots it once with its world active, reset before each
-   case; each case begins its own start. */
+/* Each example's import case keeps a fresh page with unmodded validation and
+   the Mods file import. Cases that restore saves or use a modified copy boot
+   preloaded on a fresh page. Runs of the others share one page per example
+   preloaded once with its world active, reset before each case; each case
+   begins its own start. */
 function sharedExample(prefix) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-program-'+prefix+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-program-'+prefix+'.json'),'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }
-async function start(page,info,prefix,input) {
-  if (isSharedPage(page) && input) throw new Error('A modified example needs a fresh page');
-  if (!isSharedPage(page)) {
-  await openGame(page,info);
-  expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},input || examples[prefix]),
-    prefix+' ordinary import validation').toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  if (input) await page.locator('#modfile').setInputFiles({name:'program.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))});
-  else await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/expedition-program-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+async function start(page,info,prefix,input,importViaScreen) {
+  const fixture=path.resolve(__dirname,'../fixtures/authoring/expedition-program-'+prefix+'.json');
+  if (isSharedPage(page) && (input || importViaScreen)) throw new Error('A modified example needs a fresh page');
+  if (importViaScreen) {
+    await openGame(page,info);
+    expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},input || examples[prefix]),
+      prefix+' ordinary import validation').toEqual([]);
+    await applyModViaScreen(page,input ? {name:'program.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))} : fixture);
+  } else if (!isSharedPage(page)) {
+    await openGameWithMods(page,info,input || fs.readFileSync(fixture,'utf8'));
   }
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
@@ -56,7 +54,7 @@ async function start(page,info,prefix,input) {
 
 for (const prefix of ['harbor','dune']) {
   test(prefix+' ordinary JSON program imports, initializes once and reviews real routes without mutation',async function ({page},info) {
-    await start(page,info,prefix);
+    await start(page,info,prefix,null,true);
     const result=await page.evaluate(function () {
       const C=programCase,s=FB.state,M=FB.mobile,E=FB.expeditionPrograms,r=M.row(s,C.rid),d=C.definition;
       const before=JSON.stringify([s,FBDATA]),rng=FB.getRngState(),uid=FB.getUidCounter();

@@ -1,7 +1,6 @@
 'use strict';
-const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {startHistoricalGame}=require('../support/game/historical-start');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const example=require('../fixtures/authoring/mobile-life-glassroad.json');
@@ -18,13 +17,7 @@ async function begin(page,info,kind,role) {
       (role==='leader' ? 'principal' : 'member')+'_1204-lower_syr_darya-m-'+(role==='leader' ? 'Busir' : 'Almish')+'-standard-0-turkic.tengri'});
     return;
   }
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  expect(await page.evaluate(function (input) {return FB.mods.validate(input);},example)).toEqual([]);
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/mobile-life-glassroad.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.evaluate(function () {FB.ui.closeModal();FB.ui.showScreen('title');});
+  await openGameWithMods(page,info,example);
   if (await page.locator('#btn-choose-beginning').isVisible()) await page.locator('#btn-choose-beginning').click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();
   await page.locator('#btn-bm-seed').click();

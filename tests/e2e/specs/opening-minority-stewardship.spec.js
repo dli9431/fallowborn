@@ -2,10 +2,10 @@
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
-const {openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {describeSharedPage,isSharedPage,activateBookmark} = require('../support/shared-page');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const charter = require('../fixtures/opening-minority-stewardship/young-charter.json');
@@ -27,17 +27,6 @@ function fixturePath(kind) {
   return path.resolve(__dirname,'../fixtures/opening-minority-stewardship/'+(kind==='charter' ? 'young-charter' : 'river-minority')+'.json');
 }
 
-// Boots the exact fixture JSON the Mods dialog stores, so the page prepares only
-// the modded catalogue once. The dialog import and its unmodded admission keep
-// the other cases.
-async function bootStored(page,info,kind) {
-  await page.addInitScript(function (source) {
-    if (localStorage.getItem('fb_mods')===null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-  },fs.readFileSync(fixturePath(kind),'utf8'));
-  await openGame(page,info);
-  expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
-}
-
 async function start(page,info,kind,options) {
   options=options || {};
   const mod=JSON.parse(JSON.stringify(kind==='charter' ? charter : river));
@@ -45,17 +34,16 @@ async function start(page,info,kind,options) {
   if (options.adult) realm.ruler.born=world.date.year-30;
   if (options.omit) delete profile.openingStewardActorId;
   // A shared page booted this unmodified example once (sharedExample below).
-  if (isSharedPage(page) && (options.stored || options.adult || options.omit)) throw new Error('A shared page cannot import another configuration');
-  if (isSharedPage(page)) await prepareGameContent(page);
-  else if (options.stored) await bootStored(page,info,kind);
-  else {
-    await openGame(page,info);
-    expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },mod)).toEqual([]);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(options.adult || options.omit ?
-      {name:'opening-control.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))} : fixturePath(kind));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+  if (isSharedPage(page) && (options.picker || options.adult || options.omit)) throw new Error('A shared page cannot import another configuration');
+  if (!isSharedPage(page)) {
+    if (options.picker) {
+      await openGame(page,info);
+      expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },mod)).toEqual([]);
+      await applyModViaScreen(page,options.adult || options.omit ?
+        {name:'opening-control.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))} : fixturePath(kind));
+    } else {
+      await openGameWithMods(page,info,options.adult || options.omit ? mod : fs.readFileSync(fixturePath(kind),'utf8'));
+    }
   }
   if (options.player) {
     const sid=realm.id+'_ruler';
@@ -130,23 +118,21 @@ async function start(page,info,kind,options) {
   },{rid:realm.id,player:!!options.player});
 }
 
-/* Cases that restore saves, apply or import a changed configuration, boot
-   stored text of their own or adopt the young ruler keep a fresh page with the
-   actual file import. Adjacent runs of the other cases share one page per
-   example, booted once from the exact text that import stores with the
-   example's world active, reset before each case; each case still begins its
-   own start. */
+/* Each example's fresh minority case validates against the unmodded catalogue
+   and imports through the Mods dialog on a fresh page; other fresh-page cases
+   preload their JSON before boot. Adjacent runs of the shared cases share one
+   page per example, booted once with its world active, reset before each case;
+   each case still begins its own start. */
 function sharedExample(kind) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(fixturePath(kind),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(fixturePath(kind),'utf8'));
     await activateBookmark(page,Object.values((kind==='charter' ? charter : river).bookmarks)[0].id);
   }};
 }
 
 for (const kind of ['charter','river']) {
   test(kind+' fresh minority binds the declared principal once and restores exact public facts',async function ({page},info) {
-    await start(page,info,kind);
+    await start(page,info,kind,{picker:true});
     const result=await page.evaluate(function () {
       const M=MINORITY,s=FB.state,p=M.profile(),data=M.data(),G=FB.governments;
       const before=M.snapshot(), regency=JSON.stringify(data.regency), people=Object.keys(s.chars).length;
@@ -425,14 +411,11 @@ test('detached regency validation rejects missing or forged bindings and matchin
 });
 
 test('a changed imported stewardship policy keeps exact incompatible-save fingerprints',async function ({page},info) {
-  await start(page,info,'river',{stored:true});
+  await start(page,info,'river');
   const saved=await page.evaluate(function () { return FB.save.serialize(); });
   const mod=JSON.parse(JSON.stringify(river));
   mod.aristocraticProfiles.river_stewardship.openingStewardActorId='cedar_principal';
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'changed-steward.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,mod,{name:'changed-steward.json'});
   const result=await page.evaluate(function (saved) {
     const input=JSON.parse(saved), before=JSON.stringify([FB.state,FBDATA,FB.englishMessages(),FB.stories.list(),localStorage,FB.getRngState(),FB.getUidCounter()]);
     const other=FB.save.otherWorld(input); let rejected=false;

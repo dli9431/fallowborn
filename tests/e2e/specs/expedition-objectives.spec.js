@@ -1,12 +1,12 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
+const {openGame}=require('../support/game/navigation');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/expedition-objective-harbor.json'),
@@ -19,16 +19,16 @@ dependsOnRuntime(__filename,[
   'js/starts.js','js/bookmark_setup.js','js/model.js','js/station.js','js/world.js','js/mods.js','js/stories.js',
   'js/story_expedition_participation.js','js/story_household.js','js/travel.js','js/save.js','js/save_v4.js','js/main.js','js/util.js']);
 
-async function begin(page,info,label) {
+async function begin(page,info,label,importViaScreen) {
+  const fixture=path.resolve(__dirname,'../fixtures/authoring/expedition-objective-'+label+'.json');
   // A shared page booted the stored example once (sharedObjective below).
-  if(!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/expedition-objective-'+label+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+  if (importViaScreen) {
+    await openGame(page,info);
+    await applyModViaScreen(page,fixture);
+  } else if (!isSharedPage(page)) {
+    await openGameWithMods(page,info,fs.readFileSync(fixture,'utf8'));
   }
   const prefix=label==='harbor' ? 'harbor' : 'dune';
-  await prepareGameContent(page);
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await page.evaluate(function (label) {
@@ -59,19 +59,18 @@ async function begin(page,info,label) {
 
 /* The Mods screen import has its own case per example, and cases that restore
    saves and the detached unmodded check keep a fresh page. The others share one
-   page per example, booted once with the stored example text and its world
+   page per example, preloaded once with the stored example text and its world
    active; each still begins its own campaign. */
 function sharedObjective(label) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-objective-'+label+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-objective-'+label+'.json'),'utf8'));
     await activateBookmark(page,(label==='harbor' ? 'harbor' : 'dune')+'_world');
   }};
 }
 
 for (const label of ['harbor','upland']) {
   test(label+' ordinary JSON objective needs separate admission and an active canonical campaign',async function ({page},info) {
-    await begin(page,info,label);
+    await begin(page,info,label,true);
     const result=await page.evaluate(function () {
       const s=FB.state,C=objectiveCase,E=FB.expeditionPrograms,M=FB.mobile,r=M.row(s,C.rid);
       const noCall=!E.review(s,C.rid,'objective').allowed;

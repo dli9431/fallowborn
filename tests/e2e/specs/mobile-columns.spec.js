@@ -1,11 +1,9 @@
 'use strict';
-const {expectModAdmission}=require('../support/game/mod-admission');
 const {installRestoreFacts}=require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {installPageGuards}=require('../support/page-contract');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -19,13 +17,7 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/ui_mobile.js','js/ui_misc.js','js/main.js','js/model.js','js/station.js','js/technology.js']);
 
 async function start(page,info,prefix,input) {
-  await openGame(page,info);
-  await expectModAdmission(page,input || examples[prefix]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(input ? {name:'columns.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(input))} : path.resolve(__dirname,'../fixtures/authoring/mobile-columns-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,input || examples[prefix]);
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await installRestoreFacts(page);

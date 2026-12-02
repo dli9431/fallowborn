@@ -1,12 +1,12 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {installPageGuards}=require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -24,12 +24,9 @@ async function importWorld(page,info,which,modified) {
   const source=modified || require('../fixtures/authoring/landed-expedition-'+which+'.json');
   expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},source),
     which+' ordinary import validation').toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(modified ? {name:'landed-command.json',mimeType:'application/json',
+  await applyModViaScreen(page,modified ? {name:'landed-command.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify(modified))} : path.resolve(__dirname,'../fixtures/authoring/landed-expedition-'+which+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
   const prefix=which==='harbor' ? 'harbor' : 'dune';
-  await prepareGameContent(page);
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
 }
 async function beginHome(page) {
@@ -44,29 +41,27 @@ async function beginHome(page) {
   await page.getByRole('button',{name:'Begin',exact:true}).click();
   await page.evaluate(function () {FB.game.setPaused(true);});
 }
-/* Cases that restore saves, import a modified copy, replay in a second context
-   or begin the home start keep a fresh page with the unmodded validation and
-   the Mods file import. Runs of the others share one page that stores the
-   exact harbor file text and boots it once with its world active, reset before
-   each case; each case begins its own start. */
+/* Cases that restore saves, use a modified copy, replay in a second context
+   or begin the home start keep a fresh page. Runs of the others share one
+   page that preloads the exact harbor file text once with its world active,
+   reset before each case; each case begins its own start. */
 const sharedHarbor={boot:async function (page,info) {
-  await openTitle(page,info);
-  await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/landed-expedition-harbor.json'),'utf8'));
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/landed-expedition-harbor.json'),'utf8'));
   await activateBookmark(page,'harbor_world');
 }};
 async function start(page,info,modified) {
   if (isSharedPage(page) && modified) throw new Error('A modified example needs a fresh page');
-  if (!isSharedPage(page)) await importWorld(page,info,'harbor',modified);
+  if (!isSharedPage(page)) {
+    await openGameWithMods(page,info,modified || fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/landed-expedition-harbor.json'),'utf8'));
+    await page.waitForFunction(function () {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks.harbor_world;});
+  }
   await beginBookmarkFromTitle(page,'harbor_world','harbor_household');
 }
 // Boots the exact harbor JSON the Mods dialog stores, so the page prepares only
 // the modded catalogue once. The dialog import and its unmodded admission keep
-// their own cases.
+// their own cases for both examples.
 async function bootStoredHarbor(page,info) {
-  await page.addInitScript(function (source) {
-    if (localStorage.getItem('fb_mods')===null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-  },fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/landed-expedition-harbor.json'),'utf8'));
-  await openGame(page,info);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/landed-expedition-harbor.json'),'utf8'));
   await page.waitForFunction(function () {return window.FB && FB.game && FB.game.bootReady && FB.mods.count()===1 && FBDATA.bookmarks.harbor_world;});
 }
 
@@ -86,8 +81,13 @@ test('the independent nonlanded import retains voluntary consent without a deput
 for (const explicit of [false,true]) {
 test('a home start with '+(explicit ? 'explicit' : 'ordinary')+' infrastructure retains its separate command and money',async function ({page},info) {
   const input=JSON.parse(JSON.stringify(harbor));
-  if (explicit) input.bookmarks.harbor_world.openingInfrastructure={version:1,placements:[]};
-  await importWorld(page,info,'harbor',input);
+  if (explicit) {
+    input.bookmarks.harbor_world.openingInfrastructure={version:1,placements:[]};
+    await openGameWithMods(page,info,input);
+    await page.waitForFunction(function () {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks.harbor_world;});
+  } else {
+    await importWorld(page,info,'harbor',input);
+  }
   await beginHome(page);
   const result=await page.evaluate(function () {
     const s=FB.state,M=FB.mobile,rid='harbor_following',me=s.chars[s.player.charId];
