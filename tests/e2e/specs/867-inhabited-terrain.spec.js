@@ -4,6 +4,7 @@ const {installPageGuards} = require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {startDeterministicGame} = require('../support/game/start');
 const {advanceBookmark,restoreBookmark,facts} = require('../support/game/bookmark-acceptance');
@@ -387,12 +388,7 @@ async function createModded867Save(page,info,alongside) {
 async function storedContext(browser,info,text) {
   const context = await browser.newContext(), page = await context.newPage();
   const guard = installPageGuards(page);
-  await page.addInitScript(function (stored) {
-    if (sessionStorage.getItem('stored867Mod')) return;
-    sessionStorage.setItem('stored867Mod','1');
-    localStorage.setItem('fb_mods',JSON.stringify([stored]));
-  },text);
-  return {context:context,page:page,guard:guard,open:function () { return openGame(page,info); }};
+  return {context:context,page:page,guard:guard,open:function () { return openGameWithMods(page,info,text); }};
 }
 async function closeStoredContext(stored) {
   if (!stored) return;

@@ -1,10 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {openCrazyGame} = require('../support/game/crazygames-title');
 const {mockCrazyGames} = require('../support/crazygames');
 const {manifestRuns,manifestFiles} = require('../fixtures/bookmark-manifest/eager-document');
@@ -76,11 +76,7 @@ test('same-import date and faiths validate purely and publish through the ordina
     return {errors:errors,rejected:rejected,pure:before === JSON.stringify(FBDATA) && state === JSON.stringify(FB.state) &&
       rng === FB.getRngState() && uid === FB.getUidCounter()};
   },mod)).toEqual({errors:[],rejected:[true,true,true,true,true],pure:true});
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'634-identity-world.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,mod,{name:'634-identity-world.json',expectedCount:1});
   await page.waitForFunction(function () {
     return window.FB && FB.game && FB.game.bootReady && FB.mods.count() === 1 && FBDATA.bookmarks['634'];
   });
@@ -238,10 +234,9 @@ for (const entry of [
   test.describe('634 current imported ' + entry[0],function () {
     let previous;
     test.beforeEach(async function ({page},info) {
-      // The file picker publication has its own case above. Store the same file
-      // text and boot it once, so the reload below is the only second preparation.
-      await openTitle(page,info);
-      await installStoredMod(page,fs.readFileSync(path.join(coreFixture,'household-overlay.json'),'utf8'));
+      // The file picker publication has its own case above. Preload the same file
+      // text before boot, so the reload below is the only second preparation.
+      await openGameWithMods(page,info,fs.readFileSync(path.join(coreFixture,'household-overlay.json'),'utf8'));
       await coreStart(page,entry[1],entry[0]);
       previous = await page.evaluate(function () {
         FB.state.player.gold -= 3;
@@ -319,12 +314,10 @@ for (const revision of ['core_identities_v3','core_courts_v4']) test('634 ' + re
 });
 
 for (const imported of [false,true]) test('634 ' + (imported ? 'imported' : 'native') + ' Sasanian civil law resolves public intrigue hearings without replacing religious law',async function ({page},info) {
-  await openGame(page,info);
   if (imported) {
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.join(coreFixture,'civil-review.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await openGameWithMods(page,info,fs.readFileSync(path.join(coreFixture,'civil-review.json'),'utf8'));
+  } else {
+    await openGame(page,info);
   }
   await coreStart(page,'ctesiphon_household_634');
   expect(await page.evaluate(function () {

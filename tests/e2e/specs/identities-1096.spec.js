@@ -3,6 +3,7 @@ const {prepareGameContent} = require('../support/game/navigation');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -260,12 +261,7 @@ test('an ordinary JSON import can narrow the institution window without changing
     if (faults.length) throw new Error(faults.join('\n'));
     return mod;
   });
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'institution-window.json',
-    mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FB.mods.count() === 1; });
+  await applyModViaScreen(page,mod,{name:'institution-window.json',expectedCount:1});
   expect(await page.evaluate(function () {
     const date = FB.bookmark('1096');
     return {scope:FB.faithAvailability('rabbanite',null),

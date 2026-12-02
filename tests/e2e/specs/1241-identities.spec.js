@@ -1,5 +1,5 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
@@ -65,12 +65,7 @@ test('ordinary JSON import publishes the local profile only for its dated assign
       rng === FB.getRngState() && uid === FB.getUidCounter()};
   },mod)).toEqual({errors:[],rejected:[true,true,true,true,true],pure:true});
 
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'1241-local-practice.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-  // Storing the file reloads the page; prepare the reloaded catalogue, not the discarded one.
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,mod,{name:'1241-local-practice.json'});
   await page.waitForFunction(function () {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks['1241'];
   });

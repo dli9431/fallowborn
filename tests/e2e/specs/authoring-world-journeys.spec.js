@@ -1,9 +1,9 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle, advanceBookmark, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['js/bookmark_sources.js','index.html','js/mods.js','js/world.js','js/stories.js','js/story_campaign.js',
@@ -13,11 +13,7 @@ dependsOnRuntime(__filename, ['js/bookmark_sources.js','index.html','js/mods.js'
   'data/cultures.js','data/eras.js','data/civic_profiles.js','data/mobile_confederations.js','data/starts.js']);
 
 async function beginExample(page, info, prefix) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/' + prefix + '-mod.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/' + prefix + '-mod.json'), 'utf8'));
   await page.waitForFunction(function (prefix) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix + '_world'];
   }, prefix);

@@ -1,6 +1,7 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -169,11 +170,8 @@ test('ordinary JSON import offers an independent household program with exact sa
     return raw;
   })};
   expect(await page.evaluate(function (input) { return FB.mods.validate(input); },mod)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'damascus-local-program.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page); await start(page,'damascus_apprentice_example');
+  await applyModViaScreen(page,mod,{name:'damascus-local-program.json'});
+  await start(page,'damascus_apprentice_example');
   expect(await page.evaluate(function () {
     let s = FB.state; const id = 'damascus_apprentice_track', cash = s.player.gold;
     const applied = FB.stories.apply(s,id,'remain',FB.stories.quote(s,id,'remain'));

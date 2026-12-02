@@ -2,6 +2,7 @@
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {openCrazyGame} = require('../support/game/crazygames-title');
 const {mockCrazyGames} = require('../support/crazygames');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
@@ -123,11 +124,7 @@ test('complete court batch a replacement imports and retains household identitie
     return window.courtPayload;
   });
   expect(await page.evaluate(function () { return FB.mods.validate(JSON.parse(window.courtPayload)); })).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'western-courts.json',mimeType:'application/json',
-    buffer:Buffer.from(payload,'utf8')});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,payload,{name:'western-courts.json'});
   expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
   await beginBookmarkFromTitle(page,'634','farmer_634');
   function courtFacts(ids) {

@@ -1,7 +1,9 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
+const fs = require('fs');
 const path = require('path');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmark,beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -308,11 +310,7 @@ test('actual local sovereignty has one notice independent of the personal conclu
 });
 
 test('ordinary JSON import varies household spending and preserves exact current-content saves',async function ({page},info) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/medina-household-plans.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/medina-household-plans.json'),'utf8'));
   await page.evaluate(function () {
     FBDATA.bookmarks['634'].revision = 'core_courts_v4';
     FBDATA.bookmarks['634'].revisions.core_courts_v4.hidden = false;

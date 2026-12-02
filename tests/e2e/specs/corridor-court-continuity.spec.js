@@ -1,8 +1,6 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const source=require('../fixtures/authoring/corridor-court-continuity.json');
@@ -14,12 +12,8 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/market.js','js/federates.js','js/home_authority.js','js/mods.js','js/title_ids.js','js/main.js','js/save.js','js/save_v4.js']);
 
 for (const decision of ['accept','decline']) test('corridor '+decision+' preserves original people through actual court adoption and release',async function ({page},info) {
-  await openGame(page,info);
+  await openGameWithMods(page,info,source);
   expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},source),'court continuity import validation').toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/corridor-court-continuity.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await page.waitForFunction(function () {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks.dune_world;});
   await beginBookmarkFromTitle(page,'dune_world','dune_household');
   const result=await page.evaluate(function (decision) {

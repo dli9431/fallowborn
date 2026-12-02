@@ -1,8 +1,6 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmark,beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const {installRestoreFacts}=require('../support/game/restore-facts');
@@ -83,12 +81,8 @@ test('matching historical restore retains people, accounts and unformed sources 
 // Complete fictional imports prove the shared owners remain usable with this loaded batch.
 // They establish the generic owners independently of the dated declarations.
 async function imported(page,info,label) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/expedition-story-'+label+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
   const prefix=label==='harbor' ? 'harbor' : 'dune';
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,require('../fixtures/authoring/expedition-story-'+label+'.json'));
   await page.waitForFunction(function (prefix) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];
   },prefix);

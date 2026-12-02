@@ -3,11 +3,11 @@ const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {restoreBookmark,beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const lantern = require('../fixtures/authoring/dated-event-isolation-lantern.json');
-const lanternPath = path.resolve(__dirname,'../fixtures/authoring/dated-event-isolation-lantern.json');
 const highMedieval = require('../fixtures/authoring/dated-event-isolation-high-medieval.json');
 
 dependsOnRuntime(__filename,['data/events_1096.js','data/events_1204.js','data/events_1241.js']);
@@ -167,19 +167,14 @@ test('a withheld campaign leaves healthy campaign entry available and its own ev
 });
 
 async function start(page,info,imported) {
-  await openGame(page,info);
+  if (imported) await openGameWithMods(page,info,lantern);
+  else await openGame(page,info);
   expect(await page.evaluate(function () {
     return FB.bookmarkCompositions.sourceReports().filter(function (row) {return !row.ready;}).map(function (row) {
       return {bookmark:row.bookmarkId,faults:row.worldFaults,starts:row.starts};
     });
   })).toEqual([]);
-  if (imported) {
-    expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},lantern)).toEqual([]);
-    await page.evaluate(function () {FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(lanternPath);
-    await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
-  }
+  if (imported) expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},lantern)).toEqual([]);
   await beginBookmarkFromTitle(page,'568','ravenna_household_568');
 }
 

@@ -1,7 +1,9 @@
 'use strict';
 const fs = require('fs');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {manifestRuns,manifestFiles} = require('../fixtures/bookmark-manifest/eager-document');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -33,7 +35,6 @@ function candidate() {
 
 async function load(page,info) {
   await openGame(page,info);
-  await prepareGameContent(page);
   expect(await page.evaluate(function () {
     return FB.bookmark('634') ? [] : FB.bookmarkRuntimeDiagnostics();
   })).toEqual([]);
@@ -48,11 +49,7 @@ async function importCourts(page,revision) {
     return FB.bookmarkRevisions('634').map(FB.titleIds.normalizeBookmark);
   });
   expect(await page.evaluate(function (m) { return FB.mods.validate(m); },mod)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'634-core-courts.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,mod,{name:'634-core-courts.json'});
   expect(await page.evaluate(function (before) {
     return before.map(function (world) {
       return FB.titleIds.normalizeBookmark(FB.bookmarkRevisions('634').find(function (b) { return b.revision===world.revision; }));
@@ -293,11 +290,10 @@ test('dated public profiles require funded scoped commissions and reject legacy 
 });
 
 test('independent JSON minority selects the weaker third principal with different terms',async function ({page},info) {
-  await load(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/opening-minority-stewardship/river-minority.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/opening-minority-stewardship/river-minority.json'),'utf8'));
+  expect(await page.evaluate(function () {
+    return FB.bookmark('634') ? [] : FB.bookmarkRuntimeDiagnostics();
+  })).toEqual([]);
   await beginBookmarkFromTitle(page,'river_minority_world','river_minority_household');
   expect(await page.evaluate(function () {
     const s=FB.state,A=FB.aristocracy,p=A.profile(s,'river_court'),a=A.state(s,'river_court');

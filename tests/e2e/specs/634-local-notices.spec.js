@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -235,10 +236,8 @@ test('JSON reports vary scope and expiry, share receipts, reject unsupported dem
     let refused = false; try { FB.mods.apply(bad); } catch (err) { refused = true; }
     return {errors:errors,rejected:rejected,refused:refused,pure:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter()};
   },input)).toEqual({errors:[],rejected:Array(7).fill(true),refused:true,pure:true});
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'district-reports.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input),'utf8')});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page); await start(page,'kufa');
+  await applyModViaScreen(page,input,{name:'district-reports.json'});
+  await start(page,'kufa');
   expect(await page.evaluate(function () {
     let s = FB.state; const id = 'hira_authority_report', native = 'district_authority_households_634';
     const initial = !FB.stories.status(s,id); s.turn = 3; FB.transferProvince(s,'kufa','rashidun_634'); LN.poll(s,id); LN.poll(s,native);

@@ -1,7 +1,7 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
-const path = require('path');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {injectBrowserHarness} = require('../support/game/browser-harness');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -315,13 +315,9 @@ test('assembled Ctesiphon uses the actual ancient site, living court and residen
 });
 
 test('ordinary JSON import supplies independent property and stationary decisions', async function ({page},info) {
-  await openGame(page,info);
-  await prepareGameContent(page);
-  expect(await page.evaluate(function (m) { return FB.mods.validate(m); },require('../fixtures/authoring/ctesiphon-household-plans.json'))).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/ctesiphon-household-plans.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  const mod = require('../fixtures/authoring/ctesiphon-household-plans.json');
+  await openGameWithMods(page,info,mod);
+  expect(await page.evaluate(function (m) { return FB.mods.validate(m); },mod)).toEqual([]);
   await beginCtesiphonFromTitle(page);
   expect(await page.evaluate(function () {
     const s = FB.state, id = 'ctesiphon_reserve_example', gold = s.player.gold;

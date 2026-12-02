@@ -5,6 +5,8 @@ const {test,expect} = require('../support/fixture');
 // Each worker builds its own retained saves. Cases read those saves into fresh pages.
 test.describe.configure({mode:'parallel'});
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {installPageGuards} = require('../support/page-contract');
@@ -201,13 +203,6 @@ test('protected conversion rejection is atomic for explicit and legacy inferred 
   }));
 });
 
-async function importOverlay(page,name) {
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.join(fixtureRoot,name));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-}
-
 async function convertBaseline(page,mode) {
   return page.evaluate(function (mode) {
     const s = FB.state;
@@ -302,7 +297,7 @@ for (const entry of [
       test.skip(!info.project.name.endsWith('-served'),'JSON reload requires a served origin.');
       const context = await browser.newContext(), source = await context.newPage(), guard = installPageGuards(source);
       try {
-        await openGame(source,info); await importOverlay(source,entry.file);
+        await openGameWithMods(source,info,fs.readFileSync(path.join(fixtureRoot,entry.file),'utf8'));
         if (entry.id === '634') await begin634(source,entry.revision);
         else {
           const hidden = await source.evaluate(function (id) { return FBDATA.bookmarks[id].hidden; },entry.id);
@@ -358,7 +353,7 @@ for (const id of ['476','867']) {
     test.skip(!info.project.name.endsWith('-served'),'JSON reload requires a served origin.');
     const context = await browser.newContext(), source = await context.newPage(), guard = installPageGuards(source);
     try {
-      await openGame(source,info); await importOverlay(source,'household.json');
+      await openGameWithMods(source,info,fs.readFileSync(path.join(fixtureRoot,'household.json'),'utf8'));
       const hidden = await source.evaluate(function (id) { return FBDATA.bookmarks[id].hidden; },id);
       await beginBookmarkFromTitle(source,id);
       old = await source.evaluate(function (input) {
@@ -396,10 +391,8 @@ for (const id of ['476','867']) {
       return {rejected:rejected,pure:scenicSame(before)};
     },old.save)).toEqual({rejected:true,pure:true});
     const mod=JSON.parse(fs.readFileSync(path.join(fixtureRoot,'household.json'),'utf8')); mod.balance.startAge++;
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({name:'household.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page); await installProbe(page);
+    await applyModViaScreen(page,mod,{name:'household.json'});
+    await installProbe(page);
     expect(await page.evaluate(function (saved) {
       const before=scenicSnapshot(); let rejected=false;
       try { FB.save.restore(saved); } catch(error) { rejected=true; }
@@ -416,11 +409,11 @@ for (const config of [{file:'household.json',mode:'commoner'},{file:'court.json'
     test.beforeAll(async function ({browser},info) {
       test.skip(!info.project.name.endsWith('-served'),'JSON reload requires a served origin.');
       context = await browser.newContext(); source = await context.newPage(); guard = installPageGuards(source);
-      await openGame(source,info);
+      if (config.file) await openGameWithMods(source,info,fs.readFileSync(path.join(fixtureRoot,config.file),'utf8'));
+      else await openGame(source,info);
     });
     test.beforeAll(async function () {
       try {
-        if (config.file) await importOverlay(source,config.file);
         await begin634(source,'baseline'); old = await convertBaseline(source,config.mode);
         expect(old.spent[0]).toBeGreaterThan(0); expect(old.spent[1]).toBeGreaterThan(0);
         if (config.file) expect(old.save.mods).toMatch(/^effective-1-[a-f0-9]{64}$/);
@@ -474,12 +467,8 @@ for (const config of [{file:'household.json',mode:'commoner'},{file:'court.json'
     });
 
     if (config.file) test('changed JSON definitions reject exactly without changing state or storage',async function ({page},info) {
-      await seedConfiguration(page,old); await openGame(page,info);
       const mod=JSON.parse(fs.readFileSync(path.join(fixtureRoot,config.file),'utf8')); mod.balance.startAge++;
-      await page.evaluate(function () { FB.ui.showMods(); });
-      await page.locator('#modfile').setInputFiles({name:config.file,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-      await prepareGameContent(page); await installProbe(page);
+      await openGameWithMods(page,info,mod); await installProbe(page);
       expect(await page.evaluate(function (saved) {
         const before=scenicSnapshot(),text=JSON.stringify(saved),decision=FB.mods.saveCompatibility(saved);
         let preflight=false,direct=false;

@@ -5,6 +5,8 @@ const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {installPageGuards} = require('../support/page-contract');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -421,7 +423,11 @@ test.describe('ordinary imported court reviews',function () {
   let mod,saved;
   test.beforeAll(async function ({browser},info) {
     context=await browser.newContext();page=await context.newPage();guard=installPageGuards(page);
-    await load(page,info);
+    await openGameWithMods(page,info,fs.readFileSync(fixturePath,'utf8'));
+    expect(await page.evaluate(function () {
+      const b = FB.bookmark('634','core_courts_v4');
+      return b ? FB.validateBookmark(b) : FB.bookmarkRuntimeDiagnostics();
+    })).toEqual([]);
   });
   test.afterAll(async function () {
     if(context)try {expect(guard.faults).toEqual([]);}finally {await context.close();}
@@ -441,10 +447,6 @@ test.describe('ordinary imported court reviews',function () {
   });
   test('ordinary JSON reviews retain exact commitments and a future stop route',async function ({},info) {
     mod=JSON.parse(fs.readFileSync(fixturePath,'utf8'));
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(fixturePath);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
     await start(page,info,'umar_634',true);
     expect(await page.evaluate(function () {
       const s = FB.state, id = 'umar_court_agenda_634', before = RA.resources(s);
@@ -462,10 +464,7 @@ test.describe('ordinary imported court reviews',function () {
   });
   test('changed same-name ordinary review content rejects a prior campaign atomically',async function () {
     mod.storyInstances.umar_court_agenda_634.stages[0].text = 'A changed Iraqi review under the same mod name.';
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({name:'634-court-agenda.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,mod,{name:'634-court-agenda.json'});
     expect(await page.evaluate(async function (text) {
       const e = JSON.parse(text);
       await new Promise(function (resolve,reject) {

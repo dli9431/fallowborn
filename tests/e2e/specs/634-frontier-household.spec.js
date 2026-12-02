@@ -1,6 +1,7 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -308,10 +309,7 @@ test('detached import validation is pure and an ordinary JSON replacement uses t
     return {valid:valid,bad:bad,pure:pure,candidate:candidate};
   });
   expect(imported).toMatchObject({valid:[],bad:[true,true],pure:true});
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'independent-craft-review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(imported.candidate))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,imported.candidate,{name:'independent-craft-review.json'});
   await beginBookmarkFromTitle(page,'634','frontier_household_634');
   expect(await choose(page,'remain_now')).toBe(true);
   expect(await page.evaluate(function () {
