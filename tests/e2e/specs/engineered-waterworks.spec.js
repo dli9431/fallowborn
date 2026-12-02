@@ -1,9 +1,10 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples={supplied:require('../fixtures/authoring/engineered-waterworks-supplied.json'),
@@ -19,13 +20,15 @@ dependsOnRuntime(__filename,['data/buildings_boathouses.js','data/buildings_seas
   'js/world.js','js/actions.js','js/population.js','js/settlement.js','js/lordships.js','js/treasury.js',
   'js/wars.js','js/armies.js','js/mods.js','js/bookmark_composition.js','js/save.js','js/save_v4.js','js/ui_modals.js']);
 
-async function start(page,info,name,custom){
-  await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(custom?{name:'waterworks.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(custom))}:
-    path.resolve(__dirname,'../fixtures/authoring/engineered-waterworks-'+name+'.json'));
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
+async function start(page,info,name,custom,modsScreen){
+  if(modsScreen){
+    await openGame(page,info);
+    await applyModViaScreen(page,custom?{name:'waterworks.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(custom))}:
+      path.resolve(__dirname,'../fixtures/authoring/engineered-waterworks-'+name+'.json'),{expectedCount:1});
+  }else{
+    await openGameWithMods(page,info,custom||examples[name]);
+  }
   const key=name==='supplied'?'river':'upland';
-  await prepareGameContent(page);
   await page.waitForFunction(function(key){return window.FB&&FB.game&&FB.game.bootReady&&FBDATA.bookmarks['resource_'+key];},key);
   await beginBookmarkFromTitle(page,'resource_'+key,'resource_'+key+'_household');
   await installRestoreFacts(page);
@@ -78,7 +81,7 @@ test('water catalogue owns exact graph, schedules, prices, construction scopes a
 
 for(const name of ['supplied','rain']){
   test(name+' real Mods import constructs paid property without stock, population or free operating effects',async function({page},info){
-    await start(page,info,name);
+    await start(page,info,name,undefined,true);
     expect(await build(page)).toEqual({errors:[],built:name==='supplied'?[true,true,true]:[true],people:true,dev:true,remote:true,resources:true,operations:true});
     const r=await page.evaluate(function(){
       const s=FB.state,O=FB.buildingOperations,a=O.compile(FB.campaignBookmark(s)).assignments[0],who=FB.settlementHolder(s,a.countyId,a.slot);

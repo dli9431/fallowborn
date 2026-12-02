@@ -2,7 +2,7 @@
 
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
 test.describe.configure({mode:'parallel'});
@@ -13,17 +13,13 @@ dependsOnRuntime(__filename,[
 ]);
 
 async function begin(page,info,fixture,seed,revision) {
-  await openGame(page,info);
-  await page.evaluate(function(){FB.ui.showMods();});
   const file = path.resolve(__dirname,'../fixtures/authoring',fixture+'.json');
+  let mod = require(file);
   if (revision) {
-    const mod = JSON.parse(JSON.stringify(require(file)));
+    mod = JSON.parse(JSON.stringify(mod));
     mod.bookmarks.maritime_river.revision=revision;
-    await page.locator('#modfile').setInputFiles({name:fixture+'.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify(mod))});
-  } else await page.locator('#modfile').setInputFiles(file);
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  }
+  await openGameWithMods(page,info,mod);
   const title=page.locator('#btn-choose-beginning');
   if (await title.isVisible()) await title.click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();

@@ -1,9 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={shore:require('../fixtures/authoring/maritime-work-shore.json'),river:require('../fixtures/authoring/maritime-work-river.json')};
 dependsOnRuntime(__filename,['js/bookmark_composition.js','index.html','data/maritime_work.js','data/economy.js','data/production.js','data/production_economy.js','data/technology.js',
@@ -11,13 +10,7 @@ dependsOnRuntime(__filename,['js/bookmark_composition.js','index.html','data/mar
   'js/mods.js','js/main.js','js/starts.js','js/treasury.js','js/lordships.js','js/technology.js','js/messages.js','js/model.js',
   'js/save.js','js/save_v4.js','js/ui_modals.js','js/ui_misc.js']);
 async function boot(page,info,kind,custom) {
-  await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-  if(custom)expect(await page.evaluate(function(mod){return FB.mods.validate(mod);},custom)).toEqual([]);
-  await page.locator('#modfile').setInputFiles(custom ? {name:'maritime-example.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(custom))} :
-    path.resolve(__dirname,'../fixtures/authoring/maritime-work-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
+  await openGameWithMods(page,info,custom || examples[kind]);
   const full=page.locator('#btn-choose-beginning');
   if(await full.isVisible())await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();
   await page.locator('#btn-bm-seed').click();

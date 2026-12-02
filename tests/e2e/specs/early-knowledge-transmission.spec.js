@@ -1,9 +1,8 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 
@@ -183,11 +182,7 @@ for (const sample of [
     window:{emergence:750,widespread:1000,tradition:'islamic'},tie:null}
 ]) {
   test(sample.file+' imports its own schedule and preserves partial knowledge on matching restore', async function ({ page }, info) {
-    await openGame(page,info); await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/'+sample.file));
-    await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
-    await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
+    await openGameWithMods(page,info,require('../fixtures/authoring/'+sample.file));
     await startCampaign(page,'867');
     const r = await seed(page,{year:sample.year,traditions:sample.traditions});
     expect(r.windows.paper_making).toMatchObject(sample.window);

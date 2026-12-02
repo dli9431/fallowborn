@@ -75,7 +75,8 @@ async function applyModViaScreen(page, source, options) {
   if (opts.expectRejection) {
     await applyButton.click();
     if (typeof opts.expectRejection === 'string' || opts.expectRejection instanceof RegExp) {
-      await expect(page.locator('#toasts .toast').filter({ hasText:opts.expectRejection }).last()).toBeVisible();
+      await expect(page.locator('#toasts .toast').filter({ hasText:opts.expectRejection }).last())
+        .toContainText(opts.expectRejection);
     }
     return;
   }

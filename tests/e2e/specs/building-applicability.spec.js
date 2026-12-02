@@ -1,9 +1,8 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const examples = require('../fixtures/authoring/building-applicability.json');
@@ -18,13 +17,7 @@ dependsOnRuntime(__filename, [
 ]);
 
 async function importedStart(page, info) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-    '../fixtures/authoring/building-applicability.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }),
-    page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, examples);
   await page.waitForFunction(function () {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.buildings.dated_guest_court;
   });

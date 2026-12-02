@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {installPageGuards}=require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmark,beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={dry:require('../fixtures/authoring/building-seasons-dry.json'),pasture:require('../fixtures/authoring/building-seasons-pasture.json')};
@@ -13,24 +13,15 @@ dependsOnRuntime(__filename,['js/bookmark_sources.js','index.html','data/product
   'js/building_seasons.js','js/production.js','js/production_economy.js','js/building_operations.js','js/building_profiles.js','js/site_resources.js','js/climate.js','js/world.js','js/mods.js',
   'js/main.js','js/save.js','js/save_v4.js','js/actions.js','js/population.js','js/settlement.js','js/lordships.js','js/treasury.js','js/home_authority.js','js/ui_modals.js','js/ui_misc.js']);
 /* The ordinary import cases go through the Mods screen from a prepared unmodded
-   title. Every other case stores the same text that screen stores before its
-   first boot, so it prepares only the modded catalogue. The session flag keeps
-   a later reload from storing it again. */
+   title. Every other case preloads the mod before its first boot, so it prepares
+   only the modded catalogue. */
 async function boot(page,info,kind,ruler,custom,modsScreen) {
   if(modsScreen) {
-    await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(custom ? {name:'season-example.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(custom))} :
-      path.resolve(__dirname,'../fixtures/authoring/building-seasons-'+kind+'.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
-  } else {
-    await page.addInitScript(function(text){
-      if(sessionStorage.getItem('seasonExampleStored'))return;
-      sessionStorage.setItem('seasonExampleStored','1');
-      localStorage.setItem('fb_mods',JSON.stringify([text]));
-    },custom ? JSON.stringify(custom) : fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/building-seasons-'+kind+'.json'),'utf8'));
     await openGame(page,info);
-    expect(await page.evaluate(function(){return FB.mods.count();})).toBe(1);
+    await applyModViaScreen(page,custom ? {name:'season-example.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(custom))} :
+      path.resolve(__dirname,'../fixtures/authoring/building-seasons-'+kind+'.json'),{expectedCount:1});
+  } else {
+    await openGameWithMods(page,info,custom || examples[kind]);
   }
   await page.waitForFunction(function(id){return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[id];},'season_'+kind);
   if (!ruler) await beginBookmarkFromTitle(page,'season_'+kind,'season_'+kind+'_household');
@@ -257,9 +248,7 @@ test('a seasonal window supplies no replacement for missing water and same-seed 
   // the same stored JSON; its preparation overlaps this page's.
   const context=await browser.newContext(),fresh=await context.newPage(),guard=installPageGuards(fresh);
   try {
-    await fresh.addInitScript(function(text){localStorage.setItem('fb_mods',JSON.stringify([text]));},
-      fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/building-seasons-dry.json'),'utf8'));
-    await Promise.all([boot(page,info,'dry'),openGame(fresh,info)]);
+    await Promise.all([boot(page,info,'dry'),openGameWithMods(fresh,info,examples.dry)]);
     async function facts(target){return target.evaluate(function(){
       const s=FB.state,S=FB.buildingSeasons,P=FB.production,R=FB.siteResources,a=S.compile(FB.campaignBookmark(s)).assignments[0],who=FB.settlementHolder(s,a.countyId,a.slot);
       const claim=R.commit(s,R.quote(s,{operation:'reserve',sourceId:'river_intake',actor:who,amount:12}));

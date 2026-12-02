@@ -1,5 +1,4 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
@@ -7,8 +6,7 @@ const {installPageGuards} = require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
-const {openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {describeSharedPage,isSharedPage,activateBookmark} = require('../support/shared-page');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {river:require('../fixtures/authoring/site-resources-river.json'),upland:require('../fixtures/authoring/site-resources-upland.json')};
@@ -20,12 +18,8 @@ dependsOnRuntime(__filename,['index.html','data/site_resources.js','data/technol
 async function importExample(page,info,name,ruler) {
   // A shared page booted this example once (sharedExample below).
   if (!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/site-resources-' + name + '.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/site-resources-' + name + '.json'),'utf8'));
   }
-  await prepareGameContent(page);
   await page.waitForFunction(function (name) { return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks['resource_' + name]; },name);
   if (!ruler) return beginBookmarkFromTitle(page,'resource_' + name,'resource_' + name + '_household');
   const full = page.locator('#btn-choose-beginning');
@@ -40,27 +34,21 @@ async function importExample(page,info,name,ruler) {
   await page.evaluate(function () { FB.game.setPaused(true); });
 }
 
-// Boots the exact fixture JSON the Mods dialog stores, so the page prepares only
-// the modded catalogue once. The dialog import keeps its own cases.
+// Boots the exact fixture JSON before first boot, so the page prepares only
+// the modded catalogue once.
 async function bootStored(page,info,name) {
-  await page.addInitScript(function (source) {
-    if (localStorage.getItem('fb_mods') === null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-  },fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/site-resources-' + name + '.json'),'utf8'));
-  await openGame(page,info);
-  expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/site-resources-' + name + '.json'),'utf8'));
   await beginBookmarkFromTitle(page,'resource_' + name,'resource_' + name + '_household');
 }
 
 /* Cases that restore saves, apply a changed configuration, replay in a second
    context, read the unmodded catalogue or size the page before boot keep a
-   fresh page with the actual file import. Runs of the others share one page per
-   example, booted once from the exact text that import stores with the
-   example's world active, reset before each case; each case still begins its
-   own start. */
+   fresh page. Runs of the others share one page per example, booted once from
+   the exact fixture text with the example's world active, reset before each
+   case; each case still begins its own start. */
 function sharedExample(name) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/site-resources-' + name + '.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/site-resources-' + name + '.json'),'utf8'));
     await activateBookmark(page,'resource_' + name);
   }};
 }

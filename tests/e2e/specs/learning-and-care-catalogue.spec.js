@@ -1,10 +1,11 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
 const path = require('path');
 const fs = require('fs');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 const { beginBookmark, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -28,11 +29,7 @@ test.beforeEach(async function ({ page }, info) { if (!storedBoot.has(info.title
 
 async function prepareLord(page, imported) {
   if (imported) {
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(importPath);
-    await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }),
-      page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page, importPath);
     await page.waitForFunction(function () {
       return FB.game.bootReady && !!FBDATA.buildings.review_manuscript_room;
     });
@@ -400,29 +397,19 @@ test('ordinary imported facilities differ in knowledge, payment, research and ca
   expect(await page.evaluate(function () { return restoreFacts(FB.state, function (v) { return v.buildings[v.player.provinceId]; }); })).toBe(records);
 });
 
-/* The case above covers the interactive file import. This one stores the same
+/* The case above covers the interactive file import. This one preloads the same
    text before its first boot, so it prepares only modded catalogues, then pastes
-   changed same-name terms through the Mods screen. The session flag keeps the
-   paste reload from storing the original again. */
+   changed same-name terms through the Mods screen. */
 const changedTermsTitle = 'changed same-name imported facility terms reject the matching save';
 storedBoot.add(changedTermsTitle);
 test(changedTermsTitle, async function ({ page }, info) {
-  await page.addInitScript(function (text) {
-    if (sessionStorage.getItem('learningCareStored')) return;
-    sessionStorage.setItem('learningCareStored','1');
-    localStorage.setItem('fb_mods',JSON.stringify([text]));
-  },fs.readFileSync(importPath,'utf8'));
-  await openGame(page, info);
+  await openGameWithMods(page, info, fs.readFileSync(importPath,'utf8'));
   expect(await page.evaluate(function () { return [FB.mods.count(),!!FBDATA.buildings.review_manuscript_room]; })).toEqual([1,true]);
   await prepareLord(page);
   const r = await page.evaluate(buildImportedFacilities);
   const changed = JSON.parse(fs.readFileSync(importPath,'utf8'));
   changed.buildings.review_manuscript_room.research = 0.75;
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modpaste').fill(JSON.stringify(changed));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }),
-    page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page, changed, { via:'paste' });
   await page.waitForFunction(function () { return FB.game.bootReady && FBDATA.buildings.review_manuscript_room.research===0.75; });
   const mismatch = await page.evaluate(function (saved) {
     const data = JSON.parse(saved), before = FB.state, rng = FB.getRngState(), uid = FB.getUidCounter();

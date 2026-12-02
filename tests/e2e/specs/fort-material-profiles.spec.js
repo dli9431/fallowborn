@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark} = require('../support/shared-page');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -18,24 +18,24 @@ dependsOnRuntime(__filename,['index.html','data/map_data.js','data/technology.js
   'js/lordships.js','js/settlement.js','js/save.js','js/save_v4.js','js/ui_modals.js','js/ui_misc.js']);
 
 function worldOf(kind) { return kind === 'timber' ? 'inventory_estuary' : 'inventory_uplands'; }
-/* Each kind's real Mods import case and the cases that restore saves keep a
-   fresh page and the Mods file import. Runs of the others share one page per
-   kind that stores its exact file text and boots it once with its world
-   active, reset before each case; each case begins its own start. */
+/* Each kind's real Mods import case keeps a fresh page and the Mods file
+   import. Save-restore cases keep a fresh preloaded page, and the others share
+   one preloaded page per kind with its world active, reset before each case. */
 function sharedKind(kind) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/fort-profiles-' + kind + '.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/fort-profiles-' + kind + '.json'),'utf8'));
     await activateBookmark(page,worldOf(kind));
   }};
 }
-async function start(page,info,kind) {
+async function start(page,info,kind,viaScreen) {
   if (!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/fort-profiles-' + kind + '.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    const file = path.resolve(__dirname,'../fixtures/authoring/fort-profiles-' + kind + '.json');
+    if (viaScreen) {
+      await openGame(page,info);
+      await applyModViaScreen(page,file);
+    } else {
+      await openGameWithMods(page,info,fs.readFileSync(file,'utf8'));
+    }
   }
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
   const world = worldOf(kind);
@@ -56,7 +56,7 @@ async function hold(page,kind,county) {
 
 for (const kind of ['timber','masonry']) {
   test(kind + ' real Mods import retains inherited identity without a project, payment or reseeding',async function({page},info){
-    await start(page,info,kind);
+    await start(page,info,kind,true);
     const r=await page.evaluate(function(){
       const s=FB.state,before=JSON.stringify(s),rng=FB.getRngState(),uid=FB.getUidCounter();
       const valid=FB.fortProfiles.validate(s),plan=FB.compileOpeningInfrastructure(FB.campaignBookmark(s));

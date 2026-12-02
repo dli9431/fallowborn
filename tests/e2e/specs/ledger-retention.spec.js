@@ -1,7 +1,8 @@
 'use strict';
 const {test,expect}=require('../support/fixture');
-const {openGame,openTitle,prepareGameContent}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const inland=require('../fixtures/authoring/production-suppliers-inland.json');
 dependsOnRuntime(__filename,['index.html','data/map_data.js','data/production.js','data/production_economy.js','data/technology.js','data/economy.js',
@@ -28,23 +29,14 @@ function variant(days) {
    the same JSON text and boot it once instead of preparing the unmodded
    catalogue that the picker reload discards. */
 async function boot(page,info,days,picker) {
+  const mod=variant(days);
   if(!picker){
-    await openTitle(page,info);
-    await installStoredMod(page,JSON.stringify(variant(days)));
+    await openGameWithMods(page,info,mod);
   } else {
-    await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles({name:'ledger-retention.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(variant(days)),'utf8')});
-    const faults=await page.evaluate(function(text){return FB.mods.validate(JSON.parse(text));},JSON.stringify(variant(days)));
+    await openGame(page,info);
+    const faults=await page.evaluate(function(text){return FB.mods.validate(JSON.parse(text));},JSON.stringify(mod));
     if(faults.length)throw new Error('Mod faults: '+faults.join(' | '));
-    const errors=[];
-    page.on('pageerror',function(error){errors.push(error.message);});
-    const navigation=page.waitForNavigation({waitUntil:'domcontentloaded'}).then(function(){return null;},function(){return 'no reload; page errors: '+errors.join(' | ');});
-    await page.locator('#mod-apply').click();
-    // A rejected import explains itself through its toast instead of a navigation timeout.
-    const rejected=page.locator('#toasts .toast').first().waitFor({state:'attached'}).then(function(){return page.locator('#toasts').textContent();},function(){return new Promise(function(){});});
-    const outcome=await Promise.race([navigation,rejected]);
-    if(outcome)throw new Error('Mod import rejected: '+outcome);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,mod,{name:'ledger-retention.json'});
   }
   await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
   const full=page.locator('#btn-choose-beginning');
@@ -284,12 +276,7 @@ async function bootRiver(page,info) {
   const mod=JSON.parse(JSON.stringify(require('../fixtures/authoring/maritime-work-river.json')));
   mod.name='Maritime river work with retained history';
   Object.keys(mod.bookmarks).forEach(function(key){(mod.bookmarks[key].realms || []).forEach(function(r){if(r.ruler)r.ruler.sex='m';});});
-  await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-  const faults=await page.evaluate(function(text){return FB.mods.validate(JSON.parse(text));},JSON.stringify(mod));
-  if(faults.length)throw new Error('Mod faults: '+faults.join(' | '));
-  await page.locator('#modfile').setInputFiles({name:'ledger-retention-river.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,mod);
   await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
   const full=page.locator('#btn-choose-beginning');
   if(await full.isVisible())await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();

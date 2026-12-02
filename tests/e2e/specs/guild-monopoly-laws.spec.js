@@ -2,7 +2,7 @@
 const path = require('path');
 const fs = require('fs');
 const {test, expect} = require('../support/fixture');
-const {openGame, prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmark, beginBookmarkFromTitle, restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {scanSource} = require('../support/source-literals');
@@ -31,12 +31,8 @@ test('changed law, account and presentation owners retain exact reviewed content
 async function start(page, info, options) {
   options = options || {};
   if (options.mod) {
-    await openGame(page,info); await prepareGameContent(page);
-    expect(await page.evaluate(function (data) { return FB.mods.validate(data); },imported)).toEqual([]);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/guild-monopoly-river.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page); await beginBookmarkFromTitle(page,'1204');
+    await openGameWithMods(page,info,imported);
+    await beginBookmarkFromTitle(page,'1204');
   } else await beginBookmark(page,info,'1204');
   await page.evaluate(function (options) {
     const s = FB.state, p = s.player, c = s.chars[p.charId], pid = options.mod ? 'york' : 'london';

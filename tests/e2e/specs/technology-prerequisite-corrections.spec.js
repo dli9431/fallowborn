@@ -1,9 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { startParityGame } = require('../support/game/parity');
@@ -288,11 +289,8 @@ for (const sample of [
       const disputed = await page.evaluate(function (candidate) { return FB.mods.validate(candidate); },mod);
       expect(disputed.join('\n')).toContain('Technology ' + sample.id + ': disputed chronology requires multiple sources.');
       await expectModAdmission(page,moddedCandidate(),sample.file);
-      await page.locator('#modfile').setInputFiles({name:sample.file,mimeType:'application/json',
-        buffer:Buffer.from(JSON.stringify(moddedCandidate()),'utf8')});
-      await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
+      await applyModViaScreen(page,moddedCandidate(),{name:sample.file});
       // The screen stores the exact text before reloading; the case below boots that text.
-      await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
       expect(await page.evaluate(function () { return localStorage.getItem(FB.storageKey('fb_mods')); }))
         .toBe(JSON.stringify([JSON.stringify(moddedCandidate())]));
     });
@@ -306,10 +304,10 @@ for (const sample of [
       graph.tech[sample.id].cost++;
       const context = await browser.newContext(), changed = await context.newPage();
       changedGraph = {context:context,guard:installPageGuards(changed)};
-      for (const [target,stored] of [[page,text],[changed,JSON.stringify(graph)]]) await target.addInitScript(function (stored) {
-        localStorage.setItem('fb_mods',JSON.stringify([stored]));
-      },stored);
-      await Promise.all([openGame(page,info),openGame(changed,info)]);
+      await Promise.all([
+        openGameWithMods(page,info,text),
+        openGameWithMods(changed,info,JSON.stringify(graph))
+      ]);
       expect(await Promise.all([page,changed].map(function (target) {
         return target.evaluate(function (id) { return [FB.mods.count(),FBDATA.tech[id].cost]; },sample.id);
       }))).toEqual([[1,sample.cost],[1,sample.cost + 1]]);

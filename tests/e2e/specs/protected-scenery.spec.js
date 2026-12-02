@@ -1,7 +1,7 @@
 'use strict';
-const path = require('path');
 const {test, expect} = require('../support/fixture');
-const {openGame, prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const valley = require('../fixtures/protected-scenery/valley.json');
@@ -16,14 +16,7 @@ dependsOnRuntime(__filename, ['js/world.js','js/actions.js','js/travel.js',
   'data/bookmark_634_scaffold_d.js','data/geography_expansion.js']);
 
 async function importValley(page, info) {
-  await openGame(page, info);
-  expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); }, valley)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-    '../fixtures/protected-scenery/valley.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),
-    page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, valley);
   await beginBookmarkFromTitle(page, 'valley_world', 'valley_farmer');
   await installProbe(page);
 }

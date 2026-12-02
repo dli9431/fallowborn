@@ -1,14 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame}=require('../support/game/navigation');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
-const {expectModAdmission}=require('../support/game/mod-admission');
 const fs=require('fs');
-const {openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={light:require('../fixtures/authoring/siege-support-light.json'),heavy:require('../fixtures/authoring/siege-support-heavy.json')};
@@ -21,12 +17,8 @@ dependsOnRuntime(__filename,['index.html','data/siege_support.js','data/producti
 async function boot(page,info,kind,npc) {
   // A shared page booted this example once (sharedSiege below).
   if(!isSharedPage(page)) {
-  await openGame(page,info);await expectModAdmission(page,examples[kind]);await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/siege-support-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/siege-support-'+kind+'.json'),'utf8'));
   }
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
   const bm='siege_support_'+kind;
   if(npc)await beginBookmarkFromTitle(page,bm,bm+'_household');
   else {
@@ -79,14 +71,13 @@ async function stage(page,kind,npc) {
 }
 
 /* Cases that restore saves, apply a changed configuration or size the page
-   before boot keep a fresh page with the admission check and actual file
-   import. Runs of the others share one page per example, booted once from the
-   exact text that import stores with the example's world active, reset before
-   each case; each case still begins its own start. */
+   before boot keep a fresh page preloaded with the example. Runs of the others
+   share one page per example, booted once from the exact fixture text with the
+   example's world active, reset before each case; each case still begins its
+   own start. */
 function sharedSiege(kind) {
   return {boot:async function(page,info){
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/siege-support-'+kind+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/siege-support-'+kind+'.json'),'utf8'));
     await activateBookmark(page,'siege_support_'+kind);
   }};
 }

@@ -21,6 +21,7 @@ dependsOnRuntime(__filename, [
 
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
 
@@ -387,16 +388,12 @@ test('867 reviews an actual load, retains the cargo list and can refuse the purc
 });
 
 test('1066 imported return terms requote stale funds and stock, then charge and restore one cargo', async function ({page}, info) {
-  await openGame(page, info);
   const mod = {name:'Return cargo terms', finance:{tradeVenture:{
     stakes:[16,32], treasuryStakeShare:0.20,
     returnCargo:{ladingFeeRate:0.25, cautiousMultiplier:1.5, boldSuccessMultiplier:3, boldFailureMultiplier:0.5}
   }}};
+  await openGameWithMods(page, info, mod);
   expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); }, mod)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'return-cargo.json', mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod), 'utf8')});
-  await Promise.all([page.waitForEvent('load'), page.locator('#mod-apply').click()]);
   await beginBookmarkFromTitle(page, '1066', 'apprentice');
   const journey = await arriveAtTradeMarket(page, 16, false);
   await page.evaluate(function () { FB.state.player.gold = 100; });

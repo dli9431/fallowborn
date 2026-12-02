@@ -1,10 +1,9 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {river:require('../fixtures/authoring/building-profile-inheritance-river.json'),
@@ -19,17 +18,12 @@ dependsOnRuntime(__filename,[
   'js/bookmark_composition.js','js/save.js','js/save_v4.js','js/ui_panels.js','js/ui_modals.js','js/ui_misc.js','js/main.js']);
 
 async function start(page,info,label,empty) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  const file = 'building-profile-inheritance-' + label + '.json';
+  let source = examples[label];
   if (empty) {
-    const source = JSON.parse(JSON.stringify(examples[label]));
+    source = JSON.parse(JSON.stringify(source));
     Object.values(source.bookmarks)[0].revision = 'empty';
-    await page.locator('#modfile').setInputFiles({name:file,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(source))});
-  } else await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring',file));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
+  }
+  await openGameWithMods(page,info,source);
   const world = label === 'river' ? 'inventory_estuary' : 'resource_upland';
   await beginBookmarkFromTitle(page,world,world + '_household');
   await installRestoreFacts(page);

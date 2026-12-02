@@ -1,7 +1,6 @@
 'use strict';
-const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -10,11 +9,7 @@ dependsOnRuntime(__filename, ['js/production.js','js/site_resources.js','js/buil
   'data/production.js','data/bookmarks.js']);
 
 test.beforeEach(async function ({page},info) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/production-fiber.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,require('../fixtures/authoring/production-fiber.json'));
   await beginBookmarkFromTitle(page,'production_fiber','production_fiber_household');
   await page.evaluate(function () {
     const s=FB.state,owner=s.production.assets[0].owner;

@@ -1,9 +1,8 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -20,7 +19,7 @@ dependsOnRuntime(__filename, [
   'js/bookmark_composition.js','js/save.js', 'js/main.js', 'js/ui_modals.js'
 ]);
 
-test.beforeEach(async function ({ page }, info) {
+test.beforeEach(async function ({ page }) {
   await page.addInitScript(function () {
     window.FBDATA = window.FBDATA || {};
     ['techCorrections_wind', 'buildingCorrections_wind'].forEach(function (key) {
@@ -33,7 +32,6 @@ test.beforeEach(async function ({ page }, info) {
       } });
     });
   });
-  await openGame(page, info);
 });
 
 async function prepareLord(page) {
@@ -63,7 +61,8 @@ async function prepareLord(page) {
   });
 }
 
-test('one technology and one building correction preserve every mechanical value and adoption pair', async function ({ page }) {
+test('one technology and one building correction preserve every mechanical value and adoption pair', async function ({ page }, info) {
+  await openGame(page, info);
   const r = await page.evaluate(function () {
     const original = JSON.parse(JSON.stringify(window.techCorrections_wind_before.windmill));
     FB.normalizeTechDefinition('windmill', original);
@@ -107,7 +106,8 @@ test('one technology and one building correction preserve every mechanical value
   expect(r.dateReview).toBe('none');
 });
 
-test('knowledge and research can precede 1150 while new construction rechecks the inclusive date without charge', async function ({ page }) {
+test('knowledge and research can precede 1150 while new construction rechecks the inclusive date without charge', async function ({ page }, info) {
+  await openGame(page, info);
   await prepareLord(page);
   const r = await page.evaluate(function () {
     const s = FB.state, pid = 'york', knowledge = FB.realmTechRecord(s);
@@ -146,7 +146,8 @@ test('knowledge and research can precede 1150 while new construction rechecks th
   expect(r.researchCost).toBeGreaterThan(0); expect(r.spent).toBeCloseTo(r.cost, 8);
 });
 
-test('private barons share the boundary and pay for their own mill', async function ({ page }) {
+test('private barons share the boundary and pay for their own mill', async function ({ page }, info) {
+  await openGame(page, info);
   await prepareLord(page);
   const r = await page.evaluate(function () {
     const s = FB.state, pid = 'york', me = s.chars[s.player.charId];
@@ -173,7 +174,8 @@ test('private barons share the boundary and pay for their own mill', async funct
   expect(r.spent).toBeCloseTo(r.cost, 8);
 });
 
-test('automation and annual realm AI use the same live date and canonical price', async function ({ page }) {
+test('automation and annual realm AI use the same live date and canonical price', async function ({ page }, info) {
+  await openGame(page, info);
   await prepareLord(page);
   const r = await page.evaluate(function () {
     const s = FB.state, pid = 'york';
@@ -220,7 +222,8 @@ test('automation and annual realm AI use the same live date and canonical price'
   expect(r.autoSpent).toBeCloseTo(r.autoCost, 8); expect(r.aiSpent).toBeCloseTo(r.aiCost, 8);
 });
 
-test('inherited mills keep effects and paid repairs before the construction window and through matching restore', async function ({ page }) {
+test('inherited mills keep effects and paid repairs before the construction window and through matching restore', async function ({ page }, info) {
+  await openGame(page, info);
   await prepareLord(page);
   const r = await page.evaluate(function () {
     const s = FB.state, pid = 'york';
@@ -255,11 +258,8 @@ test('inherited mills keep effects and paid repairs before the construction wind
   expect(restored).toEqual({ assets:r.assets, knowledge:r.knowledge, blocked:false });
 });
 
-test('an ordinary JSON mill uses a different inclusive window, retains assets and rejects a changed saved fingerprint', async function ({ page }) {
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/windmill-window.json'));
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+test('an ordinary JSON mill uses a different inclusive window, retains assets and rejects a changed saved fingerprint', async function ({ page }, info) {
+  await openGameWithMods(page, info, example);
   await page.waitForFunction(function () { return FB.game.bootReady && !!FBDATA.buildings.windowed_windmill; });
   await prepareLord(page);
   const r = await page.evaluate(function (mod) {
@@ -301,7 +301,8 @@ test('an ordinary JSON mill uses a different inclusive window, retains assets an
 });
 
 for (const bookmark of ['867', '1066']) {
-  test(bookmark + ' baseline starting knowledge and saved completion ids remain unchanged', async function ({ page }) {
+  test(bookmark + ' baseline starting knowledge and saved completion ids remain unchanged', async function ({ page }, info) {
+    await openGame(page, info);
     await page.evaluate(function (id) {
       FBDATA.bookmarks[id].revision = 'baseline';
       FB.startProgression.noteTier(1);

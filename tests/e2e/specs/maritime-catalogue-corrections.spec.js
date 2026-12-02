@@ -1,11 +1,11 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, openTitle } = require('../support/game/navigation');
-const { installStoredMod } = require('../support/game/stored-mod');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startParityGame } = require('../support/game/parity');
 const { beginBookmark, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -306,10 +306,8 @@ test('retained boats, staffing, upgrade receipts and ruined yards survive matchi
 
 async function importCoastalExample(page, info, sample) {
   const importPath = path.resolve(__dirname,'../fixtures/authoring/'+sample.file);
-  await openGame(page,info); await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(importPath);
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGame(page,info);
+  await applyModViaScreen(page,importPath);
   await page.waitForFunction(function (input) { return FB.game.bootReady && !!FBDATA.enterprises[input.business]; },sample);
   await prepareCoast(page,info,true,true);
 }
@@ -317,8 +315,7 @@ async function importCoastalExample(page, info, sample) {
 // Boot the same file text the Mods screen stores. The import case above keeps
 // the file picker for each sample; this skips the unmodded catalogue its reload discards.
 async function storedCoastalExample(page, info, sample) {
-  await openTitle(page,info);
-  await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/'+sample.file),'utf8'));
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/'+sample.file),'utf8'));
   await page.waitForFunction(function (input) { return FB.game.bootReady && !!FBDATA.enterprises[input.business]; },sample);
   await prepareCoast(page,info,true,true);
 }

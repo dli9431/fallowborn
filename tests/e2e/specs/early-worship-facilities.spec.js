@@ -1,12 +1,12 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
-const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {installPageGuards} = require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen,reloadModAction} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {river:require('../fixtures/authoring/early-worship-river.json'),
@@ -21,25 +21,15 @@ dependsOnRuntime(__filename,['index.html','data/buildings_early_worship.js','dat
   'js/ui_modals.js','js/ui_misc.js','data/cultures.js','data/eras.js']);
 
 /* The imported foundation cases go through the Mods screen from a prepared
-   unmodded title. Every other start stores the fixture text exactly as that
-   screen stores it, before the first boot, so it prepares only the modded
-   catalogue. The session flag keeps a later reload from storing it again. */
+   unmodded title. Every other start preloads the fixture before the first boot,
+   so it prepares only the modded catalogue. */
 async function start(page,info,label,npc,modsScreen) {
   const file = path.resolve(__dirname,'../fixtures/authoring/early-worship-' + label + '.json');
   if (!modsScreen) {
-    await page.addInitScript(function (text) {
-      if (sessionStorage.getItem('earlyWorshipStored')) return;
-      sessionStorage.setItem('earlyWorshipStored','1');
-      localStorage.setItem('fb_mods',JSON.stringify([text]));
-    },fs.readFileSync(file,'utf8'));
-    await openGame(page,info);
-    expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+    await openGameWithMods(page,info,examples[label]);
   } else {
     await openGame(page,info);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(file);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,file,{expectedCount:1});
   }
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FBDATA.buildings.monastic_house; });
   const world = label === 'river' ? 'inventory_estuary' : 'inventory_uplands';
@@ -391,9 +381,7 @@ test('ordinary mod removal refuses the imported save without installing a replac
     return FB.save.serialize();
   });
   await page.evaluate(function(){FB.ui.showMods();});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('[data-unmod="0"]').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB&&FB.game&&FB.game.bootReady;});
+  await reloadModAction(page,function(){return page.locator('[data-unmod="0"]').click();});
   const r=await page.evaluate(function(save){
     const before=JSON.stringify(FB.state),rng=FB.getRngState(),uid=FB.getUidCounter();
     const loaded=FB.game.loadData(JSON.parse(save));
@@ -410,8 +398,7 @@ test('changed ordinary foundation terms cannot reuse the original imported save 
   // original terms prepare and play here, so the two preparations overlap.
   const context=await browser.newContext(),other=await context.newPage(),guard=installPageGuards(other);
   try {
-    await other.addInitScript(function(text){localStorage.setItem('fb_mods',JSON.stringify([text]));},JSON.stringify(changed));
-    await Promise.all([start(page,info,'river'),openGame(other,info)]);
+    await Promise.all([start(page,info,'river'),openGameWithMods(other,info,changed)]);
     const before=await page.evaluate(function(){return {save:FB.save.serialize(),signature:FB.mods.sig()};});
     expect(await other.evaluate(function(before){
       return FB.mods.count()===1&&FB.mods.sig()!==before.signature&&!FB.game.loadData(JSON.parse(before.save));

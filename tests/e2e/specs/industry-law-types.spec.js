@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
-const {openGame, prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmark, beginBookmarkFromTitle, restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {scanSource} = require('../support/source-literals');
@@ -15,12 +15,8 @@ dependsOnRuntime(__filename, ['data/industry_laws.js','data/economy.js','data/te
 
 async function start(page, info, bookmark, province, mod) {
   if (mod) {
-    await openGame(page, info); await prepareGameContent(page);
-    expect(await page.evaluate(function (data) { return FB.mods.validate(data); }, imported)).toEqual([]);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/industry-law-press.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
-    await prepareGameContent(page); await beginBookmarkFromTitle(page, bookmark);
+    await openGameWithMods(page, info, imported);
+    await beginBookmarkFromTitle(page, bookmark);
   } else await beginBookmark(page, info, bookmark);
   await page.evaluate(function (province) {
     const s = FB.state, p = s.player, me = s.chars[p.charId];

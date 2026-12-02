@@ -1,8 +1,8 @@
 'use strict';
 
-const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 
@@ -188,11 +188,7 @@ test('changed terms refuse the entire review, including unavailable, reserved an
 });
 
 test('ordinary JSON imports exchange half positions and change connected output and paid operations', async function ({ page }, info) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/enterprise-staff-exchange-reeds.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, require('../fixtures/authoring/enterprise-staff-exchange-reeds.json'));
   await startDeterministicGame(page);
   const ctx = await stageEnterprises(page, true);
   expect(ctx.facts.staff).toEqual([1, 1.5, 1]);
