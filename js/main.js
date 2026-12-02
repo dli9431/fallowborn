@@ -3286,7 +3286,7 @@ FB.CHANGELOG = [
       return candidate.culture === definition.culture &&
         candidate.religion === definition.religion;
     })[0];
-    const settlements = province.settlements || [];
+    const settlements = FB.bookmarkProvinceSettlements(bookmark, province);
     let settlementIdx = -1;
     for (let i = 0; i < settlements.length; i++) {
       if (settlements[i].site === definition.settlementSite) {

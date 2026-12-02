@@ -11,6 +11,7 @@ dependsOnRuntime(__filename, [
   'js/ui_panels.js',
   'js/actions.js',
   'js/bookmark_sources.js',
+  'js/starts.js',
   'data/actions.js',
   'data/bookmark_manifest.js',
   'data/bookmark_476.js',

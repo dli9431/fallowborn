@@ -11,7 +11,7 @@ dependsOnRuntime(__filename, [
   'data/starts_634_medina.js', 'data/bookmark_800.js', 'data/bookmark_800_expansion.js',
   'data/bookmark_1241.js', 'data/bookmark_1241_scaffold_a.js', 'data/bookmark_1241_core_starts.js',
   'data/bookmark_1241_operations.js', 'data/settlements_real.js', 'data/traits.js',
-  'js/main.js', 'js/bookmark_sources.js', 'js/portrait.js', 'js/lexicon.js'
+  'js/main.js', 'js/bookmark_sources.js', 'js/starts.js', 'js/portrait.js', 'js/lexicon.js'
 ]);
 
 /* One Quick Start per headline date. Dates other than 867 and 1066 load on
