@@ -1,7 +1,7 @@
 'use strict';
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
-const { installStoredMod } = require('../support/game/stored-mod');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { injectBrowserHarness } = require('../support/game/browser-harness');
 const { beginBookmark, beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { routeListReader, installReadProbe, listStateSnapshot, politicalOfficeMod } =
@@ -207,10 +207,9 @@ for (const minAge of [18, 22]) {
     await routeListReader(page, false);
     // The office fixture's admission and Mods file picker import are covered
     // by the recognition cases; this configuration is stored and booted once.
-    await openTitle(page, info);
     const mod = JSON.parse(JSON.stringify(politicalOfficeMod));
     mod.religions.estuary_tradition_demo.properties.head.minAge = minAge;
-    await installStoredMod(page, JSON.stringify(mod));
+    await openGameWithMods(page, info, mod);
     await beginBookmarkFromTitle(page, 'paired_office_world', 'estuary_household_demo');
     await page.evaluate(installReadProbe);
     const result = await page.evaluate(function () {

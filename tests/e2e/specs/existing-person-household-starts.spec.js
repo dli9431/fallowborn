@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame, openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {describeSharedPage, isSharedPage, activateBookmark} = require('../support/shared-page');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {installRestoreFacts} = require('../support/game/restore-facts');
@@ -25,12 +25,9 @@ dependsOnRuntime(__filename, ['index.html', 'data/starts.js', 'data/technology.j
    with the example world active (sharedExample); each case begins its own start. */
 async function importExample(page, info, prefix) {
   if (!isSharedPage(page)) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-    '../fixtures/authoring/existing-person-' + prefix + '.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    await openGame(page, info);
+    await applyModViaScreen(page, path.resolve(__dirname,
+      '../fixtures/authoring/existing-person-' + prefix + '.json'));
   }
   await page.waitForFunction(function (prefix) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix + '_world'];
@@ -38,8 +35,7 @@ async function importExample(page, info, prefix) {
 }
 function sharedExample(prefix) {
   return {boot:async function (page, info) {
-    await openTitle(page, info);
-    await installStoredMod(page, fs.readFileSync(path.resolve(__dirname,
+    await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname,
       '../fixtures/authoring/existing-person-' + prefix + '.json'), 'utf8'));
     await activateBookmark(page, prefix + '_world');
   }};

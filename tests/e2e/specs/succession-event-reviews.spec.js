@@ -1,7 +1,9 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {startPreparedParityGame} = require('../support/game/parity');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
@@ -79,13 +81,9 @@ async function snapshots(page) {
   });
 }
 async function imported(page,info,file) {
-  await openGame(page,info);
   const input=path.resolve(__dirname,'../fixtures/authoring/'+file),payload=require(input);
+  await openGameWithMods(page,info,fs.readFileSync(input,'utf8'));
   expect(await page.evaluate(function (m) {return FB.mods.validate(m);},payload)).toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(input);
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
 }
 async function selection(page,info,json) {
   if (json) {

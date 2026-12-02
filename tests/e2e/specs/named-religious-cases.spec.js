@@ -4,7 +4,9 @@ const path = require('path');
 const { test, expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const { startHistoricalGame } = require('../support/game/historical-start');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const river = require('../fixtures/authoring/religious-river-court.json');
@@ -275,7 +277,7 @@ test('current-content proceedings and payments survive two restores; malformed r
 // Validation and the Mods file picker form one journey; the mechanics below boot
 // the same stored JSON once instead of preparing the catalogue a second time.
 test('ordinary fictional JSON validation is pure and the Mods file picker admits the river court',async function ({page},info) {
-  await openGame(page,info);await prepareGameContent(page);
+  await openGame(page,info);
   const valid=await page.evaluate(function(mod){
     const before=JSON.stringify(FBDATA),rng=FB.getRngState(),uid=FB.getUidCounter(),good=FB.mods.validate(mod);
     const bad=[function(v){v.religiousCases.river_clerical_peace.cause='identity';},function(v){v.religiousCases.river_clerical_peace.faiths=['jewish'];},
@@ -284,10 +286,7 @@ test('ordinary fictional JSON validation is pure and the Mods file picker admits
     return {good:good,bad:bad,containers:containers,pure:before===JSON.stringify(FBDATA)&&rng===FB.getRngState()&&uid===FB.getUidCounter()};
   },river);
   expect(valid).toEqual({good:[],bad:Array(4).fill(true),containers:Array(4).fill(true),pure:true});
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/religious-river-court.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,path.resolve(__dirname,'../fixtures/authoring/religious-river-court.json'));
   expect(await page.evaluate(function(){
     FB.mods.assertReady();
     return {count:FB.mods.count(),stored:JSON.parse(localStorage.getItem('fb_mods')).length,declared:!!FBDATA.religiousCases.river_clerical_peace};
@@ -295,11 +294,7 @@ test('ordinary fictional JSON validation is pure and the Mods file picker admits
 });
 
 test('the imported fictional river court varies recipients and refusal policy with exact saved content',async function ({page},info) {
-  await page.addInitScript(function(source){
-    if (localStorage.getItem('fb_mods')===null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-  },fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/religious-river-court.json'),'utf8'));
-  await openGame(page,info);
-  expect(await page.evaluate(function(){return FB.mods.count();})).toBe(1);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/religious-river-court.json'),'utf8'));
   await beginBookmarkFromTitle(page,'1204','baron');await bind(page);
   const result=await page.evaluate(function(){
     const s=FB.state,R=FB.religiousCases;

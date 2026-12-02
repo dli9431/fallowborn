@@ -3,12 +3,12 @@ const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
 const {installPageGuards} = require('../support/page-contract');
-const {openGame, openTitle} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
 const {beginBookmarkFromTitle, restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 test.describe.configure({mode:'parallel'});
 const {expectModAdmission} = require('../support/game/mod-admission');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const southern = require('../fixtures/political-religious-head/southern.json');
 const estuary = require('../fixtures/political-religious-head/estuary.json');
 
@@ -63,11 +63,9 @@ async function start(page, info, kind, vacancy, revision) {
       FB.invalidateReligionData(); FB.governments.invalidate();
     },mod);
   } else {
-    // No journey here asserts the Mods screen, which prepares the complete
-    // unmodded catalogue before it opens. Boot the title only, store the same
-    // ordinary JSON the screen would store and reload into it.
-    await openTitle(page, info);
-    await installStoredMod(page, vacancy || revision ? JSON.stringify(mod) :
+    // No journey here asserts the Mods screen. Seed the same ordinary JSON
+    // before the first boot so the modded catalogue prepares once.
+    await openGameWithMods(page, info, vacancy || revision ? JSON.stringify(mod) :
       fs.readFileSync(path.resolve(__dirname,'../fixtures/political-religious-head/estuary.json'),'utf8'));
     await expectModAdmission(page,mod);
   }
@@ -507,7 +505,7 @@ test('matching signatures and repeated restore retain null, missing and suspende
   try {
     const other=await context.newPage(),guard=installPageGuards(other);
     await Promise.all([start(page,info,'import'),
-      openTitle(other,info).then(function () { return installStoredMod(other,JSON.stringify(changed)); })]);
+      openGameWithMods(other,info,changed)]);
     const result=await page.evaluate(function () {
       const s=FB.state,O=officeTest,id='estuary_office_demo',saved=JSON.parse(FB.save.serialize());
       O.withdraw('estuary_court_demo');

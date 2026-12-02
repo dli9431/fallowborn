@@ -2,8 +2,9 @@
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {prepareJourneyBookmark} = require('../support/game/parity');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
@@ -28,16 +29,12 @@ dependsOnRuntime(__filename,['data/events_civic_assembly.js','data/civic_profile
 async function pickerImport(page,info) {
   await openGame(page,info);
   expect(await page.evaluate(function (m) {return FB.mods.validate(m);},example)).toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(examplePath);
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await page.waitForFunction(function () {return !!(window.FB && FB.game && FB.game.bootReady);});
+  await applyModViaScreen(page,examplePath);
 }
 async function start(page,info,imported) {
   const code = 'CIVICREVIEW-1204-farmer-venezia-m-Reader';
   if (imported) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(examplePath,'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(examplePath,'utf8'));
     // Continue from the prepared modded title instead of booting its catalogue again.
     await prepareJourneyBookmark(page,{bookmark:'1204',unhide:true});
     await page.evaluate(function () {FB.startProgression.noteTier(3);});

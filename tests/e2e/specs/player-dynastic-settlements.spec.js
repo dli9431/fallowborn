@@ -1,8 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['index.html','data/bookmark_800.js','data/bookmark_800_history.js',
   'data/story_instances.js','data/technology.js','js/starts.js','js/stories.js',
@@ -10,15 +10,9 @@ dependsOnRuntime(__filename, ['index.html','data/bookmark_800.js','data/bookmark
   'js/save.js','js/save_v4.js','js/mods.js']);
 
 async function adopted(page, info, kind) {
-  await openGame(page, info);
   const fixture = path.resolve(__dirname, '../fixtures/authoring/player-dynastic-' + kind + '.json');
+  await openGameWithMods(page, info, fs.readFileSync(fixture, 'utf8'));
   expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); }, require(fixture))).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(fixture);
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }),
-    page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
   const fault = await page.evaluate(function () {
     return new Promise(function (resolve) {
       FB.activateBookmark('800', null, function (error) {

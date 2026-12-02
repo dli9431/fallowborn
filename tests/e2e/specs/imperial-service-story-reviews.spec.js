@@ -1,7 +1,9 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,openTitle,prepareGameContent} = require('../support/game/navigation');
+const {openGame,openTitle} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {expectModAdmission} = require('../support/game/mod-admission');
@@ -23,12 +25,8 @@ dependsOnRuntime(__filename,[
 test.describe.configure({mode:'parallel'});
 
 async function importStories(page,info) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/imperial-service-story-reviews-lantern.json'),'utf8'));
   await expectModAdmission(page,imported);
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/imperial-service-story-reviews-lantern.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
 }
 async function start(page,info,kind) {
   if (kind === 'json') {

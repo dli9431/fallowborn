@@ -3,7 +3,9 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, openTitle, prepareGameContent } = require('../support/game/navigation');
+const { openGame, openTitle } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const schools = require('../fixtures/authoring/household-tuition-priority-river.json');
@@ -27,13 +29,7 @@ test('ordinary JSON tuition validates purely and imports through the Mods dialog
     };
   }, schools);
   expect(validation).toEqual({ errors:[], pure:true });
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(fixturePath);
-  await Promise.all([
-    page.waitForNavigation({ waitUntil:'domcontentloaded', timeout:15000 }),
-    page.locator('#mod-apply').click()
-  ]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page, fixturePath);
   const imported = await page.evaluate(function () {
     const schooling = FBDATA.schooling;
     return {
@@ -49,10 +45,7 @@ test('ordinary JSON tuition validates purely and imports through the Mods dialog
 test('ordinary JSON tuition keeps its exact fees and priority through a cold matching load', async function ({ page }, info) {
   // The same JSON text is stored before the first boot, so each page prepares
   // only the modded catalogue. The dialog import is covered by the case above.
-  await page.addInitScript(function (text) {
-    localStorage.setItem('fb_mods', JSON.stringify([text]));
-  }, fs.readFileSync(fixturePath, 'utf8'));
-  await openGame(page, info);
+  await openGameWithMods(page, info, fs.readFileSync(fixturePath, 'utf8'));
   await startDeterministicGame(page);
 
   const setup = await page.evaluate(function () {

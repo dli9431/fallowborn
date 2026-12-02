@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openTitle,openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {installPageGuards} = require('../support/page-contract');
@@ -115,12 +116,10 @@ for (const prefix of ['harbor','dune']) {
     await nativeSources(page,fixtures);
     const context = await browser.newContext(), imported = await context.newPage(), guard = installPageGuards(imported);
     try {
-      await imported.addInitScript(function (text) {
-        if (sessionStorage.getItem('legalCatalogueStored')) return;
-        sessionStorage.setItem('legalCatalogueStored','1');
-        localStorage.setItem('fb_mods',JSON.stringify([text]));
-      },fs.readFileSync(path.join(__dirname,'../fixtures/native-legal-catalogue',prefix + '.json'),'utf8'));
-      await Promise.all([openGame(page,info),openGame(imported,info)]);
+      await Promise.all([
+        openGame(page,info),
+        openGameWithMods(imported,info,fs.readFileSync(path.join(__dirname,'../fixtures/native-legal-catalogue',prefix + '.json'),'utf8'))
+      ]);
       expect(await page.evaluate(function (id) { return FB.bookmarkCompositions.sourceReports().filter(function (r) { return r.bookmarkId === id; }); },prefix + '_world')).toEqual(expect.arrayContaining([expect.objectContaining({published:true,worldFaults:[]})]));
       await observe(page,prefix + '_world');
       const native = await consumer(page,prefix);

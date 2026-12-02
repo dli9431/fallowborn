@@ -1,7 +1,9 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const examples = require('../fixtures/authoring/household-graphs.json');
@@ -10,15 +12,10 @@ dependsOnRuntime(__filename, ['index.html','data/bookmarks.js','data/starts.js',
   'js/save.js','js/save_v4.js','js/actions.js','js/travel.js','js/i18n.js','js/model.js','js/ui_modals.js']);
 
 async function beginImportedHousehold(page, info, scenario) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/household-graphs.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/household-graphs.json'), 'utf8'));
   expect(await page.evaluate(function () {
     return ['quay_household_example', 'hill_household_example'].map(function (id) { return !!FB.stories.get(id); });
   })).toEqual([true, true]);
-  // Start from the title produced by Apply & reload and reuse its prepared catalogue.
   await beginBookmarkFromTitle(page, '867', scenario);
 }
 

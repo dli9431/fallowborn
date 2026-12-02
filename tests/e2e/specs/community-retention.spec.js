@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
-const {openGame, prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmark, beginBookmarkFromTitle, restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {scanSource} = require('../support/source-literals');
@@ -14,7 +14,7 @@ dependsOnRuntime(__filename, ['js/ledger_retention.js','js/religious_institution
 
 async function start(page, info, mod) {
   if (mod) {
-    await openGame(page, info); await prepareGameContent(page);
+    await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/community-retention.json'), 'utf8'));
     const review = await page.evaluate(function (data) {
       const before = JSON.stringify([FBDATA, FB.getRngState(), FB.getUidCounter()]);
       const faults = FB.mods.validate(data), broken = JSON.parse(JSON.stringify(data));
@@ -23,9 +23,6 @@ async function start(page, info, mod) {
       return {faults:faults, rejected:rejected, pure:before === JSON.stringify([FBDATA, FB.getRngState(), FB.getUidCounter()])};
     }, imported);
     expect(review).toEqual({faults:[], rejected:true, pure:true});
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/community-retention.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
     await beginBookmarkFromTitle(page, 'community_history');
   } else await beginBookmark(page, info, '493');
   await page.evaluate(function (mod) {

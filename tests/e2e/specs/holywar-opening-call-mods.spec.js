@@ -4,9 +4,8 @@
    holywar-opening-call.spec.js covers import rejection, closure and the
    story's wording. Both files load the same mod fixtures and are kept apart so
    each stays inside one CI shard. */
-const {prepareGameContent} = require('../support/game/navigation');
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { expectModAdmission } = require('../support/game/mod-admission');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -27,15 +26,10 @@ function openingCandidate(example) {
 }
 
 async function begin(page, info, example) {
-  await openGame(page, info);
   const candidate = openingCandidate(example);
+  await openGameWithMods(page, info, candidate);
   await expectModAdmission(page, candidate);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({ name:'holywar-opening-' + example + '.json',
-    mimeType:'application/json', buffer:Buffer.from(JSON.stringify(candidate)) });
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
   const prefix = example === 'harbor' ? 'harbor' : 'dune';
-  await prepareGameContent(page);
   await page.waitForFunction(function (prefix) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix + '_world'];
   }, prefix);

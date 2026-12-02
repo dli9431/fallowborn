@@ -3,6 +3,7 @@ const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const { openGame } = require('../support/game/navigation');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { beginBookmark, beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const recordsMod = require('../fixtures/authoring/civic-records.json');
 
@@ -224,10 +225,7 @@ test('ordinary JSON imports independent records eligibility and pays the importe
     }, recordsMod);
     expect(validation.faults).toEqual([]);
     expect(validation.pure).toBe(true);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/civic-records.json'));
-    await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-    await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
+    await applyModViaScreen(page, path.resolve(__dirname, '../fixtures/authoring/civic-records.json'));
     await beginBookmarkFromTitle(page, '867', 'archive_household');
     const result = await page.evaluate(function () {
       const s = FB.state, c = s.chars[s.player.charId];

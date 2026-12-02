@@ -1,7 +1,9 @@
 'use strict';
 const { test, expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { reloadModAction } = require('../support/game/mod-screen');
 const { beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { installPageGuards } = require('../support/page-contract');
 const { snapshot, routeReaders, installReadProbe, politicalOfficeMod, importOfficeMod } =
@@ -18,20 +20,10 @@ dependsOnRuntime(__filename, ['js/model.js', 'js/institutions.js', 'js/politics.
 /* Stores the office JSON exactly as the Mods screen stores it, before the first
    boot, so these cases prepare only the modded catalogue. The prepared office
    cases below keep the admission check and the file picker import. */
-async function storeOfficeModBeforeBoot(page) {
-  await page.addInitScript(function (text) {
-    if (sessionStorage.getItem('officeModStored')) return;
-    sessionStorage.setItem('officeModStored','1');
-    localStorage.setItem('fb_mods',JSON.stringify([text]));
-  },JSON.stringify(politicalOfficeMod));
-}
-
 for (const boundary of [false,true]) {
   test('political recognition shares one validation through ' + (boundary ? 'vacancy, accession and restore' : 'live consent and qualification'), async function ({ page }, info) {
     await routeReaders(page,false);
-    await storeOfficeModBeforeBoot(page);
-    await openGame(page,info);
-    expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+    await openGameWithMods(page,info,politicalOfficeMod);
     await beginBookmarkFromTitle(page,'paired_office_world','estuary_household_demo');
     await page.evaluate(installReadProbe);
     const result = await page.evaluate(function (boundary) {
@@ -238,8 +230,7 @@ for (const replaceOffice of [true,false]) {
       expect(replaced.signature).not.toBe(initial.signature);
       expect(replaced.fingerprint).toBe(initial.fingerprint);
     } else {
-      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.evaluate(function () { FB.mods.removeAt(0); })]);
-      await prepareGameContent(page);
+      await reloadModAction(page, function () { return page.evaluate(function () { FB.mods.removeAt(0); }); });
       const removed = await page.evaluate(function () {
         if (FB.faithExists('early_office_demo',null) || FB.religiousOffices(null).southern_office_demo || FB.mods.count() !== 0)
           throw new Error('Removed office survived catalogue replacement');

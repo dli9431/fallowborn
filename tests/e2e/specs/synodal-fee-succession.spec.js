@@ -5,7 +5,8 @@ const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { useReviewStartRules } = require('../support/game/released-starts');
-const { openGame, openTitle, prepareGameContent } = require('../support/game/navigation');
+const { openTitle } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { startPreparedParityGame } = require('../support/game/parity');
 const { waitForUiRefresh } = require('../support/game/ui');
@@ -23,27 +24,14 @@ dependsOnRuntime(__filename,[
 const roman = { id:'roman_clerical_violence',county:'roma',custom:2,ceiling:1,compensation:15 };
 const spoleto = { id:'spoleto_synodal_discipline',county:'spoleto',custom:4,ceiling:0,compensation:25 };
 
-async function start(page,info,profile,options) {
+async function start(page,info,profile) {
   const journey = { bookmark:'1204',code:'SYNOD-1204-baron-roma-m-Court' };
   if (profile === roman) {
     await startHistoricalGame(page,info,journey);
   } else {
     await useReviewStartRules(page);
     const fixture = path.resolve(__dirname,'../fixtures/authoring/synodal-fee-spoleto.json');
-    if (options && options.storedMod) {
-      // Store the same JSON text before the first boot, so a journey that
-      // reloads again prepares only the modded catalogue.
-      await page.addInitScript(function (text) {
-        localStorage.setItem('fb_mods',JSON.stringify([text]));
-      },fs.readFileSync(fixture,'utf8'));
-      await openGame(page,info);
-    } else {
-      await openGame(page,info);
-      await page.evaluate(function () { FB.ui.showMods(); });
-      await page.locator('#modfile').setInputFiles(fixture);
-      await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }),page.locator('#mod-apply').click()]);
-    }
-    await prepareGameContent(page);
+    await openGameWithMods(page,info,fs.readFileSync(fixture,'utf8'));
     await startPreparedParityGame(page,Object.assign({unhide:true},journey));
   }
   await page.evaluate(function (county) {
@@ -372,7 +360,7 @@ for (const profile of [roman,spoleto]) {
 }
 
 test('cold restore keeps the imported Spoleto repeal, pending waiver and exact paid receipts',async function ({page},info) {
-  await start(page,info,spoleto,{ storedMod:true });
+  await start(page,info,spoleto);
   const original = await page.evaluate(function (id) { return synodMatter(id,false,true); },spoleto.id);
   const originalOffer = await readCase(page,spoleto,original);
   await electSuccessor(page,spoleto);

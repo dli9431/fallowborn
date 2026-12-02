@@ -2,6 +2,7 @@
 const { test, expect } = require('../support/fixture');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { expectModAdmission } = require('../support/game/mod-admission');
 const { useReleasedStartRules } = require('../support/game/released-starts');
@@ -208,14 +209,8 @@ test('war permits work to resume and closing a change-of-rule review records no 
 });
 
 test('an independently authored Ravenna records decision works through ordinary JSON import', async function ({ page }, info) {
-  await openGame(page, info);
+  await openGameWithMods(page, info, civicRecordsImport);
   await expectModAdmission(page, civicRecordsImport);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({
-    name:'ravenna-ledger-household.json', mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(civicRecordsImport))
-  });
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
   await beginBookmarkFromTitle(page, '476', civicRecordsImport.startScenarios[0].id);
   const id = 'ravenna_ledger_work';
   const card = await deeds(page, id);

@@ -2,9 +2,8 @@
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openTitle} = require('../support/game/navigation');
 const {useReviewStartRules} = require('../support/game/released-starts');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -79,12 +78,11 @@ async function start(page,info) {
   // The review start rules must be in place for the one modded boot that is used.
   await useReviewStartRules(page);
   await ownerFixture(page);
-  // No journey here asserts the Mods screen, which prepares the complete unmodded
-  // catalogue before it opens. Boot the title only, store the same ordinary JSON
-  // the screen would store and reload into it. The exact candidate is checked for
-  // admission against the installed catalogue, and the start reuses this boot.
-  await openTitle(page,info);
-  await installStoredMod(page,fs.readFileSync(examplePath,'utf8'));
+  // No journey here asserts the Mods screen. Seed the same ordinary JSON text
+  // before the first boot so the modded catalogue prepares once. The exact
+  // candidate is checked for admission against the installed catalogue, and
+  // the start reuses this boot.
+  await openGameWithMods(page,info,fs.readFileSync(examplePath,'utf8'));
   expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},example)).toEqual([]);
   await startHistoricalGame(page,info,{bookmark:'1204',code:'REVIEW-1204-baron-london-m-Reader',prepared:true});
 }

@@ -2,7 +2,8 @@
 
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startPreparedParityGame } = require('../support/game/parity');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -34,10 +35,7 @@ async function start(page, info, imported) {
     }, example);
     expect(validated).toEqual({ valid:[], rejected:true, pure:true });
     const signature = await page.evaluate(function () { return FB.mods.sig(); });
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/religious-service-funding-sardis.json'));
-    await Promise.all([page.waitForEvent('domcontentloaded'), page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page, path.resolve(__dirname, '../fixtures/authoring/religious-service-funding-sardis.json'));
     expect(await page.evaluate(function () { return FB.mods.sig(); })).not.toBe(signature);
   }
   await startPreparedParityGame(page, { unhide:true, bookmark:'493', revision:'jewish_samaritan_v3',

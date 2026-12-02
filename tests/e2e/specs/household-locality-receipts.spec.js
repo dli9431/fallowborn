@@ -1,8 +1,9 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const river = require('../fixtures/authoring/household-locality-river.json');
@@ -11,15 +12,8 @@ dependsOnRuntime(__filename, ['index.html','js/story_household.js','js/story_hou
   'js/travel.js','js/intrigue.js','js/main.js','data/technology.js']);
 
 async function imported(page, info, which, scenario) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-    '../fixtures/authoring/household-locality-' + which + '.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
-  // The import reload left a prepared modded title; begin there instead of
-  // reopening the game and preparing the whole catalogue a third time.
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname,
+    '../fixtures/authoring/household-locality-' + which + '.json'), 'utf8'));
   await beginBookmarkFromTitle(page, which === 'river' ? 'harbor_world' : 'dune_world',
     scenario || (which === 'river' ? 'harbor_household' : 'dune_household'));
   await page.evaluate(function () { FB.state.player.homeSettlement = 0; });

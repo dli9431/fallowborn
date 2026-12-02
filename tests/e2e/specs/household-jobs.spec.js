@@ -1,9 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const examples = require('../fixtures/authoring/household-jobs.json');
@@ -13,11 +14,7 @@ dependsOnRuntime(__filename, ['index.html','data/bookmarks.js','data/starts.js',
   'js/armies.js','js/ui_misc.js','js/ui_panels.js']);
 
 async function importedStart(page, info, start) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/household-jobs.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/household-jobs.json'), 'utf8'));
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && !!FB.stories.get('quay_work_example'); });
   await beginBookmarkFromTitle(page, '867', start || 'quay_work_example_start');
   await page.evaluate(function () { FB.state.date.day = 30; });

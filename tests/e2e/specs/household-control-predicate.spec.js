@@ -1,7 +1,9 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = require('../fixtures/authoring/household-control-predicate.json');
@@ -14,7 +16,6 @@ dependsOnRuntime(__filename,[
 ]);
 
 async function importedStart(page,info,start,fixture) {
-  await openGame(page,info);
   let source = examples;
   if (fixture) {
     source = JSON.parse(JSON.stringify(retainedExamples));
@@ -23,13 +24,8 @@ async function importedStart(page,info,start,fixture) {
       scenario.startCulture = 'frankish'; scenario.startReligion = 'catholic';
     });
   }
+  await openGameWithMods(page,info,fixture ? source : fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/household-control-predicate.json'),'utf8'));
   expect(await page.evaluate(function (source) { return FB.mods.validate(source); },source)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  if (fixture) await page.locator('#modfile').setInputFiles({name:'retained-household-graphs.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(source))});
-  else await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/household-control-predicate.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await beginBookmarkFromTitle(page,'867',start);
 }
 

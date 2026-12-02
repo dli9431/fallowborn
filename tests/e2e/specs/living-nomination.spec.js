@@ -3,8 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
-const {openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {start} = require('../support/game/living-nomination');
 dependsOnRuntime(__filename, ['data/political_institutions.js','data/technology.js',
@@ -14,14 +13,8 @@ dependsOnRuntime(__filename, ['data/political_institutions.js','data/technology.
   'js/station.js','js/justice.js','js/authority.js','js/treasury.js',
   'js/mods.js','js/save.js','js/save_v4.js','js/ui_modals.js','js/ui_misc.js']);
 
-/* The shared start admits each fixture against the unmodded catalogue and
-   imports it through the Mods file picker; the designation, incumbent and
-   ordinary JSON control cases keep it. The admission, AI and option cases
-   store the same fixture text and boot it once, then install the livingTest
-   harness exactly as the shared start defines it. */
 async function storedStart(page, info, kind) {
-  await openTitle(page, info);
-  await installStoredMod(page, fs.readFileSync(path.resolve(__dirname,'../fixtures/living-nomination/' +
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname,'../fixtures/living-nomination/' +
     (kind === 'consultation' ? 'consultation.json' : 'river-consultation.json')),'utf8'));
   await beginBookmarkFromTitle(page, kind === 'consultation' ? 'consultation_world' : 'river_consultation_world',
     kind === 'consultation' ? 'consultation_farmer' : 'river_farmer_demo');

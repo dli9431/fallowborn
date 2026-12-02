@@ -1,8 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {
@@ -48,12 +48,7 @@ function declaration(prefix) {
 }
 
 async function imported(page, info, prefix, input) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'county-notices-' + prefix + '.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(input || declaration(prefix)))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,input || declaration(prefix));
   await page.waitForFunction(function (prefix) {
     return window.FB && FB.game && FB.game.bootReady && !!FB.stories.get(prefix + '_column_notice');
   },prefix);
