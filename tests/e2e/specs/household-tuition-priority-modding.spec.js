@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, openTitle } = require('../support/game/navigation');
+const { openGame, openTitle, prepareGameContent } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
 const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');

@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
+const {openGame} = require('../support/game/navigation');
 const {openGameWithMods} = require('../support/game/stored-mod');
 const {startPreparedParityGame} = require('../support/game/parity');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
