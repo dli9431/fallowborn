@@ -1,7 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {expectModAdmission} = require('../support/game/mod-admission');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {harbor:require('../fixtures/authoring/existing-person-harbor.json'),
@@ -125,11 +125,7 @@ for (const prefix of ['harbor','dune']) {
     expect(candidate.report.ready).toBe(true);
     candidate.preview.name = prefix + ' explicit revision bindings';
     await expectModAdmission(page,candidate.preview);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({name:prefix + '-bindings.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify(candidate.preview))});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,candidate.preview,{name:prefix + '-bindings.json'});
     await page.waitForFunction(function (id) { return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[id]; },prefix + '_world');
     expect(await page.evaluate(function (prefix) {
       return FB.bookmarkRevisions(prefix + '_world').map(function (world) {

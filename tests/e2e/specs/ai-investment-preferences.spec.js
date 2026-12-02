@@ -2,7 +2,9 @@
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {startDeterministicGame} = require('../support/game/start');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const learned = require('../fixtures/authoring/ai-investment-learned.json');
@@ -19,21 +21,15 @@ dependsOnRuntime(__filename,[
 // Stored boots the exact fixture JSON the Mods dialog stores, so the page
 // prepares only the modded catalogue once. The import cases keep the dialog.
 async function begin(page,info,kind,stored) {
+  const modFile = kind ? path.resolve(__dirname,'../fixtures/authoring/ai-investment-'+kind+'.json') : null;
   if (stored) {
-    await page.addInitScript(function (source) {
-      if (localStorage.getItem('fb_mods') === null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-    },fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/ai-investment-'+kind+'.json'),'utf8'));
-    await openGame(page,info);
-    expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+    await openGameWithMods(page,info,fs.readFileSync(modFile,'utf8'));
     await startDeterministicGame(page);
     return;
   }
   await openGame(page,info);
-  if (kind) {
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/ai-investment-'+kind+'.json'));
-    await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+  if (modFile) {
+    await applyModViaScreen(page,modFile,{expectedCount:1});
   }
   await startDeterministicGame(page);
 }
@@ -290,7 +286,7 @@ test('fort ordered and weighted policies preserve canonical work and exact choic
 });
 
 test('investment inputs discard a predecessor trait and aim after real succession',async function ({page},info) {
-  await begin(page,info,'learned');
+  await begin(page,info,'learned',true);
   const ids = await stage(page);
   const out = await page.evaluate(function (ids) {
     const s = FB.state,P = FB.aiDecisions,rid = ids.rid;

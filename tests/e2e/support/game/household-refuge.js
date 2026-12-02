@@ -1,19 +1,16 @@
 'use strict';
+const fs=require('fs');
 const path=require('path');
 const {expect}=require('../fixture');
 const {expectModAdmission}=require('./mod-admission');
-const {openGame,prepareGameContent}=require('./navigation');
+const {openGameWithMods}=require('./stored-mod');
 const {beginBookmarkFromTitle}=require('./bookmark-acceptance');
 const examples={river:require('../../fixtures/authoring/household-refuge-river.json'),hill:require('../../fixtures/authoring/household-refuge-hill.json')};
 
 async function start(page,info,label,input) {
-  await openGame(page,info);
+  await openGameWithMods(page,info,input ? JSON.stringify(input) :
+    fs.readFileSync(path.resolve(__dirname,'../../fixtures/authoring/household-refuge-'+label+'.json'),'utf8'));
   await expectModAdmission(page,input || examples[label]);
-  await page.evaluate(function() { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(input ? {name:'refuge.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))} :
-    path.resolve(__dirname,'../../fixtures/authoring/household-refuge-'+label+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await page.waitForFunction(function() { return window.FB && FB.game && FB.game.bootReady; });
   await beginBookmarkFromTitle(page,label==='river'?'inventory_estuary':'shelter_hill_estuary',
     label==='river'?'inventory_estuary_household':'shelter_hill_estuary_household');

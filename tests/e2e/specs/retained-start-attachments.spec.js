@@ -1,9 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const {test,expect}=require('../support/fixture');
-const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
-const {expectModAdmission}=require('../support/game/mod-admission');
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const sources={harbor:require('../fixtures/authoring/mobile-preparation-harbor.json'),
@@ -36,13 +34,7 @@ function configuration(label) {
 
 async function prepare(page,info,label,older) {
   const input=configuration(label),prefix=label==='harbor'?'harbor':'dune';
-  await openGame(page,info);
-  await expectModAdmission(page,input);
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:'retained-attachments-'+label+'.json',
-    mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,input);
   await page.waitForFunction(function(prefix){return window.FB&&FB.game&&FB.game.bootReady&&FBDATA.bookmarks[prefix+'_world'];},prefix);
   if(older) await page.evaluate(function(prefix){
     const bm=FBDATA.bookmarks[prefix+'_world'],start=FBDATA.startScenarios.find(function(r){return r.id===prefix+'_household';});

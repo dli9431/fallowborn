@@ -2,7 +2,8 @@
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,openTitle,prepareGameContent} = require('../support/game/navigation');
+const {openGame,openTitle} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {scanSource} = require('../support/source-literals');
 const {quotedCounts} = require('../support/content-id-reviews');
@@ -148,15 +149,11 @@ for(const item of [{name:'industry laws',mod:laws,root:'industryLaws',id:'river_
     const before=await page.evaluate(function(){return {data:JSON.stringify(FBDATA),rng:FB.getRngState(),uid:FB.getUidCounter(),storage:JSON.stringify(localStorage)};});
     const rejected=await page.evaluate(function(mod){let error='';try{FB.mods.apply(mod);}catch(e){error=e.message;}return {validation:FB.mods.validate(mod),error:error};},invalid);
     expect(rejected.validation.join(' ')).toContain(item.id);expect(rejected.error).toContain(item.id);
-    await page.evaluate(function(){FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles({name:'invalid-definitions.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalid),'utf8')});
-    await page.locator('#mod-apply').click();
+    await applyModViaScreen(page,{name:'invalid-definitions.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalid),'utf8')},{expectRejection:'Mod requirements failed:'});
     await expect(page.locator('#toasts .toast').filter({hasText:'Mod requirements failed:'})).toContainText(item.id);
     expect(await page.evaluate(function(){return {data:JSON.stringify(FBDATA),rng:FB.getRngState(),uid:FB.getUidCounter(),storage:JSON.stringify(localStorage)};})).toEqual(before);
     expect(await page.evaluate(function(mod){return FB.mods.validate(mod);},item.mod)).toEqual([]);
-    await page.locator('#modfile').setInputFiles({name:'valid-definitions.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(item.mod),'utf8')});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,{name:'valid-definitions.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(item.mod),'utf8')},{expectedCount:1});
     expect(await page.evaluate(function(item){return FBDATA[item.root][item.id];},item)).toEqual(item.mod[item.root][item.id]);
   });
 }

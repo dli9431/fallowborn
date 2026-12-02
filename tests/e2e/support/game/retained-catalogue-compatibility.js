@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const {test,expect} = require('../fixture');
 const {openGame,openTitle,prepareGameContent} = require('./navigation');
+const {applyModViaScreen} = require('./mod-screen');
 const {beginBookmarkFromTitle} = require('./bookmark-acceptance');
 const {dependsOnRuntime} = require('../runtime-dependencies');
 const {startDeterministicGame} = require('./start');
@@ -66,10 +67,7 @@ async function installSource(page,fixture,options) {
 }
 async function importOverlay(page,name) {
   expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },JSON.parse(fs.readFileSync(path.join(fixtureRoot,name),'utf8')))).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.join(fixtureRoot,name));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,path.join(fixtureRoot,name));
 }
 async function seedConfiguration(page,configuration,save) {
   await page.addInitScript(function (input) {

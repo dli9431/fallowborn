@@ -1,7 +1,10 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {startDeterministicGame} = require('../support/game/start');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -14,13 +17,15 @@ dependsOnRuntime(__filename,[
   'tests/e2e/fixtures/authoring/ai-tactics-guarded.json'
 ]);
 
-async function begin(page,info,config,graph) {
-  await openGame(page,info);
-  if (config) {
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/ai-tactics-'+config+'.json'));
-    await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+async function begin(page,info,config,graph,viaScreen) {
+  const modFile = config ? path.resolve(__dirname,'../fixtures/authoring/ai-tactics-'+config+'.json') : null;
+  if (modFile && !viaScreen) {
+    await openGameWithMods(page,info,fs.readFileSync(modFile,'utf8'));
+  } else {
+    await openGame(page,info);
+    if (modFile) {
+      await applyModViaScreen(page,modFile,{expectedCount:1});
+    }
   }
   await startDeterministicGame(page);
   return page.evaluate(function (graph) {
@@ -260,7 +265,7 @@ test('the daily order phase preserves manual, delegated and expedition routes wh
 
 for (const config of [{id:'bold',margin:0.88,pursue:true},{id:'guarded',margin:1.33,pursue:false}]) {
   test(config.id+' ordinary JSON import changes real voluntary choices and rejects malformed publication',async function ({page},info) {
-    const ids = await begin(page,info,config.id,true);
+    const ids = await begin(page,info,config.id,true,true);
     const out = await page.evaluate(function () {
       const s = FB.state,f = tacticalFixture,P = FB.aiDecisions; f.trait('brave'); f.ratio(1.1);
       const report = P.report(P.resolve(s,f.rid,'tactics'),[],P.inputs(s,f.rid));

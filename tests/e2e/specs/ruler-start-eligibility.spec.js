@@ -1,8 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const examples = require('../fixtures/authoring/ruler-faith-starts.json');
 dependsOnRuntime(__filename, ['index.html', 'data/bookmarks.js', 'data/starts.js',
@@ -41,10 +41,7 @@ test('independent explicit and inherited-faith courts import through Mods and re
     return { valid, invalid, pure:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter() };
   }, examples);
   expect(rejected).toEqual({ valid:[], invalid:[true,true,true,true,true], pure:true });
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/ruler-faith-starts.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page, path.resolve(__dirname, '../fixtures/authoring/ruler-faith-starts.json'));
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
   const full = page.locator('#btn-choose-beginning');
   if (await full.isVisible()) await full.click();

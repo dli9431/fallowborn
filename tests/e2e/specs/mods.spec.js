@@ -21,6 +21,8 @@ dependsOnRuntime(__filename, [
 
 const { test, expect } = require('../support/fixture');
 const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { reloadModAction } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 
 test('community policies and event fields validate against the combined mod catalogue',
@@ -327,14 +329,10 @@ test('a stored mod configures the default bookmark without generating a title wo
     test.skip(testInfo.project.name !== 'chromium-served',
       'Origin-backed localStorage is required for the reload contract.');
 
-    await page.addInitScript(function () {
-      const mod = JSON.stringify({
-        name:'E2E default bookmark',
-        defaultBookmark:'1066'
-      });
-      localStorage.setItem('fb_mods', JSON.stringify([mod]));
+    await openGameWithMods(page, testInfo, {
+      name:'E2E default bookmark',
+      defaultBookmark:'1066'
     });
-    await openGame(page, testInfo);
 
     expect(await page.evaluate(function () {
       return {
@@ -395,18 +393,19 @@ test('save fingerprints stamp and refuse a life from another mod set',
 // prepares the catalogue three times. The disabling case boots with the bundled
 // mod already enabled in storage, the state the enabling toggle persists.
 async function bootBundled(page, testInfo, enabled) {
-  await page.addInitScript(function (enabled) {
+  await page.addInitScript(function () {
     window.FBMODS = [{
       id:'e2e-bundled',
       name:'E2E bundled mod',
       desc:'Synthetic bundled-mod contract.',
       data:{ balance:{ startAge:27 } }
     }];
-    if (enabled && localStorage.getItem('fb_mods_bundled') === null) {
-      localStorage.setItem('fb_mods_bundled', JSON.stringify(['e2e-bundled']));
-    }
-  }, enabled);
-  await openGame(page, testInfo);
+  });
+  if (enabled) {
+    await openGameWithMods(page, testInfo, null, { bundled:['e2e-bundled'] });
+  } else {
+    await openGame(page, testInfo);
+  }
 }
 
 test('a bundled mod toggle enables, persists and applies across a reload',
@@ -424,12 +423,8 @@ test('a bundled mod toggle enables, persists and applies across a reload',
 
     await page.locator('#btn-mods').click();
     await expect(page.getByRole('heading', { name:'Mods', exact:true })).toBeVisible();
-    await Promise.all([
-      page.waitForNavigation({ waitUntil:'domcontentloaded' }),
-      page.locator('#mod-bundled-0').click()
-    ]);
+    await reloadModAction(page, function () { return page.locator('#mod-bundled-0').click(); });
     await expect(page.locator('#title:not(.hidden)')).toBeVisible();
-    await prepareGameContent(page);
     expect(await page.evaluate(function () {
       return {
         enabled:FB.mods.isEnabled('e2e-bundled'),
@@ -458,12 +453,8 @@ test('a persisted bundled mod toggle disables and stops applying across a reload
 
     await page.locator('#btn-mods').click();
     await expect(page.getByRole('heading', { name:'Mods', exact:true })).toBeVisible();
-    await Promise.all([
-      page.waitForNavigation({ waitUntil:'domcontentloaded' }),
-      page.locator('#mod-bundled-0').click()
-    ]);
+    await reloadModAction(page, function () { return page.locator('#mod-bundled-0').click(); });
     await expect(page.locator('#title:not(.hidden)')).toBeVisible();
-    await prepareGameContent(page);
     expect(await page.evaluate(function () {
       return {
         enabled:FB.mods.isEnabled('e2e-bundled'),

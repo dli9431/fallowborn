@@ -1,20 +1,16 @@
 'use strict';
-const {prepareGameContent} = require('./navigation');
+const fs = require('fs');
 const path = require('path');
-const {openGame} = require('./navigation');
+const {openGameWithMods} = require('./stored-mod');
 const {beginBookmarkFromTitle} = require('./bookmark-acceptance');
 const {expectModAdmission} = require('./mod-admission');
 const {installRestoreFacts} = require('./restore-facts');
 async function bootInputs(page,info,kind,prefix,custom) {
-  await openGame(page,info);
   const candidate=custom || require('../../fixtures/authoring/'+prefix+'-'+kind+'.json');
+  await openGameWithMods(page,info,custom ? JSON.stringify(custom) :
+    fs.readFileSync(path.resolve(__dirname,'../../fixtures/authoring/'+prefix+'-'+kind+'.json'),'utf8'));
   await expectModAdmission(page,candidate);
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(custom ? {name:'service.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(custom))} :
-    path.resolve(__dirname,'../../fixtures/authoring/'+prefix+'-'+kind+'.json'));
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
   const key=kind==='river'?'river':'upland';
-  await prepareGameContent(page);
   await page.waitForFunction(function(key){return window.FB&&FB.game&&FB.game.bootReady&&FBDATA.bookmarks['resource_'+key];},key);
   await beginBookmarkFromTitle(page,'resource_'+key,'resource_'+key+'_household');
   await installRestoreFacts(page);

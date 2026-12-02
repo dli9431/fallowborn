@@ -1,6 +1,7 @@
 'use strict';
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { beginBookmark, beginBookmarkFromTitle, advanceBookmark, restoreBookmark, facts } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 // This whole-runtime smoke canary intentionally covers every registered date.
@@ -197,10 +198,7 @@ test('a persisted data-only mod supplies a different campaign and independent in
   const mod = proofCampaignMod();
   // Keep the installed story source and add the independent campaign through Mods.
   expect(await page.evaluate(function (input) { FB.mods.assertReady(); return FB.mods.validate(input); },mod)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'proof-mod.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+  await applyModViaScreen(page, mod, { name:'proof-mod.json' });
   await beginBookmarkFromTitle(page, 'proof_bookmark', 'proof_coastal');
   const opening = await page.evaluate(function () {
     const s = FB.state, bishop = FB.religiousOfficeSnapshot(s, 'rome_bishop');

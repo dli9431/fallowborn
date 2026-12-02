@@ -1,7 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { expectModAdmission } = require('../support/game/mod-admission');
 const { installStoredMod } = require('../support/game/stored-mod');
@@ -188,11 +188,7 @@ function openRoleMod(page) {
 test('located opening goals leave an open role outside the Story group', async function ({ page }, info) {
   await openGame(page, info);
   const mod = await openRoleMod(page);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({ name:'open-role-companion.json', mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod)) });
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page, mod, { name:'open-role-companion.json' });
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FB.stories.get('profile_only_open_role'); });
   await chooseDate(page, '476');
   const card = page.locator('#scenariolist [data-scenario="farmer_476"]');
@@ -301,11 +297,7 @@ for (const profile of [
     await openGame(page, info);
     const mod = await householdRulesMod(page);
     await expectModAdmission(page, mod);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({ name:'fixed-household-story-rules.json', mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify(mod)) });
-    await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page, mod, { name:'fixed-household-story-rules.json' });
     await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && !!FB.stories.get('hill_household_example'); });
     await chooseDate(page, '867');
     await expect(page.locator('#scenariolist .scen-group')).toHaveText(['Historical starts', 'Story starts', 'Open starts']);

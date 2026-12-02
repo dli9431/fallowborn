@@ -2,7 +2,8 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['js/mods.js', 'js/modifiers.js', 'js/events.js', 'js/main.js',
   'js/ui_misc.js', 'js/ui_modals.js']);
@@ -116,11 +117,9 @@ test('a reserved-key JSON file import and stored mod text never reach storage or
     expect(before.stored).toBeNull();
 
     // Ordinary Mods dialog file import: rejected before storage or reload.
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({
+    await applyModViaScreen(page, {
       name:'reserved-table.json', mimeType:'application/json', buffer:Buffer.from(cases[1].text, 'utf8')
-    });
-    await page.locator('#mod-apply').click();
+    }, { expectRejection:'Mod requirements failed:' });
     await expect(page.locator('#toasts .toast').filter({ hasText:'Mod requirements failed:' }))
       .toContainText(cases[1].message);
 
@@ -181,13 +180,7 @@ test('a valid JSON file import stores, reloads and installs its records',
     test.skip(testInfo.project.name !== 'chromium-served',
       'Origin-backed localStorage is required for the reload contract.');
     await openGame(page, testInfo);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(fixturePath);
-    await Promise.all([
-      page.waitForEvent('domcontentloaded'),
-      page.locator('#mod-apply').click()
-    ]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page, fixturePath, { expectedCount:1 });
     const result = await page.evaluate(function (source) {
       FB.mods.assertReady();
       const probe = new Function('return (' + source + ')();');

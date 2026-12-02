@@ -3,7 +3,9 @@ const path = require('path');
 const fs = require('fs');
 const { test, expect } = require('../support/fixture');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-const { openGame, openTitle, prepareGameContent } = require('../support/game/navigation');
+const { openGame, openTitle } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { reloadModAction } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 const { injectBrowserHarness } = require('../support/game/browser-harness');
 
@@ -14,17 +16,6 @@ dependsOnRuntime(__filename, ['js/world.js', 'js/systems.js', 'js/mods.js',
   'js/main.js', 'js/save.js', 'js/save_v4.js', 'data/bookmarks.js']);
 const oracle = path.resolve(__dirname, '../fixtures/resolved-world-cache/uncached-bookmark.js');
 const proofMod = fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/revision-ruler-government-estuary.json'), 'utf8');
-
-/* Stores the exact JSON text a session journey stores, before the first boot,
-   so a stored-boot and removal journey prepares only the modded catalogue.
-   The session flag keeps the removal reload from storing it again. */
-async function storeBeforeBoot(page, text) {
-  await page.addInitScript(function (text) {
-    if (sessionStorage.getItem('resolvedWorldStored')) return;
-    sessionStorage.setItem('resolvedWorldStored', '1');
-    localStorage.setItem('fb_mods', JSON.stringify([text]));
-  }, text);
-}
 
 test('availability revalidates same-turn world mutations and exact revision failures against the uncached resolver',
   async function ({ page }, info) {
@@ -215,11 +206,9 @@ test('availability follows the stored replacement through boot and ordinary mod 
     // The exact JSON text the replacement journey above stores for its reload.
     const mod = JSON.parse(proofMod), id = Object.keys(mod.bookmarks)[0];
     mod.bookmarks[id].systems = {royal_council:true};
-    await storeBeforeBoot(page, JSON.stringify(mod));
-    await openGame(page, info);
+    await openGameWithMods(page, info, mod);
     expect(await page.evaluate(id => FB.systemAvailable({start:{id:id, revision:'constitution'}}, 'royal_council'), id)).toBe(true);
-    await Promise.all([page.waitForEvent('load'), page.evaluate(function () { FB.mods.removeAt(0); })]);
-    await prepareGameContent(page);
+    await reloadModAction(page, function () { return page.evaluate(function () { FB.mods.removeAt(0); }); });
     expect(await page.evaluate(id => FB.bookmark(id), id)).toBeNull();
     await page.addScriptTag({path:oracle});
     expect(await page.evaluate(function (id) {
@@ -326,11 +315,9 @@ test('a stored JSON replacement resolves on boot and its removal restores the in
   // The exact JSON text the application journey above stores for its reload.
   const candidate = JSON.parse(proofMod), id = Object.keys(candidate.bookmarks)[0];
   candidate.bookmarks[id].name = 'Cache replacement';
-  await storeBeforeBoot(page, JSON.stringify(candidate));
-  await openGame(page, info);
+  await openGameWithMods(page, info, candidate);
   expect(await page.evaluate(id => FB.bookmark(id).name, id)).toBe('Cache replacement');
-  await Promise.all([page.waitForEvent('load'), page.evaluate(function () { FB.mods.removeAt(0); })]);
-  await prepareGameContent(page);
+  await reloadModAction(page, function () { return page.evaluate(function () { FB.mods.removeAt(0); }); });
   expect(await page.evaluate(id => FB.bookmark(id), id)).toBe(null);
 });
 

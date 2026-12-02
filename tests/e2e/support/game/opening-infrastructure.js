@@ -1,7 +1,8 @@
 'use strict';
 const { expectModAdmission } = require('./mod-admission');
-const { openGame, openTitle, prepareGameContent } = require('./navigation');
-const { installStoredMod } = require('./stored-mod');
+const { openGame } = require('./navigation');
+const { applyModViaScreen } = require('./mod-screen');
+const { openGameWithMods } = require('./stored-mod');
 const { expect } = require('../fixture');
 const fs = require('fs');
 const path = require('path');
@@ -13,11 +14,8 @@ const fixtureDirectory = path.resolve(__dirname, '../../fixtures/authoring');
 async function importWorld(page, info, name, revision) {
   await openGame(page, info);
   await expectModAdmission(page,examples[name]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.join(fixtureDirectory,
+  await applyModViaScreen(page, path.join(fixtureDirectory,
     'opening-infrastructure-' + name + '.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await observeImportedBoot(page, name, revision);
 }
 
@@ -25,8 +23,7 @@ async function importWorld(page, info, name, revision) {
 // unmodded catalogue that its reload discards. importWorld keeps the admission
 // and file picker coverage; use this only where neither is under test.
 async function bootStoredWorld(page, info, name, revision) {
-  await openTitle(page, info);
-  await installStoredMod(page, fs.readFileSync(path.join(fixtureDirectory,
+  await openGameWithMods(page, info, fs.readFileSync(path.join(fixtureDirectory,
     'opening-infrastructure-' + name + '.json'), 'utf8'));
   await observeImportedBoot(page, name, revision);
 }

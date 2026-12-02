@@ -1,7 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {openCrazyGame} = require('../support/game/crazygames-title');
 const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -466,11 +466,7 @@ for (const prefix of ['harbor','dune']) {
     expect(prepared.report.ready).toBe(true);
     expect(prepared.faults).toEqual([]);
     prepared.payload.name = prefix + ' composed import';
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({name:prefix + '-composition.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify(prepared.payload))});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,prepared.payload,{name:prefix + '-composition.json'});
     await page.waitForFunction(function (prefix) {
       return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix + '_world'];
     },prefix);

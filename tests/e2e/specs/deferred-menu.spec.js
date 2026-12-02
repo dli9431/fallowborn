@@ -1,6 +1,7 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
 const {openTitle,prepareGameContent,targetUrl} = require('../support/game/navigation');
+const {openTitleWithMods} = require('../support/game/stored-mod');
 const {startDeterministicGame} = require('../support/game/start');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const harbor = require('../fixtures/authoring/existing-person-harbor.json');
@@ -337,10 +338,7 @@ for (const scenario of ['henry_pious_1241','koten_1241']) {
 test('stored mod dates are previewed before their full installation',async function ({page},info) {
   test.skip(!info.project.name.endsWith('-served'),'Counters require source interception.');
   await watchPreparation(page);
-  await page.addInitScript(function (mod) {
-    localStorage.setItem('fb_mods',JSON.stringify([JSON.stringify(mod)]));
-  },harbor);
-  await openTitle(page,info);
+  await openTitleWithMods(page,info,harbor);
   await page.locator('#btn-newgame').click();
   await expect(page.locator('[data-bookmark="harbor_world"]')).toBeVisible();
   expect(await untouched(page)).toMatchObject({ready:false,published:false,work:{publish:0,mods:0,stories:0,world:0}});

@@ -1,8 +1,9 @@
 'use strict';
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {useReleasedStartRules}=require('../support/game/released-starts');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const {installPageGuards}=require('../support/page-contract');
@@ -15,13 +16,7 @@ dependsOnRuntime(__filename,['index.html','data/political_institutions.js','data
 
 async function importCourt(page,info,label,revision) {
   await useReleasedStartRules(page);
-  await openGame(page,info);
-  expect(await page.evaluate(function(input){return FB.mods.validate(input);},examples[label])).toEqual([]);
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-    '../fixtures/authoring/revision-ruler-government-'+label+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,examples[label]);
   await page.evaluate(function(input){
     FBDATA.bookmarks[input.id].revision=input.revision;
     FB.startProgression.noteTier(6);
@@ -136,11 +131,9 @@ for(const label of ['estuary','uplands']) {
     const changed=JSON.parse(JSON.stringify(input));
     changed.bookmarks[id].revisions.constitution.realms[0].government=start.governmentForm;
     changed.startScenarios[0].revisionIdentities[id].constitution.governmentForm=start.governmentForm;
-    await page.evaluate(function(){FB.game.toTitle();FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles({name:'revision-ruler-government-'+label+'.json',mimeType:'application/json',
+    await page.evaluate(function(){FB.game.toTitle();});
+    await applyModViaScreen(page,{name:'revision-ruler-government-'+label+'.json',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify(changed))});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
     expect(await page.evaluate(function(raw){
       const before=JSON.stringify([FBDATA,FB.state,localStorage,raw]),rng=FB.getRngState(),uid=FB.getUidCounter();
       let rejected=false;try{FB.save.restore(raw);}catch(error){rejected=true;}

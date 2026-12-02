@@ -1,7 +1,8 @@
 'use strict';
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmark,beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {storySection,revealStoryCard,openStoryAffairs} = require('../support/game/story-placement');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -146,11 +147,7 @@ for (const config of [
   {file:'story-placement-family.json',track:'life',goals:'life',icon:'🏠'},
   {file:'story-placement-ledger.json',track:'realm',goals:'faith',icon:'📒'}]) {
   test(config.file+' moves story entries through ordinary JSON import and rejects malformed placement',async function ({page},info) {
-    await openGame(page,info);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring',config.file));
-    await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await openGameWithMods(page,info,require(path.resolve(__dirname,'../fixtures/authoring',config.file)));
     await page.evaluate(function () { FBDATA.bookmarks['634'].revision = 'core_identities_v3'; });
     await beginBookmarkFromTitle(page,'634','damascus_household_634');
     const track = 'damascus_household_track_634', goals = 'opening_damascus_634';
