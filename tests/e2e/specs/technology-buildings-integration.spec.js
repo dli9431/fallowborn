@@ -1,9 +1,9 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { reloadModAction } = require('../support/game/mod-screen');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const example = require('../fixtures/authoring/technology-buildings-composition.json');
@@ -48,12 +48,7 @@ async function startCampaign(page, bookmark, revision) {
 }
 
 async function importExample(page, info) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-    '../fixtures/authoring/technology-buildings-composition.json'));
-  await Promise.all([page.waitForEvent('domcontentloaded'), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, example);
   await page.waitForFunction(function () {
     return window.FB && FB.game && FB.game.bootReady && !!FBDATA.bookmarks.composition_world;
   });
@@ -247,12 +242,7 @@ for (const revision of ['inherited','empty']) {
 
   for (const change of ['changed','removed']) {
     test(revision+' inventory save rejects a '+change+' policy', async function ({page},info) {
-      await page.addInitScript(function (source) {
-        if (sessionStorage.getItem('inventory-seeded')) return;
-        localStorage.setItem('fb_mods',JSON.stringify([source]));
-        sessionStorage.setItem('inventory-seeded','1');
-      },JSON.stringify(example));
-      await openGame(page,info);
+      await openGameWithMods(page,info,example);
       await startCampaign(page,'composition_world',revision);
       const save = await page.evaluate(function () { return FB.save.serialize(); });
       if (change === 'changed') {
@@ -265,9 +255,9 @@ for (const revision of ['inherited','empty']) {
         },revision);
         await openGame(page,info);
       } else {
-        await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),
-          page.evaluate(function () { FB.mods.clear(); })]);
-        await prepareGameContent(page);
+        await reloadModAction(page, function () {
+          return page.evaluate(function () { FB.mods.clear(); });
+        });
         await page.waitForFunction(function () {
           return window.FB && FB.game && FB.game.bootReady && !FBDATA.bookmarks.composition_world;
         });

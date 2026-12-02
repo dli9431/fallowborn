@@ -1,8 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/expedition-command-harbor.json'),
   dune:require('../fixtures/authoring/expedition-command-dune.json')};
@@ -15,13 +14,7 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/stories.js','js/save.js','js/save_v4.js','js/ui_misc.js','js/ui_modals.js']);
 
 async function importExample(page,info,prefix,modified) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(modified ? {name:'command-start.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(modified))} :
-    path.resolve(__dirname,'../fixtures/authoring/expedition-command-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,modified || examples[prefix]);
   await page.waitForFunction(function (prefix) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];
   },prefix);

@@ -1,6 +1,6 @@
 'use strict';
 const {test,expect}=require('../support/fixture');
-const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const openings={harbor:require('../fixtures/authoring/mobile-opening-harbor.json'),
@@ -17,11 +17,7 @@ dependsOnRuntime(__filename,[
   'js/main.js','js/ui_modals.js','js/save.js','js/save_v4.js']);
 
 async function startImported(page,info,prefix,input) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:'mobile-principals-'+prefix+'.json',
-    mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+  await openGameWithMods(page,info,input);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
 }
 

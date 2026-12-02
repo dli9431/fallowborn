@@ -3,8 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
-const {openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {installStoredMod, openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {start, river} = require('../support/game/living-nomination');
 dependsOnRuntime(__filename, ['data/political_institutions.js','data/technology.js',
@@ -25,8 +24,7 @@ function fixtureText(kind) {
    it once, then install the livingTest members they use exactly as the shared
    start defines them. */
 async function storedStart(page, info, kind) {
-  await openTitle(page, info);
-  await installStoredMod(page, fixtureText(kind));
+  await openGameWithMods(page, info, fixtureText(kind));
   await beginBookmarkFromTitle(page, kind === 'consultation' ? 'consultation_world' : 'river_consultation_world',
     kind === 'consultation' ? 'consultation_farmer' : 'river_farmer_demo');
   await page.evaluate(function (kind) {

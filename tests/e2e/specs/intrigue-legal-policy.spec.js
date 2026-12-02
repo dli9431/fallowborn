@@ -1,17 +1,14 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['js/justice.js','js/intrigue.js','js/events.js','js/authority.js',
   'js/mods.js','js/save.js','js/ui_modals.js','data/events_intrigue.js','data/intrigue.js']);
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 
 async function start(page, info, name) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.join(__dirname, '../fixtures/intrigue-legal-policy', name + '.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, fs.readFileSync(path.join(__dirname, '../fixtures/intrigue-legal-policy', name + '.json'), 'utf8'));
   await page.getByRole('button', { name:'New Game', exact:true }).click();
   await page.locator('#btn-bm-seed').click();
   await page.locator('#ng-seed').fill('HEARING-867-serf-london-f-Ada');

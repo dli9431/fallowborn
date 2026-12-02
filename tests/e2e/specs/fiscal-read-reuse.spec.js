@@ -6,6 +6,7 @@ const {installPageGuards} = require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const source = require('../fixtures/fiscal-read-reuse/source');
 const journey = require('../fixtures/fiscal-read-reuse/journey');
@@ -444,12 +445,7 @@ for (const start of [journey.starts[0],journey.starts[4],
     // Mods screen import has its own coverage in mobile-command.spec.js. The
     // session flag keeps the candidate reload from storing it again.
     if(start.fixture) {
-      await page.addInitScript(function (text) {
-        if(sessionStorage.getItem('commandFixtureStored'))return;
-        sessionStorage.setItem('commandFixtureStored','1');
-        localStorage.setItem('fb_mods',JSON.stringify([text]));
-      },fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/mobile-command-'+start.fixture+'.json'),'utf8'));
-      await openGame(page,info);
+      await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/mobile-command-'+start.fixture+'.json'),'utf8'));
     }
     else await journey.begin(page,info,start);
   },async function ({page},info) {

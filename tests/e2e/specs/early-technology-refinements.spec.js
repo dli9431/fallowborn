@@ -1,9 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 const { beginBookmark, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { startParityGame } = require('../support/game/parity');
@@ -305,23 +306,16 @@ for (const input of [
     await openGame(page,info); await page.evaluate(function () { FB.ui.showMods(); });
     const mod = JSON.parse(fs.readFileSync(file,'utf8'));
     await expectModAdmission(page,mod,input.file);
-    await page.locator('#modfile').setInputFiles(file);
-    await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-    await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
+    await applyModViaScreen(page,file,{expectedCount:1});
     expect(await page.evaluate(function () { return localStorage.getItem(FB.storageKey('fb_mods')); }))
       .toBe(JSON.stringify([fs.readFileSync(file,'utf8')]));
   });
 
-  /* The same text the picker stores is written before the first boot, so this
-     page never prepares the unmodded catalogue. The session flag keeps the
-     changed-terms boot below from storing it again. */
+  /* The same text the picker stores is preloaded before the first boot, so this
+     page never prepares the unmodded catalogue and keeps the changed-terms boot
+     below from overwriting it. */
   test(input.file + ' rejects malformed candidates purely, preserves exact saved content and refuses it under changed terms', async function ({ page }, info) {
-    await page.addInitScript(function (text) {
-      if (sessionStorage.getItem('refinementsStored')) return;
-      sessionStorage.setItem('refinementsStored','1');
-      localStorage.setItem('fb_mods',JSON.stringify([text]));
-    },fs.readFileSync(file,'utf8'));
-    await openGame(page,info);
+    await openGameWithMods(page,info,fs.readFileSync(file,'utf8'));
     expect(await page.evaluate(function (id) { return [FB.mods.count(),FBDATA.tech[id].cost]; },input.id)).toEqual([1,input.cost]);
     await startDeterministicGame(page); await stageSovereign(page);
     await installRestoreFacts(page);

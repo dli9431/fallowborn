@@ -1,5 +1,5 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {test, expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -276,11 +276,7 @@ test('ordinary JSON imports can vary the assembly policy for a new campaign', as
       constituencyProfiles:{island_review_voice:profile}};
   },REVISION);
   await expectModAdmission(page,mod);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'island-assembly.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,mod,{name:'island-assembly.json'});
   await page.waitForFunction(function () {
     return window.FB && FB.game && FB.game.bootReady && !!FBDATA.constituencyProfiles.island_review_voice;
   });

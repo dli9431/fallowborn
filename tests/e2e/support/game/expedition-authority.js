@@ -1,17 +1,13 @@
 'use strict';
-const {prepareGameContent} = require('./navigation');
+const fs=require('fs');
 const path=require('path');
 const {expect}=require('../fixture');
-const {openGame}=require('./navigation');
+const {openGameWithMods}=require('./stored-mod');
 const {beginBookmark}=require('./bookmark-acceptance');
 const examples={harbor:require('../../fixtures/authoring/expedition-authority-harbor.json'),
   dune:require('../../fixtures/authoring/expedition-authority-dune.json')};
 async function startAuthority(page,info,prefix,home) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../../fixtures/authoring/expedition-authority-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../../fixtures/authoring/expedition-authority-'+prefix+'.json'),'utf8'));
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   if (!home) return beginBookmark(page,info,prefix+'_world',prefix+'_household');
   const sc=examples[prefix].startScenarios.find(function (sc) {return sc.id===prefix+'_home_start';});

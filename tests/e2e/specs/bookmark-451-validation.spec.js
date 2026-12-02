@@ -8,9 +8,8 @@ const {installPageGuards} = require('../support/page-contract');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const gameRoot = path.resolve(__dirname,'../../..');
 const fixtureDirectory = path.resolve(__dirname,'../fixtures/authoring');
-const {prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
-const {expectModAdmission} = require('../support/game/mod-admission');
 const governmentFixture = require('../fixtures/authoring/government-451-catalogues.json');
 governmentFixture.malformedGroups.push.apply(governmentFixture.malformedGroups,require('../fixtures/authoring/stories-451-validation.json').malformedGroups);
 const courtPersonImport = require('../fixtures/authoring/court-person-451-import.json');
@@ -428,12 +427,7 @@ test('the original western court person holds a working finite warrant without a
 });
 
 test('an ordinary JSON import binds a different court person and retains the exact original identity',async function ({page},info) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await expectModAdmission(page,courtPersonImport);
-  await page.locator('#modfile').setInputFiles(path.join(fixtureDirectory,'court-person-451-import.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,courtPersonImport);
   await beginBookmarkFromTitle(page,'mandate_coast','mandate_household');
   const result = await page.evaluate(function () {
     const s = FB.state, c = FB.bookmarkActor(s,'lantern_notable'), member = FB.authoredRoyalMemberSnapshot(s,'lantern_court','clerk'),

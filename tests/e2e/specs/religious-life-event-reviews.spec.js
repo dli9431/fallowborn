@@ -1,8 +1,10 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startPreparedParityGame} = require('../support/game/parity');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -23,13 +25,11 @@ dependsOnRuntime(__filename,[
 ]);
 
 async function start(page,info,imported,funds) {
-  await openGame(page,info);
   if (imported) {
     const file = path.resolve(__dirname,'../fixtures/authoring',examples[funds ? 1 : 0]);
-    await page.evaluate(function () {FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(file);
-    await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await openGameWithMods(page,info,fs.readFileSync(file,'utf8'));
+  } else {
+    await openGame(page,info);
   }
   await startPreparedParityGame(page,funds ? {unhide:true,bookmark:'493',revision:'jewish_samaritan_v3',code:'REVIEW-493-farmer_493-sardis-m-Reader-established-0-greek.jewish'} :
     {unhide:true,bookmark:'1204',code:'REVIEW-1204-baron-roma-m-Reader'});

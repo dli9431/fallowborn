@@ -1,8 +1,9 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {installStoredMod}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -34,10 +35,7 @@ async function importAndBegin(page,info,configuration,countyIds) {
     return {errors:errors,pure:before===JSON.stringify([FBDATA,FB.state,mod]) && rng===FB.getRngState() && uid===FB.getUidCounter()};
   },mod);
   expect(validation).toEqual({errors:[],pure:true});
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:'danube-route.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,{name:'danube-route.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
   await page.waitForFunction(function () {return window.FB && FB.game && FB.game.bootReady && FB.bookmark('1096').revision==='route_review_v1';});
   await beginBookmarkFromTitle(page,'1096','pilgrim_household_1096');
   await page.evaluate(installCorridorCase,configuration);
@@ -60,12 +58,7 @@ async function storeCorridor(page,info,configuration,countyIds) {
   // Dedicated import coverage still uses the ordinary Mods file picker.
   await openGame(page,info);
   const mod=await page.evaluate(buildCorridorMod,{configuration:configuration,countyIds:countyIds});
-  await page.evaluate(function (mod) {
-    localStorage.setItem('fb_mods',JSON.stringify([JSON.stringify(mod)]));
-  },mod);
-  await page.reload({waitUntil:'domcontentloaded'});
-  await prepareGameContent(page);
-  await page.evaluate(function () {FB.mods.assertReady();});
+  await installStoredMod(page,JSON.stringify(mod));
 }
 /* Cases without a restore that store the same declaration share one page per
    declaration, booted once with the 1096 world active and reset before each

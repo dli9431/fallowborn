@@ -2,6 +2,7 @@
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {openCrazyGame} = require('../support/game/crazygames-title');
 const {mockCrazyGames} = require('../support/crazygames');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
@@ -114,11 +115,7 @@ test('complete court batch f replacement imports and retains household identitie
     return JSON.stringify({name:'634 court composition review',bookmarks:{'634':raw}});
   });
   expect(await page.evaluate(function (payload) { return FB.mods.validate(JSON.parse(payload)); },payload)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'northern-and-irish-courts.json',mimeType:'application/json',
-    buffer:Buffer.from(payload,'utf8')});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,payload,{name:'northern-and-irish-courts.json'});
   expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
   await beginBookmarkFromTitle(page,'634','farmer_634');
   function courtFacts(ids) {

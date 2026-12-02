@@ -1,14 +1,11 @@
 'use strict';
 const {installRestoreFacts}=require('../support/game/restore-facts');
-const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
+const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
-const fs=require('fs');
-const {openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/local-formation-harbor.json'),
@@ -27,15 +24,10 @@ async function begin(page,info,label,legacy) {
   // A shared page booted the current example once (sharedWorld below).
   if(isSharedPage(page) && legacy) throw new Error('A shared page cannot import a legacy example');
   if(!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  const name=(legacy ? 'mobile-preparation-' : 'local-formation-')+label+'.json';
-  await expectModAdmission(page,require('../fixtures/authoring/'+name));
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring',name));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+    const name=(legacy ? 'mobile-preparation-' : 'local-formation-')+label+'.json';
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring',name),'utf8'));
   }
   const prefix=label==='harbor' ? 'harbor' : 'dune';
-  await prepareGameContent(page);
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await installRestoreFacts(page);
@@ -58,15 +50,13 @@ async function begin(page,info,label,legacy) {
 }
 
 /* Cases that restore saves or import a legacy example keep a fresh page with
-   the admission check and actual file import. Runs of the others share one
-   page per example, booted once from the exact text that import stores with
-   the example's world active, reset before each case; each case still begins
-   its own start. */
+   their own preloaded mod boot. Runs of the others share one page per
+   example, booted once from the fixture text with the example's world active,
+   reset before each case; each case still begins its own start. */
 function sharedWorld(label) {
   const prefix=label==='harbor' ? 'harbor' : 'dune';
   return {boot:async function(page,info){
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/local-formation-'+label+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/local-formation-'+label+'.json'),'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }

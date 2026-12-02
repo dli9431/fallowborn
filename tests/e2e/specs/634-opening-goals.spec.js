@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -163,9 +164,14 @@ for (const who of ['medina','frontier']) {
 }
 
 test('a real independent JSON goal import validates purely and retains spent resources',async function ({page},info) {
-  await load(page,info);
   const fixture = path.resolve(__dirname,'../fixtures/authoring/634-opening-goals.json');
-  const mod = JSON.parse(fs.readFileSync(fixture,'utf8'));
+  const raw = fs.readFileSync(fixture,'utf8');
+  const mod = JSON.parse(raw);
+  await openGameWithMods(page,info,raw);
+  expect(await page.evaluate(function () {
+    const b = FB.bookmark('634','core_courts_v4');
+    return b ? FB.validateBookmark(b) : FB.bookmarkRuntimeDiagnostics();
+  })).toEqual([]);
   expect(await page.evaluate(function (mod) {
     const before = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
     const valid = FB.mods.validate(mod), invalid = JSON.parse(JSON.stringify(mod));
@@ -173,10 +179,6 @@ test('a real independent JSON goal import validates purely and retains spent res
     return {valid:valid,rejected:FB.mods.validate(invalid).length > 0,
       pure:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter()};
   },mod)).toEqual({valid:[],rejected:true,pure:true});
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(fixture);
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await begin(page,info,'medina_household_634','core_courts_v4',true);
   expect(await page.evaluate(function () {
     const s = FB.state, id = 'opening_medina_634', story = FB.stories.get(id), t = s.stories[id];

@@ -1,12 +1,11 @@
 'use strict';
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
-const {openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {describeSharedPage,isSharedPage,activateBookmark} = require('../support/shared-page');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {river:require('../fixtures/authoring/regional-milling-river.json'),
@@ -27,22 +26,20 @@ function millSource(label,revision) {
   return source;
 }
 
-async function start(page,info,label,revision) {
+async function start(page,info,label,revision,viaScreen) {
   const world=label==='river'?'resource_river':'resource_upland';
   // A shared page booted one configuration once (sharedMill below).
   if(isSharedPage(page)) {
     const booted=await page.evaluate(function(world){return FBDATA.bookmarks[world]?FBDATA.bookmarks[world].revision:null;},world);
     if(booted!==(revision||'empty'))throw new Error('This shared page booted another milling configuration');
+  } else if(viaScreen) {
+    await openGame(page,info);
+    const source=millSource(label,revision);
+    await expectModAdmission(page,source,'regional milling '+label);
+    await applyModViaScreen(page,source,{name:'regional-milling-'+label+'.json'});
   } else {
-  await openGame(page,info);
-  await page.evaluate(function(){FB.ui.showMods();});
-  const source=millSource(label,revision);
-  await expectModAdmission(page,source,'regional milling '+label);
-  await page.locator('#modfile').setInputFiles({name:'regional-milling-'+label+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(source))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+    await openGameWithMods(page,info,millSource(label,revision));
   }
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB&&FB.game&&FB.game.bootReady;});
   await beginBookmarkFromTitle(page,world,world+'_household');
   await installRestoreFacts(page);
   await page.evaluate(function(label){
@@ -99,15 +96,14 @@ async function preparePublicMill(page) {
    begins its own start. */
 function sharedMill(label,revision) {
   return {boot:async function(page,info){
-    await openTitle(page,info);
-    await installStoredMod(page,JSON.stringify(millSource(label,revision)));
+    await openGameWithMods(page,info,millSource(label,revision));
     await activateBookmark(page,label==='river'?'resource_river':'resource_upland');
   }};
 }
 
 for(const label of ['river','catchment']) {
   test(label+' real ordinary import validates without creating stock, effects or a machine',async function({page},info){
-    await start(page,info,label);
+    await start(page,info,label,undefined,true);
     const r=await page.evaluate(function(){
       const s=FB.state;
       const faults=FB.buildingProfiles.catalogFaults(FBDATA),ops=FB.compileBuildingOperations(FB.campaignBookmark(s));

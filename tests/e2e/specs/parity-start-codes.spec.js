@@ -1,6 +1,6 @@
 'use strict';
 const {test,expect}=require('../support/fixture');
-const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {startParityGame,startPreparedParityGame,FRESH_JOURNEYS}=require('../support/game/parity');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 test.describe.configure({mode:'parallel'});
@@ -43,11 +43,7 @@ for(const example of [
     code:'PARITY-dune_world-dune_guarded_principal-dune_well-f-Sela_Vey-standard-1'}
 ]){
   test(example.prefix+' imported guarded opening preserves its female identity and exact home slot',async function({page},info){
-    await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles({name:'guarded-principal-'+example.prefix+'.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify(guards[example.prefix]))});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await openGameWithMods(page,info,guards[example.prefix]);
     expect(await startPreparedParityGame(page,{bookmark:example.prefix+'_world',
       scenario:example.prefix+'_guarded_principal',declaredOpening:true})).toBe(example.code);
     expect(await page.evaluate(function(){const s=FB.state,c=s.chars[s.player.charId];

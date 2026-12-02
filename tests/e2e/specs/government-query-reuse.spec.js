@@ -4,7 +4,8 @@ const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame,openTitle,prepareGameContent} = require('../support/game/navigation');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {installStoredMod,openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {describeSharedPage,isSharedPage,activateBookmark} = require('../support/shared-page');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -362,10 +363,7 @@ function profileMod(profile,weight) {
 }
 async function importProfile(page,mod) {
   expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },mod)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'query-court.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,{name:'query-court.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
 }
 async function importedFacts(page) {
   await beginBookmarkFromTitle(page,'476'); await inject(page);
@@ -485,13 +483,7 @@ function scalarMod(enabled) {
 async function openStoredScalarMod(page,info,enabled) {
   // Stage the first stored configuration once; replacement and removal still
   // use their normal public paths. Both configurations have separate file imports.
-  await page.addInitScript(function (mod) {
-    if (location.protocol==='about:' || sessionStorage.getItem('scalar_query_seeded')) return;
-    localStorage.setItem('fb_mods',JSON.stringify([JSON.stringify(mod)]));
-    sessionStorage.setItem('scalar_query_seeded','1');
-  },scalarMod(enabled));
-  await openGame(page,info);
-  expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+  await openGameWithMods(page,info,scalarMod(enabled));
 }
 async function scalarOpening(page,thorough) {
   await beginBookmarkFromTitle(page,'476'); await injectScalar(page);

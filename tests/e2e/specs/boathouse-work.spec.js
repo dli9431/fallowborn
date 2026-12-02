@@ -1,9 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={shore:require('../fixtures/authoring/boathouse-work-shore.json'),river:require('../fixtures/authoring/boathouse-work-river.json')};
 dependsOnRuntime(__filename,[
@@ -19,14 +18,9 @@ dependsOnRuntime(__filename,[
 
 async function boot(page,info,kind,options) {
   options=options || {};
-  await openGame(page,info);
-  await page.evaluate(function(){FB.ui.showMods();});
-  if(options.revision){const m=JSON.parse(JSON.stringify(examples[kind]));m.bookmarks['boathouse_'+kind].revision=options.revision;
-    await page.locator('#modfile').setInputFiles({name:'boathouse-work-'+kind+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(m))});
-  }else await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/boathouse-work-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
+  let mod=examples[kind];
+  if(options.revision){mod=JSON.parse(JSON.stringify(mod));mod.bookmarks['boathouse_'+kind].revision=options.revision;}
+  await openGameWithMods(page,info,mod);
   const full=page.locator('#btn-choose-beginning');
   if(await full.isVisible())await full.click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();

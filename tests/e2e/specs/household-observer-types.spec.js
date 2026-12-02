@@ -1,7 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { expectModAdmission } = require('../support/game/mod-admission');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -11,16 +11,11 @@ dependsOnRuntime(__filename, ['index.html','js/story_household_observer.js','js/
   'js/world.js','js/starts.js','js/mods.js','js/save.js','js/save_v4.js','js/main.js','data/technology.js']);
 
 async function imported(page, info, scenario, established) {
-  await openGame(page, info);
   const candidate = JSON.parse(JSON.stringify(examples));
   if (established) candidate.startScenarios.find(function (sc) { return sc.id === 'dune_household'; })
     .familyPresets = {established:{name:'Established household',diff:'With living kin'}};
+  await openGameWithMods(page, info, candidate);
   await expectModAdmission(page, candidate);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({ name:'household-observers.json',
-    mimeType:'application/json', buffer:Buffer.from(JSON.stringify(candidate)) });
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && !!FB.stories.get('road_household_notice'); });
   await beginBookmarkFromTitle(page, 'dune_world', scenario || 'dune_household');
 }

@@ -1,13 +1,12 @@
 'use strict';
-const {expectModAdmission}=require('../support/game/mod-admission');
 const {installRestoreFacts}=require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {installPageGuards} = require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {describeSharedPage, isSharedPage, activateBookmark} = require('../support/shared-page');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -19,20 +18,15 @@ dependsOnRuntime(__filename,[
   'js/population.js','js/technology.js','js/lordships.js','js/treasury.js','js/home_authority.js',
   'js/building_institutions.js','js/mods.js','js/save.js','js/save_v4.js','js/ui_modals.js','js/ui_misc.js']);
 
-/* On a shared page the group stored the river example once and booted it with
-   its world active (sharedRiver below), so the case skips the dialog import its
-   fresh cases keep; each case begins its own start. */
+/* On a shared page the group preloaded the river example once and booted it
+   with its world active (sharedRiver below); fresh cases preload their example
+   before first boot. Each case begins its own start. */
 async function importExample(page,info,name,custom,ruler) {
   if (!isSharedPage(page)) {
-  await openGame(page,info);
-  await expectModAdmission(page,custom || examples[name]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(custom ? {name:'water-example.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(custom))} :
-    path.resolve(__dirname,'../fixtures/authoring/water-operations-' + name + '.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+    const source = custom || fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/water-operations-' + name + '.json'),'utf8');
+    await openGameWithMods(page,info,source);
   }
   const origin = name === 'river' ? 'river' : 'upland';
-  await prepareGameContent(page);
   await page.waitForFunction(function (id) { return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[id]; },'resource_' + origin);
   await installRestoreFacts(page);
   if (!ruler) return beginBookmarkFromTitle(page,'resource_' + origin,'resource_' + origin + '_household');
@@ -48,15 +42,10 @@ async function importExample(page,info,name,custom,ruler) {
   await page.evaluate(function () { FB.game.setPaused(true); });
 }
 
-// Boots the exact fixture JSON the Mods dialog stores, so the page prepares only
-// the modded catalogue once. The dialog import and its unmodded admission keep
-// their own cases.
+// Boots the exact fixture JSON before first boot, so the page prepares only
+// the modded catalogue once.
 async function storeExample(page,info,name) {
-  await page.addInitScript(function (source) {
-    if (localStorage.getItem('fb_mods') === null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-  },fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/water-operations-' + name + '.json'),'utf8'));
-  await openGame(page,info);
-  expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/water-operations-' + name + '.json'),'utf8'));
 }
 async function bootStored(page,info,name) {
   await storeExample(page,info,name);

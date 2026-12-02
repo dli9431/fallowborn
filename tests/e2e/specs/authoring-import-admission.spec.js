@@ -2,7 +2,8 @@
 const {expectModAdmission}=require('../support/game/mod-admission');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGame}=require('../support/game/navigation');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {describeSharedPage,isSharedPage}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 /* Validation-only admissions and rejections share one prepared unmodded title
@@ -97,10 +98,7 @@ for(const prefix of ['harbor','dune']){
       start=fixture.mod.startScenarios.find(function(row){return !!row.rulerRealmId;});
     await openGame(page,info);
     await expectModAdmission(page,fixture.mod);
-    await page.evaluate(function(){FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/'+fixture.file));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,path.resolve(__dirname,'../fixtures/authoring/'+fixture.file));
     const full=page.locator('#btn-choose-beginning');
     if(await full.isVisible())await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();
     await page.locator('#btn-bm-seed').click();

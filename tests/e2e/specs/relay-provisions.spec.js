@@ -1,8 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
+const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={road:require('../fixtures/authoring/relay-services-road.json'),coast:require('../fixtures/authoring/relay-services-coast.json')};
 dependsOnRuntime(__filename,['index.html','data/relay_services.js','data/production.js','data/production_economy.js','data/technology.js',
@@ -12,14 +14,14 @@ dependsOnRuntime(__filename,['index.html','data/relay_services.js','data/product
 // Keep only pristine serialized inputs in this worker. Every case still gets a fresh page and context.
 const startingSaves = new Map();
 
-async function boot(page,info,kind,fullJourney) {
+async function boot(page,info,kind,opts) {
+  const viaScreen = !!(opts && opts.viaScreen);
+  const freshStart = viaScreen || !!(opts && opts.freshStart);
   const key = info.project.name + '/' + kind;
   const snapshot = startingSaves.get(key);
-  if (snapshot && !fullJourney) {
-    await page.addInitScript(function (mod) {
-      localStorage.setItem(mod.key, mod.value);
-    }, snapshot.mod);
-    await openGame(page,info);
+  const fixturePath = path.resolve(__dirname,'../fixtures/authoring/relay-services-'+kind+'.json');
+  if (snapshot && !freshStart) {
+    await openGameWithMods(page,info,fs.readFileSync(fixturePath,'utf8'));
     await page.evaluate(function (save) {
       window.__relayLoaded = false;
       FB.game.loadData(JSON.parse(save), function () {
@@ -35,12 +37,12 @@ async function boot(page,info,kind,fullJourney) {
     await stage(page,kind);
     return;
   }
-  await openGame(page,info);
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/relay-services-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
+  if (viaScreen) {
+    await openGame(page,info);
+    await applyModViaScreen(page,fixturePath);
+  } else {
+    await openGameWithMods(page,info,fs.readFileSync(fixturePath,'utf8'));
+  }
   const full=page.locator('#btn-choose-beginning');
   if(await full.isVisible())await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();
   await page.locator('#btn-bm-seed').click();
@@ -55,10 +57,10 @@ async function boot(page,info,kind,fullJourney) {
   if (kind !== 'mobile' && !snapshot) {
     const fresh = await page.evaluate(function () {
       const key = FB.storageKey('fb_mods');
-      return { mod:{key:key,value:localStorage.getItem(key)}, save:FB.save.serialize() };
+      return { modValue:localStorage.getItem(key), save:FB.save.serialize() };
     });
-    expect(fresh.mod.value).toBeTruthy();
-    startingSaves.set(key,fresh);
+    expect(fresh.modValue).toBeTruthy();
+    startingSaves.set(key,{save:fresh.save});
   }
   if(kind!=='mobile')await stage(page,kind);
 }
@@ -89,7 +91,7 @@ async function arrive(page,kind) {
 }
 for(const kind of ['road','coast']) {
   test(kind+' normal Mods import, pure current consent and exact real arrival',async function({page},info){
-    await boot(page,info,kind,true);
+    await boot(page,info,kind,{viaScreen:true});
     const before=await page.evaluate(function(){const s=FB.state,R=FB.relayServices,base=JSON.stringify(s),rng=FB.getRngState(),uid=FB.getUidCounter();
       const q=R.aiQuote(s,'arrival_provisions','relay_test_host','consent'),collect=R.aiQuote(s,'arrival_provisions','relay_test_host','collect',1);
       return {consent:q.allowed,collect:collect.allowed,pure:base===JSON.stringify(s)&&rng===FB.getRngState()&&uid===FB.getUidCounter(),
@@ -225,7 +227,7 @@ test('player and AI callers commit identical deterministic transactions without 
   expect(r).toEqual({sameQuote:true,one:true,two:true,same:true,rng:true,ids:true});
 });
 for(const width of [390,1280])test('relay review retains list, scroll and focus at width '+width,async function({page},info){
-  await page.setViewportSize({width:width,height:820});await boot(page,info,'road',true);await consent(page);await arrive(page,'road');
+  await page.setViewportSize({width:width,height:820});await boot(page,info,'road',{freshStart:true});await consent(page);await arrive(page,'road');
   await page.evaluate(function(){FB.ui.showProduction('resource_quay',0,function(){FB.ui.showSettlement('resource_quay',0);});});
   const collect=page.getByRole('button',{name:/^Collect one provision unit\b/});
   await expect(collect).toBeEnabled();await collect.click();

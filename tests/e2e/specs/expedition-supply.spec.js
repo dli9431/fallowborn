@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -18,25 +18,23 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/world.js','js/bookmark_setup.js','js/starts.js','js/mods.js','js/save.js','js/save_v4.js',
   'js/ui_mobile.js','js/ui_misc.js','js/main.js','js/technology.js','js/model.js','js/federates.js']);
 
-/* Each example's import case and the cases that restore saves or apply mods
-   keep a fresh page and the Mods file import. Runs of the others share one
-   page per example (and viewport) that stores its exact file text and boots
-   it once with its world active, reset before each case; each case begins its
-   own start. */
+/* Each example's import case keeps a fresh page and the Mods file import.
+   Cases that restore saves or apply mods keep a fresh preloaded page. Runs of
+   the others share one page per example (and viewport) preloaded once with its
+   world active, reset before each case; each case begins its own start. */
 function sharedExample(prefix,context) {
   return {context:context,boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-supply-'+prefix+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-supply-'+prefix+'.json'),'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }
-async function start(page,info,prefix) {
-  if (!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/expedition-supply-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+async function start(page,info,prefix,importViaScreen) {
+  const fixture=path.resolve(__dirname,'../fixtures/authoring/expedition-supply-'+prefix+'.json');
+  if (importViaScreen) {
+    await openGame(page,info);
+    await applyModViaScreen(page,fixture);
+  } else if (!isSharedPage(page)) {
+    await openGameWithMods(page,info,fs.readFileSync(fixture,'utf8'));
   }
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
@@ -44,7 +42,7 @@ async function start(page,info,prefix) {
 
 for (const prefix of ['harbor','upland']) {
   test(prefix+' imports its own scale and policy without creating supplies or consuming state in a review',async function ({page},info) {
-    await start(page,info,prefix);
+    await start(page,info,prefix,true);
     const result=await page.evaluate(function () {
       const s=FB.state,M=FB.mobile,d=FB.campaignBookmark(s).realms.find(function (r) {return r.mobile;});
       const rid=d.id,r=M.row(s,rid),host=M.host(s,rid),p=M.profile(s,rid);

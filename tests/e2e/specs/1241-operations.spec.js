@@ -1,9 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 
@@ -308,14 +307,9 @@ test('forged combined save provenance rejects without replacing the active campa
 
 for (const prefix of ['harbor','dune']) {
   test(prefix+' imports a complete independent guarded-party and dispersed-camps configuration through Mods',async function ({page},info) {
-    await openGame(page,info);
-    const file=path.resolve(__dirname,'../fixtures/authoring/guarded-camps-'+prefix+'.json');
-    // Validate first so a rejected import reports its reason instead of a navigation timeout.
-    expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},require(file))).toEqual([]);
-    await page.evaluate(function () {FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(file);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    const mod=require('../fixtures/authoring/guarded-camps-'+prefix+'.json');
+    await openGameWithMods(page,info,mod);
+    expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},mod)).toEqual([]);
     await page.waitForFunction(function (p) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[p+'_world'];},prefix);
     await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
     expect(await page.evaluate(function () {

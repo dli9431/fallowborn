@@ -1,7 +1,9 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const imported = require('../fixtures/authoring/imperial-office-event-reviews-river.json');
@@ -15,12 +17,10 @@ dependsOnRuntime(__filename,[
 test.describe.configure({mode:'parallel'});
 
 async function start(page,info,json) {
-  await openGame(page,info);
   if (json) {
-    await page.evaluate(function () {FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/imperial-office-event-reviews-river.json'));
-    await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/imperial-office-event-reviews-river.json'),'utf8'));
+  } else {
+    await openGame(page,info);
   }
   await beginBookmarkFromTitle(page,'476','mobile_household_476');
   await page.evaluate(function () {

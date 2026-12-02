@@ -1,9 +1,9 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {expectModAdmission} = require('../support/game/mod-admission');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {harbor:require('../fixtures/authoring/existing-person-harbor.json'),
@@ -267,10 +267,7 @@ test('a placed preview retains the ordinary JSON file import contract',async fun
   expect(candidate.preview.startScenarios.every(function (row) { return !Object.prototype.hasOwnProperty.call(row,'after') && !Object.prototype.hasOwnProperty.call(row,'storyAfter'); })).toBe(true);
   candidate.preview.name = 'Dune placed preview';
   await expectModAdmission(page,candidate.preview);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'dune-placed-preview.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(candidate.preview))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,candidate.preview,{name:'dune-placed-preview.json'});
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks.dune_world; });
   expect(await page.evaluate(function () {
     return {faults:FB.validateBookmark(FB.bookmark('dune_world')),signature:FB.mods.sig(),

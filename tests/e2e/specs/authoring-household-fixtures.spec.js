@@ -2,6 +2,7 @@
 const {test,expect}=require('../support/fixture');
 const path=require('path');
 const {openGame}=require('../support/game/navigation');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 
@@ -44,10 +45,8 @@ for(const selection of [
   {file:'baths-headworks-upland.json',bookmark:'resource_upland',scenario:'resource_upland_household',county:'resource_fold'}
 ]){
   test(selection.file+' imports a real household at its intended county',async function({page},info){
-    await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/'+selection.file));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
+    await openGame(page,info);
+    await applyModViaScreen(page,path.resolve(__dirname,'../fixtures/authoring/'+selection.file));
     await beginBookmarkFromTitle(page,selection.bookmark,selection.scenario);
     expect(await page.evaluate(function(){return {scenario:FB.state.start.scenarioId,county:FB.state.player.provinceId};}))
       .toEqual({scenario:selection.scenario,county:selection.county});

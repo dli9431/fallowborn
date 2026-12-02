@@ -3,9 +3,9 @@ const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
+const {openGame}=require('../support/game/navigation');
 const {startAuthority,examples}=require('../support/game/expedition-authority');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/political_institutions.js',
@@ -14,13 +14,9 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/actions.js','js/fortifications.js','js/lordships.js','js/mobile_confederations.js','js/mobile_command.js',
   'js/bookmark_setup.js','js/starts.js','js/main.js','js/model.js','js/travel.js','js/mods.js','js/save_v4.js']);
 
-/* The household starts store the same example file text and boot it once.
-   The shared household helper imports through the Mods file picker and then
-   reopens the game, preparing the whole catalogue three times. The home starts
-   below keep that ordinary Mods file picker import for both examples. */
+// Preload the exact example file text so the page boots the modded catalogue once.
 async function startStored(page,info,prefix) {
-  await openTitle(page,info);
-  await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-authority-'+prefix+'.json'),'utf8'));
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-authority-'+prefix+'.json'),'utf8'));
   await page.waitForFunction(function (prefix) {return !!FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
 }

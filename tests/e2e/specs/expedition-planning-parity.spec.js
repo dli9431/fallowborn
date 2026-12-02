@@ -2,7 +2,7 @@
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginRuler1096}=require('../support/game/rulers-1096');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -148,11 +148,7 @@ for(const scenario of ['yaghi_siyan_1096','bohemond_1096']) {
 for(const label of ['harbor','upland']) {
   test(label+' JSON preparation keeps exact quotes saves and identities without unrelated technology copies',async function({page},info){
     await referenceProjection(page);
-    await openGame(page,info);
-    await page.evaluate(function(){FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(path.join(__dirname,'../fixtures/authoring/ration-preparation-'+label+'.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await openGameWithMods(page,info,fs.readFileSync(path.join(__dirname,'../fixtures/authoring/ration-preparation-'+label+'.json'),'utf8'));
     const prefix=label==='harbor' ? 'harbor' : 'dune';
     await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
     assertParity(await compare(page));

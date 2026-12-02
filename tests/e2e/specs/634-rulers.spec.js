@@ -3,7 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {useReleasedStartRules} = require('../support/game/released-starts');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage} = require('../support/shared-page');
@@ -380,16 +381,14 @@ test('Yazdegerd malformed graph rejects only its full-revision start unit',async
 });
 
 test('Yazdegerd real JSON agenda import retains its own decisions and future stop route',async function ({page},info) {
-  await useReleasedStartRules(page); await openGame(page,info);
   const fixture=path.resolve(__dirname,'../fixtures/authoring/634-yazdegerd-review.json');
+  const raw=fs.readFileSync(fixture,'utf8');
+  await useReleasedStartRules(page); await openGameWithMods(page,info,raw);
   expect(await page.evaluate(function (mod) {
     const before=JSON.stringify([FBDATA,FB.getRngState(),FB.getUidCounter()]),faults=FB.mods.validate(mod);
     return {faults:faults,pure:before===JSON.stringify([FBDATA,FB.getRngState(),FB.getUidCounter()])};
-  },JSON.parse(fs.readFileSync(fixture,'utf8')))).toEqual({faults:[],pure:true});
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(fixture);
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page); await beginYazdegerd(page,info,true,true);
+  },JSON.parse(raw))).toEqual({faults:[],pure:true});
+  await beginYazdegerd(page,info,true,true);
   expect(await page.evaluate(function () {
     const s=FB.state,id='yazdegerd_agenda_634';
     const applied=FB.stories.apply(s,id,'keep_records',FB.stories.quote(s,id,'keep_records'));
@@ -524,13 +523,10 @@ test('a malformed Umar graph withholds the whole start while ordinary siblings r
 });
 
 test('an ordinary JSON import can replace the personal reviews and restore its own decisions',async function ({page},info) {
+  const raw = fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/634-ruler-review.json'),'utf8');
   await useReleasedStartRules(page);
-  await openGame(page,info);
-  expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },JSON.parse(fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/634-ruler-review.json'),'utf8')))).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/634-ruler-review.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,raw);
+  expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },JSON.parse(raw))).toEqual([]);
   await beginUmar(page,info,true,true);
   expect(await page.evaluate(function () {
     const s = FB.state, id = 'umar_agenda_634', before = JSON.stringify([s.player,s.owner,s.realms,s.armies]);

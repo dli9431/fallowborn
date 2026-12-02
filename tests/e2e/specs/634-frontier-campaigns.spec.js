@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -32,10 +33,7 @@ async function start(page,info,id,imported,afterInitialization) {
       m.bookmarks={'634':b}; return m;
     },fixture);
     expect(await page.evaluate(function (m) { return FB.mods.validate(m); },mod)).toEqual([]);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({name:'frontier-campaigns.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,mod,{name:'frontier-campaigns.json'});
   }
   await page.evaluate(function () {
     // Review visibility in this isolated context only.

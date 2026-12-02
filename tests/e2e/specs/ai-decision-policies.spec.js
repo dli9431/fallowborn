@@ -1,5 +1,4 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -13,6 +12,8 @@ dependsOnRuntime(__filename, ['js/bookmark_sources.js',
 const { test, expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen, reloadModAction } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 
 for (const distribution of ['standard']) {
@@ -46,11 +47,7 @@ for (const example of [
 ]) {
   test(example.file + ' imports through the ordinary Mods file picker and changes projections', async function ({ page }, testInfo) {
     await openGame(page,testInfo);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../../../docs/examples',example.file));
-    await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
-    await expect.poll(function () { return page.evaluate(function () { return !!(FB.game.bootReady && FB.mods.count() === 1); }); }).toBe(true);
+    await applyModViaScreen(page,path.resolve(__dirname,'../../../docs/examples',example.file),{expectedCount:1});
     const result = await page.evaluate(function (inputs) {
       const P = FB.aiDecisions;
       const candidates = [
@@ -250,37 +247,26 @@ function replacement(source) {
   source.balance.aiWarPolicy='replacement_war';
   return source;
 }
-async function storedTitle(page,info,mod) {
-  // Install the fixture once per context. The marker is also kept in
-  // localStorage because a file:// reload can lose the sessionStorage marker,
-  // and reinstalling here would overwrite the configuration the case stored.
-  await page.addInitScript(function (source) {
-    if(sessionStorage.getItem('policy-fixture-installed')||localStorage.getItem('policy-fixture-installed'))return;
-    localStorage.setItem('fb_mods',JSON.stringify([JSON.stringify(source)]));
-    localStorage.setItem('policy-fixture-installed','1');
-    sessionStorage.setItem('policy-fixture-installed','1');
-  },mod);
-  await openGame(page,info);
-}
 function expansionExample() {
   return JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../../docs/examples/ai-decisions-expansion.json'),'utf8'));
 }
 test('ordinary stored replacement discards policies from the replaced mod',async function ({page},testInfo) {
   const source=expansionExample();
-  await storedTitle(page,testInfo,source);
+  await openGameWithMods(page,testInfo,source);
   const first=await page.evaluate(function () {return FB.mods.sig();});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),
-    page.evaluate(function (data) {FB.mods.store(JSON.stringify(data));},replacement(source))]);
-  await prepareGameContent(page);
+  await reloadModAction(page,function () {
+    return page.evaluate(function (data) {FB.mods.store(JSON.stringify(data));},replacement(source));
+  });
   expect(await page.evaluate(function (signature) {
     return {count:FB.mods.count(),selected:FB.aiDecisions.resolve(null,null,'war').id,
       removed:!Object.prototype.hasOwnProperty.call(FBDATA.aiDecisionPolicies,'expansive_war'),changed:signature!==FB.mods.sig()};
   },first)).toEqual({count:1,selected:'replacement_war',removed:true,changed:true});
 });
 test('ordinary stored removal discards policies from the removed mod',async function ({page},testInfo) {
-  await storedTitle(page,testInfo,replacement(expansionExample()));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.evaluate(function () {FB.mods.removeAt(0);})]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,testInfo,replacement(expansionExample()));
+  await reloadModAction(page,function () {
+    return page.evaluate(function () {FB.mods.removeAt(0);});
+  });
   expect(await page.evaluate(function () {
     return {count:FB.mods.count(),selected:FB.aiDecisions.resolve(null,null,'war').id,
       removed:!Object.prototype.hasOwnProperty.call(FBDATA.aiDecisionPolicies,'replacement_war'),signature:FB.mods.sig()};

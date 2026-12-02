@@ -1,7 +1,10 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {startDeterministicGame} = require('../support/game/start');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -15,13 +18,15 @@ dependsOnRuntime(__filename,[
   'tests/e2e/fixtures/authoring/ai-expansion-wealth.json'
 ]);
 
-async function begin(page,testInfo,file) {
-  await openGame(page,testInfo);
-  if (file) {
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring',file));
-    await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+async function begin(page,testInfo,file,viaScreen) {
+  const modFile = file ? path.resolve(__dirname,'../fixtures/authoring',file) : null;
+  if (modFile && !viaScreen) {
+    await openGameWithMods(page,testInfo,fs.readFileSync(modFile,'utf8'));
+  } else {
+    await openGame(page,testInfo);
+    if (modFile) {
+      await applyModViaScreen(page,modFile,{expectedCount:1});
+    }
   }
   await startDeterministicGame(page);
 }
@@ -156,7 +161,7 @@ for (const mode of ['sovereign','vassal']) {
 
 for (const config of [{file:'ai-expansion-consolidation.json',target:'compact'},{file:'ai-expansion-wealth.json',target:'outward'}]) {
   test(config.file+' varies live objectives through the ordinary JSON file importer',async function ({page},testInfo) {
-    await begin(page,testInfo,config.file);
+    await begin(page,testInfo,config.file,true);
     const ids = await stageFrontier(page,'sovereign');
     const out = await page.evaluate(function () {
       const s = FB.state,ids = expansionIds,P = FB.aiDecisions;

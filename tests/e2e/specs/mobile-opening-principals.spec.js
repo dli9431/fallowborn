@@ -1,9 +1,7 @@
 'use strict';
-const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const {installPageGuards}=require('../support/page-contract');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -19,12 +17,7 @@ dependsOnRuntime(__filename, [
   'js/model.js','js/stories.js','js/starts.js','js/main.js','js/mods.js','js/save.js','js/save_v4.js']);
 
 async function importExample(page, info, prefix) {
-  await openGame(page, info);
-  await expectModAdmission(page,examples[prefix]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/mobile-opening-' + prefix + '.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, examples[prefix]);
   await page.waitForFunction(function (prefix) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix + '_world'];
   }, prefix);

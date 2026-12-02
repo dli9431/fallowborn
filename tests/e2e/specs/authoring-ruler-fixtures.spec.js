@@ -1,7 +1,8 @@
 'use strict';
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {describeSharedPage,isSharedPage} = require('../support/shared-page');
 
@@ -82,13 +83,7 @@ for (const selection of importedRulers) {
       return FB.mods.validate(mod);
     },fixture.mod);
     expect(rejected.join(' ')).toMatch(/rulerRealmId|ruler profile/);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring',selection.file));
-    await Promise.all([
-      page.waitForNavigation({waitUntil:'domcontentloaded'}),
-      page.locator('#mod-apply').click()
-    ]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page, path.resolve(__dirname,'../fixtures/authoring',selection.file));
     const identity = await page.evaluate(function (selection) {
       const bookmark = FBDATA.bookmarks[selection.bookmark];
       const scenario = FBDATA.startScenarios.find(function (row) { return row.id === selection.scenario; });

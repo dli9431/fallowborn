@@ -1,10 +1,12 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { useReviewStartRules } = require('../support/game/released-starts');
 const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const spoleto = require('../fixtures/authoring/synodal-fee-spoleto.json');
@@ -175,8 +177,7 @@ test('enactment requires current local authority and detached saves reject alter
 test('ordinary JSON imports a different ceiling and waives only the Spoleto institutional fee',async function ({page},info) {
   const fixturePath = path.resolve(__dirname,'../fixtures/authoring/synodal-fee-spoleto.json');
   await useReviewStartRules(page);
-  await openGame(page,info);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,fs.readFileSync(fixturePath,'utf8'));
   const validation = await page.evaluate(function (mod) {
     const id = 'spoleto_synodal_discipline';
     const before = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
@@ -195,9 +196,6 @@ test('ordinary JSON imports a different ceiling and waives only the Spoleto inst
       rng === FB.getRngState() && uid === FB.getUidCounter()};
   },spoleto);
   expect(validation).toEqual({valid:[],denied:Array(4).fill(true),pure:true});
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(fixturePath);
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
   await beginBookmarkFromTitle(page,'1204','baron');
   await bindCourt(page);
   const result = await page.evaluate(function () {

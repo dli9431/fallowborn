@@ -1,8 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
+const {installStoredMod} = require('../support/game/stored-mod');
 const {openCrazyGame} = require('../support/game/crazygames-title');
 const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -168,11 +167,7 @@ for (const prefix of ['harbor','dune']) {
     },{prefix:prefix,mod:examples[prefix]});
     expect(candidate).toEqual({registered:false,reports:[{matches:true,valid:true,faults:[]},
       {matches:true,valid:true,faults:[]}],modFaults:[],rejected:[true,true,true],unchanged:true});
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-      '../fixtures/authoring/revision-start-tracks-' + prefix + '.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await installStoredMod(page,JSON.stringify(examples[prefix]));
     await page.waitForFunction(function (prefix) {
       return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix + '_world'];
     },prefix);

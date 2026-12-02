@@ -3,9 +3,10 @@ const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle,prepareGameContent} = require('../support/game/navigation');
+const {openGame,prepareGameContent} = require('../support/game/navigation');
 const {beginBookmark,restoreBookmark} = require('../support/game/bookmark-acceptance');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {installPageGuards} = require('../support/page-contract');
 const {eagerDocument,manifestRuns} = require('../fixtures/bookmark-manifest/eager-document');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -417,8 +418,7 @@ async function prepareImportedCourt(page,info) {
 
 // A fresh context that boots the stored configuration through the ordinary path.
 async function bootImportedCourt(page,info,mod) {
-  await openTitle(page,info);
-  await installStoredMod(page,JSON.stringify(mod));
+  await openGameWithMods(page,info,mod);
   await installedSignature(page);
 }
 
@@ -476,11 +476,8 @@ test.describe('ordinary JSON full-world court',function () {
     await openGame(page,info);
     await page.evaluate(function (m) {
       localStorage.setItem(FB.storageKey('fb_mods'),JSON.stringify([JSON.stringify(m)]));
-      FB.ui.showMods();
     },court.mod);
-    await page.locator('#modfile').setInputFiles({name:'autumn-courts.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,mod,{name:'autumn-courts.json'});
     await installedSignature(page);
     expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
     expect(await page.evaluate(function (text) {

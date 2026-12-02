@@ -1,10 +1,10 @@
 'use strict';
 const { test, expect } = require('../support/fixture');
-const { openGame, openTitle } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
 const { startPreparedParityGame } = require('../support/game/parity');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { expectModAdmission } = require('../support/game/mod-admission');
-const { installStoredMod } = require('../support/game/stored-mod');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const proof = require('../fixtures/authoring/ruler-agendas.json');
 test.describe.configure({ mode:'parallel' });
@@ -24,13 +24,12 @@ function agendaCandidate(scenario, withoutAgenda) {
 }
 
 /* No case here asserts the Mods screen, which prepares the complete unmodded
-   catalogue before it opens. Boot the title only, store the same ordinary JSON
-   the screen would store and reload into it, then start on that one modded
-   preparation instead of reopening the game. Admission against the unmodded
-   catalogue has its own case below. */
+   catalogue before it opens. Preload the same ordinary JSON the screen would
+   store before the first boot, then start on that one modded preparation
+   instead of reloading. Admission against the unmodded catalogue has its own
+   case below. */
 async function importedStart(page, info, scenario, withoutAgenda) {
-  await openTitle(page, info);
-  await installStoredMod(page, JSON.stringify(agendaCandidate(scenario, withoutAgenda)));
+  await openGameWithMods(page, info, agendaCandidate(scenario, withoutAgenda));
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FB.stories.get('proof_royal_agenda'); });
   await startPreparedParityGame(page, { bookmark:scenario === 'peroz_476' ? '476' : '1204', scenario:scenario, declaredOpening:true });
 }

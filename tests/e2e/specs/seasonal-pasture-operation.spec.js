@@ -1,9 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={faroes:require('../fixtures/authoring/seasonal-pasture-faroes.json'),upland:require('../fixtures/authoring/seasonal-pasture-upland.json')};
 dependsOnRuntime(__filename,['index.html','data/buildings_seasonal_pasture.js','data/production_seasonal_pasture.js',
@@ -13,14 +12,9 @@ dependsOnRuntime(__filename,['index.html','data/buildings_seasonal_pasture.js','
   'js/actions.js','js/save.js','js/save_v4.js','js/ui_modals.js','js/ui_misc.js']);
 
 async function boot(page,info,kind,custom,revision) {
-  if(revision){custom=JSON.parse(JSON.stringify(custom || examples[kind]));custom.bookmarks['pasture_'+kind].revision=revision;}
-  await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-  if(custom)expect(await page.evaluate(function(input){return FB.mods.validate(input);},custom)).toEqual([]);
-  await page.locator('#modfile').setInputFiles(custom ? {name:'pasture-ai.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(custom))} :
-    path.resolve(__dirname,'../fixtures/authoring/seasonal-pasture-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
+  let mod=custom || examples[kind];
+  if(revision){mod=JSON.parse(JSON.stringify(mod));mod.bookmarks['pasture_'+kind].revision=revision;}
+  await openGameWithMods(page,info,mod);
   const full=page.locator('#btn-choose-beginning');
   if(await full.isVisible())await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();
   await page.locator('#btn-bm-seed').click();

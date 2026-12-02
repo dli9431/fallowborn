@@ -5,6 +5,7 @@ const {test, expect} = require('../support/fixture');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {beginBookmark, beginBookmarkFromTitle, restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {openGame, prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const source = fs.readFileSync(path.resolve(__dirname, '../../../js/model.js'), 'utf8');
 const reference = fs.readFileSync(path.resolve(__dirname, '../fixtures/religious-office-tables/validation-reference.txt'), 'utf8');
 const prior = source.slice(0, source.indexOf('  let officeGraph =')) + reference + source.slice(source.indexOf('  /* Local sees'));
@@ -385,12 +386,8 @@ for (const config of ['estuary', 'southern']) {
   test('office validation preserves ordinary JSON import, rejection and restore for ' + config, async function ({page}, info) {
     const mod = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/political-religious-head/' + config + '.json'), 'utf8'));
       await route(page, false, true);
-      await openGame(page, info);
+      await openGameWithMods(page, info, mod);
       expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },mod)).toEqual([]);
-      await page.evaluate(function () { FB.ui.showMods(); });
-      await page.locator('#modfile').setInputFiles({name:'office-validation.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
-      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-      await prepareGameContent(page);
       await beginBookmarkFromTitle(page, Object.keys(mod.bookmarks)[0], mod.startScenarios[0].id);
       async function compareImported() {
         return page.evaluate(function () {

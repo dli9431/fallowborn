@@ -1,9 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={cool:require('../fixtures/authoring/fish-drying-cool.json'),wet:require('../fixtures/authoring/fish-drying-wet.json')};
@@ -14,13 +13,8 @@ dependsOnRuntime(__filename,['index.html','data/buildings_fish_drying.js','data/
   'js/mods.js','js/save.js','js/save_v4.js','js/population.js','js/lordships.js','js/settlement.js','js/model.js','js/ui_modals.js','js/ui_misc.js']);
 async function boot(page,info,kind,options) {
   options=options || {};
-  await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(options.custom ? {name:'fish-example.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(options.custom))} :
-    path.resolve(__dirname,'../fixtures/authoring/fish-drying-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
-  // The import reload left a prepared modded title; begin there without reopening.
+  await openGameWithMods(page,info,options.custom || examples[kind]);
+  // The preloaded boot left a prepared modded title; begin there without reopening.
   if (options.npc) await beginBookmarkFromTitle(page,'fish_'+kind,'fish_'+kind+'_household');
   else {
     const full=page.locator('#btn-choose-beginning');

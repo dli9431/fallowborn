@@ -1,10 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {installRestoreFacts} = require('../support/game/restore-facts');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {describeSharedPage, isSharedPage, activateBookmark} = require('../support/shared-page');
@@ -30,18 +31,9 @@ async function importExample(page, info, prefix, revision, modsScreen) {
     expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
   } else if (modsScreen) {
     await openGame(page, info);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(file);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page, file);
   } else {
-    await page.addInitScript(function (text) {
-      if (sessionStorage.getItem('revisionTracksStored')) return;
-      sessionStorage.setItem('revisionTracksStored', '1');
-      localStorage.setItem('fb_mods', JSON.stringify([text]));
-    }, fs.readFileSync(file, 'utf8'));
-    await openGame(page, info);
-    expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+    await openGameWithMods(page, info, fs.readFileSync(file, 'utf8'));
   }
   await page.waitForFunction(function (prefix) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix + '_world'];
@@ -412,13 +404,7 @@ test('named household offering and adopted ruler restore use effective original 
   ruler.tracks = ['harbor_ruler_review'];
   input.bookmarks.harbor_world.startTrackOverrides = {schema:1,entries:{
     harbor_existing_household:{tracks:['harbor_replacement_review']}, harbor_existing_ruler:{tracks:[]}}};
-  await openGame(page, info);
-  expect(await page.evaluate(function (input) { return FB.mods.validate(input); },input)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'named-effective-tracks.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(input))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, input);
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks.harbor_world; });
   expect(await page.evaluate(function () {
     const sc = FBDATA.startScenarios.find(function (row) { return row.id === 'harbor_existing_household'; });

@@ -1,7 +1,9 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const example = require('../fixtures/authoring/household-observer-local-control.json');
@@ -11,13 +13,8 @@ dependsOnRuntime(__filename, ['index.html','js/story_household_observer.js','js/
   'js/save.js','js/save_v4.js','js/main.js','data/technology.js']);
 
 async function imported(page, info, scenario, fixture) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-    '../fixtures/authoring/' + (fixture || 'household-observer-local-control.json')));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname,
+    '../fixtures/authoring/' + (fixture || 'household-observer-local-control.json')), 'utf8'));
   await beginBookmarkFromTitle(page, 'dune_world', scenario || 'dune_household');
 }
 

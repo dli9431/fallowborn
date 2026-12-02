@@ -1,11 +1,9 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
-const {expectModAdmission}=require('../support/game/mod-admission');
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/ration-preparation-harbor.json'),
@@ -19,15 +17,8 @@ dependsOnRuntime(__filename,['index.html','data/technology.js','data/units.js','
 
 async function begin(page,info,label,fixed,source) {
   const input=source || require('../fixtures/authoring/'+(fixed ? 'mobile-preparation-' : 'ration-preparation-')+label+'.json');
-  await openGame(page,info);
-  await expectModAdmission(page,input);
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(source ? {name:'exact-preparation-'+label+'.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(source))} : path.resolve(__dirname,'../fixtures/authoring/'+
-    (fixed ? 'mobile-preparation-' : 'ration-preparation-')+label+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+  await openGameWithMods(page,info,input);
   const prefix=label==='harbor' ? 'harbor' : 'dune';
-  await prepareGameContent(page);
   await page.waitForFunction(function(prefix){return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await installRestoreFacts(page);

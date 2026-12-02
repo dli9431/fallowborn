@@ -1,6 +1,7 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmark,beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {expectModAdmission} = require('../support/game/mod-admission');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -96,15 +97,10 @@ test('supplies charge once and selecting craft work does not certify paid work',
 });
 
 test('goals distinguish a reserve from actual earnings and pay no reward', async function ({page},info) {
-  await openGame(page,info);
   const mod = {name:'Ravenna household fixed craft income',
     focusRoutines:{craft_work:[{kind:'resource',resource:'gold',base:90}]}};
+  await openGameWithMods(page,info,mod);
   await expectModAdmission(page,mod);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:'ravenna-craft-income.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod))});
-  await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await beginBookmarkFromTitle(page,'568','ravenna_household_568');
   expect(await choose(page,'seek_customers')).toBe(true);
   expect(await choose(page,'work_bench')).toBe(true);

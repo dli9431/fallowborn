@@ -1,11 +1,11 @@
 'use strict';
 const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -22,30 +22,28 @@ dependsOnRuntime(__filename,[
   'js/market.js','js/logistics.js','js/bookmark_setup.js','js/model.js','js/stories.js',
   'js/starts.js','js/world.js','js/main.js','js/mods.js','js/save.js','js/save_v4.js']);
 
-/* The file import cases, and cases that restore saves, apply mods or import a
-   modified copy, keep a fresh page with the unmodded admission and the Mods
-   file import. Runs of the others share one page that stores the exact harbor
-   file text and boots it once with its world active, reset before each case;
-   each case begins its own start. */
+/* The file import cases keep a fresh page with the unmodded admission and the
+   Mods file import. Other fresh-page cases preload their fixture or modified
+   copy before boot, and the shared group boots the harbor fixture once with
+   its world active, reset before each case; each case begins its own start. */
 function sharedExample(prefix) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/mobile-opening-reserves-'+prefix+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/mobile-opening-reserves-'+prefix+'.json'),'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }
-async function load(page,info,prefix,input) {
+async function load(page,info,prefix,input,viaScreen) {
   if (isSharedPage(page) && input) throw new Error('A modified example needs a fresh page');
   if (!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await expectModAdmission(page,input || examples[prefix]);
-  if (input) await page.locator('#modfile').setInputFiles({name:'reserves.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(input))});
-  else await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-    '../fixtures/authoring/mobile-opening-reserves-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    const fixture=path.resolve(__dirname,'../fixtures/authoring/mobile-opening-reserves-'+prefix+'.json');
+    if (viaScreen) {
+      await openGame(page,info);
+      await expectModAdmission(page,input || examples[prefix]);
+      await applyModViaScreen(page,input ? {name:'reserves.json',mimeType:'application/json',
+        buffer:Buffer.from(JSON.stringify(input))} : fixture);
+    } else {
+      await openGameWithMods(page,info,input || fs.readFileSync(fixture,'utf8'));
+    }
   }
   await page.waitForFunction(function (prefix) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];
@@ -91,7 +89,7 @@ async function expectOpeningTreasury(page,definition) {
 
 for (const prefix of ['harbor','dune']) {
   test(prefix+' file import partitions existing people beside real columns and program intent',async function ({page},info) {
-    await load(page,info,prefix);
+    await load(page,info,prefix,null,true);
     await observeOpeningTreasury(page);
     await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
     const result=await page.evaluate(function () {

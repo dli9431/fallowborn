@@ -1,11 +1,12 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {installPageGuards}=require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods,seedModsBeforeBoot}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmark,beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -23,14 +24,8 @@ function partyText(label,modified) {
   return modified ? JSON.stringify(modified) :
     fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/household-party-'+label+'.json'),'utf8');
 }
-/* Stores that text before a page's first boot, so the page prepares only the
-   modded catalogue. The session flag keeps a later reload from storing it again. */
 async function storeBeforeBoot(page,text) {
-  await page.addInitScript(function (text) {
-    if(sessionStorage.getItem('householdPartyStored'))return;
-    sessionStorage.setItem('householdPartyStored','1');
-    localStorage.setItem('fb_mods',JSON.stringify([text]));
-  },text);
+  await seedModsBeforeBoot(page,text);
 }
 
 // A stored text boots the shared page already modded; its body begins with installed.
@@ -73,16 +68,11 @@ async function start(page,info,label,modified,install) {
     install='installed';
   }
   if(install!=='installed' && page.url()==='about:blank' && install!=='picker') {
-    await storeBeforeBoot(page,partyText(label,modified));
-    await openGame(page,info);
-    expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+    await openGameWithMods(page,info,partyText(label,modified));
   } else if(install!=='installed') {
     if(page.url()==='about:blank')await openGame(page,info);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(modified ? {name:'household-party-'+label+'.json',mimeType:'application/json',
+    await applyModViaScreen(page,modified ? {name:'household-party-'+label+'.json',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify(modified))} : path.resolve(__dirname,'../fixtures/authoring/household-party-'+label+'.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
   }
   await page.waitForFunction(function (prefix) { return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world']; },prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');

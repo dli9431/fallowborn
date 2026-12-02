@@ -5,6 +5,7 @@ const {test,expect} = require('../support/fixture');
 const {installPageGuards} = require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startDeterministicGame} = require('../support/game/start');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {releasedCatalogue} = require('../support/released-catalogue');
@@ -126,11 +127,7 @@ test('the two fictional profiles pass ordinary validation against the unmodded c
    at the same time instead of after a reload. */
 async function bootStoredProfiles(page,testInfo) {
   const mod = JSON.parse(fs.readFileSync(path.join(__dirname,'../fixtures/religion-coverage-mod.json'),'utf8'));
-  await page.addInitScript(function (source) {
-    if (localStorage.getItem('fb_mods') === null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-  },JSON.stringify(mod));
-  await openGame(page,testInfo);
-  expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+  await openGameWithMods(page,testInfo,mod);
 }
 
 test('two independent fictional profiles enter through the public stored JSON mod path',

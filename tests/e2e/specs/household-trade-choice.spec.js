@@ -1,7 +1,8 @@
 'use strict';
 const {test, expect} = require('../support/fixture');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
-const {openGame, prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 
 dependsOnRuntime(__filename, [
@@ -157,7 +158,6 @@ for (const strategy of ['cautious', 'bold']) {
 }
 
 test('1066 JSON terms accompany real cargo despite full partnership slots and retain the private home', async function ({page}, info) {
-  await openGame(page, info);
   const mod = {name:'Household cargo terms', balance:{travelMinStayDays:24, travelLegDays:5},
     travelPurposes:{trade:{name:'Trade Venture', desc:'Travel with a household venture.',
       cost:75, stake:10, mode:'developed', minDev:4}},
@@ -165,12 +165,8 @@ test('1066 JSON terms accompany real cargo despite full partnership slots and re
       minDevelopment:4, timing:{minimumDays:120, preparationDays:45},
       outcomes:{cautious:[{below:0.35, outcome:'loss', multiplier:0}, {outcome:'profit', multiplier:1.4}],
         bold:[{below:0.5, outcome:'loss', multiplier:0}, {outcome:'profit', multiplier:2.2}]}}}};
+  await openGameWithMods(page, info, mod);
   expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); }, mod)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'household-cargo.json', mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod), 'utf8')});
-  await Promise.all([page.waitForEvent('load'), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await beginBookmarkFromTitle(page, '1066', 'apprentice');
   expect(await page.evaluate(function () {
     const s = FB.state, technology = FB.realmTechRecord(s);

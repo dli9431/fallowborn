@@ -1,8 +1,10 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const examples = require('../fixtures/authoring/camp-work-example.json');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 
@@ -13,11 +15,7 @@ dependsOnRuntime(__filename, ['index.html','data/mobile_confederations.js','data
   'js/mods.js','js/starts.js','js/main.js','js/save.js','js/save_v4.js','js/ui_misc.js']);
 
 async function importedStart(page, info) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/camp-work-example.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/camp-work-example.json'), 'utf8'));
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && !!FB.stories.get('short_camp_service_example'); });
   await beginBookmarkFromTitle(page, '476', 'mobile_household_476');
 }

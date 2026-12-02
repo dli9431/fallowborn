@@ -3,9 +3,9 @@ const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
+const {openGame}=require('../support/game/navigation');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/program-local-access-harbor.json'),
@@ -28,8 +28,7 @@ function fixturePath(prefix,legacy) {
 async function start(page,info,prefix,outside,legacy) {
   // A shared page booted the same stored fixture once (sharedAccess below).
   if (!isSharedPage(page)) {
-  await openTitle(page,info);
-  await installStoredMod(page,fs.readFileSync(fixturePath(prefix,legacy),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(fixturePath(prefix,legacy),'utf8'));
   }
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   if (outside) {
@@ -66,8 +65,7 @@ async function start(page,info,prefix,outside,legacy) {
    starts on the dune fixture. The unmodded validation cases share one page. */
 function sharedAccess(prefix) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(fixturePath(prefix),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(fixturePath(prefix),'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }

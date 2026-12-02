@@ -1,14 +1,10 @@
 'use strict';
 const {installRestoreFacts} = require('../support/game/restore-facts');
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const { test, expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const { openGame } = require('../support/game/navigation');
 const { beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
-const fs = require('fs');
-const { openTitle } = require('../support/game/navigation');
-const { installStoredMod } = require('../support/game/stored-mod');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { describeSharedPage, isSharedPage, activateBookmark } = require('../support/shared-page');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const examples = {
@@ -29,19 +25,16 @@ async function start(page, info, label, npc, required) {
   // A shared page booted this unmodified example once (sharedExample below).
   if (isSharedPage(page) && required) throw new Error('A shared page cannot import a modified example');
   if (!isSharedPage(page)) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  if (required) {
-    const source = JSON.parse(JSON.stringify(examples[label]));
-    source.buildingInstitutionProfiles.seat_works.requiresBinding = true;
-    source.bookmarks.inventory_estuary.openingInfrastructure.placements = [
-      {countyId:'inventory_quay',siteId:'inventory_quay_hall',buildingId:'binding_work',condition:'standing'}
-    ];
-    await page.locator('#modfile').setInputFiles({name:'required-foundation.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(source))});
-  } else await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/building-institutions-' + label + '.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
+    let source = examples[label];
+    if (required) {
+      source = JSON.parse(JSON.stringify(source));
+      source.buildingInstitutionProfiles.seat_works.requiresBinding = true;
+      source.bookmarks.inventory_estuary.openingInfrastructure.placements = [
+        {countyId:'inventory_quay',siteId:'inventory_quay_hall',buildingId:'binding_work',condition:'standing'}
+      ];
+    }
+    await openGameWithMods(page, info, source);
   }
-  await prepareGameContent(page);
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FBDATA.buildings.binding_work; });
   const world = label === 'see' ? 'inventory_estuary' : 'inventory_uplands';
   await beginBookmarkFromTitle(page, world, world + '_household');
@@ -66,15 +59,14 @@ async function start(page, info, label, npc, required) {
 }
 
 /* Cases that restore saves, import a modified example, edit catalogue
-   building definitions or read the unmodded catalogue keep a fresh page with
-   the actual file import. Runs of the others share one page per example,
-   booted once from the exact text that import stores with the example's world
-   active, reset before each case; each case still begins its own start. */
+   building definitions or read the unmodded catalogue keep a fresh page.
+   Runs of the others share one page per example, booted once with the
+   preloaded example and its world active, reset before each case; each case
+   still begins its own start. */
 function sharedExample(label) {
   const world = label === 'see' ? 'inventory_estuary' : 'inventory_uplands';
   return { boot:async function (page, info) {
-    await openTitle(page, info);
-    await installStoredMod(page, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/building-institutions-' + label + '.json'), 'utf8'));
+    await openGameWithMods(page, info, examples[label]);
     await activateBookmark(page, world);
   } };
 }

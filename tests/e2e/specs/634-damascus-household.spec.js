@@ -1,7 +1,7 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
-const path = require('path');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {injectBrowserHarness} = require('../support/game/browser-harness');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -277,12 +277,9 @@ test('a remote authority change and an unchanged local war create no local notic
 });
 
 test('ordinary JSON import supplies an independent household configuration and exact save identity', async function ({page},info) {
-  await openGame(page,info);
-  expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },require('../fixtures/authoring/damascus-household-plans.json'))).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/damascus-household-plans.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  const mod = require('../fixtures/authoring/damascus-household-plans.json');
+  await openGameWithMods(page,info,mod);
+  expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },mod)).toEqual([]);
   await beginBookmarkFromTitle(page,'634','damascus_household_634');
   expect(await page.evaluate(function () {
     const s = FB.state, id = 'damascus_reserve_example', gold = s.player.gold;

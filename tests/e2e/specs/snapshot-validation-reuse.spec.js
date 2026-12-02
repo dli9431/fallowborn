@@ -1,8 +1,9 @@
 'use strict';
 const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame,openTitle,prepareGameContent}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen,reloadModAction}=require('../support/game/mod-screen');
 const {beginBookmark,beginBookmarkFromTitle,restoreBookmark}=require('../support/game/bookmark-acceptance');
 const {loadParitySave}=require('../support/game/parity');
 const {corpusEntries,readCorpusExport}=require('../support/parity-fixtures');
@@ -48,11 +49,8 @@ async function importSnapshotMod(page,info,prefix) {
   const mod=snapshotMod(prefix);
   await openGame(page,info);
   expect(await page.evaluate(function (m) {return FB.mods.validate(m);},mod)).toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:prefix+'-snapshot.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await page.waitForFunction(function () {return !!(window.FB && FB.game && FB.game.bootReady);});
+  await applyModViaScreen(page,{name:prefix+'-snapshot.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(mod))},{expectedCount:1});
   return mod;
 }
 
@@ -62,8 +60,7 @@ async function importSnapshotMod(page,info,prefix) {
    publishes, instead of preparing the unmodded catalogue the reload discards. */
 async function start(page,info,prefix) {
   const mod=snapshotMod(prefix);
-  await openTitle(page,info);
-  await installStoredMod(page,JSON.stringify(mod));
+  await openGameWithMods(page,info,mod);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await probes(page);
   await page.evaluate(function (prefix) {
@@ -480,11 +477,9 @@ for (const change of ['replacement','restoration','removal']) test('ordinary JSO
   const mod=await start(page,info,'harbor'),original=JSON.parse(JSON.stringify(mod)),
     saved=await page.evaluate(function () {return FB.save.serialize();});
   async function install(value) {
-    await page.evaluate(function () {FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles({name:'snapshot-replacement.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify(value))});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);await probes(page);
+    await applyModViaScreen(page,{name:'snapshot-replacement.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(value))},{expectedCount:1});
+    await probes(page);
   }
   async function rejection() {
     const result=await page.evaluate(function (saved) {
@@ -512,8 +507,8 @@ for (const change of ['replacement','restoration','removal']) test('ordinary JSO
     expectReuse(restored,3);
     expect(JSON.parse(restored.result).state.stories).toEqual(JSON.parse(saved).state.stories);
   } else {
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.evaluate(function () {FB.mods.removeAt(0);})]);
-    await prepareGameContent(page);await probes(page);await rejection();
+    await reloadModAction(page,function () {return page.evaluate(function () {FB.mods.removeAt(0);});});
+    await probes(page);await rejection();
   }
 });
 
@@ -569,7 +564,7 @@ for (const bookmark of ['476','1096','1204']) test(bookmark+' directly staged ma
 });
 
 test('supported v3 envelopes preserve explicit null royal identities through two restores',async function ({page},info) {
-  await openGame(page,info);await prepareGameContent(page);
+  await openGame(page,info);
   await page.evaluate(function () {FBDATA.bookmarks['867'].revision='baseline';});
   await beginBookmarkFromTitle(page,'867');await probes(page);
   const result=await page.evaluate(function () {

@@ -1,12 +1,12 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
+const {openGame}=require('../support/game/navigation');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/mobile-preparation-harbor.json'),
@@ -20,16 +20,16 @@ dependsOnRuntime(__filename,[
   'js/logistics.js','js/travel.js','js/story_expedition_participation.js','js/story_household.js','js/story_household_party.js',
   'js/household_party_travel.js','js/household_party_camp.js','js/save.js','js/save_v4.js','js/main.js']);
 
-async function begin(page,info,label) {
+async function begin(page,info,label,importViaScreen) {
+  const fixture=path.resolve(__dirname,'../fixtures/authoring/mobile-preparation-'+label+'.json');
   // A shared page booted the stored example once (sharedPreparation below).
-  if(!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/mobile-preparation-'+label+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+  if (importViaScreen) {
+    await openGame(page,info);
+    await applyModViaScreen(page,fixture);
+  } else if (!isSharedPage(page)) {
+    await openGameWithMods(page,info,fs.readFileSync(fixture,'utf8'));
   }
   const prefix=label==='harbor' ? 'harbor' : 'dune';
-  await prepareGameContent(page);
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await page.evaluate(function (label) {
@@ -48,12 +48,11 @@ async function begin(page,info,label) {
 
 /* The Mods screen import has its own case per example, and cases that restore
    or reject saves and the detached unmodded check keep a fresh page. The others
-   share one page per example, booted once with the stored example text and its
-   world active; each still begins its own campaign. */
+   share one page per example, preloaded once with the stored example text and
+   its world active; each still begins its own campaign. */
 function sharedPreparation(label) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/mobile-preparation-'+label+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/mobile-preparation-'+label+'.json'),'utf8'));
     await activateBookmark(page,(label==='harbor' ? 'harbor' : 'dune')+'_world');
   }};
 }
@@ -94,7 +93,7 @@ function formationCase(label) {
 
 for (const label of ['harbor','upland']) {
   test(label+' ordinary import attaches a zero-funded preparation without a host or county withdrawal',async function ({page},info) {
-    await begin(page,info,label);
+    await begin(page,info,label,true);
     const result=await page.evaluate(function () {
       const s=FB.state,C=preparationCase,P=FB.expeditionPreparation,t=C.record(s),
         before=JSON.stringify(s),rng=FB.getRngState(),uid=FB.getUidCounter(),q=P.review(s,C.id,'form',C.leader(s));

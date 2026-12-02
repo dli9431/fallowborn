@@ -1,9 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -18,13 +19,10 @@ dependsOnRuntime(__filename,['js/bookmark_sources.js','index.html','data/mobile_
   'js/save.js','js/save_v4.js','js/events.js','data/events_war.js','data/bookmark_476_italy.js',
   'js/ui_misc.js','js/ui_panels.js','js/ui_mobile.js','js/main.js']);
 
-// Transaction cases load the same JSON through the ordinary persisted-mod
-// boot. The import cases below cover the file picker for both declarations.
+// Transaction cases load the same JSON through openGameWithMods.
+// The import cases below cover the file picker for both declarations.
 async function storedBoot(page,info,label) {
-  await page.addInitScript(function (source) {
-    if (localStorage.getItem('fb_mods') === null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-  },JSON.stringify(examples[label]));
-  await openGame(page,info);
+  await openGameWithMods(page,info,examples[label]);
 }
 /* Transaction cases without a restore share one stored boot per declaration
    with its world active; each begins its own start. Imported, modified,
@@ -37,19 +35,18 @@ function sharedProgram(label) {
 }
 
 async function begin(page,info,label,modified,importFile) {
-  if (modified || importFile) {
+  if (importFile || (modified && page.url()!=='about:blank')) {
     if(page.url()==='about:blank')await openGame(page,info);
     expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},modified || examples[label]),
       label+' ordinary import validation').toEqual([]);
-    await page.evaluate(function () {FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(modified ? {name:'expedition-story-'+label+'.json',mimeType:'application/json',
+    await applyModViaScreen(page,modified ? {name:'expedition-story-'+label+'.json',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify(modified))} : path.resolve(__dirname,'../fixtures/authoring/expedition-story-'+label+'.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
+  } else if (modified) {
+    await openGameWithMods(page,info,modified);
   } else if (!isSharedPage(page)) {
     await storedBoot(page,info,label);
   }
   const prefix=label==='harbor' ? 'harbor' : 'dune';
-  await prepareGameContent(page);
   await page.waitForFunction(function () {return window.FB && FB.game && FB.game.bootReady;});
   expect(await page.evaluate(function (prefix) {
     FB.mods.assertReady();return !!FBDATA.bookmarks[prefix+'_world'];

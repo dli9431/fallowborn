@@ -3,7 +3,7 @@ const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {restoreBookmark}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -19,30 +19,21 @@ dependsOnRuntime(__filename,['data/events_works_technology.js','data/production.
   'js/politics.js','js/authority.js','js/home_authority.js','js/settlement.js','js/building_institutions.js','js/logistics.js',
   'js/main.js','js/starts.js','js/model.js','js/util.js','js/save.js','js/save_v4.js','js/ui_modals.js','js/ui_misc.js','css/style.css']);
 
-/* A stored boot uses the exact fixture JSON the Mods dialog stores, so the page
-   prepares only the modded catalogue once. On a shared page the group booted
-   that stored text once (sharedWorks below). The rejected-apply case and the
-   restore, dialog-cancellation and modified public cases keep fresh pages; the
-   restore and dialog cases keep the Mods dialog import. */
+/* Each fresh or shared page preloads the exact fixture JSON before first boot,
+   so the page prepares only the modded catalogue once. On a shared page the
+   group booted that text once (sharedWorks below); the rejected-apply, restore,
+   dialog-cancellation and modified public cases keep fresh pages. */
 async function boot(page,info,kind,options) {
   const fixture=path.resolve(__dirname,'../fixtures/authoring/works-production-event-reviews-'+kind+'.json');
   if (isSharedPage(page)) {
     expect(await page.evaluate(function () {return FB.mods.count();})).toBe(1);
-  } else if (options && options.stored) {
-    await page.addInitScript(function (source) {
-      if (localStorage.getItem('fb_mods')===null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-    },fs.readFileSync(fixture,'utf8'));
-    await openGame(page,info);
-    expect(await page.evaluate(function () {return FB.mods.count();})).toBe(1);
   } else {
-    await openGame(page,info);
-    await page.evaluate(function () {FB.ui.showMods();});
+    let source;
     if (options && options.public) {
       const m=JSON.parse(JSON.stringify(examples[kind]));m.bookmarks['works_reviews_'+kind].realms[0].publicTreasury={schema:1};
-      await page.locator('#modfile').setInputFiles({name:'works-production-event-reviews-public.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(m))});
-    } else await page.locator('#modfile').setInputFiles(fixture);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+      source=m;
+    } else source=fs.readFileSync(fixture,'utf8');
+    await openGameWithMods(page,info,source);
   }
   const full=page.locator('#btn-choose-beginning');
   if (await full.isVisible()) await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();
@@ -105,21 +96,17 @@ async function paidWork(page,siteId,recipeId,finish) {
   },{site:siteId,recipe:recipeId,finish:finish});
 }
 
-// One stored boot per fixture with its world active; each case begins its own start.
+// One preloaded boot per fixture with its world active; each case begins its own start.
 function sharedWorks(kind) {
   return {boot:async function (page,info) {
-    await page.addInitScript(function (source) {
-      if (localStorage.getItem('fb_mods')===null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-    },fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/works-production-event-reviews-'+kind+'.json'),'utf8'));
-    await openGame(page,info);
-    expect(await page.evaluate(function () {return FB.mods.count();})).toBe(1);
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/works-production-event-reviews-'+kind+'.json'),'utf8'));
     await activateBookmark(page,'works_reviews_'+kind);
   }};
 }
 
 for (const kind of ['shore','river']) {
   test(kind+' ordinary JSON rejects malformed typed reviews atomically and retains native declarations',async function ({page},info) {
-    await boot(page,info,kind,{stored:true});
+    await boot(page,info,kind);
     const result=await page.evaluate(function (mod) {
       const s=FB.state,before=JSON.stringify(s),data=JSON.stringify(FBDATA),sig=FB.mods.sig(),rng=FB.getRngState(),uid=FB.getUidCounter();
       const valid=FB.mods.validate(mod).length===0,rejected=[];

@@ -1,6 +1,7 @@
 'use strict';
 const {expect} = require('../fixture');
-const {openGame,prepareGameContent} = require('./navigation');
+const {openGame} = require('./navigation');
+const {applyModViaScreen} = require('./mod-screen');
 const {expectModAdmission} = require('./mod-admission');
 
 async function installRuler1096Dates(page) {
@@ -21,11 +22,8 @@ async function importRuler1096WithoutTracks(page, scenarioId) {
     return {name:'Ruler without personal reviews',startScenarios:[sc]};
   },scenarioId);
   await expectModAdmission(page,candidate);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:'ruler-without-reviews.json',mimeType:'application/json',
+  await applyModViaScreen(page,{name:'ruler-without-reviews.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify(candidate))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
 }
 
 // These authored rulers keep their court identity even where the local

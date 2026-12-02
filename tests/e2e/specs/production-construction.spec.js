@@ -1,19 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
-const {expectModAdmission}=require('../support/game/mod-admission');
 dependsOnRuntime(__filename,['index.html','data/technology.js','data/production.js','data/production_economy.js','js/production.js','js/production_economy.js','js/building_operations.js','js/building_seasons.js','js/building_profiles.js','js/actions.js','js/world.js','js/lordships.js','js/treasury.js','js/mods.js','js/save_v4.js','js/ui_modals.js']);
 async function boot(page,info,kind) {
-  await openGame(page,info);
-  await expectModAdmission(page,require('../fixtures/authoring/production-construction.json'));
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/production-construction.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
+  await openGameWithMods(page,info,require('../fixtures/authoring/production-construction.json'));
   const full=page.locator('#btn-choose-beginning');
   if(await full.isVisible())await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();
   await page.locator('#btn-bm-seed').click();

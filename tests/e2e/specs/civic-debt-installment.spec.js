@@ -2,7 +2,8 @@
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { startPreparedParityGame } = require('../support/game/parity');
 const harbor = require('../fixtures/authoring/civic-debt-installment-harbor.json');
@@ -195,7 +196,6 @@ test('the civic deed reviews, defers and confirms with current public authority 
 
 test('ordinary JSON constituency reserves limit installments and the matching save restores',async function ({ page },info) {
   await openGame(page,info);
-  await prepareGameContent(page);
   const signature = await page.evaluate(function () { return FB.mods.sig(); });
   const checked = await page.evaluate(function (mod) {
     const before = JSON.stringify(FBDATA.constituencyProfiles.venetian_councils), sig = FB.mods.sig();
@@ -205,10 +205,7 @@ test('ordinary JSON constituency reserves limit installments and the matching sa
     return { good, bad:bad.length > 0, pure:before === JSON.stringify(FBDATA.constituencyProfiles.venetian_councils) && sig === FB.mods.sig() };
   },harbor);
   expect(checked).toEqual({ good:[],bad:true,pure:true });
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/civic-debt-installment-harbor.json'));
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,path.resolve(__dirname,'../fixtures/authoring/civic-debt-installment-harbor.json'));
   await startPreparedParityGame(page,journey);
   const id = await openPledge(page,true);
   const evidence = await page.evaluate(function (id) {

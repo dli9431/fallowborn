@@ -1,8 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={shore:require('../fixtures/authoring/maritime-work-shore.json'),river:require('../fixtures/authoring/maritime-work-river.json')};
 dependsOnRuntime(__filename,['js/bookmark_composition.js','index.html','data/production.js','data/maritime_work.js','data/production_economy.js',
@@ -12,13 +12,8 @@ dependsOnRuntime(__filename,['js/bookmark_composition.js','index.html','data/pro
   'js/lordships.js','js/settlement.js','js/treasury.js','js/mods.js','js/main.js','js/save.js','js/save_v4.js','js/ui_modals.js']);
 
 async function boot(page,info,kind) {
-  await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
   const m=JSON.parse(JSON.stringify(examples[kind]));m.bookmarks['maritime_'+kind].revision='new_works';
-  expect(await page.evaluate(function(mod){return FB.mods.validate(mod);},m)).toEqual([]);
-  await page.locator('#modfile').setInputFiles({name:'maritime-construction-'+kind+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(m))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
+  await openGameWithMods(page,info,m);
   const full=page.locator('#btn-choose-beginning');
   if(await full.isVisible())await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();
   await page.locator('#btn-bm-seed').click();

@@ -1,9 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const { test, expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startParityGame, startPreparedParityGame } = require('../support/game/parity');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const proof = require('../fixtures/authoring/opening-goals.json');
@@ -14,11 +12,7 @@ dependsOnRuntime(__filename, ['index.html','js/story_opening_goals.js','js/stori
   'data/start_ambitions.js','js/ui_misc.js','js/intrigue.js']);
 
 async function importedStart(page, info, publicProfile) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/opening-goals.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, proof);
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FB.stories.get('proof_private_goals'); });
   await startPreparedParityGame(page, { bookmark:publicProfile ? '1204' : '711',
     scenario:publicProfile ? 'siwa_delegate_1204' : 'toledo_household_711', declaredOpening:true });

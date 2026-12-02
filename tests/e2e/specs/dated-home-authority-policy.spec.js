@@ -1,10 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -25,22 +26,14 @@ async function importWorld(page,info,prefix,modified,modsScreen) {
   if(!modsScreen) {
     // A shared page booted this unmodified example once (storedWorld below).
     if(!isSharedPage(page)) {
-    await page.addInitScript(function (text) {
-      if(sessionStorage.getItem('datedHomeStored'))return;
-      sessionStorage.setItem('datedHomeStored','1');
-      localStorage.setItem('fb_mods',JSON.stringify([text]));
-    },modified ? JSON.stringify(modified) : fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/dated-home-authority-'+prefix+'.json'),'utf8'));
-    await openGame(page,info);
+      await openGameWithMods(page,info,modified ? JSON.stringify(modified) : fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/dated-home-authority-'+prefix+'.json'),'utf8'));
     }
     expect(await page.evaluate(function (prefix) {return [FB.mods.count(),!!FBDATA.bookmarks[prefix+'_world']];},prefix)).toEqual([1,true]);
     return;
   }
   await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(modified ? {name:'dated-home-policy.json',mimeType:'application/json',
+  await applyModViaScreen(page,modified ? {name:'dated-home-policy.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify(modified))} : path.resolve(__dirname,'../fixtures/authoring/dated-home-authority-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
 }
 async function beginHome(page,prefix,revision,entry) {

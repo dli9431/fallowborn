@@ -2,8 +2,9 @@
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {startParityGame}=require('../support/game/parity');
 const {useReviewStartRules}=require('../support/game/released-starts');
 const {beginBookmark,beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
@@ -32,14 +33,10 @@ test.describe.configure({mode:'parallel'});
 async function pickerImport(page,info) {
   await openGame(page,info);
   expect(await page.evaluate(function(m) {return FB.mods.validate(m);},example)).toEqual([]);
-  await page.evaluate(function() {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(examplePath);
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await page.waitForFunction(function() {return !!(window.FB && FB.game && FB.game.bootReady);});
+  await applyModViaScreen(page,examplePath);
 }
 async function imported(page,info,ruler) {
-  await openTitle(page,info);
-  await installStoredMod(page,fs.readFileSync(examplePath,'utf8'));
+  await openGameWithMods(page,info,fs.readFileSync(examplePath,'utf8'));
   if (!ruler) {await beginBookmarkFromTitle(page,'inventory_estuary','inventory_estuary_household');return;}
   await page.evaluate(function() {FB.startProgression.noteTier(3);});
   const full=page.locator('#btn-choose-beginning');

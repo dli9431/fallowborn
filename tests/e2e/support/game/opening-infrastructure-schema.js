@@ -1,6 +1,6 @@
 'use strict';
 const { expectModAdmission } = require('./mod-admission');
-const { openGame, prepareGameContent } = require('./navigation');
+const { openGameWithMods } = require('./stored-mod');
 const { beginBookmarkFromTitle } = require('./bookmark-acceptance');
 const { expect } = require('../fixture');
 const path = require('path');
@@ -14,13 +14,9 @@ for (const name of ['estuary', 'uplands']) {
 }
 
 async function importExample(page, info, name) {
-  await openGame(page, info);
-  await expectModAdmission(page,examples[name]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.join(fixtureDirectory,
-    'opening-infrastructure-' + name + '.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page, info, fs.readFileSync(path.join(fixtureDirectory,
+    'opening-infrastructure-' + name + '.json'), 'utf8'));
+  await expectModAdmission(page, examples[name]);
   await page.waitForFunction(function (name) {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks['inventory_' + name];
   }, name);

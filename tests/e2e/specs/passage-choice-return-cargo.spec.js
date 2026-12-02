@@ -1,6 +1,5 @@
 'use strict';
 
-const path = require('node:path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'js/actions.js', 'js/economy.js', 'js/market.js', 'js/mods.js', 'js/save.js',
@@ -10,6 +9,7 @@ dependsOnRuntime(__filename, [
 
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
 
@@ -153,10 +153,7 @@ test('native smaller stakes are bounded by stock and preserve the picker and emp
 });
 
 test('imported fractional lading requotes changed terms and a restored small load sells once', async function ({page}, info) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.join(__dirname, '../fixtures/authoring/passage-choice-fractional-lading.json'));
-  await Promise.all([page.waitForEvent('load'), page.locator('#mod-apply').click()]);
+  await openGameWithMods(page, info, require('../fixtures/authoring/passage-choice-fractional-lading.json'));
   await beginBookmarkFromTitle(page, '1066', 'apprentice');
   const journey = await arriveAtMarket(page, 6, 5.53, 4, false);
   expect(journey.presets).toEqual([6, 16, 32]);

@@ -1,6 +1,7 @@
 'use strict';
 const {test,expect} = require('../fixture');
 const {prepareGameContent} = require('./navigation');
+const {applyModViaScreen} = require('./mod-screen');
 const {beginBookmarkFromTitle} = require('./bookmark-acceptance');
 const {installPageGuards} = require('../page-contract');
 const {preparePredecessor,finishPredecessor,load,retention,preparedJourney} = require('./retained-shared-identities-world');
@@ -86,10 +87,7 @@ function registerGovernmentCases(base) {
         world.revisions[base.addedRevision]=JSON.parse(JSON.stringify(fixture.fresh));
         world.revision=base.retainedRevision;mod.bookmarks[base.bookmark.id]=world;
         expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},mod)).toEqual([]);
-        await page.evaluate(function () {FB.ui.showMods();});
-        await page.locator('#modfile').setInputFiles({name:name+'-government-visibility.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
-        await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-        await prepareGameContent(page);
+        await applyModViaScreen(page,{name:name+'-government-visibility.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
         expect(await page.evaluate(function (mod) {
           return Object.keys(mod).map(function (root) {return Object.keys(mod[root]).every(function (id) {
             return JSON.stringify(FBDATA[root][id])===JSON.stringify(mod[root][id]);

@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage}=require('../support/shared-page');
@@ -27,14 +27,10 @@ async function imported(page,info,prefix,input,picker) {
   const file=path.resolve(__dirname,'../fixtures/authoring/opening-column-locations-'+prefix+'.json');
   if (picker) {
     await openGame(page,info);
-    await page.evaluate(function () {FB.ui.showMods();});
-    await page.locator('#modfile').setInputFiles(input ? {name:'locations.json',mimeType:'application/json',
+    await applyModViaScreen(page,input ? {name:'locations.json',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify(input))} : file);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
   } else {
-    await openTitle(page,info);
-    await installStoredMod(page,input ? JSON.stringify(input) : fs.readFileSync(file,'utf8'));
+    await openGameWithMods(page,info,input ? JSON.stringify(input) : fs.readFileSync(file,'utf8'));
   }
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');

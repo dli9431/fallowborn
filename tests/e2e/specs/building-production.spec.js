@@ -1,10 +1,9 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {installPageGuards}=require('../support/page-contract');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmark,beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={fiber:require('../fixtures/authoring/production-fiber.json'),iron:require('../fixtures/authoring/production-iron.json')};
@@ -13,11 +12,7 @@ dependsOnRuntime(__filename,['js/bookmark_sources.js','data/production_early_ind
   'js/world.js','js/title_ids.js','js/mods.js','js/main.js','js/save.js','js/save_v4.js','js/lordships.js','js/treasury.js',
   'js/politics.js','js/economy.js','js/model.js','js/technology.js','js/ui_modals.js','js/ui_misc.js','js/starts.js']);
 async function boot(page,info,kind,ruler) {
-  if(page.url()==='about:blank')await openGame(page,info);
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/production-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,examples[kind]);
   await page.waitForFunction(function(kind){return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks['production_'+kind];},kind);
   if (!ruler) {
     await beginBookmarkFromTitle(page,'production_'+kind,'production_'+kind+'_household');
@@ -214,9 +209,8 @@ test('one protagonist workday replaces focus and cannot duplicate enterprise lab
 test.describe('cold production opening replay',function () {
   test.describe.configure({mode:'default'});
   let context,page,guard;
-  test.beforeAll(async function ({browser},info) {
+  test.beforeAll(async function ({browser}) {
     context=await browser.newContext();page=await context.newPage();guard=installPageGuards(page);
-    await openGame(page,info);
   });
   test.afterAll(async function () {
     if(context)try {expect(guard.faults).toEqual([]);}finally {await context.close();}

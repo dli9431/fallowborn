@@ -1,8 +1,10 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startPreparedParityGame} = require('../support/game/parity');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {engineSources} = require('../support/source-literals');
@@ -17,12 +19,8 @@ dependsOnRuntime(__filename,['js/schema.js','js/events.js','js/mods.js','js/syst
   'data/religious_institutions.js','data/mobile_confederations.js','data/story_households_867.js']);
 
 async function startImported(page,info,bookmark,code) {
-  await openGame(page,info);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/event-state-readers-fictional.json'),'utf8'));
   expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},imported)).toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/event-state-readers-fictional.json'));
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await startPreparedParityGame(page,{unhide:true,bookmark:bookmark,code:code});
   await page.evaluate(function () {
     window.exerciseReader = function (id,change) {

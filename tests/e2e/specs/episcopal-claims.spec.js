@@ -1,9 +1,10 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const { startHistoricalGame } = require('../support/game/historical-start');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const river = require('../fixtures/authoring/episcopal-river-rent.json');
@@ -216,8 +217,7 @@ test('current claims round trip twice and malformed terms or receipts reject bef
 });
 
 test('an ordinary fictional JSON import changes terms, uses shared NPC decisions and preserves exact fingerprints', async function ({page},info) {
-  await openGame(page,info);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/episcopal-river-rent.json'),'utf8'));
   const validation=await page.evaluate(function (mod) {
     const before=JSON.stringify(FBDATA),rng=FB.getRngState(),uid=FB.getUidCounter();
     const valid=FB.mods.validate(mod),broken=JSON.parse(JSON.stringify(mod));broken.episcopalClaims.river_rent.unpaidDebt=100;
@@ -226,10 +226,6 @@ test('an ordinary fictional JSON import changes terms, uses shared NPC decisions
     return {valid:valid,invalid:invalid.length>0,malformed:malformed,pure:before===JSON.stringify(FBDATA)&&rng===FB.getRngState()&&uid===FB.getUidCounter()};
   },river);
   expect(validation).toEqual({valid:[],invalid:true,malformed:true,pure:true});
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/episcopal-river-rent.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await beginBookmarkFromTitle(page,'1204','baron');
   await bind(page,'river_rent','spoleto');
   const result=await page.evaluate(function () {

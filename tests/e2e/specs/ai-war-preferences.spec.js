@@ -1,7 +1,8 @@
 'use strict';
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {startDeterministicGame} = require('../support/game/start');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename,[
@@ -261,10 +262,7 @@ for (const config of [{file:'ai-war-cautious.json',chance:0.012,appetite:0.77,ma
   {file:'ai-war-bold.json',chance:0.0875,appetite:1.43,margin:0.88}]) {
   test(config.file+' replaces dispositions through ordinary JSON import and rejects malformed nonpublication',async function ({page},testInfo) {
     await openGame(page,testInfo);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring',config.file));
-    await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,path.resolve(__dirname,'../fixtures/authoring',config.file),{expectedCount:1});
     await startDeterministicGame(page);
     const out = await page.evaluate(function () {
       const s = FB.state,P = FB.aiDecisions;

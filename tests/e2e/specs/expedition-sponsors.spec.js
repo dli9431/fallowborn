@@ -1,14 +1,13 @@
 'use strict';
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame}=require('../support/game/navigation');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
-const {openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/mobile-expedition-harbor.json'),
@@ -23,45 +22,34 @@ dependsOnRuntime(__filename,['index.html','js/bookmark_composition.js','data/mob
   'js/authority.js','js/treasury.js','js/armies.js','js/population.js','js/settlement.js','js/market.js','js/starts.js','js/util.js',
   'js/save.js','js/save_v4.js','js/ui_mobile.js','js/ui_misc.js','js/main.js','js/wars.js','js/model.js','js/station.js','js/technology.js']);
 
-// Stored boots the exact fixture JSON the Mods dialog stores, so the page
-// prepares only the modded catalogue once. The other cases keep the dialog
-// import and its unmodded admission for both examples.
-async function start(page,info,prefix,input,stored) {
+// Most cases preload the exact fixture JSON via openGameWithMods, so the page
+// prepares only the modded catalogue once. The two import cases below keep
+// the Mods dialog file import and its unmodded admission for both examples.
+async function start(page,info,prefix,input,importViaScreen) {
   const fixture=path.resolve(__dirname,'../fixtures/authoring/mobile-expedition-'+prefix+'.json');
   // A shared page booted this unmodified example once (sharedExample below).
-  if (isSharedPage(page) && (input || stored)) throw new Error('A shared page cannot import another configuration');
-  if (isSharedPage(page)) {
-    await prepareGameContent(page);
-  } else if (stored) {
-    await page.addInitScript(function (source) {
-      if (localStorage.getItem('fb_mods')===null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-    },fs.readFileSync(fixture,'utf8'));
+  if (isSharedPage(page) && (input || importViaScreen)) throw new Error('A shared page cannot import another configuration');
+  if (importViaScreen) {
     await openGame(page,info);
-    expect(await page.evaluate(function () {return FB.mods.count();})).toBe(1);
-  } else {
-    await openGame(page,info);
-    await page.evaluate(function () {FB.ui.showMods();});
     await expectModAdmission(page,input || examples[prefix]);
-    await page.locator('#modfile').setInputFiles(input ? {
+    await applyModViaScreen(page,input ? {
       name:'expedition-example.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))
     } : fixture);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+  } else if (!isSharedPage(page)) {
+    await openGameWithMods(page,info,input || fs.readFileSync(fixture,'utf8'));
   }
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await installRestoreFacts(page);
 }
 
-/* Cases that restore saves, apply or import another configuration, or boot
-   stored text of their own keep a fresh page with the actual file import.
-   Runs of the unmodified dune cases share one page, booted once from the exact
-   text that import stores with the dune world active, reset before each case;
-   each case still begins its own start. */
+/* Cases that restore saves or apply another configuration keep a fresh page
+   preloaded with the exact fixture JSON. Runs of the unmodified dune cases
+   share one page, preloaded once with the dune world active, reset before
+   each case; each case still begins its own start. */
 function sharedExample(prefix) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/mobile-expedition-'+prefix+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/mobile-expedition-'+prefix+'.json'),'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }
@@ -95,7 +83,7 @@ for (const prefix of ['harbor','dune']) {
   });
 
   test(prefix+' imports an independent expedition with conserved resources and matching restore',async function ({page},info) {
-    await start(page,info,prefix);
+    await start(page,info,prefix,null,true);
     const result=await page.evaluate(function (prefix) {
       const s=FB.state,M=FB.mobile,d=FB.campaignBookmark(s).realms.find(function (d) {return d.mobile;});
       const rid=d.id,r=M.row(s,rid),moving=M.migration(s,rid),host=M.host(s,rid);
@@ -536,7 +524,7 @@ test('sponsorless commands still suspend on the death of their distinct actual s
 });
 
 test('changing only the sponsorship policy rejects the prior exact-content save before adoption',async function ({page},info) {
-  await start(page,info,'dune',null,true);
+  await start(page,info,'dune');
   const result=await page.evaluate(function (input) {
     const saved=FB.save.serialize(),mobile=input.bookmarks.dune_world.realms.find(function (d) {return d.mobile;}).mobile;
     delete mobile.sponsorship;mobile.patronRealmId='dune_oasis';

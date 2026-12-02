@@ -1,11 +1,8 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const fs=require('fs');
-const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/sovereign-preparation-harbor.json'),
@@ -17,20 +14,14 @@ dependsOnRuntime(__filename,['js/bookmark_composition.js','js/util.js','index.ht
   'js/population.js','js/logistics.js','js/climate.js','js/technology.js','js/armies.js','js/federates.js',
   'js/justice.js','js/intrigue.js','js/events.js','js/story_expedition_preparation.js','js/save.js','js/save_v4.js']);
 
-/* Cases that restore a save, import a modified copy or validate the unmodded
-   catalogue import through the Mods dialog on a fresh page. The adoption and
-   public grant cases share one page per example that stores the same file text
-   the dialog stores and boots it once with the example world active at its
-   review revision (sharedWorld); each case begins its own start, and the reset
+/* Cases that restore a save or import a modified copy preload their JSON
+   before boot on a fresh page. The adoption and public grant cases share one
+   page per example that boots once with the example world active at its review
+   revision (sharedWorld); each case begins its own start, and the reset
    removes the adoption probe the setup below installs. */
 async function importWorld(page,info,prefix,modified,revision) {
   if(!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(modified ? {name:'sovereign.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(modified))} : path.resolve(__dirname,'../fixtures/authoring/sovereign-preparation-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    await openGameWithMods(page,info,modified || examples[prefix]);
   }
   await page.waitForFunction(function(prefix){return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await page.evaluate(function(input){
@@ -59,8 +50,7 @@ async function importWorld(page,info,prefix,modified,revision) {
 }
 function sharedWorld(prefix) {
   return {boot:async function(page,info){
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/sovereign-preparation-'+prefix+'.json'),'utf8'));
+    await openGameWithMods(page,info,examples[prefix]);
     const revision=await page.evaluate(function(prefix){
       const row=FBDATA.bookmarks[prefix+'_world'];
       if(row.revisions) row.revision='local_policy';

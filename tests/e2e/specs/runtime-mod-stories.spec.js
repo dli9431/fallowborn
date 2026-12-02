@@ -1,10 +1,11 @@
 'use strict';
 const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen, reloadModAction } = require('../support/game/mod-screen');
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const harbor = require('../fixtures/authoring/harbor-contracts.json');
@@ -18,13 +19,11 @@ dependsOnRuntime(__filename, ['data/markets.js','js/story_government_selection.j
 
 async function storeAndReload(page, mod, storyId) {
   await expectModAdmission(page,mod);
-  await Promise.all([
-    page.waitForNavigation({waitUntil:'domcontentloaded'}),
-    page.evaluate(function (input) {
+  await reloadModAction(page, function () {
+    return page.evaluate(function (input) {
       if (FB.mods.store(JSON.stringify(input)) === false) throw new Error('Mod import was rejected');
-    }, mod)
-  ]);
-  await prepareGameContent(page);
+    }, mod);
+  });
   await page.waitForFunction(function (id) {
     return window.FB && FB.game && FB.game.bootReady && !!FB.stories.get(id);
   }, storyId);
@@ -35,27 +34,18 @@ const harborStories = Object.keys(harbor.storyInstances);
 const harborFile = path.resolve(__dirname, '../fixtures/authoring/harbor-contracts.json');
 
 /* The file import case prepares the unmodded registry and imports through the
-   Mods screen. The play and removal journeys store the same text before their
-   first boot, so each prepares one modded catalogue. The session flag keeps a
-   later reload from storing it again. */
+   Mods screen. The play and removal journeys preload the same text before
+   their first boot, so each prepares one modded catalogue. */
 async function storeHarborBeforeBoot(page, info) {
-  await page.addInitScript(function (text) {
-    if (sessionStorage.getItem('harborContractsStored')) return;
-    sessionStorage.setItem('harborContractsStored', '1');
-    localStorage.setItem('fb_mods', JSON.stringify([text]));
-  }, fs.readFileSync(harborFile, 'utf8'));
-  await openGame(page, info);
+  await openGameWithMods(page, info, fs.readFileSync(harborFile, 'utf8'));
   expect(await page.evaluate(function () { return [FB.mods.count(), !!FB.stories.get('harbor_court')]; })).toEqual([1, true]);
 }
 
 test('ordinary file import creates new stories and branching tracks after the unmodded registry', async function ({ page }, info) {
   await openGame(page, info);
   const base = await page.evaluate(function () { return FB.stories.list().map(function (d) { return d.id; }); });
-  await page.evaluate(function () { FB.ui.showMods(); });
   await expectModAdmission(page,harbor);
-  await page.locator('#modfile').setInputFiles(harborFile);
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page, harborFile);
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && !!FB.stories.get('harbor_court'); });
   const imported = await page.evaluate(function () { return {
     order:FB.stories.list().map(function (d) { return d.id; }),
@@ -98,8 +88,7 @@ test('Mods screen removal reloads the registry without exactly the imported stor
   const modded = await page.evaluate(function () { return FB.stories.list().map(function (d) { return d.id; }); });
   expect(modded).toEqual(expect.arrayContaining(harborStories));
   await page.evaluate(function () { FB.ui.showMods(); });
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-clear').click()]);
-  await prepareGameContent(page);
+  await reloadModAction(page, function () { return page.locator('#mod-clear').click(); });
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && !FB.stories.get('harbor_court'); });
   expect(await page.evaluate(function () { return FB.stories.list().map(function (d) { return d.id; }); }))
     .toEqual(modded.filter(function (id) { return !harborStories.includes(id); }));
@@ -153,13 +142,7 @@ test('candidate compilation is detached and same-id overrides rebuild dependents
 // Boot an existing stack through ordinary persisted-stack admission.
 // The file-import case above already covers its initial interactive import.
 async function bootStoredStack(page, info, mods) {
-  await page.addInitScript(function (stack) {
-    if (!sessionStorage.getItem('stored_stack_seeded')) {
-      localStorage.setItem('fb_mods',JSON.stringify(stack));
-      sessionStorage.setItem('stored_stack_seeded','1');
-    }
-  },mods.map(function (mod) { return JSON.stringify(mod); }));
-  await openGame(page,info);
+  await openGameWithMods(page, info, mods);
   expect(await page.evaluate(function () { return !!FB.stories.get('harbor_court'); })).toBe(true);
 }
 
@@ -189,8 +172,7 @@ test('a prospective stored stack rejects a dangling same-name replacement', asyn
 });
 
 test('changing imported graph content rejects the old save before state adoption', async function ({ page },info) {
-  await openGame(page,info);
-  await storeAndReload(page,harbor,'harbor_court');
+  await storeHarborBeforeBoot(page,info);
   await beginBookmarkFromTitle(page,'harbor_courts_900','harbor_court_household');
   const result = await page.evaluate(function () {
     const saved = JSON.parse(FB.save.serialize());

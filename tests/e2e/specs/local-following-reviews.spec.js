@@ -3,8 +3,9 @@ const {expectModAdmission}=require('../support/game/mod-admission');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -47,15 +48,11 @@ function exampleFile(prefix) {
    and each case begins its own start. */
 async function pickerImport(page,info,prefix) {
   await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
   await expectModAdmission(page,require('../fixtures/authoring/local-following-reviews-'+prefix+'.json'));
-  await page.locator('#modfile').setInputFiles(exampleFile(prefix));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await page.waitForFunction(function () {return !!(window.FB && FB.game && FB.game.bootReady);});
+  await applyModViaScreen(page,exampleFile(prefix));
 }
 async function bootExample(page,info,prefix) {
-  await openTitle(page,info);
-  await installStoredMod(page,fs.readFileSync(exampleFile(prefix),'utf8'));
+  await openGameWithMods(page,info,fs.readFileSync(exampleFile(prefix),'utf8'));
 }
 function sharedExample(prefix,context) {
   return {context:context,boot:async function (page,info) {

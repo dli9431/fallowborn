@@ -1,8 +1,7 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 dependsOnRuntime(__filename,['index.html','data/production.js','data/building_seasons.js','js/production.js','js/production_economy.js',
@@ -18,11 +17,7 @@ function example(inherited) {
   return m;
 }
 async function boot(page,info,inherited) {
-  await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:'construction.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(example(inherited)))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
+  await openGameWithMods(page,info,example(inherited));
   await beginBookmarkFromTitle(page,'season_dry','season_dry_household');
 }
 test('canonical funded construction enrolls empty seasonal production and matching restore never replays opening lots',async function({page},info){

@@ -5,7 +5,8 @@ const {test,expect} = require('../support/fixture');
 const {openGame,openTitle,prepareGameContent} = require('../support/game/navigation');
 const {startDeterministicGame} = require('../support/game/start');
 const {beginBookmark,beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const lantern = require('../fixtures/authoring/holywar-protector-lantern.json');
 const lanternPath = path.resolve(__dirname,'../fixtures/authoring/holywar-protector-lantern.json');
@@ -98,18 +99,14 @@ async function importThroughMods(page,info,options) {
   if (options && options.publicWard) data.bookmarks.harbor_world.realms[1].publicTreasury = {schema:1};
   if (options && options.vacant) data.bookmarks.harbor_world.religiousHeads.harbor_head = null;
   expect(await page.evaluate(function (data) {return FB.mods.validate(data);},data)).toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(options ? {name:'lantern-demands.json',mimeType:'application/json',
+  await applyModViaScreen(page,options ? {name:'lantern-demands.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify(data))} : lanternPath);
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
 }
 async function imported(page,info,ruler,options) {
   if (options && options.stored) {
     // The default example's validation and Mods screen import are covered by
-    // every other imported case. Store the same file text and boot it once.
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(lanternPath,'utf8'));
+    // every other imported case. Preload the same file text before boot.
+    await openGameWithMods(page,info,fs.readFileSync(lanternPath,'utf8'));
   } else await importThroughMods(page,info,options);
   if (!ruler) await beginBookmarkFromTitle(page,'harbor_world','harbor_household');
   else {

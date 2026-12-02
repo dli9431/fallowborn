@@ -1,5 +1,6 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {installPageGuards} = require('../support/page-contract');
@@ -272,16 +273,8 @@ test('the ordinary JSON importer retains date-local declarations and exact conte
   const context = await browser.newContext({viewport:{width:1280,height:800},locale:'en-US',timezoneId:'UTC'});
   try {
     const other = await context.newPage(), guard = installPageGuards(other);
-    await other.addInitScript(function (source) {
-      if (localStorage.getItem('fb_mods') === null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-    },JSON.stringify(changed));
-    const otherBooted = openGame(other,info).then(function () { return null; },function (error) { return error; });
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({name:'institutions-1096.json',
-      mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
-    await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
-    await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FB.mods.count() === 1; });
+    const otherBooted = openGameWithMods(other,info,changed).then(function () { return null; },function (error) { return error; });
+    await applyModViaScreen(page,mod,{name:'institutions-1096.json',expectedCount:1});
     await page.evaluate(function () { FBDATA.bookmarks['1096'].revision = 'baseline'; });
     await beginBookmarkFromTitle(page,'1096','farmer');
     expect(await page.evaluate(function () { return FB.state.start.revision; })).toBe('baseline');

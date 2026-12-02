@@ -1,9 +1,10 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const examples = require('../fixtures/authoring/household-work.json');
@@ -14,10 +15,7 @@ dependsOnRuntime(__filename, ['index.html','data/actions.js','data/starts.js','d
 
 async function importExamples(page, info) {
   await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/household-work.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page, path.resolve(__dirname, '../fixtures/authoring/household-work.json'));
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FB.stories.get('bench_work_example'); });
 }
 
@@ -30,10 +28,7 @@ async function beginImported(page, scenario) {
 // Boots the exact JSON the Mods dialog stores, so the page prepares only the
 // modded catalogue once. The other graph cases keep the dialog import.
 async function bootStoredExamples(page, info) {
-  await page.addInitScript(function (source) {
-    if (localStorage.getItem('fb_mods') === null) localStorage.setItem('fb_mods', JSON.stringify([source]));
-  }, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/household-work.json'), 'utf8'));
-  await openGame(page, info);
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/household-work.json'), 'utf8'));
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady && FB.mods.count() === 1 && FB.stories.get('bench_work_example'); });
 }
 

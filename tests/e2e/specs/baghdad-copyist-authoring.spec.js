@@ -2,7 +2,9 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const example = require('../fixtures/authoring/baghdad-copyist-commissions.json');
@@ -14,27 +16,8 @@ dependsOnRuntime(__filename, ['index.html','data/bookmark_manifest.js','data/sto
 const TRACK = 'paris_copy_terms_example';
 const FIXTURE = path.resolve(__dirname, '../fixtures/authoring/baghdad-copyist-commissions.json');
 
-async function importMod(page, input) {
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(input);
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-}
-
-/* Stores the example JSON text before the first boot, so the first page
-   prepares only the modded catalogue. The session flag keeps later reloads
-   from overwriting what the Mods dialog stores. */
-async function storeExampleBeforeBoot(page) {
-  await page.addInitScript(function (text) {
-    if (sessionStorage.getItem('baghdadExampleStored')) return;
-    sessionStorage.setItem('baghdadExampleStored', '1');
-    localStorage.setItem('fb_mods', JSON.stringify([text]));
-  }, fs.readFileSync(FIXTURE, 'utf8'));
-}
-
 test('independent JSON copying terms play, settle and restore exactly', async function ({ page }, info) {
-  await storeExampleBeforeBoot(page);
-  await openGame(page,info);
+  await openGameWithMods(page,info,fs.readFileSync(FIXTURE,'utf8'));
   expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
   await beginBookmarkFromTitle(page,'867','paris_copy_terms_start');
   const played = await page.evaluate(function (id) {
@@ -60,15 +43,14 @@ test('independent JSON copying terms play, settle and restore exactly', async fu
 });
 
 test('the Mods file picker admits changed terms and rejects a matching-name save on restore', async function ({ page }, info) {
-  await storeExampleBeforeBoot(page);
-  await openGame(page,info);
+  await openGameWithMods(page,info,fs.readFileSync(FIXTURE,'utf8'));
   await beginBookmarkFromTitle(page,'867','paris_copy_terms_start');
   const saved = await page.evaluate(function () { return FB.save.serialize(); });
   expect(JSON.parse(saved).mods).toMatch(/^effective-1-[a-f0-9]{64}$/);
 
   const changed = JSON.parse(JSON.stringify(example));
   changed.storyInstances[TRACK].jobs.long_copy.settlementGold = 2;
-  await importMod(page,{ name:'baghdad-copyist-commissions.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(changed)) });
+  await applyModViaScreen(page,{ name:'baghdad-copyist-commissions.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(changed)) });
   expect(await page.evaluate(function (id) {
     return { count:FB.mods.count(), settlementGold:FBDATA.storyInstances[id].jobs.long_copy.settlementGold };
   },TRACK)).toEqual({ count:1, settlementGold:2 });

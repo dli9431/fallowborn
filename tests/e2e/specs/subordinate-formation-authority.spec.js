@@ -1,13 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame}=require('../support/game/navigation');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
-const fs=require('fs');
-const {openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/subordinate-formation-harbor.json'),
@@ -31,16 +29,17 @@ function generatedDuke() {
   return mod;
 }
 
-async function begin(page,info,prefix,modified,household) {
+async function begin(page,info,prefix,modified,household,picker) {
   // A shared page booted this unmodified example once (sharedWorld below).
-  if(isSharedPage(page) && modified) throw new Error('A shared page cannot import a modified example');
+  if(isSharedPage(page) && (modified || picker)) throw new Error('A shared page cannot import a modified example');
   if(!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(modified ? {name:'subordinate.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(modified))} : path.resolve(__dirname,'../fixtures/authoring/subordinate-formation-'+prefix+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    if(picker) {
+      await openGame(page,info);
+      await applyModViaScreen(page,modified ? {name:'subordinate.json',mimeType:'application/json',
+        buffer:Buffer.from(JSON.stringify(modified))} : path.resolve(__dirname,'../fixtures/authoring/subordinate-formation-'+prefix+'.json'));
+    } else {
+      await openGameWithMods(page,info,modified || examples[prefix]);
+    }
   }
   await page.waitForFunction(function(prefix){return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   if(prefix==='harbor' || household) await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
@@ -71,15 +70,13 @@ async function begin(page,info,prefix,modified,household) {
   },prefix);
 }
 
-/* Cases that restore or migrate saves, import through the Mods screen or boot
-   a modified example keep a fresh page and the actual file import. Runs of the
-   others share one page per example, booted once from the exact text that
-   import stores with the example's world active, reset before each case; each
-   case still begins its own start. */
+/* Actual Mods import cases keep the Mods screen file import on a fresh page;
+   other fresh-page cases preload their JSON before boot. Runs of the shared
+   cases share one page per example, booted once with its world active, reset
+   before each case; each case still begins its own start. */
 function sharedWorld(prefix) {
   return {boot:async function(page,info){
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/subordinate-formation-'+prefix+'.json'),'utf8'));
+    await openGameWithMods(page,info,examples[prefix]);
     await activateBookmark(page,prefix+'_world');
   }};
 }
@@ -331,7 +328,7 @@ test('whole-catalogue generated bindings reject forged holders counties sovereig
 for(const variant of ['count','duke','named']) {
   test(variant+' actual Mods import passes full bookmark validation in every revision',async function({page},info){
     const prefix=variant==='named'?'dune':'harbor';
-    await begin(page,info,prefix,variant==='duke'?generatedDuke():undefined);
+    await begin(page,info,prefix,variant==='duke'?generatedDuke():undefined,false,true);
     const result=await page.evaluate(function(prefix){
       const before=JSON.stringify([FB.state,FBDATA]),rng=FB.getRngState(),uid=FB.getUidCounter(),
         bm=FBDATA.bookmarks[prefix+'_world'];
@@ -376,9 +373,8 @@ test('otherwise valid-looking generated references fail actual file import witho
     FB.ui.toast=function(message){
       if(typeof message==='string' && message.indexOf('Mod requirements failed:')===0)window.badProviderRefused=true;
       return toast.apply(this,arguments);
-    };FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:'wrong-holder.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))});
-  await page.locator('#mod-apply').click();
+    };});
+  await applyModViaScreen(page,mod,{name:'wrong-holder.json',expectRejection:true});
   await page.waitForFunction(function(){return window.badProviderRefused;});
   const result=await page.evaluate(function(){const before=window.beforeBadProvider;
     return before.state===JSON.stringify([FB.state,FBDATA]) && before.storage===JSON.stringify(localStorage) &&

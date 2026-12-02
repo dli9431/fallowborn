@@ -1,11 +1,11 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
+const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const fs = require('fs');
 const path = require('path');
 const { test,expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {installPageGuards} = require('../support/page-contract');
-const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename,['js/bookmark_sources.js',
@@ -20,27 +20,23 @@ dependsOnRuntime(__filename,['js/bookmark_sources.js',
 ]);
 
 
-function importedTest(title,body) {
+function readExample(file) {
+  return fs.readFileSync(path.resolve(__dirname,'../../../docs/examples',file),'utf8');
+}
+
+function importedTest(title,file,body) {
   test.describe(title,function () {
     test.describe.configure({mode:'default'});
     let context,page,guard;
     test.beforeAll(async function ({browser},info) {
       context=await browser.newContext();page=await context.newPage();guard=installPageGuards(page);
-      await openGame(page,info);
+      await openGameWithMods(page,info,readExample(file));
     });
     test.afterAll(async function () {
       if(context)try {expect(guard.faults).toEqual([]);}finally {await context.close();}
     });
     test(title,async function ({},info) {await body({page:page},info);});
   });
-}
-
-async function importExample(page,file) {
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../../../docs/examples',file));
-  await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await expect.poll(function () { return page.evaluate(function () { return FB.game.bootReady && FB.mods.count() === 1; }); }).toBe(true);
 }
 
 const examples = [
@@ -59,8 +55,7 @@ async function researchBoundary(page, rid) {
   },rid);
 }
 for (const example of examples) {
-  importedTest(example.file+' composes several live families and a scoped government through Mods',async function ({page},testInfo) {
-    await importExample(page,example.file);
+  importedTest(example.file+' composes several live families and a scoped government through Mods',example.file,async function ({page},testInfo) {
     await startDeterministicGame(page);
     const out = await page.evaluate(function (form) {
       const s = FB.state,P = FB.aiDecisions;
@@ -86,8 +81,7 @@ for (const example of examples) {
       investment:example.investment,research:example.research,pure:true});
   });
 
-  importedTest(example.file+' restores spent resources and replays one research boundary exactly',async function ({page},testInfo) {
-    await importExample(page,example.file);
+  importedTest(example.file+' restores spent resources and replays one research boundary exactly',example.file,async function ({page},testInfo) {
     await startDeterministicGame(page);
     const checkpoint = await page.evaluate(function (form) {
       let s = FB.state;
@@ -116,8 +110,7 @@ for (const example of examples) {
   });
 }
 
-importedTest('current traits and aims follow real ruler succession without cached preferences crossing states',async function ({page},testInfo) {
-  await importExample(page,'ai-decisions-expansion.json');
+importedTest('current traits and aims follow real ruler succession without cached preferences crossing states','ai-decisions-expansion.json',async function ({page},testInfo) {
   await startDeterministicGame(page);
   const out = await page.evaluate(function () {
     const s = FB.state,P = FB.aiDecisions;
@@ -393,8 +386,7 @@ test('unused war ranking and unsafe research adjustment subsets reject before pu
   expect(out).toEqual({faults:[true,true],exclusiveAimsAllowed:true,pure:true});
 });
 
-importedTest('combined imported preference edits invalidate matching saves even under the same mod name',async function ({page},testInfo) {
-  await importExample(page,'ai-decisions-conservative.json');
+importedTest('combined imported preference edits invalidate matching saves even under the same mod name','ai-decisions-conservative.json',async function ({page},testInfo) {
   await startDeterministicGame(page);
   const mod = JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../../docs/examples/ai-decisions-conservative.json'),'utf8'));
   const out = await page.evaluate(function (source) {
@@ -544,8 +536,7 @@ test('contrasting built-in rulers retain connected research, intrigue, faith and
 });
 
 for (const example of examples) {
-  importedTest(example.file+' composes all nine families with current traits and durable aims',async function ({page},testInfo) {
-    await importExample(page,example.file);
+  importedTest(example.file+' composes all nine families with current traits and durable aims',example.file,async function ({page},testInfo) {
     await startDeterministicGame(page);
     const ids = await stageRulerChannels(page),calm = example.file.includes('conservative');
     await setRulerChannels(page,ids,['zealous','patient','craven'],'defend_faith');
@@ -652,10 +643,7 @@ for (const group of [[0,1,2],[3,4,5]]) test.describe('exact policy fingerprints,
   let context,page,guard,checkpoint;
   test.beforeAll(async function ({browser},info) {
     context=await browser.newContext();page=await context.newPage();guard=installPageGuards(page);
-    await openGame(page,info);
-  });
-  test.beforeAll(async function () {
-    await importExample(page,'ai-decisions-conservative.json');
+    await openGameWithMods(page,info,readExample('ai-decisions-conservative.json'));
     await startDeterministicGame(page);
     checkpoint = await page.evaluate(function () { return {saved:JSON.parse(FB.save.serialize()),signature:FB.mods.sig()}; });
   });
@@ -716,8 +704,7 @@ test('combined malformed imports publish no preferences, messages, storage or id
   expect(out).toEqual({rejected:Array(6).fill(true),pure:true});
 });
 
-importedTest('imported faith preferences cannot activate disabled institutions or override an explicit peaceful court',async function ({page},testInfo) {
-  await importExample(page,'ai-decisions-expansion.json');
+importedTest('imported faith preferences cannot activate disabled institutions or override an explicit peaceful court','ai-decisions-expansion.json',async function ({page},testInfo) {
   await startDeterministicGame(page);
   const ids = await stageRulerChannels(page);
   await setRulerChannels(page,ids,['ambitious','brave','zealous'],'defend_faith');

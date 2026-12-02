@@ -1,6 +1,8 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {installPageGuards} = require('../support/page-contract');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -33,11 +35,7 @@ async function review(page,info,scenario,imported) {
       return {name:'Autumn institution review',bookmarks:{'634':b}};
     });
     expect(await page.evaluate(function (m) { return FB.mods.validate(m); },mod)).toEqual([]);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({name:'autumn-institutions.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,mod,{name:'autumn-institutions.json'});
   } else await page.evaluate(function () {
     // Select the authored complete opening in this browser context.
     FBDATA.bookmarks['634'].revision='core_courts_v4';
@@ -178,13 +176,10 @@ test.describe('assembled JSON reload and changed-content boundaries',function ()
     } finally { try { expect(guard.faults).toEqual([]); } finally { await context.close(); } }
   });
   async function restoreSample(page,info) {
-    await page.addInitScript(function (configuration) {
-      if (sessionStorage.getItem('assembled-json-seeded')) return;
-      if (configuration[0]!==null) localStorage.setItem('fb_mods',configuration[0]);
-      if (configuration[1]!==null) localStorage.setItem('fb_mods_bundled',configuration[1]);
-      sessionStorage.setItem('assembled-json-seeded','1');
-    },sample.configuration);
-    await openGame(page,info); await restoreBookmark(page,sample.text);
+    const mods=sample.configuration[0] ? JSON.parse(sample.configuration[0]) : [];
+    const bundled=sample.configuration[1] ? JSON.parse(sample.configuration[1]) : null;
+    await openGameWithMods(page,info,mods,{bundled:bundled});
+    await restoreBookmark(page,sample.text);
     expect(await page.evaluate(facts)).toEqual(sample.before);
   }
   test('current JSON content reloads with exact spent resources and commitments',async function ({page},info) {
@@ -200,11 +195,7 @@ test.describe('assembled JSON reload and changed-content boundaries',function ()
       b.revisions.core_courts_v4.localInstitutions.rome_see.representative.skills.dip=8;
       return {name:'Autumn institution review',bookmarks:{'634':b}};
     });
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles({name:'autumn-institutions.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify(changed),'utf8')});
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,changed,{name:'autumn-institutions.json'});
     expect(await page.evaluate(function (text) {
       const e=JSON.parse(text),before=JSON.stringify([FBDATA,FB.state,FB.getRngState(),FB.getUidCounter(),localStorage]);
       let rejected=false; try { FB.save.restore(e); } catch(error) { rejected=/mod set|incompatible content/.test(error.message); }

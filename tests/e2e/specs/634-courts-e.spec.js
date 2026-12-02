@@ -2,7 +2,8 @@
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -80,11 +81,7 @@ test('complete court replacement composes through JSON import and restores witho
   await page.evaluate(recordActive);
   expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },mod)).toEqual([]);
   expect(await page.evaluate(unchanged)).toBe(true);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles({name:'court-replacements.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod),'utf8')});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,mod,{name:'court-replacements.json'});
   expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
   expect(await page.evaluate(function (revision) { return FB.bookmark('634',revision).realms; },declaration.revision))
     .toEqual(mod.bookmarks['634'].revisions[declaration.revision].realms);

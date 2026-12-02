@@ -1,26 +1,26 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGame}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/production-suppliers-harbor.json'),inland:require('../fixtures/authoring/production-suppliers-inland.json')};
 dependsOnRuntime(__filename,['data/relay_services.js','js/relay_services.js','data/building_profiles.js','js/building_profiles.js','index.html','data/production.js','data/production_economy.js','data/technology.js','data/economy.js',
   'js/production.js','js/production_economy.js','js/market.js','js/logistics.js','js/economy.js','js/lordships.js','js/treasury.js',
   'js/world.js','js/mods.js','js/main.js','js/starts.js','js/save.js','js/save_v4.js','js/wars.js','js/util.js','js/ui_modals.js','js/ui_misc.js','js/model.js']);
-async function boot(page,info,kind) {
+async function boot(page,info,kind,viaScreen) {
   // A shared page booted the stored example once (sharedSuppliers below).
   if(!isSharedPage(page)) {
-  await openGame(page,info);await page.evaluate(function(){FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/production-suppliers-'+kind+'.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    if(viaScreen) {
+      await openGame(page,info);
+      await applyModViaScreen(page,path.resolve(__dirname,'../fixtures/authoring/production-suppliers-'+kind+'.json'));
+    } else {
+      await openGameWithMods(page,info,examples[kind]);
+    }
   }
-  await page.waitForFunction(function(){return window.FB && FB.game && FB.game.bootReady;});
   const full=page.locator('#btn-choose-beginning');
   if(await full.isVisible())await full.click();else await page.getByRole('button',{name:'New Game',exact:true}).click();
   await page.locator('#btn-bm-seed').click();
@@ -42,8 +42,7 @@ async function boot(page,info,kind) {
    and its supplier world active; each still begins its own campaign. */
 function sharedSuppliers(kind) {
   return {boot:async function(page,info){
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/production-suppliers-'+kind+'.json'),'utf8'));
+    await openGameWithMods(page,info,examples[kind]);
     await activateBookmark(page,'production_suppliers_'+kind);
   }};
 }
@@ -67,7 +66,7 @@ function exchangeCase(kind) {
 }
 for(const kind of ['harbor','inland']) {
   test(kind+' ordinary import exposes finite exact stock, independent demand and pure current quotes',async function({page},info){
-    await boot(page,info,kind);
+    await boot(page,info,kind,true);
     const r=await page.evaluate(function(kind){
       const s=FB.state,E=FB.productionEconomy,before=JSON.stringify(s),rng=FB.getRngState(),uid=FB.getUidCounter();
       const q=E.aiQuote(s,kind==='harbor'?'fish_market':'ore_market',1,'buy');FB.production.validate(s);

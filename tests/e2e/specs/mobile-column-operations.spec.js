@@ -1,12 +1,9 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 test.describe.configure({mode:'parallel'});
-const {openGame,openTitle}=require('../support/game/navigation');
-const {expectModAdmission}=require('../support/game/mod-admission');
 const {installRestoreFacts}=require('../support/game/restore-facts');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle}=require('../support/game/bookmark-acceptance');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
@@ -18,27 +15,21 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/ui_mobile.js','js/ui_misc.js','js/save.js','js/save_v4.js','js/main.js','js/util.js']);
 
 /* The merge and split case per example, the restore cases, the single-host
-   variant and the viewport cases import through the Mods dialog on a fresh
-   page. The others share one page per example that stores the same JSON text
-   the dialog stores and boots it once with the example world active
-   (sharedColumns); each case begins its own start. */
+   variant and the viewport cases preload the JSON mod on a fresh page. The
+   others share one page per example booted once with the same JSON mod and the
+   example world active (sharedColumns); each case begins its own start. */
 async function start(page,info,prefix,singleHost) {
   if (!isSharedPage(page)) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  const fixture=path.resolve(__dirname,'../fixtures/authoring/mobile-columns-'+prefix+'.json');
-  const input=JSON.parse(JSON.stringify(require(fixture)));
-  if (singleHost) {
-    const following=input.bookmarks[prefix+'_world'].realms.find(function (r) {return r.mobile;}).mobile;
-    delete following.columns;
-    // The independent retained-principal variant explicitly permits settlement;
-    // its ordinary imported harbor mandate otherwise covers hosting work only.
-    if (prefix==='harbor') following.command.operations.push('settle');
-  }
-  await expectModAdmission(page,input);
-  await page.locator('#modfile').setInputFiles({name:'columns.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    const fixture=path.resolve(__dirname,'../fixtures/authoring/mobile-columns-'+prefix+'.json');
+    const input=JSON.parse(JSON.stringify(require(fixture)));
+    if (singleHost) {
+      const following=input.bookmarks[prefix+'_world'].realms.find(function (r) {return r.mobile;}).mobile;
+      delete following.columns;
+      // The independent retained-principal variant explicitly permits settlement;
+      // its ordinary imported harbor mandate otherwise covers hosting work only.
+      if (prefix==='harbor') following.command.operations.push('settle');
+    }
+    await openGameWithMods(page,info,input);
   }
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix+'_world'];},prefix);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
@@ -57,8 +48,7 @@ async function start(page,info,prefix,singleHost) {
 }
 function sharedColumns(prefix) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,JSON.stringify(require('../fixtures/authoring/mobile-columns-'+prefix+'.json')));
+    await openGameWithMods(page,info,require('../fixtures/authoring/mobile-columns-'+prefix+'.json'));
     await activateBookmark(page,prefix+'_world');
   }};
 }

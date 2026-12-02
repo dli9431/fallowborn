@@ -1,8 +1,6 @@
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const {test, expect} = require('../support/fixture');
-const {openGame, prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmark, beginBookmarkFromTitle, restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const imported = require('../fixtures/authoring/industry-law-enforcement.json');
@@ -12,22 +10,9 @@ dependsOnRuntime(__filename, ['data/industry_laws.js','data/technology.js','data
   'js/treasury.js','js/actions.js','js/authority.js','js/world.js','js/mods.js','js/save.js','js/save_v4.js','js/ui_modals.js']);
 
 async function start(page, info, mod) {
-  if (mod === 'stored') {
-    // The exact JSON the Mods dialog stores, booted once. The dialog import and
-    // its unmodded admission keep the other imported cases.
-    await page.addInitScript(function (source) {
-      if (localStorage.getItem('fb_mods') === null) localStorage.setItem('fb_mods', JSON.stringify([source]));
-    }, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/industry-law-enforcement.json'), 'utf8'));
-    await openGame(page, info);
-    expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+  if (mod) {
+    await openGameWithMods(page, info, imported);
     await beginBookmarkFromTitle(page, '1204');
-  } else if (mod) {
-    await openGame(page, info); await prepareGameContent(page);
-    expect(await page.evaluate(function (data) { return FB.mods.validate(data); }, imported)).toEqual([]);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/industry-law-enforcement.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
-    await prepareGameContent(page); await beginBookmarkFromTitle(page, '1204');
   } else await beginBookmark(page, info, '1204');
   await page.evaluate(function () {
     const s = FB.state, p = s.player, me = s.chars[p.charId];

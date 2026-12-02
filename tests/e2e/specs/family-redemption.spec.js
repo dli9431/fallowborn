@@ -1,8 +1,10 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 
@@ -267,12 +269,8 @@ test('a legacy campaign keeps negotiated freedom and can use the individual deed
 
 test('ordinary JSON prices round per relative and matching saves retain paid deeds and property',
   async function ({ page }, testInfo) {
-    await openGame(page, testInfo);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-      '../fixtures/authoring/family-redemption-river.json'));
-    await Promise.all([page.waitForEvent('load'), page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await openGameWithMods(page, testInfo, fs.readFileSync(path.resolve(__dirname,
+      '../fixtures/authoring/family-redemption-river.json'), 'utf8'));
     await startDeterministicGame(page);
     const ids = await stageFamily(page);
     const result = await page.evaluate(function (ids) {

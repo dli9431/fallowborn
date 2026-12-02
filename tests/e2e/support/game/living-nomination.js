@@ -1,26 +1,22 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const {expect} = require('../fixture');
-const {openGame, prepareGameContent} = require('./navigation');
+const {openGameWithMods} = require('./stored-mod');
 const {beginBookmarkFromTitle} = require('./bookmark-acceptance');
 const consultation = require('../../fixtures/living-nomination/consultation.json');
 const river = require('../../fixtures/living-nomination/river-consultation.json');
 
 async function start(page, info, kind, livingOption) {
-  await openGame(page, info);
   const mod = JSON.parse(JSON.stringify(kind === 'consultation' ? consultation : river));
   if (livingOption !== undefined) {
     const procedure=mod.governmentForms.river_consultation_demo.selectionProfile.procedure;
     if (livingOption === 'omit') delete procedure.livingNomination;
     else procedure.livingNomination=livingOption;
   }
+  await openGameWithMods(page, info, livingOption !== undefined ? mod :
+    fs.readFileSync(path.resolve(__dirname,'../../fixtures/living-nomination/' + (kind === 'consultation' ? 'consultation.json' : 'river-consultation.json')),'utf8'));
   expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); }, mod)).toEqual([]);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(livingOption !== undefined ?
-    {name:'river-control.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mod))} :
-    path.resolve(__dirname,'../../fixtures/living-nomination/' + (kind === 'consultation' ? 'consultation.json' : 'river-consultation.json')));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   await beginBookmarkFromTitle(page, kind === 'consultation' ? 'consultation_world' : 'river_consultation_world',
     kind === 'consultation' ? 'consultation_farmer' : 'river_farmer_demo');
   await page.evaluate(function (kind) {

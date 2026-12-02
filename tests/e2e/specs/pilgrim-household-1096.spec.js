@@ -1,8 +1,7 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {beginBookmark,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -117,11 +116,7 @@ test('work selection and savings cannot masquerade as earned craft income', asyn
 });
 
 test('fixed-income JSON craft work completes ten earned gold through ten actual paid ticks only',async function ({page},info) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/pilgrim-paid-craft.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,require('../fixtures/authoring/pilgrim-paid-craft.json'));
   await beginBookmarkFromTitle(page,'1096','pilgrim_household_1096');
   for (const choice of ['take_stock','prepare','work_bench']) expect(await choose(page,choice)).toBe(true);
   expect(await page.evaluate(function () {
@@ -309,11 +304,7 @@ test('six optional reviews and their expiry grant no reward, vow or recruitment'
 });
 
 test('an ordinary JSON admission policy refuses without taking money or moving the household',async function ({page},info) {
-  await openGame(page,info);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/pilgrim-walter-refusal.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,require('../fixtures/authoring/pilgrim-walter-refusal.json'));
   await beginBookmarkFromTitle(page,'1096','pilgrim_household_1096');
   await formFollowing(page,'walter');
   expect(await page.evaluate(function () {

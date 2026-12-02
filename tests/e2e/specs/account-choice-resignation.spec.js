@@ -1,8 +1,9 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { beginBookmark, beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
-const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 
 test.describe.configure({ mode:'parallel' });
@@ -49,10 +50,7 @@ async function aachenJob(page, info) {
 }
 
 async function quayJob(page, info) {
-  await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/account-choice-quay.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/account-choice-quay.json'), 'utf8'));
   await beginBookmarkFromTitle(page, '867', 'quay_inventory_start');
   await page.evaluate(function () { FB.state.date.day = 30; });
   expect(await choose(page, QUAY, 'accept')).toBe(true);

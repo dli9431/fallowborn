@@ -1,7 +1,7 @@
 'use strict';
-const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { installRestoreFacts } = require('../support/game/restore-facts');
@@ -248,10 +248,8 @@ for (const sample of [
   {file:'technology-pre-476-civic.json',id:'tax_assessment',complete:false,window:{emergence:200,widespread:475,tradition:'byzantine'}},
   {file:'technology-pre-476-workshop.json',id:'quern_stones',complete:true,window:{emergence:200,widespread:450,tradition:'latin'}}
 ]) test(sample.file+' uses ordinary JSON import, whole pairs and atomic malformed-window rejection', async function ({page}, info) {
-  await openGame(page,info); await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/'+sample.file));
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page); await installSeedingReview(page);
+  await openGameWithMods(page,info,require('../fixtures/authoring/'+sample.file));
+  await installSeedingReview(page);
   const r = await page.evaluate(function (sample) {
     const state = {realms:{review:{alive:true,techTraditions:['latin','byzantine']}},date:{year:451}};
     const record = reviewSeed(451,['latin','byzantine']);

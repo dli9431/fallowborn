@@ -1,10 +1,12 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { useReviewStartRules } = require('../support/game/released-starts');
 const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { beginBookmarkFromTitle, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { waitForUiRefresh } = require('../support/game/ui');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -222,10 +224,7 @@ test('a bishop outside the declared see can convene for alms without gaining fee
 
 test('an ordinary JSON profile offers its own local waiver through the same Deed',async function ({page},info) {
   await useReviewStartRules(page);
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/synodal-fee-spoleto.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }),page.locator('#mod-apply').click()]);
+  await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/synodal-fee-spoleto.json'),'utf8'));
   await beginBookmarkFromTitle(page,'1204','baron');
   await prepareBishop(page,'spoleto',false);
   await convene(page);

@@ -1,11 +1,10 @@
 'use strict';
 const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
-const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,openTitle} = require('../support/game/navigation');
-const {installStoredMod} = require('../support/game/stored-mod');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {describeSharedPage, isSharedPage, activateBookmark} = require('../support/shared-page');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -22,25 +21,20 @@ dependsOnRuntime(__filename, ['index.html','data/technology.js','data/mobile_con
   'js/world.js','js/model.js','js/station.js','js/mods.js','js/save.js','js/save_v4.js',
   'js/ui_mobile.js','js/ui_misc.js','js/ui_modals.js','js/main.js']);
 
-/* The first case per example and the camp beginnings are admitted against the
-   unmodded catalogue and import through the ordinary Mods file picker. The
-   other cases store the same example file text and boot it once instead; on a
-   shared page the group stored it once (sharedVow below). */
+/* The first case per example exercises import through the ordinary Mods file
+   picker. The other cases preload the JSON mod before boot via
+   openGameWithMods; on a shared page the group preloads it once (sharedVow
+   below). */
 async function begin(page, info, label, modified, picker) {
-  const file = path.resolve(__dirname,'../fixtures/authoring/mobile-vow-'+label+'.json');
   if (isSharedPage(page)) {
     expect(await page.evaluate(function () {return FB.mods.count();})).toBe(1);
-  } else if (picker || modified) {
+  } else if (picker) {
+    const file = path.resolve(__dirname,'../fixtures/authoring/mobile-vow-'+label+'.json');
     await openGame(page,info);
-    await page.evaluate(function () {FB.ui.showMods();});
-    await expectModAdmission(page,modified || examples[label]);
-    await page.locator('#modfile').setInputFiles(modified ? {name:'mobile-vow.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify(modified))} : file);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await expectModAdmission(page,examples[label]);
+    await applyModViaScreen(page,file,{expectedCount:1});
   } else {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(file,'utf8'));
+    await openGameWithMods(page,info,modified || examples[label]);
   }
   const prefix = label === 'harbor' ? 'harbor' : 'dune';
   await page.waitForFunction(function (prefix) {return window.FB && FB.game && FB.game.bootReady &&
@@ -87,8 +81,7 @@ async function begin(page, info, label, modified, picker) {
    start. Picker, modified, camp and restore cases keep fresh pages. */
 function sharedVow(label) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/mobile-vow-'+label+'.json'),'utf8'));
+    await openGameWithMods(page,info,examples[label]);
     await activateBookmark(page,(label === 'harbor' ? 'harbor' : 'dune')+'_world');
   }};
 }

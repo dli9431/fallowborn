@@ -2,7 +2,7 @@
 
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -12,14 +12,9 @@ dependsOnRuntime(__filename,['js/production.js','js/production_economy.js','js/b
   'js/ui_modals.js','js/ui_misc.js','css/style.css','data/production_early_industry.js','data/technology.js']);
 
 async function begin(page,info,fixture,seed,recipes) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  const file=path.resolve(__dirname,'../fixtures/authoring',fixture+'.json');
-  const mod=recipes && Object.assign({},require(file),{productionRecipes:Object.assign({},require(file).productionRecipes,recipes)});
-  await page.locator('#modfile').setInputFiles(mod ? {name:'output-choice-fiber.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod))} : file);
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  const base=require(path.resolve(__dirname,'../fixtures/authoring',fixture+'.json'));
+  const mod=recipes ? Object.assign({},base,{productionRecipes:Object.assign({},base.productionRecipes,recipes)}) : base;
+  await openGameWithMods(page,info,mod);
   if (seed) {
     const title=page.locator('#btn-choose-beginning');
     if(await title.isVisible()) await title.click();

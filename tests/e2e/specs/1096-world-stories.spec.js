@@ -1,7 +1,7 @@
 'use strict';
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const {test,expect}=require('../support/fixture');
 const {openGame}=require('../support/game/navigation');
 const {beginBookmarkFromTitle,beginBookmark}=require('../support/game/bookmark-acceptance');
@@ -284,12 +284,8 @@ async function imported(page,info,label,withPersonal) {
       }};
     scenario.tracks.push(track);scenario.trackLocations[track]=[scenario.fixedProvinceId];
   }
-  await page.evaluate(function () {FB.ui.showMods();});
   await expectModAdmission(page,source);
-  await page.locator('#modfile').setInputFiles({name:'world-'+label+'.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(source))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await applyModViaScreen(page,source,{name:'world-'+label+'.json'});
   await page.waitForFunction(function (id) {return window.FB && FB.game && FB.game.bootReady && !!FB.stories.get(id);},id);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await installRestoreFacts(page);

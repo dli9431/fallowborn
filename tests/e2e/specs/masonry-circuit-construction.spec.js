@@ -1,10 +1,8 @@
 'use strict';
 const {installRestoreFacts}=require('../support/game/restore-facts');
-const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {river:require('../fixtures/authoring/masonry-circuit-river.json'),
@@ -45,13 +43,7 @@ test.beforeEach(async function ({page}) {
 });
 
 async function start(page,info,kind) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await expectModAdmission(page,examples[kind]);
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/masonry-circuit-' + kind + '.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
-  await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
+  await openGameWithMods(page,info,examples[kind]);
   await beginBookmarkFromTitle(page,config[kind].world,config[kind].world + '_household');
   await installRestoreFacts(page);
 }

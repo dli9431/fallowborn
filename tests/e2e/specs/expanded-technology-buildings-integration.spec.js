@@ -1,9 +1,9 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
 const { test, expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const { openGame } = require('../support/game/navigation');
-const { installStoredMod } = require('../support/game/stored-mod');
+const { openGameWithMods, installStoredMod } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { beginBookmark, restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { describeSharedPage, isSharedPage, activateBookmark } = require('../support/shared-page');
 const { installRestoreFacts } = require('../support/game/restore-facts');
@@ -341,21 +341,25 @@ async function modSource(page, kind) {
 function sharedKind(kind) {
   return {boot:async function (page, info) {
     await observeBase(page);
-    await openGame(page,info);
-    await installStoredMod(page,JSON.stringify(await modSource(page,kind)));
+    if (kind === 'upland') await openGameWithMods(page,info,examples.upland);
+    else {
+      await openGame(page,info);
+      await installStoredMod(page,JSON.stringify(await modSource(page,kind)));
+    }
     await activateBookmark(page,'expanded_' + kind);
   }};
 }
-async function imported(page, info, kind, sector) {
+async function imported(page, info, kind, sector, viaScreen) {
   let source = examples[kind];
   if (!isSharedPage(page)) {
-  await openGame(page,info); await page.evaluate(function () { FB.ui.showMods(); });
-  source = await modSource(page,kind);
-  expect(await page.evaluate(function (candidate) { return FB.mods.validate(candidate); },source)).toEqual([]);
-  await page.locator('#modfile').setInputFiles({name:'expanded-catalogue-'+kind+'.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(source))});
-  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+    if (viaScreen || kind === 'river') {
+      await openGame(page,info);
+      source = await modSource(page,kind);
+      expect(await page.evaluate(function (candidate) { return FB.mods.validate(candidate); },source)).toEqual([]);
+      await applyModViaScreen(page,source,{name:'expanded-catalogue-'+kind+'.json'});
+    } else {
+      await openGameWithMods(page,info,source);
+    }
   }
   await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
   const world = 'expanded_' + kind;
@@ -620,7 +624,7 @@ for (const kind of ['river','upland']) {
   });
 
   test(kind + ' complete import compiles all twelve leaves in one world and restores their canonical optional owners', async function ({ page }, info) {
-    await imported(page,info,kind,'industry');
+    await imported(page,info,kind,'industry',true);
     const r = await page.evaluate(function () {
       const s = FB.state,bm = FB.campaignBookmark(s),before = JSON.stringify(s),rng = FB.getRngState(),uid = FB.getUidCounter();
       const errors = FB.siteResources.compile(bm).errors.concat(FB.buildingOperations.compile(bm).errors,

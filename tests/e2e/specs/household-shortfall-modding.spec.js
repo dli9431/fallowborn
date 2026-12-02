@@ -1,8 +1,9 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const lamps = require('../fixtures/authoring/household-shortfall-lamps.json');
@@ -13,7 +14,7 @@ dependsOnRuntime(__filename, [
 ]);
 
 test('an ordinary JSON standard uses live prices and yields to fallback after one reduction', async function ({ page }, info) {
-  await openGame(page, info);
+  await openGameWithMods(page, info, fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/household-shortfall-lamps.json'), 'utf8'));
   const validation = await page.evaluate(function (fixture) {
     const before = JSON.stringify([FBDATA.householdStandards, FB.state, FB.mods.sig()]);
     const rng = FB.getRngState(), uid = FB.getUidCounter();
@@ -31,11 +32,6 @@ test('an ordinary JSON standard uses live prices and yields to fallback after on
   expect(validation.rejected).toHaveLength(1);
   expect(validation.rejected[0]).toContain('householdStandards.winter_lamps.levels[0].marketBasket.constructor');
   expect(validation.pure).toBe(true);
-
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname, '../fixtures/authoring/household-shortfall-lamps.json'));
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
   expect(await page.evaluate(function () {
     return FBDATA.householdStandards.winter_lamps.levels.length;
   })).toBe(2);

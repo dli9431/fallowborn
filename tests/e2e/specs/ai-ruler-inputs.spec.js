@@ -1,7 +1,8 @@
 'use strict';
 const path = require('path');
 const { test, expect } = require('../support/fixture');
-const { openGame, prepareGameContent } = require('../support/game/navigation');
+const { openGame } = require('../support/game/navigation');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
@@ -120,10 +121,7 @@ for (const example of [
 ]) {
   test(example.file+' uses current multi-trait inputs through the ordinary JSON importer', async function ({page}, testInfo) {
     await openGame(page,testInfo);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../../../docs/examples',example.file));
-    await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await applyModViaScreen(page,path.resolve(__dirname,'../../../docs/examples',example.file),{expectedCount:1});
     await startDeterministicGame(page);
     const out = await page.evaluate(function (input) {
       const s = FB.state, P = FB.aiDecisions;

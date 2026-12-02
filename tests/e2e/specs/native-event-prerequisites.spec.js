@@ -2,7 +2,8 @@
 const fs = require('fs');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openTitle,openGame,prepareGameContent} = require('../support/game/navigation');
+const {openTitle,prepareGameContent} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {expectModAdmission} = require('../support/game/mod-admission');
@@ -98,11 +99,9 @@ test('native optional story reviews validate without installing their graphs int
 
 for (const imported of [false,true]) test((imported ? 'ordinary JSON public' : 'native Roman') + ' court availability shares the canonical system gate without allocating state',async function ({page},info) {
   if (imported) {
-    await openGame(page,info);await page.evaluate(function () {FB.ui.showMods();});
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/office-mandates-lantern.json'),'utf8'));
     await expectModAdmission(page,fictional);
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/office-mandates-lantern.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);await beginBookmarkFromTitle(page,'mandate_coast','mandate_household');
+    await beginBookmarkFromTitle(page,'mandate_coast','mandate_household');
   } else await startHistoricalGame(page,info,{bookmark:'476',code:'GATE-476-court_service_household_476-split-m-Officer'});
   const result = await page.evaluate(function (imported) {
     const s = FB.state, rid = imported ? 'ridge_court' : 'croatia';

@@ -1,14 +1,14 @@
 'use strict';
-const {prepareGameContent} = require('../support/game/navigation');
-const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
 const {openCrazyGame} = require('../support/game/crazygames-title');
 const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {harbor:require('../fixtures/authoring/revision-start-tracks-harbor.json'),
   dune:require('../fixtures/authoring/revision-start-tracks-dune.json')};
-const household = require('../fixtures/authoring/existing-person-harbor.json').storyInstances.harbor_existing_track;
+const existingPersonHarbor = require('../fixtures/authoring/existing-person-harbor.json');
+const household = existingPersonHarbor.storyInstances.harbor_existing_track;
 
 dependsOnRuntime(__filename,['index.html','js/world.js','js/starts.js','js/stories.js','js/mods.js',
   'js/model.js','js/main.js','js/religion.js','js/systems.js','js/title_ids.js','js/climate.js',
@@ -96,11 +96,7 @@ test('existing ruler and guarded-principal reports retain their canonical identi
 });
 
 test('an imported existing household report checks its authored person independently of its ruler sibling',async function ({page},info) {
-  await openGame(page,info);
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(path.resolve(__dirname,'../fixtures/authoring/existing-person-harbor.json'));
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,existingPersonHarbor);
   await page.waitForFunction(function () {
     return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks.harbor_world;
   });
@@ -219,13 +215,7 @@ test('retained worlds exclude future-only homes unless an explicit start list re
 
 for (const prefix of ['harbor','dune']) {
   test(prefix + ' imported start reports agree with strict retained and fresh requirement gates',async function ({page},info) {
-    await openGame(page,info);
-    expect(await page.evaluate(function (mod) { return FB.mods.validate(mod); },examples[prefix])).toEqual([]);
-    await page.evaluate(function () { FB.ui.showMods(); });
-    await page.locator('#modfile').setInputFiles(path.resolve(__dirname,
-      '../fixtures/authoring/revision-start-tracks-' + prefix + '.json'));
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+    await openGameWithMods(page,info,examples[prefix]);
     await page.waitForFunction(function (prefix) {
       return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[prefix + '_world'];
     },prefix);

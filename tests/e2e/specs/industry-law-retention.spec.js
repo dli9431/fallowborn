@@ -2,7 +2,9 @@
 const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
-const {openGame, prepareGameContent} = require('../support/game/navigation');
+const {openGame} = require('../support/game/navigation');
+const {openGameWithMods} = require('../support/game/stored-mod');
+const {applyModViaScreen} = require('../support/game/mod-screen');
 const {beginBookmark, beginBookmarkFromTitle, restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const imported = require('../fixtures/authoring/industry-law-retention.json');
@@ -18,16 +20,9 @@ dependsOnRuntime(__filename, ['data/industry_laws.js','data/map_data.js','data/i
 async function start(page, info, mod) {
   if (mod) {
     // The admission case below reviews this JSON against the unmodded catalogue
-    // and imports it through the file picker. These campaigns store the same
-    // text before the first boot, preparing only the modded catalogue. The
-    // session flag keeps a later reload from storing it again.
-    await page.addInitScript(function (text) {
-      if (sessionStorage.getItem('industryLawStored')) return;
-      sessionStorage.setItem('industryLawStored', '1');
-      localStorage.setItem('fb_mods', JSON.stringify([text]));
-    }, fs.readFileSync(importedFile, 'utf8'));
-    await openGame(page, info);
-    expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+    // and imports it through the file picker. These campaigns preload the same
+    // text before the first boot, preparing only the modded catalogue.
+    await openGameWithMods(page, info, fs.readFileSync(importedFile, 'utf8'));
     await beginBookmarkFromTitle(page, '1204');
   } else await beginBookmark(page, info, '1204');
   await page.evaluate(function () {
@@ -290,10 +285,7 @@ test('ordinary JSON admission rejects a malformed window purely and the file pic
   }, imported);
   expect(review).toEqual({faults:[], rejected:true, pure:true});
   // The screen stores the exact file text before reloading; the campaigns below boot that text.
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(importedFile);
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), page.locator('#mod-apply').click()]);
-  await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
+  await applyModViaScreen(page, importedFile);
   expect(await page.evaluate(function () { return localStorage.getItem(FB.storageKey('fb_mods')); }))
     .toBe(JSON.stringify([fs.readFileSync(importedFile, 'utf8')]));
 });

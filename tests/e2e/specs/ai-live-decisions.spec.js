@@ -16,23 +16,21 @@ const fs = require('fs');
 const { test,expect } = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const { openGame, openTitle } = require('../support/game/navigation');
-const { installStoredMod } = require('../support/game/stored-mod');
+const { installStoredMod, openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 
 async function importPolicy(page,source) {
-  await page.evaluate(function () { FB.ui.showMods(); });
-  await page.locator('#modfile').setInputFiles(typeof source === 'string' ?
+  await applyModViaScreen(page,typeof source === 'string' ?
     path.resolve(__dirname,'../../../docs/examples',source) :
     {name:'ai-live.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(source))});
-  await Promise.all([page.waitForEvent('load'),page.locator('#mod-apply').click()]);
-  await expect.poll(function () { return page.evaluate(function () { return FB.game.bootReady; }); }).toBe(true);
 }
 
 /* Each published example is admitted against the unmodded catalogue and
    imports through the Mods file picker in its own case, which proves the
-   reload stores exactly that file. The policy cases store the same JSON text
-   on the title and boot it once, proving it publishes, instead of preparing
-   the unmodded catalogue that the picker reload discards. */
+   reload stores exactly that file. Static policy cases preload the same JSON
+   text before the first boot; dynamic cases derived from live FBDATA store
+   the generated JSON on the title page and reload once. */
 async function storePolicy(page,source) {
   await installStoredMod(page,typeof source === 'string' ?
     fs.readFileSync(path.resolve(__dirname,'../../../docs/examples',source),'utf8') : JSON.stringify(source));
@@ -52,8 +50,7 @@ for (const file of ['ai-decisions-conservative.json','ai-decisions-expansion.jso
 
 for (const config of [{file:'ai-decisions-conservative.json',chance:0.01},{file:'ai-decisions-expansion.json',chance:0.04}]) {
   test(config.file + ' reaches actual realm goals and preserves declaration gates',async function ({page},testInfo) {
-    await openTitle(page,testInfo);
-    await storePolicy(page,config.file);
+    await openGameWithMods(page,testInfo,fs.readFileSync(path.resolve(__dirname,'../../../docs/examples',config.file),'utf8'));
     await startDeterministicGame(page);
     const out = await page.evaluate(function () {
       const s = FB.state, rid = Object.keys(s.realms).find(function (id) { return id !== 'player' && s.realms[id].alive && !s.realms[id].liege; });

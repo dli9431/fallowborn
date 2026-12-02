@@ -1,10 +1,11 @@
 'use strict';
 const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
+const { applyModViaScreen } = require('../support/game/mod-screen');
 const { beginBookmarkFromTitle } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const examples = require('../fixtures/authoring/calendar-households.json');
@@ -21,24 +22,14 @@ const exampleFile = path.resolve(__dirname, '../fixtures/authoring/calendar-hous
    nor they prepare a catalogue they then discard. */
 test('the calendar example passes unmodded admission and imports through the Mods file picker', async function ({ page }, info) {
   await openGame(page, info);
-  await page.evaluate(function () { FB.ui.showMods(); });
   await expectModAdmission(page,examples);
-  await page.locator('#modfile').setInputFiles(exampleFile);
-  await Promise.all([page.waitForNavigation({ waitUntil:'domcontentloaded' }), page.locator('#mod-apply').click()]);
-  await page.waitForFunction(function () { return window.FB && FB.game && FB.game.bootReady; });
+  await applyModViaScreen(page,exampleFile);
   expect(await page.evaluate(function () { return localStorage.getItem(FB.storageKey('fb_mods')); }))
     .toBe(JSON.stringify([fs.readFileSync(exampleFile, 'utf8')]));
 });
 
-/* The session flag keeps a later reload from storing the text again. */
 async function imported(page, info, scenario) {
-  await page.addInitScript(function (text) {
-    if (sessionStorage.getItem('calendarExampleStored')) return;
-    sessionStorage.setItem('calendarExampleStored', '1');
-    localStorage.setItem('fb_mods', JSON.stringify([text]));
-  }, fs.readFileSync(exampleFile, 'utf8'));
-  await openGame(page, info);
-  expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
+  await openGameWithMods(page, info, fs.readFileSync(exampleFile, 'utf8'));
   await beginBookmarkFromTitle(page,'867', scenario);
 }
 

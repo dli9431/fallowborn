@@ -1,6 +1,6 @@
 'use strict';
 const {test,expect}=require('../support/fixture');
-const {openGame,prepareGameContent}=require('../support/game/navigation');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {beginBookmarkFromTitle,restoreBookmark}=require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/adopted-public-treasury-harbor.json'),
@@ -27,13 +27,7 @@ async function start(page,info,prefix) {
     kind:'limited_assurance',mode:'records_only',firstTurn:0,endTurn:prep.termDays+20,countyIds:[],
     waitForFormation:{preparationId:prep.id,commandId:declaration.mobile.command.id}};
   b.revisions.local_policy.stories.push(id);
-  await openGame(page,info);
-  expect(await page.evaluate(function (mod) {return FB.mods.validate(mod);},mod)).toEqual([]);
-  await page.evaluate(function () {FB.ui.showMods();});
-  await page.locator('#modfile').setInputFiles({name:prefix+'-codec.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify(mod))});
-  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-  await prepareGameContent(page);
+  await openGameWithMods(page,info,mod);
   await beginBookmarkFromTitle(page,prefix+'_world',prefix+'_household');
   await page.evaluate(function (prefix) {
     window.codecCase={preparation:prefix+'_preparation',terms:prefix+'_codec_terms',

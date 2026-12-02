@@ -1,13 +1,12 @@
 'use strict';
 const {installRestoreFacts}=require('../support/game/restore-facts');
 const {expectModAdmission}=require('../support/game/mod-admission');
-const {prepareGameContent} = require('../support/game/navigation');
+const {applyModViaScreen}=require('../support/game/mod-screen');
 const fs=require('fs');
 const path=require('path');
 const {test,expect}=require('../support/fixture');
 const {openGame}=require('../support/game/navigation');
-const {openTitle}=require('../support/game/navigation');
-const {installStoredMod}=require('../support/game/stored-mod');
+const {openGameWithMods}=require('../support/game/stored-mod');
 const {describeSharedPage,isSharedPage,activateBookmark}=require('../support/shared-page');
 const {dependsOnRuntime}=require('../support/runtime-dependencies');
 const examples={harbor:require('../fixtures/authoring/expedition-terms-harbor.json'),
@@ -22,29 +21,20 @@ dependsOnRuntime(__filename,['index.html','js/bookmark_composition.js','data/tec
   'js/population.js','js/settlement.js','js/world.js','js/starts.js','js/model.js','js/mods.js',
   'js/save.js','js/save_v4.js','js/main.js','js/ui_misc.js','js/ui_panels.js','js/i18n.js']);
 
-// Stored boots the exact fixture JSON the Mods dialog stores, so the page
-// prepares only the modded catalogue once. The other cases keep the dialog
-// import and its unmodded admission for both examples.
-async function start(page,info,prefix,modified,stored) {
+// Most cases boot the exact fixture JSON via openGameWithMods, so the page
+// prepares only the modded catalogue once. The two import cases below keep
+// the Mods dialog file import and its unmodded admission for both examples.
+async function start(page,info,prefix,modified,importViaScreen) {
   const fixture=path.resolve(__dirname,'../fixtures/authoring/expedition-terms-'+(prefix==='harbor' ? 'harbor' : 'upland')+'.json');
   // A shared page booted this unmodified example once (sharedExample below).
-  if (isSharedPage(page) && (modified || stored)) throw new Error('A shared page cannot import another configuration');
-  if (isSharedPage(page)) {
-    await prepareGameContent(page);
-  } else if (stored) {
-    await page.addInitScript(function (source) {
-      if (localStorage.getItem('fb_mods')===null) localStorage.setItem('fb_mods',JSON.stringify([source]));
-    },fs.readFileSync(fixture,'utf8'));
+  if (isSharedPage(page) && (modified || importViaScreen)) throw new Error('A shared page cannot import another configuration');
+  if (importViaScreen) {
     await openGame(page,info);
-    expect(await page.evaluate(function () {return FB.mods.count();})).toBe(1);
-  } else {
-    await openGame(page,info);
-    await page.evaluate(function () {FB.ui.showMods();});
     await expectModAdmission(page,modified || examples[prefix]);
-    await page.locator('#modfile').setInputFiles(modified ? {name:'terms.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(modified))} :
+    await applyModViaScreen(page,modified ? {name:'terms.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(modified))} :
       fixture);
-    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#mod-apply').click()]);
-    await prepareGameContent(page);
+  } else if (!isSharedPage(page)) {
+    await openGameWithMods(page,info,modified || fs.readFileSync(fixture,'utf8'));
   }
   await page.waitForFunction(function (p) {return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks[p+'_world'];},prefix);
   const sc=examples[prefix].startScenarios.find(function (s) {return s.id===prefix+'_command_start';});
@@ -61,22 +51,20 @@ async function start(page,info,prefix,modified,stored) {
   await installRestoreFacts(page);
 }
 
-/* Cases that restore saves, apply or import another configuration, boot
-   stored text of their own or size the page before boot keep a fresh page with
-   the actual file import. Runs of the unmodified dune cases share one page,
-   booted once from the exact text that import stores with the dune world
-   active, reset before each case; each case still begins its own start. */
+/* Cases that restore saves, apply another configuration or size the page
+   before boot keep a fresh page preloaded with the exact fixture JSON. Runs
+   of the unmodified dune cases share one page, booted once with the dune
+   world active, reset before each case; each case still begins its own start. */
 function sharedExample(prefix) {
   return {boot:async function (page,info) {
-    await openTitle(page,info);
-    await installStoredMod(page,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-terms-'+(prefix==='harbor' ? 'harbor' : 'upland')+'.json'),'utf8'));
+    await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/expedition-terms-'+(prefix==='harbor' ? 'harbor' : 'upland')+'.json'),'utf8'));
     await activateBookmark(page,prefix+'_world');
   }};
 }
 
 for (const prefix of ['harbor','dune']) {
   test(prefix+' imports distinct finite records reviews with pure quotes, bilateral consent and exact restore',async function ({page},info) {
-    await start(page,info,prefix);
+    await start(page,info,prefix,null,true);
     const result=await page.evaluate(function (p) {
       const s=FB.state,E=FB.expeditionAgreements,id=p+'_terms',r=s.stories[id],m=FB.stories.get(id),d=m.declaration;
       s.turn=d.firstTurn;s.date=FB.dateAtTurn(s,s.turn);
@@ -273,7 +261,7 @@ test('malformed review saves reject before adopting state or RNG',async function
 });
 
 test('matching saved content cannot silently change the review term or claim scope',async function ({page},info) {
-  await start(page,info,'dune',null,true);
+  await start(page,info,'dune');
   const result=await page.evaluate(function (input) {
     const saved=JSON.parse(FB.save.serialize());input.storyInstances.dune_terms.endTurn++;
     if (FB.mods.validate(input).length) return false;
