@@ -222,10 +222,13 @@ window.FBDATA = window.FBDATA || {};
   /* Curated one-click lives, one per headline date in date order. Each begins
      at the lowest station that date offers, in the place its bookmark is
      about: a colonus at Ravenna, a Medinan farming household, a serf at
-     Charlemagne's Aachen, Osric at Barcelona, a serf at Hastings where the
-     Normans land, and a serf in the Hungarian royal heartland. Each names an
-     exact physical settlement site, which the start screen resolves to that
-     bookmark's stable slot and proper name. Names are generated-person proper
+     Charlemagne's Aachen, Osric at Barcelona, a serf at Lewes in the Sussex
+     county where the Normans land, and a serf in the Hungarian royal
+     heartland. Each names an exact physical settlement site, which the start
+     screen resolves to that bookmark's stable slot and proper name. The site
+     must be visible when the campaign begins: a county shows only its first
+     settlements at its starting development, so a later site such as
+     Hastings in Lewes would be clamped to another one. Names are generated-person proper
      names; every other label resolves from the selected bookmark's live data,
      or from its manifest preview while that date is not yet loaded. */
   FBDATA.quickStarts = [
@@ -243,7 +246,7 @@ window.FBDATA = window.FBDATA || {};
       culture:'iberian', religion:'catholic', sex:'m', characterName:'Osric',
       portraitProfile:'osric' },
     { id:'wulfric_1066', scenarioId:'serf', familyPreset:'standard', bookmarkId:'1066', provinceId:'lewes',
-      settlementSite:'geo_hastings_2647356',
+      settlementSite:'lewes_head',
       culture:'english', religion:'catholic', sex:'m', characterName:'Wulfric' },
     { id:'ilona_1241', scenarioId:'serf', familyPreset:'standard', bookmarkId:'1241', provinceId:'szekesfehervar',
       settlementSite:'szekesfehervar',

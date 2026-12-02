@@ -56,7 +56,7 @@ test('New Game offers one quick start per headline date above the dated custom-s
     expect(await quickStarts.locator('.quickstart-station').allTextContents())
       .toEqual(['Colonus', 'Freeholder', 'Serf', 'Serf', 'Serf', 'Serf']);
     expect(await quickStarts.locator('.quickstart-place').allTextContents())
-      .toEqual(['Ravenna', 'Medina', 'Aachen', 'Barcelona', 'Hastings', 'Székesfehérvár']);
+      .toEqual(['Ravenna', 'Medina', 'Aachen', 'Barcelona', 'Lewes', 'Székesfehérvár']);
     // County, culture, faith and season stay in the accessible name only.
     await expect(quickStarts.nth(3)).not.toContainText('Latin Christianity');
     await expect(quickStarts.nth(3)).toHaveAccessibleName(
@@ -66,7 +66,7 @@ test('New Game offers one quick start per headline date above the dated custom-s
     await expect(quickStarts.nth(1)).toHaveAccessibleName(
       /Zayd, Freeholder in Medina, Medina, Arab and Early Islamic community, Autumn 634 AD/);
     await expect(quickStarts.nth(4)).toHaveAccessibleName(
-      /Wulfric, Serf in Hastings, Lewes, Anglo-Saxon and Latin Christianity/);
+      /Wulfric, Serf in Lewes, Lewes, Anglo-Saxon and Latin Christianity/);
     for (let i = 0; i < 6; i++) {
       expect(await quickStarts.nth(i).locator('canvas').evaluate(function (canvas) {
         const pixels = canvas.getContext('2d').getImageData(
@@ -198,7 +198,7 @@ test('a quick start creates its authored Serf life in one selection',
     });
     expect(result).toMatchObject({
       bookmark:'1066', tier:0, province:'lewes',
-      homeName:'Hastings',
+      homeName:'Lewes',
       name:'Wulfric', culture:'english', religion:'catholic',
       seed:expect.stringMatching(
         /^[A-Z0-9]+-1066-serf-lewes-m-Wulfric/)

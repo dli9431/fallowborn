@@ -1650,7 +1650,7 @@ headline date in date order. Each begins at the lowest station its date offers, 
 bookmark is about, with an authored name, sex, county, exact settlement-site birthplace, family
 preset and exact county community: Flavia, a colonus at Ravenna in 476; Zayd, a Medinan farming
 household in 634 (that date has no tier-0 beginning); Bertrada, a serf at Aachen in 800; Osric,
-a serf at Barcelona in 867; Wulfric, a serf at Hastings in 1066; and Ilona, a serf at
+a serf at Barcelona in 867; Wulfric, a serf at Lewes in 1066; and Ilona, a serf at
 Székesfehérvár in 1241. Each native-button card face shows a procedural portrait, the year in
 gold, the name, the station and the home settlement. A tier-0 beginning names its own role
 (Serf, Colonus); a higher one names its station band (Freeholder). County, culture, faith and
