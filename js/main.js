@@ -1798,8 +1798,17 @@ FB.CHANGELOG = [
       FB.telemetry.enabled());
   }
 
+  /* Quick Start ids that once shipped and were later replaced. A campaign
+     that began from one keeps that saved origin, so loading it must not
+     rewrite the record to unknown. Retired ids are never offered again. */
+  const RETIRED_QUICK_START_TELEMETRY = [
+    'aed_867', 'freydis_867', 'kahina_867',
+    'gormlaith_1066', 'biera_1066', 'ahmad_1066'
+  ];
+
   function normalizedQuickStartTelemetry(value) {
     if (value === 'custom' || value === 'unknown') return value;
+    if (RETIRED_QUICK_START_TELEMETRY.indexOf(value) >= 0) return value;
     const definitions = FBDATA.quickStarts || [];
     for (let i = 0; i < definitions.length; i++) {
       if (definitions[i] && definitions[i].id === value) return value;
@@ -3216,12 +3225,19 @@ FB.CHANGELOG = [
     for (const bookmark of bookmarks) {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = 'scencard';
+      el.className = 'scencard bookmark-card';
       el.setAttribute('data-bookmark', bookmark.id);
-      el.innerHTML = '<h3>' + FB.esc(FB.T('{season} {year}: {name}', {
-        season:FB.seasonName(bookmark.date.season),
-        year:bookmark.date.year, name:FB.L(bookmark.name || bookmark.id)
-      })) + '</h3><p>' + FB.esc(FB.L(bookmark.desc || '')) + '</p>';
+      /* A date tile is the year, its season and the bookmark's name: the
+         first screen after New Game stays scannable. The bookmark's
+         description introduces the beginning screen after selection. */
+      const season = FB.seasonName(bookmark.date.season);
+      const name = FB.L(bookmark.name || bookmark.id);
+      el.setAttribute('aria-label', FB.T('{season} {year}: {name}', {
+        season:season, year:bookmark.date.year, name:name
+      }));
+      el.innerHTML = '<span class="bookmark-year">' + FB.esc(String(bookmark.date.year)) +
+        '</span><span class="bookmark-season">' + FB.esc(season) +
+        '</span><span class="bookmark-name">' + FB.esc(name) + '</span>';
       (function (selected) {
         el.addEventListener('click', function () {
           loadTiming.begin('bookmark',{bookmarkId:selected.id});
@@ -3270,7 +3286,7 @@ FB.CHANGELOG = [
       return candidate.culture === definition.culture &&
         candidate.religion === definition.religion;
     })[0];
-    const settlements = province.settlements || [];
+    const settlements = FB.bookmarkProvinceSettlements(bookmark, province);
     let settlementIdx = -1;
     for (let i = 0; i < settlements.length; i++) {
       if (settlements[i].site === definition.settlementSite) {
@@ -3299,7 +3315,9 @@ FB.CHANGELOG = [
       name:definition.characterName,
       sex:definition.sex,
       culture:details.community.culture,
-      religion:details.community.religion,
+      /* A date that has not loaded dresses its preview from a loaded
+         ancestor faith named by the manifest preview. */
+      religion:details.portraitReligion || details.community.religion,
       born:details.bookmark.date.year - (details.scenario.startAge || details.preset.age || FBDATA.balance.startAge),
       station:details.scenario.tier,
       role:details.scenario.profession,
@@ -3313,7 +3331,11 @@ FB.CHANGELOG = [
 
   function beginQuickStart(definition, details) {
     loadTiming.begin('game',{entry:'quick-start',bookmarkId:definition && definition.bookmarkId});
-    if (!G.campaignReady(definition && definition.bookmarkId)) {
+    /* A card drawn from a manifest preview carries no live settlement slot;
+       a prepared date resolves it from the canonical world first. */
+    if (details && details.settlementIdx < 0 && G.campaignReady(definition && definition.bookmarkId))
+      details = quickStartDetails(definition);
+    if (!G.campaignReady(definition && definition.bookmarkId) || !details) {
       const id = definition && definition.id;
       withCampaignContent(definition && definition.bookmarkId,function () {
         const current = FB.quickStartOf(id), ready = quickStartDetails(current);
@@ -3363,6 +3385,14 @@ FB.CHANGELOG = [
     });
   }
 
+  /* A tier-0 beginning keeps its own short role name (Serf, Colonus); a
+     free or higher beginning names its station band (Freeholder...). */
+  function quickStartStation(scenario) {
+    if (scenario && scenario.tier === 0 && typeof scenario.name === 'string' && scenario.name)
+      return FB.dataText(null, null, 'scenario', scenario.id, scenario, 'name', {});
+    return FB.T(START_TIER_NAMES[Math.min(3, scenario && scenario.tier || 0)]);
+  }
+
   function renderQuickStarts(menu) {
     const section = $('quickstart-section');
     const divider = $('quickstart-divider');
@@ -3382,10 +3412,11 @@ FB.CHANGELOG = [
       button.type = 'button';
       button.className = 'quickstart-card';
       button.setAttribute('data-quick-start', definition.id);
+      const station = quickStartStation(details.scenario);
       button.setAttribute('aria-label', FB.T(
         'Quick Start as {name}, {title} in {location}, {culture} and {religion}, {season} {year} AD', {
           name:definition.characterName,
-          title:FB.T(START_TIER_NAMES[Math.min(3, details.scenario.tier)]),
+          title:station,
           location:location,
           culture:FB.renderKey(
             'culture.' + details.community.culture + '.name.default',
@@ -3406,23 +3437,13 @@ FB.CHANGELOG = [
         span.textContent = value;
         button.appendChild(span);
       }
+      /* One life per headline date: the year leads, then the name, station
+         and home settlement. County, culture, faith and season stay in the
+         accessible name above rather than as more lines per card. */
+      meta('quickstart-year', String(details.bookmark.date.year));
       meta('quickstart-name', definition.characterName);
-      meta('quickstart-meta quickstart-title-location', FB.T('{title} | {location}', {
-        title:FB.T(START_TIER_NAMES[Math.min(3, details.scenario.tier)]),
-        location:FB.L(details.province.name)
-      }));
-      meta('quickstart-meta quickstart-home', FB.T('Home: {settlement}', {
-        settlement:details.settlement.name
-      }));
-      meta('quickstart-meta quickstart-identity',
-        FB.renderKey('culture.' + details.community.culture + '.name.default',
-          { text:culture.name }, {}) + ' · ' +
-        FB.renderKey('religion.' + details.community.religion + '.name.default',
-          { text:religion.name }, {}));
-      meta('quickstart-meta quickstart-date', FB.T('{season} {year} AD', {
-        season:FB.seasonName(details.bookmark.date.season),
-        year:details.bookmark.date.year
-      }));
+      meta('quickstart-meta quickstart-station', station);
+      meta('quickstart-meta quickstart-place', details.settlement.name);
       (function (start, resolved) {
         button.addEventListener('click', function () {
           beginQuickStart(start, resolved);
@@ -3467,6 +3488,66 @@ FB.CHANGELOG = [
     }).join(', ');
   }
 
+  /* Historical start cards show only what the date's data authors before
+     the campaign exists: realm, seat, culture, faith, age, the authored
+     martial value and signature trait. Other skills and traits are rolled
+     when the campaign is created, so the picker never displays them. */
+  function historicalStartFacts(sc, bookmark) {
+    function find(rows) {
+      return (Array.isArray(rows) ? rows : []).filter(function (row) { return row && row.id === sc.rulerRealmId; })[0];
+    }
+    const realm = find(FBDATA.realms) || find(bookmark.realms);
+    if (!realm) return null;
+    const ruler = realm.ruler || {};
+    const facts = [];
+    const seatId = sc.fixedProvinceId || realm.capital;
+    const seat = seatId && (FB.world && FB.world.byId && FB.world.byId[seatId] ||
+      (bookmark.provinces || []).filter(function (row) { return row.id === seatId; })[0]);
+    const realmName = typeof realm.name === 'string' && realm.name ? FB.L(realm.name) : '';
+    const seatName = seat && typeof seat.name === 'string' ? FB.L(seat.name) : '';
+    if (realmName && seatName) facts.push(FB.T('{realm} · {seat}', { realm:realmName, seat:seatName }));
+    else if (realmName || seatName) facts.push(realmName || seatName);
+    const cultureId = sc.startCulture || ruler.culture, religionId = sc.startReligion || realm.religion;
+    const identity = [];
+    if (cultureId && FB.cultureOf(cultureId)) identity.push(FB.renderKey('culture.' + cultureId + '.name.default',
+      { text:FB.cultureOf(cultureId).name }, {}));
+    if (religionId && FB.faithExists(religionId)) identity.push(FB.renderKey('religion.' + religionId + '.name.default',
+      { text:FB.religionOf(religionId).name }, {}));
+    if (typeof ruler.born === 'number' && isFinite(ruler.born))
+      identity.push(FB.T('age {age}', { age:bookmark.date.year - ruler.born }));
+    if (identity.length) facts.push(identity.join(' · '));
+    const authored = [];
+    if (typeof ruler.mar === 'number' && isFinite(ruler.mar))
+      authored.push(FB.T('{skill} {value}', { skill:FB.T(FB.SKILL_NAMES.mar), value:ruler.mar }));
+    if (ruler.trait && FBDATA.traits && FBDATA.traits[ruler.trait])
+      authored.push(FB.dataText(null, null, 'trait', ruler.trait, FBDATA.traits[ruler.trait], 'name', {}));
+    if (authored.length) facts.push(authored.join(' · '));
+    return { realm:realm, ruler:ruler, culture:cultureId, religion:religionId, facts:facts };
+  }
+
+  function paintHistoricalPortrait(canvas, sc, facts, bookmark) {
+    if (!canvas) return;
+    const ratio = FB.portraitDpr || 1;
+    canvas.width = Math.round(150 * ratio);
+    canvas.height = Math.round(170 * ratio);
+    const ruler = facts.ruler;
+    FB.paintPortrait(canvas, {
+      id:'historical-start-' + sc.id,
+      name:sc.characterName || ruler.name || '',
+      sex:sc.sex || ruler.sex || 'm',
+      culture:facts.culture,
+      religion:facts.religion,
+      born:typeof ruler.born === 'number' ? ruler.born : bookmark.date.year - (sc.startAge || 40),
+      station:sc.tier,
+      role:sc.profession,
+      health:8,
+      traits:ruler.trait ? [ruler.trait] : [],
+      era:FB.bookmarkEra(bookmark)
+    }, bookmark.date.year, {
+      state:null, tier:sc.tier, profession:sc.profession, suppressEquipment:true
+    });
+  }
+
   function showScenarios(back) {
     if (!back) setupReturn.newgame = null;
     const bookmark = FB.activeBookmark;
@@ -3474,6 +3555,12 @@ FB.CHANGELOG = [
     $('ng-heading').textContent = FB.T('Choose Your Beginning in {year} AD', {
       year:bookmark.date.year
     });
+    /* The date tiles carry only year and name, so the chosen bookmark's
+       description introduces its beginnings here. */
+    const intro = $('ng-intro');
+    const introText = FB.L(bookmark.desc || '');
+    intro.innerHTML = '<span class="ng-intro-name">' + FB.esc(FB.L(bookmark.name || bookmark.id)) +
+      '</span>' + (introText ? '<span class="ng-intro-desc">' + FB.esc(introText) + '</span>' : '');
     const box = $('scenariolist');
     box.innerHTML = '';
     /* Existing courts and offices are historical starts. A story start
@@ -3520,15 +3607,23 @@ FB.CHANGELOG = [
       el.setAttribute('data-scenario', sc.id);
       if (locked) el.setAttribute('aria-disabled', 'true');
       const places = storyPlaceNames(sc);
-      el.innerHTML = '<h3>' + (locked ? '🔒 ' : '') +
-        FB.esc(FB.dataText(null, null, 'scenario', sc.id, sc, 'name', {})) +
-        '</h3><p>' +
+      const heading = '<h3>' + (locked ? '🔒 ' : '') +
+        FB.esc(FB.dataText(null, null, 'scenario', sc.id, sc, 'name', {})) + '</h3>';
+      const ruler = sc.rulerRealmId ? historicalStartFacts(sc, bookmark) : null;
+      if (ruler) el.classList.add('historical-card');
+      el.innerHTML = (ruler
+        ? '<span class="historical-head"><canvas class="historical-portrait" aria-hidden="true"></canvas>' +
+          '<span class="historical-id">' + heading + ruler.facts.map(function (line) {
+            return '<span class="historical-fact">' + FB.esc(line) + '</span>';
+          }).join('') + '</span></span>'
+        : heading) + '<p>' +
         FB.esc(FB.dataText(null, null, 'scenario', sc.id, sc, 'desc', {})) +
         '</p>' + (places
           ? '<p class="scenario-story">' + FB.esc(FB.T('Story start: begins in {places}.', { places:places })) + '</p>'
           : '') + (locked
           ? '<p class="scenario-lock">' + FB.esc(scenarioUnlockText(sc, false)) + '</p>'
           : '');
+      if (ruler) paintHistoricalPortrait(el.querySelector('.historical-portrait'), sc, ruler, bookmark);
       if (!locked) {
         (function (scenario) {
           el.addEventListener('click', function () {

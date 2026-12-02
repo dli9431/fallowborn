@@ -81,10 +81,11 @@ for (const crazygames of [false, true]) {
             await chooseStartingDate(page);
             const cards = page.locator('#bookmarklist button');
             // Additional dates have their own content coverage; retained dates stay in order.
-            await expect(cards.locator('h3')).toContainText([
-              /Spring 476:/, /Spring 711:/, /Winter 800:/,
-              /Spring 867:/, /Spring 1066:/, /Spring 1204:/
+            await expect(cards.locator('.bookmark-year')).toContainText([
+              /^476$/, /^711$/, /^800$/, /^867$/, /^1066$/, /^1204$/
             ]);
+            await expect(page.locator('#bookmarklist [data-bookmark="800"]'))
+              .toHaveAccessibleName(/^Winter 800: /);
             const card = cards.filter({ hasText:start.name });
             await expect(card).toBeEnabled();
             await card.press('Enter');

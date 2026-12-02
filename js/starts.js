@@ -167,6 +167,19 @@
   };
   /* Curated entries precede generated fill, as in world materialization.
      County-only guards use the ordinary first home; exact sites pin the slot. */
+  /* The settlement entries a bookmark definition gives a county before the
+     world is activated: its own presentations, else its settlement layout's
+     entry. Activation applies the same layout, so an index here is the index
+     in the activated county. Dates that load on demand keep their sites only
+     in the layout, so reading province.settlements alone finds nothing. */
+  FB.bookmarkProvinceSettlements = function (bookmark, province) {
+    if (!bookmark || !province) return [];
+    if (province.settlements) return province.settlements;
+    var geography = FB.geography(FB.bookmarkGeography(bookmark)), layouts = FBDATA.settlementLayouts || {};
+    var layoutId = bookmark.settlementLayout !== undefined ? bookmark.settlementLayout :
+      own(layouts, bookmark.id) ? bookmark.id : geography && geography.defaultLayout;
+    return layouts[layoutId] && layouts[layoutId][province.id] || [];
+  };
   FB.startSettlementIndex = function (scenario, bookmark) {
     if (!scenario || scenario.originalPrincipal === undefined) return 0;
     var profile = FB.originalPrincipalStartProfile(scenario, bookmark);
@@ -174,10 +187,7 @@
     var location = profile.guard.location;
     if (!own(location, 'siteId')) return 0;
     var p = bookmark.provinces.find(function (p) { return p.id === location.countyId; });
-    var geography = FB.geography(FB.bookmarkGeography(bookmark)), layouts = FBDATA.settlementLayouts || {};
-    var layoutId = bookmark.settlementLayout !== undefined ? bookmark.settlementLayout :
-      own(layouts, bookmark.id) ? bookmark.id : geography && geography.defaultLayout;
-    var entries = p.settlements || layouts[layoutId] && layouts[layoutId][p.id] || [];
+    var entries = FB.bookmarkProvinceSettlements(bookmark, p);
     return entries.findIndex(function (entry) { return entry.site === location.siteId; });
   };
   FB.adoptStartingPrincipal = function (s, scenario) {

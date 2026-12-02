@@ -219,35 +219,38 @@ window.FBDATA = window.FBDATA || {};
      explicitly preset this switch to true before the data scripts run. */
   if (FBDATA.reviewOpenStarts === undefined) FBDATA.reviewOpenStarts = false;
 
-  /* Curated one-click Serf lives. Each one names an exact physical settlement
-     site, which the start screen resolves to that bookmark's stable slot and
-     proper name. Names are generated-person proper names; every other label
-     resolves from the selected bookmark's live data. The first four belong
-     to 867 and the next three to 1066 so their visual order also makes the
-     date split legible without another control. */
+  /* Curated one-click lives, one per headline date in date order. Each begins
+     at the lowest station that date offers, in the place its bookmark is
+     about: a colonus at Ravenna, a Medinan farming household, a serf at
+     Charlemagne's Aachen, Osric at Barcelona, a serf at Lewes in the Sussex
+     county where the Normans land, and a serf in the Hungarian royal
+     heartland. Each names an exact physical settlement site, which the start
+     screen resolves to that bookmark's stable slot and proper name. The site
+     must be visible when the campaign begins: a county shows only its first
+     settlements at its starting development, so a later site such as
+     Hastings in Lewes would be clamped to another one. Names are generated-person proper
+     names; every other label resolves from the selected bookmark's live data,
+     or from its manifest preview while that date is not yet loaded. */
   FBDATA.quickStarts = [
+    { id:'flavia_476', scenarioId:'colonus_476', familyPreset:'standard', bookmarkId:'476', provinceId:'ravenna',
+      settlementSite:'ravenna_476',
+      culture:'roman', religion:'nicene', sex:'f', characterName:'Flavia' },
+    { id:'zayd_634', scenarioId:'medina_household_634', familyPreset:'established', bookmarkId:'634', provinceId:'medina',
+      settlementSite:'medina_493',
+      culture:'arabic', religion:'early_islam_634', sex:'m', characterName:'Zayd' },
+    { id:'bertrada_800', scenarioId:'serf', familyPreset:'standard', bookmarkId:'800', provinceId:'aachen',
+      settlementSite:'aachen',
+      culture:'frankish', religion:'catholic', sex:'f', characterName:'Bertrada' },
     { id:'osric_867', distributionDefault:true, firstDeedTip:'💡 You are Osric, a {term:serf} in Barcelona. Try Go into town as your first deed: pick a settlement and what to do there, then press Play to see what happens next.', scenarioId:'serf', familyPreset:'standard', bookmarkId:'867', provinceId:'barcelona',
       settlementSite:'barcelona',
       culture:'iberian', religion:'catholic', sex:'m', characterName:'Osric',
       portraitProfile:'osric' },
-    { id:'aed_867', scenarioId:'serf', familyPreset:'standard', bookmarkId:'867', provinceId:'galway',
-      settlementSite:'rathcroghan',
-      culture:'gaelic', religion:'catholic', sex:'m', characterName:'Aed' },
-    { id:'freydis_867', scenarioId:'serf', familyPreset:'standard', bookmarkId:'867', provinceId:'uppsala',
-      settlementSite:'uppsala',
-      culture:'norse', religion:'norse_pagan', sex:'f', characterName:'Freydis' },
-    { id:'kahina_867', scenarioId:'serf', familyPreset:'standard', bookmarkId:'867', provinceId:'tunis',
-      settlementSite:'tunis',
-      culture:'berber', religion:'sunni', sex:'f', characterName:'Kahina' },
-    { id:'gormlaith_1066', scenarioId:'serf', familyPreset:'standard', bookmarkId:'1066', provinceId:'ulaid',
-      settlementSite:'downpatrick',
-      culture:'gaelic', religion:'catholic', sex:'f', characterName:'Gormlaith' },
-    { id:'biera_1066', scenarioId:'serf', familyPreset:'standard', bookmarkId:'1066', provinceId:'norrland',
-      settlementSite:'norrland_head',
-      culture:'sami', religion:'norse_pagan', sex:'m', characterName:'Biera' },
-    { id:'ahmad_1066', scenarioId:'serf', familyPreset:'standard', bookmarkId:'1066', provinceId:'fustat',
-      settlementSite:'fustat',
-      culture:'arabic', religion:'shia', sex:'m', characterName:'Ahmad' }
+    { id:'wulfric_1066', scenarioId:'serf', familyPreset:'standard', bookmarkId:'1066', provinceId:'lewes',
+      settlementSite:'lewes_head',
+      culture:'english', religion:'catholic', sex:'m', characterName:'Wulfric' },
+    { id:'ilona_1241', scenarioId:'serf', familyPreset:'standard', bookmarkId:'1241', provinceId:'szekesfehervar',
+      settlementSite:'szekesfehervar',
+      culture:'magyar', religion:'catholic', sex:'f', characterName:'Ilona' }
   ];
 
   /* Authored visual identities change no campaign stats or random draws. */

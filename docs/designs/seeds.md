@@ -14,13 +14,15 @@ suggestions, name rerolls) cannot desync two players — identical seed + identi
 identical start, every time, and a second run in the same browser session reproduces the
 first.
 
-The starting-date screen's seven **Quick Start** cards use the fresh world seed already rolled
-for that New Game attempt, then supply an authored Serf scenario, bookmark, exact settlement-site
-birthplace, culture/faith community, sex, name, and `standard` family preset. The cards name both
-the home settlement and its county. They still run
+The starting-date screen's **Quick Start** cards, one per headline date, use the fresh world seed
+already rolled for that New Game attempt, then supply an authored scenario (the lowest station
+its date offers), bookmark, exact settlement-site birthplace, culture/faith community, sex, name,
+and family preset. The card face names the station and home settlement; the county stays in its
+accessible name. They still run
 through `G.start()` and store its ordinary full start code. A quick life can therefore be shared
 and replayed like any manually assembled life; Quick Start fixes the choices, not the world seed.
-Osric leads the 867 cards as an Iberian Catholic Serf in Barcelona's town settlement.
+A card for a date that has not loaded yet loads it and rechecks its choices before construction.
+Osric is the 867 card, an Iberian Catholic Serf in Barcelona's town settlement.
 He uses the ordinary young-family age, Serf resources, and seeded character generation.
 His authored `portraitProfile` supplies a stable visual identity without changing stats or
 RNG consumption. The normal campaign constructor recognizes his exact bookmark, Serf

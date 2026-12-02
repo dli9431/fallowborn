@@ -31,7 +31,7 @@ test.beforeEach(async function ({ page }, testInfo) {
   await unlockStartTier(page, 1);
 });
 
-test('New Game offers seven quick starts above the dated custom-start path',
+test('New Game offers one quick start per headline date above the dated custom-start path',
   async function ({ page }) {
     await page.getByRole('button', { name:'New Game', exact:true }).click();
     await expect(page.locator('#bookmarks:not(.hidden)')).toBeVisible();
@@ -43,45 +43,50 @@ test('New Game offers seven quick starts above the dated custom-start path',
     })).toBeVisible();
     await expect(page.locator('#quickstart-divider')).toHaveText('OR');
     const quickStarts = page.locator('#quickstartlist .quickstart-card');
-    await expect(quickStarts).toHaveCount(7);
-    await expect(quickStarts.nth(0)).toContainText('Osric');
-    await expect(quickStarts.nth(0)).toContainText('Iberian · Latin Christianity');
-    await expect(quickStarts.nth(1)).toContainText('Aed');
-    await expect(quickStarts.nth(1)).toContainText('Gaelic · Latin Christianity');
-    await expect(quickStarts.nth(3)).toContainText('Berber · Islam (Sunni)');
-    await expect(quickStarts.nth(5)).toContainText('Sámi · Norse Paganism');
-    await expect(quickStarts.nth(6)).toContainText('Arab · Islam (Shia)');
-    expect(await quickStarts.locator('.quickstart-title-location').allTextContents())
-      .toEqual([
-        'Serf | Barcelona', 'Serf | Galway', 'Serf | Uppsala', 'Serf | Tunis',
-        'Serf | Ulaid', 'Serf | Norrland', 'Serf | Fustat'
-      ]);
-    expect(await quickStarts.locator('.quickstart-home').allTextContents())
-      .toEqual([
-        'Home: Barcelona', 'Home: Rathcroghan', 'Home: Uppsala', 'Home: Tunis',
-        'Home: Downpatrick', 'Home: Norrland', 'Home: Fustat'
-      ]);
+    /* One life per headline date in date order, each at that date's lowest
+       offered station. Dates not yet loaded render from manifest previews. */
+    await expect(quickStarts).toHaveCount(6);
+    expect(await quickStarts.evaluateAll(function (cards) {
+      return cards.map(function (card) { return card.getAttribute('data-quick-start'); });
+    })).toEqual(['flavia_476', 'zayd_634', 'bertrada_800', 'osric_867', 'wulfric_1066', 'ilona_1241']);
+    expect(await quickStarts.locator('.quickstart-year').allTextContents())
+      .toEqual(['476', '634', '800', '867', '1066', '1241']);
+    expect(await quickStarts.locator('.quickstart-name').allTextContents())
+      .toEqual(['Flavia', 'Zayd', 'Bertrada', 'Osric', 'Wulfric', 'Ilona']);
+    expect(await quickStarts.locator('.quickstart-station').allTextContents())
+      .toEqual(['Colonus', 'Freeholder', 'Serf', 'Serf', 'Serf', 'Serf']);
+    expect(await quickStarts.locator('.quickstart-place').allTextContents())
+      .toEqual(['Ravenna', 'Medina', 'Aachen', 'Barcelona', 'Lewes', 'Székesfehérvár']);
+    // County, culture, faith and season stay in the accessible name only.
+    await expect(quickStarts.nth(3)).not.toContainText('Latin Christianity');
+    await expect(quickStarts.nth(3)).toHaveAccessibleName(
+      /Quick Start as Osric, Serf in Barcelona, Barcelona, Iberian and Latin Christianity, Spring 867 AD/);
     await expect(quickStarts.nth(0)).toHaveAccessibleName(
-      /Quick Start as Osric, Serf in Barcelona, Barcelona/);
+      /Quick Start as Flavia, Colonus in Ravenna, Ravenna, Roman and Nicene Christianity, Spring 476 AD/);
     await expect(quickStarts.nth(1)).toHaveAccessibleName(
-      /Serf in Rathcroghan, Galway/);
-    for (let i = 0; i < 4; i++) {
-      await expect(quickStarts.nth(i).locator('.quickstart-date')).toContainText('867');
+      /Zayd, Freeholder in Medina, Medina, Arab and Early Islamic community, Autumn 634 AD/);
+    await expect(quickStarts.nth(4)).toHaveAccessibleName(
+      /Wulfric, Serf in Lewes, Lewes, Anglo-Saxon and Latin Christianity/);
+    for (let i = 0; i < 6; i++) {
+      expect(await quickStarts.nth(i).locator('canvas').evaluate(function (canvas) {
+        const pixels = canvas.getContext('2d').getImageData(
+          0, 0, canvas.width, canvas.height).data;
+        return Array.from(pixels).some(function (channel) { return channel !== 0; });
+      })).toBe(true);
     }
-    for (let i = 4; i < 7; i++) {
-      await expect(quickStarts.nth(i).locator('.quickstart-date')).toContainText('1066');
-    }
-    expect(await quickStarts.locator('canvas').first().evaluate(function (canvas) {
-      const pixels = canvas.getContext('2d').getImageData(
-        0, 0, canvas.width, canvas.height).data;
-      return Array.from(pixels).some(function (channel) { return channel !== 0; });
-    })).toBe(true);
-    const bookmarkTitle = page.locator('#bookmarklist .scencard h3').first();
-    await expect(bookmarkTitle).toContainText(':');
-    await expect(bookmarkTitle).not.toContainText('—');
-    expect(await bookmarkTitle.evaluate(function (heading) {
-      return getComputedStyle(heading).fontSize;
-    })).toBe('19px');
+
+    /* Date tiles show the year, season and name; the description waits
+       for the beginning screen. */
+    const viking = page.locator('#bookmarklist [data-bookmark="867"]');
+    await expect(viking.locator('.bookmark-year')).toHaveText('867');
+    await expect(viking.locator('.bookmark-season')).toHaveText('Spring');
+    await expect(viking.locator('.bookmark-name')).toHaveText('The Viking Age');
+    await expect(viking).toHaveAccessibleName('Spring 867: The Viking Age');
+    await expect(viking).not.toContainText('raiders, caliphs');
+    await expect(page.locator('#bookmarklist p')).toHaveCount(0);
+    expect(await viking.locator('.bookmark-year').evaluate(function (year) {
+      return getComputedStyle(year).fontSize;
+    })).toBe('30px');
     await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
     expect(await page.evaluate(function () {
       return FB.game.pending && FB.game.pending.seed;
@@ -166,7 +171,7 @@ test('Osric start-code replay and save restore retain his authored portrait',
 test('a quick start creates its authored Serf life in one selection',
   async function ({ page }) {
     await page.getByRole('button', { name:'New Game', exact:true }).click();
-    await page.locator('[data-quick-start="aed_867"]').click();
+    await page.locator('[data-quick-start="wulfric_1066"]').click();
     await expect(page.getByRole('heading', {
       name:'Your Story Begins', exact:true
     })).toBeVisible({ timeout:30 * 1000 });
@@ -192,11 +197,11 @@ test('a quick start creates its authored Serf life in one selection',
       };
     });
     expect(result).toMatchObject({
-      bookmark:'867', tier:0, province:'galway', homeSettlement:0,
-      homeName:'Rathcroghan',
-      name:'Aed', culture:'gaelic', religion:'catholic',
+      bookmark:'1066', tier:0, province:'lewes',
+      homeName:'Lewes',
+      name:'Wulfric', culture:'english', religion:'catholic',
       seed:expect.stringMatching(
-        /^[A-Z0-9]+-867-serf-galway-m-Aed$/)
+        /^[A-Z0-9]+-1066-serf-lewes-m-Wulfric/)
     });
     expect(result.familyIds.length).toBeGreaterThan(2);
     expect(result.familyStatuses.every(function (status) {
@@ -220,7 +225,7 @@ async function reachPickScreen(page) {
   }))
     .toBeVisible();
   await expect(page.locator('#bookmarks:not(.hidden)')).toBeVisible();
-  await page.locator('#bookmarklist .scencard', { hasText:/\b867:/ }).click();
+  await page.locator('#bookmarklist [data-bookmark="867"]').click();
   await expect(page.locator('#newgame:not(.hidden)')).toBeVisible();
   await page.getByRole('button', { name: /Free Farmer/ }).click();
   await expect(page.locator('#pickprov:not(.hidden)')).toBeVisible();
