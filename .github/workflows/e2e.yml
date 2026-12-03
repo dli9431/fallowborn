@@ -363,41 +363,42 @@ jobs:
           cache-dependency-path: tooling/tests/e2e/package-lock.json
       - run: npm ci
         working-directory: tooling/tests/e2e
-      - uses: actions/download-artifact@v8
-        if: inputs.mode != 'rolling-all'
-        with:
-          pattern: blob-${{ inputs.label }}-*
-          path: blobs
-          merge-multiple: true
-          run-id: ${{ inputs.report_source_run || github.run_id }}
-          github-token: ${{ github.token }}
-      # The complete suite uploads one artifact per batch job, well over a
-      # hundred. Fetching them in one step fails the whole report when a single
-      # download does, so each is fetched on its own with retries. A batch that
-      # still cannot be fetched is reported as missing coverage below.
+      # Rolling runs upload one artifact per batch job, well over a hundred.
+      # Fetching them all at once trips GitHub's secondary rate limit and fails
+      # the whole report, so every mode lists the run's report artifacts once
+      # and fetches each by id, one API request apiece, with retries that wait
+      # out a rate limit. A report that still cannot be fetched is reported as
+      # missing coverage below.
       - name: Download batch reports
-        if: inputs.mode == 'rolling-all'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.report_source_run || github.run_id }}
           LABEL: ${{ inputs.label }}
         run: |
           mkdir -p blobs downloads
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" \
-            --jq ".artifacts[] | select(.expired == false) | select(.name | startswith(\"blob-${LABEL}-\")) | .name" > names.txt
-          echo "$(wc -l < names.txt) report artifacts for blob-${LABEL}-*."
+          for attempt in 1 2 3 4 5; do
+            if gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" \
+              --jq ".artifacts[] | select(.expired == false) | select(.name | startswith(\"blob-${LABEL}-\")) | \"\(.id) \(.name)\"" > artifacts.txt; then break; fi
+            if [ "$attempt" -eq 5 ]; then echo "::error::Could not list the run's report artifacts."; exit 1; fi
+            sleep $((attempt * 15))
+          done
+          echo "$(wc -l < artifacts.txt) report artifacts for blob-${LABEL}-*."
           fetch() {
             for attempt in 1 2 3 4 5; do
-              rm -rf "downloads/$1"
-              if gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "$1" -D "downloads/$1"; then return 0; fi
-              sleep $((attempt * 5))
+              rm -rf "downloads/$2" "downloads/$2.zip"
+              if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > "downloads/$2.zip" \
+                && unzip -q "downloads/$2.zip" -d "downloads/$2"; then
+                rm -f "downloads/$2.zip"
+                return 0
+              fi
+              sleep $((attempt * 15))
             done
-            echo "::warning::Could not download artifact $1"
+            echo "::warning::Could not download artifact $2"
             return 1
           }
           export -f fetch
-          export RUN_ID GITHUB_REPOSITORY
-          xargs -a names.txt -P 8 -I{} bash -c 'fetch "$1"' _ {} || echo "::warning::Some batch artifacts could not be downloaded."
+          export GITHUB_REPOSITORY
+          xargs -a artifacts.txt -P 8 -L 1 bash -c 'fetch "$1" "$2"' _ || echo "::warning::Some batch artifacts could not be downloaded."
           shopt -s nullglob
           for dir in downloads/*/; do cp -r "$dir". blobs/; done
       - name: Check report coverage and size
