@@ -183,10 +183,16 @@ test('ordinary authority and campaign aliases acknowledge once and current saves
     FB.transferProvince(s,'kufa','rashidun_634'); LN.poll(s,'iraqi_front_634');
     LN.poll(s,'iraqi_households_634'); LN.poll(s,'district_authority_households_634'); s.player.gold -= 3;
   });
-  const saved = await page.evaluate(function () { return FB.save.serialize(); });
-  const facts = await page.evaluate(function () { return JSON.stringify([FB.state.stories,FB.state.player,FB.state.owner,FB.getRngState(),FB.getUidCounter()]); });
-  await page.evaluate(function (text) { FB.save.restore(JSON.parse(text)); },saved);
-  expect(await page.evaluate(function () { return JSON.stringify([FB.state.stories,FB.state.player,FB.state.owner,FB.getRngState(),FB.getUidCounter()]); })).toBe(facts);
+  // The turn was set directly, so a queued interface frame may still apply its
+  // tutorial check to player flags. Save, capture, restore and compare inside
+  // single evaluations so no frame runs between a save and its facts.
+  const pending = await page.evaluate(function () {
+    return {saved:FB.save.serialize(),facts:JSON.stringify([FB.state.stories,FB.state.player,FB.state.owner,FB.getRngState(),FB.getUidCounter()])};
+  });
+  expect(await page.evaluate(function (text) {
+    FB.save.restore(JSON.parse(text));
+    return JSON.stringify([FB.state.stories,FB.state.player,FB.state.owner,FB.getRngState(),FB.getUidCounter()]);
+  },pending.saved)).toBe(pending.facts);
   expect(await page.evaluate(function () {
     const source = FB.save.serialize(), before = JSON.stringify([FB.state,FB.getRngState(),FB.getUidCounter(),localStorage]);
     return ['source','beat','key'].map(function (fault) {
@@ -207,8 +213,9 @@ test('ordinary authority and campaign aliases acknowledge once and current saves
     return {same:a.key === b.key,source:a.event.source,applied:applied,duplicate:duplicate,
       quiet:!FB.stories.status(s,id) && !FB.stories.status(s,local),costless:effects === LN.effects(s)};
   })).toEqual({same:true,source:'control',applied:true,duplicate:false,quiet:true,costless:true});
-  const closed = await page.evaluate(function () { return FB.save.serialize(); });
-  const closedFacts = await page.evaluate(function () { return JSON.stringify([FB.state.stories,FB.state.player.gold,FB.getRngState(),FB.getUidCounter()]); });
+  const {closed,closedFacts} = await page.evaluate(function () {
+    return {closed:FB.save.serialize(),closedFacts:JSON.stringify([FB.state.stories,FB.state.player.gold,FB.getRngState(),FB.getUidCounter()])};
+  });
   await restoreBookmark(page,closed); await restoreBookmark(page,await page.evaluate(function () { return FB.save.serialize(); }));
   expect(await page.evaluate(function () { return JSON.stringify([FB.state.stories,FB.state.player.gold,FB.getRngState(),FB.getUidCounter()]); })).toBe(closedFacts);
   expect(await page.evaluate(function () {
