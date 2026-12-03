@@ -3385,10 +3385,12 @@ FB.CHANGELOG = [
     });
   }
 
-  /* A tier-0 beginning keeps its own short role name (Serf, Colonus); a
-     free or higher beginning names its station band (Freeholder...). */
+  /* An unfree beginning keeps its own short role name (Serf, Colonus); a
+     free or higher beginning names its station band (Freeholder...). The
+     menu asks the station ladder without any loaded campaign state. */
   function quickStartStation(scenario) {
-    if (scenario && scenario.tier === 0 && typeof scenario.name === 'string' && scenario.name)
+    if (scenario && FB.station.isSerf(scenario, null) &&
+        typeof scenario.name === 'string' && scenario.name)
       return FB.dataText(null, null, 'scenario', scenario.id, scenario, 'name', {});
     return FB.T(START_TIER_NAMES[Math.min(3, scenario && scenario.tier || 0)]);
   }
