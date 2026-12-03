@@ -663,6 +663,16 @@ helper with only those importers. In particular, `support/game/navigation.js`, `
 and `support/page-contract.js` are suite-wide fan-out boundaries and should change only when their
 shared contract changes.
 
+A check that an action leaves the saved game and RNG unchanged should report what moved, not a
+bare boolean. Take the baseline as `{ save:FB.save.serialize(), rng:FB.getRngState() }` (add
+`uid:FB.getUidCounter()` when it matters), then compare with
+`expect(stateDrift(baseline, await readSaveSnapshot(page))).toEqual(NO_DRIFT)` from
+`support/save-drift.js`. On failure the report lists the changed scalar values and up to twenty
+differing save paths with short before/after previews, so a failure that passes on retry still
+names its cause. The helper parses the returned JSON in Node and never loads game scripts; its
+own regression is `support/save-drift.test.js` in `npm run test:server`. Existing boolean purity
+checks can move to it when their specification is next edited.
+
 War scenarios should create campaigns through `FB.registerOrdinaryWar`, including
 wars assigned to newly fabricated AI realms. The legacy `.war` accessors are bound
 at initialization boundaries; a raw assignment before then can leave an object

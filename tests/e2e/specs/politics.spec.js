@@ -25,6 +25,9 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
+const {
+  NO_DRIFT, stateDrift, readSaveSnapshot
+} = require('../support/save-drift');
 
 async function startPoliticsGame(page, testInfo) {
   await openTitle(page, testInfo);
@@ -1062,10 +1065,8 @@ test('the focused Estates chamber mirrors exact bloc influence and navigation',
     await page.evaluate(function (color) {
       FBDATA.politicalBlocs.crown.color = color;
     }, expected.crownColor);
-    expect(await page.evaluate(function (snapshot) {
-      return snapshot.save === FB.save.serialize() &&
-        snapshot.rng === FB.getRngState();
-    }, expected.snapshot)).toBe(true);
+    expect(stateDrift(expected.snapshot, await readSaveSnapshot(page)))
+      .toEqual(NO_DRIFT);
 
     await page.locator('.parliament-seat[data-estates-house="' +
       expected.seatHouseId + '"]').first().click();
