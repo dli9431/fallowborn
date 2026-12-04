@@ -709,3 +709,95 @@ test('returning to a doctrine parent preserves branch followers and projects acr
     expect(result.unchangedIndependentFaith).toBe(result.independentFaith);
     expect(result.independentDoctrineBranch).toBeUndefined();
   });
+
+test('faith abstentions inherit through lineage and reject unknown values',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+
+    const result = await page.evaluate(function () {
+      var sunni = FB.faithValue(null, 'sunni', 'abstentions');
+      var shia = FB.faithValue(null, 'shia', 'abstentions');
+      var ismaili = FB.faithValue(null, 'ismaili_fatimid', 'abstentions');
+      var catholic = FB.faithValue(null, 'catholic', 'abstentions');
+
+      FB.mods.apply({
+        religions:{
+          custom_sunni_branch:{
+            name:'Custom Sunni Branch', parent:'sunni', icon:'☪'
+          }
+        }
+      });
+      var validErrors = FB.configureReligions();
+      var inherited = FB.faithValue(null, 'custom_sunni_branch', 'abstentions');
+
+      var invalidModError = '';
+      try {
+        FB.mods.apply({
+          religions:{
+            invalid_abstention_faith:{
+              name:'Invalid Abstention Faith', parent:'catholic', icon:'+',
+              properties:{ abstentions:['alcohol','tobacco'] }
+            },
+            non_array_abstention_faith:{
+              name:'Non-Array Abstention Faith', parent:'catholic', icon:'+',
+              properties:{ abstentions:'alcohol' }
+            }
+          }
+        });
+      } catch (e) {
+        invalidModError = e && e.message ? e.message : String(e);
+      }
+      var invalidErrors = FB.validateReligionData({
+        faiths:{
+          invalid_abstention_faith:{
+            name:'Invalid Abstention Faith', parent:'catholic', icon:'+',
+            properties:{ abstentions:['alcohol','tobacco'] }
+          },
+          non_array_abstention_faith:{
+            name:'Non-Array Abstention Faith', parent:'catholic', icon:'+',
+            properties:{ abstentions:'alcohol' }
+          }
+        }
+      });
+
+      return {
+        sunni:sunni,
+        shia:shia,
+        ismaili:ismaili,
+        catholic:catholic,
+        validErrors:validErrors,
+        inherited:inherited,
+        invalidModError:invalidModError,
+        invalidErrors:invalidErrors
+      };
+    });
+
+    expect(result.sunni).toEqual({
+      value:['alcohol','gambling','pork'],
+      sourceId:'muslim'
+    });
+    expect(result.shia).toEqual({
+      value:['alcohol','gambling','pork'],
+      sourceId:'muslim'
+    });
+    expect(result.ismaili).toEqual({
+      value:['alcohol','gambling','pork'],
+      sourceId:'muslim'
+    });
+    expect(result.catholic.value).toBeUndefined();
+    expect(result.validErrors).toEqual([]);
+    expect(result.inherited).toEqual({
+      value:['alcohol','gambling','pork'],
+      sourceId:'muslim'
+    });
+    expect(result.invalidModError).toContain('invalid_abstention_faith');
+    expect(result.invalidModError).toContain('non_array_abstention_faith');
+    expect(result.invalidErrors.some(function (err) {
+      return err.indexOf('invalid_abstention_faith') >= 0 &&
+        err.indexOf('abstentions') >= 0;
+    })).toBe(true);
+    expect(result.invalidErrors.some(function (err) {
+      return err.indexOf('non_array_abstention_faith') >= 0 &&
+        err.indexOf('abstentions') >= 0;
+    })).toBe(true);
+  });

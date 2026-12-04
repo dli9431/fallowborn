@@ -561,6 +561,9 @@ window.FB = window.FB || {};
   const FAITH_RELATIONS = {
     same:0, in_fold:1, schismatic:2, hostile:3, foreign:4
   };
+  const FAITH_ABSTENTIONS = {
+    alcohol:true, gambling:true, pork:true
+  };
   /* A shared faith is a useful prior, not a verdict. Related branches retain
      some trust, unfamiliar faiths begin guarded, and the severe penalty is
      reserved for an explicitly condemned relationship. */
@@ -927,6 +930,18 @@ window.FB = window.FB || {};
            Required labels are checked against the campaign ladder below. */
         if (!FB.station.titlesValid(titles, { bands:{} })) {
           fault(id, 'rankTitles needs m and f labels for every used ladder band.');
+        }
+      }
+      if (rel.abstentions !== undefined && rel.abstentions !== null) {
+        if (!Array.isArray(rel.abstentions)) {
+          fault(id, 'abstentions must be an array.');
+        } else {
+          for (let ai = 0; ai < rel.abstentions.length; ai++) {
+            const item = rel.abstentions[ai];
+            if (typeof item !== 'string' || !own(FAITH_ABSTENTIONS, item)) {
+              fault(id, 'abstentions contains unknown value ' + item + '.');
+            }
+          }
         }
       }
       if (rel.head !== undefined && rel.head !== null) {
