@@ -1,11 +1,5 @@
 {
   "pack": "tournament",
-  "counts": {
-    "herald": 1,
-    "heralds": 4,
-    "joust": 7,
-    "knights": 1,
-    "tourney": 5
-  },
+  "counts": {},
   "allowlist": []
 }

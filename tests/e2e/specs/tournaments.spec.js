@@ -6,6 +6,8 @@ dependsOnRuntime(__filename, [
   'js/station.js',
   'data/technology.js',
   'js/ui_modals.js',
+  'js/lexicon.js',
+  'data/lexicons.js',
   'data/events_tournament.js'
 ]);
 
@@ -472,4 +474,125 @@ test('opening an invitation spends nothing, and withdrawal only cools the host',
     expect(after.gold).toBe(before.gold);
     expect(after.prestige).toBe(before.prestige);
     expect(after.standing).toBe(opened.standing - 2);
+  });
+
+test('gambling abstention gates tournament wagers across all faiths and resolves lexicon terms',
+  async function ({ page }, testInfo) {
+    await startTournamentGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      var s = FB.state;
+      var me = s.chars[s.player.charId];
+      var gentry = FB.eventById('tournament_invitation');
+      var landed = FB.eventById('tournament_invitation_lord');
+      var savedReligion = me.religion;
+      var savedEra = s.start.era;
+      var savedEarlyEra = FBDATA.lexicons.eras.early_medieval;
+      function checkFaith(ev, faithId) {
+        me.religion = faithId;
+        var visible = ev.options.filter(function (o) {
+          return FB.eventOptionStatus(s, ev, o, {}).ready;
+        }).length;
+        return {
+          visible:visible,
+          wager:FB.checkTrigger(s, ev.options[2].require, {}),
+          patronage:FB.checkTrigger(s, ev.options[3].require, {})
+        };
+      }
+      var faithGates = {};
+      try {
+        ['catholic', 'sunni', 'zoroastrian'].forEach(function (faithId) {
+          faithGates[faithId] = {
+            gentry:checkFaith(gentry, faithId),
+            landed:checkFaith(landed, faithId)
+          };
+        });
+        me.religion = 'catholic';
+        var medieval = {
+          gentryText:FB.eventText(s, me.id, gentry, 'text', {}),
+          gentryLabel:FB.eventText(s, me.id, gentry, 'options.0.label', {}),
+          gentryWin:FB.eventText(s, me.id, gentry, 'options.0.success.text', {}),
+          gentryLoss:FB.eventText(s, me.id, gentry, 'options.0.failure.text', {}),
+          gentryLog:FB.renderMessage(
+            FB.eventLogMessage(s, gentry.options[0].success.effects, {}),
+            { state:s, viewer:me.id }
+          ),
+          landedTitle:FB.eventText(s, me.id, landed, 'title', {}),
+          landedText:FB.eventText(s, me.id, landed, 'text', {}),
+          landedLabel:FB.eventText(s, me.id, landed, 'options.0.label', {}),
+          landedLog:FB.renderMessage(
+            FB.eventLogMessage(s, landed.options[0].success.effects, {}),
+            { state:s, viewer:me.id }
+          )
+        };
+        s.start.era = 'early_medieval';
+        FBDATA.lexicons.eras.early_medieval = {
+          terms:{
+            herald:{ one:'crier', other:'criers' },
+            tourney:{ one:'mounted contest', other:'mounted contests', title:'Mounted Contest' },
+            joust:{ one:'lance-run', other:'lance-runs' },
+            knight:{ one:'mounted warrior', other:'mounted warriors' }
+          }
+        };
+        FB.lexicon.reset();
+        var adapted = {
+          gentryText:FB.eventText(s, me.id, gentry, 'text', {}),
+          gentryLabel:FB.eventText(s, me.id, gentry, 'options.0.label', {}),
+          gentryLog:FB.renderMessage(
+            FB.eventLogMessage(s, gentry.options[0].success.effects, {}),
+            { state:s, viewer:me.id }
+          ),
+          landedTitle:FB.eventText(s, me.id, landed, 'title', {}),
+          landedText:FB.eventText(s, me.id, landed, 'text', {}),
+          landedLabel:FB.eventText(s, me.id, landed, 'options.0.label', {}),
+          landedLog:FB.renderMessage(
+            FB.eventLogMessage(s, landed.options[0].success.effects, {}),
+            { state:s, viewer:me.id }
+          )
+        };
+        return { faithGates:faithGates, medieval:medieval, adapted:adapted };
+      } finally {
+        me.religion = savedReligion;
+        s.start.era = savedEra;
+        if (savedEarlyEra === undefined) delete FBDATA.lexicons.eras.early_medieval;
+        else FBDATA.lexicons.eras.early_medieval = savedEarlyEra;
+        FB.lexicon.reset();
+      }
+    });
+
+    ['gentry', 'landed'].forEach(function (kind) {
+      expect(result.faithGates.catholic[kind].wager).toBe(true);
+      expect(result.faithGates.catholic[kind].patronage).toBe(false);
+      expect(result.faithGates.sunni[kind].wager).toBe(false);
+      expect(result.faithGates.sunni[kind].patronage).toBe(true);
+      expect(result.faithGates.zoroastrian[kind].wager).toBe(true);
+      expect(result.faithGates.zoroastrian[kind].patronage).toBe(false);
+      expect(result.faithGates.zoroastrian[kind].visible).toBe(result.faithGates.catholic[kind].visible);
+      expect(result.faithGates.sunni[kind].visible).toBe(result.faithGates.catholic[kind].visible);
+    });
+
+    expect(result.medieval.gentryText).toContain('ahead of the heralds:');
+    expect(result.medieval.gentryText).toContain('proclaims a tourney');
+    expect(result.medieval.gentryLabel).toContain('Ride in the joust.');
+    expect(result.medieval.gentryLabel).toContain('harness and heralds');
+    expect(result.medieval.gentryWin).toContain('You win the joust');
+    expect(result.medieval.gentryLoss).toContain('wins the joust.');
+    expect(result.medieval.gentryLog).toBe('Won the joust at a tourney.');
+    expect(result.medieval.landedTitle).toBe('A Great Tourney');
+    expect(result.medieval.landedText).toContain('proclaims a great tourney');
+    expect(result.medieval.landedText).toContain('Landless knights');
+    expect(result.medieval.landedLabel).toContain('Enter the joust.');
+    expect(result.medieval.landedLabel).toContain('herald\u2019s fees');
+    expect(result.medieval.landedLog).toBe('Carried the lists at a great tourney.');
+
+    expect(result.adapted.gentryText).toContain('ahead of the criers:');
+    expect(result.adapted.gentryText).toContain('proclaims a mounted contest');
+    expect(result.adapted.gentryLabel).toContain('Ride in the lance-run.');
+    expect(result.adapted.gentryLabel).toContain('harness and criers');
+    expect(result.adapted.gentryLog).toBe('Won the lance-run at a mounted contest.');
+    expect(result.adapted.landedTitle).toBe('A Great Mounted contest');
+    expect(result.adapted.landedText).toContain('proclaims a great mounted contest');
+    expect(result.adapted.landedText).toContain('Landless mounted warriors');
+    expect(result.adapted.landedLabel).toContain('Enter the lance-run.');
+    expect(result.adapted.landedLabel).toContain('crier\u2019s fees');
+    expect(result.adapted.landedLog).toBe('Carried the lists at a great mounted contest.');
   });

@@ -19,6 +19,8 @@ dependsOnRuntime(__filename, [
   'data/political_institutions.js',
   'data/policies.js',
   'data/technology.js',
+  'js/lexicon.js',
+  'data/lexicons.js',
   'data/events_parliament.js'
 ]);
 
@@ -1748,4 +1750,113 @@ test('political bloc and lobbying controls remain usable on a narrow touch layou
       history.back();
     });
     await expect(page.locator('#governance-institution')).toBeFocused();
+  });
+
+test('estates events adapt lexicon terms across eras and faiths while keeping medieval wording',
+  async function ({ page }, testInfo) {
+    await startPoliticsGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      var s = FB.state;
+      var me = s.chars[s.player.charId];
+      var savedEra = s.start.era;
+      var savedReligion = me.religion;
+      var session = FB.eventById('parliament_session');
+      var aidHike = FB.eventById('parliament_aid_hike');
+      var redress = FB.eventById('parliament_redress');
+      var levyRelief = FB.eventById('parliament_levy_relief');
+      var charter = FB.eventById('parliament_market_charter_grant');
+      var localCustom = FB.eventById('parliament_local_custom');
+      var grievance = FB.eventById('parliament_grievance');
+      var localRedress = FB.eventById('parliament_local_redress');
+      var sanctuary = FB.eventById('parliament_sanctuary_relief');
+      try {
+        me.religion = 'catholic';
+        var medieval = {
+          sessionTitle:FB.eventText(s, me.id, session, 'title', {}),
+          aidTitle:FB.eventText(s, me.id, aidHike, 'title', {}),
+          aidText:FB.eventText(s, me.id, aidHike, 'text', {}),
+          aidWin:FB.eventText(s, me.id, aidHike, 'options.1.success.text', {}),
+          redressLog:FB.renderMessage(
+            FB.eventLogMessage(s, redress.options[0].effects, {}),
+            { state:s, viewer:me.id }
+          ),
+          levyTitle:FB.eventText(s, me.id, levyRelief, 'title', {}),
+          levyText:FB.eventText(s, me.id, levyRelief, 'text', {}),
+          charterText:FB.eventText(s, me.id, charter, 'text', {}),
+          customText:FB.eventText(s, me.id, localCustom, 'text', {}),
+          customFail:FB.eventText(s, me.id, localCustom, 'options.1.desc', {}),
+          grievanceText:FB.eventText(s, me.id, grievance, 'text', {}),
+          localRedressTitle:FB.eventText(s, me.id, localRedress, 'title', {}),
+          sanctuaryText:FB.eventText(s, me.id, sanctuary, 'text', {}),
+          sanctuaryOp0:FB.eventText(s, me.id, sanctuary, 'options.0.label', {}),
+          sanctuaryOp2:FB.eventText(s, me.id, sanctuary, 'options.2.label', {})
+        };
+        me.religion = 'sunni';
+        var muslimCharter = FB.eventText(s, me.id, charter, 'text', {});
+        me.religion = 'zoroastrian';
+        var zoroastrianCharter = FB.eventText(s, me.id, charter, 'text', {});
+
+        me.religion = 'catholic';
+        s.start.era = 'late_antique';
+        var lateAntique = {
+          sessionTitle:FB.eventText(s, me.id, session, 'title', {}),
+          aidTitle:FB.eventText(s, me.id, aidHike, 'title', {}),
+          aidText:FB.eventText(s, me.id, aidHike, 'text', {}),
+          aidWin:FB.eventText(s, me.id, aidHike, 'options.1.success.text', {}),
+          redressLog:FB.renderMessage(
+            FB.eventLogMessage(s, redress.options[0].effects, {}),
+            { state:s, viewer:me.id }
+          ),
+          levyTitle:FB.eventText(s, me.id, levyRelief, 'title', {}),
+          levyText:FB.eventText(s, me.id, levyRelief, 'text', {}),
+          localRedressTitle:FB.eventText(s, me.id, localRedress, 'title', {}),
+          sanctuaryOp0:FB.eventText(s, me.id, sanctuary, 'options.0.label', {}),
+          sanctuaryOp2:FB.eventText(s, me.id, sanctuary, 'options.2.label', {})
+        };
+        return {
+          medieval:medieval,
+          muslimCharter:muslimCharter,
+          zoroastrianCharter:zoroastrianCharter,
+          lateAntique:lateAntique
+        };
+      } finally {
+        s.start.era = savedEra;
+        me.religion = savedReligion;
+      }
+    });
+
+    expect(result.medieval.sessionTitle).toBe('The Estates Assemble');
+    expect(result.medieval.aidTitle).toBe('The Liege Demands an Aid');
+    expect(result.medieval.aidText).toContain('steward reads');
+    expect(result.medieval.aidText).toContain('every vassal');
+    expect(result.medieval.aidWin).toBe('The estates reject the increased aid, and your liege resents your opposition.');
+    expect(result.medieval.redressLog).toBe('Won redress of grievances in the estates.');
+    expect(result.medieval.levyTitle).toBe('A Motion for Levy Relief');
+    expect(result.medieval.levyText).toContain('before the estates: that your home county');
+    expect(result.medieval.levyText).toContain('spared the levy');
+    expect(result.medieval.charterText).toContain('stalls by the church door');
+    expect(result.medieval.charterText).toContain('The guild men smile');
+    expect(result.medieval.customText).toContain('the parish feasts');
+    expect(result.medieval.customFail).toContain('bind their own stewards.');
+    expect(result.medieval.grievanceText).toContain('by the wine:');
+    expect(result.medieval.localRedressTitle).toBe('Redress for the County');
+    expect(result.medieval.sanctuaryText).toContain('The clergy ask the estates');
+    expect(result.medieval.sanctuaryOp0).toBe('Confirm sanctuary from the levy.');
+    expect(result.medieval.sanctuaryOp2).toBe('Give the liege the service demanded.');
+
+    expect(result.muslimCharter).toContain('stalls by the mosque door');
+    expect(result.zoroastrianCharter).toContain('stalls by the fire temple door');
+
+    expect(result.lateAntique.sessionTitle).toBe('The Assembly Assemble');
+    expect(result.lateAntique.aidTitle).toBe('The Patron Demands an Aid');
+    expect(result.lateAntique.aidText).toContain('every subordinate');
+    expect(result.lateAntique.aidText).not.toContain('vassal');
+    expect(result.lateAntique.aidWin).toBe('The assembly reject the increased aid, and your patron resents your opposition.');
+    expect(result.lateAntique.redressLog).toBe('Won redress of grievances in the assembly.');
+    expect(result.lateAntique.levyTitle).toBe('A Motion for Muster Relief');
+    expect(result.lateAntique.levyText).toContain('before the assembly: that your home civitas');
+    expect(result.lateAntique.levyText).toContain('spared the muster');
+    expect(result.lateAntique.localRedressTitle).toBe('Redress for the Civitas');
+    expect(result.lateAntique.sanctuaryOp0).toBe('Confirm sanctuary from the muster.');
+    expect(result.lateAntique.sanctuaryOp2).toBe('Give the patron the service demanded.');
   });

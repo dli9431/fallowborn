@@ -1,10 +1,5 @@
 {
   "pack": "parliament",
-  "counts": {
-    "church": 2,
-    "liege": 26,
-    "parish": 1,
-    "vassal": 1
-  },
+  "counts": {},
   "allowlist": []
 }
