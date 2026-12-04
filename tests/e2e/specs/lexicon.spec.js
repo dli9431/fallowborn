@@ -1,5 +1,12 @@
 'use strict';
+const fs = require('fs');
+const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
+const { engineSources, gameRoot, scanSource } = require('../support/source-literals');
+const eventPackFiles = fs.readdirSync(path.join(gameRoot, 'data'))
+  .filter(function (name) { return /^events_.*\.js$/.test(name); })
+  .sort()
+  .map(function (name) { return 'data/' + name; });
 dependsOnRuntime(__filename, [
   'index.html',
   'js',
@@ -8,10 +15,9 @@ dependsOnRuntime(__filename, [
   'data/bookmark_476_italy.js', 'data/bookmark_476_dalmatia_east.js',
   'data/bookmark_476_gaul_iberia.js', 'data/bookmark_476_africa.js', 'data/political_institutions.js', 'data/economy.js',
   'data/units.js', 'data/map_data.js', 'data/starts.js'
-]);
+].concat(eventPackFiles));
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
-const { engineSources } = require('../support/source-literals');
 
 /* The words the base lexicon reproduces, so a converted string's English can
    be rebuilt independently of the game: {term:vassal.other} -> vassals. */
@@ -384,4 +390,333 @@ test('engine display text names political terms only through the lexicon',
       }
     }
     expect(problems).toEqual([]);
+  });
+
+test('faith-derived terms resolve from faith properties, inherit lineage, yield to explicit entries, and fall back when absent',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      const me = { id:'e2e_viewer', sex:'m', religion:'catholic', culture:'frankish' };
+      const s = {
+        start:{ era:'early_medieval', defaultGovernment:'territorial' },
+        player:{ charId:me.id, tier:4 },
+        chars:{ e2e_viewer:me }
+      };
+      const before = JSON.stringify(s), rng = FB.getRngState(), uid = FB.getUidCounter();
+      function lookup(termId, faith, form, sex) {
+        return FB.term(s, termId, { viewer:null, faith:faith, form:form, sex:sex });
+      }
+      function sourceOf(termId, faith) {
+        const found = FB.lexicon.find(s, termId, { viewer:null, faith:faith });
+        return found ? found.source : null;
+      }
+      const derived = {
+        cleric:{
+          catholic:lookup('cleric', 'catholic'),
+          catholicPlural:lookup('cleric', 'catholic', 'other'),
+          sunni:lookup('cleric', 'sunni'),
+          sunniPlural:lookup('cleric', 'sunni', 'other'),
+          ashari:lookup('cleric', 'ashari'),
+          zoroastrian:lookup('cleric', 'zoroastrian'),
+          jewish:lookup('cleric', 'jewish'),
+          karaite:lookup('cleric', 'karaite')
+        },
+        deity:{
+          catholic:lookup('deity', 'catholic'),
+          sunni:lookup('deity', 'sunni'),
+          ashari:lookup('deity', 'ashari'),
+          zoroastrian:lookup('deity', 'zoroastrian'),
+          jewish:lookup('deity', 'jewish'),
+          norse:lookup('deity', 'norse_pagan')
+        },
+        temple:{
+          catholic:lookup('temple', 'catholic'),
+          catholicPlural:lookup('temple', 'catholic', 'other'),
+          sunni:lookup('temple', 'sunni'),
+          sunniPlural:lookup('temple', 'sunni', 'other'),
+          zoroastrian:lookup('temple', 'zoroastrian'),
+          jewish:lookup('temple', 'jewish')
+        },
+        faithHead:{
+          catholic:lookup('faith_head', 'catholic'),
+          catholicSource:sourceOf('faith_head', 'catholic'),
+          sunni:lookup('faith_head', 'sunni'),
+          ashari:lookup('faith_head', 'ashari'),
+          ashariSource:sourceOf('faith_head', 'ashari'),
+          nicene:lookup('faith_head', 'nicene'),
+          ibadi:lookup('faith_head', 'ibadi'),
+          ibadiSource:sourceOf('faith_head', 'ibadi'),
+          eastSyriac:lookup('faith_head', 'east_syriac'),
+          eastSyriacSource:sourceOf('faith_head', 'east_syriac'),
+          zoroastrian:lookup('faith_head', 'zoroastrian'),
+          zoroastrianSource:sourceOf('faith_head', 'zoroastrian')
+        },
+        monastic:{
+          catholicM:lookup('monastic', 'catholic', 'one', 'm'),
+          catholicMPlural:lookup('monastic', 'catholic', 'other', 'm'),
+          catholicMTitle:lookup('monastic', 'catholic', 'title', 'm'),
+          catholicF:lookup('monastic', 'catholic', 'one', 'f'),
+          catholicFPlural:lookup('monastic', 'catholic', 'other', 'f'),
+          catholicFTitle:lookup('monastic', 'catholic', 'title', 'f'),
+          sunni:lookup('monastic', 'sunni', 'one', 'm'),
+          sunniPlural:lookup('monastic', 'sunni', 'other', 'm'),
+          zoroastrian:lookup('monastic', 'zoroastrian', 'one', 'f'),
+          karaite:lookup('monastic', 'karaite', 'one', 'm')
+        },
+        abbot:{
+          catholicM:lookup('abbot', 'catholic', 'one', 'm'),
+          catholicMPlural:lookup('abbot', 'catholic', 'other', 'm'),
+          catholicF:lookup('abbot', 'catholic', 'one', 'f'),
+          catholicFPlural:lookup('abbot', 'catholic', 'other', 'f'),
+          sunni:lookup('abbot', 'sunni', 'one', 'm'),
+          sunniF:lookup('abbot', 'sunni', 'one', 'f'),
+          sunniSource:sourceOf('abbot', 'sunni')
+        },
+        legacyTokens:{
+          catholic:[FB.godWord('catholic', null), FB.holyWord('catholic', null), FB.templeWord('catholic', null)],
+          sunni:[FB.godWord('sunni', null), FB.holyWord('sunni', null), FB.templeWord('sunni', null)],
+          zoroastrian:[FB.godWord('zoroastrian', null), FB.holyWord('zoroastrian', null), FB.templeWord('zoroastrian', null)]
+        },
+        placeholders:FB.tsub('{Term:cleric} at the {term:temple} serves {term:deity} under the {term:faith_head}.',
+          {}, { state:s, viewer:me })
+      };
+
+      const saved = FBDATA.lexicons;
+      const overrides = {};
+      try {
+        FBDATA.lexicons = JSON.parse(JSON.stringify(saved));
+        const lex = FBDATA.lexicons;
+        lex.eras.early_medieval = { terms:{ faith_head:{ one:'Metropolitan', other:'Metropolitans' } } };
+        lex.faiths.muslim.terms = { cleric:{ one:'faqih', other:'faqihs' } };
+        lex.faiths.catholic = { terms:{ faith_head:{ one:'Pontiff', other:'Pontiffs' } } };
+        lex.cultures.frankish = { terms:{ cleric:{ one:'chaplain', other:'chaplains' } } };
+        FB.lexicon.reset();
+        overrides.errors = FB.lexicon.validate();
+        overrides.ancestorExplicit = lookup('cleric', 'sunni');
+        overrides.ancestorExplicitSource = sourceOf('cleric', 'sunni');
+        overrides.catholicExplicitHead = lookup('faith_head', 'catholic');
+        overrides.catholicExplicitHeadSource = sourceOf('faith_head', 'catholic');
+        overrides.sunniDerivedHeadBeatsEra = lookup('faith_head', 'sunni');
+        overrides.headNullUsesEra = lookup('faith_head', 'ibadi');
+        overrides.headNullEraSource = sourceOf('faith_head', 'ibadi');
+        overrides.cultureBeatsFaith = FB.term(s, 'cleric', { viewer:me });
+        overrides.cultureSource = FB.lexicon.find(s, 'cleric', { viewer:me }).source;
+
+        lex.faiths.sunni = { terms:{ cleric:{ one:'shaykh', other:'shaykhs' } } };
+        FB.lexicon.reset();
+        overrides.childExplicitBeatsAncestor = lookup('cleric', 'ashari');
+        overrides.childExplicitSource = sourceOf('cleric', 'ashari');
+      } finally {
+        FBDATA.lexicons = saved;
+        FB.lexicon.reset();
+      }
+      const pure = before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter();
+      return { derived:derived, overrides:overrides, pure:pure };
+    });
+
+    expect(result.derived.cleric).toEqual({
+      catholic:'priest', catholicPlural:'priests',
+      sunni:'imam', sunniPlural:'imams', ashari:'imam',
+      zoroastrian:'mobed', jewish:'rabbi', karaite:'teacher'
+    });
+    expect(result.derived.deity).toEqual({
+      catholic:'God', sunni:'Allah', ashari:'Allah',
+      zoroastrian:'Ahura Mazda', jewish:'the Lord', norse:'the gods'
+    });
+    expect(result.derived.temple).toEqual({
+      catholic:'church', catholicPlural:'churches',
+      sunni:'mosque', sunniPlural:'mosques',
+      zoroastrian:'fire temple', jewish:'synagogue'
+    });
+    expect(result.derived.faithHead).toEqual({
+      catholic:'Pope', catholicSource:'religion.catholic',
+      sunni:'Caliph', ashari:'Caliph', ashariSource:'religion.sunni',
+      nicene:'Bishop of Rome',
+      ibadi:'Pope', ibadiSource:'base',
+      eastSyriac:'Pope', eastSyriacSource:'base',
+      zoroastrian:'Pope', zoroastrianSource:'base'
+    });
+    expect(result.derived.monastic).toEqual({
+      catholicM:'monk', catholicMPlural:'monks', catholicMTitle:'Monk',
+      catholicF:'nun', catholicFPlural:'nuns', catholicFTitle:'Nun',
+      sunni:'scholar', sunniPlural:'scholars',
+      zoroastrian:'herbad', karaite:'student'
+    });
+    expect(result.derived.abbot).toEqual({
+      catholicM:'abbot', catholicMPlural:'abbots',
+      catholicF:'abbess', catholicFPlural:'abbesses',
+      sunni:'abbot', sunniF:'abbess', sunniSource:'base'
+    });
+    expect(result.derived.legacyTokens).toEqual({
+      catholic:['God', 'priest', 'church'],
+      sunni:['Allah', 'imam', 'mosque'],
+      zoroastrian:['Ahura Mazda', 'mobed', 'fire temple']
+    });
+    expect(result.derived.placeholders).toBe('Priest at the church serves God under the Pope.');
+    expect(result.overrides).toEqual({
+      errors:[],
+      ancestorExplicit:'faqih', ancestorExplicitSource:'faiths.muslim',
+      catholicExplicitHead:'Pontiff', catholicExplicitHeadSource:'faiths.catholic',
+      sunniDerivedHeadBeatsEra:'Caliph',
+      headNullUsesEra:'Metropolitan', headNullEraSource:'eras.early_medieval',
+      cultureBeatsFaith:'chaplain', cultureSource:'cultures.frankish',
+      childExplicitBeatsAncestor:'shaykh', childExplicitSource:'faiths.sunni'
+    });
+    expect(result.pure).toBe(true);
+  });
+
+const TERM_LIKE = /\{[Tt]erm:[^}]*\}/g;
+const TERM_VALID = /^\{[Tt]erm:([a-z][a-z0-9_]*)(?:\.(one|other|title))?\}$/;
+
+function checkTermPlaceholdersInText(text, where, baseTerms, problems) {
+  let seen = 0;
+  TERM_LIKE.lastIndex = 0;
+  let match;
+  while ((match = TERM_LIKE.exec(text)) !== null) {
+    seen++;
+    const token = match[0];
+    const parsed = TERM_VALID.exec(token);
+    if (!parsed) {
+      problems.push(where + ': malformed term placeholder ' + token);
+    } else if (!baseTerms.has(parsed[1])) {
+      problems.push(where + ': unknown lexicon term ' + parsed[1] + ' in ' + token);
+    }
+  }
+  return seen;
+}
+
+function checkDisplayValuePlaceholders(value, where, baseTerms, problems) {
+  if (typeof value === 'string') {
+    return checkTermPlaceholdersInText(value, where, baseTerms, problems);
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 0;
+  let seen = 0;
+  for (const key of Object.keys(value)) {
+    if (key === 'select' || key === 'param') continue;
+    seen += checkDisplayValuePlaceholders(value[key], where + '.' + key, baseTerms, problems);
+  }
+  return seen;
+}
+
+function checkEventDisplayPlaceholders(events, baseTerms) {
+  const problems = [];
+  let seen = 0;
+  for (const ev of events) {
+    const id = ev && ev.id ? ev.id : '<unnamed>';
+    seen += checkDisplayValuePlaceholders(ev.title, id + '.title', baseTerms, problems);
+    seen += checkDisplayValuePlaceholders(ev.text, id + '.text', baseTerms, problems);
+    seen += checkDisplayValuePlaceholders(ev.worldNews, id + '.worldNews', baseTerms, problems);
+    for (let i = 0; i < (ev.options || []).length; i++) {
+      const opt = ev.options[i];
+      const base = id + '.options[' + i + ']';
+      seen += checkDisplayValuePlaceholders(opt.label, base + '.label', baseTerms, problems);
+      seen += checkDisplayValuePlaceholders(opt.desc, base + '.desc', baseTerms, problems);
+      seen += checkDisplayValuePlaceholders(opt.text, base + '.text', baseTerms, problems);
+      if (opt.effects) seen += checkDisplayValuePlaceholders(opt.effects.log, base + '.effects.log', baseTerms, problems);
+      if (opt.success) {
+        seen += checkDisplayValuePlaceholders(opt.success.text, base + '.success.text', baseTerms, problems);
+        if (opt.success.effects) {
+          seen += checkDisplayValuePlaceholders(opt.success.effects.log, base + '.success.effects.log', baseTerms, problems);
+        }
+      }
+      if (opt.failure) {
+        seen += checkDisplayValuePlaceholders(opt.failure.text, base + '.failure.text', baseTerms, problems);
+        if (opt.failure.effects) {
+          seen += checkDisplayValuePlaceholders(opt.failure.effects.log, base + '.failure.effects.log', baseTerms, problems);
+        }
+      }
+    }
+  }
+  return { problems:problems, seen:seen };
+}
+
+function checkEventSourcePlaceholders(file, text, baseTerms) {
+  const problems = [];
+  let seen = 0;
+  const scan = scanSource(text.replace(/\r\n/g, '\n'));
+  for (const literal of scan.literals) {
+    seen += checkTermPlaceholdersInText(literal.value, file + ':' + literal.line, baseTerms, problems);
+  }
+  return { problems:problems, seen:seen };
+}
+
+test('every {term:...} and {Term:...} placeholder in data/events_*.js display text names a base term',
+  async function ({ page }, testInfo) {
+    test.skip(testInfo.project.name !== 'chromium-served',
+      'The event-pack scan reads files in Node and needs one browser target.');
+    await openGame(page, testInfo);
+    const live = await page.evaluate(function () {
+      const events = (FBDATA.events || []).map(function (ev) {
+        return {
+          id:ev.id, title:ev.title, text:ev.text, worldNews:ev.worldNews,
+          options:(ev.options || []).map(function (opt) {
+            return {
+              label:opt.label, desc:opt.desc, text:opt.text,
+              effects:opt.effects ? { log:opt.effects.log } : null,
+              success:opt.success ? { text:opt.success.text,
+                effects:opt.success.effects ? { log:opt.success.effects.log } : null } : null,
+              failure:opt.failure ? { text:opt.failure.text,
+                effects:opt.failure.effects ? { log:opt.failure.effects.log } : null } : null
+            };
+          })
+        };
+      });
+      return { baseTerms:Object.keys(FBDATA.lexicons.base.terms), events:events };
+    });
+    const baseTerms = new Set(live.baseTerms);
+    for (const id of ['deity', 'cleric', 'temple', 'faith_head', 'monastic', 'abbot']) {
+      expect(baseTerms.has(id), 'missing base term ' + id).toBe(true);
+    }
+
+    expect(eventPackFiles.length).toBeGreaterThanOrEqual(30);
+    const fileProblems = [];
+    let fileSeen = 0;
+    for (const relPath of eventPackFiles) {
+      const text = fs.readFileSync(path.join(gameRoot, relPath), 'utf8');
+      const checked = checkEventSourcePlaceholders(relPath, text, baseTerms);
+      fileSeen += checked.seen;
+      fileProblems.push.apply(fileProblems, checked.problems);
+    }
+    expect(fileSeen).toBeGreaterThan(0);
+    expect(fileProblems).toEqual([]);
+
+    const liveChecked = checkEventDisplayPlaceholders(live.events, baseTerms);
+    expect(liveChecked.problems).toEqual([]);
+
+    const validStaged = checkEventDisplayPlaceholders([{
+      id:'staged_valid',
+      title:'{Term:cleric} at the {term:temple}',
+      text:{ forms:{ select:'value', param:'era', cases:{
+        late_antique:'The {term:monastic.other} obey the {term:abbot} under {term:deity}.',
+        other:'The {term:faith_head.title} answers the {term:cleric.other}.'
+      } } },
+      options:[{ label:'Ask the {term:cleric}', desc:'Speak to the {term:abbot.other}.',
+        effects:{ log:'Visited the {term:temple.other}.' } }]
+    }], baseTerms);
+    expect(validStaged.problems).toEqual([]);
+    expect(validStaged.seen).toBe(10);
+
+    const invalidStaged = checkEventDisplayPlaceholders([{
+      id:'staged_unknown',
+      title:'The {term:no_such_term} speaks',
+      text:'A {Term:also_unknown.other} waits.',
+      options:[{
+        label:'Greet the {term:cleric.bogus}',
+        desc:'Ask the {term:cleric}',
+        success:{ text:'Spoke with {term:missing_in_success}.', effects:{ log:'Logged {Term:missing_log}.' } }
+      }]
+    }], baseTerms);
+    expect(invalidStaged.problems).toEqual([
+      'staged_unknown.title: unknown lexicon term no_such_term in {term:no_such_term}',
+      'staged_unknown.text: unknown lexicon term also_unknown in {Term:also_unknown.other}',
+      'staged_unknown.options[0].label: malformed term placeholder {term:cleric.bogus}',
+      'staged_unknown.options[0].success.text: unknown lexicon term missing_in_success in {term:missing_in_success}',
+      'staged_unknown.options[0].success.effects.log: unknown lexicon term missing_log in {Term:missing_log}'
+    ]);
+
+    const invalidSource = checkEventSourcePlaceholders('data/events_staged.js',
+      'FBDATA.events.push({ id:"staged_src", text:"The {term:nonexistent_word} arrives." });', baseTerms);
+    expect(invalidSource.problems).toEqual([
+      'data/events_staged.js:1: unknown lexicon term nonexistent_word in {term:nonexistent_word}'
+    ]);
   });

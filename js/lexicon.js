@@ -15,6 +15,16 @@ window.FB = window.FB || {};
   var LAYERS = ['cultures', 'faiths', 'governments', 'eras'];
   var FORMS = { one:true, other:true, title:true };
   var ID = /^[a-z][a-z0-9_]*$/;
+  /* Terms whose faith layer also derives from faith properties when no
+     explicit FBDATA.lexicons.faiths entry defines them. */
+  var FAITH_TERMS = {
+    deity:{ path:'words.deity' },
+    cleric:{ path:'words.cleric', plural:true },
+    temple:{ path:'words.temple', plural:true },
+    faith_head:{ path:'head.title' },
+    monastic:{ path:'roles.monasticM', fPath:'roles.monasticF', lower:true, plural:true },
+    abbot:{ path:'roles.abbotM', fPath:'roles.abbotF', lower:true, plural:true }
+  };
   /* termId -> { layer:true } for every non-base layer that defines it, so
      a term no period overrides skips context resolution entirely. Rebuilt
      after mods or tests change FBDATA.lexicons (FB.lexicon.reset). */
@@ -121,16 +131,81 @@ window.FB = window.FB || {};
     text = String(text);
     return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   }
+  function lowerFirst(text) {
+    text = String(text);
+    return text ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+  }
+  function pluralize(word) {
+    if (/(?:s|sh|ch|x|z)$/i.test(word)) return word + 'es';
+    if (/[^aeiou]y$/i.test(word)) return word.slice(0, -1) + 'ies';
+    return word + 's';
+  }
+  function derivedForms(word, spec, sourceId, path) {
+    var one = spec.lower ? lowerFirst(word) : word;
+    var value = { one:one, other:spec.plural ? pluralize(one) : one };
+    var keys = {};
+    var propKey = 'religion.' + sourceId + '.' + path + '.default';
+    if (spec.lower) {
+      value.title = capitalize(word);
+      if (value.title === word) keys.title = propKey;
+      if (one === word) keys.one = propKey;
+    } else {
+      keys.one = propKey;
+      if (!spec.plural) keys.other = propKey;
+    }
+    return { value:value, keys:keys };
+  }
+  function derivedFaithTerm(state, termId, lineage) {
+    if (!own(FAITH_TERMS, termId) || !lineage.length || !FB.faithValue) return null;
+    var spec = FAITH_TERMS[termId], faithId = lineage[0];
+    var m = FB.faithValue(state, faithId, spec.path);
+    var mWord = typeof m.value === 'string' && m.value ? m.value : null;
+    var mSource = mWord ? (m.sourceId || faithId) : null;
+    var f = spec.fPath ? FB.faithValue(state, faithId, spec.fPath) : null;
+    var fWord = f && typeof f.value === 'string' && f.value ? f.value : null;
+    var fSource = fWord ? (f.sourceId || faithId) : null;
+    if (!mWord && !fWord) return null;
+    var mainWord = mWord || fWord;
+    var mainSource = mSource || fSource;
+    var mainPath = mWord ? spec.path : spec.fPath;
+    var built = derivedForms(mainWord, spec, mainSource, mainPath);
+    var value = built.value, keys = built.keys;
+    if (fWord && (fWord !== mainWord || fSource !== mainSource)) {
+      var fBuilt = derivedForms(fWord, spec, fSource, spec.fPath);
+      value.f = fBuilt.value;
+      keys.f = fBuilt.keys;
+    }
+    var sourceId = mainSource;
+    if (mSource && fSource && mSource !== fSource) {
+      var mi = lineage.indexOf(mSource), fi = lineage.indexOf(fSource);
+      if (fi >= 0 && (mi < 0 || fi < mi)) sourceId = fSource;
+    }
+    if (lineage.indexOf(sourceId) < 0) sourceId = faithId;
+    return {
+      sourceId:sourceId,
+      record:{ source:'religion.' + sourceId, termId:termId, value:value, keys:keys }
+    };
+  }
 
   /* The defining record of one term: { source, termId, value } with value
      the term entry from the winning layer, or null for an unknown term. */
   L.find = function (state, termId, ctx) {
     var only = definers().terms[termId];
-    if (only) {
-      var rows = candidates(resolver(state, ctx), only);
-      for (var i = 0; i < rows.length; i++) {
-        if (own(rows[i].entry.terms, termId)) {
-          return { source:rows[i].source, termId:termId, value:rows[i].entry.terms[termId] };
+    var faithDerived = own(FAITH_TERMS, termId);
+    if (only || faithDerived) {
+      var r = resolver(state, ctx);
+      for (var li = 0; li < LAYERS.length; li++) {
+        var layer = LAYERS[li];
+        var checkDerived = layer === 'faiths' && faithDerived;
+        if (!(only && only[layer]) && !checkDerived) continue;
+        var ids = layerIds(r, layer);
+        var derived = checkDerived ? derivedFaithTerm(state, termId, ids) : null;
+        for (var i = 0; i < ids.length; i++) {
+          var e = entry(layer, ids[i]);
+          if (e && plain(e.terms) && own(e.terms, termId)) {
+            return { source:layer + '.' + ids[i], termId:termId, value:e.terms[termId] };
+          }
+          if (derived && ids[i] === derived.sourceId) return derived.record;
         }
       }
     }
@@ -148,6 +223,10 @@ window.FB = window.FB || {};
     return { path:form, text:set[form] };
   }
   function termKey(found, path, sex) {
+    if (found.keys) {
+      var kset = sex === 'f' && found.keys.f ? found.keys.f : found.keys;
+      if (kset[path]) return kset[path];
+    }
     var head = found.source === 'base' ? 'lexicon.base' : 'lexicon.' + found.source;
     var value = found.value;
     var sexPart = sex === 'f' && plain(value.f) ? '.f' : '';
