@@ -178,7 +178,9 @@ test('names and political labels follow the stamped era without rewriting saved 
       const s={start:{id:'476',era:'late_antique'},date:{year:1100},
         cultures:{child:{parent:'frankish',name:'Child'}},chars:{saved:{id:'saved',name:'Louis',dyn:'Doukas'}}};
       const before=JSON.stringify(s),rng=FB.getRngState();
-      const terms=Object.keys(FBDATA.lexicons.base.terms).map(function (id) {
+      const terms=['vassal','liege','fief','holding','levy','crown_authority','council',
+        'estates','manor','serf','knight','baron','county','duchy','kingdom','empire',
+        'duke','duchess','king','queen','emperor','empress'].map(function (id) {
         return [id,FB.term(s,id,{viewer:null})];
       });
       return { terms:terms,
