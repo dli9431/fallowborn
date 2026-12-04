@@ -598,6 +598,7 @@ FBDATA.religions = {
       intro:{ path:'intro_muslim' },
       conversionCategory:{ name:'Islamic Traditions', icon:'☪', order:2 },
       doctrines:{ charity:1 },
+      abstentions:['alcohol','gambling','pork'],
       marriage:{
         spouseLimit:{ m:4, f:1 },
         divorce:{ kind:'talaq', direct:true, gold:'dowry', piety:0,
