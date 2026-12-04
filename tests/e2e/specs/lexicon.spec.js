@@ -720,3 +720,93 @@ test('every {term:...} and {Term:...} placeholder in data/events_*.js display te
       'data/events_staged.js:1: unknown lexicon term nonexistent_word in {term:nonexistent_word}'
     ]);
   });
+
+test('event vocabulary base terms resolve to exact English in a 1066 campaign',
+  async function ({ page }, testInfo) {
+    const expected = {
+      alehouse: { one:'ale-house', other:'ale-houses', title:'Ale-house' },
+      almoner: { one:'almoner', other:'almoners', title:'Almoner' },
+      altar: { one:'altar', other:'altars', title:'Altar' },
+      bailiff: { one:'bailiff', other:'bailiffs', title:'Bailiff' },
+      barony: { one:'barony', other:'baronies', title:'Barony' },
+      bishop: { one:'bishop', other:'bishops', title:'Bishop' },
+      boon_day: { one:'boon-day', other:'boon-days', title:'Boon-day' },
+      chamberlain: { one:'chamberlain', other:'chamberlains', title:'Chamberlain' },
+      chapel: { one:'chapel', other:'chapels', title:'Chapel' },
+      clergy: { one:'clergy', other:'clergy', title:'Clergy' },
+      constable: { one:'constable', other:'constables', title:'Constable' },
+      count: { one:'count', other:'counts', title:'Count' },
+      demesne: { one:'demesne', other:'demesnes', title:'Demesne' },
+      enfeoffment: { one:'enfeoffment', other:'enfeoffments', title:'Enfeoffment' },
+      exchequer: { one:'exchequer', other:'exchequers', title:'Exchequer' },
+      farm_sow: { one:'sow', other:'sows', title:'Sow' },
+      freehold: { one:'freehold', other:'freeholds', title:'Freehold' },
+      freeholder: { one:'freeholder', other:'freeholders', title:'Freeholder' },
+      furlong: { one:'furlong', other:'furlongs', title:'Furlong' },
+      gentry: { one:'gentry', other:'gentry', title:'Gentry' },
+      guild: { one:'guild', other:'guilds', title:'Guild' },
+      guildsman: { one:'guildsman', other:'guildsmen', title:'Guildsman' },
+      herald: { one:'herald', other:'heralds', title:'Herald' },
+      heraldic_arms: { one:'arms', other:'arms', title:'Arms' },
+      hospitality_drink: { one:'wine', other:'wines', title:'Wine' },
+      hunt_quarry: { one:'boar', other:'boars', title:'Boar' },
+      joust: { one:'joust', other:'jousts', title:'Joust' },
+      marshal: { one:'marshal', other:'marshals', title:'Marshal' },
+      minor_coin: { one:'penny', other:'pennies', title:'Penny' },
+      moot: { one:'moot', other:'moots', title:'Moot' },
+      parish: { one:'parish', other:'parishes', title:'Parish' },
+      pilgrim: { one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+      pilgrimage: { one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+      plough: { one:'plough', other:'ploughs', title:'Plough' },
+      plow: { one:'plow', other:'plows', title:'Plow' },
+      prior: { one:'prior', other:'priors', title:'Prior' },
+      pulpit: { one:'pulpit', other:'pulpits', title:'Pulpit' },
+      reeve: { one:'reeve', other:'reeves', title:'Reeve' },
+      sacred_emblem: { one:'relic', other:'relics', title:'Relic' },
+      seneschal: { one:'seneschal', other:'seneschals', title:'Seneschal' },
+      sergeant: { one:'sergeant', other:'sergeants', title:'Sergeant' },
+      serjeant: { one:'serjeant', other:'serjeants', title:'Serjeant' },
+      sheriff: { one:'sheriff', other:'sheriffs', title:'Sheriff' },
+      skald: { one:'skald', other:'skalds', title:'Skald' },
+      steward: { one:'steward', other:'stewards', title:'Steward' },
+      tallage: { one:'tallage', other:'tallages', title:'Tallage' },
+      tithe: { one:'tithe', other:'tithes', title:'Tithe' },
+      tourney: { one:'tourney', other:'tourneys', title:'Tourney' },
+      wedding_livestock: { one:'pig', other:'pigs', title:'Pig' }
+    };
+    await start(page, testInfo, '1066');
+    const result = await page.evaluate(function (ids) {
+      const s = FB.state;
+      const before = JSON.stringify(s), rng = FB.getRngState(), uid = FB.getUidCounter();
+      const resolved = {};
+      for (const id of ids) {
+        const found = FB.lexicon.find(s, id);
+        resolved[id] = {
+          source:found ? found.source : null,
+          one:FB.T('{term:' + id + '}'),
+          other:FB.T('{term:' + id + '.other}'),
+          title:FB.T('{term:' + id + '.title}'),
+          cap:FB.T('{Term:' + id + '}')
+        };
+      }
+      return {
+        errors:FB.lexicon.validate(),
+        totalBaseTerms:Object.keys(FBDATA.lexicons.base.terms).length,
+        resolved:resolved,
+        pure:before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter()
+      };
+    }, Object.keys(expected));
+
+    expect(result.errors).toEqual([]);
+    expect(result.totalBaseTerms).toBe(77);
+    expect(result.pure).toBe(true);
+    for (const id of Object.keys(expected)) {
+      expect(result.resolved[id]).toEqual({
+        source:'base',
+        one:expected[id].one,
+        other:expected[id].other,
+        title:expected[id].title,
+        cap:expected[id].title
+      });
+    }
+  });
