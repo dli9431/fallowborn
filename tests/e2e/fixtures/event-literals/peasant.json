@@ -1,0 +1,14 @@
+{
+  "pack": "peasant",
+  "counts": {
+    "church": 1,
+    "manor": 8,
+    "parish": 1,
+    "plough": 3,
+    "priest": 1,
+    "reeve": 5,
+    "serf": 5,
+    "tithe": 4
+  },
+  "allowlist": []
+}

@@ -1,0 +1,13 @@
+{
+  "pack": "world",
+  "counts": {
+    "abbot": 1,
+    "church": 5,
+    "excommunication": 1,
+    "manor": 1,
+    "reeve": 2,
+    "serfs": 1,
+    "tithe": 1
+  },
+  "allowlist": []
+}
