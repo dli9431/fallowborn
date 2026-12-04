@@ -4310,15 +4310,15 @@ window.FB = window.FB || {};
   function textContextParam(state, me, key) {
     switch (key) {
       case 'era':
-        return (FB.campaignEra && FB.campaignEra(state)) || 'other';
+        return (FB.campaignEra && FB.campaignEra(state)) || undefined;
       case 'government': {
         const form = FB.eventViewerGovernment ? FB.eventViewerGovernment(state) : null;
-        return (form && form.id) || 'other';
+        return (form && form.id) || undefined;
       }
       case 'faithFamily':
-        return (me && me.religion && FB.faithGroup && FB.faithGroup(me.religion, state)) || 'other';
+        return (me && me.religion && FB.faithGroup && FB.faithGroup(me.religion, state)) || undefined;
       case 'cultureTradition':
-        return (me && me.culture && FB.cultureGroup && FB.cultureGroup(me.culture, state)) || 'other';
+        return (me && me.culture && FB.cultureGroup && FB.cultureGroup(me.culture, state)) || undefined;
       default:
         return undefined;
     }
@@ -4531,9 +4531,11 @@ window.FB = window.FB || {};
         case 'era':
         case 'government':
         case 'faithFamily':
-        case 'cultureTradition':
-          out[k] = ctx && ctx[k] !== undefined ? ctx[k] : textContextParam(state, me, k);
+        case 'cultureTradition': {
+          const contextValue = ctx && ctx[k] !== undefined ? ctx[k] : textContextParam(state, me, k);
+          out[k] = contextValue !== undefined ? contextValue : '';
           break;
+        }
         case 'spouse': {
           const spouse = pureRole(state, 'spouse');
           out[k] = spouse ? spouse.name :
