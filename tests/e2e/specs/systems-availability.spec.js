@@ -7,6 +7,8 @@ dependsOnRuntime(__filename, [
   'data/bookmark_1096.js', 'data/bookmark_1204.js',
   'data/bookmark_476_italy.js', 'data/bookmark_476_dalmatia_east.js',
   'data/bookmark_476_gaul_iberia.js', 'data/bookmark_476_africa.js', 'data/cultures.js', 'data/political_institutions.js',
+  'data/aristocratic_courts.js', 'data/assembly_polities.js', 'data/civic_profiles.js',
+  'data/ecclesiastical_profiles.js', 'data/mobile_confederations.js',
   'data/political_blocs.js', 'data/policies.js', 'data/actions.js', 'data/economy.js',
   'data/traits.js', 'data/events_council.js', 'data/events_parliament.js',
   'data/events_peasant.js', 'data/events_tournament.js', 'data/events_paths.js',
@@ -627,4 +629,100 @@ test('disabled saved holy wars cannot block play, settle, repair or earn service
         pure:before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter() };
     });
     expect(result).toEqual({ answers:[null, false, false, false, false, false, false, null], pure:true });
+  });
+
+test('government forms match feudal_service availability to vassal-tenure holders in a staged campaign',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function () {
+      const s = FB.state;
+      const rid = Object.keys(s.realms).find(function (id) {
+        return id !== 'player' && s.realms[id].alive;
+      });
+      const forms = Object.keys(FBDATA.governmentForms).sort();
+      const charter = FBDATA.feudalServiceCharters.customary_service;
+      const plotEvent = FBDATA.events.find(function (ev) { return ev.id === 'plot_feudal_obligation'; });
+      const before = JSON.stringify(s), rng = FB.getRngState(), uid = FB.getUidCounter();
+      function stagedState(formId, eraId, withContract) {
+        const governments = Object.assign({}, s.authority.governments);
+        governments[rid] = Object.assign({}, governments[rid], { formId:formId });
+        const realms = Object.assign({}, s.realms);
+        if (withContract) {
+          realms[rid] = Object.assign({}, realms[rid], {
+            liege:'player',
+            feudalContract:{
+              charterId:'host_duty', tenure:'term', grantTurn:0,
+              expiryTurn:s.turn + 5, renewal:'queued'
+            }
+          });
+        }
+        return Object.assign({}, s, {
+          start:Object.assign({}, s.start, {
+            id:'1096', revision:'baseline', era:eraId || 'high_medieval'
+          }),
+          realms:realms,
+          authority:Object.assign({}, s.authority, { governments:governments })
+        });
+      }
+      const rows = forms.map(function (formId) {
+        const def = FBDATA.governmentForms[formId];
+        const trial = stagedState(formId, 'high_medieval', false);
+        const lateTrial = stagedState(formId, 'late_antique', false);
+        const ctx = { realm:rid };
+        const enabled = FB.systemEnabled(trial, 'feudal_service', ctx);
+        const lateAntique = FB.systemEnabled(lateTrial, 'feudal_service', {
+          realm:rid, faith:null, bookmark:{ era:'late_antique' }
+        });
+        const charterEnabled = FB.systemContentEnabled(trial, charter, ctx);
+        const plotEnabled = FB.systemContentEnabled(trial, plotEvent, ctx);
+        const estatesEnabled = FB.systemEnabled(trial, 'estates', ctx);
+        return {
+          formId:formId,
+          holders:def.holders,
+          expected:def.holders === 'feudal_vassals',
+          enabled:enabled,
+          lateAntique:lateAntique,
+          charterEnabled:charterEnabled,
+          plotEnabled:plotEnabled,
+          plotExpected:enabled && estatesEnabled
+        };
+      });
+      const mechanics = ['territorial', 'regnum', 'roman_civic', 'administrative_monarchy'].map(function (formId) {
+        const trial = stagedState(formId, 'high_medieval', true);
+        const contract = FB.feudalContractOf(trial, rid);
+        return {
+          formId:formId,
+          charterId:contract.charterId,
+          tenure:contract.tenure,
+          renewalValid:FB.feudalRenewalValid(trial, rid)
+        };
+      });
+      return {
+        forms:forms,
+        rows:rows,
+        mechanics:mechanics,
+        pure:before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter()
+      };
+    });
+    const coreForms = [
+      'administrative_monarchy', 'aristocratic_monarchy', 'assembly_polity', 'city_republic',
+      'ecclesiastical_principality', 'elective_monarchy', 'expedition_command', 'federate_polity',
+      'hosted_following', 'lineage_kingship', 'mobile_confederation', 'regnum', 'roman_civic',
+      'territorial'
+    ];
+    expect(result.forms).toEqual(expect.arrayContaining(coreForms));
+    expect(result.pure).toBe(true);
+    result.rows.forEach(function (row) {
+      expect(row.enabled, row.formId).toBe(row.expected);
+      expect(row.lateAntique, row.formId + ' (late_antique)').toBe(row.expected);
+      expect(row.charterEnabled, row.formId + ' charter').toBe(row.expected);
+      expect(row.plotEnabled, row.formId + ' plot_feudal_obligation').toBe(row.plotExpected);
+    });
+    expect(result.mechanics).toEqual([
+      { formId:'territorial', charterId:'host_duty', tenure:'term', renewalValid:true },
+      { formId:'regnum', charterId:'customary_service', tenure:'hereditary', renewalValid:false },
+      { formId:'roman_civic', charterId:'customary_service', tenure:'hereditary', renewalValid:false },
+      { formId:'administrative_monarchy', charterId:'customary_service', tenure:'hereditary', renewalValid:false }
+    ]);
   });
