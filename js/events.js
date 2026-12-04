@@ -4307,6 +4307,22 @@ window.FB = window.FB || {};
       current:current
     });
   }
+  function textContextParam(state, me, key) {
+    switch (key) {
+      case 'era':
+        return (FB.campaignEra && FB.campaignEra(state)) || 'other';
+      case 'government': {
+        const form = FB.eventViewerGovernment ? FB.eventViewerGovernment(state) : null;
+        return (form && form.id) || 'other';
+      }
+      case 'faithFamily':
+        return (me && me.religion && FB.faithGroup && FB.faithGroup(me.religion, state)) || 'other';
+      case 'cultureTradition':
+        return (me && me.culture && FB.cultureGroup && FB.cultureGroup(me.culture, state)) || 'other';
+      default:
+        return undefined;
+    }
+  }
   FB.textParams = function (state, viewer, source, ctx, semantic) {
     /* No running game (title-screen label lookups): only caller context is
        available, and there is no state to materialize roles from. */
@@ -4332,7 +4348,12 @@ window.FB = window.FB || {};
     }
     scan(source, '');
     for (const selectorParam in selectorParams) {
-      if (ctx && ctx[selectorParam] !== undefined) out[selectorParam] = ctx[selectorParam];
+      if (ctx && ctx[selectorParam] !== undefined) {
+        out[selectorParam] = ctx[selectorParam];
+      } else {
+        const contextValue = textContextParam(state, me, selectorParam);
+        if (contextValue !== undefined) out[selectorParam] = contextValue;
+      }
     }
     const text = textParts.join(' ');
     let match;
@@ -4507,6 +4528,12 @@ window.FB = window.FB || {};
         case 'god': out[k] = semantic ? faithParam('god', me.religion) : FB.godWord(me.religion); break;
         case 'holy': out[k] = semantic ? faithParam('holy', me.religion) : FB.holyWord(me.religion); break;
         case 'temple': out[k] = semantic ? faithParam('temple', me.religion) : FB.templeWord(me.religion); break;
+        case 'era':
+        case 'government':
+        case 'faithFamily':
+        case 'cultureTradition':
+          out[k] = ctx && ctx[k] !== undefined ? ctx[k] : textContextParam(state, me, k);
+          break;
         case 'spouse': {
           const spouse = pureRole(state, 'spouse');
           out[k] = spouse ? spouse.name :
