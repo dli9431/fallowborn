@@ -56,6 +56,7 @@ test('every event pack and registered semantic fixture has a valid declaration',
       const fault = FB.validateEventPeriod(ev,packs);
       if (fault) faults.push(ev.id + ': ' + fault);
       faults.push.apply(faults,FB.validateEventStateConditions(ev));
+      [ev.trigger].concat((ev.options || []).map(function (o) {return o.require;})).forEach(function (c) {Object.keys(c || {}).forEach(function (k) {if (FB.EVENT_TRIGGER_KEYS.indexOf(k)<0) faults.push(ev.id + ': unlisted trigger key ' + k);});});
       FB.validateEventParticipants(ev);
       if (ev.pack && !Array.isArray(ev.options)) faults.push(ev.id + ': missing options');
     });
