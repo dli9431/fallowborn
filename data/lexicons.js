@@ -57,7 +57,13 @@ FBDATA.lexicons = {
       king:{ one:'king', other:'kings' },
       queen:{ one:'queen', other:'queens' },
       emperor:{ one:'emperor', other:'emperors' },
-      empress:{ one:'empress', other:'empresses' }
+      empress:{ one:'empress', other:'empresses' },
+      deity:{ one:'God', other:'God' },
+      cleric:{ one:'priest', other:'priests' },
+      temple:{ one:'church', other:'churches' },
+      faith_head:{ one:'Pope', other:'Pope' },
+      monastic:{ one:'monk', other:'monks', f:{ one:'nun', other:'nuns' } },
+      abbot:{ one:'abbot', other:'abbots', f:{ one:'abbess', other:'abbesses' } }
     },
     rank:{
       m:['Serf','Freeholder','Gentry','Baron','Count','Duke','King','Emperor'],
