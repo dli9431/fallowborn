@@ -1,0 +1,15 @@
+{
+  "pack": "artifacts",
+  "counts": {
+    "abbot": 1,
+    "bishop": 1,
+    "church": 1,
+    "churches": 1,
+    "knight": 1,
+    "monk": 2,
+    "monks": 1,
+    "priest": 1,
+    "priests": 1
+  },
+  "allowlist": []
+}

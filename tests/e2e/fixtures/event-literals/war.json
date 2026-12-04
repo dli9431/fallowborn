@@ -1,0 +1,11 @@
+{
+  "pack": "war",
+  "counts": {
+    "baron": 1,
+    "crusade": 3,
+    "herald": 1,
+    "knights": 2,
+    "liege": 11
+  },
+  "allowlist": []
+}
