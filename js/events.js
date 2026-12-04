@@ -63,15 +63,165 @@ window.FB = window.FB || {};
     const pack = packs[ev.pack];
     return eventPeriodFault(ev,context) || pack && eventPeriodFault(pack,context) || eventPeriodFault(eventPeriod(ev, packs),context);
   };
+
+  /* ---------- trigger vocabulary ----------
+     The complete set of keys an event trigger or option require may declare,
+     each with the value shape its reader expects. FB.checkTrigger reads them
+     (the system gate and the trigger-only chance are read beside it). Pack,
+     index and mod validation reject any other key or shape, so a misspelled
+     condition fails loudly instead of silently no longer gating its event.
+     Concept references (capabilities, government forms and strategies,
+     station flags and culture traditions) must name known records. */
+  function triggerObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+  function triggerHas(table, key) {
+    return !!table && Object.prototype.hasOwnProperty.call(table, key);
+  }
+  function triggerNumber(value) { return typeof value === 'number' && isFinite(value); }
+  function triggerText(value) { return typeof value === 'string' && value.length > 0; }
+  function triggerShape(test, message) {
+    return function (value) { return test(value) ? null : message; };
+  }
+  function triggerIds(value, known, message) {
+    if (!Array.isArray(value) || !value.length || value.some(function (id, i) {
+      return !triggerText(id) || value.indexOf(id) !== i;
+    })) return 'must be a nonempty list of unique ids.';
+    const unknown = value.filter(function (id) { return !known(id); });
+    return unknown.length ? message + unknown.join(', ') + '.' : null;
+  }
+  const triggerFlag = triggerShape(function (v) { return typeof v === 'boolean'; },
+    'must be true or false.');
+  const triggerAmount = triggerShape(triggerNumber, 'must be a finite number.');
+  const triggerName = triggerShape(triggerText, 'must be a nonempty string.');
+  const triggerNames = triggerShape(function (v) {
+    return Array.isArray(v) && v.every(triggerText);
+  }, 'must be a list of nonempty strings.');
+  const triggerRecord = triggerShape(triggerObject, 'must be an object.');
+  const triggerReference = triggerShape(function (v) {
+    return triggerText(v) || triggerObject(v);
+  }, 'must be an id string or an object.');
+  const triggerSeasons = triggerShape(function (v) {
+    return Array.isArray(v) && v.every(function (season) {
+      return Number.isInteger(season) && season >= 0 && season <= 3;
+    });
+  }, 'must be a list of calendar seasons from 0 to 3.');
+  // State reader calls carry their own schema, checked by FB.eventStateReaders.faults.
+  function triggerStateCalls() { return null; }
+  function triggerCapabilities(value, data) {
+    return triggerIds(value, function (id) { return triggerHas(data.capabilities, id); },
+      'names an unknown capability: ');
+  }
+  function triggerStationFlags(value) {
+    return triggerIds(value, function (id) { return FB.station.meanings.indexOf(id) >= 0; },
+      'names an unknown station flag: ');
+  }
+  function triggerTraditions(value, data) {
+    return triggerIds(value, function (id) { return triggerHas(data.cultureTraditions, id); },
+      'names an unknown culture tradition: ');
+  }
+  function triggerLineage(value) {
+    return triggerIds(value, triggerText, '');
+  }
+  /* government and notGovernment: { forms:[form ids], <strategy slot>:[strategy ids] } */
+  function triggerGovernment(value, data) {
+    if (!triggerObject(value) || !Object.keys(value).length)
+      return 'must be a nonempty object of government forms or strategy slots.';
+    const G = FB.governments, slots = G.slots(), keys = { forms:true };
+    slots.forEach(function (slot) { keys[slot] = true; });
+    for (const key of Object.keys(value)) {
+      if (!triggerHas(keys, key)) return 'names an unknown government key: ' + key + '.';
+      const slot = slots.indexOf(key) >= 0;
+      const fault = triggerIds(value[key], function (id) {
+        return slot ? !!G.strategy(key, id) : triggerHas(data.governmentForms, id);
+      }, slot ? 'names an unregistered ' + key + ' strategy: ' : 'names an unknown government form: ');
+      if (fault) return key + ' ' + fault;
+    }
+    return null;
+  }
+  /* faithProps and notFaithProps: { 'dot.separated.path': string|number|boolean|null } */
+  const FAITH_PROPERTY_PATH = /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/;
+  function triggerFaithProperties(value) {
+    if (!triggerObject(value) || !Object.keys(value).length)
+      return 'must be a nonempty object from faith property paths to values.';
+    for (const path of Object.keys(value)) {
+      const expected = value[path];
+      if (!FAITH_PROPERTY_PATH.test(path)) return 'names an invalid faith property path: ' + path + '.';
+      if (expected !== null && typeof expected !== 'string' && typeof expected !== 'boolean' &&
+          !triggerNumber(expected))
+        return 'compares ' + path + ' with a value that is not a string, number, boolean or null.';
+    }
+    return null;
+  }
+  const TRIGGER_RULES = {
+    never:triggerFlag, chance:triggerAmount, system:triggerName, systems:triggerNames,
+    state:triggerStateCalls, countyIds:triggerNames, tierMin:triggerAmount, tierMax:triggerAmount,
+    societalRoles:triggerNames, professions:triggerNames, careerRoles:triggerNames,
+    career:triggerRecord, minAge:triggerAmount, maxAge:triggerAmount, sex:triggerName,
+    seasons:triggerSeasons, seasonKinds:triggerNames, yearMin:triggerAmount, yearMax:triggerAmount,
+    married:triggerFlag, maxSeasonsSinceMarriage:triggerAmount, hasChildren:triggerFlag,
+    hasYoungChild:triggerFlag, goldMin:triggerAmount, goldMax:triggerAmount,
+    healthMax:triggerAmount, prestigeMin:triggerAmount, pietyMin:triggerAmount,
+    marriageEndReady:triggerFlag, leaMin:triggerAmount, flags:triggerNames, notFlags:triggerNames,
+    buildings:triggerNames, notBuildings:triggerNames, buildingRoles:triggerNames,
+    notBuildingRoles:triggerNames, hasModifier:triggerReference, techs:triggerNames,
+    notTechs:triggerNames, holdings:triggerNames, notHoldings:triggerNames,
+    religionGroup:triggerName, religionGroups:triggerNames, provinceReligionGroup:triggerName,
+    cultures:triggerNames, provinceCultures:triggerNames, countyCulture:triggerName,
+    countyFaith:triggerName, settlementCulture:triggerReference, settlementFaith:triggerReference,
+    countyCommunityShare:triggerRecord, settlementCommunityShare:triggerRecord,
+    countyCommunityMixed:triggerRecord, settlementCommunityMixed:triggerRecord,
+    countyCommunityProject:triggerRecord, settlementCommunityProject:triggerRecord,
+    terrains:triggerNames, coastal:triggerFlag, atWar:triggerFlag, realmAtWar:triggerFlag,
+    isVassal:triggerFlag, isLiege:triggerFlag, liegeAtWar:triggerFlag, hasRole:triggerName,
+    noRole:triggerName, roleOpinionAbove:triggerRecord, roleOpinionBelow:triggerRecord,
+    participantStandingAbove:triggerRecord, participantStandingBelow:triggerRecord,
+    participantKind:triggerRecord, rivalHeatMin:triggerAmount, rivalHeatMax:triggerAmount,
+    popularOpinionBelow:triggerAmount, custom:triggerName,
+    government:triggerGovernment, notGovernment:triggerGovernment,
+    capabilities:triggerCapabilities, notCapabilities:triggerCapabilities,
+    stationFlags:triggerStationFlags, notStationFlags:triggerStationFlags,
+    cultureTraditions:triggerTraditions, cultureLineage:triggerLineage,
+    faithProps:triggerFaithProperties, notFaithProps:triggerFaithProperties
+  };
+  // Read only from an event's own trigger, never from an option require.
+  const EVENT_ONLY_TRIGGER_KEYS = { chance:true };
+  FB.EVENT_TRIGGER_KEYS = Object.freeze(Object.keys(TRIGGER_RULES));
+  /* Faults of one trigger or option require object, each naming its path
+     (events.<id>.trigger or events.<id>.options[i].require) and key. */
+  FB.eventTriggerFaults = function (tg, path, context, option) {
+    if (tg === undefined) return [];
+    if (!triggerObject(tg)) return [path + ' must be an object.'];
+    const data = context && context.data || FBDATA, errors = [];
+    for (const key of Object.keys(tg)) {
+      if (!triggerHas(TRIGGER_RULES, key)) {
+        errors.push(path + '.' + key + ' is not a known trigger key.');
+      } else if (option && triggerHas(EVENT_ONLY_TRIGGER_KEYS, key)) {
+        errors.push(path + '.' + key + ' is read only from an event trigger, not an option require.');
+      } else if (tg[key] !== undefined) {
+        const fault = TRIGGER_RULES[key](tg[key], data);
+        if (fault) errors.push(path + '.' + key + ' ' + fault);
+      }
+    }
+    // Calendar bounds follow the content-period rule: integers, min not above max.
+    if ((tg.yearMin !== undefined || tg.yearMax !== undefined) &&
+        (tg.yearMin === undefined || triggerNumber(tg.yearMin)) &&
+        (tg.yearMax === undefined || triggerNumber(tg.yearMax))) {
+      const period = FB.contentPeriodFault({ yearMin:tg.yearMin, yearMax:tg.yearMax });
+      if (period) errors.push(path + ': ' + period + '.');
+    }
+    return errors;
+  };
   FB.validateEventStateConditions = function (ev, context) {
     context = Object.assign({},context,{event:ev});
     const errors = [];
-    function check(tg,path) {
-      if (tg && Object.prototype.hasOwnProperty.call(tg,'state'))
+    function check(tg,path,option) {
+      errors.push.apply(errors,FB.eventTriggerFaults(tg,path,context,option));
+      if (triggerObject(tg) && Object.prototype.hasOwnProperty.call(tg,'state'))
         errors.push.apply(errors,FB.eventStateReaders.faults(tg.state,path + '.state',context));
     }
-    check(ev.trigger,'events.' + ev.id + '.trigger');
-    (ev.options || []).forEach(function (option,i) { check(option.require,'events.' + ev.id + '.options[' + i + '].require'); });
+    check(ev.trigger,'events.' + ev.id + '.trigger',false);
+    (ev.options || []).forEach(function (option,i) { check(option.require,'events.' + ev.id + '.options[' + i + '].require',true); });
     errors.push.apply(errors,FB.validateEventReviews(ev,context));
     return errors;
   };
@@ -5217,6 +5367,41 @@ window.FB = window.FB || {};
     return true;
   }
 
+  /* The viewer's sovereign government, resolved as the sovereign_government
+     state reader resolves it; null when the viewer answers to no living realm. */
+  FB.eventViewerGovernment = function (state) {
+    const rid = FB.playerRealmId(state);
+    return rid && FB.governments.forRealm(state, rid) || null;
+  };
+  /* Every listed key must match: forms lists accepted form ids, and each
+     strategy slot lists accepted strategy ids. A form that still names the
+     deprecated engine default alias matches the default strategy it uses. */
+  function governmentConditionMatches(form, spec) {
+    if (!form) return false;
+    if (spec.forms !== undefined && spec.forms.indexOf(form.id) < 0) return false;
+    const G = FB.governments, slots = G.slots();
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i], accepted = spec[slot];
+      if (accepted === undefined || accepted.indexOf(form.strategies[slot]) >= 0) continue;
+      if (form.strategies[slot] !== G.engineDefault || !accepted.some(function (id) {
+        return G.strategy(slot, id) === form.use[slot];
+      })) return false;
+    }
+    return true;
+  }
+  /* Each path reads the faith's effective value, lineage inheritance
+     included. A list value matches when it contains the expected value, a
+     scalar by equality, and null matches an absent or null property. */
+  function faithPropertiesMatch(state, faithId, spec) {
+    for (const path in spec) {
+      if (!Object.prototype.hasOwnProperty.call(spec, path)) continue;
+      const value = FB.faithValue(state, faithId, path).value, expected = spec[path];
+      if (expected === null ? value !== undefined && value !== null
+          : Array.isArray(value) ? value.indexOf(expected) < 0 : value !== expected) return false;
+    }
+    return true;
+  }
+
   /* Random-event selection evaluates hundreds of immutable definitions in
      one synchronous pass. The optional snapshot retains shared, pure reads
      for that pass only; standalone trigger checks keep their old behavior. */
@@ -5477,6 +5662,39 @@ window.FB = window.FB || {};
       const popularOpinion = FB.countyPopularSupport(state, ctx && ctx.locationId || state.player.provinceId);
       if (popularOpinion > tg.popularOpinionBelow) return false;
     }
+    /* Concept conditions ask for what an event assumes, read for the viewer
+       through the owning queries: the sovereign government's form and
+       strategies, the sovereign's technology capabilities, the station band,
+       the culture's tradition or lineage and the faith's inherited
+       properties. Each negation passes exactly when its positive form fails. */
+    if (tg.government !== undefined || tg.notGovernment !== undefined) {
+      const form = FB.eventViewerGovernment(state);
+      if (tg.government !== undefined &&
+          !governmentConditionMatches(form, tg.government)) return false;
+      if (tg.notGovernment !== undefined &&
+          governmentConditionMatches(form, tg.notGovernment)) return false;
+    }
+    if (tg.capabilities) for (const id of tg.capabilities) {
+      if (!FB.hasCapability(state, id)) return false;
+    }
+    if (tg.notCapabilities) for (const id of tg.notCapabilities) {
+      if (FB.hasCapability(state, id)) return false;
+    }
+    if (tg.stationFlags) for (const flag of tg.stationFlags) {
+      if (!FB.station.has(p, flag, state)) return false;
+    }
+    if (tg.notStationFlags) for (const flag of tg.notStationFlags) {
+      if (FB.station.has(p, flag, state)) return false;
+    }
+    if (tg.cultureTraditions &&
+        tg.cultureTraditions.indexOf(FB.cultureGroup(me.culture, state)) < 0) return false;
+    if (tg.cultureLineage && !tg.cultureLineage.some(function (id) {
+      return FB.cultureIsA(me.culture, id, state);
+    })) return false;
+    if (tg.faithProps !== undefined &&
+        !faithPropertiesMatch(state, me.religion, tg.faithProps)) return false;
+    if (tg.notFaithProps !== undefined &&
+        faithPropertiesMatch(state, me.religion, tg.notFaithProps)) return false;
     if (tg.custom && FB.fns[tg.custom] &&
         !FB.fns[tg.custom](state, ctx || {})) return false;
     return true;
