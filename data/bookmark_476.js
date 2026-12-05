@@ -4,7 +4,7 @@ FB.bookmarkSources.stage({"source":"data/bookmark_476.js","bookmarks":["476"],"c
 window.FBDATA = window.FBDATA || {};
 FBDATA.bookmarks['476'] = {
   id:'476', name:'The Last Western Court',
-  desc:'Roman cities, rival imperial courts and new kingdoms share a changing world, from British communities and northern assemblies to Roman Syria and Sasanian Persia. At Ravenna, unpaid federate soldiers demand a settlement from the western court.',
+  desc:'Roman cities, rival imperial courts and new kingdoms stretch from British valleys and northern assemblies to Roman Syria and Sasanian Persia. At Ravenna, unpaid federate soldiers are demanding land from the western court.',
   date:{ year:476, season:0, day:1 }, era:'late_antique',
   geography:'europe_regional', settlementLayout:'476',
   religiousHeads:{},

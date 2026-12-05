@@ -123,7 +123,7 @@ window.FBDATA = window.FBDATA || {};
   FBDATA.bookmarkCandidates = FBDATA.bookmarkCandidates || {};
   var bookmark = FBDATA.bookmarkCandidates['1096'] = {
     id:'1096', name:'The First Crusade',
-    desc:'Western households consider the journey east while imperial and local courts pursue their own priorities.',
+    desc:'Preachers carry the pope’s call across the West. Households weigh the road east while Alexios at Constantinople and the Turkish courts of Anatolia and Syria wait for what comes.',
     date:{year:1096,season:0,day:1}, era:'high_medieval',
     geography:'europe_regional_2',
     revision:'baseline', revisions:{baseline:{}},

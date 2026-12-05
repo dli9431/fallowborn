@@ -1,0 +1,25 @@
+{
+  "description": "The Autumn 634 summary and ordinary household start text name their own date and place.",
+  "changes": [
+    {
+      "file": "data/starts_634_ordinary.js",
+      "before": "desc:'Begin with a small plot and a free household in the late antique world.',",
+      "after": "desc:'Farm a small plot of your own in the autumn when the armies of Medina press toward Syria and Iraq.',"
+    },
+    {
+      "file": "data/starts_634_ordinary.js",
+      "before": "intro:'You are {name}, a free farmer of {province}. Fields, neighbors and family shape your days as rival courts pursue their own plans.'},",
+      "after": "intro:'You are {name}, a free farmer of {province}. Fields, neighbors and family shape your days while the contest for Syria and Iraq goes on.'},"
+    },
+    {
+      "file": "data/starts_634_ordinary.js",
+      "before": "desc:'Learn a skilled trade among the households of a late antique settlement.',",
+      "after": "desc:'Learn a trade at the bench while Medina, Constantinople and Ctesiphon contend for Syria and Iraq.',"
+    },
+    {
+      "file": "data/bookmark_634.js",
+      "before": "desc:'Households keep their livelihoods while the Medinan, Eastern Roman and Sasanian courts face an uncertain autumn.',",
+      "after": "desc:'Umar has just taken up Abu Bakr’s charge at Medina. Heraclius holds Damascus and the Persian court holds the Hira district, and the armies of Medina are turning north toward both.',"
+    }
+  ]
+}

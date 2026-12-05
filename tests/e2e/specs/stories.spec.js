@@ -305,8 +305,8 @@ test('the start picker and family presets follow scenario data',
     await page.locator('#bookmarklist [data-bookmark="476"]').click();
     await expect(page.locator('#scenariolist .scen-group')).toHaveText(['Historical starts', 'Story starts', 'Open starts']);
     const cards = page.locator('#scenariolist .scencard');
-    // Eighteen public starts plus Observe: four courts, the camp and court households and open roles.
-    await expect(cards).toHaveCount(19);
+    // Fifteen public starts plus Observe: four courts, the camp and court households and open roles.
+    await expect(cards).toHaveCount(16);
     for (const id of ['nepos_476','odoacer_476','syagrius_476','peroz_sasanian_476']) {
       await expect(page.locator('#scenariolist [data-scenario="' + id + '"]')).toHaveCount(1);
     }

@@ -34,7 +34,7 @@ FB.bookmarkSources.stage({"source":"data/bookmark_568.js","bookmarks":["568"],"c
     FBDATA.bookmarkCandidates = FBDATA.bookmarkCandidates || {};
     FBDATA.bookmarkCandidates['568'] = {
       id:'568', name:'The Lombards Depart',
-      desc:'Imperial cities, Frankish courts and Lombard households share a changing world before the departure from Pannonia. Local lives and rival courts follow their own choices.',
+      desc:'In the spring the Lombards make ready to leave Pannonia, Justin II rules from Constantinople, the sons of Chlothar divide the Frankish lands and Khosrow holds Persia.',
       date:{year:568,season:0,day:1}, era:'late_antique',
       geography:'europe_regional_2', settlementLayout:'568',
       revision:'migration_v1', revisions:{baseline:{},migration_v1:{}},

@@ -92,7 +92,7 @@ FB.bookmarkSources.stage({"source":"data/bookmark_634.js","bookmarks":["634"],"c
     FBDATA.bookmarkCandidates = FBDATA.bookmarkCandidates || {};
     FBDATA.bookmarkCandidates['634'] = {
       id:'634',name:'The Early Conquests',
-      desc:'Households keep their livelihoods while the Medinan, Eastern Roman and Sasanian courts face an uncertain autumn.',
+      desc:'Umar has just taken up Abu Bakr’s charge at Medina. Heraclius holds Damascus and the Persian court holds the Hira district, and the armies of Medina are turning north toward both.',
       date:{year:634,season:2,day:1},era:'late_antique',
       geography:'europe_regional_2',settlementLayout:'634_opening',
       revision:'baseline',revisions:{baseline:{}},starts:[],

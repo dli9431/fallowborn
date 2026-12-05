@@ -16,7 +16,7 @@ before must occur exactly once in the frozen body and after must occur exactly o
 
 The data scripts in 568-before-shared/ also have copies in native-before-shared/. support/game/bookmark-composition-legacy.js layers the native copies first and then serves the 568 copies over them. Both receive the same list, so before must occur exactly once in each copy.
 
-Entries apply only to files listed in native-before-shared/sources.json. Files whose names contain _634 are not compared this way, and their entries are ignored. data/story_instances.js is served again from its frozen copy, so an entry for it is checked but does not change what the browser receives.
+Entries apply only to files listed in native-before-shared/sources.json. Files whose names contain _634 are not served from their frozen copies. The 634 assembly proof still reads the frozen starts_634_ordinary.js, the other frozen 634 inputs and its former assembler, so entries for those files and for data/bookmark_634.js apply there. data/story_instances.js is served again from its frozen copy, so an entry for it is checked but does not change what the browser receives.
 
 Naming and ownership
 

@@ -32,8 +32,10 @@ function applyLaterContributions(file,body) {
 async function installLegacy634(page,assembler) {
   const inputs = ['bookmark_634_identities.js','bookmark_634_scaffold_a.js','bookmark_634_scaffold_b.js',
     'bookmark_634_scaffold_c.js','bookmark_634_scaffold_d.js','starts_634_ordinary.js'];
-  const former = inputs.map(function (file) { return fs.readFileSync(path.join(fixtureRoot,file),'utf8'); }).join('\n') + '\n' +
-    (assembler || fs.readFileSync(path.join(fixtureRoot,'bookmark_634.js'),'utf8'));
+  const former = inputs.map(function (file) {
+    return applyLaterContributions('data/' + file,fs.readFileSync(path.join(fixtureRoot,file),'utf8'));
+  }).join('\n') + '\n' +
+    applyLaterContributions('data/bookmark_634.js',assembler || fs.readFileSync(path.join(fixtureRoot,'bookmark_634.js'),'utf8'));
   const current = fs.readFileSync(path.join(gameRoot,'data/bookmark_634.js'),'utf8');
   const before = 'window.__legacy634=(function(FBDATA,FB){var window={FBDATA:FBDATA};FBDATA.bookmarkRegions634={};\n' + former +
     '\nvar source=FBDATA.bookmarkCompositionSources&&FBDATA.bookmarkCompositionSources.autumn_634;' +

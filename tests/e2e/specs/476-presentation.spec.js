@@ -280,7 +280,7 @@ for (const scenario of ['federate_476','curialis_476']) {
     await page.getByRole('button',{name:'Begin Your Story',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Your Story Begins',exact:true})).toBeVisible();
     await expect(page.locator('#gm-body')).toContainText(scenario==='federate_476'?
-      'personal standing and a command are separate rewards':'standing from the powers of an appointment');
+      'win a name for yourself or seek a command':'what any appointment lets you do');
     await page.evaluate(function(){FB.game.setPaused(true);});
     await page.getByRole('button',{name:'Begin',exact:true}).click();
     await page.locator('[data-tab="actions"]').click();

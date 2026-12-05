@@ -4,12 +4,12 @@ FBDATA.startScenarios_634_medina = [
   {id:'medina_household_634',bookmarkIds:['634'],alwaysUnlocked:true,
     fixedProvinceId:'medina',startCulture:'arabic',startReligion:'early_islam_634',startAge:24,
     name:'Medinan Farming Household',
-    desc:'A fictional free farming household in Medina, with an established family and a small holding. Weigh ordinary farming, provisions and devotion, and review the current court and local community while keeping household and public authority separate.',
+    desc:'A free farming family in Medina with a small holding, in the first months of Umar’s leadership. Weigh your fields, your provisions and your devotion.',
     tier:1,profession:'farmer',gold:20,prestige:5,piety:0,
-    familyPresets:{established:{}},startEffects:{landPlots:1},
+    familyPresets:{established:{diff:'age 24 · spouse and young children'}},startEffects:{landPlots:1},
     tracks:['medina_household_track_634'],
     trackLocations:{medina_household_track_634:['medina']},
-    intro:'You are {name}, a free farmer of {province}. Your generated family, small plot and starting resources are simulation choices, not a documented historical household. Open the household story in Deeds to consider work and life at home.'}
+    intro:'You are {name}, a free farmer of {province}. Your family tends a small plot in the city that now sends its armies north under a new leader. Open the household story in Deeds to consider work and life at home.'}
 ];
 (function () {
   'use strict';

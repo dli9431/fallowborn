@@ -7,19 +7,19 @@ FBDATA.startScenarios_york_wessex_867 = [
     characterName:'Æthelred I', sex:'m', startCulture:'english', startReligion:'catholic',
     name:'Æthelred I of Wessex', desc:'The great army that took York last winter may turn south. Decide what Wessex can spare for its neighbors.',
     tier:6, profession:'noble', gold:120, prestige:150, piety:10,
-    familyPresets:{ standard:{ name:'Existing court household', diff:'age 20 · existing court family', desc:'Your court’s relatives and households, generated for this start. Your brother Alfred is not among them.' } },
+    familyPresets:{ standard:{ name:'The West Saxon court', diff:'age 20 · king of Wessex', desc:'Your kin and household gather about you at Winchester. Your brother Alfred is not among them.' } },
     onboarding:'ruler',
     intro:'You are Æthelred I, king of Wessex, ruling from Winchester in 867. Halfdan Ragnarsson’s Norse court holds York, and King Burgred’s Mercia lies between that city and your lands. Review Rank & Realm, then decide whether to guard Wessex or help your neighbors.' },
   { id:'york_household_867', bookmarkIds:['867'], alwaysUnlocked:true,
     fixedProvinceId:'york', startCulture:'english', startReligion:'catholic', startAge:24,
-    name:'York Artisan Household', desc:'An invented household in occupied York. Keep your craft alive, consider a short repair order and decide whether to stay.',
+    name:'York Artisan Household', desc:'An artisan’s family in York under its new Norse masters. Keep the craft alive, take on repair work and decide whether to stay.',
     tier:1, profession:'craftsman', gold:15, prestige:5, piety:0,
     familyPresets:{
       standard:{ name:'Young artisan household', diff:'age 24 · parents and siblings' },
       established:{ name:'Established artisan household', diff:'age 24 · spouse and young children' }
     },
     tracks:['york_household_track_867'], trackLocations:{ york_household_track_867:['york'] },
-    intro:'You are {name}, an artisan of {province}. Your household needs a livelihood under the current lord. Local repairs, ordinary bench work and the question of staying give you choices. Open your household story in Deeds to begin.' },
+    intro:'You are {name}, an artisan of {province}. Your household needs a living under York’s new masters. Repair orders, work at the bench and the question of staying are yours to weigh. Open your household story in Deeds to begin.' },
   /* The Norse leader at occupied York. His court is Norse pagan in the fresh
      norse_york revision below; retained worlds keep their inherited court
      faith for matching saves and do not offer new campaigns. */
@@ -29,7 +29,7 @@ FBDATA.startScenarios_york_wessex_867 = [
     revisionIdentities:{ '867':{ governments_v2_islamic_v1_norse_york_v1:{ startReligion:'norse_pagan' } } },
     name:'Halfdan Ragnarsson at York', desc:'You lead the Norse court at York, which the great army took last winter. Northumbria, Mercia, East Anglia and Wessex still have their own kings.',
     tier:6, profession:'noble', gold:120, prestige:150, piety:10,
-    familyPresets:{ standard:{ name:'Existing court household', diff:'age 47 · existing court family', desc:'Your court’s relatives and households, generated for this start. Your brothers are not among them.' } },
+    familyPresets:{ standard:{ name:'The Norse court at York', diff:'age 47 · war leader', desc:'Your kin and household share the court you hold at York. Your brothers are not among them.' } },
     onboarding:'ruler',
     intro:'You are Halfdan Ragnarsson, and your Norse court holds York and the land around it in 867. Northumbria, Mercia, East Anglia and Wessex keep their own kings. Review Rank & Realm, then decide whether to hold York, march against your neighbors or seek terms with them.' }
 ];

@@ -8,8 +8,8 @@ FBDATA.startScenarios_rulers_568_east = [
     characterName:'Justin II', sex:'m', startCulture:'greek', startReligion:'chalcedonian',
     name:'Justin II at Constantinople', desc:'You rule the Roman East from Constantinople, three years into your reign, with Narses commanding in Italy and peace with Persia to uphold.',
     tier:7, profession:'noble', gold:100, prestige:120, piety:20,
-    familyPresets:{ standard:{ name:'Existing imperial court',
-      desc:'Your wife Sophia and your kin are not in this start.' } },
+    familyPresets:{ standard:{ name:'The imperial court', diff:'age 53 · emperor',
+      desc:'You hold court at Constantinople. Your wife Sophia and your kin do not begin at your side.' } },
     tracks:['justin_agenda_568'], trackLocations:{justin_agenda_568:['constantinople']}, onboarding:'ruler',
     intro:'You are Justin II, ruling from Constantinople since 565. Narses still commands in Italy, Alboin’s Lombards stir in Pannonia, and the peace with Persia rests on Roman payments. Open your court agenda in Deeds to begin.' },
   { id:'khosrow_568', bookmarkIds:['568'], alwaysUnlocked:true,
@@ -17,8 +17,8 @@ FBDATA.startScenarios_rulers_568_east = [
     characterName:'Khosrow I', sex:'m', startCulture:'persian', startReligion:'zoroastrian',
     name:'Khosrow I at Ctesiphon', desc:'You rule the Sasanian realm from Ctesiphon after nearly forty years on the throne, at peace with Rome while Armenia grows restless.',
     tier:7, profession:'noble', gold:100, prestige:120, piety:20,
-    familyPresets:{ standard:{ name:'Existing Sasanian court',
-      desc:'Your sons, among them your heir Hormizd, are not in this start.' } },
+    familyPresets:{ standard:{ name:'The Sasanian court', diff:'age 55 · King of Kings',
+      desc:'You hold court at Ctesiphon. Your sons, among them your heir Hormizd, do not begin at your side.' } },
     tracks:['khosrow_agenda_568'], trackLocations:{khosrow_agenda_568:['baghdad']}, onboarding:'ruler',
     intro:'You are Khosrow I, King of Kings at Ctesiphon since 531. Your reforms built a paid cavalry and a fixed land tax, the peace with Rome holds, and Armenia grows restless. Open your court agenda in Deeds to begin.' }
 ];

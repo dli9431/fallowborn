@@ -294,7 +294,7 @@ test('an existing court reads as a fixed identity and a Constantinople household
     await expect(page.locator('#cg-fixed .pick-location-title')).toHaveText('Muhammad II');
     await expect(page.locator('#cg-fixed .pick-location-meta')).toHaveText('Man');
     await expect(page.locator('#cg-place')).toHaveText('Birthplace: Gurganj');
-    await expect(page.locator('#cg-family')).toContainText('age 35 · existing court family');
+    await expect(page.locator('#cg-family')).toContainText('The court at Gurganj — age 35 · Khwarazmshah');
     await expect(page.locator('#btn-cg-start')).toBeFocused();
 
     await page.locator('#btn-cg-back').click();

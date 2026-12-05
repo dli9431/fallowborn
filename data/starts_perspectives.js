@@ -6,7 +6,7 @@ FBDATA.startScenarios_perspectives = [
   { id:'constantinople_merchant_household_1204', bookmarkIds:['1204'], alwaysUnlocked:true,
     fixedProvinceId:'constantinople', startCulture:'italian', startReligion:'catholic',
     name:'Harbor Merchant Household',
-    desc:'Begin with a modest purse and a trading livelihood in Constantinople. Choose a resident community and find customers after the sack.',
+    desc:'A trading family in Constantinople with a modest purse. Choose which of the city’s communities is yours and find customers after the sack.',
     tier:1, profession:'merchant', gold:15, prestige:5, piety:0,
     familyPresets:{ established:{}, standard:{} },
     tracks:['constantinople_merchant_track_1204'],

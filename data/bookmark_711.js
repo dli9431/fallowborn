@@ -489,7 +489,7 @@ FBDATA.bookmarkSites711 = {
 FBDATA.bookmarkCandidates['711'] = {
   id:"711",
   name:"Across the Strait",
-  desc:"The Umayyad court rules from Damascus. Across the strait, rival Gothic kings face a crossing from North Africa; conquest and survival depend on living courts and ordinary armies.",
+  desc:"The Umayyad court rules from Damascus. At Tangier, its commander looks across the strait to Spain, where Roderic and Achila’s party contend for the Gothic crown.",
   date:{"year":711,"season":0,"day":1},
   era:"early_medieval",
   geography:"europe_regional",

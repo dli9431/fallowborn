@@ -170,8 +170,7 @@ test('Harun and Irene start text names the ruler, seat, household and first step
     expect(start.desc.split(/[.!?](?:\s|$)/).filter(Boolean).length).toBeLessThanOrEqual(2);
     expect(start.intro.split(/[.!?](?:\s|$)/).filter(Boolean).length).toBeLessThanOrEqual(4);
     expect(start.intro).toContain('Begin in Rank & Realm');
-    expect(start.family).toContain('invented for this campaign');
-    expect(start.family).toContain('not in this start');
+    expect(start.family).toContain('begin at your side');
   });
   expect(starts[0].family).toContain('al-Amin and al-Ma’mun');
 });

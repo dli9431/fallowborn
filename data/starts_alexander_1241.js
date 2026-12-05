@@ -11,7 +11,8 @@ FBDATA.startScenarios_alexander_1241 = [
     existingPerson:{ realmId:'vladimir_1241', memberId:'alexander',
       householdMemberIds:['alexander','feodosia','alexander_wife'] },
     tier:2, profession:'soldier', gold:25, prestige:10, piety:0,
-    familyPresets:{ standard:{} },
+    familyPresets:{ standard:{ name:'The princely household', diff:'age 20 · married',
+      desc:'Your mother Feodosia and your wife, a daughter of Bryachislav of Polotsk, are with you at Pereslavl.' } },
     tracks:['alexander_household_1241','opening_alexander_1241'],
     trackLocations:{ alexander_household_1241:['rostov'], opening_alexander_1241:['rostov'] },
     intro:'You are Alexander Yaroslavich, at Pereslavl-Zalessky with your mother and wife after a quarrel drove you from Novgorod. Your father Yaroslav rules as grand prince from Vladimir. Open your story in Deeds to settle the household and answer Novgorod if it sends for you.' }

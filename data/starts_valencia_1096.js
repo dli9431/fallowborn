@@ -9,7 +9,7 @@ FBDATA.startScenarios_valencia_1096 = [
     name:'Rodrigo Diaz in Valencia',
     desc:'Hold Valencia, the city you took in 1094, with Jimena and your children, against the Almoravids to the south.',
     tier:4, profession:'noble', gold:80, prestige:80, piety:10,
-    familyPresets:{ standard:{ name:'The Valencian household', diff:'about age 48 · named court family',
+    familyPresets:{ standard:{ name:'The Valencian household', diff:'about age 48 · lord of Valencia',
       desc:'You, your wife Jimena, your son Diego and your daughters Cristina and Maria.' } },
     tracks:['valencia_agenda_1096','valencia_opening_profile_1096'],
     trackLocations:{ valencia_agenda_1096:['valencia'], valencia_opening_profile_1096:['valencia'] },

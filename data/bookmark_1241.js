@@ -5,7 +5,7 @@ window.FBDATA = window.FBDATA || {};
 FBDATA.bookmarkCandidates = FBDATA.bookmarkCandidates || {};
 FBDATA.bookmarkCandidates['1241'] = {
   id:'1241', name:'The Mongol Invasion',
-  desc:'Hungarian and Rus households face an uncertain spring while rival courts pursue their own priorities.',
+  desc:'Mongol columns are breaking into Hungary and Poland. Households from Hungary to Novgorod try to keep their lives going while Bela, Henry of Silesia, Yaroslav and Frederick II face a hard spring.',
   date:{year:1241,season:0,day:1}, era:'high_medieval',
   geography:'europe_regional_2',
   revision:'baseline', revisions:{baseline:{}}, settlementLayout:'1241',
