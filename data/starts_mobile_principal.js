@@ -3,7 +3,7 @@ FB.bookmarkSources.stage({source:'data/starts_mobile_principal.js',bookmarks:['1
 FBDATA.startScenarios_mobile_principal = [
   {id:'qipchaq_principal_1204',bookmarkIds:['1204'],alwaysUnlocked:true,
     name:'Leader of the eastern Qipchaq following',
-    desc:'You lead the eastern Qipchaq following on the lower Syr Darya as its generated river principal. Its members keep their own voice, and Khwarazm holds the land around you.',
+    desc:'You lead the eastern Qipchaq following on the lower Syr Darya as the river principal your members chose. They keep their own voice in its councils, and Khwarazm holds the land around you.',
     mobilePrincipal:{realmId:'qipchaq_following_1204',memberId:'river_followers'},
     fixedProvinceId:'lower_syr_darya',sex:'m',startCulture:'turkic',startReligion:'tengri',startAge:30,
     tier:1,profession:'farmer',gold:12,prestige:5,piety:0,

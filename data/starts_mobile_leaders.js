@@ -8,7 +8,7 @@ FBDATA.startScenarios_mobile_leaders = [
     ],
     "alwaysUnlocked": true,
     "name": "Member of the eastern Qipchaq following",
-    "desc": "Begin as the existing steppe principal near the lower Syr Darya. The river principal leads the following; your private purse remains separate from its public account. This generated role claims no named historical biography.",
+    "desc": "Ride with the eastern Qipchaq herds along the lower Syr Darya, one household among many in a following that answers to its river principal. Your own purse stays your own while the camp moves, trades and bargains with the settled lands around it.",
     "mobilePrincipal": {
       "realmId": "qipchaq_following_1204",
       "memberId": "steppe_followers"
@@ -42,7 +42,7 @@ FBDATA.startScenarios_mobile_leaders = [
     ],
     "alwaysUnlocked": true,
     "name": "Lead the eastern Qipchaq following",
-    "desc": "Begin as its generated river principal and learn demand, raid, sharing and actual seasonal movement through reviewed goals. This claims no named historical biography.",
+    "desc": "Lead the eastern Qipchaq following on the lower Syr Darya. Your people look to you to choose when to press a demand, when to raid, how to share the spoils and where the herds winter.",
     "mobilePrincipal": {
       "realmId": "qipchaq_following_1204",
       "memberId": "river_followers"
@@ -77,7 +77,7 @@ FBDATA.startScenarios_mobile_leaders = [
     ],
     "alwaysUnlocked": true,
     "name": "Pontic following leader",
-    "desc": "Begin as an existing generated principal at Cherson. Member selection owns leadership; this simulation role claims no named historical biography.",
+    "desc": "Lead the senior Pontic following camped beside Cherson, the last Roman port on the northern shore. Your households bargain with the city for pasture, trade and pay while its walls look on.",
     "mobilePrincipal": {
       "realmId": "pontic_following_476",
       "memberId": "elder_following"
@@ -110,7 +110,7 @@ FBDATA.startScenarios_mobile_leaders = [
     ],
     "alwaysUnlocked": true,
     "name": "Pontic following member",
-    "desc": "Begin as an existing generated principal at Cherson. Member selection owns leadership; this simulation role claims no named historical biography.",
+    "desc": "Camp with a younger Pontic following outside Cherson. You hold a voice in its council but not its leadership, and you can seek paid work in the city or follow your elders to the next bargain.",
     "mobilePrincipal": {
       "realmId": "pontic_following_476",
       "memberId": "younger_following"
@@ -143,7 +143,7 @@ FBDATA.startScenarios_mobile_leaders = [
     ],
     "alwaysUnlocked": true,
     "name": "Saragur following leader",
-    "desc": "Begin as an existing generated principal in this regional following. Member selection owns leadership; this simulation role claims no named historical biography.",
+    "desc": "Lead the Saragur following at the Lower Don crossings, where steppe herds meet the river routes toward the Black Sea. Your people look to you to keep the pastures, the crossings and the peace with neighbors.",
     "mobilePrincipal": {
       "realmId": "saragur_following_476",
       "memberId": "first_following"
@@ -176,7 +176,7 @@ FBDATA.startScenarios_mobile_leaders = [
     ],
     "alwaysUnlocked": true,
     "name": "Saragur following member",
-    "desc": "Begin as an existing generated principal in this regional following. Member selection owns leadership; this simulation role claims no named historical biography.",
+    "desc": "Live among the Saragur herders at the Lower Don crossings. You have a say in the following's choices without carrying the leader's burden, and you may work, trade or ride as the season allows.",
     "mobilePrincipal": {
       "realmId": "saragur_following_476",
       "memberId": "second_following"
@@ -209,7 +209,7 @@ FBDATA.startScenarios_mobile_leaders = [
     ],
     "alwaysUnlocked": true,
     "name": "Oghur following leader",
-    "desc": "Begin as an existing generated principal in this regional following. Member selection owns leadership; this simulation role claims no named historical biography.",
+    "desc": "Lead an Oghur following on the Lower Volga channels, where reed-lined waters feed the herds. Your people look to you to guard the grazing, deal with rival camps and decide where to move.",
     "mobilePrincipal": {
       "realmId": "oghur_following_476",
       "memberId": "first_following"
@@ -242,7 +242,7 @@ FBDATA.startScenarios_mobile_leaders = [
     ],
     "alwaysUnlocked": true,
     "name": "Oghur following member",
-    "desc": "Begin as an existing generated principal in this regional following. Member selection owns leadership; this simulation role claims no named historical biography.",
+    "desc": "Herd and trade with an Oghur following on the Lower Volga channels. You speak in its councils but do not lead it, and your household can earn its keep from the river trade or the next season's grazing.",
     "mobilePrincipal": {
       "realmId": "oghur_following_476",
       "memberId": "second_following"
