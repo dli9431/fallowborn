@@ -1086,9 +1086,8 @@ Matching restore validates this provenance without constructing people, selectin
 a successor, granting resources or replaying tracks. Unknown, missing, conflicting
 or unsolicited provenance rejects before live state or storage changes.
 
-`data/starts_mobile_principal.js` and `data/story_mobile_principal.js` declare the
-1204 regional start. `data/starts_mobile_leaders.js` and
-`data/story_mobile_leadership.js` are registered empty declaration tables. Start,
+`data/starts_mobile_leaders.js` and `data/story_mobile_leadership.js` declare the
+native 1204 and 476 following starts and their stories. Start,
 `rulerAgendas_` and `openingProfiles_` table names use the existing static display
 extraction owners. The complete independent ordinary JSON example is
 `tests/e2e/fixtures/authoring/mobile-principal-starts-glassroad.json`.

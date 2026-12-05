@@ -6,7 +6,6 @@ const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const example = require('../fixtures/authoring/mobile-leadership-glassroad.json');
 
 dependsOnRuntime(__filename,['data/starts_mobile_leaders.js','data/story_mobile_leadership.js',
-  'data/story_mobile_principal.js','data/starts_mobile_principal.js',
   'data/bookmark_1204_terrain.js','data/mobile_confederations.js','js/starts.js','js/main.js',
   'js/stories.js','js/story_household.js','js/story_opening_goals.js','js/mobile_confederations.js',
   'js/mobile_command.js','js/story_ruler_agenda.js','js/story_campaign.js','js/expedition_programs.js',
@@ -14,21 +13,18 @@ dependsOnRuntime(__filename,['data/starts_mobile_leaders.js','data/story_mobile_
   'js/actions.js','js/market.js','js/population.js','js/wars.js','js/ai_decisions.js','data/ai_decisions.js','js/treasury.js','js/mods.js','js/save.js','js/save_v4.js']);
 
 async function begin(page,info,role) {
-  if (role) await openGameWithMods(page,info,example);
-  else await openGame(page,info);
+  await openGameWithMods(page,info,example);
   await page.evaluate(function () {FB.ui.closeModal();FB.ui.showScreen('title');});
   if (await page.locator('#btn-choose-beginning').isVisible()) await page.locator('#btn-choose-beginning').click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();
   await page.locator('#btn-bm-seed').click();
-  const code=role ? 'CAMP-dune_world-dune_'+role+'_start-dune_well-f-'+
-    (role==='leader' ? 'Sela_Vey' : 'Nari_Ash')+'-standard' :
-    'CAMP-1204-qipchaq_member_1204-lower_syr_darya-m-Principal-standard';
+  const code='CAMP-dune_world-dune_'+role+'_start-dune_well-f-'+
+    (role==='leader' ? 'Sela_Vey' : 'Nari_Ash')+'-standard';
   await page.locator('#ng-seed').fill(code);await page.locator('#ng-seed').press('Enter');
   await expect(page.locator('#chargen:not(.hidden)')).toBeVisible();
   await page.evaluate(function () {FB.game.start();FB.game.setPaused(true);});
   await page.evaluate(function (role) {
-    window.campCase=role ? {rid:'dune_coalition',track:'dune_principal_household',profile:'opening_dune_'+role+'_start'} :
-      {rid:'qipchaq_following_1204',track:'qipchaq_camp_household_1204',profile:'opening_qipchaq_member_1204'};
+    window.campCase={rid:'dune_coalition',track:'dune_principal_household',profile:'opening_dune_'+role+'_start'};
     window.campFacts=function () {
       const s=FB.state,c=campCase;
       return JSON.stringify([s.player.gold,FB.treasuryAvailable(s,c.rid),FB.mobile.row(s,c.rid),
@@ -37,7 +33,7 @@ async function begin(page,info,role) {
   },role);
 }
 
-for (const role of [null,'leader','member']) test((role ? 'JSON '+role : 'native member')+
+for (const role of ['leader','member']) test('JSON '+role+
   ' completes a household goal only after the canonical paid service',async function ({page},info) {
   await begin(page,info,role);
   const opening=await page.evaluate(function () {
@@ -92,9 +88,8 @@ test('following, camp and principal text stays short and plain and names current
   await openGame(page,info);await prepareGameContent(page);
   const result=await page.evaluate(function () {
     const ids=['qipchaq_leadership_1204','qipchaq_camp_household_1204','pontic_camp_household_476',
-      'saragur_camp_household_476','oghur_camp_household_476','opening_qipchaq_member_1204',
-      'opening_qipchaq_leader_1204','qipchaq_land_campaign_1204','qipchaq_principal_agenda_1204',
-      'opening_qipchaq_principal_1204'];
+      'saragur_camp_household_476','oghur_camp_household_476','opening_qipchaq_leader_1204',
+      'qipchaq_land_campaign_1204'];
     const labels=[],prose=[],shown=[];
     function label(where,value) {labels.push([where,value]);shown.push([where,value]);}
     function body(where,value) {prose.push([where,value]);shown.push([where,value]);}
@@ -124,11 +119,10 @@ test('following, camp and principal text stays short and plain and names current
         shown.push([at,contact.label]);body(at+'.text',contact.text);
       });
     });
-    const start=FBDATA.startScenarios.filter(function (row) {return row.id==='qipchaq_principal_1204';})[0];
+    const start=FBDATA.startScenarios.filter(function (row) {return row.id==='qipchaq_leader_1204';})[0];
     const family=start.familyPresets.standard;
     shown.push(['start.name',start.name],['start.family.name',family.name]);
     body('start.desc',start.desc);body('start.intro',start.intro);body('start.family.diff',family.diff);
-    references.push(['start.intro',start.intro.indexOf('In Deeds, open '+title(start.tracks[0])+' to begin.')>=0]);
     // The leader and regional following starts name their own stories by title.
     const startTitles=[];
     function names(startId,storyId,phrase) {
@@ -138,9 +132,7 @@ test('following, camp and principal text stays short and plain and names current
     names('qipchaq_leader_1204','qipchaq_leadership_1204',function (name) {return 'In Deeds, open '+name+' to begin; ';});
     names('qipchaq_leader_1204','opening_qipchaq_leader_1204',function (name) {return '; '+name+' tracks your first goals.';});
     ['pontic','saragur','oghur'].forEach(function (group) {
-      ['leader','member'].forEach(function (role) {
-        names(group+'_'+role+'_476',group+'_camp_household_476',function (name) {return 'Open '+name+' for ';});
-      });
+      names(group+'_leader_476',group+'_camp_household_476',function (name) {return 'Open '+name+' for ';});
     });
     const banned=/\b(ordinary|actual|actually|existing|current|original|authored|declared)\b/i;
     const boilerplate=/grants? no |creates? no |Record (a |an )?(costless )?(priority|intention|preference)|Record attention|\bordinary\b|\bactual(ly)?\b|\bexisting\b|\boriginal\b|\bauthored\b|historical opportunity|political opportunity/i;
@@ -157,15 +149,15 @@ test('following, camp and principal text stays short and plain and names current
       demand:FB.T(FBDATA.storyInstances.qipchaq_leadership_1204.stages[0].choices[1].detail)
     };
   });
-  expect(result.labelCount).toBe(35);
+  expect(result.labelCount).toBe(29);
   expect(result.longLabels).toEqual([]);
   expect(result.boilerplate).toEqual([]);
   expect(result.questionMarks).toEqual([]);
-  // Eight opening goals and the principal start point at a story by its title.
-  expect(result.referenceCount).toBe(9);
+  // Four opening goals point at a story by its title; the leader start does too.
+  expect(result.referenceCount).toBe(4);
   expect(result.brokenReferences).toEqual([]);
-  expect(result.untracked).toBe(9);
-  expect(result.startTitleCount).toBe(8);
+  expect(result.untracked).toBe(5);
+  expect(result.startTitleCount).toBe(5);
   expect(result.brokenStartTitles).toEqual([]);
   expect(result.demand).toContain('in tribute for thirty days');
   expect(result.demand).not.toContain('{money');
@@ -517,7 +509,7 @@ test('typed mobile declarations and saved completion evidence reject malformed i
       function (d) {d.storyInstances.dune_leadership.stages[0].choices[0].terms.price=6;}];
     return {bad:edits.map(function (edit) {const d=JSON.parse(JSON.stringify(input));edit(d);return FB.mods.validate(d).length>0;}),
       pure:before===FB.contentValues.canonical([FBDATA,FB.state]) && rng===FB.getRngState() && uid===FB.getUidCounter(),
-      pontic:['pontic_leader_476','pontic_member_476'].map(function (id) {
+      pontic:['pontic_leader_476'].map(function (id) {
         const sc=FBDATA.startScenarios.find(function (sc) {return sc.id===id;}),bm=FB.bookmark('476');
         const eligible=!!FB.mobilePrincipalStartProfile(sc,bm,FB.stories);
         if (!eligible) throw new Error('Following start refused: '+JSON.stringify({id:id,start:sc || null,
@@ -525,13 +517,12 @@ test('typed mobile declarations and saved completion evidence reject malformed i
           storyline:FB.stories.isStoryline('pontic_camp_household_476')}));
         return eligible && (!bm.starts || bm.starts.indexOf(id)>=0);
       }),
-      regional:['saragur_leader_476','saragur_member_476','oghur_leader_476','oghur_member_476'].map(function (id) {
+      regional:['saragur_leader_476','oghur_leader_476'].map(function (id) {
         const sc=FBDATA.startScenarios.find(function (sc) {return sc.id===id;}),bm=FB.bookmark('476');
         return !!FB.mobilePrincipalStartProfile(sc,bm,FB.stories) && (!bm.starts || bm.starts.indexOf(id)>=0);
-      }),
-      legacy:!!FBDATA.storyInstances.qipchaq_principal_agenda_1204 && !!FBDATA.storyInstances.opening_qipchaq_principal_1204};
+      })};
   },example);
-  expect(definitions).toEqual({bad:Array(10).fill(true),pure:true,pontic:[true,true],regional:Array(4).fill(true),legacy:true});
+  expect(definitions).toEqual({bad:Array(10).fill(true),pure:true,pontic:[true],regional:Array(2).fill(true)});
   const saved=await page.evaluate(function () {
     L.throughDistribution();
     const valid=JSON.parse(FB.save.serialize()),original=L.snapshot();

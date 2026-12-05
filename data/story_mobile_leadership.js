@@ -354,38 +354,7 @@ FBDATA.householdTracks_mobile_leadership = {
     }
   }
 };
-FBDATA.openingProfiles_mobile_leadership = {
-  "opening_qipchaq_member_1204": {
-    "id": "opening_qipchaq_member_1204",
-    "type": "opening_profile",
-    "title": "Earn your first camp wage",
-    "intro": "One optional goal: take a day’s paid work in the Qipchaq camp.",
-    "scenarioIds": [
-      "qipchaq_member_1204"
-    ],
-    "provinceIds": [
-      "lower_syr_darya"
-    ],
-    "requires": [
-      "qipchaq_camp_household_1204"
-    ],
-    "goals": [
-      {
-        "id": "service",
-        "name": "Work a paid day in camp",
-        "text": "In Deeds, open Work in the Qipchaq camp; this goal is done when the camp pays you for a day’s work.",
-        "criterion": {
-          "kind": "household_phase",
-          "storyId": "qipchaq_camp_household_1204",
-          "phases": [
-            "paid"
-          ]
-        }
-      }
-    ],
-    "contacts": []
-  }
-};
+FBDATA.openingProfiles_mobile_leadership = {};
 FBDATA.openingProfiles_mobile_leadership_loop = {
   "opening_qipchaq_leader_1204": {
     "id": "opening_qipchaq_leader_1204",

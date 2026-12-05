@@ -1892,7 +1892,7 @@ a separate bounded hook before adoption, restoration or rejection assertions.
 
 Column, household and retained-world regression fixtures
 
-mobile-leadership-stories.spec.js covers the native Qipchaq member beginning and
+mobile-leadership-stories.spec.js covers the native Qipchaq leader beginning and
 real Glassroad JSON leader/member imports. Opening goals remain pending after
 browsing, cancellation, missing food and stale confirmation. A canonical camp
 service debits one food unit and the public payment, credits the private purse,

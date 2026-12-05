@@ -3907,7 +3907,7 @@ FB.CHANGELOG = [
     }
     const sex = document.querySelector('input[name=cg-sex]:checked').value;
     $('cg-name').value = G.pending.scenario.characterName || (G.pending.scenario.mobilePrincipal
-      ? FB.T('The existing member principal') : G.pending.name || FB.randomName(G.pending.culture, sex));
+      ? FB.T('Your place in the following') : G.pending.name || FB.randomName(G.pending.culture, sex));
     /* An existing court or office fixes who you are, so its name and sex
        read as a summary instead of controls that cannot change. */
     $('cg-name-field').classList.toggle('hidden', !!fixedIdentity);

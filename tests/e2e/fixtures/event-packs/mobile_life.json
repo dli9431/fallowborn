@@ -8,7 +8,7 @@
     {
       "eventId": "mobile_life_larger_share",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -61,7 +61,7 @@
     {
       "eventId": "mobile_life_court_hire",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -114,7 +114,7 @@
     {
       "eventId": "mobile_life_court_gift",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -167,7 +167,7 @@
     {
       "eventId": "mobile_life_held_ground",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -220,7 +220,7 @@
     {
       "eventId": "mobile_life_subject_test",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -273,7 +273,7 @@
     {
       "eventId": "mobile_life_town_trade",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -326,7 +326,7 @@
     {
       "eventId": "mobile_life_town_gate",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -379,7 +379,7 @@
     {
       "eventId": "mobile_life_settlement_question",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -432,7 +432,7 @@
     {
       "eventId": "mobile_life_member_share",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -485,7 +485,7 @@
     {
       "eventId": "mobile_life_member_voice",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -538,7 +538,7 @@
     {
       "eventId": "mobile_life_member_envoy",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -591,7 +591,7 @@
     {
       "eventId": "mobile_life_member_settlement",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -644,7 +644,7 @@
     {
       "eventId": "mobile_life_ration_account",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_camp_household",
         "mobile_scarcity"
@@ -793,7 +793,7 @@
     {
       "eventId": "mobile_life_scarcity_witness",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_camp_household",
         "mobile_scarcity"
@@ -942,7 +942,7 @@
     {
       "eventId": "mobile_life_scarcity_rumor",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_camp_household",
         "mobile_scarcity"
@@ -1091,7 +1091,7 @@
     {
       "eventId": "mobile_life_scarcity_rest",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_camp_household",
         "mobile_scarcity"
@@ -1240,7 +1240,7 @@
     {
       "eventId": "mobile_life_share_argument",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -1293,7 +1293,7 @@
     {
       "eventId": "mobile_life_service_argument",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -1346,7 +1346,7 @@
     {
       "eventId": "mobile_life_new_leader",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_coalition_member"
       ],
@@ -1403,7 +1403,7 @@
     {
       "eventId": "mobile_life_new_member",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_coalition_member"
       ],
@@ -1460,7 +1460,7 @@
     {
       "eventId": "mobile_life_departed_member",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_coalition_member"
       ],
@@ -1517,7 +1517,7 @@
     {
       "eventId": "mobile_life_camp_checkpoint",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_coalition_member"
       ],
@@ -1574,7 +1574,7 @@
     {
       "eventId": "mobile_life_lost_host",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_coalition_member"
       ],
@@ -1631,7 +1631,7 @@
     {
       "eventId": "mobile_life_ended_access",
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_coalition_member"
       ],
@@ -1689,7 +1689,7 @@
       "eventId": "mobile_life_larger_share",
       "optionIndex": 0,
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -1726,7 +1726,7 @@
       "eventId": "mobile_life_court_hire",
       "optionIndex": 0,
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -1763,7 +1763,7 @@
       "eventId": "mobile_life_held_ground",
       "optionIndex": 0,
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -1800,7 +1800,7 @@
       "eventId": "mobile_life_subject_test",
       "optionIndex": 0,
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],
@@ -1837,7 +1837,7 @@
       "eventId": "mobile_life_settlement_question",
       "optionIndex": 0,
       "bookmark": "1204",
-      "code": "CAMP-1204-qipchaq_principal_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
+      "code": "CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri",
       "readers": [
         "mobile_role"
       ],

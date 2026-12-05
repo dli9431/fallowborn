@@ -26,7 +26,7 @@ Seasonal mobile round authoring
 and an `opening_profile` using `household_phase`. Its work stage advances only
 after `mobile_work` commits; the paid terminal phase supplies the goal evidence.
 Viewing or cancelling the shared confirmation leaves both pending. The native
-Qipchaq member beginning uses the same transaction and criterion. Public funds,
+camp household tracks use the same transaction. Public funds,
 camp food, actual presence and the daily work marker retain their normal owners.
 The literal `householdTracks_` and `openingProfiles_` tables use the existing
 structured display owners and imported text retains English fallback.

@@ -37,12 +37,12 @@ ordinary canonical member-consent gates. Pending opportunities require explicit
 player review; started opportunities observe actual war and authority outcomes.
 Legacy campaign declarations keep their existing decision and AI behavior.
 
-The native generated Qipchaq leadership beginning composes demand, raid,
+The native Qipchaq leadership beginning composes demand, raid,
 distribution, seasonal arrival and settlement stages, four optional transaction
-goals and existing paid household service. Its existing introductory principal
-agenda/profile remain intact. Lower river and Kath grounds, payment caps and
+goals and existing paid household service. It is the only native 1204 start for
+that following. Lower river and Kath grounds, payment caps and
 travel distances are simulation choices, not an attested itinerary or historical
-conquest. Pontic, Saragur and Oghur generated leader/member beginnings add ordinary camp
+conquest. The Pontic, Saragur and Oghur beginnings each offer one leader start with ordinary camp
 household service where the existing opening already supports personal selection.
 Explicit world start lists include only the following present in that world;
 earlier worlds retain their original entries and omit absent followings.
@@ -622,25 +622,19 @@ living incumbent, generation and jurisdiction gate. A member start cannot gain
 leadership by attaching an agenda. Original records survive office loss and
 household succession; current reads archive or interrupt unfinished personal goals.
 
-`data/story_mobile_principal.js` supplies the costless 1204 agenda Guiding the
-eastern Qipchaq and the opening profile First goals for the eastern Qipchaq, with
-member, store and Khwarazm goals. Either stance at a stage counts; setting the
-agenda aside is costless. The Mobile coalition Deed owns actual political operations. These
-stories grant no agreement, county, force, private payment or successor. Literal
-`rulerAgendas_` and `openingProfiles_` tables use the existing extractor owners.
-`data/starts_mobile_leaders.js` adds the existing steppe principal as a 1204
-Qipchaq member beginning. The river principal remains leader. Its companion
-`householdTracks_mobile_leadership` graph offers one canonical paid camp service,
-and `openingProfiles_mobile_leadership` observes only the paid terminal phase.
-Opening cash, viewing or cancelling the review cannot complete that goal. Missing
-camp food, public funds or actual worker presence leaves the work unavailable;
-closing the sheet leaves it optional. The payment uses the ordinary public
-treasury, private purse, one-food-unit debit and once-per-day work marker.
-Protagonist succession interrupts unfinished work. Matching saves retain the
-payment and goal without replay. The Glassroad JSON example independently offers
-the same household goal to its bound leader and other member. These declarations
-reuse the existing household_mobile_service and opening_goals none technology
-decisions; they add no political authority, transaction or saved field.
+`data/starts_mobile_leaders.js` declares one 1204 Qipchaq beginning as the river
+principal who leads the following, and one leader beginning for each 476
+following. Their `householdTracks_mobile_leadership` graphs offer one canonical
+paid camp service. Missing camp food, public funds or actual worker presence
+leaves the work unavailable; closing the sheet leaves it optional. The payment
+uses the ordinary public treasury, private purse, one-food-unit debit and
+once-per-day work marker. Protagonist succession interrupts unfinished work.
+Matching saves retain the payment without replay. The Glassroad JSON example
+independently offers a household goal to its bound leader and other member; its
+`opening_profile` observes only the paid terminal phase, so opening cash, viewing
+or cancelling the review cannot complete it. These declarations reuse the
+existing household_mobile_service and opening_goals none technology decisions;
+they add no political authority, transaction or saved field.
 
 Opening profiles stamp an unrevisioned ordinary JSON bookmark as `baseline`,
 matching the world's effective revision convention. Initialization and strict

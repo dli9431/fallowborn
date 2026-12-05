@@ -320,9 +320,9 @@ restore without replaying the opening or reattaching a missing story.
 The 1204 eastern Qipchaq start selects the existing generated river principal.
 It retains schema 1, both existing members, 1,600 people, 80 fighters and the
 existing finite opening stocks. Its leader and private starting resources are
-simulation choices, not an identified historical person's biography. The new
-agenda and opening_profile observe personal reviews; they grant no county,
-tribute, passage or hereditary command. The independent ordinary JSON example
+simulation choices, not an identified historical person's biography. Its
+leadership agenda and opening_profile observe actual transactions; the start
+itself grants no county, tribute, passage or hereditary command. The independent ordinary JSON example
 mobile-principal-starts-glassroad.json selects a bound female incumbent or a
 different bound member with distinct private resources, retaining schema 2.
 

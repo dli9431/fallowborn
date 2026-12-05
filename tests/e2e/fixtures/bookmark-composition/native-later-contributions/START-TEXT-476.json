@@ -1,0 +1,10 @@
+{
+  "description": "The 476 Pontic household start card describes its place and choices.",
+  "changes": [
+    {
+      "file": "data/mobile_confederations.js",
+      "before": "    name:'Pontic Household',desc:'Begin as a free household near the mobile following at Cherson.',",
+      "after": "    name:'Pontic Household',desc:'Farm a small free plot beside Cherson, where Roman walls meet the steppe. Nearby mobile households trade and bargain for pasture, and your own family must decide whether to deal with them, work for them or keep to its fields.',"
+    }
+  ]
+}

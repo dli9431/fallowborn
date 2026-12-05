@@ -7,7 +7,7 @@ const {installRestoreFacts} = require('../support/game/restore-facts');
 const example = require('../fixtures/authoring/mobile-principal-starts-glassroad.json');
 
 test.describe.configure({mode:'parallel'});
-dependsOnRuntime(__filename,['data/bookmark_manifest.js','data/starts_mobile_principal.js','data/story_mobile_principal.js',
+dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'data/starts_mobile_leaders.js','data/story_mobile_leadership.js','data/bookmark_1204_terrain.js','data/mobile_confederations.js',
   'js/schema.js','js/starts.js','js/main.js','js/bookmark_setup.js','js/mobile_confederations.js','js/mobile_command.js',
   'js/world.js','js/mods.js','js/save.js','js/save_v4.js','js/story_opening_goals.js','js/story_household.js',
@@ -72,8 +72,8 @@ function coalitionFacts() {
 test('native leader picker keeps the existing Qipchaq opening and offers current leader reviews',async function ({page},info) {
   await openGame(page,info);await choose(page);
   await page.locator('[data-bookmark="1204"]').click();
-  const card=page.locator('[data-scenario="qipchaq_principal_1204"]');
-  await expect(card).toContainText('generated river principal');await card.click();
+  const card=page.locator('[data-scenario="qipchaq_leader_1204"]');
+  await expect(card).toContainText('lower Syr Darya');await card.click();
   await expect(page.locator('#cg-name-field')).toBeHidden();
   await expect(page.locator('#cg-fixed')).toContainText('private purse');
   await page.getByRole('button',{name:'Begin Your Story',exact:true}).click();
@@ -91,17 +91,15 @@ test('native leader picker keeps the existing Qipchaq opening and offers current
     const review=M.review(s,request),ai=M.review(s,Object.assign({},request,{actor:{kind:'realm',id:rid}}));
     const pure=before===JSON.stringify(s) && rng===FB.getRngState() && uid===FB.getUidCounter();
     s.player.gold++;const changed=JSON.stringify(s),stale=!M.commit(s,review),stalePure=changed===JSON.stringify(s);s.player.gold--;
-    const agenda='qipchaq_principal_agenda_1204';
-    const chosen=FB.stories.apply(s,agenda,'review_members',FB.stories.quote(s,agenda,'review_members'));
-    const completed=s.stories.opening_qipchaq_principal_1204.goals.members.status==='completed';
     const accounts=JSON.stringify([r,s.realms[rid].treasury,s.player.gold]),cid=s.player.charId;
+    const goals=JSON.stringify(s.stories.opening_qipchaq_leader_1204.goals);
     FB.save.restore(JSON.parse(FB.save.serialize()));FB.save.restore(JSON.parse(FB.save.serialize()));
     return {pure:pure,allowed:review.review.allowed,parity:ai.review.allowed===review.review.allowed && ai.review.cost===review.review.cost,
-      stale:stale,stalePure:stalePure,chosen:chosen,completed:completed,restored:FB.state.player.charId===cid &&
+      stale:stale,stalePure:stalePure,restored:FB.state.player.charId===cid &&
         accounts===JSON.stringify([M.row(FB.state,rid),FB.state.realms[rid].treasury,FB.state.player.gold]) &&
-        FB.state.stories.opening_qipchaq_principal_1204.goals.members.status==='completed'};
+        goals===JSON.stringify(FB.state.stories.opening_qipchaq_leader_1204.goals)};
   });
-  expect(native).toEqual({pure:true,allowed:true,parity:true,stale:true,stalePure:true,chosen:true,completed:true,restored:true});
+  expect(native).toEqual({pure:true,allowed:true,parity:true,stale:true,stalePure:true,restored:true});
   await page.evaluate(function () {FB.ui.showMobileConfederation('qipchaq_following_1204');});
   await expect(page.locator('#gm-body')).toContainText('Coalition leader');
   await expect(page.getByRole('button',{name:'Propose seasonal access to members',exact:false})).toBeEnabled();
@@ -132,7 +130,7 @@ for (const member of [false,true]) test('ordinary JSON selects the '+(member ? '
 test('a native start code reopens the same generated principal and canonical following on a cold page',async function ({page},info) {
   await openGame(page,info);await prepareGameContent(page);
   await page.evaluate(function () {FB.game.uiPrefs.onboardingStarted=true;FB.game.saveUiPrefs();});
-  await beginCode(page,'COALITION-1204-qipchaq_principal_1204-lower_syr_darya-m-Principal-standard');
+  await beginCode(page,'COALITION-1204-qipchaq_leader_1204-lower_syr_darya-m-Principal-standard');
   const snapshot=async function () {return page.evaluate(function () {
     const s=FB.save.expandedSnapshot(FB.state);
     return {seed:s.seed,facts:FB.contentValues.canonical([s.start,s.chars,s.player,s.authority,s.armies,s.stories,

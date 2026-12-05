@@ -8,13 +8,13 @@ const example=require('../fixtures/authoring/mobile-life-glassroad.json');
 dependsOnRuntime(__filename,['js/mobile_confederations.js','js/mobile_columns.js','js/mobile_camps.js',
   'js/events.js','js/schema.js','js/systems.js','js/model.js','js/travel.js','js/starts.js',
   'js/main.js','js/mods.js','js/governments.js','js/government_selection.js','js/authority.js',
-  'data/events_mobile_life.js','data/mobile_confederations.js','data/starts_mobile_principal.js',
+  'data/events_mobile_life.js','data/mobile_confederations.js',
   'data/starts_mobile_leaders.js','data/bookmark_1204_terrain.js','data/systems.js']);
 
 async function begin(page,info,kind,role) {
   if (kind==='native') {
-    await startHistoricalGame(page,info,{bookmark:'1204',code:'CAMP-1204-qipchaq_'+
-      (role==='leader' ? 'principal' : 'member')+'_1204-lower_syr_darya-m-'+(role==='leader' ? 'Busir' : 'Almish')+'-standard-0-turkic.tengri'});
+    await startHistoricalGame(page,info,{bookmark:'1204',
+      code:'CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri'});
     return;
   }
   await openGameWithMods(page,info,example);
@@ -29,7 +29,7 @@ async function begin(page,info,kind,role) {
   await page.evaluate(function () {FB.game.start();FB.game.setPaused(true);});
 }
 
-for (const kind of ['native','JSON']) for (const role of (kind==='native' ? ['leader','member'] : ['leader','member','household'])) {
+for (const kind of ['native','JSON']) for (const role of (kind==='native' ? ['leader'] : ['leader','member','household'])) {
   test(kind+' '+role+' uses the same mobile pack and pure coalition projections',async function ({page},info) {
     await begin(page,info,kind,role);
     const result=await page.evaluate(function (input) {
