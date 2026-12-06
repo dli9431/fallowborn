@@ -560,7 +560,7 @@ FBDATA.lexicons = {
       kingdom:{ one:'diocese', other:'dioceses' },
       empire:{ one:'prefecture', other:'prefectures' },
       estates:{ one:'curia', other:'curiae', title:'Curia' },
-      serf:{ one:'colonus', other:'coloni' },
+      serf:{ one:'dependent', other:'dependents' },
       sheriff:{ one:'defensor', other:'defensores' }
     } },
     federate_polity:{ rank:{
