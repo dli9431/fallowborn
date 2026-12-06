@@ -3,11 +3,13 @@ const fs = require('fs');
 const path = require('path');
 const {test, expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
-const {dependsOnRuntime} = require('../support/runtime-dependencies');
+const {dependsOnFixtureGuard} = require('../support/runtime-dependencies');
 const {releasedCatalogue} = require('../support/released-catalogue');
 
 // Intentional catalogue canary: any data declaration can alter inherited data.
-dependsOnRuntime(__filename, ['data/', 'js/model.js', 'js/world.js', 'js/mods.js']);
+// Its inputs (all of data/ plus the model, world and mod scripts) are listed in
+// support/fixture-guards.json.
+dependsOnFixtureGuard(__filename);
 const fixturePath = path.join(__dirname, '../fixtures/released-catalogue.json');
 const selection = {
   bookmarks:['867','1066'], geographies:['europe_regional'], eras:['early_medieval','high_medieval'],

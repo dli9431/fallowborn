@@ -5,10 +5,26 @@ const path = require('path');
 const { cc } = require('playwright/lib/common');
 
 const gameRoot = path.resolve(__dirname, '..', '..', '..');
+const e2eRoot = path.resolve(__dirname, '..');
 const boundedRuntimeCanaries = {
   'boot.spec.js':true,
   'determinism.spec.js':true
 };
+// Fixture guards compare shipped sources or content with committed reference
+// fixtures (hashes, reconstructed files, pinned snapshots), so a legitimate
+// change to one of their inputs fails them until the fixture is updated. Their
+// inputs stay registered in bounded changed selection, and the task runner's
+// post-merge checks read the same file, so the change that moves a fixture
+// runs its guard instead of leaving the failure to the next full suite.
+const fixtureGuards = require('./fixture-guards.json');
+
+function specKey(testFile) {
+  return path.relative(e2eRoot, path.resolve(testFile)).split(path.sep).join('/');
+}
+
+function isFixtureGuard(testFile) {
+  return Object.prototype.hasOwnProperty.call(fixtureGuards, specKey(testFile));
+}
 
 function filesUnder(target) {
   const stat = fs.statSync(target);
@@ -39,7 +55,7 @@ function resolveRuntimePath(relativePath) {
 }
 
 function shouldRegisterRuntimeDependencies(testFile, bounded) {
-  return !bounded || !!boundedRuntimeCanaries[path.basename(testFile)];
+  return !bounded || !!boundedRuntimeCanaries[path.basename(testFile)] || isFixtureGuard(testFile);
 }
 
 function dependsOnRuntime(testFile, relativePaths) {
@@ -52,8 +68,17 @@ function dependsOnRuntime(testFile, relativePaths) {
   cc.setExternalDependencies(path.resolve(testFile), dependencies);
 }
 
+function dependsOnFixtureGuard(testFile) {
+  if (!isFixtureGuard(testFile)) {
+    throw new Error('Not a fixture guard in support/fixture-guards.json: ' + specKey(testFile));
+  }
+  dependsOnRuntime(testFile, fixtureGuards[specKey(testFile)]);
+}
+
 module.exports = {
+  dependsOnFixtureGuard:dependsOnFixtureGuard,
   dependsOnRuntime:dependsOnRuntime,
+  fixtureGuards:fixtureGuards,
   resolveRuntimePath:resolveRuntimePath,
   shouldRegisterRuntimeDependencies:shouldRegisterRuntimeDependencies
 };
