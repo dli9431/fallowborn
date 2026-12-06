@@ -336,7 +336,8 @@ test('476 late-antique common events adapt lexicon terms and admit Sasanian Zoro
       forfeitTitle:FB.eventText(s,viewer,FB.eventById('manor_forfeit'),'title',{}),
       bondageOp0Desc:FB.eventText(s,viewer,FB.eventById('bondage_sentence'),'options.0.desc',{}),
       blessingOp8Label:FB.eventText(s,viewer,FB.eventById('seek_blessing'),'options.8.label',{}),
-      friendVouch:FB.eventText(s,viewer,FB.eventById('friend_vouch'),'text',{friend:'Gaius'})
+      friendVouch:FB.eventText(s,viewer,FB.eventById('friend_vouch'),'text',{friend:'Gaius'}),
+      artifactSerf:FB.eventText(s,viewer,FB.eventById('artifact_found'),'text',{societalRole:'serf'})
     };
 
     me.religion = oldReligion;p.tier = oldTier;p.gold = oldGold;me.age = oldAge;
@@ -353,4 +354,5 @@ test('476 late-antique common events adapt lexicon terms and admit Sasanian Zoro
   expect(result.bondageOp0Desc).toBe('The debt is extinguished. Your household becomes Dependent.');
   expect(result.blessingOp8Label).toBe('Praise before your patron. (35 piety)');
   expect(result.friendVouch).toContain('before the villa estate court');
+  expect(result.artifactSerf).toContain('A scratch plough-share catches;');
 });
