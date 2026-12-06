@@ -1,13 +1,11 @@
 {
   "pack": "world",
-  "counts": {
-    "abbot": 1,
-    "church": 5,
-    "excommunication": 1,
-    "manor": 1,
-    "reeve": 2,
-    "serfs": 1,
-    "tithe": 1
-  },
-  "allowlist": []
+  "counts": {},
+  "allowlist": [
+    {
+      "event": "papal_absolution_petition",
+      "word": "excommunication",
+      "reason": "The event is gated on the papacy and excommunication systems and is queued only for the pontiff, so the word names the sentence the mechanic records in every period it can fire."
+    }
+  ]
 }

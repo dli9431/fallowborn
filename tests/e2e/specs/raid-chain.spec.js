@@ -7,6 +7,8 @@ dependsOnRuntime(__filename, [
   'js/events.js',
   'js/world.js',
   'data/cultures.js',
+  'js/lexicon.js',
+  'data/lexicons.js',
   'data/events_world.js'
 ]);
 
@@ -251,4 +253,166 @@ test('raid plunder takes represented wealth and capture relocates the dispossess
     expect(result.capture.previewTypes).toContain('rank:serfdom');
     expect(result.capture.previewTypes).toContain('home:changed');
     expect(result.capture.previewTypes).toContain('system:enslavement');
+  });
+
+test('world events keep medieval wording, adapt terms and faith words, and gate the skald by abstention',
+  async function ({ page }, testInfo) {
+    await startGame(page, testInfo);
+    var result = await page.evaluate(function () {
+      var s = FB.state;
+      var me = s.chars[s.player.charId];
+      var savedEra = s.start.era;
+      var savedReligion = me.religion;
+      var savedYear = s.date.year;
+      var savedSex = me.sex;
+      var raiders =FB.eventById('raiders_come');
+      var raidOpener = FB.eventById('historic_raid');
+      var captive = FB.eventById('historic_raid_captive');
+      var levy = FB.eventById('levy_call');
+      var rages = FB.eventById('pestilence_rages');
+      var ends = FB.eventById('pestilence_ends');
+      var skald = FB.eventById('wandering_skald');
+      var bounty = FB.eventById('strange_bounty');
+      var envoy = FB.eventById('diplomacy_insulted_envoy');
+      var fire = FB.eventById('devastation_raiders');
+      var bargain = FB.eventById('devastation_protection');
+      function text(ev, path, ctx) { return FB.eventText(s, me.id, ev, path, ctx || {}); }
+      function faithOnly(require) {
+        var out = {};
+        if (require.faithProps) out.faithProps = require.faithProps;
+        if (require.notFaithProps) out.notFaithProps = require.notFaithProps;
+        return out;
+      }
+      try {
+        me.sex = 'm';
+        var period = {};
+        [711, 800, 867, 1066].forEach(function (year) {
+          s.date.year = year;
+          period[year] = FB.checkTrigger(s, {
+            yearMin:raiders.trigger.yearMin, yearMax:raiders.trigger.yearMax
+          }, {});
+        });
+        s.date.year = savedYear;
+
+        me.religion = 'catholic';
+        var medieval = {
+          raidersText:text(raiders, 'text'),
+          raidersHide:text(raiders, 'options.2.label'),
+          raidersHideDesc:text(raiders, 'options.2.desc'),
+          raidersHideLoss:text(raiders, 'options.2.failure.text'),
+          raidersStand:text(raiders, 'options.1.label'),
+          crossText:text(raidOpener, 'text', { raidProfile:'cross_banners' }),
+          captiveTitle:text(captive, 'title', { raidProfile:'other' }),
+          levyTitle:text(levy, 'title'),
+          levyText:text(levy, 'text'),
+          levyMarch:text(levy, 'options.0.label'),
+          levyLog:FB.renderMessage(FB.eventLogMessage(s, levy.options[0].effects, {}),
+            { state:s, viewer:me.id }),
+          levyDodge:text(levy, 'options.2.success.text'),
+          ragesFlee:text(rages, 'options.2.desc'),
+          endsTitle:text(ends, 'title'),
+          bountyDesc:text(bounty, 'options.0.desc'),
+          envoyText:text(envoy, 'text', { rulername:'Hale', rname:'Wessex' }),
+          envoyBlame:text(envoy, 'options.2.label'),
+          fireText:text(fire, 'text'),
+          bargainText:text(bargain, 'text'),
+          bargainCommend:text(bargain, 'options.0.desc'),
+          bargainFree:text(bargain, 'options.1.desc')
+        };
+        var faiths = {};
+        ['catholic', 'sunni', 'zoroastrian', 'jewish', 'norse_pagan'].forEach(function (faithId) {
+          me.religion = faithId;
+          faiths[faithId] = {
+            ale:FB.checkTrigger(s, faithOnly(skald.options[0].require), {}),
+            supper:FB.checkTrigger(s, faithOnly(skald.options[1].require), {}),
+            ragesFlee:text(rages, 'options.2.desc'),
+            endsTitle:text(ends, 'title'),
+            fireText:text(fire, 'text')
+          };
+        });
+        me.religion = 'sunni';
+        var muslimRaiders = text(raiders, 'text');
+
+        me.religion = 'catholic';
+        s.start.era = 'late_antique';
+        var lateAntique = {
+          crossText:text(raidOpener, 'text', { raidProfile:'cross_banners' }),
+          captiveTitle:text(captive, 'title', { raidProfile:'other' }),
+          levyTitle:text(levy, 'title'),
+          levyMarch:text(levy, 'options.0.label'),
+          levyDodge:text(levy, 'options.2.success.text'),
+          fireText:text(fire, 'text'),
+          bargainText:text(bargain, 'text'),
+          bargainCommend:text(bargain, 'options.0.desc')
+        };
+        return { period:period, medieval:medieval, faiths:faiths,
+          muslimRaiders:muslimRaiders, lateAntique:lateAntique,
+          minYear:raiders.trigger.yearMin, maxYear:raiders.trigger.yearMax };
+      } finally {
+        s.start.era = savedEra;
+        s.date.year = savedYear;
+        me.religion = savedReligion;
+        me.sex = savedSex;
+      }
+    });
+
+    expect(result.minYear).toBe(790);
+    expect(result.maxYear).toBe(1000);
+    expect(result.period[711]).toBe(false);
+    expect(result.period[800]).toBe(true);
+    expect(result.period[867]).toBe(true);
+    expect(result.period[1066]).toBe(false);
+
+    expect(result.medieval.raidersText).toContain('toward the village and its church.');
+    expect(result.medieval.raidersHide).toBe('Hide in the church and pray.');
+    expect(result.medieval.raidersHideDesc).toContain('may shield the altar');
+    expect(result.medieval.raidersHideLoss).toBe('The church is exactly where they went first.');
+    expect(result.medieval.raidersStand).toBe('Stand with the levy at the bridge.');
+    expect(result.medieval.crossText).toContain('faster than any levy.');
+    expect(result.medieval.captiveTitle).toBe('Bound for a Foreign County');
+    expect(result.medieval.levyTitle).toBe('The Levy Is Called');
+    expect(result.medieval.levyText).toContain('The reeve reads the summons');
+    expect(result.medieval.levyMarch).toBe('March with the levy.');
+    expect(result.medieval.levyLog).toBe('Marched to war with the levy.');
+    expect(result.medieval.levyDodge).toBe('You dodge the levy — and the war.');
+    expect(result.medieval.ragesFlee).toBe('Somewhere the bells are not ringing. Perhaps.');
+    expect(result.medieval.endsTitle).toBe('The Bells Fall Silent');
+    expect(result.medieval.bountyDesc).toContain('The sea pays no tithe, but');
+    expect(result.medieval.envoyText).toContain('Your marshal seats');
+    expect(result.medieval.envoyText).toContain('below a minor abbot');
+    expect(result.medieval.envoyBlame).toBe('Blame the marshal.');
+    expect(result.medieval.fireText).toContain('and the church bell ringing backwards');
+    expect(result.medieval.fireText).toContain('your holding lies in its path');
+    expect(result.medieval.bargainText).toContain('The lord’s steward finds you');
+    expect(result.medieval.bargainCommend).toContain('his serfs.');
+    expect(result.medieval.bargainFree).toBe('Better a freehold in ashes than a warm cot in bondage.');
+
+    expect(result.muslimRaiders).toContain('its mosque.');
+
+    expect(result.faiths.catholic.ale).toBe(true);
+    expect(result.faiths.catholic.supper).toBe(false);
+    expect(result.faiths.sunni.ale).toBe(false);
+    expect(result.faiths.sunni.supper).toBe(true);
+    ['zoroastrian', 'jewish', 'norse_pagan'].forEach(function (faithId) {
+      expect(result.faiths[faithId].ale).toBe(true);
+      expect(result.faiths[faithId].supper).toBe(false);
+    });
+    expect(result.faiths.catholic.endsTitle).toBe('The Bells Fall Silent');
+    expect(result.faiths.sunni.ragesFlee).toBe('Somewhere the wailing is not heard. Perhaps.');
+    expect(result.faiths.sunni.endsTitle).toBe('The Wailing Falls Silent');
+    expect(result.faiths.sunni.fireText).toContain('the alarm horn blowing');
+    expect(result.faiths.sunni.fireText).not.toContain('bell');
+    expect(result.faiths.zoroastrian.endsTitle).toBe('The Wailing Falls Silent');
+    expect(result.faiths.jewish.ragesFlee).toBe('Somewhere the wailing is not heard. Perhaps.');
+    expect(result.faiths.norse_pagan.ragesFlee).toBe('Somewhere the pyres are not burning. Perhaps.');
+    expect(result.faiths.norse_pagan.endsTitle).toBe('The Pyres Burn Low');
+
+    expect(result.lateAntique.crossText).toContain('faster than any muster.');
+    expect(result.lateAntique.captiveTitle).toBe('Bound for a Foreign Civitas');
+    expect(result.lateAntique.levyTitle).toBe('The Muster Is Called');
+    expect(result.lateAntique.levyMarch).toBe('March with the muster.');
+    expect(result.lateAntique.levyDodge).toBe('You dodge the muster — and the war.');
+    expect(result.lateAntique.fireText).toContain('your estate lies in its path');
+    expect(result.lateAntique.bargainText).toContain('steward finds you');
+    expect(result.lateAntique.bargainCommend).toContain('his dependents.');
   });

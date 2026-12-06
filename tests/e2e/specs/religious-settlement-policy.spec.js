@@ -10,6 +10,8 @@ dependsOnRuntime(__filename, [
   'js/ui_modals.js',
   'js/ui_panels.js',
   'js/ui_misc.js',
+  'js/lexicon.js',
+  'data/lexicons.js',
   'css/style.css',
   'data/policies.js',
   'data/modifiers.js',
@@ -395,6 +397,54 @@ test('protected worship records faith privileges and early repeal is unlawful',
     expect(result.modifierHeld).toBe(false);
     expect(result.lawful).toBe(true);
     expect(result.lawfulMistreatmentDelta).toBe(0);
+  });
+
+test('religious policy stories keep medieval wording and adapt parish, sheriff and clergy terms',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const s = FB.state;
+      const me = s.chars[s.player.charId];
+      const persecution = FB.eventById('realm_policy_persecution_unrest');
+      const refugees = FB.eventById('realm_policy_refugees_shelter');
+      const savedEra = s.start.era;
+      const savedReligion = me.religion;
+      function text(ev, path) { return FB.eventText(s, me.id, ev, path, {}); }
+      function read() {
+        return {
+          persecutionText:text(persecution, 'text'),
+          persecutionLabel:text(persecution, 'options.0.label'),
+          refugeesText:text(refugees, 'text')
+        };
+      }
+      try {
+        me.religion = 'catholic';
+        const medieval = read();
+        me.religion = 'sunni';
+        const muslim = read();
+        me.religion = 'catholic';
+        s.start.era = 'late_antique';
+        FBDATA.lexicons.eras.late_antique.terms.sheriff = { one:'magistrate', other:'magistrates' };
+        FBDATA.lexicons.eras.late_antique.terms.parish = { one:'congregation', other:'congregations' };
+        FB.lexicon.reset();
+        const adapted = read();
+        return { medieval:medieval, muslim:muslim, adapted:adapted };
+      } finally {
+        delete FBDATA.lexicons.eras.late_antique.terms.sheriff;
+        delete FBDATA.lexicons.eras.late_antique.terms.parish;
+        FB.lexicon.reset();
+        s.start.era = savedEra;
+        me.religion = savedReligion;
+      }
+    });
+
+    expect(result.medieval.persecutionText).toContain('Word comes from a minority parish:');
+    expect(result.medieval.persecutionText).toContain('the sheriff’s men broke the doors');
+    expect(result.medieval.persecutionLabel).toBe('Let the sheriffs loose.');
+    expect(result.medieval.refugeesText).toContain('Their priests carry what books they saved.');
+    expect(result.muslim.refugeesText).toContain('Their imams carry what books they saved.');
+    expect(result.adapted.persecutionText).toContain('Word comes from a minority congregation:');
+    expect(result.adapted.persecutionText).toContain('the magistrate’s men broke the doors');
+    expect(result.adapted.persecutionLabel).toBe('Let the magistrates loose.');
   });
 
 test('encouraged settlement moves migration draw, markets, and development',

@@ -15,10 +15,10 @@ FBDATA.events.push(
 
 { id:'commons_uprising_warning', title:'A final petition',
   trigger:{ never:true }, contextValidator:'commons_uprising_valid',
-  text:'The commons of {county} demand {privilege}. You have {warningDays} days to grant it or restore Popular support above {recoverySupport}. Otherwise, county tax and levies fall by 25 to 100%. At -50 support or worse, rebels muster after the warning and fight for independence. Peace costs include 20% of your gold and 10% of your prestige; unjust-war penalties remain.',
+  text:'The commons of {county} demand {privilege}. You have {warningDays} days to grant it or restore Popular support above {recoverySupport}. Otherwise, {term:county} tax and {term:levy.other} fall by 25 to 100%. At -50 support or worse, rebels muster after the warning and fight for independence. Peace costs include 20% of your gold and 10% of your prestige; unjust-war penalties remain.',
   options:[
     { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
-      desc:'Settle every affected county. Five years of concessions reduce county tax and levy by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
       effects:{ custom:'commons_uprising_buy_concession' } },
     { label:'Take time to address the grievance.',
       effects:{ custom:'commons_uprising_defer' } }
@@ -26,44 +26,44 @@ FBDATA.events.push(
 
 { id:'commons_uprising_spread', title:'Unrest Reaches {spreadCounty}',
   trigger:{ never:true }, contextValidator:'commons_uprising_valid',
-  text:'The commons of {spreadCounty} join the demand for {privilege}. They have not stopped collection or muster yet. Answer this warning to begin their {warningDays}-day grace period, or settle every affected county now. Restoring Popular support above {recoverySupport} clears outstanding warnings. Existing uprisings keep their own deadlines. Costs scale with the affected counties and resentment, plus 20% of your gold and 10% of your prestige. Armed rebels keep fighting until defeated or settled.',
+  text:'The commons of {spreadCounty} join the demand for {privilege}. They have not stopped collection or muster yet. Answer this warning to begin their {warningDays}-day grace period, or settle every affected {term:county} now. Restoring Popular support above {recoverySupport} clears outstanding warnings. Existing uprisings keep their own deadlines. Costs scale with the affected {term:county.other} and resentment, plus 20% of your gold and 10% of your prestige. Armed rebels keep fighting until defeated or settled.',
   options:[
     { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
-      desc:'Settle every affected county. Five years of concessions reduce county tax and levy by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
       effects:{ custom:'commons_uprising_buy_concession' } },
-    { label:'Take time to address this county’s grievance.',
+    { label:'Take time to address this {term:county}’s grievance.',
       effects:{ custom:'commons_uprising_spread_defer' } }
   ]},
 
 { id:'commons_uprising_local_negotiation', title:'Local Talks in {localCounty}',
   trigger:{ never:true }, contextValidator:'commons_uprising_local_valid',
-  text:'Negotiate {privilege} in your affected directly held counties: {localCounty}. Success ends their resistance and grants the demanded privilege there. Other holders remain responsible for their counties. Failure leaves your existing warning and disruption deadlines unchanged. This is your one local negotiation attempt for this uprising.',
+  text:'Negotiate {privilege} in your affected directly held {term:county.other}: {localCounty}. Success ends their resistance and grants the demanded privilege there. Other holders remain responsible for their {term:county.other}. Failure leaves your existing warning and disruption deadlines unchanged. This is your one local negotiation attempt for this uprising.',
   options:[
     { label:'Negotiate locally. ({money:revoltNegotiationGold}; -{revoltPrestige} prestige)',
       desc:'{revoltNegotiationChance}% chance. Costs are spent even on failure. Success grants five-year concessions; unjust-war penalties remain.',
       effects:{ custom:'commons_uprising_pay_negotiation' }, chance:'revolt_negotiation',
-      success:{ text:'The delegates accept local terms and end resistance in your directly held counties.',
+      success:{ text:'The delegates accept local terms and end resistance in your directly held {term:county.other}.',
         effects:{ custom:'commons_uprising_local_settle' } },
-      failure:{ text:'Local talks fail. The county deadlines remain unchanged.',
+      failure:{ text:'Local talks fail. The {term:county} deadlines remain unchanged.',
         effects:{ custom:'commons_uprising_local_failed' } } }
   ]},
 
 { id:'commons_uprising_begins', title:'The commons rise',
   trigger:{ never:true }, contextValidator:'commons_uprising_valid',
-  text:'The commons of {county} resist your refusal of {privilege}. County tax and levies are down {reduction}% for up to {uprisingDays} days. Unrest can spread every {spreadDays} days. Concessions or successful suppression settle all affected counties. Armed rebels continue beyond ordinary disruption deadlines and can win independence by occupying the counties that join them.',
+  text:'The commons of {county} resist your refusal of {privilege}. {Term:county} tax and {term:levy.other} are down {reduction}% for up to {uprisingDays} days. Unrest can spread every {spreadDays} days. Concessions or successful suppression settle all affected {term:county.other}. Armed rebels continue beyond ordinary disruption deadlines and can win independence by occupying the {term:county.other} that join them.',
   options:[
     { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
-      desc:'Settle every affected county. Five years of concessions reduce county tax and levy by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
       effects:{ custom:'commons_uprising_buy_concession' } },
     { label:'Negotiate a settlement. ({money:revoltNegotiationGold}; -{revoltPrestige} prestige)',
-      desc:'{revoltNegotiationChance}% chance to settle all affected counties with five-year concessions. Costs are spent even on failure. Unjust-war penalties remain.',
+      desc:'{revoltNegotiationChance}% chance to settle all affected {term:county.other} with five-year concessions. Costs are spent even on failure. Unjust-war penalties remain.',
       effects:{ custom:'commons_uprising_pay_negotiation' }, chance:'revolt_negotiation',
       success:{ text:'The delegates accept the concession and call their neighbors home.',
         effects:{ custom:'commons_uprising_concede' } },
       failure:{ text:'The delegates reject the talks. Collection and muster remain disrupted until the rising disperses.',
         effects:{ custom:'commons_uprising_endure' } } },
-    { label:'Send the county officers. ({money:revoltSuppressionGold}; -{revoltPrestige} prestige)',
-      desc:'{revoltSuppressionChance}% chance to end the uprising. Costs are spent even on failure. Every affected county loses 20 Popular support on success or 30 on failure. Unjust-war penalties remain.',
+    { label:'Send the {term:county} officers. ({money:revoltSuppressionGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltSuppressionChance}% chance to end the uprising. Costs are spent even on failure. Every affected {term:county} loses 20 Popular support on success or 30 on failure. Unjust-war penalties remain.',
       effects:{ custom:'commons_uprising_pay_suppression' }, chance:'revolt_suppression',
       success:{ text:'The officers reopen the roads and scatter the gatherings. The commons remember the force used.',
         effects:{ custom:'commons_uprising_suppress' } },
@@ -78,8 +78,8 @@ FBDATA.events.push(
   trigger:{ never:true }, contextValidator:'collective_demand_valid',
   text:{ forms:{ select:'value', param:'constituency', cases:{
     commons:'Delegates from town and countryside arrive together, carrying seals, witness lists, and a demand for {privilege}. They say that custom has been pressed too far and ask for a written protection that will outlast this audience.',
-    guild:'The guild benches speak with one voice. Their wardens lay accounts and petitions before you and demand {privilege}: not a private favor, but public terms for the market and everyone who works in it.',
-    faith:'Clergy and lay wardens process to your hall behind a relic and demand {privilege}. They speak of coercion against their community and insist that sacred protection be witnessed in law.',
+    guild:'The {term:guild} benches speak with one voice. Their wardens lay accounts and petitions before you and demand {privilege}: not a private favor, but public terms for the market and everyone who works in it.',
+    faith:'{Term:clergy} and lay wardens process to your hall behind a {term:sacred_emblem} and demand {privilege}. They speak of coercion against their community and insist that sacred protection be witnessed in law.',
     magnates:'The leading magnates arrive as a body, each careful to let the others speak first. Their common demand is {privilege}, binding the crown to nomination, confirmation, and protected terms.',
     other:'An organized constituency appears before you with witnesses and a written demand for {privilege}. Refusal will not dissolve them; it will give their opposition a common cause.'
   } } },
@@ -96,7 +96,7 @@ FBDATA.events.push(
       failure:{ text:'Negotiations fail, leaving the delegates divided and angry.',
         effects:{ custom:'collective_demand_negotiation_failed' } } },
     { label:'Refuse the demand.',
-      desc:'The constituency organizes around the refusal. At low Popular support, a refused commons demand in a directly held county may lead to a final uprising warning.',
+      desc:'The constituency organizes around the refusal. At low Popular support, a refused commons demand in a directly held {term:county} may lead to a final uprising warning.',
       effects:{ custom:'collective_demand_refuse', prestige:3,
         log:'Refused a collective demand for {privilege}.' } }
   ]},
@@ -110,9 +110,9 @@ FBDATA.events.push(
 { id:'realm_policy_persecution_unrest', title:'The Burned Prayer-House',
   trigger:{ tierMin:6, custom:'realm_policy_persecution_due', chance:0.35 },
   weight:6, cooldown:6,
-  text:'Word comes from a minority parish: your informers named a gathering, the sheriff’s men broke the doors, and the prayer-house burned with its scrolls inside. The survivors stand silent in the market square, and every hand in the crowd is watching yours.',
+  text:'Word comes from a minority {term:parish}: your informers named a gathering, the {term:sheriff}’s men broke the doors, and the prayer-house burned with its scrolls inside. The survivors stand silent in the market square, and every hand in the crowd is watching yours.',
   options:[
-    { label:'Let the sheriffs loose.',
+    { label:'Let the {term:sheriff.other} loose.',
       desc:'Fines and examples fill the treasury and empty the streets. The persecuted will remember.',
       effects:{ gold:12, piety:3, popularOpinion:-6,
         custom:'realm_policy_persecution_noted',
@@ -141,7 +141,7 @@ FBDATA.events.push(
 { id:'realm_policy_refugees_shelter', title:'Refugees Beg the Crown’s Peace',
   trigger:{ tierMin:6, custom:'realm_policy_protected_worship_due', chance:0.3 },
   weight:5, cooldown:8,
-  text:'A ragged column reaches your seat: families of another faith, burned out by a harder lord across the border, who have heard that your written protection holds. Their priests carry what books they saved. The foreign court that expelled them is watching what your charter is worth.',
+  text:'A ragged column reaches your seat: families of another faith, burned out by a harder lord across the border, who have heard that your written protection holds. Their {term:cleric.other} carry what books they saved. The foreign court that expelled them is watching what your charter is worth.',
   options:[
     { label:'Shelter them under the charter.', desc:'Feed and settle them; the letter of your protection becomes fact.',
       effects:{ gold:-5, popularOpinion:4, piety:2,

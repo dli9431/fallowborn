@@ -1,9 +1,5 @@
 {
   "pack": "politics",
-  "counts": {
-    "parish": 1,
-    "priests": 1,
-    "sheriff": 1
-  },
+  "counts": {},
   "allowlist": []
 }
