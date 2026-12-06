@@ -25,15 +25,15 @@ FBDATA.events = FBDATA.events || [];
 FBDATA.events.push(
 
 /* ---------- the ruler’s war (tier 4+, own banner) ---------- */
-{ id:'war_peace_demand', title:'The liege demands peace', trigger:{ never:true }, wartime:true,
+{ id:'war_peace_demand', title:'The {term:liege} demands peace', trigger:{ never:true }, wartime:true,
   contextValidator:'war_peace_demand_valid',
-  text:'Your liege orders you to end the war against {enemy} by {peaceDeadline}. Refusal allows the liege to enforce the peace by war.',
+  text:'Your {term:liege} orders you to end the war against {enemy} by {peaceDeadline}. Refusal allows the {term:liege} to enforce the peace by war.',
   options:[
     { label:'Comply', require:{ custom:'war_peace_demand_valid' },
       desc:'End this campaign. No land changes hands; no withdrawal prestige cost. Other campaigns continue.',
       effects:{ custom:'war_peace_demand_comply' } },
     { label:'Refuse', require:{ custom:'war_peace_demand_valid' },
-      desc:'Continue this campaign. The liege may wage an enforcement war against you.',
+      desc:'Continue this campaign. The {term:liege} may wage an enforcement war against you.',
       effects:{ custom:'war_peace_demand_refuse' } }
   ]},
 { id:'war_muster', title:'The Banners Rise', trigger:{ never:true }, wartime:true,
@@ -43,13 +43,13 @@ FBDATA.events.push(
   options:[
     { label:'Hire mercenaries. ({money:20})', require:{ goldMin:20 }, desc:'A company of ~150 hard men, promptly paid ({money:4} a season while the host is raised).',
       effects:{ gold:-20, custom:'war_mercs', log:'Hired mercenaries for the war.' } },
-    { label:'Call up every able man.', desc:'A greater levy — but the fields will miss them.',
-      effects:{ custom:'war_mass', popularOpinion:-8, log:'Called a great levy to war.' } },
+    { label:'Call up every able man.', desc:'A greater {term:levy} — but the fields will miss them.',
+      effects:{ custom:'war_mass', popularOpinion:-8, log:'Called a great {term:levy} to war.' } },
     { label:'Use the current muster.', desc:'Trust the spears that answered the first call.', effects:{ prestige:3, custom:'war_raise' } }
   ]},
-{ id:'war_enforcement_defense', title:'The Liege Enforces the Peace', trigger:{ never:true }, wartime:true,
+{ id:'war_enforcement_defense', title:'The {Term:liege} Enforces the Peace', trigger:{ never:true }, wartime:true,
   contextValidator:'war_event_context_valid',
-  text:'{enemy} declares war after your refusal to end an unlawful campaign. The liege marches on {target} to enforce the peace.',
+  text:'{enemy} declares war after your refusal to end an unlawful campaign. The {term:liege} marches on {target} to enforce the peace.',
   desc:'Defeat ends the offending campaign and costs you 50 prestige; it does not revoke your lands.',
   options:[
     { label:'Stand ready.', desc:'Raise a host if one can muster. An existing field host keeps its location and orders. Defeat costs 50 prestige and ends the offending campaign.', effects:{ custom:'war_raise' } }
@@ -60,8 +60,8 @@ FBDATA.events.push(
   options:[
     { label:'Hire mercenaries. ({money:20})', require:{ goldMin:20 }, desc:'A company of ~150 hard men, promptly paid ({money:4} a season while the host is raised).',
       effects:{ gold:-20, custom:'war_mercs', log:'Hired mercenaries for the defense.' } },
-    { label:'Call up every able man.', desc:'A greater levy — but the fields will miss them.',
-      effects:{ custom:'war_mass', popularOpinion:-8, log:'Called a great levy to the defense.' } },
+    { label:'Call up every able man.', desc:'A greater {term:levy} — but the fields will miss them.',
+      effects:{ custom:'war_mass', popularOpinion:-8, log:'Called a great {term:levy} to the defense.' } },
     { label:'Use the current muster.', desc:'Raise a host if one can muster. Use map orders or host automation to move it.', effects:{ prestige:2, custom:'war_raise' } }
   ]},
 { id:'war_council', title:'The War Council', trigger:{ never:true }, wartime:true, warStatus:true,
@@ -69,7 +69,7 @@ FBDATA.events.push(
   text:'Maps, candle-stubs, and hard-eyed captains. The war against {enemy} must be given its next move — and the men must see you certain of it.',
   options:[
     { label:'Hunt down their field host.', require:{ custom:'war_can_hunt' },
-      desc:'Requires automatic host control, an idle host without a manual hold, and a route to the enemy. Forts may stop the march; battle begins when hostile hosts meet in one county.',
+      desc:'Requires automatic host control, an idle host without a manual hold, and a route to the enemy. Forts may stop the march; battle begins when hostile hosts meet in one {term:county}.',
       effects:{ custom:'war_hunt' } },
     { label:'Reorganize the campaign.', desc:'Combat-effectiveness modifier: up to +15 percentage points for this campaign, capped at 110%, and +1 health. The host keeps its position, orders, and provisions.',
       effects:{ custom:'war_hold', health:1 } },
@@ -91,7 +91,7 @@ FBDATA.events.push(
    all but won — kneel and keep the land, buy the peace dear, or fight on */
 { id:'war_submission_offer', title:'Terms From the Victor’s Seat', trigger:{ never:true }, wartime:true, warStatus:true,
   contextValidator:'war_submission_valid',
-  text:'The herald of {enemy} does not gloat — greatness need not. His master’s offer is plain: kneel, swear the oaths, and this war dies here. Keep every acre, every tower, every man still breathing — held from a new lord. Or refuse, and lose them one by one.',
+  text:'The {term:herald} of {enemy} does not gloat — greatness need not. His master’s offer is plain: kneel, swear the oaths, and this war dies here. Keep every acre, every tower, every man still breathing — held from a new lord. Or refuse, and lose them one by one.',
   options:[
     { label:'Bend the knee.', desc:'The war ends at once. Your lands remain yours — held now from {enemy}.',
       confirm:'war_end', effects:{ custom:'war_submit', log:'Swore the oaths to end a losing war.' } },
@@ -111,27 +111,27 @@ FBDATA.events.push(
   options:[
     { label:'Pay the ransom.', require:{ custom:'prison_can_pay' }, desc:'Silver buys the key — the price scales with your dignity.',
       effects:{ custom:'prison_pay', log:'Paid a war ransom.' } },
-    { label:'Offer land instead.', require:{ custom:'prison_can_cede' }, desc:'A border county signs the ransom roll. The war, mark you, goes on.',
-      effects:{ custom:'prison_cede_land', log:'Ceded a county as ransom.' } },
+    { label:'Offer land instead.', require:{ custom:'prison_can_cede' }, desc:'A border {term:county} signs the ransom roll. The war, mark you, goes on.',
+      effects:{ custom:'prison_cede_land', log:'Ceded a {term:county} as ransom.' } },
     { label:'Rot a while.', desc:'Let them wait. Gaolers can be bribed, wars end, and chains are mortal things.',
       effects:{ prestige:-2, log:'Endured captivity.' } }
   ]},
 
 /* ---------- riding with the liege’s host (vassals) ---------- */
-{ id:'host_battle', title:'The Banners Meet',
-  trigger:{ flags:['with_liege_host'], liegeAtWar:true, chance:0.6 }, wartime:true, weight:14, cooldown:2,
-  text:'The liege’s war finds its field. Your banner has its place in the line, and great men are watching how you hold it.',
+{ id:'host_battle', systems:['feudal_service'], title:'The Banners Meet',
+  trigger:{ flags:['with_liege_host'], isVassal:true, liegeAtWar:true, chance:0.6 }, wartime:true, weight:14, cooldown:2,
+  text:'The {term:liege}’s war finds its field. Your banner has its place in the line, and great men are watching how you hold it.',
   options:[
     { label:'Fight where the press is thickest.', chance:'battle', desc:'Renown and ruin stand side by side in the press.',
-      success:{ text:'Your part of the line holds, then breaks them. The liege marks it — and so does everyone else.',
+      success:{ text:'Your part of the line holds, then breaks them. The {term:liege} marks it — and so does everyone else.',
         effects:{ prestige:10, opinionLiege:15, gold:4, skills:{mar:1}, warService:2 } },
-      failure:{ text:'A mace finds your helm; your men drag you clear. You bled in the liege’s cause, and that too is remembered.',
+      failure:{ text:'A mace finds your helm; your men drag you clear. You bled in the {term:liege}’s cause, and that too is remembered.',
         effects:{ health:-2, opinionLiege:8, prestige:2, addTrait:'scarred', warService:1,
           deathProvenance:{ kind:'battle', enemy:'liegeWar' } } } },
     { label:'Hold your ground and spend your men carefully.', desc:'A quiet day, well held, is remembered too.', effects:{ opinionLiege:5, prestige:2, skills:{mar:1}, warService:1 } }
   ]},
-{ id:'host_camp', title:'Fires of the Great Camp',
-  trigger:{ flags:['with_liege_host'], liegeAtWar:true, chance:0.5 }, wartime:true, weight:8, cooldown:2,
+{ id:'host_camp', systems:['feudal_service'], title:'Fires of the Great Camp',
+  trigger:{ flags:['with_liege_host'], isVassal:true, liegeAtWar:true, chance:0.5 }, wartime:true, weight:8, cooldown:2,
   text:'A war camp is a court under canvas: lords trade grievances, wagers, and promises between the watch-fires.',
   options:[
     { label:'Talk your house upward.', chance:0.6, desc:'Fine words may open doors — or close them.',
@@ -142,21 +142,21 @@ FBDATA.events.push(
   ]},
 { id:'liege_war_ends', title:'The Host Disbands',
   trigger:{ flags:['with_liege_host'], liegeAtWar:false }, wartime:true, weight:50,
-  text:'The liege’s war is done. The great camp folds tent by tent, and the banners turn for home — yours among them, with honor.',
+  text:'The {term:liege}’s war is done. The great camp folds tent by tent, and the banners turn for home — yours among them, with honor.',
   options:[
-    { label:'Home, to what waited.', desc:'The road home, with honor in your saddlebags.', effects:{ clearFlag:'with_liege_host', opinionLiege:10, prestige:8, gold:5, warService:2, log:'Came home from the liege’s war.' } }
+    { label:'Home, to what waited.', desc:'The road home, with honor in your saddlebags.', effects:{ clearFlag:'with_liege_host', opinionLiege:10, prestige:8, gold:5, warService:2, log:'Came home from the {term:liege}’s war.' } }
   ]},
 
 /* ---------- an extraordinary first-life command (newly gentle founder) ---------- */
 { id:'military_barony_victory', title:'A Banner Won in Blood',
   trigger:{ never:true }, wartime:true,
-  text:'At {cname}, the contingent held to your command while the enemy host broke. Before the surviving banners, {rulername} calls the victory proof no pedigree can gainsay: the settlement of {grantSettlement} and its local works are offered to you. Each season: income {money:grantRevenue}, upkeep {money:grantUpkeep}, dues {money:grantDues}, net {money:grantNet}. You owe {grantTaxShare}% of local tax and {grantLevyShare}% of local troops. The county fort stays with the count.',
+  text:'At {cname}, the contingent held to your command while the enemy host broke. Before the surviving banners, {rulername} calls the victory proof no pedigree can gainsay: the settlement of {grantSettlement} and its local works are offered to you. Each season: income {money:grantRevenue}, upkeep {money:grantUpkeep}, dues {money:grantDues}, net {money:grantNet}. You owe {grantTaxShare}% of local tax and {grantLevyShare}% of local troops. The {term:county} fort stays with the {term:count}.',
   options:[
-    { label:'Accept the settlement.', desc:'Become its hereditary baron at no investiture cost. Gain 100 prestige and 20 Standing with the count. The grant is checked again before acceptance.',
+    { label:'Accept the settlement.', desc:'Become its hereditary {term:baron} at no investiture cost. Gain 100 prestige and 20 Standing with the {term:count}. The grant is checked again before acceptance.',
       require:{ custom:'military_settlement_available' },
       effects:{ custom:'military_settlement_grant' } },
-    { label:'Ask for the victor’s purse instead.', desc:'Take wealth and renown, but remain gentry.',
-      effects:{ gold:100, prestige:25, standingRealm:-5, log:'Refused a battlefield barony for the victor’s purse.' } },
+    { label:'Ask for the victor’s purse instead.', desc:'Take wealth and renown, but remain {term:gentry}.',
+      effects:{ gold:100, prestige:25, standingRealm:-5, log:'Refused a battlefield {term:barony} for the victor’s purse.' } },
     { label:'Decline the reward.', desc:'Let the victory stand without changing your station.',
       effects:{ prestige:15, standingRealm:5 } }
   ]},
@@ -191,7 +191,7 @@ FBDATA.events.push(
   trigger:{ careerRoles:['arms'], realmAtWar:true, chance:0.4 }, wartime:true, weight:6, cooldown:2,
   text:'Armies are mostly waiting. Around the fires the veterans dice, wrestle, and retell battles that grow with every telling.',
   options:[
-    { label:'Dice with the veterans.', require:{ religionGroups:['christian','pagan','jewish'] }, chance:0.5, desc:'The bones care nothing for your purse.',
+    { label:'Dice with the veterans.', require:{ notFaithProps:{ abstentions:'gambling' } }, chance:0.5, desc:'The bones care nothing for your purse.',
       success:{ text:'The bones favor you tonight.', effects:{ gold:3, skills:{int:1} } },
       failure:{ text:'The bones do not.', effects:{ gold:-3 } } },
     { label:'Wrestle for the camp’s honor.', chance:0.5, desc:'Win a name, or eat the mud.',
@@ -245,8 +245,8 @@ FBDATA.events.push(
   ]},
 
 /* ---------- the ruler’s camp (random wartime happenings) ---------- */
-{ id:'host_discipline', title:'Plunder in the Baggage',
-  trigger:{ flags:['with_liege_host'], liegeAtWar:true, chance:0.4 }, wartime:true, weight:7, cooldown:2,
+{ id:'host_discipline', systems:['feudal_service'], title:'Plunder in the Baggage',
+  trigger:{ flags:['with_liege_host'], isVassal:true, liegeAtWar:true, chance:0.4 }, wartime:true, weight:7, cooldown:2,
   text:'Two of your men are dragged before you with a farmwife’s silver in their packs. The camp watches to see what your banner is worth.',
   options:[
     { label:'Hang them before the tents.', desc:'Order at the end of a rope.', effects:{ opinionLiege:8, prestige:2, popularOpinion:-2 } },
@@ -379,27 +379,27 @@ FBDATA.events.push(
   ]},
 /* variants for a host with men-at-arms: the hard core earns a mention */
 { id:'field_battle_won_steel', title:'Battle — the Field Is Yours', trigger:{ never:true }, wartime:true,
-  text:'Steel and shouting at {cname} — the levy wavered, but your men-at-arms stood like a wall and it was their banner that fell back, their dead that thickened the ground. Your host holds the field.',
+  text:'Steel and shouting at {cname} — the {term:levy} wavered, but your men-at-arms stood like a wall and it was their banner that fell back, their dead that thickened the ground. Your host holds the field.',
   options:[
     { label:'Tend the wounded, and count the spoils.', desc:'Savor it; the crows already do.', effects:{ prestige:8, skills:{mar:1} } }
   ]},
 { id:'field_battle_lost_steel', title:'Battle — the Day Is Lost', trigger:{ never:true }, wartime:true,
-  text:'The levy broke first at {cname}, as levy will. Your men-at-arms sold their ground dearly and formed the rearguard that bore you off — bloodied, beaten, but breathing.',
+  text:'The {term:levy} broke first at {cname}, as {term:levy} will. Your men-at-arms sold their ground dearly and formed the rearguard that bore you off — bloodied, beaten, but breathing.',
   options:[
     { label:'Rally who you can in the dark.', desc:'Live now; be avenged later.', effects:{ gold:-4, health:-1, prestige:-4,
       deathProvenance:{ kind:'battle', province:'context', enemy:'war' } } }
   ]},
 
 /* ---------- holy wars: field offers and queued campaign reports ---------- */
-{ id:'ghw_pilgrims_under_arms', systems:['great_holy_wars'], title:'Pilgrims Under Arms',
+{ id:'ghw_pilgrims_under_arms', systems:['great_holy_wars'], title:'{Term:pilgrim.other} Under Arms',
   trigger:{ custom:'ghw_has_field_host', chance:0.01 },
   wartime:true, weight:2, cooldown:36,
-  text:'Pilgrims, penitents, and younger sons come straggling beneath the sacred banners. They have brought their own spears and little else, asking only for a place in the line.',
+  text:'{Term:pilgrim.other}, penitents, and younger sons come straggling beneath the sacred banners. They have brought their own spears and little else, asking only for a place in the line.',
   options:[
     { label:'Give them a place in the line.',
-      desc:'120 volunteers join as levy without a recruitment fee. Their supplies still add about {money:0.6} to seasonal logistics.',
+      desc:'120 volunteers join as {term:levy} without a recruitment fee. Their supplies still add about {money:0.6} to seasonal logistics.',
       effects:{ custom:'ghw_recruit_volunteers',
-        log:'Accepted armed pilgrims into the holy war host.' } }
+        log:'Accepted armed {term:pilgrim.other} into the holy war host.' } }
   ]},
 { id:'ghw_swords_seeking_banner', systems:['great_holy_wars'], title:'Swords Seeking a Banner',
   trigger:{ custom:'ghw_has_field_host', goldMin:15, chance:0.25 },
@@ -412,7 +412,7 @@ FBDATA.events.push(
       effects:{ gold:-15, custom:'ghw_recruit_mercenaries',
         log:'Hired a mercenary company for the holy war.' } },
     { label:{
-        default:'Take the landless knights into service. ({money:20})',
+        default:'Take the landless {term:knight.other} into service. ({money:20})',
         muslim:'Take the landless horsemen into service. ({money:20})',
         pagan:'Take the landless champions into service. ({money:20})'
       },
@@ -420,7 +420,7 @@ FBDATA.events.push(
       desc:'75 seasoned cavalry join the current host, adding about {money:1.5} to seasonal logistics.',
       effects:{ gold:-20, custom:'ghw_recruit_knights',
         log:{
-          default:'Took landless knights into service for the holy war.',
+          default:'Took landless {term:knight.other} into service for the holy war.',
           muslim:'Took landless horsemen into service for the holy war.',
           pagan:'Took landless champions into service for the holy war.'
         } } },
@@ -449,7 +449,7 @@ FBDATA.events.push(
   }}},
   options:[
     { label:'The summons is heard.',
-      desc:'Eligible freeholders and rulers can answer from the Deeds tab during the 180-day gathering.',
+      desc:'Eligible {term:freeholder.other} and rulers can answer from the Deeds tab during the 180-day gathering.',
       effects:{} }
   ]},
 { id:'ghw_muster_complete', systems:['great_holy_wars'],

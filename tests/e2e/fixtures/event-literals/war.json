@@ -1,11 +1,16 @@
 {
   "pack": "war",
-  "counts": {
-    "baron": 1,
-    "crusade": 3,
-    "herald": 1,
-    "knights": 2,
-    "liege": 11
-  },
-  "allowlist": []
+  "counts": {},
+  "allowlist": [
+    {
+      "event": "ghw_called",
+      "word": "crusade",
+      "reason": "Scoped to campaignType crusade via forms selector on great_holy_wars events."
+    },
+    {
+      "event": "ghw_muster_complete",
+      "word": "crusade",
+      "reason": "Scoped to campaignType crusade via forms selector on great_holy_wars events."
+    }
+  ]
 }
