@@ -104,7 +104,7 @@ FBDATA.events.push(
   text:{ forms:{ select:'value', param:'proposalKind', cases:{
     add_duty:'{authorityChange} Grounds recorded: {transitionCauses}. Under {rname}, the household custom at {province} is read again before {currentLord}, and {term} is proposed as an additional service.',
     commute_duty:'{authorityChange} Grounds recorded: {transitionCauses}. Under {rname}, the household custom at {province} is read again before {currentLord}, and {term} is proposed as a coin due instead of labor.',
-    challenge_right:'{authorityChange} Grounds recorded: {transitionCauses}. Under {rname} and before {currentLord}, the householdâ€™s claim to {term} at {province} is called into question.',
+    challenge_right:'{authorityChange} Grounds recorded: {transitionCauses}. Under {rname} and before {currentLord}, the household’s claim to {term} at {province} is called into question.',
     restore_right:'{authorityChange} Grounds recorded: {transitionCauses}. Written or remembered custom at {province}, under {rname}, supports restoring {term} to the household.',
     other:'{authorityChange} Grounds recorded: {transitionCauses}. The existing household terms at {province}, under {rname}, may be confirmed without alteration.'
   }}},
@@ -117,7 +117,7 @@ FBDATA.events.push(
       desc:{ forms:{ select:'value', param:'proposalKind', cases:{
         restore_right:'Restore the named right without charge.',
         confirm:'Acknowledge the current authority without changing a duty or right.',
-        other:'Keep every current term and risk the current lordâ€™s displeasure.'
+        other:'Keep every current term and risk the current lord’s displeasure.'
       }}}, effects:{ custom:'serf_transition_primary' } },
     { label:'Accept the proposed term.',
       desc:'Apply exactly the named amendment and gain 8 Standing with the current local lord.',
@@ -131,7 +131,7 @@ FBDATA.events.push(
       require:{ custom:'serf_transition_witness' }, chance:'skill_lea',
       success:{ text:{ forms:{ select:'value', param:'proposalKind', cases:{
         confirm:'The witness restores the old right to the confirmed custom.',
-        other:'The witness fixes the old term in the settlementâ€™s memory.'
+        other:'The witness fixes the old term in the settlement’s memory.'
       }}},
         effects:{ custom:'serf_transition_witness_success' } },
       failure:{ text:{ forms:{ select:'value', param:'proposalKind', cases:{
@@ -267,7 +267,7 @@ FBDATA.events.push(
     pastoral_steppe:'{officer} calls at dawn: {lord} requires added labor moving animals, supplies, and fodder beyond the household’s ordinary turns.',
     woodland_dependence:'{officer} calls at dawn: {lord} requires added labor cutting, clearing, and hauling beyond the household’s ordinary woodland service.',
     norse_coastal_service:'{officer} calls at dawn: {lord} requires added labor loading, rowing, and carrying beyond the household’s ordinary shore service.',
-    other:'{officer}, the manor officer, bangs on doors at dawn: {lord} requires labor — hauling stone, mending the mill-race, digging ditches.'
+    other:'{officer}, the {term:manor} officer, bangs on doors at dawn: {lord} requires labor — hauling stone, mending the mill-race, digging ditches.'
   }}},
   options:[
     { label:'Work hard and be noticed.', desc:'Sweat spent where the powerful can see it.', effects:{ health:-1, standingCharacter:{participant:'lord', amt:8}, log:'Labored on the lord’s works.' } },
@@ -297,7 +297,7 @@ FBDATA.events.push(
   text:{ forms:{ select:'value', param:'dutyId', cases:{
     seasonal_catch_share:'The season’s catch is coming ashore when {officer} calls every able hand to sort, carry, and render {lord}’s customary share before household baskets are filled.',
     other:{ select:'value', param:'archetypeId', cases:{
-      latin_manorial:'Your own grain stands ripe when {officer}’s horn sounds. Every able hand is summoned to reap {lord}’s demesne before a sickle may touch a household strip.',
+      latin_manorial:'Your own grain stands ripe when {officer}’s horn sounds. Every able hand is summoned to reap {lord}’s {term:demesne} before a sickle may touch a household strip.',
       irrigated_fellah:'Your household fields are ready for harvest, but {officer} calls every laborer to the estate crop first. The shared ditches and storehouses must receive their {duty} before private sickles work.',
       pagan_household_service:'The grain in your household plot is ripe when {officer} sounds the master’s horn for every hand to enter the great fields first. Custom commands that the master’s sheaves stand bound before your own are cut.',
       other:'Your own grain stands ripe when {officer} sounds the horn. Custom summons every able hand to harvest the estate fields before sickles may touch household ground.'
@@ -305,7 +305,7 @@ FBDATA.events.push(
   }}},
   options:[
     { label:{ forms:{ select:'value', param:'dutyId', cases:{
-        seasonal_catch_share:'Send every hand to the shore work.', other:'Send every hand to the demesne.'
+        seasonal_catch_share:'Send every hand to the shore work.', other:'Send every hand to the {term:demesne}.'
       }}}, desc:{ forms:{ select:'value', param:'dutyId', cases:{
         seasonal_catch_share:'The authority’s share comes in while the household catch waits.', other:'The lord’s grain comes in while yours waits under the weather.'
       }}},
@@ -359,10 +359,10 @@ FBDATA.events.push(
     woodland_service:'{officer} walks the clearing edge and marks another turn of cutting, maintenance, and woodland labor against your household.',
     boat_service:'{officer} inspects the landing and marks another household turn for loading, repair, or rowing onto the service tally.',
     other:{ select:'value', param:'archetypeId', cases:{
-      latin_manorial:'{officer} measures every holding anew, then announces that your household owes one more day of week-work than the old tally showed.',
+      latin_manorial:'{officer} measures every {term:holding} anew, then announces that your household owes one more day of week-work than the old tally showed.',
       irrigated_fellah:'{officer}, the estate supervisor, inspects the household plots and records an added measure of canal and field labor for {duty} beyond the customary tally.',
-      pagan_household_service:'{officer}, the master’s bailiff, inspects the household dwellings and marks another day of heavy service onto the wooden tally stick.',
-      other:'{officer}, the steward, measures every holding anew, then announces that your household owes an added day of customary labor beyond the old tally.'
+      pagan_household_service:'{officer}, the master’s {term:bailiff}, inspects the household dwellings and marks another day of heavy service onto the wooden tally stick.',
+      other:'{officer}, the steward, measures every {term:holding} anew, then announces that your household owes an added day of customary labor beyond the old tally.'
     }}
   }}},
   options:[
@@ -404,15 +404,15 @@ FBDATA.events.push(
     {slot:'officer', source:'role', role:'steward', required:true, create:true, authorityRole:'steward', sameHome:true}
   ],
   text:{ forms:{ select:'value', param:'archetypeId', cases:{
-    latin_manorial:'{officer} checks the miller’s tally and finds meal from a hand-quern in your bin. Grain from this holding must pass beneath {lord}’s millstones, with every lawful sack leaving a share behind.',
+    latin_manorial:'{officer} checks the miller’s tally and finds meal from a hand-quern in your bin. Grain from this {term:holding} must pass beneath {lord}’s millstones, with every lawful sack leaving a share behind.',
     irrigated_fellah:'{officer} checks the mill tally and finds flour ground by hand in your dwelling. By local custom, grain harvested from dependent soil must render its customary {duty}.',
     pagan_household_service:'{officer} checks the grinding tally and notices stone-ground meal in your grain chest. Custom forbids household querns while the master’s mill wheel turns.',
-    other:'{officer} checks the mill tally and finds meal from a private quern in your bin. Grain from this holding must leave its customary toll behind.'
+    other:'{officer} checks the mill tally and finds meal from a private quern in your bin. Grain from this {term:holding} must leave its customary toll behind.'
   }}},
   options:[
     { label:'Surrender the miller’s share.', desc:'Lose the grain and close the matter.', effects:{ gold:-3 } },
     { label:'Carry the rest back to the lord’s mill.', desc:'Pay the toll in grain, road, and aching shoulders.', effects:{ gold:-1, health:-1 } },
-    { label:'Swear the meal came from another manor.', desc:'A boundary may hide what a quern cannot.', chance:'skill_int',
+    { label:'Swear the meal came from another {term:manor}.', desc:'A boundary may hide what a quern cannot.', chance:'skill_int',
       success:{ text:'The miller cannot prove whose stones ground it and lets the sack go.', effects:{ skills:{int:1} } },
       failure:{ text:'The flour is still warm from your quern. He seizes the sack and adds a fine.',
         effects:{ gold:-5, standingCharacter:{participant:'officer', amt:-6} } } }
@@ -472,7 +472,7 @@ FBDATA.events.push(
   trigger:{ never:true },
   contextValidator:'serf_tenure_context_valid',
   text:{ forms:{ select:'value', param:'archetypeId', cases:{
-    latin_manorial:'The reeve comes after the wedding feast with a reminder: an unfree tenant does not marry beyond the household without {lord}’s leave, and leave has its price.',
+    latin_manorial:'The {term:reeve} comes after the wedding feast with a reminder: an unfree tenant does not marry beyond the household without {lord}’s leave, and leave has its price.',
     irrigated_fellah:'Following the marriage, the village elder arrives to record the new union in the estate rolls and collect the customary {duty}.',
     pagan_household_service:'Following your vows, the master’s officer appears at the hearth: an unfree servant does not take a spouse without the master’s sanction and service payment.',
     other:'The steward comes after the wedding with a reminder: a dependent tenant owes customary leave and dues to the lord upon forming a new household.'
@@ -489,24 +489,24 @@ FBDATA.events.push(
 { id:'serf_tithe_sheaf', systems:['manorial_tenure'],
   title:{ forms:{ select:'value', param:'archetypeId', cases:{
     latin_manorial:'The Tenth Sheaf',
-    irrigated_fellah:'The Harvest Tithe',
+    irrigated_fellah:'The Harvest {Term:tithe}',
     pagan_household_service:'Sacred First Fruits',
-    other:'The Tithe Sheaf'
+    other:'The {Term:tithe} Sheaf'
   }}},
   trigger:{ never:true },
   contextValidator:'serf_tenure_context_valid',
   text:{ forms:{ select:'value', param:'archetypeId', cases:{
-    latin_manorial:'The tithe collector walks the stubble counting every tenth sheaf for the {temple}. The lord’s harvest is already gone, and winter has not yet shown its teeth.',
+    latin_manorial:'The {term:tithe} collector walks the stubble counting every tenth sheaf for the {temple}. The lord’s harvest is already gone, and winter has not yet shown its teeth.',
     irrigated_fellah:'The collector of religious dues walks the threshing floor to measure the customary share of grain for {duty} and charitable endowments.',
-    pagan_household_service:'The elder priest arrives at the field’s edge to take the sacred tenth of the harvest for the altar and seasonal rites.',
-    other:'The tithe collector walks the field counting every tenth sheaf for the {temple}. The customary share must be delivered before winter arrives.'
+    pagan_household_service:'The elder {term:cleric} arrives at the field’s edge to take the sacred tenth of the harvest for the {term:altar} and seasonal rites.',
+    other:'The {term:tithe} collector walks the field counting every tenth sheaf for the {temple}. The customary share must be delivered before winter arrives.'
   }}},
   options:[
     { label:'Give the full tenth.', desc:'Render the sacred share and tighten the household store.', effects:{ gold:-2, piety:2 } },
-    { label:'Cart the parish grain in place of part of it.', desc:'Pay with shoulders where the granary cannot.', effects:{ health:-1, piety:3 } },
+    { label:'Cart the {term:parish} grain in place of part of it.', desc:'Pay with shoulders where the granary cannot.', effects:{ health:-1, piety:3 } },
     { label:'Bury two sheaves beneath the straw.', desc:'Hide grain from the collector and the sin from yourself.', chance:'skill_int',
       success:{ text:'The count ends two sheaves short, and no hand finds them.', effects:{ piety:-2, skills:{int:1} } },
-      failure:{ text:'A fork strikes the hidden bundle. The grain goes to the church with an amercement besides.',
+      failure:{ text:'A fork strikes the hidden bundle. The grain goes to the {term:temple} with an amercement besides.',
         effects:{ gold:-5, piety:-4 } } }
   ]},
 { id:'serf_bridge_cartage', systems:['manorial_tenure'],
@@ -532,10 +532,10 @@ FBDATA.events.push(
     timber_cartage:'Cut timber waits beyond the clearing. {officer} apportions carts and hauling turns; your household receives the longest woodland road.',
     shore_transport:'Boats and shore stores must move before the weather changes. {officer} apportions loading and carriage by household; your mark receives the longest run.',
     other:{ select:'value', param:'archetypeId', cases:{
-      latin_manorial:'Floodwater has bitten through the bridge piles. {officer} apportions timber, carts, and labor by holding; your mark appears beside the longest haul.',
-      irrigated_fellah:'Seasonal floods have damaged the irrigation dikes and stone bridges. {officer} assigns cartage and heavy labor for {duty} to every holding; your household receives the longest run.',
-      pagan_household_service:'Heavy spring rains have washed out the ford and palisade ditch. {officer} assigns logs, stone, and carts from every serf dwelling to restore the master’s works.',
-      other:'Seasonal floods have damaged the local roadways and bridges. {officer} apportions timber and carts by holding; your mark appears beside the longest haul.'
+      latin_manorial:'Floodwater has bitten through the bridge piles. {officer} apportions timber, carts, and labor by {term:holding}; your mark appears beside the longest haul.',
+      irrigated_fellah:'Seasonal floods have damaged the irrigation dikes and stone bridges. {officer} assigns cartage and heavy labor for {duty} to every {term:holding}; your household receives the longest run.',
+      pagan_household_service:'Heavy spring rains have washed out the ford and palisade ditch. {officer} assigns logs, stone, and carts from every {term:serf} dwelling to restore the master’s works.',
+      other:'Seasonal floods have damaged the local roadways and bridges. {officer} apportions timber and carts by {term:holding}; your mark appears beside the longest haul.'
     }}
   }}},
   options:[
@@ -659,7 +659,7 @@ FBDATA.events.push(
     other:{ select:'value', param:'archetypeId', cases:{
       latin_manorial:'{officer} assigns mounted officers in {lord}’s colors to your fire, fodder, supper, and bedding for the night. By custom they pay; by morning they may remember the custom differently.',
       irrigated_fellah:'At dusk {officer} assigns armed riders from the garrison to your shelter, barley, and household store while the realm is at war under {duty}.',
-      pagan_household_service:'{officer} billets the master’s returning warband in the serf dwellings. They take the hearth, grain, and straw by right of martial service.',
+      pagan_household_service:'{officer} billets the master’s returning warband in the {term:serf} dwellings. They take the hearth, grain, and straw by right of martial service.',
       other:'{officer} assigns armed retainers in the lord’s colors to your hearth, fodder, and food for the night under the customary wartime billeting obligation.'
     }}
   }}},
@@ -707,12 +707,12 @@ FBDATA.events.push(
       effects:{gold:-3, standingCharacter:{participant:'neighbor', amt:10}, custom:'serf_neighbor_clear'} },
     { label:'Insist every household bears its turn.', desc:'Defend the choice and deepen the quarrel.',
       effects:{standingCharacter:{participant:'neighbor', amt:-10}, rivalContact:{participant:'neighbor', score:2, cause:'quartering_quarrel'}, custom:'serf_neighbor_clear'} },
-    { label:'Ask {officer} to settle the quarrel.', require:{custom:'serf_neighbor_officer_current', participantStandingAbove:{participant:'officer', value:20}}, desc:'Let the manor officer press both households toward peace.',
+    { label:'Ask {officer} to settle the quarrel.', require:{custom:'serf_neighbor_officer_current', participantStandingAbove:{participant:'officer', value:20}}, desc:'Let the {term:manor} officer press both households toward peace.',
       effects:{prestige:-2, standingCharacter:{participant:'neighbor', amt:5}, custom:'serf_neighbor_clear'} }
   ]},
 
 /* ---------- extraordinary burdens: every road costs something ---------- */
-{ id:'serf_extraordinary_tallage', systems:['manorial_tenure'], title:'Tallage Without Measure', once:true,
+{ id:'serf_extraordinary_tallage', systems:['manorial_tenure'], title:'{Term:tallage} Without Measure', once:true,
   trigger:{ tierMax:0, minAge:16, goldMin:4, chance:0.035 }, weight:2, cooldown:32,
   participants:[
     {slot:'lord', source:'role', role:'lord', required:true, create:true, authorityRole:'lord', sameHome:true},
@@ -724,7 +724,7 @@ FBDATA.events.push(
       effects:{ gold:-10 } },
     { label:'Offer a month of added labor.', desc:'Pay the arbitrary demand in winter strength.',
       effects:{ health:-2, prestige:-2 } },
-    { label:'Refuse before the manor court.', desc:'Keep coin and strength; let defiance become the next debt.',
+    { label:'Refuse before the {term:manor} court.', desc:'Keep coin and strength; let defiance become the next debt.',
       effects:{ prestige:-8, standingCharacter:[{participant:'lord', amt:-15},{participant:'officer', amt:-10}] } }
   ]},
 { id:'serf_seed_grain_requisition', systems:['manorial_tenure'], tenureAware:true,
@@ -783,7 +783,7 @@ FBDATA.events.push(
     pastoral_steppe:'{officer} arrives with a new tally, and your name sits at the top of it — extra herd turns and a “customary” gift no other household is asked to pay. {lord}’s dislike has found its way into the count.',
     woodland_dependence:'{officer} arrives with a new tally, and your name sits at the top of it — extra woodland turns and a “customary” gift no other household is asked to pay. {lord}’s dislike has found its way into the count.',
     norse_coastal_service:'{officer} arrives with a new tally, and your name sits at the top of it — extra shore turns and a “customary” gift no other household is asked to pay. {lord}’s dislike has found its way into the count.',
-    other:'{officer} arrives with a new tally, and your name sits at the top of it — extra boon-days, and a “customary” gift no one else is asked to pay. {lord}’s dislike has found its way into the ledger.'
+    other:'{officer} arrives with a new tally, and your name sits at the top of it — extra {term:boon_day.other}, and a “customary” gift no one else is asked to pay. {lord}’s dislike has found its way into the ledger.'
   }}},
   options:[
     { label:'Pay without a word. ({money:4})', require:{ goldMin:4 }, desc:'Coin today, and the tally-man moves on.', effects:{ gold:-4 } },
@@ -823,8 +823,8 @@ FBDATA.events.push(
     { label:'Enter the wrestling.', desc:'Glory or dirt, before the whole village.', chance:0.5,
       success:{ text:'You pin the miller’s enormous son to roars of delight.', effects:{ prestige:5, skills:{mar:1} } },
       failure:{ text:'You eat dirt in front of the whole village. They cheer anyway.', effects:{ health:-1, prestige:-1 } } },
-    { label:'Sell ale to the merrymakers.', require:{ goldMin:2, religionGroups:['christian','pagan','jewish'] }, desc:'Merry throats make heavy purses.', effects:{ gold:4, skills:{ste:1} } },
-    { label:'Sell sweets and sherbet to the crowd.', require:{ goldMin:2, religionGroups:['muslim'] }, desc:'Sweet water for sweet coin.', effects:{ gold:4, skills:{ste:1} } }
+    { label:'Sell ale to the merrymakers.', require:{ goldMin:2, notFaithProps:{ abstentions:'alcohol' } }, desc:'Merry throats make heavy purses.', effects:{ gold:4, skills:{ste:1} } },
+    { label:'Sell sweets and sherbet to the crowd.', require:{ goldMin:2, faithProps:{ abstentions:'alcohol' } }, desc:'Sweet water for sweet coin.', effects:{ gold:4, skills:{ste:1} } }
   ]},
 { id:'wolves', title:'Wolves at the Fold',
   trigger:{ tierMax:1, seasonKinds:['winter'], terrains:['forest','hills','mountains'], chance:0.25 }, weight:8, cooldown:8,
@@ -841,14 +841,14 @@ FBDATA.events.push(
   participants:[
     {slot:'neighbor', source:'local_neighbor', required:true, createFallback:true, sameHome:true}
   ],
-  text:'{neighbor}’s plough has crept over the boundary stone — or did the stone itself walk? A strip of your land is suddenly theirs.',
+  text:'{neighbor}’s {term:plough} has crept over the boundary stone — or did the stone itself walk? A strip of your land is suddenly theirs.',
   options:[
-    { label:'Bring it before the village moot.', desc:'Trust the elders to see straight — if kinship allows.', chance:0.6,
+    { label:'Bring it before the village {term:moot}.', desc:'Trust the elders to see straight — if kinship allows.', chance:0.6,
       success:{ text:'The elders find for you. The stone walks home.', effects:{ prestige:4, standingCharacter:{participant:'neighbor', amt:-8} } },
-      failure:{ text:'The moot leaves the stone where it stands.', effects:{ prestige:-3, standingCharacter:{participant:'neighbor', amt:3} } } },
+      failure:{ text:'The {term:moot} leaves the stone where it stands.', effects:{ prestige:-3, standingCharacter:{participant:'neighbor', amt:3} } } },
     { label:'Move it back by night.', desc:'Stones are quietest movers after dark.', chance:0.7,
       success:{ text:'The stone returns as mysteriously as it left.', effects:{ skills:{int:1}, standingCharacter:{participant:'neighbor', amt:-12}, rivalContact:{participant:'neighbor', score:1, cause:'moved_boundary'} } },
-      failure:{ text:'Caught in the moonlight, shovel in hand. The moot fines you.', effects:{ gold:-4, prestige:-4, standingCharacter:{participant:'neighbor', amt:-20}, rivalContact:{participant:'neighbor', score:2, cause:'caught_moving_boundary'} } } },
+      failure:{ text:'Caught in the moonlight, shovel in hand. The {term:moot} fines you.', effects:{ gold:-4, prestige:-4, standingCharacter:{participant:'neighbor', amt:-20}, rivalContact:{participant:'neighbor', score:2, cause:'caught_moving_boundary'} } } },
     { label:'Let it go.', desc:'A strip of land is cheaper than a feud.', effects:{ piety:2, prestige:-1, standingCharacter:{participant:'neighbor', amt:10} } }
   ]},
 { id:'foundling', title:'The Basket at the Door',
@@ -864,7 +864,7 @@ FBDATA.events.push(
   options:[
     { label:'Buy it. ({money:4})', desc:'Cheap beasts sometimes come with expensive histories.', chance:0.7,
       success:{ text:'A fine beast, honestly come by or not. Your ploughing doubles.', effects:{ gold:-4, setFlag:'own_ox' } },
-      failure:{ text:'A week later its owner arrives with the reeve. The ox goes home; your coin does not.', effects:{ gold:-4, prestige:-3 } } },
+      failure:{ text:'A week later its owner arrives with the {term:reeve}. The ox goes home; your coin does not.', effects:{ gold:-4, prestige:-3 } } },
     { label:'Too good to be honest.', desc:'Walk away from luck that glances over its shoulder.', effects:{ } }
   ]},
 { id:'bandits_village', title:'Riders on the Road',
@@ -879,8 +879,8 @@ FBDATA.events.push(
   ]},
 { id:'good_ox_year', title:'A Strong Team',
   trigger:{ tierMax:1, flags:['own_ox'], seasonKinds:['autumn'], chance:0.5 }, weight:6, cooldown:3,
-  text:'With the ox pulling, you plough deeper and faster than any neighbor. The extra furlongs pay.',
-  options:[ { label:'The beast earns its hay.', desc:'Let the plough do the boasting.', effects:{ gold:4 } } ]},
+  text:'With the ox pulling, you plough deeper and faster than any neighbor. The extra {term:furlong.other} pay.',
+  options:[ { label:'The beast earns its hay.', desc:'Let the {term:plough} do the boasting.', effects:{ gold:4 } } ]},
 
 { id:'lord_covets_horse', title:'A Lord’s Long Look',
   trigger:{ holdings:['warhorse'], tierMax:1, chance:0.12 }, weight:4, cooldown:16,
@@ -889,7 +889,7 @@ FBDATA.events.push(
     { label:'Offer it as a gift.', desc:'Generosity the powerful remember.', effects:{ loseHolding:'warhorse', opinion:{role:'lord', amt:25}, prestige:5 } },
     { label:'“Bred and paid for, lord.”', desc:'Stand your ground and pray he admires it.', chance:0.7,
       success:{ text:'He grunts, half insulted and half impressed, and rides on.', effects:{ prestige:3 } },
-      failure:{ text:'Days later the horse is “requisitioned for the levy.” You are paid a tenth of its worth.',
+      failure:{ text:'Days later the horse is “requisitioned for the {term:levy}.” You are paid a tenth of its worth.',
         effects:{ loseHolding:'warhorse', gold:3, opinion:{role:'lord', amt:-5} } } }
   ]},
 
@@ -901,9 +901,9 @@ FBDATA.events.push(
     {slot:'confidant', source:'flight_contact', kindParam:'confidantKind', sameHome:true}
   ],
   text:{forms:{select:'value', param:'confidantKind', cases:{
-    friend:'They say a serf who reaches a town and lives there a year and a day is free. {confidant} has left food and named a hiding place along the road.',
-    rival:'They say a serf who reaches a town and lives there a year and a day is free. {confidant} has been asking which road your household might take.',
-    other:'They say a serf who reaches a town and lives there a year and a day is free. The road is long, the law is against you — but the door stands open tonight.'
+    friend:'They say a {term:serf} who reaches a town and lives there a year and a day is free. {confidant} has left food and named a hiding place along the road.',
+    rival:'They say a {term:serf} who reaches a town and lives there a year and a day is free. {confidant} has been asking which road your household might take.',
+    other:'They say a {term:serf} who reaches a town and lives there a year and a day is free. The road is long, the law is against you — but the door stands open tonight.'
   }}},
   options:[
     { label:'Run.', desc:{forms:{select:'value', param:'confidantKind', cases:{friend:'{confidant} makes the road look likely, though every family member slows the flight.', rival:'{confidant} makes the road risky, and a larger family is harder to hide.', other:'Freedom at the end of the road — or a halter. Every family member makes the flight harder.'}}}, chance:'serf_flight',
@@ -951,7 +951,7 @@ FBDATA.events.push(
   options:[
     { label:'Take sworn testimony from every hearth.', desc:'Oaths in chorus are heavy to lift against.', chance:'skill_dip', effects:{ clearFlag:'old_custom_1', setFlag:'old_custom_2' },
       success:{ text:'With {witness} leading them, the stories agree where it matters.', effects:{ setFlag:'rights_evidence', prestige:3, skills:{dip:1}, standingCharacter:{participant:'witness', amt:5}, custom:'serf_old_custom_sync' } },
-      failure:{ text:'Two witnesses fall to shouting over whose grandfather owned which sow.', effects:{ popularOpinion:-2, custom:'serf_old_custom_sync' } } },
+      failure:{ text:'Two witnesses fall to shouting over whose grandfather owned which {term:farm_sow}.', effects:{ popularOpinion:-2, custom:'serf_old_custom_sync' } } },
     { label:'Search the old records again.', desc:'Dust may yet yield what memory cannot.', chance:'skill_lea', effects:{ clearFlag:'old_custom_1', setFlag:'old_custom_2' },
       success:{ text:'In a faded hand: pasture, fallen wood, and water, reserved to the households in perpetuity.', effects:{ setFlag:'rights_evidence', prestige:3, skills:{lea:1}, custom:'serf_old_custom_sync' } },
       failure:{ text:'The page that might have settled it was scraped clean generations ago.', effects:{ custom:'serf_old_custom_sync' } } },
@@ -965,7 +965,7 @@ FBDATA.events.push(
       failure:{ text:'The clerk recognizes his predecessor’s hand — and knows this is not it.', effects:{ prestige:-5, standingCharacter:{participant:'lord', amt:-10}, piety:-3, custom:'serf_old_custom_sync' } } }
   ]},
 
-{ id:'old_custom_reeve', systems:['manorial_tenure'], title:'The Reeve Comes at Dusk',
+{ id:'old_custom_reeve', systems:['manorial_tenure'], title:'The {Term:reeve} Comes at Dusk',
   trigger:{ flags:['old_custom_2'], custom:'serf_old_custom_ready' }, weight:50, once:true,
   participants:[
     {slot:'lord', source:'story', storyId:'old_custom', required:true, authorityRole:'lord', sameHome:true},
@@ -1004,7 +1004,7 @@ FBDATA.events.push(
       success:{ text:'{witness} speaks until even {officer} must call the custom proven.', effects:{ setFlag:'old_custom_resolve', setFlag2:'old_custom_won', prestige:6, skills:{dip:1}, standingCharacter:[{participant:'officer', amt:-8},{participant:'witness', amt:5}], custom:'serf_old_custom_sync' } },
       failure:{ text:'{officer} calls it noise, not law.', effects:{ setFlag:'old_custom_resolve', setFlag2:'old_custom_lost', prestige:-4, standingCharacter:[{participant:'officer', amt:3},{participant:'witness', amt:-3}], custom:'serf_old_custom_sync' } } },
     { label:'Lay out the rents, measures, and losses.', desc:'Let his own arithmetic betray him.', chance:'rights_ste', effects:{ clearFlag:'old_custom_3' },
-      success:{ text:'{officer}’s demand contradicts the manor accounts. The bench notices.', effects:{ setFlag:'old_custom_resolve', setFlag2:'old_custom_won', prestige:6, skills:{ste:1}, standingCharacter:{participant:'officer', amt:-8}, custom:'serf_old_custom_sync' } },
+      success:{ text:'{officer}’s demand contradicts the {term:manor} accounts. The bench notices.', effects:{ setFlag:'old_custom_resolve', setFlag2:'old_custom_won', prestige:6, skills:{ste:1}, standingCharacter:{participant:'officer', amt:-8}, custom:'serf_old_custom_sync' } },
       failure:{ text:'{officer} finds three errors before you finish the first column.', effects:{ setFlag:'old_custom_resolve', setFlag2:'old_custom_lost', prestige:-4, standingCharacter:{participant:'officer', amt:3}, custom:'serf_old_custom_sync' } } },
     { label:'Read the oldest words you found.', desc:'Old ink against new ambition.', chance:'rights_lea', effects:{ clearFlag:'old_custom_3' },
       success:{ text:'The old formula leaves little room to wriggle. The right is older than {officer}’s office.', effects:{ setFlag:'old_custom_resolve', setFlag2:'old_custom_won', prestige:6, skills:{lea:1}, standingCharacter:{participant:'officer', amt:-8}, custom:'serf_old_custom_sync' } },
@@ -1065,7 +1065,7 @@ FBDATA.events.push(
     {slot:'newOfficer', source:'context', required:true, authorityRole:'steward', sameHome:true},
     {slot:'witness', source:'context', required:true, sameHome:true}
   ],
-  text:'The Old Custom case outlasts its first manor officer. Before {witness}, the tally passes from {formerOfficer} to {newOfficer}; nothing already sworn is erased.',
+  text:'The Old Custom case outlasts its first {term:manor} officer. Before {witness}, the tally passes from {formerOfficer} to {newOfficer}; nothing already sworn is erased.',
   options:[
     {label:'The case continues.', desc:'Acknowledge the new officer without changing the evidence.', effects:{custom:'serf_old_custom_replace_officer'}}
   ]},
@@ -1132,12 +1132,12 @@ FBDATA.events.push(
   ]},
 
 { id:'bench_mark', title:'Whose Mark Is It?', trigger:{ never:true },
-  text:'The patron arrives with guildsmen and sharp eyes. The work, the tools, and the widow’s livelihood will be decided before they leave.',
+  text:'The patron arrives with {term:guildsman.other} and sharp eyes. The work, the tools, and the widow’s livelihood will be decided before they leave.',
   options:[
     { label:'Finish it beneath the master’s mark.', require:{ flags:['bench_path_finish'] }, desc:'Honor the dead, and hope the craft honors you.', chance:'skill_ste', effects:{ clearFlag:'bench_path_finish' },
       success:{ text:'The patron pays, and the masters praise a loyalty that did not cheapen the craft.', effects:{ gold:8, prestige:8, piety:5, skills:{ste:1} } },
       failure:{ text:'The work is accepted at half price. Loyalty cannot plane a warped board.', effects:{ gold:2 } } },
-    { label:'Put your own mark upon it.', require:{ flags:['bench_path_finish'] }, desc:'Claim the glory — if the guild allows ambition.', chance:'skill_ste', effects:{ clearFlag:'bench_path_finish' },
+    { label:'Put your own mark upon it.', require:{ flags:['bench_path_finish'] }, desc:'Claim the glory — if the {term:guild} allows ambition.', chance:'skill_ste', effects:{ clearFlag:'bench_path_finish' },
       success:{ text:'The piece bears your name, and buyers begin asking after it.', effects:{ gold:14, prestige:10, skills:{ste:1} } },
       failure:{ text:'The masters call it presumption and make certain the market hears.', effects:{ prestige:-10 } } },
     { label:'Defend the widow’s right to finish the trade.', require:{ flags:['bench_path_advance'] }, desc:'Stand between her and the closed ranks.', chance:'skill_dip', effects:{ clearFlag:'bench_path_advance' },
@@ -1280,16 +1280,16 @@ FBDATA.events.push(
 { id:'gentry_rent_arrears', title:'The Rent-Day Tally',
   trigger:{ societalRoles:['gentry'], minAge:16, seasonKinds:['autumn'], chance:0.16 },
   weight:7, cooldown:12,
-  text:'Rent day closes with one household absent from the tally. Their crop failed, the reeve says, but your own roof and obligations do not wait upon better weather.',
+  text:'Rent day closes with one household absent from the tally. Their crop failed, the {term:reeve} says, but your own roof and obligations do not wait upon better weather.',
   options:[
     { label:'Grant them a season’s grace.', desc:'Mercy now may preserve a good tenant.',
       effects:{ gold:-3, piety:5, popularOpinion:5 } },
     { label:'Take labor in place of coin.', desc:'A fair debt can be paid by willing hands.',
       effects:{ gold:2, popularOpinion:2, skills:{ste:1}, traitProgress:{id:'rent_shrewd'} } },
-    { label:'Order the reeve to collect in full.', desc:'A manor cannot run upon excuses.',
+    { label:'Order the {term:reeve} to collect in full.', desc:'A {term:manor} cannot run upon excuses.',
       effects:{ gold:6, popularOpinion:-5, prestige:2, traitProgress:{id:'rent_shrewd'} } }
   ]},
-{ id:'gentry_guest_right', title:'A Guest at the Manor',
+{ id:'gentry_guest_right', title:'A Guest at the {Term:manor}',
   trigger:{ societalRoles:['gentry'], minAge:16, chance:0.14 }, weight:6, cooldown:14,
   text:'A traveler of respectable family arrives after dark with a tired horse and a letter of introduction. Guest-right demands a place by the fire; prudence asks what trouble followed them.',
   options:[
@@ -1318,7 +1318,7 @@ FBDATA.events.push(
 
 { id:'polly_farewell', title:'The Company Marches', once:true,
   trigger:{ sex:'f', married:false, noRole:'suitor', tierMax:2, minAge:16, maxAge:35, notFlags:['courting','polly_ever'], chance:0.12 }, weight:12,
-  text:{ default:'There is a young man of the next holding — quick to laugh, quicker to blush — and you had half a mind to make him yours. But the war has swallowed the season: the lord’s serjeants are taking every unwed man who can hold a spear, and this morning he stands in the muster line with a borrowed shield on his arm and no notion that you exist. By dusk the company will be a smudge of dust on the war road, and him with it. A woman does not follow an army. Everyone knows that.',
+  text:{ default:'There is a young man of the next {term:holding} — quick to laugh, quicker to blush — and you had half a mind to make him yours. But the war has swallowed the season: the lord’s {term:serjeant.other} are taking every unwed man who can hold a spear, and this morning he stands in the muster line with a borrowed shield on his arm and no notion that you exist. By dusk the company will be a smudge of dust on the war road, and him with it. A woman does not follow an army. Everyone knows that.',
     muslim:'There is a young man of the next quarter — quick to laugh, quicker to blush — and you had half a mind to make him yours. But the war has swallowed the season: the amir’s men are calling up every unwed youth who can level a spear, and this morning he stands in the muster with a borrowed shield on his arm and no notion that you exist. By dusk the column will be a smudge of dust on the war-road, and him with it. A woman does not ride with an army, they say — but they have not read the old tales as closely as you have.',
     pagan:'There is a young man of the next steading — quick to laugh, quicker to blush — and you had half a mind to make him yours. But the war has swallowed the season: the chief’s men are taking every unwed lad who can hold a spear, and this morning he stands in the muster with a borrowed shield on his arm and no notion that you exist. By dusk the war-band will be a smudge of dust on the road, and him with it. They will say a woman has no place in the shield-ring. The old songs, which you know by heart, say otherwise.' },
   options:[
@@ -1335,7 +1335,7 @@ FBDATA.events.push(
    spawn one, and it clears the `courting` flag so the ordinary courtship events
    stand down while she is afield. polly_ever gates it to once per life. */
 { id:'polly_propose_war', title:'Answered by a War-Horn', trigger:{ never:true }, charCard:'suitor',
-  text:{ default:'You have chosen your moment and rehearsed your words; today you mean to ask {suitor} for a life together. But the war reaches your door first. Even as you square your shoulders to speak, the lord’s serjeants are working down the lane — and {suitor}’s name is among those called, every unwed man who can hold a spear. There will be no answer today: only a borrowed shield thrust into his arms, and dust on the war road by dusk.',
+  text:{ default:'You have chosen your moment and rehearsed your words; today you mean to ask {suitor} for a life together. But the war reaches your door first. Even as you square your shoulders to speak, the lord’s {term:serjeant.other} are working down the lane — and {suitor}’s name is among those called, every unwed man who can hold a spear. There will be no answer today: only a borrowed shield thrust into his arms, and dust on the war road by dusk.',
     muslim:'You have chosen your moment and rehearsed your words; today you mean to ask {suitor} for a life together. But the war reaches your door first. Even as you square your shoulders to speak, the amir’s men are working down the lane — and {suitor}’s name is among those called, every unwed youth who can level a spear. There will be no answer today: only a borrowed shield thrust into his arms, and dust on the war-road by dusk.',
     pagan:'You have chosen your moment and rehearsed your words; today you mean to ask {suitor} for a life together. But the war reaches your door first. Even as you square your shoulders to speak, the chief’s men are working down the lane — and {suitor}’s name is among those called, every unwed lad who can hold a spear. There will be no answer today: only a borrowed shield thrust into his arms, and dust on the war-road by dusk.' },
   options:[
@@ -1357,16 +1357,22 @@ FBDATA.events.push(
 
 { id:'polly_drill', title:'The Drill-Yard', once:true, charCard:'suitor',
   trigger:{ flags:['polly_2'], hasRole:'suitor' }, weight:70,
-  text:{ default:'Days blur into blisters and bruises. The serjeant’s stick finds every dropped shield, and the men wash and boast and sprawl with no thought for the slight recruit who always slips off alone. Your arms harden; the spear stops feeling like a stranger in your hands. And once, across the cook-fire, {suitor} passes you the bread without a second glance — and your treacherous heart nearly betrays you where the serjeant’s eye never could.',
+  text:{ default:'Days blur into blisters and bruises. The {term:serjeant}’s stick finds every dropped shield, and the men wash and boast and sprawl with no thought for the slight recruit who always slips off alone. Your arms harden; the spear stops feeling like a stranger in your hands. And once, across the cook-fire, {suitor} passes you the bread without a second glance — and your treacherous heart nearly betrays you where the {term:serjeant}’s eye never could.',
     muslim:'Days blur into blisters and bruises. The drillmaster’s cane finds every dropped shield, and the men wash and boast and sprawl with no thought for the slight recruit who always slips off alone. Your arms harden; the spear stops feeling like a stranger in your hands. And once, across the cook-fire, {suitor} passes you the bread without a second glance — and your treacherous heart nearly betrays you where the drillmaster’s eye never could.',
-    pagan:'Days blur into blisters and bruises. The grizzled spearman who drills the levy finds every dropped shield, and the men wash and boast and sprawl with no thought for the slight recruit who always slips off alone. Your arms harden; the spear stops feeling like a stranger in your hands. And once, across the cook-fire, {suitor} passes you the bread without a second glance — and your treacherous heart nearly betrays you where that hard old eye never could.' },
+    pagan:'Days blur into blisters and bruises. The grizzled spearman who drills the {term:levy} finds every dropped shield, and the men wash and boast and sprawl with no thought for the slight recruit who always slips off alone. Your arms harden; the spear stops feeling like a stranger in your hands. And once, across the cook-fire, {suitor} passes you the bread without a second glance — and your treacherous heart nearly betrays you where that hard old eye never could.' },
   options:[
     { label:'Throw yourself into the training.', desc:'Sweat now, live later — and grow strong enough to matter.',
       effects:{ clearFlag:'polly_2', setFlag:'polly_3', skills:{mar:2} } },
     { label:'Guard the secret above all else.', desc:'Bathe alone, sleep in your shirt, trust no one. Caution over glory.',
       effects:{ clearFlag:'polly_2', setFlag:'polly_3', skills:{mar:1, int:1} } },
-    { label:'Win the men with a wineskin and a song.', desc:'Comrades who love you look less closely at you.', chance:'skill_dip',
-      success:{ text:'You stand a round with your last coppers and bawl the filthy marching songs louder than any. They call you a good lad and mean it — and a good lad is never questioned.', effects:{ clearFlag:'polly_2', setFlag:'polly_3', skills:{mar:1}, gold:-2, prestige:3 } },
+    { label:{ forms:{ select:'value', param:'faithFamily', cases:{
+        muslim:'Win the men with spiced tea and a song.',
+        other:'Win the men with a wineskin and a song.'
+      }}}, desc:'Comrades who love you look less closely at you.', chance:'skill_dip',
+      success:{ text:{ forms:{ select:'value', param:'faithFamily', cases:{
+          muslim:'You buy spiced tea and sweet cakes with your last coppers and sing the marching songs louder than any. They call you a good lad and mean it, and a good lad is never questioned.',
+          other:'You stand a round with your last coppers and bawl the filthy marching songs louder than any. They call you a good lad and mean it — and a good lad is never questioned.'
+        }}}, effects:{ clearFlag:'polly_2', setFlag:'polly_3', skills:{mar:1}, gold:-2, prestige:3 } },
       failure:{ text:'You fumble a verse every farm boy has known since the cradle, and a one-eyed veteran squints at you a beat too long before he lets it pass.', effects:{ clearFlag:'polly_2', setFlag:'polly_3', skills:{mar:1} } } }
   ]},
 
@@ -1398,7 +1404,7 @@ FBDATA.events.push(
   trigger:{ flags:['polly_reunion'], hasRole:'suitor' }, weight:90,
   text:{ default:'The fighting is done and the crows have come down to their work. Battered or triumphant, you find {suitor} among the living — and when you drag the helm off your cropped head and speak in your own true voice at last, he goes white, then red, then utterly and gratifyingly speechless. A year of blisters and terror and midnight fear, all for this face gaping at you like a fish just landed.',
     muslim:'The fighting is done and the carrion birds have come down to their work. Battered or triumphant, you find {suitor} among the living — and when you drag the helm off your cropped head and speak in your own true voice at last, he goes white, then red, then utterly and gratifyingly speechless. A year of blisters and terror and midnight fear, all for this face gaping at you like a fish just landed. Let the poets make of it what they will; they have sung of stranger women under armor.',
-    pagan:'The fighting is done and the ravens have come down to their work. Battered or triumphant, you find {suitor} among the living — and when you drag the helm off your cropped head and speak in your own true voice at last, he goes white, then red, then utterly and gratifyingly speechless. A year of blisters and terror and midnight fear, all for this face gaping at you like a fish just landed. Let them keep their talk of a woman’s place; the skalds will know where you stood.' },
+    pagan:'The fighting is done and the ravens have come down to their work. Battered or triumphant, you find {suitor} among the living — and when you drag the helm off your cropped head and speak in your own true voice at last, he goes white, then red, then utterly and gratifyingly speechless. A year of blisters and terror and midnight fear, all for this face gaping at you like a fish just landed. Let them keep their talk of a woman’s place; the {term:skald.other} will know where you stood.' },
   options:[
     { label:'Take his hand — you did not cross a war to lose him now.', desc:'Wed him, and let the whole muddy camp make of it what it will.',
       effects:{ marry:'informal', prestige:10, clearFlag:'polly_reunion', log:'Wed the soldier she followed to war.' } },

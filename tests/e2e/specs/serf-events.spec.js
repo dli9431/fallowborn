@@ -7,11 +7,13 @@ dependsOnRuntime(__filename, [
   'data/cultures.js',
   'data/economy.js', 'data/actions.js',
   'data/events_peasant.js',
+  'data/lexicons.js',
   'data/markets.js',
   'data/technology.js',
   'js/armies.js', 'js/wars.js',
   'js/main.js',
   'js/i18n.js',
+  'js/lexicon.js',
   'js/market.js',
   'js/messages.js',
   'js/model.js',
@@ -898,4 +900,118 @@ test('serf Toil and Harvest follow provisions prices and lose yield to local war
     expect(result.siegeThinEventGold).toBeCloseTo(0.7, 8);
     expect(result.gainSeasonalGold).toBeCloseTo(result.expectedTick, 8);
     expect(result.tickSeasonalGold).toBeCloseTo(result.expectedTick, 8);
+  });
+
+test('peasant events adapt lexicon terms, faith abstentions and forms while preserving 867 English parity',
+  async function ({ page }, testInfo) {
+    await startSerfGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      const s = FB.state;
+      const viewer = s.player.charId;
+      const me = s.chars[viewer];
+      const savedReligion = me.religion;
+      const savedGold = s.player.gold;
+      s.player.gold = 10;
+
+      const festival = FB.eventById('village_festival');
+      const festivalByFaith = {};
+      ['catholic', 'norse_pagan', 'rabbanite', 'zoroastrian', 'sunni'].forEach(function (faithId) {
+        me.religion = faithId;
+        festivalByFaith[faithId] = {
+          ale:FB.eventOptionStatus(s, festival, festival.options[2], {}).visible,
+          sherbet:FB.eventOptionStatus(s, festival, festival.options[3], {}).visible
+        };
+      });
+
+      const drill = FB.eventById('polly_drill');
+      const drillByFaith = {};
+      ['catholic', 'norse_pagan', 'sunni'].forEach(function (faithId) {
+        me.religion = faithId;
+        drillByFaith[faithId] = {
+          label:FB.eventText(s, viewer, drill, 'options.2.label', {}),
+          success:FB.eventText(s, viewer, drill, 'options.2.success.text', {})
+        };
+      });
+
+      const tithe = FB.eventById('serf_tithe_sheaf');
+      const titheByFaith = {};
+      ['catholic', 'sunni', 'norse_pagan'].forEach(function (faithId) {
+        me.religion = faithId;
+        titheByFaith[faithId] = {
+          fail:FB.eventText(s, viewer, tithe, 'options.2.failure.text', { archetypeId:'latin_manorial' }),
+          paganText:FB.eventText(s, viewer, tithe, 'text', { archetypeId:'pagan_household_service' })
+        };
+      });
+
+      me.religion = 'catholic';
+      const baseParity = {
+        tallageTitle:FB.eventText(s, viewer, FB.eventById('serf_extraordinary_tallage'), 'title', {}),
+        tallageOp2:FB.eventText(s, viewer, FB.eventById('serf_extraordinary_tallage'), 'options.2.label', {}),
+        reeveTitle:FB.eventText(s, viewer, FB.eventById('old_custom_reeve'), 'title', {}),
+        guestTitle:FB.eventText(s, viewer, FB.eventById('gentry_guest_right'), 'title', {}),
+        titheOp1:FB.eventText(s, viewer, tithe, 'options.1.label', { archetypeId:'latin_manorial' }),
+        goodOxText:FB.eventText(s, viewer, FB.eventById('good_ox_year'), 'text', {}),
+        goodOxDesc:FB.eventText(s, viewer, FB.eventById('good_ox_year'), 'options.0.desc', {}),
+        benchText:FB.eventText(s, viewer, FB.eventById('bench_mark'), 'text', {}),
+        benchOp1Desc:FB.eventText(s, viewer, FB.eventById('bench_mark'), 'options.1.desc', {}),
+        fleeText:FB.eventText(s, viewer, FB.eventById('flee_serfdom'), 'text', { confidantKind:'other' }),
+        boonOp0:FB.eventText(s, viewer, FB.eventById('serf_boon_harvest'), 'options.0.label', { dutyId:'demesne_harvest' }),
+        reviewChallenge:FB.eventText(s, viewer, FB.eventById('serf_tenure_review'), 'text', {
+          proposalKind:'challenge_right',
+          transitionCauses:['succession'], term:'pasture right'
+        }),
+        reviewOp0Desc:FB.eventText(s, viewer, FB.eventById('serf_tenure_review'), 'options.0.desc', {
+          proposalKind:'challenge_right'
+        }),
+        reviewWitnessSuccess:FB.eventText(s, viewer, FB.eventById('serf_tenure_review'), 'options.2.success.text', {
+          proposalKind:'challenge_right'
+        })
+      };
+
+      me.religion = savedReligion;
+      s.player.gold = savedGold;
+      return {
+        festivalByFaith:festivalByFaith,
+        drillByFaith:drillByFaith,
+        titheByFaith:titheByFaith,
+        baseParity:baseParity
+      };
+    });
+
+    expect(result.festivalByFaith).toEqual({
+      catholic:{ ale:true, sherbet:false },
+      norse_pagan:{ ale:true, sherbet:false },
+      rabbanite:{ ale:true, sherbet:false },
+      zoroastrian:{ ale:true, sherbet:false },
+      sunni:{ ale:false, sherbet:true }
+    });
+    expect(result.drillByFaith.catholic.label).toBe('Win the men with a wineskin and a song.');
+    expect(result.drillByFaith.norse_pagan.label).toBe('Win the men with a wineskin and a song.');
+    expect(result.drillByFaith.sunni.label).toBe('Win the men with spiced tea and a song.');
+    expect(result.drillByFaith.sunni.label).not.toContain('wineskin');
+    expect(result.drillByFaith.sunni.success).toContain('spiced tea');
+    expect(result.drillByFaith.sunni.success).not.toContain('stand a round');
+    expect(result.drillByFaith.catholic.success).toContain('stand a round');
+
+    expect(result.titheByFaith.catholic.fail).toContain('to the church with');
+    expect(result.titheByFaith.sunni.fail).toContain('to the mosque with');
+    expect(result.titheByFaith.norse_pagan.fail).toContain('to the shrine with');
+    expect(result.titheByFaith.norse_pagan.paganText).toContain('The elder godi arrives');
+
+    expect(result.baseParity.tallageTitle).toBe('Tallage Without Measure');
+    expect(result.baseParity.tallageOp2).toBe('Refuse before the manor court.');
+    expect(result.baseParity.reeveTitle).toBe('The Reeve Comes at Dusk');
+    expect(result.baseParity.guestTitle).toBe('A Guest at the Manor');
+    expect(result.baseParity.titheOp1).toBe('Cart the parish grain in place of part of it.');
+    expect(result.baseParity.goodOxText).toContain('you plough deeper');
+    expect(result.baseParity.goodOxText).toContain('extra furlongs pay.');
+    expect(result.baseParity.goodOxDesc).toBe('Let the plough do the boasting.');
+    expect(result.baseParity.benchText).toContain('with guildsmen and sharp eyes');
+    expect(result.baseParity.benchOp1Desc).toContain('if the guild allows ambition.');
+    expect(result.baseParity.fleeText).toContain('They say a serf who reaches a town');
+    expect(result.baseParity.boonOp0).toBe('Send every hand to the demesne.');
+    expect(result.baseParity.reviewChallenge).toContain('household\u2019s claim');
+    expect(result.baseParity.reviewChallenge).not.toContain('\u00e2\u20ac');
+    expect(result.baseParity.reviewOp0Desc).toContain('current lord\u2019s displeasure.');
+    expect(result.baseParity.reviewWitnessSuccess).toContain('settlement\u2019s memory.');
   });
