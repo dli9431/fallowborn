@@ -413,6 +413,6 @@ test('world events keep medieval wording, adapt terms and faith words, and gate 
     expect(result.lateAntique.levyMarch).toBe('March with the muster.');
     expect(result.lateAntique.levyDodge).toBe('You dodge the muster — and the war.');
     expect(result.lateAntique.fireText).toContain('your estate lies in its path');
-    expect(result.lateAntique.bargainText).toContain('steward finds you');
+    expect(result.lateAntique.bargainText).toContain('vilicus finds you');
     expect(result.lateAntique.bargainCommend).toContain('his dependents.');
   });
