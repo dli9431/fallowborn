@@ -570,6 +570,51 @@ test('visible and autoresolved life-path choices apply equivalent effects',
     expect(result.automated).toEqual(result.visible);
   });
 
+test('the mercenary dice table and frontier prayer follow the viewer faith',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const state = FB.state;
+      const me = state.chars[state.player.charId];
+      const viewer = state.player.charId;
+      const camp = FB.eventById('travel_work_merc_camp');
+      const ctx = { location:'the waste' };
+      const out = { optionCount:camp.options.length };
+      me.religion = 'sunni';
+      out.muslimDice = FB.checkTrigger(state, camp.options[0].require, ctx);
+      out.muslimDrill = !camp.options[1].require;
+      out.muslimTitle = FB.eventText(state, viewer, camp, 'title', ctx);
+      out.muslimText = FB.eventText(state, viewer, camp, 'text', ctx);
+      out.muslimFaith = FB.eventText(state, viewer, FB.eventById('frontier_work_faith'), 'text', ctx);
+      me.religion = 'catholic';
+      out.catholicDice = FB.checkTrigger(state, camp.options[0].require, ctx);
+      out.catholicTitle = FB.eventText(state, viewer, camp, 'title', ctx);
+      out.catholicText = FB.eventText(state, viewer, camp, 'text', ctx);
+      out.catholicFaith = FB.eventText(state, viewer, FB.eventById('frontier_work_faith'), 'text', ctx);
+      const drill = FB.eventById('soldier_muster_drill');
+      out.drillText = FB.eventText(state, viewer, drill, 'text', ctx);
+      out.drillLog = FB.eventText(state, viewer, drill, 'options.0.effects.log', ctx);
+      out.commission = FB.eventText(state, viewer, FB.eventById('author_commission'), 'text',
+        { lord:'The Count' });
+      return out;
+    });
+
+    expect(result.optionCount).toBe(3);
+    expect(result.muslimDice).toBe(false);
+    expect(result.muslimDrill).toBe(true);
+    expect(result.muslimTitle).toBe('The Company at Rest');
+    expect(result.muslimText).toContain('stories by the fire');
+    expect(result.muslimText).not.toContain('dice');
+    expect(result.muslimFaith).not.toContain('bell');
+    expect(result.catholicDice).toBe(true);
+    expect(result.catholicTitle).toBe('The Company at Dice');
+    expect(result.catholicText).toContain('dice by the fire');
+    expect(result.catholicFaith).toContain('no bell, no one to say the responses');
+    expect(result.drillText).toContain('the green levy');
+    expect(result.drillText).toContain('The sergeant asks');
+    expect(result.drillLog).toBe('Drilled the levy in peacetime.');
+    expect(result.commission).toContain('the patron’s arms on the cover');
+  });
+
 test('life-path technology impact reviews pass the validator',
   async function ({ page }) {
     const result = await page.evaluate(function () {
