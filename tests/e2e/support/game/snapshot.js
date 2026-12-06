@@ -3,6 +3,9 @@
 async function lifeSnapshot(page) {
   return page.evaluate(function () {
     const state = FB.state;
+    // A loading save leaves FB.state null until the life is ready, so a
+    // polling caller sees null and retries instead of failing on a TypeError.
+    if (!state || !state.player || !state.chars || !state.chars[state.player.charId]) return null;
     const player = state.player;
     const character = state.chars[player.charId];
     return {
