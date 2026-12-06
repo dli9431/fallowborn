@@ -6,6 +6,9 @@ dependsOnRuntime(__filename, [
   'js/justice.js',
   'js/ui_modals.js',
   'data/intrigue.js',
+  'js/lexicon.js',
+  'data/lexicons.js',
+  'data/events_council.js',
   'data/events_intrigue.js'
 ]);
 
@@ -931,4 +934,104 @@ test('target setup is searchable, keyboard reachable, and narrow-screen safe',
     }, targetId);
     await expect(page.getByRole('button', { name:/Plot against/ }))
       .toBeVisible();
+  });
+
+test('council events keep medieval wording, adapt terms by era and faith, and gate hierarchy stories',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const s = FB.state;
+      const me = s.chars[s.player.charId];
+      const savedEra = s.start.era;
+      const savedReligion = me.religion;
+      function ev(id) { return FB.eventById(id); }
+      function text(id, path) { return FB.eventText(s, me.id, ev(id), path, {}); }
+      function snapshot() {
+        return {
+          flatteryTitle:text('council_flattery', 'title'),
+          flatteryDesc:text('council_flattery', 'options.1.desc'),
+          demandText:text('council_demand_office', 'text'),
+          demandLabel:text('council_demand_office', 'options.0.label'),
+          chamberlainTitle:text('council_scheme_discovered', 'title'),
+          strikesText:text('council_scheme_strikes', 'text'),
+          charterText:text('council_charter', 'text'),
+          charterDesc:text('council_charter', 'options.1.desc'),
+          musterText:text('council_muster_burden', 'text'),
+          musterLabel:text('council_muster_burden', 'options.1.label'),
+          domainText:text('council_domain_pressure', 'text'),
+          domainLabel:text('council_domain_pressure', 'options.1.label'),
+          sanctuaryText:text('council_sanctuary_claim', 'text'),
+          sanctuaryLabel:text('council_sanctuary_claim', 'options.2.label'),
+          wiseText:text('council_wise_counsel', 'text'),
+          counterDesc:text('plot_council_counter', 'options.1.desc')
+        };
+      }
+      try {
+        s.start.era = 'early_medieval';
+        me.religion = 'catholic';
+        const medieval = snapshot();
+        me.religion = 'sunni';
+        const muslim = {
+          charterDesc:text('council_charter', 'options.1.desc'),
+          wiseText:text('council_wise_counsel', 'text')
+        };
+        me.religion = 'catholic';
+        s.start.era = 'late_antique';
+        const lateAntique = snapshot();
+        return {
+          medieval:medieval,
+          muslim:muslim,
+          lateAntique:lateAntique,
+          demandSystems:ev('council_demand_office').systems,
+          demandLiege:ev('council_demand_office').trigger.isLiege,
+          domainSystems:ev('council_domain_pressure').systems,
+          warChestSystems:ev('council_war_chest').systems
+        };
+      } finally {
+        s.start.era = savedEra;
+        me.religion = savedReligion;
+      }
+    });
+
+    expect(result.medieval.flatteryTitle).toBe('Honey at the Council Board');
+    expect(result.medieval.flatteryDesc).toBe('A king who feeds sycophants breeds them.');
+    expect(result.medieval.demandText).toContain('An ambitious vassal makes his case');
+    expect(result.medieval.demandLabel).toBe('Raise him to the council.');
+    expect(result.medieval.chamberlainTitle).toBe('The Chamberlain’s Whisper');
+    expect(result.medieval.strikesText).toContain('the king’s weakness in the ale-houses of your own capital');
+    expect(result.medieval.strikesText).toContain('Somewhere on your council,');
+    expect(result.medieval.charterText).toContain('the whole council, unsmiling');
+    expect(result.medieval.charterText).toContain('as kings are meant to govern.');
+    expect(result.medieval.charterDesc).toBe('The crown answers to God, not to its own servants.');
+    expect(result.medieval.musterText).toContain('The Constable spreads the muster roll');
+    expect(result.medieval.musterText).toContain('One more levy from the crown county would stiffen');
+    expect(result.medieval.musterText).toContain('the Almoner warns that ploughs already stand idle');
+    expect(result.medieval.musterLabel).toBe('Confirm a temporary levy exemption.');
+    expect(result.medieval.domainText).toContain('The council returns to the counties held in your own hand.');
+    expect(result.medieval.domainText).toContain('count the fiefs the crown has not granted.');
+    expect(result.medieval.domainText).toContain('prepare a county for enfeoffment.');
+    expect(result.medieval.domainLabel).toBe('Confirm the county’s customs while you consider.');
+    expect(result.medieval.sanctuaryText).toContain('asks the Almoner to confirm');
+    expect(result.medieval.sanctuaryText).toContain('old sanctuary from levy and toll. The Chamberlain calls');
+    expect(result.medieval.sanctuaryLabel).toContain('Fund alms and patrol the pilgrim roads.');
+    expect(result.medieval.wiseText).toContain('the Seneschal’s tidy ledgers, the Almoner’s quiet wisdom');
+    expect(result.medieval.wiseText).toContain('You understand why your grandfather drank.');
+    expect(result.medieval.counterDesc).toBe('Trade leniency for warmer Standing and lower crown authority.');
+
+    expect(result.muslim.charterDesc).toBe('The crown answers to Allah, not to its own servants.');
+    expect(result.muslim.wiseText).toContain('You understand why your grandfather trusted it.');
+    expect(result.muslim.wiseText).not.toContain('drank');
+
+    expect(result.lateAntique.flatteryDesc).toBe('A rex who feeds sycophants breeds them.');
+    expect(result.lateAntique.demandText).toContain('An ambitious subordinate makes his case');
+    expect(result.lateAntique.musterText).toContain('One more muster from the crown civitas would stiffen');
+    expect(result.lateAntique.domainText).toContain('held in your own hand');
+    expect(result.lateAntique.domainText).toContain('allotments the crown has not granted.');
+    expect(result.lateAntique.domainText).not.toContain('fief');
+    expect(result.lateAntique.domainLabel).toBe('Confirm the civitas’s customs while you consider.');
+    expect(result.lateAntique.counterDesc).toBe('Trade leniency for warmer Standing and lower public authority.');
+
+    expect(result.demandSystems).toEqual(['royal_council']);
+    expect(result.demandLiege).toBe(true);
+    expect(result.domainSystems).toEqual(['royal_council', 'feudal_service']);
+    expect(result.warChestSystems).toEqual(['royal_council']);
   });

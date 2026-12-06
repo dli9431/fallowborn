@@ -1,15 +1,26 @@
 {
   "pack": "artifacts",
-  "counts": {
-    "abbot": 1,
-    "bishop": 1,
-    "church": 1,
-    "churches": 1,
-    "knight": 1,
-    "monk": 2,
-    "monks": 1,
-    "priest": 1,
-    "priests": 1
-  },
-  "allowlist": []
+  "counts": {},
+  "allowlist": [
+    {
+      "event": "artifact_rumor",
+      "word": "monk",
+      "reason": "A male NPC monk of Jerusalem in the Christian true cross branch; the viewer-sex monastic term would turn him into a nun for a female viewer."
+    },
+    {
+      "event": "artifact_trial",
+      "word": "monk",
+      "reason": "The same male NPC monk's map in the Christian true cross branch."
+    },
+    {
+      "event": "artifact_trial",
+      "word": "monks",
+      "reason": "Male NPC monks guarding the book in the Christian Gaelic branch; the viewer-sex monastic term would turn them into nuns for a female viewer."
+    },
+    {
+      "event": "artifact_coveted",
+      "word": "abbot",
+      "reason": "A male NPC abbot of the Christian Gaelic branch; the viewer-sex abbot term would turn him into an abbess for a female viewer."
+    }
+  ]
 }

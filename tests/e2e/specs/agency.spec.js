@@ -8,6 +8,8 @@ dependsOnRuntime(__filename, [
   'js/agency.js',
   'js/politics.js',
   'js/ui_modals.js',
+  'js/lexicon.js',
+  'data/lexicons.js',
   'data/events_agency.js'
 ]);
 
@@ -1077,3 +1079,31 @@ test('court overtures require Baron rank when queued and when answered', async f
   expect(result.unchanged).toBe(true);
   expect(result.validator).toBe('agency_overture_context_valid');
 });
+
+test('foreign rebel funding names the subordinate term of the era and keeps the medieval wording',
+  async function ({ page }, testInfo) {
+    await startAgencyGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      var s = FB.state;
+      var viewer = s.player.charId;
+      var event = FB.eventById('ruler_rebel_intrigue');
+      var savedEra = s.start.era;
+      function render(era) {
+        s.start.era = era;
+        return {
+          text:FB.eventText(s, viewer, event, 'text', { rulername:'Aldric', rname:'Westmark' }),
+          buyoff:FB.eventText(s, viewer, event, 'options.1.desc', {})
+        };
+      }
+      try {
+        return { medieval:render('early_medieval'), lateAntique:render('late_antique') };
+      } finally {
+        s.start.era = savedEra;
+      }
+    });
+    expect(result.medieval.text).toContain('one of your discontented vassals.');
+    expect(result.medieval.buyoff).toBe('End the foreign support by giving the vassal a better reason to stay.');
+    expect(result.lateAntique.text).toContain('one of your discontented subordinates.');
+    expect(result.lateAntique.text).not.toContain('vassal');
+    expect(result.lateAntique.buyoff).toBe('End the foreign support by giving the subordinate a better reason to stay.');
+  });

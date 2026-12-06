@@ -10,6 +10,8 @@ dependsOnRuntime(__filename, [
   'js/world.js',
   'data/map_data.js',
   'data/cultures.js',
+  'js/lexicon.js',
+  'data/lexicons.js',
   'data/events_artifacts.js'
 ]);
 
@@ -272,4 +274,49 @@ test('artifact drawbacks flow through the same bonus channels as boons',
     expect(result.prestige).toBe(2);
     expect(result.health).toBeCloseTo(-0.004, 5);
     expect(result.skillFloor).toBe(true);
+  });
+
+test('artifact stories use faith and period words while keeping the medieval Christian wording',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+    const result = await page.evaluate(function () {
+      var s = FB.state;
+      var me = s.chars[s.player.charId];
+      var savedEra = s.start.era;
+      var savedReligion = me.religion;
+      var rumor = FB.eventById('artifact_rumor');
+      var trial = FB.eventById('artifact_trial');
+      var coveted = FB.eventById('artifact_coveted');
+      function text(event, artifact) {
+        return FB.eventText(s, me.id, event, 'text', { artifact:artifact, province:'Marchland' });
+      }
+      try {
+        s.start.era = 'early_medieval';
+        me.religion = 'catholic';
+        var medieval = {
+          excalibur:text(rumor, 'excalibur'),
+          durendal:text(rumor, 'durendal'),
+          lance:text(trial, 'holy_lance'),
+          cross:text(trial, 'true_cross_fragment'),
+          kells:text(trial, 'book_of_kells'),
+          bishop:text(coveted, 'durendal'),
+          abbot:text(coveted, 'book_of_kells')
+        };
+        me.religion = 'zoroastrian';
+        var zoroastrian = text(trial, 'derafsh_kaviani');
+        return { medieval:medieval, zoroastrian:zoroastrian };
+      } finally {
+        s.start.era = savedEra;
+        me.religion = savedReligion;
+      }
+    });
+    expect(result.medieval.excalibur).toContain('older than the churches here.');
+    expect(result.medieval.durendal).toContain('A dying knight of the Marches');
+    expect(result.medieval.lance).toContain('The priest in charge is tired');
+    expect(result.medieval.cross).toContain('beneath a fallen church.');
+    expect(result.medieval.kells).toContain('The monks who guard it');
+    expect(result.medieval.bishop).toContain('A bishop writes');
+    expect(result.medieval.abbot).toContain('An abbot of great wealth');
+    expect(result.zoroastrian).toContain('guarded by mobeds who remember');
   });

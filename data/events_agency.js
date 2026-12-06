@@ -56,13 +56,13 @@ FBDATA.events.push(
 
 { id:'ruler_rebel_intrigue', title:'Foreign Coin in Your Halls',
   trigger:{ never:true }, contextValidator:'agency_rebel_context_valid',
-  text:'Agents of {rulername} in {rname} are funding one of your discontented vassals. The money buys messengers, retainers, and the confidence to test an oath already worn thin.',
+  text:'Agents of {rulername} in {rname} are funding one of your discontented {term:vassal.other}. The money buys messengers, retainers, and the confidence to test an oath already worn thin.',
   options:[
     { label:'Expose the payments before the court.',
       desc:'End the funding and publicly shame its sponsor.',
       effects:{ custom:'agency_rebel_expose', prestige:6 } },
     { label:'Buy back the wavering oath. ({money:15})', require:{ goldMin:15 },
-      desc:'End the foreign support by giving the vassal a better reason to stay.',
+      desc:'End the foreign support by giving the {term:vassal} a better reason to stay.',
       effects:{ gold:-15, custom:'agency_rebel_buyoff' } },
     { label:'Watch, and learn who takes the coin.',
       desc:'The rebel funding remains active for now.',
