@@ -6,16 +6,14 @@ const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openTitle,prepareGameContent} = require('../support/game/navigation');
 const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
-const {dependsOnRuntime} = require('../support/runtime-dependencies');
+const {dependsOnFixtureGuard} = require('../support/runtime-dependencies');
 const {installPageGuards} = require('../support/page-contract');
 const reference = require('../fixtures/content-preparation/reference.json');
 const physicalReference = require('../fixtures/content-preparation/physical-sites-reference.json');
 const copyReference = require('../fixtures/content-preparation/copy-traversal-reference.json');
 const overlay = fs.readFileSync(path.resolve(__dirname,'../fixtures/634-core-identities/household-overlay.json'),'utf8');
 const malformed = fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/ctesiphon-household-plans.json'),'utf8');
-dependsOnRuntime(__filename,['js/bookmark_composition.js','js/bookmark_sources.js','js/mods.js',
-  'js/world.js','js/events.js','js/main.js','js/save.js','js/save_v4.js',
-  'data/bookmark_634.js','data/bookmark_sources.js','data/story_households_634_ctesiphon.js']);
+dependsOnFixtureGuard(__filename);
 
 async function referenceSources(page) {
   for (const file of reference.files) {

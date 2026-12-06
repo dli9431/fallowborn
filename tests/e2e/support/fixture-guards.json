@@ -1,0 +1,19 @@
+{
+  "specs/released-catalogue.spec.js": ["data/", "js/model.js", "js/world.js", "js/mods.js"],
+  "specs/catalogue-mod-compatibility.spec.js": [
+    "js/bookmark_sources.js", "js/mods.js", "js/world.js", "js/model.js", "js/governments.js",
+    "js/save.js", "js/save_v4.js", "js/main.js", "data/cultures.js", "data/eras.js",
+    "data/bookmarks.js", "data/geographies.js", "data/political_institutions.js"
+  ],
+  "specs/content-preparation.spec.js": [
+    "js/bookmark_composition.js", "js/bookmark_sources.js", "js/mods.js",
+    "js/world.js", "js/events.js", "js/main.js", "js/save.js", "js/save_v4.js",
+    "data/bookmark_634.js", "data/bookmark_sources.js", "data/story_households_634_ctesiphon.js"
+  ],
+  "specs/daily-phases-parity.spec.js": [
+    "index.html", "js/main.js", "js/day_phases.js", "js/util.js", "js/actions.js",
+    "js/world.js", "js/events.js", "js/economy.js", "js/armies.js", "js/stories.js",
+    "js/building_seasons.js", "js/systems.js", "js/treasury.js",
+    "js/holywar.js", "js/tournaments.js", "js/save.js", "js/save_v4.js"
+  ]
+}

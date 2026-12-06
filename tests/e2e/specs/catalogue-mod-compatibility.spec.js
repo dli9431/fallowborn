@@ -8,10 +8,8 @@ const {openGame} = require('../support/game/navigation');
 const {startDeterministicGame} = require('../support/game/start');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {releasedCatalogue} = require('../support/released-catalogue');
-const {dependsOnRuntime} = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename,['js/bookmark_sources.js','js/mods.js','js/world.js','js/model.js','js/governments.js',
-  'js/save.js','js/save_v4.js','js/main.js','data/cultures.js','data/eras.js',
-  'data/bookmarks.js','data/geographies.js','data/political_institutions.js']);
+const {dependsOnFixtureGuard} = require('../support/runtime-dependencies');
+dependsOnFixtureGuard(__filename);
 
 test('canonical effective fingerprints match SHA-256 for Unicode and multi-block JSON', async function ({page},testInfo) {
   await openGame(page,testInfo);

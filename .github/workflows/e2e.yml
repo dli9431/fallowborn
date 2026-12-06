@@ -144,30 +144,9 @@ jobs:
             done
           fi
           echo "args=$args" >> "$GITHUB_OUTPUT"
-      - name: Load recent 476 case durations
-        continue-on-error: true
-        if: startsWith(inputs.mode, 'rolling') && inputs.mode != 'rolling-all'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          timing=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=case-timings-476&per_page=100" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "476")] | first | .workflow_run.id // empty')
-          if [[ -n "$timing" ]]; then
-            gh run download "$timing" -R "$GITHUB_REPOSITORY" -n case-timings-476 -D "$RUNNER_TEMP/prior"
-            jq -e 'type == "object" and all(.[]; type == "number" and . > 0)' "$RUNNER_TEMP/prior/case-timings.json" >/dev/null
-            cp "$RUNNER_TEMP/prior/case-timings.json" "$RUNNER_TEMP/"
-          else
-            prior=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=476&event=push&status=completed&per_page=1" --jq '.workflow_runs[0].id // empty')
-            if [[ -n "$prior" ]]; then
-              size=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prior/artifacts?name=report-tests" --jq '[.artifacts[] | select(.expired == false)] | first | .size_in_bytes // 0')
-              if (( size > 0 && size < 33554432 )); then
-                gh run download "$prior" -R "$GITHUB_REPOSITORY" -n report-tests -D "$RUNNER_TEMP/prior"
-                node tooling/tests/e2e/support/ci-rolling.js learn "$RUNNER_TEMP/prior/results.json"
-              fi
-            fi
-          fi
       - name: Load recent case durations for this label
         continue-on-error: true
-        if: inputs.mode == 'rolling-all'
+        if: startsWith(inputs.mode, 'rolling')
         env:
           GH_TOKEN: ${{ github.token }}
           OWN: case-timings-${{ inputs.label }}
@@ -184,7 +163,7 @@ jobs:
           }
           pick=$(newest "$OWN" || true)
           if [[ -z "$pick" ]]; then
-            pick=$(for donor in case-timings-tests case-timings-476 case-timings-suite-476 case-timings-suite-dev; do
+            pick=$(for donor in case-timings-tests case-timings-suite-476 case-timings-suite-dev; do
               if [[ "$donor" != "$OWN" ]]; then newest "$donor" || true; fi
             done | sort -r | head -n 1)
           fi
@@ -477,18 +456,6 @@ jobs:
           path: merged
           retention-days: 14
           if-no-files-found: ignore
-
-      - name: Update measured 476 case durations
-        if: ${{ !cancelled() && inputs.mode == 'rolling' && github.event_name == 'push' && github.ref_name == '476' && hashFiles('merged/results.json') != '' }}
-        run: |
-          if [[ -f blobs/case-timings.json ]]; then cp blobs/case-timings.json "$RUNNER_TEMP/"; fi
-          node tooling/tests/e2e/support/ci-rolling.js learn merged/results.json blobs
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && inputs.mode == 'rolling' && github.event_name == 'push' && github.ref_name == '476' && hashFiles('merged/results.json') != '' }}
-        with:
-          name: case-timings-476
-          path: ${{ runner.temp }}/case-timings.json
-          retention-days: 30
 
       # Cases run slower beside a second browser worker, so only one-worker
       # runs update the durations that planning reads.

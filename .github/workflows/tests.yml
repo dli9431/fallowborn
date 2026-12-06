@@ -1,6 +1,10 @@
 # Tests for every push to main, dev and 476, pull requests, and manual runs.
-# Pushes run the changed specs plus the boot and determinism canaries, the
-# same selection as the local test:changed. A manual run can test any pushed
+# Pushes to main and dev and pull requests run the changed specs plus the boot
+# and determinism canaries and the fixture guards whose inputs changed, the
+# same selection as the local test:changed. A push to 476 only advances it to
+# an integration commit whose complete suite already passed, so it runs the
+# regression gate's game-start check and the boot and determinism canaries
+# instead of testing the pushed range again. A manual run can test any pushed
 # branch or commit (target), choose the full suite, a base commit, projects
 # and shard count, or run an exact list of specs. request_id names the run so
 # a caller can find it, and keeps concurrent manual runs from cancelling each
@@ -76,26 +80,27 @@ jobs:
       ref: ${{ inputs.target || github.sha }}
   rolling:
     needs: gate
-    if: ${{ startsWith(inputs.mode, 'rolling') || (github.event_name == 'push' && github.ref_name == '476') }}
+    if: ${{ startsWith(inputs.mode, 'rolling') }}
     uses: ./.github/workflows/e2e.yml
     with:
       ref: ${{ inputs.target || github.sha }}
       label: tests
-      mode: ${{ inputs.mode || 'rolling' }}
-      base: ${{ inputs.base || github.event.before || '' }}
+      mode: ${{ inputs.mode }}
+      base: ${{ inputs.base || '' }}
       specs: ${{ inputs.specs || '' }}
       projects: ${{ inputs.projects || 'all' }}
       # Only rolling-all takes the dispatch workers input; the rest stay on one.
       workers: ${{ fromJSON(format('{0}', inputs.mode == 'rolling-all' && inputs.workers > 0 && inputs.workers || 1)) }}
       bounded: ${{ inputs.mode != 'rolling-all' }}
   tests:
-    if: ${{ inputs.mode != 'regression-gate' && !startsWith(inputs.mode, 'rolling') && !(github.event_name == 'push' && github.ref_name == '476') }}
+    if: ${{ inputs.mode != 'regression-gate' && !startsWith(inputs.mode, 'rolling') }}
     uses: ./.github/workflows/e2e.yml
     with:
       ref: ${{ inputs.target || github.sha }}
       label: ${{ inputs.report_source_run != '' && inputs.report_label || 'tests' }}
-      mode: ${{ inputs.mode || 'changed' }}
-      specs: ${{ inputs.specs || '' }}
+      # A 476 push runs only the whole-runtime canaries; see the header.
+      mode: ${{ inputs.mode || (github.event_name == 'push' && github.ref_name == '476' && 'specs') || 'changed' }}
+      specs: ${{ inputs.specs || (github.event_name == 'push' && github.ref_name == '476' && 'specs/boot.spec.js specs/determinism.spec.js') || '' }}
       base: ${{ inputs.base || github.event.before || github.event.pull_request.base.sha || '' }}
       projects: ${{ inputs.projects || 'all' }}
       shards: ${{ fromJSON(format('{0}', inputs.shards || 4)) }}

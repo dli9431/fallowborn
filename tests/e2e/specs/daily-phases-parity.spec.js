@@ -2,16 +2,11 @@
 
 const crypto = require('crypto');
 const { test, expect } = require('../support/fixture');
-const { dependsOnRuntime } = require('../support/runtime-dependencies');
+const { dependsOnFixtureGuard } = require('../support/runtime-dependencies');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 
-dependsOnRuntime(__filename, [
-  'index.html', 'js/main.js', 'js/day_phases.js', 'js/util.js', 'js/actions.js',
-  'js/world.js', 'js/events.js', 'js/economy.js', 'js/armies.js', 'js/stories.js',
-  'js/building_seasons.js', 'js/systems.js', 'js/treasury.js',
-  'js/holywar.js', 'js/tournaments.js', 'js/save.js', 'js/save_v4.js'
-]);
+dependsOnFixtureGuard(__filename);
 
 // Complete serialized state, RNG and UID captured before extracting the scheduler.
 // sha256 follows property order, so it also changes when a state field is created
