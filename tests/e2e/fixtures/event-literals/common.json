@@ -1,13 +1,5 @@
 {
   "pack": "common",
-  "counts": {
-    "church": 4,
-    "liege": 4,
-    "manor": 13,
-    "parish": 4,
-    "plough": 2,
-    "reeve": 4,
-    "serf": 2
-  },
+  "counts": {},
   "allowlist": []
 }
