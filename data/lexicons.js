@@ -616,7 +616,14 @@ FBDATA.lexicons = {
        inherits them. Latin Christian words stay in base, so no Christian
        entry is needed. Words after "a" or "A" in event text (pilgrimage,
        sacred_emblem, wedding_livestock) are consonant-initial. faith_head
-       and the abbot word for muslim stay on faith properties and base. */
+       and the abbot word for muslim stay on faith properties and base.
+       Traditional, Buddhist, Hindu and Jain entries prefer neutral words
+       where the tradition has no matching institution. pagan covers every
+       pagan descendant; the other traditional, Buddhist and Hindu faiths
+       are root faiths and repeat the same terms. Only faiths registered at
+       boot are named: lexicon validation rejects an id that a lazily loaded
+       date has not yet registered (the 451, 1066, 1096 and 1241 local
+       practice faiths), so those keep the base words. */
     /* germanic_pagan descends from pagan, so it repeats the late antique
        ladder to keep it ahead of the pagan entry. */
     germanic_pagan:{
@@ -629,6 +636,274 @@ FBDATA.lexicons = {
       rank:{
         m:['Dependent','Free Citizen','Notable','Elder','Comes','Dux','Rex','Augustus'],
         f:['Dependent','Free Citizen','Notable','Elder','Comitissa','Ducissa','Regina','Augusta']
+      }
+    },
+    /* pagan is the shared ancestor of the Germanic, Norse, Slavic, Baltic, Tengri, Amazigh, Harranian and Middle Niger faiths. */
+    pagan:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    insular_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    finnic_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    woodland_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    steppe_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    caucasian_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    nile_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    horn_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    arabian_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    iranian_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    sogdian_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    sahel_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    buddhist_476:{
+      terms:{
+        abbot:{ one:'abbot', other:'abbots', f:{ one:'abbess', other:'abbesses' } },
+        altar:{ one:'shrine', other:'shrines' },
+        chapel:{ one:'temple', other:'temples' },
+        clergy:{ one:'monastics', other:'monastics', title:'Monastics' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+        prior:{ one:'senior monastic', other:'senior monastics' },
+        pulpit:{ one:'teaching seat', other:'teaching seats' },
+        sacred_emblem:{ one:'Buddha image', other:'Buddha images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    buddhist_711:{
+      terms:{
+        abbot:{ one:'abbot', other:'abbots', f:{ one:'abbess', other:'abbesses' } },
+        altar:{ one:'shrine', other:'shrines' },
+        chapel:{ one:'temple', other:'temples' },
+        clergy:{ one:'monastics', other:'monastics', title:'Monastics' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+        prior:{ one:'senior monastic', other:'senior monastics' },
+        pulpit:{ one:'teaching seat', other:'teaching seats' },
+        sacred_emblem:{ one:'Buddha image', other:'Buddha images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      }
+    },
+    brahmanical_476:{
+      terms:{
+        abbot:{ one:'senior priest', other:'senior priests' },
+        alehouse:{ one:'marketplace', other:'marketplaces' },
+        altar:{ one:'shrine', other:'shrines' },
+        chapel:{ one:'temple', other:'temples' },
+        clergy:{ one:'priests', other:'priests', title:'Priests' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'buttermilk', other:'buttermilk' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+        prior:{ one:'temple elder', other:'temple elders' },
+        pulpit:{ one:'recitation platform', other:'recitation platforms' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'cow', other:'cows' }
+      }
+    },
+    hindu_711:{
+      terms:{
+        abbot:{ one:'senior priest', other:'senior priests' },
+        alehouse:{ one:'marketplace', other:'marketplaces' },
+        altar:{ one:'shrine', other:'shrines' },
+        chapel:{ one:'temple', other:'temples' },
+        clergy:{ one:'priests', other:'priests', title:'Priests' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'buttermilk', other:'buttermilk' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+        prior:{ one:'temple elder', other:'temple elders' },
+        pulpit:{ one:'recitation platform', other:'recitation platforms' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'cow', other:'cows' }
+      }
+    },
+    jain:{
+      terms:{
+        abbot:{ one:'monastic leader', other:'monastic leaders' },
+        alehouse:{ one:'marketplace', other:'marketplaces' },
+        altar:{ one:'shrine', other:'shrines' },
+        chapel:{ one:'temple', other:'temples' },
+        clergy:{ one:'monastics', other:'monastics', title:'Monastics' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'buttermilk', other:'buttermilk' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+        prior:{ one:'senior monastic', other:'senior monastics' },
+        pulpit:{ one:'teaching seat', other:'teaching seats' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'cow', other:'cows' }
       }
     },
     muslim:{
