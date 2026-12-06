@@ -3,6 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['index.html', 'js/rebellions.js', 'js/institutions.js',
   'js/armies.js', 'js/fortifications.js', 'js/modifiers.js', 'js/events.js',
   'js/world.js', 'js/wars.js', 'js/save.js', 'js/ui_modals.js', 'js/ui_panels.js',
+  'js/lexicon.js', 'data/lexicons.js',
   'data/events_politics.js', 'data/modifiers.js', 'data/map_data.js', 'data/technology.js']);
 const { test, expect } = require('../support/fixture');
 const { startWarSafety } = require('../support/game/war-safety');
@@ -135,6 +136,57 @@ test('concession charges once, preserves unjust-war debt, and grants five-year r
   expect(result.unchanged).toBe(true);
   expect(result.durations).toEqual([1800,1800]);
   expect(result.debtKept).toBe(true);
+});
+
+test('uprising and collective demand text keeps medieval wording and adapts county, levy, guild and clergy terms', async function ({ page }, testInfo) {
+  const ids = await setup(page, testInfo);
+  const result = await page.evaluate(function (ids) {
+    const s = FB.state, me = s.chars[s.player.charId], ctx = window.revoltWarning([ids.home], -20);
+    const warning = FB.eventById('commons_uprising_warning');
+    const begins = FB.eventById('commons_uprising_begins');
+    const local = FB.eventById('commons_uprising_local_negotiation');
+    const demand = FB.eventById('collective_privilege_demand');
+    const savedEra = s.start.era, savedReligion = me.religion;
+    function text(ev, path, c) { return FB.eventText(s, me.id, ev, path, c || ctx); }
+    function read() {
+      return {
+        warningText:text(warning, 'text'),
+        concedeDesc:text(warning, 'options.0.desc'),
+        beginsText:text(begins, 'text'),
+        suppressLabel:text(begins, 'options.2.label'),
+        localFail:text(local, 'options.0.failure.text'),
+        guild:text(demand, 'text', { constituency:'guild', privilege:'a charter' }),
+        faith:text(demand, 'text', { constituency:'faith', privilege:'a charter' }),
+        refuse:text(demand, 'options.2.desc')
+      };
+    }
+    try {
+      me.religion = 'catholic';
+      const medieval = read();
+      s.start.era = 'late_antique';
+      const lateAntique = read();
+      return { medieval:medieval, lateAntique:lateAntique };
+    } finally {
+      s.start.era = savedEra;
+      me.religion = savedReligion;
+    }
+  }, ids);
+  expect(result.medieval.warningText).toContain('Otherwise, county tax and levies fall by 25 to 100%.');
+  expect(result.medieval.concedeDesc).toContain('Settle every affected county. Five years of concessions reduce county tax and levy by 25%');
+  expect(result.medieval.beginsText).toContain('County tax and levies are down');
+  expect(result.medieval.beginsText).toContain('settle all affected counties.');
+  expect(result.medieval.suppressLabel).toContain('Send the county officers.');
+  expect(result.medieval.localFail).toBe('Local talks fail. The county deadlines remain unchanged.');
+  expect(result.medieval.guild).toContain('The guild benches speak with one voice.');
+  expect(result.medieval.faith).toContain('Clergy and lay wardens process to your hall behind a relic and demand');
+  expect(result.medieval.refuse).toContain('directly held county may lead');
+  expect(result.lateAntique.warningText).toContain('Otherwise, civitas tax and musters fall by 25 to 100%.');
+  expect(result.lateAntique.concedeDesc).toContain('reduce civitas tax and muster by 25%');
+  expect(result.lateAntique.beginsText).toContain('Civitas tax and musters are down');
+  expect(result.lateAntique.beginsText).toContain('settle all affected civitates.');
+  expect(result.lateAntique.suppressLabel).toContain('Send the civitas officers.');
+  expect(result.lateAntique.localFail).toBe('Local talks fail. The civitas deadlines remain unchanged.');
+  expect(result.lateAntique.refuse).toContain('directly held civitas may lead');
 });
 
 test('unaffordable revolt choices cannot roll or mutate state', async function ({ page }, testInfo) {

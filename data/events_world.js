@@ -20,16 +20,16 @@ FBDATA.events = FBDATA.events || [];
 FBDATA.events.push(
 
 { id:'raiders_come', title:'Sails on the Horizon',
-  trigger:{ tierMax:2, coastal:true, religionGroup:'christian', yearMax:1000, chance:0.12 }, childhood:true, weight:8, cooldown:8,
-  text:'Dragon-prowed ships ground on the shingle and armed men pour out, moving with terrible practice toward the village and its church.',
+  trigger:{ tierMax:2, coastal:true, religionGroup:'christian', yearMin:790, yearMax:1000, chance:0.12 }, childhood:true, weight:8, cooldown:8,
+  text:'Dragon-prowed ships ground on the shingle and armed men pour out, moving with terrible practice toward the village and its {term:temple}.',
   options:[
     { label:'Flee to the woods with what you can carry.', desc:'Better a lighter purse than a shallow grave.', effects:{ gold:-5, health:0, log:'Survived a raid by hiding.' } },
-    { label:'Stand with the levy at the bridge.', require:{ minAge:16 }, desc:'Glory if the line holds; a wound and ashes if it breaks.', chance:0.45,
+    { label:'Stand with the {term:levy} at the bridge.', require:{ minAge:16 }, desc:'Glory if the line holds; a wound and ashes if it breaks.', chance:0.45,
       success:{ text:'Against all odds the bridge holds. The raiders take their dead and go. You are a hero.', effects:{ prestige:15, skills:{mar:2}, addTrait:'brave', log:'Helped repel northmen raiders!' } },
       failure:{ text:'The line breaks in moments. You wake wounded among the ashes.', effects:{ health:-3, gold:-8, addTrait:'scarred' } } },
-    { label:'Hide in the church and pray.', desc:'{god} may shield the altar — or the raiders may look there first.', chance:0.5,
-      success:{ text:'The raiders, laden elsewhere, pass the church by. A miracle, plainly.', effects:{ piety:8 } },
-      failure:{ text:'The church is exactly where they went first.', effects:{ gold:-10, health:-2 } } }
+    { label:'Hide in the {term:temple} and pray.', desc:'{god} may shield the {term:altar} — or the raiders may look there first.', chance:0.5,
+      success:{ text:'The raiders, laden elsewhere, pass the {term:temple} by. A miracle, plainly.', effects:{ piety:8 } },
+      failure:{ text:'The {term:temple} is exactly where they went first.', effects:{ gold:-10, health:-2 } } }
   ]},
 
 /* ---------- extraordinary captive raid: rare, portable, and personal -----
@@ -50,7 +50,7 @@ FBDATA.events.push(
   contextSelector:'historic_raider',
   text:{ forms:{ select:'value', param:'raidProfile', cases:{
     northmen:'A horn sounds from the shore road. Northmen are already among the outlying roofs, driving livestock toward their ships and binding whoever cannot outrun them.',
-    cross_banners:'Cross-bannered riders break from the frontier road — Greek and Frankish steel moving faster than any levy. They strip the fields and rope captives behind the remounts.',
+    cross_banners:'Cross-bannered riders break from the frontier road — Greek and Frankish steel moving faster than any {term:levy}. They strip the fields and rope captives behind the remounts.',
     saxon_host:'Mail-shirted men from the Christian marches pour across the boundary behind a cross and a lord’s pennon. They burn the shrine, seize cattle, and bind the living for labor.',
     steppe_riders:'Mounted raiders fan across the fields before sunrise. Arrows drive the village from cover while rawhide loops wait for anyone run down in the open.',
     rus_raiders:'Long river-boats grind into the reeds. Rus raiders come ashore with axes, ropes, and merchants’ weights — plunder for the boats, captives for the road east.',
@@ -121,8 +121,8 @@ FBDATA.events.push(
     saxon_host:'Bound for the March',
     steppe_riders:'Bound Behind the Herd',
     rus_raiders:'Bound for the River',
-    rival_raiders:'Bound for a Foreign County',
-    other:'Bound for a Foreign County'
+    rival_raiders:'Bound for a Foreign {Term:county}',
+    other:'Bound for a Foreign {Term:county}'
   }}},
   text:{ forms:{ select:'value', param:'raidProfile', cases:{
     northmen:'A rope joins your wrists to the captive file. The Northmen say those who reach the ships alive will work fields in {destination}; anyone who cannot keep pace will be left beside the road.',
@@ -146,14 +146,14 @@ FBDATA.events.push(
           log:'Died attempting to escape a raiding column.' } } }
   ]},
 
-{ id:'levy_call', title:'The Levy Is Called',
+{ id:'levy_call', title:'The {Term:levy} Is Called',
   trigger:{ tierMax:1, sex:'m', minAge:16, maxAge:45, realmAtWar:true, notFlags:['on_campaign'], careerRoles:['labor','craft','trading'], chance:0.35 }, weight:12, cooldown:8,
-  text:'War. The reeve reads the summons at the {temple} door: every able man of {province} to muster with spear, shield, and three weeks’ bread.',
+  text:'War. The {term:reeve} reads the summons at the {temple} door: every able man of {province} to muster with spear, shield, and three weeks’ bread.',
   options:[
-    { label:'March with the levy.', desc:'Three weeks’ bread, and whatever the war leaves of you.', effects:{ setFlag:'on_campaign', profession:'soldier', setFlag2:'was_civilian', log:'Marched to war with the levy.' } },
+    { label:'March with the {term:levy}.', desc:'Three weeks’ bread, and whatever the war leaves of you.', effects:{ setFlag:'on_campaign', profession:'soldier', setFlag2:'was_civilian', log:'Marched to war with the {term:levy}.' } },
     { label:'Pay a stranger to march in your place.', require:{ goldMin:10 }, desc:'Silver buys another man’s courage, and the village’s contempt.', effects:{ gold:-10, prestige:-2 } },
-    { label:'Hide until the muster passes.', desc:'A hayloft is no fortress if the reeve knows his business.', chance:0.6,
-      success:{ text:'You dodge the levy — and the war.', effects:{ prestige:-5 } },
+    { label:'Hide until the muster passes.', desc:'A hayloft is no fortress if the {term:reeve} knows his business.', chance:0.6,
+      success:{ text:'You dodge the {term:levy} — and the war.', effects:{ prestige:-5 } },
       failure:{ text:'Dragged from the hayloft and marched off in a rope collar.', effects:{ setFlag:'on_campaign', profession:'soldier', setFlag2:'was_civilian', prestige:-8, popularOpinion:-5 } } }
   ]},
 { id:'campaign_ends', title:'The War Lets You Go',
@@ -186,7 +186,13 @@ FBDATA.events.push(
       success:{ text:'Grim work, holy work. The village will not forget.', effects:{ piety:12, prestige:8, popularOpinion:10 } },
       failure:{ text:'The dead share their sickness with the living.', effects:{ piety:8, health:-3, setFlag:'ill' } } },
     { label:'Flee to another province.', require:{ societalRoles:['serf','commoner','gentry'] },
-      desc:'Somewhere the bells are not ringing. Perhaps.', effects:{ moveRandom:true, gold:-5, clearFlag:'plague_here', log:'Fled the pestilence.' } },
+      desc:{ forms:{ select:'value', param:'faithFamily', cases:{
+        muslim:'Somewhere the wailing is not heard. Perhaps.',
+        jewish:'Somewhere the wailing is not heard. Perhaps.',
+        zoroastrian:'Somewhere the wailing is not heard. Perhaps.',
+        pagan:'Somewhere the pyres are not burning. Perhaps.',
+        other:'Somewhere the bells are not ringing. Perhaps.'
+      }}}, effects:{ moveRandom:true, gold:-5, clearFlag:'plague_here', log:'Fled the pestilence.' } },
     { label:'Organize burial crews. ({money:10})',
       require:{ societalRoles:['lord','crowned'], goldMin:10 },
       desc:'Pay, protection, and firm orders can keep the dead from the lanes.',
@@ -196,7 +202,14 @@ FBDATA.events.push(
       desc:'Harsh boundaries may save the wider realm.',
       effects:{ popularOpinion:-6, prestige:5 } }
   ]},
-{ id:'pestilence_ends', title:'The Bells Fall Silent',
+{ id:'pestilence_ends',
+  title:{ forms:{ select:'value', param:'faithFamily', cases:{
+    muslim:'The Wailing Falls Silent',
+    jewish:'The Wailing Falls Silent',
+    zoroastrian:'The Wailing Falls Silent',
+    pagan:'The Pyres Burn Low',
+    other:'The Bells Fall Silent'
+  }}},
   trigger:{ flags:['plague_here'], chance:0.3 }, wartime:true, childhood:true, weight:10,
   text:'A season passes with no new graves. Thin, wary, the survivors of {province} step into the sun and count who remains.',
   options:[ { label:'It is over.', desc:'Count the living and begin again.',
@@ -215,16 +228,16 @@ FBDATA.events.push(
 { id:'wandering_skald', title:'The Storyteller',
   trigger:{ chance:0.1 }, weight:4, cooldown:12,
   text:{ forms:{ select:'value', param:'societalRole', cases:{
-    serf:'A traveling singer works the crowd by the fire — wars in far lands, kings dead and crowned, and a rumor for every purse.',
+    serf:'A traveling singer works the crowd by the fire — wars in far lands, {term:king.other} dead and crowned, and a rumor for every purse.',
     commoner:'A traveling singer draws a crowd in the square with wars, coronations, and rumors from distant roads.',
-    gentry:'A traveling singer is admitted to the manor fire with songs from courts and battlefields beyond your ken.',
+    gentry:'A traveling singer is admitted to the {term:manor} fire with songs from courts and battlefields beyond your ken.',
     lord:'A celebrated singer asks leave to perform in your hall, carrying news disguised as verse.',
     crowned:'A singer from distant courts performs before the throne, each polished verse trailing an unpolished rumor.',
     other:'A traveling singer brings songs and rumors from distant roads.'
   }}},
   options:[
-    { label:'Buy him ale for the news.', require:{ goldMin:1, religionGroups:['christian','pagan','jewish'] }, desc:'A little silver, a lot of the world.', effects:{ gold:-1, skills:{dip:1}, worldNews:true } },
-    { label:'Buy him supper for the news.', require:{ goldMin:1, religionGroups:['muslim'] }, desc:'A full belly loosens any tongue.', effects:{ gold:-1, skills:{dip:1}, worldNews:true } },
+    { label:'Buy him ale for the news.', require:{ goldMin:1, notFaithProps:{ abstentions:'alcohol' } }, desc:'A little silver, a lot of the world.', effects:{ gold:-1, skills:{dip:1}, worldNews:true } },
+    { label:'Buy him supper for the news.', require:{ goldMin:1, faithProps:{ abstentions:'alcohol' } }, desc:'A full belly loosens any tongue.', effects:{ gold:-1, skills:{dip:1}, worldNews:true } },
     { label:'Tell him YOUR story.', desc:'Songs could carry your name — or bury it in his.', chance:0.4,
       success:{ text:'He weaves your deeds into his tale. Your name will travel roads you never will.', effects:{ prestige:8 } },
       failure:{ text:'He improves your story until it is no longer yours, then leaves.', effects:{ } } }
@@ -248,7 +261,7 @@ FBDATA.events.push(
   }}},
   options:[
     { label:'Take what the sea offers.', require:{ societalRoles:['serf','commoner','gentry'] },
-      desc:'The sea pays no tithe, but the lord’s men keep accounts.', chance:0.7,
+      desc:'The sea pays no {term:tithe}, but the lord’s men keep accounts.', chance:0.7,
       success:{ text:{ default:'Casks of wine and a purse of foreign silver, safely hidden.',
         muslim:'Bolts of dyed cloth and a purse of foreign silver, safely hidden.' }, effects:{ gold:10, piety:-2 } },
       failure:{ text:'The lord’s men arrive while your arms are full.', effects:{ gold:-3, prestige:-4, opinion:{role:'lord', amt:-10} } } },
@@ -351,7 +364,7 @@ FBDATA.events.push(
 { id:'diplomacy_insulted_envoy', title:'The Envoy at the Lower Bench',
   contextSelector:'foreign_policy_provoke',
   trigger:{ tierMin:4, atWar:false, chance:0.12 }, weight:6, cooldown:12,
-  text:'Your marshal seats {rulername}’s envoy below a minor abbot and lets the hall laugh. {rname} demands an apology before the insult becomes policy.',
+  text:'Your {term:marshal} seats {rulername}’s envoy below a minor {term:abbot} and lets the hall laugh. {rname} demands an apology before the insult becomes policy.',
   options:[
     { label:'Apologize and send a cup of silver. ({money:6})',
       require:{ goldMin:6 },
@@ -360,12 +373,12 @@ FBDATA.events.push(
     { label:'Confirm that the seat was deliberate.',
       desc:'Gain face at court and sharpen hostility.',
       effects:{ prestige:6, standingRealm:-14 } },
-    { label:'Blame the marshal.',
+    { label:'Blame the {term:marshal}.',
       desc:'A plausible denial may keep both pride and peace.',
       chance:'skill_int',
       success:{ text:'The envoy accepts the dismissal of one careless servant.',
         effects:{ standingRealm:3, prestige:2 } },
-      failure:{ text:'The marshal produces your written order.',
+      failure:{ text:'The {term:marshal} produces your written order.',
         effects:{ standingRealm:-12, prestige:-5 } } }
   ]},
 { id:'diplomacy_disputed_tolls', title:'Toll Chains Across the Road',
@@ -528,7 +541,13 @@ FBDATA.events.push(
    home province. Hide the goods or trust to luck; after a second burning
    the local lord offers his wall in exchange for the family’s freedom. */
 { id:'devastation_raiders', title:'Fire on the Home Road', trigger:{ never:true },
-  text:'Smoke on the home road, and the church bell ringing backwards from the next village: a hostile host is living off this land, and your holding lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.',
+  text:{ forms:{ select:'value', param:'faithFamily', cases:{
+    muslim:'Smoke on the home road, and the alarm horn blowing from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.',
+    jewish:'Smoke on the home road, and the alarm horn blowing from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.',
+    zoroastrian:'Smoke on the home road, and the alarm horn blowing from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.',
+    pagan:'Smoke on the home road, and the alarm horn blowing from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.',
+    other:'Smoke on the home road, and the {term:temple} bell ringing backwards from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.'
+  }}},
   options:[
     { label:'Cart the goods into the woods. ({money:10})', require:{ goldMin:10 }, desc:'A night’s work and a bribe for the guide — the household’s wealth waits out the raid in the greenwood.',
       effects:{ gold:-10, log:'Hid the household goods from raiders.' } },
@@ -537,11 +556,11 @@ FBDATA.events.push(
       failure:{ text:'They do not pass. What cannot be carried is burned; what cannot be burned is broken.', effects:{ custom:'devastation_lose_holding', health:-1 } } }
   ]},
 { id:'devastation_protection', title:'The Lord’s Bargain', trigger:{ never:true },
-  text:'The lord’s steward finds you among the ashes and is almost kind: “This will keep happening while the wars last. My lord’s wall is high and his men are many. Bring your household inside it, and no host will touch what is his. All he asks is what every protected man owes: service.” Freedom or safety — the old bargain.',
+  text:'The lord’s {term:steward} finds you among the ashes and is almost kind: “This will keep happening while the wars last. My lord’s wall is high and his men are many. Bring your household inside it, and no host will touch what is his. All he asks is what every protected man owes: service.” Freedom or safety — the old bargain.',
   options:[
-    { label:'Commend the family to the lord.', desc:'His wall, his men, his protection — his serfs. The free days end; the burnings end with them.',
+    { label:'Commend the family to the lord.', desc:'His wall, his men, his protection — his {term:serf.other}. The free days end; the burnings end with them.',
       effects:{ custom:'devastation_commend', log:'Commended the family to the lord for protection.' } },
-    { label:'Stay free and exposed.', desc:'Better a freehold in ashes than a warm cot in bondage.',
+    { label:'Stay free and exposed.', desc:'Better a {term:freehold} in ashes than a warm cot in bondage.',
       effects:{ prestige:3, log:'Refused the lord’s protection.' } }
   ]}
 );
