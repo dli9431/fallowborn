@@ -259,8 +259,9 @@ Workflows live in `.github/workflows/`:
   also upload their `test-results` folders (error contexts, screenshots, traces) as
   `results-<label>-<shard>`. Example: `gh workflow run tests.yml --ref main -f target=476
   -f mode=specs -f specs="specs/boot.spec.js specs/determinism.spec.js"`.
-- `nightly.yml`: daily from `main` and by hand. The full suite on `476` and `dev` in 16 shards,
-  then season timing on `476`.
+- `nightly.yml`: daily from `main` and by hand. Season timing on `476` on every run. The full
+  suite on `476` and `dev` in 32 shards runs only when dispatched by hand with `suite=true`; the
+  schedule skips it because fixed shards cannot hold the whole suite inside the shard budget.
 - `e2e.yml`: the reusable check, sharded Playwright run (blob reporter), and merge job. The merge
   job writes a job summary with totals, failures and their first error line, flaky tests, and the
   slowest spec files, and uploads the merged JSON report as `report-<label>`. The compact JSON
