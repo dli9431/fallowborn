@@ -611,6 +611,12 @@ FBDATA.lexicons = {
   },
 
   faiths:{
+    /* Terms below sit on the nearest ancestor that covers the tradition
+       (muslim, jewish, samaritan, zoroastrian), so every child faith
+       inherits them. Latin Christian words stay in base, so no Christian
+       entry is needed. Words after "a" or "A" in event text (pilgrimage,
+       sacred_emblem, wedding_livestock) are consonant-initial. faith_head
+       and the abbot word for muslim stay on faith properties and base. */
     /* germanic_pagan descends from pagan, so it repeats the late antique
        ladder to keep it ahead of the pagan entry. */
     germanic_pagan:{
@@ -626,6 +632,24 @@ FBDATA.lexicons = {
       }
     },
     muslim:{
+      terms:{
+        alehouse:{ one:'bazaar', other:'bazaars' },
+        altar:{ one:'prayer hall', other:'prayer halls' },
+        chapel:{ one:'mosque', other:'mosques' },
+        clergy:{ one:'ulama', other:'ulama', title:'Ulama' },
+        count:{ one:'emir', other:'emirs', title:'Emir' },
+        farm_sow:{ one:'ewe', other:'ewes' },
+        hospitality_drink:{ one:'sherbet', other:'sherbets' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'quarter', other:'quarters' },
+        pilgrim:{ one:'hajj pilgrim', other:'hajj pilgrims', title:'Hajj Pilgrim' },
+        pilgrimage:{ one:'hajj', other:'hajjs', title:'Hajj' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'minbar', other:'minbars' },
+        sacred_emblem:{ one:'banner', other:'banners' },
+        tithe:{ one:'zakat', other:'zakat', title:'Zakat' },
+        wedding_livestock:{ one:'lamb', other:'lambs' }
+      },
       rank:{
         m:['Fellah','Freeman','Sayyid','Sheikh','Emir','Grand Emir','Sultan','Great Sultan'],
         f:['Fellaha','Freewoman','Sayyida','Sheikha','Emira','Grand Emira','Sultana','Great Sultana']
@@ -638,15 +662,62 @@ FBDATA.lexicons = {
       }
     },
     zoroastrian:{
+      terms:{
+        abbot:{ one:'mobed', other:'mobeds' },
+        altar:{ one:'sacred fire', other:'sacred fires' },
+        chapel:{ one:'fire temple', other:'fire temples' },
+        clergy:{ one:'mobeds', other:'mobeds', title:'Mobeds' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'devotee', other:'devotees', title:'Devotee' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'fire keeper', other:'fire keepers' },
+        pulpit:{ one:'fire temple porch', other:'fire temple porches' },
+        sacred_emblem:{ one:'censer', other:'censers' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      },
       rank:{
         m:['Bondman','Freeman','Dehqan','Azat','Marzban','Satrap','Shah','Shahanshah'],
         f:['Bondwoman','Freewoman','Dehqan','Azat','Marzban','Satrap','Banbishn','Banbishnan Banbishn']
       }
     },
     jewish:{
+      terms:{
+        abbot:{ one:'elder', other:'elders' },
+        altar:{ one:'ark', other:'arks' },
+        chapel:{ one:'synagogue', other:'synagogues' },
+        clergy:{ one:'rabbis', other:'rabbis', title:'Rabbis' },
+        farm_sow:{ one:'ewe', other:'ewes' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'festival pilgrim', other:'festival pilgrims', title:'Festival Pilgrim' },
+        pilgrimage:{ one:'festival journey', other:'festival journeys', title:'Festival Journey' },
+        prior:{ one:'elder', other:'elders' },
+        pulpit:{ one:'bimah', other:'bimahs' },
+        sacred_emblem:{ one:'scroll', other:'scrolls' },
+        tithe:{ one:'maaser', other:'maaser', title:'Maaser' },
+        wedding_livestock:{ one:'lamb', other:'lambs' }
+      },
       rank:{
         m:['Serf','Freeholder','Gentry','Elder','Bek','Great Bek','Khagan','Khagan'],
         f:['Serf','Freeholder','Gentlewoman','Elder','Begum','Great Begum','Khatun','Khatun']
+      }
+    },
+    samaritan:{
+      terms:{
+        abbot:{ one:'elder', other:'elders' },
+        altar:{ one:'scroll cabinet', other:'scroll cabinets' },
+        chapel:{ one:'synagogue', other:'synagogues' },
+        clergy:{ one:'community elders', other:'community elders', title:'Community Elders' },
+        farm_sow:{ one:'ewe', other:'ewes' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'festival pilgrim', other:'festival pilgrims', title:'Festival Pilgrim' },
+        pilgrimage:{ one:'festival journey', other:'festival journeys', title:'Festival Journey' },
+        prior:{ one:'elder', other:'elders' },
+        pulpit:{ one:'reading platform', other:'reading platforms' },
+        sacred_emblem:{ one:'scroll', other:'scrolls' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'lamb', other:'lambs' }
       }
     }
   },
