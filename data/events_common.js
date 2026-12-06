@@ -582,7 +582,7 @@ FBDATA.events.push(
   ]},
 { id:'wedding_gift', title:'A Wedding Gift',
   trigger:{ married:true, chance:0.5, maxSeasonsSinceMarriage:2 }, once:true, weight:20,
-  text:{ default:'Well-wishers bring gifts to the new couple — a pig, a bolt of cloth, a few coins pressed into your palm.',
+  text:{ default:'Well-wishers bring gifts to the new couple — a {term:wedding_livestock}, a bolt of cloth, a few coins pressed into your palm.',
     muslim:'Well-wishers bring gifts to the new couple — a lamb, a bolt of cloth, a few coins pressed into your palm.',
     jewish:'Well-wishers bring gifts to the new couple — a lamb, a bolt of cloth, a few coins pressed into your palm.' },
   options:[ { label:'Fortune smiles.', desc:'Begin the marriage as you mean to go on.', effects:{ gold:8, opinion:{role:'spouse', amt:10}, traitProgress:{id:'hearth_steady'} } } ]},
@@ -619,13 +619,13 @@ FBDATA.events.push(
   ]},
 { id:'annulment_plea', title:'A Flaw in the Vows', charCard:'spouse',
   trigger:{ never:true }, /* fired from the spouse's character sheet (Christians only) */
-  text:'You lay your case before the church: some closeness of blood overlooked, some defect in the vows. The marriage to {spouse}, you argue, never truly was. Learned men stroke their beards; a donation changes hands.',
+  text:'You lay your case before the {term:temple}: some closeness of blood overlooked, some defect in the vows. The marriage to {spouse}, you argue, never truly was. Learned men stroke their beards; a donation changes hands.',
   options:[
-    { label:'Press the plea.', desc:'{money:marriageGold} and {marriagePiety} piety ride on the church’s judgment.',
+    { label:'Press the plea.', desc:'{money:marriageGold} and {marriagePiety} piety ride on the {term:temple}’s judgment.',
       require:{ marriageEndReady:true }, chance:'annulment',
       success:{ text:'The judgment comes down: null and void from the first day. {spouse} returns to their kin, and you stand free before {god}.',
-        effects:{ marriageEnd:'success', custom:'annul_granted', log:'The church annulled the marriage.' } },
-      failure:{ text:'The church finds the marriage sound — and your motives less so. The plea is refused; the donation is kept, and {spouse} learns what you tried.',
+        effects:{ marriageEnd:'success', custom:'annul_granted', log:'The {term:temple} annulled the marriage.' } },
+      failure:{ text:'The {term:temple} finds the marriage sound — and your motives less so. The plea is refused; the donation is kept, and {spouse} learns what you tried.',
         effects:{ marriageEnd:'failure', popularOpinion:-5, opinion:{role:'spouse', amt:-30} } } },
     { label:'Withdraw the plea.', desc:'Let sleeping vows lie.', effects:{ log:'Thought better of an annulment plea.' } }
   ]},
@@ -958,7 +958,7 @@ FBDATA.events.push(
     merchant:'You still reckon a bargain at a glance, but factors now cross the market in your name. The road and stall belong to an earlier life.',
     soldier:'Your body remembers the sergeant’s stick and the cold watch. Now other soldiers wait upon your command, and the common rank is closed behind you.',
     monk:'The hours of ink, prayer, and common service formed you. Office and land now ask another kind of duty, however plain the old habit once felt.',
-    priest:'You once served one altar and the souls gathered before it. Rank and land have widened that charge beyond any parish door.',
+    priest:'You once served one {term:altar} and the souls gathered before it. Rank and land have widened that charge beyond any {term:parish} door.',
     noble:'You were trained for hall and saddle; now the hall is yours to answer for. Service has become rule.',
     other:'The work that carried you this far belongs to an earlier station. Its lessons remain, though its daily burdens have passed to other hands.'
   }}},
@@ -1034,23 +1034,30 @@ FBDATA.events.push(
       desc:'Ask for the patter of small feet.', effects:{ piety:-25, setFlag:'blessed_union' } },
     { label:'The {holy} speaks well of you to the lord. (35 piety)',
       require:{ pietyMin:35, societalRoles:['serf','commoner','gentry'] },
-      desc:'A good word from the pulpit weighs with the great.',
-      effects:{ piety:-35, opinion:{role:'lord', amt:15}, log:'The clergy praised your name at the manor.' } },
-    { label:'Masses sung for your ancestors. (25 piety)', require:{ pietyMin:25 },
+      desc:'A good word from the {term:pulpit} weighs with the great.',
+      effects:{ piety:-35, opinion:{role:'lord', amt:15}, log:'The {term:clergy} praised your name at the {term:manor}.' } },
+    { label:{ forms:{ select:'value', param:'faithFamily', cases:{
+        christian:'Masses sung for your ancestors. (25 piety)',
+        other:'Prayers offered for your ancestors. (25 piety)'
+      }}}, require:{ pietyMin:25 },
       desc:'The dead are honored, and the living speak of it.',
-      effects:{ piety:-25, prestige:8, popularOpinion:4, log:'Masses were sung for the family dead.' } },
+      effects:{ piety:-25, prestige:8, popularOpinion:4,
+        log:{ forms:{ select:'value', param:'faithFamily', cases:{
+          christian:'Masses were sung for the family dead.',
+          other:'Prayers were offered for the family dead.'
+        }}} } },
     { label:'A blessing upon your house. (30 piety)', require:{ pietyMin:30, married:true },
       desc:'Grace settles over hearth and home.',
       effects:{ piety:-30, opinion:{ role:'spouse', amt:20 }, log:'The house was blessed.' } },
     { label:'Only quiet prayer.', desc:'Ask nothing, want nothing.', effects:{ piety:2 } },
-    { label:'Praise before your liege. (35 piety)',
+    { label:'Praise before your {term:liege}. (35 piety)',
       require:{ pietyMin:35, societalRoles:['lord','crowned'], isVassal:true },
-      desc:'The clergy’s public favor strengthens your standing at court.',
-      effects:{ piety:-35, opinionLiege:15, prestige:4, log:'The clergy praised your rule before the liege.' } },
+      desc:'The {term:clergy}’s public favor strengthens your standing at court.',
+      effects:{ piety:-35, opinionLiege:15, prestige:4, log:'The {term:clergy} praised your rule before the {term:liege}.' } },
     { label:'Prayers for the realm. (35 piety)',
       require:{ pietyMin:35, societalRoles:['lord','crowned'], isVassal:false },
-      desc:'Let every pulpit commend peace beneath your rule.',
-      effects:{ piety:-35, prestige:8, popularOpinion:6, log:'The clergy offered public prayers for the realm.' } }
+      desc:'Let every {term:pulpit} commend peace beneath your rule.',
+      effects:{ piety:-35, prestige:8, popularOpinion:6, log:'The {term:clergy} offered public prayers for the realm.' } }
   ]},
 { id:'doubt', title:'A Dark Night of the Soul',
   trigger:{ minAge:30, chance:0.08 }, weight:3, once:true,
@@ -1082,7 +1089,7 @@ FBDATA.events.push(
   text:{ forms:{ select:'value', param:'societalRole', cases:{
     serf:'{rival} has been spreading poison about you through the village — theft, blasphemy, worse. People look at you differently now.',
     commoner:'{rival} has been spreading poison about you through market and street — theft, blasphemy, worse.',
-    gentry:'{rival} has carried old accusations from manor to manor. Invitations cool and neighbors look twice.',
+    gentry:'{rival} has carried old accusations from {term:manor} to {term:manor}. Invitations cool and neighbors look twice.',
     lord:'{rival} whispers against you in other halls, turning every judgment into evidence of tyranny or weakness.',
     crowned:'{rival} has seeded the court with accusations fit for a crown: impiety, illegitimacy, and secret betrayal.',
     other:'{rival} has been spreading poison about you, and people look at you differently now.'
@@ -1124,10 +1131,13 @@ FBDATA.events.push(
 { id:'rival_peace_oath', title:'Peace Before Witnesses',
   trigger:{ hasRole:'rival', rivalHeatMax:25, roleOpinionAbove:{role:'rival', value:-35}, chance:0.25 },
   weight:7, cooldown:16,
-  text:{ default:'{rival} comes with witnesses and a careful proposal: speak the injuries aloud, renounce revenge, and seal the peace before the altar with an oath and the kiss of peace.',
+  text:{ forms:{ select:'value', param:'faithFamily', cases:{
+    christian:'{rival} comes with witnesses and a careful proposal: speak the injuries aloud, renounce revenge, and seal the peace before the altar with an oath and the kiss of peace.',
     muslim:'{rival} comes with witnesses and a careful proposal of ṣulḥ: speak the claims plainly, settle them fairly, and swear before {god} that the quarrel is ended.',
     pagan:'{rival} comes before the assembly with a careful proposal: speak the injuries aloud, renounce revenge, and clasp hands over an oath of peace.',
-    jewish:'{rival} comes with elders and a careful proposal: speak the injuries plainly, make restitution where it is owed, and swear before witnesses that the quarrel is ended.' },
+    jewish:'{rival} comes with elders and a careful proposal: speak the injuries plainly, make restitution where it is owed, and swear before witnesses that the quarrel is ended.',
+    other:'{rival} comes with witnesses and a careful proposal: speak the injuries aloud, renounce revenge, and seal the peace with a sworn oath before witnesses.'
+  }}},
   options:[
     { label:'Swear the peace.', desc:'A public oath closes doors that private anger keeps opening.',
       effects:{ opinion:{role:'rival', amt:15}, endRivalry:true, piety:5, prestige:3, log:'Swore a public peace with a rival.' } },
@@ -1198,7 +1208,7 @@ FBDATA.events.push(
   participants:[{ slot:'friend', source:'role', role:'friend', required:true }],
   trigger:{ societalRoles:['serf','commoner','gentry'], hasRole:'friend', roleOpinionAbove:{role:'friend', value:20}, custom:'friend_vouch_valid', chance:0.15 }, weight:5, cooldown:12,
   contextValidator:'friend_vouch_valid',
-  text:'{friend} stands before the manor court accused of short-measuring grain. One respected voice swearing to their honesty could settle it — and they are looking at you.',
+  text:'{friend} stands before the {term:manor} court accused of short-measuring grain. One respected voice swearing to their honesty could settle it — and they are looking at you.',
   options:[
     { label:'Swear to their honesty.', desc:'Your good name, wagered on theirs.', chance:0.6,
       success:{ text:'Your word carries. The charge is dropped, and {friend} will not forget it.', effects:{ opinion:{role:'friend', amt:20}, prestige:2 } },
@@ -1287,9 +1297,9 @@ FBDATA.events.push(
   text:'The false ledger is perfect — every hide and hearth accounted for, and a fifth of it quietly missing.',
   options:[
     { label:'Send the false count.', chance:'plot', desc:'The difference is yours — if no clerk looks twice.',
-      success:{ text:'The liege’s clerks stamp it without a second glance. The difference is yours, this year and after.',
+      success:{ text:'The {term:liege}’s clerks stamp it without a second glance. The difference is yours, this year and after.',
         effects:{ custom:'plot_end', gold:25, skills:{int:2} } },
-      failure:{ text:'An honest clerk — the rarest hazard. The liege’s displeasure arrives with an audit.',
+      failure:{ text:'An honest clerk — the rarest hazard. The {term:liege}’s displeasure arrives with an audit.',
         effects:{ custom:'plot_end', gold:-15, opinionLiege:-25, prestige:-8,
           addModifier:{id:'contested_tolls'} } } },
     { label:'Burn the false ledger.', desc:'Ashes make poor evidence.', effects:{ custom:'plot_end', piety:3 } }
@@ -1315,7 +1325,7 @@ FBDATA.events.push(
   ]},
 { id:'plot_rival_claimant', title:'The Rival’s Vulnerable Thread',
   trigger:{ never:true }, contextValidator:'plot_event_context_valid',
-  text:'The witnesses are ready and the papers arranged. What began as a private feud now reaches {rival}’s claim, office, Council seat, or royal connection. One public move could make the quarrel political forever.',
+  text:'The witnesses are ready and the papers arranged. What began as a private feud now reaches {rival}’s claim, office, {Term:council} seat, or royal connection. One public move could make the quarrel political forever.',
   options:[
     { label:'Discredit {rival} in public.', chance:'plot',
       desc:'Attack the real political foothold behind the feud.',
@@ -1347,11 +1357,11 @@ FBDATA.events.push(
     { label:'Look to your own hearth.', desc:'Charity freezes; family first.', effects:{ } }
   ]},
 { id:'drink_trouble', title:'One Cup Too Many',
-  trigger:{ chance:0.1, minAge:16, notFlags:['in_prison'], religionGroups:['christian','pagan','jewish'] }, weight:4, cooldown:12,
+  trigger:{ chance:0.1, minAge:16, notFlags:['in_prison'], notFaithProps:{ abstentions:'alcohol' } }, weight:4, cooldown:12,
   text:{ forms:{ select:'value', param:'societalRole', cases:{
     serf:'The feast-ale flows, songs get louder, and someone insults someone’s mother. Fists are already rising.',
     commoner:'The ale flows, songs get louder, and a tradesman answers an insult with an overturned bench.',
-    gentry:'The manor feast runs late. Two guests forget their manners and reach for each other across the board.',
+    gentry:'The {term:manor} feast runs late. Two guests forget their manners and reach for each other across the board.',
     lord:'A feast in your hall turns sour when two retainers trade insults and half the company chooses sides.',
     crowned:'At the royal feast, a drunken quarrel between great men threatens to become a public disgrace.',
     other:'Drink loosens tongues until a quarrel threatens the whole gathering.'
@@ -1375,7 +1385,7 @@ FBDATA.events.push(
   text:{ forms:{ select:'value', param:'societalRole', cases:{
     serf:'A peddler with a guarded pack and quick eyes asks, very quietly, after “a buyer of unusual things.”',
     commoner:'A travelling seller with a guarded pack asks whether prosperous households buy curiosities.',
-    gentry:'A factor presents himself at the manor gate with one unusual object and a carefully rehearsed provenance.',
+    gentry:'A factor presents himself at the {term:manor} gate with one unusual object and a carefully rehearsed provenance.',
     lord:'A licensed merchant asks private audience, claiming to carry something worthy of your collection.',
     crowned:'A foreign factor petitions the household officers for leave to show the crown an object without equal.',
     other:'A guarded seller asks after a buyer of unusual things.'
@@ -1396,11 +1406,11 @@ FBDATA.events.push(
 { id:'artifact_found', title:'Out of the Earth',
   trigger:{ minAge:16, chance:0.03 }, weight:3, cooldown:40,
   text:{ forms:{ select:'value', param:'societalRole', cases:{
-    serf:'A plough-share catches; a spade follows. Out of the earth comes a thing of the old times, caked in clay and glinting beneath.',
+    serf:'A {term:plough}-share catches; a spade follows. Out of the earth comes a thing of the old times, caked in clay and glinting beneath.',
     commoner:'Laborers clearing a foundation uncover a clay-caked thing from the old times and bring it to you.',
-    gentry:'A tenant’s plough uncovers worked metal, and the reeve carries the find to your manor.',
-    lord:'Diggers on your demesne uncover something ancient and place it beneath your steward’s seal.',
-    crowned:'Workmen on crown land uncover an ancient object. Scholars and clergy both claim the right to judge it.',
+    gentry:'A tenant’s {term:plough} uncovers worked metal, and the {term:reeve} carries the find to your {term:manor}.',
+    lord:'Diggers on your {term:demesne} uncover something ancient and place it beneath your steward’s seal.',
+    crowned:'Workmen on crown land uncover an ancient object. Scholars and {term:clergy} both claim the right to judge it.',
     other:'The earth gives up a clay-caked thing from the old times.'
   }}},
   options:[
@@ -1432,14 +1442,14 @@ FBDATA.events.push(
     { label:'Preach to the villagers.', require:{ careerRoles:['cloister','clergy'] }, desc:'A ready ear is a small congregation.', effects:{ piety:4, popularOpinion:2 } },
     { label:'Hear the villagers’ grievances.', require:{ tierMin:3 }, desc:'The smallfolk remember who listened.', effects:{ popularOpinion:4, prestige:1 } },
     { label:'Rest at the ale-house. ({money:2})',
-      require:{ societalRoles:['serf','commoner','gentry'], religionGroups:['christian','pagan','jewish'], goldMin:2 },
+      require:{ societalRoles:['serf','commoner','gentry'], notFaithProps:{ abstentions:'alcohol' }, goldMin:2 },
       desc:'A bench, a cup, an hour’s peace.', effects:{ health:1, gold:-2 } },
     { label:'Rest at the way-house. ({money:2})',
-      require:{ societalRoles:['serf','commoner','gentry'], religionGroups:['muslim'], goldMin:2 },
+      require:{ societalRoles:['serf','commoner','gentry'], faithProps:{ abstentions:'alcohol' }, goldMin:2 },
       desc:'A quiet corner and a full cup.', effects:{ health:1, gold:-2 } },
-    { label:'Inspect the reeve’s accounts.', require:{ societalRoles:['lord','crowned'] },
+    { label:'Inspect the {term:reeve}’s accounts.', require:{ societalRoles:['lord','crowned'] },
       desc:'A short visit keeps rents and obligations honest.', chance:'skill_ste',
-      success:{ text:'The tallies agree once your eye reaches them. The reeve grows suddenly precise.',
+      success:{ text:'The tallies agree once your eye reaches them. The {term:reeve} grows suddenly precise.',
         effects:{ gold:4, skills:{ste:1} } },
       failure:{ text:'Every figure has an explanation and none of them quite meet.',
         effects:{ popularOpinion:-2 } } }
@@ -1454,15 +1464,15 @@ FBDATA.events.push(
     { label:'Look for paying work.', require:{ tierMax:1 }, chance:0.7, desc:'Strong backs are sometimes in demand.',
       success:{ text:'A wall wants mending and a wagon wants loading. Honest coin.', effects:{ gold:3 } },
       failure:{ text:'Too many hands, too little work.', effects:{ gold:1 } } },
-    { label:'Call at the guild hall.', require:{ careerRoles:['craft','trading'] }, desc:'Masters keep the best work for their own.', effects:{ gold:2, skills:{ste:1} } },
+    { label:'Call at the {term:guild} hall.', require:{ careerRoles:['craft','trading'] }, desc:'Masters keep the best work for their own.', effects:{ gold:2, skills:{ste:1} } },
     { label:'Try the hiring fair.', require:{ careerRoles:['arms'] }, chance:0.6, desc:'A spear is always worth something to someone.',
       success:{ text:'A merchant train needs spears for the road. Easy duty, fair pay.', effects:{ gold:4, skills:{mar:1} } },
       failure:{ text:'No one is hiring swords this season.', effects:{ } } },
     { label:'Hear the {holy} preach at the {temple}.', desc:'An hour of good words costs nothing.', effects:{ piety:3 } },
-    { label:'Court the town’s notables.', require:{ societalRoles:['gentry','lord'] }, desc:'Useful names are learned over wine.', effects:{ prestige:3, skills:{dip:1} } },
+    { label:'Court the town’s notables.', require:{ societalRoles:['gentry','lord'] }, desc:'Useful names are learned over {term:hospitality_drink}.', effects:{ prestige:3, skills:{dip:1} } },
     { label:'Browse arms and useful goods.', require:{ goldMin:10 }, desc:'A town market keeps ordinary gear within reach.', effects:{ custom:'offer_gear' } },
     { label:'Browse the market stalls.', desc:'The stallkeepers spread their season’s stock — buy gear, or sell what the armory no longer needs.', effects:{ custom:'open_item_shop' } },
-    { label:'Patronize the guilds. ({money:5})', require:{ societalRoles:['lord','crowned'], goldMin:5 },
+    { label:'Patronize the {term:guild.other}. ({money:5})', require:{ societalRoles:['lord','crowned'], goldMin:5 },
       desc:'Let the masters associate prosperity with your name.',
       effects:{ gold:-5, prestige:4, popularOpinion:3 } }
   ]},
@@ -1483,12 +1493,12 @@ FBDATA.events.push(
     { label:'Marvel at the great {temple}.', desc:'Stone raised to heaven lifts the heart with it.', effects:{ piety:4 } },
     { label:'Browse arms and useful goods.', require:{ goldMin:10 }, desc:'A city market always has serviceable gear for sale.', effects:{ custom:'offer_gear' } },
     { label:'Walk the great bazaar.', desc:'Stall upon stall of gear and goods — buy from the season’s stock, or sell what the armory no longer needs.', effects:{ custom:'open_item_shop' } },
-    { label:'Wander the pleasure quarter.', require:{ religionGroups:['christian','pagan','jewish'] }, desc:'Wine, music, and thinner pockets by morning.',
+    { label:'Wander the pleasure quarter.', require:{ notFaithProps:{ abstentions:'alcohol' } }, desc:'Wine, music, and thinner pockets by morning.',
       effects:{ health:1, gold:-2, piety:-3 } },
-    { label:'Linger in the bath-houses.', require:{ religionGroups:['muslim'] }, desc:'Steam soaks the road out of tired bones.',
+    { label:'Linger in the bath-houses.', require:{ faithProps:{ abstentions:'alcohol' } }, desc:'Steam soaks the road out of tired bones.',
       effects:{ health:1, gold:-1 } },
     { label:'Receive the civic delegation.', require:{ societalRoles:['lord','crowned'] },
-      desc:'Hear merchants, clergy, and magistrates together.',
+      desc:'Hear merchants, {term:clergy}, and magistrates together.',
       effects:{ prestige:5, popularOpinion:3, skills:{dip:1} } }
   ]},
 
@@ -1610,7 +1620,7 @@ FBDATA.events.push(
   text:{ forms:{ select:'value', param:'societalRole', cases:{
     serf:'Your hands ache with old labors. Children you knew as babes now have grey in their beards. What remains, when the body fails?',
     commoner:'Your hands remember work they can no longer perform. Apprentices have become masters. What remains, when the body fails?',
-    gentry:'The manor has changed around you, repaired by hands younger than yours. What remains, when the body fails?',
+    gentry:'The {term:manor} has changed around you, repaired by hands younger than yours. What remains, when the body fails?',
     lord:'You have judged quarrels, raised banners, and watched heirs grow beneath your roof. What remains, when the body fails?',
     crowned:'Crowns outlive their wearers, and realms remember selectively. What remains when the body fails and rule passes on?',
     other:'Years have gathered behind you. What remains, when the body fails?'
@@ -1618,8 +1628,8 @@ FBDATA.events.push(
   options:[
     { label:'My name. My blood. My house.', desc:'Let the line carry what the body cannot.', effects:{ prestige:10 } },
     { label:'My soul, made ready.', desc:'Set your accounts with {god} in order.', effects:{ piety:10 } },
-    { label:'Nothing. So enjoy the wine.', require:{ religionGroups:['christian','pagan','jewish'] }, desc:'Eat, drink; the rest is smoke.', effects:{ health:1, piety:-5 } },
-    { label:'Nothing. So savor the days that remain.', require:{ religionGroups:['muslim'] }, desc:'Each morning is a gift unearned.', effects:{ health:1, piety:-5 } }
+    { label:'Nothing. So enjoy the wine.', require:{ notFaithProps:{ abstentions:'alcohol' } }, desc:'Eat, drink; the rest is smoke.', effects:{ health:1, piety:-5 } },
+    { label:'Nothing. So savor the days that remain.', require:{ faithProps:{ abstentions:'alcohol' } }, desc:'Each morning is a gift unearned.', effects:{ health:1, piety:-5 } }
   ]},
 
 /* ---------- distraint & debt bondage (docs/designs/descent.md) ----------
@@ -1629,18 +1639,18 @@ FBDATA.events.push(
    bondage for freeholders, or extraordinary labor for an existing serf. */
 { id:'distraint_writ', title:'A Writ of Distraint',
   trigger:{ tierMax:2, minAge:16, notFlags:['debt_distraint'], custom:'finance_in_default', chance:0.3 }, weight:10, cooldown:2,
-  text:'The creditor has been to the lord’s court, and the court has listened. Two men with a writ wait by your door, patient as stones: the debt is called, every penny of it, and the law of the manor is on their side of it.',
+  text:'The creditor has been to the lord’s court, and the court has listened. Two men with a writ wait by your door, patient as stones: the debt is called, every {term:minor_coin} of it, and the law of the {term:manor} is on their side of it.',
   options:[
-    { label:'Pay off the debt.', require:{ custom:'distraint_can_settle' }, desc:'Every penny, here and now — and the writ burns.',
+    { label:'Pay off the debt.', require:{ custom:'distraint_can_settle' }, desc:'Every {term:minor_coin}, here and now — and the writ burns.',
       effects:{ custom:'distraint_settle', log:'Paid off a called debt.' } },
     { label:'Yield goods toward the debt.', require:{ custom:'distraint_can_yield' }, desc:'Hand over what will quiet them — a holding, a plot — and keep the rest.',
       effects:{ custom:'distraint_yield_one', log:'Yielded goods toward a called debt.' } },
     { label:'Stall them.', desc:'“Come back after the harvest.” They will — with more men.',
       effects:{ setFlag:'debt_distraint', prestige:-2 } }
   ]},
-{ id:'distraint_seizure', title:'The Bailiffs Come',
+{ id:'distraint_seizure', title:'The {Term:bailiff.other} Come',
   trigger:{ tierMax:2, minAge:16, flags:['debt_distraint'], custom:'finance_in_default', chance:0.4 }, weight:14, cooldown:1,
-  text:'They came at first light with the writ and a cart: the bailiff, two porters, and the reeve to see it done lawfully. What the debt is owed, the household holds — and they mean to carry it away piece by piece.',
+  text:'They came at first light with the writ and a cart: the {term:bailiff}, two porters, and the {term:reeve} to see it done lawfully. What the debt is owed, the household holds — and they mean to carry it away piece by piece.',
   options:[
     { label:'Open the doors.', desc:'Let them take what the law says is owed. Hiding goods from a writ costs more than goods.',
       effects:{ custom:'distraint_seize', log:'Distrained for debt.' } },
@@ -1650,31 +1660,31 @@ FBDATA.events.push(
       success:{ text:'Shouting, shoving, a slammed door — and they withdraw, vowing to return. You have won a season, no more.', effects:{ prestige:-3, popularOpinion:-3 } },
       failure:{ text:'The door gives. So does your lip. They take what the writ allows, and a little dignity besides.', effects:{ health:-1, custom:'distraint_seize' } } }
   ]},
-{ id:'manor_forfeit', title:'The Manor Forfeit', trigger:{ never:true },
+{ id:'manor_forfeit', title:'The {Term:manor} Forfeit', trigger:{ never:true },
   contextValidator:'finance_in_default',
-  text:'The bailiffs have taken every movable claim they can find, yet the debt remains. The creditor now claims the manor itself. Its surrender will clear the account, but your house will no longer possess the estate that made it gentle.',
+  text:'The {term:bailiff.other} have taken every movable claim they can find, yet the debt remains. The creditor now claims the {term:manor} itself. Its surrender will clear the account, but your house will no longer possess the estate that made it gentle.',
   options:[
-    { label:'Surrender the manor.', desc:'The debt is extinguished. Your house falls to Freeholder.',
-      effects:{ custom:'bondage_submit', log:'Surrendered the manor for debt.' } },
-    { label:'Flee beyond the court’s reach.', desc:'Keep your station for now, but carry the debt and default into a new parish.',
+    { label:'Surrender the {term:manor}.', desc:'The debt is extinguished. Your house falls to {Term:freeholder}.',
+      effects:{ custom:'bondage_submit', log:'Surrendered the {term:manor} for debt.' } },
+    { label:'Flee beyond the court’s reach.', desc:'Keep your station for now, but carry the debt and default into a new {term:parish}.',
       effects:{ custom:'bondage_flee', log:'Fled a final debt judgment.' } }
   ]},
 { id:'bondage_sentence', title:'Bound to the Land', trigger:{ never:true },
   contextValidator:'finance_in_default',
-  text:'The bailiffs’ cart is full and the debt still stands. With neither goods nor land left to answer it, the lord’s steward offers the final settlement: the account will be cleared, but your free household will be bound to the lord’s land.',
+  text:'The {term:bailiff.other}’ cart is full and the debt still stands. With neither goods nor land left to answer it, the lord’s steward offers the final settlement: the account will be cleared, but your free household will be bound to the lord’s land.',
   options:[
-    { label:'Bend your neck to the land.', desc:'The debt is extinguished. Your household becomes Serf.',
+    { label:'Bend your neck to the land.', desc:'The debt is extinguished. Your household becomes {Term:serf}.',
       effects:{ custom:'bondage_submit', log:'Bound to the land for debt.' } },
-    { label:'Flee in the night.', desc:'A cart, a dark road, a new parish where no one knows your name — or your debts. Both follow you anyway.',
+    { label:'Flee in the night.', desc:'A cart, a dark road, a new {term:parish} where no one knows your name — or your debts. Both follow you anyway.',
       effects:{ custom:'bondage_flee', log:'Fled a debt-bondage sentence.' } }
   ]},
 { id:'debt_labor_sentence', title:'Labor for the Debt', trigger:{ never:true },
   contextValidator:'finance_in_default',
-  text:'The bailiffs find nothing more to take. You are already bound to the lord’s land, so the steward adds extraordinary labor in the demesne fields until the creditor’s claim is satisfied.',
+  text:'The {term:bailiff.other} find nothing more to take. You are already bound to the lord’s land, so the steward adds extraordinary labor in the {term:demesne} fields until the creditor’s claim is satisfied.',
   options:[
     { label:'Accept the extra labor.', desc:'The debt is cleared. Your station does not change.',
       effects:{ custom:'bondage_submit', log:'Worked off a debt in the lord’s fields.' } },
-    { label:'Flee in the night.', desc:'Remain a serf, but carry the debt and default into a new parish.',
+    { label:'Flee in the night.', desc:'Remain a {term:serf}, but carry the debt and default into a new {term:parish}.',
       effects:{ custom:'bondage_flee', log:'Fled rather than labor for a debt.' } }
   ]}
 );
