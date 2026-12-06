@@ -2217,7 +2217,7 @@ Engine rules ask for a county's local season kind (FB.localSeason(state, provinc
 
 ### Lexicons
 
-The lexicon holds the words that name political concepts: vassal, liege, fief, holding, levy, crown authority, council, estates, manor, serf, knight, baron, the title levels (county, duchy, kingdom, empire) and the eight-tier rank ladder. FBDATA.lexicons (data/lexicons.js) has a base entry and four layers: eras (keyed by FBDATA.eras id), governments (FBDATA.governmentForms id), faiths (FBDATA.religions id) and cultures (FBDATA.cultures id). A lookup takes the most specific layer that defines the word: the viewer's culture, then their faith and its ancestors nearest first, then the government form resolved by FB.station.context for their own realm, immediate liege or residence holder, then the campaign's era, then base. Mods merge entries through the top-level lexicons key: terms merge by term id, labels by kind and id, and a supplied rank ladder replaces the old one. The composed table is validated before it is applied.
+The lexicon holds the words that name political concepts: vassal, liege, fief, holding, levy, crown authority, council, estates, manor, serf, knight, baron, the title levels (county, duchy, kingdom, empire) and the eight-tier rank ladder. It also holds the institutional, economic and religious words that event text uses, such as reeve, bailiff, steward, herald, parish, tithe, guild, plough, pilgrim, deity, cleric, temple, faith_head, monastic and abbot, so a sentence names the concept and the campaign supplies the word. FBDATA.lexicons (data/lexicons.js) has a base entry and four layers: eras (keyed by FBDATA.eras id), governments (FBDATA.governmentForms id), faiths (FBDATA.religions id) and cultures (FBDATA.cultures id). A lookup takes the most specific layer that defines the word: the viewer's culture, then their faith and its ancestors nearest first, then the government form resolved by FB.station.context for their own realm, immediate liege or residence holder, then the campaign's era, then base. Mods merge entries through the top-level lexicons key: terms merge by term id, labels by kind and id, and a supplied rank ladder replaces the old one. The composed table is validated before it is applied.
 
 ```json
 {
@@ -2245,7 +2245,11 @@ Fields of an entry (all optional except base terms and base rank):
 - rank: m and f arrays of exactly eight labels, tiers 0 (serf) to 7 (emperor).
 - labels: display relabels of structured data text, kind to id to field path to English, for example career, soldier, ranks.apprentice. The unitRole kind names a unit role (levy_infantry, missile, cavalry, household, mercenary, polearm) and relabels that role's default unit class.
 
-Running text reaches a term through a placeholder: {term:vassal} for the singular, {term:vassal.other} for the plural, {term:crown_authority.title} for the standalone label, and {Term:...} to capitalize the first letter. Placeholders work in UI text, durable messages and event or data text. Only display text changes; ids, mechanics and saved records never depend on the lexicon.
+Faith-derived terms. Six base terms read the viewer faith's own properties when no explicit lexicons.faiths entry defines them: deity (words.deity), cleric (words.cleric, plural added), temple (words.temple, plural added), faith_head (head.title), monastic (roles.monasticM, with roles.monasticF for the f set) and abbot (roles.abbotM, with roles.abbotF for the f set). The lookup goes through FB.faithValue, so a faith inherits a parent's value. Their base entries read today's Christian English (God, priest, church, Pope, monk or nun, abbot or abbess), so {term:cleric} reads priest for a Catholic, imam for a Sunni faith and mobed for a Zoroastrian one. An explicit lexicons.faiths entry for the term wins over the derived word. A missing property leaves the faith layer silent and the government, era or base word applies. A faith with head null therefore resolves faith_head to the base word (Pope), so an event that names {term:faith_head} must also carry notFaithProps { "head": null } (see Tailoring events to faith and culture). {god}, {holy} and {temple} remain valid and read the same faith words.
+
+Era layers. eras.early_medieval covers every campaign from 650 to 999, including the 867 start, so each of its entries must read the base word; an earlier word for a narrower span belongs in a government, faith or culture layer. eras.late_antique may use period words freely. A lexicons.faiths entry must name a faith registered when the lexicon is validated; a faith that only a later dated source adds reads its words through the derived terms above.
+
+Running text reaches a term through a placeholder: {term:vassal} for the singular, {term:vassal.other} for the plural, {term:crown_authority.title} for the standalone label, and {Term:...} to capitalize the first letter. Placeholders work in UI text, durable messages and event or data text. Only display text changes; ids, mechanics and saved records never depend on the lexicon. A placeholder must name a base term; the lexicon test checks every {term:...} and {Term:...} in the event packs. Write the sentence so the term needs no article agreement: use the definite article or the plural ("the {term:cleric}", "{term:cleric.other}"), never "a {term:cleric}", because the word behind the term can start with a vowel or a consonant in another period or faith. Where a converted sentence already read "a tourney", the term's words in every layer start with a consonant and a layer entry must keep it that way; new text should avoid the construction.
 
 ## Events
 
@@ -2372,7 +2376,13 @@ before authoring content; no new effect vocabulary is introduced.
 | `techs` / `notTechs` | technology ids completed (or not) by the player's effective sovereign nation |
 | `holdings` / `notHoldings` | household holding ids owned (or not) by the family |
 | `religionGroup` | any faith id in the player's inheritance lineage |
-| `religionGroups` | array form: any listed faith or ancestor matches |
+| `religionGroups` | array form: any listed faith or ancestor matches. For a faith-specific option or event, prefer `faithProps` / `notFaithProps` below, which name the practice instead of listing faiths |
+| `faithProps` / `notFaithProps` | object from a dot-separated faith property path (for example `abstentions`, `head`, `roles.abbotM`, `religiousPaths.professions`) to a string, number, boolean or null. Every entry must match the player faith's effective value through `FB.faithValue`, so a parent faith's value is inherited. A list property matches when it contains the value, a scalar by equality, and null matches an absent or null property. `notFaithProps` passes exactly when `faithProps` with the same object fails, so an option pair that carries the same object on both sides covers every faith |
+| `government` / `notGovernment` | `{ forms:[form ids], holders\|succession\|territory\|consent\|levy\|revenue\|council\|diplomacy\|ai\|ladder:[strategy ids] }`; every listed key must match the player's sovereign government (the realm the `sovereign_government` reader uses). `notGovernment` passes exactly when `government` with the same object fails, including when the player answers to no living realm. A form still using the deprecated `engine_default` alias matches the default strategy it resolves to. Strategy slots are the more portable gate when a form exists only in one bookmark's catalogue |
+| `capabilities` / `notCapabilities` | `FBDATA.capabilities` ids, all present or none present for the player's effective sovereign, through `FB.hasCapability` |
+| `stationFlags` / `notStationFlags` | station band flags from `FB.station.meanings` (`isSerf`, `isFree`, `isGentle`, `isLanded`, `rulesRealm`, `mayCommand`, `sitsInEstates` and the rest), all held or none held, through `FB.station.has` |
+| `cultureTraditions` | any listed `FBDATA.cultureTraditions` id matches the tradition of the player's culture, including one inherited from a parent culture |
+| `cultureLineage` | any listed culture id is the player's culture or one of its ancestors |
 | `cultures` | array of culture ids — any matches the player's culture |
 | `provinceReligionGroup`, `provinceCultures` | event-location county's live dominant faith lineage or culture; queued/travel events use their saved `locationId`, otherwise the player's home county |
 | `countyCulture`, `countyFaith` | exact live dominant culture or faith id in the event-location county |
@@ -2404,9 +2414,24 @@ mods, while the shipped `war_occupation_policy` is queued once per war by the en
 that force is uncontested and large enough to make siege progress; it is not selected by
 the random event-slot picker.
 
-The same trigger keys may be used in an option's `require` object. Societal role does
+The same trigger keys may be used in an option's `require` object, except `chance`, which only an
+event trigger reads. `FB.EVENT_TRIGGER_KEYS` lists every accepted key. Event compilation, the event index
+and mod validation reject an unknown key, a wrongly shaped value, an unknown capability, government form,
+strategy, slot, station flag or culture tradition, an invalid faith property path, and calendar bounds that
+are not integers or where `yearMin` exceeds `yearMax`. The message names
+`events.<id>.trigger.<key>` or `events.<id>.options[i].require.<key>`, so a misspelled key can no longer
+silently disable a condition. Societal role does
 not imply political position: combine it with `isVassal` or `isLiege` where that
-distinction matters. `roleOpinionAbove/Below` is a compatibility key name; it tests the
+distinction matters.
+
+Gate content by the concept it assumes, not by a bookmark, era or content id. A story that assumes a
+tenure hierarchy declares `systems:['feudal_service']` and, where it names a lord or vassal, `isVassal`
+or `isLiege`; governments without a tenure hierarchy disable that system. An event on a live mechanic
+such as `estates` or `royal_council` stays available in every era and government, and its words become
+lexicon terms instead. Use the concept keys above (`capabilities`, `stationFlags`, `government` strategy
+slots, `faithProps`) for the rest, and reserve `yearMin`, `yearMax` and pack eras for genuinely dated
+content such as the Viking raids. A gated-off option keeps its place and its authored index (the
+translation key follows the index) and gains a `require`. `roleOpinionAbove/Below` is a compatibility key name; it tests the
 named character's player-facing Standing.
 
 `weight` (default 5) sets relative frequency; `once: true` fires once per life; `cooldown` is in
@@ -2896,7 +2921,14 @@ the configured desertion bounds. `{money:deserterPay}` renders the current arrea
 derived from authoritative seasonal host logistics and the configured payment floor.
 `{god}`/`{holy}`/`{temple}` adapt to the player's faith (God/priest/church,
 Allah/imam/mosque, the gods/godi/shrine…) — prefer them over hard-coded religious words so
-events read correctly for every culture.
+events read correctly for every culture. For a word that differs by period, faith or
+government and has no such token, use a lexicon term ({term:cleric}, {term:bailiff.other},
+{Term:herald}) instead of a literal. The renderer also supplies four context parameters to every
+event text field, so a `forms` selector can branch on them without any `ctx` entry:
+`era` (the campaign era id), `government` (the viewer's sovereign government form id),
+`faithFamily` (the top-level faith family of the viewer's faith) and `cultureTradition` (the
+tradition of the viewer's culture). A param already set in `ctx` is never overwritten, and a
+missing value selects the `other` case.
 
 Use `{money:parameter}` wherever a numeric context value is money, for example
 `"The price is {money:itemprice}."`. Declarative text may use a numeric literal,
@@ -2907,10 +2939,51 @@ must preserve the complete typed token exactly.
 ### Tailoring events to faith and culture
 
 Events must read correctly for whoever receives them — no ale, pork, or church bells for a
-Muslim player. Three tools, from lightest to heaviest:
+Muslim player, and no lord or fief where the government has no tenure hierarchy. Reach for
+these tools in this order, from lightest to heaviest:
 
-1. **Tokens** — `{god}`/`{holy}`/`{temple}` for generic religious words (see above).
-2. **Variant text** — any text field (`text`, `title`, `label`, `desc`, success/failure
+1. **Terms** — a word that differs by period, faith, government or culture is a lexicon term:
+   `{term:id}`, `{term:id.other}`, `{Term:id}` (see Lexicons). Prefer a term over a literal word
+   for reeve, steward, parish, tithe, plough, pilgrim, priest, church and the like, and keep
+   the English base word identical to the old literal. Phrase it so no article has to agree
+   with the term: "the {term:cleric}", "{term:cleric.other}", never "a {term:cleric}".
+   `{god}`/`{holy}`/`{temple}` remain valid for generic religious words (see above), and
+   `{term:deity}`, `{term:cleric}`, `{term:temple}`, `{term:faith_head}`, `{term:monastic}` and
+   `{term:abbot}` read the same faith properties. A sentence that names `{term:faith_head}` also
+   needs `notFaithProps: { "head": null }` on the event or option, because a faith without a head
+   resolves that term to the base word.
+2. **Faith properties and concept gates** — an option that assumes a practice carries a
+   `require` with `faithProps` / `notFaithProps` (or a concept gate such as `capabilities`,
+   `stationFlags` or `government`), and an event that assumes an institution carries `systems`
+   (see the trigger table). Gate on the property that matters, for example the faith's
+   `abstentions` list (`alcohol`, `gambling`, `pork`), `head`, `roles.abbotM` or
+   `religiousPaths.professions`, never on a list of faith ids:
+
+   ```json
+   { "label": "Water the wine.", "require": { "notFaithProps": { "abstentions": "alcohol" } } },
+   { "label": "Thin the sherbet.", "require": { "faithProps": { "abstentions": "alcohol" } } }
+   ```
+
+   Keep both options in their authored positions so no faith sees fewer choices and the
+   translation keys, which follow the authored index, stay stable. Because `notFaithProps`
+   passes exactly when the same `faithProps` object fails, every faith, including a modded one
+   that declares no abstentions, lands on exactly one side. Do not pair `religionGroups` lists
+   for this: a faith missing from both lists loses the option. The shipped events use this
+   pattern for the court feast, village festival, drink trouble, wandering skald, tournament
+   wager and dicing options.
+3. **Sentence variants** — when a sentence differs beyond a word swap, use a `forms` selector
+   on `era`, `government`, `faithFamily` or `cultureTradition` (see the text context parameters
+   above). It works in any text field and every case holds complete text:
+
+   ```json
+   "text": { "forms": { "select": "value", "param": "faithFamily", "cases": {
+     "muslim": "Somewhere the wailing is not heard. Perhaps.",
+     "other":  "Somewhere the bells are not ringing. Perhaps." } } }
+   ```
+
+   The `other` case is required and holds today's English, so 867 and 1066 text does not
+   change. Selector cases are complete phrases; do not splice a word into them.
+4. **Variant text** — any text field (`text`, `title`, `label`, `desc`, success/failure
    `text`, `log`) may be an object keyed by faith id or ancestor id instead of a plain
    string:
 
@@ -2920,13 +2993,16 @@ Muslim player. Three tools, from lightest to heaviest:
    ```
 
    The engine checks the player's exact faith first, then each ancestor in order;
-   `default` covers everyone else and is required.
-3. **Gated options / paired events** — an option that only suits some faiths gets a
-   `require` with `religionGroups` (add a counterpart option for the others, so no faith
-   sees fewer choices — see `village_festival`, `court_feast`). A whole event that only
-   suits some faiths gets a gated `trigger` plus a counterpart event (see `sermon` vs
-   `friday_khutba`, `hunt_with_lord` vs `hawk_with_emir`). The `cultures` /
-   `provinceCultures` triggers work the same way for culture- or region-specific events.
+   `default` covers everyone else and is required. Existing faith-keyed objects stay valid,
+   but new text should use terms or a `forms` selector, which also reach faiths that no
+   author listed.
+5. **Paired events** — a whole event that only suits some faiths gets a gated `trigger` plus
+   a counterpart event (see `sermon` vs `friday_khutba`, `hunt_with_lord` vs `hawk_with_emir`).
+   Use `faithProps` / `notFaithProps` on the pair rather than `religionGroups` lists, and give
+   an event that assumes one faith, such as the Viking raids on Christian villages, its own
+   dated window. The `cultures` / `provinceCultures` triggers work the same way for culture-
+   or region-specific events, and `cultureTraditions` / `cultureLineage` name a tradition or
+   a culture and its ancestors.
 
 An event may also set `"charCard": "suitor"` (or any role name) to display that character's
 card inside the event popup — portrait, house arms, home county and allegiance, age, faith,
@@ -6433,6 +6509,8 @@ Faith tradition properties
 
 Set legalTradition to a declared FBDATA.legalTraditions id (the existing latin, byzantine, muslim or customary traditions); tournamentTradition furusiyya selects mounted tournaments; holyWarTradition selects crusade, jihad or sacred vocabulary. These properties do not grant a head office or bypass campaign qualifications. raidingTradition true grants the faith tradition and false overrides inherited permission; the existing raidingTraditions faiths and faithGroups lists remain supported through compilation. Culture, technology and regional raid qualifications remain separate.
 
+abstentions is an optional array of the practices the faith avoids, each one of alcohol, gambling or pork; an unknown value or a non-array is a validation fault. It inherits like any faith property, and the Islamic root faith declares all three, so every Islamic faith carries them. Event content reads it through the faithProps and notFaithProps conditions (for example { "abstentions": "alcohol" }) instead of listing faiths, so a modded faith that sets the property is treated the same way as a shipped one without any event change.
+
 holyWarTradition:null removes inherited campaign vocabulary and uses the ordinary Holy War fallback. The early nicene, homoian, chalcedonian, miaphysite and east_syriac profiles use this override. It does not enable or disable a campaign independently of the head and system contracts. Their existing late_antique lay, monastic and clerical routes all admit east_syriac explicitly; an authored route still requires the target path's faith selector to accept that character. The late_antique_clerical Bishop rank declares maleOnly:true separately from the monastic Abbot/Abbess rank. This uses the existing rank schema and does not add an ordination, affiliation or household-vow field. clergyMarriage continues to be a shared career boolean; role-specific or date-specific exceptions are not supported by a display name or arbitrary property.
 
 music is an object with lineage (an ordered array of bank selectors) and fallback (a general bank selector). The resolver first tries the exact faith, then authored music lineage and remaining faith ancestors, within existing culture and role precedence. intro is an object with path (for example intro_other) and female (whether to prefer intro_f for a woman). conversionCategory supplies localized name, icon and numeric order for conversion groups. feastDescription is optional localized feast copy. Existing marriage, clergyMarriage, religiousPaths, roles and attire properties continue to inherit and accept explicit overrides. New mods should author properties instead of relying on named faith checks.
@@ -6774,7 +6852,7 @@ Lexicon schema
 
 FBDATA.lexicons and the lexicons mod root have base, eras, governments, faiths and cultures layers. The last four are keyed by ids in their corresponding effective catalogue, including same-mod additions. Each entry may contain terms, rank and labels. base defines every term. terms maps a stable term id to an object with string one/other and optional title, plus an optional f object with the same forms. Non-base layers can override only existing base terms. rank has m/f arrays of labels for every used station band. labels maps display kind, record id and field path to English text; unitRole labels name the registered role of its default unit class.
 
-Resolution prefers culture, nearest faith ancestor, government form, era and base. The government context is the viewer's own realm or immediate liege unless explicitly supplied. Runtime mods compose sparse lexicon entries and reset the resolver index. Structured display labels use the existing localization owners. Saved term snapshots retain semantic catalogue keys and English source, not a rendered translation or a simulation rule.
+Resolution prefers culture, nearest faith ancestor, government form, era and base. The faith layer of deity, cleric, temple, faith_head, monastic and abbot derives from the viewer faith's words.deity, words.cleric, words.temple, head.title, roles.monasticM/monasticF and roles.abbotM/abbotF (through FB.faithValue, so a parent faith's value is inherited) when no explicit faiths entry defines the term. A missing property or head null leaves the faith layer silent. A derived record reports its source as religion.<id> and reuses the existing religion.<id>.<path>.default catalogue key where the English matches. The government context is the viewer's own realm or immediate liege unless explicitly supplied. Runtime mods compose sparse lexicon entries and reset the resolver index. Structured display labels use the existing localization owners. Saved term snapshots retain semantic catalogue keys and English source, not a rendered translation or a simulation rule.
 
 Requirement preflight for runtime mods
 

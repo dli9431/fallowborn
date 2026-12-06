@@ -531,8 +531,13 @@ the visible resource effects. Pact, alliance, monopoly, obligation, and Council 
 remain small custom handlers because their owning APIs are authoritative.
 
 `js/events.js` interprets declarative triggers/effects (documented exhaustively in
-docs/MODDING.md). New effect/trigger keys must be added there *and* documented in
-docs/MODDING.md. Events fired from code use `trigger:{never:true}` and are queued via
+docs/MODDING.md). New trigger keys must be added to the trigger rule table in
+`js/events.js` (exported as `FB.EVENT_TRIGGER_KEYS`), read in `FB.checkTrigger` and
+documented in docs/MODDING.md; validation rejects any key outside that list. New effect keys
+must likewise be documented in docs/MODDING.md. Concept conditions (`government`,
+`capabilities`, `stationFlags`, `cultureTraditions`, `cultureLineage`, `faithProps` and
+their negations) gate content by what it assumes rather than by a bookmark, era or content
+id. Events fired from code use `trigger:{never:true}` and are queued via
 `FB.queueEvent` / effect `queue`.
 
 Ordinary rank investiture starts in the on-demand rank sheet. Its enabled Deeds launcher
@@ -703,10 +708,12 @@ cooldown so the stories remain occasions. Every mounted contest resolves through
 ordinary `battle` named chance, so Martial, Brave/Craven, holdings, worn battle
 equipment, and blessings apply with no jousting-specific formula. The joust charges
 an entry purse through ordinary option effects beside its chance branches; the melee
-is free with smaller stakes. The wager option is hidden in Muslim lands, where a
-host-gift or patronage counterpart keeps every faith at the same number of choices,
-and default/Muslim/pagan text variants keep the ceremony's form and idiom
-faith-appropriate. Attendance and withdrawal choices trade host Standing for safety.
+is free with smaller stakes. The wager option is gated by `notFaithProps` on the
+`abstentions: 'gambling'` property, with a `faithProps` host-gift or patronage
+counterpart on the same property, so every faith receives the same number of choices and
+a faith that abstains from gambling never sees the wager. Default/Muslim/pagan text
+variants and the lexicon terms `{term:tourney}`, `{term:joust}`, `{term:herald}` and
+`{term:knight}` keep the ceremony's form and idiom faith- and period-appropriate. Attendance and withdrawal choices trade host Standing for safety.
 Participation only: hosting, brackets, entrant rosters, and AI tournament calendars
 are deliberately deferred.
 
@@ -852,6 +859,75 @@ works — Book of Remedies, Star Tables — use ordinary declarative `giveItem`;
 the randomized commissioned treatise uses `lifepath_author_work` in
 `js/economy.js`. All of them resolve identically when autoresolved.
 
+## Period-adapted events
+
+The event packs are written once and read correctly in every era, government, faith and
+culture. Three rules carry that, and the 867 and 1066 English text and event selection stay
+identical to the original literals.
+
+**Words are lexicon terms.** A word that differs by period, faith, government or culture is a
+`{term:id}`, `{term:id.other}` or `{Term:id}` placeholder naming a base term in
+`data/lexicons.js` (reeve, bailiff, steward, herald, parish, tithe, plough, pilgrim, county,
+estates and the other event vocabulary, plus the faith-derived deity, cleric, temple,
+faith_head, monastic and abbot). The base entry equals the old literal exactly, including
+capitalization and plural, and an era, government or faith layer supplies the other words.
+`eras.early_medieval` also covers the 867 start, so its entries read the base word. Sentences
+use the definite article or the plural so that no article has to agree with a term. An event
+that names `{term:faith_head}` also carries `notFaithProps: { head: null }`, because a faith
+with no head resolves that term to the base word. `{god}`, `{holy}` and `{temple}` remain
+valid. The terms and the lexicon are described in [i18n.md](i18n.md) and
+docs/MODDING.md (Lexicons).
+
+**Sentences that differ use forms selectors.** When a sentence differs beyond a word swap,
+the text is a `forms` selector on the built-in context parameters `era`, `government`,
+`faithFamily` or `cultureTradition`, with an `other` case that is today's English. Examples
+are the pestilence events, which choose bell, wailing or pyre wording by `faithFamily`; the
+travel stories `frontier_work_faith` and `travel_work_merc_camp`; and `council_wise_counsel`,
+which has a `muslim` case. An option that assumes a faith practice carries
+`require.notFaithProps` and keeps its authored index, while the title and text use the
+selector. Existing faith-keyed text objects stay valid, but no new ones are added.
+
+**Content is gated by the concept it assumes.** Event gates name a systems tag, `isVassal` or
+`isLiege`, capabilities, a government slot, `stationFlags` or `faithProps`, and use eras,
+`yearMin` or `yearMax` only for genuinely dated content. The conventions are:
+
+- An event that assumes a tenure hierarchy declares `systems:['feudal_service']`, which
+  governments without such a hierarchy disable, and where it names a lord or vassal also
+  requires `isVassal` or `isLiege`. The noble hierarchy events (`vassal_tenure_renewal`,
+  `liege_summons`, `title_request`, `vassal_revolt` and the rest) and the war host events
+  (`host_battle`, `host_camp`, `host_discipline`) are gated this way. `vassal_demand` also
+  requires `isLiege: true`, and `df_revolt` gates only its beg-your-liege option (index 2)
+  on `feudal_service` plus `isVassal`, so the event itself stays live.
+- Events on a live mechanic are not gated off. The sixteen estates events in the parliament
+  pack and the council events keep firing under `estates` and `royal_council` in every era;
+  their words become terms. `council_domain_pressure` additionally requires `feudal_service`,
+  and `council_demand_office` requires `isLiege` and `royal_council` only.
+- `liege_summons` offers its papal appeal option (index 3) only with the `papacy` system and
+  a faith head.
+- A faith-specific option is a `faithProps` / `notFaithProps` pair on the same object,
+  typically the faith's `abstentions` list. The fallback side admits every faith the specific
+  side excludes, so no faith sees fewer choices, and `religionGroups` pairs are not used for
+  this. The peasant, common, noble, tournament, war and world packs apply it to
+  `court_feast`, `village_festival`, `drink_trouble`, `visit_village`, `visit_city`,
+  `old_age_reflection`, `wandering_skald`, the tournament wager and camp dicing.
+- Genuinely dated content keeps its window: `raiders_come` runs from year 790 to 1000 and
+  requires a Christian viewer.
+- An option gated off keeps its place; options are never reordered or removed, because
+  localization keys follow the authored index.
+
+Two ratchets guard the vocabulary. `tests/e2e/specs/event-period-literals.spec.js` counts
+tracked period words in event display text from the static pack sources against the per-pack
+fixtures in `tests/e2e/fixtures/event-literals/`; a count may fall but not rise, and an
+allowlist entry `{ event, word, reason }` exempts a documented pair. Placeholders, ids,
+triggers and comments are not counted. `tests/e2e/specs/event-term-coverage.spec.js` resolves
+every term used in event text, and every base term, across the three eras, every registered
+government form and every faith family, and fails when the number of contexts that fall back to
+the base word rises above the ceiling in `tests/e2e/fixtures/event-term-coverage.json`.
+`tests/e2e/specs/lexicon.spec.js` checks that every placeholder names a base term, and
+`tests/e2e/specs/period-event-parity.spec.js` and `tests/e2e/specs/era-content-gating.spec.js`
+hold the 867 and 1066 text and selection identical. Technology impact is none: the concept
+conditions and term words are presentation and condition vocabulary and grant no capability.
+
 ## Localized display
 
 English event data remains authoritative and moddable. Localization is a shadow catalog:
@@ -859,6 +935,12 @@ the engine never rewrites `FBDATA` text. Core event fields use stable owner path
 `event.<id>.text` and `event.<id>.options.<authored index>.label`; filtering an option at
 runtime does not renumber its localization key. Effective event data is indexed after stored
 and bundled mods have been applied, so mod-provided English remains a valid fallback.
+
+Event display text may contain `{term:...}` and `{Term:...}` lexicon placeholders, validated
+against `FBDATA.lexicons.base.terms` by `tests/e2e/specs/lexicon.spec.js`. Faith-derived terms
+read the viewer faith's properties alongside `{god}`, `{holy}` and `{temple}`. `FB.textParams`
+also supplies `era`, `government`, `faithFamily` and `cultureTradition` for `forms` selectors
+without overwriting a parameter the context already set. See [i18n.md](i18n.md).
 
 `FB.prepareEvent` materializes roles in the same deterministic order as the original English
 renderer. Display helpers then render without changing game state, and event option keys use
