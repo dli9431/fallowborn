@@ -1,8 +1,5 @@
 {
   "pack": "council",
-  "counts": {
-    "fiefs": 1,
-    "vassal": 1
-  },
+  "counts": {},
   "allowlist": []
 }
