@@ -1,21 +1,5 @@
 {
   "pack": "noble",
-  "counts": {
-    "baron": 1,
-    "church": 2,
-    "fief": 10,
-    "fiefs": 1,
-    "herald": 1,
-    "heralds": 1,
-    "knights": 1,
-    "liege": 26,
-    "parish": 1,
-    "parishes": 1,
-    "pope": 1,
-    "priests": 1,
-    "reeve": 6,
-    "vassal": 3,
-    "vassals": 7
-  },
+  "counts": {},
   "allowlist": []
 }
