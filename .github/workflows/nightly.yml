@@ -1,6 +1,7 @@
-# Nightly: the full Playwright suite on each listed branch, and season timing
-# for every start on the timing branch. Runs from main on a schedule or by
-# hand; each job checks out the branch it measures.
+# Nightly: season timing for every start on the timing branch, from main on a
+# schedule or by hand, and the full Playwright suite on each listed branch only
+# when dispatched by hand with suite=true. Each job checks out the branch it
+# measures.
 name: Nightly
 
 on:
@@ -11,7 +12,7 @@ on:
       suite:
         description: Run the full Playwright suite
         type: boolean
-        default: true
+        default: false
       refs:
         description: JSON list of branches for the full suite
         type: string
@@ -43,7 +44,9 @@ permissions:
 
 jobs:
   suite:
-    if: ${{ github.event_name == 'schedule' || inputs.suite }}
+    # Manual only: 32 fixed shards cannot hold the full suite inside the
+    # 600 second shard budget, so the scheduled run measures season timing alone.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.suite }}
     strategy:
       fail-fast: false
       matrix:

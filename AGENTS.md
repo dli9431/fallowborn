@@ -80,15 +80,15 @@ GitHub Actions runs all tests; nothing runs on the owner's machine unless the ow
   determinism canaries (the `test:changed` selection) across all four projects, sharded. A manual
   run can test any pushed branch or commit (`target`), choose `mode=all` or `mode=specs` with an
   exact `specs` list, a `base` commit, `projects`, `shards`, and a `request_id` that names the run.
-- `.github/workflows/nightly.yml` runs from `main` every night and by hand: the full suite on
-  `476` and `dev`, and season timing for every start on `476`.
+- `.github/workflows/nightly.yml` runs from `main` every night and by hand: season timing for
+  every start on `476`. The full suite on `476` and `dev` runs only by hand with `suite=true`.
 - `.github/workflows/e2e.yml` and `season-timing.yml` are the reusable jobs behind them.
 
 Trigger and read runs with the GitHub CLI, for example:
 
 ```sh
 gh workflow run tests.yml --ref dev -f mode=all
-gh workflow run nightly.yml -f suite=false -f timing_ref=476
+gh workflow run nightly.yml -f timing_ref=476
 gh run list --workflow tests.yml --branch dev --limit 5
 gh run view <run-id>                 # job results and summary
 gh run view <run-id> --log-failed    # failing step logs
