@@ -14,7 +14,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 test.describe.configure({ mode:'parallel' });
 
 dependsOnRuntime(__filename, [
-  'data/actions.js','data/events_paths.js','data/religious_cases.js','data/bookmark_1204.js',
+  'data/actions.js','data/events_paths.js','data/lexicons.js','data/cultures.js','js/lexicon.js','js/i18n.js','data/religious_cases.js','data/bookmark_1204.js',
   'js/actions.js','js/events.js','js/schema.js','js/religious_cases.js','js/episcopal_claims.js',
   'js/government_ecclesiastical.js','js/papacy.js','js/economy.js','js/justice.js','js/treasury.js',
   'js/ui_panels.js','js/ui_modals.js','js/ui_religious_institutions.js','js/mods.js','js/save.js','js/save_v4.js'
@@ -322,4 +322,50 @@ test('an ordinary JSON mod can route the Deed away from the shipped synod withou
   expect(faults.queueOnly).toEqual([]);
   // A randomly selected event that the Deed does not queue cannot host the review.
   expect(faults.random).toContain('events.e2e_fee_review_host.options[1].review.args');
+});
+
+test('path events word their offices through lexicon terms and gate faith choices on faith properties',async function ({page},info) {
+  await startRome(page,info);
+  const result = await page.evaluate(function () {
+    const s = FB.state, id = s.player.charId;
+    function text(eventId,key) { return FB.eventText(s,id,FB.eventById(eventId),key,{}); }
+    function trigger(eventId) { return FB.eventById(eventId).trigger; }
+    function require(eventId,index) { return FB.eventById(eventId).options[index].require; }
+    return {
+      scandal:text('bishop_clergy_misconduct','title'),
+      tithe:text('bishop_extraordinary_tithe','title'),
+      mitre:text('bishops_mitre','options.0.desc'),
+      mitreGate:trigger('bishops_mitre').notFaithProps,
+      scriptorium:trigger('scriptorium'),
+      madrasa:trigger('madrasa_study').faithProps,
+      khutba:trigger('friday_khutba').faithProps,
+      hawking:trigger('hawk_with_emir').faithProps,
+      hunt:trigger('hunt_with_lord').notFaithProps,
+      drink:require('wardeath_friend',1),
+      vigil:require('wardeath_friend',2),
+      dice:require('first_muster',1),
+      wager:require('melee_games',1),
+      sponsor:require('melee_games',2),
+      sparring:require('sparring_challenge',0),
+      groupConditions:['scriptorium','madrasa_study','friday_khutba','hawk_with_emir','hunt_with_lord'].filter(function (eventId) {
+        return !!trigger(eventId).religionGroups;
+      })
+    };
+  });
+  expect(result.scandal).toBe('A Priest’s Scandal');
+  expect(result.tithe).toBe('An Extraordinary Tithe');
+  expect(result.mitre).toBe('Gain the see, but lose 40 piety, 20 Standing with the Pope, 10 Popular support, and bear a permanent Simoniac reputation.');
+  expect(result.mitreGate).toEqual({ head:null });
+  expect(result.scriptorium.notFaithProps).toEqual({ 'roles.abbotM':null });
+  expect(result.madrasa).toEqual({ 'religiousPaths.professions.monk':'muslim_scholar' });
+  expect(result.khutba).toEqual({ 'religiousPaths.professions.priest':'muslim_mosque' });
+  expect(result.hawking).toEqual({ abstentions:'pork' });
+  expect(result.hunt).toEqual({ abstentions:'pork' });
+  expect(result.drink).toEqual({ notFaithProps:{ abstentions:'alcohol' } });
+  expect(result.vigil).toEqual({ faithProps:{ abstentions:'alcohol' } });
+  expect(result.dice).toEqual({ notFaithProps:{ abstentions:'gambling' } });
+  expect(result.wager).toEqual({ goldMin:5,notFaithProps:{ abstentions:'gambling' } });
+  expect(result.sponsor).toEqual({ goldMin:5,faithProps:{ abstentions:'gambling' } });
+  expect(result.sparring).toEqual({ goldMin:2,notFaithProps:{ abstentions:'gambling' } });
+  expect(result.groupConditions).toEqual([]);
 });
