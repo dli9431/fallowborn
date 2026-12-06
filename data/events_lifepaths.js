@@ -39,11 +39,11 @@ FBDATA.events.push(
   ]},
 { id:'soldier_muster_drill', title:'The Quiet Muster',
   trigger:{ careerRoles:['arms'], custom:'lifepath_realm_at_peace', chance:0.3 }, weight:7, cooldown:6,
-  text:'Peace has come, and with it the green levy: boys from the lanes who hold a spear like a hoe. The sergeant asks you to knock them into shape before the next war does it for you.',
+  text:'Peace has come, and with it the green {term:levy}: boys from the lanes who hold a spear like a hoe. The {term:sergeant} asks you to knock them into shape before the next war does it for you.',
   options:[
-    { label:'Drill them honestly.', desc:'Hard days on the green; the village will thank you when it matters.', effects:{ skills:{mar:1}, prestige:3, popularOpinion:3, log:'Drilled the levy in peacetime.' } },
+    { label:'Drill them honestly.', desc:'Hard days on the green; the village will thank you when it matters.', effects:{ skills:{mar:1}, prestige:3, popularOpinion:3, log:'Drilled the {term:levy} in peacetime.' } },
     { label:'Take the coin and go easy on them.', desc:'Full pay for half the work.', effects:{ gold:5, prestige:-2 } },
-    { label:'Spend the season with your own household.', desc:'The levy can wait; the fire at home cannot.', effects:{ health:1, popularOpinion:1 } }
+    { label:'Spend the season with your own household.', desc:'The {term:levy} can wait; the fire at home cannot.', effects:{ health:1, popularOpinion:1 } }
   ]},
 
 /* ================= PHYSICIAN ================= */
@@ -102,7 +102,7 @@ FBDATA.events.push(
   ]},
 { id:'author_commission', title:'A Commission for a Work',
   trigger:{ career:{ profession:'scholar', specialization:'author' }, chance:0.4 }, weight:8, cooldown:6,
-  text:'{lord} desires a work to give the household luster — a book with your name in it and the patron’s arms on the cover. The fee is agreed in advance; only the writing remains.',
+  text:'{lord} desires a work to give the household luster — a book with your name in it and the patron’s {term:heraldic_arms} on the cover. The fee is agreed in advance; only the writing remains.',
   options:[
     { label:'Accept the commission.', desc:'Months at the writing desk for coin, standing, and another family work.', chance:'skill_lea',
       success:{ text:'You complete the commissioned work, earn your fee, and keep a copy for your family.', effects:{ gold:15, prestige:6, custom:'lifepath_author_work', log:'Completed a commissioned work.' } },
@@ -136,11 +136,19 @@ FBDATA.events.push(
       failure:{ text:'A stone from the wall takes you in the shoulder and the ladder comes down with you. You wake bandaged, poorer in blood but not in pay.', effects:{ health:-3, warService:1, prestige:2 } } },
     { label:'Hold the siege lines.', desc:'Let the young and hungry have the ladder’s top.', effects:{ gold:2, prestige:1 } }
   ]},
-{ id:'travel_work_merc_camp', title:'The Company at Dice', trigger:{never:true},
+{ id:'travel_work_merc_camp',
+  title:{ forms:{ select:'value', param:'faithFamily', cases:{
+    muslim:'The Company at Rest',
+    other:'The Company at Dice'
+  }}},
+  trigger:{never:true},
   travel:{ kind:'work', purpose:'service', contract:true },
-  text:'Between musters the company idles: dice by the fire, blisters to mend, and a peddler who will carry a letter — or a coin — home for a price.',
+  text:{ forms:{ select:'value', param:'faithFamily', cases:{
+    muslim:'Between musters the company idles: stories by the fire, blisters to mend, and a peddler who will carry a letter — or a coin — home for a price.',
+    other:'Between musters the company idles: dice by the fire, blisters to mend, and a peddler who will carry a letter — or a coin — home for a price.'
+  }}},
   options:[
-    { label:'Sit in at dice.', desc:'The company’s coin moves in circles; yours could join the orbit.', chance:0.5,
+    { label:'Sit in at dice.', require:{ notFaithProps:{ abstentions:'gambling' } }, desc:'The company’s coin moves in circles; yours could join the orbit.', chance:0.5,
       success:{ text:'The dice love you tonight. The veterans grumble and pay.', effects:{ gold:3, skills:{int:1} } },
       failure:{ text:'The dice do not love you tonight.', effects:{ gold:-3 } } },
     { label:'Drill the new spears.', desc:'Someone must teach them what the shield-wall taught you.', effects:{ skills:{mar:1}, prestige:1 } },

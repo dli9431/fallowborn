@@ -176,9 +176,9 @@ FBDATA.events.push(
   travel:{kind:'capstone', purpose:'pilgrimage'},
   text:'After the long road, {destination} stands before you. Dust, fatigue, and all the miles fall quiet at the sacred threshold.',
   options:[
-    { label:'Complete the pilgrimage.', desc:'Pray, give thanks, and carry the road’s mark home.',
+    { label:'Complete the {term:pilgrimage}.', desc:'Pray, give thanks, and carry the road’s mark home.',
       effects:{piety:30, prestige:10, health:-1, addTrait:'pilgrim',
-        custom:'travel_capstone_done', log:'Completed a pilgrimage to {destination}.'} }
+        custom:'travel_capstone_done', log:'Completed a {term:pilgrimage} to {destination}.'} }
   ]},
 { id:'travel_capstone_trade', title:'The Venture’s Reckoning', trigger:{never:true},
   travel:{kind:'capstone', purpose:'trade'},
@@ -276,9 +276,9 @@ FBDATA.events.push(
     { label:'Make yourself useful.', desc:'Practice your calling and earn a place in the day’s work.',
       effects:{custom:'travel_work_career'} }
   ]},
-{ id:'travel_work_pilgrimage', title:'Work at the Pilgrim House', trigger:{never:true},
+{ id:'travel_work_pilgrimage', title:'Work at the {term:pilgrim.title} House', trigger:{never:true},
   travel:{kind:'work', purpose:'pilgrimage', maxTier:2},
-  text:'The pilgrim house in {destination} never lacks for tired feet, empty bowls, and names that must be entered correctly.',
+  text:'The {term:pilgrim} house in {destination} never lacks for tired feet, empty bowls, and names that must be entered correctly.',
   options:[
     { label:'Carry water and tend the weary.', desc:'Service keeps the journey’s purpose alive.',
       effects:{piety:3, prestige:1} },
@@ -357,7 +357,7 @@ FBDATA.events.push(
    home once the ordinary minimum stay has passed. */
 { id:'travel_capstone_frontier', title:'The Edge of the Waste', trigger:{never:true},
   travel:{kind:'capstone', purpose:'frontier'},
-  text:'The last field ends, the last smoke thins, and {destination} opens before you — empty land that belongs to no plow and no lord’s rent-roll. What you build here, no one will build for you.',
+  text:'The last field ends, the last smoke thins, and {destination} opens before you — empty land that belongs to no {term:plow} and no lord’s rent-roll. What you build here, no one will build for you.',
   options:[
     { label:'Make camp and begin.', desc:'The proving starts: shelter, water, food, and work, season upon season.',
       effects:{custom:'travel_capstone_done', log:'Withdrew into the wastes at {destination}.'} }
@@ -410,7 +410,7 @@ FBDATA.events.push(
   ]},
 { id:'frontier_work_weather', title:'The Sky Turns', trigger:{never:true},
   travel:{kind:'work', purpose:'frontier'},
-  text:'Weather walks across {location} like a king’s army — you watch it come from a horizon away, and there is no wall between you and it.',
+  text:'Weather walks across {location} like a {term:king}’s army — you watch it come from a horizon away, and there is no wall between you and it.',
   options:[
     { label:'Secure everything and wait it out.', desc:'Roof-weights, tethered stores, and a stoked fire.',
       effects:{ health:1 } },
@@ -432,7 +432,7 @@ FBDATA.events.push(
   ]},
 { id:'frontier_work_visitors', title:'Smoke on the Horizon', trigger:{never:true},
   travel:{kind:'work', purpose:'frontier'},
-  text:'You are not the only one who walks {location}: a ragtag band of wanderers — herders, outlaws, pilgrims, who can say — angles toward your smoke.',
+  text:'You are not the only one who walks {location}: a ragtag band of wanderers — herders, outlaws, {term:pilgrim.other}, who can say — angles toward your smoke.',
   options:[
     { label:'Share the fire and the pot.', desc:'Hospitality costs little and buys news of the world.',
       effects:{ gold:-2, prestige:3, log:'Shared a fire with wanderers in the waste.' } },
@@ -447,11 +447,18 @@ FBDATA.events.push(
   ]},
 { id:'frontier_work_faith', title:'A Prayer with No Roof', trigger:{never:true},
   travel:{kind:'work', purpose:'frontier'},
-  text:'There is no chapel in {location}, no bell, no one to say the responses. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
+  text:{ forms:{ select:'value', param:'faithFamily', cases:{
+    muslim:'There is no {term:chapel} in {location}, no call to prayer, no one to pray beside. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
+    jewish:'There is no {term:chapel} in {location}, no quorum, no one to answer the blessings. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
+    pagan:'There is no {term:chapel} in {location}, no hearth-fire, no one to join the rites. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
+    zoroastrian:'There is no {term:chapel} in {location}, no sacred fire, no one to join the prayers. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
+    jain:'There is no {term:chapel} in {location}, no fellow believer, no one to share the vows. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
+    other:'There is no {term:chapel} in {location}, no bell, no one to say the responses. Only you, the open sky, and the question of whether the divine follows anyone this far out.'
+  }}},
   options:[
     { label:'Raise a wayside shrine.', desc:'A stone, a mark, a promise — the work of an afternoon and a vow.',
       effects:{ custom:'frontier_milestone', piety:5, log:'Raised a shrine in the waste.' } },
-    { label:'Pray as you work.', desc:'The field is chapel enough.',
+    { label:'Pray as you work.', desc:'The field is {term:chapel} enough.',
       effects:{ piety:2 } }
   ]},
 { id:'frontier_work_illness', title:'Fever with No Healer', trigger:{never:true},

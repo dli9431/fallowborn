@@ -117,3 +117,38 @@ test('a player can export a life and import it from the title screen',
       return FB.save.available ? auto && auto.state.seed : FB.state.seed;
     })).toBe(START_CODE);
   });
+
+test('travel events render their period terms with the unchanged 867 English',
+  async function ({ page }) {
+    await startDeterministicGame(page);
+    const out = await page.evaluate(function () {
+      const state = FB.state;
+      const viewer = state.player.charId;
+      const ctx = { destination:'Rome', location:'the waste' };
+      const ev = function (id) { return FB.eventById(id); };
+      const render = function (id, path) {
+        return FB.eventText(state, viewer, ev(id), path, ctx);
+      };
+      return {
+        pilgrimLabel:render('travel_capstone_pilgrimage', 'options.0.label'),
+        pilgrimLog:render('travel_capstone_pilgrimage', 'options.0.effects.log'),
+        houseTitle:render('travel_work_pilgrimage', 'title'),
+        houseText:render('travel_work_pilgrimage', 'text'),
+        plowText:render('travel_capstone_frontier', 'text'),
+        weatherText:render('frontier_work_weather', 'text'),
+        visitorsText:render('frontier_work_visitors', 'text'),
+        faithText:render('frontier_work_faith', 'text'),
+        faithDesc:render('frontier_work_faith', 'options.1.desc')
+      };
+    });
+
+    expect(out.pilgrimLabel).toBe('Complete the pilgrimage.');
+    expect(out.pilgrimLog).toMatch(/^Completed a pilgrimage to .+\.$/);
+    expect(out.houseTitle).toBe('Work at the Pilgrim House');
+    expect(out.houseText).toMatch(/^The pilgrim house in .+ never lacks/);
+    expect(out.plowText).toContain('belongs to no plow and no lord');
+    expect(out.weatherText).toContain('like a king’s army');
+    expect(out.visitorsText).toContain('herders, outlaws, pilgrims, who can say');
+    expect(out.faithText).toMatch(/^There is no chapel in .+, no bell, no one to say the responses\./);
+    expect(out.faithDesc).toBe('The field is chapel enough.');
+  });
