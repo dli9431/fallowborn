@@ -1,16 +1,5 @@
 {
   "pack": "paths",
-  "counts": {
-    "abbot": 3,
-    "bishop": 4,
-    "church": 2,
-    "liege": 3,
-    "parish": 4,
-    "parishes": 1,
-    "pope": 1,
-    "priest": 2,
-    "priests": 1,
-    "tithe": 3
-  },
+  "counts": {},
   "allowlist": []
 }
