@@ -405,6 +405,8 @@ FB.faithAssignable remains the existence and saved-record eligibility query. FB.
 
 tests/e2e/fixtures/released-catalogue.json freezes released effective faiths separately from legacy metadata and faithDefaults. New traditions are additive. Updating a retained hash requires compatibility review, and semantic changes require a new definition or a reviewed migration. This compatibility boundary adds no researchable capability and needs no technology gate.
 
+Reviewed hash update: the abstentions list on the Islamic root faith (alcohol, gambling and pork) restates as a faith property the conditions events already applied to Muslim characters through religion groups. It was accepted as a compatible change to the retained definitions, so the released hashes for muslim and its descendants sunni, shia, ashari and maturidi were updated instead of introducing new faith ids.
+
 Germanic household defaults
 
 The unreleased germanic_pagan definition overrides the pagan root with one spouse per sex, ordinary marriage eligibility, customary legal routing and neutral religious-student/participant vocabulary. These are conservative simulation settings. They establish no common historical household code, priest qualification, monastic vow or ritual office. The faith keeps its existing ancestry and relations, declares no central head or religious advancement path, and removes inherited sacred-war vocabulary and faith-derived raiding eligibility. Culture-based raid eligibility remains governed by the existing raid rules. Technology impact is none for germanic_household_rules because these household relationships require no discovery.
