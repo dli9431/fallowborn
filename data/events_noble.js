@@ -14,21 +14,21 @@ FBDATA.events = FBDATA.events || [];
 
 FBDATA.events.push(
 
-{ id:'vassal_tenure_renewal', title:'A Term Nears Its End', trigger:{ never:true },
+{ id:'vassal_tenure_renewal', systems:['feudal_service'], title:'A Term Nears Its End', trigger:{ never:true },
   contextValidator:'feudal_renewal_valid',
   text:'{ruler} of {realm} reminds you that the grant expires in {days} days. The charter is unchanged; only the tenure is in question.',
   options:[
     { label:'Renew the grant for ten years.', desc:'Keep this ruler and service charter in place for another 3,600 days.',
       effects:{ custom:'feudal_renewal_accept' } },
-    { label:'Let the term run its course.', desc:'The fiefs will revert to your hand when the remaining ninety days end.',
+    { label:'Let the term run its course.', desc:'The {term:fief.other} will revert to your hand when the remaining ninety days end.',
       effects:{ custom:'feudal_renewal_decline' } }
   ]},
 { id:'hold_court_event', title:'Petitioners at the Gate', trigger:{ never:true },
-  text:'Court day. Two farmers claim one cow; a widow begs relief of taxes; a merchant accuses your reeve of taking bribes.',
+  text:'Court day. Two farmers claim one cow; a widow begs relief of taxes; a merchant accuses your {term:reeve} of taking bribes.',
   options:[
     { label:'Judge with care and patience.', desc:'Wisdom at the bench is remembered in the villages.', effects:{ prestige:5, skills:{dip:1}, popularOpinion:5 } },
     { label:'Judge swiftly and harshly.', desc:'Quick judgments are feared more than loved.', effects:{ prestige:3, skills:{int:1}, popularOpinion:-5 } },
-    { label:'Let the reeve sort it out.', desc:'Small troubles, small minds — and a small fee.', effects:{ popularOpinion:-3, gold:2 } }
+    { label:'Let the {term:reeve} sort it out.', desc:'Small troubles, small minds — and a small fee.', effects:{ popularOpinion:-3, gold:2 } }
   ]},
 { id:'peasant_revolt', title:'The Commons Rise', tags:['unrest'],
   trigger:{ tierMin:3, popularOpinionBelow:-30, chance:0.3 }, weight:12, cooldown:8,
@@ -48,11 +48,11 @@ FBDATA.events.push(
     { label:'Put down the traditionalists by force.', desc:'Iron will teach them who rules this hall.', chance:'battle',
       success:{ text:'Your soldiers disperse the gathering. The rebel leaders are paraded in chains.', effects:{ prestige:10, popularOpinion:-5, log:'Crushed a cultural revolt.' } },
       failure:{ text:'The traditionalists ambush your retainers at the narrows, forcing an ignominious retreat.', effects:{ prestige:-15, gold:-15, popularOpinion:-10 } } },
-    { label:'Confirm local rights and customs.', desc:'A concession to ancestral tradition may calm the county.',
+    { label:'Confirm local rights and customs.', desc:'A concession to ancestral tradition may calm the {term:county}.',
       effects:{ gold:-12, popularOpinion:20, prestige:-5, log:'Conceded traditional rights to quell revolt.' } }
   ]},
-{ id:'vassal_demand', title:'A Baron Grows Bold',
-  trigger:{ tierMin:4, chance:0.2 }, weight:8, cooldown:10,
+{ id:'vassal_demand', systems:['feudal_service'], title:'A {Term:baron} Grows Bold',
+  trigger:{ tierMin:4, isLiege:true, chance:0.2 }, weight:8, cooldown:10,
   text:'One of your sworn men arrives with too many retainers and too few courtesies, demanding lower dues and a seat at your right hand.',
   options:[
     { label:'Grant a little, graciously.', desc:'A small gift buys a large peace.', effects:{ gold:-5, prestige:2 } },
@@ -61,18 +61,18 @@ FBDATA.events.push(
       failure:{ text:'He storms out. Soon his men raid your borderlands.', effects:{ gold:-12, prestige:-4 } } },
     { label:'Refuse — and humiliate him.', desc:'Break him before the court, or make an enemy.', chance:0.4,
       success:{ text:'Broken before the court, he will never trouble you again.', effects:{ prestige:12, skills:{int:1} } },
-      failure:{ text:'You make an enemy for life, and other vassals mutter.', effects:{ prestige:-6, popularOpinion:-5 } } }
+      failure:{ text:'You make an enemy for life, and other {term:vassal.other} mutter.', effects:{ prestige:-6, popularOpinion:-5 } } }
   ]},
 { id:'court_feast', title:'A Feast to Remember', trigger:{ never:true },
-  text:{ default:'Your hall blazes with candles. Neighbors, vassals, and rivals eat your meat and drink your mead — and measure you all the while.',
-    muslim:'Your hall blazes with lamps. Neighbors, vassals, and rivals eat your meat and drink your chilled sherbet — and measure you all the while.' },
+  text:{ default:'Your hall blazes with candles. Neighbors, {term:vassal.other}, and rivals eat your meat and drink your mead — and measure you all the while.',
+    muslim:'Your hall blazes with lamps. Neighbors, {term:vassal.other}, and rivals eat your meat and drink your chilled sherbet — and measure you all the while.' },
   options:[
     { label:'Spare no expense.', desc:'They will talk of this table for years.', effects:{ gold:-15, prestige:20, popularOpinion:10 } },
     { label:'Generous but shrewd.', desc:'Enough to impress, not enough to beggar.', effects:{ gold:-8, prestige:10, popularOpinion:5 } },
-    { label:'Water the wine.', desc:'A cheap trick — if no tongue catches it.', require:{ religionGroups:['christian','pagan','jewish'] }, chance:0.5,
+    { label:'Water the wine.', desc:'A cheap trick — if no tongue catches it.', require:{ notFaithProps:{ abstentions:'alcohol' } }, chance:0.5,
       success:{ text:'No one notices. Profitably done.', effects:{ gold:-3, prestige:6 } },
       failure:{ text:'Everyone notices. “The Watered Cup,” they toast, snickering.', effects:{ gold:-3, prestige:-8 } } },
-    { label:'Thin the sherbet.', desc:'Sweetened water, if no one tastes the difference.', require:{ religionGroups:['muslim'] }, chance:0.5,
+    { label:'Thin the sherbet.', desc:'Sweetened water, if no one tastes the difference.', require:{ faithProps:{ abstentions:'alcohol' } }, chance:0.5,
       success:{ text:'No one notices. Profitably done.', effects:{ gold:-3, prestige:6 } },
       failure:{ text:'Everyone notices. “The Watered Cup,” they murmur, snickering.', effects:{ gold:-3, prestige:-8 } } }
   ]},
@@ -96,7 +96,7 @@ FBDATA.events.push(
   ]},
 { id:'build_opportunity', title:'The Master Builder',
   trigger:{ tierMin:3, chance:0.2, notFlags:['mason_visit'] }, weight:6, cooldown:12,
-  text:{ default:'A wandering master mason, church-trained and road-worn, offers to oversee your works before moving on to richer courts.',
+  text:{ default:'A wandering master mason, {term:temple}-trained and road-worn, offers to oversee your works before moving on to richer courts.',
     muslim:'A wandering master mason, schooled on the great mosques and road-worn, offers to oversee your works before moving on to richer courts.' },
   options:[
     { label:'Engage him.', desc:'Your next building costs a quarter less.', effects:{ setFlag:'mason_visit', log:'A master mason directs the works.' } },
@@ -127,7 +127,7 @@ FBDATA.events.push(
   trigger:{ tierMin:3, notFlags:['bishop'], chance:0.15 }, weight:6, cooldown:10,
   text:'The local {holy} arrives in state, praising your piety at length — and, at greater length, the leaking roof of the great {temple}.',
   options:[
-    { label:'Fund the roof handsomely.', require:{ goldMin:15 }, desc:'Dry priests preach kindly of their patrons.', effects:{ gold:-15, piety:15, opinion:{role:'priest', amt:20} } },
+    { label:'Fund the roof handsomely.', require:{ goldMin:15 }, desc:'Dry {term:cleric.other} preach kindly of their patrons.', effects:{ gold:-15, piety:15, opinion:{role:'priest', amt:20} } },
     { label:'Promise prayers instead.', desc:'Words cost nothing and are spent as fast.', effects:{ piety:-2, opinion:{role:'priest', amt:-8} } }
   ]},
 { id:'heir_question', title:'The Succession',
@@ -149,26 +149,26 @@ FBDATA.events.push(
       effects:{ gold:-10, popularOpinion:5, addModifier:{id:'roads_patrolled'} } },
     { label:'Swallow it — this time.', desc:'Patience looks much like fear from the border.', effects:{ prestige:-6, popularOpinion:-5 } }
   ]},
-{ id:'liege_summons', title:'The Liege’s Banner Call',
+{ id:'liege_summons', systems:['feudal_service'], title:'The {Term:liege}’s Banner Call',
   trigger:{ tierMin:3, tierMax:4, minAge:16, isVassal:true, liegeAtWar:true, notFlags:['with_liege_host'], chance:0.5 }, weight:12, cooldown:6,
-  text:'A herald in your liege’s colors: war is declared, and your banner is called to muster with all your strength.',
+  text:'A {term:herald} in your {term:liege}’s colors: war is declared, and your banner is called to muster with all your strength.',
   options:[
-    { label:'Ride to the muster.', desc:'Join the liege’s host for the length of the war.',
-      effects:{ setFlag:'with_liege_host', focusSet:'lead_host', opinionLiege:10, prestige:4, log:'Rode to the liege’s war.' } },
+    { label:'Ride to the muster.', desc:'Join the {term:liege}’s host for the length of the war.',
+      effects:{ setFlag:'with_liege_host', focusSet:'lead_host', opinionLiege:10, prestige:4, log:'Rode to the {term:liege}’s war.' } },
     { label:'Send coin in your stead.', require:{ goldMin:20 }, desc:'Silver marches for you, and is noted.', effects:{ gold:-20, opinionLiege:-5 } },
-    { label:'Pay scutage, by the estates’ charter. ({money:8})', systems:['scutage'], require:{ systems:['scutage'], goldMin:8, custom:'parliament_has_scutage' }, desc:'The estates voted silver for service — the liege must take the coin.', effects:{ gold:-8, opinionLiege:-2 } },
-    { label:'Claim episcopal immunity.', require:{ flags:['bishop'] },
-      desc:'Appeal to the church’s liberties; gain piety and Standing with the Pope, but deeply offend the liege.',
+    { label:'Pay scutage, by the {term:estates}’ charter. ({money:8})', systems:['scutage'], require:{ systems:['scutage'], goldMin:8, custom:'parliament_has_scutage' }, desc:'The {term:estates} voted silver for service — the {term:liege} must take the coin.', effects:{ gold:-8, opinionLiege:-2 } },
+    { label:'Claim episcopal immunity.', systems:['papacy'], require:{ systems:['papacy'], flags:['bishop'], notFaithProps:{ head:null } },
+      desc:'Appeal to the {term:temple}’s liberties; gain piety and Standing with the {term:faith_head}, but deeply offend the {term:liege}.',
       effects:{ piety:6, papalOpinion:5, opinionLiege:-15 } },
     { label:'Ignore the summons.', desc:'A lord forgives many things — absence is not one.', effects:{ opinionLiege:-30, prestige:-8, setFlag:'felony_mark' } }
   ]},
-{ id:'title_request', title:'A Word With the Liege',
+{ id:'title_request', systems:['feudal_service'], title:'A Word With the {Term:liege}',
   trigger:{ never:true }, /* fired from action */
-  text:'You stand before your liege’s seat and ask, with every courtesy, for greater lands and title.',
+  text:'You stand before your {term:liege}’s seat and ask, with every courtesy, for greater lands and title.',
   options:[
-    { label:'Make your case.', desc:'The liege’s ear is open; his hand is another matter.', chance:'liege_grant',
-      success:{ text:'Your liege grants you new lands in return for your payment.', effects:{ custom:'liege_land_grant', prestige:25, opinionLiege:-15, gold:-50, log:'Won new lands from the liege.' } },
-      failure:{ text:'Your liege refuses to grant you more land.', effects:{ prestige:-5, opinionLiege:-8 } } }
+    { label:'Make your case.', desc:'The {term:liege}’s ear is open; his hand is another matter.', chance:'liege_grant',
+      success:{ text:'Your {term:liege} grants you new lands in return for your payment.', effects:{ custom:'liege_land_grant', prestige:25, opinionLiege:-15, gold:-50, log:'Won new lands from the {term:liege}.' } },
+      failure:{ text:'Your {term:liege} refuses to grant you more land.', effects:{ prestige:-5, opinionLiege:-8 } } }
   ]},
 { id:'rank_elevation_offer', title:'A Higher Dignity',
   trigger:{ never:true }, contextValidator:'rank_elevation_context_valid',
@@ -198,13 +198,13 @@ FBDATA.events.push(
   options:[
     { label:'Withdraw for now.', desc:'The household remains at its current station.', effects:{} }
   ]},
-{ id:'county_petition', title:'A Suit Against a Neighbor',
+{ id:'county_petition', systems:['feudal_service'], title:'A Suit Against a Neighbor',
   trigger:{ never:true }, /* fired from action */
-  text:'You kneel before your liege with a recital of the lord of {cname}’s failures — some real, some invented — and humbly suggest the fief would serve the realm better in your hand.',
+  text:'You kneel before your {term:liege} with a recital of the lord of {cname}’s failures — some real, some invented — and humbly suggest the {term:fief} would serve the realm better in your hand.',
   options:[
-    { label:'Press the suit.', desc:'A neighbor’s fief hangs on the liege’s mood.', chance:'county_petition',
-      success:{ text:'Your liege grants you the fief of {cname}.', effects:{ custom:'county_petition_grant', opinionLiege:-20, prestige:10, log:'Won a neighbor’s fief by petition.' } },
-      failure:{ text:'Your liege refuses your claim to {cname}.', effects:{ prestige:-5, opinionLiege:-8 } } }
+    { label:'Press the suit.', desc:'A neighbor’s {term:fief} hangs on the {term:liege}’s mood.', chance:'county_petition',
+      success:{ text:'Your {term:liege} grants you the {term:fief} of {cname}.', effects:{ custom:'county_petition_grant', opinionLiege:-20, prestige:10, log:'Won a neighbor’s {term:fief} by petition.' } },
+      failure:{ text:'Your {term:liege} refuses your claim to {cname}.', effects:{ prestige:-5, opinionLiege:-8 } } }
   ]},
 { id:'spouse_council', title:'A Voice Behind the Throne',
   trigger:{ tierMin:3, married:true, chance:0.15 }, weight:5, cooldown:10,
@@ -213,46 +213,46 @@ FBDATA.events.push(
     { label:'Heed the counsel.', desc:'Two pairs of eyes miss fewer knives.', effects:{ skills:{ste:1}, opinion:{role:'spouse', amt:10}, gold:4, traitProgress:{id:'hearth_steady'} } },
     { label:'Rule alone.', desc:'Pride keeps poor company at night.', effects:{ opinion:{role:'spouse', amt:-10}, prestige:1 } }
   ]},
-{ id:'independence_offer', title:'Whispers of a Crown',
+{ id:'independence_offer', systems:['feudal_service'], title:'Whispers of a Crown',
   trigger:{ tierMin:4, tierMax:4, notFlags:['bishop'], isVassal:true, liegeAtWar:false, prestigeMin:200, chance:0.1 }, weight:5, cooldown:20,
   text:'Discontented lords gather in your hall when the candles burn low. “Why kneel at all?” they murmur. “Your own banner. Your own crown.”',
   options:[
     { label:'Declare independence!', desc:'A crown of your own — and a war to keep it.', effects:{ declareIndependence:true, log:'Declared independence!' } },
-    { label:'Report the plotters to the liege.', desc:'Loyalty proven with other men’s heads.', effects:{ opinionLiege:25, prestige:-5, popularOpinion:-8 } },
+    { label:'Report the plotters to the {term:liege}.', desc:'Loyalty proven with other men’s heads.', effects:{ opinionLiege:25, prestige:-5, popularOpinion:-8 } },
     { label:'Say nothing. Remember everything.', desc:'Treason heard and kept is treason half-owned.', effects:{ skills:{int:1} } }
   ]},
 /* ---- the liege chain: taxes, appeals, and life between count and crown ---- */
-{ id:'liege_tax', title:'The Liege’s Aid',
+{ id:'liege_tax', systems:['feudal_service'], title:'The {Term:liege}’s Aid',
   trigger:{ tierMin:4, isVassal:true, chance:0.2 }, weight:8, cooldown:8,
-  text:'Collectors arrive from {liege} with tallies and wax: the lord calls an extraordinary aid upon all his vassals — your chest included.',
+  text:'Collectors arrive from {liege} with tallies and wax: the lord calls an extraordinary aid upon all his {term:vassal.other} — your chest included.',
   options:[
     { label:'Pay without a murmur. ({money:12})', require:{ goldMin:12 }, desc:'Coin spent now buys quiet favor later.', effects:{ gold:-12, opinionLiege:8 } },
     { label:'Send a third, with apologies.', require:{ goldMin:4 }, desc:'A short purse, politely explained.', effects:{ gold:-4, opinionLiege:-5 } },
     { label:'Refuse outright.', desc:'Defiance is cheap until the tally comes due.', effects:{ opinionLiege:-20, prestige:-3 } }
   ]},
-{ id:'liege_appeal', title:'An Appeal Above Your Liege', trigger:{ never:true },
+{ id:'liege_appeal', systems:['feudal_service'], title:'An Appeal Above Your {Term:liege}', trigger:{ never:true },
   text:'You kneel before {rulername} of {rname} and lay out your suit: your own lord is unjust, you say, and you would serve a worthier hand — his.',
   options:[
     { label:'Press the appeal.', desc:'A higher lord’s favor — or a letter home.', chance:'appeal_outcome',
       success:{ text:'The high lord strokes his beard. “No good sword should rust under a small master.” He takes your oath himself.', effects:{ custom:'appeal_win', prestige:8, log:'Won a higher lord’s favor.' } },
-      failure:{ text:'“I do not poach another man’s vassals.” Worse — a letter about your visit rides back to your liege.', effects:{ custom:'appeal_lose' } } },
+      failure:{ text:'“I do not poach another man’s {term:vassal.other}.” Worse — a letter about your visit rides back to your {term:liege}.', effects:{ custom:'appeal_lose' } } },
     { label:'Think better of it, and withdraw.', desc:'Some doors are better left unknocked.', effects:{ } }
   ]},
 
 /* ---- station-specific life at court and on the demesne ---- */
-{ id:'reeve_false_ledgers', title:'The Reeve’s Two Tallies',
+{ id:'reeve_false_ledgers', title:'The {Term:reeve}’s Two Tallies',
   trigger:{ societalRoles:['lord','crowned'], minAge:16, chance:0.14 }, weight:7, cooldown:12,
-  text:'Two copies of the reeve’s seasonal tally reach your table. They agree upon every rent except the silver that should have reached your chest.',
+  text:'Two copies of the {term:reeve}’s seasonal tally reach your table. They agree upon every rent except the silver that should have reached your chest.',
   options:[
-    { label:'Audit every holding.', chance:'skill_ste',
+    { label:'Audit every {term:holding}.', chance:'skill_ste',
       desc:'Patient figures may find where the coin vanished.',
-      success:{ text:'A trail of small omissions leads to one very comfortable reeve.',
+      success:{ text:'A trail of small omissions leads to one very comfortable {term:reeve}.',
         effects:{ gold:12, prestige:5, skills:{ste:1} } },
       failure:{ text:'The figures multiply until suspicion outruns proof.',
         effects:{ prestige:-2 } } },
     { label:'Offer mercy for a full confession.', chance:'skill_dip',
       desc:'Truth may be worth more than punishment.',
-      success:{ text:'The reeve names every partner and returns what remains.',
+      success:{ text:'The {term:reeve} names every partner and returns what remains.',
         effects:{ gold:7, popularOpinion:4, skills:{dip:1} } },
       failure:{ text:'He mistakes mercy for weakness and denies everything.',
         effects:{ popularOpinion:-3 } } },
@@ -265,7 +265,7 @@ FBDATA.events.push(
   options:[
     { label:'Pardon the hunger, confiscate the bow.', desc:'Mercy without inviting every hunter into the wood.',
       effects:{ popularOpinion:7, prestige:2 } },
-    { label:'Set labor in place of the fine.', desc:'Let the offense repay the demesne.',
+    { label:'Set labor in place of the fine.', desc:'Let the offense repay the {term:demesne}.',
       effects:{ gold:3, popularOpinion:2, skills:{ste:1} } },
     { label:'Uphold the forest law.', desc:'A right unenforced soon ceases to be a right.',
       effects:{ gold:6, prestige:4, popularOpinion:-6 } }
@@ -278,8 +278,8 @@ FBDATA.events.push(
     merchant:'Merchants who remember your bargaining days ask for guards and fair tolls upon the road.',
     soldier:'Veterans from the ranks ask pensions for the wounded and bread for soldiers’ widows.',
     monk:'A poor religious house asks the former brother at court to remember its leaking roof and empty pantry.',
-    priest:'Clergy from a small parish ask their former fellow servant for books, lamps, and burial cloth.',
-    noble:'Young household knights ask for a proper yard, mounts, and masters of arms.',
+    priest:'{Term:clergy} from a small {term:parish} ask their former fellow servant for books, lamps, and burial cloth.',
+    noble:'Young household {term:knight.other} ask for a proper yard, mounts, and masters of arms.',
     other:'People from the work you once knew ask whether title has made you forget them.'
   }}},
   options:[
@@ -325,14 +325,14 @@ FBDATA.events.push(
   ]},
 
 /* ---- the player as liege ---- */
-{ id:'vassal_petition', title:'A Vassal’s Suit',
+{ id:'vassal_petition', systems:['feudal_service'], title:'A {Term:vassal}’s Suit',
   trigger:{ isLiege:true, chance:0.15 }, weight:6, cooldown:8,
   text:'One of your sworn men kneels at your gate: debts press him hard, and only your generosity stands between his family and ruin.',
   options:[
     { label:'Help him handsomely. ({money:15})', require:{ goldMin:15 }, desc:'Generosity now is a shield later.', effects:{ gold:-15, custom:'vassal_favor', prestige:3 } },
     { label:'Good words, empty hands.', desc:'Comfort costs nothing and is valued as such.', effects:{ custom:'vassal_snub' } }
   ]},
-{ id:'vassal_feud', title:'Knives Between Vassals',
+{ id:'vassal_feud', systems:['feudal_service'], title:'Knives Between {Term:vassal.other}',
   trigger:{ isLiege:true, chance:0.12 }, weight:5, cooldown:10,
   text:'Two of your sworn men feud over a boundary mill — each demands you judge for him, and each watches the other’s face at your board.',
   options:[
@@ -341,25 +341,25 @@ FBDATA.events.push(
       failure:{ text:'Both hear favoritism in your words. Both leave sulking.', effects:{ custom:'vassal_snub' } } },
     { label:'Let them tire of it.', desc:'Unjudged quarrels have a way of spreading.', effects:{ prestige:-2 } }
   ]},
-{ id:'vassal_tax_refusal', title:'The Empty Chest',
+{ id:'vassal_tax_refusal', systems:['feudal_service'], title:'The Empty Chest',
   trigger:{ isLiege:true, chance:0.12 }, weight:6, cooldown:8,
-  text:'The season’s tallies come in — and one of your vassals has sent, instead of silver, a letter of excuses as long as your arm.',
+  text:'The season’s tallies come in — and one of your {term:vassal.other} has sent, instead of silver, a letter of excuses as long as your arm.',
   options:[
     { label:'Insist on payment, with interest.', desc:'Dues owed are dues collected, one way or another.', effects:{ custom:'vassal_insist' } },
     { label:'Let it pass — this once.', desc:'Mercy once becomes custom twice.', effects:{ prestige:-2 } }
   ]},
-{ id:'vassal_revoke', title:'Revocation of a Fief', trigger:{ never:true },
-  text:'You summon {rulername} of {rname} and demand the fief back into your own hand. Such a demand is lawful — but law and gratitude are different things.',
+{ id:'vassal_revoke', systems:['feudal_service'], title:'Revocation of a {Term:fief}', trigger:{ never:true },
+  text:'You summon {rulername} of {rname} and demand the {term:fief} back into your own hand. Such a demand is lawful — but law and gratitude are different things.',
   options:[
-    { label:'Demand the surrender of the fief.', desc:'Lawful, yes — and he may still say no with spears.', chance:'vassal_comply',
+    { label:'Demand the surrender of the {term:fief}.', desc:'Lawful, yes — and he may still say no with spears.', chance:'vassal_comply',
       success:{ text:'He bows stiffly and yields. The court notes your firmness — and his restraint.', effects:{ custom:'vassal_reclaim', prestige:5 } },
       failure:{ text:'“Come and take it,” he answers, and rides home to raise his spears.', effects:{ custom:'vassal_refuse' } } },
     { label:'Think better of it.', desc:'A threat unmade is a war unfought.', effects:{ } }
   ]},
-{ id:'vassal_revolt', title:'A Vassal Renounces You', trigger:{ never:true },
+{ id:'vassal_revolt', systems:['feudal_service'], title:'A {Term:vassal} Renounces You', trigger:{ never:true },
   text:'{rulername} of {rname} sends back your oath-knot in pieces: he will pay no more, kneel no more. His spears are sharpening.',
   options:[
-    { label:'Let him go in peace.', desc:'Lose a vassal quietly, keep the rest calm.', effects:{ custom:'vassal_release', prestige:-10 } },
+    { label:'Let him go in peace.', desc:'Lose a {term:vassal} quietly, keep the rest calm.', effects:{ custom:'vassal_release', prestige:-10 } },
     { label:'Answer rebellion with iron.', desc:'Broken oaths are answered at sword-point.', effects:{ custom:'vassal_crush' } }
   ]},
 /* ---- the hollow crown (docs/designs/descent.md): queued by the title-lapse
@@ -367,7 +367,7 @@ FBDATA.events.push(
    its de jure substance (or its independence) for titleLapseWarnDays. The
    escapes buy a fresh window; ignoring it lets the lapse run to demotion. */
 { id:'hc_hollow_crown', title:'A Style That Rings Hollow', trigger:{ never:true },
-  text:'Envoys bring it back from every court you once outshone: in their chanceries your scribes are corrected, in their halls your heralds are made to wait. The letters still style you as of old — but fewer mouths do, and the land no longer answers for it. A great style without its substance is only noise.',
+  text:'Envoys bring it back from every court you once outshone: in their chanceries your scribes are corrected, in their halls your {term:herald.other} are made to wait. The letters still style you as of old — but fewer mouths do, and the land no longer answers for it. A great style without its substance is only noise.',
   options:[
     { label:'Remind them with silver and steel. ({money:40})', require:{ goldMin:40 }, desc:'A progress, a feast, gifts to the wavering — recognition is bought anew.',
       effects:{ gold:-40, prestige:6, custom:'hc_defy', log:'Bought recognition for the house’s style.' } },
@@ -381,23 +381,23 @@ FBDATA.events.push(
    Ignoring the banner call or flatly refusing the estates’ aid leaves a
    felony_mark; while Standing with the liege runs cold his court prosecutes
    it. Pay, plead the customs, or defy and face the sentence of forfeiture. */
-{ id:'attainder_summons', title:'Called to Answer for Felony',
+{ id:'attainder_summons', systems:['feudal_service'], title:'Called to Answer for Felony',
   trigger:{ tierMin:3, tierMax:5, minAge:16, isVassal:true, flags:['felony_mark'], notFlags:['felony_doom'], custom:'attainder_risk', chance:0.25 }, weight:10, cooldown:2,
-  text:'Two of your liege’s serjeants wait in the yard with a sealed writ: you are called to answer for felony — service refused, aid denied, the oath stretched past breaking. The escort’s patience is as short as the court’s: come willingly, or be brought.',
+  text:'Two of your {term:liege}’s serjeants wait in the yard with a sealed writ: you are called to answer for felony — service refused, aid denied, the oath stretched past breaking. The escort’s patience is as short as the court’s: come willingly, or be brought.',
   options:[
     { label:'Submit and pay the mercy-price.', require:{ custom:'attainder_can_pay' }, desc:'Coin and renewed oaths bury the matter — the price scales with your dignity.',
-      effects:{ custom:'attainder_pay', log:'Paid the liege’s fine for refused service.' } },
+      effects:{ custom:'attainder_pay', log:'Paid the {term:liege}’s fine for refused service.' } },
     { label:'Argue the ancient customs before the court.', desc:'The old charters say what a lord may ask — if the court can be made to hear them.', chance:0.5,
       success:{ text:'Grey heads in the court nod at the old precedents. The writ is withdrawn, with as much grace as a court can manage.', effects:{ clearFlag:'felony_mark', opinionLiege:5, prestige:3, log:'Pled the customs and beat a felony writ.' } },
       failure:{ text:'The court listens politely — and finds for its lord. Now there is a second writ, with a harder word on it.', effects:{ setFlag:'felony_doom', opinionLiege:-5, prestige:-4 } } },
-    { label:'Defy the summons.', desc:'Let the lord come and take what his writ claims.', effects:{ setFlag:'felony_doom', opinionLiege:-10, prestige:2, log:'Defied the liege’s court.' } }
+    { label:'Defy the summons.', desc:'Let the lord come and take what his writ claims.', effects:{ setFlag:'felony_doom', opinionLiege:-10, prestige:2, log:'Defied the {term:liege}’s court.' } }
   ]},
-{ id:'attainder_sentence', title:'The Sentence of Forfeiture',
+{ id:'attainder_sentence', systems:['feudal_service'], title:'The Sentence of Forfeiture',
   trigger:{ tierMin:3, tierMax:5, minAge:16, isVassal:true, flags:['felony_doom'], custom:'attainder_risk', chance:0.35 }, weight:12, cooldown:2, wartime:true,
-  text:'The judgment comes under seal and proclamation: for felony proven, your fief is forfeit to the lord who gave it. His officers are already riding to take seizin of the towers. What a court has taken with parchment, only iron can argue back.',
+  text:'The judgment comes under seal and proclamation: for felony proven, your {term:fief} is forfeit to the lord who gave it. His officers are already riding to take seizin of the towers. What a court has taken with parchment, only iron can argue back.',
   options:[
-    { label:'Yield the fief and beg mercy.', desc:'The lands return to the lord who gave them; the family keeps its coffers and its name.',
-      effects:{ custom:'attainder_yield', log:'Fief attainted and yielded to the liege.' } },
+    { label:'Yield the {term:fief} and beg mercy.', desc:'The lands return to the lord who gave them; the family keeps its coffers and its name.',
+      effects:{ custom:'attainder_yield', log:'{Term:fief} attainted and yielded to the {term:liege}.' } },
     { label:'Resist with steel.', desc:'Deny the judgment, raise your banner, and let the field decide between you and your lord.',
       effects:{ custom:'attainder_resist', log:'Answered attainder with rebellion.' } }
   ]},
@@ -410,9 +410,9 @@ FBDATA.events.push(
    its gold, treasures, holdings and name, but not an acre. */
 { id:'df_murmurs', title:'Murmurs in the Villages',
   trigger:{ tierMin:4, popularOpinionBelow:-15, notFlags:['df_unrest'], custom:'commons_downfall_available', chance:0.12 }, weight:6, cooldown:10,
-  text:'The reeves report it carefully, eyes down: the villages are sullen, the tax carts need armed escorts, and an old song about kinder lords is sung again in the taverns of {province}.',
+  text:'The {term:reeve.other} report it carefully, eyes down: the villages are sullen, the tax carts need armed escorts, and an old song about kinder lords is sung again in the taverns of {province}.',
   options:[
-    { label:'Feast and gift the worst parishes. ({money:15})', require:{ goldMin:15 }, desc:'A full belly sings no rebel songs.', effects:{ gold:-15, popularOpinion:15 } },
+    { label:'Feast and gift the worst {term:parish.other}. ({money:15})', require:{ goldMin:15 }, desc:'A full belly sings no rebel songs.', effects:{ gold:-15, popularOpinion:15 } },
     { label:'A show of force on the roads.', desc:'Patrols may quiet the songs — or give them a martyr.', chance:0.6,
       success:{ text:'Patrols at every ford and fair. The songs quiet — for now.', effects:{ prestige:4 } },
       failure:{ text:'A patrol is stoned, an armsman killed. Now there is a martyr, and the murmurs have a name to gather around.', effects:{ setFlag:'df_unrest', popularOpinion:-5 } } },
@@ -420,7 +420,7 @@ FBDATA.events.push(
   ]},
 { id:'df_league', title:'The League of the Discontent',
   trigger:{ tierMin:4, flags:['df_unrest'], popularOpinionBelow:-10, chance:0.25 }, weight:8, cooldown:4, wartime:true,
-  text:'It is no longer songs. Headmen from a dozen villages meet in barns, and a disgraced captain drills them at night. Your bailiff names it plainly: a league, sworn against your house.',
+  text:'It is no longer songs. Headmen from a dozen villages meet in barns, and a disgraced captain drills them at night. Your {term:bailiff} names it plainly: a league, sworn against your house.',
   options:[
     { label:'Buy the ringleaders, one by one. ({money:25})', require:{ goldMin:25 }, desc:'Silver unmakes oaths faster than steel.',
       effects:{ gold:-25, clearFlag:'df_unrest', popularOpinion:10, log:'Bought off a rising against the house.' } },
@@ -438,8 +438,8 @@ FBDATA.events.push(
       failure:{ text:'The uprising defeats your host, and you flee without your lands or title.', effects:{ custom:'df_fall', log:'Cast down by a rising of the commons.' } } },
     { label:'Abdicate and slip away.', desc:'Yield the lands and flee abroad with what you can carry.',
       effects:{ custom:'df_fall_flee', log:'Fled a rising of the commons.' } },
-    { label:'Beg your liege’s aid. ({money:20})', require:{ isVassal:true, goldMin:20 }, desc:'His swords end it — and his price follows.',
-      effects:{ gold:-20, opinionLiege:-10, clearFlag:'df_unrest', clearFlag2:'df_league', log:'The liege’s host put down the rising — at a price.' } }
+    { label:'Beg your {term:liege}’s aid. ({money:20})', systems:['feudal_service'], require:{ systems:['feudal_service'], isVassal:true, goldMin:20 }, desc:'His swords end it — and his price follows.',
+      effects:{ gold:-20, opinionLiege:-10, clearFlag:'df_unrest', clearFlag2:'df_league', log:'The {term:liege}’s host put down the rising — at a price.' } }
   ]},
 { id:'df_claim_whispers', title:'A Rival’s Quiet Work',
   trigger:{ tierMin:3, hasRole:'rival', roleOpinionBelow:{ role:'rival', value:-40 }, rivalHeatMin:70, notFlags:['df_claim'], chance:0.12 }, weight:5, cooldown:12,
@@ -453,7 +453,7 @@ FBDATA.events.push(
   ]},
 { id:'df_claim_declared', title:'The Claim Declared',
   trigger:{ flags:['df_claim'], hasRole:'rival', chance:0.25 }, weight:7, cooldown:4, wartime:true,
-  text:'It is done openly now: {rival} publishes a claim to everything you hold — a worm-eaten genealogy, a bought witness, and promises to every malcontent in the county, with foreign coin behind all of it. Men begin choosing which side to kneel to.',
+  text:'It is done openly now: {rival} publishes a claim to everything you hold — a worm-eaten genealogy, a bought witness, and promises to every malcontent in the {term:county}, with foreign coin behind all of it. Men begin choosing which side to kneel to.',
   options:[
     { label:'Settle: coin for a renunciation. ({money:30})', require:{ goldMin:30 }, desc:'A heavy purse buys back a quiet name.',
       effects:{ gold:-30, prestige:-5, clearFlag:'df_claim', rivalHeat:-20, log:'Bought off a rival’s claim.' } },
