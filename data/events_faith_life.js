@@ -436,4 +436,118 @@
           effects:{ prestige:5, piety:-6, popularOpinion:-5 } }
       ]}
   );
+
+  /* Life at the head of a religious house, for any faith with a monastic
+     path. The abbot flag marks the head, of either sex; a head raised to
+     higher office has left the house behind. The community shares the
+     player’s sex, so its members may be named with the monastic term. */
+  FBDATA.events.push(
+    { id:'abbey_rule_slack', pack:'medieval_life', systems:['abbeys'],
+      title:'The Rule Grows Slack',
+      trigger:{ flags:['abbot'], notFlags:['bishop','pope'],
+        notFaithProps:{ 'religiousPaths.professions.monk':null }, chance:0.16 },
+      weight:7, cooldown:10,
+      text:'Some of your {term:monastic.other} sleep through the night prayers and keep food and comforts of their own, against the rule of the house. The stricter members are waiting to see what you do.',
+      options:[
+        { label:'Enforce the rule to the letter.', desc:'Order returns. The families of those you punish complain of you.',
+          effects:{ piety:8, popularOpinion:-5 } },
+        { label:'Correct them in private.', desc:'Diplomacy may mend things without a quarrel.', chance:'skill_dip',
+          success:{ text:'They amend their ways, and the house speaks well of your patience.',
+            effects:{ piety:5, prestige:6 } },
+          failure:{ text:'They take your mildness for weakness, and word of it spreads.',
+            effects:{ prestige:-6 } } },
+        { label:'Look the other way.', desc:'Their kin stay friendly. The life of the house suffers.',
+          effects:{ popularOpinion:4, piety:-8 } }
+      ]},
+    { id:'abbey_disputed_election', pack:'medieval_life', systems:['abbeys'],
+      title:'Your Election Is Questioned',
+      trigger:{ flags:['abbot'], notFlags:['bishop','pope'],
+        notFaithProps:{ 'religiousPaths.professions.monk':null }, chance:0.12 },
+      weight:6, once:true,
+      text:'A party within the house says your election was hurried and that some who had a right to speak were not heard. They talk of carrying the complaint to the {term:bishop}.',
+      options:[
+        { label:'Answer them before the whole community.', desc:'Diplomacy may win over the doubters.', chance:'skill_dip',
+          success:{ text:'The doubters hear you out and accept you.',
+            effects:{ prestige:8, piety:3 } },
+          failure:{ text:'The meeting ends in shouting, and your standing suffers.',
+            effects:{ prestige:-8 } } },
+        { label:'Win them with better food and new clothing. ({money:10})', require:{ goldMin:10 },
+          desc:'The complaint fades, though some say you bought the house.',
+          effects:{ gold:-10, prestige:4, piety:-5 } },
+        { label:'Ask the {term:bishop} to judge.', desc:'A ruling settles it, and shows that you needed one.',
+          effects:{ piety:5, prestige:-4 } }
+      ]},
+    { id:'abbey_hungry_winter', pack:'medieval_life', systems:['abbeys'],
+      title:'A Lean Winter in the House',
+      trigger:{ flags:['abbot'], notFlags:['bishop','pope'],
+        notFaithProps:{ 'religiousPaths.professions.monk':null },
+        seasonKinds:['winter','mild_winter','cool_season'], chance:0.15 },
+      weight:7, cooldown:12,
+      text:'The stores of your house will not last until the next harvest, and the poor still come to the gate expecting bread.',
+      options:[
+        { label:'Buy grain at a high price. ({money:20})', require:{ goldMin:20 },
+          desc:'The house and the poor at the gate are both fed.',
+          effects:{ gold:-20, popularOpinion:8, piety:5 } },
+        { label:'Share what there is and go hungry.', desc:'The poor get their bread. Your own health pays for it.',
+          effects:{ piety:10, popularOpinion:4, health:-1 } },
+        { label:'Shut the gate until spring.', desc:'The community eats. The neighbors remember who went hungry.',
+          effects:{ piety:-6, popularOpinion:-10 } }
+      ]},
+    { id:'abbey_patron_lodging', pack:'medieval_life', systems:['abbeys'],
+      title:'The Patron’s Riders',
+      trigger:{ flags:['abbot'], notFlags:['bishop','pope'],
+        notFaithProps:{ 'religiousPaths.professions.monk':null }, chance:0.14 },
+      weight:6, cooldown:12,
+      text:'A family whose gifts support your house sends word that its riders, hounds and servants will lodge with you for a while, and expect to be fed as friends.',
+      options:[
+        { label:'Receive them handsomely. ({money:12})', require:{ goldMin:12 },
+          desc:'The tie holds, and your house is seen in great company.',
+          effects:{ gold:-12, prestige:8 } },
+        { label:'Offer plain fare and a short stay.', desc:'Diplomacy may keep both the peace and the stores.', chance:'skill_dip',
+          success:{ text:'They take your meaning with good grace and ride on early.',
+            effects:{ piety:4, prestige:3 } },
+          failure:{ text:'They leave insulted and say so at every table.',
+            effects:{ prestige:-7 } } },
+        { label:'Refuse them at the gate.', desc:'The quiet of the house is kept, and your name suffers among the great.',
+          effects:{ piety:6, prestige:-8 } }
+      ]},
+    { id:'abbey_patron_kin', pack:'medieval_life', systems:['abbeys'],
+      title:'A Place for the Patron’s Kin',
+      trigger:{ flags:['abbot'], notFlags:['bishop','pope'],
+        notFaithProps:{ 'religiousPaths.professions.monk':null }, chance:0.1 },
+      weight:5, cooldown:20,
+      text:'A patron of your house wants a troublesome relative received for life, willing or not, and offers a handsome gift with the request.',
+      options:[
+        { label:'Take both the relative and the gift.', desc:'Your purse gains {money:15}. An unwilling member troubles the house.',
+          effects:{ gold:15, piety:-8 } },
+        { label:'Accept only a willing heart.', desc:'Learning may show whether there is a true calling. The gift of {money:15} depends on it.', chance:'skill_lea',
+          success:{ text:'After long talks the newcomer chooses the life freely, and the family is grateful.',
+            effects:{ gold:15, piety:6 } },
+          failure:{ text:'No calling shows itself. The family takes its relative and its gift elsewhere.',
+            effects:{ prestige:-5 } } },
+        { label:'Refuse the request.', desc:'The house stays as it is, and the patron is offended.',
+          effects:{ piety:5, prestige:-5 } }
+      ]},
+    { id:'abbey_runaway', pack:'medieval_life', systems:['abbeys'],
+      title:'Gone in the Night',
+      trigger:{ flags:['abbot'], notFlags:['bishop','pope'],
+        notFaithProps:{ 'religiousPaths.professions.monk':null }, chance:0.12 },
+      weight:6, cooldown:12,
+      text:'One of your {term:monastic.other} has left the house without leave and gone home to kin. Vows were made, and the others are talking.',
+      options:[
+        { label:'Send people to bring the runaway back. ({money:5})', require:{ goldMin:5 },
+          desc:'The vow is upheld if the family gives way.', chance:0.6,
+          success:{ text:'The runaway returns, though not gladly.',
+            effects:{ gold:-5, prestige:5 } },
+          failure:{ text:'The family bars the door, and your people come home alone.',
+            effects:{ gold:-5, prestige:-5 } } },
+        { label:'Offer a return to the lowest place.', desc:'Diplomacy may persuade where force would not.', chance:'skill_dip',
+          success:{ text:'The runaway comes back and takes the lowest place without complaint.',
+            effects:{ piety:10 } },
+          failure:{ text:'No answer comes, and some say you were too soft.',
+            effects:{ prestige:-3, piety:-2 } } },
+        { label:'Let the matter rest.', desc:'The family is grateful. A broken vow goes unanswered.',
+          effects:{ popularOpinion:4, piety:-8 } }
+      ]}
+  );
 }());
