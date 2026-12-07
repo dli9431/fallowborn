@@ -494,10 +494,6 @@ FBDATA.eventChances = {
   var firstEvent = FBDATA.events.length;
   FBDATA.eventPacks = FBDATA.eventPacks || {};
   FBDATA.eventPacks.common = { eras:['late_antique','early_medieval','high_medieval'] };
-  var eventEras = {
-    child_page:['early_medieval','high_medieval'],
-    child_lineage_arms:['early_medieval','high_medieval']
-  };
 
 FBDATA.events.push(
 
@@ -1542,14 +1538,24 @@ FBDATA.events.push(
       failure:{ text:'Words fail. Mud is involved.', effects:{ health:-1 } } },
     { label:'Go the long way round.', desc:'Cowardice, some say. Sense, say your bones.', effects:{ } }
   ]},
-{ id:'child_page', title:'A Page in the Hall',
+{ id:'child_page',
+  title:{ forms:{ select:'value', param:'era', cases:{
+    late_antique:'In a Patron’s House',
+    other:'A Page in the Hall'
+  }}},
   trigger:{ maxAge:15, minAge:6, tierMin:2, chance:0.3 }, childhood:true, weight:8, cooldown:8,
-  text:'A child of your standing serves at the high table before ruling from behind it: pouring, carrying, and above all listening.',
+  text:{ forms:{ select:'value', param:'era', cases:{
+    late_antique:'A child of your standing attends in a patron’s household before heading one: pouring, running errands, and above all listening.',
+    other:'A child of your standing serves at the high table before ruling from behind it: pouring, carrying, and above all listening.'
+  }}},
   options:[
     { label:'Serve flawlessly.', desc:'Perfect service is its own recommendation.', effects:{ skills:{dip:1}, opinion:{role:'lord', amt:5} } },
     { label:'Listen more than you pour.', chance:0.6, desc:'Great men’s secrets, if the steward looks away.',
       success:{ text:'Great men forget a child has ears. You learn things worth knowing.', effects:{ skills:{int:1} } },
-      failure:{ text:'Caught lingering behind the arras. The steward’s cuff rings your ear.', effects:{ health:-1, opinion:{role:'lord', amt:-3} } } }
+      failure:{ text:{ forms:{ select:'value', param:'era', cases:{
+          late_antique:'Caught lingering behind a door curtain. The steward’s cuff rings your ear.',
+          other:'Caught lingering behind the arras. The steward’s cuff rings your ear.'
+        }}}, effects:{ health:-1, opinion:{role:'lord', amt:-3} } } }
   ]},
 { id:'child_festival', title:'Festival, Waist-High',
   trigger:{ maxAge:15, minAge:6, societalRoles:['serf','commoner'], seasonKinds:['summer','dry_summer','hot_dry'], chance:0.3 }, childhood:true, weight:7, cooldown:8,
@@ -1605,10 +1611,17 @@ FBDATA.events.push(
       failure:{ text:'The jesses tangle and the hawk leaves a bright line across your wrist.', effects:{ health:-1 } } },
     { label:'Learn the creature before commanding it.', desc:'Temper understood is temper governed.', effects:{ skills:{dip:1} } }
   ]},
-{ id:'child_lineage_arms', title:'Names Upon the Wall',
+{ id:'child_lineage_arms',
+  title:{ forms:{ select:'value', param:'era', cases:{
+    late_antique:'The Names of Your House',
+    other:'Names Upon the Wall'
+  }}},
   trigger:{ maxAge:15, minAge:8, societalRoles:['gentry','lord','crowned'], chance:0.2 },
   childhood:true, weight:7, cooldown:9,
-  text:'Painted arms and remembered names line the hall. An elder points from one ancestor to the next, then asks what duty such a lineage lays upon you.',
+  text:{ forms:{ select:'value', param:'era', cases:{
+    late_antique:'An elder recites the names of your forebears and sets the family signet in your palm, then asks what duty such a lineage lays upon you.',
+    other:'Painted arms and remembered names line the hall. An elder points from one ancestor to the next, then asks what duty such a lineage lays upon you.'
+  }}},
   options:[
     { label:'Make the name greater.', desc:'Inheritance is a challenge, not a cushion.', effects:{ prestige:4 } },
     { label:'Learn where every claim began.', desc:'Old rights reward a careful memory.', effects:{ skills:{lea:1} } },
@@ -1693,7 +1706,6 @@ FBDATA.events.push(
   /* Pack membership is metadata, never a display-field rewrite. */
   for (var i = firstEvent; i < FBDATA.events.length; i++) {
     FBDATA.events[i].pack = 'common';
-    if (eventEras[FBDATA.events[i].id]) FBDATA.events[i].eras = eventEras[FBDATA.events[i].id];
   }
 })();
 FB.bookmarkSources.eventBoundary('data/events_common.js');

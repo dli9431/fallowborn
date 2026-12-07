@@ -106,7 +106,7 @@ test('476 packs explicitly declare membership and reject medieval direct and que
       return !ev.pack || !FBDATA.eventPacks[ev.pack] || !Array.isArray(FBDATA.eventPacks[ev.pack].eras);
     }).map(function (ev) { return ev.id; });
     const rng = FB.getRngState(), uid = FB.getUidCounter(), before = JSON.stringify(s);
-    const blocked = ['guild_entry', 'old_custom_stakes', 'child_lineage_arms', 'historic_raid', 'artifact_rumor'].map(function (id) {
+    const blocked = ['guild_entry', 'old_custom_stakes', 'operating_terms_notice', 'historic_raid', 'artifact_rumor'].map(function (id) {
       const ev = FB.eventById(id);
       return !FB.eventPeriodEnabled(s, ev) && FB.queueEvent(s, id, {}) === null &&
         !FB.eventOptionStatus(s, ev, ev.options[0], {}).visible &&
