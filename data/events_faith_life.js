@@ -84,10 +84,112 @@
             effects:{ piety:-12, prestige:-10 } } },
         { label:'Close the shrine.', desc:'Caution guards the faithful and angers them.',
           effects:{ piety:4, popularOpinion:-5 } }
+      ]},
+
+    /* A lay player under a live papal sentence. The custom condition reads
+       that sentence, and no choice here lifts it: absolution stays with the
+       papacy rules. These sit in this first push call, which the string
+       catalog reads. */
+    { id:'excommunicate_market', pack:'medieval_life', systems:['papacy','excommunication'],
+      title:'No One Will Sell',
+      trigger:{ custom:'lay_player_excommunicated', minAge:16, notStationFlags:['isLanded'], chance:0.3 },
+      weight:9, cooldown:8,
+      text:'Word of your sentence has reached the market. A seller you have dealt with for years covers his goods when you stop, and others turn away rather than be seen speaking with you.',
+      options:[
+        { label:'Pay a go-between to buy for you. ({money:3})', require:{ goldMin:3 },
+          desc:'The household is supplied, at a price.',
+          effects:{ gold:-3 } },
+        { label:'Stand your ground and bargain.', desc:'Diplomacy may find one seller willing to deal.', chance:'skill_dip',
+          success:{ text:'One seller takes your coin, and others follow.',
+            effects:{ prestige:3 } },
+          failure:{ text:'A crowd gathers and jeers you out of the market.',
+            effects:{ prestige:-5, popularOpinion:-3 } } },
+        { label:'Stay away and go without.', desc:'You avoid the insult. Your table is thin.',
+          effects:{ health:-1, piety:3 } }
+      ]},
+    { id:'excommunicate_servants', pack:'medieval_life', systems:['papacy','excommunication'],
+      title:'Servants at the Door',
+      trigger:{ custom:'lay_player_excommunicated', minAge:16, stationFlags:['isGentle'], chance:0.25 },
+      weight:8, cooldown:12,
+      text:'Some in your household will no longer eat near you or hurry to your call. They fear for their own souls while you remain cast out, and several ask to be let go.',
+      options:[
+        { label:'Pay them well to stay. ({money:12})', require:{ goldMin:12 },
+          desc:'Your house stays full and in good order.',
+          effects:{ gold:-12, prestige:3 } },
+        { label:'Hold them to their service.', desc:'It costs no silver. People say you force others to share your sentence.',
+          effects:{ popularOpinion:-6, piety:-5 } },
+        { label:'Let them go.', desc:'You respect their fear and live with a thinner household.',
+          effects:{ prestige:-6, piety:4 } }
+      ]},
+    { id:'excommunicate_night_visitor', pack:'medieval_life', systems:['papacy','excommunication'],
+      title:'A Knock After Dark',
+      trigger:{ custom:'lay_player_excommunicated', minAge:16, chance:0.2 },
+      weight:7, cooldown:16,
+      text:'One of the {term:clergy} comes to your door when no one is about. He thinks your sentence too harsh and offers to pray with you in private, though he risks censure if it is known.',
+      options:[
+        { label:'Accept his ministry in secret.', desc:'It is a comfort, unless someone sees him leave.', chance:0.65,
+          success:{ text:'You pray together, and nobody learns of it.',
+            effects:{ piety:8 } },
+          failure:{ text:'He is seen at your door, and the talk harms you both.',
+            effects:{ piety:-4, prestige:-6 } } },
+        { label:'Ask him how a penitent should live.', desc:'His counsel is plain and costs you some pride.',
+          effects:{ piety:4, prestige:-2 } },
+        { label:'Send him away for his own sake.', desc:'He is spared the risk, and you are left without comfort.',
+          effects:{ prestige:3, piety:-3 } }
+      ]},
+    { id:'excommunicate_rival', pack:'medieval_life', systems:['papacy','excommunication'],
+      title:'A Rival Sees a Chance',
+      trigger:{ custom:'lay_player_excommunicated', minAge:16, hasRole:'rival', chance:0.3 },
+      weight:8, cooldown:12,
+      text:'{rival} tells all who will listen that no honest person should deal with you, and that whoever stands beside you shares your guilt.',
+      options:[
+        { label:'Answer before witnesses.', desc:'Diplomacy may turn the talk against your accuser. The feud grows either way.', chance:'skill_dip',
+          success:{ text:'Your answer lands, and {rival} is seen to be greedy for your ruin.',
+            effects:{ prestige:8, rivalHeat:5 } },
+          failure:{ text:'Few will even stay to hear you.',
+            effects:{ prestige:-6, rivalHeat:5 } } },
+        { label:'Win your neighbors with gifts. ({money:10})', require:{ goldMin:10 },
+          desc:'People think twice before shunning a generous hand.',
+          effects:{ gold:-10, popularOpinion:6 } },
+        { label:'Bear it in silence.', desc:'The feud cools and your patience is noted, but the charge stands unanswered.',
+          effects:{ prestige:-5, piety:4, rivalHeat:-5 } }
+      ]},
+    { id:'excommunicate_oaths', pack:'medieval_life', systems:['papacy','excommunication'],
+      title:'What Is Your Oath Worth?',
+      trigger:{ custom:'lay_player_excommunicated', minAge:16, stationFlags:['isLanded'], chance:0.3 },
+      weight:9, cooldown:12,
+      text:'Some who owe you service now ask whether an oath to an excommunicate still binds them. Those who wish you ill are glad to say that it does not.',
+      options:[
+        { label:'Bind them with gifts. ({money:25})', require:{ goldMin:25 },
+          desc:'Silver answers the doubt for now.',
+          effects:{ gold:-25, prestige:6 } },
+        { label:'Summon them to renew their oaths.', desc:'Diplomacy may hold them. A refusal will be seen by all.', chance:'skill_dip',
+          success:{ text:'They renew their oaths in your hall.',
+            effects:{ prestige:8 } },
+          failure:{ text:'Several stay away and send no excuse.',
+            effects:{ prestige:-8, popularOpinion:-4 } } },
+        { label:'Ask nothing of them until you are reconciled.', desc:'Tender consciences are eased. It looks like weakness.',
+          effects:{ prestige:-8, piety:6, popularOpinion:3 } }
+      ]},
+    { id:'excommunicate_road_back', pack:'medieval_life', systems:['papacy','excommunication'],
+      title:'The Road Back',
+      trigger:{ custom:'lay_player_excommunicated', minAge:16, chance:0.3 },
+      weight:9, cooldown:8,
+      text:'One who knows the law of the {term:temple} explains what stands between you and absolution from the {term:faith_head}. Any wrong must be put right, you must be at peace, and you will be expected to bring an offering and a devout name. Then you must still ask for it.',
+      options:[
+        { label:'Do penance in the open.', desc:'Fasting before your neighbors builds devotion and costs you pride.',
+          effects:{ piety:15, prestige:-8 } },
+        { label:'Give alms to the poor. ({money:15})', require:{ goldMin:15 },
+          desc:'Charity is remembered when you come to ask.',
+          effects:{ gold:-15, piety:10, popularOpinion:4 } },
+        { label:'Declare the sentence unjust.', desc:'Your defiance is admired, and takes you further from absolution.',
+          effects:{ prestige:6, piety:-8 } }
       ]}
   );
 
-  const medievalTwins = FBDATA.events.slice(firstBishopEvent).map(function (late) {
+  const medievalTwins = FBDATA.events.slice(firstBishopEvent).filter(function (ev) {
+    return ev.pack === 'late_life';
+  }).map(function (late) {
     const twin = JSON.parse(JSON.stringify(late));
     twin.id = late.id + '_medieval';
     twin.pack = 'medieval_life';

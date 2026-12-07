@@ -2033,6 +2033,18 @@ window.FB = window.FB || {};
     return FB.excommunicationOf(state, me.id, obedienceId);
   };
 
+  /* Event condition (trigger.custom): a lay player under a live sentence of
+     the recognized obedience. It only reads; absolution stays with
+     FB.papalAbsolve. A landed character’s former calling does not count. */
+  FB.fns = FB.fns || {};
+  FB.fns.lay_player_excommunicated = function (state) {
+    var p = state.player, flags = p.flags || {};
+    if (flags.pope || flags.cardinal || flags.bishop || flags.abbot) return false;
+    if (!FB.station.isLanded(p, state) &&
+        FB.professionHasRole(p.profession, ['cloister', 'clergy'])) return false;
+    return !!FB.playerExcommunicatedBy(state);
+  };
+
   function syncPlayerExcommunicationTrait(state) {
     if (!FB.systemEnabled(state, 'excommunication')) return;
     var me = playerChar(state);
