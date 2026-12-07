@@ -283,11 +283,217 @@
             log:'Mounted riders of the faith for the holy war.' } },
         { label:'Refuse the captains.', desc:'Your zeal is praised. The host grows no stronger.',
           effects:{ piety:6 } }
+      ]},
+
+    /* Household and community practice in traditions that declare no priestly
+       career. Where a dated religious activity or service fund exists, the
+       state condition reads it and the first choice opens its ordinary review.
+       These also sit in this first push call. */
+    { id:'practice_zoroastrian_hearth', pack:'late_life',
+      title:'The Hearth Fire',
+      trigger:{ religionGroups:['zoroastrian'], faithProps:{ 'religiousPaths.professions.priest':null },
+        state:[{ reader:'religious_activity_available', args:{ activityId:'zoroastrian_household_fire_observance' } }],
+        chance:0.25 },
+      weight:6, cooldown:20,
+      text:'The fire on your hearth does more than cook. It should be fed with clean, dry wood and kept from anything unfit, and your store of good wood is running low.',
+      options:[
+        { label:'Give a day to the observance.', desc:'See what it asks before you begin.',
+          review:{ type:'religious_activity', args:{ activityId:'zoroastrian_household_fire_observance' }, refusalOption:1 } },
+        { label:'Tend it as time allows.', desc:'No day is lost, but you feel the lapse.',
+          effects:{ piety:-2 } },
+        { label:'Buy seasoned wood. ({money:2})', require:{ goldMin:2 },
+          desc:'The fire burns clean, and neighbors see a careful house.',
+          effects:{ gold:-2, piety:3, prestige:1 } }
+      ]},
+    { id:'practice_zoroastrian_feast', pack:'late_life',
+      title:'The Seasonal Feast',
+      trigger:{ religionGroups:['zoroastrian'], faithProps:{ 'religiousPaths.professions.priest':null },
+        minAge:16, chance:0.06 },
+      weight:5, cooldown:20,
+      text:'One of the six feasts of the year has come, when rich and poor eat together and each house brings what it can.',
+      options:[
+        { label:'Provide generously. ({money:6})', require:{ goldMin:6 },
+          desc:'Your food fills many bowls, and people remember it.',
+          effects:{ gold:-6, piety:6, popularOpinion:6 } },
+        { label:'Help to cook and serve.', desc:'You give your labor in place of silver.',
+          effects:{ piety:3, popularOpinion:2 } },
+        { label:'Work through the feast.', desc:'The work earns {money:3}. Your empty place is noticed.',
+          effects:{ gold:3, piety:-4, popularOpinion:-3 } }
+      ]},
+    { id:'practice_zoroastrian_study', pack:'later_life',
+      title:'Prayers Learned by Ear',
+      trigger:{ religionGroups:['zoroastrian'], faithProps:{ 'religiousPaths.professions.priest':null },
+        state:[{ reader:'religious_activity_available', args:{ activityId:'zoroastrian_household_learning_800' } }],
+        chance:0.25 },
+      weight:6, cooldown:20,
+      text:'The prayers of your house have long passed by ear, from one voice to the next. An older relative offers to go through them with you before any of the words are lost.',
+      options:[
+        { label:'Sit and learn them.', desc:'See what the study asks before you begin.',
+          review:{ type:'religious_activity', args:{ activityId:'zoroastrian_household_learning_800' }, refusalOption:1 } },
+        { label:'Say that work cannot wait.', desc:'The work earns {money:2}. Your relative is hurt.',
+          effects:{ gold:2, piety:-3 } },
+        { label:'Ask a learned neighbor to teach the house. ({money:5})', require:{ goldMin:5 },
+          desc:'A gift for the teacher, and the whole household hears the words.',
+          effects:{ gold:-5, piety:6 } }
+      ]},
+    /* No state condition may name the Jewish household activities: only some
+       dates carry them, and every date validates the whole event list. */
+    { id:'practice_jewish_study', pack:'late_life',
+      title:'Study at Home',
+      trigger:{ religionGroups:['jewish'], faithProps:{ 'religiousPaths.professions.priest':null },
+        minAge:16, chance:0.05 },
+      weight:5, cooldown:20,
+      text:'The study of the Torah belongs at your own table as much as in the {term:temple}. Work has crowded it out for weeks.',
+      options:[
+        { label:'Study in the evenings.', desc:'Learning may help you get far on tired eyes.', chance:'skill_lea',
+          success:{ text:'The passage opens to you, and the household stays up to talk it over.',
+            effects:{ piety:7, prestige:2 } },
+          failure:{ text:'You nod over the words, but the evening was still given to them.',
+            effects:{ piety:2 } } },
+        { label:'Wait until work is lighter.', desc:'The work earns {money:2}, and the lessons slip.',
+          effects:{ gold:2, piety:-3 } },
+        { label:'Pay a teacher for the household. ({money:5})', require:{ goldMin:5 },
+          desc:'The young are taught well, and it is spoken of.',
+          effects:{ gold:-5, piety:5, prestige:2 } }
+      ]},
+    { id:'practice_jewish_sabbath', pack:'later_life',
+      title:'Before the Sabbath',
+      trigger:{ religionGroups:['jewish'], faithProps:{ 'religiousPaths.professions.priest':null },
+        yearMin:711, minAge:16, chance:0.06 },
+      weight:5, cooldown:20,
+      text:'The Sabbath begins at evening. The lamp must be lit and the food made ready before then, and an errand still stands between you and your door.',
+      options:[
+        { label:'Put the errand aside and prepare.', desc:'The day is welcomed as it should be.',
+          effects:{ piety:4 } },
+        { label:'Finish the errand first.', desc:'It earns {money:3}, and you come home as the light fails.',
+          effects:{ gold:3, piety:-5 } },
+        { label:'Bring a traveler to your table. ({money:3})', require:{ goldMin:3 },
+          desc:'A stranger keeps the day with your household.',
+          effects:{ gold:-3, piety:5, popularOpinion:3 } }
+      ]},
+    { id:'practice_jewish_captives', pack:'later_life',
+      title:'A Letter About Captives',
+      trigger:{ religionGroups:['jewish'], faithProps:{ 'religiousPaths.professions.priest':null },
+        yearMin:1096, minAge:16, chance:0.04 },
+      weight:5, cooldown:40,
+      text:'A letter is read out among your people. Jews taken captive far away are held for ransom, and the writers ask every community to send what it can. Few duties are counted as weightier.',
+      options:[
+        { label:'Give silver. ({money:10})', require:{ goldMin:10 },
+          desc:'A heavy gift for people you may never meet.',
+          effects:{ gold:-10, piety:12, prestige:3 } },
+        { label:'Go from door to door collecting.', desc:'Diplomacy may raise more than your own purse could.', chance:'skill_dip',
+          success:{ text:'Small gifts add up to a sum the community is proud to send.',
+            effects:{ piety:6, prestige:6 } },
+          failure:{ text:'Households say they have nothing to spare, and some resent being asked.',
+            effects:{ popularOpinion:-4 } } },
+        { label:'Say your own house comes first.', desc:'You keep your silver and bear the looks.',
+          effects:{ piety:-6, popularOpinion:-3 } }
+      ]},
+    { id:'practice_buddhist_observance', pack:'late_life',
+      title:'A Day of Observance',
+      trigger:{ religionGroups:['buddhist_476'], faithProps:{ 'religiousPaths.professions.priest':null },
+        state:[{ reader:'religious_activity_available', args:{ activityId:'buddhist_household_practice_early' } }],
+        chance:0.25 },
+      weight:6, cooldown:20,
+      text:'A day of observance has come round, when devout households hold more closely to their precepts. There is also work waiting that would not take kindly to it.',
+      options:[
+        { label:'Keep the day.', desc:'See what the practice asks before you begin.',
+          review:{ type:'religious_activity', args:{ activityId:'buddhist_household_practice_early' }, refusalOption:1 } },
+        { label:'Treat it as any other day.', desc:'The work earns {money:2}. The day passes unmarked.',
+          effects:{ gold:2, piety:-4 } },
+        { label:'Give a meal to those in robes. ({money:3})', require:{ goldMin:3 },
+          desc:'A gift to the monastic life that your neighbors approve.',
+          effects:{ gold:-3, piety:6, popularOpinion:2 } }
+      ]},
+    { id:'practice_buddhist_study', pack:'later_life',
+      title:'A Teaching Worth Keeping',
+      trigger:{ religionGroups:['buddhist_711'], faithProps:{ 'religiousPaths.professions.priest':null },
+        state:[{ reader:'religious_activity_available', args:{ activityId:'buddhist_household_study_711' } }],
+        chance:0.25 },
+      weight:6, cooldown:20,
+      text:'A visitor who knows a teaching of the Buddha by heart is staying nearby, and is willing to repeat it until your household can say it too.',
+      options:[
+        { label:'Learn the teaching.', desc:'See what the study asks before you begin.',
+          review:{ type:'religious_activity', args:{ activityId:'buddhist_household_study_711' }, refusalOption:1 } },
+        { label:'Wish the visitor well and go to work.', desc:'The work earns {money:2}. The chance is gone.',
+          effects:{ gold:2, piety:-3 } },
+        { label:'Have the teaching written out. ({money:8})', require:{ goldMin:8 },
+          desc:'A copied text is a lasting good deed, and a mark of standing.',
+          effects:{ gold:-8, piety:6, prestige:3 } }
+      ]},
+    { id:'practice_hindu_supplies', pack:'later_life',
+      title:'Nothing Set Aside',
+      trigger:{ religionGroups:['hindu_711'], faithProps:{ 'religiousPaths.professions.priest':null },
+        state:[{ reader:'religious_service_funding',
+          args:{ profileId:'brahmanabad_lay_support_711', fund:'ritual_supplies', state:'exhausted' } }],
+        chance:0.25 },
+      weight:6, cooldown:12,
+      text:'The households that keep their observances together have nothing left for supplies. Someone must give before the next one comes round.',
+      options:[
+        { label:'Give toward the supplies.', desc:'See the gift before you make it.',
+          review:{ type:'religious_patronage',
+            args:{ profileId:'brahmanabad_lay_support_711', fund:'ritual_supplies', units:1 }, refusalOption:1 } },
+        { label:'Leave it to others.', desc:'You keep your silver. People remember who held back.',
+          effects:{ popularOpinion:-3 } },
+        { label:'Ask each household for a share.', desc:'Diplomacy may spread the load.', chance:'skill_dip',
+          success:{ text:'Each house brings a little, and the observance is kept well.',
+            effects:{ piety:4, prestige:4 } },
+          failure:{ text:'Doors stay shut, and some say you should have given first.',
+            effects:{ popularOpinion:-4 } } }
+      ]},
+    { id:'practice_hindu_guest', pack:'late_life',
+      title:'A Guest at Sunset',
+      trigger:{ religionGroups:['brahmanical_476','hindu_711'],
+        faithProps:{ 'religiousPaths.professions.priest':null }, minAge:16, chance:0.05 },
+      weight:5, cooldown:20,
+      text:'A traveler stands at your door as the sun goes down and asks to be fed. An old rule of the household says that a guest who comes at evening is not sent away.',
+      options:[
+        { label:'Serve the guest your best. ({money:3})', require:{ goldMin:3 },
+          desc:'The duty is done handsomely.',
+          effects:{ gold:-3, piety:6, popularOpinion:3 } },
+        { label:'Offer water, a mat and plain food.', desc:'The duty is met at no cost, though the guest will not praise you.',
+          effects:{ piety:3, prestige:-2 } },
+        { label:'Close the door.', desc:'The household eats in peace and breaks the rule.',
+          effects:{ piety:-6, popularOpinion:-3 } }
+      ]},
+    { id:'practice_jain_nightfall', pack:'later_life',
+      title:'Before the Light Goes',
+      trigger:{ religionGroups:['jain'], faithProps:{ 'religiousPaths.professions.priest':null },
+        yearMin:1204, minAge:16, chance:0.05 },
+      weight:5, cooldown:20,
+      text:'Careful households of your faith take no food after dark, when small living things can fall into it unseen. The sun is low and your work is not done.',
+      options:[
+        { label:'Work on and go to bed hungry.', desc:'You keep both the rule and the work, and your body pays.',
+          effects:{ gold:3, piety:4, health:-1 } },
+        { label:'Stop and eat while there is light.', desc:'The rule is kept. Those still working think less of you.',
+          effects:{ piety:5, prestige:-3 } },
+        { label:'Eat by lamplight when you are done.', desc:'The work earns {money:3}. The rule is broken.',
+          effects:{ gold:3, piety:-8 } }
+      ]},
+    { id:'practice_early_islam_fast', pack:'late_life',
+      title:'The Month of Fasting',
+      trigger:{ religionGroups:['muslim'], faithProps:{ 'religiousPaths.professions.priest':null },
+        yearMin:624, minAge:16, chance:0.08 },
+      weight:6, cooldown:8,
+      text:'It is Ramadan, and your household takes no food or drink from dawn until sunset. Some neighbors, newly arrived or newly widowed, have little with which to break the fast.',
+      options:[
+        { label:'Open your door at sunset. ({money:5})', require:{ goldMin:5 },
+          desc:'Your food feeds more than your own house.',
+          effects:{ gold:-5, piety:10, popularOpinion:5 } },
+        { label:'Keep the fast within your house.', desc:'You meet the duty and spend nothing more.',
+          effects:{ piety:4 } },
+        { label:'Stay up to hear the Qur’an recited.', desc:'Learning may help you hold what you hear.', chance:'skill_lea',
+          success:{ text:'The passages stay with you, and others ask to hear them from you.',
+            effects:{ piety:8, prestige:4 } },
+          failure:{ text:'Short nights and long days wear you down, and little stays.',
+            effects:{ piety:2, health:-1 } } }
       ]}
   );
 
+  /* The bishop events are written for late antiquity and repeated for the
+     medieval eras. */
   const medievalTwins = FBDATA.events.slice(firstBishopEvent).filter(function (ev) {
-    return ev.pack === 'late_life';
+    return ev.pack === 'late_life' && ev.id.indexOf('bishop_local_') === 0;
   }).map(function (late) {
     const twin = JSON.parse(JSON.stringify(late));
     twin.id = late.id + '_medieval';
@@ -295,6 +501,15 @@
     return twin;
   });
   Array.prototype.push.apply(FBDATA.events, medievalTwins);
+
+  /* The guest duty also serves the later starts, from 711. */
+  const laterGuest = JSON.parse(JSON.stringify(FBDATA.events.filter(function (ev) {
+    return ev.id === 'practice_hindu_guest';
+  })[0]));
+  laterGuest.id = 'practice_hindu_guest_later';
+  laterGuest.pack = 'later_life';
+  laterGuest.trigger.yearMin = 711;
+  FBDATA.events.push(laterGuest);
 
   /* Church councils and synods in late antiquity: calling one, attending one
      and living with its rulings. Only the events about Chalcedon are dated.
