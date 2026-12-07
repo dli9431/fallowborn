@@ -24,7 +24,7 @@ const { startDeterministicGame } = require('../support/game/start');
 const KINDS = ['spring', 'summer', 'autumn', 'winter'];
 
 /* The calendar indices each shipped event's trigger listed before its
-   conversion to seasonKinds. */
+   conversion to seasonKinds, or the equivalent indices for a newer event. */
 const FORMER_SEASON_TRIGGERS = {
   winter_fever:[3], harsh_winter:[3], child_festival:[1],
   child_winter_tales:[3], famine_relief:[3], smith_bridge_irons:[1, 2],
@@ -35,7 +35,9 @@ const FORMER_SEASON_TRIGGERS = {
   gentry_rent_arrears:[2], constantinople_church_copy_451:[3],
   constantinople_church_questions_451:[3], antioch_church_messenger_451:[3],
   alexandria_church_waiting_451:[3], rome_church_correspondence_451:[3],
-  chalcedon_summons_451:[1]
+  chalcedon_summons_451:[1], abbey_hungry_winter:[3],
+  late_colonate_heavy_measure:[2], late_colonate_tax_gatherer:[3],
+  late_colonate_seed_loan:[0, 3]
 };
 
 async function activate(page, id) {
