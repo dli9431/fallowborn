@@ -103,6 +103,26 @@ test('hosting reviews give allocations and reject a stale treasury without payme
   await expect(page.getByRole('combobox',{name:'Venue',exact:true})).toBeVisible();
 });
 
+test('a medieval host keeps the martial programmes, contests and wording',async function({page},info){
+  const ids=await startGames(page,info);
+  await page.evaluate(function(){FB.ui.showHostGames();});
+  const programmes=page.locator('#games-programmes');
+  await expect(programmes).toHaveValue('martial');
+  expect(await programmes.locator('option').allTextContents()).toEqual(['Martial games','Mounted martial games']);
+  await expect(programmes.locator('option:disabled')).toHaveCount(0);
+  await page.locator('#games-review').click();
+  await expect(page.locator('#gm-body')).toContainText('Team melee prize');
+  const id=await bookGames(page,ids,true);
+  const activities=await page.evaluate(function(id){
+    FB.ui.showGamesActivities(id);
+    return Array.from(document.querySelectorAll('#gm-body [id^="games-enter-"]')).map(n=>n.id.replace('games-enter-',''))
+      .filter(track=>FBDATA.tournaments.tracks[track]&&FBDATA.tournaments.tracks[track].contest);
+  },id);
+  expect(activities).toEqual(['melee','archery','wrestling','perform']);
+  await page.evaluate(function(id){FB.ui.showGamesTravel(id);},id);
+  await expect(page.locator('#genmodal')).toContainText('Tournament journey');
+});
+
 test('Events is an independent keyboard-accessible overlay with exact settlement anchors',async function({page},info){
   const ids=await startGames(page,info),id=await bookGames(page,ids,false);
   const before=await page.evaluate(function(id){

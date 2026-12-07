@@ -8,33 +8,62 @@ FBDATA.events = FBDATA.events || [];
 (function () {
   var firstEvent = FBDATA.events.length;
   FBDATA.eventPacks = FBDATA.eventPacks || {};
-  FBDATA.eventPacks.tournament = { eras:['early_medieval','high_medieval'] };
+  FBDATA.eventPacks.tournament = { eras:['late_antique','early_medieval','high_medieval'] };
 
 FBDATA.events.push(
 
 /* ================= GENTRY (tier 2) ================= */
-{ id:'tournament_invitation', systems:['tournaments'], title:'An Invitation to the Lists',
+{ id:'tournament_invitation', systems:['tournaments'],
+  title:{ forms:{ select:'value', param:'era', cases:{
+    late_antique:'An Invitation to the Games',
+    other:'An Invitation to the Lists'
+  }}},
   trigger:{ never:true },
   weight:8, cooldown:12,
-  text:{ default:'Word rides ahead of the {term:herald.other}: {lord} proclaims a {term:tourney} for the dry roads — bright harness, blunted lances, a melee for the young swords, and a champion’s purse. Every ambitious blade in the province means to be there. Will you ride in the lists?',
-    muslim:'Word rides ahead of the {term:herald.other}: {lord} proclaims a furusiyya contest for the dry roads — fine horses, lance and sword from the saddle, and rich prizes for the finest rider. Every bold young blade in the province means to show his horsemanship. Will you ride?',
-    pagan:'Word rides ahead of the {term:herald.other}: {lord} proclaims great games for the dry roads — horse-combats, blunted spears, and an honor-price for the boldest rider. Every young spear in the province means to make a name. Will you ride?' },
+  text:{ default:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'Word runs ahead of the {term:herald.other}: {lord} will hold games while the roads are dry, with races, wrestling, a mock battle and a purse for the winner. Every ambitious young man in the province means to be there. Will you go?',
+      other:'Word rides ahead of the {term:herald.other}: {lord} proclaims a {term:tourney} for the dry roads — bright harness, blunted lances, a melee for the young swords, and a champion’s purse. Every ambitious blade in the province means to be there. Will you ride in the lists?'
+    }}},
+    muslim:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'Word runs ahead of the {term:herald.other}: {lord} will hold contests while the roads are dry, with horse races, archery, wrestling and prizes for the winners. Every bold young rider in the province means to show his horse. Will you go?',
+      other:'Word rides ahead of the {term:herald.other}: {lord} proclaims a furusiyya contest for the dry roads — fine horses, lance and sword from the saddle, and rich prizes for the finest rider. Every bold young blade in the province means to show his horsemanship. Will you ride?'
+    }}},
+    pagan:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'Word runs ahead of the {term:herald.other}: {lord} will hold great games while the roads are dry, with horse races, wrestling, a mock battle and a gift for the winner. Every young warrior in the province means to make a name. Will you go?',
+      other:'Word rides ahead of the {term:herald.other}: {lord} proclaims great games for the dry roads — horse-combats, blunted spears, and an honor-price for the boldest rider. Every young spear in the province means to make a name. Will you ride?'
+    }}} },
   options:[
+    /* Couched lances are unknown before 650, so the lance contest stays hidden there. */
     { label:'Ride in the {term:joust}. ({money:10} for harness and {term:herald.other})',
-      require:{ goldMin:10 },
+      require:{ goldMin:10, yearMin:650 },
       requiresTech:'cavalry_lances', showWhenTechLocked:true,
-      desc:'The entry gift buys your place in the lists. The champion’s purse is {money:20}; the price of defeat is a hard fall.',
+      desc:{ forms:{ select:'value', param:'era', cases:{
+        late_antique:'The entry gift buys your place. The winner’s purse is {money:20}; the price of defeat is a hard fall.',
+        other:'The entry gift buys your place in the lists. The champion’s purse is {money:20}; the price of defeat is a hard fall.'
+      }}},
       effects:{ gold:-10 }, chance:'battle',
       success:{ text:'You win the {term:joust} and receive the champion’s purse from {lord}.',
         effects:{ gold:20, prestige:15, skills:{mar:1}, opinion:{role:'lord', amt:8}, log:'Won the {term:joust} at a {term:tourney}.' } },
       failure:{ text:'You are unhorsed and injured; your opponent wins the {term:joust}.',
         effects:{ health:-2, prestige:2 } } },
-    { label:'Fight in the melee.',
-      desc:'Blunted steel in the press — a smaller prize, and softer falls.',
+    { label:{ forms:{ select:'value', param:'era', cases:{
+        late_antique:'Fight in the mock battle.',
+        other:'Fight in the melee.'
+      }}},
+      desc:{ forms:{ select:'value', param:'era', cases:{
+        late_antique:'Blunted weapons in a crowd of fighters. The prize is smaller and the falls are softer.',
+        other:'Blunted steel in the press — a smaller prize, and softer falls.'
+      }}},
       chance:'battle',
-      success:{ text:'You win the melee and earn the captains’ respect.',
+      success:{ text:{ forms:{ select:'value', param:'era', cases:{
+          late_antique:'Your side wins the mock battle, and you earn the captains’ respect.',
+          other:'You win the melee and earn the captains’ respect.'
+        }}},
         effects:{ gold:8, prestige:8, skills:{mar:1}, opinion:{role:'lord', amt:4} } },
-      failure:{ text:'An injury ends your melee; the surgeon tends your wounds.',
+      failure:{ text:{ forms:{ select:'value', param:'era', cases:{
+          late_antique:'An injury ends your part in the mock battle; a physician tends your wounds.',
+          other:'An injury ends your melee; the surgeon tends your wounds.'
+        }}},
         effects:{ health:-1, prestige:1 } } },
     { label:'Wager {money:5} on the champion.',
       require:{ goldMin:5, notFaithProps:{ abstentions:'gambling' } },
@@ -49,7 +78,10 @@ FBDATA.events.push(
       desc:'A gift in place of a wager — here, generosity is its own bet.',
       effects:{ gold:-5, prestige:3, opinion:{role:'lord', amt:6} } },
     { label:'Watch from the stands as {lord}’s guest.',
-      desc:'No lance, no risk — good company and better talk.',
+      desc:{ forms:{ select:'value', param:'era', cases:{
+        late_antique:'No contest and no risk: good company and better talk.',
+        other:'No lance, no risk — good company and better talk.'
+      }}},
       effects:{ opinion:{role:'lord', amt:5}, skills:{dip:1} } },
     { label:'Send your regrets.',
       desc:'A quiet day at home, and a faintly cooler hall.',
@@ -57,32 +89,66 @@ FBDATA.events.push(
   ]},
 
 /* ================= LANDED (tier 3+) ================= */
-{ id:'tournament_invitation_lord', systems:['tournaments'], title:'A Great {Term:tourney}',
+{ id:'tournament_invitation_lord', systems:['tournaments'],
+  title:{ forms:{ select:'value', param:'era', cases:{
+    late_antique:'Great Games',
+    other:'A Great {Term:tourney}'
+  }}},
   trigger:{ never:true },
   weight:6, cooldown:16,
-  text:{ default:'{lord} proclaims a great {term:tourney} and begs the honor of your presence: two days of lances when the spring roads dry, a melee for the young swords, and a champion’s purse of {money:40}. Landless {term:knight.other} and lords’ heirs will ride from three provinces away. Will you enter the lists?',
-    muslim:'{lord} proclaims a great furusiyya contest and begs the honor of your presence: two days of mounted lance and sword when the spring roads dry, and a champion’s prize of {money:40}. Riders of name will come from three provinces away. Will you enter the maydan?',
-    pagan:'{lord} proclaims great games and begs the honor of your presence: two days of horse-combat when the spring roads dry, a spear-press for the young warriors, and an honor-price of {money:40}. Famous riders will come from three provinces away. Will you ride?' },
+  text:{ default:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'{lord} will hold great games and asks for the honor of your presence: two days of races when the spring roads dry, a mock battle for the young men, and a winner’s purse of {money:40}. Soldiers and magnates’ heirs will come from three provinces away. Will you take part?',
+      other:'{lord} proclaims a great {term:tourney} and begs the honor of your presence: two days of lances when the spring roads dry, a melee for the young swords, and a champion’s purse of {money:40}. Landless {term:knight.other} and lords’ heirs will ride from three provinces away. Will you enter the lists?'
+    }}},
+    muslim:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'{lord} will hold great contests and asks for the honor of your presence: two days of horse races and archery when the spring roads dry, and a winner’s prize of {money:40}. Riders of name will come from three provinces away. Will you take part?',
+      other:'{lord} proclaims a great furusiyya contest and begs the honor of your presence: two days of mounted lance and sword when the spring roads dry, and a champion’s prize of {money:40}. Riders of name will come from three provinces away. Will you enter the maydan?'
+    }}},
+    pagan:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'{lord} will hold great games and asks for the honor of your presence: two days of horse races when the spring roads dry, a mock battle for the young warriors, and a winner’s gift of {money:40}. Famous riders will come from three provinces away. Will you take part?',
+      other:'{lord} proclaims great games and begs the honor of your presence: two days of horse-combat when the spring roads dry, a spear-press for the young warriors, and an honor-price of {money:40}. Famous riders will come from three provinces away. Will you ride?'
+    }}} },
   options:[
     { label:'Enter the {term:joust}. ({money:25} in harness and {term:herald}’s fees)',
-      require:{ goldMin:25 },
+      require:{ goldMin:25, yearMin:650 },
       requiresTech:'cavalry_lances', showWhenTechLocked:true,
       desc:'Your entry gift and fees stake {money:25} against the {money:40} purse — and against a very public fall.',
       effects:{ gold:-25 }, chance:'battle',
       success:{ text:'You win the great {term:joust}, and {lord} names you champion.',
-        effects:{ gold:40, prestige:20, skills:{mar:1}, opinion:{role:'lord', amt:10}, log:'Carried the lists at a great {term:tourney}.' } },
-      failure:{ text:'You lose the great {term:joust} and leave the lists injured.',
+        effects:{ gold:40, prestige:20, skills:{mar:1}, opinion:{role:'lord', amt:10}, log:{ forms:{ select:'value', param:'era', cases:{
+          late_antique:'Won the {term:joust} at great games.',
+          other:'Carried the lists at a great {term:tourney}.'
+        }}} } },
+      failure:{ text:{ forms:{ select:'value', param:'era', cases:{
+          late_antique:'You lose the great {term:joust} and leave the field injured.',
+          other:'You lose the great {term:joust} and leave the lists injured.'
+        }}},
         effects:{ health:-2, prestige:3 } } },
-    { label:'Ride in the melee.',
-      desc:'Lead your sworn swords into the press — glory shared is glory still.',
+    { label:{ forms:{ select:'value', param:'era', cases:{
+        late_antique:'Lead your men in the mock battle.',
+        other:'Ride in the melee.'
+      }}},
+      desc:{ forms:{ select:'value', param:'era', cases:{
+        late_antique:'Your followers fight beside you and share the glory.',
+        other:'Lead your sworn swords into the press — glory shared is glory still.'
+      }}},
       chance:'battle',
-      success:{ text:'Your riders win the melee and earn the captains’ respect.',
+      success:{ text:{ forms:{ select:'value', param:'era', cases:{
+          late_antique:'Your men win the mock battle and earn the captains’ respect.',
+          other:'Your riders win the melee and earn the captains’ respect.'
+        }}},
         effects:{ gold:15, prestige:10, skills:{mar:1}, opinion:{role:'lord', amt:5} } },
-      failure:{ text:'Your riders lose the melee; you recover your battered equipment.',
+      failure:{ text:{ forms:{ select:'value', param:'era', cases:{
+          late_antique:'Your men lose the mock battle; you recover your battered equipment.',
+          other:'Your riders lose the melee; you recover your battered equipment.'
+        }}},
         effects:{ health:-1, prestige:2 } } },
     { label:'Wager {money:20} on the champion.',
       require:{ goldMin:20, notFaithProps:{ abstentions:'gambling' } },
-      desc:'A lord’s wager, loudly made — the stands will remember either way.',
+      desc:{ forms:{ select:'value', param:'era', cases:{
+        late_antique:'A magnate’s wager, loudly made. The stands will remember either way.',
+        other:'A lord’s wager, loudly made — the stands will remember either way.'
+      }}},
       chance:0.5,
       success:{ text:'Your chosen champion wins, and your wager pays out.',
         effects:{ gold:30 } },
@@ -104,7 +170,10 @@ FBDATA.events.push(
 FBDATA.events.push(
   { id:'scheduled_games_invitation', systems:['tournaments'], title:'Games on the Calendar', trigger:{never:true},
     contextValidator:'scheduled_games_valid',
-    text:'{tournamentHost} has funded games at {venue}. The calendar gives the dates, admission terms and funded purses.',
+    text:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'The {term:herald.other} announce games at {venue}, paid for by {tournamentHost}. The calendar gives the dates, admission terms and funded purses.',
+      other:'{tournamentHost} has funded games at {venue}. The calendar gives the dates, admission terms and funded purses.'
+    }}},
     options:[
       {label:'Review the gathering.', effects:{custom:'scheduled_games_open'}},
       {label:'Leave it on the calendar.', effects:{}}
@@ -112,7 +181,10 @@ FBDATA.events.push(
   { id:'scheduled_games_round', systems:['tournaments'], title:'The Next Round', trigger:{never:true},
     contextValidator:'scheduled_games_valid',
     text:'Round {roundNumber} at {venue}. Your preparation, individual skill, health and fatigue face a named field. Balanced tactics carry a {injuryRisk}% injury risk, including a {severeRisk}% chance of a severe wound. Severe wounds can be fatal.',
-    desc:'Conservative tactics reduce fatigue and injury risk. Aggressive tactics increase performance, fatigue and risk. Assisting a teammate is useful in the team melee. There is no land or army-size bonus. Unanswered rounds use conservative tactics the following day.',
+    desc:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'Conservative tactics reduce fatigue and injury risk. Aggressive tactics increase performance, fatigue and risk. Assisting a teammate is useful in the mock battle. There is no land or army-size bonus. Unanswered rounds use conservative tactics the following day.',
+      other:'Conservative tactics reduce fatigue and injury risk. Aggressive tactics increase performance, fatigue and risk. Assisting a teammate is useful in the team melee. There is no land or army-size bonus. Unanswered rounds use conservative tactics the following day.'
+    }}},
     options:[
       { label:'Keep a conservative pace.', effects:{custom:'scheduled_games_conservative'} },
       { label:'Use balanced tactics.', effects:{custom:'scheduled_games_balanced'} },

@@ -40,10 +40,11 @@ window.FB = window.FB || {};
         if (!object(d) || !object(r)) { errors.push(path + ' needs a behaviour record.'); return; }
         if (group === 'tracks') {
           fields(d, ['name','contest','elite','male','skill','injury','severe','career','wage'], 'tournaments.tracks.' + id);
-          fields(r, ['resolution','prize','capability','loseForfeit','serf','openVictory','averageSkills','stake'], path);
+          fields(r, ['resolution','prize','capability','loseForfeit','serf','openVictory','averageSkills','stake','equipment'], path);
           if (['mar','dip','int','ste','lea'].indexOf(d.skill) < 0) errors.push(path + ' needs a known skill.');
           ['contest','elite','male'].forEach(function (key) { if (d[key] !== undefined && typeof d[key] !== 'boolean') errors.push(path + '.' + key + ' must be boolean.'); });
-          ['loseForfeit','serf','openVictory'].forEach(function (key) { if (r[key] !== undefined && typeof r[key] !== 'boolean') errors.push(path + '.' + key + ' must be boolean.'); });
+          ['loseForfeit','serf','openVictory','equipment'].forEach(function (key) { if (r[key] !== undefined && typeof r[key] !== 'boolean') errors.push(path + '.' + key + ' must be boolean.'); });
+          if (r.equipment !== undefined && !d.elite) errors.push(path + '.equipment applies only to an elite contest.');
           if (d.contest) {
             if (['duel','team','score'].indexOf(r.resolution) < 0 || ['headline','archery','wrestling','perform'].indexOf(r.prize) < 0) errors.push(path + ' needs a resolution policy and prize account.');
             number(d.injury, 0, 1, path + '.injury'); number(d.severe, 0, d.injury, path + '.severe');
@@ -57,7 +58,7 @@ window.FB = window.FB || {};
           fields(d, ['name','headline','eras','yearMin','yearMax','requiresTech'], 'tournaments.programmes.' + id);
           var periodFault = FB.contentPeriodFault(d);
           if (periodFault) errors.push(path + ' ' + periodFault);
-          fields(r, ['contests','priority','capability','faithTraditions','cultureTraditions'], path);
+          fields(r, ['contests','priority','capability','faithTraditions','cultureTraditions','venueKinds','venueCultures'], path);
           number(r.priority, 0, 1000, path + '.priority');
           var prizes = {};
           if (ids(r.contests, data.tracks, 4, path + '.contests')) r.contests.forEach(function (track) {
@@ -67,6 +68,8 @@ window.FB = window.FB || {};
           });
           if (r.cultureTraditions) ids(r.cultureTraditions, FBDATA.cultureTraditions, 16, path + '.cultureTraditions');
           if (r.faithTraditions) ids(r.faithTraditions, null, 16, path + '.faithTraditions');
+          if (r.venueKinds !== undefined) ids(r.venueKinds, { village:1,town:1,city:1 }, 3, path + '.venueKinds');
+          if (r.venueCultures !== undefined) ids(r.venueCultures, FBDATA.cultures, 32, path + '.venueCultures');
         } else if (group === 'scales') {
           fields(d, ['name','tier','minimum','multiplier','difficulty','prestige'], 'tournaments.scales.' + id);
           fields(r, ['capacityBand','venueKinds','serviceCommission','aiPriority'], path);
@@ -174,12 +177,29 @@ window.FB = window.FB || {};
     var name = FB.settlementDisplayName(s, e.provinceId, e.settlement), county = FB.world.byId[e.provinceId];
     return name || county && county.name || e.provinceId;
   };
+  function venueKind(s, venue) {
+    var site = settlement(venue), presentation = site && FB.settlementsOf(s, venue.provinceId)[venue.settlement];
+    return presentation && presentation.kind || site && site.kind;
+  }
+  /* A programme may need a kind of settlement, and a county whose main culture
+     is one of its listed cultures or descends from one. */
+  T.venueSupports = function (s, programme, venue) {
+    var policy = programmeRule(programme);
+    if (policy.venueKinds && policy.venueKinds.indexOf(venueKind(s, venue)) < 0) return false;
+    return !policy.venueCultures || FB.cultureLineage(FB.countyCulture(s, venue.provinceId), s).some(function (id) {
+      return policy.venueCultures.indexOf(id) >= 0;
+    });
+  };
+  /* A whole sentence or title the lexicon replaces by period, else the ordinary text. */
+  T.periodText = function (s, id, ordinary) {
+    return FB.lexicon.label(s, s.player.charId, 'tournament_text', id, 'name') || ordinary;
+  };
   T.defaultProgramme = function (s, id, venue) {
     var c = character(s,id), religion = c && FB.religionOf(c.religion, s), culture = c && FBDATA.cultures[c.culture];
     var chosen = null, priority = -Infinity;
     Object.keys(D.programmes).forEach(function (id) {
       var policy = programmeRule(id);
-      if (!FB.contentPeriodEnabled(s, D.programmes[id]) || !tech(s, venue, policy.capability)) return;
+      if (!FB.contentPeriodEnabled(s, D.programmes[id]) || !tech(s, venue, policy.capability) || !T.venueSupports(s, id, venue)) return;
       if ((policy.faithTraditions || policy.cultureTraditions) &&
           !(religion && (policy.faithTraditions || []).indexOf(religion.tournamentTradition) >= 0) &&
           !(culture && (policy.cultureTraditions || []).indexOf(culture.tradition) >= 0)) return;
@@ -335,11 +355,11 @@ window.FB = window.FB || {};
     if (!eligibility.ok) reasons.push(eligibility.reason);
     if (!scale || !FB.station.reaches(stationSubject(s, id), scale.tier, s)) reasons.push(FB.T('Your rank does not permit this scale.'));
     if (!site || !authority.direct) reasons.push(FB.T('The host must directly own this established settlement.'));
-    var presentation = site && FB.settlementsOf(s, e.provinceId)[e.settlement];
-    var kind = presentation && presentation.kind || site && site.kind;
+    var kind = venueKind(s, e);
     if (scale && scaleRule(spec.scale).venueKinds.length && scaleRule(spec.scale).venueKinds.indexOf(kind) < 0) reasons.push(FB.T('This scale requires a suitable settlement: {kinds}.', { kinds:scaleRule(spec.scale).venueKinds.join(', ') }));
     if (!prog) reasons.push(FB.T('Choose a programme.'));
     if (prog && !FB.contentPeriodEnabled(s, prog)) reasons.push(FB.T('This programme is unavailable in the current period.'));
+    if (prog && !T.venueSupports(s, spec.programme, e)) reasons.push(FB.T('This settlement cannot hold the chosen programme.'));
     if (prog && !tech(s, e, programmeRule(spec.programme).capability)) reasons.push(FB.T('The venue sovereign must complete {name}.', { name:capabilityLabel(programmeRule(spec.programme).capability) }));
     var start = spec.startTurn, last = root(s).starts[id];
     if (!Number.isInteger(start) || start - s.turn < D.noticeMin || start - s.turn > D.noticeMax || !fairWeather(s, start, e.provinceId)) reasons.push(FB.T('Choose a spring or summer date with 60 to 180 days’ notice.'));
@@ -489,9 +509,9 @@ window.FB = window.FB || {};
     if (d && d.male && c && c.sex !== 'm') reasons.push(FB.T('This contest or specialist work is open to adult men.'));
     if (d && d.contest && c && c.health < 3) reasons.push(FB.T('Recover to Health 3 before entering a competition.'));
     if (d && d.elite) {
-      if (tier(s, id) < 2 && !sponsorship(s, id, e)) reasons.push(FB.T('Elite entry requires Gentry rank, or Soldiering training, Martial 8 and an open victory or 40 Standing with this host.'));
+      if (tier(s, id) < 2 && !sponsorship(s, id, e)) reasons.push(T.periodText(s, 'elite_entry', FB.T('Elite entry requires Gentry rank, or Soldiering training, Martial 8 and an open victory or 40 Standing with this host.')));
       if (!c || FB.skillSnapshot(s,c, 'mar') < 5 || c.health < 5) reasons.push(FB.T('Elite contests require Martial 5 and Health 5.'));
-      if (c && !sponsorship(s, id, e) && FB.itemBonusReadOnly(s, 'battle', id) <= 0) reasons.push(FB.T('Wear battle equipment before elite entry.'));
+      if (c && trackRule(track).equipment !== false && !sponsorship(s, id, e) && FB.itemBonusReadOnly(s, 'battle', id) <= 0) reasons.push(FB.T('Wear battle equipment before elite entry.'));
       terms.fee = Math.min(25, Math.max(2, Math.floor(e.funding.total / 500)));
       terms.forfeit = terms.fee;
     }
@@ -572,7 +592,7 @@ window.FB = window.FB || {};
     if (trackRule(track).averageSkills) skill = trackRule(track).averageSkills.reduce(function (total, id) { return total + FB.skillSnapshot(s,c,id); }, 0) / trackRule(track).averageSkills.length;
     var traits = FB.traitMechanic(c, 'tournamentPower');
     if (D.tracks[track].elite) traits -= FB.traitMechanic(c, 'tournamentElitePenalty');
-    var gear = D.tracks[track].elite ? Math.min(3, FB.itemBonusReadOnly(s, 'battle', c.id) * 20 + (p.sponsored ? 1 : 0)) : 0;
+    var gear = D.tracks[track].elite && trackRule(track).equipment !== false ? Math.min(3, FB.itemBonusReadOnly(s, 'battle', c.id) * 20 + (p.sponsored ? 1 : 0)) : 0;
     return skill + traits + gear + (c.health - 7) * 0.4 + p.preparation - p.fatigue * 0.65;
   }
   T.roundPreview = function (s, eventId, id, tactic) {

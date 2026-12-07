@@ -17,7 +17,7 @@ FBDATA.bookmarks['476'] = {
     migrations:FBDATA.bookmarkRegions476.italy.opening.migrations.concat(FBDATA.bookmarkRegions476.dalmatia_east.opening.migrations)
   },
   systems:{ disable:['papacy','scutage','manorial_tenure','excommunication','abbeys',
-    'feudal_service','crown_bloc','tournaments','great_holy_wars'] },
+    'feudal_service','crown_bloc','great_holy_wars'], enable:['tournaments'] },
   stories:['western_court_476','zeno_return_476','clovis_syagrius_476',
     'theoderic_italy_476','eastern_africa_476','eastern_italy_476','western_office_476']
     .concat(FBDATA.bookmarkRegions476.italy.storyIds,

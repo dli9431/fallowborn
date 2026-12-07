@@ -38,7 +38,7 @@ Elite fees and monetary forfeit reserves are bounded from 2 to 25 by the edition
 
 Interfaces and saves
 
-FB.tournaments read methods: get, active, venueName, defaultProgramme, capacity, eligibility, attendance, projection, income, funding, date, dates, quote, participant, entry, roundPreview, travelQuote, list, contextValid and referencesCharacter. Mutations: ensure, book, stopAnnual, enter, prepare, resolveRound, withdraw, cancel, reconcile, samplePlayer, season, tick, depart, returnHome, social and incident. book, enter, depart and resolveRound accept the exact reviewed quote and refuse stale signatures. Payment and simulation mutations alone draw seeded randomness.
+FB.tournaments read methods: get, active, venueName, venueSupports, periodText, defaultProgramme, capacity, eligibility, attendance, projection, income, funding, date, dates, quote, participant, entry, roundPreview, travelQuote, list, contextValid and referencesCharacter. Mutations: ensure, book, stopAnnual, enter, prepare, resolveRound, withdraw, cancel, reconcile, samplePlayer, season, tick, depart, returnHome, social and incident. book, enter, depart and resolveRound accept the exact reviewed quote and refuse stale signatures. Payment and simulation mutations alone draw seeded randomness.
 
 venueName(state, venue) reads the supplied campaign's settlement display name, including saved player renames, with county name and province ID fallbacks for missing sites. Hosting selectors, funding reviews, calendars and gathering titles use that same lookup. New notices, life-history facts and queued event contexts capture the current name when created; earlier records retain their recorded name. Names remain literal player text, and settlement identities, geography, eligibility and funding are unchanged. Existing saves need no migration, and loading another campaign cannot retain its predecessor's naming overrides.
 
@@ -50,7 +50,7 @@ Calendar and hosting selectors place labels above full-width native fields with 
 
 Technology and distribution
 
-scheduled_games, tournament_circuit_travel, regional_open_games, tournament_sponsorship and festival_livelihoods have technology impact none. tournament_jousting has hard cavalry_lances under the venue sovereign, with open games, melee and company as visible alternatives. Accepted jousts grandfather that permission. Existing careers and equipment production retain their own gates.
+scheduled_games, tournament_circuit_travel, regional_open_games, tournament_sponsorship, festival_livelihoods and late_antique_games have technology impact none. tournament_jousting has hard cavalry_lances under the venue sovereign, with open games, melee and company as visible alternatives. Accepted jousts grandfather that permission. Existing careers and equipment production retain their own gates.
 
 All three new scripts are classic local scripts registered in index.html. Offline asset discovery follows those references; existing directory allowlists include the data and engine/UI files. There are no new assets, external requests, build dependencies or private packaged files. New structured labels have extraction support and English fallback; generated catalogs remain integration-owned. Owner-controlled coverage lives in the scheduled-games, scheduled-games-lifecycle and scheduled-games-ui specifications, alongside legacy invitation regressions.
 
@@ -65,6 +65,14 @@ The tournaments system gates scheduling, daily work, seasonal sampling, restore 
 Activity periods
 
 Tournament programmes may declare eras and inclusive yearMin/yearMax windows. lists.yearMin owns the 1100 threshold; default programme selection, booking validation and the early martial-games label read that same declaration. New bookings reject an unavailable programme before payment. Already funded editions retain their saved programme, contests and contracts even when a period declaration changes. The complete scheduled-games activity set remains governed by the tournaments optional system. Period membership has technology impact none; formal lists keep their existing venue-sovereign couched-lance technology requirement.
+
+Late antique games
+
+The late_antique era and the 451, 476, 493, 568 and 634 bookmarks enable the tournaments system. 711 keeps it off. Three programmes belong to the late_antique era. foot_races offers a mock battle, foot races, wrestling and performance. horse_races offers horse races, archery, wrestling and performance, and is the default for the steppe, middle_eastern, celtic and other culture traditions. circus_races offers chariot races, foot races, wrestling and performance, and needs a city in a county of Roman, Greek, Syriac or Coptic culture. All three use the existing score, team and duel resolutions and the four existing prize accounts. The two martial programmes stay selectable.
+
+A programme rule may declare venueKinds (settlement kinds) and venueCultures (culture ids, including their descendants). venueSupports reads both. Default selection skips a programme the venue cannot hold, booking refuses it before payment, and the hosting form disables its option. An elite track rule may declare equipment:false. Entry then needs no worn battle equipment and the contest gives no equipment bonus. The horse and chariot races use it. The other elite entry rules are unchanged.
+
+Late antique wording comes from the era lexicon labels tournament_tracks and tournament_text. periodText reads a tournament_text label and otherwise returns the ordinary English. The event pack uses era forms, with the medieval text as the other case. The lance option in both invitations needs the year 650 or later. Wager options still follow the gambling abstention of the faith.
 
 Authorable rules
 

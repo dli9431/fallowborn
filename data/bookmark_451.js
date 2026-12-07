@@ -22,7 +22,7 @@ FB.bookmarkSources.stage({source:'data/bookmark_451.js',bookmarks:['451'],catalo
     date:{year:451,season:0,day:1},era:'late_antique',hidden:true,
     geography:'europe_regional_2',settlementLayout:'451',religiousHeads:{},
     systems:{disable:['papacy','scutage','manorial_tenure','excommunication','abbeys',
-      'feudal_service','crown_bloc','tournaments','great_holy_wars']},
+      'feudal_service','crown_bloc','great_holy_wars'],enable:['tournaments']},
     provinces:[],realms:[],duchies:{},kingdoms:{},empires:{},
     climate:{zone:'northern_temperate',provinces:{}},straits:[],crossingClasses:{},
     opening:{actors:{},appointments:{},estates:[],claims:[],migrations:[]},

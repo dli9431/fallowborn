@@ -113,7 +113,8 @@ test('476 packs explicitly declare membership and reject medieval direct and que
         FB.resolveEventOption(s, ev, ev.options[0], {}) === false;
     });
     const pure = before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter();
-    const shared = ['harvest', 'winter_fever', 'soldier_command_scouts', 'first_muster', 'manor_forfeit', 'annulment_plea', 'guild_monopoly_petition'].map(function (id) {
+    const shared = ['harvest', 'winter_fever', 'soldier_command_scouts', 'first_muster', 'manor_forfeit', 'annulment_plea', 'guild_monopoly_petition',
+      'tournament_invitation', 'tournament_invitation_lord', 'scheduled_games_invitation', 'scheduled_games_round'].map(function (id) {
       return FB.eventPeriodEnabled(s, FB.eventById(id));
     });
     s.eventQueue = [{ id:'guild_entry', ctx:{} }]; s.slotDays = [];
@@ -121,7 +122,7 @@ test('476 packs explicitly declare membership and reject medieval direct and que
     return { untagged:untagged, blocked:blocked, shared:shared, pure:pure, queued:queued };
   });
   expect(result).toEqual({ untagged:[], blocked:[true,true,true,true,true],
-    shared:[true,true,true,true,true,true,true], pure:true, queued:[] });
+    shared:Array(11).fill(true), pure:true, queued:[] });
 });
 
 test('pack windows and event overrides enter and leave the random pool across years and restore', async function ({ page }, testInfo) {
