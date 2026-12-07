@@ -476,6 +476,35 @@ test('opening an invitation spends nothing, and withdrawal only cools the host',
     expect(after.standing).toBe(opened.standing - 2);
   });
 
+test('medieval invitations keep their lance contest and exact English',
+  async function ({ page }, testInfo) {
+    await startTournamentGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      var s = FB.state;
+      var me = s.chars[s.player.charId];
+      var gentry = FB.eventById('tournament_invitation');
+      var landed = FB.eventById('tournament_invitation_lord');
+      me.religion = 'catholic';
+      function text(ev, path) { return FB.eventText(s, me.id, ev, path, {}); }
+      return {
+        lance:[gentry, landed].map(function (ev) { return FB.checkTrigger(s, ev.options[0].require, {}); }),
+        title:text(gentry, 'title'),
+        melee:text(gentry, 'options.1.label'),
+        meleeDesc:text(gentry, 'options.1.desc'),
+        meleeWin:text(gentry, 'options.1.success.text'),
+        meleeLoss:text(gentry, 'options.1.failure.text')
+      };
+    });
+    expect(result).toEqual({
+      lance:[true, true],
+      title:'An Invitation to the Lists',
+      melee:'Fight in the melee.',
+      meleeDesc:'Blunted steel in the press — a smaller prize, and softer falls.',
+      meleeWin:'You win the melee and earn the captains’ respect.',
+      meleeLoss:'An injury ends your melee; the surgeon tends your wounds.'
+    });
+  });
+
 test('gambling abstention gates tournament wagers across all faiths and resolves lexicon terms',
   async function ({ page }, testInfo) {
     await startTournamentGame(page, testInfo);

@@ -224,6 +224,14 @@ FBDATA.lexicons = {
           press:{ name:'Oil press' },
           good_mail:{ name:'Mail shirt' },
           warhorse:{ name:'Riding horse' }
+        },
+        tournament_tracks:{
+          melee:{ name:'Mock battle' }
+        },
+        /* Whole sentences and titles the games screens replace by period. */
+        tournament_text:{
+          journey:{ name:'Journey to the games' },
+          elite_entry:{ name:'Elite entry requires Curialis rank, or Soldiering training, Martial 8 and an open victory or 40 Standing with this host.' }
         }
       }
     },

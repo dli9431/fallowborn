@@ -233,7 +233,7 @@ FBDATA.bookmarkCandidates['493'] = {
   geography:"europe_regional",
   settlementLayout:"493",
   religiousHeads:{},
-  systems:{"disable":["papacy","scutage","manorial_tenure","excommunication","abbeys","feudal_service","crown_bloc","tournaments","great_holy_wars"]},
+  systems:{"disable":["papacy","scutage","manorial_tenure","excommunication","abbeys","feudal_service","crown_bloc","great_holy_wars"],"enable":["tournaments"]},
   stories:["alamannic_campaign_493","burgundian_campaign_493","visigothic_campaign_493","sirmium_campaign_493","african_campaign_493","italian_campaign_493"],
   opening:{"actors":{"liberius":{"name":"Liberius","sex":"m","culture":"roman","religion":"nicene","born":465,"station":3,"role":"notable","home":"ravenna","skills":{"ste":12,"dip":10}}},"appointments":{"liberius_prefecture":{"officeId":"praetorian_prefect","actorId":"liberius","realmId":"ostrogoths_493","scope":{"kind":"realm","id":"ostrogoths_493"}}},"estates":[],"claims":[],"migrations":[]},
   localInstitutions:{

@@ -312,7 +312,7 @@
     if (!FB.systemEnabled(FB.state, 'tournaments')) return;
     var q = T.travelQuote(FB.state,id);
     if (!q.ok) { UI.toast(q.reasons.join(' ')); return; }
-    confirmation(FB.T('Tournament journey'),fact(FB.T('Estimated arrival'),date(q.arrivalTurn)) + fact(FB.T('Pay now'),money(q.cost)) + fact(FB.T('Return allowance'),money(q.returnReserve)),
+    confirmation(T.periodText(FB.state, 'journey', FB.T('Tournament journey')),fact(FB.T('Estimated arrival'),date(q.arrivalTurn)) + fact(FB.T('Pay now'),money(q.cost)) + fact(FB.T('Return allowance'),money(q.returnReserve)),
       { label:FB.T('Set out and pay {money:cost}', {cost:q.cost}), note:FB.T('The return allowance is reserved for the journey home.'),
         details:text(FB.T('At closure, book another eligible gathering or begin the funded return. After three days without a reachable onward booking, the return begins automatically.')) },
       back, function () { return T.depart(FB.state,q); });
@@ -375,9 +375,17 @@
     show(FB.T('Host games'),h,{ back:back });
     var touched = !!draft.programmeTouched;
     function venue() { return sites[Number(el('games-venue').value)]; }
-    if (!draft.programmes) el('games-programmes').value = T.defaultProgramme(s,s.player.charId,venue());
+    // A programme the venue cannot hold stays listed but cannot be chosen.
+    function fitProgrammes() {
+      var select = el('games-programmes');
+      Array.prototype.forEach.call(select.options, function (o) { o.disabled = !T.venueSupports(FB.state, o.value, venue()); });
+      if (!touched || select.selectedIndex < 0 || select.options[select.selectedIndex].disabled) {
+        select.value = T.defaultProgramme(FB.state,FB.state.player.charId,venue());
+      }
+    }
+    fitProgrammes();
     el('games-venue').addEventListener('change', function () {
-      if (!touched) el('games-programmes').value = T.defaultProgramme(FB.state,FB.state.player.charId,venue());
+      fitProgrammes();
       var list = T.dates(FB.state,FB.state.player.charId,venue().provinceId), field = el('games-date');
       field.innerHTML = dateOptions(list, field.value);
       el('games-no-date').hidden = list.length > 0;
@@ -407,8 +415,8 @@
       h += fact(FB.T('Funding due now'),money(f.total));
       const programme = FBDATA.tournamentRules.programmes[q.programme];
       for (const track of programme.contests) {
-        const rule = FBDATA.tournamentRules.tracks[track], def = D.tracks[track];
-        h += fact(FB.T('{contest} prize', { contest:FB.dataText(FB.state, FB.state.player.charId, 'tournamentTrack', track, def, 'name', {}) }), money(f.prizes[rule.prize]));
+        const rule = FBDATA.tournamentRules.tracks[track];
+        h += fact(FB.T('{contest} prize', { contest:label('tracks', track) }), money(f.prizes[rule.prize]));
       }
       h += fact(FB.T('Workforce and entertainment'),money(f.services)) + fact(FB.T('Preparation and hospitality'),money(f.preparation)) + fact(FB.T('Treasury remaining'),money(q.treasury-f.total));
     }

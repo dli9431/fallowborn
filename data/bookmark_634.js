@@ -98,7 +98,7 @@ FB.bookmarkSources.stage({"source":"data/bookmark_634.js","bookmarks":["634"],"c
       revision:'baseline',revisions:{baseline:{}},starts:[],
       openingRevision:'baseline',openingLegacyRevision:'baseline',
       systems:{disable:['episcopal_sees','civic_institutions','papacy','excommunication','abbeys',
-        'feudal_service','scutage','manorial_tenure','crown_bloc','tournaments','great_holy_wars']}
+        'feudal_service','scutage','manorial_tenure','crown_bloc','great_holy_wars'],enable:['tournaments']}
     };
     var b = FBDATA.bookmarkCandidates['634'];
     Object.keys(world).forEach(function (key) { b[key] = world[key]; });

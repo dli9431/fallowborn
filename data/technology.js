@@ -257,6 +257,7 @@ window.FBDATA = window.FBDATA || {};
       scheduled_games:{ mode:'none', rationale:'Hosting civic and courtly games, annual intentions and regional capacity require peace, ownership and funding, not an invention.' },
       tournament_circuit_travel:{ mode:'none', rationale:'Targeted repeatable festival journeys are baseline personal travel with a reserved physical return.' },
       regional_open_games:{ mode:'none', rationale:'Martial exercises, archery and wrestling predate formal western tournaments and remain available from 867.' },
+      late_antique_games:{ mode:'none', rationale:'Foot, horse and chariot races, wrestling, archery and mock battles rest on long-standing practice. Circus races need a city that keeps a circus, not a discovery.' },
       tournament_sponsorship:{ mode:'none', rationale:'Event-specific backing for a trained commoner is social patronage, not a research unlock or promotion.' },
       festival_livelihoods:{ mode:'none', rationale:'Performance, festival contracts, market trading and patronage reuse existing personal skills and career restrictions.' },
       abbey_appointments:{ mode:'none', rationale:'Religious elections depend on competence, service and community support, without a research gate.' },

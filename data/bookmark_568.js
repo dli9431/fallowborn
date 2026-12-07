@@ -42,7 +42,7 @@ FB.bookmarkSources.stage({"source":"data/bookmark_568.js","bookmarks":["568"],"c
       opening:{actors:{},appointments:{},estates:[],claims:[],migrations:[]},
       openingRevisions:{}, localInstitutions:{}, religiousHeads:{},
       systems:{disable:['papacy','scutage','manorial_tenure','excommunication','abbeys',
-        'feudal_service','crown_bloc','tournaments','great_holy_wars']},
+        'feudal_service','crown_bloc','great_holy_wars'],enable:['tournaments']},
       provinces:[], realms:[], duchies:{}, kingdoms:{}, empires:{},
       climate:{zone:'northern_temperate',provinces:{}},
       stories:[], scripted:[], startLocations:{}, straits:[], crossingClasses:{}
