@@ -453,7 +453,8 @@ FBDATA.events.push(
     pagan:'There is no {term:chapel} in {location}, no hearth-fire, no one to join the rites. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
     zoroastrian:'There is no {term:chapel} in {location}, no sacred fire, no one to join the prayers. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
     jain:'There is no {term:chapel} in {location}, no fellow believer, no one to share the vows. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
-    other:'There is no {term:chapel} in {location}, no bell, no one to say the responses. Only you, the open sky, and the question of whether the divine follows anyone this far out.'
+    christian:'There is no {term:chapel} in {location}, no bell, no one to say the responses. Only you, the open sky, and the question of whether the divine follows anyone this far out.',
+    other:'There is no {term:chapel} in {location}, no fellow worshipper, no one to share the rites. Only you, the open sky, and the question of whether the divine follows anyone this far out.'
   }}},
   options:[
     { label:'Raise a wayside shrine.', desc:'A stone, a mark, a promise — the work of an afternoon and a vow.',

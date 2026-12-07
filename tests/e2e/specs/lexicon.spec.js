@@ -330,6 +330,43 @@ test('lexicon mods merge by layer and invalid entries are refused',
     expect(result.errors).toEqual([]);
   });
 
+test('mod words and faith properties win over registered dated words, and validation waits for the faith',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      const ctx = { viewer:null, faith:'hindu_711' }, table = FBDATA.faithLexicons, original = table.hindu_711;
+      const out = {};
+      FB.mods.apply({ lexicons:{ faiths:{ hindu_711:{ terms:{ altar:{ one:'fire altar', other:'fire altars' } } } } } });
+      out.altar = FB.term(null, 'altar', ctx);
+      out.pulpit = FB.term(null, 'pulpit', ctx);
+      out.applied = FB.lexicon.validate();
+      const properties = FBDATA.religions.hindu_711.properties, head = properties.head;
+      try {
+        properties.head = { title:'Acharya' };
+        FB.invalidateReligionData();
+        out.head = FB.term(null, 'faith_head', ctx);
+      } finally { properties.head = head; FB.invalidateReligionData(); }
+      try {
+        table.e2e_unpublished_faith = { terms:{ e2e_unknown:{ one:'x', other:'x' } } };
+        FB.lexicon.reset();
+        out.waiting = FB.lexicon.validate();
+        table.hindu_711 = { terms:{ e2e_unknown:{ one:'x', other:'x' } } };
+        out.unknownTerm = FB.lexicon.validate();
+        table.hindu_711 = { terms:{}, rank:{} };
+        out.extraField = FB.lexicon.validate();
+      } finally {
+        delete table.e2e_unpublished_faith;
+        table.hindu_711 = original;
+        FB.lexicon.reset();
+      }
+      out.restored = FB.lexicon.validate();
+      return out;
+    });
+    expect(result).toEqual({ altar:'fire altar', pulpit:'recitation platform', applied:[], head:'Acharya',
+      waiting:[], unknownTerm:['Lexicon faiths.hindu_711: term e2e_unknown is not a base term.'],
+      extraField:['Lexicon faiths.hindu_711: a dated faith entry holds terms only.'], restored:[] });
+  });
+
 /* Developer-only or non-display literals that may keep a political word. */
 const ALLOWED = new Map([
   ['vassal hierarchy', 'save repair diagnostic label'],

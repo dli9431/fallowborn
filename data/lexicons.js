@@ -619,10 +619,8 @@ FBDATA.lexicons = {
        and the abbot word for muslim stay on faith properties and base.
        The pagan and jain entries prefer neutral words where the tradition
        has no matching institution. pagan covers every pagan descendant.
-       Only faiths declared in data/cultures.js are named: lexicon validation
-       runs at boot and rejects an id that a dated bookmark source has not
-       yet registered, so the Buddhist, Hindu and local-practice faiths
-       declared by dated sources keep the base words. */
+       Faiths that dated bookmark sources declare follow the shared ones and
+       move to FBDATA.faithLexicons at the end of this file. */
     /* germanic_pagan descends from pagan, so it repeats the late antique
        ladder to keep it ahead of the pagan entry. */
     germanic_pagan:{
@@ -759,8 +757,408 @@ FBDATA.lexicons = {
         tithe:{ one:'offering', other:'offerings', title:'Offering' },
         wedding_livestock:{ one:'lamb', other:'lambs' }
       }
+    },
+
+    /* Faiths declared by dated bookmark sources (see FBDATA.faithLexicons
+       below). Most are root faiths, so each repeats its ritual words. Animals,
+       quarry and drink follow the region. The Middle Niger faiths read their
+       ritual words from pagan. */
+    insular_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'ale', other:'ale' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'calf', other:'calves' }
+      }
+    },
+    finnic_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'ale', other:'ale' },
+        hunt_quarry:{ one:'elk', other:'elk' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'calf', other:'calves' }
+      }
+    },
+    woodland_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'mead', other:'mead' },
+        hunt_quarry:{ one:'elk', other:'elk' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'calf', other:'calves' }
+      }
+    },
+    steppe_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'mare', other:'mares' },
+        hospitality_drink:{ one:'mare’s milk', other:'mare’s milk' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'foal', other:'foals' }
+      }
+    },
+    caucasian_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'ewe', other:'ewes' },
+        hospitality_drink:{ one:'wine', other:'wine' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'lamb', other:'lambs' }
+      }
+    },
+    nile_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'beer', other:'beer' },
+        hunt_quarry:{ one:'antelope', other:'antelopes' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'calf', other:'calves' }
+      }
+    },
+    horn_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'beer', other:'beer' },
+        hunt_quarry:{ one:'antelope', other:'antelopes' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'goat', other:'goats' }
+      }
+    },
+    arabian_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'ewe', other:'ewes' },
+        hospitality_drink:{ one:'milk', other:'milk' },
+        hunt_quarry:{ one:'oryx', other:'oryxes' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'lamb', other:'lambs' }
+      }
+    },
+    iranian_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'ewe', other:'ewes' },
+        hospitality_drink:{ one:'wine', other:'wine' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'lamb', other:'lambs' }
+      }
+    },
+    sogdian_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'ewe', other:'ewes' },
+        hospitality_drink:{ one:'wine', other:'wine' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'lamb', other:'lambs' }
+      }
+    },
+    sahel_traditional_476:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'beer', other:'beer' },
+        hunt_quarry:{ one:'antelope', other:'antelopes' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'goat', other:'goats' }
+      }
+    },
+    ghana_local_practice_1066:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'beer', other:'beer' },
+        hunt_quarry:{ one:'antelope', other:'antelopes' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'goat', other:'goats' }
+      }
+    },
+    ghana_local_practice_1096:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'beer', other:'beer' },
+        hunt_quarry:{ one:'antelope', other:'antelopes' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'goat', other:'goats' }
+      }
+    },
+    sahel_local_practice_1241:{
+      terms:{
+        abbot:{ one:'ritual keeper', other:'ritual keepers' },
+        altar:{ one:'offering place', other:'offering places' },
+        chapel:{ one:'shrine', other:'shrines' },
+        clergy:{ one:'ritual keepers', other:'ritual keepers', title:'Ritual Keepers' },
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'beer', other:'beer' },
+        hunt_quarry:{ one:'antelope', other:'antelopes' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'sacred journey', other:'sacred journeys', title:'Sacred Journey' },
+        prior:{ one:'shrine keeper', other:'shrine keepers' },
+        pulpit:{ one:'speaking place', other:'speaking places' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'goat', other:'goats' }
+      }
+    },
+    niger_traditional_1066:{
+      terms:{
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'beer', other:'beer' },
+        hunt_quarry:{ one:'antelope', other:'antelopes' },
+        wedding_livestock:{ one:'goat', other:'goats' }
+      }
+    },
+    niger_traditional_1096:{
+      terms:{
+        faith_head:{ one:'ritual elders', other:'ritual elders', title:'Ritual Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'beer', other:'beer' },
+        hunt_quarry:{ one:'antelope', other:'antelopes' },
+        wedding_livestock:{ one:'goat', other:'goats' }
+      }
+    },
+    buddhist_476:{
+      terms:{
+        abbot:{ one:'abbot', other:'abbots', f:{ one:'abbess', other:'abbesses' } },
+        altar:{ one:'shrine', other:'shrines' },
+        chapel:{ one:'temple', other:'temples' },
+        clergy:{ one:'monastics', other:'monastics', title:'Monastics' },
+        faith_head:{ one:'senior monastics', other:'senior monastics', title:'Senior Monastics' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'buttermilk', other:'buttermilk' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+        prior:{ one:'senior monastic', other:'senior monastics' },
+        pulpit:{ one:'teaching seat', other:'teaching seats' },
+        sacred_emblem:{ one:'Buddha image', other:'Buddha images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'calf', other:'calves' }
+      }
+    },
+    buddhist_711:{
+      terms:{
+        abbot:{ one:'abbot', other:'abbots', f:{ one:'abbess', other:'abbesses' } },
+        altar:{ one:'shrine', other:'shrines' },
+        chapel:{ one:'temple', other:'temples' },
+        clergy:{ one:'monastics', other:'monastics', title:'Monastics' },
+        faith_head:{ one:'senior monastics', other:'senior monastics', title:'Senior Monastics' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'buttermilk', other:'buttermilk' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+        prior:{ one:'senior monastic', other:'senior monastics' },
+        pulpit:{ one:'teaching seat', other:'teaching seats' },
+        sacred_emblem:{ one:'Buddha image', other:'Buddha images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'calf', other:'calves' }
+      }
+    },
+    brahmanical_476:{
+      terms:{
+        abbot:{ one:'senior priest', other:'senior priests' },
+        alehouse:{ one:'marketplace', other:'marketplaces' },
+        altar:{ one:'shrine', other:'shrines' },
+        chapel:{ one:'temple', other:'temples' },
+        clergy:{ one:'priests', other:'priests', title:'Priests' },
+        faith_head:{ one:'temple elders', other:'temple elders', title:'Temple Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'buttermilk', other:'buttermilk' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+        prior:{ one:'temple elder', other:'temple elders' },
+        pulpit:{ one:'recitation platform', other:'recitation platforms' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'cow', other:'cows' }
+      }
+    },
+    hindu_711:{
+      terms:{
+        abbot:{ one:'senior priest', other:'senior priests' },
+        alehouse:{ one:'marketplace', other:'marketplaces' },
+        altar:{ one:'shrine', other:'shrines' },
+        chapel:{ one:'temple', other:'temples' },
+        clergy:{ one:'priests', other:'priests', title:'Priests' },
+        faith_head:{ one:'temple elders', other:'temple elders', title:'Temple Elders' },
+        farm_sow:{ one:'cow', other:'cows' },
+        hospitality_drink:{ one:'buttermilk', other:'buttermilk' },
+        hunt_quarry:{ one:'stag', other:'stags' },
+        parish:{ one:'community', other:'communities' },
+        pilgrim:{ one:'pilgrim', other:'pilgrims', title:'Pilgrim' },
+        pilgrimage:{ one:'pilgrimage', other:'pilgrimages', title:'Pilgrimage' },
+        prior:{ one:'temple elder', other:'temple elders' },
+        pulpit:{ one:'recitation platform', other:'recitation platforms' },
+        sacred_emblem:{ one:'sacred image', other:'sacred images' },
+        tithe:{ one:'offering', other:'offerings', title:'Offering' },
+        wedding_livestock:{ one:'cow', other:'cows' }
+      }
     }
   },
 
   cultures:{}
 };
+
+/* Words for faiths that dated bookmark sources declare: faith id -> { terms }.
+   A dated faith is published only with a world that uses it, so its words stay
+   outside FBDATA.lexicons, whose ids must all exist in every world. The
+   resolver reads this table after a faith's own lexicon entry and properties,
+   and validation checks an entry once its faith is published. The entries are
+   written in the faiths layer above, where the text catalog finds them. A
+   dated source can also add entries in the staged callback that declares its
+   faiths (data/bookmark_451_composition.js). */
+FBDATA.faithLexicons = {};
+Object.keys(FBDATA.lexicons.faiths).forEach(function (id) {
+  if (Object.prototype.hasOwnProperty.call(FBDATA.religions || {}, id)) return;
+  FBDATA.faithLexicons[id] = FBDATA.lexicons.faiths[id];
+  delete FBDATA.lexicons.faiths[id];
+});
