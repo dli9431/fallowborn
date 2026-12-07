@@ -349,14 +349,16 @@ FBDATA.events.push(
         muslim:'Brilliance could vindicate you — or bring a scholars’ rebuke down on you.',
         jewish:'Brilliance could vindicate you — or bring a scholars’ rebuke down on you.',
         pagan:'Brilliance could vindicate you — or bring a scholars’ rebuke down on you.',
-        other:'Brilliance could vindicate you — or put you barefoot in the snow.'
+        christian:'Brilliance could vindicate you — or put you barefoot in the snow.',
+        other:'Brilliance could vindicate you — or bring a scholars’ rebuke down on you.'
       }}}, chance:0.4,
       success:{ text:'Your argument dazzles the examiners; the notion is ruled orthodox after all.', effects:{ prestige:12, piety:5, skills:{lea:2} } },
       failure:{ text:{ forms:{ select:'value', param:'faithFamily', cases:{
         muslim:'You are made to retract the idea before the assembled scholars.',
         jewish:'You are made to retract the idea before the assembled scholars.',
         pagan:'You are made to retract the idea before the assembled scholars.',
-        other:'You are made to do public penance, barefoot in the snow.'
+        christian:'You are made to do public penance, barefoot in the snow.',
+        other:'You are made to retract the idea before the assembled scholars.'
       }}}, effects:{ piety:-10, prestige:-10, health:-1 } } }
   ]},
 

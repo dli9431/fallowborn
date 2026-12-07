@@ -191,7 +191,8 @@ FBDATA.events.push(
         jewish:'Somewhere the wailing is not heard. Perhaps.',
         zoroastrian:'Somewhere the wailing is not heard. Perhaps.',
         pagan:'Somewhere the pyres are not burning. Perhaps.',
-        other:'Somewhere the bells are not ringing. Perhaps.'
+        christian:'Somewhere the bells are not ringing. Perhaps.',
+        other:'Somewhere the wailing is not heard. Perhaps.'
       }}}, effects:{ moveRandom:true, gold:-5, clearFlag:'plague_here', log:'Fled the pestilence.' } },
     { label:'Organize burial crews. ({money:10})',
       require:{ societalRoles:['lord','crowned'], goldMin:10 },
@@ -208,7 +209,8 @@ FBDATA.events.push(
     jewish:'The Wailing Falls Silent',
     zoroastrian:'The Wailing Falls Silent',
     pagan:'The Pyres Burn Low',
-    other:'The Bells Fall Silent'
+    christian:'The Bells Fall Silent',
+    other:'The Wailing Falls Silent'
   }}},
   trigger:{ flags:['plague_here'], chance:0.3 }, wartime:true, childhood:true, weight:10,
   text:'A season passes with no new graves. Thin, wary, the survivors of {province} step into the sun and count who remains.',
@@ -546,7 +548,8 @@ FBDATA.events.push(
     jewish:'Smoke on the home road, and the alarm horn blowing from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.',
     zoroastrian:'Smoke on the home road, and the alarm horn blowing from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.',
     pagan:'Smoke on the home road, and the alarm horn blowing from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.',
-    other:'Smoke on the home road, and the {term:temple} bell ringing backwards from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.'
+    christian:'Smoke on the home road, and the {term:temple} bell ringing backwards from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.',
+    other:'Smoke on the home road, and the alarm horn blowing from the next village: a hostile host is living off this land, and your {term:holding} lies in its path. They take what burns slowest — grain, beasts, tools — and leave the rest to the crows.'
   }}},
   options:[
     { label:'Cart the goods into the woods. ({money:10})', require:{ goldMin:10 }, desc:'A night’s work and a bribe for the guide — the household’s wealth waits out the raid in the greenwood.',

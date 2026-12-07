@@ -38,6 +38,15 @@ window.FB = window.FB || {};
     return id && plain(table) && own(table, id) && plain(table[id]) ? table[id] : null;
   }
 
+  /* Words registered with the faiths of dated bookmark sources
+     (FBDATA.faithLexicons, data/lexicons.js). They rank below the faith's own
+     lexicon entry and derived words, so a mod's choice for that faith wins. */
+  function datedTerms(id) {
+    var table = FBDATA.faithLexicons;
+    return plain(table) && own(table, id) && plain(table[id]) && plain(table[id].terms)
+      ? table[id].terms : null;
+  }
+
   L.reset = function () { index = null; };
   function definers() {
     if (index) return index;
@@ -52,6 +61,11 @@ window.FB = window.FB || {};
         }
         if (e.rank) index.rank[LAYERS[li]] = true;
         if (plain(e.labels)) index.labels[LAYERS[li]] = true;
+      }
+    }
+    for (var faithId in FBDATA.faithLexicons || {}) {
+      for (var datedId in datedTerms(faithId) || {}) {
+        (index.terms[datedId] = index.terms[datedId] || {}).faiths = true;
       }
     }
     return index;
@@ -206,6 +220,10 @@ window.FB = window.FB || {};
             return { source:layer + '.' + ids[i], termId:termId, value:e.terms[termId] };
           }
           if (derived && ids[i] === derived.sourceId) return derived.record;
+          var dated = layer === 'faiths' ? datedTerms(ids[i]) : null;
+          if (dated && own(dated, termId)) {
+            return { source:layer + '.' + ids[i], termId:termId, value:dated[termId] };
+          }
         }
       }
     }
@@ -406,6 +424,14 @@ window.FB = window.FB || {};
           layer === 'governments' ? FB.station.definition({ formId:id }, null) : undefined);
         if (e.labels !== undefined && !plain(e.labels)) fault(where, 'labels must be an object.');
       }
+    }
+    /* A dated faith's words are checked with the worlds that publish it. */
+    for (var faithId in FBDATA.faithLexicons || {}) {
+      if (!own(FBDATA.religions, faithId)) continue;
+      var words = FBDATA.faithLexicons[faithId];
+      if (!plain(words) || !plain(words.terms) || Object.keys(words).length !== 1) {
+        fault('faiths.' + faithId, 'a dated faith entry holds terms only.');
+      } else checkTerms('faiths.' + faithId, words.terms, false);
     }
     return errors;
   };

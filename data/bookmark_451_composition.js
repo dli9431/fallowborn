@@ -29,6 +29,16 @@ FB.bookmarkSources.stage({source:'data/bookmark_451_composition.js',bookmarks:['
   });
   Object.keys(FBDATA.bookmarkLexicons451).forEach(function (layer) {
     if (['eras','governments','faiths','cultures'].indexOf(layer) < 0) throw new Error('Invalid 451 lexicon layer: ' + layer);
+    /* Faith words move to the table the resolver reads only for published
+       faiths, so another date never validates words for a faith it lacks. */
+    if (layer === 'faiths') {
+      Object.keys(FBDATA.bookmarkLexicons451.faiths).forEach(function (id) {
+        if (!FBDATA.religions[id]) throw new Error('Missing 451 lexicon faith: ' + id);
+      });
+      merge(FBDATA.faithLexicons,FBDATA.bookmarkLexicons451.faiths);
+      delete FBDATA.bookmarkLexicons451.faiths;
+      return;
+    }
     FBDATA.lexicons[layer] = FBDATA.lexicons[layer] || {};
     merge(FBDATA.lexicons[layer],FBDATA.bookmarkLexicons451[layer]);
   });
