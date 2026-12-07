@@ -16,8 +16,11 @@ dependsOnRuntime(__filename, [
   'js/ui_modals.js', 'js/ui_tournaments.js', 'js/story_courts.js',
   'js/fiscal.js', 'js/lordships.js', 'js/settlement.js'
 ]);
+dependsOnRuntime(__filename, ['data/events_household_life.js', 'data/events_faith_life.js',
+  'data/events_public_life.js', 'js/bookmark_sources.js', 'data/bookmark_manifest.js']);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { startParityGame } = require('../support/game/parity');
 const { startGames, bookGames } = require('../support/game/tournaments');
@@ -34,6 +37,15 @@ for (const bookmark of ['867', '1066']) {
           const pack = FBDATA.eventPacks[ev.pack];
           return pack && pack.eras.indexOf(s.start.era) >= 0 && !FB.eventPeriodEnabled(s, ev);
         }).map(function (ev) { return ev.id; }),
+        laterLife:FBDATA.events.filter(function (ev) { return ev.pack === 'later_life'; })
+          .map(function (ev) { return ev.id; }),
+        medievalLifeReaders:FBDATA.events.filter(function (ev) {
+          return ev.pack === 'medieval_life' && !!(ev.trigger && ev.trigger.state);
+        }).map(function (ev) { return ev.id; }),
+        lifePacks:['late_life','medieval_life','later_life'].map(function (id) {
+          const pack = FBDATA.eventPacks[id];
+          return { eras:pack.eras, bookmarkIds:pack.bookmarkIds || null, open:FB.contentPeriodEnabled(s, pack) };
+        }),
         established:Object.keys(s.historicalAmbitions).sort(),
         counts:papacy.regnalNameCounts,
         authority:papacy.obediences[papacy.romanObedience].authority
@@ -46,8 +58,16 @@ for (const bookmark of ['867', '1066']) {
       const fixture = require('../fixtures/event-packs/' + pack + '.json');
       expected.push(...fixture.rows.map(function (row) { return row.eventId; }));
     }
+    // The later-start life pack is closed as a whole, with or without readers.
+    expected.push(...result.laterLife);
     // A pack fixture can exercise several choices on one event.
     expect(result.excluded.sort()).toEqual(Array.from(new Set(expected)).sort());
+    expect(result.medievalLifeReaders).toEqual([]);
+    expect(result.lifePacks).toEqual([
+      { eras:['late_antique'], bookmarkIds:null, open:false },
+      { eras:['early_medieval','high_medieval'], bookmarkIds:null, open:true },
+      { eras:['early_medieval','high_medieval'], bookmarkIds:['711','800','1096','1204','1241'], open:false }
+    ]);
     expect(result.established).toEqual(bookmark === '867' ? [] : ['england', 'normandy', 'norway']);
     expect(result.counts).toEqual(bookmark === '867' ? {
       John:8, Benedict:3, Gregory:4, Leo:4, Stephen:5, Nicholas:1,
@@ -61,6 +81,20 @@ for (const bookmark of ['867', '1066']) {
     expect(result.authority).toBe(bookmark === '867' ? 65 : 55);
   });
 }
+
+test('the later-start life pack compiles while the dates it names are not loaded', async function ({ page }, testInfo) {
+  await openTitle(page, testInfo);
+  const result = await page.evaluate(function () {
+    const selected = FB.bookmarkSources.prepareSetup('867');
+    if (!selected.published) throw new Error(selected.worldFaults.join(' '));
+    FB.compileEventContent('early_medieval');
+    return {
+      complete:!!FB.game.contentReady,
+      absent:FBDATA.eventPacks.later_life.bookmarkIds.filter(function (id) { return !FBDATA.bookmarks[id]; })
+    };
+  });
+  expect(result).toEqual({ complete:false, absent:['711','800','1096','1204','1241'] });
+});
 
 test('476 packs explicitly declare membership and reject medieval direct and queued stories without RNG', async function ({ page }, testInfo) {
   await startParityGame(page, testInfo, {

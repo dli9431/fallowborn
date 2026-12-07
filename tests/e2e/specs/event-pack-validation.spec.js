@@ -33,6 +33,9 @@ const fixtureFiles = [
   ,{file:'1096.json',runtime:['data/events_1096.js','data/story_households_rhineland_1096.js','data/bookmark_1096_western_expeditions.js']}
   ,{file:'1204.json',runtime:['data/events_1204.js','data/industry_laws.js','data/episcopal_claims.js','data/religious_cases.js','data/holy_war_causes.js']}
   ,{file:'1241.json',runtime:['data/events_1241.js','data/story_koten_1241.js','data/bookmark_1241_operations.js']}
+  ,{file:'household_life.json',runtime:['data/events_household_life.js']}
+  ,{file:'faith_life.json',runtime:['data/events_faith_life.js','data/events_household_life.js']}
+  ,{file:'public_life.json',runtime:['data/events_public_life.js','data/events_household_life.js']}
 ];
 dependsOnRuntime(__filename,fixtureFiles.reduce(function (out,entry) {return out.concat(entry.runtime);},runtimeInputs));
 const directory = path.resolve(__dirname,'../fixtures/event-packs');
