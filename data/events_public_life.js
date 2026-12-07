@@ -1116,14 +1116,184 @@
           desc:'Look strong and leave one of your {term:vassal.other} bitter.',
           effects:{prestige:4,popularOpinion:-2,custom:'vassal_snub'}}
       ]
+    },
+    /* Households under courts that choose their ruler. The people here are
+       neighbors, messengers and witnesses. No candidate or incumbent speaks
+       or acts, and these choices leave the selection to its own rules. */
+    {
+      id:'late_choice_hearth_question', pack:'late_life',
+      title:'How is one chosen?',
+      text:{forms:{select:'value',param:'government',cases:{
+        elective_monarchy:'{neighbor} sits by your hearth and asks how a {term:king} is chosen when no son simply takes the throne. The children are listening.',
+        other:'{neighbor} sits by your hearth and asks how the next leader is chosen when the place falls empty. The children are listening.'}}},
+      trigger:{minAge:16, government:{succession:['crown_election']}, notStationFlags:['rulesRealm'], state:[
+        {reader:'political_selection',args:{status:'active'}},
+        {reader:'political_selection',args:{status:'vacancy'},not:true}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:2, cooldown:24,
+      options:[
+        {label:'Go together to hear the old people.',
+          desc:'A long walk and a late night teach you something of public affairs.',
+          effects:{health:-1,skills:{lea:1},standingCharacter:{participant:'neighbor',amt:4}}},
+        {label:'Explain it as you understand it.',
+          desc:'A clear account earns respect. A muddled one will be repeated.',
+          chance:'public_speech',
+          success:{text:'Your account is clear, and your neighbor repeats it to others.',effects:{prestige:4,standingCharacter:{participant:'neighbor',amt:4}}},
+          failure:{text:'You lose the thread, and someone older corrects you.',effects:{prestige:-3,standingCharacter:{participant:'neighbor',amt:-2}}}},
+        {label:'Say such matters belong to others.',
+          desc:'Finish your work and earn a little. Your neighbor thinks you care for nothing else.',
+          effects:{gold:3,standingCharacter:{participant:'neighbor',amt:-4}}}
+      ]
+    },
+    {
+      id:'late_choice_messenger', pack:'late_life',
+      title:'A rider with the news',
+      text:{forms:{select:'value',param:'government',cases:{
+        elective_monarchy:'The throne is empty. A rider carrying letters about it reaches your door at dusk with a tired mount, and asks for a bed and feed.',
+        other:'The leader’s place is empty. A messenger carrying word of it reaches your door at dusk with a tired mount, and asks for a bed and feed.'}}},
+      trigger:{minAge:16, government:{succession:['crown_election']}, notStationFlags:['rulesRealm'], state:[
+        {reader:'political_selection',args:{status:'vacancy'}}]},
+      weight:3, cooldown:12,
+      options:[
+        {label:'Lodge the rider and feed the mount.',
+          desc:'Pay for the night and be known as a house that helps.',
+          require:{goldMin:5},
+          effects:{gold:-5,prestige:4}},
+        {label:'Guide the rider onward in the dark.',
+          desc:'Lose your sleep on the road and learn how news is carried and received.',
+          effects:{health:-1,skills:{dip:1}}},
+        {label:'Charge for the bread and straw.',
+          desc:'Earn some money. People will say that you traded on bad news.',
+          effects:{gold:4,prestige:-3}}
+      ]
+    },
+    {
+      id:'late_choice_stores', pack:'late_life',
+      title:'Grain before a decision',
+      text:{forms:{select:'value',param:'government',cases:{
+        elective_monarchy:'No new {term:king} has been chosen, and some sellers are holding back their grain. {neighbor} asks whether your two houses will buy stores together.',
+        other:'No new leader has been chosen, and some sellers are holding back their grain. {neighbor} asks whether your two houses will buy stores together.'}}},
+      trigger:{minAge:16, government:{succession:['crown_election']}, notStationFlags:['rulesRealm'], state:[
+        {reader:'political_selection',args:{status:'vacancy'}}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12,
+      options:[
+        {label:'Buy for both houses and share.',
+          desc:'Spend the most and earn your neighbor’s lasting thanks.',
+          require:{goldMin:8},
+          effects:{gold:-8,standingCharacter:{participant:'neighbor',amt:10}}},
+        {label:'Buy for your own house only.',
+          desc:'Eat well through the waiting. Your neighbor will feel left out.',
+          require:{goldMin:4},
+          effects:{gold:-4,health:1,standingCharacter:{participant:'neighbor',amt:-4}}},
+        {label:'Wait for the market to settle.',
+          desc:'Spend nothing now. You may be proved sensible, or go short.',
+          chance:'quiet_gift',
+          success:{text:'The sellers open their stores again, and your money is still in the house.',effects:{prestige:2}},
+          failure:{text:'Prices climb while you wait, and the house eats poorly.',effects:{health:-1}}}
+      ]
+    },
+    {
+      id:'late_choice_two_names', pack:'late_life',
+      title:'Two names at one table',
+      text:{forms:{select:'value',param:'government',cases:{
+        elective_monarchy:'More than one man is spoken of for the throne. At your table {neighbor} praises one, your own kin praise another, and both look to you.',
+        other:'More than one man is spoken of for the leader’s place. At your table {neighbor} praises one, your own kin praise another, and both look to you.'}}},
+      trigger:{minAge:16, government:{succession:['crown_election']}, notStationFlags:['rulesRealm'], state:[
+        {reader:'political_selection',args:{status:'competing'}}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12,
+      options:[
+        {label:'Agree with your neighbor.',
+          desc:'Win a friend’s warmth. Others will hear that your house has taken a side.',
+          effects:{prestige:-2,standingCharacter:{participant:'neighbor',amt:8}}},
+        {label:'Urge both to leave it to those who decide.',
+          desc:'Calm words may earn respect. Clumsy ones will anger the table.',
+          chance:'public_speech',
+          success:{text:'The quarrel cools, and people remember who cooled it.',effects:{prestige:4,skills:{dip:1}}},
+          failure:{text:'Both sides turn on you for refusing to choose.',effects:{prestige:-3,standingCharacter:{participant:'neighbor',amt:-4}}}},
+        {label:'Forbid the subject under your roof.',
+          desc:'Keep your house out of the talk. Your neighbor takes offense.',
+          effects:{prestige:1,standingCharacter:{participant:'neighbor',amt:-6}}}
+      ]
+    },
+    {
+      id:'late_pledge_absent', pack:'late_life',
+      title:'A pledge still to give',
+      text:'{witness} has pledged loyalty to the leader and asks whether your household has done the same. Going to give your word would take a working day.',
+      trigger:{minAge:16, government:{succession:['crown_election']}, stationFlags:['isFree'], notStationFlags:['rulesRealm'], state:[
+        {reader:'political_selection',args:{status:'active'}},
+        {reader:'political_selection',args:{status:'vacancy'},not:true}]},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:2, cooldown:24,
+      options:[
+        {label:'Go and give your word in person.',
+          desc:'Lose a day’s earnings and be counted among those who came.',
+          require:{goldMin:3},
+          effects:{gold:-3,prestige:4,standingCharacter:{participant:'witness',amt:4}}},
+        {label:'Ask the witness to carry your word.',
+          desc:'Keep your working day. It counts for less, and you are asking a favor.',
+          effects:{prestige:1,standingCharacter:{participant:'witness',amt:-3}}},
+        {label:'Stay at your work and say nothing.',
+          desc:'Earn from the day. Your absence will be noticed.',
+          effects:{gold:4,prestige:-4}}
+      ]
+    },
+    {
+      id:'later_crown_oath', pack:'later_life',
+      title:'The oath of loyalty',
+      text:'Free people of the district are called to swear loyalty to the {term:king}. {witness} warns that a sworn oath will still bind you if another man later seeks the throne.',
+      trigger:{minAge:16, stationFlags:['isFree'], notStationFlags:['rulesRealm'], state:[
+        {reader:'sovereign_government',args:{formId:'elective_monarchy'}},
+        {reader:'political_selection',args:{status:'active'}},
+        {reader:'political_selection',args:{status:'vacancy'},not:true}]},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:2, cooldown:24,
+      options:[
+        {label:'Swear openly with your neighbors.',
+          desc:'A tiring journey puts your name among the loyal.',
+          effects:{health:-1,prestige:5,standingCharacter:{participant:'witness',amt:3}}},
+        {label:'Send a gift and an excuse.',
+          desc:'Pay to stay unsworn. The excuse may be accepted or remembered against you.',
+          require:{goldMin:6},
+          chance:'quiet_gift',
+          success:{text:'The gift is taken, and nobody asks again.',effects:{gold:-6}},
+          failure:{text:'The gift is taken, and your name is still noted as missing.',effects:{gold:-6,prestige:-5}}},
+        {label:'Stay at home without a word.',
+          desc:'Keep your day’s earnings and risk your good name.',
+          effects:{gold:3,prestige:-4,standingCharacter:{participant:'witness',amt:-4}}}
+      ]
+    },
+    {
+      id:'later_crown_refusal_recorded', pack:'later_life',
+      title:'A refusal on record',
+      text:'A refusal is on record in the open choice of a {term:king}. {candidate} still stands, and you may weigh what your own voice should say.',
+      trigger:{minAge:16, notStationFlags:['rulesRealm'], state:[
+        {reader:'sovereign_government',args:{formId:'elective_monarchy'}},
+        {reader:'political_selection',args:{status:'withheld'}},
+        {reader:'political_selection',args:{status:'nomination'}}]},
+      participants:[{slot:'candidate',source:'context',required:true}],
+      participantCards:['candidate'], weight:3, cooldown:12,
+      options:[
+        {label:'Review giving your recognition.',
+          desc:'See the current authority and obligations before confirming. Cancelling spends nothing.',
+          review:{type:'constituent_decision',args:{participant:'candidate',action:'support'},refusalOption:2}},
+        {label:'Review withholding your own.',
+          desc:'Record only your own refusal after seeing what it means. Cancelling spends nothing.',
+          review:{type:'constituent_decision',args:{participant:'candidate',action:'withhold'},refusalOption:2}},
+        {label:'Leave the decision open.',
+          desc:'Spend nothing and declare no support.',
+          effects:{}}
+      ]
     }
   );
 
-  /* Later assembly communities, patrons, clients and camps meet the same
-     decisions under the later-start pack, each with its own records. */
+  /* Later assembly communities, patrons, clients, camps and households under a
+     chosen ruler meet the same decisions under the later-start pack, each with
+     its own records. */
   FBDATA.events.slice(firstEvent).forEach(function (ev) {
     if (ev.id.indexOf('late_assembly_') !== 0 && ev.id.indexOf('late_patron_') !== 0 &&
-        ev.id.indexOf('late_camp_') !== 0) return;
+        ev.id.indexOf('late_camp_') !== 0 && ev.id.indexOf('late_choice_') !== 0) return;
     var later = JSON.parse(JSON.stringify(ev));
     later.id = ev.id.replace('late_', 'later_');
     later.pack = 'later_life';
