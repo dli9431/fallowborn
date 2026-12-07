@@ -1,11 +1,15 @@
 /* Public life. Events here use the life packs declared in
    data/events_household_life.js. Keep every event a literal object inside the
-   one push below: the language catalog reads this source without running it. */
+   one push below: the language catalog reads this source without running it.
+   A later-start sibling that repeats an event's text is copied below the push. */
 (function () {
   'use strict';
   FBDATA.eventChances = FBDATA.eventChances || {};
   FBDATA.eventChances.later_office_answer = {base:0.4,min:0.1,max:0.9,steps:[{kind:'skill',id:'ste',factor:0.04}]};
+  FBDATA.eventChances.public_speech = {base:0.35,min:0.1,max:0.9,steps:[{kind:'skill',id:'dip',factor:0.04}]};
+  FBDATA.eventChances.quiet_gift = {base:0.3,min:0.1,max:0.8,steps:[{kind:'skill',id:'int',factor:0.04}]};
   FBDATA.events = FBDATA.events || [];
+  var firstEvent = FBDATA.events.length;
   FBDATA.events.push(
     /* Civil office in later courts that appoint public officers. The
        civil_office reader names county commissions, not military commands. */
@@ -234,6 +238,300 @@
           desc:'Look unafraid and deepen the quarrel.',
           effects:{prestige:2,standingCharacter:{participant:'rival',amt:-6}}}
       ]
+    },
+    /* Rural communities that govern themselves through an assembly. The
+       civic_constituency reader asks about the community holding the county. */
+    {
+      id:'late_assembly_open_hearing', pack:'late_life',
+      title:'Heard in the open',
+      text:'The households have gathered to hear a quarrel. {witness} says that a neighbor moved a boundary mark, and the neighbor denies it. You know that field, and people turn to you.',
+      trigger:{minAge:16, stationFlags:['isFree'], state:[
+        {reader:'civic_constituency',args:{kind:'assembly',status:'present'}}]},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:3, cooldown:8,
+      options:[
+        {label:'Back the complaint.',
+          desc:'Earn thanks from one side. The other household has friends too.',
+          effects:{standingCharacter:{participant:'witness',amt:8},popularOpinion:-2}},
+        {label:'Offer to walk the line with them both.',
+          desc:'Patient talk may settle it, or leave you looking foolish.',
+          chance:'public_speech',
+          success:{text:'You find a line that both households can accept.',effects:{prestige:4,popularOpinion:2}},
+          failure:{text:'Neither side gives way, and the meeting breaks up.',effects:{prestige:-2}}},
+        {label:'Say that it is not your quarrel.',
+          desc:'Risk nothing in front of the others and disappoint the person who looked to you.',
+          effects:{standingCharacter:{participant:'witness',amt:-5}}}
+      ]
+    },
+    {
+      id:'late_assembly_night_watch', pack:'late_life',
+      title:'Who keeps the watch',
+      text:'Strangers have been seen on the paths at night. The households agree that every home should take a turn on watch, and they ask what yours will do.',
+      trigger:{minAge:16, stationFlags:['isFree'], state:[
+        {reader:'civic_constituency',args:{kind:'assembly',status:'present'}}]},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Take the turn yourself.',
+          desc:'Cold nights wear you down, but you learn the ground and your neighbors notice.',
+          effects:{health:-1,skills:{mar:1},popularOpinion:2}},
+        {label:'Pay a neighbor to stand in.',
+          desc:'Keep your sleep and meet your share from your own purse.',
+          require:{goldMin:4},
+          effects:{gold:-4}},
+        {label:'Say that your home cannot spare anyone.',
+          desc:'Give up nothing tonight. The others will remember who did not come.',
+          effects:{popularOpinion:-3}}
+      ]
+    },
+    {
+      id:'late_assembly_speaker', pack:'late_life',
+      title:'Someone to speak for them',
+      text:'The households are choosing who will speak for them. {witness} hopes to be named and asks for your support. Others wonder whether you would do it.',
+      trigger:{minAge:16, stationFlags:['isFree'], state:[
+        {reader:'civic_constituency',args:{kind:'assembly',status:'nomination'}}]},
+      participants:[{slot:'principal',source:'context',required:true},
+        {slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['principal','witness'], weight:3, cooldown:8,
+      options:[
+        {label:'Give your support.',
+          desc:'Earn thanks, and annoy those who want someone else. The households still make the choice.',
+          effects:{standingCharacter:{participant:'witness',amt:8},popularOpinion:-2}},
+        {label:'Review standing yourself.',
+          desc:'See what a nomination costs before you decide. It does not give you the office, and canceling spends nothing.',
+          review:{type:'assembly_mandate',args:{action:'nominate'},refusalOption:2}},
+        {label:'Leave the decision open.',
+          desc:'Spend nothing and support no one.',
+          effects:{}}
+      ]
+    },
+    {
+      id:'late_assembly_common_share', pack:'late_life',
+      title:'A share left unpaid',
+      text:'Each household gives a share to the common store. After a bad season {witness} has brought less than was agreed, and the meeting falls quiet.',
+      trigger:{minAge:16, stationFlags:['isFree'], state:[
+        {reader:'civic_constituency',args:{kind:'assembly',status:'present'}}]},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:3, cooldown:8,
+      options:[
+        {label:'Make up the missing share.',
+          desc:'Pay from your own purse and earn lasting thanks.',
+          require:{goldMin:5},
+          effects:{gold:-5,standingCharacter:{participant:'witness',amt:8}}},
+        {label:'Ask the others to let it pass.',
+          desc:'Good words may win them over. If they refuse, you lose face.',
+          chance:'public_speech',
+          success:{text:'They agree to wait until next season.',effects:{popularOpinion:1,standingCharacter:{participant:'witness',amt:6}}},
+          failure:{text:'They answer that a rule kept for some must be kept for all.',effects:{prestige:-3}}},
+        {label:'Say that everyone must bring the same.',
+          desc:'Be known for holding to the rule and make the shortage harder to bear.',
+          effects:{prestige:2,standingCharacter:{participant:'witness',amt:-8}}}
+      ]
+    },
+    {
+      id:'late_assembly_outside_gift', pack:'late_life',
+      title:'A gift before the meeting',
+      text:'You speak for the households. Before they meet, an outside lord’s envoy brings you a gift and asks you to argue for closer ties. Nothing you promise can bind them without their agreement.',
+      trigger:{minAge:16, stationFlags:['isFree'], state:[
+        {reader:'civic_constituency',args:{kind:'assembly',status:'incumbent'}}]},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Hand the gift over in front of everyone.',
+          desc:'Give up the gift and be trusted for it.',
+          effects:{prestige:2,popularOpinion:4}},
+        {label:'Keep it and say nothing.',
+          desc:'Enrich your household. If it is found out, your name suffers.',
+          chance:'quiet_gift',
+          success:{text:'No one hears of the gift.',effects:{gold:10}},
+          failure:{text:'The envoy was seen at your door, and the story spreads.',effects:{gold:10,prestige:-5,popularOpinion:-6}}},
+        {label:'Refuse the gift and feed the envoy well.',
+          desc:'Spend your own money to keep the peace, and learn what the lord wants.',
+          require:{goldMin:6},
+          effects:{gold:-6,prestige:2,skills:{dip:1}}}
+      ]
+    },
+    /* Late antique cities, for a household with a seat on the local council. */
+    {
+      id:'late_city_tax_short', pack:'late_life',
+      title:'The city’s tax is short',
+      text:'The {term:council} answers for part of the city’s tax, and this year the count is short. The members look at one another and ask who will make up the difference.',
+      trigger:{minAge:16, flags:['councilman'], yearMax:550, state:[
+        {reader:'sovereign_government',args:{formId:'roman_civic'}}]},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Pay a large share yourself.',
+          desc:'Spend heavily and be thanked across the city.',
+          require:{goldMin:10},
+          effects:{gold:-10,prestige:3,popularOpinion:4}},
+        {label:'Press the farms that still owe.',
+          desc:'Please the other members and anger people who have little left.',
+          effects:{prestige:2,popularOpinion:-6}},
+        {label:'Ask a powerful patron to shield you.',
+          desc:'Escape your share. Everyone will know that you hid behind someone else.',
+          effects:{prestige:-5}}
+      ]
+    },
+    {
+      id:'late_city_wall_gap', pack:'late_life',
+      title:'A gap in the wall',
+      text:'Part of the town wall has fallen, and the {term:council} has little money for stone. The gap must be repaired or guarded.',
+      trigger:{minAge:16, flags:['councilman'],
+        government:{territory:['fixed'],council:['royal_council','appointed_council']}},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Pay for stone and masons.',
+          desc:'Spend heavily and have your name remembered with the repair.',
+          require:{goldMin:10},
+          effects:{gold:-10,prestige:5,popularOpinion:3}},
+        {label:'Stand guard there with your neighbors.',
+          desc:'Long nights cost you strength and teach you to hold a post.',
+          effects:{health:-1,skills:{mar:1},popularOpinion:2}},
+        {label:'Call every household out to carry stone.',
+          desc:'Look decisive at no cost to yourself. Tired people will blame you.',
+          effects:{prestige:2,popularOpinion:-4}}
+      ]
+    },
+    {
+      id:'late_city_soldiers_lodged', pack:'late_life',
+      title:'Soldiers on the road',
+      text:'An officer of the ruler is coming with armed men, and they will want food and lodging in the town. The {term:council} sends you out to talk first.',
+      trigger:{minAge:16, flags:['councilman'], state:[
+        {reader:'sovereign_government',args:{formId:'regnum'}}]},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Bargain over how much the town must give.',
+          desc:'Good words may spare many homes. Failure will be remembered as yours.',
+          chance:'public_speech',
+          success:{text:'The officer agrees to take fewer rooms and less grain.',effects:{prestige:4,popularOpinion:4}},
+          failure:{text:'The officer will not be moved, and the town pays in full.',effects:{prestige:-3,popularOpinion:-2}}},
+        {label:'Pay the officer to camp outside.',
+          desc:'Spend your own money and keep soldiers out of people’s homes.',
+          require:{goldMin:8},
+          effects:{gold:-8,popularOpinion:5}},
+        {label:'Offer whatever the officer asks.',
+          desc:'Look useful to the court while other households carry the cost.',
+          effects:{prestige:3,popularOpinion:-5}}
+      ]
+    },
+    /* Later towns under a territorial lord, for a household with a seat on
+       the local council. The bargains belong to the years after 1200. */
+    {
+      id:'later_town_yearly_sum', pack:'later_life',
+      title:'One sum for the lord',
+      text:'The lord’s officer offers a bargain. The town may pay one agreed sum each year and collect the market tolls itself. The {term:council} asks what you think.',
+      trigger:{minAge:16, flags:['councilman'], yearMin:1200, state:[
+        {reader:'sovereign_government',args:{formId:'territorial'}}]},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Pledge your own money to the bargain.',
+          desc:'Spend heavily so that the town can agree at once.',
+          require:{goldMin:10},
+          effects:{gold:-10,prestige:4,popularOpinion:5}},
+        {label:'Hold out for a lower sum.',
+          desc:'Good words may win better terms. If the officer walks away, you will be blamed.',
+          chance:'public_speech',
+          success:{text:'The officer comes down, and the town remembers who spoke.',effects:{prestige:6,popularOpinion:2}},
+          failure:{text:'The officer leaves, and the lord keeps the tolls.',effects:{prestige:-3,popularOpinion:-2}}},
+        {label:'Advise the town to leave things as they are.',
+          desc:'Risk no money and disappoint the traders who hoped for a change.',
+          effects:{popularOpinion:-3}}
+      ]
+    },
+    {
+      id:'later_town_watch_roll', pack:'later_life',
+      title:'The roll of the watch',
+      text:'The {term:council} must fill the night watch. {witness} says that the same poor households are called every time, while richer ones send excuses.',
+      trigger:{minAge:16, flags:['councilman'], yearMin:1200, state:[
+        {reader:'sovereign_government',args:{formId:'territorial'}}]},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:3, cooldown:8,
+      options:[
+        {label:'Put your own name on the roll.',
+          desc:'Lose sleep and strength, and shame others into taking a turn.',
+          effects:{health:-1,popularOpinion:3,standingCharacter:{participant:'witness',amt:5}}},
+        {label:'Pay for two hired watchmen.',
+          desc:'Ease the burden with your own money.',
+          require:{goldMin:6},
+          effects:{gold:-6,prestige:2,standingCharacter:{participant:'witness',amt:3}}},
+        {label:'Leave the roll as it is.',
+          desc:'Keep the richer households content and lose the goodwill of those who serve.',
+          effects:{prestige:1,standingCharacter:{participant:'witness',amt:-6}}}
+      ]
+    },
+    {
+      id:'later_town_speaker', pack:'later_life',
+      title:'A voice before the lord',
+      text:'The {term:council} must choose someone to speak for the town before its lord. {witness} wants the task and asks you to say a good word.',
+      trigger:{minAge:16, flags:['councilman'], yearMin:1200, state:[
+        {reader:'sovereign_government',args:{formId:'territorial'}}]},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:3, cooldown:8,
+      options:[
+        {label:'Say the good word.',
+          desc:'Earn thanks. Some members wanted a more experienced voice.',
+          effects:{prestige:-2,standingCharacter:{participant:'witness',amt:8}}},
+        {label:'Offer to go yourself.',
+          desc:'Compete for the task. You may win respect or be passed over.',
+          chance:'public_speech',
+          success:{text:'You are chosen, and the lord hears you out.',effects:{prestige:6,skills:{dip:1},standingCharacter:{participant:'witness',amt:-4}}},
+          failure:{text:'The members thank you and choose someone else.',effects:{prestige:-3,standingCharacter:{participant:'witness',amt:-4}}}},
+        {label:'Back the oldest member.',
+          desc:'Please the bench and disappoint the person who asked.',
+          effects:{prestige:2,standingCharacter:{participant:'witness',amt:-5}}}
+      ]
+    },
+    /* Cities that govern themselves through a civic constitution. */
+    {
+      id:'later_civic_open_hearing', pack:'later_life',
+      title:'Heard before the city',
+      text:'A complaint is read out where anyone may listen. {witness} says that a neighbor’s new wall blocks a shared path, and asks you to tell the hearing what you have seen.',
+      trigger:{minAge:16, stationFlags:['isFree'], state:[
+        {reader:'civic_constituency',args:{kind:'civic',status:'present'}}]},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:3, cooldown:8,
+      options:[
+        {label:'Tell the hearing what you saw.',
+          desc:'Earn thanks from one side. The neighbor has friends who will remember.',
+          effects:{popularOpinion:-2,standingCharacter:{participant:'witness',amt:7}}},
+        {label:'Try to settle it before a ruling.',
+          desc:'Good words may spare both sides a judgment, or waste everyone’s time.',
+          chance:'public_speech',
+          success:{text:'The neighbor agrees to leave a way through.',effects:{prestige:4,standingCharacter:{participant:'witness',amt:4}}},
+          failure:{text:'Nothing is agreed, and the hearing goes on without you.',effects:{prestige:-2}}},
+        {label:'Say that you saw nothing.',
+          desc:'Stay out of the case and lose the trust of the person who asked.',
+          effects:{standingCharacter:{participant:'witness',amt:-6}}}
+      ]
+    },
+    {
+      id:'later_civic_open_office', pack:'later_life',
+      title:'Names for an open office',
+      text:'A public office of the city stands open, and names are being passed from table to table. Yours could be one of them.',
+      trigger:{minAge:16, stationFlags:['isFree'], state:[
+        {reader:'civic_constituency',args:{kind:'civic',status:'nomination'}}]},
+      participants:[{slot:'principal',source:'context',required:true}],
+      participantCards:['principal'], weight:3, cooldown:8,
+      options:[
+        {label:'Host a supper for another name.',
+          desc:'Spend money to be seen among the supporters. It casts no vote.',
+          require:{goldMin:6},
+          effects:{gold:-6,prestige:3,skills:{dip:1}}},
+        {label:'Review your own nomination.',
+          desc:'See what a nomination costs before you decide. It does not give you the office, and canceling spends nothing.',
+          review:{type:'civic_office',args:{action:'nominate'},refusalOption:2}},
+        {label:'Leave the decision open.',
+          desc:'Spend nothing and support no one.',
+          effects:{}}
+      ]
     }
   );
+
+  /* Later assembly communities meet the same decisions under the later-start
+     pack, each with its own records. */
+  FBDATA.events.slice(firstEvent).forEach(function (ev) {
+    if (ev.id.indexOf('late_assembly_') !== 0) return;
+    var later = JSON.parse(JSON.stringify(ev));
+    later.id = ev.id.replace('late_', 'later_');
+    later.pack = 'later_life';
+    FBDATA.events.push(later);
+  });
 }());
