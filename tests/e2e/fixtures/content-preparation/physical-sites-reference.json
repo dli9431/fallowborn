@@ -3,6 +3,10 @@
   "sourceSha256": "2811d3d7778cbdba11759fbafdda79a59615f11d21fde9cebc5531afffd73006",
   "patches": [
     {
+      "current": "  /* Compatibility for old callers and mods: generate the public/default 867\n",
+      "reference": "  /* Idle warm-up: build a bookmark's world while the title waits, so the\n     first click reuses it. No-op when it is cached or an activation runs. */\n  FB.prepareBookmark = function (id) {\n    var definition = FB.bookmark(id);\n    if (!definition || worldCache[worldCacheKey(definition)] || activation) return;\n    FB.activateBookmark(definition.id);\n  };\n\n  /* Compatibility for old callers and mods: generate the public/default 867\n"
+    },
+    {
       "current": "    const mortScale = (FBDATA.balance.mortalityBase == null ? 0.012 : FBDATA.balance.mortalityBase) / 0.012;",
       "reference": "    const mortScale = (FBDATA.balance.mortalityBase || 0.012) / 0.012;"
     },
