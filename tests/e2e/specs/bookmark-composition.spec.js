@@ -2,8 +2,6 @@
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
 const {applyModViaScreen} = require('../support/game/mod-screen');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {harbor:require('../fixtures/authoring/existing-person-harbor.json'),
   dune:require('../fixtures/authoring/existing-person-dune.json')};
@@ -11,7 +9,7 @@ const examples = {harbor:require('../fixtures/authoring/existing-person-harbor.j
 dependsOnRuntime(__filename,['index.html','js/bookmark_composition.js','js/bookmark_sources.js','js/mods.js','js/world.js',
   'js/starts.js','js/stories.js','js/story_household.js','js/story_campaign.js','js/model.js','js/messages.js',
   'js/governments.js','js/government_lineage.js','js/title_ids.js','js/religion.js','js/systems.js',
-  'js/main.js','js/crazygames.js','js/lexicon.js','js/ui_misc.js','js/ui_modals.js',
+  'js/main.js','js/lexicon.js','js/ui_misc.js','js/ui_modals.js',
   'data/bookmarks.js','data/starts.js','data/geographies.js','data/cultures.js',
   'data/settlements.js','data/settlements_real.js','data/political_institutions.js','data/eras.js']);
 
@@ -121,16 +119,9 @@ test('reviewed native replacements require the exact unchanged foundation and an
   expect(result.pure).toBe(true);
 });
 
-for (const crazy of [false,true]) {
-  test('independent detached compositions publish canonical catalogues on ' + (crazy ? 'CrazyGames' : 'standard'),
+test('independent detached compositions publish canonical catalogues',
     async function ({page},info) {
-      if (crazy) {
-        await mockCrazyGames(page);
-        await page.addInitScript(function () {
-          window.FB_DISTRIBUTION = 'crazygames'; window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-        });
-        await openCrazyGame(page,info);
-      } else await openGame(page,info);
+      await openGame(page,info);
       const result = await page.evaluate(function (inputs) {
         const rng = FB.getRngState(), uid = FB.getUidCounter(), state = FB.state, world = FB.world;
         const sourceSiteId = Object.keys(FBDATA.settlementSites).find(function (id) {
@@ -189,7 +180,6 @@ for (const crazy of [false,true]) {
         expect(row.starts.every(function (start) { return start.valid; })).toBe(true);
       });
     });
-}
 
 test('a rejected start withholds its story graph and dependent starts while healthy siblings publish',async function ({page},info) {
   await openGame(page,info);

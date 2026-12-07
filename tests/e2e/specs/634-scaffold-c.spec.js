@@ -3,8 +3,6 @@
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
 dependsOnRuntime(__filename,['data/bookmark_manifest.js',
@@ -17,8 +15,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'data/counties.js','data/map_data.js','data/cultures.js','data/eras.js',
   'data/geographies.js','data/geography_expansion.js','data/climate.js',
   'data/settlements.js','data/political_institutions.js','data/assembly_polities.js',
-  'js/model.js','js/world.js','js/climate.js','js/governments.js','js/main.js',
-  'js/crazygames.js'
+  'js/model.js','js/world.js','js/climate.js','js/governments.js','js/main.js'
 ]);
 
 const packets = {
@@ -42,17 +39,9 @@ function snapshot() {
     rng:FB.getRngState(),uid:FB.getUidCounter()});
 }
 
-for (const crazy of [false,true]) {
-  test('634 quadrant c loading is inert in ' + (crazy ? 'CrazyGames' : 'standard'),
+test('634 quadrant c loading is inert',
     async function ({page},info) {
-      if (crazy) {
-        await mockCrazyGames(page);
-        await page.addInitScript(function () {
-          window.FB_DISTRIBUTION = 'crazygames';
-          window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-        });
-        await openCrazyGame(page,info);
-      } else await openGame(page,info);
+      await openGame(page,info);
       // Other quadrants and a future complete composition must also survive reload.
       const others = await page.evaluate(function (keys) {
         const saved = {};
@@ -76,7 +65,6 @@ for (const crazy of [false,true]) {
         return JSON.stringify(saved);
       },Object.keys(packets))).toBe(others);
     });
-}
 
 test('634 quadrant c covers seven complete disjoint batches and its five scenery cells',async function ({page},info) {
   await openGame(page,info);

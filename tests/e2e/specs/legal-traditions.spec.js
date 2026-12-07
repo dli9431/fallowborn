@@ -344,30 +344,6 @@ test('custom prisoner hearings display sentence labels, payment and penance cost
   expect(rows[1]).toMatchObject({ applied:true, released:true, pietyLoss:10, prestigeLoss:5 });
 });
 
-test('restricted prisoner hearings announce the normalized custody sentence', async function ({ page }, testInfo) {
-  await startCourt(page, testInfo, '867');
-  const result = await page.evaluate(function () {
-    const s = FB.state, rid = Object.keys(s.realms).sort().filter(function (id) {
-      return id !== 'player' && s.realms[id].alive && FB.realmRank.isTerritorial(s.realms[id], s);
-    })[0];
-    FB.authoritySetGovernment(s, rid, 'territorial');
-    const actor = FB.materializeRealmRuler(s, rid), target = s.player.charId;
-    actor.culture = 'frankish'; actor.religion = 'catholic';
-    FB.captureIntrigue(s, actor.id, target, 'judicial', rid);
-    const original = FB.platform.isCrazyGames;
-    try {
-      FB.platform.isCrazyGames = true;
-      FB.justiceApplyPunishment(s, actor.id, target, 'execution');
-      const ctx = s.eventQueue.filter(function (item) { return item.id === 'justice_hearing'; })[0].ctx;
-      return { sentence:s.justice.pending.sentence,
-        text:FB.eventText(s, target, FB.eventById('justice_hearing'), 'text', ctx) };
-    } finally { FB.platform.isCrazyGames = original; }
-  });
-  expect(result.sentence).toBe('imprisonment');
-  expect(result.text).toContain('The proposed sentence is Imprisonment: a 360-day prison term');
-  expect(result.text).not.toContain('death');
-});
-
 test('legal mod validation rejects bad references atomically', async function ({ page }, testInfo) {
   await startCourt(page, testInfo, '867');
   const result = await page.evaluate(function () {
@@ -384,7 +360,7 @@ test('legal mod validation rejects bad references atomically', async function ({
   expect(result).toEqual({ errors:[true,true,true,true], unchanged:true, defaults:[], faiths:[] });
 });
 
-test('CrazyGames restrictions follow sentence kinds even for renamed mod sentences', async function ({ page }, testInfo) {
+test('a modded tradition offers and applies its own renamed death sentence', async function ({ page }, testInfo) {
   await startCourt(page, testInfo, '867');
   const result = await page.evaluate(function () {
     const s = FB.state, actor = s.player.charId, target = window.legalTarget();
@@ -397,16 +373,10 @@ test('CrazyGames restrictions follow sentence kinds even for renamed mod sentenc
       }) } });
     FB.authoritySetGovernment(s, 'player', 'restricted_test');
     FB.captureIntrigue(s, actor, target.id, 'judicial', 'player');
-    const ordinary = FB.justicePunishmentProjection(s, actor, target.id, 'capital').sentence;
-    const original = FB.platform.isCrazyGames;
-    let restricted, applied, offered;
-    try {
-      FB.platform.isCrazyGames = true;
-      restricted = FB.justicePunishmentProjection(s, actor, target.id, 'capital').sentence;
-      offered = FB.justiceSentenceOptions(s, actor, target.id).map(function (p) { return p.sentence; });
-      applied = FB.justiceApplyPunishment(s, actor, target.id, 'capital').ok;
-    } finally { FB.platform.isCrazyGames = original; }
-    return { ordinary:ordinary, restricted:restricted, offered:offered, applied:applied, alive:!target.dead };
+    const projected = FB.justicePunishmentProjection(s, actor, target.id, 'capital').sentence;
+    const offered = FB.justiceSentenceOptions(s, actor, target.id).map(function (p) { return p.sentence; });
+    const applied = FB.justiceApplyPunishment(s, actor, target.id, 'capital').ok;
+    return { projected:projected, offered:offered, applied:applied, dead:!!target.dead };
   });
-  expect(result).toEqual({ ordinary:'capital', restricted:'imprisonment', offered:['release','imprisonment'], applied:true, alive:true });
+  expect(result).toEqual({ projected:'capital', offered:['release','imprisonment','capital'], applied:true, dead:true });
 });

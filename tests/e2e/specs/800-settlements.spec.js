@@ -44,8 +44,7 @@ async function observe(page, testInfo, bookmark) {
   });
 }
 
-for (const crazy of [false]) {
-  test('800 courts link real sons once and preserve their saved identity with flag ' + crazy,
+test('800 courts link real sons once and preserve their saved identity',
     async function ({ page }, testInfo) {
       await observe(page, testInfo);
       const result = await page.evaluate(function () {
@@ -78,7 +77,6 @@ for (const crazy of [false]) {
       expect(result).toEqual({ genuine:true, copies:1, singlePerson:1, platform:true, kinship:'full_sibling', closeKin:true, consort:true,
         identity:true, retained:true, future:true, faults:[], technology:[] });
     });
-}
 
 test('a compact linked descendant materializes in its original court without a duplicate identity',
   async function ({ page }, testInfo) {

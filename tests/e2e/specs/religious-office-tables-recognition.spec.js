@@ -15,7 +15,7 @@ dependsOnRuntime(__filename, ['js/model.js', 'js/institutions.js', 'js/politics.
   'js/government_selection.js', 'js/papacy.js', 'js/authority.js', 'js/ecclesiastical_strategies.js',
   'js/governments.js', 'js/government_support.js', 'js/world.js', 'js/mods.js', 'js/save.js',
   'js/save_v4.js', 'js/religion.js', 'data/cultures.js', 'data/systems.js',
-  'data/ecclesiastical_profiles.js', 'data/religious_institutions.js', 'data/distribution_crazygames.js']);
+  'data/ecclesiastical_profiles.js', 'data/religious_institutions.js']);
 
 /* Stores the office JSON exactly as the Mods screen stores it, before the first
    boot, so these cases prepare only the modded catalogue. The prepared office

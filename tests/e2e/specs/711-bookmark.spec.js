@@ -18,29 +18,18 @@ dependsOnRuntime(__filename, [
   'js/story_polity_foundation.js', 'js/rebellions.js', 'js/authority.js',
   'js/main.js', 'js/save.js', 'js/save_v4.js', 'js/papacy.js', 'js/systems.js',
   'js/technology.js', 'js/armies.js', 'js/wars.js', 'js/messages.js',
-  'js/i18n.js', 'js/ui_misc.js', 'js/ui_panels.js', 'js/ui_modals.js',
-  'js/crazygames.js', 'data/distribution_crazygames.js'
+  'js/i18n.js', 'js/ui_misc.js', 'js/ui_panels.js', 'js/ui_modals.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
-const { openCrazyGame } = require('../support/game/crazygames-title');
-const { mockCrazyGames } = require('../support/crazygames');
 const { injectBrowserHarness } = require('../support/game/browser-harness');
 
 const CAMPAIGNS = ['strait_crossing_711', 'toledo_campaign_711',
   'septimania_campaign_711', 'gaul_campaign_711', 'asturias_foundation_711',
   'toledo_crown_711', 'northeastern_crown_711'];
 
-async function openBookmarkGame(page, testInfo, crazygames) {
-  if (crazygames) {
-    await mockCrazyGames(page);
-    await page.addInitScript(function () { window.FB_DISTRIBUTION = 'crazygames'; });
-    await openCrazyGame(page, testInfo);
-  } else await openGame(page, testInfo);
-}
-
 async function observe(page, testInfo) {
-  await openBookmarkGame(page, testInfo);
+  await openGame(page, testInfo);
   const fault = await page.evaluate(function () {
     return new Promise(function (resolve) {
       FB.activateBookmark('711', null, function (error) {
@@ -55,9 +44,9 @@ async function observe(page, testInfo) {
   expect(fault).toBe(null);
 }
 
-async function household(page, testInfo, scenario, crazygames, birthplace, family) {
+async function household(page, testInfo, scenario, birthplace, family) {
   birthplace = birthplace || { county:'toledo', identity:'hispano_roman.catholic' };
-  await openBookmarkGame(page, testInfo, crazygames);
+  await openGame(page, testInfo);
   await page.evaluate(function () { FB.startProgression.noteTier(1); });
   const full = page.locator('#btn-choose-beginning');
   if (await full.isVisible()) await full.click();
@@ -115,7 +104,7 @@ test('711 is selectable with its supplemental data and independent earlier start
 for (const county of ['tarsos', 'adana']) {
   test('711 ' + county + ' accepts its principal household and preserves it through restore',
     async function ({ page }, testInfo) {
-      await household(page, testInfo, 'serf', false, { county:county, identity:'armenian.eastern' });
+      await household(page, testInfo, 'serf', { county:county, identity:'armenian.eastern' });
       const result = await page.evaluate(function (county) {
         const b = FB.bookmark('711');
         const province = b.provinces.find(function (p) { return p.id === county; });
@@ -213,11 +202,10 @@ test('711 religious offices use Damascus, retain papal date gates and survive a 
       restored:'umayyad_711', valid:true });
   });
 
-for (const crazygames of [false, true]) {
-  for (const scenario of ['serf', 'apprentice']) {
-    test('711 ' + scenario + ' smoke and save, CrazyGames flag ' + crazygames,
+for (const scenario of ['serf', 'apprentice']) {
+  test('711 ' + scenario + ' smoke and save',
       async function ({ page }, testInfo) {
-        await household(page, testInfo, scenario, crazygames);
+        await household(page, testInfo, scenario);
         await injectBrowserHarness(page);
         const result = await page.evaluate(function () {
           const opening = FB.state.start.id;
@@ -237,7 +225,6 @@ for (const crazygames of [false, true]) {
         expect(result).toEqual({ opening:'711', profession:scenario === 'serf' ? 'farmer' : 'craftsman', unchanged:true,
           advanced:30, attached:CAMPAIGNS, valid:true });
       });
-  }
 }
 
 test('711 campaigns diverge on missing footholds and never transfer counties on a date',
@@ -300,7 +287,7 @@ test('711 natural world simulation advances one season and restores its campaign
 test('711 ordinary household play advances one season with a midpoint save and natural events',
   async function ({ page }, testInfo) {
     test.skip(testInfo.project.name !== 'chromium-served', 'Run the bounded household journey once; smoke covers every browser project.');
-    await household(page, testInfo, 'farmer', false, null, 'established');
+    await household(page, testInfo, 'farmer', null, 'established');
     await injectBrowserHarness(page);
     // Retain ordinary mortality, family life, diplomacy, events and campaigns.
     // The standard harness chooses through the game's player automation.

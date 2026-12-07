@@ -2,7 +2,6 @@
 const { test, expect } = require('../support/fixture');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const { startParityGame, startPreparedParityGame, advanceTo } = require('../support/game/parity');
-const { startHistoricalGame } = require('../support/game/historical-start');
 const { openGame } = require('../support/game/navigation');
 const { describeSharedPage, isSharedPage, activateBookmark } = require('../support/shared-page');
 
@@ -20,11 +19,10 @@ dependsOnRuntime(__filename, [
   'js/main.js', 'js/ui_civic.js', 'js/ui_misc.js', 'js/ui_modals.js'
 ]);
 
-async function start(page, testInfo, profile, crazygames) {
+async function start(page, testInfo, profile) {
   const journey = { bookmark:'1204',code:'CIVIC-1204-farmer-venezia-m-Leo' };
-  if (crazygames) await startHistoricalGame(page,testInfo,journey,true);
   // A shared page already booted and prepared this title (sharedCivic below).
-  else if (isSharedPage(page)) await startPreparedParityGame(page,journey);
+  if (isSharedPage(page)) await startPreparedParityGame(page,journey);
   else await startParityGame(page,testInfo,journey);
   return page.evaluate(function (profile) {
     const s = FB.state, V = FB.civicGovernment;
@@ -75,9 +73,9 @@ async function electPlayer(page,rid,officeIndex) {
   }, { rid:rid,officeIndex:officeIndex });
 }
 
-/* Standard civic cases start their own campaign on one page per group, booted
-   with the 1204 world active and reset before each case. CrazyGames starts,
-   restores, mod applications and phone boots keep a fresh page. */
+/* Civic cases start their own campaign on one page per group, booted with the
+   1204 world active and reset before each case. Cases that start in a fresh
+   boot, restores, mod applications and phone boots keep a fresh page. */
 function sharedCivic(title, body) {
   describeSharedPage(title, { boot:async function (page, testInfo) {
     await openGame(page, testInfo);
@@ -140,9 +138,9 @@ for (const profile of [null,'genoese_consular','civic_service_city']) {
 }
 });
 
-for (const crazygames of [false,true]) {
-  test((crazygames ? 'CrazyGames' : 'standard') + ' civic military projections preserve ruler metadata and missing papal allegiance', async function ({ page },testInfo) {
-    const rid = await start(page,testInfo,'civic_service_city',crazygames);
+test('civic military projections preserve ruler metadata and missing papal allegiance',
+  async function ({ page },testInfo) {
+    const rid = await start(page,testInfo,'civic_service_city');
     const result = await page.evaluate(function (rid) {
       const s = FB.state,papacy = FB.ensurePapacy(s),oid = papacy.romanObedience;
       const chief = FB.civicGovernment.chief(s,rid),mutations = [];
@@ -172,7 +170,6 @@ for (const crazygames of [false,true]) {
     for (const key of ['missing','inactive','cleared','absent']) expect(result[key]).toBe(result.baseline);
     expect(result.sanctioned).toBeCloseTo(result.expectedSanction, 12);
   });
-}
 
 sharedCivic('civic membership, tenure and territorial bypasses', function () {
 test('a compatible settled electorate retains its members and only one current executive', async function ({ page },testInfo) {
@@ -555,10 +552,10 @@ test('ordinary civic household replays one natural season', async function ({ pa
   expect((await advanceTo(page,'season',100)).stop).toBeNull(); expect(await snapshot()).toEqual(first);
 });
 
-for (const crazygames of [false,true]) {
-  test('phone civic review retains navigation and rejects changed confirmation, distribution ' + crazygames, async function ({ page },testInfo) {
+test('phone civic review retains navigation and rejects changed confirmation',
+  async function ({ page },testInfo) {
     await page.setViewportSize({ width:390,height:720 });
-    const rid = await start(page,testInfo,null,crazygames); await electPlayer(page,rid);
+    const rid = await start(page,testInfo); await electPlayer(page,rid);
     await page.evaluate(function (rid) { FB.ui.showCivicGovernment(rid); },rid);
     const dues = page.getByRole('button',{ name:/^Review extraordinary dues Immediate cost:/ }); await expect(dues).toBeEnabled();
     await dues.click(); await expect(page.locator('#civic-confirm')).toBeVisible();
@@ -570,4 +567,3 @@ for (const crazygames of [false,true]) {
     expect(await page.evaluate(function (rid) { return FB.civicGovernment.row(FB.state,rid).dues; },rid)).toBeNull();
     expect(await page.evaluate(function () { const body = document.getElementById('gm-body'); return body.scrollWidth <= body.clientWidth + 1; })).toBe(true);
   });
-}

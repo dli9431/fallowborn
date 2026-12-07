@@ -3,8 +3,6 @@ const {test,expect} = require('../support/fixture');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {installPageGuards} = require('../support/page-contract');
 const {openGame} = require('../support/game/navigation');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {injectBrowserHarness} = require('../support/game/browser-harness');
 const {advanceBookmark,restoreBookmark,facts} = require('../support/game/bookmark-acceptance');
 
@@ -25,14 +23,7 @@ dependsOnRuntime(__filename,[
 // Review-only visibility and revision selection stay local to this specification.
 async function start493(page,testInfo,county,options) {
   options = options || {};
-  if (options.crazygames) {
-    await mockCrazyGames(page);
-    await page.addInitScript(function () {
-      window.FB_DISTRIBUTION = 'crazygames';
-      window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-    });
-    await openCrazyGame(page,testInfo);
-  } else await openGame(page,testInfo);
+  await openGame(page,testInfo);
   await page.evaluate(function () {
     FBDATA.bookmarks['493'].hidden = false;
     FBDATA.bookmarks['493'].revision = 'world_v2';
@@ -102,9 +93,9 @@ test('493 coverage accounts for each omission once and keeps its retained world 
     kawad:'Kawad I',east:'east_493',marw:'hephthalite_493'});
 });
 
-for (const crazygames of [false,true]) test('expanded 493 sites, offices and actors round trip, distribution flag ' + crazygames,
+test('expanded 493 sites, offices and actors round trip',
   async function ({page},testInfo) {
-    await start493(page,testInfo,'alexandria',{crazygames:crazygames});
+    await start493(page,testInfo,'alexandria');
     const before = await facts(page);
     const source = await budget(page,testInfo,'fresh-493',4*1024*1024);
     await restoreBookmark(page,source);

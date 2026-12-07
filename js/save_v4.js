@@ -568,9 +568,7 @@
     P.validateIdentity(data);
     if (data.state.start !== undefined && (!plain(data.state.start) ||
         typeof data.state.start.id !== 'string' || !data.state.start.id)) field('state.start');
-    var currentMods = FB.mods.sig();
-    if ((FB.platform.isCrazyGames || /^crazygames-content-/.test(data.mods || '')) &&
-        data.mods !== currentMods)
+    if (/^crazygames-content-/.test(data.mods || ''))
       throw new Error(FB.T('This save belongs to a different edition of the game.'));
     var compatibility = FB.mods.saveCompatibility(data);
     if (!compatibility.compatible)

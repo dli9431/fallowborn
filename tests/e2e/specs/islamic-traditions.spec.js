@@ -2,7 +2,6 @@
 const {test,expect} = require('../support/fixture');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {openGame} = require('../support/game/navigation');
-const {openCrazyGame} = require('../support/game/crazygames-title');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {releasedCatalogue} = require('../support/released-catalogue');
@@ -20,7 +19,6 @@ dependsOnRuntime(__filename,[
   'js/model.js','js/world.js','js/religion.js','js/events.js','js/papacy.js',
   'js/institutions.js','js/population.js','js/bookmark_setup.js','js/main.js',
   'js/save.js','js/save_v4.js','js/mods.js','js/technology.js',
-  'js/crazygames.js','data/distribution_crazygames.js',
   'data/islamic_institutions.js','data/religious_institutions.js','data/religious_activities.js',
   'data/political_institutions.js','data/systems.js','data/settlements.js',
   'js/religious_institutions.js','js/religious_activities.js','js/authority.js',
@@ -181,16 +179,15 @@ test('unreviewed county replacement is rejected without granting an imam or cent
   });
 });
 
-for (const crazygames of [false]) {
-  for (const row of [
+for (const row of [
     {bookmark:'800',revision:'inhabited_v2_governments_v2_islamic_v1',province:'tahert',realm:'rustamids',faith:'ibadi'},
     {bookmark:'867',revision:'governments_v2_islamic_v1',province:'tahert',realm:'rustamids',faith:'ibadi'},
     {bookmark:'1066',revision:'governments_v2_islamic_v1',province:'fustat',realm:'fatimid_1066',faith:'ismaili_fatimid'}
   ]) {
-    test(row.bookmark + ' reviewed court stays distinct from its residents and restores, CrazyGames ' + crazygames,
+    test(row.bookmark + ' reviewed court stays distinct from its residents and restores',
       async function ({page},info) {
         await startHistoricalGame(page,info,{bookmark:row.bookmark,revision:row.revision,
-          code:'ISLAMICREVIEW-' + row.bookmark + '-serf-' + row.province + '-m-Review-established'},crazygames);
+          code:'ISLAMICREVIEW-' + row.bookmark + '-serf-' + row.province + '-m-Review-established'});
         const before = await page.evaluate(function (row) {
           const s = FB.state, ruler = FB.realmRulerCharacterSnapshot(s,row.realm);
           const source = FB.campaignBookmark(s), residents = source.provinces.find(function (p) { return p.id === row.province; });
@@ -228,7 +225,6 @@ for (const crazygames of [false]) {
           } finally { s.date.year = year; }
         },row)).toBe(true);
       });
-  }
 }
 
 test('dated fresh rollout selects only accepted worlds and preserves mixed populations and caliphal declarations',
@@ -279,11 +275,10 @@ test('dated fresh rollout selects only accepted worlds and preserves mixed popul
       valid:true,unchanged:true,noHeldPlacement:true,early:true,pure:true});
   });
 
-for (const crazygames of [false]) {
-  test('fresh 800 Kufa learning separates legal affiliation from theology and restores, CrazyGames ' + crazygames,
+test('fresh 800 Kufa learning separates legal affiliation from theology and restores',
     async function ({page},info) {
       await startHistoricalGame(page,info,{bookmark:'800',
-        code:'ISLAMICROLLOUT-800-serf-kufa-f-Review-established'},crazygames);
+        code:'ISLAMICROLLOUT-800-serf-kufa-f-Review-established'});
       expect(await page.evaluate(function (revision) {
         const s = FB.state, c = s.chars[s.player.charId], iid = 'kufa_hanafi_circle_800';
         c.born = s.date.year - 30; c.health = 8; c.skills.int = 4;
@@ -313,8 +308,7 @@ for (const crazygames of [false]) {
       },selectedRevisions['800'])).toEqual({revision:true,admitted:true,affiliated:true,wrongSchool:true,pure:true,
         started:true,dates:[true,true,true],noVow:true,noOffice:true,unchanged:true});
       const saved = await page.evaluate(function () { return FB.save.serialize(); });
-      if (crazygames) await openCrazyGame(page,info);
-      else await openGame(page,info);
+      await openGame(page,info);
       await restoreBookmark(page,saved);
       expect(await page.evaluate(function () {
         const s = FB.state, c = s.chars[s.player.charId];
@@ -328,16 +322,16 @@ for (const crazygames of [false]) {
         faith:'sunni',revision:selectedRevisions['800']});
     });
 
-  sharedStarts('ordinary fresh court selection, CrazyGames ' + crazygames,'800',function () {
+sharedStarts('ordinary fresh court selection','800',function () {
   for (const row of [
     {bookmark:'800',province:'tahert',realm:'rustamids',faith:'ibadi'},
     {bookmark:'867',province:'tahert',realm:'rustamids',faith:'ibadi'},
     {bookmark:'1066',province:'fustat',realm:'fatimid_1066',faith:'ismaili_fatimid'}
   ]) {
-    test(row.bookmark + ' ordinary fresh selection keeps the court independent of residents, CrazyGames ' + crazygames,
+    test(row.bookmark + ' ordinary fresh selection keeps the court independent of residents',
       async function ({page},info) {
         await startHistoricalGame(page,info,{bookmark:row.bookmark,prepared:isSharedPage(page),
-          code:'ISLAMICFRESH-' + row.bookmark + '-serf-' + row.province + '-m-Review-established'},crazygames);
+          code:'ISLAMICFRESH-' + row.bookmark + '-serf-' + row.province + '-m-Review-established'});
         expect(await page.evaluate(function (input) {
           const s = FB.state, b = FB.campaignBookmark(s), c = s.chars[s.player.charId];
           const previous = FB.bookmark(input.row.bookmark,
@@ -357,17 +351,17 @@ for (const crazygames of [false]) {
           faith:row.faith,ruler:row.faith,resident:true,population:true,head:null,institutions:true});
       });
   }
-  });
+});
 
-  for (const row of [
+for (const row of [
     {bookmark:'800',province:'kufa',revision:'inhabited_v2_governments_v2'},
     {bookmark:'867',province:'tahert',revision:'governments_v2'},
     {bookmark:'1066',province:'nishapur',revision:'governments_v2'}
   ]) {
-    test(row.bookmark + ' retained campaign restores without adopting fresh courts or circles, CrazyGames ' + crazygames,
+    test(row.bookmark + ' retained campaign restores without adopting fresh courts or circles',
       async function ({page},info) {
         await startHistoricalGame(page,info,{bookmark:row.bookmark,revision:row.revision,
-          code:'ISLAMICRETAINED-' + row.bookmark + '-serf-' + row.province + '-m-Review-established'},crazygames);
+          code:'ISLAMICRETAINED-' + row.bookmark + '-serf-' + row.province + '-m-Review-established'});
         function retainedFacts() {
           const s = FB.state, c = s.chars[s.player.charId];
           return JSON.parse(JSON.stringify({start:s.start,faith:c.religion,career:c.career,
@@ -378,8 +372,7 @@ for (const crazygames of [false]) {
         }
         const saved = await page.evaluate(function () { return FB.save.serialize(); });
         const before = await page.evaluate(retainedFacts);
-        if (crazygames) await openCrazyGame(page,info);
-        else await openGame(page,info);
+        await openGame(page,info);
         await page.evaluate(function (selected) {
           Object.keys(selected).forEach(function (id) { FBDATA.bookmarks[id].revision = selected[id]; });
         },selectedRevisions);
@@ -391,13 +384,12 @@ for (const crazygames of [false]) {
           });
         })).toBe(true);
       });
-  }
 }
 
 test('the held 711 allegiance preserves Damascus recovery rather than adopting the Abbasid seat',
   async function ({page},info) {
     await startHistoricalGame(page,info,{bookmark:'711',
-      code:'ISLAMICREVIEW-711-serf-damascus-m-Review-established'},false);
+      code:'ISLAMICREVIEW-711-serf-damascus-m-Review-established'});
     expect(await page.evaluate(function () {
       const s = FB.state, head = FB.religionOf('umayyad_sunni_711',s).head;
       s.religiousHeads.umayyad_caliph_711 = null;
@@ -418,10 +410,9 @@ const circles = [
     affiliations:['shafii_learning_1066','ashari_learning_1066'],sex:'f'}
 ];
 
-for (const crazygames of [false]) {
-  test('saved school descendants, projects, pilgrimage ranks and restricted property survive another world, CrazyGames ' + crazygames,
+test('saved school descendants, projects, pilgrimage ranks and restricted property survive another world',
     async function ({page},info) {
-      await beginCircle(page,info,circles[0],crazygames);
+      await beginCircle(page,info,circles[0]);
       await page.evaluate(function () { joinCircle(); });
       await page.evaluate(installCircleSupport);
       const saved = await page.evaluate(function () {
@@ -466,12 +457,11 @@ for (const crazygames of [false]) {
           unchangedShia:FB.religionOf('shia',s).id === 'shia'};
       })).toEqual({restricted:6,capital:10,treasury:6,spent:4,plots:2,lineage:true,unchangedShia:true});
     });
-}
 
-async function beginCircle(page,info,row,crazygames) {
+async function beginCircle(page,info,row) {
   await startHistoricalGame(page,info,{bookmark:'1066',revision:'governments_v2_islamic_v1_institutions_v1',
     prepared:isSharedPage(page),
-    code:'ISLAMICCIRCLE-1066-serf-' + row.province + '-' + row.sex + '-Review-established'},!!crazygames);
+    code:'ISLAMICCIRCLE-1066-serf-' + row.province + '-' + row.sex + '-Review-established'});
   await page.evaluate(function (row) {
     window.islamicCircle = row;
     const s = FB.state, c = s.chars[s.player.charId];
@@ -680,10 +670,9 @@ test('public support and bounded AI fund only the actual ruler account without s
     })).toEqual({applied:true,ai:1,repeat:0,payer:true,publicSpent:6,household:true,restricted:6,preserved:[10,6],noOffice:null});
   });
 
-for (const crazygames of [false]) {
-  test('independent school affiliations and an unfinished lesson restore exactly, CrazyGames ' + crazygames,
+test('independent school affiliations and an unfinished lesson restore exactly',
     async function ({page},info) {
-      await beginCircle(page,info,circles[1],crazygames);
+      await beginCircle(page,info,circles[1]);
       const source = await page.evaluate(function () {
         joinCircle();
         const s = FB.state, c = s.chars[s.player.charId];
@@ -706,4 +695,3 @@ for (const crazygames of [false]) {
       await page.evaluate(function () { FB.state.turn += 7; FB.religiousActivityTick(FB.state); });
       expect(await page.evaluate(savedCircleFacts)).toEqual(after);
     });
-}

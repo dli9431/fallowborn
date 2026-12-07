@@ -2,8 +2,6 @@
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -16,8 +14,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'js/government_assembly.js','js/government_support.js','js/government_collective.js',
   'js/bookmark_sources.js','js/bookmark_composition.js','js/bookmark_setup.js',
   'js/model.js','js/world.js','js/governments.js','js/mods.js','js/main.js',
-  'js/save.js','js/save_v4.js','js/crazygames.js','data/distribution_crazygames.js'
-]);
+  'js/save.js','js/save_v4.js']);
 
 const ids = ["vychegda_district_local_634", "onega_district_local_634", "sarysu_corridor_local_634", "kumbi_district_local_634", "timbuktu_district_local_634"];
 const capitals = ["vychegda_district", "onega_district", "sarysu_corridor", "kumbi_district", "timbuktu_district"];
@@ -35,17 +32,9 @@ function activeSnapshot() {
     rng:FB.getRngState(),uid:FB.getUidCounter()});
 }
 
-for (const crazy of [false,true]) {
-  test('court batch t is inert and preserves its exact generated allocation on ' +
-    (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
-    if (crazy) {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () {
-        window.FB_DISTRIBUTION = 'crazygames';
-        window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-      });
-      await openCrazyGame(page,info);
-    } else await openGame(page,info);
+test('court batch t is inert and preserves its exact generated allocation',
+  async function ({page},info) {
+    await openGame(page,info);
     await prepareGameContent(page);
     expect(await page.evaluate(function () {
       return Object.prototype.hasOwnProperty.call(FBDATA,'bookmarkRevisionContent_634_courts_t');
@@ -99,7 +88,6 @@ for (const crazy of [false,true]) {
     expect(composition).toEqual({owners:[['b29'],['b29'],['b29'],['b29'],['b29']],
       counts:[1,1,1,1,1],unchanged:true,errors:[],rejected:[true,true],pure:true});
   });
-}
 
 test('complete court batch t replacement imports and retains generated representatives and assembly mandates on repeated restore',async function ({page},info) {
   await openGame(page,info);

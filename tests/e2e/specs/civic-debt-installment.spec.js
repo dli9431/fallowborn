@@ -120,7 +120,7 @@ test('an institutional installment survives restore and the existing event pays 
 
 test('the civic deed reviews, defers and confirms with current public authority on a phone',async function ({ page },info) {
   await page.setViewportSize({ width:390,height:720 });
-  await startHistoricalGame(page,info,journey,true);
+  await startHistoricalGame(page,info,journey);
   await openPledge(page,true);
   const read = function () { return page.evaluate(function () {
     const s = FB.state, d = FB.civicGovernment.row(s,'venice_1204').debts[0];

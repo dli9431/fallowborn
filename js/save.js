@@ -33,7 +33,6 @@ window.FB = window.FB || {};
     return S.envelopeIssue(data) === null;
   };
   const PREFIX = 'fb_';
-  const crazy = FB.crazySave || null;
   const START_PROGRESSION_KEY = FB.storageKey(PREFIX + 'progression');
   const HIGHEST_START_TIER = 3;
   let serializingBuildingRecords = null;
@@ -80,7 +79,7 @@ window.FB = window.FB || {};
 
   function readStartProgression() {
     try {
-      const raw = crazy ? crazy.progress() : localStorage.getItem(START_PROGRESSION_KEY);
+      const raw = localStorage.getItem(START_PROGRESSION_KEY);
       return normalizeStartProgression(raw ? JSON.parse(raw) : null);
     } catch (e) {
       return normalizeStartProgression(null);
@@ -90,7 +89,7 @@ window.FB = window.FB || {};
   let startProgression = readStartProgression();
 
   window.addEventListener('storage', function (event) {
-    if (crazy || event.key !== START_PROGRESSION_KEY) return;
+    if (event.key !== START_PROGRESSION_KEY) return;
     try {
       startProgression = normalizeStartProgression(
         event.newValue ? JSON.parse(event.newValue) : null);
@@ -101,11 +100,9 @@ window.FB = window.FB || {};
 
   function writeStartProgression() {
     try {
-      if (crazy) crazy.setProgress(JSON.stringify(startProgression));
-      else localStorage.setItem(START_PROGRESSION_KEY, JSON.stringify(startProgression));
+      localStorage.setItem(START_PROGRESSION_KEY, JSON.stringify(startProgression));
       return true;
     } catch (e) {
-      if (crazy) reportSaveError(e);
       return false;
     }
   }
@@ -133,7 +130,6 @@ window.FB = window.FB || {};
     }
     const previous = startProgression.highestAchievedTier;
     if (!FB.station.above(tier, previous, null)) {
-      if (crazy && stored.highestAchievedTier < previous) writeStartProgression();
       return {
         changed:false, startsChanged:false, previous:previous, tier:previous
       };
@@ -149,12 +145,9 @@ window.FB = window.FB || {};
     };
   };
   SP.reset = function () {
-    const previous = startProgression;
     startProgression = normalizeStartProgression(null);
-    try {
-      if (crazy) crazy.setProgress(null);
-      else localStorage.removeItem(START_PROGRESSION_KEY);
-    } catch (e) { if (crazy) { startProgression = previous; reportSaveError(e); } }
+    try { localStorage.removeItem(START_PROGRESSION_KEY); }
+    catch (e) { /* blocked storage keeps the page-lifetime reset */ }
     return SP.snapshot();
   };
 
@@ -693,7 +686,6 @@ window.FB = window.FB || {};
      than to lose a dynasty silently. Ephemeral storage (private mode, iframe
      eviction) passes this probe — the export path below is the answer there. */
   S.available = (function () {
-    if (crazy) return false;
     try {
       const k = PREFIX + 'probe';
       localStorage.setItem(k, '1');
@@ -706,7 +698,6 @@ window.FB = window.FB || {};
   S.warnIfBlocked = function () {
     if (S.available || S._warned || !FB.ui) return;
     S._warned = true;
-    if (crazy && crazy.recovery()) { FB.ui.toast(crazy.recovery().message); return; }
     FB.ui.toast('⚠ This browser is blocking save storage. Lives won’t persist here, so use Menu → 💾 Save game → 💾 Download save file.');
   };
 
@@ -762,10 +753,6 @@ window.FB = window.FB || {};
         name:FB.fullName(s.chars[s.player.charId]), titleData:FB.titleSnapshot(s),
         year:s.date.year, season:s.date.season
       };
-      if (FB.platform.isCrazyGames && FB.ui.crazyGamesCampaignSummary) {
-        try { metaData.household = FB.ui.crazyGamesCampaignSummary(s); }
-        catch (error) { /* Optional preview must never prevent a campaign save. */ }
-      }
       const meta = JSON.stringify(metaData, saveReplacer);
       let stateJson = JSON.stringify(s, function (key, value) {
         if (this === s && key === 'authority' && value) {
@@ -796,12 +783,6 @@ window.FB = window.FB || {};
 
   function reportSaveError(e) {
     if (!FB.ui) return;
-    if (crazy) {
-      FB.ui.toast(e && e.code === 'dataLimitExcedeed'
-        ? 'CrazyGames save space is full. Your previous save is kept. Download this life from Save game to preserve it.'
-        : 'Save failed: {message}', { message:e && e.message || FB.T('CrazyGames saves are unavailable.') });
-      return;
-    }
     if (isQuotaError(e)) FB.ui.toast('⚠ This life’s records have outgrown the browser’s save storage. Use 💾 Download save file in Menu → 💾 Save game.');
     else if (S.available) FB.ui.toast('Save failed: {message}', { message: e.message });
     else FB.ui.toast('⚠ This browser is blocking save storage. Use 💾 Download save file in Menu → 💾 Save game.');
@@ -848,15 +829,6 @@ window.FB = window.FB || {};
   S.initStorage = function (done) {
     if (storageInitialized) { done(); return; }
     storageInitialized = true;
-    if (crazy) {
-      crazy.init({ encode:compressToBase64, decode:decompressFromBase64,
-        encodeStored:compressToStored, decodeStored:decompressFromStored }, function (error) {
-        S.available = crazy.available();
-        if (!error) startProgression = readStartProgression();
-        done(error);
-      });
-      return;
-    }
     let finished = false, request;
     function finish(database) {
       if (finished) return;
@@ -934,7 +906,7 @@ window.FB = window.FB || {};
      Chromium and WebKit decide silently; Firefox may ask the player once. */
   let persistenceRequested = false;
   S.requestPersistence = function () {
-    if (crazy || persistenceRequested) return;
+    if (persistenceRequested) return;
     persistenceRequested = true;
     try {
       const storage = navigator.storage;
@@ -946,18 +918,12 @@ window.FB = window.FB || {};
     } catch (error) { /* persistence is an enhancement; saves still work without it */ }
   };
   S.hasSlot = function (slot) {
-    if (crazy) return slot === 'auto' && !!crazy.read();
     const name = key(slot);
     return !!(databaseWrites[name] || databaseSlots[name] || localSlot(name) ||
       (slot === 'auto' && pendingAuto));
   };
   // UTF-16 payload estimates, excluding database indexes and browser overhead.
   S.storageUsage = function (done) {
-    if (crazy) {
-      if (crazy.backend() === 'localstorage') done({ localStorage:crazy.usage(), indexedDB:0 });
-      else done({ crazygames:crazy.usage(), limit:1048576 });
-      return;
-    }
     const usage = { localStorage:null, indexedDB:saveDatabase ? null : 0 };
     try {
       usage.localStorage = 0;
@@ -986,15 +952,6 @@ window.FB = window.FB || {};
   let deletedAutoState = null;
   let deletedAutoTurn = null;
   S.deleteSaves = function (slot, done) {
-    if (crazy) {
-      if (slot !== 'auto' && slot !== 'all') { done(false); return; }
-      try {
-        crazy.remove(); pendingAuto = null; stopAutoCodec();
-        deletedAutoState = FB.state; deletedAutoTurn = FB.state && FB.state.turn;
-        done(true);
-      } catch (error) { reportSaveError(error); done(false); }
-      return;
-    }
     if (deletionBusy) { done(false); return; }
     const all = slot === 'all', names = Object.create(null);
     if (all) {
@@ -1045,7 +1002,7 @@ window.FB = window.FB || {};
       transaction.onabort = function () { finish(false); };
     } catch (error) { finish(false); }
   };
-  S.storageBackend = function () { return crazy ? crazy.backend() : saveDatabase ? 'indexeddb' : 'localstorage'; };
+  S.storageBackend = function () { return saveDatabase ? 'indexeddb' : 'localstorage'; };
   function compactStoredAutosave() {
     const name = key('auto'), raw = localStorage.getItem(name);
     if (!raw || raw.charAt(0) !== '{') return false;
@@ -1058,17 +1015,6 @@ window.FB = window.FB || {};
     return true;
   }
   S.toSlot = function (slot, done) {
-    if (crazy) {
-      if (slot !== 'auto') { if (done) done(false); return false; }
-      try {
-        const json = S.serialize();
-        pendingAuto = null;
-        return crazy.write(json, function (ok, error) {
-          if (error) reportSaveError(error);
-          if (done) done(ok);
-        });
-      } catch (error) { reportSaveError(error); if (done) done(false); return false; }
-    }
     if (deletionBusy) { if (done) done(false); return false; }
     S.requestPersistence();
     function fallback(json) {
@@ -1155,25 +1101,9 @@ window.FB = window.FB || {};
       writeAuto(job, encodeStored(job.json));
     }
   }
-  function flushAutosave(force, compactAfter) {
+  function flushAutosave(force) {
     const job = pendingAuto;
     if (!job) return;
-    if (crazy) {
-      if (force === true) {
-        try { if (crazy.flush(job.json, compactAfter)) pendingAuto = null; }
-        catch (error) { reportSaveError(error); }
-      } else if (!job.writing) {
-        job.writing = true;
-        crazy.write(job.json, function (ok, error) {
-          if (pendingAuto === job) {
-            if (ok) pendingAuto = null;
-            else job.writing = false;
-          }
-          if (error) reportSaveError(error);
-        });
-      }
-      return;
-    }
     if (force === true) stopAutoCodec();
     if (force !== true && saveDatabase) {
       if (job.writing) return;
@@ -1199,12 +1129,7 @@ window.FB = window.FB || {};
     else compressAuto(job);
   }
   // A closing page cannot wait for a worker; persist the newest snapshot now.
-  S.flushPending = function (compactAfter) {
-    if (crazy) {
-      if (pendingAuto) flushAutosave(true, compactAfter === true);
-      else { try { crazy.flushLatest(compactAfter === true); } catch (error) { reportSaveError(error); } }
-      return;
-    }
+  S.flushPending = function () {
     // A closing page cannot await an outstanding manual transaction either.
     for (const name in databaseWrites) {
       if (name === key('auto') && pendingAuto) continue;
@@ -1462,10 +1387,6 @@ window.FB = window.FB || {};
   S.recentChronicle = function () { return recentChronicle; };
 
   S.read = function (slot) {
-    if (crazy) {
-      try { return slot === 'auto' && crazy.read() ? JSON.parse(crazy.read()) : null; }
-      catch (error) { return null; }
-    }
     try {
       const name = key(slot);
       const raw = decodeStored(databaseWrites[name] ? databaseWrites[name].json :
@@ -1495,7 +1416,6 @@ window.FB = window.FB || {};
   /* existence probe for callers that must not pay for a decode (the first-time
      tips upgrade path): true when the autosave or any manual slot holds bytes */
   S.hasAnySave = function () {
-    if (crazy) return !!crazy.read();
     if (Object.keys(databaseSlots).length || Object.keys(databaseWrites).length) return true;
     try {
       for (let i = 0; i < localStorage.length; i++) {

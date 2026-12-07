@@ -11,7 +11,6 @@ dependsOnRuntime(__filename, [
   'data/starts_clovis_493.js',
   'data/bookmark_476_dalmatia_east.js', 'data/bookmark_476_gaul_iberia.js',
   'data/bookmark_476_africa.js', 'data/bookmarks.js', 'data/counties.js',
-  'data/distribution_crazygames.js',
   'data/geographies.js', 'data/settlements.js', 'data/political_institutions.js',
   'data/starts.js', 'data/cultures.js', 'data/eras.js', 'data/systems.js',
   'data/story_campaigns.js', 'data/technology.js', 'js/bookmark_setup.js',
@@ -20,12 +19,9 @@ dependsOnRuntime(__filename, [
   'js/institutions.js', 'js/religion.js', 'js/systems.js', 'js/technology.js',
   'js/main.js', 'js/starts.js', 'js/save.js', 'js/save_v4.js',
   'js/politics.js', 'js/treasury.js', 'js/armies.js', 'js/wars.js',
-  'js/events.js', 'js/ui_modals.js', 'js/crazygames.js'
-]);
+  'js/events.js', 'js/ui_modals.js']);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
-const { openCrazyGame } = require('../support/game/crazygames-title');
-const { mockCrazyGames } = require('../support/crazygames');
 const { injectBrowserHarness } = require('../support/game/browser-harness');
 
 test.describe.configure({ mode:'parallel' });
@@ -34,12 +30,8 @@ const CAMPAIGNS = ['alamannic_campaign_493', 'burgundian_campaign_493',
   'visigothic_campaign_493', 'sirmium_campaign_493',
   'african_campaign_493', 'italian_campaign_493'];
 
-async function start(page, testInfo, scenario, crazygames, family) {
-  if (crazygames) {
-    await mockCrazyGames(page);
-    await page.addInitScript(function () { window.FB_DISTRIBUTION = 'crazygames'; });
-    await openCrazyGame(page, testInfo);
-  } else await openGame(page, testInfo);
+async function start(page, testInfo, scenario, family) {
+  await openGame(page, testInfo);
   const faults = await page.evaluate(function () {
     // Owner review exposes this date only in the fresh test context.
     FBDATA.bookmarks['493'].hidden = false;
@@ -153,17 +145,17 @@ for (const scenario of ['farmer_493', 'craftsman_493', 'cleric_493', 'curialis_4
     });
 }
 
-test('493 ordinary CrazyGames-flag creation retains the same independent opening and save',
+test('493 ordinary creation retains its independent opening through a save',
   async function ({ page }, testInfo) {
-    await start(page, testInfo, 'farmer_493', true);
+    await start(page, testInfo, 'farmer_493');
     const result = await page.evaluate(function () {
       const before = JSON.stringify([FB.state.bookmarkSetup, FB.state.stories, FB.state.religiousHeads]);
       FB.save.restore(JSON.parse(FB.save.serialize()));
-      return { flagged:FB.platform.isCrazyGames, date:FB.state.start.id,
+      return { date:FB.state.start.id,
         same:before === JSON.stringify([FB.state.bookmarkSetup, FB.state.stories, FB.state.religiousHeads]),
         valid:FB.save.v4.validatePlatform(FB.state) };
     });
-    expect(result).toEqual({ flagged:true, date:'493', same:true, valid:true });
+    expect(result).toEqual({ date:'493', same:true, valid:true });
   });
 
 for (const id of CAMPAIGNS) {
@@ -229,7 +221,7 @@ for (const outcome of ['failed','interrupted']) {
 test('493 completes one season of ordinary household play with midpoint and hidden final saves',
   async function ({ page }, testInfo) {
     test.skip(testInfo.project.name !== 'chromium-served', 'Run the bounded natural journey once; smoke covers every browser project.');
-    await start(page, testInfo, 'farmer_493', false, 'established');
+    await start(page, testInfo, 'farmer_493', 'established');
     await injectBrowserHarness(page);
     await page.evaluate(function () { FB.game.auto.all = true; FB.game.auto.style = 'first'; });
     for (let half = 0; half < 2; half++) {

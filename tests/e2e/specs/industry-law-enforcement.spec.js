@@ -321,13 +321,12 @@ test('household succession retains closure and original personal debt without au
   await restoreBookmark(page,r.text);
 });
 
-for (const restricted of [false,true]) test('canonical successful challenge and sentence limits under restricted=' + restricted, async function ({page}, info) {
+for (const closingPardon of [false,true]) test('canonical successful challenge and sentence limits with closing pardon ' + closingPardon, async function ({page}, info) {
   await start(page,info);
-  const r = await page.evaluate(function (restricted) {
+  const r = await page.evaluate(function (closingPardon) {
     const s = FB.state, L = FB.industryLaws, f = remedyViolate();
-    const old = FB.platform.isCrazyGames; FB.platform.isCrazyGames = restricted;
     const originalPardon = FBDATA.justiceSentences.pardon;
-    if (!restricted) FBDATA.justiceSentences.pardon = Object.assign({},originalPardon,{closesCase:false});
+    if (!closingPardon) FBDATA.justiceSentences.pardon = Object.assign({},originalPardon,{closesCase:false});
     try {
       remedyArrest(f.v);
       const forbidden = ['imprisonment','forfeiture','execution','exile','penance'].every(function (id) {
@@ -351,8 +350,8 @@ for (const restricted of [false,true]) test('canonical successful challenge and 
       const count = s.justice.offenses.length; L.recordSeason(s);
       L.validate(s);
       return {forbidden,noRepeatSentence,challenged,released,acquitted,preserved,once:count === s.justice.offenses.length};
-    } finally { FB.platform.isCrazyGames = old; FBDATA.justiceSentences.pardon = originalPardon; }
-  }, restricted);
+    } finally { FBDATA.justiceSentences.pardon = originalPardon; }
+  }, closingPardon);
   expect(r).toEqual({forbidden:true,noRepeatSentence:true,challenged:true,released:true,acquitted:true,preserved:true,once:true});
 });
 

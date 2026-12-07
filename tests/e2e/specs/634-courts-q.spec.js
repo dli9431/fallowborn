@@ -2,8 +2,6 @@
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -16,8 +14,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'js/government_support.js','js/government_assembly.js',
   'js/bookmark_sources.js','js/bookmark_composition.js','js/bookmark_setup.js',
   'js/model.js','js/world.js','js/governments.js','js/mods.js','js/main.js',
-  'js/save.js','js/save_v4.js','js/crazygames.js','data/distribution_crazygames.js'
-]);
+  'js/save.js','js/save_v4.js']);
 
 const ids = ["aksum_634", "highland_horn_634", "gomal_valley_local_634", "thar_margin_local_634", "siwa_oasis_local_634", "draa_oases_local_634"];
 const capitals = ['axum','lalibela','gomal_valley','thar_margin','siwa_oasis','draa_oases'];
@@ -39,17 +36,9 @@ function activeSnapshot() {
   return text === window.courtsBefore;
 }
 
-for (const crazy of [false,true]) {
-  test('court batch q is inert and preserves its exact generated allocation on ' +
-    (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
-    if (crazy) {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () {
-        window.FB_DISTRIBUTION = 'crazygames';
-        window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-      });
-      await openCrazyGame(page,info);
-    } else await openGame(page,info);
+test('court batch q is inert and preserves its exact generated allocation',
+  async function ({page},info) {
+    await openGame(page,info);
     await prepareGameContent(page);
     expect(await page.evaluate(function () {
       return Object.prototype.hasOwnProperty.call(FBDATA,'bookmarkRevisionContent_634_courts_q');
@@ -109,7 +98,6 @@ for (const crazy of [false,true]) {
     expect(composition).toEqual({owners:[['b27'],['b27'],['b28'],['b28'],['b28'],['b28']],
       counts:[1,1,1,1,1,1],unchanged:true,errors:[],rejected:[true,true],pure:true});
   });
-}
 
 test('complete court batch q replacement imports and retains generated families on repeated restore',async function ({page},info) {
   await openGame(page,info);

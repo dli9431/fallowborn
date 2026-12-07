@@ -38,8 +38,7 @@ dependsOnRuntime(__filename,[
   'data/government_rollout.js','data/communal_revisions.js',
   'data/bookmark_manifest.js','js/bookmark_sources.js','js/bookmark_composition.js',
   'js/model.js','js/world.js','js/starts.js','js/mods.js','js/main.js',
-  'js/save.js','js/save_v4.js','js/ui_modals.js','js/crazygames.js'
-]);
+  'js/save.js','js/save_v4.js','js/ui_modals.js']);
 
 test.beforeEach(async function ({page}) {
   // Observe the real pre-publication definition through the shipped loader.
@@ -57,8 +56,7 @@ test.beforeEach(async function ({page}) {
   });
 });
 
-for (const crazygames of [false]) {
-  test('1096 institution eligibility preserves household identity on ' + (crazygames ? 'CrazyGames' : 'standard'),
+test('1096 institution eligibility preserves household identity',
     async function ({page},info) {
       await openGame(page,info);
       expect(await page.evaluate(function () {
@@ -73,8 +71,7 @@ for (const crazygames of [false]) {
           'ibadi','zaydi','imami_pre_occultation','imami_twelver','karaite','samaritan'];
         const egypt = b.realms.find(function (r) { return r.id === 'fatimid_1096'; });
         const residents = ['alexandria','rosetta','fustat','fayyum','asyut','luxor','aswan'];
-        return {distribution:FB.platform.isCrazyGames,
-          selectors:FBDATA.bookmarkFaithAvailability1096,
+        return {selectors:FBDATA.bookmarkFaithAvailability1096,
           addedOnce:dates.filter(function (id) { return id === '1096'; }).length === 1,
           unchanged:JSON.stringify(current) === JSON.stringify(before),
           institutionOnly:consumers.map(function (consumer) {
@@ -108,14 +105,13 @@ for (const crazygames of [false]) {
             return d.vacant === true && !d.representative && !d.historicalName;
           }),
           faults:FB.validateReligionData(null),world:FB.validateBookmark(b)};
-      })).toEqual({distribution:crazygames,selectors:{rabbanite:{bookmarkIds:['1096']}},
+      })).toEqual({selectors:{rabbanite:{bookmarkIds:['1096']}},
         addedOnce:true,unchanged:true,institutionOnly:[false,false,false,true,false,false,false,false],
         prior:true,jewish:true,community:true,culture:true,narrowHeld:true,
         fatimid:'shia',egypt:true,institutionIds:['cologne_jewish_congregation_1096',
           'mainz_jewish_congregation_1096','worms_jewish_congregation_1096',
           'speyer_jewish_congregation_1096','durham_see_1096'],noInventedStaff:true,faults:[],world:[]});
     });
-}
 
 test('reloading the staged identity source does not publish or initialize anything',async function ({page},info) {
   await openGame(page,info);
@@ -216,11 +212,10 @@ test('detached imports reject malformed scope and forbidden historical assignmen
   })).toEqual({rejected:Array(9).fill(true),assignments:[true,true,true],pure:true});
 });
 
-for (const crazygames of [false]) {
-  test('an ordinary Jewish household retains its people and identity through restore on ' +
-    (crazygames ? 'CrazyGames' : 'standard'),async function ({page},info) {
+test('an ordinary Jewish household retains its people and identity through restore',
+    async function ({page},info) {
       await startHistoricalGame(page,info,{bookmark:'1096',
-        code:'IDENTITY-1096-farmer-mainz-m-Levi-established-0-ashkenazi.jewish'},crazygames);
+        code:'IDENTITY-1096-farmer-mainz-m-Levi-established-0-ashkenazi.jewish'});
       const saved = await page.evaluate(function () { return FB.save.serialize(); });
       const before = await page.evaluate(function () {
         const s = FB.state;
@@ -248,7 +243,6 @@ for (const crazygames of [false]) {
           rng:FB.getRngState() >>> 0,uid:FB.getUidCounter()};
       })).toEqual(before);
     });
-}
 
 test('an ordinary JSON import can narrow the institution window without changing household faith',async function ({page},info) {
   await openGame(page,info);

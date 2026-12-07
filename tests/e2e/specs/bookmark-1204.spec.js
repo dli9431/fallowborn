@@ -10,7 +10,6 @@ dependsOnRuntime(__filename, [
   'data/settlements.js', 'data/settlements_real.js', 'data/geographies.js',
   'data/eras.js', 'data/starts.js', 'data/cultures.js', 'data/technology.js',
   'data/systems.js', 'data/story_campaigns.js', 'js/world.js', 'js/main.js',
-  'data/distribution_crazygames.js', 'js/crazygames.js',
   'js/governments.js', 'js/authority.js', 'js/politics.js', 'js/population.js',
   'js/starts.js',
   'data/civic_profiles.js', 'js/government_civic.js', 'js/civic_transactions.js', 'js/civic_strategies.js', 'js/civic_conversion.js', 'js/civic_validation.js', 'js/story_government_selection.js',

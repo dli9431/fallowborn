@@ -2,14 +2,12 @@
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
 const {installStoredMod} = require('../support/game/stored-mod');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {harbor:require('../fixtures/authoring/revision-start-tracks-harbor.json'),
   dune:require('../fixtures/authoring/revision-start-tracks-dune.json')};
 
 dependsOnRuntime(__filename,['index.html','js/starts.js','js/world.js','js/mods.js','js/main.js',
-  'js/model.js','js/stories.js','js/crazygames.js','data/starts.js','data/bookmarks.js',
+  'js/model.js','js/stories.js','data/starts.js','data/bookmarks.js',
   'data/eras.js','data/bookmark_493.js','data/bookmark_493_world.js',
   'data/mobile_confederations.js','js/bookmark_setup.js','js/story_government_selection.js',
   'js/story_opening_goals.js','js/story_expedition_preparation.js','js/story_expedition_participation.js',
@@ -17,16 +15,9 @@ dependsOnRuntime(__filename,['index.html','js/starts.js','js/world.js','js/mods.
   'js/mobile_command.js','js/treasury.js','js/authority.js','js/save.js','js/save_v4.js',
   'js/ui_misc.js','js/ui_modals.js']);
 
-for (const crazy of [false,true]) {
-  test('start selector validity stays separate from matching on ' + (crazy ? 'CrazyGames' : 'standard'),
+test('start selector validity stays separate from matching',
     async function ({page},info) {
-      if (crazy) {
-        await mockCrazyGames(page);
-        await page.addInitScript(function () {
-          window.FB_DISTRIBUTION = 'crazygames'; window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-        });
-        await openCrazyGame(page,info);
-      } else await openGame(page,info);
+      await openGame(page,info);
       const result = await page.evaluate(function () {
         const bookmark = Object.assign({},FB.bookmark('493'),{starts:undefined});
         const before = JSON.stringify(FBDATA), state = FB.state, world = FB.world, active = FB.activeBookmark;
@@ -84,7 +75,6 @@ for (const crazy of [false,true]) {
         {matches:false,valid:false,faults:['Start definition is missing or has no id.']}
       ],unchanged:true});
     });
-}
 
 test('strict bookmark validation retains selector faults and applicable-start diagnostics',async function ({page},info) {
   await openGame(page,info);

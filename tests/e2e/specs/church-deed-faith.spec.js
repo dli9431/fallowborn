@@ -8,17 +8,17 @@ dependsOnRuntime(__filename, [
   'data/political_institutions.js', 'data/bookmark_476.js', 'data/bookmark_476_italy.js',
   'data/bookmark_476_dalmatia_east.js', 'data/bookmark_476_gaul_iberia.js',
   'data/bookmark_476_africa.js', 'data/bookmark_476_outer.js', 'data/bookmark_476_wider.js',
-  'data/bookmark_476_wider_identities.js', 'data/distribution_crazygames.js',
+  'data/bookmark_476_wider_identities.js',
   'js/institutions.js', 'js/actions.js', 'js/model.js', 'js/systems.js',
-  'js/ui_modals.js', 'js/ui_panels.js', 'js/ui_misc.js', 'js/crazygames.js', 'css/style.css'
+  'js/ui_modals.js', 'js/ui_panels.js', 'js/ui_misc.js', 'css/style.css'
 ]);
 
-for (const crazygames of [false, true]) {
-  test('Bishoprics follows personal faith in both Deeds layouts, distribution ' + crazygames,
+for (const phone of [false, true]) {
+  test('Bishoprics follows personal faith in both Deeds layouts on a ' + (phone ? 'phone' : 'desktop'),
     async function ({ page }, testInfo) {
-      if (crazygames) await page.setViewportSize({ width:390, height:844 });
+      if (phone) await page.setViewportSize({ width:390, height:844 });
       await startHistoricalGame(page, testInfo, { bookmark:'476',
-        code:'CHURCHFAITH-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' }, crazygames);
+        code:'CHURCHFAITH-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' });
       for (const actionType of [false, true]) {
         for (const faith of ['homoian', 'nicene', 'miaphysite', 'zoroastrian', 'germanic_pagan']) {
           const eligible = ['homoian', 'nicene', 'miaphysite'].includes(faith);

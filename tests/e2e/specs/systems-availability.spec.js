@@ -18,7 +18,7 @@ dependsOnRuntime(__filename, [
   'js/institutions.js', 'js/religion.js', 'js/council.js', 'js/parliament.js', 'js/papacy.js',
   'js/holywar.js', 'js/abbeys.js', 'js/tournaments.js', 'js/save.js',
   'js/travel.js', 'js/wars.js', 'js/rebellions.js',
-  'js/crazygames.js', 'data/distribution_crazygames.js', 'js/save_v4.js',
+  'js/save_v4.js',
   'js/mods.js', 'js/ui_panels.js', 'js/ui_modals.js', 'js/ui_topbar.js',
   'js/ui_misc.js', 'js/ui_tournaments.js', 'js/mapview.js'
 ]);
@@ -27,8 +27,6 @@ test.describe.configure({mode:'parallel'});
 const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { startParityGame } = require('../support/game/parity');
-const { openCrazyGame } = require('../support/game/crazygames-title');
-const { mockCrazyGames } = require('../support/crazygames');
 const baseline476 = require('../fixtures/systems-476.json');
 
 async function installAvailabilityReference(page) {
@@ -211,16 +209,11 @@ test('availability retains every ' + part.name + ' scoped evaluation and short c
 
 // The retained campaign dates and the missing, live and restored campaigns
 // each have their own fresh page and nine comparisons.
-for (const crazygames of [false, true])
 for (const part of [{name:'retained campaigns and active dates', retained:true},
   {name:'missing worlds and the live, switched and restored campaign', retained:false}]) {
-test('availability matches the original search for ' + part.name + ', distribution ' + crazygames,
+test('availability matches the original search for ' + part.name,
   async function ({ page }, info) {
-    if (crazygames) {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () { window.FB_DISTRIBUTION = 'crazygames'; window.FB_CRAZYGAMES_STORAGE = 'localstorage'; });
-      await openCrazyGame(page, info);
-    } else await openGame(page, info);
+    await openGame(page, info);
     await installAvailabilityReference(page);
     await page.addScriptTag({path:path.resolve(__dirname, '../fixtures/resolved-world-cache/uncached-bookmark.js')});
     await startDeterministicGame(page);

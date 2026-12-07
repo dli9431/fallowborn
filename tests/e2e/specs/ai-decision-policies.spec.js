@@ -6,7 +6,7 @@ dependsOnRuntime(__filename, ['js/bookmark_sources.js',
   'data/ai_decisions.js','data/ambitions.js','data/traits.js','data/eras.js',
   'data/political_institutions.js','js/ai_decisions.js','js/balance.js',
   'js/governments.js','js/government_ai.js','js/authority.js','js/mods.js',
-  'js/world.js','js/save.js','js/save_v4.js','js/main.js','js/crazygames.js','data/distribution_crazygames.js',
+  'js/world.js','js/save.js','js/save_v4.js','js/main.js',
   'docs/examples/ai-decisions-conservative.json','docs/examples/ai-decisions-expansion.json'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -16,8 +16,8 @@ const { openGameWithMods } = require('../support/game/stored-mod');
 const { applyModViaScreen, reloadModAction } = require('../support/game/mod-screen');
 const { startDeterministicGame } = require('../support/game/start');
 
-for (const distribution of ['standard']) {
-  test(distribution + ' neutral policies report without changing data, state, RNG or identities', async function ({ page }, testInfo) {
+test('neutral policies report without changing data, state, RNG or identities',
+  async function ({ page }, testInfo) {
     await openGame(page,testInfo);
     const result = await page.evaluate(function () {
       const P = FB.aiDecisions, before = JSON.stringify(FBDATA), state = JSON.stringify(FB.state);
@@ -39,7 +39,6 @@ for (const distribution of ['standard']) {
       parameters:{chance:0.025,bellicoseChance:0.08,minimumStrengthRatio:1.2,maximumCommitments:2}});
     expect(result.ids).toEqual(Array(9).fill('available'));
   });
-}
 
 for (const example of [
   {file:'ai-decisions-conservative.json',chosen:'weak_border',chance:0.005,inputs:{traits:['content','content']}},

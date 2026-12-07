@@ -48,8 +48,7 @@ async function startOdoacer(page, testInfo) {
   })).toEqual({ bookmark:'476', scenario:'odoacer_476', realm:'federates_476', nativeActor:true, hidden:false });
 }
 
-for (const crazygames of [false]) {
-  test('declarative Italian families, property and civilian seeds restore once, distribution ' + crazygames,
+test('declarative Italian families, property and civilian seeds restore once',
     async function ({ page }, testInfo) {
       await start(page,testInfo);
       const result = await page.evaluate(function () {
@@ -94,7 +93,6 @@ for (const crazygames of [false]) {
         noPublicGrant:true,demanded:true,civilians:true,exact:true,noTerritorialMove:true,repeat:true,restored:true,
         modes:['none','none','none','none','none'],technology:[],bookmark:[]});
     });
-}
 
 test('historical bishops and a non-episcopal congregation use separate living identities', async function ({page},testInfo) {
   await start(page,testInfo);

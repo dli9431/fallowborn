@@ -25,7 +25,7 @@ const publicRoots = Array.from(modSource.match(/const PUBLIC_KEYS = \{([\s\S]*?)
   .matchAll(/(\w+):true/g),function (match) { return match[1]; }).concat(['faithDefaults','defaultGeography']);
 dependsOnRuntime(__filename,['index.html','data/bookmark_manifest.js','js/bookmark_sources.js','js/bookmark_composition.js','js/mods.js',
   'js/main.js','js/world.js','js/starts.js','js/stories.js','js/story_track.js','js/model.js','js/bookmark_setup.js',
-  'js/save.js','js/save_v4.js','js/ui_misc.js','js/ui_modals.js','js/crazygames.js','js/events.js',
+  'js/save.js','js/save_v4.js','js/ui_misc.js','js/ui_modals.js','js/events.js',
   'js/justice.js','js/federates.js','js/religious_institutions.js','js/story_household_refuge.js','js/story_household_party.js','js/ai_decisions.js','js/government_aristocracy.js',
   'data/bookmark_sources.js','data/bookmarks.js','data/starts.js','data/geographies.js',
   'data/settlements.js','data/settlements_real.js','data/cultures.js','data/eras.js','data/technology.js','data/religious_institutions.js','data/ai_decisions.js'].concat(nativeSourceFiles,lazyFiles));

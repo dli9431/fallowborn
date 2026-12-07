@@ -3,15 +3,13 @@ const path = require('node:path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'data/eras.js', 'data/geographies.js', 'data/cultures.js', 'data/map_data.js',
-  'data/music_catalog.js', 'data/distribution_crazygames.js', 'js/crazygames.js', 'js/main.js',
+  'data/music_catalog.js', 'js/main.js',
   'js/siteart.js', 'js/util.js', 'js/model.js', 'js/world.js', 'js/mods.js',
   'js/i18n.js', 'js/music.js', 'js/mapview.js', 'js/armies.js', 'js/population.js',
   'js/ui_topbar.js', 'js/ui_misc.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
-const { openCrazyGame } = require('../support/game/crazygames-title');
-const { mockCrazyGames } = require('../support/crazygames');
 const { startDeterministicGame } = require('../support/game/start');
 
 test('867 and 1066 keep the original settlement and house pixels without consuming RNG',
@@ -218,13 +216,12 @@ test('music prefers the era and retains exact, lineage, role and general fallbac
       s.player.tier = 1; s.chars.me.religion = 'jewish'; out.push(bank());
       FBDATA.musicCatalog.banks.forEach(function (b) { b.eras = ['high_medieval']; });
       out.push(bank());
-      FB.platform.isCrazyGames = true; out.push(bank());
       return out;
     });
     expect(result).toEqual([
       'late_antique/christian/roman/court', 'late_antique/christian/all/court',
       'late_antique/christian/all/folk', 'christian/roman/court',
-      'christian/roman/court', 'muslim/all/folk', null, null
+      'christian/roman/court', 'muslim/all/folk', null
     ]);
   });
 
@@ -304,22 +301,4 @@ test('map art follows live county culture and player-host badges refresh when th
     expect(result.pureRenders).toEqual([true, true]);
     expect(result.matches).toEqual([true, true, true]);
     expect(result.variants).toBe(3);
-  });
-
-test('CrazyGames skips audio initialization even if a catalog is present',
-  async function ({ page }, testInfo) {
-    await mockCrazyGames(page);
-    await page.addInitScript(function () {
-      window.FB_DISTRIBUTION = 'crazygames';
-      window.__presentationAudioCount = 0;
-      window.Audio = function () { window.__presentationAudioCount++; };
-    });
-    await openCrazyGame(page, testInfo);
-    expect(await page.evaluate(function () {
-      FB.music.init();
-      return { audio:window.__presentationAudioCount,
-        declaredCatalog:!!(FBDATA.musicCatalog && FBDATA.musicCatalog.tracks.length),
-        supported:FB.music.supported(), catalog:FB.music.catalog(),
-        bank:FB.music.resolveBank({ player:{}, chars:{} }) };
-    })).toEqual({ audio:0, declaredCatalog:true, supported:false, catalog:null, bank:null });
   });

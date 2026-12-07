@@ -86,7 +86,6 @@ for (const width of [1280, 320]) {
         s.chars[s.player.charId].sex = sex;
         const candidates = FB.spawnSuitor(s);
         const result = {
-          crazyGames:FB.platform.isCrazyGames,
           records:JSON.stringify(candidates), rng:FB.getRngState(),
           candidates:candidates.map(function (c) {
             return {
@@ -104,7 +103,6 @@ for (const width of [1280, 320]) {
         FB.ui.showSuitorPicker();
         return result;
       }, playerSex);
-      expect(initial.crazyGames).toBe(false);
       await expect(page.locator('[data-suitor-card]')).toHaveCount(3);
       for (const candidate of initial.candidates) {
         expect(candidate.sex).toBe(candidateSex);

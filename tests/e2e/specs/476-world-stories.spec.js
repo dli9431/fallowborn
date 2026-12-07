@@ -50,8 +50,7 @@ async function start(page, testInfo, bookmark, scenario) {
   await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
 }
 
-for (const crazygames of [false]) {
-  test('independent world stories attach and save with distribution flag ' + crazygames,
+test('independent world stories attach and save',
     async function ({ page }, testInfo) {
       await start(page, testInfo, '476');
       const result = await page.evaluate(function () {
@@ -74,7 +73,6 @@ for (const crazygames of [false]) {
       // The Suevic frontier window opens in 476, so its campaign card shows from the start.
       expect(result.cards.filter(function (id) { return id.indexOf('household_effects_') !== 0 && id.indexOf('opening_') !== 0; })).toEqual(['zeno_return_476','suevic_frontier_476','western_office_476','federate_track_476']);
     });
-}
 
 describeSharedPage('476 starts without a restore', { boot:async function (page, testInfo) {
   await openGame(page, testInfo);

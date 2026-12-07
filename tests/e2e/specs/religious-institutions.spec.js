@@ -903,8 +903,8 @@ function retainedInstitutionFacts() {
     }) }));
 }
 
-for (const distribution of ['standard']) {
-  test(distribution + ' restore after another bookmark retains exact institutions and replays withdrawal', async function ({ page }) {
+test('restore after another bookmark retains exact institutions and replays withdrawal',
+  async function ({ page }) {
     await page.evaluate(installHouseholdRoutes);
     const original = await page.evaluate(function () {
       var s = FB.state, f = institutionFixture;
@@ -942,4 +942,3 @@ for (const distribution of ['standard']) {
     });
     expect(await page.evaluate(retainedInstitutionFacts)).toEqual(after);
   });
-}

@@ -78,8 +78,8 @@ test('native and ordinary JSON policies validate purely and reject malformed can
     broad:['demand','hire','raid','schema'],service:['hire','schema']});
 });
 
-for (const crazygames of [false,true]) test('native coalition shares exact player and AI reviews in '+(crazygames ? 'explicit distribution' : 'ordinary play'),async function ({page},info) {
-  await startHistoricalGame(page,info,{bookmark:'476',code:'MOBILE-476-mobile_household_476-cherson-m-Review-established'},crazygames);
+test('native coalition shares exact player and AI reviews',async function ({page},info) {
+  await startHistoricalGame(page,info,{bookmark:'476',code:'MOBILE-476-mobile_household_476-cherson-m-Review-established'});
   await helpers(page,'pontic_following_476');
   const result=await page.evaluate(function () {
     const X=extractionTest,s=FB.state,M=FB.mobile,rid=X.rid,r=M.row(s,rid),t=X.demand();

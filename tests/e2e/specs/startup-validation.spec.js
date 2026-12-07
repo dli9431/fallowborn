@@ -1,18 +1,16 @@
 'use strict';
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const harbor = require('../fixtures/authoring/existing-person-harbor.json');
 
 dependsOnRuntime(__filename,['index.html','js/main.js','js/world.js','js/mods.js',
   'js/stories.js','js/bookmark_composition.js','js/bookmark_sources.js','js/title_ids.js','js/systems.js',
-  'js/starts.js','js/story_opening_goals.js','js/bookmark_setup.js','js/government_aristocracy.js','js/crazygames.js','js/technology.js','data/technology.js','data/bookmark_sources.js',
+  'js/starts.js','js/story_opening_goals.js','js/bookmark_setup.js','js/government_aristocracy.js','js/technology.js','data/technology.js','data/bookmark_sources.js',
   'data/bookmarks.js','data/starts.js','data/bookmark_867_expansion.js','data/bookmark_867_north_atlantic.js']);
 
-for (const crazy of [false,true]) {
-  test('deferred content validation shares final start preparation on ' + (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
+test('deferred content validation shares final start preparation',
+  async function ({page},info) {
     test.skip(!info.project.name.endsWith('-served'),'Boot counters require source interception.');
     await page.route('**/js/main.js',async function (route) {
       const response = await route.fetch();
@@ -58,13 +56,7 @@ for (const crazy of [false,true]) {
       }
       await route.fulfill({response:response,body:'(' + installCounters.toString() + ')();\n' + await response.text()});
     });
-    if (crazy) {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () {
-        window.FB_DISTRIBUTION = 'crazygames'; window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-      });
-      await openCrazyGame(page,info);
-    } else await openGame(page,info);
+    await openGame(page,info);
     const result = await page.evaluate(function () {
       return {ready:FB.game.bootReady,state:FB.state,counts:window.__startupChecks,
         healthy:FB.bookmarkCompositions.sourceReports().filter(function (row) { return row.bookmarkId; })
@@ -84,7 +76,6 @@ for (const crazy of [false,true]) {
       expect(row.compiles,row.id).toBeLessThanOrEqual(3);
     });
   });
-}
 
 test('revision reviews share catalogue checks without retaining results between candidates or errors',async function ({page},info) {
   await openGame(page,info);

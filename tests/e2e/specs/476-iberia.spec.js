@@ -25,8 +25,7 @@ async function start(page, testInfo) {
     code:'IBERIA476-476-curialis_476-ravenna-m-Marcus' });
 }
 
-for (const crazygames of [false]) {
-  test('Iberian smoke retains civic seats, regional communities and courts with flag ' + crazygames,
+test('Iberian smoke retains civic seats, regional communities and courts',
     async function ({ page }, testInfo) {
       await start(page, testInfo);
       const result = await page.evaluate(function () {
@@ -77,7 +76,6 @@ for (const crazygames of [false]) {
         ['basques_476','basque'],['aquitaine','basque']]);
       expect(result.faiths).toEqual([['hispano_roman','nicene'],['suevic','homoian'],['suevic','nicene']]);
     });
-}
 
 test('personal law, royal appointments and civic guarantees keep their exact jurisdiction',
   async function ({ page }, testInfo) {

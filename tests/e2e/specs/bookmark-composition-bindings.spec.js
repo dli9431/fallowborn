@@ -9,7 +9,7 @@ const examples = {harbor:require('../fixtures/authoring/existing-person-harbor.j
 
 dependsOnRuntime(__filename,['index.html','js/bookmark_composition.js','js/mods.js','js/world.js',
   'js/starts.js','js/stories.js','js/story_household.js','js/story_ruler_agenda.js','js/main.js',
-  'js/model.js','js/governments.js','js/title_ids.js','js/crazygames.js','js/ui_misc.js','js/ui_modals.js',
+  'js/model.js','js/governments.js','js/title_ids.js','js/ui_misc.js','js/ui_modals.js',
   'data/bookmarks.js','data/cultures.js','data/geographies.js','data/starts.js','data/eras.js',
   'data/bookmark_568.js','data/starts_rulers_568.js','data/story_ruler_agendas_568.js',
   'data/story_ruler_agendas_568_east.js','data/starts_rulers_568_east.js']);

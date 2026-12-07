@@ -26,8 +26,7 @@ dependsOnRuntime(__filename,[
   'js/government_elective.js','js/government_civic.js','js/civic_validation.js',
   'js/authority.js','js/model.js','js/station.js','js/progression.js','js/systems.js',
   'js/religion.js','js/papacy.js','js/institutions.js','js/treasury.js','js/lordships.js',
-  'js/government_levy.js','js/government_revenue.js','js/government_continuity.js',
-  'js/crazygames.js','data/distribution_crazygames.js'
+  'js/government_levy.js','js/government_revenue.js','js/government_continuity.js'
 ]);
 
 async function startSeason(page,info,row) {

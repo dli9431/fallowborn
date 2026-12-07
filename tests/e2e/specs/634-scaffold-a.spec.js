@@ -4,8 +4,6 @@ const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
 const {beginBookmark,restoreBookmark} = require('../support/game/bookmark-acceptance');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
 dependsOnRuntime(__filename,['data/bookmark_manifest.js',
@@ -17,8 +15,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'data/settlements.js','data/settlements_real.js','data/climate.js','data/eras.js',
   'data/bookmark_476_gaul_iberia.js','data/bookmark_476_outer.js','data/bookmark_476_wider.js',
   'data/political_institutions.js',
-  'js/model.js','js/world.js','js/governments.js','js/main.js','js/crazygames.js'
-]);
+  'js/model.js','js/world.js','js/governments.js','js/main.js']);
 
 const packets = {
   b01:'coruna santiago ourense lugo oviedo leon astorga zamora burgos santander alava salamanca avila caceres pamplona logrono aragon sevilla'.split(' '),
@@ -230,15 +227,9 @@ test('634 corrected Aquitanian court and retained western boundaries survive cam
   expect(await page.evaluate(snapshot)).toEqual(before);
 });
 
-for (const crazy of [false,true]) {
-  test('634 western staging is independent and inert on ' + (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
-    if (crazy) {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () {
-        window.FB_DISTRIBUTION = 'crazygames'; window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-      });
-      await openCrazyGame(page,info);
-    } else await openGame(page,info);
+test('634 western staging is independent and inert',
+  async function ({page},info) {
+    await openGame(page,info);
     await page.addScriptTag({path:shard});
     const first = await page.evaluate(function (keys) {
       return keys.map(function (key) { return FBDATA.bookmarkRegions634[key]; });
@@ -284,4 +275,3 @@ for (const crazy of [false,true]) {
       delete window.__westernSourceStage;
     });
   });
-}

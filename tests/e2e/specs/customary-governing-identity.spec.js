@@ -16,12 +16,9 @@ dependsOnRuntime(__filename, [
 ]);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
-const { openCrazyGame } = require('../support/game/crazygames-title');
-const { mockCrazyGames } = require('../support/crazygames');
 
-async function startWorld(page, testInfo, id, crazy) {
-  if (crazy) await openCrazyGame(page, testInfo);
-  else await openGame(page, testInfo);
+async function startWorld(page, testInfo, id) {
+  await openGame(page, testInfo);
   const error = await page.evaluate(function (bookmark) {
     return new Promise(function (resolve) {
       FB.activateBookmark(bookmark, null, function (fault) {
@@ -192,13 +189,9 @@ test('Homoian government treatment changes Popular support and actual civic cons
   expect(result.tolerant).toBeCloseTo(1.6, 2);
 });
 
-for (const distribution of ['standard', 'crazygames']) {
-  test(distribution + ' selects Roman, Gothic and mixed courts through actual sentences and judgment rights', async function ({ page }, testInfo) {
-    if (distribution === 'crazygames') {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () { window.FB_DISTRIBUTION = 'crazygames'; });
-    }
-    await startWorld(page, testInfo, '476', distribution === 'crazygames');
+test('selects Roman, Gothic and mixed courts through actual sentences and judgment rights',
+  async function ({ page }, testInfo) {
+    await startWorld(page, testInfo, '476');
     const result = await page.evaluate(function () {
       const s = FB.state, actor = FB.materializeRealmRuler(s, 'aquitaine');
       function party(culture) {
@@ -225,16 +218,12 @@ for (const distribution of ['standard', 'crazygames']) {
       return { own:own.id, mixed:mixed.id, assessor:mixed.assessorId, religious:religious.source,
         pure:pure, selected:projection.traditionId, applied:applied.ok, closed:offense.closed,
         right:!!right, repeat:repeat, unchanged:rightOnce === JSON.stringify(right),
-        noBlinding:options.every(function (p) { return p.sentence !== 'blinding_deposition'; }),
-        safe:!FB.platform.isCrazyGames || options.every(function (p) {
-          return ['death','corporal'].indexOf(FBDATA.justiceSentences[p.sentence].kind) < 0;
-        }) };
+        noBlinding:options.every(function (p) { return p.sentence !== 'blinding_deposition'; }) };
     });
     expect(result).toEqual({ own:'late_roman', mixed:'euric_code_476', assessor:'late_roman', religious:'faith',
       pure:true, selected:'euric_code_476', applied:true, closed:true, right:true, repeat:false, unchanged:true,
-      noBlinding:true, safe:true });
+      noBlinding:true });
   });
-}
 
 test('identity reviews recheck same-day community, territory and policy changes and survive save restore', async function ({ page }, testInfo) {
   await startWorld(page, testInfo);

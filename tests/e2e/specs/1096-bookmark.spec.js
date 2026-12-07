@@ -25,8 +25,7 @@ dependsOnRuntime(__filename,[
   'js/world.js','js/starts.js','js/main.js','js/model.js','js/technology.js',
   'js/institutions.js','js/religious_institutions.js','js/population.js',
   'js/governments.js','js/government_administration.js','js/bookmark_composition.js','js/save.js','js/save_v4.js',
-  'js/ui_misc.js','js/ui_modals.js','js/crazygames.js'
-]);
+  'js/ui_misc.js','js/ui_modals.js']);
 
 // Source text is executed only in the browser, after the real index has booted.
 const composer = fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark_1096.js'),'utf8');
@@ -179,9 +178,9 @@ test('the dated parts recompose without an earlier bookmark and preserve their d
     heads:{catholic:'papacy_1096',sunni:'abbasid_1096'},visible:true});
 });
 
-async function begin(page,info,county,identity,crazygames) {
+async function begin(page,info,county,identity) {
   await startHistoricalGame(page,info,{bookmark:'1096',
-    code:'ASSEMBLY-1096-farmer-'+county+'-f-Leah-established-0-'+identity},!!crazygames);
+    code:'ASSEMBLY-1096-farmer-'+county+'-f-Leah-established-0-'+identity});
   await installRestoreFacts(page);
 }
 
@@ -291,10 +290,9 @@ for (const household of [{county:'mainz',identity:'ashkenazi.jewish'},{county:'q
   });
 }
 
-for (const crazygames of [false]) {
-  test('saved people, possessions and knowledge survive preview and hidden restore on '+(crazygames ? 'CrazyGames' : 'standard'),
+test('saved people, possessions and knowledge survive preview and hidden restore',
     async function ({page},info) {
-      await begin(page,info,'mainz','ashkenazi.jewish',crazygames);
+      await begin(page,info,'mainz','ashkenazi.jewish');
       await page.evaluate(function () {
         // Current campaign facts must win over a later fresh-world template.
         const s = FB.state, rec = FB.realmTechRecord(s,'hre_1096');
@@ -323,4 +321,3 @@ for (const crazygames of [false]) {
           identity:FB.state.chars[FB.state.player.charId].name};
       })).toEqual({active:'1096',available:false,identity:'Leah Saved'});
     });
-}

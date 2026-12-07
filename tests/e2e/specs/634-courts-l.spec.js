@@ -2,8 +2,6 @@
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {beginBookmarkFromTitle,restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -16,8 +14,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'js/government_support.js','js/government_assembly.js',
   'js/bookmark_sources.js','js/bookmark_composition.js','js/bookmark_setup.js',
   'js/model.js','js/world.js','js/governments.js','js/mods.js','js/main.js',
-  'js/save.js','js/save_v4.js','js/crazygames.js','data/distribution_crazygames.js'
-]);
+  'js/save.js','js/save_v4.js']);
 
 const ids = ["nemunas_634", "daugava_634", "estonian_634", "finnish_634", "saimaa_634", "volga_634"];
 const capitals = ['samogitia','riga','tallinn','turku','savo','atil'];
@@ -37,17 +34,9 @@ function activeSnapshot() {
   return text === window.courtsBefore;
 }
 
-for (const crazy of [false,true]) {
-  test('court batch l is inert and preserves its exact generated allocation on ' +
-    (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
-    if (crazy) {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () {
-        window.FB_DISTRIBUTION = 'crazygames';
-        window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-      });
-      await openCrazyGame(page,info);
-    } else await openGame(page,info);
+test('court batch l is inert and preserves its exact generated allocation',
+  async function ({page},info) {
+    await openGame(page,info);
     await prepareGameContent(page);
     expect(await page.evaluate(function () {
       return Object.prototype.hasOwnProperty.call(FBDATA,'bookmarkRevisionContent_634_courts_l');
@@ -107,7 +96,6 @@ for (const crazy of [false,true]) {
     expect(composition).toEqual({owners:[['b18'],['b18'],['b18'],['b18'],['b19'],['b19']],
       counts:[1,1,1,1,1,1],unchanged:true,errors:[],rejected:[true,true],pure:true});
   });
-}
 
 test('complete court batch l replacement imports and retains generated families on repeated restore',async function ({page},info) {
   await openGame(page,info);

@@ -125,10 +125,10 @@ for (const review of [false,true]) test('634 offers exactly the approved starts 
     if (!b) throw new Error(JSON.stringify(FB.bookmarkRuntimeDiagnostics()));
     return {revision:b.revision,hidden:b.hidden,date:b.date,era:b.era,geography:b.geography,layout:b.settlementLayout,
       counts:[b.provinces.length,b.realms.length,Object.keys(b.localInstitutions).length],starts:b.starts,
-      stories:b.stories,faults:FB.validateBookmark(b),state:FB.state,distribution:FB.platform.isCrazyGames};
+      stories:b.stories,faults:FB.validateBookmark(b),state:FB.state};
   })).toEqual({revision:'core_courts_v4',hidden:false,date:{year:634,season:2,day:1},era:'late_antique',
     geography:'europe_regional_2',layout:'634_opening',counts:[527,122,6],starts:worldStartIds,
-    stories:worldStories,faults:[],state:null,distribution:false});
+    stories:worldStories,faults:[],state:null});
   // Selecting a ruler uses its fixed identity and Back returns to the same list.
   await page.locator('#scenariolist [data-scenario="yazdegerd_634"]').click();
   await expect(page.locator('#cg-name')).toHaveValue('Yazdegerd III');

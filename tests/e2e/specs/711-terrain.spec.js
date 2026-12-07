@@ -16,12 +16,11 @@ dependsOnRuntime(__filename,[
   'js/travel.js','js/armies.js','js/governments.js','js/government_administration.js',
   'js/authority.js','js/lordships.js','js/treasury.js','js/market.js',
   'js/stories.js','js/story_campaign.js','js/story_polity_foundation.js','js/save.js','js/save_v4.js',
-  'js/starts.js','js/technology.js','js/crazygames.js','data/distribution_crazygames.js'
-]);
+  'js/starts.js','js/technology.js']);
 
-async function start(page,info,county,flag) {
+async function start(page,info,county) {
   await startHistoricalGame(page,info,{bookmark:'711',
-    code:'TERRAIN711-711-farmer-' + county + '-m-Review-established'},!!flag);
+    code:'TERRAIN711-711-farmer-' + county + '-m-Review-established'});
 }
 
 async function observe(page,revision,seed) {
@@ -126,9 +125,9 @@ test('711 dates every physical addition and keeps earlier revisions independentl
   ]);
 });
 
-for (const flag of [false,true]) test('711 district raster, residents and dry connections, distribution ' + flag,
+test('711 district raster, residents and dry connections',
   async function ({page},info) {
-    await start(page,info,'kath_district',flag);
+    await start(page,info,'kath_district');
     const result = await page.evaluate(function (audit) {
       const s = FB.state,w = FB.world,b = FB.bookmark('711');
       const rows = audit.districts.map(function (d) {

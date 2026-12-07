@@ -13,11 +13,11 @@ dependsOnRuntime(__filename,[
   'data/islamic_rollout.js','data/islamic_institutions.js','data/african_religious_rollout.js',
   'data/religious_activities.js','data/religious_institutions.js','data/communal_revisions.js',
   'data/story_instances.js','data/start_ambitions.js','data/starts.js','data/eras.js',
-  'data/political_institutions.js','data/technology.js','data/distribution_crazygames.js',
+  'data/political_institutions.js','data/technology.js',
   'js/world.js','js/main.js','js/mods.js','js/starts.js','js/climate.js',
   'js/governments.js','js/authority.js','js/armies.js','js/travel.js','js/mapview.js',
   'js/save.js','js/save_v4.js','js/religious_activities.js','js/religious_institutions.js',
-  'js/crazygames.js','js/stories.js','js/util.js'
+  'js/stories.js','js/util.js'
 ]);
 
 const SOURCE = 'inhabited_v2_governments_v2_islamic_v1';
@@ -212,11 +212,11 @@ test('the island world creates ordinary local authority and six water edges',asy
       routes:JSON.stringify(FB.travelRoute('faroes','shetland')) === JSON.stringify(['shetland']) &&
         FB.travelRoute('faroes','iceland_east') === null,
       rejectsIceland:rejectsIceland,
-      fresh:FB.bookmark('867').revision,distribution:FB.platform.isCrazyGames,
+      fresh:FB.bookmark('867').revision,
       pure:rng === FB.getRngState() && uid === FB.getUidCounter()};
   },PLACES)).toEqual({stamp:['867',REVISION,'europe_north_atlantic_2'],width:1290,height:1078,home:'faroes',
     courts:true,sites:true,clocks:true,scenic:true,noGateway:true,routes:true,rejectsIceland:true,
-    fresh:'governments_v2_islamic_v1_norse_york_v1',distribution:false,pure:true});
+    fresh:'governments_v2_islamic_v1_norse_york_v1',pure:true});
 });
 
 test('the retained Ibrim congregation and its actual activity remain usable',async function ({page},info) {

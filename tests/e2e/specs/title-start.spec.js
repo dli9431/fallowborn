@@ -3,45 +3,41 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'css/style.css', 'js/main.js', 'js/ui_misc.js',
   'js/ui_panels.js', 'js/ui_topbar.js', 'js/ui_modals.js', 'js/actions.js',
-  'js/save.js', 'js/util.js', 'js/world.js', 'js/crazygames.js', 'data/starts.js',
+  'js/save.js', 'js/util.js', 'js/world.js', 'data/starts.js',
   'data/actions.js', 'data/bookmarks.js', 'data/events_tutorial.js', 'js/title_ids.js',
   'js/music.js', 'data/music_catalog.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 
-for (const portal of [false]) {
-  for (const preference of ['fresh', 'missing', true, false]) {
-    test((portal ? 'CrazyGames' : 'standard') + ' event resume preference: ' + preference,
-      async function ({ page }, testInfo) {
-        await page.addInitScript(function (args) {
-          if (args.preference !== 'fresh') {
-            const prefs = { speedIdx:2 };
-            if (typeof args.preference === 'boolean') prefs.autoResumeAfterEvents = args.preference;
-            localStorage.setItem('fb_ui', JSON.stringify(prefs));
-          }
-        }, { portal:portal, preference:preference });
-        await openGame(page, testInfo);
-        const expected = typeof preference === 'boolean' ? preference : portal;
-        expect(await page.evaluate(function () {
-          return FB.game.uiPrefs.autoResumeAfterEvents;
-        })).toBe(expected);
-        await page.evaluate(function () { FB.ui.showSettings(); });
-        await expect(page.locator('#set-auto-resume-events')).toBeChecked({ checked:expected });
-      });
-  }
+for (const preference of ['fresh', 'missing', true, false]) {
+  test('event resume preference: ' + preference, async function ({ page }, testInfo) {
+    await page.addInitScript(function (preference) {
+      if (preference !== 'fresh') {
+        const prefs = { speedIdx:2 };
+        if (typeof preference === 'boolean') prefs.autoResumeAfterEvents = preference;
+        localStorage.setItem('fb_ui', JSON.stringify(prefs));
+      }
+    }, preference);
+    await openGame(page, testInfo);
+    const expected = preference === true;
+    expect(await page.evaluate(function () {
+      return FB.game.uiPrefs.autoResumeAfterEvents;
+    })).toBe(expected);
+    await page.evaluate(function () { FB.ui.showSettings(); });
+    await expect(page.locator('#set-auto-resume-events')).toBeChecked({ checked:expected });
+  });
 }
 
-test('standard title retains the existing new-game route', async function ({ page }, testInfo) {
+test('title retains the existing new-game route', async function ({ page }, testInfo) {
   await openGame(page, testInfo);
   await expect(page.locator('#btn-newgame')).toContainText('New Game');
-  await expect(page.locator('#btn-choose-beginning')).toBeHidden();
   await page.locator('#btn-newgame').click();
   await expect(page.getByRole('heading', { name:'Choose a Starting Date' }))
     .toBeVisible();
 });
 
-test('standard title does not build a world before a start is chosen',
+test('title does not build a world before a start is chosen',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
     expect(await page.evaluate(function () {

@@ -28,7 +28,7 @@ async function inject(page) {
   for (const file of ['reference.js','probe.js'])
     await page.addScriptTag({path:path.resolve(__dirname,'../fixtures/government-query-reuse/'+file)});
 }
-async function start(page,info,crazygames,bookmark) {
+async function start(page,info,bookmark) {
   if (!isSharedPage(page)) await openGame(page,info);
   await beginBookmarkFromTitle(page,bookmark || '476');
   await inject(page);
@@ -46,9 +46,9 @@ const campaignBoot = {boot:async function (page,info) {
 
 describeSharedPage('476 constituency, ledger and scalar system reads',campaignBoot,function () {
 scalarSystemReadsCase();
-for (const crazygames of [false]) {
-  test('ordered constituency reference parity observes same-turn ledger and eligibility mutations, distribution '+crazygames, async function ({page},info) {
-    await start(page,info,crazygames);
+test('ordered constituency reference parity observes same-turn ledger and eligibility mutations',
+  async function ({page},info) {
+    await start(page,info);
     const result=await page.evaluate(function () {
       const H=GOV_QUERY,s=FB.state,A=FB.aristocracy,rid='sasanian_476';
       const baseline=H.copy(s), profiles=H.copy(FBDATA.aristocraticProfiles), definitions=JSON.stringify(FBDATA);
@@ -129,12 +129,11 @@ for (const crazygames of [false]) {
       const isolated=JSON.stringify(A.constituency(s,rid))===original;
       const sparse=A.state(s,rid).interests; delete sparse[1]; H.pair(s,rid,H.voices);
       Object.assign(s,H.copy(baseline));
-      return {cases:cases.length,isolated:isolated,definitions:definitions===JSON.stringify(FBDATA),distribution:FB.platform.isCrazyGames};
+      return {cases:cases.length,isolated:isolated,definitions:definitions===JSON.stringify(FBDATA)};
     });
     expect(result.cases).toBeGreaterThanOrEqual(40);
-    expect(result).toMatchObject({isolated:true,definitions:true,distribution:crazygames});
+    expect(result).toMatchObject({isolated:true,definitions:true});
   });
-}
 
 test('strict ids, unusual membership, missing fields and malformed failures retain the original route', async function ({page},info) {
   await start(page,info);
@@ -339,7 +338,7 @@ test('rights eligibility checks keep ledger order even when requests are reverse
 
 for (const bookmark of ['1096','1204']) {
   test(bookmark+' without aristocratic data keeps empty reads and matching restore', async function ({page},info) {
-    await start(page,info,false,bookmark);
+    await start(page,info,bookmark);
     const result=await page.evaluate(function () {
       const H=GOV_QUERY,s=FB.state;
       const before=H.pair(s,'player',H.voices);
@@ -583,9 +582,9 @@ test('ordinary JSON government removal discards warmed scalar answers and restor
 
 describeSharedPage('476 scalar government families',campaignBoot,function () {
 for (const family of ['rows','forms','defaults','actors','contexts']) {
-  for (const crazygames of [false]) {
-    test('scalar government '+family+' match detached queries through same-turn changes, distribution '+crazygames, async function ({page},info) {
-      await start(page,info,crazygames); await injectScalar(page);
+  test('scalar government '+family+' match detached queries through same-turn changes',
+    async function ({page},info) {
+      await start(page,info); await injectScalar(page);
       const result=await page.evaluate(function (family) {
         const H=GOV_SCALAR,Q=FB.political,s=FB.state,rid='sasanian_476',ref={kind:'realm',id:rid};
         const baseline=H.copy(s),forms=H.copy(FBDATA.governmentForms),eras=H.copy(FBDATA.eras),labels=[];
@@ -681,13 +680,11 @@ for (const family of ['rows','forms','defaults','actors','contexts']) {
           labels.push('player realm context');
         }
         reset();
-        return {cases:labels.length,sequence:sequence,original:original,distribution:FB.platform.isCrazyGames};
+        return {cases:labels.length,sequence:sequence,original:original};
       },family);
       expect(result.cases).toBe({rows:12,forms:11,defaults:9,actors:6,contexts:10}[family]);
       if (family==='contexts') expect(result.sequence).toEqual(['regnum','territorial',result.original]);
-      expect(result.distribution).toBe(crazygames);
     });
-  }
 }
 });
 
@@ -697,9 +694,9 @@ async function injectResolver(page) {
 }
 
 for (const bookmark of ['476','1096','1204']) {
-  for (const crazygames of [false]) {
-    test(bookmark+' resolver misses validate once with reference parity and matching restore, distribution '+crazygames, async function ({page},info) {
-      await start(page,info,crazygames,bookmark); await injectResolver(page);
+  test(bookmark+' resolver misses validate once with reference parity and matching restore',
+    async function ({page},info) {
+      await start(page,info,bookmark); await injectResolver(page);
       const result=await page.evaluate(function () {
         const H=GOV_RESOLVER,R=GOV_RESOLVER_REFERENCE,G=FB.governments,s=FB.state;
         const ids=Object.keys(s.realms).filter(function (rid) { return s.realms[rid].alive; });
@@ -736,7 +733,7 @@ for (const bookmark of ['476','1096','1204']) {
             rng:(FB.getRngState()>>>0)===(envelope.rng>>>0),uid:FB.getUidCounter()===envelope.uid,
             stamp:FB.state.start.revision===envelope.state.start.revision});
         }
-        return {realms:ids.length,rows:rows,serialized:serialized,restores:restores,distribution:FB.platform.isCrazyGames};
+        return {realms:ids.length,rows:rows,serialized:serialized,restores:restores};
       });
       expect(result.realms).toBeGreaterThan(0);
       expect(result.rows.reference.problems).toBe(result.realms*2);
@@ -750,11 +747,9 @@ for (const bookmark of ['476','1096','1204']) {
       expect(result.rows.direct).toMatchObject({problems:1,strategyIds:2});
       expect(result.serialized).toBe(true);
       expect(result.restores).toEqual(Array(2).fill({different:true,matching:true,rng:true,uid:true,stamp:true}));
-      expect(result.distribution).toBe(crazygames);
       await info.attach('government-validation-counts',{body:Buffer.from(JSON.stringify(result,null,2)),contentType:'application/json'});
-      console.log(bookmark+' distribution '+crazygames+' government validation counts: '+JSON.stringify(result.rows));
+      console.log(bookmark+' government validation counts: '+JSON.stringify(result.rows));
     });
-  }
 }
 
 // Registered in the first shared 476 campaign group above.
@@ -810,7 +805,7 @@ test('scalar system reads preserve layer precedence, fallback and immediate defi
 
 for (const bookmark of ['476','1096','1204']) {
   test(bookmark+' system scopes eliminate only their rules copies and preserve detached queries and restore', async function ({page},info) {
-    await start(page,info,false,bookmark); await injectScalar(page);
+    await start(page,info,bookmark); await injectScalar(page);
     const result=await page.evaluate(function () {
       const H=GOV_SCALAR,R=GOV_SCALAR_REFERENCE,Q=FB.political,s=FB.state;
       const refs=Object.keys(s.realms).filter(function (id) { return id!=='player' && s.realms[id].alive; }).slice(0,4)

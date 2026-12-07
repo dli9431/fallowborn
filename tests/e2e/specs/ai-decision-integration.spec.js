@@ -13,7 +13,7 @@ dependsOnRuntime(__filename,['js/bookmark_sources.js',
   'js/ai_decisions.js','js/agency.js','js/balance.js','js/governments.js','js/government_ai.js',
   'js/government_selection.js','js/government_aristocracy.js','js/authority.js','js/model.js','js/world.js',
   'js/building_profiles.js','js/fortifications.js','js/lordships.js','js/technology.js','js/armies.js','js/treasury.js',
-  'js/mods.js','js/save.js','js/save_v4.js','js/main.js','js/util.js','js/intrigue.js','data/intrigue.js','js/crazygames.js','data/distribution_crazygames.js',
+  'js/mods.js','js/save.js','js/save_v4.js','js/main.js','js/util.js','js/intrigue.js','data/intrigue.js',
   'js/holywar.js','js/religion.js','js/papacy.js','js/systems.js','data/systems.js','data/eras.js',
   'js/messages.js',
   'docs/examples/ai-decisions-conservative.json','docs/examples/ai-decisions-expansion.json'
@@ -398,8 +398,8 @@ importedTest('combined imported preference edits invalidate matching saves even 
   expect(out).toEqual({changed:true,refused:true});
 });
 
-for (const distribution of ['standard']) {
-  test(distribution+' retains neutral live choices and seeded research replay',async function ({page},testInfo) {
+test('retains neutral live choices and seeded research replay',
+  async function ({page},testInfo) {
     await openGame(page,testInfo);
     await startDeterministicGame(page);
     const out = await page.evaluate(function () {
@@ -423,7 +423,6 @@ for (const distribution of ['standard']) {
     await page.evaluate(function (saved) { FB.save.restore(saved); },out.saved);
     expect(await researchBoundary(page,out.rid)).toEqual(first);
   });
-}
 
 // These are local staged boundaries over a real current ruler, not a second
 // character/trait fixture shared with unrelated journeys.

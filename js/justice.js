@@ -416,13 +416,8 @@
     }
     return { ok:true, captured:caught, impacts:effects };
   }
-  function distributionSentence(s, actor, target, sentence, offenseId, courtKind) {
-    if (!FB.platform.isCrazyGames || ['death','corporal'].indexOf(kind(sentence)) < 0) return sentence;
-    return sentenceOfKind(s, actor, target, 'custody', offenseId, courtKind) || null;
-  }
   function queue(s, actor, target, kind, offenseId, sentence, courtKind) {
     courtKind = courtKind || (held(s, actor, target) || {}).courtKind || 'secular';
-    sentence = distributionSentence(s, actor, target, sentence, offenseId, courtKind);
     if (kind === 'sentence' && !sentence) return false;
     var def = FBDATA.justiceSentences[sentence];
     var required = kind === 'arrest' ? 'arrest' : def && def.kind === 'ransom' ? 'ransom' :
@@ -618,7 +613,6 @@
   FB.justicePunishmentProjection = function (s, actor, target, sentence, offenseId, courtKind) {
     courtKind = courtKind || FB.religiousCases && FB.religiousCases.courtKind(s,offenseId || (held(s,actor,target) || {}).offenseId) ||
       (held(s, actor, target) || {}).courtKind || 'secular';
-    sentence = distributionSentence(s, actor, target, sentence, offenseId, courtKind);
     var def = FBDATA.justiceSentences[sentence], row = held(s, actor, target);
     var offense = caseFor(s, actor, target, offenseId, courtKind), counties = FB.justiceCounties(s, actor);
     var contextCase = offense || (records(s).offenses || []).filter(function (o) {
@@ -680,9 +674,7 @@
   FB.justiceSentenceOptions = function (s, actor, target, courtKind) {
     courtKind = courtKind || (held(s, actor, target) || {}).courtKind || 'secular';
     var t = tradition(s, actor, courtKind, target);
-    return (t && t.sentences || []).filter(function (id) {
-      return !FB.platform.isCrazyGames || ['death','corporal'].indexOf(kind(id)) < 0;
-    }).map(function (id) {
+    return (t && t.sentences || []).map(function (id) {
       return FB.justicePunishmentProjection(s, actor, target, id, null, courtKind);
     }).filter(function (p) { return p.blocker !== 'regional'; });
   };
@@ -751,7 +743,6 @@
     }
     courtKind = courtKind || FB.religiousCases && FB.religiousCases.courtKind(s,offenseId || (held(s,actor,target) || {}).offenseId) ||
       (held(s, actor, target) || {}).courtKind || 'secular';
-    sentence = distributionSentence(s, actor, target, sentence, offenseId, courtKind);
     var p = FB.justicePunishmentProjection(s, actor, target, sentence, offenseId, courtKind);
     if (!p.ready) return { ok:false, blocker:p.blocker };
     if (review && review !== FB.justiceSentenceReview(s, p)) return { ok:false, blocker:'review' };
@@ -954,8 +945,7 @@
       offense.severity >= 3 ? 'severe' : offense.severity === 2 ? 'serious' : 'minor';
     var ids = (t.ai && t.ai[band] || []).concat(t.sentences);
     for (var i = 0; i < ids.length; i++) {
-      // Unsafe choices are replaced by this court's custody sentence in restricted distributions.
-      var id = distributionSentence(s, actor, target, ids[i], offense && offense.id, courtKind);
+      var id = ids[i];
       if (id && FB.justicePunishmentProjection(s, actor, target, id, offense && offense.id, courtKind).ready) return id;
     }
     return null;
@@ -1055,6 +1045,7 @@
     var definitions = (law.definition && law.definition.sentences || []).map(function (id) {
       return [id, reviewDefinition(FBDATA.justiceSentences[id])];
     });
+    // Saved hearings compare this exact text, so the retired edition field stays false.
     return JSON.stringify(reviewValue({ law:{ id:law.id, source:law.source,
       assessorId:law.assessorId, definition:reviewDefinition(law.definition) }, definitions:definitions,
       authority:authorityKey(s, p.actorId), counties:FB.justiceCounties(s, p.actorId),
@@ -1068,7 +1059,7 @@
       offense:offense, industry:FB.industryLaws && FB.industryLaws.sentenceTerms(s, offense) || undefined, custody:row && { captorId:row.captorId, authority:row.authority,
         captorGeneration:row.captorGeneration, source:row.source, captureTurn:row.captureTurn,
         courtKind:row.courtKind || 'secular', sentenced:!!row.sentenced, endTurn:row.endTurn,
-        sentenceIds:row.sentenceIds || [] }, crazyGames:!!FB.platform.isCrazyGames }));
+        sentenceIds:row.sentenceIds || [] }, crazyGames:false }));
   }
   function pendingFor(s, ctx) {
     var p = records(s).pending;

@@ -28,12 +28,12 @@ dependsOnRuntime(__filename,[
   'js/governments.js','js/government_support.js','js/government_assembly.js',
   'js/government_administration.js','js/government_ecclesiastical.js','js/authority.js',
   'js/treasury.js','js/lordships.js','js/stories.js','js/events.js','js/systems.js','js/actions.js',
-  'js/crazygames.js','data/distribution_crazygames.js','js/market.js'
+  'js/market.js'
 ]);
 
-async function startDistrict(page,info,id,crazygames) {
+async function startDistrict(page,info,id) {
   return startHistoricalGame(page,info,{bookmark:'867',revision:CURRENT,
-    code:'DISTRICT867-867-farmer-' + id + '-m-Review-established'},!!crazygames);
+    code:'DISTRICT867-867-farmer-' + id + '-m-Review-established'});
 }
 
 // An actual retained opening, never an expanded save with its stamp erased.
@@ -166,9 +166,9 @@ test('867 revisions account for all scenery and retain the released catalogue',a
     unchanged:true,slots:true,empty:true,governmentOnly:true,inheritance:true,tech:'none',technology:[],pure:true});
 });
 
-for (const flag of [false]) test('fresh expanded households and bounded district routes, distribution ' + flag,
+test('fresh expanded households and bounded district routes',
   async function ({page},info) {
-    await startDistrict(page,info,'jenne_district',flag);
+    await startDistrict(page,info,'jenne_district');
     const result = await page.evaluate(function (rows) {
       const s = FB.state, w = FB.world, counts = {}, outside = [];
       rows.forEach(function (row) { counts[row.id] = 0; });

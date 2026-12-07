@@ -2,8 +2,6 @@
 const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {advanceTo} = require('../support/game/parity');
 const {advanceBookmark} = require('../support/game/bookmark-acceptance');
 const {injectBrowserHarness} = require('../support/game/browser-harness');
@@ -19,17 +17,12 @@ dependsOnRuntime(__filename,[
   'js/world.js','js/authority.js','js/treasury.js','js/fiscal.js','js/lordships.js','js/bookmark_setup.js','js/starts.js',
   'js/main.js','js/model.js','js/station.js','js/progression.js','js/actions.js','js/justice.js','js/religion.js','js/wars.js',
   'js/save.js','js/save_v4.js','js/mods.js','js/stories.js','js/messages.js','js/i18n.js','js/ui_misc.js','js/ui_modals.js',
-  'css/style.css','js/crazygames.js','data/distribution_crazygames.js'
-]);
+  'css/style.css']);
 
 async function start(page,testInfo,options) {
   options = options || {};
   if (isSharedPage(page)) {
     // The group's boot opened the game, installed its fixture and activated 476 (sharedCourt below).
-  } else if (options.crazygames) {
-    await mockCrazyGames(page);
-    await page.addInitScript(function () { window.FB_DISTRIBUTION = 'crazygames'; });
-    await openCrazyGame(page,testInfo);
   } else await openGame(page,testInfo);
   if (options.legacy) await page.evaluate(function () {
     // Generate the retained pre-aristocracy opening, rather than deleting
@@ -93,8 +86,7 @@ async function start(page,testInfo,options) {
   },options);
 }
 
-/* Cases that restore saves, generate the legacy opening or boot with the
-   distribution flag keep a fresh page. The others share one page per boot:
+/* Cases that restore saves or generate the legacy opening keep a fresh page. The others share one page per boot:
    the ordinary catalogue, the same with the fictional court installed, or
    the ordinary catalogue at 390px, each with 476 active. Every case still
    begins its own campaign; ruler starts share the ordinary boot. */
@@ -568,10 +560,11 @@ test('a living steward who loses provincial jurisdiction must yield to a reviewe
 });
 });
 
-function mobileReviewCase(crazygames) {
-  test('mobile provincial review preserves terms, disclosure, position and keyboard return with distribution flag ' + crazygames, async function ({page},testInfo) {
+describeSharedPage('ruler reviews on one 390px booted page',sharedCourt(false,390),function () {
+test('mobile provincial review preserves terms, disclosure, position and keyboard return',
+  async function ({page},testInfo) {
     await page.setViewportSize({width:390,height:844});
-    await start(page,testInfo,{ruler:true,crazygames:crazygames});
+    await start(page,testInfo,{ruler:true});
     await page.evaluate(function () { FB.ui.showAdministration({court:'player'}); });
     await page.locator('#public-revenue').selectOption('0.65'); await page.locator('#public-levy').selectOption('0.6');
     const review=page.locator('[data-public-review="province-mihran-negotiate"]');
@@ -586,11 +579,6 @@ function mobileReviewCase(crazygames) {
     const unchanged=await page.evaluate(function (before) { return before.state === JSON.stringify(FB.state) && before.rng === FB.getRngState() && before.uid === FB.getUidCounter(); },before);
     expect(unchanged).toBe(true);
   });
-}
-mobileReviewCase(true);
-
-describeSharedPage('ruler reviews on one 390px booted page',sharedCourt(false,390),function () {
-mobileReviewCase(false);
 
 test('a ruler can review a return from dynastic government without bypassing provincial assent', async function ({page},testInfo) {
   await page.setViewportSize({width:390,height:844});

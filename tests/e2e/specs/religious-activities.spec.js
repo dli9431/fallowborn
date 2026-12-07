@@ -2,7 +2,6 @@
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
-const { startHistoricalGame } = require('../support/game/historical-start');
 const { restoreBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
@@ -69,9 +68,7 @@ function installActivities() {
   };
 }
 test.beforeEach(async function ({ page }, testInfo) {
-  if (testInfo.title.includes('CrazyGames restore')) {
-    await startHistoricalGame(page, testInfo, { bookmark:'867', code:'CADENCE-867-farmer-london-f-Ada' }, true);
-  } else { await openGame(page, testInfo); await startDeterministicGame(page); }
+  await openGame(page, testInfo); await startDeterministicGame(page);
   await page.evaluate(installActivities);
 });
 
@@ -348,8 +345,8 @@ function retainedActivityFacts() {
     population:s.population, ai:s.religiousActivityAI, institutions:s.localInstitutions }));
 }
 
-for (const distribution of ['standard','CrazyGames']) {
-  test(distribution + ' restore after another bookmark retains activities, legacy ranks, routes and funded property', async function ({ page }) {
+test('restore after another bookmark retains activities, legacy ranks, routes and funded property',
+  async function ({ page }) {
     await page.evaluate(installActivityHousehold);
     const original = await page.evaluate(function () {
       var s = FB.state, f = activityFixture;
@@ -380,7 +377,6 @@ for (const distribution of ['standard','CrazyGames']) {
     await page.evaluate(function () { FB.state.turn++; FB.religiousActivityTick(FB.state); });
     expect(await page.evaluate(retainedActivityFacts)).toEqual(after);
   });
-}
 
 test('independent local and existing pilgrimage declarations validate without opening placements', async function ({ page }) {
   const result = await page.evaluate(function () {

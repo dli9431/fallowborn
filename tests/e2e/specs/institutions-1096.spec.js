@@ -17,18 +17,17 @@ dependsOnRuntime(__filename,[
   'data/bookmarks.js','data/systems.js','data/eras.js',
   'js/world.js','js/model.js','js/institutions.js','js/religious_institutions.js',
   'js/local_office_appointments.js','js/government_ecclesiastical.js','js/authority.js',
-  'js/starts.js','js/mods.js','js/save.js','js/save_v4.js','js/main.js','js/crazygames.js'
-]);
+  'js/starts.js','js/mods.js','js/save.js','js/save_v4.js','js/main.js']);
 
 const groups = ['cologne_jewish_congregation_1096','mainz_jewish_congregation_1096',
   'worms_jewish_congregation_1096','speyer_jewish_congregation_1096'];
 const ids = groups.concat('durham_see_1096');
 
-async function begin(page,info,county,crazygames) {
+async function begin(page,info,county) {
   // This specification owns the retained lay-group and vacancy declaration.
   // The fresh Mainz shelter revision has its own coverage.
   await startHistoricalGame(page,info,{bookmark:'1096',revision:'baseline',
-    code:'LOCALGROUPS-1096-farmer-'+(county || 'mainz')+'-f-Leah-established-0-ashkenazi.jewish'},!!crazygames);
+    code:'LOCALGROUPS-1096-farmer-'+(county || 'mainz')+'-f-Leah-established-0-ashkenazi.jewish'});
 }
 
 function snapshot() {
@@ -188,10 +187,9 @@ test('malformed locality, invented staff and unsupported powers fail detached va
   })).toEqual({rejected:Array(8).fill(true),headConflict:true,pure:true});
 });
 
-for (const crazygames of [false]) {
-  test('membership and the separate vacant bishop survive restore on '+(crazygames ? 'CrazyGames' : 'standard'),
+test('membership and the separate vacant bishop survive restore',
     async function ({page},info) {
-      await begin(page,info,'mainz',crazygames);
+      await begin(page,info,'mainz');
       await page.evaluate(function () {
         const s = FB.state, actor = {kind:'character',id:s.player.charId}, iid = 'mainz_jewish_congregation_1096';
         if (!FB.religiousInstitutionApply(s,FB.religiousInstitutionQuote(s,iid,actor,'admit',{roleId:'worshipper'})))
@@ -207,7 +205,6 @@ for (const crazygames of [false]) {
           pope:pope && pope.name,distinct:s.religiousHeads.catholic !== s.religiousHeads.durham_bishop};
       })).toEqual({durham:null,representative:null,pope:'Urban II',distinct:true});
     });
-}
 
 for (const absentLedger of [false,true]) {
   test('an older save with '+(absentLedger ? 'no' : 'an empty')+' local ledger gains no institutions during restore',

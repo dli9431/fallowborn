@@ -13,7 +13,7 @@ dependsOnRuntime(__filename, ['js/institutions.js','js/religious_institutions.js
   'js/religious_activities.js','js/model.js','js/world.js','js/systems.js','js/authority.js',
   'js/politics.js','js/treasury.js','js/save.js','js/save_v4.js','js/mods.js',
   'data/political_institutions.js','data/bookmark_476.js','data/bookmark_1096.js',
-  'data/bookmark_1204.js','data/distribution_crazygames.js']);
+  'data/bookmark_1204.js']);
 
 const fixture = path.resolve(__dirname, '../fixtures/local-institution-query-copies');
 const reference = fs.readFileSync(path.join(fixture, 'season-reference.txt'), 'utf8');

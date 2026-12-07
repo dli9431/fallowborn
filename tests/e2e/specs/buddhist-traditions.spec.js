@@ -20,18 +20,17 @@ dependsOnRuntime(__filename, ['data/cultures.js','data/economy.js','data/technol
   'js/actions.js','js/economy.js','js/papacy.js','js/population.js','js/mods.js',
   'js/save.js','js/save_v4.js','js/main.js', 'index.html',
   'data/religious_institutions.js','data/religious_activities.js','data/political_institutions.js',
-  'data/systems.js','data/actions.js','data/distribution_crazygames.js',
+  'data/systems.js','data/actions.js',
   'data/intrigue.js','data/starts.js','data/settlements.js',
   'js/religious_institutions.js','js/religious_activities.js','js/institutions.js',
   'js/authority.js','js/treasury.js','js/abbeys.js','js/religion.js','js/settlement.js',
   'js/justice.js','js/intrigue.js','js/travel.js','js/technology.js','js/systems.js',
-  'js/crazygames.js','js/politics.js','js/progression.js','js/station.js',
+  'js/politics.js','js/progression.js','js/station.js',
   'data/government_rollout.js','data/islamic_profiles.js','data/african_religious_rollout.js',
   'data/arabian_openings.js','data/islamic_institutions.js','data/islamic_rollout.js',
   'data/geographies.js','data/geography_expansion.js','js/bookmark_setup.js']);
 
-/* Cases that restore saves or boot the CrazyGames distribution keep a fresh
-   page, as does the 867 student case, whose world no group activates.
+/* Cases that restore saves keep a fresh page, as does the 867 student case, whose world no group activates.
    Catalogue reads share one prepared title. The 711 household cases share one
    page per group, booted under the review rules with the 711 world active and
    reset before each case; each case still begins its own campaign, and the
@@ -249,10 +248,10 @@ for (const opening of [{bookmark:'493',faith:'buddhist_476',county:'balkh'},
 
 /* These district-city bindings are fixtures, not historical monastery sites.
    Dated physical placement remains a separate acceptance decision. */
-async function layHousehold(page, testInfo, crazygames) {
+async function layHousehold(page, testInfo) {
   await startHistoricalGame(page,testInfo,{
     bookmark:'711',code:'LAYHOUSE-711-farmer-ghazni-f-Pema-established',prepared:isSharedPage(page)
-  },!!crazygames);
+  });
   await page.evaluate(function () {
     const s = FB.state, me = s.chars[s.player.charId];
     FB.game.setPaused(true);
@@ -662,10 +661,9 @@ function laySavedFacts() {
     }),heads:s.religiousHeads,institutions:s.localInstitutions,property:s.abbeys,
     communities:FB.countyCommunities(s,'ghazni')}));
 }
-for (const distribution of ['standard','CrazyGames']) {
-  test(distribution + ' lay support restore after another bookmark preserves gifts and completes one lesson',
+test('lay support restore after another bookmark preserves gifts and completes one lesson',
     async function ({page},testInfo) {
-      await layHousehold(page,testInfo,distribution === 'CrazyGames');
+      await layHousehold(page,testInfo);
       const saved = await page.evaluate(function () {
         const s = FB.state, f = buddhistFixture;
         foundLayHouse('tapa_sardar');
@@ -689,7 +687,6 @@ for (const distribution of ['standard','CrazyGames']) {
       await page.evaluate(function () { FB.state.turn += 2; FB.religiousActivityTick(FB.state); });
       expect(await page.evaluate(laySavedFacts)).toEqual(after);
     });
-}
 
 /* Acceptance uses retained revisions as well as the current fresh selection.
    Unresolved physical sites and identities are deliberate content boundaries.
@@ -824,12 +821,11 @@ function laterCourtFacts() {
     institutions:s.localInstitutions,houses:s.abbeys && s.abbeys.houses || [],heads:s.religiousHeads}));
 }
 
-for (const distribution of ['standard','CrazyGames']) {
-  test(distribution + ' early household study restores without inventing a monastery',
+test('early household study restores without inventing a monastery',
     async function ({page},testInfo) {
       await startHistoricalGame(page,testInfo,{
         bookmark:'476',code:'EARLYLAY-476-farmer_476-ghazni-f-Pema-established'
-      },distribution === 'CrazyGames');
+      });
       await page.evaluate(function () {
         const s = FB.state, me = s.chars[s.player.charId];
         me.born = 446; me.health = 8; me.skills.int = 3; s.player.gold = 0;
@@ -860,11 +856,11 @@ for (const distribution of ['standard','CrazyGames']) {
       })).toBe(false);
     });
 
-  test(distribution + ' 1204 court and generated kin restore without earlier Buddhist services or resident conversion',
+test('1204 court and generated kin restore without earlier Buddhist services or resident conversion',
     async function ({page},testInfo) {
       await startHistoricalGame(page,testInfo,{
         bookmark:'1204',code:'LATECOURT-1204-farmer-samarkand-f-Review-established'
-      },distribution === 'CrazyGames');
+      });
       const before = await page.evaluate(laterCourtFacts);
       expect(before.faith).toBe('buddhist_476');
       expect(before.ruler).not.toBeNull();
@@ -896,4 +892,3 @@ for (const distribution of ['standard','CrazyGames']) {
           rng === FB.getRngState() && uid === FB.getUidCounter()};
       })).toEqual({denied:true,pure:true});
     });
-}

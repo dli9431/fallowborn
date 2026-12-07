@@ -8,28 +8,26 @@ dependsOnRuntime(__filename, [
   'data/settlements.js', 'data/settlements_real.js', 'data/geographies.js',
   'data/cultures.js', 'data/political_institutions.js', 'data/story_campaigns.js',
   'data/technology.js', 'data/eras.js', 'data/systems.js', 'data/starts.js', 'data/modifiers.js',
-  'data/distribution_crazygames.js', 'js/world.js', 'js/model.js',
+  'js/world.js', 'js/model.js',
   'js/population.js', 'js/settlement.js', 'js/authority.js', 'js/institutions.js',
   'js/technology.js', 'js/systems.js', 'js/treasury.js', 'js/politics.js', 'js/federates.js',
   'js/religion.js', 'js/stories.js', 'js/story_campaign.js', 'data/story_instances.js', 'js/bookmark_setup.js', 'js/story_agreements.js',
   'js/story_courts.js', 'js/story_track.js',
   'js/armies.js', 'js/wars.js', 'js/events.js', 'js/main.js', 'js/save.js',
-  'js/save_v4.js', 'js/ui_modals.js', 'js/ui_misc.js', 'js/crazygames.js'
-]);
+  'js/save_v4.js', 'js/ui_modals.js', 'js/ui_misc.js']);
 const { test, expect } = require('../support/fixture');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { openGame } = require('../support/game/navigation');
 
-async function startItaly(page, testInfo, crazygames) {
+async function startItaly(page, testInfo) {
   await startHistoricalGame(page, testInfo, {
     bookmark:'476', code:'ITALY476-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian'
-  }, crazygames);
+  });
 }
 
-for (const crazygames of [false, true]) {
-  test('Italian opening, islands and institutions work with distribution flag ' + crazygames,
+test('Italian opening, islands and institutions work',
     async function ({ page }, testInfo) {
-      await startItaly(page, testInfo, crazygames);
+      await startItaly(page, testInfo);
       const result = await page.evaluate(function () {
         const s = FB.state, region = FBDATA.bookmarkRegions476.italy;
         const counties = region.provinces;
@@ -89,7 +87,6 @@ for (const crazygames of [false, true]) {
         bishopGenerated:false, minority:true, ruler:'rugian', campaign:'pending',
         faults:[], technology:[], mode:'none', restored:true, unchanged:true });
     });
-}
 
 test('settlement sheets show the period sites and preserve their slots through restore',
   async function ({ page }, testInfo) {

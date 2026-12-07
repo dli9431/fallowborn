@@ -22,7 +22,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'data/bookmark_476_wider.js','data/bookmark_476_wider_identities.js',
   'data/bookmarks.js','data/geographies.js','data/geography_expansion.js',
   'data/settlements.js','data/settlements_real.js','data/cultures.js','data/eras.js',
-  'data/starts.js','data/climate.js','data/systems.js','data/traits.js','data/intrigue.js','data/distribution_crazygames.js',
+  'data/starts.js','data/climate.js','data/systems.js','data/traits.js','data/intrigue.js',
   'data/political_institutions.js','data/assembly_polities.js','data/aristocratic_courts.js',
   'data/government_rollout.js','data/communal_revisions.js',
   'js/model.js','js/world.js','js/main.js','js/starts.js','js/bookmark_setup.js',
@@ -30,8 +30,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'js/story_ruler_agenda.js','js/story_household_observer.js','js/story_household.js','js/story_opening_goals.js',
   'js/governments.js','js/government_recognition.js','js/government_elective.js','js/government_selection.js','js/climate.js',
   'js/government_civic.js','js/institutions.js','js/religious_institutions.js',
-  'js/save.js','js/save_v4.js','js/systems.js','js/crazygames.js'
-].concat(manifestFiles(manifestRuns(fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark_manifest.js'),'utf8')))
+  'js/save.js','js/save_v4.js','js/systems.js'].concat(manifestFiles(manifestRuns(fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark_manifest.js'),'utf8')))
   .filter(function (file) { return /634/.test(file); })));
 
 const order = ['b01','b02','b03','b04','b05','b06','b07','b08','b09','b10',
@@ -204,8 +203,7 @@ for (const opening of [
   });
 }
 
-for (const crazy of [false]) {
-  test('634 preserves the retained identity opening on ' + (crazy ? 'CrazyGames' : 'standard'),
+test('634 preserves the retained identity opening',
     async function ({page},info) {
       const pageErrors = [];
       page.on('pageerror',function (error) { pageErrors.push(error.message); });
@@ -223,10 +221,10 @@ for (const crazy of [false]) {
           assassination:!!FBDATA.plots.assassination,widowVeil:!!FBDATA.plots.widow_veil,
           unknownRejected:FB.validateTraitMechanics(invalid).length > 0};
       })).toEqual({faults:[],
-        greedy:['blackmail','sabotage','fabricated_charge','abduction'].concat(crazy ? [] : ['assassination']),
-        wrathful:(crazy ? [] : ['assassination']).concat(['abduction','sabotage','fabricated_charge','blackmail']),
-        cruel:(crazy ? [] : ['assassination']).concat(['abduction','sabotage','fabricated_charge','blackmail']),
-        assassination:!crazy,widowVeil:!crazy,unknownRejected:true});
+        greedy:['blackmail','sabotage','fabricated_charge','abduction','assassination'],
+        wrathful:['assassination','abduction','sabotage','fabricated_charge','blackmail'],
+        cruel:['assassination','abduction','sabotage','fabricated_charge','blackmail'],
+        assassination:true,widowVeil:true,unknownRejected:true});
       const result = await page.evaluate(function (input) {
         const b = FB.bookmark('634','core_identities_v3'), data = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
         const courts = {}, counties = {}, faults = [];
@@ -287,7 +285,6 @@ for (const crazy of [false]) {
         otherBookmarks:[{id:'476',faults:[]},{id:'867',faults:[]},{id:'1066',faults:[]}],pure:true});
       expect(pageErrors).toEqual([]);
     });
-}
 
 test('634 reuses shared site metadata and publishes detached starts once',async function ({page},info) {
   await openGame(page,info);
@@ -450,8 +447,8 @@ test('634 missing, duplicate and unresolved regional inputs reject in detached s
     .map(function (kind) { return {kind:kind,rejected:true,pure:true,faults:[]}; })});
 });
 
-for (const crazy of [false]) {
-  test('a bad 634 start leaves its sibling playable on ' + (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
+test('a bad 634 start leaves its sibling playable',
+  async function ({page},info) {
     test.skip(!info.project.name.endsWith('-served'),'Response interception requires the served origin.');
     await page.route('**/data/bookmark_634.js',function (route) {
       return route.fulfill({contentType:'application/javascript',body:source.replace('function () {','function () { FBDATA.startScenarios_634_ordinary[0].gold = -1;')});
@@ -480,7 +477,6 @@ for (const crazy of [false]) {
     await beginBookmarkFromTitle(page,'634','craftsman_634');
     expect(await page.evaluate(function () { return FB.state.start.scenarioId; })).toBe('craftsman_634');
   });
-}
 
 test('canonical 634 world rejection withholds its owned catalogues and keeps other worlds available',async function ({page},info) {
   test.skip(!info.project.name.endsWith('-served'),'Response interception requires the served origin.');

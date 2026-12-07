@@ -241,7 +241,7 @@ window.FBDATA = window.FBDATA || {};
     { id:'bertrada_800', scenarioId:'serf', familyPreset:'standard', bookmarkId:'800', provinceId:'aachen',
       settlementSite:'aachen',
       culture:'frankish', religion:'catholic', sex:'f', characterName:'Bertrada' },
-    { id:'osric_867', distributionDefault:true, firstDeedTip:'💡 You are Osric, a {term:serf} in Barcelona. Try Go into town as your first deed: pick a settlement and what to do there, then press Play to see what happens next.', scenarioId:'serf', familyPreset:'standard', bookmarkId:'867', provinceId:'barcelona',
+    { id:'osric_867', firstDeedTip:'💡 You are Osric, a {term:serf} in Barcelona. Try Go into town as your first deed: pick a settlement and what to do there, then press Play to see what happens next.', scenarioId:'serf', familyPreset:'standard', bookmarkId:'867', provinceId:'barcelona',
       settlementSite:'barcelona',
       culture:'iberian', religion:'catholic', sex:'m', characterName:'Osric',
       portraitProfile:'osric' },

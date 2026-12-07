@@ -1,7 +1,6 @@
 'use strict';
 const { test, expect } = require('../support/fixture');
 const { openTitle, prepareGameContent } = require('../support/game/navigation');
-const { openCrazyTitle } = require('../support/game/crazygames-title');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const { describeSharedPage, isSharedPage, activateBookmark } = require('../support/shared-page');
 
@@ -13,7 +12,7 @@ dependsOnRuntime(__filename, [
   'data/bookmark_1204.js', 'data/bookmark_1204_campaigns.js',
   'data/bookmark_1096.js',
   'data/starts.js', 'data/cultures.js', 'data/geographies.js', 'data/settlements.js',
-  'data/distribution_crazygames.js', 'js/crazygames.js', 'js/bookmark_sources.js', 'js/world.js',
+  'js/bookmark_sources.js', 'js/world.js',
   'js/main.js', 'js/save.js', 'js/save_v4.js', 'js/stories.js',
   'js/ui_misc.js', 'js/ui_modals.js'
 ]);
@@ -30,42 +29,22 @@ test.beforeEach(async function ({}, testInfo) {
     'Exercise ordinary bookmark registration on both Chromium origins.');
 });
 
-async function openDistributionTitle(page, testInfo, crazygames) {
-  if (crazygames) await openCrazyTitle(page, testInfo);
-  else await openTitle(page, testInfo);
-}
-
 async function chooseStartingDate(page) {
-  const fullStart = page.locator('#btn-choose-beginning');
-  if (await fullStart.isVisible()) await fullStart.click();
-  else await page.getByRole('button', { name:'New Game', exact:true }).click();
+  await page.getByRole('button', { name:'New Game', exact:true }).click();
   await expect(page.locator('#bookmarks:not(.hidden)')).toBeVisible();
 }
 
-function useDistributionFlag(page) {
-  return page.addInitScript(function () {
-    window.FB_DISTRIBUTION = 'crazygames';
-    window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-  });
-}
-
-for (const crazygames of [false, true]) {
-  test.describe('ordinary starting dates, CrazyGames flag ' + crazygames, function () {
+test.describe('ordinary starting dates', function () {
     test.describe.configure({ mode:'parallel' });
 
-    test.beforeEach(async function ({ page }) {
-      if (crazygames && !isSharedPage(page)) await useDistributionFlag(page);
-    });
-
     /* The picker previews share one page per width, booted at that width with
-       this flag, its content prepared and the 476 world active, and reset before
+       its content prepared and the 476 world active, and reset before
        each case. The save cases below boot twice and keep a fresh page. */
     for (const width of [1280, 390]) {
       describeSharedPage('picker previews at width ' + width, {
         context:{ viewport:{ width:width, height:800 } },
         boot:async function (page, testInfo) {
-          if (crazygames) await useDistributionFlag(page);
-          await openDistributionTitle(page, testInfo, crazygames);
+          await openTitle(page, testInfo);
           await prepareGameContent(page);
           await activateBookmark(page, '476');
         }
@@ -75,7 +54,7 @@ for (const crazygames of [false, true]) {
           async function ({ page }, testInfo) {
             await page.setViewportSize({ width:width, height:800 });
             if (!isSharedPage(page)) {
-              await openDistributionTitle(page, testInfo, crazygames);
+              await openTitle(page, testInfo);
               await prepareGameContent(page);
             }
             await chooseStartingDate(page);
@@ -107,7 +86,7 @@ for (const crazygames of [false, true]) {
     for (const start of STARTS) {
       test(start.id + ' ordinary start code and save remain usable after a fresh boot',
         async function ({ page }, testInfo) {
-          await openDistributionTitle(page, testInfo, crazygames);
+          await openTitle(page, testInfo);
           await chooseStartingDate(page);
           const canonicalCode = 'BOOKMARKLOAD-' + start.id + '-serf-' + start.county + '-m-Leo';
           const code = canonicalCode + '-standard-0-' + start.identity;
@@ -127,7 +106,7 @@ for (const crazygames of [false, true]) {
             delete FB.state.player.flags.tutorial;
             return FB.save.serialize();
           });
-          await openDistributionTitle(page, testInfo, crazygames);
+          await openTitle(page, testInfo);
           expect(await page.evaluate(function (json) {
             return FB.game.loadData(JSON.parse(json));
           }, saved)).toBe(true);
@@ -144,5 +123,4 @@ for (const crazygames of [false, true]) {
             stories:Object.keys(JSON.parse(saved).state.stories).sort(), error:null, faults:[] });
         });
     }
-  });
-}
+});

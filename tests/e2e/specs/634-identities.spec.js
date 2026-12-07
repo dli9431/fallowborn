@@ -5,8 +5,6 @@ const {test,expect} = require('../support/fixture');
 const {openGame,prepareGameContent} = require('../support/game/navigation');
 const {openGameWithMods} = require('../support/game/stored-mod');
 const {applyModViaScreen} = require('../support/game/mod-screen');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {manifestRuns,manifestFiles} = require('../fixtures/bookmark-manifest/eager-document');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
@@ -15,7 +13,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js','index.html','data/book
   'data/cultures.js','data/bookmarks.js','data/eras.js','js/model.js',
   'data/starts_634_damascus.js','data/starts_634_ctesiphon.js','data/bookmark_634_scaffold_d.js',
   'js/justice.js','js/intrigue.js','js/authority.js','js/starts.js','js/save.js','js/save_v4.js','js/bookmark_sources.js',
-  'js/mods.js','js/world.js','js/bookmark_composition.js','js/main.js','js/ui_misc.js','js/ui_modals.js','js/crazygames.js'].concat(manifestFiles(manifestRuns(fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark_manifest.js'),'utf8')))
+  'js/mods.js','js/world.js','js/bookmark_composition.js','js/main.js','js/ui_misc.js','js/ui_modals.js'].concat(manifestFiles(manifestRuns(fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark_manifest.js'),'utf8')))
   .filter(function (file) { return /634/.test(file); })));
 
 const FAITHS = ['alexandria_imperial_chalcedonian_634','early_islam_634','zoroastrian_sasanian_634','chalcedonian_local_634','east_syriac_local_634','west_syriac_lay_634'];
@@ -24,17 +22,9 @@ const SOURCE_FAITHS = ['insular_traditional_476','finnic_traditional_476','woodl
   'arabian_traditional_476','iranian_traditional_476','sogdian_traditional_476',
   'caucasian_christian_476','aksumite_christian_476','buddhist_476','brahmanical_476','sahel_traditional_476'];
 
-for (const crazy of [false,true]) {
-  test('634 identity source reload preserves composed catalogues on ' + (crazy ? 'CrazyGames' : 'standard'),
+test('634 identity source reload preserves composed catalogues',
     async function ({page},info) {
-      if (crazy) {
-        await mockCrazyGames(page);
-        await page.addInitScript(function () {
-          window.FB_DISTRIBUTION = 'crazygames';
-          window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-        });
-        await openCrazyGame(page,info);
-      } else await openGame(page,info);
+      await openGame(page,info);
       const before = await page.evaluate(function () {
         return {data:JSON.stringify(FBDATA),state:JSON.stringify(FB.state),
           rng:FB.getRngState(),uid:FB.getUidCounter()};
@@ -50,7 +40,6 @@ for (const crazy of [false,true]) {
             before.rng === FB.getRngState() && before.uid === FB.getUidCounter()};
       },before)).toEqual({ids:FAITHS,sources:SOURCE_FAITHS,published:true,hidden:undefined,unchanged:true});
     });
-}
 
 test('same-import date and faiths validate purely and publish through the ordinary file picker',async function ({page},info) {
   await openGame(page,info);

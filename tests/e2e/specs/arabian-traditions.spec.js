@@ -26,7 +26,7 @@ dependsOnRuntime(__filename,[
   'js/settlement.js','js/economy.js','js/market.js','js/justice.js','js/intrigue.js','js/travel.js','js/technology.js',
   'index.html','data/arabian_openings.js','data/islamic_profiles.js','data/travel.js','data/events_travel.js',
   'data/economy.js','data/settlements.js','data/settlements_real.js','data/geographies.js','data/geography_expansion.js',
-  'data/distribution_crazygames.js','js/util.js','js/crazygames.js','js/events.js'
+  'js/util.js','js/events.js'
 ]);
 
 test('the Arabian early profile has independent defaults and retains the released catalogue',
@@ -506,11 +506,11 @@ function arabianReviewRevision(id) {
     (id === '1204' ? 'inhabited_v2' : 'inhabited_v2_governments_v2') + '_arabian_v1';
 }
 
-async function startDatedArabian(page,testInfo,id,pid,crazygames) {
+async function startDatedArabian(page,testInfo,id,pid) {
   const revision = arabianReviewRevision(id);
   const scenario = 'farmer';
   await startHistoricalGame(page,testInfo,{bookmark:id,revision:revision,
-    code:'ARABROLL-' + id + '-' + scenario + '-' + pid + '-f-Review-established'},!!crazygames);
+    code:'ARABROLL-' + id + '-' + scenario + '-' + pid + '-f-Review-established'});
   expect(await page.evaluate(function () {
     return {id:FB.state.start.id,revision:FB.state.start.revision,home:FB.state.player.provinceId};
   })).toEqual({id:id,revision:revision,home:pid});
@@ -729,10 +729,9 @@ function datedArabianFacts() {
     }),ai:s.religiousActivityAI || null}));
 }
 
-for (const distribution of ['standard']) {
-  test(distribution + ' restore after an early bookmark preserves a dated commitment and repeats its continuation exactly',
+test('restore after an early bookmark preserves a dated commitment and repeats its continuation exactly',
     async function ({page},testInfo) {
-      await startDatedArabian(page,testInfo,'1204','mecca',distribution === 'CrazyGames');
+      await startDatedArabian(page,testInfo,'1204','mecca');
       const saved = await page.evaluate(function () {
         const s = FB.state, c = s.chars[s.player.charId]; c.born = 1174; c.health = 8;
         c.religiousRanks = {muslim_lay:2};
@@ -765,12 +764,10 @@ for (const distribution of ['standard']) {
           rank:FB.state.chars[FB.state.player.charId].religiousRanks.muslim_lay};
       })).toEqual({absent:true,pilgrimage:'medina',rank:2});
     });
-}
 
-for (const distribution of ['standard']) {
-  test(distribution + ' restore preserves funded service, mixed population, fractional mission and an ongoing legacy journey',
+test('restore preserves funded service, mixed population, fractional mission and an ongoing legacy journey',
     async function ({page},testInfo) {
-      await startDatedArabian(page,testInfo,'711','medina',distribution === 'CrazyGames');
+      await startDatedArabian(page,testInfo,'711','medina');
       await page.evaluate(installArabianServiceFixture);
       const saved = await page.evaluate(function () {
         const s = FB.state, c = s.chars[s.player.charId], spouse = s.chars[c.spouseId];
@@ -816,4 +813,3 @@ for (const distribution of ['standard']) {
       await page.evaluate(function () { FB.state.turn++; FB.religiousActivityTick(FB.state); });
       expect(await page.evaluate(datedArabianFacts)).toEqual(after);
     });
-}

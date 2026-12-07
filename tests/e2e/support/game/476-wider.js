@@ -3,9 +3,9 @@ const { expect } = require('../fixture');
 const { openGame } = require('./navigation');
 const { startHistoricalGame } = require('./historical-start');
 
-async function startRegion(page, testInfo, county, crazygames) {
+async function startRegion(page, testInfo, county) {
   return startHistoricalGame(page,testInfo,{bookmark:'476',
-    code:'WIDER476-476-farmer_476-' + county + '-m-Review-established'},!!crazygames);
+    code:'WIDER476-476-farmer_476-' + county + '-m-Review-established'});
 }
 
 // Build a legacy fixture from the retained declaration, never by deleting

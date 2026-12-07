@@ -25,7 +25,7 @@ async function start(page, testInfo, options) {
   // Tunis, Gallo-Roman at Laon), so the canonical code spells only the family.
   const tail = family !== 'standard' ? '-' + family : '';
   await startHistoricalGame(page, testInfo, { bookmark:bookmark,
-    code:'COLONATE-' + bookmark + '-' + scenario + '-' + province + '-m-Marcus' + tail }, !!options.crazygames);
+    code:'COLONATE-' + bookmark + '-' + scenario + '-' + province + '-m-Marcus' + tail });
 }
 
 for (const site of [
@@ -441,7 +441,7 @@ for (const bookmark of ['867','1066']) {
 
 test('the estate route review retains Back navigation and handles stale consent in the mounted sheet',
   async function ({ page }, testInfo) {
-    await start(page, testInfo, { crazygames:true });
+    await start(page, testInfo);
     await page.evaluate(function () { FB.ui.showRankDetails(); });
     await expect(page.locator('[data-serf-tenure]')).toBeVisible();
     await expect(page.locator('[data-colonate-route="ordination"]')).toBeVisible();

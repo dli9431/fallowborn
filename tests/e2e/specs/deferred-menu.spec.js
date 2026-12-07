@@ -9,7 +9,7 @@ const {nativeSourceFiles} = require('../support/game/bookmark-sources-legacy');
 
 dependsOnRuntime(__filename,['index.html','js/main.js','js/bookmark_sources.js',
   'js/bookmark_composition.js','js/mods.js','js/stories.js','js/world.js','js/save.js','js/save_v4.js','js/mapview.js','js/events.js',
-  'js/ui_modals.js','js/ui_misc.js','js/i18n.js','js/crazygames.js','js/starts.js','js/balance.js',
+  'js/ui_modals.js','js/ui_misc.js','js/i18n.js','js/starts.js','js/balance.js',
   'js/model.js','js/government_support.js','js/mobile_guard.js','js/bookmark_setup.js','data/cultures.js','data/settlements.js',
   'data/bookmark_sources.js','data/bookmarks.js','data/starts.js'].concat(nativeSourceFiles));
 
@@ -194,21 +194,17 @@ test('map work slices reduce timer waits without changing geometry, settlements 
   });
 });
 
-for (const crazy of [false]) {
-  async function title(page,info) {
-    await openTitle(page,info);
-  }
-
-  test('title and date browsing defer campaign checks on ' + (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
+test('title and date browsing defer campaign checks',
+  async function ({page},info) {
     test.skip(!info.project.name.endsWith('-served'),'Counters require source interception.');
     await watchPreparation(page);
-    await title(page,info);
+    await openTitle(page,info);
     for (const button of ['#btn-settings','#btn-help','#btn-load']) {
       await page.locator(button).click();
       await expect(page.locator('#genmodal:not(.hidden)')).toBeVisible();
       await page.evaluate(function () { FB.ui.closeModal(); });
     }
-    await page.locator(crazy ? '#btn-choose-beginning' : '#btn-newgame').click();
+    await page.locator('#btn-newgame').click();
     await expect(page.locator('[data-bookmark="867"]')).toBeVisible();
     await expect(page.locator('[data-bookmark="1066"]')).toBeVisible();
     await expect(page.locator('[data-quick-start="osric_867"]')).toBeVisible();
@@ -243,15 +239,14 @@ for (const crazy of [false]) {
     expect(await page.evaluate(function () { return window.__reviewWorlds; })).toEqual(['867','1066']);
   });
 
-  test('a first quick start prepares content before creating the life on ' + (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
+test('a first quick start prepares content before creating the life',
+  async function ({page},info) {
     test.skip(!info.project.name.endsWith('-served'),'Counters require source interception.');
     await watchPreparation(page);
-    await title(page,info);
+    await openTitle(page,info);
     await watchPreparationFrames(page);
-    if (!crazy) {
-      await page.locator('#btn-newgame').click();
-      await page.locator('[data-quick-start="osric_867"]').click();
-    } else await page.locator('#btn-newgame').click();
+    await page.locator('#btn-newgame').click();
+    await page.locator('[data-quick-start="osric_867"]').click();
     await expect(page.locator('#game:not(.hidden)')).toBeVisible({timeout:30000});
     const frames = await preparationFrames(page);
     expect(frames.widths.length).toBeGreaterThanOrEqual(5);
@@ -273,9 +268,8 @@ for (const crazy of [false]) {
       const save = JSON.parse(FB.save.serialize());
       FB.save.restore(save);
       return {signature:save.mods,valid:FB.save.v4.validatePlatform(FB.state),bookmark:FB.state.start.id};
-    })).toEqual({signature:crazy ? 'crazygames-content-1' : '',valid:true,bookmark:'867'});
+    })).toEqual({signature:'',valid:true,bookmark:'867'});
   });
-}
 
 test('a shared start and a later Continue both cross the deferred content boundary',async function ({page},info) {
   test.skip(!info.project.name.endsWith('-served'),'Counters require source interception.');

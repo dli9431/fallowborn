@@ -441,11 +441,11 @@ test('the Kin lesson leads through finding a match and proposing marriage',
       const began = FB.beginCourtship(s, suitor);
       const days = FB.socialAttentionDaysToThreshold(s, suitor, true);
       FB.ui.refresh();
-      return { began:began, days:days, portal:FB.platform.isCrazyGames,
+      return { began:began, days:days,
         assigned:FB.socialAttentionStatus(s, suitor).assigned };
     });
     expect(courtshipSetup.began).toBe(true);
-    expect(courtshipSetup).toMatchObject({portal:false,assigned:true});
+    expect(courtshipSetup).toMatchObject({assigned:true});
     expect(courtshipSetup.days).toBeGreaterThan(0);
     const courtship = page.locator('.coachmark', {
       hasText:'person under Courting'

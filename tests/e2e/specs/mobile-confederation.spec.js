@@ -13,9 +13,9 @@ dependsOnRuntime(__filename, [
   'js/authority.js','js/wars.js','js/model.js','js/main.js','js/actions.js','js/ui_misc.js',
   'js/save.js','js/save_v4.js','js/mods.js','js/starts.js'
 ]);
-async function start(page,testInfo,fictional,crazygames) {
+async function start(page,testInfo,fictional) {
   await startHistoricalGame(page,testInfo,{bookmark:'476',
-    code:'MOBILE-476-mobile_household_476-cherson-m-Review-established'},!!crazygames);
+    code:'MOBILE-476-mobile_household_476-cherson-m-Review-established'});
   if (fictional) await page.addScriptTag({path:path.resolve(__dirname,'../fixtures/mobile-confederation.js')});
   return page.evaluate(function (fictional) {
     const s=FB.state;
@@ -353,8 +353,4 @@ test('mobile review preserves scroll, disclosure and focus through cancel and st
   await expect(work).toBeFocused();
   await expect(page.locator('[aria-controls="'+id+'-details"]')).toHaveAttribute('aria-expanded','true');
   expect(await page.evaluate(scrollPosition)).toEqual(scroll);
-});
-test('the same fresh coalition is available in the CrazyGames distribution',async function ({page},testInfo) {
-  const rid=await start(page,testInfo,false,true);
-  expect(await page.evaluate(function (rid) {return FB.mobile.validate(FB.state) && FB.mobile.active(FB.state,rid);},rid)).toBe(true);
 });

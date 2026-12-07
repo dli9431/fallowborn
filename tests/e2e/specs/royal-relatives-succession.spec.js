@@ -14,15 +14,14 @@ const { startParityGame } = require('../support/game/parity');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { openGame } = require('../support/game/navigation');
 
-async function start(page, testInfo, crazygames) {
+async function start(page, testInfo) {
   await startHistoricalGame(page, testInfo, { bookmark:'476',
-    code:'ROYALKIN-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' }, !!crazygames);
+    code:'ROYALKIN-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' });
 }
 
-for (const crazy of [false, true]) {
-  test('authored kin, pure court reads and immediate save identity with flag ' + crazy,
+test('authored kin, pure court reads and immediate save identity',
     async function ({ page }, testInfo) {
-      await start(page, testInfo, crazy);
+      await start(page, testInfo);
       const result = await page.evaluate(function () {
         const s = FB.state, r = s.realms.aghlabids, family = r.succession;
         const huneric = FB.authoredRoyalMemberSnapshot(s, r.id, 'huneric');
@@ -47,7 +46,6 @@ for (const crazy of [false, true]) {
         policy:'agnatic_seniority', noConsort:true, deadAncestor:true,
         identity:true, dynasty:true, pure:true, faults:[], technology:[] });
     });
-}
 
 test('ordinary deaths select surviving uncles and nephews and suspend a mandate exactly once',
   async function ({ page }, testInfo) {

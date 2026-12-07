@@ -17,15 +17,14 @@ dependsOnRuntime(__filename,[
   'js/governments.js','js/government_selection.js','js/government_lineage.js','js/government_assembly.js',
   'js/government_administration.js','js/government_recognition.js',
   'js/government_support.js','js/government_continuity.js','js/government_levy.js','js/government_revenue.js',
-  'js/treasury.js','js/climate.js','js/travel.js','js/armies.js','js/religion.js','js/station.js','js/model.js','js/modifiers.js','js/market.js',
-  'js/crazygames.js','data/distribution_crazygames.js'
+  'js/treasury.js','js/climate.js','js/travel.js','js/armies.js','js/religion.js','js/station.js','js/model.js','js/modifiers.js','js/market.js'
 ]);
 
 const CURRENT = 'inhabited_v2_governments_v2';
 const inhabited = ['kumbi_district','jenne_district','gao_district','ghadames_oasis','awjila_oasis',
   'qasr_ibrim','central_iran_oases','sarakhs_oasis','kath_district','gurganj_district','lower_syr_darya'];
-async function startExpanded(page,info,start,flag) {
-  return startHistoricalGame(page,info,Object.assign({},start,{revision:CURRENT}),flag);
+async function startExpanded(page,info,start) {
+  return startHistoricalGame(page,info,Object.assign({},start,{revision:CURRENT}));
 }
 function journey(county) {
   return {bookmark:'1066',code:'TERRAIN1066-1066-farmer-' + county + '-m-Review-established'};
@@ -89,9 +88,9 @@ test('expanded 1066 accounts for every district while retaining both released wo
     governments:true,future:true,review:'none',mods:[]});
 });
 
-for (const flag of [false]) test('inhabited raster, sites, climate, dry routes and compact character health, CrazyGames ' + flag,
+test('inhabited raster, sites, climate, dry routes and compact character health',
   async function ({page},info) {
-    await startExpanded(page,info,journey('kumbi_district'),flag);
+    await startExpanded(page,info,journey('kumbi_district'));
     const result = await page.evaluate(function (ids) {
       const w = FB.world, counts = {}, outside = [];
       ids.forEach(function (id) { counts[id] = 0; });
@@ -158,7 +157,7 @@ for (const flag of [false]) test('inhabited raster, sites, climate, dry routes a
         expected:actors.map(function (c) { return [c.id,c.health]; })};
     });
     expect(health).toMatchObject({initial:[8,8],missing:[],compact:true,wounded:3});
-    const source = await saveBudget(page,info,'1066-fresh-' + flag,4 * 1024 * 1024), before = await facts(page);
+    const source = await saveBudget(page,info,'1066-fresh',4 * 1024 * 1024), before = await facts(page);
     await activate(page,'1204'); await restoreBookmark(page,source);
     expect(await facts(page)).toEqual(before);
     expect(await page.evaluate(function (rows) {
@@ -167,7 +166,7 @@ for (const flag of [false]) test('inhabited raster, sites, climate, dry routes a
         return [row[0],c && c.health];
       });
     },health.expected)).toEqual(health.expected);
-    await saveBudget(page,info,'1066-restored-' + flag,4 * 1024 * 1024);
+    await saveBudget(page,info,'1066-restored',4 * 1024 * 1024);
   });
 
 for (const county of inhabited) test(county + ' supports commoner days across a season boundary with deterministic midpoint restore',async function ({page},info) {

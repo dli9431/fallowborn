@@ -2860,7 +2860,6 @@ FB.CHANGELOG = [
     FB.ui.showScreen('title');
     resolveMusicChoiceShell();
     if (FB.music) FB.music.showTitle();
-    if (FB.crazySave && FB.crazySave.recovery()) FB.ui.showSaveRecovery();
   }
 
   function readyTitleShell() {
@@ -2926,13 +2925,8 @@ FB.CHANGELOG = [
             }
             titlePreparationMessage(FB.T('Opening saved games…'));
             const storagePhase = loadTiming.phase('Initialize save storage');
-            FB.save.initStorage(function (storageError) {
+            FB.save.initStorage(function () {
               loadTiming.endPhase(storagePhase);
-              if (storageError) {
-                $('title-boot-status').textContent = FB.T('Save initialization failed: {message}. Reload to try again.', { message:storageError.message });
-                loadTiming.finish('error',storageError);
-                return;
-              }
               readyTitleShell();
             });
           });
@@ -2947,41 +2941,6 @@ FB.CHANGELOG = [
     $('title-version').textContent = 'v' + FB.VERSION + (FB.buildLabel ? ' · ' + FB.buildLabel : '');
     const saved = FB.save.read('auto');
     $('btn-continue').classList.toggle('hidden', !saved);
-    const preview = $('continue-preview');
-    if (preview) {
-      preview.classList.add('hidden');
-      preview.textContent = '';
-    }
-    $('btn-continue').removeAttribute('aria-describedby');
-    if (preview && FB.platform.isCrazyGames && saved && saved.meta) {
-      const p = saved.state && saved.state.player;
-      const summary = saved.meta.household || (p ? {
-        version:1, tier:p.tier, plots:(p.landPlots || []).length,
-        enterprises:(p.enterprises || []).length,
-        married:!!(p.flags && (p.flags.tut_seen_wed || p.flags.tut_family_established)),
-        objective:p.dead ? { id:'succession' } : null
-      } : null);
-      const identity = document.createElement('p');
-      identity.textContent = FB.save.metaOf(saved);
-      preview.appendChild(identity);
-      if (summary && summary.version === 1) {
-        const achievement = document.createElement('p');
-        achievement.textContent = FB.ui.crazyGamesAchievementText(summary);
-        preview.appendChild(achievement);
-        const goal = FB.ui.crazyGamesObjectiveText(summary.objective);
-        if (goal) {
-          const objective = document.createElement('p');
-          objective.setAttribute('data-continue-objective', '');
-          objective.textContent = FB.T('Next: {goal} {progress}', {
-            goal:goal.title, progress:goal.detail
-          });
-          preview.appendChild(objective);
-        }
-      }
-      preview.classList.remove('hidden');
-      $('btn-continue').setAttribute('aria-describedby', 'continue-preview');
-    }
-    if ($('btn-save-recovery')) $('btn-save-recovery').classList.toggle('hidden', !(FB.crazySave && FB.crazySave.recovery()));
     const note = $('title-mods');
     if (!note) return;
     const names = FB.mods.bundled()
@@ -2999,36 +2958,10 @@ FB.CHANGELOG = [
   }
 
   function wireMenus() {
-    if (FB.platform.isCrazyGames) {
-      const newGameLabel = $('btn-newgame').querySelector('[data-i18n]');
-      const direct = (FBDATA.quickStarts || []).find(function (row) { return row.distributionDefault; });
-      newGameLabel.removeAttribute('data-i18n');
-      newGameLabel.textContent = FB.T('Play as {name}', { name:direct ? direct.characterName : '' });
-      $('btn-choose-beginning').classList.remove('hidden');
-    }
-    $('btn-newgame').addEventListener('click', function () {
-      if (!FB.platform.isCrazyGames) { showNewGame(); return; }
-      const definition = (FBDATA.quickStarts || []).filter(function (candidate) {
-        return candidate.distributionDefault === true;
-      })[0];
-      if (!G.contentReady) {
-        newGameTelemetrySeen = {};
-        G.pending = { seed:freshSeed() };
-        beginQuickStart(definition);
-        return;
-      }
-      const details = quickStartDetails(definition);
-      if (!details) { showNewGame(); return; }
-      newGameTelemetrySeen = {};
-      G.pending = { seed:freshSeed() };
-      beginQuickStart(definition, details);
-    });
-    $('btn-choose-beginning').addEventListener('click', showNewGame);
+    $('btn-newgame').addEventListener('click', function () { showNewGame(); });
     $('btn-continue').addEventListener('click', function () { G.loadSlot('auto'); });
     $('btn-load').addEventListener('click', function () { FB.ui.showSaveLoad(false); });
-    if ($('btn-save-recovery')) $('btn-save-recovery').addEventListener('click', function () { FB.ui.showSaveRecovery(); });
     $('btn-chronicle').addEventListener('click', function () { FB.ui.showChronicleLibrary(); });
-    $('btn-mods').classList.toggle('hidden', FB.platform.isCrazyGames);
     $('btn-mods').addEventListener('click', function () { FB.ui.showMods(); });
     $('btn-settings').addEventListener('click', function () { FB.ui.showSettings(); });
     $('btn-help').addEventListener('click', function () { FB.ui.showHelp(); });
@@ -4151,8 +4084,6 @@ FB.CHANGELOG = [
     // the same seed and making the same picks gets this exact start
     const seedStr = (G.pending && G.pending.seed) || freshSeed();
     const quickStartId = G.pending && G.pending.quickStartId || 'custom';
-    const directCrazyGamesStart = FB.platform.isCrazyGames &&
-      !!(FB.quickStartOf(quickStartId) || {}).distributionDefault;
     FB.seedRng(FB.hashSeed(seedStr));
     // Identities belong to this new campaign, just like its seeded stream.
     FB.setUidCounter(1);
@@ -4551,24 +4482,18 @@ FB.CHANGELOG = [
         'Review estate & freedom in Deeds shows your tenancy and release routes. First steps remain in Deeds.') : FB.T(
         'Your station and routes to freedom are in Rank & Realm. First steps remain in Deeds.')) + '</p>'
       : '';
-    if (!directCrazyGamesStart) {
-      FB.ui.openModal('Your Story Begins', '<div class="gm-body-text"><p>' +
-        FB.esc(FB.dataText(state, state.player.charId, 'scenario', sc.id, sc, introPath, {})) +
-        '</p><p class="hint">' +
-        FB.esc(introHint) +
-        '</p>' + serfIntroPointer +
-        '</div><button class="btn primary" id="gm-go">' + FB.esc(FB.T('Begin')) + '</button>');
-      $('gm-go').addEventListener('click', function () {
-        FB.ui.closeModal();
-        if (firstPlayerOnboarding && FB.ui.resumeFirstPlayerTip) {
-          FB.ui.resumeFirstPlayerTip();
-        }
-      });
-    } else if (firstPlayerOnboarding && FB.ui.resumeFirstPlayerTip) {
-      requestAnimationFrame(function () {
-        if (FB.state === state) FB.ui.resumeFirstPlayerTip();
-      });
-    }
+    FB.ui.openModal('Your Story Begins', '<div class="gm-body-text"><p>' +
+      FB.esc(FB.dataText(state, state.player.charId, 'scenario', sc.id, sc, introPath, {})) +
+      '</p><p class="hint">' +
+      FB.esc(introHint) +
+      '</p>' + serfIntroPointer +
+      '</div><button class="btn primary" id="gm-go">' + FB.esc(FB.T('Begin')) + '</button>');
+    $('gm-go').addEventListener('click', function () {
+      FB.ui.closeModal();
+      if (firstPlayerOnboarding && FB.ui.resumeFirstPlayerTip) {
+        FB.ui.resumeFirstPlayerTip();
+      }
+    });
     FB.save.autosave();
     FB.save.warnIfBlocked();
     beginTelemetrySession('new-campaign');
@@ -5052,7 +4977,7 @@ FB.CHANGELOG = [
     hideTips:false,
     eventToastOpensChronicle:false,
     newsFamily:true, newsRealm:true, newsAll:false,
-    autoResumeAfterEvents:!!FB.platform.isCrazyGames,
+    autoResumeAfterEvents:false,
     tipsSeen:{},
     tipsGrandfathered:false,
     onboardingStarted:false,
@@ -5320,9 +5245,7 @@ FB.CHANGELOG = [
       note:function (s) {
         const flags = s.player.flags || {};
         if (!flags.tut_successor_child && !flags.tut_successor_relative) {
-          return FB.platform.isCrazyGames
-            ? FB.T('Your family can grow while you build income, secure freedom, and buy land.')
-            : '';
+          return '';
         }
         const me = s.chars[s.player.charId];
         const minor = me && FB.ageOf(me, s.date.year) < 16;
@@ -5361,15 +5284,13 @@ FB.CHANGELOG = [
             ? FB.T('Start or continue a household enterprise')
             : FB.T('Start an enterprise');
         } },
-        { id:'freedom', when:function () { return FB.platform.isCrazyGames; },
-          label:function () { return FB.T('Secure your household’s freedom'); } },
         { id:'land', label:function (s) {
           const flags = s.player.flags || {};
           const successor = flags.tut_successor_child ||
             flags.tut_successor_relative;
           const me = s.chars[s.player.charId];
           const minor = successor && me && FB.ageOf(me, s.date.year) < 16;
-          if (FB.station.isSerf(s.player, s) && !FB.platform.isCrazyGames) {
+          if (FB.station.isSerf(s.player, s)) {
             return minor
               ? FB.T('Come of age, petition or buy freedom, then acquire land')
               : FB.T('Petition or buy freedom, then acquire your first land plot');
@@ -5415,7 +5336,6 @@ FB.CHANGELOG = [
       return !!p.profession;
     }
     if (id === 'enterprise') return (p.enterprises || []).length > 0;
-    if (id === 'freedom') return FB.station.isFree(p, s);
     if (id === 'land') return FB.landPlots(s).length > 0;
     if (id === 'kin_tab') return !!flags.tut_kin_tab;
     if (id === 'wed' || id === 'heir') {
@@ -5473,25 +5393,8 @@ FB.CHANGELOG = [
         link:track.link ? track.link(s) : '' },
       steps:steps, done:done, total:steps.length };
   }
-  function crazyGamesLivingTrackReady(s) {
-    const flags = s.player.flags || {};
-    return FB.platform.isCrazyGames && !!flags.tut_track_first_steps &&
-      !!(flags.tut_seen_wed || flags.tut_family_established ||
-        flags.tut_track_family_legacy || tutorialStepDone(s, 'wed'));
-  }
   FB.tutorialStatus = function (s) {
     const flags = (s.player && s.player.flags) || {};
-    // The portal's next goals are income, freedom and land. Family progress
-    // remains active alongside them, including the first-child safeguards.
-    if (crazyGamesLivingTrackReady(s) && !flags.tut_track_making_a_living) {
-      const living = TUTORIAL_TRACKS.find(function (track) {
-        return track.id === 'making_a_living';
-      });
-      if (living.when(s)) {
-        const status = tutorialTrackStatus(s, living);
-        if (status.done < status.total) return status;
-      }
-    }
     for (const track of TUTORIAL_TRACKS) {
       if (track.when && !track.when(s)) continue;
       if (flags['tut_track_' + track.id]) continue;
@@ -5512,15 +5415,13 @@ FB.CHANGELOG = [
     let allDone = true;
     for (const track of TUTORIAL_TRACKS) {
       if (track.when && !track.when(s)) continue;
-      /* Standard tracks wait for the preceding chapter. CrazyGames opens
-         Making a living after marriage while Family & legacy continues. */
+      // Each track waits for the preceding chapter.
       if (track.id === 'family_legacy' &&
           !flags.tut_track_first_steps && !flags.tut_track_ruler_play) {
         allDone = false;
         continue;
       }
-      if (track.id === 'making_a_living' &&
-          !flags.tut_track_family_legacy && !crazyGamesLivingTrackReady(s)) {
+      if (track.id === 'making_a_living' && !flags.tut_track_family_legacy) {
         allDone = false;
         continue;
       }
@@ -5585,9 +5486,7 @@ FB.CHANGELOG = [
           }));
       }
     }
-    if (FB.platform.isCrazyGames && FB.ui && FB.ui.resumeFirstPlayerTip) {
-      FB.ui.resumeFirstPlayerTip();
-    } else if (FB.ui && FB.ui.resumeFamilyLegacyTips) {
+    if (FB.ui && FB.ui.resumeFamilyLegacyTips) {
       FB.ui.resumeFamilyLegacyTips();
     }
     if (!allDone) return;
@@ -5675,7 +5574,7 @@ FB.CHANGELOG = [
     // (flush: autosave's storage write is deferred now, and this page may
     // never run another timer)
     FB.save.autosave({ background:true });
-    if (FB.save.flushPending) FB.save.flushPending(true);
+    if (FB.save.flushPending) FB.save.flushPending();
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) pauseForBackground();
@@ -7313,12 +7212,6 @@ FB.CHANGELOG = [
           FB.map.select(null);
         });
         resumeRepair('interface refresh', function () { FB.ui.refresh(); });
-        if (FB.platform.isCrazyGames && !FB.state.player.dead &&
-            !G.uiPrefs.hideBeginnerHints && FB.tutorialActive(FB.state)) {
-          resumeRepair('household objective', function () {
-            if (FB.ui.crazyGamesObjective(FB.state)) FB.ui.showTab('actions');
-          });
-        }
         if (!FB.state.player.dead) {
           resumeRepair('resume notice', function () {
             FB.ui.toast('The chronicle resumes — {season} {year} AD.', {

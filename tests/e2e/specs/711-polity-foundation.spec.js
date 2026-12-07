@@ -1,8 +1,6 @@
 'use strict';
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
-const { openCrazyGame } = require('../support/game/crazygames-title');
-const { mockCrazyGames } = require('../support/crazygames');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'data/bookmark_711.js', 'data/story_campaigns_711.js',
@@ -11,17 +9,12 @@ dependsOnRuntime(__filename, [
   'js/rebellions.js', 'js/fortifications.js', 'js/politics.js', 'js/authority.js', 'js/population.js',
   'js/technology.js', 'js/treasury.js', 'js/armies.js', 'js/wars.js',
   'js/save.js', 'js/save_v4.js', 'js/model.js', 'js/station.js', 'js/starts.js', 'js/events.js', 'js/governments.js',
-  'js/messages.js', 'js/i18n.js', 'js/main.js', 'js/crazygames.js',
-  'data/distribution_crazygames.js'
+  'js/messages.js', 'js/i18n.js', 'js/main.js'
 ]);
 const STORY = 'asturias_foundation_711';
 
-async function observe(page, testInfo, crazygames, bookmark) {
-  if (crazygames) {
-    await mockCrazyGames(page);
-    await page.addInitScript(function () { window.FB_DISTRIBUTION = 'crazygames'; });
-    await openCrazyGame(page, testInfo);
-  } else await openGame(page, testInfo);
+async function observe(page, testInfo, bookmark) {
+  await openGame(page, testInfo);
   const error = await page.evaluate(function (bookmark) {
     return new Promise(function (resolve) {
       FB.activateBookmark(bookmark, null, function (fault) {
@@ -67,10 +60,9 @@ test('711 opens without Asturias or Pelayo and waits for a real Gothic collapse'
       noFounder:true, owner:'visigoths_711', toledo:'visigoths_711', mode:'none' });
   });
 
-for (const crazygames of [false, true]) {
-  test('a surviving Gothic remnant founds Pelayo once, CrazyGames flag ' + crazygames,
+test('a surviving Gothic remnant founds Pelayo once',
     async function ({ page }, testInfo) {
-      await observe(page, testInfo, crazygames);
+      await observe(page, testInfo);
       await opening(page, false);
       const result = await page.evaluate(function (id) {
         let s = FB.state;
@@ -104,7 +96,6 @@ for (const crazygames of [false, true]) {
         counties:['oviedo'], sovereign:null, sourceAlive:true, inherited:true,
         onlyNorth:true, communities:true, armies:true }, restored:true, once:true, authored:true, valid:true });
     });
-}
 
 test('delayed conquest may open the foundation while a busy Gothic court waits',
   async function ({ page }, testInfo) {
@@ -341,7 +332,7 @@ test('foundation save validation rejects malformed records before adoption, and 
 for (const bookmark of ['476', '867', '1066']) {
   test(bookmark + ' remains detached from the Asturian foundation and its RNG',
     async function ({ page }, testInfo) {
-      await observe(page, testInfo, false, bookmark);
+      await observe(page, testInfo, bookmark);
       const result = await page.evaluate(function (id) {
         const s = FB.state, before = JSON.stringify(s), rng = FB.getRngState();
         FB.stories.migrate(s);

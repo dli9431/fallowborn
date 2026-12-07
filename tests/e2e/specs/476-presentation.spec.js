@@ -13,8 +13,7 @@ dependsOnRuntime(__filename, [
   'js/localfolk.js', 'js/armies.js', 'js/world.js', 'js/mods.js', 'js/i18n.js',
   'js/lexicon.js', 'js/station.js', 'js/main.js', 'js/ui_topbar.js',
   'js/ui_misc.js', 'js/ui_panels.js', 'js/stories.js', 'js/story_campaign.js', 'data/story_instances.js',
-  'js/story_courts.js', 'js/story_track.js', 'data/distribution_crazygames.js', 'js/crazygames.js'
-]);
+  'js/story_courts.js', 'js/story_track.js']);
 const { test, expect } = require('../support/fixture');
 test.describe.configure({ mode:'parallel' });
 const { openGame, openTitle } = require('../support/game/navigation');
@@ -57,12 +56,11 @@ test('shipped late antique presentation validates and preserves medieval default
     expect(result.medieval).toEqual(Array(2).fill(['manuscript','heraldry','Gold','2 gold']));
   });
 
-for (const crazygames of [false, true]) {
-  test('476 purse draws a visible coin without an emoji font, distribution ' + crazygames,
+test('476 purse draws a visible coin without an emoji font',
     async function ({ page }, testInfo) {
       await page.setViewportSize({ width:390, height:844 });
       await startHistoricalGame(page, testInfo, { bookmark:'476', unhide:false,
-        code:'COIN476-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' }, crazygames);
+        code:'COIN476-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' });
       await page.evaluate(function () {
         FB.state.player.gold = 32;
         document.getElementById('tb-gold').style.fontFamily = 'Arial, sans-serif';
@@ -100,7 +98,6 @@ for (const crazygames of [false, true]) {
       await expect(coin).toBeVisible();
       await expect(purse).toHaveAttribute('aria-label', 'Solidi: 32 solidi');
     });
-}
 
 test('period portraits cover every culture, sex and rank without changing state or RNG',
   async function ({ page }, testInfo) {

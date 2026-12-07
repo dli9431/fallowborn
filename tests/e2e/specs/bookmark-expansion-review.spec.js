@@ -11,13 +11,12 @@ dependsOnRuntime(__filename,[
   'data/government_rollout.js','data/geography_expansion.js','data/cultures.js','data/political_institutions.js',
   'data/bookmark_476_wider_identities.js','data/starts.js','data/eras.js','data/systems.js',
   'js/world.js','js/main.js','js/starts.js','js/mods.js','js/title_ids.js','js/governments.js',
-  'js/story_household.js','js/stories.js','js/systems.js','js/save.js','js/save_v4.js','js/crazygames.js','data/distribution_crazygames.js'
-]);
+  'js/story_household.js','js/stories.js','js/systems.js','js/save.js','js/save_v4.js']);
 
-for (const id of ['867','1066']) for (const flag of [false]) {
-  test(id + ' ordinary new games keep the retained opening, distribution ' + flag,async function ({page},info) {
+for (const id of ['867','1066']) {
+  test(id + ' ordinary new games keep the retained opening',async function ({page},info) {
     await startHistoricalGame(page,info,{bookmark:id,
-      code:'DEFAULTREVIEW-' + id + '-farmer-london-m-Review-established'},flag);
+      code:'DEFAULTREVIEW-' + id + '-farmer-london-m-Review-established'});
     expect(await page.evaluate(function (id) {
       const b = FB.bookmark(id), s = FB.state;
       return {defaultBookmark:FBDATA.defaultBookmark,revision:b.revision,geography:b.geography,

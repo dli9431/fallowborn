@@ -27,7 +27,7 @@ dependsOnRuntime(__filename, ['data/cultures.js','data/technology.js','data/econ
   'data/bookmark_1204_terrain.js','data/mobile_confederations.js','data/units.js','data/travel.js',
   'js/mobile_confederations.js','js/governments.js','js/government_continuity.js','js/government_selection.js',
   'js/armies.js','js/federates.js','js/logistics.js','js/market.js','js/holywar.js',
-  'js/wars.js','js/travel.js','js/crazygames.js','js/util.js']);
+  'js/wars.js','js/travel.js','js/util.js']);
 
 /* Cases that restore saves, add catalogue fixtures, boot at a phone width or use
    the review start rules keep a fresh page. Runs of the others share one page
@@ -652,11 +652,10 @@ test('a mobile court keeps mixed religious members and conserved people when its
     })).toEqual({pure:true,moved:true,arrived:true,people:true,identities:true,countyPopulation:true,members:true,valid:true});
   });
 
-for (const crazygames of [false]) {
-  test((crazygames ? 'CrazyGames' : 'standard') + ' restore keeps frozen 1066 district terms after a different opening',
+test('restore keeps frozen 1066 district terms after a different opening',
     async function ({page},testInfo) {
       await startHistoricalGame(page,testInfo,{bookmark:'1066',revision:'inhabited_v2',
-        code:'NORTHERNSAVE-1066-farmer-uppsala-f-Review-established'},crazygames);
+        code:'NORTHERNSAVE-1066-farmer-uppsala-f-Review-established'});
       await page.evaluate(stageNorthernObservance,{province:'uppsala',faith:'norse_pagan',gold:1});
       const original = await page.evaluate(function () {
         const s = FB.state;
@@ -687,7 +686,6 @@ for (const crazygames of [false]) {
       expect(await page.evaluate(facts)).toEqual(completed);
       expect(completed.history.uppsala_local_gathering).toMatchObject({performed:true,rewarded:true});
     });
-}
 
 test('legacy pagan and Tengri doctrine, generated households and unrelated holy-war state survive restore',
   async function ({page},testInfo) {

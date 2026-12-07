@@ -138,9 +138,9 @@ test('an independent fictional opening compiles the shared district sites and cl
   }
 });
 
-for (const flag of [false]) test('shared district raster, dry routes and restore remain bounded, flag ' + flag,
+test('shared district raster, dry routes and restore remain bounded',
   async function ({page},testInfo) {
-    await startRegion(page,testInfo,'garama',flag);
+    await startRegion(page,testInfo,'garama');
     const before = await page.evaluate(function (ids) {
       const w = FB.world, counts = {}, outside = [];
       ids.forEach(function (id) { counts[id] = 0; });

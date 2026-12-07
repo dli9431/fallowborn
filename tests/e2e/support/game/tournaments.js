@@ -2,7 +2,7 @@
 const { openGame } = require('./navigation');
 const { startDeterministicGame } = require('./start');
 
-// options.open replaces the standard title, e.g. a CrazyGames boot with its SDK double.
+// options.open replaces the standard title, e.g. for a page that is already prepared.
 async function startGames(page, testInfo, options) {
   await ((options && options.open) || openGame)(page, testInfo);
   await startDeterministicGame(page);

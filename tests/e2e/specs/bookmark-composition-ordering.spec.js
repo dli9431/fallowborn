@@ -13,7 +13,7 @@ const source634 = fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark
 
 dependsOnRuntime(__filename,['index.html','js/bookmark_composition.js','js/bookmark_sources.js','data/bookmark_sources.js','js/main.js','js/mods.js',
   'js/stories.js','js/story_household.js','js/starts.js','js/world.js','js/model.js','js/messages.js',
-  'js/governments.js','js/title_ids.js','js/crazygames.js','js/ui_misc.js','js/ui_modals.js',
+  'js/governments.js','js/title_ids.js','js/ui_misc.js','js/ui_modals.js',
   'data/starts.js','data/bookmarks.js','data/cultures.js','data/geographies.js','data/eras.js',
   'data/bookmark_634.js','data/starts_634_ordinary.js','data/bookmark_634_identities.js',
   'data/bookmark_634_scaffold_a.js','data/bookmark_634_scaffold_b.js',

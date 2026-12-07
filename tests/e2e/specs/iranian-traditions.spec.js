@@ -41,10 +41,10 @@ dependsOnRuntime(__filename, ['data/cultures.js','data/bookmarks.js','data/bookm
   'js/model.js','js/world.js','js/economy.js','js/religion.js','js/technology.js','js/population.js','js/authority.js',
   'js/politics.js','js/save.js','js/save_v4.js','js/mods.js','js/starts.js','js/main.js',
   'data/religious_institutions.js','data/religious_activities.js','data/political_institutions.js',
-  'data/settlements.js','data/systems.js','data/distribution_crazygames.js','data/intrigue.js',
+  'data/settlements.js','data/systems.js','data/intrigue.js',
   'js/religious_institutions.js','js/religious_activities.js','js/institutions.js','js/treasury.js',
   'js/abbeys.js','js/settlement.js','js/justice.js','js/intrigue.js','js/travel.js','js/systems.js',
-  'js/crazygames.js','js/progression.js','js/station.js']);
+  'js/progression.js','js/station.js']);
 
 test('a fresh Sasanian court context preserves the released catalogue and separates role vocabulary',
   async function ({page},testInfo) {
@@ -256,10 +256,10 @@ test('released and generated Zoroastrian doctrine, mixed communities and an exis
   });
 
 /* The city binding below is a fictional contract fixture, not a temple placement. */
-async function iranianServiceHousehold(page,testInfo,date,crazygames) {
+async function iranianServiceHousehold(page,testInfo,date) {
   date = date || '493';
   await startHistoricalGame(page,testInfo,{bookmark:date,
-    code:'FIRESERVICE-' + date + '-farmer_' + date + '-baghdad-f-Dena-established'},!!crazygames);
+    code:'FIRESERVICE-' + date + '-farmer_' + date + '-baghdad-f-Dena-established'});
   await page.evaluate(function (date) {
     const s = FB.state, me = s.chars[s.player.charId];
     me.born = s.date.year - 30; me.health = 8; me.religion = 'zoroastrian_sasanian_476';
@@ -525,9 +525,9 @@ function iranianSavedFacts() {
     }),heads:s.religiousHeads,institutions:s.localInstitutions,property:s.abbeys,
     communities:FB.countyCommunities(s,'baghdad')}));
 }
-for (const distribution of ['standard']) {
-  test(distribution + ' restores Iranian gifts and completes a funded lesson once',async function ({page},testInfo) {
-    await iranianServiceHousehold(page,testInfo,'493',distribution === 'CrazyGames');
+test('restores Iranian gifts and completes a funded lesson once',
+  async function ({page},testInfo) {
+    await iranianServiceHousehold(page,testInfo,'493');
     const saved = await page.evaluate(function () {
       const s = FB.state, f = iranianFixture;
       iranianFound(); iranianAdmit(f.spouse,'learner'); iranianGive('learning',1);
@@ -548,8 +548,6 @@ for (const distribution of ['standard']) {
     await page.evaluate(function () { FB.state.turn += 2; FB.religiousActivityTick(FB.state); });
     expect(await page.evaluate(iranianSavedFacts)).toEqual(after);
   });
-}
-
 
 test('unplaced Iranian services and gifts fail closed without creating recipients',async function ({page},testInfo) {
   await beginBookmark(page,testInfo,'493');
@@ -571,9 +569,9 @@ test('unplaced Iranian services and gifts fail closed without creating recipient
 
 
 /* These starts use existing provincial identities; no temple is staged. */
-async function laterIranianHousehold(page,testInfo,date,crazygames) {
+async function laterIranianHousehold(page,testInfo,date) {
   await startHistoricalGame(page,testInfo,{bookmark:date,prepared:isSharedPage(page),
-    code:'IRANIANLEARNING-' + date + '-farmer-istakhr-f-Dena-established'},!!crazygames);
+    code:'IRANIANLEARNING-' + date + '-farmer-istakhr-f-Dena-established'});
   expect(await page.evaluate(function () {
     const s = FB.state; return {faith:s.chars[s.player.charId].religion,place:s.player.provinceId};
   })).toEqual({faith:'zoroastrian',place:'istakhr'});
@@ -718,9 +716,9 @@ function laterIranianSavedFacts() {
     root:FB.religionOf('zoroastrian',s).properties,child:FB.religionOf('e2e_iranian_saved_child',s).properties,
     communities:FB.countyCommunities(s,'istakhr'),project:FB.countyCommunityProject(s,'istakhr','faith')}));
 }
-for (const distribution of ['standard']) {
-  test(distribution + ' restores later learning with saved doctrine, a mixed community and conversion progress',async function ({page},testInfo) {
-    await laterIranianHousehold(page,testInfo,'800',distribution === 'CrazyGames');
+test('restores later learning with saved doctrine, a mixed community and conversion progress',
+  async function ({page},testInfo) {
+    await laterIranianHousehold(page,testInfo,'800');
     const saved = await page.evaluate(function () {
       const s = FB.state, f = iranianLater;
       const id = FB.createFaith(s,{id:'e2e_iranian_saved_child',name:'Saved Iranian household faith',parent:'zoroastrian',
@@ -751,7 +749,6 @@ for (const distribution of ['standard']) {
       return FB.religiousActivityQuote(FB.state,iranianLater.activity,iranianLater.cid).allowed;
     })).toBe(false);
   });
-}
 
 test('the Sasanian service cutoff retains donated funds, membership and communities',async function ({page},testInfo) {
   await iranianServiceHousehold(page,testInfo,'493');

@@ -178,8 +178,8 @@ test('a grant reaches only actual granted counties and cannot confirm after thir
   })).toEqual({unheld:null,replay:false,offered:true,stale:false});
 });
 
-for (const crazy of [false]) {
-  test('live religious objectives reach minority households without replay or costs, flag '+crazy, async function ({page}, info) {
+test('live religious objectives reach minority households without replay or costs',
+  async function ({page}, info) {
     await beginBookmark(page,info,'1204','serf');
     expect(await page.evaluate(function () {
       const s = FB.state, id = 'household_effects_fifth_crusade_call_1204', m = FB.stories.get(id), t = s.stories[id];
@@ -200,7 +200,6 @@ for (const crazy of [false]) {
         privateResources:JSON.parse(source)[2] === s.player.gold};
     })).toEqual({initial:0,wrong:null,called:true,closure:true,faith:'sunni',pending:0,baseline:0,history:true,privateResources:true});
   });
-}
 
 test('Toledo victory shares the personal control receipt before that track dispatches', async function ({page}, info) {
   await beginBookmark(page,info,'711','toledo_household_711');

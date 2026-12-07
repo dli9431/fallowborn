@@ -2,8 +2,6 @@
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { startParityGame, advanceTo } = require('../support/game/parity');
-const { openCrazyGame } = require('../support/game/crazygames-title');
-const { mockCrazyGames } = require('../support/crazygames');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'data/bookmark_800.js', 'data/bookmark_800_history.js',
@@ -18,16 +16,11 @@ dependsOnRuntime(__filename, [
   'js/actions.js', 'js/armies.js', 'js/wars.js', 'js/justice.js', 'js/model.js', 'js/station.js',
   'js/progression.js', 'js/religion.js', 'js/papacy.js', 'js/systems.js', 'js/lexicon.js',
   'js/mods.js', 'js/main.js', 'js/save.js', 'js/save_v4.js', 'js/messages.js', 'js/i18n.js',
-  'js/ui_misc.js', 'js/ui_modals.js', 'css/style.css', 'js/crazygames.js',
-  'data/distribution_crazygames.js'
+  'js/ui_misc.js', 'js/ui_modals.js', 'css/style.css'
 ]);
 
-async function start(page, testInfo, distribution) {
-  if (distribution === 'crazygames') {
-    await mockCrazyGames(page);
-    await page.addInitScript(function () { window.FB_DISTRIBUTION = 'crazygames'; });
-    await openCrazyGame(page,testInfo);
-  } else await openGame(page,testInfo);
+async function start(page, testInfo) {
+  await openGame(page,testInfo);
   await page.evaluate(function () { FB.startProgression.noteTier(3); });
   const beginning = page.locator('#btn-choose-beginning');
   if (await beginning.isVisible()) await beginning.click();
@@ -490,10 +483,10 @@ test('the real seasonal journey replays deterministically and bounds commission/
   expect(rows.length).toBeLessThanOrEqual(2);
 });
 
-for (const distribution of ['standard','crazygames']) {
-  test(distribution + ' mobile public review retains selections, disclosure and keyboard return without spending', async function ({page},testInfo) {
+test('mobile public review retains selections, disclosure and keyboard return without spending',
+  async function ({page},testInfo) {
     await page.setViewportSize({width:390,height:844});
-    await start(page,testInfo,distribution); await prepare(page,'abbasid');
+    await start(page,testInfo); await prepare(page,'abbasid');
     await page.evaluate(function () { FB.ui.showAdministration({court:ADMIN.rid,province:ADMIN.pid}); });
     const review = page.locator('[data-public-review="appoint"]');
     await expect(review).toBeEnabled();
@@ -513,4 +506,3 @@ for (const distribution of ['standard','crazygames']) {
     },original);
     expect(unchanged).toBe(true);
   });
-}

@@ -43,7 +43,7 @@ window.FBMODS = window.FBMODS || [];
     timingRows.push(row); if (timingRows.length > 64) timingRows.shift();
   }
   function captureBaseCatalogues() {
-    if (baseCatalogues || FB.platform.isCrazyGames) return;
+    if (baseCatalogues) return;
     var started = timeStart(), definitions = {};
     // Retain read-only auxiliary references; copy only the authorable inputs.
     // Generated locale/music catalogues never enter this serialized snapshot.
@@ -166,7 +166,6 @@ window.FBMODS = window.FBMODS || [];
   }
 
   function readAll() {
-    if (FB.platform.isCrazyGames) return [];
     try {
       var rows = JSON.parse(localStorage.getItem(KEY) || '[]');
       if (!Array.isArray(rows) || rows.some(function (row) { return typeof row !== 'string'; }))
@@ -176,7 +175,6 @@ window.FBMODS = window.FBMODS || [];
   }
 
   function readEnabled() {
-    if (FB.platform.isCrazyGames) return [];
     try {
       var rows = JSON.parse(localStorage.getItem(BKEY) || '[]');
       if (!Array.isArray(rows) || rows.some(function (row, i) { return typeof row !== 'string' || rows.indexOf(row) !== i; }))
@@ -190,7 +188,6 @@ window.FBMODS = window.FBMODS || [];
   M.isEnabled = function (id) { return readEnabled().indexOf(id) !== -1; };
 
   M.toggle = function (id) {
-    if (FB.platform.isCrazyGames) return false;
     const on = readEnabled();
     const i = on.indexOf(id);
     if (i === -1) on.push(id); else on.splice(i, 1);
@@ -253,7 +250,6 @@ window.FBMODS = window.FBMODS || [];
     return _sig;
   };
   function computeSig() {
-    if (FB.platform.isCrazyGames) return 'crazygames-content-1';
     const all = readAll();
     const on = readEnabled().slice().sort();
     M.assertReady();
@@ -543,8 +539,9 @@ window.FBMODS = window.FBMODS || [];
   M.saveCompatibility = function (data) {
     var signature = M.sig(), saved = data && data.mods;
     function result(ok, path, id) { return {compatible:ok,path:path || null,transition:id || null}; }
-    if (saved === signature || saved === undefined && !signature && !FB.platform.isCrazyGames) return result(true);
-    if (FB.platform.isCrazyGames || /^crazygames-content-/.test(saved || '')) return result(false,'edition');
+    if (saved === signature || saved === undefined && !signature) return result(true);
+    // Lives exported from the retired CrazyGames edition used different content.
+    if (/^crazygames-content-/.test(saved || '')) return result(false,'edition');
     if (typeof saved !== 'string' || !/^effective-1-[a-f0-9]{64}$/.test(saved) || !baseCatalogues)
       return result(false,'signature');
     var start = data && data.state && data.state.start;
@@ -685,7 +682,6 @@ window.FBMODS = window.FBMODS || [];
   };
 
   M.store = function (jsonText) {
-    if (FB.platform.isCrazyGames) return false;
     let mod;
     try { mod = JSON.parse(jsonText); }
     catch (e) {
@@ -2656,18 +2652,15 @@ window.FBMODS = window.FBMODS || [];
     const seen = {}, scenarios = {}, presets = {};
     FBDATA.startScenarios.forEach(function (row) { scenarios[row.id] = row; });
     FBDATA.familyPresets.forEach(function (row) { presets[row.id] = row; });
-    if (FBDATA.quickStarts.filter(function (row) { return row.distributionDefault; }).length > 1)
-      fail('quickStarts', 'must have at most one distributionDefault.');
     mod.quickStarts.forEach(function (row) {
       const path = 'quickStarts.' + (row && row.id);
       onlyFields(row, { id:true,bookmarkId:true,provinceId:true,settlementSite:true,culture:true,religion:true,
-        sex:true,characterName:true,portraitProfile:true,scenarioId:true,familyPreset:true,distributionDefault:true,firstDeedTip:true }, path);
+        sex:true,characterName:true,portraitProfile:true,scenarioId:true,familyPreset:true,firstDeedTip:true }, path);
       if (typeof row.id !== 'string' || !/^[a-z][a-z0-9_]*$/.test(row.id) || seen[row.id]) fail(path, 'needs a unique snake_case id.');
       seen[row.id] = true;
       requiredText(row.characterName, path + '.characterName');
       if (row.sex !== 'm' && row.sex !== 'f') fail(path + '.sex', 'must be m or f.');
       if (!own(scenarios, row.scenarioId) || !own(presets, row.familyPreset)) fail(path, 'needs an existing scenario and family preset.');
-      if (row.distributionDefault !== undefined && typeof row.distributionDefault !== 'boolean') fail(path + '.distributionDefault', 'must be boolean.');
       if (row.firstDeedTip !== undefined) requiredText(row.firstDeedTip, path + '.firstDeedTip');
       if (row.portraitProfile !== undefined && !own(FBDATA.portraitProfiles, row.portraitProfile)) fail(path + '.portraitProfile', 'is unknown.');
       const bm = FB.bookmark(row.bookmarkId), scenario = FB.startIdentity(scenarios[row.scenarioId],bm);
@@ -3205,7 +3198,6 @@ window.FBMODS = window.FBMODS || [];
   };
 
   M.apply = function (mod) {
-    if (FB.platform.isCrazyGames) throw new Error('Custom mods are unavailable in this edition.');
     const started = timeStart();
     var prepared;
     try { prepared = prepareRequirements(mod); }

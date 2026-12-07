@@ -283,12 +283,6 @@ window.FB = window.FB || {};
   };
 
   /* ---------- supporting cast (roles) ---------- */
-  FB.crazyGamesFirstCharacter = function (state) {
-    const p = state && state.player;
-    return !!(FB.platform.isCrazyGames && p && Number(state.generation) === 1 &&
-      (!p.houseFounderId || p.houseFounderId === p.charId));
-  };
-
   FB.relationshipOpinionThreshold = function () {
     const b = FBDATA.balance;
     if (b.relationshipOpinionThreshold !== undefined) {
@@ -801,7 +795,7 @@ window.FB = window.FB || {};
       characterId:c && c.id || null,
       capacity:FB.socialAttentionCapacity(),
       rate:access.ready
-        ? FB.socialAttentionDailyOpinion(state, c, opts.courtship) *
+        ? FB.socialAttentionDailyOpinion() *
           access.standingMultiplier : 0,
       access:access,
       reason:''
@@ -854,17 +848,9 @@ window.FB = window.FB || {};
     state.player.socialAttention = {};
   };
 
-  FB.socialAttentionDailyOpinion = function (state, target, courtship) {
+  FB.socialAttentionDailyOpinion = function () {
     const value = FBDATA.balance.socialAttentionDailyOpinion;
-    let rate = value === undefined ? 0.2 : value;
-    const p = state && state.player;
-    const courting = target && p && (courtship ||
-      (p.flags && p.flags.courting && p.courtingId === target.id));
-    if (courting && FB.crazyGamesFirstCharacter(state)) {
-      const multiplier = Number(FBDATA.balance.crazyGamesFounderCourtshipMultiplier);
-      rate *= isFinite(multiplier) && multiplier >= 1 ? multiplier : 10;
-    }
-    return rate;
+    return value === undefined ? 0.2 : value;
   };
 
   FB.socialAttentionStandingThreshold = function (state, c, courtship) {
@@ -2606,7 +2592,7 @@ window.FB = window.FB || {};
       targetKeys.push('siblingDynasticAccept');
     }
     const status = {
-      relevant:!FB.platform.isCrazyGames && (degree === 'full_sibling' || degree === 'half_sibling'),
+      relevant:degree === 'full_sibling' || degree === 'half_sibling',
       ready:false,
       code:'unavailable',
       reason:'',
@@ -2752,7 +2738,6 @@ window.FB = window.FB || {};
   };
 
   FB.tickSiblingCourtshipExposure = function (state) {
-    if (FB.platform.isCrazyGames) return false;
     const me = state.chars[state.player.charId];
     const target = state.player.courtingId &&
       state.chars[state.player.courtingId];
@@ -3175,9 +3160,6 @@ window.FB = window.FB || {};
     const siblings = kinship === 'full_sibling' || kinship === 'half_sibling';
     const siblingRecord = siblings
       ? FB.siblingCourtshipRecord(state, me, c) : null;
-    if (siblings && FB.platform.isCrazyGames) {
-      return blocked('close_kin', FB.T('You are too close in blood.'), false);
-    }
     if (siblings && (!siblingRecord || siblingRecord.status !== 'accepted')) {
       return blocked('sibling_consent',
         FB.T('A sibling must first accept the exceptional approach.'), false);
@@ -5110,8 +5092,6 @@ window.FB = window.FB || {};
   FB.registerChancePolicy('proposal', function (state, ctx) {
     const p = state.player, me = state.chars[p.charId], f = p.flags;
     const s = FB.getRole(state, 'suitor', false);
-    if (FB.crazyGamesFirstCharacter(state) && s &&
-        FB.proposalStatus(state, s).ready) return 1;
     let c = 0.3 + characterStanding(state, s) / 180 +
       p.prestige / 600 + p.tier * 0.05;
     const gap = s ? FB.socialStation.gap(s, FB.playerStation(state), state) : 0;
@@ -13310,7 +13290,6 @@ window.FB = window.FB || {};
     return false;
   };
   FB.fns.sibling_exposure_context_valid = function (state, ctx) {
-    if (FB.platform.isCrazyGames) return false;
     const me = state.chars[state.player.charId];
     const target = ctx && ctx.siblingTargetId &&
       state.chars[ctx.siblingTargetId];

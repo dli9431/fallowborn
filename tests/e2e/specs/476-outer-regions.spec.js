@@ -2,8 +2,6 @@
 const { test, expect } = require('../support/fixture');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const { openGame } = require('../support/game/navigation');
-const { openCrazyGame } = require('../support/game/crazygames-title');
-const { mockCrazyGames } = require('../support/crazygames');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { restoreBookmark, advanceBookmark } = require('../support/game/bookmark-acceptance');
 const { injectBrowserHarness } = require('../support/game/browser-harness');
@@ -18,7 +16,7 @@ dependsOnRuntime(__filename, [
   'data/starts.js', 'data/cultures.js', 'data/intrigue.js',
   'data/political_institutions.js', 'data/technology.js', 'data/settlements.js',
   'data/geographies.js', 'data/climate.js', 'data/eras.js', 'data/systems.js',
-  'data/story_campaigns.js', 'data/distribution_crazygames.js', 'js/crazygames.js',
+  'data/story_campaigns.js',
   'js/world.js', 'js/model.js', 'js/institutions.js', 'js/religion.js',
   'js/authority.js', 'js/population.js', 'js/justice.js', 'js/technology.js',
   'js/climate.js', 'js/governments.js', 'js/settlement.js', 'js/events.js',
@@ -31,13 +29,13 @@ dependsOnRuntime(__filename, [
 const PRINCIPAL = { shrewsbury:'brittonic.nicene', lund:'north_germanic_476.germanic_pagan',
   baghdad:'syriac.east_syriac', istakhr:'persian.zoroastrian', antioch:'greek.miaphysite', ravenna:'roman.nicene' };
 
-async function start(page, testInfo, county, identity, scenario, crazygames) {
+async function start(page, testInfo, county, identity, scenario) {
   const family = scenario === 'federate_476' ? 'standard' : 'established';
   county = county || 'shrewsbury'; identity = identity || 'brittonic.nicene';
   const suffix = identity !== PRINCIPAL[county] ? '-' + family + '-0-' + identity
     : family !== 'standard' ? '-' + family : '';
   await startHistoricalGame(page, testInfo, { bookmark:'476',
-    code:'OUTER476-476-' + (scenario || 'farmer_476') + '-' + county + '-m-Review' + suffix }, !!crazygames);
+    code:'OUTER476-476-' + (scenario || 'farmer_476') + '-' + county + '-m-Review' + suffix });
 }
 
 async function saveBudget(page, testInfo, label, budget) {
@@ -49,14 +47,13 @@ async function saveBudget(page, testInfo, label, budget) {
   return source;
 }
 
-for (const crazygames of [false, true]) {
-  for (const sample of [
-    ['shrewsbury','brittonic.nicene'], ['lund','north_germanic_476.germanic_pagan'],
-    ['baghdad','syriac.east_syriac'], ['istakhr','persian.zoroastrian'], ['antioch','greek.miaphysite']
-  ]) {
-    test('wider 476 household at ' + sample[0] + ' preserves independent regional content with flag ' + crazygames,
+for (const sample of [
+  ['shrewsbury','brittonic.nicene'], ['lund','north_germanic_476.germanic_pagan'],
+  ['baghdad','syriac.east_syriac'], ['istakhr','persian.zoroastrian'], ['antioch','greek.miaphysite']
+]) {
+  test('wider 476 household at ' + sample[0] + ' preserves independent regional content',
       async function ({ page }, testInfo) {
-        await start(page, testInfo, sample[0], sample[1], null, crazygames);
+        await start(page, testInfo, sample[0], sample[1]);
         const result = await page.evaluate(function () {
           const s = FB.state, b = FB.bookmark('476'), earlier = FB.bookmark('867');
           const region = FBDATA.bookmarkRegions476.outer;
@@ -111,7 +108,7 @@ for (const crazygames of [false, true]) {
           identity:sample[1].split('.'), inhabited:true, generated:true, royalFamily:true, chapters:true, valid:true,
           reviews:['none','none','none'] });
         await saveBudget(page, testInfo, 'fresh-' + sample[0], 4 * 1024 * 1024);
-        if (!crazygames && ['shrewsbury','lund','baghdad'].indexOf(sample[0]) >= 0) {
+        if (['shrewsbury','lund','baghdad'].indexOf(sample[0]) >= 0) {
           await injectBrowserHarness(page);
           await advanceBookmark(page, 90);
           const checkpoint = await saveBudget(page, testInfo, 'household-season-' + sample[0], 6 * 1024 * 1024);
@@ -119,7 +116,6 @@ for (const crazygames of [false, true]) {
           expect(await page.evaluate(function () { return FB.state.start.id; })).toBe('476');
         }
       });
-  }
 }
 
 for (const sample of [
@@ -266,14 +262,9 @@ test('local practice and provincial jurisdiction use baseline rights without res
       rights:true, mixed:true, pure:true });
   });
 
-for (const crazygames of [false, true]) {
-  test('regional community events leave the complete catalogue valid at medieval boot with flag ' + crazygames,
+test('regional community events leave the complete catalogue valid at medieval boot',
     async function ({ page }, testInfo) {
-      if (crazygames) {
-        await page.addInitScript(function () { window.FB_DISTRIBUTION = 'crazygames'; });
-        await mockCrazyGames(page);
-        await openCrazyGame(page, testInfo);
-      } else await openGame(page, testInfo);
+      await openGame(page, testInfo);
       const result = await page.evaluate(async function () {
         await new Promise(function (resolve, reject) {
           FB.activateBookmark('867', null, function (error) { if (error) reject(error); else resolve(); });
@@ -297,7 +288,6 @@ for (const crazygames of [false, true]) {
         share:{ kind:'faith', target:'miaphysite', min:0.1 }, unrelated:true,
         rejected:'trigger.countyCommunityShare.kind must be culture or faith.', pure:true });
     });
-}
 
 test('regional events follow live communities, county and period gates with reviewed local receipts',
   async function ({ page }, testInfo) {

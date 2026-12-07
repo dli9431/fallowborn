@@ -13,7 +13,7 @@ dependsOnRuntime(__filename, ['js/model.js', 'js/institutions.js', 'js/politics.
   'js/government_selection.js', 'js/papacy.js', 'js/authority.js', 'js/ecclesiastical_strategies.js',
   'js/governments.js', 'js/government_support.js', 'js/world.js', 'js/mods.js', 'js/save.js',
   'js/save_v4.js', 'js/religion.js', 'data/cultures.js', 'data/systems.js',
-  'data/ecclesiastical_profiles.js', 'data/religious_institutions.js', 'data/distribution_crazygames.js']);
+  'data/ecclesiastical_profiles.js', 'data/religious_institutions.js']);
 
 /* Both builds of the boundary cases begin the shared bookmark start's farmer
    code through the ordinary unmodded setup of its date (choosing the date on

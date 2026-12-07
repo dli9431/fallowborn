@@ -2737,11 +2737,7 @@ window.FB = window.FB || {};
     const receipt = FB.resolveEventOption(s, ev, opt, ctx, { automated:false,reviewed:reviewed });
     if (!receipt) return false;
     if (!s.player.flags) s.player.flags = {};
-    // The portal introduction belongs to choosing a match. Teach a separate
-    // event choice before moving from courtship to marriage and an enterprise.
-    if (!FB.platform.isCrazyGames || ev.id !== 'meet_suitor') {
-      s.player.flags.tut_event = 1; // First-steps checklist: answered an event
-    }
+    s.player.flags.tut_event = 1; // First-steps checklist: answered an event
     // Investiture already owns a result event: show it in this interaction,
     // instead of leaving it in the daily queue after its offer closes.
     if (ev.id === 'rank_elevation_offer') {
@@ -25150,23 +25146,8 @@ window.FB = window.FB || {};
       esc(detailsId) + '">' + details + '</div></div>';
   }
 
-  /* origin: the control to refocus on close. The coachmark passes none, so
-     closing never scrolls Deeds away from the deed it pointed at. */
-  UI.showRecommendedEnterprise = function (origin) {
-    if (!FB.platform.isCrazyGames || !FB.state || FB.state.player.dead) return;
-    const goal = UI.crazyGamesObjective(FB.state);
-    if (!goal || goal.id !== 'enterprise') {
-      UI.toast('Your household’s next objective has changed.');
-      UI.refresh();
-      return;
-    }
-    UI.showEnterpriseRequirements(goal.type, goal.settlement, null,
-      { returnFocus:origin || null });
-  };
-
-  UI.showEnterpriseRequirements = function (type, settlement, returnContext, purchaseReview, replaceView) {
+  UI.showEnterpriseRequirements = function (type, settlement, returnContext) {
     const s = FB.state;
-    const protagonist = s.player.charId;
     const provinceId = s.player.provinceId;
     const status = FB.enterprisePurchaseStatus(
       s, type, provinceId, settlement);
@@ -25214,61 +25195,12 @@ window.FB = window.FB || {};
           })) + '</button>';
       }
     }
-    if (purchaseReview) {
-      const preview = { type:type, provinceId:provinceId, settlement:settlement };
-      h += '<section class="governance-card review-fact-card">' +
-        kv('Purchase price', esc(FB.money(status.cost))) +
-        kv('Your funds', esc(FB.money(status.funds))) +
-        kv('Eligible workers', esc(String(status.workers.length))) +
-        kv('Base seasonal income', esc(FB.money(status.def.yield || 0))) +
-        '</section>' + reviewActionsHtml(reviewActionCardHtml({
-          id:'enterprise-review-buy', label:FB.T('Buy {enterprise}', { enterprise:name }),
-          disabled:!status.ready,
-          note:status.ready ? FB.T('Costs {money:cost} and one deed day.', { cost:status.cost })
-            : status.primary.reason,
-          warn:!status.ready,
-          details:assetEffectSummary({
-            scope:enterprisePlace(s, preview),
-            setupCost:assetMoneyCost(status.cost, status.shortfall <= 0.000001),
-            recurringCost:enterpriseRecurringCost(),
-            effect:enterpriseEffectText(s, preview, status.def, true),
-            transferRule:enterpriseTransferRule(), expiry:FB.T('No fixed end')
-          })
-        }));
-    }
     h += '<div class="gm-footer"><button type="button" class="btn" ' +
-      'id="enterprise-requirements-back">' +
-      esc(FB.T(purchaseReview ? 'Close' : 'Back')) +
+      'id="enterprise-requirements-back">' + esc(FB.T('Back')) +
       '</button></div>';
-    openModal(purchaseReview ? FB.T('Review {enterprise}', { enterprise:name })
-      : FB.T('{enterprise} requirements', { enterprise:name }), h, {
-      historyView:true, replaceView:!!replaceView,
-      returnFocus:purchaseReview ? purchaseReview.returnFocus : null
+    openModal(FB.T('{enterprise} requirements', { enterprise:name }), h, {
+      historyView:true
     });
-    if (purchaseReview) {
-      $('enterprise-review-buy').addEventListener('click', function () {
-        if (s !== FB.state || s.player.charId !== protagonist || s.player.dead ||
-            s.player.provinceId !== provinceId) {
-          UI.closeModal();
-          UI.toast('Your household’s next objective has changed.');
-          return;
-        }
-        const live = FB.enterprisePurchaseStatus(s, type, provinceId, settlement);
-        if (!live.ready || live.cost !== status.cost ||
-            live.workers.map(function (w) { return w.id; }).join('|') !==
-              status.workers.map(function (w) { return w.id; }).join('|') ||
-            live.warnings.map(function (w) { return w.code; }).join('|') !==
-              status.warnings.map(function (w) { return w.code; }).join('|')) {
-          UI.toast('Enterprise requirements changed. Review the updated status.');
-          UI.showEnterpriseRequirements(type, settlement, returnContext, purchaseReview, true);
-          return;
-        }
-        if (!FB.buyEnterprise(s, type, settlement, status.industryQuote)) return;
-        UI.closeModal();
-        FB.game.passDay({ skipFocus:true });
-        UI.refresh();
-      });
-    }
     document.querySelectorAll('[data-enterprise-requirement-tech]').forEach(
       function (button) {
         button.addEventListener('click', function () {
@@ -25276,7 +25208,6 @@ window.FB = window.FB || {};
         });
       });
     $('enterprise-requirements-back').addEventListener('click', function () {
-      if (purchaseReview) { UI.closeModal(); return; }
       modalHistoryBack(function () {
         UI.showEnterpriseMarket(settlement, returnContext);
         setTimeout(function () {
@@ -32389,8 +32320,7 @@ window.FB = window.FB || {};
     if (campaign.seed) {
       text += '\n' + FB.T('Start seed: {seed}', { seed:campaign.seed });
     }
-    return FB.platform.isCrazyGames ? text :
-      text + '\n' + FB.T('Play Fallowborn: {url}', { url:ITCH_GAME_URL });
+    return text + '\n' + FB.T('Play Fallowborn: {url}', { url:ITCH_GAME_URL });
   }
 
   function copySagaText(text, done) {
@@ -32428,11 +32358,9 @@ window.FB = window.FB || {};
       esc(shareText) + '</textarea><div class="gm-list" style="margin-top:8px">' +
       '<button class="actionbtn" id="saga-copy">&#128203; ' +
       esc(FB.T('Copy saga summary')) + '<span class="adesc">' +
-      esc(FB.platform.isCrazyGames
-        ? FB.T('Copy the house, duration, highest rank, and start seed.')
-        : FB.T('Copy the house, duration, highest rank, start seed, and play link.')) +
+      esc(FB.T('Copy the house, duration, highest rank, start seed, and play link.')) +
       '</span></button>' +
-      (FB.platform.isCrazyGames ? '' : '<a class="actionbtn" id="saga-community" href="' +
+      '<a class="actionbtn" id="saga-community" href="' +
       COMMUNITY_URL + '" target="_blank" rel="noopener">&#128172; ' +
       esc(FB.T('Community')) + '<span class="adesc">' +
       esc(FB.T('Share your saga with other Fallowborn players on Discord.')) +
@@ -32440,7 +32368,7 @@ window.FB = window.FB || {};
       ITCH_RATE_URL + '" target="_blank" rel="noopener">&#11088; ' +
       esc(FB.T('Rate on itch.io')) + '<span class="adesc">' +
       esc(FB.T('Your rating helps more players find Fallowborn.')) +
-      '</span></a>') + '</div><div class="gm-footer"><button class="btn" id="saga-back">' +
+      '</span></a></div><div class="gm-footer"><button class="btn" id="saga-back">' +
       esc(FB.T('Back')) + '</button></div>';
     openModal(FB.T('Share your saga'), h, {
       dismissable:false,
@@ -32471,23 +32399,18 @@ window.FB = window.FB || {};
       (obs ? '' : '<button class="actionbtn" id="m-load">📂 Load game</button>') +
       '<button class="actionbtn" id="m-settings">⚙ Settings</button>' +
       '<button class="actionbtn" id="m-help">❓ How to play</button>' +
-      (obs || FB.platform.isCrazyGames ? '' : '<button class="actionbtn" id="m-mods">🧩 Mods</button>') +
+      (obs ? '' : '<button class="actionbtn" id="m-mods">🧩 Mods</button>') +
       '<button class="actionbtn" id="m-changes">📜 Changelog</button>' +
       '<a class="actionbtn" id="m-community" href="' + COMMUNITY_URL +
       '" target="_blank" rel="noopener">💬 ' + esc(FB.T('Community')) +
       '<span class="adesc">' +
       esc(FB.T('Share dynasties, ask questions, suggest features, and get help on Discord.')) +
       '</span></a>' +
-      (FB.platform.isCrazyGames ? '' : '<a class="actionbtn" id="m-rate" href="' + ITCH_RATE_URL +
+      '<a class="actionbtn" id="m-rate" href="' + ITCH_RATE_URL +
       '" target="_blank" rel="noopener">⭐ ' + esc(FB.T('Rate on itch.io')) +
       '<span class="adesc">' +
       esc(FB.T('Your rating helps more players find Fallowborn.')) +
-      '</span></a>') +
-      (FB.platform.isCrazyGames ?
-        '<a class="actionbtn" id="m-support-email" href="mailto:hello@fallowborn.com">' +
-        esc(FB.T('Email support')) + '</a>' +
-        '<a class="actionbtn" id="m-support-issues" href="https://github.com/dli9431/fallowborn/issues" target="_blank" rel="noopener">' +
-        esc(FB.T('GitHub Issues')) + '</a>' : '') +
+      '</span></a>' +
       '<button class="actionbtn" id="m-report">🐞 Report a bug</button>' +
       '<button class="actionbtn" id="m-quit">' +
       esc(FB.T(obs ? '🏳 Stop observing' : '🏳 Abandon to title')) + '</button>' +
@@ -33512,13 +33435,9 @@ window.FB = window.FB || {};
     FB.save.storageUsage(function (sizes) {
       if (!document.body.contains(usage)) return;
       function size(bytes) { return bytes === null ? FB.T('Unavailable') : FB.T('{size} MiB', { size:(bytes / 1048576).toFixed(2) }); }
-      usage.textContent = FB.platform.isCrazyGames && FB.save.storageBackend() === 'localstorage'
-        ? FB.T('CrazyGames browser save: {used}', { used:size(sizes.localStorage) })
-        : FB.platform.isCrazyGames
-          ? FB.T('CrazyGames: {used} of {limit}', { used:size(sizes.crazygames), limit:size(sizes.limit) })
-          : FB.T('localStorage: {local}; IndexedDB: {database}', {
-            local:size(sizes.localStorage), database:size(sizes.indexedDB)
-          });
+      usage.textContent = FB.T('localStorage: {local}; IndexedDB: {database}', {
+        local:size(sizes.localStorage), database:size(sizes.indexedDB)
+      });
       confirm.disabled = false;
     });
     cancel.addEventListener('click', function () { modalHistoryBack(back); });
@@ -33540,9 +33459,7 @@ window.FB = window.FB || {};
 
   UI.showResetStartProgression = function () {
     const h = '<div class="gm-body-text"><p>' + esc(FB.T(
-      FB.platform.isCrazyGames
-        ? 'Your CrazyGames progress will return to {Term:serf}-only beginnings. Loading a life that genuinely rose above its starting station will restore the ranks it earned.'
-        : 'This browser will return to {Term:serf}-only beginnings. Loading a life that genuinely rose above its starting station will restore the ranks it earned.')) +
+      'This browser will return to {Term:serf}-only beginnings. Loading a life that genuinely rose above its starting station will restore the ranks it earned.')) +
       '</p></div><div class="gm-footer"><button type="button" class="btn danger" ' +
       'id="reset-starts-confirm">' + esc(FB.T('Reset unlocked beginnings')) +
       '</button><button type="button" class="btn" id="reset-starts-back">' +
@@ -33754,7 +33671,7 @@ window.FB = window.FB || {};
         '<label class="autorow"><input type="checkbox" id="set-obsbare"' + (G.obsBare ? ' checked' : '') + '> ' +
         '<b>Hide the Land & Chronicle panel</b><span class="adesc">Only the map and the flow of days remain.</span></label>';
     }
-    if (!FB.platform.isCrazyGames) h += langSelector();
+    h += langSelector();
     h += '<button class="btn" id="gm-back">Back</button>';
     openModal('Settings', h, { historyView:true });
     function speedLabel(i) {
@@ -34315,84 +34232,15 @@ window.FB = window.FB || {};
     $('gm-back').addEventListener('click', UI.closeModal);
   };
 
-  UI.showSaveRecovery = function () {
-    const adapter = FB.crazySave;
-    const issue = adapter && adapter.recovery();
-    if (!issue) return;
-    const affected = issue.campaign && issue.progression
-      ? FB.T('The saved campaign and starting-rank unlocks will be reset.')
-      : issue.campaign ? FB.T('The saved campaign will be reset. Starting-rank unlocks will be kept.')
-        : FB.T('Starting-rank unlocks will be reset. The saved campaign will be kept.');
-    let h = '<div class="gm-body-text"><p>' + esc(issue.message) + '</p><p>' +
-      esc(FB.T(issue.campaign || issue.unavailable
-        ? 'You can still play, but browser saving is unavailable until this is resolved. Download your current life from Save game to keep it.'
-        : 'You can continue your saved campaign. New starting-rank unlocks cannot be stored until this is resolved.')) + '</p></div>';
-    if (!issue.unavailable) {
-      h += '<div class="gm-list"><button class="actionbtn" id="recovery-download">' +
-        esc(FB.T('Download recovery file')) + '</button>' +
-        '<button class="actionbtn" id="recovery-review">' + esc(FB.T('Review reset')) + '</button></div>' +
-        '<details><summary>' + esc(FB.T('Copy recovery text')) + '</summary>' +
-        '<label for="recovery-text">' + esc(FB.T('Keep this text before resetting. It preserves the original records.')) + '</label>' +
-        '<textarea id="recovery-text" class="savetext" readonly rows="6"></textarea></details>';
-    }
-    h += '<div class="gm-footer"><button class="btn" id="recovery-back">' + esc(FB.T('Back')) + '</button></div>';
-    openModal('Save recovery', h, { historyView:true });
-    $('recovery-back').addEventListener('click', function () { modalHistoryBack(UI.closeModal); });
-    if (issue.unavailable) return;
-    const text = adapter.recoveryText();
-    $('recovery-text').value = text;
-    $('recovery-download').addEventListener('click', function () {
-      try {
-        const url = URL.createObjectURL(new Blob([text], { type:'application/json;charset=utf-8' }));
-        const link = document.createElement('a');
-        link.href = url; link.download = 'fallowborn-save-recovery.json';
-        document.body.appendChild(link); link.click(); document.body.removeChild(link);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      } catch (e) { UI.toast('This browser could not download the recovery file. Copy the recovery text instead.'); }
-    });
-    $('recovery-review').addEventListener('click', function () {
-      openModal('Reset saved records', '<div class="gm-body-text"><p>' + esc(affected) + '</p><p>' +
-        esc(FB.T('A browser backup will be kept before resetting. The game will reload. Download the recovery file as a separate backup.')) +
-        '</p><p id="recovery-error" role="status" aria-live="polite"></p></div>' +
-        '<div class="modal-body-actions"><button class="actionbtn" id="recovery-reset">' +
-        esc(FB.T('Back up and reset')) + '</button>' +
-        '<button class="actionbtn hidden" id="recovery-discard">' +
-        esc(FB.T('Reset without a browser backup')) + '</button></div>' +
-        '<div class="gm-footer"><button class="btn" id="recovery-cancel">' + esc(FB.T('Cancel')) + '</button></div>',
-      { historyView:true });
-      function reset(discard) {
-        try {
-          if (adapter.resetRecovery(discard)) { window.location.reload(); return; }
-          $('recovery-error').textContent = FB.T('These records cannot be reset here. Reload and try again.');
-        } catch (e) {
-          $('recovery-error').textContent = e.message;
-          if (e.backupFailed) $('recovery-discard').classList.remove('hidden');
-        }
-      }
-      $('recovery-reset').addEventListener('click', function () { reset(false); });
-      $('recovery-discard').addEventListener('click', function () { reset(true); });
-      $('recovery-cancel').addEventListener('click', function () { modalHistoryBack(UI.showSaveRecovery); });
-    });
-  };
-
   UI.showSaveLoad = function (saving) {
     let h = '<div class="gm-list">';
-    if (FB.crazySave && FB.crazySave.recovery()) {
-      h += '<button class="actionbtn" id="sl-recovery">' + esc(FB.T('Save recovery')) + '</button>';
-    }
     h += '<div class="save-slot-row"><div class="actionbtn save-slot-summary"><b>' +
       esc(FB.T('Autosave (used by Continue)')) + '</b><span class="adesc">' +
       esc(FB.save.slotMeta('auto') || FB.T('Empty')) + '</span></div>' +
       '<button type="button" class="btn danger" data-delete-slot="auto"' +
       (FB.save.hasSlot('auto') ? '' : ' disabled') + ' aria-label="' + esc(FB.T('Delete Autosave')) + '">' +
       esc(FB.T('Delete')) + '</button></div>';
-    if (FB.platform.isCrazyGames) {
-      h += '<p class="hint">' + esc(FB.save.storageBackend() === 'localstorage'
-        ? FB.T('This browser keeps one campaign. CrazyGames Automatic Progress Save may back it up when available. Download a save file for a separate backup.')
-        : FB.T('CrazyGames keeps one campaign. Saving replaces Continue and autosave. Signed-in progress syncs through CrazyGames; guest progress stays on this device. Allow time for syncing before closing.')) + '</p>' +
-        '<button class="actionbtn" data-slot="auto">' + esc(FB.T(saving ? 'Save current life' : 'Load saved life')) + '</button>';
-    }
-    for (let i = 1; i <= (FB.platform.isCrazyGames ? 0 : 3); i++) {
+    for (let i = 1; i <= 3; i++) {
       const d = FB.save.read(i); // one parse per slot: late saves are large
       const meta = FB.save.metaOf(d);
       const other = !saving && meta && FB.game.contentReady && FB.save.otherWorld(d);
@@ -34418,12 +34266,10 @@ window.FB = window.FB || {};
     h += '</div>';
     if (!FB.save.available) {
       h += '<div class="hint" style="text-align:center;margin:8px auto 0">' +
-        esc(FB.crazySave && FB.crazySave.recovery() ? FB.crazySave.recovery().message :
-          FB.T('⚠ This browser is blocking save storage. Slots may vanish, so download a save file.')) + '</div>';
+        esc(FB.T('⚠ This browser is blocking save storage. Slots may vanish, so download a save file.')) + '</div>';
     }
     h += '<button class="btn" id="gm-back">Back</button>';
     openModal(saving ? 'Save Game' : 'Load Game', h, { historyView:true });
-    if ($('sl-recovery')) $('sl-recovery').addEventListener('click', UI.showSaveRecovery);
     document.querySelectorAll('[data-delete-slot]').forEach(function (button) {
       button.addEventListener('click', function () {
         const id = button.getAttribute('data-delete-slot'), slot = id === 'auto' ? 'auto' : Number(id);
@@ -34438,17 +34284,13 @@ window.FB = window.FB || {};
     });
     document.querySelectorAll('[data-slot]').forEach(function (b) {
       b.addEventListener('click', function () {
-        const n = b.dataset.slot === 'auto' ? 'auto' : parseInt(b.dataset.slot, 10);
+        const n = parseInt(b.dataset.slot, 10);
         if (saving) {
           b.disabled = true;
           FB.save.toSlot(n, function (ok) {
             b.disabled = false;
             if (ok) {
-              if (FB.platform.isCrazyGames) {
-                if (FB.save.storageBackend() === 'localstorage') UI.toast('Saved in this browser.');
-                else UI.toast('Saved through CrazyGames. Account syncing may take up to 30 seconds.');
-              }
-              else UI.toast('Saved to slot {slot}.', { slot:n });
+              UI.toast('Saved to slot {slot}.', { slot:n });
               if (document.body.contains(b)) UI.closeModal();
             }
           });
@@ -34587,18 +34429,15 @@ window.FB = window.FB || {};
         'your message + game version') +
       '</span></button>' +
       '</div>' +
-      (FB.platform.isCrazyGames ? '<div class="gm-body-text"><p>' +
-        esc(FB.T('Copy your report, then use a support link in the game menu.')) +
-        '</p></div>' : '<div class="gm-body-text"><p>Then paste it in any of these places:</p></div>') +
+      '<div class="gm-body-text"><p>Then paste it in any of these places:</p></div>' +
       '<div class="gm-list">' +
-      (FB.platform.isCrazyGames ? '' : '<a class="actionbtn" id="rp-community" href="' + COMMUNITY_URL +
+      '<a class="actionbtn" id="rp-community" href="' + COMMUNITY_URL +
       '" target="_blank" rel="noopener">💬 Discord' +
-      '<span class="adesc">discord.gg/G8E67hY2pj — the quickest answer</span></a>') +
-      (FB.platform.isCrazyGames ? '' :
+      '<span class="adesc">discord.gg/G8E67hY2pj — the quickest answer</span></a>' +
       '<a class="actionbtn" href="mailto:hello@fallowborn.com">✉ Email' +
       '<span class="adesc">hello@fallowborn.com</span></a>' +
       '<a class="actionbtn" href="https://github.com/dli9431/fallowborn/issues" target="_blank" rel="noopener">🐙 GitHub Issues' +
-      '<span class="adesc">watch it get fixed</span></a>') +
+      '<span class="adesc">watch it get fixed</span></a>' +
       '</div>' +
       '<button class="btn" id="gm-back">Back</button>';
     openModal('Report a Bug', h, { historyView:true });
@@ -34614,9 +34453,7 @@ window.FB = window.FB || {};
           FB.save.exportState() + '\n';
       }
       const done = function () {
-        UI.toast(FB.platform.isCrazyGames
-          ? FB.T('Report copied. Use a support link in the game menu.')
-          : FB.T('📋 Report copied — paste it on Discord, in an email, or a GitHub issue.'));
+        UI.toast(FB.T('📋 Report copied — paste it on Discord, in an email, or a GitHub issue.'));
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(report).then(done, function () {
@@ -35159,11 +34996,9 @@ window.FB = window.FB || {};
       } else {
         h += '<div class="guide-entry-actions">';
       }
-      if (!FB.platform.isCrazyGames) {
-        h += '<a class="btn" data-guide-more-info href="' +
-          esc(guideDocUrl(entry)) + '" target="_blank" rel="noopener">' +
-          esc(FB.T('More info')) + '</a>';
-      }
+      h += '<a class="btn" data-guide-more-info href="' +
+        esc(guideDocUrl(entry)) + '" target="_blank" rel="noopener">' +
+        esc(FB.T('More info')) + '</a>';
       h += '</div>';
       h += '</div></div>';
     }
@@ -35324,10 +35159,6 @@ window.FB = window.FB || {};
   };
 
   UI.showMods = function () {
-    if (FB.platform.isCrazyGames) {
-      UI.toast(FB.T('Custom mods are unavailable in this edition.'));
-      return;
-    }
     if (!FB.game.contentReady) { FB.game.withContent(UI.showMods,FB.state ? 'game' : 'title'); return; }
     const bundled = FB.mods.bundled();
     const mods = FB.mods.list();

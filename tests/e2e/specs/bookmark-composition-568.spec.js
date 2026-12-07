@@ -14,7 +14,7 @@ const finalizer = fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark
 dependsOnRuntime(__filename,['index.html','data/bookmark_manifest.js','js/bookmark_sources.js','js/bookmark_composition.js','js/main.js','js/mods.js','js/stories.js',
   'js/starts.js','js/world.js','js/model.js','js/title_ids.js','js/messages.js','js/bookmark_setup.js',
   'js/story_ruler_agenda.js','js/story_household.js','js/story_opening_goals.js',
-  'js/save.js','js/save_v4.js','js/crazygames.js','js/ui_misc.js','js/ui_modals.js',
+  'js/save.js','js/save_v4.js','js/ui_misc.js','js/ui_modals.js',
   'data/bookmarks.js','data/starts.js','data/bookmark_568_identities.js','data/bookmark_568.js',
   'data/bookmark_568_scaffold_a.js','data/bookmark_568_scaffold_b.js','data/bookmark_568_scaffold_c.js','data/bookmark_568_scaffold_d.js',
   'data/starts_568.js','data/starts_568_ravenna.js','data/starts_rulers_568.js','data/starts_rulers_568_east.js',

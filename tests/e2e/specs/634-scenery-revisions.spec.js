@@ -27,13 +27,13 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js','index.html','data/book
   'data/bookmark_sources.js','js/bookmark_sources.js','js/bookmark_composition.js','js/mods.js',
   'js/main.js','js/world.js','js/actions.js','js/travel.js','js/save.js','js/save_v4.js',
   'js/starts.js','js/stories.js','js/settlement.js','js/population.js','js/market.js','js/events.js',
-  'js/treasury.js','js/governments.js','js/ui_modals.js','js/crazygames.js',
+  'js/treasury.js','js/governments.js','js/ui_modals.js',
   'data/bookmark_634_identities.js','data/starts_634_ordinary.js','data/starts_634_rulers.js',
   'data/starts_634_ctesiphon.js','data/starts_634_damascus.js','data/starts_634_frontier.js','data/starts_634_medina.js',
   'data/story_ruler_agendas_634.js','data/story_households_634_ctesiphon.js','data/story_households_634_damascus.js',
   'data/story_households_634_frontier.js','data/story_households_634_medina.js',
   'data/geographies.js','data/geography_expansion.js','data/travel.js','data/events_travel.js',
-  'data/technology.js','data/distribution_crazygames.js'].concat(manifestFiles(manifestRuns(fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark_manifest.js'),'utf8')))
+  'data/technology.js'].concat(manifestFiles(manifestRuns(fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark_manifest.js'),'utf8')))
   .filter(function (file) { return /634/.test(file); })));
 
 test('current 634 catalogue preserves exact world revisions and matching saves',async function ({page},info) {
@@ -114,8 +114,8 @@ async function installProbe(page) {
   });
 }
 
-for (const crazy of [false]) {
-  test('retained protected 634 preserves every retained declaration and start on ' + (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
+test('retained protected 634 preserves every retained declaration and start',
+  async function ({page},info) {
     await openGame(page,info);
     const result = await page.evaluate(function (input) {
       const raw = FBDATA.bookmarks['634'], baseline = FB.bookmark('634','baseline'), fresh = FB.bookmark('634','scenery_protected_v1');
@@ -173,10 +173,9 @@ for (const crazy of [false]) {
     },scenicIds);
     expect(routes).toMatchObject({frontier:0,departures:scenicIds.map(function () { return false; }),departurePure:true,noble:0,
       shared:scenicIds.map(function () { return null; }),noblePure:true,repeat:true,revision:'scenery_protected_v1',conversions:{},
-      signature:crazy ? 'crazygames-content-1' : ''});
+      signature:''});
     expect(routes.route.length).toBeGreaterThan(0);
   });
-}
 
 test('protected conversion rejection is atomic for explicit and legacy inferred evidence',async function ({page},info) {
   await openGame(page,info); await begin634(page,'scenery_protected_v1'); await installProbe(page);
@@ -259,8 +258,8 @@ async function seedConfiguration(page,old) {
   },old.configuration);
 }
 
-for (const crazy of [false]) for (const mode of ['commoner','noble']) {
-  test('fresh ordinary 634 supports ' + mode + ' settlement on ' + (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
+for (const mode of ['commoner','noble']) {
+  test('fresh ordinary 634 supports ' + mode + ' settlement',async function ({page},info) {
     await openGame(page,info);
     expect(await page.evaluate(function () {
       const fresh = FB.bookmark('634'), baseline = FB.bookmark('634','ordinary_settlement_v2');
@@ -404,7 +403,7 @@ for (const id of ['476','867']) {
 
 for (const config of [{file:'household.json',mode:'commoner'},{file:'court.json',mode:'noble'},
   {file:null,mode:'noble'}]) {
-  test.describe('retained 634 ' + (config.file || (config.crazy ? 'CrazyGames' : 'unmodded')),function () {
+  test.describe('retained 634 ' + (config.file || 'unmodded'),function () {
     let old, context, source, guard;
     test.beforeAll(async function ({browser},info) {
       test.skip(!info.project.name.endsWith('-served'),'JSON reload requires a served origin.');

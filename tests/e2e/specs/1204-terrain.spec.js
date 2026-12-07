@@ -20,7 +20,7 @@ dependsOnRuntime(__filename,[
   'js/government_selection.js','js/authority.js','js/politics.js','js/population.js','js/localfolk.js',
   'js/treasury.js','js/religion.js','js/climate.js','js/travel.js','js/armies.js',
   'js/stories.js','js/story_campaign.js','js/story_history.js','js/save.js','js/save_v4.js',
-  'js/crazygames.js','data/distribution_crazygames.js','js/market.js','data/markets.js','js/actions.js'
+  'js/market.js','data/markets.js','js/actions.js'
 ]);
 
 const districts = ['draa_oases','jenne_district','gao_district','kumbi_district','siwa_oasis',
@@ -71,9 +71,9 @@ async function startBaseline(page,info) {
   });
 }
 
-for (const flag of [false]) test('dated districts, communities, rights and sites survive restore, flag ' + flag,
+test('dated districts, communities, rights and sites survive restore',
   async function ({page},info) {
-    await startHistoricalGame(page,info,journey('gao_district'),flag);
+    await startHistoricalGame(page,info,journey('gao_district'));
     const result = await page.evaluate(function () {
       const b = FB.bookmark('1204'), old = FB.bookmark('1204','baseline'), s = FB.state;
       const d = FBDATA.bookmarkTerrain1204, layout = FBDATA.settlementLayouts[b.settlementLayout];

@@ -14,14 +14,14 @@ dependsOnRuntime(__filename,[
   'data/bookmark_493_world.js','data/bookmark_711_terrain.js',
   'data/bookmark_800_expansion.js','data/bookmark_867_expansion.js',
   'data/bookmark_1066_inhabited.js','data/bookmark_1204_terrain.js',
-  'data/government_rollout.js','data/starts.js','data/distribution_crazygames.js',
+  'data/government_rollout.js','data/starts.js',
   'data/african_religious_rollout.js','data/islamic_profiles.js',
   'data/geographies.js','data/geography_expansion.js','data/settlements.js',
   'data/bookmark_476.js','data/bookmark_493.js','data/bookmark_711.js','data/bookmark_800.js',
   'data/bookmark_1204.js',
   'js/model.js','js/world.js','js/economy.js','js/population.js',
   'js/bookmark_setup.js','js/government_lineage.js','js/religion.js',
-  'js/mods.js','js/save.js','js/save_v4.js','js/main.js','js/crazygames.js',
+  'js/mods.js','js/save.js','js/save_v4.js','js/main.js',
   'data/religious_institutions.js','data/religious_activities.js','data/technology.js',
   'data/political_institutions.js','data/systems.js','js/religious_institutions.js',
   'js/religious_activities.js','js/authority.js','js/institutions.js','js/treasury.js',
@@ -31,10 +31,10 @@ dependsOnRuntime(__filename,[
 ]);
 
 const CURRENT = 'inhabited_v2_governments_v2';
-async function startGhana(page,info,crazygames) {
+async function startGhana(page,info) {
   await startHistoricalGame(page,info,{
     bookmark:'1066',revision:CURRENT,code:'AFRICAN1066-1066-farmer-kumbi_district-m-Review-established'
-  },crazygames);
+  });
 }
 
 test('African profile revisions preserve all released faith and default contracts',
@@ -55,13 +55,13 @@ test('African profile revisions preserve all released faith and default contract
     })).toEqual({errors:[],removed:true,replacement:true});
   });
 
-async function startAfricanPlay(page,info,date,property,crazygames) {
+async function startAfricanPlay(page,info,date,property) {
   const revision = date === '476' ? 'wider_v2' : date === '493' ? 'world_v2' : CURRENT;
   const pid = date === '1066' ? 'kumbi_district' : 'garama';
   await startHistoricalGame(page,info,{bookmark:date,revision:revision,
     code:'AFRICANPLAY' + date + '-' + date + '-' + (date === '476' || date === '493' ? 'farmer_' + date : 'farmer') +
       '-' + pid + '-f-Review-established' +
-      (date === '1066' ? '-0-soninke_1066.sunni' : '')},crazygames);
+      (date === '1066' ? '-0-soninke_1066.sunni' : '')});
   await page.evaluate(installAfricanPlaySeat,property);
 }
 
@@ -125,7 +125,7 @@ test('African communal catalogues validate purely and retain earlier worlds with
 
 for (const date of ['476','493']) test('Garama ' + date + ' offers poor households a headless local action with one receipt',
   async function ({page},info) {
-    await startAfricanPlay(page,info,date,false,false);
+    await startAfricanPlay(page,info,date,false);
     expect(await page.evaluate(function () {
       var s = FB.state, f = africanPlay, c = s.chars[f.cid];
       s.player.gold = 1; s.player.landPlots = [];
@@ -149,7 +149,7 @@ for (const date of ['476','493']) test('Garama ' + date + ' offers poor househol
 
 test('Garama access, date and revision changes reject review without payment or conversion',
   async function ({page},info) {
-    await startAfricanPlay(page,info,'476',false,false);
+    await startAfricanPlay(page,info,'476',false);
     expect(await page.evaluate(function () {
       var s = FB.state, f = africanPlay, d = FBDATA.religiousActivities[f.activity];
       var q = FB.religiousActivityQuote(s,f.activity,f.cid), outcomes = [];
@@ -172,7 +172,7 @@ test('Garama access, date and revision changes reject review without payment or 
 
 test('Ghana minority households learn without wealth, land, clerical admission or manuscript technology',
   async function ({page},info) {
-    await startAfricanPlay(page,info,'1066',false,false);
+    await startAfricanPlay(page,info,'1066',false);
     expect(await page.evaluate(function () {
       var s = FB.state, f = africanPlay, c = s.chars[f.cid];
       s.player.gold = 0; s.player.landPlots = [];
@@ -197,7 +197,7 @@ test('Ghana minority households learn without wealth, land, clerical admission o
 
 test('Ghana gifts conserve property and a qualified local lesson consumes one prepaid service',
   async function ({page},info) {
-    await startAfricanPlay(page,info,'1066',true,false);
+    await startAfricanPlay(page,info,'1066',true);
     expect(await page.evaluate(function () {
       var s = FB.state, f = africanPlay, h = foundAfricanLearningHouse();
       var missing = FB.religiousActivityQuote(s,'ghana_mosque_learning_service_1066',f.cid).reason;
@@ -224,7 +224,7 @@ test('Ghana gifts conserve property and a qualified local lesson consumes one pr
 
 test('Ghana cross-faith donors retain identity and stale gifts cannot change restricted property',
   async function ({page},info) {
-    await startAfricanPlay(page,info,'1066',true,false);
+    await startAfricanPlay(page,info,'1066',true);
     expect(await page.evaluate(function () {
       var s = FB.state, f = africanPlay, h = foundAfricanLearningHouse();
       s.chars[f.cid].religion = 'ghana_local_practice_1066';
@@ -245,7 +245,7 @@ test('Ghana cross-faith donors retain identity and stale gifts cannot change res
 
 test('loss of protected worship interrupts Ghana learning while gifts and minority population remain',
   async function ({page},info) {
-    await startAfricanPlay(page,info,'1066',true,false);
+    await startAfricanPlay(page,info,'1066',true);
     expect(await page.evaluate(function () {
       var s = FB.state, f = africanPlay, h = foundAfricanLearningHouse();
       FB.religiousPatronageApply(s,FB.religiousPatronageQuote(s,'ghana_muslim_learning_support_1066',f.cid,
@@ -264,7 +264,7 @@ test('loss of protected worship interrupts Ghana learning while gifts and minori
 
 test('Ghana outreach supports one existing voluntary project without a second conversion path',
   async function ({page},info) {
-    await startAfricanPlay(page,info,'1066',true,false);
+    await startAfricanPlay(page,info,'1066',true);
     expect(await page.evaluate(function () {
       var s = FB.state, f = africanPlay, h = foundAfricanLearningHouse();
       s.owner[f.pid] = 'player'; s.holder[f.pid] = 'player';
@@ -287,7 +287,7 @@ test('Ghana outreach supports one existing voluntary project without a second co
 
 test('Ghana public patronage uses the local-practice ruler account and respects reserve and quarterly limits',
   async function ({page},info) {
-    await startAfricanPlay(page,info,'1066',true,false);
+    await startAfricanPlay(page,info,'1066',true);
     expect(await page.evaluate(function () {
       var s = FB.state, f = africanPlay, h = foundAfricanLearningHouse(), rid = 'wagadu_1066';
       FB.treasuryInitialize(s); s.treasuryAccounting.mode = 'active';
@@ -329,9 +329,9 @@ function africanPlayFacts() {
     court:s.realms.wagadu_1066.religion}));
 }
 
-for (const crazygames of [false]) test('Ghana learning retains its community, prepaid property and commitment on restore, CrazyGames ' + crazygames,
+test('Ghana learning retains its community, prepaid property and commitment on restore',
   async function ({page},info) {
-    await startAfricanPlay(page,info,'1066',true,crazygames);
+    await startAfricanPlay(page,info,'1066',true);
     const saved = await page.evaluate(function () {
       var s = FB.state, f = africanPlay; foundAfricanLearningHouse();
       FB.religiousPatronageApply(s,FB.religiousPatronageQuote(s,'ghana_muslim_learning_support_1066',f.cid,
@@ -478,9 +478,9 @@ test('held Nile, Horn, Sahel and Niger assignments remain dated and distinct',
     })).toEqual({held:true,oldWorlds:true,gaoCourt:'sunni',futureCourt:'sunni'});
   });
 
-for (const crazygames of [false]) test('Ghana households and generated faith retain mixed population on restore, CrazyGames ' + crazygames,
+test('Ghana households and generated faith retain mixed population on restore',
   async function ({page},info) {
-    await startGhana(page,info,crazygames);
+    await startGhana(page,info);
     const source = await page.evaluate(function () {
       const s = FB.state, c = s.chars[s.player.charId], pid = 'kumbi_district';
       const faith = 'ghana_local_practice_1066';
@@ -553,11 +553,11 @@ const AFRICAN_DATED = [
     activity:'gao_household_worship_1204',faith:'sunni',role:'participant',identity:'sahelian_476.sunni'}
 ];
 
-async function startAfricanDated(page,info,row,crazygames,retained) {
+async function startAfricanDated(page,info,row,retained) {
   await startHistoricalGame(page,info,{bookmark:row.id,revision:row.prior + (retained ? '' : '_african_v1'),
     code:'AFRICANDATED' + row.id + '-' + row.id + '-' + (row.id === '476' || row.id === '493' ? 'farmer_' + row.id : 'farmer') +
       '-' + row.pid + '-f-Review-established' +
-      (row.identity ? '-0-' + row.identity : '')},crazygames);
+      (row.identity ? '-0-' + row.identity : '')});
 }
 
 function africanDatedFacts(row) {
@@ -609,10 +609,9 @@ test('seven African review openings preserve complete earlier worlds and validat
 
 // Exercise the placed activity rules independently in each dated world.
 for (const row of AFRICAN_DATED) {
-  for (const crazygames of [false]) {
-    test(row.id + ' placed lay activity and membership retain minorities and restore, CrazyGames ' + crazygames,
+  test(row.id + ' placed lay activity and membership retain minorities and restore',
       async function ({page},info) {
-        await startAfricanDated(page,info,row,crazygames,false);
+        await startAfricanDated(page,info,row,false);
         expect(await page.evaluate(function (row) {
           const s = FB.state, c = s.chars[s.player.charId];
           c.born = s.date.year - 30; c.health = 8;
@@ -667,13 +666,12 @@ for (const row of AFRICAN_DATED) {
             conserved:mix.reduce(function (n,v) { return n + v.count; },0) === s.population.counties[row.pid].count};
         },row)).toEqual({completed:true,repeated:'commitment',piety:1,unchanged:true,conserved:true});
       });
-  }
 }
 
 test('placed Ghana membership needs no endowment and giving requires real property',
   async function ({page},info) {
     const row = AFRICAN_DATED.find(function (r) { return r.id === '1066'; });
-    await startAfricanDated(page,info,row,false,false);
+    await startAfricanDated(page,info,row,false);
     expect(await page.evaluate(function (row) {
       const s = FB.state, c = s.chars[s.player.charId];
       c.born = s.date.year - 30; s.player.gold = 0; s.player.landPlots = [];
@@ -693,7 +691,7 @@ test('placed Ghana membership needs no endowment and giving requires real proper
 test('new opening selection does not inject groups into retained campaigns or restore missing fresh-only records',
   async function ({page},info) {
     const row = AFRICAN_DATED[0];
-    await startAfricanDated(page,info,row,false,true);
+    await startAfricanDated(page,info,row,true);
     const old = await page.evaluate(function () { return FB.save.serialize(); });
     await page.evaluate(function (row) { FBDATA.bookmarks[row.id].revision = row.prior + '_african_v1'; },row);
     await restoreBookmark(page,old);
@@ -701,7 +699,7 @@ test('new opening selection does not inject groups into retained campaigns or re
       return FB.state.start.revision === row.prior && !FB.state.localInstitutions[row.iid] &&
         !FB.localInstitutionDefinitions(FB.state)[row.iid];
     },row)).toBe(true);
-    await startAfricanDated(page,info,row,false,false);
+    await startAfricanDated(page,info,row,false);
     const stripped = await page.evaluate(function (row) {
       const data = JSON.parse(FB.save.serialize());
       delete data.state.localInstitutions[row.iid];

@@ -1,7 +1,6 @@
 'use strict';
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
-const { openCrazyGame } = require('../support/game/crazygames-title');
 const { injectBrowserHarness } = require('../support/game/browser-harness');
 const { describeSharedPage, isSharedPage, activateBookmark } = require('../support/shared-page');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -16,7 +15,7 @@ dependsOnRuntime(__filename, [
   'data/geographies.js', 'data/settlements.js', 'data/settlements_real.js',
   'data/eras.js', 'data/starts.js', 'data/technology.js', 'data/ambitions.js',
   'data/cultures.js', 'data/papacy.js', 'data/story_campaigns.js',
-  'data/distribution_crazygames.js', 'js/crazygames.js', 'js/systems.js', 'data/systems.js',
+  'js/systems.js', 'data/systems.js',
   'js/world.js', 'js/governments.js', 'js/station.js', 'js/starts.js',
   'js/stories.js', 'js/story_campaign.js', 'data/story_instances.js',
   'js/royal_settlements.js', 'js/story_settlements.js',  'js/treasury.js', 'js/authority.js', 'js/model.js',
@@ -29,12 +28,8 @@ const RAILS = ['barcelona_800', 'danish_friesland_800',
   'abbasid_anatolia_800', 'italian_lagoon_800'];
 const STORIES = ['divisio_800','ordinatio_800','gifts_800','recognition_800','verdun_800'].concat(RAILS);
 
-test('CrazyGames offers 800 in its live start registry', async function ({ page }, testInfo) {
-  await page.addInitScript(function () {
-    window.FB_DISTRIBUTION = 'crazygames';
-    window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-  });
-  await openCrazyGame(page, testInfo);
+test('the live start registry offers 800', async function ({ page }, testInfo) {
+  await openGame(page, testInfo);
   const result = await page.evaluate(function () {
     return { registered:!!FB.bookmark('800'),
       selectable:FB.bookmarks().some(function (row) { return row.id === '800'; }),
@@ -82,8 +77,7 @@ async function start(page, testInfo, scenario) {
   });
 }
 
-/* Cases that restore saves or boot the CrazyGames distribution keep a fresh
-   page. The two catalogue and observer cases share one page booted with the
+/* Cases that restore saves keep a fresh page. The two catalogue and observer cases share one page booted with the
    800 world active and reset before each case. */
 describeSharedPage('800 catalogue and observed world', { boot:async function (page, testInfo) {
   await openGame(page, testInfo);

@@ -31,8 +31,7 @@ dependsOnRuntime(__filename,[
   'js/government_elective.js','js/government_civic.js','js/civic_validation.js',
   'js/authority.js','js/model.js','js/station.js','js/progression.js','js/systems.js',
   'js/religion.js','js/papacy.js','js/institutions.js','js/treasury.js','js/lordships.js',
-  'js/government_levy.js','js/government_revenue.js','js/government_continuity.js',
-  'js/crazygames.js','data/distribution_crazygames.js'
+  'js/government_levy.js','js/government_revenue.js','js/government_continuity.js'
 ]);
 
 function journey(row) {
@@ -42,8 +41,8 @@ function journey(row) {
 
 // Each fixture selects its declared government revision, including retained
 // worlds. Dedicated date specifications cover expanded regional journeys.
-async function startGovernmentRevision(page,info,row,flag) {
-  await startHistoricalGame(page,info,Object.assign(journey(row),{revision:row.revision}),flag);
+async function startGovernmentRevision(page,info,row) {
+  await startHistoricalGame(page,info,Object.assign(journey(row),{revision:row.revision}));
 }
 
 // The legacy start is isolated here; ordinary journeys keep their current revision.
@@ -106,9 +105,9 @@ test('dated assignments retain complete baseline worlds and validate every strat
 });
 
 for (const row of consumers.filter(function (row) { return row.changed.length; })) {
-  for (const flag of [false]) test(row.bookmark + ' direct holders and dated profiles, CrazyGames ' + flag,
+  test(row.bookmark + ' direct holders and dated profiles',
     async function ({page},info) {
-      await startGovernmentRevision(page,info,row,flag);
+      await startGovernmentRevision(page,info,row);
       const result = await page.evaluate(function (row) {
         const s = FB.state, before = JSON.stringify(s), rng = FB.getRngState(), uid = FB.getUidCounter();
         const profiles = row.changed.map(function (c) {

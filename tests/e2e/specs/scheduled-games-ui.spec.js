@@ -2,24 +2,16 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename,['index.html','data/actions.js','data/tournaments.js','js/tournaments.js','js/ui_tournaments.js',
   'js/ui_misc.js','js/ui_modals.js','js/ui_panels.js','js/actions.js','js/mapview.js','js/i18n.js',
-  'js/util.js','js/crazygames.js','js/main.js','js/world.js','js/lordships.js','js/save.js']);
+  'js/util.js','js/main.js','js/world.js','js/lordships.js','js/save.js']);
 const { test, expect } = require('../support/fixture');
 const { startGames, bookGames } = require('../support/game/tournaments');
 const { openTitle } = require('../support/game/navigation');
-const { openCrazyGame } = require('../support/game/crazygames-title');
-const { mockCrazyGames } = require('../support/crazygames');
 const { startDeterministicGame } = require('../support/game/start');
 
-for (const distribution of ['standard','crazygames']) {
-  test('a Baron\'s renamed venue survives loading throughout hosting in '+distribution, async function ({page},info) {
-    if (distribution === 'crazygames') {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () {
-        window.FB_DISTRIBUTION = 'crazygames'; window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-      });
-    }
+test('a Baron\'s renamed venue survives loading throughout hosting',
+  async function ({page},info) {
     await page.setViewportSize({width:390,height:844});
-    const ids = await startGames(page,info,distribution === 'crazygames' ? {open:openCrazyGame} : null);
+    const ids = await startGames(page,info);
     await page.evaluate(function (ids) {
       var s = FB.state, p = s.player;
       p.tier = 3; p.provs = []; p.homeSettlement = 1; p.liege = ids.hostRealm;
@@ -75,7 +67,6 @@ for (const distribution of ['standard','crazygames']) {
     },booked.id);
     expect(cancelled).toEqual({ok:true,venue:'New Haven'});
   });
-}
 
 for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
   test('calendar retains filter, focus and scroll at '+viewport.width+' pixels',async function({page},info){
@@ -131,11 +122,9 @@ test('Events is an independent keyboard-accessible overlay with exact settlement
   expect(after.market).toBe(before.market);expect(after.border).toBe(before.border);expect(after.dx).toBeCloseTo(0);expect(after.dy).toBeCloseTo(0);
 });
 
-for(const distribution of ['standard','crazygames']){
-  test('scheduled scripts and English fallback are available in '+distribution,async function({page},info){
-    if(distribution==='crazygames')await page.addInitScript(function(){window.FB_DISTRIBUTION='crazygames';window.FB_CRAZYGAMES_STORAGE='localstorage';});
-    if(distribution==='crazygames')await openCrazyGame(page,info);
-    else await openTitle(page,info);
+test('scheduled scripts and English fallback are available',
+  async function({page},info){
+    await openTitle(page,info);
     await startDeterministicGame(page);
     const r=await page.evaluate(function(){
       return {data:!!FBDATA.tournaments,engine:!!FB.tournaments,ui:typeof FB.ui.showGames,
@@ -146,8 +135,6 @@ for(const distribution of ['standard','crazygames']){
     expect(r.data).toBe(true);expect(r.engine).toBe(true);expect(r.ui).toBe('function');expect(r.label).toBe('Open archery');
     expect(r.scripts).toEqual(['tournaments.js','tournaments.js','ui_tournaments.js']);expect(r.module).toBe(false);
   });
-}
-
 
 test('distant overlapping event markers cluster and open the matching calendar subset',async function({page},info){
   const ids=await startGames(page,info),id=await bookGames(page,ids,false);

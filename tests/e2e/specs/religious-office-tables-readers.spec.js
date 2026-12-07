@@ -13,7 +13,7 @@ dependsOnRuntime(__filename, ['js/model.js', 'js/institutions.js', 'js/politics.
   'js/government_selection.js', 'js/papacy.js', 'js/authority.js', 'js/ecclesiastical_strategies.js',
   'js/governments.js', 'js/government_support.js', 'js/world.js', 'js/mods.js', 'js/save.js',
   'js/save_v4.js', 'js/religion.js', 'data/cultures.js', 'data/systems.js',
-  'data/ecclesiastical_profiles.js', 'data/religious_institutions.js', 'data/distribution_crazygames.js']);
+  'data/ecclesiastical_profiles.js', 'data/religious_institutions.js']);
 
 /* Both builds of a case begin the shared bookmark start's farmer code through
    the ordinary unmodded setup of its date (choosing the date on the title,
@@ -128,8 +128,8 @@ for (const bookmark of ['476', '1096', '1204']) {
   });
 }
 
-for (const crazygames of [false]) {
-  test('papal reads validate once with live canonical claimants and guard cleanup in ' + (crazygames ? 'CrazyGames' : 'standard'), async function ({ page }, info) {
+test('papal reads validate once with live canonical claimants and guard cleanup',
+  async function ({ page }, info) {
     const results = [];
     for (const reference of [true, false]) {
       await routeReaders(page,reference);
@@ -221,7 +221,6 @@ for (const crazygames of [false]) {
     }
     expect(results[1]).toEqual(results[0]);
   });
-}
 
 test('ordinary recognition keeps life-only validity while local incumbent qualification and recursion stay live', async function ({ page }, info) {
   const results = [];

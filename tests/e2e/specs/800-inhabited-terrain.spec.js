@@ -15,12 +15,12 @@ dependsOnRuntime(__filename,[
   'data/islamic_profiles.js','data/islamic_rollout.js',
   'data/bookmark_476_wider_identities.js','data/cultures.js','data/climate.js','data/starts.js',
   'data/political_institutions.js','data/story_instances.js','data/technology.js',
-  'data/settlements.js','data/settlements_real.js','data/distribution_crazygames.js',
+  'data/settlements.js','data/settlements_real.js',
   'js/world.js','js/main.js','js/model.js','js/population.js','js/settlement.js','js/lordships.js','js/climate.js',
   'js/travel.js','js/armies.js','js/wars.js','js/stories.js','js/story_settlements.js','js/royal_settlements.js',
   'js/governments.js','js/government_administration.js','js/government_recognition.js',
   'js/government_ecclesiastical.js','js/authority.js','js/treasury.js','js/save.js','js/save_v4.js',
-  'js/starts.js','js/technology.js','js/crazygames.js','js/market.js'
+  'js/starts.js','js/technology.js','js/market.js'
 ]);
 
 const CURRENT = 'inhabited_v2_governments_v2_islamic_v1_learning_v1';
@@ -30,9 +30,9 @@ const DISTRICTS = [
   ['central_iran_oases','abbasid','arid'],['palmyra_district','abbasid','arid']
 ];
 
-async function start800(page,info,county,scenario,flag,seed) {
+async function start800(page,info,county,scenario,seed) {
   await startHistoricalGame(page,info,{bookmark:'800',
-    code:(seed || 'INHABITED800') + '-800-' + (scenario || 'farmer') + '-' + county + '-m-Review-established'},!!flag);
+    code:(seed || 'INHABITED800') + '-800-' + (scenario || 'farmer') + '-' + county + '-m-Review-established'});
 }
 
 // Move the calendar, and the turn with it, close to the season's end so a
@@ -102,9 +102,9 @@ test('800 accounts for all shared seeds without changing either retained world',
     retained:true,oldPapacy:'papal_temporal_800',prefix:true,oldSlots:true,scenery:true,unused:true,stories:true,eastern:true});
 });
 
-for (const flag of [false,true]) test('800 district raster, households and authority, CrazyGames ' + flag,
+test('800 district raster, households and authority',
   async function ({page},info) {
-    await start800(page,info,'jenne_district','farmer',flag);
+    await start800(page,info,'jenne_district','farmer');
     const result = await page.evaluate(function (rows) {
       const s = FB.state,w = FB.world,counts = {},outside = [];
       rows.forEach(function (row) { counts[row[0]] = 0; });

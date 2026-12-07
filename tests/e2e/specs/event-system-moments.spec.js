@@ -8,8 +8,6 @@ const {openGame} = require('../support/game/navigation');
 const {openGameWithMods} = require('../support/game/stored-mod');
 const {startPreparedParityGame} = require('../support/game/parity');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
-const {mockCrazyGames} = require('../support/crazygames');
-const {openCrazyGame} = require('../support/game/crazygames-title');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {engineSources} = require('../support/source-literals');
 const {quotedCounts} = require('../support/content-id-reviews');
@@ -356,16 +354,11 @@ test('event review Cancel, Back and Escape preserve state, choice nodes, disclos
   expect(await page.evaluate(function () {return reviewUiChanged===JSON.stringify(FB.state);})).toBe(true);
 });
 
-for (const file of [false,true]) for (const crazy of [false,true]) test('reviewed event packs boot '+(file?'from file':'served')+' with distribution flag '+crazy,async function ({page},info) {
-  if (crazy) {
-    await mockCrazyGames(page);
-    await page.addInitScript(function () {window.FB_DISTRIBUTION='crazygames';window.FB_CRAZYGAMES_STORAGE='localstorage';});
-  }
+for (const file of [false,true]) test('reviewed event packs boot '+(file?'from file':'served'),async function ({page},info) {
   const context=file ? {project:{name:'chromium-file'}} : info;
-  if (crazy) await openCrazyGame(page,context);
-  else await openGame(page,context);
+  await openGame(page,context);
   const result=await page.evaluate(function (input) {
-    return {crazy:FB.platform.isCrazyGames,ready:FB.game.bootReady&&FB.game.contentReady,
+    return {ready:FB.game.bootReady&&FB.game.contentReady,
       packs:input.shared.map(function (id) {return !!FBDATA.eventPacks[id];}).concat(input.dates.map(function (id) {return !!FBDATA.eventPacks['dated_'+id];})),
       events:FBDATA.events.filter(function (e) {return input.shared.indexOf(e.pack)>=0||input.dates.some(function (id) {return e.pack==='dated_'+id;});}).map(e => e.id).sort(),
       registered:input.files.every(function (file) {return Array.from(document.scripts).some(function (s) {return s.src.indexOf(file)>=0;});})};
@@ -375,7 +368,7 @@ for (const file of [false,true]) for (const crazy of [false,true]) test('reviewe
     const fixture = require('../fixtures/event-packs/' + pack + '.json');
     for (const row of fixture.rows) expectedIds.add(row.eventId);
   }
-  expect(result).toEqual({crazy:crazy,ready:true,packs:packFiles.map(() => true),events:[...expectedIds].sort(),registered:true});
+  expect(result).toEqual({ready:true,packs:packFiles.map(() => true),events:[...expectedIds].sort(),registered:true});
   const extractor=fs.readFileSync(path.resolve(__dirname,'../../../tools/i18n_catalog.py'),'utf8');
   expect(extractor).toContain('EVENT_FILES = sorted(DATA.glob("events_*.js"))');
   for (const file of packFiles) expect(fs.existsSync(path.resolve(__dirname,'../../..',file))).toBe(true);

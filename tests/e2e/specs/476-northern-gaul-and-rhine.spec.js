@@ -38,8 +38,7 @@ async function start476(page, testInfo) {
   });
 }
 
-for (const crazygames of [false]) {
-  test('northern 476 smoke preserves courts, scoped rights and living institutions, distribution ' + crazygames,
+test('northern 476 smoke preserves courts, scoped rights and living institutions',
     async function ({ page }, testInfo) {
       await start476(page, testInfo);
       const result = await page.evaluate(function (ids) {
@@ -90,7 +89,6 @@ for (const crazygames of [false]) {
       expect(result.owners).toEqual(['west_francia','west_francia','west_francia','franks_476',
         'franks_476','rhein_franks_476','rhein_franks_476','alamanni_476','armorica_476','armorica_476','armorica_476']);
     });
-}
 
 test('northern city bargains, bishop mediation and civil offices retain county scope through restore',
   async function ({ page }, testInfo) {

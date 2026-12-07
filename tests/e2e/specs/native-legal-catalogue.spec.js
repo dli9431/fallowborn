@@ -13,7 +13,7 @@ const fixtures = ['harbor','dune'].map(function (name) {
 dependsOnRuntime(__filename,['js/bookmark_composition.js','js/bookmark_sources.js','js/mods.js',
   'js/world.js','js/justice.js','js/authority.js','js/politics.js','js/religion.js','js/governments.js',
   'js/main.js','js/model.js','js/station.js','js/messages.js','js/starts.js','js/story_household.js','js/save.js','js/save_v4.js','data/intrigue.js','data/political_institutions.js',
-  'data/bookmark_sources.js','data/bookmarks.js','data/eras.js','js/stories.js','js/crazygames.js']);
+  'data/bookmark_sources.js','data/bookmarks.js','data/eras.js','js/stories.js']);
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
 function envelope(mod) {
   const world = Object.values(mod.bookmarks)[0], catalogs = {};

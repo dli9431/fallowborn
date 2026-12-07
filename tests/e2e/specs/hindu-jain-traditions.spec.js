@@ -4,8 +4,6 @@ const path = require('path');
 const {test,expect} = require('../support/fixture');
 test.describe.configure({mode:'parallel'});
 const {openGame} = require('../support/game/navigation');
-const {mockCrazyGames} = require('../support/crazygames');
-const {openCrazyGame} = require('../support/game/crazygames-title');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {releasedCatalogue} = require('../support/released-catalogue');
 const {describeSharedPage,isSharedPage,activateBookmark} = require('../support/shared-page');
@@ -23,14 +21,13 @@ dependsOnRuntime(__filename,[
   'js/government_assembly.js','js/save.js','js/save_v4.js','js/main.js','js/ui_modals.js',
   'data/religious_institutions.js','data/religious_activities.js','data/technology.js','data/systems.js',
   'data/economy.js','data/settlements.js','data/geographies.js','data/geography_expansion.js',
-  'data/distribution_crazygames.js','js/religious_institutions.js','js/religious_activities.js',
+  'js/religious_institutions.js','js/religious_activities.js',
   'js/abbeys.js','js/treasury.js','js/politics.js','js/authority.js','js/settlement.js',
   'js/economy.js','js/market.js','js/justice.js','js/intrigue.js','js/travel.js',
-  'js/technology.js','js/systems.js','js/util.js','js/crazygames.js','index.html'
+  'js/technology.js','js/systems.js','js/util.js','index.html'
 ]);
 
-/* Cases that restore saves or boot the CrazyGames distribution keep a fresh
-   page. Catalogue reads share one prepared title. Household cases share one
+/* Cases that restore saves keep a fresh page. Catalogue reads share one prepared title. Household cases share one
    page per group, booted with their world (1204, or 711 at the Hindu review
    revision) active and reset before each case; each case still begins its own
    campaign, and the 711 reset also puts back the activity and patronage tables
@@ -139,14 +136,7 @@ for (const id of ['476','493','711']) test('retained Hindu consumers and mixed r
 // Expose hidden review dates only in this specification's isolated context.
 async function startIndusHousehold(page,testInfo,id,options) {
   options = options || {};
-  if (options.crazygames) {
-    await mockCrazyGames(page);
-    await page.addInitScript(function () {
-      window.FB_DISTRIBUTION = 'crazygames';
-      window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-    });
-    await openCrazyGame(page,testInfo);
-  } else if (!isSharedPage(page)) await openGame(page,testInfo);
+  if (!isSharedPage(page)) await openGame(page,testInfo);
   await page.evaluate(function (input) {
     FBDATA.bookmarks[input.id].hidden = false;
     if (input.revision) FBDATA.bookmarks[input.id].revision = input.revision;
@@ -257,8 +247,8 @@ for (const id of ['476','493','711']) test('Indus household and generated politi
 
 
 const HINDU_REVIEW = 'hindu_service_v2_governments_v2';
-async function startHinduService(page,testInfo,crazygames) {
-  await startIndusHousehold(page,testInfo,'711',{revision:HINDU_REVIEW,crazygames:!!crazygames});
+async function startHinduService(page,testInfo) {
+  await startIndusHousehold(page,testInfo,'711',{revision:HINDU_REVIEW});
   await page.evaluate(function () {
     const s = FB.state, me = s.chars[s.player.charId];
     me.born = s.date.year - 30; me.health = 8; me.religion = 'hindu_711';
@@ -555,10 +545,9 @@ function hinduServiceFacts() {
     heads:s.religiousHeads,institutions:s.localInstitutions,property:s.abbeys,
     residents:FB.countyCommunities(s,'mansura')}));
 }
-for (const distribution of ['standard','CrazyGames']) test(distribution + ' retains Hindu service property and one pending observance after another bookmark',
+test('retains Hindu service property and one pending observance after another bookmark',
   async function ({page},testInfo) {
-    await startHinduService(page,testInfo,distribution === 'CrazyGames');
-    expect(await page.evaluate(function () { return FB.platform.isCrazyGames; })).toBe(distribution === 'CrazyGames');
+    await startHinduService(page,testInfo);
     const saved = await page.evaluate(function () {
       const s = FB.state, me = s.chars[s.player.charId];
       hinduFoundation('brahmanabad'); hinduAdmit('brahmanabad');
@@ -680,11 +669,9 @@ for (const key of ['debal','brahmanabad']) test(key + ' service expiry preserves
   });
 });
 
-for (const distribution of ['standard','CrazyGames']) {
-  test(distribution + ' retained 711 save never acquires opt-in service institutions',
+test('retained 711 save never acquires opt-in service institutions',
     async function ({page},testInfo) {
-      await startIndusHousehold(page,testInfo,'711',{crazygames:distribution === 'CrazyGames'});
-      expect(await page.evaluate(function () { return FB.platform.isCrazyGames; })).toBe(distribution === 'CrazyGames');
+      await startIndusHousehold(page,testInfo,'711');
       const saved = await page.evaluate(function () { return FB.save.serialize(); });
       const before = await page.evaluate(hinduServiceFacts);
       expect(before.start.revision).toBe('terrain_v2_governments_v2');
@@ -715,10 +702,9 @@ for (const distribution of ['standard','CrazyGames']) {
       })).toEqual({denied:true,local:null,revision:'terrain_v2_governments_v2',pure:true});
     });
 
-  for (const id of ['476','493']) test(distribution + ' ' + id + ' ancestry, household rules and one project survive a later world',
+for (const id of ['476','493']) test(id + ' ancestry, household rules and one project survive a later world',
     async function ({page},testInfo) {
-      await startIndusHousehold(page,testInfo,id,{crazygames:distribution === 'CrazyGames'});
-      expect(await page.evaluate(function () { return FB.platform.isCrazyGames; })).toBe(distribution === 'CrazyGames');
+      await startIndusHousehold(page,testInfo,id);
       await page.evaluate(function () {
         const s = FB.state, me = s.chars[s.player.charId], pid = s.player.provinceId;
         const faith = FB.createFaith(s,{id:'e2e_indus_household',name:'Indus household practice',
@@ -756,4 +742,3 @@ for (const distribution of ['standard','CrazyGames']) {
       await restoreBookmark(page,saved);
       expect(await page.evaluate(facts)).toEqual(before);
     });
-}

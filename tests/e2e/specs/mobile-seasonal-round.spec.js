@@ -218,8 +218,8 @@ for (const width of [390,1280]) test('seasonal review keeps costs visible and re
   await expect(page.locator('#gm-body')).toContainText('Choice recorded this season');
 });
 
-for (const crazygames of [false,true]) test('native ground projections retain both explicit distribution paths: '+crazygames,async function ({page},info) {
-  await startHistoricalGame(page,info,{bookmark:'476',code:'SEASONAL-476-mobile_household_476-cherson-m-Review-established'},crazygames);
+test('native ground projections stay pure and current',async function ({page},info) {
+  await startHistoricalGame(page,info,{bookmark:'476',code:'SEASONAL-476-mobile_household_476-cherson-m-Review-established'});
   const result=await page.evaluate(function () {
     const s=FB.state,M=FB.mobile,rid='pontic_following_476',before=JSON.stringify([s,FB.getRngState(),FB.getUidCounter()]),snapshot=M.roundSnapshot(s,rid);
     const pure=before===JSON.stringify([s,FB.getRngState(),FB.getUidCounter()]);

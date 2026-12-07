@@ -176,7 +176,7 @@ test('matching imported saves retain reviews and judgments; changed content is i
   expect(r).toEqual({ matching:true, retained:true, applied:true, noReplay:true, mismatch:true });
 });
 
-test('private captivity grants no public court and both distributions retain permitted sentences', async function ({ page }, info) {
+test('private captivity grants no public court and a public hearing offers its severe sentence', async function ({ page }, info) {
   await start(page, info, 'harbor');
   const r = await page.evaluate(function () {
     const s = FB.state, c = window.hearingCourt;
@@ -187,18 +187,11 @@ test('private captivity grants no public court and both distributions retain per
     const pure = before === JSON.stringify(s) && rng === FB.getRngState();
     const h = window.queueHearing('assassination');
     const ordinary = FB.justiceSentenceOptions(s, c.actorId, s.player.charId).map(function (p) { return p.sentence; });
-    const old = FB.platform.isCrazyGames;
-    let restricted, normalized;
-    try {
-      FB.platform.isCrazyGames = true;
-      restricted = FB.justiceSentenceOptions(s, c.actorId, s.player.charId).map(function (p) { return p.sentence; });
-      normalized = FB.justicePunishmentProjection(s, c.actorId, s.player.charId, 'execution', h.offense.id);
-    } finally { FB.platform.isCrazyGames = old; }
-    return { privateOk:privateResult.ok, pure:pure, ordinary:ordinary, restricted:restricted,
-      normalized:normalized.sentence, ready:normalized.ready };
+    const projection = FB.justicePunishmentProjection(s, c.actorId, s.player.charId, 'execution', h.offense.id);
+    return { privateOk:privateResult.ok, pure:pure, ordinary:ordinary, sentence:projection.sentence };
   });
-  expect(r).toMatchObject({ privateOk:false, pure:true, normalized:'harbor_term', ready:true });
-  expect(r.ordinary).toContain('execution'); expect(r.restricted).not.toContain('execution');
+  expect(r).toMatchObject({ privateOk:false, pure:true, sentence:'execution' });
+  expect(r.ordinary).toContain('execution');
 });
 
 test('real player exposure records a public case; compensation and penance apply declared costs once', async function ({ page }, info) {
@@ -258,7 +251,7 @@ test('invalid imported policy candidates and invalid saved authority cannot crea
   expect(r).toEqual({ faults:true, pure:true, hearing:false, cases:0, pending:false });
 });
 
-test('religious hearings apply faith costs and restricted public hearings apply only custody', async function ({ page }, info) {
+test('religious hearings apply faith costs', async function ({ page }, info) {
   await start(page, info, 'harbor');
   const r = await page.evaluate(function () {
     const s = FB.state, c = window.hearingCourt, ev = FB.eventById('justice_hearing');
@@ -270,24 +263,10 @@ test('religious hearings apply faith costs and restricted public hearings apply 
     const params = FB.justiceHearingParams(s, ctx), piety = s.player.piety;
     const religious = FB.resolveEventOption(s, ev, ev.options.find(function (o) { return o.effects.custom === 'justice_submit'; }), ctx);
     const religiousCost = piety - s.player.piety;
-    const old = FB.platform.isCrazyGames;
-    let restricted;
-    try {
-      FB.platform.isCrazyGames = true;
-      const cause = FB.justiceRecordOffense(s, c.actorId, s.player.charId, 'assassination', 'redhanded', true, c.actorId, 'restricted-case');
-      FB.captureIntrigue(s, c.actorId, s.player.charId, 'judicial', c.rid);
-      const queued = FB.justiceApplyPunishment(s, c.actorId, s.player.charId, 'execution', cause.id);
-      const ctx = { justiceId:s.justice.pending.id, studentId:c.actorId };
-      const sentence = s.justice.pending.sentence;
-      const result = FB.resolveEventOption(s, ev, ev.options.find(function (o) { return o.effects.custom === 'justice_submit'; }), ctx);
-      restricted = { queued:queued.ok, sentence:sentence, applied:!!result,
-        dead:!!s.chars[s.player.charId].dead, imposed:s.justice.last.sentence };
-    } finally { FB.platform.isCrazyGames = old; }
     return { queued:queued.ok, cost:params.sentencePietyCost, religious:!!religious,
-      religiousCost:religiousCost, restricted:restricted };
+      religiousCost:religiousCost };
   });
-  expect(r).toEqual({ queued:true, cost:40, religious:true, religiousCost:40,
-    restricted:{ queued:true, sentence:'harbor_term', applied:true, dead:false, imposed:'harbor_term' } });
+  expect(r).toEqual({ queued:true, cost:40, religious:true, religiousCost:40 });
 });
 
 test('ruler confirmation rejects a changed reviewed sentence and preserves the prisoner view', async function ({ page }, info) {

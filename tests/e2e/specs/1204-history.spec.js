@@ -68,8 +68,7 @@ async function begin(page, testInfo) {
   });
 }
 
-for (const distribution of [false]) {
-  test('1204 starts with landless named claimants and bounded prior crusades: ' + distribution,
+test('1204 starts with landless named claimants and bounded prior crusades',
     async function ({ page }, testInfo) {
       await begin(page, testInfo);
       const result = await page.evaluate(function () {
@@ -109,7 +108,6 @@ for (const distribution of [false]) {
       expect(result.restored).toEqual(result.history);
       expect(result.review).toEqual(['none','none']);
     });
-}
 
 test('three real conquests allow a conserved named hierarchy, once across restore', async function ({ page }, testInfo) {
   await begin(page, testInfo);

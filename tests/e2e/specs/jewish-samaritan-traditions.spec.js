@@ -27,11 +27,11 @@ dependsOnRuntime(__filename, [
   'js/save.js', 'js/save_v4.js', 'js/technology.js', 'js/ui_modals.js',
   'index.html', 'data/religious_institutions.js', 'data/religious_activities.js',
   'data/political_institutions.js', 'data/systems.js', 'data/actions.js',
-  'data/distribution_crazygames.js', 'js/religious_institutions.js',
+  'js/religious_institutions.js',
   'js/religious_activities.js', 'js/institutions.js', 'js/authority.js',
   'js/treasury.js', 'js/abbeys.js', 'js/religion.js', 'js/settlement.js',
   'js/justice.js', 'js/intrigue.js', 'js/travel.js', 'js/main.js',
-  'js/crazygames.js', 'js/politics.js', 'js/progression.js', 'js/station.js',
+  'js/politics.js', 'js/progression.js', 'js/station.js',
   'js/ui_religious_institutions.js', 'js/ui_religious_activities.js', 'js/ui_misc.js'
 ]);
 
@@ -333,12 +333,12 @@ test('legacy Jewish households, generated ancestry and an ongoing project surviv
 
 /* These fixture placements isolate the shared contracts from the shipped
    dated communities tested separately below. */
-async function communalHousehold(page, testInfo, crazygames) {
+async function communalHousehold(page, testInfo) {
   // A shared page already booted under the review start rules.
   await startHistoricalGame(page, testInfo, {
     bookmark:'476', code:'COMMUNAL-476-curialis_476-ravenna-m-Marcus-established', // canonical: Ravenna's own community
     prepared:isSharedPage(page)
-  }, !!crazygames);
+  });
   await household(page);
   await page.evaluate(function () {
     const s = FB.state, me = s.chars[s.player.charId], spouse = FB.spouseOf(s, me);
@@ -729,10 +729,9 @@ function communalSavedFacts() {
     institutions:s.localInstitutions,heads:s.religiousHeads,abbeys:s.abbeys,communities:s.communities,population:s.population}));
 }
 
-for (const distribution of ['standard']) {
-  test(distribution + ' communal restore after another bookmark retains a gift and replays one funded service',
+test('communal restore after another bookmark retains a gift and replays one funded service',
     async function ({page}, testInfo) {
-      await communalHousehold(page,testInfo,distribution === 'CrazyGames');
+      await communalHousehold(page,testInfo);
       const source = await page.evaluate(function () {
         const s = FB.state, f = communalFixture;
         foundSynagogueProperty();
@@ -758,7 +757,6 @@ for (const distribution of ['standard']) {
       await page.evaluate(function () { FB.state.turn += 2; FB.religiousActivityTick(FB.state); });
       expect(await page.evaluate(communalSavedFacts)).toEqual(after);
     });
-}
 
 /* Shipped dated revisions: selecting the opt-in world is a test setup choice,
    while all community, institution and site declarations remain real data. */
@@ -772,13 +770,13 @@ const DATED_COMMUNAL_OPENINGS = [
   {id:'1204',source:'inhabited_v2',revision:'jewish_samaritan_v3',pid:'alexandria',culture:'arabic',groups:3}
 ];
 
-async function startCommunalOpening(page,testInfo,input,crazygames) {
+async function startCommunalOpening(page,testInfo,input) {
   const scenario = input.id === '476' ? 'farmer_476' : input.id === '493' ? 'farmer_493' : 'farmer';
   const faith = input.faith || 'jewish';
   await startHistoricalGame(page,testInfo,{bookmark:input.id,revision:input.revision,
     // canonical codes omit the county's own community
     code:'DATED-' + input.id + '-' + scenario + '-' + input.pid + '-f-Sara-established' +
-      (input.principal && !input.faith ? '' : '-0-' + input.culture + '.' + faith)},!!crazygames);
+      (input.principal && !input.faith ? '' : '-0-' + input.culture + '.' + faith)});
   expect(await page.evaluate(function () {
     const s = FB.state;
     return {revision:s.start.revision,faith:s.chars[s.player.charId].religion,pid:s.player.provinceId};
@@ -964,9 +962,9 @@ test('Cairo Karaite worship keeps the city binding and cannot acquire a Jewish s
     })).toEqual({joined:true,site:'cairo',pure:true,worship:true,faith:'karaite',affiliations:[],piety:1});
   });
 
-async function fundDatedSardis(page,testInfo,crazygames) {
+async function fundDatedSardis(page,testInfo) {
   await startCommunalOpening(page,testInfo,Object.assign({},DATED_COMMUNAL_OPENINGS[0],
-    {pid:'sardis',culture:'greek'}),crazygames);
+    {pid:'sardis',culture:'greek'}));
   await page.evaluate(function () {
     const s = FB.state, me = s.chars[s.player.charId], iid = 'jewish_sardis_congregation_476';
     s.player.gold = 2; s.player.landPlots = [{provinceId:'sardis',settlement:0},{provinceId:'sardis',settlement:0}];
@@ -1014,10 +1012,9 @@ test('the dated synagogue public AI spends only its actual treasury on the canon
     })).toEqual({bounded:true,repeat:0,spent:1,fund:1,dry:true,household:true,plots:true,land:0,owner:'jewish_sardis_congregation_476'});
   });
 
-for (const distribution of ['standard']) {
-  test(distribution + ' dated Sardis restore after another world preserves its voluntary gift and completes service once',
+test('dated Sardis restore after another world preserves its voluntary gift and completes service once',
     async function ({page},testInfo) {
-      await fundDatedSardis(page,testInfo,distribution === 'CrazyGames');
+      await fundDatedSardis(page,testInfo);
       const source = await page.evaluate(function () {
         const s = FB.state, cid = s.player.charId;
         if (!FB.religiousPatronageApply(s,FB.religiousPatronageQuote(s,'jewish_sardis_giving_476',cid,
@@ -1044,7 +1041,6 @@ for (const distribution of ['standard']) {
         return !q.allowed && !FB.religiousActivityApply(s,q) && before === JSON.stringify(s);
       })).toBe(true);
     });
-}
 
 test('a saved opening roster never receives missing fresh-only communal rows or a new spiritual office',
   async function ({page},testInfo) {

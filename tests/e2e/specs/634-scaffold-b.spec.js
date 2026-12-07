@@ -4,8 +4,6 @@ const path = require('path');
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
 const {beginBookmark,restoreBookmark} = require('../support/game/bookmark-acceptance');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
 dependsOnRuntime(__filename,['data/bookmark_manifest.js',
@@ -19,8 +17,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'data/bookmark_493_world.js','data/counties.js','data/map_data.js',
   'data/geographies.js','data/geography_expansion.js','data/settlements.js',
   'data/cultures.js','data/climate.js','data/political_institutions.js',
-  'js/model.js','js/world.js','js/governments.js','js/main.js','js/crazygames.js'
-]);
+  'js/model.js','js/world.js','js/governments.js','js/main.js']);
 
 const packets = {
   b08:'mainz worms koblenz augsburg ulm konstanz zurich freiburg munich regensburg passau salzburg wien linz klagenfurt graz hamburg hannover'.split(' '),
@@ -46,16 +43,9 @@ function activeSnapshot() {
     geography:FBDATA.geographies,state:FB.state,rng:FB.getRngState(),uid:FB.getUidCounter()});
 }
 
-for (const crazy of [false,true]) {
-  test('634 quadrant b loading is inert on ' + (crazy ? 'CrazyGames' : 'standard'),async function ({page},info) {
-    if (crazy) {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () {
-        window.FB_DISTRIBUTION = 'crazygames';
-        window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-      });
-      await openCrazyGame(page,info);
-    } else await openGame(page,info);
+test('634 quadrant b loading is inert',
+  async function ({page},info) {
+    await openGame(page,info);
     const before = await page.evaluate(activeSnapshot);
     await loadQuadrant(page);
     expect(await page.evaluate(activeSnapshot)).toBe(before);
@@ -68,7 +58,6 @@ for (const crazy of [false,true]) {
       return JSON.stringify(keys.map(function (key) { return FBDATA.bookmarkRegions634[key]; }));
     },Object.keys(packets))).toBe(first);
   });
-}
 
 test('634 quadrant b covers its exact physical allocation once with complete local references',async function ({page},info) {
   await openGame(page,info);

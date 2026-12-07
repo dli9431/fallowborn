@@ -6,7 +6,7 @@ dependsOnRuntime(__filename, [
   'data/bookmarks.js', 'data/settlements.js', 'data/geographies.js',
   'data/intrigue.js', 'data/political_institutions.js', 'data/story_campaigns.js',
   'data/eras.js', 'data/systems.js', 'data/economy.js', 'data/cultures.js',
-  'data/distribution_crazygames.js', 'js/crazygames.js', 'js/world.js', 'js/institutions.js',
+  'js/world.js', 'js/institutions.js',
   'js/authority.js', 'js/justice.js', 'js/population.js', 'js/events.js',
   'js/stories.js', 'js/story_campaign.js', 'data/story_instances.js',
   'js/story_courts.js', 'js/wars.js', 'js/armies.js',
@@ -16,15 +16,14 @@ const { test, expect } = require('../support/fixture');
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { openGame } = require('../support/game/navigation');
 
-async function start(page, testInfo, crazygames) {
+async function start(page, testInfo) {
   await startHistoricalGame(page, testInfo, { bookmark:'476',
-    code:'AFRICA476-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' }, crazygames);
+    code:'AFRICA476-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' });
 }
 
-for (const crazygames of [false, true]) {
-  test('Africa smoke and save retain authored courts, communities and sites with flag ' + crazygames,
+test('Africa smoke and save retain authored courts, communities and sites',
     async function ({ page }, testInfo) {
-      await start(page, testInfo, crazygames);
+      await start(page, testInfo);
       const result = await page.evaluate(function () {
         const s = FB.state, region = FBDATA.bookmarkRegions476.africa;
         const initial = region.provinces.map(function (p) {
@@ -64,7 +63,6 @@ for (const crazygames of [false, true]) {
         ['constantine_476','hippo_regius_476'], ['pomaria_476','altava_476']]);
       expect(result.restoredSites).toEqual(result.sites);
     });
-}
 
 test('Carthage keeps a suppressed Nicene vacancy beside a separate living royal congregation',
   async function ({ page }, testInfo) {
@@ -143,10 +141,9 @@ test('African event content follows local communities, profession and the late a
       now:true, later:false, tagged:true });
   });
 
-for (const crazygames of [false, true]) {
-  test('African household goodwill reaches county support, previews and saved receipts with flag ' + crazygames,
+test('African household goodwill reaches county support, previews and saved receipts',
     async function ({ page }, testInfo) {
-      await start(page, testInfo, crazygames);
+      await start(page, testInfo);
       const results = await page.evaluate(function () {
         const initial = JSON.parse(FB.save.serialize());
         return [
@@ -193,7 +190,6 @@ for (const crazygames of [false, true]) {
         return Object.assign(row, { pure:true, disclosed:true, reported:true, local:true, saved:true });
       }));
     });
-}
 
 for (const outcome of ['won','failed','diverted']) {
   test('African reconquest resolves ' + outcome + ' against the current coastal ruler and cannot replay',

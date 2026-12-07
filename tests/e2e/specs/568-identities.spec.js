@@ -10,7 +10,7 @@ dependsOnRuntime(__filename, ['index.html','js/bookmark_composition.js','js/main
   'data/bookmark_568_scaffold_a.js','data/bookmark_568_scaffold_b.js',
   'data/bookmark_568_scaffold_c.js','data/bookmark_568_scaffold_d.js','data/bookmark_568_identities.js',
   'data/bookmark_476_wider_identities.js','data/cultures.js','data/bookmarks.js',
-  'data/eras.js','js/model.js','js/world.js','js/starts.js','js/crazygames.js']);
+  'data/eras.js','js/model.js','js/world.js','js/starts.js']);
 
 const CULTURES = ['langobard_568','avar_568'];
 const FAITHS = ['insular_traditional_476','finnic_traditional_476','woodland_traditional_476',
@@ -19,8 +19,7 @@ const FAITHS = ['insular_traditional_476','finnic_traditional_476','woodland_tra
   'sogdian_traditional_476','caucasian_christian_476','aksumite_christian_476',
   'buddhist_476','brahmanical_476','sahel_traditional_476'];
 
-for (const crazygames of [false]) {
-  test('568 identities serve the selectable world on ' + (crazygames ? 'CrazyGames' : 'standard') + ' boot',
+test('568 identities serve the selectable world on boot',
     async function ({page},testInfo) {
       await openGame(page,testInfo);
       expect(await page.evaluate(function () {
@@ -33,7 +32,6 @@ for (const crazygames of [false]) {
           return node.getAttribute('src');
         });
         return {
-          distribution:FB.platform.isCrazyGames,
           loaded:!!script && scripts.indexOf('data/bookmark_568_identities.js') >
             scripts.indexOf('data/bookmark_476_wider_identities.js'),
           cultures:cultures,
@@ -53,11 +51,10 @@ for (const crazygames of [false]) {
           religionsValid:FB.validateReligionData(null),
           worldsValid:baselineIds.map(function (id) { return FB.validateBookmark(FB.bookmark(id)); })
         };
-      })).toEqual({distribution:crazygames,loaded:true,cultures:CULTURES,published:true,
+      })).toEqual({loaded:true,cultures:CULTURES,published:true,
         selectableWorld:true,faiths:FAITHS,additions:true,priorPermissions:true,
         culturesValid:[],religionsValid:[],worldsValid:[[],[],[],[],[],[],[]]});
     });
-}
 
 test('the published definitions compile with exact 568 faith additions and retained-date parity',
   async function ({page},testInfo) {

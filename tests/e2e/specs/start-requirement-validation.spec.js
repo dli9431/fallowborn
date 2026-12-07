@@ -2,8 +2,6 @@
 const {test,expect} = require('../support/fixture');
 const {openGame} = require('../support/game/navigation');
 const {openGameWithMods} = require('../support/game/stored-mod');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const examples = {harbor:require('../fixtures/authoring/revision-start-tracks-harbor.json'),
   dune:require('../fixtures/authoring/revision-start-tracks-dune.json')};
@@ -12,7 +10,7 @@ const household = existingPersonHarbor.storyInstances.harbor_existing_track;
 
 dependsOnRuntime(__filename,['index.html','js/world.js','js/starts.js','js/stories.js','js/mods.js',
   'js/model.js','js/main.js','js/religion.js','js/systems.js','js/title_ids.js','js/climate.js',
-  'js/governments.js','js/bookmark_setup.js','js/crazygames.js','js/authority.js','js/treasury.js',
+  'js/governments.js','js/bookmark_setup.js','js/authority.js','js/treasury.js',
   'js/save.js','js/save_v4.js','js/ui_misc.js','js/ui_modals.js','js/story_household.js',
   'js/story_government_selection.js','js/story_opening_goals.js','js/story_expedition_preparation.js',
   'js/story_expedition_participation.js','js/story_household_party.js','js/household_party_camp.js',
@@ -22,16 +20,9 @@ dependsOnRuntime(__filename,['index.html','js/world.js','js/starts.js','js/stori
   'data/bookmark_1241.js','data/bookmark_1241_operations.js','data/bookmark_1241_core_starts.js',
   'data/cultures.js','data/eras.js','data/geographies.js','data/settlements.js','data/settlements_real.js']);
 
-for (const crazy of [false,true]) {
-  test('individual start requirements isolate sibling faults on ' + (crazy ? 'CrazyGames' : 'standard'),
+test('individual start requirements isolate sibling faults',
     async function ({page},info) {
-      if (crazy) {
-        await mockCrazyGames(page);
-        await page.addInitScript(function () {
-          window.FB_DISTRIBUTION = 'crazygames'; window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-        });
-        await openCrazyGame(page,info);
-      } else await openGame(page,info);
+      await openGame(page,info);
       const result = await page.evaluate(function () {
         const bookmark = FB.bookmark('493'), base = FBDATA.startScenarios.find(function (row) { return row.id === 'farmer_493'; });
         const before = JSON.stringify(FBDATA), state = FB.state, world = FB.world, active = FB.activeBookmark;
@@ -71,7 +62,6 @@ for (const crazy of [false,true]) {
       expect(result.faults[6]).toContain('unknown provinces requirement requirement_missing_county');
       expect(result).toMatchObject({invalid:true,worldIndependent:[],unchanged:true});
     });
-}
 
 test('existing ruler and guarded-principal reports retain their canonical identity checks',async function ({page},info) {
   await openGame(page,info);

@@ -405,7 +405,6 @@ window.FB = window.FB || {};
   M.init = function () {
     if (initialized) return;
     initialized = true;
-    if (FB.platform.isCrazyGames) return;
     catalog = FBDATA.musicCatalog || {
       schema:1, intro:null, intros:[], tracks:[], banks:[], totalBytes:0, totalDuration:0
     };
@@ -1055,7 +1054,7 @@ window.FB = window.FB || {};
   }
 
   M.resolveBank = function (state) {
-    if (!state || !catalog || FB.platform.isCrazyGames) return null;
+    if (!state || !catalog) return null;
     const era = FB.campaignEra ? FB.campaignEra(state) : null;
     const role = roleFor(state);
     return (era && findBankPass(state, role, era, true)) ||

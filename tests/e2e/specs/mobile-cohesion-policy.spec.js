@@ -102,8 +102,8 @@ test('the same conserved receipt kept, shared equally or favored changes support
   expect(result.outcomes[0].decision).toBeNull();
 });
 
-for (const crazygames of [false,true]) test('native AI distributes real raid receipts by the same review in '+(crazygames ? 'explicit distribution' : 'ordinary play'),async function ({page},info) {
-  await startHistoricalGame(page,info,{bookmark:'476',code:'MOBILE-476-mobile_household_476-cherson-m-Review-established'},crazygames);
+test('native AI distributes real raid receipts by the same review',async function ({page},info) {
+  await startHistoricalGame(page,info,{bookmark:'476',code:'MOBILE-476-mobile_household_476-cherson-m-Review-established'});
   await helpers(page,'pontic_following_476');
   const result=await page.evaluate(function () {
     const X=cohesionTest,M=FB.mobile,s=FB.state,rid=X.rid,r=M.row(s,rid),host=M.host(s,rid),pid=host.at;

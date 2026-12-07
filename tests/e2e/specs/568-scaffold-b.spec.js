@@ -4,8 +4,6 @@ const {test,expect} = require('../support/fixture');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 const {openGame} = require('../support/game/navigation');
 const {beginBookmark} = require('../support/game/bookmark-acceptance');
-const {openCrazyGame} = require('../support/game/crazygames-title');
-const {mockCrazyGames} = require('../support/crazygames');
 
 dependsOnRuntime(__filename,[
   'index.html','data/bookmark_568.js','data/starts_568.js',
@@ -44,16 +42,9 @@ const correctedCommunities = {
   ]
 };
 
-for (const crazy of [false,true]) {
-  test('568 quadrant b has complete coverage and resolvable references ('+(crazy?'CrazyGames':'standard')+')',async function ({page},info) {
-    if (crazy) {
-      await mockCrazyGames(page);
-      await page.addInitScript(function () {
-        window.FB_DISTRIBUTION = 'crazygames';
-        window.FB_CRAZYGAMES_STORAGE = 'localstorage';
-      });
-      await openCrazyGame(page,info);
-    } else await openGame(page,info);
+test('568 quadrant b has complete coverage and resolvable references',
+  async function ({page},info) {
+    await openGame(page,info);
     const result = await page.evaluate(function (coverage) {
       const faults = [], counties = {}, realms = {}, external = [
         'austrasia_568','neustria_568','burgundy_568','visigoths_568','east_568','dumnonia_568'
@@ -122,7 +113,6 @@ for (const crazy of [false,true]) {
     },coverage);
     expect(result).toEqual({faults:[],inhabited:126,scenery:2,courts:27});
   });
-}
 
 test('568 redating keeps residents distinct from their controllers and holds named people',async function ({page},info) {
   await openGame(page,info);

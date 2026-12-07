@@ -14,6 +14,7 @@
     "index.html", "js/main.js", "js/day_phases.js", "js/util.js", "js/actions.js",
     "js/world.js", "js/events.js", "js/economy.js", "js/armies.js", "js/stories.js",
     "js/building_seasons.js", "js/systems.js", "js/treasury.js",
-    "js/holywar.js", "js/tournaments.js", "js/save.js", "js/save_v4.js"
+    "js/holywar.js", "js/tournaments.js", "js/save.js", "js/save_v4.js",
+    "data/lexicons.js"
   ]
 }

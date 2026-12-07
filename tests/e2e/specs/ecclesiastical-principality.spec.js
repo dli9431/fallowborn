@@ -14,8 +14,8 @@ dependsOnRuntime(__filename,[
   'js/save.js','js/save_v4.js','js/ui_ecclesiastical.js','js/ui_misc.js','js/ui_modals.js'
 ]);
 
-async function start(page,info,crazygames) {
-  await startHistoricalGame(page,info,{ bookmark:'1204',code:'ECCLESIA-1204-farmer-roma-m-Leo' },crazygames);
+async function start(page,info) {
+  await startHistoricalGame(page,info,{ bookmark:'1204',code:'ECCLESIA-1204-farmer-roma-m-Leo' });
 }
 
 test('1204 binds the existing papal result, college and dated law with pure reads', async function ({ page },info) {
@@ -319,9 +319,9 @@ test('legacy papal form restores unchanged and explicit adoption never runs anot
   expect(result).toEqual({ legacy:true,converted:true,repeat:true,election:true,property:true,identity:true,valid:true });
 });
 
-for (const crazygames of [false,true]) {
-  test('institution review is available in ' + (crazygames ? 'CrazyGames' : 'standard') + ' with retained mobile navigation', async function ({ page },info) {
-    await start(page,info,crazygames);
+test('institution review is available with retained mobile navigation',
+  async function ({ page },info) {
+    await start(page,info);
     await page.setViewportSize({ width:390,height:844 });
     await page.evaluate(function () {
       const s = FB.state; s.player.liege = 'papacy_1204'; s.player.provinceId = 'roma';
@@ -349,7 +349,6 @@ for (const crazygames of [false,true]) {
     await page.locator('#ecclesiastical-continue').click();
     await expect(page.locator('[data-ecclesiastical-list]')).toBeVisible();
   });
-}
 
 test('natural days and restore do not accumulate government state', async function ({ page },info) {
   await start(page,info);

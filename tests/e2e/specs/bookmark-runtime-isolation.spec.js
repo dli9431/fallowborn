@@ -5,7 +5,7 @@ const {restoreBookmark} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 
 dependsOnRuntime(__filename,['index.html','js/world.js','js/starts.js','js/mods.js','js/main.js',
-  'js/model.js','js/stories.js','js/save.js','js/save_v4.js','js/crazygames.js',
+  'js/model.js','js/stories.js','js/save.js','js/save_v4.js',
   'js/ui_misc.js','js/ui_modals.js','js/bookmark_setup.js','js/government_aristocracy.js','js/story_household.js',
   'data/starts.js','data/bookmarks.js','data/eras.js','data/government_rollout.js',
   'data/bookmark_867_expansion.js','data/bookmark_1066_inhabited.js']);
