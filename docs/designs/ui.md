@@ -2344,7 +2344,8 @@ buttons stay enabled and use short review copy; neither surface calculates the t
 scan or cumulative price while rendering. The shared **Rank elevation** sheet performs that
 work on request. Its permanent face shows current → new status, cumulative
 gold/prestige/piety cost, benefit, approval chance for a liege petition, and the first exact
-blocker. Its confirmation remains focusable with `aria-disabled` when blocked, while the
+blocker. The manor review also lists all of its conditions with a met or not met mark in
+words and color. Its confirmation remains focusable with `aria-disabled` when blocked, while the
 shared heading tooltip/compact `?` disclosure explains revalidation, timing, and refusal
 consequences and the adjacent Guide control opens ranks and roles. Opening, cancelling, or
 activating a blocked confirmation changes nothing; a confirmed attempt alone spends the day.

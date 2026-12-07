@@ -3273,8 +3273,15 @@ window.FB = window.FB || {};
     if (route === 'county' && status.site) h += kv('County granted', esc(FB.world.byId[status.site.provinceId].name)) +
       kv('Granting ruler', esc(s.realms[status.grantorId].name)) +
       kv('Existing holdings', esc(FB.T('Your existing barony and private property remain yours. You become Count under the granting ruler.')));
-    if (route === 'manor') h += kv('Requirements', esc(FB.T(
-      'An heir of a later generation must inherit Freeholder standing before Gentry recognition.')));
+    if (route === 'manor') {
+      h += '<div data-rank-requirements><p>' + esc(FB.T('Requirements')) + '</p>';
+      for (const row of FB.manorRequirements(s)) {
+        h += '<div class="kv" data-rank-requirement="' + row.id + '" data-met="' + row.met +
+          '"><span>' + esc(row.text) + '</span><b class="' + (row.met ? 'op-good' : 'op-bad') +
+          '">' + esc(row.met ? FB.T('✓ Met') : FB.T('✗ Not met')) + '</b></div>';
+      }
+      h += '</div>';
+    }
     if (route === 'barony') {
       h += kv('Requirements', esc(FB.T(
         'An established gentle house, at least {prestige} prestige, and at least {standing} Standing with your lord.', {

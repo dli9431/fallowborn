@@ -10,8 +10,11 @@ window.FB = window.FB || {};
   G.bootReady = false;
 
   /* version & changelog — numbering and entry rules: docs/VERSIONS.md */
-FB.VERSION = '1.189.21';
+FB.VERSION = '1.189.22';
 FB.CHANGELOG = [
+  { v: '1.189.22', date: '2026-12-07', changes: [
+    'Declaring a manor now lists every requirement and shows which ones you still need.'
+  ] },
   { v: '1.189.21', date: '2026-11-28', changes: [
     'AI realms no longer slide into permanent debt late in the game: they stop building walls and works they cannot maintain, let unaffordable walls fall into disrepair, and grant excess settlements to lords.',
     'Government administration costs less for every ruler, and a realm’s debt now shows on its ruler sheet.'

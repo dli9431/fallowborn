@@ -9237,6 +9237,34 @@ window.FB = window.FB || {};
     return best;
   };
 
+  /* Every condition for a first manor, met or not, for the review sheet.
+     FB.rankElevationStatus stays the authority on whether it can be claimed. */
+  FB.manorRequirements = function (state) {
+    const p = state.player;
+    const need = FBDATA.balance.manorPlotRequirement || 5;
+    const cluster = FB.largestLandCluster(state);
+    const plots = cluster ? cluster.count : 0;
+    const cost = FB.rankElevationCost(state, 1, 2);
+    return [
+      { id:'generation', met:FB.freeholderEstablished(state),
+        text:FB.T('Freeholder standing inherited by an heir of a later generation') },
+      { id:'adult', met:!!adult(state), text:FB.T('An adult head of the household') },
+      { id:'home', met:!p.travel, text:FB.T('At home, not travelling') },
+      { id:'plots', met:!!FB.manorSite(state),
+        text:FB.T('{plots} plots in one settlement (most now: {current})', {
+          plots:need, current:plots
+        }) },
+      { id:'prestige', met:p.prestige >= FBDATA.balance.manorPrestige,
+        text:FB.T('At least {needed} prestige (now {current})', {
+          needed:FBDATA.balance.manorPrestige, current:Math.floor(p.prestige)
+        }) },
+      { id:'gold', met:p.gold >= cost.gold,
+        text:FB.T('{money:gold} to pay (now {money:current})', {
+          gold:cost.gold, current:p.gold
+        }) }
+    ];
+  };
+
   function rankElevationAmount(values, tier) {
     const value = values && Number(values[tier]);
     return isFinite(value) ? Math.max(0, value) : 0;
