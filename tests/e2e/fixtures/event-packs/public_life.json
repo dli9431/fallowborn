@@ -152,6 +152,56 @@
       {"expected":true,"patches":[{"path":["turn"],"value":0},{"path":["player","charId"],"value":"fixture_principal"},{"path":["player","provinceId"],"value":"venezia"},{"path":["player","tier"],"value":1},{"path":["chars"],"value":{"fixture_principal":{"id":"fixture_principal","name":"Observer","sex":"m","born":1170,"homeProvinceId":"venezia","householdResidenceId":"venezia","culture":"italian","religion":"catholic","skills":{"dip":10,"ste":10,"mar":10,"int":10,"lea":10},"career":{"profession":"merchant","rank":"journeyman","experience":10},"traits":[],"childrenIds":[]}}},{"path":["holder","venezia"],"value":"venice_1204"},{"path":["owner","venezia"],"value":"venice_1204"},{"path":["authority","governments","venice_1204"],"value":{"formId":"city_republic","sinceTurn":0,"civic":{"profileId":"venice_1204","institutionId":"venice_1204","offices":[{"id":"ducal_office","incumbentId":null,"endTurn":null,"vacancy":{"id":"fixture_selection","status":"open","nominations":[]}}],"citizens":[],"debts":[]}}},{"path":["governmentSupport","polities","venice_1204"],"value":{"id":"venice_1204","profileId":"venetian_councils","scopes":["venezia"],"members":[{"id":"ducal_counsellors","principal":{"kind":"county","id":"venezia"},"scope":["venezia"],"weight":2,"basis":"custom","continuity":"institution"},{"id":"civic_council","principal":{"kind":"county","id":"venezia"},"scope":["venezia"],"weight":2,"basis":"custom","continuity":"institution"},{"id":"electoral_interests","principal":{"kind":"county","id":"venezia"},"scope":["venezia"],"weight":2,"basis":"custom","continuity":"institution"}],"mandate":null,"selection":null,"serial":2,"revision":0,"decisions":[],"history":[],"agreements":[],"dues":null,"overreach":false}}]},
       {"expected":false,"patches":[{"path":["turn"],"value":0},{"path":["player","charId"],"value":"fixture_principal"},{"path":["player","provinceId"],"value":"venezia"},{"path":["chars"],"value":{"fixture_principal":{"id":"fixture_principal","name":"Observer","sex":"m","born":1170,"homeProvinceId":"venezia","householdResidenceId":"venezia","culture":"italian","religion":"catholic","skills":{"dip":10,"ste":10,"mar":10,"int":10,"lea":10},"career":{"profession":"merchant","rank":"journeyman","experience":10},"traits":[],"childrenIds":[]}}},{"path":["holder","venezia"],"value":"venice_1204"},{"path":["owner","venezia"],"value":"venice_1204"},{"path":["authority","governments","venice_1204"],"value":{"formId":"city_republic","sinceTurn":0,"civic":{"profileId":"venice_1204","institutionId":"venice_1204","offices":[{"id":"ducal_office","incumbentId":null,"endTurn":null,"vacancy":{"id":"fixture_selection","status":"open","nominations":[]}}],"citizens":[],"debts":[]}}},{"path":["governmentSupport","polities","venice_1204"],"value":{"id":"venice_1204","profileId":"venetian_councils","scopes":["venezia"],"members":[{"id":"ducal_counsellors","principal":{"kind":"county","id":"venezia"},"scope":["venezia"],"weight":2,"basis":"custom","continuity":"institution"},{"id":"civic_council","principal":{"kind":"county","id":"venezia"},"scope":["venezia"],"weight":2,"basis":"custom","continuity":"institution"},{"id":"electoral_interests","principal":{"kind":"county","id":"venezia"},"scope":["venezia"],"weight":2,"basis":"custom","continuity":"institution"}],"mandate":null,"selection":null,"serial":2,"revision":0,"decisions":[],"history":[],"agreements":[],"dues":null,"overreach":false}},{"path":["player","tier"],"value":0}]},
       {"expected":false,"patches":[{"path":["turn"],"value":0},{"path":["player","charId"],"value":"fixture_principal"},{"path":["player","provinceId"],"value":"venezia"},{"path":["player","tier"],"value":1},{"path":["chars"],"value":{"fixture_principal":{"id":"fixture_principal","name":"Observer","sex":"m","born":1170,"homeProvinceId":"venezia","householdResidenceId":"venezia","culture":"italian","religion":"catholic","skills":{"dip":10,"ste":10,"mar":10,"int":10,"lea":10},"career":{"profession":"merchant","rank":"journeyman","experience":10},"traits":[],"childrenIds":[]}}},{"path":["holder","venezia"],"value":"venice_1204"},{"path":["owner","venezia"],"value":"venice_1204"},{"path":["authority","governments","venice_1204"],"value":{"formId":"assembly_polity","sinceTurn":0}},{"path":["governmentSupport","polities","venice_1204"],"value":{"id":"venice_1204","profileId":"settlement_federation","scopes":["venezia"],"members":[{"id":"fields","principal":{"kind":"county","id":"venezia"},"scope":["venezia"],"weight":2,"basis":"custom","continuity":"institution"},{"id":"crafts","principal":{"kind":"county","id":"venezia"},"scope":["venezia"],"weight":2,"basis":"custom","continuity":"institution"},{"id":"routes","principal":{"kind":"county","id":"venezia"},"scope":["venezia"],"weight":2,"basis":"custom","continuity":"institution"}],"mandate":null,"selection":{"id":"fixture_selection","status":"open","nominations":[]},"serial":2,"revision":0,"decisions":[],"history":[],"agreements":[],"dues":null,"overreach":false}}]}
+    ]},
+    {"eventId":"late_camp_pasture_quarrel","bookmark":"476","code":"CAMP-476-pontic_leader_476-cherson-m-Savac-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
+      {"expected":true},
+      {"expected":false,"patches":[{"path":["authority","governments","pontic_following_476","mobile","leaderId"],"value":"another_principal"}]}
+    ]},
+    {"eventId":"later_camp_pasture_quarrel","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
+      {"expected":true},
+      {"expected":false,"patches":[{"path":["authority","governments","qipchaq_following_1204","mobile","leaderId"],"value":"another_principal"}]}
+    ]},
+    {"eventId":"late_camp_welcome_thin","bookmark":"476","code":"CAMP-476-pontic_leader_476-cherson-m-Savac-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
+      {"expected":true},
+      {"expected":false,"patches":[{"path":["authority","governments","pontic_following_476","mobile","leaderId"],"value":"another_principal"}]}
+    ]},
+    {"eventId":"later_camp_welcome_thin","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
+      {"expected":true},
+      {"expected":false,"patches":[{"path":["authority","governments","qipchaq_following_1204","mobile","leaderId"],"value":"another_principal"}]}
+    ]},
+    {"eventId":"late_camp_beasts_missing","bookmark":"476","code":"CAMP-476-pontic_leader_476-cherson-m-Savac-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
+      {"expected":true,"patches":[{"path":["authority","governments","pontic_following_476","mobile","leaderId"],"value":"another_principal"}]},
+      {"expected":false}
+    ]},
+    {"eventId":"later_camp_beasts_missing","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
+      {"expected":true,"patches":[{"path":["authority","governments","qipchaq_following_1204","mobile","leaderId"],"value":"another_principal"}]},
+      {"expected":false}
+    ]},
+    {"eventId":"late_camp_trampled_crop","bookmark":"476","code":"CAMP-476-pontic_leader_476-cherson-m-Savac-standard-0-turkic.tengri","readers":["mobile_coalition_member"],"cases":[
+      {"expected":true},
+      {"expected":false,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":450,"sex":"f","culture":"turkic","religion":"tengri"}}]}
+    ]},
+    {"eventId":"later_camp_trampled_crop","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_coalition_member"],"cases":[
+      {"expected":true},
+      {"expected":false,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":1180,"sex":"f","culture":"turkic","religion":"tengri"}}]}
+    ]},
+    {"eventId":"late_camp_lean_season","bookmark":"476","code":"CAMP-476-pontic_leader_476-cherson-m-Savac-standard-0-turkic.tengri","readers":["mobile_camp_household","mobile_scarcity"],"cases":[
+      {"expected":true,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":450,"sex":"f","culture":"turkic","religion":"tengri"}},{"path":["authority","governments","pontic_following_476","mobile","food"],"value":0}]},
+      {"expected":false,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":450,"sex":"f","culture":"turkic","religion":"tengri"}},{"path":["authority","governments","pontic_following_476","mobile","food"],"value":1000000000}]},
+      {"expected":false,"patches":[{"path":["authority","governments","pontic_following_476","mobile","food"],"value":0}]}
+    ]},
+    {"eventId":"later_camp_lean_season","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_camp_household","mobile_scarcity"],"cases":[
+      {"expected":true,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":1180,"sex":"f","culture":"turkic","religion":"tengri"}},{"path":["authority","governments","qipchaq_following_1204","mobile","food"],"value":0}]},
+      {"expected":false,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":1180,"sex":"f","culture":"turkic","religion":"tengri"}},{"path":["authority","governments","qipchaq_following_1204","mobile","food"],"value":1000000000}]},
+      {"expected":false,"patches":[{"path":["authority","governments","qipchaq_following_1204","mobile","food"],"value":0}]}
+    ]},
+    {"eventId":"late_camp_neighbor_herd","bookmark":"476","code":"CAMP-476-pontic_leader_476-cherson-m-Savac-standard-0-turkic.tengri","readers":["mobile_camp_household"],"cases":[
+      {"expected":true,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":450,"sex":"f","culture":"turkic","religion":"tengri"}}]},
+      {"expected":false}
+    ]},
+    {"eventId":"later_camp_neighbor_herd","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_camp_household"],"cases":[
+      {"expected":true,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":1180,"sex":"f","culture":"turkic","religion":"tengri"}}]},
+      {"expected":false}
     ]}
   ]
 }

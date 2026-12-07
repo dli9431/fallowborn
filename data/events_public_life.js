@@ -8,6 +8,7 @@
   FBDATA.eventChances.later_office_answer = {base:0.4,min:0.1,max:0.9,steps:[{kind:'skill',id:'ste',factor:0.04}]};
   FBDATA.eventChances.public_speech = {base:0.35,min:0.1,max:0.9,steps:[{kind:'skill',id:'dip',factor:0.04}]};
   FBDATA.eventChances.quiet_gift = {base:0.3,min:0.1,max:0.8,steps:[{kind:'skill',id:'int',factor:0.04}]};
+  FBDATA.eventChances.camp_tracking = {base:0.35,min:0.1,max:0.9,steps:[{kind:'skill',id:'mar',factor:0.04}]};
   FBDATA.events = FBDATA.events || [];
   var firstEvent = FBDATA.events.length;
   FBDATA.events.push(
@@ -859,13 +860,150 @@
           success:{text:'The money is back before the next count, and nobody asks.',effects:{standingCharacter:{participant:'neighbor',amt:8}}},
           failure:{text:'The shortfall comes out, and so does your silence.',effects:{guildStanding:-9,prestige:-3}}}
       ]
+    },
+
+    /* Camp life with a moving following: its leader, its member principals and
+       the households in or beside the camp. The mobile readers keep these to
+       followings; the words fit herding camps and marching ones alike. */
+    {
+      id:'late_camp_pasture_quarrel', pack:'late_life',
+      title:'Two herds, one meadow',
+      text:'Two families in your following claim the same grazing, and each says it came there first. {neighbor} speaks for one of them while the animals crowd each other.',
+      trigger:{minAge:16, state:[
+        {reader:'mobile_role',args:{following:'current',role:'leader'}}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12,
+      options:[
+        {label:'Give the grass to the speaker’s family.',
+          desc:'Win a firm friend. Others say that you take sides.',
+          effects:{prestige:-3,standingCharacter:{participant:'neighbor',amt:10}}},
+        {label:'Walk the ground and mark out shares.',
+          desc:'A long day of hard work teaches you to divide land and pleases neither side fully.',
+          effects:{health:-1,skills:{ste:1},standingCharacter:{participant:'neighbor',amt:-3}}},
+        {label:'Buy fodder so neither herd must move.',
+          desc:'Spend your own money and be praised for keeping the peace.',
+          require:{goldMin:8},
+          effects:{gold:-8,prestige:2,standingCharacter:{participant:'neighbor',amt:4}}}
+      ]
+    },
+    {
+      id:'late_camp_welcome_thin', pack:'late_life',
+      title:'A welcome wearing thin',
+      text:'People who live near your camp bring complaints of bare meadows, cut wood and crowds at the water. {neighbor}, who has put up with your people so far, says that patience is running out.',
+      trigger:{minAge:16, notGovernment:{succession:['superior_commission']}, state:[
+        {reader:'mobile_role',args:{following:'current',role:'leader'}}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12,
+      options:[
+        {label:'Send gifts to those who complain.',
+          desc:'Pay from your own purse to restore goodwill around the camp.',
+          require:{goldMin:10},
+          effects:{gold:-10,popularOpinion:4,standingCharacter:{participant:'neighbor',amt:8}}},
+        {label:'Hold your people to narrower ground.',
+          desc:'Your people grumble at the limits. The neighbors notice the effort.',
+          effects:{prestige:-4,popularOpinion:2,standingCharacter:{participant:'neighbor',amt:4}}},
+        {label:'Answer that the camp stays as it is.',
+          desc:'Your people see you stand firm. Those around you will remember it.',
+          effects:{prestige:3,popularOpinion:-5,standingCharacter:{participant:'neighbor',amt:-10}}}
+      ]
+    },
+    {
+      id:'late_camp_beasts_missing', pack:'late_life',
+      title:'The beasts did not come back',
+      text:'At first light some of your animals are missing from the night grazing. Their tracks lead off together, so they may have strayed or someone may have driven them.',
+      trigger:{minAge:16, state:[
+        {reader:'mobile_role',args:{following:'current',role:'member'}}]},
+      weight:3, cooldown:12,
+      options:[
+        {label:'Follow the tracks yourself.',
+          desc:'A good tracker earns a name. A failed search costs strength and face.',
+          chance:'camp_tracking',
+          success:{text:'You find the animals in a hollow and drive them home before dark.',effects:{prestige:4}},
+          failure:{text:'The tracks give out, and you come back sore with empty hands.',effects:{health:-1,prestige:-2}}},
+        {label:'Pay riders to bring them back.',
+          desc:'Spend money and keep out of the saddle.',
+          require:{goldMin:6},
+          effects:{gold:-6}},
+        {label:'Ask the others to make up the loss.',
+          desc:'Your household is helped, and people think less of your care.',
+          effects:{prestige:-4}}
+      ]
+    },
+    {
+      id:'late_camp_trampled_crop', pack:'late_life',
+      title:'Hoofprints in the grain',
+      text:'Animals from your own string got into a sown field overnight. {neighbor} stands among the broken stalks and asks who will answer for the loss.',
+      trigger:{minAge:16, notGovernment:{succession:['superior_commission']}, state:[
+        {reader:'mobile_coalition_member',args:{following:'current'}}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12,
+      options:[
+        {label:'Pay for the crop.',
+          desc:'Settle at once with your own money and part on good terms.',
+          require:{goldMin:6},
+          effects:{gold:-6,popularOpinion:2,standingCharacter:{participant:'neighbor',amt:10}}},
+        {label:'Work the field to make it good.',
+          desc:'Hard days of labor repair part of the harm.',
+          effects:{health:-1,standingCharacter:{participant:'neighbor',amt:6}}},
+        {label:'Deny that the animals were yours.',
+          desc:'Good words may end the matter for nothing. A lie that fails will cost much more.',
+          chance:'public_speech',
+          success:{text:'Nobody can prove whose animals they were, though the doubt stays.',effects:{standingCharacter:{participant:'neighbor',amt:-4}}},
+          failure:{text:'The tracks lead straight to your tent.',effects:{prestige:-4,popularOpinion:-3,standingCharacter:{participant:'neighbor',amt:-12}}}}
+      ]
+    },
+    {
+      id:'late_camp_lean_season', pack:'late_life',
+      title:'Thin animals, thin stores',
+      text:'The following camped here is short of food, and the shortage has reached your door. {neighbor}’s household has even less than yours and asks what you can spare.',
+      trigger:{minAge:16, state:[
+        {reader:'mobile_camp_household',args:{following:'current'}},
+        {reader:'mobile_scarcity',args:{following:'current'}}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12,
+      options:[
+        {label:'Buy food for both households.',
+          desc:'Spend your own money. The camp’s common store stays as it is.',
+          require:{goldMin:8},
+          effects:{gold:-8,standingCharacter:{participant:'neighbor',amt:12}}},
+        {label:'Go out and forage together.',
+          desc:'Cold and distance wear on you, and the shared work is remembered.',
+          effects:{health:-1,standingCharacter:{participant:'neighbor',amt:6}}},
+        {label:'Keep what you have for your own.',
+          desc:'Your household stays fed, and your neighbor will not forget the refusal.',
+          effects:{standingCharacter:{participant:'neighbor',amt:-12}}}
+      ]
+    },
+    {
+      id:'late_camp_neighbor_herd', pack:'late_life',
+      title:'A herd gone in a night',
+      text:'{neighbor} has come back from the grazing with nothing. Thieves, wolves or a bad night may have done it, and that household has little else to live on.',
+      trigger:{minAge:16, state:[
+        {reader:'mobile_camp_household',args:{following:'current'}}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12,
+      options:[
+        {label:'Help them buy new stock.',
+          desc:'A costly gift that people will speak of.',
+          require:{goldMin:12},
+          effects:{gold:-12,prestige:3,standingCharacter:{participant:'neighbor',amt:15}}},
+        {label:'Join the search.',
+          desc:'You may recover part of the herd, or only tire yourself.',
+          chance:'camp_tracking',
+          success:{text:'You turn up part of the herd by a stream.',effects:{prestige:2,standingCharacter:{participant:'neighbor',amt:12}}},
+          failure:{text:'You find nothing and come home worn out.',effects:{health:-1,standingCharacter:{participant:'neighbor',amt:4}}}},
+        {label:'Say that you have nothing to spare.',
+          desc:'Keep your money and strength, and lose goodwill.',
+          effects:{standingCharacter:{participant:'neighbor',amt:-8}}}
+      ]
     }
   );
 
-  /* Later assembly communities, patrons and clients meet the same decisions
-     under the later-start pack, each with its own records. */
+  /* Later assembly communities, patrons, clients and camps meet the same
+     decisions under the later-start pack, each with its own records. */
   FBDATA.events.slice(firstEvent).forEach(function (ev) {
-    if (ev.id.indexOf('late_assembly_') !== 0 && ev.id.indexOf('late_patron_') !== 0) return;
+    if (ev.id.indexOf('late_assembly_') !== 0 && ev.id.indexOf('late_patron_') !== 0 &&
+        ev.id.indexOf('late_camp_') !== 0) return;
     var later = JSON.parse(JSON.stringify(ev));
     later.id = ev.id.replace('late_', 'later_');
     later.pack = 'later_life';
