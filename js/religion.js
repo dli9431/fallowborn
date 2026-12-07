@@ -271,6 +271,43 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* Event condition over a recorded change of official faith. It stays recent
+     while it still delays the next one, and only while the same ruler keeps the
+     new faith. A change inside one communion does not count. */
+  function recentFaithChange(s, record, rid) {
+    const r = s.realms[rid];
+    return !!(record && r && r.alive && r.religion === record.to &&
+      s.turn - record.turn < balance('faithConversionHouseholdCooldown', 1460) &&
+      !FB.faithInFold(s, record.from, record.to));
+  }
+  function ownFaithChange(s) {
+    const record = s.player.realmFaithConversion;
+    return FB.station.rulesRealm(s.player, s) && record && record.charId === s.player.charId &&
+      recentFaithChange(s, record, 'player') ? record : null;
+  }
+  /* The nearest court above the player's household that has changed faith. */
+  function overlordFaithChange(s) {
+    const p = s.player, records = s.rulerFaithDecisions && s.rulerFaithDecisions.conversions;
+    if (!records || !p.liege && FB.station.rulesRealm(p, s)) return null;
+    const chain = FB.liegeChain(s, p.liege || s.holder[p.provinceId] || s.owner[p.provinceId]);
+    for (const rid of chain) {
+      const record = rid !== 'player' && records[rid];
+      if (record && record.generation === FB.realmRulerGeneration(s, rid) &&
+          recentFaithChange(s, record, rid)) return record;
+    }
+    return null;
+  }
+  /* ruler picks whose conversion is read. shared compares the player's own
+     faith with the new official faith; omit it to accept either. */
+  FB.eventStateReaders.register({id:'recent_ruler_conversion', system:'religion', systemId:'ruler_conversion',
+    args:{type:'object',fields:{ruler:{type:'string',enum:['player','overlord']},
+      shared:{type:'boolean',optional:'absent'}}},
+    read:function (s,a) {
+      const record = a.ruler === 'player' ? ownFaithChange(s) : overlordFaithChange(s);
+      return !!record && (a.shared === undefined ||
+        FB.faithInFold(s, s.chars[s.player.charId].religion, record.to) === a.shared);
+    }});
+
   FB.rulerFaithConversionEvaluation = function (s, rid, target) {
     const q = FB.rulerFaithConversionStatus(s, rid, target), c = s.realms[rid] && ruler(s, rid);
     let total = 0, next = 0, old = 0;
