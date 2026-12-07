@@ -4,6 +4,7 @@
 window.FB = window.FB || {};
 (function () {
   'use strict';
+  const COUNCIL_SYSTEM = 'church_councils';
   function own(o, key) { return Object.prototype.hasOwnProperty.call(o || {}, key); }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
   function balance(key, fallback) {
@@ -96,7 +97,7 @@ window.FB = window.FB || {};
   }
 
   FB.churchCouncilQuote = function (s, rid, faith) {
-    const out = { allowed:false, reason:rulerReason(s, rid, 'church_councils'), realmId:rid,
+    const out = { allowed:false, reason:rulerReason(s, rid, COUNCIL_SYSTEM), realmId:rid,
       faithId:faith, goldCost:balance('churchCouncilGold', 30),
       support:balance('churchCouncilSupport', 8), bishops:[], counties:[], turn:s.turn };
     const r = s.realms[rid], c = r && ruler(s, rid);
@@ -141,6 +142,18 @@ window.FB = window.FB || {};
       { faith:{ $data:'religion', id:q.faithId }, realm:FB.realmNameParam(s, q.realmId) }));
     return copy(result);
   };
+  /* Event condition over the player realm's last council. It stays recent while
+     it still delays the next one. sameCommunion compares the ruler's own faith
+     with the faith of the bishops who met; omit it to accept either. */
+  FB.eventStateReaders.register({id:'recent_church_council', system:'religion', systemId:COUNCIL_SYSTEM,
+    args:{type:'object',fields:{sameCommunion:{type:'boolean',optional:'absent'}}},
+    read:function (s,a) {
+      const record = s.churchCouncils && s.churchCouncils.player;
+      if (!record || !FB.station.rulesRealm(s.player, s) ||
+          s.turn - record.turn >= balance('churchCouncilCooldown', 720)) return false;
+      return a.sameCommunion === undefined ||
+        FB.faithInFold(s, s.chars[s.player.charId].religion, record.faithId) === a.sameCommunion;
+    }});
 
   FB.rulerFaithConversionStatus = function (s, rid, target) {
     const r = s && s.realms && s.realms[rid], c = r && ruler(s, rid);
