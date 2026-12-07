@@ -1,3 +1,22 @@
 {
-  "rows": []
+  "rows": [
+    {"eventId":"council_leave_requested","bookmark":"476","code":"RELIGION476-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian","readers":["recent_church_council"],"cases":[
+      {"expected":true,"patches":[{"path":["player","tier"],"value":4}]},
+      {"expected":false,"patches":[{"path":["player","tier"],"value":4},{"path":["turn"],"value":100},{"path":["churchCouncils"],"value":{"player":{"faithId":"nicene","turn":0}}}]},
+      {"expected":true,"patches":[{"path":["player","tier"],"value":4},{"path":["turn"],"value":720},{"path":["churchCouncils"],"value":{"player":{"faithId":"nicene","turn":0}}}]},
+      {"expected":false,"patches":[{"path":["player","tier"],"value":1}]}
+    ]},
+    {"eventId":"council_canons_presented","bookmark":"476","code":"RELIGION476-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian","readers":["recent_church_council"],"cases":[
+      {"expected":true,"patches":[{"path":["player","tier"],"value":4},{"path":["turn"],"value":100},{"path":["churchCouncils"],"value":{"player":{"faithId":"homoian","turn":0}}}]},
+      {"expected":false,"patches":[{"path":["player","tier"],"value":4}]},
+      {"expected":false,"patches":[{"path":["player","tier"],"value":4},{"path":["turn"],"value":100},{"path":["churchCouncils"],"value":{"player":{"faithId":"nicene","turn":0}}}]},
+      {"expected":false,"patches":[{"path":["player","tier"],"value":4},{"path":["turn"],"value":720},{"path":["churchCouncils"],"value":{"player":{"faithId":"homoian","turn":0}}}]},
+      {"expected":false,"patches":[{"path":["player","tier"],"value":1},{"path":["turn"],"value":100},{"path":["churchCouncils"],"value":{"player":{"faithId":"homoian","turn":0}}}]}
+    ]},
+    {"eventId":"council_rival_hearing","bookmark":"476","code":"RELIGION476-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian","readers":["recent_church_council"],"cases":[
+      {"expected":true,"patches":[{"path":["player","tier"],"value":4},{"path":["turn"],"value":100},{"path":["churchCouncils"],"value":{"player":{"faithId":"nicene","turn":0}}}]},
+      {"expected":false,"patches":[{"path":["player","tier"],"value":4},{"path":["turn"],"value":100},{"path":["churchCouncils"],"value":{"player":{"faithId":"homoian","turn":0}}}]},
+      {"expected":false,"patches":[{"path":["player","tier"],"value":4}]}
+    ]}
+  ]
 }
