@@ -522,13 +522,262 @@
           desc:'Spend nothing and support no one.',
           effects:{}}
       ]
+    },
+    /* Patrons and clients under governments that hold their counties directly,
+       through public officers or through provincial interests, so no sworn
+       tenure stands between a household and its ruler. First the household
+       that looks to a great house for help. */
+    {
+      id:'late_patron_favor', pack:'late_life',
+      title:'A word on your behalf',
+      text:'Your household has a claim waiting to be heard, and nobody has called your name. People say that one word from a great house would move it. A servant there offers to take you in.',
+      trigger:{minAge:16, stationFlags:['isFreeUnlanded'],
+        government:{holders:['direct','public_offices','mixed_provincial']}},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Bring a gift and ask for help.',
+          desc:'Spend money and be known as a household with strong friends.',
+          require:{goldMin:6},
+          effects:{gold:-6,prestige:4}},
+        {label:'Offer your work in return.',
+          desc:'Give the great house your strength and learn how it deals with people.',
+          effects:{health:-1,skills:{dip:1}}},
+        {label:'Go alone and speak for yourself.',
+          desc:'Good words may win the claim. If you are turned away, people will hear of it.',
+          chance:'public_speech',
+          success:{text:'You are heard at last, and the claim is settled in your favor.',effects:{gold:5,prestige:3}},
+          failure:{text:'You wait all day and go home unheard.',effects:{prestige:-3}}}
+      ]
+    },
+    {
+      id:'late_patron_company', pack:'late_life',
+      title:'Come and stand with us',
+      text:'A great house that has helped yours must answer a complaint before a judge. It wants to arrive with a crowd of friends and asks you to be one of them.',
+      trigger:{minAge:16, stationFlags:['isFreeUnlanded'],
+        government:{holders:['direct','public_offices','mixed_provincial']}},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Go and stand with them.',
+          desc:'Spend your strength and be counted as a loyal friend. The other side will see you too.',
+          effects:{health:-1,prestige:5,popularOpinion:-2}},
+        {label:'Send food for the journey.',
+          desc:'Pay to help without taking a side in public.',
+          require:{goldMin:4},
+          effects:{gold:-4,prestige:1}},
+        {label:'Say that you cannot come.',
+          desc:'Please the neighbors who complained, and look ungrateful to the great house.',
+          effects:{prestige:-4,popularOpinion:2}}
+      ]
+    },
+    {
+      id:'late_patron_share', pack:'late_life',
+      title:'Guests at the great house',
+      text:'The ruler’s officers are coming to stay with the great house that protects yours. It asks every household that looks to it for a share of the cost.',
+      trigger:{minAge:16, stationFlags:['isFreeUnlanded'],
+        government:{holders:['direct','public_offices','mixed_provincial']}},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Give all that is asked.',
+          desc:'Pay in full and be remembered for it.',
+          require:{goldMin:8},
+          effects:{gold:-8,prestige:5}},
+        {label:'Give a little and explain.',
+          desc:'Good words may cover a small gift, or make it look smaller.',
+          require:{goldMin:3},
+          chance:'public_speech',
+          success:{text:'They thank you and ask for nothing more.',effects:{gold:-3,prestige:2}},
+          failure:{text:'They take it and tell others how little it was.',effects:{gold:-3,prestige:-3}}},
+        {label:'Ask your neighbors to refuse with you.',
+          desc:'Keep your money and stand with the others. The great house will remember who began it.',
+          effects:{prestige:-5,popularOpinion:3}}
+      ]
+    },
+    /* The notable household that others look to for help. */
+    {
+      id:'late_patron_follower_offer', pack:'late_life',
+      title:'A better offer',
+      text:'A follower who eats at your table and rides a horse lent by your house says that another house has promised more. The follower waits to hear what you will do.',
+      trigger:{minAge:16, stationFlags:['isGentle','isFreeUnlanded'],
+        government:{holders:['direct','public_offices','mixed_provincial']}},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Promise more than the other house.',
+          desc:'Spend money to keep the follower, and look like a house worth serving.',
+          require:{goldMin:8},
+          effects:{gold:-8,prestige:4}},
+        {label:'Let the follower go and ask for the horse.',
+          desc:'The horse is yours. The follower may still refuse you in front of everyone.',
+          chance:'public_speech',
+          success:{text:'The horse is led back to your stable, and you part in peace.',effects:{gold:4,prestige:2}},
+          failure:{text:'The follower rides away on it, and your household sees it happen.',effects:{prestige:-5}}},
+        {label:'Make the horse a parting gift.',
+          desc:'Lose some standing among the great houses and be liked for your open hand.',
+          effects:{prestige:-2,popularOpinion:3}}
+      ]
+    },
+    {
+      id:'late_patron_follower_debt', pack:'late_life',
+      title:'The collectors want more',
+      text:'{witness} has long looked to your house for help. Now the collectors are asking for more than that household has, and {witness} begs you to step in.',
+      trigger:{minAge:16, stationFlags:['isGentle','isFreeUnlanded'],
+        government:{holders:['direct','public_offices','mixed_provincial']}},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:3, cooldown:8,
+      options:[
+        {label:'Pay what is owed.',
+          desc:'Spend your own money and earn lasting thanks.',
+          require:{goldMin:8},
+          effects:{gold:-8,prestige:2,standingCharacter:{participant:'witness',amt:10}}},
+        {label:'Talk to the collectors.',
+          desc:'Good words may win more time. Failure will show how little your name is worth to them.',
+          chance:'public_speech',
+          success:{text:'They agree to wait until the next harvest.',effects:{prestige:3,standingCharacter:{participant:'witness',amt:6}}},
+          failure:{text:'They will not wait, and they laugh about your visit.',effects:{prestige:-4}}},
+        {label:'Settle it in return for a field.',
+          desc:'Come out richer. The household loses its land, and people will call it greed.',
+          effects:{gold:6,popularOpinion:-4,standingCharacter:{participant:'witness',amt:-8}}}
+      ]
+    },
+    {
+      id:'late_patron_follower_quarrel', pack:'late_life',
+      title:'Two who look to you',
+      text:'{witness} and another neighbor both claim the same piece of pasture. Both look to your house for help, and each expects you to take their side.',
+      trigger:{minAge:16, stationFlags:['isGentle','isFreeUnlanded'],
+        government:{holders:['direct','public_offices','mixed_provincial']}},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:3, cooldown:8,
+      options:[
+        {label:'Hear them both and give an answer.',
+          desc:'A fair answer may satisfy both. A poor one will please nobody.',
+          chance:'public_speech',
+          success:{text:'Both accept your answer, and people say that your house is fair.',effects:{prestige:4,popularOpinion:2}},
+          failure:{text:'Each of them thinks that you favored the other.',effects:{prestige:-2,standingCharacter:{participant:'witness',amt:-4}}}},
+        {label:'Back the one who came to you first.',
+          desc:'Keep one friend for certain. The other household will tell its side.',
+          effects:{popularOpinion:-3,standingCharacter:{participant:'witness',amt:8}}},
+        {label:'Pay for grazing somewhere else.',
+          desc:'Spend your own money so that both can go home content.',
+          require:{goldMin:6},
+          effects:{gold:-6,popularOpinion:2,standingCharacter:{participant:'witness',amt:4}}}
+      ]
+    },
+    /* Landed rulers beneath another ruler, and rulers with clients of their
+       own. These ties rest on agreement and gifts, not on sworn service. */
+    {
+      id:'late_patron_host_call', pack:'late_life',
+      title:'A call for armed men',
+      text:'Envoys arrive from {liege}. Its ruler is at war and asks you for armed men and supplies.',
+      trigger:{minAge:16, isVassal:true, liegeAtWar:true, stationFlags:['isLanded'], notFlags:['with_liege_host'],
+        government:{holders:['direct','public_offices','mixed_provincial']}},
+      weight:5, cooldown:6,
+      options:[
+        {label:'Bring them to the ruler yourself.',
+          desc:'Spend money and strength on the road, and be seen to come in person.',
+          require:{goldMin:6},
+          effects:{gold:-6,health:-1,prestige:4,opinionLiege:10}},
+        {label:'Send supplies and stay at home.',
+          desc:'Pay more and risk nothing on the road.',
+          require:{goldMin:12},
+          effects:{gold:-12,opinionLiege:4}},
+        {label:'Say that your own land needs them.',
+          desc:'Please the people at home and anger the ruler who asked.',
+          effects:{popularOpinion:3,opinionLiege:-12}}
+      ]
+    },
+    {
+      id:'late_patron_client_terms', pack:'late_life',
+      title:'An envoy asks for lighter terms',
+      text:'One of your {term:vassal.other} sends an envoy to you. The year has been hard, the envoy says, and your terms are heavy.',
+      trigger:{minAge:16, isLiege:true, stationFlags:['rulesRealm'],
+        government:{holders:['direct','public_offices','mixed_provincial']}},
+      weight:5, cooldown:8,
+      options:[
+        {label:'Send gifts to ease the year.',
+          desc:'Spend heavily to keep a useful friend.',
+          require:{goldMin:12},
+          effects:{gold:-12,prestige:2,custom:'vassal_favor'}},
+        {label:'Hold to the terms and explain why.',
+          desc:'Good words may win respect. Failure will leave bad feeling behind.',
+          chance:'public_speech',
+          success:{text:'The envoy carries your answer home, and the terms stand.',effects:{prestige:5}},
+          failure:{text:'The envoy leaves before the meal is over.',effects:{prestige:-2,custom:'vassal_snub'}}},
+        {label:'Offer a place of honor at your court.',
+          desc:'Keep your money and lose some of your own dignity to raise someone else’s.',
+          effects:{prestige:-6,custom:'vassal_favor'}}
+      ]
+    },
+    /* A county commission and the great house that claims a share in it. */
+    {
+      id:'late_patron_office_return', pack:'late_life',
+      title:'The favor behind the office',
+      text:'A great house says that its good word won you your office. Its land is about to be counted for the tax, and it asks you to look away.',
+      trigger:{minAge:16, government:{holders:['direct','public_offices','mixed_provincial']}, state:[
+        {reader:'civil_office',args:{status:'active'}}]},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Look away.',
+          desc:'Take the thanks of a powerful house. Other households will pay what it does not.',
+          effects:{gold:5,prestige:3,popularOpinion:-6}},
+        {label:'Count its land like any other.',
+          desc:'Be trusted by ordinary households and lose a powerful friend.',
+          effects:{prestige:-4,popularOpinion:4}},
+        {label:'Return the favor with a gift instead.',
+          desc:'Spend your own money and keep the count honest.',
+          require:{goldMin:8},
+          effects:{gold:-8,prestige:2,popularOpinion:1}}
+      ]
+    },
+    /* Courts where great families recognize the ruler. */
+    {
+      id:'late_magnate_following', pack:'late_life',
+      title:'Two great families',
+      text:'Two great families are going to the royal court, and each wants to arrive with the larger following. Both have sent someone to your door.',
+      trigger:{minAge:16, stationFlags:['isFreeUnlanded'], state:[
+        {reader:'royal_recognition',args:{status:'active'}}]},
+      weight:3, cooldown:8,
+      options:[
+        {label:'Go with the family that has helped you.',
+          desc:'Spend your strength on the road and be known as a loyal friend.',
+          effects:{health:-1,prestige:5}},
+        {label:'Go with the family that pays.',
+          desc:'Earn money. People will say that your friendship can be bought.',
+          effects:{gold:8,prestige:-4}},
+        {label:'Send both a gift and stay at home.',
+          desc:'Pay to offend neither of them.',
+          require:{goldMin:6},
+          effects:{gold:-6,prestige:1}}
+      ]
+    },
+    /* Roman civil government, where a notable’s letter opens doors. */
+    {
+      id:'late_roman_letter', pack:'late_life',
+      title:'A letter of recommendation',
+      text:'{witness} hopes to find work with a public officer and asks you for a letter. The officer will remember whose name is on it.',
+      trigger:{minAge:16, stationFlags:['isGentle','isFreeUnlanded'], state:[
+        {reader:'sovereign_government',args:{formId:'roman_civic'}}]},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:3, cooldown:8,
+      options:[
+        {label:'Write it with warm praise.',
+          desc:'Put your name behind someone else. It may be honored or ignored.',
+          chance:'public_speech',
+          success:{text:'The officer writes back with thanks, and the work is found.',effects:{prestige:4,standingCharacter:{participant:'witness',amt:10}}},
+          failure:{text:'No answer comes, and others learn that your letter was ignored.',effects:{prestige:-4,standingCharacter:{participant:'witness',amt:2}}}},
+        {label:'Send a gift along with the letter.',
+          desc:'Spend money so that the letter is read kindly.',
+          require:{goldMin:6},
+          effects:{gold:-6,standingCharacter:{participant:'witness',amt:8}}},
+        {label:'Keep your name for your own needs.',
+          desc:'Risk nothing and disappoint the person who asked.',
+          effects:{standingCharacter:{participant:'witness',amt:-6}}}
+      ]
     }
   );
 
-  /* Later assembly communities meet the same decisions under the later-start
-     pack, each with its own records. */
+  /* Later assembly communities, patrons and clients meet the same decisions
+     under the later-start pack, each with its own records. */
   FBDATA.events.slice(firstEvent).forEach(function (ev) {
-    if (ev.id.indexOf('late_assembly_') !== 0) return;
+    if (ev.id.indexOf('late_assembly_') !== 0 && ev.id.indexOf('late_patron_') !== 0) return;
     var later = JSON.parse(JSON.stringify(ev));
     later.id = ev.id.replace('late_', 'later_');
     later.pack = 'later_life';
