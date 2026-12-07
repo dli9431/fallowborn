@@ -235,6 +235,32 @@ class StaticHtmlExtractionTests(unittest.TestCase):
         self.assertEqual(selections.entries['governmentSelection.regnum.transformation.aristocratic_monarchy.name.default']['text'],
                          'Review return to royal recognition')
 
+    def test_every_event_call_and_forms_selector_is_extracted(self):
+        inventory = i18n_catalog.Inventory()
+        i18n_catalog.extract_structured(inventory)
+        for key in (
+            'event.colonus_crop_due.title.default',         # first push call
+            'event.household_service_duty.title.default',   # later push call
+            'event.smith_tempered_steel.text.default',
+            'event.council_leave_requested.text.default',
+            'event.abbey_rule_slack.options.0.label.default',
+        ):
+            with self.subTest(key=key):
+                self.assertIsInstance(inventory.entries[key]['text'], str)
+        for name in ('451', '634', 'mobile_life', 'religious_life', 'works_technology'):
+            with self.subTest(applied_array=name):
+                path = i18n_catalog.DATA / f'events_{name}.js'
+                events = i18n_catalog.parse_events(path)
+                self.assertGreater(len(events), 1)
+                event_id = i18n_catalog.node_string(events[-1].value['id'])
+                self.assertTrue(any(key.startswith(f'event.{event_id}.title.')
+                                    for key in inventory.entries))
+        record = inventory.entries['event.household_service_duty.text.default']
+        self.assertEqual(record['forms']['param'], 'servicePath')
+        self.assertIn('{servicePatron}', record['forms']['cases']['estate'])
+        alias = i18n_catalog.source_key(i18n_catalog.stable_json(record['forms']))
+        self.assertEqual(inventory.entries[alias], record)
+
     def test_closing_tag_whitespace_and_case_do_not_leak_code(self):
         for tag in ('script', 'style'):
             for suffix in (' ', '\t', '\n', '\r\n', '\f'):

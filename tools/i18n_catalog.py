@@ -489,18 +489,29 @@ def parse_events(path: Path) -> list[Node]:
 
 
 def parse_event_push(path: Path) -> list[Node]:
+    """Read the literal events of every call that adds to FBDATA.events.
+
+    Both FBDATA.events.push(event, ...) and
+    Array.prototype.push.apply(FBDATA.events, [event, ...]) count. Arguments
+    that are not literals, such as a copied event, are left out.
+    """
     tokens = lex_js(path.read_text(encoding="utf-8"))
-    for i in range(len(tokens) - 2):
-        if tokens[i].value == "push" and tokens[i + 1].value == "(":
-            parser = Parser(tokens)
-            parser.i = i + 2
-            events: list[Node] = []
+    values = [token.value for token in tokens]
+    direct = ["FBDATA", ".", "events", ".", "push", "("]
+    applied = ["push", ".", "apply", "(", "FBDATA", ".", "events", ","]
+    events: list[Node] = []
+    for i in range(len(tokens)):
+        parser = Parser(tokens)
+        if values[i:i + len(direct)] == direct:
+            parser.i = i + len(direct)
             while parser.peek() and not parser.peek(")"):
                 events.append(parser.parse_value())
                 if parser.peek(","):
                     parser.take()
-            return events
-    return []
+        elif values[i:i + len(applied)] == applied:
+            parser.i = i + len(applied)
+            events.extend(node_array(parser.parse_value()) or [])
+    return events
 
 
 def parse_technologies(path: Path) -> list[tuple[str, Node, Node]]:
@@ -712,6 +723,29 @@ def branch_records(node: Node | None) -> list[tuple[str, dict[str, Any], int]]:
     return result
 
 
+def literal_value(node: Node) -> Any:
+    if node.kind == "object":
+        return {key: literal_value(child) for key, child in node.value.items()}
+    return node.value if node.kind == "string" else None
+
+
+def event_records(node: Node | None) -> list[tuple[str, dict[str, Any], int]]:
+    """Read event text: a string, a forms selector, or either per faith branch."""
+    obj = node_object(node)
+    if obj is None:
+        return branch_records(node)
+    branches = {"default": node} if "forms" in obj else obj
+    result: list[tuple[str, dict[str, Any], int]] = []
+    for branch, child in branches.items():
+        if child.kind == "string":
+            result.append((branch, {"text": child.value}, child.line))
+            continue
+        forms = (node_object(child) or {}).get("forms")
+        if forms is not None:
+            result.append((branch, {"forms": literal_value(forms)}, child.line))
+    return result
+
+
 def looks_translatable(text: str) -> bool:
     text = html.unescape(text).strip()
     if not text or not WORD_RE.search(text):
@@ -820,7 +854,9 @@ class Inventory:
             "context": context,
             "glossary": sorted(set(glossary)),
         }
-        text = record.get("text")
+        # The runtime looks up a selector by its canonical JSON, so an event
+        # copied under a new id still finds the original's translation.
+        text = record["text"] if "text" in record else stable_json(record.get("forms"))
         if isinstance(text, str):
             alias = source_key(text)
             alias_record = self.entries.get(alias)
@@ -1270,36 +1306,36 @@ def extract_structured(inv: Inventory) -> None:
             if not event_id:
                 continue
             for field in EVENT_FIELDS:
-                for branch, record, line in branch_records(event.get(field)):
+                for branch, record, line in event_records(event.get(field)):
                     inv.add(
                         f"event.{event_id}.{field}.{branch}",
                         record,
                         f"{rel}:{line}",
                         f"Event {event_id}, {field}, faith branch {branch}.",
-                        TOKEN_RE.findall(record["text"]),
+                        tokens_of(record),
                     )
             options = node_array(event.get("options")) or []
             for index, option_node in enumerate(options):
                 option = node_object(option_node) or {}
                 base = f"event.{event_id}.options.{index}"
                 for field in ("label", "desc"):
-                    for branch, record, line in branch_records(option.get(field)):
+                    for branch, record, line in event_records(option.get(field)):
                         inv.add(
                             f"{base}.{field}.{branch}",
                             record,
                             f"{rel}:{line}",
                             f"Event {event_id}, authored option {index}, {field}, branch {branch}.",
-                            TOKEN_RE.findall(record["text"]),
+                            tokens_of(record),
                         )
                 for outcome_name in ("success", "failure"):
                     outcome = node_object(option.get(outcome_name)) or {}
-                    for branch, record, line in branch_records(outcome.get("text")):
+                    for branch, record, line in event_records(outcome.get("text")):
                         inv.add(
                             f"{base}.{outcome_name}.text.{branch}",
                             record,
                             f"{rel}:{line}",
                             f"Event {event_id}, authored option {index}, {outcome_name} text, branch {branch}.",
-                            TOKEN_RE.findall(record["text"]),
+                            tokens_of(record),
                         )
                 for effect_path, effect_node in (
                     ("effects", option.get("effects")),
@@ -1307,13 +1343,13 @@ def extract_structured(inv: Inventory) -> None:
                     ("failure.effects", (node_object(option.get("failure")) or {}).get("effects")),
                 ):
                     effects = node_object(effect_node) or {}
-                    for branch, record, line in branch_records(effects.get("log")):
+                    for branch, record, line in event_records(effects.get("log")):
                         inv.add(
                             f"{base}.{effect_path}.log.{branch}",
                             record,
                             f"{rel}:{line}",
                             f"Durable event log for {event_id}, authored option {index}, {effect_path}.",
-                            TOKEN_RE.findall(record["text"]),
+                            tokens_of(record),
                         )
 
     tournament_path = ROOT / "data" / "tournaments.js"

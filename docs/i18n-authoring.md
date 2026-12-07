@@ -267,9 +267,8 @@ When a sentence differs beyond a word swap, use a forms selector on a built-in c
 
 The catalog tool reads event files as static text, so write event prose where it can see it:
 
-- It reads the literal event objects of the first push call in each data/events_*.js file. Put authored text inside that call as literal strings or faith-keyed objects of strings. Text held in a local variable or added by a later push call is not extracted. The church council, ruler conversion and abbey events in data/events_faith_life.js currently sit in later calls, so they are not in the inventory.
-- When two ids share a story, author it once inside the first call and copy the event or its options after the call. An unchanged copy finds the original's translation through the exact-source alias.
-- It does not extract a forms selector from an event title, text, label, desc, outcome or log field. Those cases show in English, and a line that moves into a selector loses its earlier translation.
+- It reads the literal event objects of every FBDATA.events.push(...) call and every Array.prototype.push.apply(FBDATA.events, [...]) array in each data/events_*.js file. Put authored text inside those calls as literal strings, forms selectors, or faith-keyed objects of either. Text held in a local variable is not extracted.
+- When two ids share a story, author it once as a literal event and copy the event or its options afterwards. An unchanged copy finds the original's translation through the exact-source alias, for plain text and forms selectors alike.
 
 For a generated realm name in saved news, message parameters or queued event context, use FB.realmNameParam(state, realmOrId), never realm.name or FB.T output. This captures the historical naming kind, place and untranslated term source so the name can render in another locale after the realm changes or disappears. The existing realm.name getter is for immediate string display. Custom proper names remain ordinary strings. Use FB.renderRealmNameSnapshot(value.$realmName) when a non-message display surface reads a saved typed name, such as a guild monopoly issuer.
 
