@@ -2245,7 +2245,7 @@ Fields of an entry (all optional except base terms and base rank):
 
 Faith-derived terms. Six base terms read the viewer faith's own properties when no explicit lexicons.faiths entry defines them: deity (words.deity), cleric (words.cleric, plural added), temple (words.temple, plural added), faith_head (head.title), monastic (roles.monasticM, with roles.monasticF for the f set) and abbot (roles.abbotM, with roles.abbotF for the f set). The lookup goes through FB.faithValue, so a faith inherits a parent's value. Their base entries read today's Christian English (God, priest, church, Pope, monk or nun, abbot or abbess), so {term:cleric} reads priest for a Catholic, imam for a Sunni faith and mobed for a Zoroastrian one. An explicit lexicons.faiths entry for the term wins over the derived word. A missing property leaves the faith layer silent and the government, era or base word applies. A faith with head null therefore resolves faith_head to the base word (Pope), so an event that names {term:faith_head} must also carry notFaithProps { "head": null } (see Tailoring events to faith and culture). {god}, {holy} and {temple} remain valid and read the same faith words.
 
-Era layers. eras.early_medieval covers every campaign from 650 to 999, including the 867 start, so each of its entries must read the base word; an earlier word for a narrower span belongs in a government, faith or culture layer. eras.late_antique may use period words freely. A lexicons.faiths entry must name a faith registered when the lexicon is validated; a faith that only a later dated source adds reads its words through the derived terms above.
+Era layers. eras.early_medieval covers every campaign from 650 to 999, including the 867 start, so each of its entries must read the base word; an earlier word for a narrower span belongs in a government, faith or culture layer. eras.late_antique may use period words freely. A lexicons.faiths entry must name a faith registered when the lexicon is validated. Words for a faith that a dated bookmark source declares live in FBDATA.faithLexicons (faith id to terms only). They are read after that faith's lexicons.faiths entry and derived words, and are validated once the faith is published. That table is not a runtime-mod root; a mod's lexicons.faiths entry for the same faith wins.
 
 Running text reaches a term through a placeholder: {term:vassal} for the singular, {term:vassal.other} for the plural, {term:crown_authority.title} for the standalone label, and {Term:...} to capitalize the first letter. Placeholders work in UI text, durable messages and event or data text. Only display text changes; ids, mechanics and saved records never depend on the lexicon. A placeholder must name a base term; the lexicon test checks every {term:...} and {Term:...} in the event packs. Write the sentence so the term needs no article agreement: use the definite article or the plural ("the {term:cleric}", "{term:cleric.other}"), never "a {term:cleric}", because the word behind the term can start with a vowel or a consonant in another period or faith. Where a converted sentence already read "a tourney", the term's words in every layer start with a consonant and a layer entry must keep it that way; new text should avoid the construction.
 
@@ -2299,6 +2299,12 @@ lists every registered reader and its owning availability tag:
 | `open_episcopal_claim` | `profileId` (episcopalClaims id) | `episcopal_claims`: a nonstale demanded, contested, proposed or enforcement claim involving the protagonist as possessor, bishop or competent ruler |
 | `open_religious_case` | `profileId` (religiousCases id) | `religious_cases`: a nonstale charged, offered, referred or accepted case involving the protagonist as defendant, victim, bishop or competent ruler |
 | `active_story_stage` | `storyId`, `stage` | `story_tracks`: a declared nonterminal stage of a staged story, with its existing record at that phase and no result |
+| `recent_church_council` | optional `sameCommunion` (boolean) | `church_councils`: the ruling protagonist's realm convened a provincial council within the council cooldown; `sameCommunion` compares the ruler's faith with the faith of the bishops who met |
+| `recent_ruler_conversion` | `ruler`: `player`, `overlord`, plus optional `shared` (boolean) | `ruler_conversion`: the protagonist's own recorded realm conversion, or the nearest recorded conversion by a court above their home; it lasts `faithConversionHouseholdCooldown` days, only while the converting ruler keeps that faith, and never for a change inside one communion; `shared` compares the protagonist's faith with the new official faith |
+
+Every published date validates every event condition. A `religious_activity_available`
+or `religious_service_funding` call that names an activity or fund only some dated
+sources add or edit keeps the other dates from publishing.
 
 Mobile reader arguments require exactly one of `realmId` (unchanged explicit
 instance selection) or `following` (`current` or `moment`). `current` selects
@@ -2329,7 +2335,9 @@ These default-enabled systems govern event observation. They do not replace each
 owner's existing availability, authority or technology checks, nor do they disable
 its ordinary simulation. Bookmark/era/government/faith system layers can exclude
 the observations. A disabled owner fails before invoking its reader, even for
-`not:true`. Candidate validation accepts dormant content for other worlds;
+`not:true`. `recent_church_council` and `recent_ruler_conversion` name the
+`church_councils` and `ruler_conversion` systems themselves instead of a separate
+observation system. Candidate validation accepts dormant content for other worlds;
 `FB.eventStateReaders.faults(calls, path, {data, state})` additionally validates
 availability for a specific live context before a decision can change it.
 
@@ -2390,6 +2398,7 @@ before authoring content; no new effect vocabulary is introduced.
 | `countyCommunityProject`, `settlementCommunityProject` | `{kind:"culture|faith",active?:boolean,target?,policy?,provinceId?,settlement?}`; omitted `active` means active |
 | `terrains`, `coastal` | immutable physical checks on that same event-location county |
 | `atWar`, `realmAtWar`, `liegeAtWar`, `isVassal`, `isLiege` | war/politics (`isLiege`: the player has vassals of their own) |
+| `crownBloc` | `"aligned"` or `"opposed"`: a landed, sworn player's house stands inside or outside the ruler's Crown bloc. `"supported"` or `"challenged"`: a ruling player with no liege has a direct vassal house inside or outside it. Standing must be at least 20 above (inside) or below (outside) the faith baseline. False where `crown_bloc` is disabled |
 | `hasRole` / `noRole`, `roleOpinionAbove/Below` | `{role, value}`; roles: `lord priest friend rival spouse suitor` |
 | `participantStandingAbove` / `participantStandingBelow` | option-only `{participant, value}` check against the exact bound participant; random top-level triggers may not depend on participants |
 | `participantKind` | option-only `{participant, values:[...]}` check; normalized values are `lord steward priest friend rival notable kin contact` |
@@ -2399,6 +2408,10 @@ before authoring content; no new effect vocabulary is introduced.
 | `chance` | final random gate 0–1 |
 | `custom` | name of a `FB.fns` function; must return true for the event to fire (built-ins: `war_can_siege`, `war_can_hunt`, the live sovereign-campaign-host gate `ghw_has_field_host`, `can_afford_item`, the marriage-station checks `suitor_above_station` / `wed_above_station` / `wed_below_station`, and the royal-council gates `council_has_members` / `council_two_members` / `council_has_schemer` / `council_has_sycophant` / `council_scheme_ripe` / `council_scheme_watched` / `council_charter_due` / `council_has_unseated` / `council_market_charter_due` / `council_muster_due` / `council_domain_pressure_due` / `council_sanctuary_due`, and the estates gates `parliament_has_scutage` / `parliament_redress_possible` / `parliament_aid_can_rise` / `parliament_scutage_possible`, and the finance investability gate `finance_can_invest`, and the artifact gates `artifact_trial_valid` / `artifact_can_afford` / `artifact_is_sacred`, and the life-path gates `lifepath_realm_at_peace` / `merc_contract_ongoing`) |
 | `never` | excluded from random selection; fired only by an explicit code or event-effect queue |
+
+The `lay_player_excommunicated` custom gate (`js/papacy.js`) passes for a lay player
+under a live sentence from the recognized obedience. Clergy, vowed religious and
+characters of other faiths do not pass. It reads state only.
 
 Ordinary player-campaign custom gates in `js/world.js` are `war_live_host`,
 `war_host_under_pressure`, `war_deserters_due`, `war_can_pay_deserters`,
@@ -5915,6 +5928,10 @@ The event effects pay any recruitment price separately. Recruits therefore affec
 normal composition quality, siege strength, reinforcement, and logistics immediately,
 but are not saved anywhere outside that exact host.
 
+A mod offer can use the same custom condition, with
+`faithProps:{ holyWarTradition:'jihad' }`, `'sacred'` or `null` to limit it to the
+player faith's tradition.
+
 `data/map_data.js` ends with `FBDATA.balance`: every economy/war/mortality knob in one place.
 
 ### Layered balance
@@ -6440,7 +6457,7 @@ A bookmark realm may set `nonTerritorial: true` to keep a named political actor 
 
 Scheduled games extension interface
 
-FBDATA.tournaments is loaded from data/tournaments.js. The tournaments runtime-mod root merges fields into existing scales (local, regional, grand), programmes (martial, mounted, lists), tracks (joust, melee, archery, wrestling, perform, trade, carrying, kitchens, stables, repairs, guarding, treatment, watch), and tactics (conservative, balanced, aggressive, assist). Keep ids, prize-bucket mappings, skill keys and character eligibility semantic; localize only name/desc. The duration, notice, world-capacity and record-retention constants are not exposed through this mod root. New activity ids declare matching tournamentRules records using the supported resolution kinds; genuinely new algorithms require engine implementation.
+FBDATA.tournaments is loaded from data/tournaments.js. The tournaments runtime-mod root merges fields into existing scales (local, regional, grand), programmes (martial, mounted, lists, foot_races, horse_races, circus_races), tracks (joust, melee, archery, wrestling, perform, footrace, horse_race, chariot_race, trade, carrying, kitchens, stables, repairs, guarding, treatment, watch), and tactics (conservative, balanced, aggressive, assist). Keep ids, prize-bucket mappings, skill keys and character eligibility semantic; localize only name/desc. The duration, notice, world-capacity and record-retention constants are not exposed through this mod root. New activity ids declare matching tournamentRules records using the supported resolution kinds; genuinely new algorithms require engine implementation.
 
 FB.tournaments exposes pure quote, entry, roundPreview, travelQuote, capacity, eligibility and calendar reads, with separate book, enter, resolveRound, depart, cancel, withdraw, tick and reconcile mutations. Never charge or roll from a preview. Confirmation must pass the exact review signature. Scheduled event records use contextValidator scheduled_games_valid and tournamentId, tournamentCharId, tournamentTrack, tournamentRound, tournamentKind. Each custom effect has its own impact adapter. Legacy invitation ids and option indices remain valid for queued saves. Full schemas and formulas are in designs/tournaments.md and plans/tournaments-and-regional-games.md.
 
@@ -6585,6 +6602,8 @@ Content period declarations
 FBDATA.eventPacks maps pack ids to declarations with a required eras array and optional inclusive yearMin/yearMax integers. Runtime JSON mods may author the eventPacks root and event records may name a pack. Each event inherits omitted fields from its pack and overrides supplied fields independently. For example, a pack with eras:['early_medieval','high_medieval'], yearMin:900, yearMax:1100 admits those stamped campaign eras only during those live years. An event with yearMin:950 inherits its pack's yearMax; eras:[] disables it. Every shipped event pack explicitly declares membership. Standalone legacy mod events without a pack or period fields remain shared. A replacement event is a complete record and must redeclare its pack or period fields if it should retain them.
 
 Activation compiles era membership, live selection refreshes year eligibility on year changes, and restore rebuilds both. Out-of-period events cannot queue, bind participants or resolve a stale choice. The full id lookup remains available for saved messages. Validation rejects unknown packs or eras, repeated eras, invalid year values and reversed inherited windows before data changes.
+
+Three shipped packs serve household, faith and public life stories: late_life (late_antique era), medieval_life (both medieval eras, with no state reader on any shipped event) and later_life (both medieval eras, with bookmarkIds 711, 800, 1096, 1204 and 1241, for state-reader and dated events). A mod event may name one of them to share that window. A pack or event bookmarkIds list further limits membership to those starts. The designs/events.md section Life event packs records which pack a shipped event belongs in.
 
 Careers and tournament programmes use the same eras/yearMin/yearMax fields. Both career selection and direct setCareer calls check them. Legacy career bookmarkIds remains an additional explicit compatibility restriction. Tournament booking rechecks programme availability; already funded editions keep their recorded programme and contests. The tournaments system controls availability of the whole activity set independently of programme dates and technology.
 
@@ -7562,9 +7581,9 @@ Tournament behaviour
 
 tournaments now accepts new ids in scales, programmes, tracks and tactics as well as its existing partial field updates. Each new id also supplies a same-id record in tournamentRules under the matching group. tournamentRules group records replace completely; its four default fields replace individually. Neither root registers code. Each group is limited to 64 definitions.
 
-A track rule chooses resolution (duel, team or score), prize (headline, archery, wrestling or perform, the four retained escrow accounts), optional capability, loseForfeit, serf, openVictory, averageSkills and stake. Contest tracks require a resolution and prize. loseForfeit applies only to duels. averageSkills lists 1-5 different skill ids. stake is 1-1000 and cannot be combined with a contest or wage. The existing track record supplies skill, contest, elite, male, career, wage, injury and severe. Every prize and payment still uses the canonical reserved accounts. Eight entrants and three rounds remain engine scheduling invariants.
+A track rule chooses resolution (duel, team or score), prize (headline, archery, wrestling or perform, the four retained escrow accounts), optional capability, loseForfeit, serf, openVictory, averageSkills, stake and equipment. equipment is a boolean for elite contests only; false removes the battle equipment requirement and bonus. Contest tracks require a resolution and prize. loseForfeit applies only to duels. averageSkills lists 1-5 different skill ids. stake is 1-1000 and cannot be combined with a contest or wage. The existing track record supplies skill, contest, elite, male, career, wage, injury and severe. Every prize and payment still uses the canonical reserved accounts. Eight entrants and three rounds remain engine scheduling invariants.
 
-A programme rule supplies contests (1-4 unique contest ids with distinct prize accounts), priority (0-1000), optional capability, faithTraditions and cultureTraditions. Optional tradition lists select matching faith tournament traditions or cultural traditions. Default selection uses the highest eligible priority, retaining catalogue order for ties. Existing programme period restrictions apply. Accounts without a contest retain their funds for the ordinary closing refund.
+A programme rule supplies contests (1-4 unique contest ids with distinct prize accounts), priority (0-1000), optional capability, faithTraditions, cultureTraditions, venueKinds and venueCultures. Optional tradition lists select matching faith tournament traditions or cultural traditions. venueKinds lists village, town or city; venueCultures lists culture ids and includes their descendants, matched against the venue county's culture. Default selection uses the highest eligible priority, retaining catalogue order for ties. Existing programme period restrictions apply. Accounts without a contest retain their funds for the ordinary closing refund.
 
 A scale rule supplies capacityBand (integer 0-2), venueKinds (a subset of village, town, city; empty means unrestricted), serviceCommission (0-12) and aiPriority (0-1000). Capacity bands consume the existing nested regional slots. A tactic rule supplies optional resolutions and teamPower (-10 to 10). Existing tactic records supply power (-10 to 10), fatigue (0-10) and risk (0-5). defaultTactic and unattendedTactic name unrestricted tactics, defaultScale names an existing scale and spectatorTrack names a non-contest. Player previews, tactical sheets, AI selection, mutations and restored contests read these same rules. Existing saved ids and budget records are retained.
 
