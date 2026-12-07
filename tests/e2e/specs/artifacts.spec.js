@@ -12,6 +12,7 @@ dependsOnRuntime(__filename, [
   'data/cultures.js',
   'js/lexicon.js',
   'data/lexicons.js',
+  'js/i18n.js',
   'data/events_artifacts.js'
 ]);
 
@@ -319,4 +320,133 @@ test('artifact stories use faith and period words while keeping the medieval Chr
     expect(result.medieval.bishop).toContain('A bishop writes');
     expect(result.medieval.abbot).toContain('An abbot of great wealth');
     expect(result.zoroastrian).toContain('guarded by mobeds who remember');
+  });
+
+/* [event, artifact, Christian reading for a Latin viewer, every other faith's] */
+const CHRISTIAN_RELIC_TEXTS = [
+  ['artifact_rumor', 'true_cross_fragment',
+    'A monk of Jerusalem, gaunt from the road, carries a secret: a splinter of the True Cross was hidden from the conquerors, and the map to it is dying with him.',
+    'A traveler from Jerusalem, gaunt from the road, carries a secret: a splinter of the True Cross was hidden from the conquerors, and the map to it is dying with him.'],
+  ['artifact_rumor', 'book_of_kells',
+    'Word travels from the monasteries of the west: the great Gospel book of Columba’s house, its pages bright as jewels, has been moved for fear of raiders — and not everyone who moved it came back.',
+    'Word travels from the west: the great Gospel book of Columba’s house, its pages bright as jewels, has been moved by its keepers for fear of raiders, and not all of them came back.'],
+  ['artifact_trial', 'holy_lance',
+    'The Lance — if this is the Lance — lies in a chapel treasury under three locks and the gaze of men who have killed for it before. The priest in charge is tired, and rich men are circling.',
+    'The Lance, if this is the Lance, lies in a guarded treasury under three locks and the gaze of men who have killed for it before. The keeper in charge is tired, and rich men are circling.'],
+  ['artifact_trial', 'true_cross_fragment',
+    'The monk’s map ends at a cistern beneath a fallen church. Down in the dark, behind the third course of stone, waits a thing kings have marched to possess.',
+    'The traveler’s map ends at a cistern beneath a fallen sanctuary. Down in the dark, behind the third course of stone, waits a thing kings have marched to possess.'],
+  ['artifact_trial', 'book_of_kells',
+    'The book travels by night, from cell to cell, one step ahead of the raiders. The monks who guard it will surrender it only to a hand they trust — or lose it to one they cannot stop.',
+    'The book travels by night, from hiding place to hiding place, one step ahead of the raiders. Its keepers will surrender it only to a hand they trust, or lose it to one they cannot stop.'],
+  ['artifact_coveted', 'durendal',
+    'A bishop writes with honeyed insistence: Roland’s sword belongs in a cathedral treasury, and your family’s “temporary stewardship” has grown notable. Men of consequence are asking after it.',
+    'The keeper of a rich treasury writes with honeyed insistence: Roland’s sword belongs there under guard, and your family’s “temporary stewardship” has grown notable. Men of consequence are asking after it.'],
+  ['artifact_coveted', 'holy_lance',
+    'Prelates and princes have begun writing to each other about your family’s Lance. This week’s letter is addressed to you, and the seal on it is royal.',
+    'Treasury keepers and princes have begun writing to each other about your family’s Lance. This week’s letter is addressed to you, and the seal on it is royal.'],
+  ['artifact_coveted', 'true_cross_fragment',
+    'Patriarchs have heard whispers about the splinter your family keeps. An envoy arrives with a heavy purse and a heavier threat, wrapped in scripture.',
+    'Keepers of great treasuries have heard whispers about the splinter your family keeps. An envoy arrives with a heavy purse and a heavier threat, wrapped in fine words.'],
+  ['artifact_coveted', 'book_of_kells',
+    'An abbot of great wealth has traced the wandering Gospel book to your hall, and offers gold, prayers, and — quietly — mentions how exposed a single house can be.',
+    'A wealthy keeper of books has traced the wandering Gospel book to your hall, offers gold and favor, then quietly mentions how exposed a single house can be.']
+];
+
+test('Christian relic stories keep their custodians for Christians and name neutral keepers to others',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function (rows) {
+      const s = FB.state;
+      const me = s.chars[s.player.charId];
+      function read(faith, era) {
+        me.religion = faith;
+        s.start.era = era;
+        return rows.map(function (row) {
+          return FB.eventText(s, me.id, FB.eventById(row[0]), 'text',
+            { artifact:row[1] });
+        });
+      }
+      const savedEra = s.start.era;
+      const savedReligion = me.religion;
+      const out = { christian:{}, other:{} };
+      try {
+        out.christian.early = read('catholic', 'early_medieval');
+        out.christian.high = read('catholic', 'high_medieval');
+        out.christian.greek = read('orthodox', 'high_medieval');
+        ['sunni', 'jewish', 'zoroastrian', 'norse_pagan'].forEach(function (faith) {
+          out.other[faith] = read(faith, 'early_medieval');
+        });
+      } finally {
+        s.start.era = savedEra;
+        me.religion = savedReligion;
+      }
+      return out;
+    }, CHRISTIAN_RELIC_TEXTS);
+
+    const christian = CHRISTIAN_RELIC_TEXTS.map(function (row) { return row[2]; });
+    const neutral = CHRISTIAN_RELIC_TEXTS.map(function (row) { return row[3]; });
+    expect(result.christian.early).toEqual(christian);
+    expect(result.christian.high).toEqual(christian);
+    CHRISTIAN_RELIC_TEXTS.forEach(function (row, i) {
+      expect(result.christian.greek[i], row[0] + ' ' + row[1])
+        .not.toBe(neutral[i]);
+    });
+    Object.keys(result.other).forEach(function (faith) {
+      expect(result.other[faith], faith).toEqual(neutral);
+    });
+  });
+
+test('an heir of another faith can still be pressed for a Christian relic and yield it',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function () {
+      const s = FB.state;
+      const me = s.chars[s.player.charId];
+      me.religion = 'catholic';
+      s.player.provinceId = FB.world.provs.filter(function (p) {
+        return FB.dejureOf(p.id).kingdom === 'syria';
+      })[0].id;
+      function lists(selector) {
+        return FB.eventContextOptions(s, selector).some(function (c) {
+          return c.artifact === 'true_cross_fragment';
+        });
+      }
+      const out = {};
+      out.christianRumor = lists('artifact_rumors');
+      out.christianTrial = FB.fns.artifact_trial_valid(s,
+        { artifact:'true_cross_fragment' });
+      out.pressedUnheld = lists('artifact_held');
+      FB.fns.artifact_grant(s, { artifact:'true_cross_fragment' });
+      me.religion = 'sunni';
+      out.pressedHeld = lists('artifact_held');
+      const event = FB.eventById('artifact_coveted');
+      const context = { artifact:'true_cross_fragment' };
+      out.text = FB.eventText(s, me.id, event, 'text', context);
+      const prestige = s.player.prestige;
+      out.resolved = FB.resolveEventOption(s, event, event.options[0], context) !== false;
+      out.gained = s.player.prestige - prestige;
+      out.status = FB.artifactStatus(s, 'true_cross_fragment');
+      delete s.artifacts.true_cross_fragment;
+      out.otherFaithRumor = lists('artifact_rumors');
+      out.otherFaithTrial = FB.fns.artifact_trial_valid(s,
+        { artifact:'true_cross_fragment' });
+      return out;
+    });
+
+    expect(result.christianRumor).toBe(true);
+    expect(result.christianTrial).toBe(true);
+    expect(result.pressedUnheld).toBe(false);
+    expect(result.pressedHeld).toBe(true);
+    expect(result.text).toContain('Keepers of great treasuries');
+    expect(result.text).not.toContain('Patriarchs');
+    expect(result.resolved).toBe(true);
+    expect(result.gained).toBeGreaterThan(0);
+    expect(result.status).toBe('gone');
+    expect(result.otherFaithRumor).toBe(false);
+    expect(result.otherFaithTrial).toBe(false);
   });

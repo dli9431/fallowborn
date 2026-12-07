@@ -6,7 +6,10 @@
    field (data/map_data.js, docs/designs/items.md). A found artifact is
    stamped once per save in state.artifacts; lost or destroyed artifacts
    never re-enter the rumor pool. `artifact_coveted` is the recurring loss
-   pressure on a held artifact. See docs/MODDING.md for the event schema.
+   pressure on a held artifact. A Christian relic's people and places sit in
+   the `christian` faithFamily case; any other viewer (a convert, an heir or a
+   modded gate) reads neutral keepers. See docs/MODDING.md for the event
+   schema.
    ========================================================================= */
 window.FBDATA = window.FBDATA || {};
 FBDATA.events = FBDATA.events || [];
@@ -30,8 +33,14 @@ FBDATA.events.push(
     durendal:'A dying {term:knight} of the Marches confesses it at last: Roland’s sword did not stay beneath the rocks of Roncevaux. It passed from hand to fearful hand, and it lies hidden still.',
     zulfiqar:'An aged veteran of the Prophet’s wars tells of the forked blade of Ali — carried from battlefield to treasury to hiding place, and last seen, he swears, in {province}.',
     holy_lance:'A pilgrim back from Constantinople whispers of the Lance that pierced the side at Golgotha — and of the quiet men who would pay any price to learn who truly keeps it.',
-    true_cross_fragment:'A monk of Jerusalem, gaunt from the road, carries a secret: a splinter of the True Cross was hidden from the conquerors, and the map to it is dying with him.',
-    book_of_kells:'Word travels from the monasteries of the west: the great Gospel book of Columba’s house, its pages bright as jewels, has been moved for fear of raiders — and not everyone who moved it came back.',
+    true_cross_fragment:{ select:'value', param:'faithFamily', cases:{
+      christian:'A monk of Jerusalem, gaunt from the road, carries a secret: a splinter of the True Cross was hidden from the conquerors, and the map to it is dying with him.',
+      other:'A traveler from Jerusalem, gaunt from the road, carries a secret: a splinter of the True Cross was hidden from the conquerors, and the map to it is dying with him.'
+    }},
+    book_of_kells:{ select:'value', param:'faithFamily', cases:{
+      christian:'Word travels from the monasteries of the west: the great Gospel book of Columba’s house, its pages bright as jewels, has been moved for fear of raiders — and not everyone who moved it came back.',
+      other:'Word travels from the west: the great Gospel book of Columba’s house, its pages bright as jewels, has been moved by its keepers for fear of raiders, and not all of them came back.'
+    }},
     ring_of_solomon:'A dealer in curiosities shows you a drawing, no more: a seal ring of the wise king, cut with the name that binds spirits. The original, he insists, lies closer than anyone believes.',
     derafsh_kaviani:'An exile from the old Persian courts speaks of the smith’s apron-banner that rose against the tyrant Zahhak — the Derafsh Kaviani — lost, hidden, or waiting, depending on which cup of wine he is on.',
     other:'A traveler speaks of a relic out of legend, hidden closer than anyone believes.'
@@ -52,9 +61,18 @@ FBDATA.events.push(
     mjolnir_amulet:'The amulet hangs in a god-house of the old faith, between carved pillars and watchful eyes. Taking it would be easy. Deserving it is the question the carved faces ask.',
     durendal:'The sword lies in a charcoal-burner’s shrine, wrapped in a rotted banner, its golden hilt heavy with older bones. The village knows what it has, and fears it.',
     zulfiqar:'The blade rests with an old family who guard it as a trust, not a treasure. Their elders will not be threatened — but they can be persuaded, shamed, or bought.',
-    holy_lance:'The Lance — if this is the Lance — lies in a chapel treasury under three locks and the gaze of men who have killed for it before. The {term:cleric} in charge is tired, and rich men are circling.',
-    true_cross_fragment:'The monk’s map ends at a cistern beneath a fallen {term:temple}. Down in the dark, behind the third course of stone, waits a thing kings have marched to possess.',
-    book_of_kells:'The book travels by night, from cell to cell, one step ahead of the raiders. The monks who guard it will surrender it only to a hand they trust — or lose it to one they cannot stop.',
+    holy_lance:{ select:'value', param:'faithFamily', cases:{
+      christian:'The Lance — if this is the Lance — lies in a chapel treasury under three locks and the gaze of men who have killed for it before. The {term:cleric} in charge is tired, and rich men are circling.',
+      other:'The Lance, if this is the Lance, lies in a guarded treasury under three locks and the gaze of men who have killed for it before. The keeper in charge is tired, and rich men are circling.'
+    }},
+    true_cross_fragment:{ select:'value', param:'faithFamily', cases:{
+      christian:'The monk’s map ends at a cistern beneath a fallen {term:temple}. Down in the dark, behind the third course of stone, waits a thing kings have marched to possess.',
+      other:'The traveler’s map ends at a cistern beneath a fallen sanctuary. Down in the dark, behind the third course of stone, waits a thing kings have marched to possess.'
+    }},
+    book_of_kells:{ select:'value', param:'faithFamily', cases:{
+      christian:'The book travels by night, from cell to cell, one step ahead of the raiders. The monks who guard it will surrender it only to a hand they trust — or lose it to one they cannot stop.',
+      other:'The book travels by night, from hiding place to hiding place, one step ahead of the raiders. Its keepers will surrender it only to a hand they trust, or lose it to one they cannot stop.'
+    }},
     ring_of_solomon:'The ring sits in the strongbox of a money-changer who does not believe the stories and believes the offers. Around his shop, other seekers watch from doorways.',
     derafsh_kaviani:'The banner hangs in a fire temple’s inner court, its silk stiff with gold thread, guarded by {term:cleric.other} who remember what it meant — and dream of what it could mean again.',
     other:'The trail ends at a hiding place that has kept its secret for generations. Claiming what lies there will cost coin, courage, or faith.'
@@ -87,11 +105,23 @@ FBDATA.events.push(
     tyrfing:'A seer warns you, pale to the lips: men who dream of the cursed blade have begun to dream of you. An offer follows within the week — generous, and not really an offer.',
     gungnir:'A war-band of the old faith feasts in your hall and counts the spears on your wall. Their chief names the Allfather’s weapon over the mead, and asks what ransom would buy it.',
     mjolnir_amulet:'A goði of the old faith demands the hammer be “returned to the god’s own house” — his house, naturally — and hints at what refusal will cost your name.',
-    durendal:'A {term:bishop} writes with honeyed insistence: Roland’s sword belongs in a cathedral treasury, and your family’s “temporary stewardship” has grown notable. Men of consequence are asking after it.',
+    durendal:{ select:'value', param:'faithFamily', cases:{
+      christian:'A {term:bishop} writes with honeyed insistence: Roland’s sword belongs in a cathedral treasury, and your family’s “temporary stewardship” has grown notable. Men of consequence are asking after it.',
+      other:'The keeper of a rich treasury writes with honeyed insistence: Roland’s sword belongs there under guard, and your family’s “temporary stewardship” has grown notable. Men of consequence are asking after it.'
+    }},
     zulfiqar:'A delegation of jurists and soldiers arrives: the forked blade, they say, belongs with those who guard the community. Their patience is great. Their entourage is greater.',
-    holy_lance:'Prelates and princes have begun writing to each other about your family’s Lance. This week’s letter is addressed to you, and the seal on it is royal.',
-    true_cross_fragment:'Patriarchs have heard whispers about the splinter your family keeps. An envoy arrives with a heavy purse and a heavier threat, wrapped in scripture.',
-    book_of_kells:'An abbot of great wealth has traced the wandering Gospel book to your hall, and offers gold, prayers, and — quietly — mentions how exposed a single house can be.',
+    holy_lance:{ select:'value', param:'faithFamily', cases:{
+      christian:'Prelates and princes have begun writing to each other about your family’s Lance. This week’s letter is addressed to you, and the seal on it is royal.',
+      other:'Treasury keepers and princes have begun writing to each other about your family’s Lance. This week’s letter is addressed to you, and the seal on it is royal.'
+    }},
+    true_cross_fragment:{ select:'value', param:'faithFamily', cases:{
+      christian:'Patriarchs have heard whispers about the splinter your family keeps. An envoy arrives with a heavy purse and a heavier threat, wrapped in scripture.',
+      other:'Keepers of great treasuries have heard whispers about the splinter your family keeps. An envoy arrives with a heavy purse and a heavier threat, wrapped in fine words.'
+    }},
+    book_of_kells:{ select:'value', param:'faithFamily', cases:{
+      christian:'An abbot of great wealth has traced the wandering Gospel book to your hall, and offers gold, prayers, and — quietly — mentions how exposed a single house can be.',
+      other:'A wealthy keeper of books has traced the wandering Gospel book to your hall, offers gold and favor, then quietly mentions how exposed a single house can be.'
+    }},
     ring_of_solomon:'Three men have asked after the seal ring this month, each richer and less polite than the last. Tonight a fourth waits in your hall, and he does not look like a buyer.',
     derafsh_kaviani:'Riders from the plateau courts have seen the banner in your keeping. Their lord offers alliance and gold for it — and his letter lists his victories underneath.',
     other:'Powerful men have learned what your family keeps, and one of them has come to “negotiate.”'
