@@ -1217,6 +1217,9 @@ because the player explicitly takes command and must win a real map battle first
 territorial gate qualifies the household; it does not silently grant the style. Every
 rank-appropriate Deeds launcher remains visible and enabled without calculating land,
 liege, house, cooldown, or resource eligibility during the retained-panel status pass.
+The manor review lists every condition at once, each marked met or not met: inherited
+Freeholder standing, an adult head, being at home, the plot cluster, the qualifying
+prestige (150, higher than the 100 prestige it spends) and the gold price.
 The barony review always lists the established-house requirement and the configured
 prestige and lord Standing thresholds (currently 400 prestige and 60 Standing), even
 when another requirement blocks the petition. Its separate Cost if granted row shows

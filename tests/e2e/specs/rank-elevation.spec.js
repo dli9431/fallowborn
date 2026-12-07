@@ -65,6 +65,44 @@ test('first-generation Freeholder review explains the generation gate and cannot
   })).toBe(true);
 });
 
+test('manor review lists every requirement as met or not met', async function ({ page }) {
+  await page.evaluate(function () {
+    const s = FB.state, p = s.player;
+    p.tier = 1; p.freeholderGeneration = 0; p.travel = null;
+    p.gold = FBDATA.balance.rankElevationGoldByTier[2];
+    // Enough to pay the 100 prestige cost, short of the qualifying threshold.
+    p.prestige = FBDATA.balance.manorPrestige - 1;
+    p.landPlots = []; p.landPlotMigration = 1;
+    for (let i = 0; i < FBDATA.balance.manorPlotRequirement; i++) {
+      p.landPlots.push({ provinceId:p.provinceId, settlement:0 });
+    }
+    FB.ui.showRankElevation('manor');
+  });
+  const rows = page.locator('[data-rank-requirement]');
+  await expect(rows).toHaveCount(6);
+  for (const id of ['generation', 'adult', 'home', 'plots', 'gold']) {
+    await expect(page.locator('[data-rank-requirement="' + id + '"]'))
+      .toHaveAttribute('data-met', 'true');
+  }
+  const prestige = page.locator('[data-rank-requirement="prestige"]');
+  await expect(prestige).toHaveAttribute('data-met', 'false');
+  await expect(prestige).toContainText('At least 150 prestige (now 149)');
+  await expect(prestige).toContainText('Not met');
+  await expect(page.locator('#rank-elevation-confirm')).toHaveAttribute('aria-disabled', 'true');
+
+  // Several unmet conditions are all shown at once, not only the first.
+  await page.evaluate(function () {
+    const p = FB.state.player;
+    p.gold = 0;
+    p.landPlots.pop();
+    FB.ui.showRankElevation('manor');
+  });
+  for (const id of ['plots', 'prestige', 'gold']) {
+    await expect(page.locator('[data-rank-requirement="' + id + '"]'))
+      .toHaveAttribute('data-met', 'false');
+  }
+});
+
 test('per-rung prices and multi-rank claims use the complete crossed cost',
   async function ({ page }) {
     const result = await page.evaluate(function () {
