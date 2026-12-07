@@ -57,13 +57,6 @@ day's simulation. Autoresolve does not substitute another choice. If that option
 became unavailable, the ordinary required visit event asks for a valid choice.
 This navigation fix changes no activity eligibility or technology dependency.
 
-In explicitly flagged CrazyGames builds, choosing an option in `meet_suitor`
-belongs to the opening marriage search and does not mark `tut_event`. A separate
-event choice completes that First steps requirement, keeping the opening in the
-order courtship, event, proposal, then enterprise. Standard editions still count
-the match introduction as an event. This changes guidance only, with no technology
-impact or new save field.
-
 Holy-war call and muster events select Crusade, Jihad, Sacred War, or generic
 Holy War wording from the calling faith's group. Their event IDs remain stable;
 the additive `campaignType:'sacred'` case also renders queued pagan campaigns.
@@ -1290,13 +1283,6 @@ failure. No event catalog record is mutated to store a rendered quote.
 
 News audience preferences control toast presentation only. Chronicle storage and
 both Chronicle views preserve events independently of those preferences.
-
-## Distribution alternatives
-
-See [distribution content profiles](distribution-content.md) for the guarded
-57-event overlay, stable option positions, replacement effects and source-hashed
-English fallback. Technology impact is none; this is a distribution policy.
-
 
 Scheduled games use exact edition, protagonist, track and round/incident contexts from js/tournaments.js. The two legacy instant invitations now have never triggers but keep their ids and option indices for queued saves. Scheduled custom handlers validate before effects and register preview/report adapters; war invalidates both queued records and retained modal copies. See tournaments.md and ../plans/tournaments-and-regional-games.md.
 

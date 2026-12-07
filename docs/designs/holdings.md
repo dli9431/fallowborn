@@ -4,8 +4,6 @@ Direct settlement and local holding queries use the government institutionalProp
 
 Colonate tenancy
 
-The CrazyGames first-land guide checks the ordinary local land availability and current price against household funds. The market remains accessible when funds are short, while the guide continues to explain saving until a purchase is affordable. This changes guidance only, with no eligibility, price or technology change.
-
 The colonate system is disabled by default and enabled by late_antique. The events module shares its dependent-household scheduler, tenure presentation, paid freedom, final service and family history with manorial_tenure. Each saved archetype retains its own system membership; disabled records remain dormant. The medieval catalogue, timing, obligations and freedom routes are unchanged.
 
 Roman estate, Gallic Roman estate and African Roman estate definitions live in data/economy.js. The regional packages name current county cells; the Roman estate package also supplies the late antique provincial fallback. They record dwelling and cultivation use, annual crop shares and rent accounts, without assigning owned plots or county powers. Data/events_peasant.js owns separate Roman duty and flight events. No medieval tithe, marriage leave, manorial facility dues, Old Custom chain or town freedom rule is enabled by colonate.
@@ -25,10 +23,6 @@ Their purchase total includes due permission fees; existing property retains a
 lawful transition and explicit pause, closure and payment choices in its manager.
 Income, physical output and upgrade benefits all share the permission projection.
 See [Targeted operating laws](industry-laws.md) for scope, succession and accounts.
-
-CrazyGames first-business review
-
-The opening recommendation has a direct Review this business action in its coachmark and live checklist. This opens the enterprise requirements sheet with current price, funds, worker eligibility, staffing warnings and base seasonal income, followed by a separate purchase action. The recommendation does not bypass ordinary purchase eligibility, staffing or technology. A changed price, worker set or warning category requires another review before purchase; successful confirmation still spends the ordinary deed day. This is an existing-action shortcut and has no new technology impact.
 
 Applying a household staffing plan keeps Enterprise Plan open with refreshed figures
 and a confirmation. Back retains the original Household Plan or livelihoods return.
@@ -290,23 +284,6 @@ Related: [development.md](development.md) for the tier-3+ equivalent (buildings)
 [realms.md](realms.md) for tiers.
 
 **Productive property is an enterprise, not a unique improvement.**
-CrazyGames-only opening guidance introduces a first business after choosing and
-courting a match, answering a separate event, and successfully marrying. Saving and
-purchase lessons wait for a spouse even when the player can already afford a business;
-childbirth is not required. Its recommendation
-reads `FB.enterprisePurchaseStatus`, keeps all technology and site requirements,
-prefers eligible household staffing, and displays the current cost and any shortfall.
-Players earn and purchase normally; the lesson grants no starter funds or free property.
-The next CrazyGames objectives are enterprise earnings, household freedom, and an owned
-land plot. Hints read current purchase prices, offer acceptance status, and final-service
-progress. Land guidance waits for actual release, then shows the live plot price and an
-affordability reminder. The economic checklist advances after marriage alongside the
-family chapter, so childbirth does not gate enterprise, freedom, or land. Free starts
-skip the freedom goal and existing property satisfies its objective. The map tour follows
-the first plot; the hostile-deed lesson is not part of this distribution's progression.
-Itch and play keep the existing timing. This has no technology impact because it changes
-only guidance, not enterprise, freedom, or land eligibility or economics.
-
 `FBDATA.enterprises` (`data/economy.js`) defines repeatable family businesses. Instances
 live in `player.enterprises` as
 `{uid,type,provinceId,settlement,workerId,workerIds?,workerLocked?,level?,devAppliedLevel?}`

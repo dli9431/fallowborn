@@ -399,13 +399,6 @@ personal, and recovery actions with no credible research dependency. Existing
 ransom is reused, not newly gated. Save format remains 3; all additions are
 additive. UI and Chronicle text use structured catalogs/message descriptors.
 
-## Distribution sentencing
-
-The CrazyGames profile normalizes lethal or blinding sentences to imprisonment
-at projection, queue and application boundaries, including AI calls. Its chooser
-omits the original sentence IDs. See [content profiles](distribution-content.md).
-
-
 ## Delegated Peace (476 Phase 2)
 
 A judicial-vicar appointment or effective customary Peace right names one
@@ -440,7 +433,7 @@ Prisoner hearings select their complete localized phrases by the projected sente
 
 Technology impact remains none for the existing independently reviewed sentences and procedures. The separately callable religious court selection has its own judicial_religious_courts entry with mode:none because court jurisdiction, custody and evidence are political and religious facts rather than a researched capability. No baseline sentence receives a new technology gate.
 
-Distribution restriction uses death and corporal kinds, including custom sentence ids. CrazyGames omits those choices and resolves an attempted restricted sentence to the court's first ready custody sentence; if none exists it rejects the action. Ordinary distributions retain their authored sentence set. No new asset or load-order entry is required: definitions remain in data/intrigue.js.
+The sealed hearing review text keeps a constant crazyGames:false field from a retired edition, because saved pending hearings compare that text exactly. No new asset or load-order entry is required: definitions remain in data/intrigue.js.
 
 
 Personal law and mixed courts
@@ -453,8 +446,7 @@ The late_roman table uses shared compensation, custody, exile, forfeiture and ex
 
 This is a bounded gameplay model of separate laws and shared courts, not a claim that every kingdom had one uniform code in 476. The later Ostrogothic formula for the Count of the Goths provides direct evidence for Gothic, Roman and mixed jurisdiction with a Roman assessor: Cassiodorus, Variae VII.3, https://www.gutenberg.org/cache/epub/18590/pg18590-images.html. That later evidence informs the abstraction; it does not backdate a codification or named office into every 476 realm.
 
-A justified secular sentence that consumes a recorded offense can establish the adjudicator's customary Peace right in that county. Subsequent distinct judgments strengthen it; repeated case evidence does not. Arbitrary punishment, ransom without judgment and religious sentences do not create that right. Existing unjust support penalties remain in force. Community policy separately affects annual Popular support and civic consent. Court selection and community justice each have technology impact none. CrazyGames continues to filter death and corporal kinds through the selected court's existing nonlethal fallback.
-
+A justified secular sentence that consumes a recorded offense can establish the adjudicator's customary Peace right in that county. Subsequent distinct judgments strengthen it; repeated case evidence does not. Arbitrary punishment, ransom without judgment and religious sentences do not create that right. Existing unjust support penalties remain in force. Community policy separately affects annual Popular support and civic consent. Court selection and community justice each have technology impact none.
 
 Gallic and Iberian personal law in 476
 

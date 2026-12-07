@@ -191,8 +191,8 @@ telemetry, or is indexed by search engines (`X-Robots-Tag: noindex`).
 The test app is redeployed by hand from Coolify after pushing; nothing calls the Coolify API,
 so it can stay disabled. One redeploy rebuilds every branch, so new, updated and deleted
 branches all appear after the next one. The test build files are outside every shipped
-allowlist: the play `Dockerfile` copies an explicit folder list and the itch and CrazyGames
-packagers stage only their game folders.
+allowlist: the play `Dockerfile` copies an explicit folder list and the itch
+packager stages only its game folders.
 
 ## The `file://` rule
 
@@ -206,75 +206,33 @@ The committed worker remains a deliberately unsubstituted template and is never 
 `file://`; the hosted Docker build is the only path that stamps and activates it. The manifest
 link and theme metadata are also injected only on the play host.
 
-## Explicit distribution configuration
+Scheduled games adds data/tournaments.js, js/tournaments.js and js/ui_tournaments.js as classic local script references in index.html. The existing data/js directory allowlists cover these files in packaging; the offline asset list is derived from the same index references. No new asset directory or external resource is required. New files must be tracked before a tracked-file package is assembled. No private workspace or site source is included.
 
-A CrazyGames artifact sets `window.FB_DISTRIBUTION = "crazygames"` in an inline
-script in the document head before loading game scripts. `js/util.js` exposes
-`FB.platform.isCrazyGames` and the `crazygames` platform name. This explicit flag
-also works in local previews without relying on the hosting domain. Missing or
-unknown values retain ordinary host detection and existing UI behavior. The
-committed index does not set this flag; normal itch and play releases keep their
-links. Do not store the distribution in saves, preferences, or query parameters.
-
-CrazyGames rendering omits itch rating links and the saga play URL, and keeps
-Discord in the menu only. The flag is a presentation setting, not an SDK
-integration or a claim of platform approval.
-
-CrazyGames also omits the Guide’s external More info links while retaining
-local explanations and technology navigation. Email support and GitHub Issues
-are menu links on this distribution; the report dialog keeps copying and points
-back to those menu destinations. Other distributions keep support links in the
-report dialog and documentation links in the Guide.
-
-CrazyGames also activates `data/distribution_crazygames.js` before engine startup.
-It is inert in ordinary builds. The profile supplies adapted event data, nonlethal
-sentencing and a distinct save fingerprint; custom mods are disabled. Existing
-standard saves require the standard edition. See
-[content profiles](designs/distribution-content.md) for the behavior contract.
-
-### CrazyGames progress
-
-The CrazyGames package injects the official hosted v3 SDK and sets
-`window.FB_CRAZYGAMES_STORAGE = "localstorage"` before game scripts. Only this
-distribution loads the SDK; standard itch/play/file releases remain self-contained.
-The flag selects one compressed campaign and earned starts in `localStorage`,
-without opening the game save database or calling the SDK Data Module. Select
-**Yes, using LocalStorage (Automatic Progress Save)** in the portal. APS support
-and cross-device restore must be verified in the uploaded game. The browser still
-enforces its shared `localStorage` quota. See
-[state and saves](designs/state-and-saves.md#crazygames-save-storage).
-Verify reload, another-device resume, quota rejection and file export before
-submission. Screen entry/exit reports gameplay start/stop; Full Launch still
-needs a broader pause/menu/lifecycle review.
-
-
-Scheduled games adds data/tournaments.js, js/tournaments.js and js/ui_tournaments.js as classic local script references in index.html. The existing data/js directory allowlists cover these files in standard and CrazyGames packaging; the offline asset list is derived from the same index references. No new asset directory or external resource is required. New files must be tracked before a tracked-file package is assembled. No private workspace or site source is included.
-
-Historical story support adds js/story_history.js as a classic local script reference before story instance registration. Existing js directory allowlists and index-derived offline assets cover it in standard and CrazyGames distributions. Track this new file before assembling a tracked-file package. English story displays and durable news use the existing storyCampaign and news extraction; no new asset directory or external dependency is added.
+Historical story support adds js/story_history.js as a classic local script reference before story instance registration. Existing js directory allowlists and index-derived offline assets cover it. Track this new file before assembling a tracked-file package. English story displays and durable news use the existing storyCampaign and news extraction; no new asset directory or external dependency is added.
 
 Mobile coalition assets
 
-index.html loads data/mobile_confederations.js after the assembled story declarations, js/mobile_confederations.js after all government owners and adapters, and js/ui_mobile.js after ui_misc.js. These are ordinary authored data/JS assets included by both distribution allowlists and index-derived offline asset stamping. Historical and fictional regression journeys share the runtime contracts in both standard and CrazyGames distributions. No private capture or packaging file belongs in the public game.
+index.html loads data/mobile_confederations.js after the assembled story declarations, js/mobile_confederations.js after all government owners and adapters, and js/ui_mobile.js after ui_misc.js. These are ordinary authored data/JS assets included by the distribution allowlists and index-derived offline asset stamping. Historical and fictional regression journeys share the runtime contracts. No private capture or packaging file belongs in the public game.
 
 Expanded 476 scripts
 
-index.html loads data/geography_expansion.js immediately after data/geographies.js, then data/bookmark_476_wider_identities.js and data/bookmark_476_wider.js after the merged mobile and story declarations. The ordinary data-directory allowlist includes these assets; the CrazyGames tracked-file allowlist includes the same gameplay data while retaining its language and music exclusions. All new files must be tracked before producing a release package. Index-derived offline assets include the new script tags.
+index.html loads data/geography_expansion.js immediately after data/geographies.js, then data/bookmark_476_wider_identities.js and data/bookmark_476_wider.js after the merged mobile and story declarations. The ordinary data-directory allowlist includes these assets. All new files must be tracked before producing a release package. Index-derived offline assets include the new script tags.
 
-The 800 terrain composer, data/bookmark_800_expansion.js, loads after those identity declarations and before data/government_rollout.js. Both the ordinary and CrazyGames distributions require this data script, through the existing data-directory allowlists. It does not change distribution flags, music, locale controls or storage. The index-derived offline asset scan includes its script tag. Feature-branch versions and generated language catalogues remain integration-owned; tools/i18n_catalog.py reads the expansion's literal name tables without executing its composer.
+The 800 terrain composer, data/bookmark_800_expansion.js, loads after those identity declarations and before data/government_rollout.js. Every distribution requires this data script, through the existing data-directory allowlists. It does not change music, locale controls or storage. The index-derived offline asset scan includes its script tag. Feature-branch versions and generated language catalogues remain integration-owned; tools/i18n_catalog.py reads the expansion's literal name tables without executing its composer.
 
 The private debug script inventory mirrors this order with its existing eager English catalogue and modal extras. Private review ledgers and packaging tools remain outside this repository. Historical, raster, save/performance and distribution acceptance must refer to the same integrated revision.
 
 Expanded 493 asset
 
-The authored data/bookmark_493_world.js script loads from index.html through the normal data-directory distribution rules and index-derived offline precache. It must be tracked before either generated package is assembled. The standard and CrazyGames flag paths use the same hidden 493 declaration; language, music and storage policies are unchanged. No private research plan or packaging file is copied into the game. The generated CrazyGames package and the private debug loader still require integration review against the assembled branch; runtime flag tests do not establish package acceptance.
+The authored data/bookmark_493_world.js script loads from index.html through the normal data-directory distribution rules and index-derived offline precache. It must be tracked before a package is assembled. Language, music and storage policies are unchanged. No private research plan or packaging file is copied into the game. The private debug loader still requires integration review against the assembled branch.
 
 Expanded 1066 script
 
-index.html loads data/bookmark_1066_inhabited.js after the shared wider declarations and before data/government_rollout.js, alongside the other date expansion scripts. data/communal_revisions.js follows data/bookmark_1204_terrain.js, the last date expansion script, and precedes data/government_rollout.js: it builds every date's declared jewish_samaritan_v3 revision before the rollouts derive from it. Existing data-directory allowlists cover both standard and CrazyGames packages; index-derived offline assets include the local reference. Track the new file before assembling a tracked-file package. There is no network asset, build dependency or asset directory. Distribution remains flag-gated, preserving standard music/language assets and CrazyGames exclusions. The dedicated acceptance specification covers both flag values. Version assignment, generated translations, private debug inventory synchronisation and packaged-device review remain integration work.
+index.html loads data/bookmark_1066_inhabited.js after the shared wider declarations and before data/government_rollout.js, alongside the other date expansion scripts. data/communal_revisions.js follows data/bookmark_1204_terrain.js, the last date expansion script, and precedes data/government_rollout.js: it builds every date's declared jewish_samaritan_v3 revision before the rollouts derive from it. Existing data-directory allowlists cover the packages; index-derived offline assets include the local reference. Track the new file before assembling a tracked-file package. There is no network asset, build dependency or asset directory. Version assignment, generated translations, private debug inventory synchronisation and packaged-device review remain integration work.
 
 2.0 script distribution
 
-index.html declares the ordered local data and engine inputs. js/ui_modals.js stays reachable through the inert hidden asset pointer, so deployment stamping and offline precache include the deferred modal script. Use the current index.html and data/bookmark_manifest.js as the source of truth for script inventory and order: dated sources outside the eager title set are listed by date in that manifest, after the eager script they originally followed, and load on demand as ordinary local script elements (file://, the itch iframe and the hosted origin alike). A new file for such a date belongs in its manifest run rather than index.html; the hosted precache and version stamping include it automatically, and the tracked data directory already ships it in both standard and CrazyGames packages. play.fallowborn.com copies the css, data, docs, js, mods, music and static folders whole and derives its versioned precache from index.html, the per-date manifest, language catalogs, sprite URLs and intro themes. The itch staging copies css, js, data, mods, docs and static whole from the working tree into a fresh staging folder, so removed files never linger, and refuses to stage while any untracked or ignored file sits in those folders or at the shipped root files. Track a new script before staging either target.
+index.html declares the ordered local data and engine inputs. js/ui_modals.js stays reachable through the inert hidden asset pointer, so deployment stamping and offline precache include the deferred modal script. Use the current index.html and data/bookmark_manifest.js as the source of truth for script inventory and order: dated sources outside the eager title set are listed by date in that manifest, after the eager script they originally followed, and load on demand as ordinary local script elements (file://, the itch iframe and the hosted origin alike). A new file for such a date belongs in its manifest run rather than index.html; the hosted precache and version stamping include it automatically, and the tracked data directory already ships it. play.fallowborn.com copies the css, data, docs, js, mods, music and static folders whole and derives its versioned precache from index.html, the per-date manifest, language catalogs, sprite URLs and intro themes. The itch staging copies css, js, data, mods, docs and static whole from the working tree into a fresh staging folder, so removed files never linger, and refuses to stage while any untracked or ignored file sits in those folders or at the shipped root files. Track a new script before staging either target.
 
 tools/settlement_import.py fills only the shared base layouts declared in data/settlements.js (867, 1066 and 476). It refuses a date whose settlements are authored in its own data/bookmark_<id>*.js files (711, 800, 1204, 493) rather than filling it from the 867 fallback. tools/i18n_catalog.py reads the 1204 period kingdom names from FBDATA.bookmarkContent['1204'].kingdomNames and the transformation option names of forms declared outside data/political_institutions.js. tools/music_catalog.py validates selector syntax only and needs no date list.
 
@@ -282,7 +240,7 @@ Autumn 634 assets
 
 data/bookmark_634_identities.js loads before the dated regional inputs. After the initial detached 568 contributors, index.html loads data/bookmark_634_scaffold_a.js, data/bookmark_634_scaffold_b.js, data/bookmark_634_scaffold_c.js, data/bookmark_634_scaffold_d.js, data/starts_634_ordinary.js and data/bookmark_634.js in that order, before data/bookmark_711_terrain.js. The composer stages the complete hidden baseline, layouts, dated identities and Medinan government for shared publication at bootstrap. The four regional scripts remain independent source declarations; no earlier political world is read to construct the date. Shared culture and required physical-site literals are explicit compatible inputs.
 
-The tracked data-directory shipping rules already include these scripts. The normal itch and hosted distributions retain their ordinary language, music and storage behavior; the explicit CrazyGames package keeps its existing exclusions and flag-gated behavior. No allowlist expansion, external asset or date-specific engine module is required. The hosted offline asset list derives from index.html, so these sources belong to the same complete cached bundle as the other loaded worlds. Asset inclusion does not make the hidden date selectable or establish runtime acceptance.
+The tracked data-directory shipping rules already include these scripts. The itch and hosted distributions retain their ordinary language, music and storage behavior. No allowlist expansion, external asset or date-specific engine module is required. The hosted offline asset list derives from index.html, so these sources belong to the same complete cached bundle as the other loaded worlds. Asset inclusion does not make the hidden date selectable or establish runtime acceptance.
 
 Spring 1241 assets
 
@@ -321,18 +279,18 @@ The shared engine order is js/mobile_confederations.js, js/mobile_command.js, js
 
 The normal itch staging includes these tracked scripts through the unchanged data/js folder allowlist. Its untracked-file guard must remain in place. The hosted Dockerfile copies the same folders and derives each script's versioned offline entry from the unstamped index.html, including scripts for retained revisions. Its worker installs only after the complete listed bundle is cached. Keep committed URLs query-free for file://; staged itch URLs use FB.VERSION and hosted URLs use the deployment fingerprint. An itch or file:// page does not register the play-origin worker. Runtime and offline acceptance require owner checks of the actual staged artifact.
 
-The 1241 content uses the normal distribution flags, storage, language and music behavior. CrazyGames packaging and acceptance for this date are separate from this standard-distribution reference. Public historical evidence, reconstruction limits, current starts and retained revision semantics are recorded in docs/research/1241-bookmark.md and docs/designs/bookmarks.md. Visibility and release acceptance remain separate from asset inclusion.
+The 1241 content uses the normal storage, language and music behavior. Public historical evidence, reconstruction limits, current starts and retained revision semantics are recorded in docs/research/1241-bookmark.md and docs/designs/bookmarks.md. Visibility and release acceptance remain separate from asset inclusion.
 
 Shared trusted composer loader
 
-The 568 data/start/revision scripts keep their existing relative positions and stage a detached draft. data/bookmark_568_composition.js loads once immediately after data/story_households_568_ravenna.js and before data/story_pilgrim_1096.js. It completes the ownership envelope before engine loading, with a fail-closed pending source if final assembly is absent. The private debug script list mirrors this new data tag. The existing standard/CrazyGames data-directory allowlists and index-derived offline discovery cover the new public file; commit it with the loader before packaging. No distribution flags, locale/music behavior or storage paths change.
+The 568 data/start/revision scripts keep their existing relative positions and stage a detached draft. data/bookmark_568_composition.js loads once immediately after data/story_households_568_ravenna.js and before data/story_pilgrim_1096.js. It completes the ownership envelope before engine loading, with a fail-closed pending source if final assembly is absent. The private debug script list mirrors this new data tag. The existing data-directory allowlists and index-derived offline discovery cover the new public file; commit it with the loader before packaging. No locale/music behavior or storage paths change.
 
 index.html initializes js/bookmark_composition.js immediately after data/starts.js, then js/bookmark_sources.js, before the dated builders. Only metadata capture and private source assembly are usable during data loading; neither module invokes engine validators or story factories at load. Premature validation returns a failed report. js/util.js preserves the same FB namespace when the normal engine sequence begins. All eleven date chains assemble in their original loader order against the private authoring view. data/bookmark_sources.js loads once after data/bookmark_1066_north_atlantic.js and seals the complete manifest before music and engine loading. js/main.js calls publishPending after validators and factories have loaded, before bundled story loading and the mod baseline/fingerprint snapshot. Authored title spellings and ordered catalogue arrays remain compatibility obligations. The private debug loader mirrors both new tags and their positions.
 
-The standard tracked js/data allowlists, container directory copies, index-derived offline discovery and CrazyGames js/data directory copies include both new public scripts when committed with index.html. Browser-only former-source fixtures under tests/e2e remain excluded. Both distribution flags use the same native publication barrier. Owner package review must verify the standard upload and generated CrazyGames upload contain the two scripts and their relative loader order, with no private coordination files. The ordinary file-origin game requires no fetch, module loader or build step for source composition.
+The tracked js/data allowlists, container directory copies and index-derived offline discovery include both new public scripts when committed with index.html. Browser-only former-source fixtures under tests/e2e remain excluded. Owner package review must verify the upload contains the two scripts and their relative loader order, with no private coordination files. The ordinary file-origin game requires no fetch, module loader or build step for source composition.
 
-The module uses no external assets or distribution-specific authoring behavior. Standard itch staging and hosted folder copies include tracked js files; the hosted offline list derives the script from index.html. CrazyGames retains the module through its existing tracked-js allowlist while ordinary custom-mod imports remain disabled by the distribution flag. Commit the new module together with its loader before packaging, retain the untracked-reference guards, and keep private loader files outside both public distributions. Package and device acceptance remains owner-controlled.
+The module uses no external assets or distribution-specific authoring behavior. Standard itch staging and hosted folder copies include tracked js files; the hosted offline list derives the script from index.html. Commit the new module together with its loader before packaging, retain the untracked-reference guards, and keep private loader files outside both public distributions. Package and device acceptance remains owner-controlled.
 
-AI decision policies load data/ai_decisions.js after data/ambitions.js and js/ai_decisions.js after js/balance.js, before js/governments.js. Both standard and CrazyGames directory allowlists include the files; the existing index-derived offline/stamping scans discover their references. Track new files before tracked-file packaging. No private plan or tooling is a runtime dependency. The private debug loader must gain the same references when this branch is integrated into its sibling game checkout; loading branch-only paths from an unintegrated checkout would fail. Ordinary live decisions, distribution flags, language and music remain under their existing consumers.
+AI decision policies load data/ai_decisions.js after data/ambitions.js and js/ai_decisions.js after js/balance.js, before js/governments.js. The directory allowlists include the files; the existing index-derived offline/stamping scans discover their references. Track new files before tracked-file packaging. No private plan or tooling is a runtime dependency. The private debug loader must gain the same references when this branch is integrated into its sibling game checkout; loading branch-only paths from an unintegrated checkout would fail. Ordinary live decisions, language and music remain under their existing consumers.
 
-AI authoring examples and acceptance specifications remain outside runtime staging. docs/research/ai-decision-acceptance.md records the shared tracked data/engine loader positions, ordinary versus CrazyGames behavior, offline/device evidence and integration-owned version/catalog steps. The policy conversion adds no private runtime dependency or new package root.
+AI authoring examples and acceptance specifications remain outside runtime staging. docs/research/ai-decision-acceptance.md records the shared tracked data/engine loader positions, offline/device evidence and integration-owned version/catalog steps. The policy conversion adds no private runtime dependency or new package root.

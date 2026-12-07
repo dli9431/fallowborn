@@ -432,10 +432,7 @@ a time, because a build installs its definition and yields between steps: a call
 the bookmark and geography already being built follows its progress and finishes with it, and any
 other caller waits until the current activation's callback has run. A step that throws
 ends the build with an error rather than leaving later activations waiting.
-`FB.prepareBookmark` builds a bookmark's raster in the background when nothing is
-cached or running. Only the CrazyGames title uses it, for Play as Osric's 867 world,
-once the title has painted. Other titles still build no world until a start or save is
-chosen.
+The title builds no world until a start or save is chosen.
 
 ## Geography bases
 

@@ -76,7 +76,7 @@ connections with their current Standing remain visible on the house sheet.
 Back, Cancel, Escape and character-sheet returns preserve
 scroll, disclosures and focus. Saved state contains only ids, proper names,
 numbers and message descriptors. Restore is RNG-neutral and creates no people
-or houses. Standard and CrazyGames distributions share these mechanics.
+or houses.
 
 ## Initial balance and bounds
 

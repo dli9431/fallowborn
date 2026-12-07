@@ -62,7 +62,7 @@ The loading status names the upcoming operation before yielding to paint: prepar
 
 Choosing a bundled bookmark with no active mods canonically reviews only that date, its retained revisions, starts and required shared catalogues, then activates its map for setup. Begin Your Story and Observe reuse this accepted date and finish its story registry, shared runtime configuration and locale. They do not review other dates or capture a mod baseline. Quick Start and shared start codes prepare their declared date; saved lives prepare the saved date before the ordinary migration and restore gates. Name, sex, family, community and birthplace choices survive the handoff. Direct campaign constructors require campaignReady for the active date and still recheck its world and selected start. Active mod stacks retain their whole-candidate gate because imports can replace shared definitions across dates. Every expensive handoff shows the existing loading screen; no background proof blocks setup interaction. Rejected dates keep their diagnostics, and Back continues to use display metadata until complete preparation finishes.
 
-Changing saved dates suspends the current life during preparation and retains its accepted source session, state, map view and RNG for rollback. Failed preparation, preflight or restoration restores that context. Mods and authoring still request complete catalogue publication and the pristine mod baseline. Opening Mods from a scoped running campaign suspends it, completes publication, then rebinds its saved revision and map view before reopening the dialog. The unmodded and CrazyGames save signatures remain unchanged. An in-game Chronicle view uses its current accepted campaign; the title library can request the complete catalogue.
+Changing saved dates suspends the current life during preparation and retains its accepted source session, state, map view and RNG for rollback. Failed preparation, preflight or restoration restores that context. Mods and authoring still request complete catalogue publication and the pristine mod baseline. Opening Mods from a scoped running campaign suspends it, completes publication, then rebinds its saved revision and map view before reopening the dialog. The unmodded save signature remains unchanged. An in-game Chronicle view uses its current accepted campaign; the title library can request the complete catalogue.
 
 Separate adopted dynastic cash
 
@@ -138,9 +138,9 @@ Cultivate the court names the actual Standing recipient and displays its fixed s
 
 Estate and freedom review
 
-CrazyGames land coachmarks distinguish opening the land market from purchasing a plot. Ready guidance requires current funds and an available local settlement; an enabled market button alone never implies affordability. Governing-identity review returns retain the mounted selectors and their originating focus. Ecclesiastical incumbent sheets use the shared modal history so Back and Escape restore the institution list, scroll and disclosures.
+Governing-identity review returns retain the mounted selectors and their originating focus. Ecclesiastical incumbent sheets use the shared modal history so Back and Escape restore the institution list, scroll and disclosures.
 
-The colonus opening exposes Review estate & freedom in both Deeds layouts. Station & home names the living estate possessor separately from the county controller, lists saved rights and dues and explains that cultivation grants no owned land. Shared action cards open separate military consent, ordination consent and flight reviews. Requirements, family coverage, costs, risks and blockers remain visible, with expanded Details for consequences. Reviews use the ordinary portrait rows, modal history and full-width controls. Back and Escape restore the originating route control; stale confirmation changes no state and replaces the review with current blockers. Lawful outcome Continue returns to Station & home. Flight closes the review and queues an ordinary event. Medieval tenure sheets and their action remain unchanged. Beginner, land and CrazyGames tips point to the estate deed while that legal form is active.
+The colonus opening exposes Review estate & freedom in both Deeds layouts. Station & home names the living estate possessor separately from the county controller, lists saved rights and dues and explains that cultivation grants no owned land. Shared action cards open separate military consent, ordination consent and flight reviews. Requirements, family coverage, costs, risks and blockers remain visible, with expanded Details for consequences. Reviews use the ordinary portrait rows, modal history and full-width controls. Back and Escape restore the originating route control; stale confirmation changes no state and replaces the review with current blockers. Lawful outcome Continue returns to Station & home. Flight closes the review and queues an ordinary event. Medieval tenure sheets and their action remain unchanged. Beginner and land tips point to the estate deed while that legal form is active.
 
 Offices and legitimacy reviews
 
@@ -198,14 +198,6 @@ selections for hidden deeds are retained; costs and political risks are disclose
 before choosing. The shared
 Automation indicator includes recurring selections. Settings and checklist use
 the existing modal navigation, scroll restoration and mobile hit targets.
-
-CrazyGames household objectives and returning players
-
-The CrazyGames checklist includes a persistent current-objective block for courtship, the first enterprise, freedom funding or final service, and the first land plot. It reads the same live status and quote functions as the normal reviews. Natural-day refreshes update its text without replacing the checklist or its controls; enterprise progress reprices the displayed recommendation rather than scanning every business on each day. Exact refreshes and review clicks choose a current recommendation again. Dismiss and Disable guide hints retain their existing effect. This is presentation only, with no technology or eligibility change.
-
-The first-business coachmark and checklist provide Review this business. It opens the existing enterprise requirements sheet with a purchase review naming the settlement, price, funds, eligible workers, staffing warnings and base seasonal income. Buying is a separate explicit action, uses the normal purchase gate and deed day, and requires a fresh review if its price, eligible workers or warning categories change. Opened from Deeds it is a root sheet, so its shared footer has disabled Back and enabled Close; Close and Escape return to the existing panel without moving its scroll position, and focus returns to the checklist button only when that button opened it. Normal requirements sheets retain Back and their catalogue navigation. Review never grants funds, labor, technology or property.
-
-Continue gains a compact CrazyGames-only preview of the saved character, household achievements and unfinished objective. Text is rendered from locale-neutral save metadata without starting a campaign or needing the saved world to be active. Older saves show identity and available household facts until their next save adds objective metadata. After a living tutorial campaign loads, its current objective is restored in Deeds unless the checklist was dismissed or guide hints are disabled. Death still opens the existing succession recovery. Other distributions retain their title and tutorial behavior.
 
 Service household opens from the commoner Deed, Network, the active appointment
 in Self, and the local patron/officer's character sheet. The list groups four
@@ -924,7 +916,7 @@ Plate Sabatons as steel foot plates, and the Knightly Bascinet as a visored helm
 The existing Feet and Head controls equip them with the standard keyboard and touch flow.
 
 Settings places **Automatically resume after events** beside the speed control. This
-keyboard-accessible checkbox defaults to enabled on CrazyGames and disabled elsewhere, and
+keyboard-accessible checkbox defaults to disabled and
 persists in browser-local `fb_ui`.
 Turning it off leaves time paused after a visible event's final choice; Play continues
 the game. The first-event hint follows the preference.
@@ -2328,12 +2320,6 @@ replaying the deed.
 `UI.refresh` before the repaint, so a finished track disappears in that same frame.
 It does not stamp steps, show completion toasts, or launch chapters from a later track
 until the preceding track is complete, even when the player satisfied that goal early.
-CrazyGames is the explicit exception: once First steps and the first marriage are
-complete, **Making a living** becomes the primary card and can advance alongside
-**Family & legacy**. It adds a separate freedom step before land; the standard card
-keeps its existing three steps. Family/child progress and conception safeguards remain
-active, so a first child neither blocks nor resets the economic goals. Previously
-recorded marriage progress survives widowhood and succession for this guidance.
 Completion detection uses only state reads and no RNG; it toasts each completion
 once (`tut_seen_*` flags survive a hints-off phase), marks each finished track
 (`tut_track_*`) with a chronicle line, and retires the tutorial when every eligible
@@ -2424,14 +2410,12 @@ First-time **player tips** (`UI.tipDue` / `UI.maybeTip` in `ui_misc.js`) teach a
 brand-new player once ever per install rather than once per save. One health
 coachmark anchored to the topbar health value warns that low health greatly
 increases the chance of dying. Adults also receive a pointer to **Rest and mend**
-under Daily Focus in Deeds. Standard editions show it before the first deed;
-CrazyGames waits until the Daily Focus/saving lesson has been acknowledged or its
-highlighted time controls used. Acknowledgement or use of the highlighted health
+under Daily Focus in Deeds. It appears before the first deed. Acknowledgement or use of the highlighted health
 control records `tipsSeen['health-warning']` in the existing browser preference and
 resumes the opening guidance. Later health losses do not repeat it; the ordinary
 hint opt-outs apply. It adds no health threshold trigger or gameplay change.
 
-Standard editions then begin with a deed: when **Go into town…** is usable (an adult
+The lessons then begin with a deed: when **Go into town…** is usable (an adult
 in a county with settlements), the deed coachmark opens its Deeds section and points
 at it, adding an Osric-specific opening line
 for the Osric quick start; otherwise it points at the Deeds tab with the general deed
@@ -2442,51 +2426,6 @@ lesson does the map sequence run: map controls hand off in order to the **Home**
 button (recenter on the exact home settlement below Count rank, or the home county for
 Counts and above) and **Map filters** (cycle realm, personal,
 liege, de jure, and war views). Continue resumes at the first unread lesson.
-CrazyGames begins a fresh Osric life directly from its title button,
-without the opening story modal, and its second title button retains the full start
-selector. Itch and play retain the ordinary title, setup and opening story modal.
-Only `FB.platform.isCrazyGames` changes the opening lessons: an unmarried adult
-with an available **Seek a match** begins by choosing a local marriage prospect.
-After **Pursue this match**, the next lesson explains the automatic personal-attention
-assignment and its remaining attention days, and points directly to Play on desktop
-and phones. An assigned courtship needs no Kin visit or second cultivation action.
-Continue uses the same time-control target for this unread lesson; if attention is
-unassigned, the existing Kin guidance still explains how to assign it. The meeting
-does not count as the First steps event in CrazyGames: the player must answer a
-separate event after starting time
-before the event-result lesson and proposal guidance. Merely opening
-or dismissing the picker does not complete the first deed. Starts that cannot seek
-a first spouse retain the ordinary deed fallback.
-After First steps and the event-result lesson, guidance stays on courtship until a
-proposal is eligible, then points at **Propose marriage**. A waiting lesson explains
-that Play advances personal attention alongside work and events. All enterprise
-lessons wait for an actual spouse, even if a business is already affordable or the
-proposal hint has been acknowledged. The wedding then introduces saving for the
-first enterprise before the map tour or the first-child objective. The recommendation
-uses live purchase requirements, prefers a business with eligible household workers,
-and names its settlement, price, and funds or shortfall. An earning-focus/time lesson
-supports saving with **Play or Skip season**; the one-time health warning follows
-that lesson. Continue preserves this order and resumes an unread health warning.
-A separate reminder appears once a purchase is affordable.
-After buying the enterprise, the next lesson teaches staffing, earnings, and saving
-for freedom. A serf is directed to **Review station & freedom** with the live outright
-purchase price or saved offer terms. Separate reminders distinguish an affordable
-purchase/offer from paid final service; the service lesson gives its actual remaining
-days and completion date. Paying for service does not unlock land guidance. Only
-becoming free does: the next lesson gives the live plot price and saving instructions,
-then points to **Buy a plot of land** when the action is usable. Existing free starts
-skip freedom, and already-owned objectives are skipped.
-
-This progression precedes the map/Home/filter tour, does not require a first child,
-and omits the **Desperate measures** lesson for CrazyGames. The map tour resumes after
-the first plot and its acknowledgement. Married starts without an eligible enterprise
-fall back rather than waiting on an impossible goal. Lessons resume through
-Continue, remain dismissible, and grant no money, property, workers, or technology.
-The first few minutes are a pacing aim, not a wall-clock trigger or guaranteed
-purchase deadline. The first-character proposal lesson confirms acceptance when the
-proposal becomes eligible; its faster progress and guaranteed acceptance are documented
-in [marriage.md](marriage.md). These lessons have no technology impact; itch and play
-retain their existing lesson order and mechanics.
 A lesson that points at a deed carries that deed id (`revealDeed`). The coachmark opens the
 deed's section again when a queued lesson is finally shown, Deeds keeps that section open on
 rebuild while the lesson is on screen, and a rebuild (including switching **Group Deeds by
@@ -3361,8 +3300,7 @@ card as an icon button. Authorization lives inside the sheet, so foreign, non-de
 and commoner sheets omit county works entirely, while a valid tier-3+ held settlement
 keeps their information plus construction and demolition.
 
-Ruined settlement assets expose a Repair action with the current gold quote and first blocker visible. Its review names the settlement, restoration timing and post-repair upkeep, and explains that construction rewards are not repeated. Confirm rechecks the exact reviewed price, current funds, authority and standing-copy limits; changed terms redraw the review without spending. Back and Escape restore the originating settlement's scroll, expanded Details and action focus. Repairs share this flow across ordinary and CrazyGames editions; no distribution-specific assets or rules are added.
-
+Ruined settlement assets expose a Repair action with the current gold quote and first blocker visible. Its review names the settlement, restoration timing and post-repair upkeep, and explains that construction rewards are not repeated. Confirm rechecks the exact reviewed price, current funds, authority and standing-copy limits; changed terms redraw the review without spending. Back and Escape restore the originating settlement's scroll, expanded Details and action focus.
 ## Localization
 
 Settings exposes English plus French, German, Italian, and Spanish as AI-translated Preview
@@ -3978,32 +3916,6 @@ Coin & Credit. The sale review labels normal county-base estimates rather than
 presenting them as exact after-tax household income.
 
 
-## Distribution-specific outbound links
-
-An explicit CrazyGames distribution omits itch rating links from the menu and
-saga dialog, and omits the itch play URL from both the displayed and copied saga
-summary. Its copy description lists only the fields actually included. Discord
-remains in the menu but is not rendered in the saga or report dialog. Missing
-links have no focusable or hidden DOM element; existing optional CTA binding
-handles their absence. Saga copy and Back and report copying retain their normal behavior. Standard distributions retain all existing links.
-
-CrazyGames also omits the Guide’s external More info links while retaining
-local explanations and technology navigation. Email support and GitHub Issues
-are menu links on this distribution; the report dialog keeps copying and points
-back to those menu destinations. Other distributions keep support links in the
-report dialog and documentation links in the Guide.
-
-The CrazyGames profile hides Mods on the title and menu, and its direct Mods entry
-explains that custom mods are unavailable. Justice omits lethal/blinding choices;
-its retained imprisonment flow shows the actual sentence. See
-[content profiles](distribution-content.md) for event and compatibility behavior.
-
-CrazyGames save surface
-
-The CrazyGames Save/Load dialog shows one campaign shared with Continue and autosave, plus portable export/import. LocalStorage mode describes browser persistence and possible Automatic Progress Save backup; its size display reports browser-save usage. The older SDK Data Module mode retains its 1 MiB usage and sync-delay explanation. Neither acknowledgement claims confirmed cloud synchronization. Standard builds retain their three manual slots and existing presentation.
-
-LocalStorage mode reaches the title even when SDK initialization, save decoding or storage access fails. Save recovery appears automatically when local records need attention and remains available from the title and Save/Load. The shared modal identifies affected records, distinguishes unsupported compression from unreadable data, explains which saving remains available, and offers a recovery download with selectable copy text. A separate Review reset screen states exactly which records will be reset and which will remain, then offers Back up and reset. A failed browser backup preserves the originals and displays an explicit Reset without a browser backup action beside its loss warning. Successful reset reloads. Cancel and Back restore the recovery or originating Save/Load view, including scroll and focus. Blocked storage allows unsaved play and current-life exports, with no ineffective reset action.
-
 Unreadable progression does not prevent continuing a healthy campaign. Unreadable campaigns remain protected against autosave, manual save and import-triggered persistence until deliberately reset. SDK Data Module initialization failures still block that edition's title until account data is available. All recovery controls use shared buttons, native textarea/details elements, localized text and the existing keyboard/mobile modal navigation.
 
 ## Abbey management
@@ -4140,7 +4052,7 @@ Both Deeds layouts expose Local kingship in an affected community. Its full shee
 
 Local assembly reviews
 
-js/ui_assembly.js uses the shared review fact, person and action cards. It retains partner selection, scroll, focus and disclosure state across review, Back, Escape and completion. Cost, duration, troop commitment and scope appear before confirmation; current mandate and membership are rechecked at commit. A stale review applies no charge or authority. The assembly sheet is separate from the family tree and uses the same flow in standard and CrazyGames distributions.
+js/ui_assembly.js uses the shared review fact, person and action cards. It retains partner selection, scroll, focus and disclosure state across review, Back, Escape and completion. Cost, duration, troop commitment and scope appear before confirmation; current mandate and membership are rechecked at commit. A stale review applies no charge or authority. The assembly sheet is separate from the family tree.
 
 
 Public administration reviews
@@ -4159,8 +4071,7 @@ returns. Action faces disclose public coin and consumed food; the exact review
 shows each recipient's portrait, private coin, household food and resulting
 support. Food allotments explicitly mean immediate consumption. The latest
 settled distribution remains readable without replay. Costs, cancellation,
-stock/leadership blockers and existing modal view preservation apply equally
-in both explicit distribution flag paths.
+stock/leadership blockers and existing modal view preservation apply.
 
 The Mobile coalition Deed uses shared governance fact cards, person cards, action cards and modal history. It labels the court/civilian camp, separate field host, civilian following, resting fighters, local inhabitants, ownership, treasury and both camp and carried food. Proposal, member assent, outside acceptance and execution are distinct actions. Immediate costs and the first concrete blocker remain visible. Review and result sheets preserve inputs, body/list scroll, expanded shared disclosures and the originating focus through Back, Escape and Continue. A stale confirmation spends nothing and transfers no people.
 
@@ -4173,15 +4084,15 @@ The gold breakdown and household income forecast show personal receipts and cost
 
 Civic public reviews
 
-The Civic government deed uses shared full-sheet fact, person and action cards with native counterpart/county selectors and action disclosures. Tenure, eligibility, influence, public treasury/reserve, household funds and concrete proposal consequences remain visible. Confirmation names the exact office, participant, partner, site, duration, receipt share, payment, repayment or campaign. Back, Escape and outcome return retain selection, scroll, focus and expanded disclosures. Review civic constitution uses native profile/founder selectors and a second review of the existing ruler, retained counties, scoped public rights, household plots and enterprises, and each retained household obligation with its current amount and due term. These views and transactions are shared by standard and CrazyGames distributions. See docs/designs/city-republic.md.
+The Civic government deed uses shared full-sheet fact, person and action cards with native counterpart/county selectors and action disclosures. Tenure, eligibility, influence, public treasury/reserve, household funds and concrete proposal consequences remain visible. Confirmation names the exact office, participant, partner, site, duration, receipt share, payment, repayment or campaign. Back, Escape and outcome return retain selection, scroll, focus and expanded disclosures. Review civic constitution uses native profile/founder selectors and a second review of the existing ruler, retained counties, scoped public rights, household plots and enterprises, and each retained household obligation with its current amount and due term. See docs/designs/city-republic.md.
 
 Ecclesiastical government review
 
-The Ecclesiastical government deed shows canonical office, spiritual vacancy, temporal recognition, chapter assent, superior, actual jurisdiction and separate public and household money in shared fact cards. Appointment, resignation, lawful removal, recognition and explicit conversion use cost/blocker action cards and separate confirmation. Return navigation retains scroll, focus and expanded disclosures. Standard and CrazyGames share the presentation. See ecclesiastical-principality.md.
+The Ecclesiastical government deed shows canonical office, spiritual vacancy, temporal recognition, chapter assent, superior, actual jurisdiction and separate public and household money in shared fact cards. Appointment, resignation, lawful removal, recognition and explicit conversion use cost/blocker action cards and separate confirmation. Return navigation retains scroll, focus and expanded disclosures. See ecclesiastical-principality.md.
 
 Religious communities review
 
-The Religious communities deed selects a managed household participant, then shows declared local or off-map communities, primary faith, membership, canonical leadership, access, scope and recorded recognition. Shared action cards disclose current/minimum age, permitted sex, skills, required existing work, affiliation, residence and marriage promises, plus cost and actionable blockers. Separate confirmation names payer, exact decision, cost and assent. Back, Escape and Continue retain participant, expanded disclosures, list/body scroll and semantic action focus. Stale acceptance spends nothing. Headless and leaderless communities share the same i18n-routed review in standard and CrazyGames. See religious-institutions.md.
+The Religious communities deed selects a managed household participant, then shows declared local or off-map communities, primary faith, membership, canonical leadership, access, scope and recorded recognition. Shared action cards disclose current/minimum age, permitted sex, skills, required existing work, affiliation, residence and marriage promises, plus cost and actionable blockers. Separate confirmation names payer, exact decision, cost and assent. Back, Escape and Continue retain participant, expanded disclosures, list/body scroll and semantic action focus. Stale acceptance spends nothing. Headless and leaderless communities share the same i18n-routed review. See religious-institutions.md.
 
 District religious activity review
 

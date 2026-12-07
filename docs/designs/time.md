@@ -422,7 +422,7 @@ player war tick, and pre-roll 1–2 random event "slot days" (`state.slotDays`);
 load, skip, a hidden tab, and — on phone-sized screens — window blur all re-pause. The ticker is gated by open event
 modals/dialogs.
 
-The browser-local Automatically resume after events setting (autoResumeAfterEvents in fb_ui) defaults to enabled for the explicitly flagged CrazyGames build and disabled in other distributions. Older preferences without a boolean value use that distribution default; explicitly saved true and false values are preserved. With the setting disabled, resolving the final event modal leaves time paused until the player uses Play.
+The browser-local Automatically resume after events setting (autoResumeAfterEvents in fb_ui) defaults to disabled. Older preferences without a boolean value use that default; explicitly saved true and false values are preserved. With the setting disabled, resolving the final event modal leaves time paused until the player uses Play.
 
 Enabling it resumes time regardless of whether normal flow, fast-forward, or a manual pause
 reached the event; the first-event

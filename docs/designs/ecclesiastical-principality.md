@@ -57,8 +57,7 @@ Detached save validation requires exact binding fields, declared profiles and of
 
 Presentation and localization
 
-The Ecclesiastical government deed uses shared fact cards, portrait rows, cost disclosures and a separate confirmation. It names the spiritual office, canonical incumbent, temporal recognition, chapter, superior, actual county control, vacancy powers, public treasury and household money. Back, Escape and Continue retain list position, focus and expanded details. Existing office and chapter screens retain their canonical actions. Profiles use ecclesiasticalProfile structured display owners; saved state contains ids and facts rather than rendered prose. Standard and CrazyGames use the same rules and presentation.
-
+The Ecclesiastical government deed uses shared fact cards, portrait rows, cost disclosures and a separate confirmation. It names the spiritual office, canonical incumbent, temporal recognition, chapter, superior, actual county control, vacancy powers, public treasury and household money. Back, Escape and Continue retain list position, focus and expanded details. Existing office and chapter screens retain their canonical actions. Profiles use ecclesiasticalProfile structured display owners; saved state contains ids and facts rather than rendered prose.
 Technology and acceptance
 
 ecclesiastical_office_binding, ecclesiastical_vacancy, ecclesiastical_local_appointment, ecclesiastical_conversion and ecclesiastical_household_careers each have technology impact none. Qualification, local consent, existing institutions, control and actual funds determine eligibility. Ordinary military and economic technology rules remain in force.

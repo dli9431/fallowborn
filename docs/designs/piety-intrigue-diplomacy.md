@@ -324,12 +324,6 @@ declare war. Ordinary AI purchases and enemy requisition remain unchanged.
 Technology impact `forced_army_provisions` is **none**: coercive emergency food
 collection needs no research; paid provisioning remains the ordinary alternative.
 
-## Distribution restrictions
-
-CrazyGames omits assassination and spouse-murder plot definitions and uses prison
-for lethal or blinding intrigue sentences. Forced spouse-plot events close safely.
-See [content profiles](distribution-content.md).
-
 ## Endowed abbeys
 
 [Abbeys and noble women's communities](abbeys.md) extend the Catholic monastic

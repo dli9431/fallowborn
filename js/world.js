@@ -3098,14 +3098,6 @@ window.FB = window.FB || {};
     }
   };
 
-  /* Idle warm-up: build a bookmark's world while the title waits, so the
-     first click reuses it. No-op when it is cached or an activation runs. */
-  FB.prepareBookmark = function (id) {
-    var definition = FB.bookmark(id);
-    if (!definition || worldCache[worldCacheKey(definition)] || activation) return;
-    FB.activateBookmark(definition.id);
-  };
-
   /* Compatibility for old callers and mods: generate the public/default 867
      world. New core code calls FB.activateBookmark directly. */
   FB.generateWorld = function (progress, done) {

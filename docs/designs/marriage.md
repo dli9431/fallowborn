@@ -163,8 +163,8 @@ alone. A proposal is unavailable until the suitor reaches the shared
 different culture adds `balance.marriageCultureStandingPremium` (+20), and a different
 faith adds `balance.marriageFaithStandingPremium` (+30); the two requirements stack, so
 personal trust can overcome a mixed match without making every family equally receptive.
-After that readiness gate, proposal probability normally weighs Standing, prestige, station, traits, and
-royal-realm Standing; the CrazyGames first-character exception is described below.
+After that readiness gate, proposal probability weighs Standing, prestige, station, traits, and
+royal-realm Standing.
 Starting another suit ends the former one with −20 Standing and records the
 same hostile contact as a manual breakoff. Marriage, refusal, breakoff, death, succession,
 and permanent-relocation cleanup release the assignment.
@@ -347,38 +347,6 @@ personal attention are required before proposing. A refused first proposal inste
 prospect-search cooldown remains, its detail states the rejection and exact days left.
 This is doctrine-aware presentation over the existing eligibility rules and has no
 technology impact.
-
-The explicitly flagged CrazyGames opening introduces **Seek a match** as the first
-deed for an eligible unmarried adult. The existing local prospect picker and meeting
-event retain their costs, choices, cancellation, and courtship requirements. Immediately
-after choosing **Pursue this match**, the personal-attention lesson explains that the
-assignment is already active and advances alongside normal work. It precedes Play and
-a separate event choice; the match introduction does not satisfy that event lesson.
-For an assigned courtship, this CrazyGames lesson points at the time controls and
-invites the player to use Play, including after Continue. It never asks for a Kin
-visit or another cultivation assignment. The standard editions retain their family
-guidance, and an unassigned courtship retains its assignment guidance.
-After the event result, guidance keeps courtship as the goal until a proposal is
-eligible. Only a successful wedding unlocks the enterprise-saving and purchase
-lessons; acknowledging the proposal hint or opening its event is insufficient.
-The map tour and first-child objective do not delay these opening goals.
-
-Only the original protagonist of an explicitly flagged CrazyGames campaign receives
-`balance.crazyGamesFounderCourtshipMultiplier` (10 by default) on daily courtship
-Standing and a 100% acceptance chance once `FB.proposalStatus` is ready. At equal
-station, a same-culture, same-faith courtship starting at zero Standing therefore needs
-20 attention days instead of 200. Age, kinship, doctrine, marriage capacity, ranked
-access, culture/faith Standing premiums, dowry, and travel/presence rules remain intact.
-Ordinary friendship does not receive the multiplier. Proposal resolution still consumes
-its seeded chance roll. Previews, remaining-day estimates, and actual daily gains use
-the same rate.
-
-The exception requires generation 1 and, when recorded, `player.houseFounderId` matching
-the current character. Older first-generation saves without that field remain eligible;
-succession ends both benefits. It is independent of tutorial and hint preferences and
-survives Continue without new saved state. Standard editions retain their existing
-family lessons, progress rates, and acceptance odds. These are onboarding and numeric
-balance changes with no new capability or technology dependency.
 
 The first browser profile's active **Family & legacy** tutorial receives a bounded
 first-child safeguard. While its eligible protagonist has married, has no child, and is
@@ -625,20 +593,13 @@ research dependencies. Succession order, blood claims, and broad playable-heir e
 are unchanged. Missing contracts on existing unions or pledges preserve legacy inheritance;
 existing children are never rewritten.
 
-## Distribution restrictions
-
-CrazyGames disables exceptional sibling courtship and proposals at their shared
-status boundaries, including accepted-record and queued-event paths. Its save
-profile rejects ordinary imported lives. See [content profiles](distribution-content.md).
-
 Government ladder and social class
 
 Dynastic match navigation asks mayArrangeDynasticMarriage independently of isLanded. The feudal ladder grants both from band 3. NPC station remains a saved class from 0 to 4 with the legacy lord/notable inference; FB.socialStation resolves gentle/noble eligibility, class gaps and minimum-station policies through the NPC's form and era. Player class comes from its current band mapping, preserving the cardinal/Pope override. Courtship, kinship, doctrine, Standing, dowry and prestige checks remain independent. Ladder changes do not rewrite a pledged marriage or existing NPC station. This is an internal refactor, with no technology change.
 
 Early Iranian profiles
 
-The released zoroastrian doctrine and generated descendants retain their marriage settings. The fresh zoroastrian_sasanian_476 court profile inherits its one-spouse capacity, divorce prices and cooldown as simulation settings; xwedodah remains an explicit optional normative rite. Neither the profile's court assignment nor its legal reference generates close-kin households, migrates provincial communities or supplies a complete Sasanian family-law adapter. Detailed historical marriage, divorce and priest-office eligibility remain unresolved. The CrazyGames restriction still applies at the existing shared boundaries.
-
+The released zoroastrian doctrine and generated descendants retain their marriage settings. The fresh zoroastrian_sasanian_476 court profile inherits its one-spouse capacity, divorce prices and cooldown as simulation settings; xwedodah remains an explicit optional normative rite. Neither the profile's court assignment nor its legal reference generates close-kin households, migrates provincial communities or supplies a complete Sasanian family-law adapter. Detailed historical marriage, divorce and priest-office eligibility remain unresolved.
 mesopotamian_traditional explicitly uses one-spouse capacity and direct separation without an enforced clerical celibacy rule. These are operational simulation defaults while local Harranian household and priestly discipline remain unverified. They replace inherited generic pagan polygyny and monastic restrictions, and do not claim an attested local marriage code. No existing union is rewritten.
 
 Locally recognized dissolution

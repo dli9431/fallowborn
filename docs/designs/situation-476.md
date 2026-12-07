@@ -12,7 +12,7 @@ New starts record Romulus and Nepos as competing claimants to the western imperi
 
 The claimant cards show army acclamation, imperial commission, dynastic succession, civic acceptance and church support separately, naming current issuers and indicating withdrawn or suspended sources. Backing a rival redirects only the selected mandate's support. Contesting withdraws that mandate's support without erasing other claims. Honors carry recognition but no Ban, Peace, Revenue or Consent. A prefect's civil mandate covers only the court's current territory, while a military commission covers only its exact host. The researched catalogue and the bounded provincial and consular abstractions are documented in docs/designs/authority.md.
 
-Technology decisions for general office petitions and claimant contestation are none. These are baseline institutional relationships, constrained by living actors, qualifications, scope, resources and succession. The feature adds no script asset or runtime dependency, so the normal and CrazyGames distributions use the same flag-neutral mechanics and localized English fallback.
+Technology decisions for general office petitions and claimant contestation are none. These are baseline institutional relationships, constrained by living actors, qualifications, scope, resources and succession. The feature adds no script asset or runtime dependency.
 
 # The 476 regional campaign
 
@@ -221,7 +221,7 @@ Technology impact is none for period_476_alamannic_campaign, declared in the own
 
 Restore keeps prior courts, opening records, demographic totals, territorial records and agreements. The new campaign is absent from older saves and never initialized by restore. Existing institution repair can add the new catalogue seats without replacing saved incumbents or petitions. Stable county and site ids, slot order and the original Soissons/Reims ids are retained. The new content does not attach to 493 or medieval bookmarks; those dates keep their own institutional and story declarations.
 
-tests/e2e/specs/476-northern-gaul-and-rhine.spec.js covers standard and CrazyGames smoke, generated identity labels, named genealogy, northern institutional bargains and county civil scope, event context and live conversion gates, staged actual-war resolution and divergence, a reconstructed prior-declaration save, an archived export selected through FALLOWBORN_476_LEGACY_SAVE, and one season of ordinary world simulation with midpoint and final restore. The existing registry, situation and world-story assertions include the new attachment while preserving the older legacy migration set. Research evidence, uncertain incumbents, working ages, demographic assumptions and the genuine historical-save review boundary are recorded in docs/research/476-bookmark.md.
+tests/e2e/specs/476-northern-gaul-and-rhine.spec.js covers a smoke start, generated identity labels, named genealogy, northern institutional bargains and county civil scope, event context and live conversion gates, staged actual-war resolution and divergence, a reconstructed prior-declaration save, an archived export selected through FALLOWBORN_476_LEGACY_SAVE, and one season of ordinary world simulation with midpoint and final restore. The existing registry, situation and world-story assertions include the new attachment while preserving the older legacy migration set. Research evidence, uncertain incumbents, working ages, demographic assumptions and the genuine historical-save review boundary are recorded in docs/research/476-bookmark.md.
 
 Wider spring-476 world
 

@@ -197,7 +197,7 @@ Restore preserves unexpired scenario standing hosts and standing moving-court ho
 
 Save v4 format freeze
 
-In the standard localStorage fallback, a manual slot rejected for quota can compact an existing plain autosave and retry once. Compaction verifies the exact stored JSON, checks that the original value is still current, and replaces only its encoding. It does not use live state or consume a pending snapshot. Later autosaves reuse compression. Failed compaction or a rejected retry preserves the previously accepted campaigns and reports the storage error. CrazyGames keeps its separate storage path, and no save schema changes.
+In the localStorage fallback, a manual slot rejected for quota can compact an existing plain autosave and retry once. Compaction verifies the exact stored JSON, checks that the original value is still current, and replaces only its encoding. It does not use live state or consume a pending snapshot. Later autosaves reuse compression. Failed compaction or a rejected retry preserves the previously accepted campaigns and reports the storage error. No save schema changes.
 
 New elective papal roots carry the same explicit role:null default that restoration supplies to succession members. Saving and restoring an opening therefore retains its root identity, ruler generation and court record without adding a field during load. This uses the existing member role field and changes no schema.
 
@@ -216,8 +216,7 @@ Storage acceptance coverage uses the unchanged Phase 0 corpus from its hash mani
 The field-level format-3 notes below record when additive systems were introduced.
 Those records retain their schemas inside v4; they do not require separate migrations.
 The compression prefixes, slot keys, IndexedDB store and Chronicle artifact format
-are unchanged. Both CrazyGames storage modes accept the two supported envelope
-versions while retaining their edition fingerprint, quota and recovery rules.
+are unchanged.
 
 De jure IDs are slugs scoped by rank: `duchies.essex`, `kingdoms.england`,
 `empires.britannia`. Legacy `d_essex`, `k_england` and `e_britannia` are
@@ -261,10 +260,6 @@ state.
 Rebellion campaign identity
 
 Ordinary rebellion wars retain optional casus.rebel, casus.formerLiege, and casus.rebelCharId identifiers. Peace can therefore settle the original ruler's rebellion cases after succession, including cases before an intermediate lord or the player's court. Realm remapping updates realm ids without changing the original accused character. Repair recognizes old AI independence and named breakaway wars from their existing endpoints, without consuming RNG or resetting objectives and siege progress. A missing old arrest court can be recovered from the exact resistance source and campaign start turn. No save-version bump or new historical offenses are required. See war.md and justice.md.
-
-CrazyGames Continue preview
-
-The version-3 save envelope may carry optional meta.household with version 1, numeric tier, enterprise and land counts, a marriage boolean, and a detached objective record. Objectives store stable phase and enterprise IDs, settlement index and proper name, money amounts, readiness booleans and remaining in-game days. They never store localized prose, UI nodes or callbacks. The preview is generated from the live campaign at serialization and rendered in the active locale on the title. It is informational; loading reconstructs progress from authoritative state. Missing preview metadata is compatible with older saves, and a preview calculation failure cannot prevent the campaign from saving. Standard distributions do not add this metadata. The save version and campaign simulation are unchanged.
 
 ## Save v4 platform schema
 
@@ -965,7 +960,7 @@ holder resembles a character, realm, court member, building, and technology reco
 This keeps the wire form identical while bounding the per-property work of routine
 seasonal snapshots.
 
-New characters carry health 8 from FB.makeCharacter before serialization, including religious officeholders. Compaction can omit that default and restore it without changing the live character's health facts. Explicit nondefault health remains on the wire and survives restore. The 1066 inhabited-terrain specification covers fresh defaults, injured characters and compact health restoration in both ordinary and CrazyGames distributions, alongside the retained baseline and governments_v2 whole-character preservation checks. The save format and legacy inflation default are unchanged.
+New characters carry health 8 from FB.makeCharacter before serialization, including religious officeholders. Compaction can omit that default and restore it without changing the live character's health facts. Explicit nondefault health remains on the wire and survives restore. The 1066 inhabited-terrain specification covers fresh defaults, injured characters and compact health restoration, alongside the retained baseline and governments_v2 whole-character preservation checks. The save format and legacy inflation default are unchanged.
 
 **The ensure chain on load is not RNG-protected, and court materialization consumes
 randomness.** `S.restore` sets the saved RNG state and then runs the whole chain; only
@@ -1604,9 +1599,7 @@ future random sequence.
 Fresh construction performs the same canonical stepfamily normalization after final ruler adoption and opening stories, with the RNG stream snapshotted and restored. Existing spouse and child identities supply the additive links before the first save, so matching restoration does not introduce a new step-parent relation. Repeating normalization preserves biological parentage, existing character ids and counters. The retained-load repair remains available for older saves; this changes no save format or inheritance rule.
 
 New campaigns also record additive `player.houseFounderId` as the first playable
-character for the family-tree jump. CrazyGames also uses it alongside generation 1
-to restrict faster courtship and guaranteed eligible proposals to that character;
-older generation-1 saves without the field qualify, but successors never do.
+character for the family-tree jump.
 Older saves need no migration: the family-tree UI
 falls back to the earliest protagonist legend still backed by a character, then
 to the current protagonist. The field never participates in inheritance or
@@ -2083,8 +2076,7 @@ after the timeout, the late database is adopted, its slots become readable and t
 title refreshes Continue; writes made meanwhile used the localStorage fallback and
 migrate as recovery copies. The first autosave or manual save of a page asks the
 browser for persistent storage (navigator.storage.persist), so storage pressure on
-a full device does not evict every slot at once. The request is best-effort and
-skipped on CrazyGames, whose saves use its own storage.
+a full device does not evict every slot at once. The request is best-effort.
 
 IndexedDB stores the synchronous JSON snapshot without main-thread compression.
 Manual save success and hosted-update reload wait for transaction completion.
@@ -2217,29 +2209,11 @@ resale deadline), surviving grant/reconquest. No transient projection is seriali
 Older saves initialize a fresh warning window without retroactive penalties; save
 format remains 3. No RNG is consumed by projections or lifecycle checks.
 
-## Distribution compatibility
+## Retired edition saves
 
-CrazyGames uses the existing `mods` envelope fingerprint with value
-`crazygames-content-1`. Missing or different profiles fail before RNG/state adoption.
-Standard builds also reject these saves. This requires a new campaign rather than
-rewriting an imported Chronicle or relationships. Save format remains 3.
-See [content profiles](distribution-content.md).
-
-CrazyGames save storage
-
-The CrazyGames upload sets window.FB_CRAZYGAMES_STORAGE = "localstorage" before game scripts and loads SDK v3 asynchronously. The isolated js/crazygames.js adapter reads and writes fb_cg_aps_campaign_v1 and fb_cg_aps_progression_v1 independently of SDK telemetry initialization. Missing, rejected or unresponsive SDK initialization cannot block local play or saving. Late successful initialization reports the current screen. Manual Save and autosave share Continue; numbered slots remain exclusive to standard editions. No IndexedDB or SDK Data Module save is automatically migrated. A compatible life can be transferred with Save File.
-
-Normal local writes gzip the unchanged save JSON and pack the bytes into 15-bit, non-surrogate UTF-16 code units (FBG2). The two-unit header records the byte length. Decoding stops at that byte count and checks that all remaining padding bits are zero. Exact JSON round-trip verification precedes replacement. Older gzip/base64 (FBG1) and LZ/base64 (FBL1) records remain readable. The new FBL2 fallback uses the existing synchronous 15-bit LZ codec, avoiding base64 overhead. Missing compression APIs select FBL2 for new writes; an existing gzip save without decompression support remains protected and is identified as unsupported, not corrupt. Save envelope version remains 3 and portable exports are unchanged.
-
-Visibility hiding and mobile blur retain a synchronous checkpoint because a hidden mobile page may be terminated without pagehide or further asynchronous work. A snapshot identical to the committed JSON is not rewritten. Changed snapshots use verified FBL2, then schedule opportunistic gzip compaction while the page remains alive. Pagehide checkpoints pending work without scheduling compaction. Synchronous replacement invalidates older work only after success, so quota rejection cannot cancel a potentially smaller pending gzip write. All writes compare stored campaign and progression values before mutation. Deletion invalidates pending writes and retains earned ranks.
-
-The browser enforces its shared localStorage quota. Failed writes preserve the previous snapshot; downloads remain available. APS payload limits, restoration timing and cross-device behavior require validation in the actual upload. A successful local write does not establish cloud sync.
-
-Local initialization errors no longer block the title. An unreadable campaign is preserved and protected from ordinary writes, with recovery controls on the title and Save/Load. An unreadable progression record does not prevent a healthy campaign from loading or saving, but rank writes remain blocked until recovery. Denied storage allows unsaved play and file export. Recovery distinguishes missing decompression support from damaged records and offers a raw JSON download/copy plus a separate reset review. Reset copies and verifies only affected records under an unused fb_cg_aps_recovery_v1 key (or numeric suffix) before removing them; healthy records are preserved. Failed backup leaves originals untouched and exposes an explicit reset-without-backup action. Reset rechecks for external changes and locks the old page against writes until reload.
-
-Without the storage flag, the older SDK Data Module mode still waits for SDK initialization and data hydration, uses fb_cg_campaign_v1 and fb_cg_progression_v1, enforces the 1,048,576-byte limit with a 4 KiB reserve, and blocks writes after account changes. It uses FBG1 normally and FBL1 synchronously. It does not apply the local recovery/reset flow to cloud data. Standard itch/play editions retain their existing IndexedDB, localStorage, slots and initialization behavior.
-
-Coverage in tests/e2e/specs/crazygames-saves.spec.js includes all fifteen packed-length remainders, chunk and header boundaries, invalid padding, SDK failure and delay, absent compression APIs, protected unsupported saves, campaign/progression recovery, backup quota failure, denied storage, visibility/pagehide checkpoints, and failed-fallback queue preservation.
+Saves from the retired CrazyGames edition carry a `mods` envelope fingerprint that
+starts with `crazygames-content-`. They used different content, so they fail before
+RNG/state adoption.
 
 ## Endowed abbeys (format 3)
 
@@ -2491,8 +2465,8 @@ existing content checkpoints retain failed selected-source switch rollback.
 Converted ordinary scenery and spent resources retain their original owners.
 No migration, repair, refund, reseeding, new authority or save-schema increment
 is introduced. Normal re-saving stamps the installed current signature, and the
-same retained revision must load again on a fresh page. Standard unmodded empty
-signatures and CrazyGames edition signatures keep their existing meanings.
+same retained revision must load again on a fresh page. Unmodded empty
+signatures keep their existing meaning.
 
 Every restored world revision must agree with its saved geography, including a bookmark with only the implicit baseline. A known but different geography is rejected before activation or state adoption. Retained form ids, default government stamps, generated-faith parents and optional institution records remain authoritative; this contract adds no automatic government transformation or restore-time initialization.
 

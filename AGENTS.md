@@ -4,7 +4,7 @@ Project and runtime constraints
 
 This is the public github.com/dli9431/fallowborn browser game. It uses classic JavaScript scripts, no runtime dependencies, no build step and no root package requirement. index.html must run directly from file:// and in the itch.io iframe on desktop and mobile. Keep all assets self-contained. The self-hosted Opus soundtrack is the authored-media exception to procedural art. Development-only dependencies and fixtures stay under tests/e2e/ and never ship.
 
-Keep private workspace files and content out of this repository, comments, Git messages and uploads. Keep game code separate from the marketing site. Ordinary itch/play builds and the explicit CrazyGames distribution remain isolated; never infer a distribution from hostname or screen size. Shared changes must preserve both flag paths. Read docs/agents/integration.md for distribution or packaging changes.
+Keep private workspace files and content out of this repository, comments, Git messages and uploads. Keep game code separate from the marketing site. The itch and play.fallowborn.com builds ship the same game sources. Read docs/agents/integration.md for distribution or packaging changes.
 
 Reading efficiently
 

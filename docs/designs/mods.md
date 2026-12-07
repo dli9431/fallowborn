@@ -56,7 +56,7 @@ partial laws, worlds or story registries.
 
 Deferred installation
 
-The initial title reads stored mod names and display declarations without applying them. FB.mods.menuDeclarations supplies a preview only; it neither accepts data nor establishes a save fingerprint. When mods are active, the first campaign selection or opening the Mods view prepares the complete bundled baseline before applyStored runs. Unmodded campaigns review one date and call prepareUnmodded for shared AI-policy validation and currency configuration without capturing that baseline. This path requires an empty mod stack and preserves the empty standard signature or existing CrazyGames edition signature. Complete publication restores the untouched authoring data before applyStored captures the installer snapshot when Mods or authoring require it. Existing whole-candidate validation, failure diagnostics, ordering and exact mod signatures remain authoritative. Previewed choices are resolved again against installed content before play.
+The initial title reads stored mod names and display declarations without applying them. FB.mods.menuDeclarations supplies a preview only; it neither accepts data nor establishes a save fingerprint. When mods are active, the first campaign selection or opening the Mods view prepares the complete bundled baseline before applyStored runs. Unmodded campaigns review one date and call prepareUnmodded for shared AI-policy validation and currency configuration without capturing that baseline. This path requires an empty mod stack and preserves the empty unmodded signature. Complete publication restores the untouched authoring data before applyStored captures the installer snapshot when Mods or authoring require it. Existing whole-candidate validation, failure diagnostics, ordering and exact mod signatures remain authoritative. Previewed choices are resolved again against installed content before play.
 
 Composition preparation reviews mandatory retained worlds through validateBookmarkWorlds so shared catalogue checks run once within that synchronous candidate batch. Complete revision validation uses the same short-lived scope. Per-world validators and complete start checks still run. No catalogue proof survives a later review, publication or import, including after an exception or an in-place data edit.
 
@@ -446,12 +446,10 @@ milestone-zero registry.
 
 JSON.parse keeps a `__proto__` key as ordinary data, but assigning that key into a live table would replace the table's prototype and expose injected entries to `for...in` readers. Detached candidate preparation therefore scans every validated, applied, stored and bundled JSON mod before composition and rejects the first `__proto__`, `constructor` or `prototype` object key at any depth with one path-bearing error. Array-form bookmark ids with those names reject at `bookmarks[i].id`. Rejection is atomic: storage, `FBDATA`, signatures, RNG and UID do not change, and the Mods menu preview omits such stored text while activation reports it. As defense in depth, `mergeTable`, `mergeTechCaps`, `combinedTable` and every keyed apply loop skip or refuse reserved keys, and `mergeById` skips rows that carry one, so no `FBDATA` table can acquire a replaced prototype. Trusted native composition keeps its own plain-data gate in js/bookmark_composition.js and is not rescanned. The public top-level key list and table merge semantics are unchanged. Coverage: tests/e2e/specs/mod-reserved-keys.spec.js.
 
-## Restricted distribution profile
+## Retired edition saves
 
-CrazyGames skips stored/bundled mods and rejects apply/store/toggle operations.
-Its fixed save fingerprint is `crazygames-content-1`; ordinary builds retain the
-existing mod lifecycle. See [content profiles](distribution-content.md).
-
+Saves whose mod fingerprint starts with `crazygames-content-` come from a retired
+edition with different content. They are refused before adoption.
 
 The tournaments runtime-mod root can override existing ids within scales, programmes, tracks and tactics. Definitions are merged into the existing tables so engine and UI share the effective values. Structural duration, notice, capacity and retention bounds remain engine-owned. New track ids require an engine extension rather than being silently admitted. Structured display fields localize through tournament_scales, tournament_programmes, tournament_tracks and tournament_tactics. See ../MODDING.md and tournaments.md.
 
@@ -486,7 +484,7 @@ civicProfiles is an allowed JSON root with atomic policy replacement. Its effect
 
 Effective catalogue compatibility
 
-Standard modded saves use an effective-1 SHA-256 fingerprint of canonical JSON: the installed effective public data, inherited faith defaults, and stored/bundled configuration. It is captured after successful mod application and before bookmark activation changes the legacy world aliases. Bundled payload changes are therefore detected even when their enabled ids remain identical. A repeated application invalidates the cached signature. Unmodded saves retain the empty signature and CrazyGames retains its edition signature.
+Standard modded saves use an effective-1 SHA-256 fingerprint of canonical JSON: the installed effective public data, inherited faith defaults, and stored/bundled configuration. It is captured after successful mod application and before bookmark activation changes the legacy world aliases. Bundled payload changes are therefore detected even when their enabled ids remain identical. A repeated application invalidates the cached signature. Unmodded saves retain the empty signature.
 
 Missing enabled bundles, malformed stored configuration and invalid mod definitions block activation and save adoption. They cannot silently fall back to the shipped catalogue. Candidate validation remains detached and runs before installation. A changed effective catalogue requires its own matching campaign; the loader does not guess an upgrade. Older mod signatures that recorded only input text and bundle ids do not certify an effective catalogue and are rejected instead of being silently upgraded. Supported unmodded schema-1 and legacy migrations retain their existing path.
 

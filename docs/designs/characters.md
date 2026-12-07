@@ -550,8 +550,7 @@ unrelated characters do not use it.
 
 The first-life onboarding warns once per browser profile that low health greatly
 increases the chance of dying, with an adult-only pointer to Rest and mend. This
-coachmark appears at startup in standard editions and after the Daily Focus/saving
-lesson in CrazyGames. It uses existing tip acknowledgement and opt-outs; later
+coachmark appears at startup. It uses existing tip acknowledgement and opt-outs; later
 health losses do not repeat it. Mortality and recovery mechanics are unchanged.
 
 **Wounds & sickness have names.** Beneath the 0–10 health number, the player carries
@@ -648,11 +647,8 @@ though the class-distance influence penalty remains.
 `player.socialAttention` is not another relationship meter: it names the one character
 whose existing Standing gains `balance.socialAttentionDailyOpinion` (+0.2 by default),
 scaled by ranked access, each ordinary player day. Assignment and withdrawal cost no day,
-and Diplomacy does not change that rate. The explicitly flagged CrazyGames first
-protagonist gains courtship Standing at 10 times that rate; friendship and subsequent
-protagonists keep the ordinary rate. Courtship previews and daily gains share this
-calculation; see [marriage.md](marriage.md) for the generation and eligibility boundaries.
-This numeric pacing change adds no technology dependency.
+and Diplomacy does not change that rate. Courtship previews and daily gains share this
+calculation; see [marriage.md](marriage.md) for the eligibility boundaries.
 `FB.characterResidence(state, character)` is the
 authoritative
 county for social presence: managed household members and retainers live at the
@@ -1568,7 +1564,7 @@ Ecclesiastical household progression retains the existing station bands and serv
 
 Declared trait mechanics
 
-The explicit CrazyGames distribution removes its excluded plot ids from cloned trait scheme preferences before canonical catalogue validation. Surviving scheme order, priority and unrelated mechanics remain intact; an emptied preference is omitted. Standard editions retain the authored preferences, and unknown plot references still reject.
+Unknown plot references in trait scheme preferences reject during catalogue validation.
 
 The traitMechanics catalogue supplies the supported literacy, prayer, social, intrigue, justice, religious and AI-policy effects documented in docs/MODDING.md. Consumers read the same effective rules for player previews and AI actors, with no historical trait-id branches. Existing numerical defaults and prerequisite checks are retained. Grouped alternative motives use their maximum contribution; independent yield/support channels use their documented sums. Legacy saved-trait migration and trait-award identities remain separate compatibility concerns. This conversion introduces no technology dependency, saved ledger or additional RNG draw.
 

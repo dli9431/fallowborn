@@ -24,7 +24,7 @@ Save compatibility
 
 Existing version-3 campaigns from 867 and 1066 and supported earlier version-4 branch campaigns load through the normal Save/Load and text-file controls. Earlier 476 situation records migrate into their world story and household track without restarting the opening or repeating payments. New saves use the final version-4 format; builds that only support version 3 cannot reopen them. Keep an exported copy from your older build if you may return to it. Loading a campaign leaves its source export unchanged, and reading a slot does not convert its stored bytes.
 
-Modded campaigns require the same mods, and CrazyGames campaigns require the same edition. Unknown saved ids, unsupported schema numbers, duplicate authority payments and invalid story records produce a compatibility error before adopting the campaign. IndexedDB, localStorage and portable save files retain their existing storage encodings and recovery behavior.
+Modded campaigns require the same mods. Saves exported from the retired CrazyGames edition cannot be loaded. Unknown saved ids, unsupported schema numbers, duplicate authority payments and invalid story records produce a compatibility error before adopting the campaign. IndexedDB, localStorage and portable save files retain their existing storage encodings and recovery behavior.
 
 ## Play
 
