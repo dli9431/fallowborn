@@ -184,6 +184,105 @@
           effects:{ gold:-15, piety:10, popularOpinion:4 } },
         { label:'Declare the sentence unjust.', desc:'Your defiance is admired, and takes you further from absolution.',
           effects:{ prestige:6, piety:-8 } }
+      ]},
+
+    /* A holy war field host, read by the same condition as the core field
+       offers. The faith’s holy war tradition picks the jihad, sacred war or
+       unnamed set, whether the host attacks or defends. A faith with a
+       crusade tradition keeps only the core offers. */
+    { id:'ghw_jihad_volunteers', pack:'medieval_life', systems:['great_holy_wars'],
+      title:'Volunteers for the Jihad',
+      trigger:{ custom:'ghw_has_field_host', faithProps:{ holyWarTradition:'jihad' }, chance:0.01 },
+      wartime:true, weight:2, cooldown:36,
+      text:'Students, craftsmen and travelers from far towns walk into your camp. No pay roll of yours has their names. They have come for the jihad, and they ask for bread and a place beside your soldiers.',
+      options:[
+        { label:'Give them a place beside your soldiers.',
+          desc:'120 volunteers join as {term:levy} without a recruitment fee. Their supplies still add about {money:0.6} to seasonal logistics.',
+          effects:{ custom:'ghw_recruit_volunteers',
+            log:'Accepted volunteers into the host for the jihad.' } },
+        { label:'Give them alms for the road to another camp. ({money:5})', require:{ goldMin:5 },
+          desc:'No one joins your host. The gift is counted to your credit.',
+          effects:{ gold:-5, piety:8 } },
+        { label:'Turn them back.', desc:'Your stores go further. People say you refused willing hands.',
+          effects:{ prestige:-4 } }
+      ]},
+    { id:'ghw_jihad_equipping_gifts', pack:'medieval_life', systems:['great_holy_wars'],
+      title:'Those Who Stay Behind',
+      trigger:{ custom:'ghw_has_field_host', faithProps:{ holyWarTradition:'jihad' }, chance:0.1 },
+      wartime:true, weight:6, cooldown:8,
+      text:'Townspeople who cannot march want a share in the jihad, for to equip a fighter or care for a fighter’s family is counted as taking part. Their elders bring a purse, and poor horsemen wait outside for someone to mount them.',
+      options:[
+        { label:'Mount the horsemen from your own chest. ({money:20})', require:{ goldMin:20 },
+          desc:'75 seasoned cavalry join the current host, adding about {money:1.5} to seasonal logistics.',
+          effects:{ gold:-20, custom:'ghw_recruit_knights',
+            log:'Mounted a troop of poor horsemen for the jihad.' } },
+        { label:'Take the purse for your war chest.', desc:'Gain {money:10}. Some doubt that it will reach the fighters.',
+          effects:{ gold:10, piety:-6, popularOpinion:-3 } },
+        { label:'Send the purse to the families of the fallen.', desc:'No riders and no coin for you, but a good name at home.',
+          effects:{ piety:4, popularOpinion:5 } }
+      ]},
+    { id:'ghw_sacred_farm_spears', pack:'medieval_life', systems:['great_holy_wars'],
+      title:'Spears from the Farms',
+      trigger:{ custom:'ghw_has_field_host', faithProps:{ holyWarTradition:'sacred' }, chance:0.01 },
+      wartime:true, weight:2, cooldown:36,
+      text:'Young men from the outlying farms arrive with hunting spears and mended shields. They have sworn by {term:deity} to defend the {term:temple.other}, and they want a place in your host.',
+      options:[
+        { label:'Take them into the host.',
+          desc:'120 volunteers join as {term:levy} without a recruitment fee. Their supplies still add about {money:0.6} to seasonal logistics.',
+          effects:{ custom:'ghw_recruit_volunteers',
+            log:'Took sworn farm youths into the host for the sacred war.' } },
+        { label:'Send them home to work the fields.', desc:'Their families are grateful. Your warriors call it timid.',
+          effects:{ popularOpinion:5, prestige:-4 } }
+      ]},
+    { id:'ghw_sacred_warbands', pack:'medieval_life', systems:['great_holy_wars'],
+      title:'Warbands at Your Fire',
+      trigger:{ custom:'ghw_has_field_host', faithProps:{ holyWarTradition:'sacred' }, goldMin:10, chance:0.15 },
+      wartime:true, weight:8, cooldown:6,
+      text:'Leaders of roving warbands sit down at your fire. Their followers will fight in the sacred war, but only for one who gives with an open hand.',
+      options:[
+        { label:'Hire a band for wages. ({money:15})', require:{ goldMin:15 },
+          desc:'150 mercenaries join the current host; their contract adds {money:4} to seasonal logistics.',
+          effects:{ gold:-15, custom:'ghw_recruit_mercenaries',
+            log:'Hired a warband for the sacred war.' } },
+        { label:'Give rich gifts and take their oaths. ({money:25})', require:{ goldMin:25 },
+          desc:'100 men-at-arms join the current host, adding about {money:2} to seasonal logistics.',
+          effects:{ gold:-25, custom:'ghw_recruit_adventurers',
+            log:'Took the oaths of a warband for the sacred war.' } },
+        { label:'Pay for an offering before the whole host. ({money:10})', require:{ goldMin:10 },
+          desc:'No warband joins, but your host sees whom you honor.',
+          effects:{ gold:-10, piety:10, prestige:4 } },
+        { label:'Send the leaders away.', desc:'Keep your coin and the host you already have.',
+          effects:{} }
+      ]},
+    { id:'ghw_other_faithful_arms', pack:'medieval_life', systems:['great_holy_wars'],
+      title:'The Faithful Take Up Arms',
+      trigger:{ custom:'ghw_has_field_host', faithProps:{ holyWarTradition:null }, chance:0.01 },
+      wartime:true, weight:2, cooldown:36,
+      text:'Word of the war has passed from one {term:temple} to the next. People of your faith come to the camp with old weapons and little training, asking to defend what they hold sacred.',
+      options:[
+        { label:'Take them into the host.',
+          desc:'120 volunteers join as {term:levy} without a recruitment fee. Their supplies still add about {money:0.6} to seasonal logistics.',
+          effects:{ custom:'ghw_recruit_volunteers',
+            log:'Took volunteers of the faith into the host.' } },
+        { label:'Set them to guard the roads at home.', desc:'The villages feel safer, and your captains wanted the men.',
+          effects:{ popularOpinion:6, prestige:-4 } }
+      ]},
+    { id:'ghw_other_hired_blades', pack:'medieval_life', systems:['great_holy_wars'],
+      title:'Hired Soldiers and Holy War',
+      trigger:{ custom:'ghw_has_field_host', faithProps:{ holyWarTradition:null }, goldMin:15, chance:0.15 },
+      wartime:true, weight:8, cooldown:6,
+      text:'Captains of hired soldiers have followed the fighting to your camp. Many of their men do not share your faith, and the {term:cleric.other} argue over whether such men belong in this war.',
+      options:[
+        { label:'Hire the company all the same. ({money:15})', require:{ goldMin:15 },
+          desc:'150 mercenaries join the current host; their contract adds {money:4} to seasonal logistics. The devout are troubled.',
+          effects:{ gold:-15, piety:-6, custom:'ghw_recruit_mercenaries',
+            log:'Hired a mixed company to fight in the holy war.' } },
+        { label:'Mount riders of your own faith instead. ({money:20})', require:{ goldMin:20 },
+          desc:'75 seasoned cavalry join the current host, adding about {money:1.5} to seasonal logistics.',
+          effects:{ gold:-20, custom:'ghw_recruit_knights',
+            log:'Mounted riders of the faith for the holy war.' } },
+        { label:'Refuse the captains.', desc:'Your zeal is praised. The host grows no stronger.',
+          effects:{ piety:6 } }
       ]}
   );
 
