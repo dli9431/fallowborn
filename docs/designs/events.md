@@ -653,6 +653,12 @@ queue the rare simony event with the exact candidate in context. Its custom hand
 the see to that candidate, while the `papalOpinion` effect adjusts the recognized Pope's
 opinion of the context candidate (or the protagonist when no candidate is supplied).
 
+Bishops outside papal obedience have five events in `data/events_faith_life.js` (refuge,
+clergy scandal, clergy resistance, disputed dues and a doubtful shrine), each with a
+`late_life` id (`bishop_local_*`) and a `medieval_life` copy (`*_medieval`). They require
+`episcopal_sees` and the `bishop` flag and exclude faiths whose `systems.papacy` is true, so
+no bishop receives both these and the papal bishop events.
+
 Great holy-war transitions use that same blocking path. The religious head's call
 queues `ghw_called` on the call day, and the first active-day tick queues
 `ghw_muster_complete` after the campaign hosts have had their raising pass. With
@@ -671,6 +677,16 @@ requirements, so filtering and automation cannot overspend. Both also use the
 liege service, and a shattered or absent player host. The custom outcomes reinforce
 the live host immediately, while non-`first` automation scores every recruit above
 refusal and prefers the larger mercenary package by default.
+
+In the early and high medieval eras, six more offers in `data/events_faith_life.js` add
+`faithProps.holyWarTradition` to the same condition: jihad (`ghw_jihad_volunteers`,
+`ghw_jihad_equipping_gifts`), sacred (`ghw_sacred_farm_spears`, `ghw_sacred_warbands`) and
+no named tradition (`ghw_other_faithful_arms`, `ghw_other_hired_blades`). A crusade
+tradition adds none. The set follows the player's faith whether the host attacks or defends.
+The three volunteer offers have a 1% gate and 36-season cooldown.
+`ghw_jihad_equipping_gifts` has a 10% gate and 8-season cooldown. `ghw_sacred_warbands`
+(10 gold) and `ghw_other_hired_blades` (15 gold) have a 15% gate and 6-season cooldown.
+They reuse the core recruit effects, sizes and prices.
 
 Ordinary campaign writing uses the same random-event and effect-interpreter path at
 three scales. Personal stories cover the ruler's fear, wounds, courage, command
@@ -891,6 +907,11 @@ selector. Existing faith-keyed text objects stay valid, but no new ones are adde
   (`host_battle`, `host_camp`, `host_discipline`) are gated this way. `vassal_demand` also
   requires `isLiege: true`, and `df_revolt` gates only its beg-your-liege option (index 2)
   on `feudal_service` plus `isVassal`, so the event itself stays live.
+- An event about a side taken around the ruling house declares `systems:['crown_bloc']` and
+  a `crownBloc` position, with `isVassal` or `isLiege` where it names the ruler or vassals.
+  The condition reads the stored court allegiances and standing earned beyond the faith
+  baseline, so a new campaign holds no position. The six `crown_bloc_*` public life events
+  leave allegiance to the bloc rules.
 - Events on a live mechanic are not gated off. The sixteen estates events in the parliament
   pack and the council events keep firing under `estates` and `royal_council` in every era;
   their words become terms. `council_domain_pressure` additionally requires `feudal_service`,
@@ -904,7 +925,10 @@ selector. Existing faith-keyed text objects stay valid, but no new ones are adde
   `court_feast`, `village_festival`, `drink_trouble`, `visit_village`, `visit_city`,
   `old_age_reflection`, `wandering_skald`, the tournament wager and camp dicing.
 - Genuinely dated content keeps its window: `raiders_come` runs from year 790 to 1000 and
-  requires a Christian viewer.
+  requires a Christian viewer. In late antiquity the `late_raid_*` events choose the raider
+  by year and county, and the plague arrives between 541 and 750
+  (`late_pestilence_arrives`, and `later_pestilence_arrives` in the 711 start).
+  `pestilence_arrives` still begins in 870.
 - An option gated off keeps its place; options are never reordered or removed, because
   localization keys follow the authored index.
 
@@ -920,6 +944,92 @@ the base word rises above the ceiling in `tests/e2e/fixtures/event-term-coverage
 `tests/e2e/specs/period-event-parity.spec.js` and `tests/e2e/specs/era-content-gating.spec.js`
 hold the 867 and 1066 text and selection identical. Technology impact is none: the concept
 conditions and term words are presentation and condition vocabulary and grant no capability.
+
+## Life event packs
+
+New household, faith and community events go in one of three theme files, chosen by
+subject: `data/events_household_life.js` (the household's own work and dangers),
+`data/events_faith_life.js` (clergy, religious houses and religious practice) and
+`data/events_public_life.js` (offices, assemblies, patrons, courts and followings). The
+three packs are declared once, in the household file, and every event in these files names
+its own `pack`. Do not add a late antique or dated story to an existing all-era pack, and do
+not change an existing pack's window to fit one; `era-content-gating.spec.js` lists every
+event that is closed in 867 or 1066 although its pack covers that era.
+
+| The event | Pack | Period |
+| --- | --- | --- |
+| Belongs to late antiquity | `late_life` | `late_antique` era |
+| Serves any medieval campaign once the household holds the right role or state, with no `trigger.state` reader | `medieval_life` | both medieval eras |
+| Uses a `trigger.state` reader, or is dated to the later starts | `later_life` | both medieval eras, only the 711, 800, 1096, 1204 and 1241 starts |
+
+- Fresh 867 and 1066 campaigns keep their original event selection. A `medieval_life` event
+  therefore requires a flag, rank, role or system state that those starts do not begin with,
+  and never carries a state reader. Reader events stay out of 867 and 1066 campaigns.
+- A story that serves both late antiquity and a later start is two stable ids. Author the
+  text once, inside the file's first `FBDATA.events.push(...)` call, and build the second
+  event as a copy after it (see [i18n-authoring.md](../i18n-authoring.md), Route new text by
+  where it lives).
+- Every reader event has a row with a passing and a failing case in the theme's fixture,
+  `tests/e2e/fixtures/event-packs/household_life.json`, `faith_life.json` or
+  `public_life.json`.
+- Every published date validates every event condition. Do not name a religious activity or
+  service fund that only some dated sources add or edit, because the dates without it then
+  fail to publish.
+
+The packs hold these stories. The conditions on each event are the final authority.
+
+**Household life.** The late antique plague and raid years above, and seven events for bound
+tenants under `colonate` (home farm days, measures, collectors, extra demands, flight and
+seed). The tenant events add no second way out of registered dependency and change no
+Standing with the estate possessor.
+
+**Faith life.**
+
+- Bishops outside papal obedience (see the Bishop pool above).
+- Late antique councils and synods, under `church_councils` and `episcopal_sees`: rulers,
+  bishops, lay households, rival communions and Chalcedon. Only the ruler follow-ups read a
+  real council, through `recent_church_council`, because the AI never convenes one.
+- Late antique events after a ruler's change of official faith, under `ruler_conversion`,
+  for the converting court, households under it and bishops. `recent_ruler_conversion`
+  reads the player's own recorded realm conversion or the nearest recorded conversion by a
+  court above the household, for as long as it delays the next conversion, only while the
+  converting ruler keeps that faith, and never for a change inside one communion.
+- Heads of religious houses in the medieval eras, of any faith with a monastic path:
+  discipline, a questioned election, a lean winter, patrons' demands and a runaway. A head
+  raised to bishop or pope no longer meets them. A founder who does not lead a house gets
+  none.
+- Lay characters under a live excommunication (`lay_player_excommunicated`). No choice lifts
+  or changes the sentence; the papacy rules own absolution.
+- The holy war tradition offers described above.
+- Household and community practice for Zoroastrian, Jewish, Buddhist, Hindu, Jain and early
+  Muslim characters.
+
+**Public life.**
+
+- Holders of public offices in later courts that appoint them: the seal, assessments,
+  remittance, arrears, a contested or ended commission, army lists, complaints and
+  succession talk.
+- Assembly communities, late antique city councils, towns under a territorial lord from
+  1200 and civic republics.
+- Patrons, clients, client rulers and office holders under governments without a tenure
+  hierarchy. These are separate ids from the `feudal_service` events.
+- Guild masters and officers before a vote, under `guild_elections`. They change standing,
+  relationships and household resources; the institution rules still decide elections.
+- The Crown bloc events described above.
+- Households while a leader or king is chosen in the 634 and elective 711 courts, and from
+  1096 under courts of ruling kin and hereditary lords who seek oaths for an heir. A
+  landholder may be asked to swear and a ruler may seek those oaths. These choices do not
+  decide who succeeds; only an existing recognition review, where offered, records a
+  position in the court's selection.
+- Camp life for moving followings in late antiquity and the later starts: pasture, welcome,
+  lost animals, trampled grain and lean seasons, using the mobile readers.
+
+Outside the theme files, `child_page`, `child_lineage_arms` and the ordinary craft and trade
+career events also serve late antiquity with era wording where it differs, and
+`mill_will_not_turn` is withheld from households under non-territorial and coalition
+governments. These stories add content to existing systems and open no new capability, so
+they need no technology-impact decision; scheduled games in late antiquity are recorded in
+[tournaments.md](tournaments.md).
 
 ## Localized display
 
@@ -1300,7 +1410,7 @@ Membership is compiled once per campaign era at bookmark activation. The era rem
 
 Pack audit
 
-Artifacts and tournaments retain medieval membership. Paths defaults to medieval craft, guild, court and religious-institution material; ordinary soldier service, early monastic work, hunting, local disputes and a reviewed commercial charter petition explicitly share all three eras. Common, peasant, noble, parliament, world and war packs share ordinary life and political material, with medieval overrides for page training, heraldic lineage, manorial customs and rent, scutage, Viking raids, skalds, papal petitions and great holy wars. Existing optional-system requirements continue to filter institutional content within those era memberships.
+Artifacts retain medieval membership. Tournaments share all three eras, with late antique wording where it differs; the `tournaments` system still decides availability. Paths defaults to medieval court and religious-institution material; ordinary craft and trade work, ordinary soldier service, early monastic work, hunting, local disputes and a reviewed commercial charter petition explicitly share all three eras. The two caravan factor stories stay medieval because the specialty needs distant trade houses. Common, peasant, noble, parliament, world and war packs share ordinary life and political material, with medieval overrides for manorial customs and rent, scutage, Viking raids, skalds, papal petitions and great holy wars. Existing optional-system requirements continue to filter institutional content within those era memberships.
 
 Agency, communities, council, intrigue, lifepaths, politics, settlements, travel and tutorial packs declare all three eras: their content concerns ruler relationships, demographic change, consultation, justice, ordinary careers, local work, journeys and onboarding. System-scoped council and other institution events still require their enabled system. Ordinary marriage-law petitions, grain theft, charter disputes, liege levies and debt recovery remain shared, so period filtering does not strand a baseline legal, plot or financial transaction waiting for its continuation. Both medieval eras remain in every original core event's membership, preserving 867 and 1066 selection order, weights, triggers and RNG behavior.
 

@@ -37,6 +37,38 @@ without the new observation content in fresh 867 and 1066, including exact
 contexts, RNG, UID and zero reader work. This bounded selection check does not
 replace nightly season timing or owner visual/device/play acceptance.
 
+Life event pack coverage
+
+The household, faith and public life packs share the checks above. Their reader
+events take a passing and a failing row in fixtures/event-packs/household_life.json,
+faith_life.json or public_life.json; those fixtures carry no packId, and
+event-pack-validation.spec.js registers each with its theme file and the household
+file that declares the packs. era-content-gating.spec.js checks the three pack
+declarations, requires that no medieval_life event has a state reader, reads every
+later_life event from the catalogue into the events closed to 867 and 1066, and
+checks that later_life compiles while the dates it names are not loaded. A change
+to a theme file also affects period-event-parity.spec.js and
+event-term-coverage.spec.js.
+
+Each group of stories has its own spec with eligible, ineligible and resolved
+choice cases; extend the owning one for a new event:
+
+- Household: early-plague-and-raids.spec.js, colonate-life-events.spec.js,
+  late-antique-childhood.spec.js, late-antique-careers.spec.js,
+  mobile-mill-events.spec.js.
+- Faith: local-bishop-events.spec.js, church-council-events.spec.js,
+  ruler-conversion-events.spec.js, abbey-life-events.spec.js,
+  excommunication-events.spec.js, holy-war-variety-events.spec.js,
+  faith-practice-events.spec.js (which also checks that every start date still
+  publishes). artifacts.spec.js covers the relic wording by viewer faith.
+- Public: later-public-office-events.spec.js, assembly-life-events.spec.js,
+  patron-client-events.spec.js, guild-office-events.spec.js,
+  crown-bloc-events.spec.js, ruler-selection-events.spec.js,
+  later-succession-events.spec.js, mobile-camp-events.spec.js.
+- Games and words: late-antique-games.spec.js covers late antique scheduled
+  games, and dated-faith-lexicon.spec.js with lexicon.spec.js covers words for
+  faiths that dated sources declare.
+
 ruler-agendas.spec.js restores the exact original county owner after a stale
 outside-party offer review. season-performance.spec.js counts shared border
 projections during candidate selection separately from the fresh strength check
