@@ -1285,6 +1285,129 @@
           desc:'Spend nothing and declare no support.',
           effects:{}}
       ]
+    },
+    /* Succession and recognition from 1096. Households under a court of ruling
+       kin meet the choosing of a leader. Events that list no options here take
+       an earlier event's choices below the push. */
+    {
+      id:'later_kin_two_names', pack:'later_life',
+      title:'Two names at one table',
+      text:'More than one of the ruling kin is spoken of for the leader’s place. At your table {neighbor} praises one, your own relatives praise another, and both look to you.',
+      trigger:{minAge:16, yearMin:1096, government:{succession:['kin_acclamation']}, notStationFlags:['rulesRealm'], state:[
+        {reader:'political_selection',args:{status:'competing'}}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12
+    },
+    {
+      id:'later_kin_child_only', pack:'later_life',
+      title:'Only children to name',
+      text:'Those of the ruling kin who might take the leader’s place are still children. {neighbor} expects unsettled months and asks what your house means to do.',
+      trigger:{minAge:16, yearMin:1096, government:{succession:['kin_acclamation']}, notStationFlags:['rulesRealm'], state:[
+        {reader:'political_selection',args:{status:'minority'}}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12,
+      options:[
+        {label:'Send food to those who care for the children.',
+          desc:'Pay from your own purse and be remembered for it.',
+          require:{goldMin:6},
+          effects:{gold:-6,prestige:5}},
+        {label:'Share the night watch with your neighbor.',
+          desc:'Lose sleep and gain a household that will stand by yours.',
+          effects:{health:-1,standingCharacter:{participant:'neighbor',amt:8}}},
+        {label:'Look after your own and wait.',
+          desc:'Keep your time for work. Your neighbor will remember the refusal.',
+          effects:{gold:3,standingCharacter:{participant:'neighbor',amt:-5}}}
+      ]
+    },
+    {
+      id:'later_kin_refusal_recorded', pack:'later_life',
+      title:'A refusal on record',
+      text:'Support has been openly refused while the leader’s place is empty. {candidate} still stands, and people ask what you make of it.',
+      trigger:{minAge:16, yearMin:1096, government:{succession:['kin_acclamation']}, notStationFlags:['rulesRealm'], state:[
+        {reader:'political_selection',args:{status:'withheld'}}]},
+      participants:[{slot:'candidate',source:'context',required:true}],
+      participantCards:['candidate'], weight:3, cooldown:12,
+      options:[
+        {label:'Review giving your recognition.',
+          desc:'Only a current voice in the choice can give it. Cancelling spends nothing.',
+          review:{type:'constituent_decision',args:{participant:'candidate',action:'support'},refusalOption:2}},
+        {label:'Speak well of that name to your neighbors.',
+          desc:'A good speech earns respect. A poor one marks your house.',
+          chance:'public_speech',
+          success:{text:'Your neighbors listen and repeat what you said.',effects:{prestige:4}},
+          failure:{text:'Your words are taken badly, and people remember whose side you took.',effects:{prestige:-3}}},
+        {label:'Keep your own counsel.',
+          desc:'Spend nothing and declare no support.',
+          effects:{}}
+      ]
+    },
+    /* Hereditary lords seek acceptance for an heir. A court that chooses or
+       recognizes its ruler keeps its own events instead. */
+    {
+      id:'later_heir_household_oath', pack:'later_life',
+      title:'An oath to the heir',
+      text:'Free people of the district are called to swear that they will accept the ruler’s named heir. {witness} warns that a sworn oath will still bind you if another claimant comes forward.',
+      trigger:{minAge:16, yearMin:1096, government:{holders:['feudal_vassals'],succession:['dynastic']},
+        stationFlags:['isFree'], notStationFlags:['isLanded','rulesRealm'], state:[
+          {reader:'political_selection',args:{status:'active'},not:true},
+          {reader:'royal_recognition',args:{status:'active'},not:true}]},
+      participants:[{slot:'witness',source:'local_witness',required:true,createFallback:true,sameHome:true}],
+      participantCards:['witness'], weight:2, cooldown:40
+    },
+    {
+      id:'later_heir_two_claims', pack:'later_life',
+      title:'Two names at one table',
+      text:'People are already arguing over who should follow the ruler. At your table {neighbor} praises one claimant, your own relatives praise another, and both look to you.',
+      trigger:{minAge:16, yearMin:1096, government:{holders:['feudal_vassals'],succession:['dynastic']},
+        notStationFlags:['isLanded','rulesRealm'], state:[
+          {reader:'political_selection',args:{status:'active'},not:true},
+          {reader:'royal_recognition',args:{status:'active'},not:true}]},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:1, cooldown:40
+    },
+    {
+      id:'later_heir_vassal_oath', pack:'later_life', systems:['feudal_service'],
+      title:'Swear to the heir',
+      text:'A messenger comes from {liege}. While still living, the ruler wants those who hold land to swear that they will accept the named heir.',
+      trigger:{minAge:16, yearMin:1096, government:{holders:['feudal_vassals'],succession:['dynastic']},
+        isVassal:true, stationFlags:['isLanded'], state:[
+          {reader:'political_selection',args:{status:'active'},not:true},
+          {reader:'royal_recognition',args:{status:'active'},not:true}]},
+      weight:3, cooldown:40,
+      options:[
+        {label:'Go and swear in person.',
+          desc:'The journey is hard, and your loyalty will be remembered.',
+          effects:{health:-1,prestige:2,opinionLiege:8}},
+        {label:'Send a deputy with a gift.',
+          desc:'Pay to be counted without making the journey.',
+          require:{goldMin:10},
+          effects:{gold:-10,opinionLiege:3}},
+        {label:'Stay away and remain unsworn.',
+          desc:'Others will respect your freedom of choice. The ruler will resent it.',
+          effects:{prestige:3,opinionLiege:-10}}
+      ]
+    },
+    {
+      id:'later_heir_ruler_oath', pack:'later_life', systems:['feudal_service'],
+      title:'Oaths for your heir',
+      text:'There is still a young child in your house. Your advisers urge you to have your {term:vassal.other} swear now that they will accept your heir after you.',
+      trigger:{minAge:16, yearMin:1096, government:{holders:['feudal_vassals'],succession:['dynastic']},
+        isLiege:true, hasYoungChild:true, stationFlags:['rulesRealm'], state:[
+          {reader:'political_selection',args:{status:'active'},not:true},
+          {reader:'royal_recognition',args:{status:'active'},not:true}]},
+      weight:3, cooldown:40,
+      options:[
+        {label:'Call them together and feast them.',
+          desc:'Pay for the gathering, raise your name and please one of your {term:vassal.other}.',
+          require:{goldMin:20},
+          effects:{gold:-20,prestige:6,custom:'vassal_favor'}},
+        {label:'Require the oath and give nothing.',
+          desc:'Show your strength and leave one of your {term:vassal.other} bitter.',
+          effects:{prestige:4,custom:'vassal_snub'}},
+        {label:'Leave it for another year.',
+          desc:'Spend nothing. People will say you are unsure of your own house.',
+          effects:{prestige:-3}}
+      ]
     }
   );
 
@@ -1299,4 +1422,26 @@
     later.pack = 'later_life';
     FBDATA.events.push(later);
   });
+
+  function added(id) {
+    return FBDATA.events.slice(firstEvent).filter(function (ev) { return ev.id === id; })[0];
+  }
+  function copied(value) { return JSON.parse(JSON.stringify(value)); }
+  /* A court of ruling kin from 1096 meets the same household questions as a
+     court that elects, under its own ids. */
+  [['hearth_question', [
+    {reader:'political_selection',args:{status:'active'}},
+    {reader:'political_selection',args:{status:'vacancy'},not:true}]],
+  ['messenger', [{reader:'political_selection',args:{status:'vacancy'}}]],
+  ['stores', [{reader:'political_selection',args:{status:'vacancy'}}]]].forEach(function (row) {
+    var kin = copied(added('late_choice_' + row[0]));
+    kin.id = 'later_kin_' + row[0];
+    kin.pack = 'later_life';
+    kin.trigger = {minAge:16, yearMin:1096, government:{succession:['kin_acclamation']},
+      notStationFlags:['rulesRealm'], state:row[1]};
+    FBDATA.events.push(kin);
+  });
+  added('later_kin_two_names').options = copied(added('late_choice_two_names').options);
+  added('later_heir_two_claims').options = copied(added('late_choice_two_names').options);
+  added('later_heir_household_oath').options = copied(added('later_crown_oath').options);
 }());
