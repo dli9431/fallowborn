@@ -29,7 +29,27 @@ FBDATA.events = FBDATA.events || [];
     sparring_challenge:['late_antique','early_medieval','high_medieval'],
     quiet_garrison:['late_antique','early_medieval','high_medieval'],
     judgment_at_door:['late_antique','early_medieval','high_medieval'],
-    gentry_feuding_neighbors:['late_antique','early_medieval','high_medieval']
+    gentry_feuding_neighbors:['late_antique','early_medieval','high_medieval'],
+    /* Craft and trade work. The caravan factor stories stay medieval: that
+       specialty needs distant trade houses, which late antiquity lacks. */
+    guild_entry:['late_antique','early_medieval','high_medieval'],
+    masterwork:['late_antique','early_medieval','high_medieval'],
+    caravan_venture:['late_antique','early_medieval','high_medieval'],
+    shop_fire:['late_antique','early_medieval','high_medieval'],
+    moneylending:['late_antique','early_medieval','high_medieval'],
+    become_merchant:['late_antique','early_medieval','high_medieval'],
+    town_elder:['late_antique','early_medieval','high_medieval'],
+    smith_tempered_steel:['late_antique','early_medieval','high_medieval'],
+    smith_bridge_irons:['late_antique','early_medieval','high_medieval'],
+    weaver_hall_hangings:['late_antique','early_medieval','high_medieval'],
+    weaver_dyed_thread:['late_antique','early_medieval','high_medieval'],
+    cooper_vintage_casks:['late_antique','early_medieval','high_medieval'],
+    cooper_caravan_barrels:['late_antique','early_medieval','high_medieval'],
+    broker_grain_contract:['late_antique','early_medieval','high_medieval'],
+    broker_debtors:['late_antique','early_medieval','high_medieval'],
+    maritime_factor_harbor_duty:['late_antique','early_medieval','high_medieval'],
+    maritime_factor_storm_surety:['late_antique','early_medieval','high_medieval'],
+    rare_auction_invitation:['late_antique','early_medieval','high_medieval']
   };
 
 FBDATA.events.push(
@@ -59,8 +79,14 @@ FBDATA.events.push(
   ]},
 { id:'guild_entry', title:'The {Term:guild} Bench',
   trigger:{ careerRoles:['craft'], tierMin:1, chance:0.3, notFlags:['guild_member'] }, weight:10,
-  text:{ default:'The masters of the craft drink together, set prices together, and bury each other’s dead. A seat at their bench costs silver — and buys a future.',
-    muslim:'The masters of the craft eat together, set prices together, and bury each other’s dead. A seat at their bench costs silver — and buys a future.' },
+  text:{ default:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'The masters of the craft answer to officials as one body, share its public burdens, and guard its customs. A seat at their bench costs silver — and buys a future.',
+      other:'The masters of the craft drink together, set prices together, and bury each other’s dead. A seat at their bench costs silver — and buys a future.'
+    }}},
+    muslim:{ forms:{ select:'value', param:'era', cases:{
+      late_antique:'The masters of the craft answer to officials as one body, share its public burdens, and guard its customs. A seat at their bench costs silver — and buys a future.',
+      other:'The masters of the craft eat together, set prices together, and bury each other’s dead. A seat at their bench costs silver — and buys a future.'
+    }}} },
   options:[
     { label:'Pay the entry fee. ({money:15})', require:{ goldMin:15 }, desc:'Silver buys a name the craft will honor.', effects:{ gold:-15, setFlag:'guild_member', prestige:8, log:'Joined the craft {term:guild}.' } },
     { label:'Work outside the {term:guild}.', desc:'Freedom, and no friends at the bench.', effects:{ } }
@@ -86,7 +112,10 @@ FBDATA.events.push(
   ]},
 { id:'shop_fire', title:'Fire!',
   trigger:{ careerRoles:['craft','trading'], tierMin:1, chance:0.08 }, weight:5, cooldown:20,
-  text:'You wake to shouting and an orange glow. Fire is eating through the workshop quarter, leaping thatch to thatch.',
+  text:{ forms:{ select:'value', param:'era', cases:{
+    late_antique:'You wake to shouting and an orange glow. Fire is eating through the workshop quarter, leaping roof to roof.',
+    other:'You wake to shouting and an orange glow. Fire is eating through the workshop quarter, leaping thatch to thatch.'
+  }}},
   options:[
     { label:'Fight the flames for your stock.', desc:'Brave the fire to save your stock — or lose more trying.', chance:0.5,
       success:{ text:'Scorched but standing. You saved the most of it.', effects:{ gold:-5, health:-1 } },
@@ -549,7 +578,10 @@ FBDATA.events.push(
   ]},
 { id:'weaver_hall_hangings', title:'Hangings for the Hall',
   trigger:{ career:{ profession:'craftsman', specialization:'weaver', guildRankMin:'guildmaster' }, chance:0.22 }, weight:3, cooldown:16,
-  text:'The town hall asks for new hangings before a visiting lord arrives. The {term:council} offers coin, the {term:guild} offers its seal, and the apprentices beg to weave their own marks into the border.',
+  text:{ forms:{ select:'value', param:'era', cases:{
+    late_antique:'New hangings are wanted for the meeting hall before a visiting official arrives. The {term:council} offers coin, the {term:guild} offers its name, and the apprentices beg to weave their own marks into the border.',
+    other:'The town hall asks for new hangings before a visiting lord arrives. The {term:council} offers coin, the {term:guild} offers its seal, and the apprentices beg to weave their own marks into the border.'
+  }}},
   options:[
     { label:'Take the {term:council}’s commission.', desc:'The household gains a useful purse.', effects:{ gold:13 } },
     { label:'Weave the {term:guild}’s mark openly.', desc:'Public credit becomes Guild Standing and prestige.', effects:{ guildStanding:7, prestige:5 } },
@@ -641,7 +673,10 @@ FBDATA.events.push(
   ]},
 { id:'rare_auction_invitation', title:'An Invitation to Auction',
   trigger:{ tierMin:1, tierMax:2, chance:0.06, custom:'auction_invitation_available' }, weight:2, cooldown:16,
-  text:'A sealed market invitation offers one rare lot under the hammer. The auctioneer promises a short room, fixed increments, and no debt for a losing bid.',
+  text:{ forms:{ select:'value', param:'era', cases:{
+    late_antique:'A sealed market invitation offers one rare lot at auction. The auctioneer promises a short room, fixed increments, and no debt for a losing bid.',
+    other:'A sealed market invitation offers one rare lot under the hammer. The auctioneer promises a short room, fixed increments, and no debt for a losing bid.'
+  }}},
   options:[
     { label:'Attend the auction.', desc:'Open one saved lot and bid against a single immediate rival.',
       manualOnly:true, effects:{ custom:'auction_invitation_open' } },

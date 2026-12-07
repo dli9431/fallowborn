@@ -106,7 +106,7 @@ test('476 packs explicitly declare membership and reject medieval direct and que
       return !ev.pack || !FBDATA.eventPacks[ev.pack] || !Array.isArray(FBDATA.eventPacks[ev.pack].eras);
     }).map(function (ev) { return ev.id; });
     const rng = FB.getRngState(), uid = FB.getUidCounter(), before = JSON.stringify(s);
-    const blocked = ['guild_entry', 'old_custom_stakes', 'operating_terms_notice', 'historic_raid', 'artifact_rumor'].map(function (id) {
+    const blocked = ['caravan_factor_guard_contract', 'old_custom_stakes', 'operating_terms_notice', 'historic_raid', 'artifact_rumor'].map(function (id) {
       const ev = FB.eventById(id);
       return !FB.eventPeriodEnabled(s, ev) && FB.queueEvent(s, id, {}) === null &&
         !FB.eventOptionStatus(s, ev, ev.options[0], {}).visible &&
@@ -117,7 +117,7 @@ test('476 packs explicitly declare membership and reject medieval direct and que
       'tournament_invitation', 'tournament_invitation_lord', 'scheduled_games_invitation', 'scheduled_games_round'].map(function (id) {
       return FB.eventPeriodEnabled(s, FB.eventById(id));
     });
-    s.eventQueue = [{ id:'guild_entry', ctx:{} }]; s.slotDays = [];
+    s.eventQueue = [{ id:'caravan_factor_guard_contract', ctx:{} }]; s.slotDays = [];
     const queued = FB.pickDailyEvents(s).map(function (ev) { return ev.id; });
     return { untagged:untagged, blocked:blocked, shared:shared, pure:pure, queued:queued };
   });
