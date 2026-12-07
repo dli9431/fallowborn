@@ -911,6 +911,39 @@ window.FB = window.FB || {};
     return FB.repairPolitics(state, { annual:true });
   };
 
+  /* Event condition over the stored allegiances. A sworn player is `aligned`
+     with or `opposed` to the ruling house; a ruling player is `supported` or
+     `challenged` by at least one direct vassal house. Standing must also have
+     moved well away from what faith alone gives, so a new campaign holds no
+     position. */
+  var CROWN_POSITION_STANDING = 20;
+  FB.crownBlocPosition = function (state, position) {
+    var p = state && state.player;
+    var politics = state && state.politics;
+    if (!p || p.dead || !politics || !politics.allegiances) return false;
+    var polityId = p.liege || 'player';
+    var sworn = position === 'aligned' || position === 'opposed';
+    var withRuler = position === 'aligned' || position === 'supported';
+    if (politics.polityId !== polityId || sworn !== (polityId !== 'player') ||
+        !FB.station.isLanded(p, state) ||
+        !state.realms[polityId] || !state.realms[polityId].alive ||
+        !FB.systemEnabled(state, 'crown_bloc', { realm:polityId }) ||
+        !FB.systemContentEnabled(state, blocDef('crown'), { realm:polityId })) return false;
+    var houseIds = sworn ? ['player'] : FB.realmDirectVassals(state, 'player');
+    return houseIds.some(function (houseId) {
+      var realmId = sworn ? polityId : houseId;
+      var realm = state.realms[realmId];
+      if (!sworn && (houseId === 'player' || !realm || !realm.alive ||
+          realm.liege !== 'player')) return false;
+      var blocId = storedBlocId(politics.allegiances, houseId);
+      if (!blocId || (blocId === 'crown') !== withRuler) return false;
+      var ref = { kind:'realm', id:realmId };
+      var earned = FB.standingOf(state, ref) - FB.standingFaithBaseline(state, ref);
+      return withRuler ? earned >= CROWN_POSITION_STANDING
+        : earned <= -CROWN_POSITION_STANDING;
+    });
+  };
+
   function snapshotAllegiances(state, court) {
     var stored = state.politics &&
       state.politics.polityId === court.polityId &&

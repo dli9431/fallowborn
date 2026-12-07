@@ -996,6 +996,126 @@
           desc:'Keep your money and strength, and lose goodwill.',
           effects:{standingCharacter:{participant:'neighbor',amt:-8}}}
       ]
+    },
+    /* Lords who stand with or against the ruling house, and rulers whose own
+       lords do. The crownBloc condition reads the court’s current allegiances;
+       these choices change standing and leave allegiance to the bloc rules. */
+    {
+      id:'crown_bloc_grant_witness', pack:'medieval_life', systems:['crown_bloc'],
+      title:'A witness to the grant',
+      text:'A messenger comes from {liege}. The ruler is granting land to a favorite and wants friendly houses to witness it. Others had hoped to have that land.',
+      trigger:{minAge:16, isVassal:true, crownBloc:'aligned'},
+      weight:3, cooldown:12,
+      options:[
+        {label:'Go to court and witness it.',
+          desc:'Spend your strength on the road and be seen at the ruler’s side.',
+          effects:{health:-1,prestige:4,opinionLiege:8}},
+        {label:'Send a gift and your agreement.',
+          desc:'Pay to be counted a friend without making the journey.',
+          require:{goldMin:8},
+          effects:{gold:-8,opinionLiege:4}},
+        {label:'Find a reason to stay away.',
+          desc:'Keep the goodwill of those who wanted the land. The ruler will notice.',
+          effects:{prestige:2,popularOpinion:2,opinionLiege:-10}}
+      ]
+    },
+    {
+      id:'crown_bloc_ruler_visit', pack:'medieval_life', systems:['crown_bloc'],
+      title:'The ruler means to stay',
+      text:'Word comes from {liege}. The ruler and a long train of followers mean to lodge with you for some days, an honor and a heavy cost.',
+      trigger:{minAge:16, isVassal:true, crownBloc:'aligned'},
+      weight:3, cooldown:20,
+      options:[
+        {label:'Feast them from your own stores.',
+          desc:'Spend heavily and gain much honor.',
+          require:{goldMin:20},
+          effects:{gold:-20,prestige:10,opinionLiege:8}},
+        {label:'Take what is needed from your people.',
+          desc:'Keep your money and the honor of the visit. Your people will resent it.',
+          effects:{prestige:5,opinionLiege:4,popularOpinion:-8}},
+        {label:'Say that your stores are too poor.',
+          desc:'Pay nothing. The ruler will take it as a slight.',
+          effects:{prestige:-4,opinionLiege:-12}}
+      ]
+    },
+    {
+      id:'crown_bloc_sworn_league', pack:'medieval_life', systems:['crown_bloc'],
+      title:'An oath among the discontented',
+      text:'Houses with grievances against the ruler of {liege} are meeting in private. They know that you are out of favor too, and ask you to swear to stand with them.',
+      trigger:{minAge:16, isVassal:true, crownBloc:'opposed'},
+      weight:4, cooldown:16,
+      options:[
+        {label:'Swear with them.',
+          desc:'Gain a name for courage and anger the ruler further.',
+          effects:{prestige:8,opinionLiege:-12}},
+        {label:'Carry their names to the ruler.',
+          desc:'Win back much favor at the cost of your good name.',
+          effects:{prestige:-10,opinionLiege:20}},
+        {label:'Send excuses and stay out of it.',
+          desc:'Risk little. People will call you timid.',
+          effects:{prestige:-3,opinionLiege:2}}
+      ]
+    },
+    {
+      id:'crown_bloc_passed_over', pack:'medieval_life', systems:['crown_bloc'],
+      title:'Passed over',
+      text:'The ruler of {liege} has given an honor that your family hoped for to a house in better favor.',
+      trigger:{minAge:16, isVassal:true, crownBloc:'opposed'},
+      weight:3, cooldown:16,
+      options:[
+        {label:'State your claim before the court.',
+          desc:'Good words may win amends. Failure will deepen the quarrel.',
+          chance:'public_speech',
+          success:{text:'The ruler hears you out and offers amends.',effects:{prestige:6,opinionLiege:10}},
+          failure:{text:'The ruler turns away while you are still speaking.',effects:{prestige:-4,opinionLiege:-8}}},
+        {label:'Send a rich gift to mend matters.',
+          desc:'Spend heavily to be thought of more kindly.',
+          require:{goldMin:15},
+          effects:{gold:-15,opinionLiege:12}},
+        {label:'Turn your back on the court.',
+          desc:'Please those at home who share the grievance, and drift further from the ruler.',
+          effects:{popularOpinion:3,opinionLiege:-6}}
+      ]
+    },
+    {
+      id:'crown_bloc_loyal_due', pack:'medieval_life', systems:['crown_bloc'],
+      title:'Loyalty looks for its reward',
+      text:'Those among your {term:vassal.other} who have stood by your house now look for some sign that it was worth their while.',
+      trigger:{minAge:16, isLiege:true, crownBloc:'supported'},
+      weight:3, cooldown:12,
+      options:[
+        {label:'Hand out rich gifts.',
+          desc:'Spend heavily, gain honor and win goodwill from one of your {term:vassal.other}.',
+          require:{goldMin:20},
+          effects:{gold:-20,prestige:6,custom:'vassal_favor'}},
+        {label:'Grant a place of honor at your side.',
+          desc:'Keep your money and give up some of your own dignity.',
+          effects:{prestige:-5,custom:'vassal_favor'}},
+        {label:'Say that loyalty needs no price.',
+          desc:'Give nothing away. One of your {term:vassal.other} will take it badly.',
+          effects:{prestige:2,custom:'vassal_snub'}}
+      ]
+    },
+    {
+      id:'crown_bloc_ruler_challenged', pack:'medieval_life', systems:['crown_bloc'],
+      title:'Voices against your house',
+      text:'Some of your {term:vassal.other} no longer stand with your house, and what they say about your rule is being repeated.',
+      trigger:{minAge:16, isLiege:true, crownBloc:'challenged'},
+      weight:4, cooldown:12,
+      options:[
+        {label:'Answer them before the whole court.',
+          desc:'Good words may raise your name. Failure will cost you honor and goodwill.',
+          chance:'public_speech',
+          success:{text:'You answer each complaint, and the talk dies down.',effects:{prestige:8}},
+          failure:{text:'Your answer is mocked, and one of the listeners leaves in anger.',effects:{prestige:-6,custom:'vassal_snub'}}},
+        {label:'Send gifts to win goodwill.',
+          desc:'Spend money to please one of your {term:vassal.other}.',
+          require:{goldMin:15},
+          effects:{gold:-15,custom:'vassal_favor'}},
+        {label:'Make your displeasure felt.',
+          desc:'Look strong and leave one of your {term:vassal.other} bitter.',
+          effects:{prestige:4,popularOpinion:-2,custom:'vassal_snub'}}
+      ]
     }
   );
 
