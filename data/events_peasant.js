@@ -1072,7 +1072,8 @@ FBDATA.events.push(
 
 /* ================= MEDIUM STORIES — two events each ================= */
 { id:'mill_will_not_turn', title:'The Wheel Will Not Turn',
-  trigger:{ tierMax:2, minAge:16, seasonKinds:['summer','autumn'], chance:0.25 }, weight:10, once:true,
+  trigger:{ tierMax:2, minAge:16, seasonKinds:['summer','autumn'],
+    notGovernment:{ territory:['non_territorial','coalition_court'] }, chance:0.25 }, weight:10, once:true,
   text:'The mill wheel shudders to a stop with half the village’s grain waiting and rain in the air. Spoiled grain feeds nobody, but the miller still speaks of his toll.',
   options:[
     { label:'Put shoulder and tools to the gearing.', desc:'Fix it yourself and be owed — or limp home.', chance:'skill_ste', effects:{ setFlag:'mill_path_repair', queue:'mill_reckoning' },
