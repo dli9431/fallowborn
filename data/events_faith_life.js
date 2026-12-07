@@ -271,4 +271,169 @@
           effects:{ prestige:3, piety:-7 } }
       ]}
   );
+
+  /* After a ruler changes the official faith: the converting court, then the
+     households and bishops under it. The condition reads the recorded
+     conversion; faithFamily is the viewer's own faith. */
+  FBDATA.events.push(
+    { id:'conversion_court_follows', pack:'late_life', systems:['ruler_conversion'],
+      title:'The Court Looks to You',
+      trigger:{ stationFlags:['rulesRealm'],
+        state:[{ reader:'recent_ruler_conversion', args:{ ruler:'player', shared:true } }], chance:0.4 },
+      weight:8, cooldown:20,
+      text:'Officers, guests and servants have watched you profess your new faith. Some are ready to follow. Others wait to learn what it will cost them if they do not.',
+      options:[
+        { label:'Reward those who follow. ({money:20})', require:{ goldMin:20 },
+          desc:'Gifts bring in the willing and the unwilling alike.',
+          effects:{ gold:-20, piety:8, prestige:4 } },
+        { label:'Expect it of all who want your favor.', desc:'The hall conforms quickly, and the country talks of force.',
+          effects:{ piety:6, prestige:3, popularOpinion:-8 } },
+        { label:'Leave each to their own conscience.', desc:'People are relieved. The zealous call you lukewarm.',
+          effects:{ popularOpinion:6, piety:-5 } }
+      ]},
+    { id:'conversion_court_old_leaders', pack:'late_life', systems:['ruler_conversion'],
+      title:'Those You Left Behind',
+      trigger:{ stationFlags:['rulesRealm'],
+        state:[{ reader:'recent_ruler_conversion', args:{ ruler:'player', shared:true } }], chance:0.35 },
+      weight:7, cooldown:20,
+      text:'Those who led worship for you in your old faith still hold the gifts your house gave them. The {term:clergy} you now honor ask why they should keep any of it.',
+      options:[
+        { label:'Confirm what they hold.', desc:'Followers of the old faith stay quiet. Your new allies do not.',
+          effects:{ popularOpinion:7, piety:-8 } },
+        { label:'Take the gifts back.', desc:'Silver returns to your chest, and bitterness spreads.',
+          effects:{ gold:15, piety:5, popularOpinion:-10 } },
+        { label:'Offer them a settlement.', desc:'Diplomacy may part you without a feud.', chance:'skill_dip',
+          success:{ text:'They accept a smaller portion and keep the peace.',
+            effects:{ prestige:8, popularOpinion:3 } },
+          failure:{ text:'They refuse the terms, and both sides think you weak.',
+            effects:{ prestige:-6 } } }
+      ]},
+    { id:'conversion_court_new_clergy', pack:'late_life', systems:['ruler_conversion'],
+      title:'The {Term:clergy} Come to Ask',
+      trigger:{ stationFlags:['rulesRealm'],
+        state:[{ reader:'recent_ruler_conversion', args:{ ruler:'player', shared:true } }], chance:0.35 },
+      weight:7, cooldown:20,
+      text:{ forms:{ select:'value', param:'faithFamily', cases:{
+        christian:'The {term:clergy} of your new communion remind you that a ruler’s faith needs buildings, lamps and books. They have a list, and it is long.',
+        muslim:'The {term:clergy} who now advise you say a ruler’s faith should be seen in places of prayer, in teachers and in alms. They ask you to provide them.',
+        other:'Those who serve your new faith ask what you will give, now that it is the faith of your house.'
+      }}},
+      options:[
+        { label:'Endow them well. ({money:30})', require:{ goldMin:30 },
+          desc:'A great gift that no one can miss.',
+          effects:{ gold:-30, piety:15, prestige:5 } },
+        { label:'Pay for books and a teacher. ({money:10})', require:{ goldMin:10 },
+          desc:'A modest start that adds to the learning of your court.',
+          effects:{ gold:-10, piety:4, research:12 } },
+        { label:'Tell them the treasury must wait.', desc:'Your people fear no new demands. The petitioners leave offended.',
+          effects:{ popularOpinion:3, piety:-8 } }
+      ]},
+    { id:'conversion_court_holdout', pack:'late_life', systems:['ruler_conversion'],
+      title:'One Who Will Not Follow',
+      trigger:{ stationFlags:['rulesRealm'],
+        state:[{ reader:'recent_ruler_conversion', args:{ ruler:'player', shared:true } }], chance:0.3 },
+      weight:6, cooldown:20,
+      text:'An old servant of your house will not change faith, and says so openly. They ask to keep both their post and their prayers.',
+      options:[
+        { label:'Keep them in your service.', desc:'Loyalty is honored, though the zealous take note.',
+          effects:{ popularOpinion:5, piety:-6 } },
+        { label:'Send them away with a gift. ({money:10})', require:{ goldMin:10 },
+          desc:'Your hall is of one faith, and the parting is decent.',
+          effects:{ gold:-10, piety:3, prestige:3 } },
+        { label:'Argue them round.', desc:'Learning may win them where an order would not.', chance:'skill_lea',
+          success:{ text:'After many long evenings, they join your worship of their own accord.',
+            effects:{ piety:10, prestige:5 } },
+          failure:{ text:'They will not be moved, and the quarrel is known to the whole hall.',
+            effects:{ prestige:-5, popularOpinion:-3 } } }
+      ]},
+    { id:'conversion_household_asked', pack:'late_life', systems:['ruler_conversion'],
+      title:'What Will Your House Do?',
+      trigger:{ notFlags:['bishop'],
+        state:[{ reader:'recent_ruler_conversion', args:{ ruler:'overlord', shared:false } }], chance:0.25 },
+      weight:8, cooldown:20,
+      text:{ forms:{ select:'value', param:'faithFamily', cases:{
+        christian:'The ruler of these lands has taken up a faith your {term:clergy} do not accept. Neighbors ask whether your household will still be seen at your own {term:temple}.',
+        muslim:'The ruler of these lands has taken up a faith that is not yours. Neighbors ask whether your household will go on keeping the prayers openly.',
+        pagan:'The ruler of these lands has taken up a faith that has no place for your offerings. Neighbors ask whether your household will go on making them.',
+        other:'The ruler of these lands has taken up a faith that is not yours. Neighbors ask what your household will do now.'
+      }}},
+      options:[
+        { label:'Keep your faith openly.', desc:'Conscience comes first, though some doors may close.',
+          effects:{ piety:8, prestige:-4 } },
+        { label:'Join the ruler’s worship when watched.', desc:'Caution helps your name at a cost to your conscience.',
+          effects:{ prestige:5, piety:-6 } },
+        { label:'Urge the neighbors to let each house be.', desc:'Diplomacy may keep the peace.', chance:'skill_dip',
+          success:{ text:'The neighbors agree to leave one another’s prayers alone.',
+            effects:{ popularOpinion:8 } },
+          failure:{ text:'You are marked as a troublemaker.',
+            effects:{ prestige:-3, popularOpinion:-5 } } }
+      ]},
+    { id:'conversion_household_clergy_need', pack:'late_life', systems:['ruler_conversion'],
+      title:'No Friend at Court',
+      trigger:{ notFlags:['bishop'],
+        state:[{ reader:'recent_ruler_conversion', args:{ ruler:'overlord', shared:false } }], chance:0.2 },
+      weight:6, cooldown:20,
+      text:'The {term:clergy} of your faith expect no favor from a ruler who holds another, and they fear for what they have. They ask households like yours for help.',
+      options:[
+        { label:'Give what you can. ({money:5})', require:{ goldMin:5 },
+          desc:'Silver keeps a lamp lit and a roof sound.',
+          effects:{ gold:-5, piety:10 } },
+        { label:'Speak for them in public.', desc:'It costs no silver, but powerful people hear it.',
+          effects:{ piety:5, popularOpinion:3, prestige:-5 } },
+        { label:'Turn them away.', desc:'Your household stays out of it and feels the shame.',
+          effects:{ piety:-6 } }
+      ]},
+    { id:'conversion_household_new_faces', pack:'late_life', systems:['ruler_conversion'],
+      title:'New Faces at Prayer',
+      trigger:{ notFlags:['bishop'],
+        state:[{ reader:'recent_ruler_conversion', args:{ ruler:'overlord', shared:true } }], chance:0.25 },
+      weight:7, cooldown:20,
+      text:{ forms:{ select:'value', param:'faithFamily', cases:{
+        christian:'The ruler of these lands now shares your confession. Your {term:temple} is suddenly full of people never seen there before, some devout and some hoping to be noticed.',
+        other:'The ruler of these lands now shares your faith. Your gatherings are suddenly full of new faces, some devout and some hoping to be noticed.'
+      }}},
+      options:[
+        { label:'Welcome them and show them the customs.', desc:'Kindness makes friends of strangers.',
+          effects:{ popularOpinion:6, piety:3 } },
+        { label:'Tell them favor is a poor reason to pray.', desc:'Honest words that few enjoy hearing.',
+          effects:{ piety:8, popularOpinion:-5 } },
+        { label:'Do business with the newcomers.', desc:'There is silver in new company, and talk about your motives.',
+          effects:{ gold:6, piety:-5 } }
+      ]},
+    { id:'conversion_bishop_instruction', pack:'late_life', systems:['ruler_conversion'],
+      title:'A Court to Be Taught',
+      trigger:{ flags:['bishop'], religionGroups:['christian'],
+        state:[{ reader:'recent_ruler_conversion', args:{ ruler:'overlord', shared:true } }], chance:0.4 },
+      weight:8, cooldown:20,
+      text:'The ruler of these lands has come into your communion, and many at court want to follow at once. Few of them know much about what they mean to profess.',
+      options:[
+        { label:'Receive them now and teach them later.', desc:'A splendid day for your see, with thin foundations.',
+          effects:{ prestige:10, piety:-4 } },
+        { label:'Have them learn first.', desc:'Learning may hold their patience.', chance:'skill_lea',
+          success:{ text:'Your teaching holds them, and the newcomers understand what they profess.',
+            effects:{ piety:12, prestige:4 } },
+          failure:{ text:'The court tires of waiting and speaks of you as an obstacle.',
+            effects:{ prestige:-6 } } },
+        { label:'Send {term:cleric.other} to teach them. ({money:10})', require:{ goldMin:10 },
+          desc:'Steady work that costs your chest more than your dignity.',
+          effects:{ gold:-10, piety:8, popularOpinion:5 } }
+      ]},
+    { id:'conversion_bishop_out_of_favor', pack:'late_life', systems:['ruler_conversion'],
+      title:'Outside the Ruler’s Faith',
+      trigger:{ flags:['bishop'], religionGroups:['christian'],
+        state:[{ reader:'recent_ruler_conversion', args:{ ruler:'overlord', shared:false } }], chance:0.4 },
+      weight:8, cooldown:20,
+      text:'The ruler of these lands has professed a faith outside your communion. Your people ask whether their {term:temple.other} are safe, and the court watches to see what you will say.',
+      options:[
+        { label:'Preach against the change.', desc:'Your flock takes heart. The court does not forget.',
+          effects:{ piety:12, popularOpinion:4, prestige:-8 } },
+        { label:'Seek a promise of safety.', desc:'Diplomacy may win assurance for your people.', chance:'skill_dip',
+          success:{ text:'You are promised that your people may worship as before.',
+            effects:{ popularOpinion:8, prestige:6 } },
+          failure:{ text:'The court gives you fine words and nothing else.',
+            effects:{ prestige:-5, piety:-2 } } },
+        { label:'Praise the ruler’s other virtues.', desc:'A smooth speech that your own people find hard to forgive.',
+          effects:{ prestige:5, piety:-6, popularOpinion:-5 } }
+      ]}
+  );
 }());
