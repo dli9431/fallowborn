@@ -31,8 +31,8 @@ const baseline = {
       refreshes:2, autosaves:0, stateBytes:2085621, sha256:'bdac99e1b6e74e91f6b76bc6fe1d1a58d18b6940c96a522df36cfb44835ac94b',
       sortedSha256:'73a1e0d634857d2e52689d1920fbfb23a0d792d2b15fcb61ccab3af63edb0ac5' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:3958868576, uid:3241,
-      refreshes:3, autosaves:0, stateBytes:2532081, sha256:'decafad6ce81d77901c2582424f40eae65d0843b1c1bf9d5666bf05f6d9b0994',
-      sortedSha256:'971a9eaca5f13047d124de79db5b755317493904389774028f29bbf17cd91530' }
+      refreshes:3, autosaves:0, stateBytes:2532321, sha256:'51361d9baeaf75cc86af9e0cd1fe80fad23a6de16bf98d346edb17af67997225',
+      sortedSha256:'9eaed4c49da70a240c8d37212da3714173fb3d794839a3a178572b0d7cf7b6fa' }
   ]
 };
 

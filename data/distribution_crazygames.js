@@ -900,7 +900,7 @@
     "set": [],
     "text": [
       {
-        "from": "Useful names are learned over wine.",
+        "from": "Useful names are learned over {term:hospitality_drink}.",
         "to": "Useful acquaintances are made over supper."
       }
     ]

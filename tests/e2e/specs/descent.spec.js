@@ -616,7 +616,7 @@ test('distraint strips goods, then applies the station-specific last claim', asy
     serfTier: 0,
     debtCleared: true,
     gentryQueued: true,
-    gentryEvent: 'The Manor Forfeit',
+    gentryEvent: 'The {Term:manor} Forfeit',
     gentryFallenTo: 1,
     manorGone: true,
     serfLaborQueued: true,
