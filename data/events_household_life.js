@@ -110,7 +110,102 @@ FBDATA.events.push(
   trigger:{ tierMax:2, yearMin:451, yearMax:630, chance:0.12,
     countyIds:['merv','nishapur','herat'] },
   childhood:true, weight:8, cooldown:8,
-  text:'Mounted raiders from the steppe have passed the frontier posts. They sweep up herds and captives before anyone can gather a force.' }
+  text:'Mounted raiders from the steppe have passed the frontier posts. They sweep up herds and captives before anyone can gather a force.' },
+
+/* ---------- estate tenants under the colonate ----------
+   No event here releases the household. Leaving the land stays with the
+   colonate release routes. The estate possessor is bound only by the scheduled
+   due events, so these name the possessor’s agent in prose. */
+{ id:'late_colonate_home_farm', pack:'late_life', systems:['colonate'], tenureAware:true, title:'Days on the Home Farm',
+  trigger:{ stationFlags:['isSerf'], minAge:16, chance:0.25 }, weight:8, cooldown:8,
+  text:'The {term:bailiff} wants hands on the home farm: ditches to clear, a wall to raise, the press to repair. Your own plot will have to wait.',
+  options:[
+    { label:'Work the days well.', desc:'It costs your strength, and people see who can be relied on.', effects:{ health:-1, prestige:3 } },
+    { label:'Do as little as you can.', desc:'Save your strength, unless the overseer is watching.', chance:0.7,
+      success:{ text:'You look busy all day and go home fresh.', effects:{} },
+      failure:{ text:'The overseer catches you idle, and says so with a stick in front of everyone.', effects:{ health:-1, prestige:-3 } } },
+    { label:'Pay for a hired hand. ({money:3})', require:{ goldMin:3 }, desc:'Coin goes to the estate, and your own plot gets its work.', effects:{ gold:-3 } }
+  ]},
+{ id:'late_colonate_heavy_measure', pack:'late_life', systems:['colonate'], tenureAware:true, title:'The Heavy Measure',
+  trigger:{ stationFlags:['isSerf'], minAge:16, seasonKinds:['autumn'], chance:0.15 }, weight:6, cooldown:12,
+  participants:[
+    {slot:'witness', source:'local_witness', required:true, createFallback:true, sameHome:true}
+  ],
+  text:'The {term:bailiff} has brought a new measure for the crop share, and it looks deeper than the old one. {witness} thinks so too, and says it under their breath.',
+  options:[
+    { label:'Fill it and say nothing. ({money:3})', require:{ goldMin:3 }, desc:'The extra grain is lost, and there is no quarrel.', effects:{ gold:-3 } },
+    { label:'Go short at your own table.', desc:'Fill the measure out of the grain you meant to eat.', effects:{ health:-1 } },
+    { label:'Ask for the measure to be checked.', desc:'Custom is on your side if the neighbours will speak to it.', chance:0.4,
+      success:{ text:'{witness} stands by you, and the old measure comes back out of the store.',
+        effects:{ prestige:4, skills:{lea:1}, standingCharacter:{participant:'witness', amt:5} } },
+      failure:{ text:'No one else will swear to it. You pay the full measure and a penalty on top.',
+        effects:{ gold:-4, prestige:-3, standingCharacter:{participant:'witness', amt:-3} } } }
+  ]},
+{ id:'late_colonate_tax_gatherer', pack:'late_life', systems:['colonate'], tenureAware:true, title:'The Tax Gatherer',
+  trigger:{ stationFlags:['isSerf'], minAge:16, seasonKinds:['winter','mild_winter','cool_season'], chance:0.25 }, weight:8, cooldown:8,
+  text:'The public tax is due. A collector goes through the tenants’ houses with his tablets and two armed men, counting heads, beasts and jars.',
+  options:[
+    { label:'Pay what is written. ({money:3})', require:{ goldMin:3 }, desc:'The line is marked paid, and the men move on.', effects:{ gold:-3, prestige:1 } },
+    { label:'Hide the jars.', desc:'He can only count what he finds.', chance:0.6,
+      success:{ text:'He counts a poor house and leaves with very little.', effects:{ gold:-1, skills:{int:1} } },
+      failure:{ text:'One of the armed men finds the loose earth. The penalty is heavy.', effects:{ gold:-6, prestige:-3 } } },
+    { label:'Plead a bad year.', desc:'He may leave the arrears for later, or take goods now.', chance:0.4,
+      success:{ text:'He has heard it at every door today, but this time he writes it down and goes.', effects:{} },
+      failure:{ text:'He takes a cloak and a cooking pot against the sum, and his men are rough about it.', effects:{ gold:-3, health:-1 } } }
+  ]},
+{ id:'late_colonate_extra_demand', pack:'late_life', systems:['colonate'], tenureAware:true, title:'More Than the Custom', once:true,
+  trigger:{ stationFlags:['isSerf'], minAge:16, goldMin:4, chance:0.035 }, weight:2, cooldown:32,
+  text:'The possessor needs money, and the {term:bailiff} has orders to find it. Every household on the estate is told to pay a sum that no one can remember paying before.',
+  options:[
+    { label:'Pay the whole sum. ({money:10})', require:{ goldMin:10 }, desc:'The household’s reserve goes, and there is no quarrel.', effects:{ gold:-10 } },
+    { label:'Offer a season of extra work.', desc:'Pay with your back instead of your purse.', effects:{ health:-2, prestige:-2 } },
+    { label:'Take the complaint to a judge.', desc:'The law lets a tenant object to a new burden. Winning is another matter. The petition costs {money:2}.', require:{ goldMin:2 }, chance:0.35,
+      success:{ text:'The judge holds the estate to its old terms. The other tenants will not forget who spoke.',
+        effects:{ gold:-2, prestige:8, popularOpinion:4, skills:{lea:1} } },
+      failure:{ text:'The judge is a friend of the possessor. You pay the petition, the demand and the costs.',
+        effects:{ gold:-10, prestige:-5, health:-1 } } }
+  ]},
+{ id:'late_colonate_runaway', pack:'late_life', systems:['colonate'], tenureAware:true, title:'A Stranger Off Another Estate',
+  trigger:{ stationFlags:['isSerf'], minAge:16, chance:0.04 }, weight:5, cooldown:20,
+  participants:[
+    {slot:'neighbor', source:'local_neighbor', required:true, createFallback:true, sameHome:true}
+  ],
+  text:'A hungry stranger is at your door after dark, a tenant who has walked off another estate. Those who shelter such people can be made to pay for it, and {neighbor} may have seen them come.',
+  options:[
+    { label:'Take the stranger in for a while.', desc:'Another pair of hands, if no one talks.', chance:0.55,
+      success:{ text:'{neighbor} holds their tongue. The stranger works hard and moves on in better health.',
+        effects:{ gold:3, piety:4, standingCharacter:{participant:'neighbor', amt:5} } },
+      failure:{ text:'The estate hears of it. The stranger is led away, and you are made to pay for the time they lost.',
+        effects:{ gold:-6, prestige:-5 } } },
+    { label:'Give bread and send them on.', desc:'A little food, and nothing for anyone to find.', effects:{ gold:-1, piety:3 } },
+    { label:'Report them to the {term:bailiff}.', desc:'The estate pays a small reward. The other tenants will not like it.',
+      effects:{ gold:3, piety:-3, popularOpinion:-4, standingCharacter:{participant:'neighbor', amt:-8} } }
+  ]},
+{ id:'late_colonate_empty_holding', pack:'late_life', systems:['colonate'], tenureAware:true, title:'The Cold Hearth',
+  trigger:{ stationFlags:['isSerf'], minAge:16, chance:0.06 }, weight:5, cooldown:24,
+  text:'A family from the next plot has gone in the night. The estate still expects a share from their field, and the {term:bailiff} is looking along the row for someone to owe it.',
+  options:[
+    { label:'Take on the empty field.', desc:'Hard work for two plots, with something left over at harvest.', effects:{ health:-2, gold:6, skills:{ste:1} } },
+    { label:'Split it among all the neighbours.', desc:'A smaller load, shared fairly.', effects:{ health:-1, popularOpinion:2, prestige:2 } },
+    { label:'Refuse any part of it.', desc:'Keep to your own land and let the estate think what it likes.', chance:0.5,
+      success:{ text:'The burden lands on another house.', effects:{ popularOpinion:-2 } },
+      failure:{ text:'The field is written against your name anyway, with a charge for the trouble.', effects:{ gold:-4, prestige:-3 } } }
+  ]},
+{ id:'late_colonate_seed_loan', pack:'late_life', systems:['colonate'], tenureAware:true, title:'Seed Before Spring',
+  trigger:{ stationFlags:['isSerf'], minAge:16, goldMax:3, seasonKinds:['winter','mild_winter','cool_season','spring'], chance:0.2 }, weight:6, cooldown:12,
+  participants:[
+    {slot:'neighbor', source:'local_neighbor', required:true, createFallback:true, sameHome:true}
+  ],
+  text:'The seed grain is nearly eaten and sowing is close. The estate store can lend, on its own terms. {neighbor} has a little put by as well.',
+  options:[
+    { label:'Borrow from the estate store.', desc:'Plenty of seed, repaid with extra days of work.', effects:{ gold:4, health:-1, prestige:-2 } },
+    { label:'Ask {neighbor} for help.', desc:'A smaller loan, if they can spare it.', chance:0.6,
+      success:{ text:'{neighbor} measures out what they can. You will owe them a good turn.',
+        effects:{ gold:2, standingCharacter:{participant:'neighbor', amt:6} } },
+      failure:{ text:'{neighbor} has hungry mouths too, and takes the asking badly.',
+        effects:{ standingCharacter:{participant:'neighbor', amt:-5} } } },
+    { label:'Sow thin and eat less.', desc:'Owe nothing, and go hungry until harvest.', effects:{ health:-2, prestige:2 } }
+  ]}
 
 );
 
