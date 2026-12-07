@@ -771,6 +771,94 @@
           desc:'Risk nothing and disappoint the person who asked.',
           effects:{standingCharacter:{participant:'witness',amt:-6}}}
       ]
+    },
+    /* Craft and trade masters and the offices they vote for. These change Guild
+       Standing and relationships only; the guild election rules still decide
+       who holds office. */
+    {
+      id:'guild_office_canvass', pack:'medieval_life', systems:['guild_elections'],
+      title:'Talk before the vote',
+      text:'Talk in the {term:guild} has turned to who should hold office next. {neighbor} asks you to a supper where a few masters mean to settle on a name.',
+      trigger:{minAge:16, career:{guildRankMin:'master'}},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:12,
+      options:[
+        {label:'Pay for the supper yourself.',
+          desc:'Spend money and gain Guild Standing as a generous master.',
+          require:{goldMin:6},
+          effects:{gold:-6,guildStanding:5,standingCharacter:{participant:'neighbor',amt:4}}},
+        {label:'Go and argue for your own choice.',
+          desc:'Good words may raise your Guild Standing. Poor ones will lower it.',
+          chance:'public_speech',
+          success:{text:'They listen, and your words are repeated the next day.',effects:{guildStanding:7,skills:{dip:1}}},
+          failure:{text:'The talk turns sour, and people remember that you started it.',effects:{guildStanding:-5,standingCharacter:{participant:'neighbor',amt:-4}}}},
+        {label:'Spend the evening on your own work.',
+          desc:'Earn a little and lose some Guild Standing while others settle the matter.',
+          effects:{gold:3,guildStanding:-3,standingCharacter:{participant:'neighbor',amt:-3}}}
+      ]
+    },
+    {
+      id:'guild_office_rival_purse', pack:'medieval_life', systems:['guild_elections'],
+      title:'A purse for your voice',
+      text:'{neighbor} wants an office in the {term:guild} and has a rival for it. A purse arrives at your door, with a request that you speak for {neighbor} at the vote.',
+      trigger:{minAge:16, career:{guildRankMin:'master'}},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:16,
+      options:[
+        {label:'Keep the purse.',
+          desc:'Gain money and goodwill. Word of it will cost you Guild Standing.',
+          effects:{gold:10,guildStanding:-5,standingCharacter:{participant:'neighbor',amt:6}}},
+        {label:'Send it back and tell nobody.',
+          desc:'Gain a little Guild Standing. The refusal will still be felt.',
+          effects:{guildStanding:2,standingCharacter:{participant:'neighbor',amt:-4}}},
+        {label:'Lay the purse before the masters.',
+          desc:'Gain much Guild Standing and make an enemy of the sender.',
+          effects:{guildStanding:8,standingCharacter:{participant:'neighbor',amt:-15},
+            rivalContact:{participant:'neighbor',score:1,cause:'conflict'}}}
+      ]
+    },
+    {
+      id:'guild_office_apprentice_limit', pack:'medieval_life', systems:['guild_elections'],
+      title:'A limit on apprentices',
+      text:'Some masters want the {term:guild} to limit how many apprentices each of them may take. {neighbor} has a young relative looking for a place and asks you to speak against it.',
+      trigger:{minAge:16, career:{guildRankMin:'master'}},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:16,
+      options:[
+        {label:'Support the limit.',
+          desc:'Please masters who fear too many hands. Families seeking a place will blame you.',
+          effects:{guildStanding:6,popularOpinion:-3,standingCharacter:{participant:'neighbor',amt:-6}}},
+        {label:'Speak against it.',
+          desc:'Stand with the families and lose Guild Standing among the masters.',
+          effects:{guildStanding:-5,popularOpinion:3,standingCharacter:{participant:'neighbor',amt:8}}},
+        {label:'Ask for a single exception.',
+          desc:'Good words may win one place. Failure will look like divided loyalty.',
+          chance:'public_speech',
+          success:{text:'The masters allow this one young person a place.',effects:{prestige:2,standingCharacter:{participant:'neighbor',amt:10}}},
+          failure:{text:'The masters refuse, and ask whose side you are on.',effects:{guildStanding:-4,standingCharacter:{participant:'neighbor',amt:2}}}}
+      ]
+    },
+    {
+      id:'guild_office_chest_short', pack:'medieval_life', systems:['guild_elections'],
+      title:'The chest comes up short',
+      text:'The common chest of the {term:guild} holds what its members have paid in. You count it with {neighbor}, who has had charge of it, and the sum is short. {neighbor} asks for time before anyone is told.',
+      trigger:{minAge:16, career:{guildRankMin:'officer'}},
+      participants:[{slot:'neighbor',source:'local_neighbor',required:true,createFallback:true,sameHome:true}],
+      participantCards:['neighbor'], weight:3, cooldown:16,
+      options:[
+        {label:'Make up the sum yourself.',
+          desc:'Spend your own money, spare the keeper and keep the chest whole.',
+          require:{goldMin:10},
+          effects:{gold:-10,guildStanding:2,standingCharacter:{participant:'neighbor',amt:10}}},
+        {label:'Tell the members now.',
+          desc:'Gain Guild Standing for plain dealing and lose the keeper’s goodwill.',
+          effects:{guildStanding:6,standingCharacter:{participant:'neighbor',amt:-12}}},
+        {label:'Allow the time and say nothing.',
+          desc:'The money may come back unnoticed. If not, your silence will count against you.',
+          chance:'quiet_gift',
+          success:{text:'The money is back before the next count, and nobody asks.',effects:{standingCharacter:{participant:'neighbor',amt:8}}},
+          failure:{text:'The shortfall comes out, and so does your silence.',effects:{guildStanding:-9,prestige:-3}}}
+      ]
     }
   );
 
