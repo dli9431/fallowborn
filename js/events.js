@@ -106,6 +106,10 @@ window.FB = window.FB || {};
       return Number.isInteger(season) && season >= 0 && season <= 3;
     });
   }, 'must be a list of calendar seasons from 0 to 3.');
+  // The positions FB.crownBlocPosition reads.
+  const triggerCrownBloc = triggerShape(function (v) {
+    return ['aligned', 'opposed', 'supported', 'challenged'].indexOf(v) >= 0;
+  }, 'must be aligned, opposed, supported or challenged.');
   // State reader calls carry their own schema, checked by FB.eventStateReaders.faults.
   function triggerStateCalls() { return null; }
   function triggerCapabilities(value, data) {
@@ -177,7 +181,7 @@ window.FB = window.FB || {};
     noRole:triggerName, roleOpinionAbove:triggerRecord, roleOpinionBelow:triggerRecord,
     participantStandingAbove:triggerRecord, participantStandingBelow:triggerRecord,
     participantKind:triggerRecord, rivalHeatMin:triggerAmount, rivalHeatMax:triggerAmount,
-    popularOpinionBelow:triggerAmount, custom:triggerName,
+    popularOpinionBelow:triggerAmount, custom:triggerName, crownBloc:triggerCrownBloc,
     government:triggerGovernment, notGovernment:triggerGovernment,
     capabilities:triggerCapabilities, notCapabilities:triggerCapabilities,
     stationFlags:triggerStationFlags, notStationFlags:triggerStationFlags,
@@ -5625,6 +5629,8 @@ window.FB = window.FB || {};
       snapshot, 'hasPlayerVassals', function () {
         return FB.playerVassals(state).length > 0;
       })) !== tg.isLiege) return false;
+    if (tg.crownBloc && !triggerSnapshotLookup(snapshot, 'crownBloc', tg.crownBloc,
+      function () { return FB.crownBlocPosition(state, tg.crownBloc); })) return false;
     if (tg.liegeAtWar !== undefined) {
       const at = triggerSnapshotValue(snapshot, 'liegeAtWar', function () {
         return p.liege ? FB.isRealmAtWar(state, p.liege) : false;
