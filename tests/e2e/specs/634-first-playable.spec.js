@@ -37,7 +37,7 @@ const order = ['b01','b02','b03','b04','b05','b06','b07','b08','b09','b10',
   'b11','b12','b13','b14','b15','b16','b17','b18','b19','b20','b21',
   'b22','b23','b24','b25','b26','b27','b28','b29','scenery_a','scenery_b','scenery_c','scenery_d'];
 const disabled = ['episcopal_sees','civic_institutions','papacy','excommunication','abbeys',
-  'feudal_service','scutage','manorial_tenure','crown_bloc','tournaments','great_holy_wars'];
+  'feudal_service','scutage','manorial_tenure','crown_bloc','great_holy_wars'];
 const source = fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark_634.js'),'utf8');
 const startSource = fs.readFileSync(path.resolve(__dirname,'../../../data/starts_634_ordinary.js'),'utf8');
 const startIds = ['farmer_634','craftsman_634','ctesiphon_household_634','umar_634','heraclius_634','yazdegerd_634',

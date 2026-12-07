@@ -618,7 +618,7 @@
       ]},
     { id:'chalcedon_summons_451', pack:'late_life', systems:['church_councils','episcopal_sees'],
       title:'The Emperor Calls a Council',
-      trigger:{ yearMin:451, yearMax:451, seasons:[1], flags:['bishop'], religionGroups:['christian'],
+      trigger:{ yearMin:451, yearMax:451, seasonKinds:['summer','dry_summer','hot_dry'], flags:['bishop'], religionGroups:['christian'],
         faithProps:{ clergyMarriage:false }, notFaithProps:{ 'head.officeId':'ravenna_homoian_bishop' }, chance:0.8 },
       weight:20, once:true,
       text:'Word arrives that the emperor Marcian has summoned {term:bishop.other} to a great council at Nicaea, to settle the quarrel over how Christ is both God and man.',

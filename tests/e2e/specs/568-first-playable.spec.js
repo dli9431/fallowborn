@@ -111,7 +111,7 @@ for (const scenario of ['farmer_568','craftsman_568']) {
           provinces:FB.world.provs.length,opening:s.bookmarkSetup.revision,
           actors:Object.keys(s.bookmarkSetup.actors).sort(),institutions:Object.keys(b.localInstitutions),
           italy:['ravenna','pavia','friuli'].map(function (id) { return s.owner[id]; }),
-          disabled:['papacy','great_holy_wars','manorial_tenure','feudal_service','scutage','tournaments']
+          disabled:['papacy','great_holy_wars','manorial_tenure','feudal_service','scutage']
             .every(function (id) { return !FB.systemEnabled(s,id); }),
           errors:FBTEST.checkInvariants(),valid:FB.save.v4.validatePlatform(s)};
       })).toEqual({start:'568',revision:'eastern_courts_v3',date:{year:568,season:0,day:1},

@@ -34,7 +34,8 @@ const FORMER_SEASON_TRIGGERS = {
   after_reapers:[2], swarm_in_eaves:[0, 1], ford_in_flood:[0],
   gentry_rent_arrears:[2], constantinople_church_copy_451:[3],
   constantinople_church_questions_451:[3], antioch_church_messenger_451:[3],
-  alexandria_church_waiting_451:[3], rome_church_correspondence_451:[3]
+  alexandria_church_waiting_451:[3], rome_church_correspondence_451:[3],
+  chalcedon_summons_451:[1]
 };
 
 async function activate(page, id) {

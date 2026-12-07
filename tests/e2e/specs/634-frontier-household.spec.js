@@ -60,7 +60,7 @@ test('complete selectable frontier start preserves identity, layout and exclusio
     family:['established'],age:30,resources:[1,'craftsman',20,5,0],site:{site:'damascus_493',name:'Damascus',kind:'city'},
     heads:{},institutions:{},independent:true,pure:true,
     disabled:{disable:['episcopal_sees','civic_institutions','papacy','excommunication','abbeys',
-      'feudal_service','scutage','manorial_tenure','crown_bloc','tournaments','great_holy_wars']},
+      'feudal_service','scutage','manorial_tenure','crown_bloc','great_holy_wars'],enable:['tournaments']},
     beats:['opening','livelihood','earned','connections','pressure','control','outlook','close']});
   await beginBookmarkFromTitle(page,'634','frontier_household_634');
   expect(await page.evaluate(function () {

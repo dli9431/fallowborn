@@ -1,0 +1,25 @@
+{
+  "description": "Scheduled games are open in 476, 493, 568 and 634, so tournaments moves from the disabled systems to the enabled ones.",
+  "changes": [
+    {
+      "file": "data/bookmark_476.js",
+      "before": "'crown_bloc','tournaments','great_holy_wars'] },",
+      "after": "'crown_bloc','great_holy_wars'], enable:['tournaments'] },"
+    },
+    {
+      "file": "data/bookmark_493.js",
+      "before": "\"crown_bloc\",\"tournaments\",\"great_holy_wars\"]},",
+      "after": "\"crown_bloc\",\"great_holy_wars\"],\"enable\":[\"tournaments\"]},"
+    },
+    {
+      "file": "data/bookmark_568.js",
+      "before": "'crown_bloc','tournaments','great_holy_wars']},",
+      "after": "'crown_bloc','great_holy_wars'],enable:['tournaments']},"
+    },
+    {
+      "file": "data/bookmark_634.js",
+      "before": "'crown_bloc','tournaments','great_holy_wars']}",
+      "after": "'crown_bloc','great_holy_wars'],enable:['tournaments']}"
+    }
+  ]
+}

@@ -74,7 +74,7 @@ test('476 bookmark and free federate start preserve 867 and 1066 data',
         errors:FB.validateBookmark(FB.bookmark('476')),
         greatHolyWarsEnabled:FB.greatHolyWarsEnabled(s),
         disabledSystems:['papacy','scutage','manorial_tenure','excommunication',
-          'feudal_service','crown_bloc','tournaments','great_holy_wars'].every(function (id) {
+          'feudal_service','crown_bloc','great_holy_wars'].every(function (id) {
           return !FB.systemEnabled(s, id, { faith:'catholic' });
         }),
         noPapalState:!s.papacy,

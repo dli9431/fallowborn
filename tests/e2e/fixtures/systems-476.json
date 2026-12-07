@@ -8,11 +8,10 @@
     "manorial_tenure",
     "papacy",
     "public_offices",
-    "scutage",
-    "tournaments"
+    "scutage"
   ],
   "papacy": false,
   "tenure": false,
-  "tournaments": false,
+  "tournaments": true,
   "crown": false
 }

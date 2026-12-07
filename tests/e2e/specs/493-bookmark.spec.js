@@ -133,7 +133,7 @@ for (const scenario of ['farmer_493', 'craftsman_493', 'cleric_493', 'curialis_4
           prefect:prefect.officeId === 'praetorian_prefect' && prefect.scope.kind === 'realm' &&
             prefect.scope.id === 'ostrogoths_493' && prefect.holder.id === setup.actors.liberius,
           cast:!s.stories.western_court_476 && !s.realms.federates_476 && !s.realms.croatia,
-          disabled:['papacy','great_holy_wars','manorial_tenure','feudal_service','scutage','tournaments']
+          disabled:['papacy','great_holy_wars','manorial_tenure','feudal_service','scutage']
             .every(function (id) { return !FB.systemEnabled(s, id); }),
           retained:retained, errors:FBTEST.checkInvariants(), valid:FB.save.v4.validatePlatform(FB.state) };
       });

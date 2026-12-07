@@ -460,7 +460,7 @@ test('mods can tag actions and choices, and disabled focus ticks stay idle',
       choices:0, choiceHidden:true, refused:false, pure:true });
   });
 
-test('476 availability baseline hides disabled deeds, events, sanctions and map controls',
+test('476 availability baseline hides disabled deeds, events and sanctions and offers its games calendar',
   async function ({ page }, testInfo) {
     await startParityGame(page, testInfo, {
       bookmark:'476', code:'SYSTEMS-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian'
@@ -484,14 +484,14 @@ test('476 availability baseline hides disabled deeds, events, sanctions and map 
       return { disabled:disabled, hiddenDeeds:hiddenDeeds, ignored:ignored,
         hiddenOption:!option.visible && !option.ready, refused:refused,
         papacy:!!s.papacy, tenure:!!s.player.tenure, tournaments:!!s.tournaments,
+        calendar:visible.indexOf('games_calendar') >= 0,
         pure:before === JSON.stringify(s) && rng === FB.getRngState(),
         crown:!!(FB.politicalSummary(s) || {}).blocs?.some(function (bloc) { return bloc.archetypeId === 'crown'; }) };
     });
     expect(result).toEqual(Object.assign({}, baseline476, {
-      hiddenDeeds:true, ignored:true, hiddenOption:true, refused:true, pure:true
+      hiddenDeeds:true, ignored:true, hiddenOption:true, refused:true, calendar:true, pure:true
     }));
-    await expect(page.locator('#btn-events')).toBeHidden();
-    await expect(page.locator('[data-action-id="games_calendar"]')).toHaveCount(0);
+    await expect(page.locator('#btn-events')).toBeVisible();
     await expect(page.locator('[data-action-id="papacy"]')).toHaveCount(0);
   });
 
