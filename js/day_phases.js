@@ -197,6 +197,7 @@ window.FB = window.FB || {};
   add('play.privateIncome', 620, 'seasonBoundary', 'play', null, function (s, p) {
     p.gold += FB.holdingBonus(s, 'gold') + FB.landYield(s) + FB.itemBonus(s, 'gold') +
       (FB.positionBonus ? FB.positionBonus(s, 'gold') : 0);
+    FB.riseHerds.season(s);
   });
   // Income precedes necessities so funded wages meet the household's table.
   add('play.livelihoodSeason', 630, 'seasonBoundary', 'play', null, function (s) { FB.livelihoodSeason(s); });
@@ -236,7 +237,7 @@ window.FB = window.FB || {};
   });
   add('play.techSeason', 770, 'seasonBoundary', 'play', function () { return FB.techSeason; }, function (s, p, c) { FB.techSeason(s, c.game.auto.research); });
   add('play.warSeason', 780, 'seasonBoundary', 'play', null, function (s) { FB.playerWarTick(s); });
-  add('play.devastation', 790, 'seasonBoundary', 'play', function () { return FB.devastationSeason; }, function (s) { FB.devastationSeason(s); });
+  add('play.devastation', 790, 'seasonBoundary', 'play', function () { return FB.devastationSeason; }, function (s) { FB.riseHerds.devastation(s); });
   add('play.holyWarSeason', 800, 'seasonBoundary', 'play', function (s) { return FB.greatHolyWarSeason && FB.systemAvailable(s, 'great_holy_wars'); }, function (s) { FB.greatHolyWarSeason(s); });
   add('play.sacredCustody', 810, 'seasonBoundary', 'play', function (s) { return FB.sacredCustodySeason && FB.systemAvailable(s, 'great_holy_wars'); }, function (s) { FB.sacredCustodySeason(s); });
   add('play.foreignPolicy', 820, 'seasonBoundary', 'play', null, function (s) { FB.tickForeignPolicy(s); });

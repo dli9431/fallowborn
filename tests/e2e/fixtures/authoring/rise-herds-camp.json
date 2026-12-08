@@ -1,0 +1,62 @@
+{
+  "name": "Camp herds",
+  "risePaths": {
+    "camp_herds": {
+      "priority": 50,
+      "selector": { "cultures": ["norse"] },
+      "rank": {
+        "m": ["Camp captive", "Camp herder", "Camp owner", "Camp chief"],
+        "f": ["Camp captive", "Camp herder", "Camp owner", "Camp lady"]
+      },
+      "steps": {
+        "1": {
+          "routes": {
+            "flocks": {
+              "requires": { "herds": { "count": 20 } },
+              "cost": { "gold": 10, "prestige": 0, "piety": 0 }
+            },
+            "mares": {
+              "requires": { "herds": { "count": 6, "kind": "horses" } },
+              "cost": { "gold": 10, "prestige": 0, "piety": 0 }
+            }
+          }
+        },
+        "2": {
+          "rewards": ["followers", "notable"],
+          "routes": {
+            "great_herd": {
+              "requires": { "herds": { "count": 40 } },
+              "cost": { "gold": 20, "prestige": 5, "piety": 0 }
+            }
+          }
+        }
+      },
+      "herds": { "kinds": ["sheep", "horses", "reindeer"], "cap": 60 }
+    },
+    "dune_herds": {
+      "priority": 45,
+      "selector": { "cultures": ["german"] },
+      "rank": {
+        "m": ["Dune captive", "Dune herder", "Dune owner", "Dune chief"],
+        "f": ["Dune captive", "Dune herder", "Dune owner", "Dune lady"]
+      },
+      "herds": { "kinds": ["camels"], "cap": 12 }
+    }
+  },
+  "herdKinds": {
+    "reindeer": {
+      "name": "Reindeer",
+      "icon": "🦌",
+      "price": 20,
+      "yield": 0.4,
+      "breed": 0.1,
+      "breedSeasons": ["spring"],
+      "marketBasket": { "provisions": 1 },
+      "losses": { "herd_deep_snow": 0.5 },
+      "raidLoss": 0.1
+    }
+  },
+  "herdPerils": {
+    "herd_deep_snow": { "cause": "cold", "seasonKinds": ["winter"], "chance": 0.5 }
+  }
+}

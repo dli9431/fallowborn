@@ -3199,7 +3199,8 @@ window.FB = window.FB || {};
       return !seen['making-enterprise']
         ? UI.maybeMakingEnterpriseTip() : false;
     }
-    if (!FB.landPlots(s).length && !seen['making-land']) {
+    // A household that keeps herds instead has no land to be sent to buy.
+    if (!FB.landPlots(s).length && !seen['making-land'] && !FB.riseHerds.replacesPlots(s)) {
       return UI.maybeMakingLandTip();
     }
     return false;

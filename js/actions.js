@@ -7284,6 +7284,7 @@ window.FB = window.FB || {};
     }
     { const value = FB.holdingBonus(state, 'gold'); total += value; receipts += Math.max(0, value); }
     { const value = FB.landYield(state); total += value; receipts += Math.max(0, value); }
+    { const value = FB.riseHerds.income(state); total += value; receipts += Math.max(0, value); }
     { const value = FB.itemBonus(state, 'gold'); total += value; receipts += Math.max(0, value); }
     if (FB.positionBonus) { const value = FB.positionBonus(state, 'gold'); total += value; receipts += Math.max(0, value); }
     if (FB.livelihoodBreakdown) {
@@ -7421,10 +7422,14 @@ window.FB = window.FB || {};
         if (def.fx[k]) add(k, dataName('holding', hid, def), def.fx[k]);
       }
     }
-    for (const land of FB.landBreakdown(state)) {
-      add('gold', FB.T('Fields at {settlement}', { settlement: land.settlementName }),
-        land.amount);
-    }
+    const stock = FB.riseHerds.stock(state).map(function (herd) {
+      return { label:FB.T('Herds: {animal}', { animal:FB.riseHerds.name(herd.id) }),
+        amount:FB.riseHerds.incomeOf(state, herd.id, herd.count) };
+    });
+    const produce = FB.landBreakdown(state).map(function (land) {
+      return { label:FB.T('Fields at {settlement}', { settlement: land.settlementName }), amount:land.amount };
+    }).concat(stock);
+    for (const line of produce) add('gold', line.label, line.amount);
     for (const ref of FB.equippedItemRefs(state, p.charId)) {
       const item = FB.resolveItem(state, ref);
       if (!item) continue;
@@ -9777,7 +9782,7 @@ window.FB = window.FB || {};
      to heirs. Contiguous holdings are worked more efficiently; five plots in
      one place may be declared a manor and raise the family into the gentry. */
   function canBuyFreeholdLand(state) {
-    return FB.station.isFree(state.player, state);
+    return FB.station.isFree(state.player, state) && !FB.riseHerds.replacesPlots(state);
   }
 
   FB.landPlotCost = function (state, quantity) {

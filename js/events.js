@@ -8740,6 +8740,13 @@ window.FB = window.FB || {};
       retainedCourtRecord(state, c, kinById, familyLinks);
   };
 
+  /* Raiders who strike the home county also drive off the family's animals. */
+  const realmRaid = FB.aiRaidTick;
+  FB.aiRaidTick = function (state) {
+    const self = this, args = arguments;
+    return FB.riseHerds.duringRaid(state, function () { return realmRaid.apply(self, args); });
+  };
+
   function eventFreedomRoute(id) {
     const route = typeof id === 'string' && FB.riseFreedom.route(id);
     return !!route && route.event === true;
@@ -10339,6 +10346,10 @@ window.FB = window.FB || {};
         }
         return [impact('holding', { action:'remove', id:cheapest })];
       }
+      if (p.riseHerds) {
+        const animals = FB.riseHerds.seizure(state, FB.financeDefaultDue(state));
+        if (animals) return [impact('herdAnimals', { amount:-animals.number })];
+      }
       if ((p.landPlots || []).length) {
         return [impact('landPlot', { amount:-1 })];
       }
@@ -11775,6 +11786,9 @@ window.FB = window.FB || {};
     }
     if (record.type === 'landPlot') {
       return FB.T('Land plots {change}', { change:numberText(amount) });
+    }
+    if (record.type === 'herdAnimals') {
+      return FB.T('Animals in your herds {change}', { change:numberText(amount) });
     }
     if (record.type === 'land') {
       if (!resolved && record.variable) return FB.T('Permanent: lose land');
@@ -13864,6 +13878,7 @@ window.FB = window.FB || {};
     if (holdings.length) categories.push('holding');
     if (standardIds.length) categories.push('standard');
     if (plots.length) categories.push('plot');
+    if (FB.riseHerds.total(state)) categories.push('herd');
     if (p.gold > 0) categories.push('gold');
     if (!categories.length) {
       FB.news(state, FB.msg('news.event.raid_empty_handed',
@@ -13898,6 +13913,8 @@ window.FB = window.FB || {};
       plots.splice(FB.ri(0, plots.length - 1), 1);
       FB.news(state, FB.msg('news.event.raid_plot_lost',
         'The abandoned family plot is seized before you can return.', {}));
+    } else if (category === 'herd') {
+      FB.riseHerds.raid(state);
     } else {
       const amount = Math.min(p.gold,
         Math.max(2, Math.min(20, Math.ceil(p.gold * 0.35))));
@@ -13927,6 +13944,7 @@ window.FB = window.FB || {};
     p.enterpriseLabor = [];
     p.householdStandards = {};
     p.landPlots = [];
+    delete p.riseHerds; // the captives are not left their animals
     p.manor = null;
     p.professionBack = null;
     delete p.flags.on_campaign;
