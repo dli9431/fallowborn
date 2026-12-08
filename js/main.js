@@ -5591,7 +5591,7 @@ FB.CHANGELOG = [
 
   function promotionSignature(s) {
     const p = s.player, ladder = FB.station.context(p, s);
-    return [p.charId, p.tier, p.liege || '', p.provinceId || '',
+    return [p.charId, p.tier, p.liege || '', p.provinceId || '', FB.liveRulesRevision(),
       ladder.era || '', ladder.formId || '', (p.provs || []).join('|')].join(':');
   }
 
@@ -5635,6 +5635,7 @@ FB.CHANGELOG = [
         { name: me.name }), provenance);
       return;
     }
+    FB.refreshLiveRules(s, true);
     if (FB.ui && FB.ui.showPendingMarriageResidence &&
         FB.ui.showPendingMarriageResidence()) {
       return;

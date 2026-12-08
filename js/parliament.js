@@ -76,7 +76,8 @@ window.FB = window.FB || {};
      used for the remainder of that year. */
   FB.parliamentTerms = function (state) {
     const liege = state.player.liege && state.realms[state.player.liege];
-    const stored = FB.systemEnabled(state, 'estates') && liege && liege.obl;
+    // Terms already agreed outlast a change of faith or culture.
+    const stored = FB.systemEnabled(state, 'estates', { standing:true }) && liege && liege.obl;
     let motionYears = null;
     if (stored && stored.motionYears &&
         typeof stored.motionYears === 'object' &&
@@ -96,7 +97,7 @@ window.FB = window.FB || {};
     return {
       aid:stored && stored.aid !== undefined
         ? stored.aid : (FBDATA.balance.parliamentAidBase || 0.25),
-      scutage:FB.systemEnabled(state, 'scutage') && !!(stored && stored.scutage),
+      scutage:FB.systemEnabled(state, 'scutage', { standing:true }) && !!(stored && stored.scutage),
       lastMotion:stored && stored.lastMotion !== undefined
         ? stored.lastMotion : null,
       motionYears:motionYears,

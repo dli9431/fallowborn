@@ -17228,7 +17228,7 @@ window.FB = window.FB || {};
         '</div>' +
         '<div class="settcard-details hidden" id="gov-vassal-det-' +
         esc(item.realmId) + '"><div class="governance-vassal-stats">' +
-        (FB.systemEnabled(s, 'feudal_service', { realm:item.realmId })
+        (FB.systemEnabled(s, 'feudal_service', { realm:item.realmId, standing:!!s.realms[item.realmId].feudalContract })
           ? kv('Service charter', esc(feudalCharterName(s, item.charterId))) + kv('Tenure', esc(tenure)) : '') +
         kv('Political terms', esc(political)) +
         (FB.systemEnabled(s, 'royal_council') ? kv('Council office', esc(office)) : '') +

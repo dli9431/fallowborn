@@ -277,7 +277,7 @@ test('availability matches the original search for ' + part.name,
   });
 }
 
-test('system rules resolve default, era, government, faith, then bookmark without mutation',
+test('system rules resolve default, era, government, faith, culture, then bookmark without mutation',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
     await startDeterministicGame(page);
@@ -293,7 +293,8 @@ test('system rules resolve default, era, government, faith, then bookmark withou
       const trial = Object.assign({}, s, { faiths:{
         e2e_system_branch:{ name:'System branch', parent:'catholic',
           properties:{ systems:{ disable:['royal_council'] } } }
-      } });
+      }, cultures:{ e2e_system_custom:{ name:'System custom', parent:'frankish',
+        systems:{ enable:['royal_council'] } } } });
       const context = { realm:rid, faith:null, bookmark:{} };
       try {
         era.systems = null; form.systems = null;
@@ -305,6 +306,11 @@ test('system rules resolve default, era, government, faith, then bookmark withou
         context.faith = 'e2e_system_branch';
         answers.push(FB.systemEnabled(trial, 'royal_council', context));
         context.bookmark = { systems:{ enable:['royal_council'] } };
+        answers.push(FB.systemEnabled(trial, 'royal_council', context));
+        context.culture = 'e2e_system_custom';
+        context.bookmark = {};
+        answers.push(FB.systemEnabled(trial, 'royal_council', context));
+        context.bookmark = { systems:{ disable:['royal_council'] } };
         answers.push(FB.systemEnabled(trial, 'royal_council', context));
         const before = JSON.stringify(trial), rng = FB.getRngState(), uid = FB.getUidCounter();
         FB.systems.ids().forEach(function (id) {
@@ -319,7 +325,7 @@ test('system rules resolve default, era, government, faith, then bookmark withou
         era.systems = originalEra; form.systems = originalForm;
       }
     });
-    expect(result).toEqual({ answers:[true, false, true, false, true],
+    expect(result).toEqual({ answers:[true, false, true, false, true, true, false],
       inheritedPapacy:true, errors:[], pure:true });
   });
 

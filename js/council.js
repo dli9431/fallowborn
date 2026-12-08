@@ -23,9 +23,15 @@ window.FB = window.FB || {};
   /* Definitions stay in insertion order so the five baseline offices keep
      their historical filling and UI order. Passing state filters seats whose
      activation tier has not been reached; no-state callers receive the full
-     catalogue for validation and compatibility inspection. */
+     catalogue for validation and compatibility inspection. When a change of
+     faith or culture closes the council, officers already seated keep their
+     places and no vacant seat is offered. */
   FB.councilSeats = function (state) {
-    if (state && !FB.systemEnabled(state, 'royal_council')) return [];
+    const enabled = function (context) { return FB.systemEnabled(state, 'royal_council', context); };
+    const open = !state || enabled();
+    const seated = !open && state.council && state.council.seats;
+    const kept = seated ? { standing:true } : undefined;
+    if (!open && (!seated || !enabled(kept))) return [];
     const out = [];
     const table = FBDATA.councilSeats || {};
     for (const id in table) {
@@ -33,8 +39,10 @@ window.FB = window.FB || {};
       const def = table[id];
       if (!def || (state && (!FB.station.has(state.player, def.station || 'mayHoldCouncil', state) ||
           def.station === undefined && !FB.station.reaches(state.player, def.tierMin, state) ||
-          !FB.systemContentEnabled(state, def)))) continue;
-      out.push(seatRecord(id, def));
+          !FB.systemContentEnabled(state, def, kept)))) continue;
+      const seat = seatRecord(id, def);
+      if (seated && !FB.councilHolderEligible(state, seat, seated[id], false)) continue;
+      out.push(seat);
     }
     return out;
   };

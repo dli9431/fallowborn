@@ -1,0 +1,11 @@
+{
+  "name": "Herd customs",
+  "cultures": {
+    "herd_example": {
+      "name": "Herders",
+      "parent": "turkic",
+      "systems": { "manorial_tenure": false, "tournaments": false, "episcopal_sees": true }
+    }
+  },
+  "systemFollows": { "manorial_tenure": "person", "tournaments": "county" }
+}

@@ -1,6 +1,24 @@
 /* Optional institutions. Defaults preserve the shared medieval engine;
-   papal institutions additionally require an enabling faith. */
+   papal institutions additionally require an enabling faith. Eras, government
+   forms, faiths, cultures and bookmarks switch systems on and off. */
 window.FBDATA = window.FBDATA || {};
+
+/* Whose faith and culture each system reads: the person, the ruler of the realm
+   they live under, or the people of their county. Callings and church
+   discipline are personal. A ruler decides which offices exist and what service
+   is owed. A county keeps its own customs and bound dues. */
+FBDATA.systemFollows = {
+  papacy:'person', excommunication:'person', abbeys:'person', great_holy_wars:'person',
+  event_religious_institutions:'person', event_religious_cases:'person', event_story_tracks:'person',
+  public_offices:'ruler', roman_offices:'ruler', feudal_service:'ruler', scutage:'ruler',
+  crown_bloc:'ruler', royal_council:'ruler', estates:'ruler', church_councils:'ruler',
+  ruler_conversion:'ruler', tournaments:'ruler', event_governments:'ruler', event_authority:'ruler',
+  event_federates:'ruler', event_mobile_confederations:'ruler', event_industry_laws:'ruler',
+  event_works:'ruler',
+  manorial_tenure:'county', colonate:'county', civic_institutions:'county',
+  episcopal_sees:'county', guild_elections:'county', event_episcopal_claims:'county'
+};
+
 FBDATA.systems = {
   event_governments:{ id:'event_governments', eventReaderOwner:'governments', desc:'Government state conditions in events.', defaultEnabled:true, modules:['governments'] },
   event_authority:{ id:'event_authority', eventReaderOwner:'authority', desc:'Office and recognition state conditions in events.', defaultEnabled:true, modules:['authority'] },

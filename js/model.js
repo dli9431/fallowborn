@@ -298,11 +298,17 @@ window.FB = window.FB || {};
         if (!own(def, key) || key === 'id' || key === 'parent' ||
             key === 'relationToParent' || key === 'createdTurn' ||
             key === 'founderId' || key === 'originProvinceId' || key === 'name') continue;
-        if (plainObject(def[key])) {
+        let value = def[key];
+        // Lists become a map first, so a child can overrule one of its parent's systems.
+        if (key === 'systems' && FB.systems) {
+          errors.push.apply(errors, FB.systems.validateLayer(value, 'Culture ' + id));
+          value = FB.systems.layerMap(value);
+        }
+        if (plainObject(value)) {
           if (!plainObject(effective[key])) effective[key] = {};
-          mergeFaithValues(effective[key], def[key], sources, id, key);
+          mergeFaithValues(effective[key], value, sources, id, key);
         } else {
-          effective[key] = cloneFaithValue(def[key]);
+          effective[key] = cloneFaithValue(value);
           sources[key] = id;
         }
       }
@@ -361,7 +367,10 @@ window.FB = window.FB || {};
         fault(id, 'relationToParent must be same_group or foreign.');
       }
     }
-    return { raw:raw, resolved:resolved, errors:errors };
+    return { raw:raw, resolved:resolved, errors:errors,
+      systemIds:Object.keys(resolved).filter(function (id) {
+        return plainObject(resolved[id].systems) && Object.keys(resolved[id].systems).length > 0;
+      }) };
   }
 
   function stateCultureRevision(state) {
@@ -429,6 +438,10 @@ window.FB = window.FB || {};
       return !assignableOnly || resolved[id].active !== false;
     });
   };
+
+  /* Cultures that switch an optional system themselves or through a parent.
+     Read only: the list belongs to the compiled table. */
+  FB.culturesWithSystems = function (state) { return compiledCultures(state).systemIds; };
 
   FB.cultureExists = function (id, state) {
     return !!compiledCultures(state).resolved[id];

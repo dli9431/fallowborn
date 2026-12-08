@@ -263,8 +263,7 @@ window.FB = window.FB || {};
     q.vassalIds.forEach(function (id) { FB.adjustRulerRegard(s, id, rid, q.vassalStanding, 'religion:public_conversion'); });
     if (!s.rulerFaithDecisions) s.rulerFaithDecisions = { conversions:{} };
     s.rulerFaithDecisions.conversions[rid] = { charId:q.charId, generation:q.generation, turn:s.turn, from:q.from, to:target };
-    if (FB.clearPortraitCache) FB.clearPortraitCache();
-    if (FB.invalidatePoliticsState) FB.invalidatePoliticsState();
+    FB.refreshLiveRules(s);
     FB.news(s, FB.msg('news.religion.ruler_conversion',
       '☧ {name} professes {faith} as the official faith of {realm}. Congregations keep their worship, while the old court’s faithful resist.',
       { name:FB.fullName(s.chars[q.charId]), faith:{ $data:'religion', id:target }, realm:FB.realmNameParam(s, rid) }));
