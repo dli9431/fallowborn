@@ -207,6 +207,52 @@ window.FB = window.FB || {};
       ctx.strokeStyle = accent; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, 24);
       ctx.moveTo(-6, 15); ctx.lineTo(6, 15); ctx.stroke();
+    } else if (kind === 'brooch') {
+      /* Set stones make a bird brooch; plain metal makes a crossbow brooch. */
+      ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.5;
+      if (item.art && item.art.gems) {
+        ctx.beginPath();
+        ctx.moveTo(-5, -26); ctx.lineTo(8, -23); ctx.lineTo(16, -17);
+        ctx.lineTo(7, -15); ctx.lineTo(9, -9); ctx.lineTo(27, -4);
+        ctx.lineTo(21, 12); ctx.lineTo(9, 9); ctx.lineTo(12, 27);
+        ctx.lineTo(-12, 27); ctx.lineTo(-9, 9); ctx.lineTo(-21, 12);
+        ctx.lineTo(-27, -4); ctx.lineTo(-9, -9); ctx.lineTo(-9, -20);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = accent; ctx.lineWidth = 1;
+        [[0, -1, 7], [-17, 3, 4], [17, 3, 4], [-4, 19, 4], [4, 19, 4], [0, -19, 3]]
+          .forEach(function (cell) {
+            ctx.beginPath(); ctx.arc(cell[0], cell[1], cell[2], 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+          });
+      } else {
+        ctx.fillRect(-27, -15, 54, 8); ctx.strokeRect(-27, -15, 54, 8);
+        [[-27, -11], [27, -11], [0, -21]].forEach(function (knob) {
+          ctx.beginPath(); ctx.arc(knob[0], knob[1], 6, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        });
+        ctx.beginPath();
+        ctx.moveTo(-6, -15); ctx.quadraticCurveTo(-12, 0, -4, 9);
+        ctx.lineTo(-7, 29); ctx.lineTo(7, 29); ctx.lineTo(4, 9);
+        ctx.quadraticCurveTo(12, 0, 6, -15);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = polish; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(0, 25); ctx.stroke();
+      }
+    } else if (kind === 'whip') {
+      ctx.strokeStyle = base; ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-14, -8);
+      ctx.bezierCurveTo(-24, -48, 28, -50, 26, -18);
+      ctx.bezierCurveTo(25, 4, 6, 8, 12, 30);
+      ctx.stroke();
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-24, 42); ctx.stroke();
+      ctx.strokeStyle = metal; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-19, -5); ctx.lineTo(-10, -3);
+      ctx.moveTo(-23, 15); ctx.lineTo(-14, 17);
+      ctx.moveTo(-28, 38); ctx.lineTo(-19, 40);
+      ctx.stroke();
     } else if (kind === 'belt') {
       ctx.fillStyle = base; ctx.strokeStyle = '#2d211a'; ctx.lineWidth = 2;
       ctx.fillRect(-43, -8, 86, 16); ctx.strokeRect(-43, -8, 86, 16);
