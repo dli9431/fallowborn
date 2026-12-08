@@ -299,12 +299,12 @@ window.FB = window.FB || {};
         ctx.lineWidth = 2.2;
         if (item.art && item.art.spurs) {
           /* a strap over the shoe and one point behind the heel */
-          ctx.strokeStyle = metal; ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.moveTo(b * 34, 15); ctx.lineTo(b * 14, 26); ctx.lineTo(b * 2, 24);
-          ctx.stroke();
-          ctx.strokeStyle = '#241d18';
-          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = metal; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.moveTo(b * 31, 22); ctx.lineTo(b * 14, 27); ctx.stroke();
+          ctx.fillStyle = metal;
+          ctx.beginPath(); ctx.moveTo(b * 14, 23); ctx.lineTo(b * 3, 27); ctx.lineTo(b * 14, 31);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = base; ctx.strokeStyle = '#241d18'; ctx.lineWidth = 2.2;
         }
       }
     } else if (kind === 'chest') {
@@ -327,13 +327,51 @@ window.FB = window.FB || {};
       ctx.strokeStyle = base; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(0, -38); ctx.lineTo(0, 47); ctx.stroke();
       ctx.fillStyle = metal; ctx.strokeStyle = '#292521'; ctx.lineWidth = 1.5;
+      if (item.art && item.art.mace) {
+        /* a knobbed head in place of the blade */
+        ctx.beginPath();
+        ctx.moveTo(0, -46); ctx.lineTo(7, -37); ctx.lineTo(17, -31); ctx.lineTo(10, -23);
+        ctx.lineTo(8, -13); ctx.lineTo(-8, -13); ctx.lineTo(-10, -23); ctx.lineTo(-17, -31);
+        ctx.lineTo(-7, -37); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = polish; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(-3, -39); ctx.lineTo(-3, -17); ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0, -40); ctx.quadraticCurveTo(26, -36, 27, -14);
+        ctx.quadraticCurveTo(26, -2, 0, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = polish; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(4, -32); ctx.quadraticCurveTo(20, -29, 22, -15); ctx.stroke();
+        ctx.strokeStyle = '#241d18'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-5, -40); ctx.lineTo(5, -40); ctx.stroke();
+      }
+    } else if (kind === 'horn') {
+      /* a curved tusk, wide at the mouth, with two carrying bands */
+      ctx.fillStyle = base; ctx.strokeStyle = '#3a3024'; ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(0, -40); ctx.quadraticCurveTo(26, -36, 27, -14);
-      ctx.quadraticCurveTo(26, -2, 0, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.moveTo(-40, -26); ctx.quadraticCurveTo(-22, 20, 40, 30);
+      ctx.lineTo(38, 36); ctx.quadraticCurveTo(-34, 40, -48, -16);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = metal; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-34, -13); ctx.lineTo(-45, -2);
+      ctx.moveTo(8, 21); ctx.lineTo(3, 35); ctx.stroke();
       ctx.strokeStyle = polish; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(4, -32); ctx.quadraticCurveTo(20, -29, 22, -15); ctx.stroke();
-      ctx.strokeStyle = '#241d18'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(-5, -40); ctx.lineTo(5, -40); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-38, -12); ctx.quadraticCurveTo(-22, 24, 32, 32); ctx.stroke();
+    } else if (kind === 'ewer') {
+      /* a pear-shaped pouring vessel with a spout, handle and foot */
+      ctx.fillStyle = base; ctx.strokeStyle = '#33474a'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-7, -28); ctx.lineTo(-19, -42); ctx.lineTo(8, -34); ctx.lineTo(7, -18);
+      ctx.bezierCurveTo(32, -2, 31, 30, 11, 38);
+      ctx.lineTo(-11, 38);
+      ctx.bezierCurveTo(-31, 30, -32, -2, -7, -18);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = metal; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(7, -31); ctx.bezierCurveTo(34, -34, 36, -8, 22, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-13, 43); ctx.lineTo(13, 43);
+      ctx.moveTo(-7, -19); ctx.lineTo(7, -19); ctx.stroke();
+      ctx.strokeStyle = accent; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-14, -1); ctx.quadraticCurveTo(-23, 13, -13, 27);
+      ctx.moveTo(-5, 4); ctx.quadraticCurveTo(10, 10, 6, 26); ctx.stroke();
     } else if (kind === 'bow') {
       ctx.strokeStyle = base; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(-14, -44); ctx.quadraticCurveTo(16, 0, -14, 44); ctx.stroke();
