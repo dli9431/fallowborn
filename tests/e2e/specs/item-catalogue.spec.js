@@ -91,6 +91,8 @@ test('every item is well formed, uniquely identified and given a market basket',
         need(input.slots.indexOf(def.slot) >= 0, 'slot');
         need(def.grip === undefined || def.grip === 1 || def.grip === 2 && def.slot === 'hand', 'grip');
         need(input.rarities.indexOf(def.rarity) >= 0, 'rarity');
+        // The campaign era never changes after the start, so dates are years.
+        need(def.eras === undefined, 'era limit in place of a date');
         need(art(def.art), 'art kind');
         Object.keys(def.artEras || {}).forEach(function (era) {
           need(def.artEras[era].kind === undefined || art(def.artEras[era]), 'art kind in ' + era);

@@ -252,6 +252,30 @@ test('the shop names the nearest places that make a missing regional piece',
       .not.toContainText('Nearest places');
   });
 
+test('a dated piece reaches the stalls only in its own years',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function () {
+      const s = FB.state, pid = s.player.provinceId;
+      const items = FBDATA.items;
+      /* A two-piece catalogue is smaller than any stall, so all made goods show. */
+      function stocked(year) {
+        s.date.year = year;
+        return FB.shopStock(s, pid, 'town').offers.map(function (offer) {
+          return FB.resolveItem(s, offer.ref).defId;
+        }).sort();
+      }
+      try {
+        FBDATA.items = { kite_shield:items.kite_shield, round_shield:items.round_shield };
+        return [stocked(867), stocked(1066), stocked(1300)];
+      } finally { FBDATA.items = items; }
+    });
+
+    expect(result).toEqual([['round_shield'], ['kite_shield', 'round_shield'], ['round_shield']]);
+  });
+
 test('the regional list says when traders may bring a missing piece',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);
