@@ -1,7 +1,8 @@
 /* Fallowborn: rise paths (FBDATA.risePaths, data/rise_*.js).
    A path belongs to people of some cultures, faiths and years and names their
    ranks 0 to 3. It may also give the player's household its own steps between
-   those ranks and list its ways to freedom (js/rise_freedom.js). The path
+   those ranks, say what an heir receives, and list its ways to freedom
+   (js/rise_freedom.js). The path
    follows the person's present culture and religion and the current year, so
    it is never saved. A person no path selects keeps the ordinary rank names
    (js/lexicon.js) and the steps of the era and government (js/station.js). */
@@ -188,6 +189,69 @@ window.FB = window.FB || {};
     return rule;
   };
 
+  /* ---------- what the heir receives ----------
+     A path may name a rule for each of its ranks above bondage. kept passes
+     the rank on. personal ends the rank with its holder and leaves the heir a
+     free commoner. followers passes it on only if enough followers stay, and
+     otherwise drops one rank. A rank without a rule, and bondage itself, keep
+     the rule of the era and government (FB.heirOutlook, js/main.js). Land,
+     money and settlements pass by their own rules in every case. */
+  var COMMONER = 1;
+  var HEIRS = {
+    kept:function (rank) { return { tier:rank, why:'rank_passes' }; },
+    personal:function (rank) { return { tier:COMMONER, why:rank === COMMONER ? 'rank_passes' : 'rank_ends' }; },
+    followers:function (rank, state, heir) {
+      return P.followersStay(state, heir) ? { tier:rank, why:'followers_stay' }
+        : { tier:Math.max(COMMONER, FB.station.previous(rank, state) || 0), why:'followers_leave' };
+    }
+  };
+
+  /* Whether enough followers stay with this heir. Households keep no record
+     of followers yet, so none do. Must stay pure: the succession screens ask
+     it before the handover does. */
+  P.followersStay = function () { return false; };
+
+  /* The rank that counts at a handover. A see, an abbey or a castle post goes
+     back when its holder dies or steps down, so only the rank held without it
+     counts. A household with land of its own keeps the rank it has. */
+  P.heldRank = function (state) {
+    var p = state.player, post;
+    if (FB.station.above(p, LORD, state) || p.provs && p.provs.length || FB.directSettlements(state).length) return p.tier;
+    if (FB.abbeyOf(state)) return Math.min(p.tier, 2);
+    post = FB.castellanyOf(state) || FB.bishopricSnapshot(state, state.chars[p.charId]);
+    return post ? Math.min(p.tier, Math.max(2, post.previousTier || 2)) : p.tier;
+  };
+
+  /* The rule of the holder's present path for the rank they hold, or null.
+     Rulers and popes hand over by the rules of their office. */
+  P.heirRule = function (state) {
+    var p = state.player, realm = state.realms && state.realms.player;
+    if (FB.station.above(p, LORD, state) || realm && realm.alive || FB.playerPope(state)) return null;
+    var pathId = P.idFor(state, state.chars[p.charId]), rank = P.heldRank(state);
+    var rules = pathId && FBDATA.risePaths[pathId].inheritance;
+    return own(rules, rank) ? rules[rank] : null;
+  };
+
+  /* The rank this heir takes under the path, or null where the era and
+     government decide. A settlement that the household or the heir holds
+     stays with the family together with the rank it supports. */
+  P.inheritance = function (state, heir) {
+    var rule = P.heirRule(state), from = P.heldRank(state);
+    if (!rule || FB.directSettlements(state).length ||
+        FB.directSettlements(state, { kind:'character', id:heir.id }).length) return null;
+    var result = HEIRS[rule](from, state, heir);
+    return { from:from, tier:result.tier, why:result.why };
+  };
+
+  /* Whether the path of any of these parents says that children are born
+     free while the parent is bound. */
+  P.childrenFree = function (state) {
+    return Array.prototype.slice.call(arguments, 1).some(function (parent) {
+      var pathId = parent ? P.idFor(state, parent) : null;
+      return !!pathId && FBDATA.risePaths[pathId].childrenFree === true;
+    });
+  };
+
   /* ---------- battles won in service ---------- */
 
   function asksForBattles() {
@@ -288,6 +352,13 @@ window.FB = window.FB || {};
     }, optional:'absent' };
   }
 
+  /* Dropping one rank from commoner would bind a free heir. */
+  function heirSpec(rank) {
+    return { enum:Object.keys(HEIRS).filter(function (id) {
+      return rank > COMMONER || id !== 'followers';
+    }), optional:'absent' };
+  }
+
   function catalogueSpec(known) {
     var id = { type:'string', pattern:'^[a-z][a-z0-9_]{0,79}$' };
     var year = { type:'integer', min:1, max:9999, optional:'absent' };
@@ -307,6 +378,9 @@ window.FB = window.FB || {};
       steps:{ type:'object', minProperties:1, fields:{
         0:stepSpec(0, known), 1:stepSpec(1, known), 2:stepSpec(2, known)
       }, optional:'absent' },
+      inheritance:{ type:'object', minProperties:1, fields:{ 1:heirSpec(1), 2:heirSpec(2), 3:heirSpec(3) },
+        optional:'absent' },
+      childrenFree:YES,
       freedom:FB.riseFreedom.pathSpec()
     } } };
   }

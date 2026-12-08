@@ -1781,6 +1781,8 @@ window.FB = window.FB || {};
 
   function freedomDescendants(state, protagonist) {
     const out = [], seen = {};
+    // Children who were born free need no release and add nothing to its price.
+    const childrenFree = FB.risePaths.childrenFree(state, protagonist);
     const queue = [protagonist];
     if (protagonist) seen[protagonist.id] = 1;
     for (let i = 0; i < queue.length; i++) {
@@ -1790,7 +1792,7 @@ window.FB = window.FB || {};
         if (!child || seen[child.id]) continue;
         seen[child.id] = 1;
         queue.push(child);
-        out.push(child);
+        if (!childrenFree || !FB.socialStation.isFree(child, state)) out.push(child);
       }
     }
     return out;
