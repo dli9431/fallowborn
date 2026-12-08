@@ -18,7 +18,7 @@ test('late antique counties produce early equipment by technology while medieval
       const pid = s.player.provinceId;
       const record = FB.realmTechRecord(s);
       const identity = s.population.counties[pid].identity;
-      const medievalDisk = FB.itemAvailability(s, 'cipher_disk').ready;
+      const medievalDisk = FB.itemAvailability(s, 'cipher_disk').reason;
       s.start.era = 'late_antique';
       s.date.year = 568;
       function ready(id, culture, known) {
@@ -35,9 +35,12 @@ test('late antique counties produce early equipment by technology while medieval
         unlearned:ready('knightly_mail', 'frankish', false),
         foreign:ready('knightly_mail', 'finnic', true)
       };
+      s.date.year = 1467;
+      const laterDisk = FB.itemAvailability(s, 'cipher_disk').ready;
       s.date.year = 568;
       return {
         longCampaign:longCampaign,
+        laterDisk:laterDisk,
         registered:['gothic', 'vandal', 'hunnic_451', 'oghuric_476'].map(function (id) {
           return FB.cultureExists(id, s);
         }),
@@ -62,8 +65,9 @@ test('late antique counties produce early equipment by technology while medieval
       };
     });
     expect(result.registered).toEqual([true, true, true, true]);
-    expect(result.medievalDisk).toBe(true);
-    expect(result.lateDisk).toBe('Not made in this era.');
+    expect(result.medievalDisk).toBe('Available from 1467.');
+    expect(result.lateDisk).toBe('Available from 1467.');
+    expect(result.laterDisk).toBe(true);
     expect(result.lateMail).toBe(false);
     expect(result.longCampaign).toEqual({ mail:true, unlearned:false, foreign:false });
     expect(result.made).toEqual(Array(9).fill(true));

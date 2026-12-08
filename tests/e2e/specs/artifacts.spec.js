@@ -129,7 +129,7 @@ test('dated artifacts stay unknown before their year and reject malformed period
           at('durendal', 'empire', 'francia', null, 779)],
         kells:[at('book_of_kells', 'kingdom', 'ireland', 'gaelic', 799),
           at('book_of_kells', 'kingdom', 'ireland', 'gaelic', 800)],
-        undated:at('excalibur', 'empire', 'britannia', null, 711),
+        excalibur:at('excalibur', 'empire', 'britannia', null, 711),
         faults:[fault({ yearMin:'779' }), fault({ yearMin:900, yearMax:800 }),
           fault({ eras:['unknown'] })].map(Boolean),
         valid:fault({ yearMin:779, eras:['early_medieval'] }),
@@ -141,10 +141,59 @@ test('dated artifacts stay unknown before their year and reject malformed period
     expect(result.eras).toEqual([true, false]);
     expect(result.durendal).toEqual([false, true]);
     expect(result.kells).toEqual([false, true]);
-    expect(result.undated).toBe(true);
+    expect(result.excalibur).toBe(true);
     expect(result.faults).toEqual([true, true, true]);
     expect(result.valid).toBeNull();
     expect(result.catalogue).toEqual([]);
+  });
+
+/* Every legend, with a bearer who passes its faith, culture and region gate and
+   the first year its story fits (null: the story is older than every start). */
+const LEGENDS = [
+  ['excalibur', 'catholic', 'empire', 'britannia', null, 540],
+  ['tyrfing', 'norse_pagan', 'empire', 'scandinavia', null, null],
+  ['gungnir', 'norse_pagan', 'empire', 'scandinavia', null, null],
+  ['mjolnir_amulet', 'norse_pagan', 'empire', 'scandinavia', null, null],
+  ['durendal', 'catholic', 'empire', 'francia', null, 779],
+  ['zulfiqar', 'sunni', 'kingdom', 'iraq', null, 661],
+  ['holy_lance', 'catholic', 'empire', 'byzantium', null, 614],
+  ['true_cross_fragment', 'catholic', 'kingdom', 'syria', null, 614],
+  ['book_of_kells', 'catholic', 'kingdom', 'ireland', 'gaelic', 800],
+  ['ring_of_solomon', 'jewish', 'kingdom', 'syria', null, null],
+  ['derafsh_kaviani', 'zoroastrian', 'empire', 'persia', null, 636]
+];
+
+test('no legend surfaces before its story can fit',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function (legends) {
+      const s = FB.state;
+      const me = s.chars[s.player.charId];
+      return {
+        catalogue:Object.keys(FBDATA.items).filter(function (id) {
+          return !!FBDATA.items[id].artifact;
+        }).sort(),
+        rows:legends.map(function (row) {
+          me.religion = row[1];
+          if (row[4]) me.culture = row[4];
+          s.player.provinceId = FB.world.provs.filter(function (p) {
+            return FB.dejureOf(p.id)[row[2]] === row[3];
+          })[0].id;
+          return [row[5] === null ? 451 : row[5] - 1, row[5] === null ? 451 : row[5]]
+            .map(function (year) {
+              s.date.year = year;
+              return FB.artifactEligible(s, row[0]);
+            });
+        })
+      };
+    }, LEGENDS);
+
+    expect(result.catalogue).toEqual(LEGENDS.map(function (row) { return row[0]; }).sort());
+    LEGENDS.forEach(function (row, index) {
+      expect(result.rows[index], row[0]).toEqual([row[5] === null, true]);
+    });
   });
 
 test('claims an artifact exactly once and derives its loss forever',

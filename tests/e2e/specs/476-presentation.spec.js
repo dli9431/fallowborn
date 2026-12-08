@@ -233,8 +233,9 @@ test('period stock and unit restrictions retain owned equipment and reject malfo
       const invalid=[rejected({items:{e2e_item:{eras:['unknown']}}}),
         rejected({items:{e2e_item:{artEras:{unknown:{kind:'helm'}}}}}),
         rejected({unitClasses:{crossbow:Object.assign({},FBDATA.unitClasses.crossbow,{eras:['unknown']})}})];
+      const opening=Object.assign({},s,{date:{year:568}});
       return {stock:['falchion','kite_shield','dane_axe','kettle_helm'].map(function(id){
-          return FB.itemAvailability(s,id).reason;}),
+          return FB.itemAvailability(opening,id,'ravenna').reason;}),
         units:['levy','arch','ret','cav','mercs','crossbow','huscarl','cataphract'].map(function(id){
           return FB.unitClassEraAllowed(s,id);}),
         medieval:FB.unitClassEraAllowed({start:{id:'867',era:'early_medieval'}},'crossbow'),
@@ -243,7 +244,8 @@ test('period stock and unit restrictions retain owned equipment and reject malfo
         iconChanges:iconChanges,
         pure:before===JSON.stringify(s)&&rng===FB.getRngState()};
     });
-    expect(result).toEqual({stock:Array(4).fill('Not made in this era.'),
+    expect(result).toEqual({stock:['Available from 1200.','Available from 975.',
+        'Available from 975.','Available from 1175.'],
       units:[true,true,true,true,true,false,false,true],medieval:true,existing:true,
       blockedMarker:false,invalid:[true,true,true],wardrobe:'late_antique',iconChanges:[true,true],pure:true});
   });

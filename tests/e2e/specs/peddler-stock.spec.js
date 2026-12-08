@@ -104,11 +104,18 @@ test('keeps famed stock after the unique heirlooms are exhausted',
           FB.grantItem(s, id);
         }
       }
+      /* London makes no famed ordinary piece in 867, so the class is truly
+         exhausted there and the other classes still sell. */
+      out.spent = sample(200);
+      /* A silk-weaving county still has famed ordinary stock. */
+      s.population.counties[s.player.provinceId].identity.culture = 'greek';
       out.exhausted = sample(200);
       return out;
     });
 
     expect(counts.depleted.famed).toBeGreaterThanOrEqual(40);
+    expect(counts.spent.famed).toBe(0);
+    expect(counts.spent.common + counts.spent.fine).toBe(200);
     expect(counts.exhausted.famed).toBeGreaterThanOrEqual(40);
   });
 
