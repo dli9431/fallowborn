@@ -106,7 +106,7 @@ test('476 packs explicitly declare membership and reject medieval direct and que
       return !ev.pack || !FBDATA.eventPacks[ev.pack] || !Array.isArray(FBDATA.eventPacks[ev.pack].eras);
     }).map(function (ev) { return ev.id; });
     const rng = FB.getRngState(), uid = FB.getUidCounter(), before = JSON.stringify(s);
-    const blocked = ['caravan_factor_guard_contract', 'old_custom_stakes', 'operating_terms_notice', 'historic_raid', 'artifact_rumor'].map(function (id) {
+    const blocked = ['caravan_factor_guard_contract', 'old_custom_stakes', 'operating_terms_notice', 'historic_raid', 'heresy_whiff'].map(function (id) {
       const ev = FB.eventById(id);
       return !FB.eventPeriodEnabled(s, ev) && FB.queueEvent(s, id, {}) === null &&
         !FB.eventOptionStatus(s, ev, ev.options[0], {}).visible &&
@@ -114,7 +114,8 @@ test('476 packs explicitly declare membership and reject medieval direct and que
     });
     const pure = before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter();
     const shared = ['harvest', 'winter_fever', 'soldier_command_scouts', 'first_muster', 'manor_forfeit', 'annulment_plea', 'guild_monopoly_petition',
-      'tournament_invitation', 'tournament_invitation_lord', 'scheduled_games_invitation', 'scheduled_games_round'].map(function (id) {
+      'tournament_invitation', 'tournament_invitation_lord', 'scheduled_games_invitation', 'scheduled_games_round',
+      'artifact_rumor', 'artifact_rumor_distant', 'artifact_trial'].map(function (id) {
       return FB.eventPeriodEnabled(s, FB.eventById(id));
     });
     s.eventQueue = [{ id:'caravan_factor_guard_contract', ctx:{} }]; s.slotDays = [];
@@ -122,7 +123,7 @@ test('476 packs explicitly declare membership and reject medieval direct and que
     return { untagged:untagged, blocked:blocked, shared:shared, pure:pure, queued:queued };
   });
   expect(result).toEqual({ untagged:[], blocked:[true,true,true,true,true],
-    shared:Array(11).fill(true), pure:true, queued:[] });
+    shared:Array(14).fill(true), pure:true, queued:[] });
 });
 
 test('pack windows and event overrides enter and leave the random pool across years and restore', async function ({ page }, testInfo) {

@@ -152,7 +152,78 @@ FBDATA.items_late_antique = {
     yearMin:550, yearMax:700, cultures:['north_germanic_476', 'norse'], militaryMarket:true,
     unique:false, slot:'head', ageMin:14, fx:{ battle:0.02, prestige:0.5 }, qualityFx:{ battle:0.005 },
     art:{ kind:'ridgeHelm', metals:['#8f8a78','#a08c5c'] },
-    desc:'A rounded iron helmet with a crest from brow to neck and stamped bronze plates, of a kind buried in boats in Uppland.' }
+    desc:'A rounded iron helmet with a crest from brow to neck and stamped bronze plates, of a kind buried in boats in Uppland.' },
+
+  /* Persian households under the Sasanian kings and just after. */
+  sasanian_silver_plate:{ name:'Sasanian Silver Plate', icon:'🍽', rarity:'fine', value:55,
+    madeIn:[{ applicability:{ cultures:['persian'], yearMax:700 } }],
+    unique:false, slot:'hand', ageMin:10, fx:{ dip:1, prestige:0.5 }, qualityFx:{ prestige:0.5 },
+    art:{ kind:'vessel', face:true, metals:['#c3c8c6','#d5d8d3'], trims:['#b8923a','#c7a154'] },
+    desc:'A silver plate with raised, often gilded figures. Plates showing the Persian king at the hunt were often sent as gifts to neighboring courts.' },
+  persian_riding_coat:{ name:'Persian Riding Coat', icon:'🧥', rarity:'fine', value:45,
+    madeIn:[{ applicability:{ cultures:['persian'], yearMax:700 } }],
+    unique:false, slot:'body', ageMin:10, fx:{ mar:1, prestige:0.5 }, qualityFx:{ mar:1 },
+    art:{ kind:'jack', lapped:true, cloths:['#2f5c58','#3d4f6b','#6b3a2e'], threads:['#c9a24a','#d8cfae'] },
+    desc:'A long-sleeved coat of fine wool with woven borders, cut in the Persian riding fashion. One was found far from Persia, at Antinoë in Egypt.' },
+
+  /* Arabian households. */
+  arab_straight_sword:{ name:'Straight Arab Sword', icon:'⚔', rarity:'fine', value:60,
+    madeIn:[{ applicability:{ cultures:['arabic'], yearMin:600, yearMax:700 } }], militaryMarket:true,
+    unique:false, slot:'hand', ageMin:14, fx:{ mar:1, battle:0.015 }, qualityFx:{ battle:0.005 },
+    art:{ kind:'sword', metals:['#aab2b4','#c2c8c6'], grips:['#5b3822','#2f2119'] },
+    desc:'A straight sword, mostly with two edges, hung from a strap over the shoulder. The curved sabre is a later fashion.' },
+
+  /* Egypt, where Alexandria's people are mostly Greek. */
+  coptic_tunic:     { name:'Coptic Woven Tunic', icon:'👕', rarity:'fine', value:45,
+    madeIn:[
+      { applicability:{ cultures:['coptic'], yearMax:700 } },
+      { applicability:{ countyIds:['alexandria'], yearMax:700 } }
+    ],
+    unique:false, slot:'body', fx:{ prestige:1 }, qualityFx:{ prestige:0.5 },
+    art:{ kind:'jack', bands:true, cloths:['#d9cdac','#c9b98f','#9b4a35'], threads:['#4b2f52','#7a2f2a'] },
+    desc:'A tunic from Egypt with woven bands and round panels of colored wool.' },
+
+  /* English households. Several English courts sit among British people, so
+     their counties are named. */
+  garnet_cabochon_pendant:{ name:'English Garnet Pendant', icon:'💎', rarity:'fine', value:55,
+    madeIn:[{ applicability:{ countyIds:['canterbury', 'rochester', 'chichester', 'lewes', 'london', 'colchester', 'northampton', 'bedford', 'tamworth', 'derby', 'nottingham', 'leicester', 'lincoln', 'stamford', 'norwich', 'ipswich', 'cambridge', 'winchester', 'salisbury', 'bamburgh', 'durham', 'york', 'scarborough'], yearMin:630, yearMax:700 } }],
+    unique:false, slot:'neck', fx:{ dip:1, prestige:0.5 }, qualityFx:{ dip:1 },
+    art:{ kind:'pendant', cabochon:true, metals:['#d6b348','#c9a23c'], gems:['#8d1f2c','#a32b30'], cords:['#5a3a24','#7a2f2a'] },
+    desc:'A polished garnet in a gold mount, hung from a necklace. Such pendants came into fashion in England in the seventh century.' },
+  crested_mask_helmet:{ name:'Crested Mask Helmet', icon:'⛑', rarity:'famed', value:200,
+    yearMin:575, yearMax:700,
+    treasure:{ countyIds:['canterbury', 'rochester', 'chichester', 'lewes', 'london', 'colchester', 'northampton', 'bedford', 'tamworth', 'derby', 'nottingham', 'leicester', 'lincoln', 'stamford', 'norwich', 'ipswich', 'cambridge', 'winchester', 'salisbury', 'bamburgh', 'durham', 'york', 'scarborough'] },
+    unique:true, slot:'head', ageMin:14, fx:{ battle:0.03, prestige:2 },
+    art:{ kind:'ridgeHelm', mask:true, metals:['#8d8a80'], trims:['#c9a44a'] },
+    desc:'An iron helmet with a face mask, a crest and stamped panels, like the one laid in the great ship burial at Sutton Hoo.' },
+
+  /* The Visigothic kingdom in Spain and Septimania. Its people are mostly
+     Roman, so its counties are named. */
+  visigothic_buckle:{ name:'Visigothic Belt Buckle', icon:'➰', rarity:'fine', value:50,
+    madeIn:[{ applicability:{ countyIds:['coruna', 'santiago', 'ourense', 'lugo', 'leon', 'astorga', 'zamora', 'burgos', 'salamanca', 'avila', 'caceres', 'logrono', 'aragon', 'sevilla', 'cordoba', 'ecija', 'niebla', 'granada', 'malaga', 'almeria', 'guadix', 'toledo', 'cuenca', 'guadalajara', 'badajoz', 'merida', 'evora', 'lisboa', 'santarem', 'coimbra', 'silves', 'beja', 'valencia', 'murcia', 'denia', 'albacete', 'tortosa', 'tarragona', 'lerida', 'zaragoza', 'huesca', 'tudela', 'barcelona', 'girona', 'urgell', 'narbonne', 'beziers', 'carcassonne'], yearMin:600, yearMax:700 } }],
+    unique:false, slot:'waist', ageMin:14, fx:{ prestige:1 }, qualityFx:{ prestige:0.5 },
+    art:{ kind:'belt', leathers:['#4a2c1e','#35241b'], metals:['#a97c3f','#8f6a39'] },
+    desc:'A cast bronze buckle with a long plate shaped somewhat like a lyre, a Spanish fashion of the seventh century.' },
+  visigothic_votive_crown:{ name:'Visigothic Votive Crown', icon:'👑', rarity:'famed', value:220,
+    yearMin:621, yearMax:700, treasure:{ countyIds:['toledo'], religionGroups:['christian'] },
+    unique:true, slot:'hand', ageMin:10, fx:{ piety:2, prestige:1 },
+    art:{ kind:'crown', hung:true, metals:['#d9b64c'], gems:['#285e83','#2f6e5a','#8b2635'] },
+    desc:'A gold crown set with gems and hung on chains, an offering to a church. It was made to hang there, not to be worn.' },
+
+  /* Treasures of the two great courts of the east. */
+  david_plates:     { name:'David Plates', icon:'🍽', rarity:'famed', value:220,
+    /* Stamped under Heraclius, between 613 and 630. */
+    yearMin:630, yearMax:700,
+    treasure:{ countyIds:['constantinople', 'nicosia'], religionGroups:['christian'] },
+    unique:true, slot:'hand', ageMin:10, fx:{ prestige:2, piety:1 },
+    art:{ kind:'vessel', face:true, metals:['#d7dbd8'], trims:['#8f958f'] },
+    desc:'A set of silver plates showing scenes from the life of David, stamped at Constantinople in the reign of Heraclius.' },
+  khosrow_cup:      { name:'Cup of Khosrow', icon:'🏆', rarity:'famed', value:220,
+    /* Which king is shown is disputed; the latest one proposed fell in 628. */
+    yearMin:628, yearMax:700, treasure:{ countyIds:['baghdad'] },
+    unique:true, slot:'hand', ageMin:10, fx:{ prestige:2, dip:1 },
+    art:{ kind:'vessel', face:true, metals:['#d6b348'], gems:['#8d1f2c','#e8e6da','#2f6e5a'] },
+    desc:'A shallow gold bowl set with garnet, rock crystal and glass, with a Persian king enthroned in the middle. He is often called Khosrow, though which king is meant is disputed.' }
 };
 
 (function () {

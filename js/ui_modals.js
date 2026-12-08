@@ -1317,6 +1317,7 @@ window.FB = window.FB || {};
   let pendingEvents = [];
   let auctionOpenAfterEvents = false;
   let itemShopOpenAfterEvents = null;
+  let artifactQuestOpenAfterEvents = false;
 
   UI.deferAuctionOpen = function () {
     if (eventOpen) {
@@ -1332,6 +1333,11 @@ window.FB = window.FB || {};
       return;
     }
     if (UI.showItemShop) UI.showItemShop(pid, kind);
+  };
+
+  /* A rumor answered by automation leaves its quest for the player to find. */
+  UI.deferArtifactQuestOpen = function () {
+    if (eventOpen && !UI.autoResolving) artifactQuestOpenAfterEvents = true;
   };
 
   /* Touch mis-tap guard. On mobile the event modal is a bottom sheet that can
@@ -1866,6 +1872,8 @@ window.FB = window.FB || {};
     auctionOpenAfterEvents = false;
     const openItemShop = itemShopOpenAfterEvents;
     itemShopOpenAfterEvents = null;
+    const openQuest = artifactQuestOpenAfterEvents;
+    artifactQuestOpenAfterEvents = false;
     UI.refresh();
     if (FB.game && FB.game.afterEvents) FB.game.afterEvents({
       syncRulers:eventBatchNeedsSync,
@@ -1888,6 +1896,7 @@ window.FB = window.FB || {};
       UI.showItemShop(openItemShop.pid, openItemShop.kind);
       return true;
     }
+    if (openQuest && s.player && !s.player.dead && UI.showArtifactQuest()) return true;
     if (FB.state && !$('game').classList.contains('hidden') &&
       $('genmodal').classList.contains('hidden')) $('btn-endturn').focus();
     return false;
@@ -3016,6 +3025,13 @@ window.FB = window.FB || {};
           esc(FB.T('Choose it from the goods your household knows.')) + '</span></button>';
         continue;
       }
+      if (FB.travelPurposeKind(id) === 'quest') {
+        if (!waitingQuest(s)) continue;
+        h += '<button class="actionbtn" data-travel-purpose="' + esc(id) + '">' +
+          esc((def.icon || '🧭') + ' ' + travelPurposeText(s, id, 'name')) +
+          '<span class="adesc">' + esc(artifactQuestText(s)) + '</span></button>';
+        continue;
+      }
       const destinations = id === 'trade'
         ? FB.tradeVentureMarkets(s) : FB.travelDestinations(s, id);
       const stakes = id === 'trade' ? FB.tradeVentureStakes(s) : [];
@@ -3055,6 +3071,11 @@ window.FB = window.FB || {};
         }
         if (FB.travelPurposeKind(purposeId) === 'buying') {
           UI.showGoods({ purposeId:purposeId, returnTo:goodsReturn(UI.showTravelPurposes,
+            '[data-travel-purpose="' + purposeId + '"]') });
+          return;
+        }
+        if (FB.travelPurposeKind(purposeId) === 'quest') {
+          UI.showArtifactQuest({ purposeId:purposeId, returnTo:goodsReturn(UI.showTravelPurposes,
             '[data-travel-purpose="' + purposeId + '"]') });
           return;
         }
@@ -3900,6 +3921,10 @@ window.FB = window.FB || {};
         kv('Price there', esc(FB.T('From about {money:price}, paid at the market', {
           price:FB.itemPriceAt(s, good.id, item.destinationId) }))) +
         '<div class="progressnote">' + esc(goodStockText(good.def)) + '</div>';
+    }
+    if (FB.travelPurposeKind(SH.travelPicker.purpose) === 'quest') {
+      facts = kv('Search for', esc(FB.itemBaseName(s, s.player.artifactQuest.artifact))) + facts +
+        '<div class="progressnote">' + esc(artifactTrialText(s)) + '</div>';
     }
     let details = '<p>' + esc(ruler
       ? FB.T('At the destination you must remain in guest residence for at least {days} days before returning home.', { days:minimumStay })
@@ -31218,6 +31243,94 @@ window.FB = window.FB || {};
       : FB.T('Sold here in some seasons.');
   }
 
+  /* ================= the search for a legend =================
+     The one rumor the household follows: the place it names, what the journey
+     takes and the way to drop it. Opened by the rumor itself, from the travel
+     purposes and from Goods of the world. */
+  function artifactQuestText(s) {
+    const quest = s.player.artifactQuest;
+    return FB.T('{item}, said to lie in {county}. Set out within {days} days.', {
+      item:FB.itemBaseName(s, quest.artifact), county:FB.world.byId[quest.destinationId].name,
+      days:Math.max(0, quest.expiresTurn - s.turn)
+    });
+  }
+
+  function artifactTrialText(s) {
+    const id = s.player.artifactQuest.artifact, price = FB.artifactOfferingCost(s, id);
+    return FBDATA.items[id].artifact.sacred
+      ? FB.T('There you can make an offering of {money:price}, fight for it, prove your devotion or walk away. You get one try.', { price:price })
+      : FB.T('There you can make an offering of {money:price}, fight for it or walk away. You get one try.', { price:price });
+  }
+
+  /* The quest that still waits for the household to set out, or null. */
+  function waitingQuest(s) {
+    const quest = s && s.player && s.player.artifactQuest;
+    return quest && !quest.departed && FBDATA.items[quest.artifact] &&
+      FBDATA.items[quest.artifact].artifact && FB.world.byId[quest.destinationId] ? quest : null;
+  }
+
+  /* options.returnTo renders the sheet that opened this one, for use once a
+     visit to the map has closed it. Returns whether there is a quest to show. */
+  UI.showArtifactQuest = function (options) {
+    const opts = options || {}, s = FB.state, quest = waitingQuest(s);
+    if (!quest) return false;
+    const item = FB.resolveItemReadOnly(s, quest.artifact), name = FB.itemBaseName(s, quest.artifact);
+    const plan = FB.questJourney(s, opts.purposeId), choice = plan.choice;
+    const county = FB.world.byId[quest.destinationId].name;
+    const short = !!choice && choice.cost > s.player.gold;
+    let cards = '';
+    if (choice) cards += reviewActionCardHtml({
+      id:'quest-travel', labelHtml:'🧭 ' + esc(FB.T('Travel to {county}…', { county:county })),
+      disabled:!!plan.reason || short, warn:short,
+      note:FB.T('{legs} county legs · {days} days each way · {money:cost}', {
+        legs:choice.legs, days:choice.days, cost:choice.cost
+      }) + (short ? ' · ' + FB.T('not enough money') : '')
+    });
+    cards += reviewActionCardHtml({ id:'quest-drop', label:FB.T('Give up the search…'),
+      note:FB.T('Another rumor can only reach you once this one is settled.') });
+    openModal(FB.T('Search for a legend'),
+      '<div class="item-card"><canvas class="itemart" data-item="' + esc(quest.artifact) +
+      '" width="144" height="144" role="img" aria-label="' + esc(name) + '"></canvas>' +
+      '<div class="gm-body-text item-card-copy"><p><i>' +
+      esc(itemDesc(s, quest.artifact)) + '</i></p></div></div>' +
+      reviewFactsCard(name, kv('Place', esc(county)) +
+        kv('Effects', esc(itemFxText(item) || FB.T('No mechanical effect'))) +
+        kv('Set out within', esc(FB.T('{days} days', { days:Math.max(0, quest.expiresTurn - s.turn) }))) +
+        kv('Minimum stay', esc(FB.T('{days} days', { days:FB.travelMinimumStay(plan.purpose) }))) +
+        (plan.reason ? '<div class="progressnote warnote" data-quest-blocked>' + esc(plan.reason) + '</div>' : '') +
+        '<div class="progressnote">' + esc(artifactTrialText(s)) + '</div>', ' data-quest-facts') +
+      reviewActionsHtml(cards) +
+      '<div class="gm-footer"><button type="button" class="btn" id="quest-close">' +
+      esc(FB.T('Close')) + '</button></div>',
+      { historyView:true, historyBackRender:opts.resume ? opts.returnTo : null });
+    FB.paintFaces($('gm-body'), s);
+    const go = $('quest-travel');
+    if (go) go.addEventListener('click', function () {
+      UI.closeModal();
+      showDestinationPicker({
+        purpose:plan.purpose, destinationId:quest.destinationId,
+        choices:FB.travelDestinations(s, plan.purpose),
+        title:FB.T('Search for {item}', { item:name }),
+        cancelAction:function () {
+          UI.showArtifactQuest({ purposeId:opts.purposeId, returnTo:opts.returnTo, resume:true });
+        }
+      });
+    });
+    $('quest-drop').addEventListener('click', function () {
+      openModal(FB.T('Give up the search?'), '<div class="gm-body-text"><p>' +
+        esc(FB.T('The rumor of {item} will be lost. It may reach you again in later years.', { item:name })) +
+        '</p></div><div class="gm-footer"><button type="button" class="btn" id="quest-drop-confirm">' +
+        esc(FB.T('Give up the search')) + '</button></div>', { historyView:true });
+      $('quest-drop-confirm').addEventListener('click', function () {
+        FB.artifactQuestEnd(s, 'given_up');
+        UI.closeModal();
+        UI.refresh();
+      });
+    });
+    $('quest-close').addEventListener('click', UI.closeModal);
+    return true;
+  };
+
   /* options.returnTo renders the sheet that opened the list. options.resume is
      set after a visit to the map: the list opens on its own again, at its old
      place, and then the item it names. */
@@ -31259,6 +31372,8 @@ window.FB = window.FB || {};
     ].filter(function (part) { return part.rows.length; });
     openModal(FB.T('Goods of the world'), '<p class="cmeta">' +
       esc(FB.T('“Here” is {county}.', { county:FB.world.byId[here.pid].name })) + '</p>' +
+      (waitingQuest(s) ? reviewActionsHtml(reviewActionCardHtml({ id:'goods-quest',
+        label:FB.T('Search for a legend…'), note:artifactQuestText(s) })) : '') +
       largeListSurfaceHtml('goods', sections, []) +
       '<div class="gm-footer"><button type="button" class="btn" id="goods-close">' +
       esc(FB.T('Close')) + '</button></div>', {
@@ -31273,6 +31388,12 @@ window.FB = window.FB || {};
       button.addEventListener('click', function () {
         showGood(button.getAttribute('data-good'), known, opts);
       });
+    });
+    const legend = $('goods-quest');
+    if (legend) legend.addEventListener('click', function () {
+      UI.showArtifactQuest({ returnTo:goodsReturn(function () {
+        UI.showGoods({ purposeId:opts.purposeId, returnTo:opts.returnTo });
+      }, '#goods-quest') });
     });
     $('goods-close').addEventListener('click', UI.closeModal);
     /* After the list has settled at its place, so Back returns there. */

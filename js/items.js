@@ -98,6 +98,16 @@ window.FB = window.FB || {};
       ? null : 'must be a number from 0 to 1.';
   };
 
+  /* balance.artifactRumorHalfLegs: the county legs over which the odds of
+     hearing a distant rumor halve. balance.artifactQuestDays: how many days
+     such a rumor waits for the household to set out. */
+  const ARTIFACT_RANGES = { artifactRumorHalfLegs:[1, 100], artifactQuestDays:[1, 3600] };
+  FB.artifactBalanceFault = function (key, value) {
+    const range = ARTIFACT_RANGES[key];
+    return Number.isInteger(value) && value >= range[0] && value <= range[1]
+      ? null : 'must be a whole number from ' + range[0] + ' to ' + range[1] + '.';
+  };
+
   /* Era, government, bookmark and mod balance layers are all checked through
      balanceLayers.problems, so the item keys of a layer are checked there too. */
   const balanceProblems = FB.balanceLayers.problems;
@@ -110,6 +120,11 @@ window.FB = window.FB || {};
     const chance = table && table.itemTreasureChance;
     const odds = typeof chance === 'number' ? FB.itemTreasureChanceFault(chance) : null;
     if (odds) out.push({ kind:'item_trade', key:'itemTreasureChance', fault:odds });
+    for (const key in ARTIFACT_RANGES) {
+      const value = table && table[key];
+      const range = typeof value === 'number' ? FB.artifactBalanceFault(key, value) : null;
+      if (range) out.push({ kind:'item_trade', key:key, fault:range });
+    }
     return out;
   };
   FB.balanceLayers.describe = function (problem) {
@@ -124,7 +139,8 @@ window.FB = window.FB || {};
      ids a dated source may still declare are left for the complete check.
      trade is 'none' for a good that never leaves its makers, or the county
      steps it travels in place of the shop's own reach. treasure is one such
-     applicability scope on a unique item, naming where it can turn up. */
+     applicability scope on a unique item, naming where it can turn up, and
+     artifact.site is one on a legend, naming where it is searched for. */
   function productionScopeFault(scope, refs, awaitDates) {
     refs.kingdoms = knownTitles('kingdom', scope && scope.kingdoms);
     refs.empires = knownTitles('empire', scope && scope.empires);
@@ -149,9 +165,15 @@ window.FB = window.FB || {};
     if (def.trade !== undefined && def.trade !== 'none' && !tradeSteps(def.trade, 1)) {
       return 'trade must be none or a whole number from 1 to ' + TRADE_REACH_MAX + '.';
     }
-    if (def.madeIn === undefined && def.treasure === undefined) return null;
+    const site = def.artifact ? def.artifact.site : undefined;
+    if (def.madeIn === undefined && def.treasure === undefined && site === undefined) return null;
     const refs = FB.applicabilityReferences();
     refs.religionGroups = FBDATA.religions || {};
+    if (site !== undefined) {
+      const fault = productionScopeFault(site, refs, awaitDates);
+      if (fault) return 'artifact site ' + fault;
+      if (!Object.keys(site).length) return 'artifact site must name its scope.';
+    }
     if (def.treasure !== undefined) {
       const fault = treasureFault(def, refs, awaitDates);
       if (fault) return fault;
@@ -194,6 +216,11 @@ window.FB = window.FB || {};
     const chance = FBDATA.balance.itemTreasureChance;
     const odds = chance === undefined ? null : FB.itemTreasureChanceFault(chance);
     if (odds) errors.push(FB.T('Balance key {key}: {fault}', { key:'itemTreasureChance', fault:odds }));
+    for (const key in ARTIFACT_RANGES) {
+      const value = FBDATA.balance[key];
+      const range = value === undefined ? null : FB.artifactBalanceFault(key, value);
+      if (range) errors.push(FB.T('Balance key {key}: {fault}', { key:key, fault:range }));
+    }
     return errors;
   };
 
@@ -2732,7 +2759,10 @@ window.FB = window.FB || {};
   /* ---------- legendary and sacred artifacts ----------
      Gated unique objects: `artifact` on the definition declares the faith,
      culture, period, and de jure region of the HOME county under which the
-     rumor can surface. A found artifact is stamped once per save in state.artifacts
+     rumor can surface. An optional `site` names the counties or region where
+     the search happens; with one, the rumor can also reach a fitting household
+     that lives elsewhere and must travel there (the artifact quest below). A
+     found artifact is stamped once per save in state.artifacts
      (additive, lazily ensured — no save-version bump); loss is derived from
      FB.itemOwner instead of a second stamp, so an object that leaves the
      family by any door never re-enters a pool. */
@@ -2741,7 +2771,8 @@ window.FB = window.FB || {};
     return state.artifacts;
   };
 
-  function artifactGate(state, defId) {
+  /* The faith, culture and date rules: who hears of an artifact at all. */
+  function artifactHeard(state, defId) {
     const def = FBDATA.items && FBDATA.items[defId];
     const gate = def && def.artifact;
     if (!gate || !state || !state.player) return false;
@@ -2758,16 +2789,44 @@ window.FB = window.FB || {};
     }
     if (gate.cultures && gate.cultures.length &&
         gate.cultures.indexOf(me.culture) < 0) return false;
-    if ((gate.kingdoms && gate.kingdoms.length) ||
-        (gate.empires && gate.empires.length)) {
-      const dj = FB.dejureOf ? FB.dejureOf(state.player.provinceId) : {};
-      const kingOk = !!(gate.kingdoms && gate.kingdoms.length &&
-        gate.kingdoms.indexOf(dj.kingdom) >= 0);
-      const empOk = !!(gate.empires && gate.empires.length &&
-        gate.empires.indexOf(dj.empire) >= 0);
-      if (!kingOk && !empOk) return false;
-    }
     return true;
+  }
+
+  function artifactSiteHas(state, gate, pid) {
+    const site = gate.site;
+    if (!site || site.countyIds && site.countyIds.indexOf(pid) < 0) return false;
+    return !scopeBlock(state, pid, countyTechRealm(state, pid), site);
+  }
+
+  /* Whether the household lives where the artifact is looked for: in its site
+     or its de jure kingdoms and empires. One with neither is near everyone. */
+  function artifactNear(state, defId) {
+    const gate = FBDATA.items[defId].artifact, pid = state.player.provinceId;
+    if (artifactSiteHas(state, gate, pid)) return true;
+    if (!(gate.kingdoms && gate.kingdoms.length) &&
+        !(gate.empires && gate.empires.length)) return !gate.site;
+    const dj = FB.dejureOf ? FB.dejureOf(pid) : {};
+    return !!(gate.kingdoms && gate.kingdoms.indexOf(dj.kingdom) >= 0 ||
+      gate.empires && gate.empires.indexOf(dj.empire) >= 0);
+  }
+
+  /* The journey of the current quest, until it turns for home. */
+  function questTrip(state) {
+    const quest = state.player.artifactQuest, t = state.player.travel;
+    return quest && t && FB.travelPurposeKind(t.purpose) === 'quest' && t.phase !== 'return' &&
+      t.destinationId === quest.destinationId ? t : null;
+  }
+
+  /* Whether that journey has reached the place and may search for defId. */
+  function artifactSearched(state, defId) {
+    const quest = state.player.artifactQuest, trip = questTrip(state);
+    return !!trip && trip.phase === 'arrived' && quest.artifact === defId &&
+      quest.charId === state.player.charId;
+  }
+
+  function artifactGate(state, defId) {
+    return artifactHeard(state, defId) &&
+      (artifactNear(state, defId) || artifactSearched(state, defId));
   }
 
   FB.artifactEligible = function (state, defId) {
@@ -2827,6 +2886,97 @@ window.FB = window.FB || {};
     return Math.max(1, Math.ceil((Number(def.value) || 0) * ratio));
   };
 
+  /* ---------- artifact quests ----------
+     A rumor of an artifact that lies beyond the home region names one county
+     of its site. Following it saves the household's only quest in
+     player.artifactQuest (additive, absent without a quest): the artifact, the
+     county, who seeks it and the last day to set out. `departed` marks a quest
+     whose journey has begun. The travel purpose of kind 'quest' carries it, and
+     its arrival event is the same trial a home rumor leads to. */
+
+  /* The rumors this household can hear from afar, each with the nearest county
+     of its site that a road reaches. Reads only; nothing is drawn or saved. */
+  FB.artifactDistantContexts = function (state) {
+    if (!state || !state.player || state.player.artifactQuest || !FB.travelQuestOpen(state)) return [];
+    const found = state.artifacts || {};
+    const ids = Object.keys(FBDATA.items).filter(function (id) {
+      const gate = FBDATA.items[id].artifact;
+      return gate && gate.site && !found[id] && artifactHeard(state, id) && !artifactNear(state, id);
+    }).sort();
+    if (!ids.length) return [];
+    const places = FB.travelNearest(state, ids.map(function (id) {
+      return function (pid) { return artifactSiteHas(state, FBDATA.items[id].artifact, pid); };
+    }));
+    return ids.map(function (id, i) {
+      return { artifact:id, destinationId:places[i] };
+    }).filter(function (ctx) { return !!ctx.destinationId; });
+  };
+
+  /* The odds that a rumor crosses this many county legs. */
+  FB.artifactRumorReach = function (legs) {
+    return Math.pow(0.5, legs / (FBDATA.balance.artifactRumorHalfLegs || 10));
+  };
+
+  /* One of the distant rumors, if it makes it all the way here. */
+  FB.artifactRumorDraw = function (state, contexts) {
+    const ctx = FB.pick(contexts);
+    const road = FB.travelRoute(state.player.provinceId, ctx.destinationId);
+    return road && FB.chance(FB.artifactRumorReach(road.length)) ? ctx : null;
+  };
+
+  /* Clears the quest, whatever its reason, and reports every ending but a find. */
+  FB.artifactQuestEnd = function (state, reason) {
+    const quest = state && state.player && state.player.artifactQuest;
+    if (!quest) return false;
+    delete state.player.artifactQuest;
+    const place = FB.world.byId[quest.destinationId], seeker = state.chars[quest.charId];
+    if (reason === 'found' || !place || !own(FBDATA.items, quest.artifact)) return true;
+    FB.news(state, FB.msg('news.item.artifact_quest_ended', {
+      forms:{ select:'value', param:'reason', cases:{
+        failed:'🧭 The search for {item} in {place} has failed.',
+        given_up:'🧭 You give up the search for {item}.',
+        captive:'🧭 Captivity ends the search for {item}.',
+        no_road:'🧭 The road to {place} is lost, and the search for {item} ends.',
+        seeker_gone:'🧭 The search for {item} ends with {name}.',
+        other:'🧭 The trail of {item} has gone cold.'
+      } }
+    }, {
+      reason:reason, item:FB.itemParam(state, quest.artifact, true), place:place.name,
+      name:seeker ? FB.fullName(seeker) : ''
+    }));
+    return true;
+  };
+
+  /* Daily: ends a quest that can no longer succeed. A household that has moved
+     into the region searches from home instead. */
+  FB.artifactQuestCheck = function (state) {
+    const p = state.player, quest = p.artifactQuest;
+    if (quest === undefined) return;
+    if (!quest || typeof quest !== 'object' || !own(FBDATA.items, quest.artifact) ||
+        !FB.world.byId[quest.destinationId]) {
+      delete p.artifactQuest;
+      return;
+    }
+    const me = state.chars[p.charId], trip = questTrip(state), id = quest.artifact;
+    if (quest.charId !== p.charId || p.dead || !me || me.dead) {
+      FB.artifactQuestEnd(state, 'seeker_gone');
+    } else if (p.flags && p.flags.in_prison ||
+        FB.justiceCustodyOf && FB.justiceCustodyOf(state, p.charId)) {
+      FB.artifactQuestEnd(state, 'captive');
+    } else if (state.artifacts && state.artifacts[id] || !artifactHeard(state, id)) {
+      FB.artifactQuestEnd(state, 'cold');
+    } else if (quest.departed && !trip) {
+      FB.artifactQuestEnd(state, 'no_road');
+    } else if (!quest.departed && artifactNear(state, id)) {
+      delete p.artifactQuest;
+      FB.fns.artifact_rumor_pursue(state, { artifact:id });
+    } else if (!quest.departed && !(state.turn < quest.expiresTurn)) {
+      FB.artifactQuestEnd(state, 'cold');
+    } else if (!FB.travelRoadOpen(state, quest.destinationId, trip)) {
+      FB.artifactQuestEnd(state, 'no_road');
+    }
+  };
+
   /* Alienating a sacred object of your own faith costs standing with the
      devout. Called from the deliberate exit doors (sale, gifts) — never from
      FB.transferItem, which also serves intra-household moves, and never for
@@ -2876,6 +3026,37 @@ window.FB = window.FB || {};
     });
     return true;
   };
+  FB.fns.artifact_quest_begin = function (state, ctx) {
+    const rumor = ctx && FB.artifactDistantContexts(state).filter(function (known) {
+      return known.artifact === ctx.artifact && known.destinationId === ctx.destinationId;
+    })[0];
+    if (!rumor) return false;
+    const days = FBDATA.balance.artifactQuestDays || 720;
+    state.player.artifactQuest = { artifact:rumor.artifact, destinationId:rumor.destinationId,
+      charId:state.player.charId, expiresTurn:state.turn + days };
+    FB.news(state, FB.msg('news.item.artifact_quest_begun',
+      '🧭 {item} is said to lie in {place}. Take to the road within {days} days to search for it.', {
+        item:FB.itemParam(state, rumor.artifact, true),
+        place:FB.world.byId[rumor.destinationId].name, days:days
+      }));
+    if (FB.ui && FB.ui.deferArtifactQuestOpen) FB.ui.deferArtifactQuestOpen();
+    return true;
+  };
+  /* The two ways a trial ends without the artifact. At home there is no quest
+     to end and neither does anything. "decline" in the second name keeps
+     walking away free of an outcome popup (FB.eventNeedsOutcome). */
+  FB.fns.artifact_search_failed = function (state, ctx) {
+    return artifactSearched(state, ctx && ctx.artifact) && FB.artifactQuestEnd(state, 'failed');
+  };
+  FB.fns.artifact_search_decline = function (state, ctx) {
+    return artifactSearched(state, ctx && ctx.artifact) && FB.artifactQuestEnd(state, 'given_up');
+  };
+  /* A quest changes no goods by itself; its news line reports it. */
+  FB.eventImpactAdapters = FB.eventImpactAdapters || {};
+  FB.eventImpactAdapters.artifact_quest_begin = FB.eventImpactAdapters.artifact_search_failed =
+    FB.eventImpactAdapters.artifact_search_decline = {
+      preview:function () { return []; }, report:function () { return []; }
+    };
   FB.fns.artifact_trial_valid = function (state, ctx) {
     return !!(ctx && ctx.artifact && FB.artifactEligible(state, ctx.artifact));
   };
@@ -2901,6 +3082,9 @@ window.FB = window.FB || {};
     const ref = FB.grantItem(state, defId);
     if (!ref) return false;
     FB.ensureArtifacts(state)[defId] = { found:state.turn };
+    if (state.player.artifactQuest && state.player.artifactQuest.artifact === defId) {
+      FB.artifactQuestEnd(state, 'found');
+    }
     FB.news(state, FB.msg('news.item.artifact_claimed',
       '✨ {item} passes into your family’s keeping.',
       { item:FB.itemParam(state, ref, true) }));

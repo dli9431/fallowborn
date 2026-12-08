@@ -9240,6 +9240,14 @@ window.FB = window.FB || {};
     return out;
   }
 
+  /* A selector whose stories can fail to arrive draws its own context, or null,
+     once the story's chance has passed. Every other selector returns undefined
+     and draws nothing here. */
+  FB.eventContextDraw = function (state, selector, contexts) {
+    return selector === 'artifact_distant_rumors'
+      ? FB.artifactRumorDraw(state, contexts) : undefined;
+  };
+
   /* Reusable random-event context selectors. They return only stable,
      JSON-safe semantic ids; the event picker chooses one after choosing the
      authored story, so eligibility checks never consume RNG. */
@@ -9250,6 +9258,7 @@ window.FB = window.FB || {};
     if (selector === 'artifact_rumors') {
       return FB.artifactRumorContexts ? FB.artifactRumorContexts(state) : [];
     }
+    if (selector === 'artifact_distant_rumors') return FB.artifactDistantContexts(state);
     if (selector === 'artifact_held') {
       return FB.artifactHeldContexts ? FB.artifactHeldContexts(state) : [];
     }

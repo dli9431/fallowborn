@@ -192,22 +192,39 @@ window.FB = window.FB || {};
       ctx.lineTo(8, -31); ctx.lineTo(18, -38); ctx.lineTo(31, -25);
       ctx.lineTo(23, 35); ctx.lineTo(-23, 35); ctx.closePath();
       ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = accent; ctx.lineWidth = 1.4;
-      if (item.art && item.art.studs) {
-        /* rows of rivet heads that hold plates inside the cloth */
-        ctx.fillStyle = metal;
-        for (let y = -20; y <= 28; y += 8) {
-          for (let x = -17; x <= 17; x += 8.5) {
-            if (!x) continue;
-            ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = accent;
+      if (item.art && item.art.bands) {
+        /* two woven stripes from the shoulders, each ending beside a roundel */
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-10, -29); ctx.lineTo(-10, 34);
+        ctx.moveTo(10, -29); ctx.lineTo(10, 34); ctx.stroke();
+        ctx.fillStyle = accent;
+        [-17, 17].forEach(function (side) {
+          ctx.beginPath(); ctx.arc(side, 23, 5, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (item.art && item.art.lapped) {
+        /* a coat crossed over the front, bordered at the opening and hem */
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-8, -30); ctx.lineTo(12, -4); ctx.lineTo(12, 33);
+        ctx.moveTo(-21, 31); ctx.lineTo(21, 31); ctx.stroke();
+      } else {
+        ctx.lineWidth = 1.4;
+        if (item.art && item.art.studs) {
+          /* rows of rivet heads that hold plates inside the cloth */
+          ctx.fillStyle = metal;
+          for (let y = -20; y <= 28; y += 8) {
+            for (let x = -17; x <= 17; x += 8.5) {
+              if (!x) continue;
+              ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        } else {
+          for (let q = -14; q <= 28; q += 10) {
+            ctx.beginPath(); ctx.moveTo(-21, q); ctx.lineTo(21, q); ctx.stroke();
           }
         }
-      } else {
-        for (let q = -14; q <= 28; q += 10) {
-          ctx.beginPath(); ctx.moveTo(-21, q); ctx.lineTo(21, q); ctx.stroke();
-        }
+        ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, 34); ctx.stroke();
       }
-      ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, 34); ctx.stroke();
     } else if (kind === 'bascinet') {
       ctx.fillStyle = metal;
       ctx.beginPath();ctx.moveTo(0,-38);ctx.quadraticCurveTo(30,-24,26,10);
@@ -231,6 +248,19 @@ window.FB = window.FB || {};
         ctx.beginPath();ctx.moveTo(side*24,9);ctx.lineTo(side*26,28);
         ctx.lineTo(side*14,30);ctx.lineTo(side*13,12);ctx.closePath();ctx.fill();ctx.stroke();
       });
+      if (item.art && item.art.mask) {
+        /* a face plate with two eye holes, a nose and a moustache */
+        ctx.beginPath();ctx.moveTo(-18,9);ctx.lineTo(18,9);ctx.lineTo(13,30);
+        ctx.lineTo(-13,30);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.fillStyle = '#1d1815';
+        [-8,8].forEach(function (side) {
+          ctx.beginPath();ctx.ellipse(side,15,5,3,0,0,Math.PI*2);ctx.fill();
+        });
+        ctx.strokeStyle = accent;ctx.lineWidth = 2.5;
+        ctx.beginPath();ctx.moveTo(-15,9);ctx.lineTo(0,12);ctx.lineTo(15,9);
+        ctx.moveTo(0,12);ctx.lineTo(0,23);
+        ctx.moveTo(-9,26);ctx.lineTo(0,23);ctx.lineTo(9,26);ctx.stroke();
+      }
     } else if (kind === 'helm' && item.art && item.art.great) {
       /* a closed, flat-topped helmet with two eye slits and breathing holes */
       ctx.fillStyle = metal;
@@ -252,6 +282,25 @@ window.FB = window.FB || {};
       ctx.fillRect(-4, -1, 8, 29);
       ctx.strokeStyle = polish; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(0, 0, 20, Math.PI, 0); ctx.stroke();
+    } else if (kind === 'crown' && item.art && item.art.hung) {
+      /* a hoop hung on chains, with drops below, made to hang and not be worn */
+      ctx.strokeStyle = metal; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-26, -8); ctx.lineTo(0, -38); ctx.lineTo(26, -8);
+      ctx.moveTo(0, -38); ctx.lineTo(0, -8); ctx.stroke();
+      ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, -39, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillRect(-28, -8, 56, 19); ctx.strokeRect(-28, -8, 56, 19);
+      ctx.fillStyle = accent;
+      for (let g = -18; g <= 18; g += 18) {
+        ctx.beginPath(); ctx.arc(g, 2, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let d = -22; d <= 22; d += 11) {
+        ctx.strokeStyle = metal; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(d, 11); ctx.lineTo(d, 23); ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.ellipse(d, 28, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
+      }
     } else if (kind === 'crown') {
       ctx.fillStyle = metal;
       ctx.beginPath();
@@ -367,6 +416,16 @@ window.FB = window.FB || {};
         ctx.fillStyle = polish;
         ctx.beginPath(); ctx.arc(0, 18, 3.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillRect(-4, 23, 8, 9);
+      } else if (item.art && item.art.cabochon) {
+        /* a domed stone in a metal collar under a hanging loop */
+        ctx.beginPath(); ctx.arc(0, 11, 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, 29, 13, 16, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.ellipse(0, 29, 8, 11, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = polish;
+        ctx.beginPath(); ctx.arc(-3, 24, 2, 0, Math.PI * 2); ctx.fill();
       } else {
         ctx.beginPath(); ctx.arc(0, 16, kind === 'relic' ? 12 : 9, 0, Math.PI * 2);
         ctx.fill(); ctx.stroke();
@@ -498,6 +557,36 @@ window.FB = window.FB || {};
         ctx.moveTo(-24, 28); ctx.quadraticCurveTo(0, 39, 24, 28); ctx.stroke();
         for (let c = -15; c <= 15; c += 15) {
           ctx.beginPath(); ctx.arc(c, 15, 6, 0, Math.PI * 2); ctx.stroke();
+        }
+      } else if (item.art && item.art.face) {
+        /* a round plate or bowl seen face on */
+        ctx.beginPath(); ctx.arc(0, 0, 37, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = accent; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 31, 0, Math.PI * 2); ctx.stroke();
+        const stones = item.art.gems;
+        if (stones && stones.length) {
+          /* rings of set discs around a carved middle */
+          for (let d = 0; d < 12; d++) {
+            const turn = d * Math.PI / 6;
+            ctx.fillStyle = stones[d % stones.length];
+            ctx.beginPath();
+            ctx.arc(Math.cos(turn) * 23, Math.sin(turn) * 23, 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = accent;
+          ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = polish;
+          ctx.beginPath(); ctx.arc(0, -6, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(-6, -2, 12, 9);
+        } else {
+          /* two figures in relief above a ground line */
+          ctx.fillStyle = accent;
+          [-10, 10].forEach(function (side) {
+            ctx.beginPath(); ctx.arc(side, -13, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(side, -8); ctx.lineTo(side + 8, 14);
+            ctx.lineTo(side - 8, 14); ctx.closePath(); ctx.fill();
+          });
+          ctx.beginPath(); ctx.moveTo(-25, 18); ctx.lineTo(25, 18); ctx.stroke();
         }
       } else {
         /* a shallow dish seen from a little above */
@@ -1132,8 +1221,9 @@ window.FB = window.FB || {};
       if (Array.isArray(source[keys[i]])) out[keys[i]] = source[keys[i]].slice();
     }
     ['runes','pattern','seal','mark','glow','wings','spurs','stem','bird','mace','curve','arm',
-      'hammer','cross','globes','drop','oval','disc','lid','pouch','great','beast','temples',
-      'tablet','wreath','chart','dial','rondel','studs'].forEach(function (key) {
+      'hammer','cross','globes','drop','oval','disc','lid','pouch','face','mask','hung',
+      'bands','lapped','cabochon','great','beast','temples','tablet','wreath','chart','dial',
+      'rondel','studs'].forEach(function (key) {
       if (source[key] !== undefined) out[key] = source[key];
     });
     return out;
@@ -4423,6 +4513,28 @@ window.FB = window.FB || {};
       var ridge=hwKnobs(f,spec);
       hwRidgeHelm(ctx,f,spec,ridge,item.quality==='masterwork'?'gilded':'iron',q,
         { metal:hexToRgbV2(pickArt(item,['metals'],'#8e999e',1)) });
+      if(item.art.mask){
+        var half=(f.right-f.left)*.37,brow=f.eyeY-6*f.u;
+        var low=f.eyeY+(f.chinBottom-f.eyeY)*.6;
+        ctx.save();
+        ctx.fillStyle=pickArt(item,['metals'],'#8e999e',1);
+        ctx.strokeStyle='#2b2420';ctx.lineWidth=1.2*f.u;
+        ctx.beginPath();ctx.moveTo(f.cx-half,brow);ctx.lineTo(f.cx+half,brow);
+        ctx.lineTo(f.cx+half*.7,low);ctx.lineTo(f.cx-half*.7,low);
+        ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.fillStyle='#1d1815';
+        [-1,1].forEach(function (side) {
+          ctx.beginPath();
+          ctx.ellipse(f.cx+side*half*.5,f.eyeY,half*.3,half*.17,0,0,Math.PI*2);
+          ctx.fill();
+        });
+        ctx.strokeStyle=pickArt(item,['trims'],'#c5a454',3);ctx.lineWidth=2*f.u;
+        ctx.beginPath();ctx.moveTo(f.cx-half,brow);ctx.lineTo(f.cx+half,brow);
+        ctx.moveTo(f.cx,brow);ctx.lineTo(f.cx,f.eyeY+(low-f.eyeY)*.6);
+        ctx.moveTo(f.cx-half*.45,low-2*f.u);ctx.lineTo(f.cx,f.eyeY+(low-f.eyeY)*.6);
+        ctx.lineTo(f.cx+half*.45,low-2*f.u);ctx.stroke();
+        ctx.restore();
+      }
       return;
     }
     if(kind==='bascinet'||(kind==='helm'&&item.art.great)){

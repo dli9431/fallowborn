@@ -179,7 +179,8 @@ FBDATA.items_high_medieval = {
   /* legend: kept at Constantinople until the Latin emperor gave it up */
   crown_of_thorns: { name:'The Crown of Thorns', icon:'🌿', rarity:'legendary', value:900,
     unique:true, eventOnly:true, slot:'neck',
-    artifact:{ religionGroups:['christian'], kingdoms:['hellas'], yearMin:1204, yearMax:1238, sacred:true },
+    artifact:{ religionGroups:['christian'], kingdoms:['hellas'], yearMin:1204, yearMax:1238, sacred:true,
+      site:{ countyIds:['constantinople'] } },
     fx:{ piety:3, prestige:2, gold:-3 },
     art:{ kind:'relic', woods:['#6b5a34'], metals:['#d3ae4a'], glow:true, wreath:true },
     desc:'The wreath venerated as the crown of the Passion, long guarded by the emperors at Constantinople. Honoring it as it deserves costs dearly.' },
