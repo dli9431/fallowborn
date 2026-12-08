@@ -12987,7 +12987,9 @@ window.FB = window.FB || {};
           ? FB.countyReligion(state, pr.id) : pr.religion;
         me.religion = religion;
         if (state.realms.player && state.realms.player.alive) {
+          const official = FB.realmReligionId(state, 'player');
           state.realms.player.religion = religion;
+          FB.courtChanges.converted(state, 'player', official, religion);
         }
         FB.refreshLiveRules(state);
       }

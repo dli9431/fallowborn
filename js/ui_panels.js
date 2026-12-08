@@ -3757,7 +3757,7 @@ window.FB = window.FB || {};
         const province = FB.world.byId[pid];
         return province ? FB.L(province.name) : pid;
       });
-      const vassals = FB.playerVassals(s);
+      const vassals = FB.playerVassals(s), changing = playerRealm && FB.courtChanges.view(s, 'player');
 
       h += kv('Rank', esc(FB.styledTitle(s))) +
         kv('Seat', esc(seat ? FB.L(seat.name) : FB.T('None'))) +
@@ -3772,6 +3772,11 @@ window.FB = window.FB || {};
         kv('Available levy', esc(FB.T('about {men}', {
           men:menText(s, FB.playerLevy(s))
         }))) +
+        (changing ? '<div data-rank-court-change>' + kv('Old religion', esc(religionName(s, changing.from))) +
+          kv('New religion', esc(religionName(s, changing.to))) +
+          '<button type="button" class="actionbtn" id="rank-court-change">' + esc(FB.T('Court change')) +
+          '<span class="adesc">' + esc(changing.back ? FB.T('Your court is turning back to the old religion.')
+            : FB.T('Your court is changing to the new religion.')) + '</span></button></div>' : '') +
         '<div class="panelh">' + esc(FB.T('Direct demesne')) + '</div>' +
         '<p class="adesc">' + esc(countyNames.length
           ? countyNames.join(' · ')
@@ -3966,6 +3971,10 @@ window.FB = window.FB || {};
             historyBackRender:UI.showRankDetails
           });
       });
+    });
+    const courtChange = $('rank-court-change');
+    if (courtChange) courtChange.addEventListener('click', function () {
+      UI.showCourtChange(null, function () { UI.showRankDetails(); });
     });
     $('rank-details-close').addEventListener('click', UI.closeModal);
     /* Building a sheet stays a pure state read. Once the mounted surface has

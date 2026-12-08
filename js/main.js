@@ -6975,7 +6975,9 @@ FB.CHANGELOG = [
       s.realms.player.succession.rulerGeneration = nextGeneration;
       s.realms.player.succession.heirCharId = null;
       s.realms.player.liege = p.liege || null;
+      const official = FB.realmReligionId(s, 'player');
       s.realms.player.religion = heir.religion;
+      FB.courtChanges.takeover(s, 'player', official);
       if (FB.administrationProfile(s,'player') && FB.ensureReligiousHeads) FB.ensureReligiousHeads(s);
     }
     if (FB.notePlayerStatus) FB.notePlayerStatus(s);

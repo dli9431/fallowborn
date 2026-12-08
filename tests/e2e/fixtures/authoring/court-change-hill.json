@@ -1,0 +1,31 @@
+{
+  "name": "Hill court change",
+  "governmentForms": {
+    "hill_court_example": {
+      "holders": "direct",
+      "succession": "dynastic",
+      "territory": "fixed",
+      "consent": "territorial",
+      "transformationOptions": [{ "formId": "hill_crown_example", "name": "Review the hill crown" }]
+    },
+    "hill_crown_example": {
+      "holders": "direct",
+      "succession": "dynastic",
+      "territory": "fixed",
+      "consent": "territorial"
+    }
+  },
+  "courtChanges": {
+    "hill_crown_change_example": {
+      "priority": 60,
+      "to": ["orthodox"],
+      "conversionOnly": true,
+      "stages": [
+        { "kind": "dues", "years": 3, "support": { "old": -10 } },
+        { "kind": "grants", "years": 2 }
+      ],
+      "setbacks": { "revolt": { "share": 1, "stopYears": 1 } },
+      "governments": { "hill_court_example": "hill_crown_example" }
+    }
+  }
+}

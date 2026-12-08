@@ -898,6 +898,95 @@ window.FB = window.FB || {};
     if (id === 'tolerance') return FB.T('Protected worship');
     return FB.T('Tax relief');
   }
+  /* A court that changes its religion over years (js/court_change.js). */
+  function courtStageName(kind) {
+    const names = { clergy:FB.T('Clergy at court'), dues:FB.T('Religious dues'), laws:FB.T('Laws'),
+      grants:FB.T('New land grants'), offices:FB.T('New offices') };
+    return names[kind];
+  }
+  function courtYearsText(days) {
+    return days < 360 ? FB.T('Less than a year') : String(Math.round(days / 360));
+  }
+  function courtRoutesText(s, change) {
+    return change.other ? FB.T('The customs of both religions lead to new lordships here for now.') :
+      FB.T('The customs of {faith} no longer lead to new lordships here. Lordships already held stay.', {
+        faith:religionName(s, change.back ? change.to : change.from) });
+  }
+  function courtChangeHtml(s, change) {
+    return reviewFactsCard(FB.T('The court is changing its religion'),
+      kv('Old religion', esc(religionName(s, change.from))) + kv('New religion', esc(religionName(s, change.to))) +
+      kv('Direction', esc(change.back ? FB.T('Back to the old religion') : FB.T('Toward the new religion'))) +
+      kv('Years left', esc(courtYearsText(change.left))) +
+      change.stages.map(function (stage) {
+        return '<div data-court-stage="' + esc(stage.kind) + '">' + rawKv(courtStageName(stage.kind), esc(
+          stage.present ? change.back ? FB.T('Turning back') : FB.T('Changing now') :
+            stage.done ? FB.T('New religion') : FB.T('Old religion'))) + '</div>';
+      }).join('') +
+      (change.halted ? '<p class="warnote" data-court-halted>' + esc(FB.T(
+        'A lost war or a revolt has stopped the change for {days} days.', { days:change.halted })) + '</p>' : '') +
+      '<p class="hint">' + esc(courtRoutesText(s, change)) + '</p>', ' data-court-change');
+  }
+  function courtPaceText(q) {
+    const price = [];
+    if (q.support) price.push(FB.T('−{amount} popular support in each county you hold', { amount:q.support }));
+    if (q.piety) price.push(FB.T('−{amount} piety', { amount:q.piety }));
+    return price.length ? price.join(' · ') : FB.T('Free. A price already paid does not come back.');
+  }
+  /* The ruling player's own court. view restores the place a player came back
+     to, and from draws the sheet this one was opened on. */
+  UI.showCourtChange = function (view, from) {
+    const s = FB.state, change = s && FB.courtChanges.view(s, 'player');
+    if (!change) {
+      if (view) UI.closeModal();
+      return false;
+    }
+    FB.game.setPaused(true);
+    const reform = FB.courtChanges.governmentQuote(s, 'player'), decisions = {};
+    function card(id, label, q, note, details, facts, run) {
+      decisions[id] = { label:label, facts:facts, note:details, run:run };
+      return reviewActionCardHtml({ data:{ courtDecision:id }, detailsId:'court-decision-' + id, label:label,
+        disabled:!q.allowed, warn:!q.allowed, note:q.reason || note, details:'<p>' + esc(details) + '</p>' });
+    }
+    const labels = { fast:FB.T('Hurry this step'), slow:FB.T('Slow this step') };
+    const paces = FB.courtChanges.paces(s).concat(change.pace ? [null] : []).map(function (id) {
+      const q = FB.courtChanges.paceQuote(s, id), price = courtPaceText(q);
+      return card(id || 'ordinary', id ? labels[id] : FB.T('Return to the ordinary pace'), q, price,
+        FB.T('The pace lasts until this step ends. The next step starts at the ordinary pace.'),
+        kv('Price', esc(price)) + kv('Years left in this step', esc(courtYearsText(q.stageLeft))),
+        function () { return FB.courtChanges.setPace(s, q); });
+    }).join('');
+    const government = reform ? card('government', FB.T(reform.name), reform, FB.T('Open only during the last step.'),
+      FB.T('The court takes a new form of government. Households, rights, offices and agreements keep their records. Without this decision the present form stays.'),
+      kv('Price', esc(FB.T('None'))), function () { return FB.courtChanges.reform(s, reform); }) : '';
+    openModal(FB.T('Court change'), '<div class="gm-body-text" data-court-change-sheet>' + courtChangeHtml(s, change) +
+      reviewActionsHtml(paces + government) + '<p class="hint">' + esc(FB.T(
+      'A lost war can stop the change, and a strong revolt can turn it back. Ranks, lands, offices and agreements already held stay in either case.')) +
+      '</p></div><div class="gm-footer"><button type="button" class="btn" id="court-change-close">' + esc(FB.T('Close')) + '</button></div>',
+    { modalClass:'fullsheet-modal', historyView:true, historyBackRender:from, noFocus:!!view });
+    const body = $('gm-body');
+    body.querySelectorAll('[data-court-decision]').forEach(function (button) {
+      const id = button.dataset.courtDecision, decision = decisions[id];
+      if (view && view.focus === id) button.focus({ preventScroll:true });
+      button.addEventListener('click', function () {
+        const top = body.scrollTop, back = function () { UI.showCourtChange({ top:top, focus:id }); };
+        openModal(decision.label, reviewFactsCard('', decision.facts) + '<p>' + esc(decision.note) + '</p>' +
+          reviewActionsHtml(reviewActionCardHtml({ id:'court-decision-confirm', label:FB.T('Confirm decision') })),
+        { modalClass:'fullsheet-modal', historyView:true, historyBackRender:back });
+        $('court-decision-confirm').onclick = function () {
+          const done = s === FB.state && decision.run();
+          markActionsDirty();
+          openModal(done ? FB.T('Decision recorded') : FB.T('Terms changed'), '<p>' + esc(done ? decision.note :
+            FB.T('Review the current terms again. Nothing was spent.')) + '</p>' +
+            reviewActionsHtml(reviewActionCardHtml({ id:'court-decision-continue', label:FB.T('Continue') })),
+          { replaceView:true, modalClass:'fullsheet-modal' });
+          $('court-decision-continue').onclick = function () { modalHistoryBack(back); UI.refresh(); };
+        };
+      });
+    });
+    if (view) body.scrollTop = view.top;
+    $('court-change-close').addEventListener('click', UI.closeModal);
+    return true;
+  };
   UI.showChurchCouncils = function () {
     const s = FB.state;
     if (!s || !FB.systemEnabled(s, 'church_councils', { realm:'player' })) return;
@@ -4997,10 +5086,10 @@ window.FB = window.FB || {};
   /* Whose people and whose rule decide each part of the climb. */
   function climbDecidersHtml(s, climb) {
     const me = s.chars[s.player.charId], ruler = FB.risePaths.ruler(s), realm = ruler.id && s.realms[ruler.id];
-    const home = FB.world.byId[s.player.provinceId];
-    function row(id, title, parts, text) {
+    const home = FB.world.byId[s.player.provinceId], change = realm && FB.courtChanges.view(s, ruler.id);
+    function row(id, title, parts, text, more) {
       return '<div data-climb-decider="' + id + '">' + rawKv(title, esc(parts.filter(Boolean).join(' · '))) +
-        '<p class="hint">' + esc(text) + '</p></div>';
+        '<p class="hint">' + esc(text) + '</p>' + (more || '') + '</div>';
     }
     function people(culture, religion) {
       return [culture && cultureName(s, culture), religion && religionName(s, religion)];
@@ -5010,7 +5099,9 @@ window.FB = window.FB || {};
         ? FB.T('They decide your rank names, your next step and the work open to you.')
         : FB.T('They decide the work open to you. They have no ranks of their own here, so the ordinary ranks and steps apply.')) +
       row('lordship', FB.T('Your ruler'),[realm ? FB.L(realm.name) : FB.T('No ruler'), ruler.faith && religionName(s, ruler.faith)],
-        FB.T('Your ruler decides who can become a lord, which offices exist and what service you owe.')) +
+        FB.T('Your ruler decides who can become a lord, which offices exist and what service you owe.'),
+        change && '<p class="hint" data-climb-court-change>' + esc(FB.T('This court is changing its religion.') + ' ' +
+          courtRoutesText(s, change)) + '</p>') +
       row('county', FB.T('Your county'), [home && FB.L(home.name)].concat(
         people(FB.countyCulture(s, s.player.provinceId), FB.countyReligion(s, s.player.provinceId))),
       FB.T('The people of your county decide local customs and what bound workers owe.')), ' data-climb-deciders');
@@ -5788,7 +5879,7 @@ window.FB = window.FB || {};
       if (kind === 'culture' && id !== currentId && s.cultures && s.cultures[id] &&
           (dominantCount[id] || 0) < 3) continue;
       if ((id !== currentId || (kind === 'faith' && FB.systemEnabled(s, 'ruler_conversion', { realm:'player' }) &&
-          s.realms.player && s.realms.player.religion !== id) || (kind === 'culture' &&
+          s.realms.player && s.realms.player.religion !== id) || FB.courtChanges.mayResume(s, id) || (kind === 'culture' &&
           FB.permitsMatrilinealMarriage(s, id))) &&
           (!FB.conversionTargetEncountered || FB.conversionTargetEncountered(s, kind, id))) {
         targets.push(id);
@@ -14569,6 +14660,8 @@ window.FB = window.FB || {};
       kv('Elite faith', esc(religionName(s, governing.eliteFaithId))) +
       kv('Legal tradition', esc(dt(s, 'legalTradition', governing.legalIdentityId,
         FBDATA.legalTraditions[governing.legalIdentityId], 'name'))) + '</div>' : '';
+    const courtChange = FB.courtChanges.view(s, rid);
+    if (courtChange) governingHtml += courtChangeHtml(s, courtChange);
     let h = header + realmCourtStripHtml(s, rid, rulerCharacter && rulerCharacter.id) + governingHtml + interactionCardHtml(model) +
       '<div class="gm-footer"><button type="button" class="btn" id="gm-cancel">' +
       esc(returnContext ? FB.T('Back') : FB.T('Close')) +
@@ -28867,6 +28960,8 @@ window.FB = window.FB || {};
     else if (!(FB.localFolkRecord && FB.localFolkRecord(s, c.id))) {
       h += baronFamilyStripHtml(s, c);
     }
+    const courtChange = displayRealmId && FB.courtChanges.view(s, displayRealmId);
+    if (courtChange) h += courtChangeHtml(s, courtChange);
     h += localFolkSheetHtml(s, c);
     h += '<button type="button" class="btn chronicle-full-link" id="cm-life-history">' +
       esc(FB.T('Life history')) + '</button>';
