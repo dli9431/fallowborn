@@ -1,0 +1,22 @@
+{
+  "name": "Hill missions",
+  "rulerConversionTargets": {
+    "latin_from_northern_custom": {
+      "faiths": ["catholic"],
+      "from": ["germanic_pagan", "norse_pagan"],
+      "yearMin": 650,
+      "yearMax": 860,
+      "reasons": { "neighbor": 100, "subjects": 100 }
+    },
+    "hill_mission_example": {
+      "faiths": ["orthodox"],
+      "from": ["norse_pagan"],
+      "cultures": ["norse"],
+      "yearMin": 868,
+      "reasons": { "missionaries": 70 },
+      "resist": { "court": 60 },
+      "threshold": 30,
+      "chance": 1
+    }
+  }
+}

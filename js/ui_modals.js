@@ -5356,7 +5356,7 @@ window.FB = window.FB || {};
   function conversionScopeDesc(kind, scope) {
     if (kind === 'faith') {
       if (scope === 'realm') {
-        return FB.T('Changes your household and the realm’s official faith. County and settlement populations keep their faith; converting them requires local projects. Piety and prestige cost; zealot unrest in all held counties.');
+        return FB.T('Changes your household and the realm’s official faith. County and settlement populations keep their faith; converting them requires local projects. Piety and prestige cost; zealot unrest in held counties where the old faith is strong.');
       }
       if (scope === 'household') {
         return FB.T('Converts your family and household. Moderate piety and prestige cost; zealot unrest in your home county.');
@@ -5862,8 +5862,9 @@ window.FB = window.FB || {};
         }));
       }
       if (kind === 'faith') {
-        if (st.rulerDecision) {
-          lines.push(FB.T('Church support withdrawn: {count} recognitions. New-faith bishops can recognize protected congregations at their own sees and your capital.', { count:st.lostRecognitionIds.length }));
+        if (scope === 'realm') {
+          if (st.rulerDecision || st.bishops.length || st.lostRecognitionIds.length)
+            lines.push(FB.T('Church support withdrawn: {count} recognitions. New-faith bishops can recognize protected congregations at their own sees and your capital.', { count:st.lostRecognitionIds.length }));
           st.counties.forEach(function (row) {
             lines.push(FB.T('{county}: Popular support {amount}; abandoned faith share {percent}%.', {
               county:FB.world.byId[row.provinceId].name, amount:row.support,
@@ -5873,8 +5874,6 @@ window.FB = window.FB || {};
           lines.push(FB.T('Zealot unrest lasts 1,440 days in {count} counties with substantial old-faith communities. Each affected county has -12 Popular support, +0.35 unrest, -8% tax and -5% levy capacity.', {
             count:st.counties.filter(function (row) { return row.unrest; }).length
           }));
-        } else if (scope === 'realm') {
-          lines.push(FB.T('Zealot unrest rises in every county you hold.'));
         } else if (scope === 'household') {
           lines.push(FB.T('Zealot unrest rises in your home county.'));
         }
@@ -5895,9 +5894,9 @@ window.FB = window.FB || {};
           return '<li>' + esc(line) + '</li>';
         }).join('') + '</ul>';
       }
-      const people = st.rulerDecision ? st.bishops.map(function (b) {
+      const people = (st.bishops || []).map(function (b) {
         return reviewPersonHtml(s.chars[b.charId], FB.localInstitutionName(b.institutionId));
-      }).join('') : '';
+      }).join('');
       const h = reviewFactsCard('', facts, ' data-conversion-review') + reviewPeopleHtml(people) +
         reviewActionsHtml(reviewActionCardHtml({
           id:'conv-confirm', label:kind === 'faith' ? FB.T('Convert') : FB.T('Adopt'),
