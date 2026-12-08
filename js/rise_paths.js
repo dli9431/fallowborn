@@ -4,8 +4,9 @@
    those ranks, say what an heir receives, let the house keep sworn followers
    (js/rise_followers.js) or herds (js/rise_herds.js) and list its ways to
    freedom (js/rise_freedom.js). The path
-   follows the person's present culture and religion and the current year, so
-   it is never saved. A person no path selects keeps the ordinary rank names
+   follows the person's present culture and religion and the current year, and
+   may ask whether the campaign's era has landed lords at rank 3 (selector
+   eraLandsLords). It is never saved. A person no path selects keeps the ordinary rank names
    (js/lexicon.js) and the steps of the era and government (js/station.js). */
 window.FB = window.FB || {};
 
@@ -25,10 +26,19 @@ window.FB = window.FB || {};
     return isPlayer ? state.player.professionBack || state.player.profession || null : null;
   }
 
+  /* Whether the ladder of the campaign's era, before any government changes
+     it, makes rank 3 a landed lord. A campaign keeps that ladder for good, so
+     this tells which rules it began with and says nothing about the year. */
+  function eraLandsLords(state) {
+    var era = FBDATA.eras[FB.campaignEra(state)];
+    return (era && era.ladder || FBDATA.stationLadders.feudal).bands[LORD].isLanded === true;
+  }
+
   function selects(state, rule, person, isPlayer) {
     var year = state.date.year;
     if (rule.yearMin !== undefined && !(year >= rule.yearMin) ||
         rule.yearMax !== undefined && !(year <= rule.yearMax)) return false;
+    if (rule.eraLandsLords !== undefined && rule.eraLandsLords !== eraLandsLords(state)) return false;
     if (rule.cultures && !overlaps(rule.cultures, FB.cultureLineage(person.culture, state))) return false;
     if (rule.traditions && rule.traditions.indexOf(
       FB.cultureValue(state, person.culture, 'tradition').value) < 0) return false;
@@ -57,12 +67,13 @@ window.FB = window.FB || {};
   /* ---------- lordships ----------
      What rank 3 gives. band lists the rank 3 permissions that differ from the
      ladder of the household's government. A lordship without land never adds
-     a permission the government withholds. */
+     a permission the government withholds. A settlement is hereditary, so the
+     rank it supports passes on also where the government's rank 3 does not. */
   var LANDLESS = { isBaron:false, isLanded:false, isFreeUnlanded:true, sitsInEstates:false,
     mayAdministerJustice:false, role:'gentry' };
   var UNARMED = Object.assign({ mayCommand:false }, LANDLESS);
   var REWARDS = {
-    settlement:{ isBaron:true, isLanded:true, isFreeUnlanded:false, role:'lord' },
+    settlement:{ isBaron:true, isLanded:true, isFreeUnlanded:false, role:'lord', succession:'dynastic' },
     followers:LANDLESS,
     office:UNARMED,
     notable:UNARMED
@@ -143,6 +154,16 @@ window.FB = window.FB || {};
     return { id:id || null, faith:realm && realm.religion || null, formId:context.formId, era:context.era };
   }
 
+  /* The lordships a government gives people of this path. settlementsFrom
+     lists governments that give them settlements although the government's
+     own list does not. One that selects its own leaders never does. */
+  function rewardsFor(state, path, ruler) {
+    var allowed = P.allowedRewards(state, ruler.formId, ruler.era);
+    return !path.settlementsFrom || path.settlementsFrom.indexOf(ruler.formId) < 0 ||
+      allowed.indexOf('settlement') >= 0 || FB.governments.selectsLeaders(ruler.formId)
+      ? allowed : allowed.concat('settlement');
+  }
+
   /* Every route of the path's step from the household's rank, open or closed
      under the present ruler. null outside ranks 0 to 2, on a path without this
      step and on a ladder that skips the next rank. The manor and barony rules
@@ -154,7 +175,7 @@ window.FB = window.FB || {};
     if (!own(steps, p.tier)) return null;
     var step = steps[p.tier], ruler = rulerOf(state), kinds = [];
     if (!FB.station.has({ tier:p.tier + 1, formId:ruler.formId, era:ruler.era }, 'used', state)) return null;
-    var allowed = p.tier ? P.allowedRewards(state, ruler.formId, ruler.era) : [];
+    var allowed = p.tier ? rewardsFor(state, FBDATA.risePaths[pathId], ruler) : [];
     var lands = allowed.indexOf('settlement') >= 0;
     var reward = (step.rewards || []).filter(function (id) { return allowed.indexOf(id) >= 0; })[0] || null;
     var routes = Object.keys(step.routes).map(function (id) {
@@ -646,6 +667,7 @@ window.FB = window.FB || {};
       selector:{ type:'object', minProperties:1, fields:{
         cultures:idList(known && 'cultures'), traditions:idList('cultureTraditions'),
         faiths:idList(known && 'religions'), yearMin:year, yearMax:year,
+        eraLandsLords:{ type:'boolean', optional:'absent' },
         career:{ type:'string', ref:{ table:'careers' }, optional:'absent' },
         flag:{ type:'string', pattern:id.pattern, optional:'absent' }
       }, test:function (rule) {
@@ -658,6 +680,7 @@ window.FB = window.FB || {};
       inheritance:{ type:'object', minProperties:1, fields:{ 1:heirSpec(1), 2:heirSpec(2), 3:heirSpec(3) },
         optional:'absent' },
       childrenFree:YES,
+      settlementsFrom:idList(known && 'governmentForms'),
       followers:FB.riseFollowers.pathSpec(),
       herds:FB.riseHerds.pathSpec(),
       freedom:FB.riseFreedom.pathSpec()
