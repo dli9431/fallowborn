@@ -83,20 +83,6 @@
     raid:function () { return false; }, breakawayChance:function () { return 0; },
     canNegotiate:function () { return false; }, offices:function () { return false; }
   }));
-  var bands = {};
-  for (var i = 0; i < FB.station.bandCount; i++) bands[i] = {
-    succession:'personal', promotion:null, maySeekCounty:false, sitsInEstates:false,
-    mayHoldCouncil:false, rulesRealm:false, holdsCounty:false, isRoyal:false, isImperial:false,
-    isBaron:false, isCount:false, isDuke:false, isKing:false, isEmperor:false, isLanded:false,
-    mayArrangeDynasticMarriage:false, mayCommand:false, mayAdministerJustice:false
-  };
-  bands[0].promotion = { route:'freedom', next:1 };
-  bands[1].promotion = { route:'standing', next:2, cost:{ gold:0, prestige:0, piety:0 },
-    paths:[{ roles:['civic','arms','craft','labor'], years:2, prestige:10 }], countyGrant:false };
-  G.register('ladder', 'local_service', { bands:bands, ranks:{
-    1:{ tier:1 }, 2:{ tier:1, isRoyal:false, isImperial:false },
-    3:{ tier:1, isRoyal:false, isImperial:false }, 4:{ tier:1, isRoyal:false, isImperial:false }
-  } });
 
   C.recognition = function (s, rid) {
     var r = C.row(s, rid), p = C.profile(s, rid);

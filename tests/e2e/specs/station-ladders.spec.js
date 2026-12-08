@@ -1,7 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
-  'data/eras.js', 'data/political_institutions.js', 'data/lexicons.js',
+  'data/eras.js', 'data/government_ladders.js', 'data/political_institutions.js', 'data/lexicons.js',
   'data/actions.js', 'data/bookmarks.js', 'data/map_data.js', 'data/starts.js', 'data/cultures.js',
   'js/rise_paths.js',
   'js/station.js', 'js/governments.js', 'js/authority.js', 'js/world.js',

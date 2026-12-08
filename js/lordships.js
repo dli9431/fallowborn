@@ -531,7 +531,7 @@ window.FB = window.FB || {};
     const root = table(state), last = root.countyConsentTurn;
     if (last !== undefined && state.turn - last < FB.countyPetitionDays()) return false;
     root.countyConsentTurn = state.turn;
-    const accepted = !!q.claim && FB.standingOf(state, { kind:'realm', id:q.superior }) >= 65;
+    const accepted = !!q.claim && FB.standingOf(state, { kind:'realm', id:q.superior }) >= FBDATA.balance.countyOpinion;
     if (accepted) {
       root.countyConsent = root.countyConsent || {};
       root.countyConsent[q.provinceId] = { countId:q.countId, rulerId:q.rulerId,

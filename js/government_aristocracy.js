@@ -661,7 +661,6 @@
     vacancy:function () { return null; }
   });
   G.register('ai','aristocratic_court',Object.assign({},G.strategy('ai','public_administration'),{offices:A.ai}));
-  G.register('ladder','aristocratic_careers',FBDATA.stationLadders.aristocratic_careers);
   var rekey = FB.publicAdministrationRekey;
   FB.publicAdministrationRekey = function (s,from,to) {
     var data = A.state(s,from);
