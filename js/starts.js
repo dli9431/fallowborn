@@ -483,7 +483,7 @@
     return required.every(function (id) {
       var court = realm && FB.systems.subject(id).court ? realm : null;
       return FB.systems.enabledForBookmark(bookmark, id, court && FB.startRulerFaith(bookmark, court) || province.religion,
-        realm && realm.government, court && court.ruler && court.ruler.culture || province.culture);
+        realm && realm.government, court && court.ruler && court.ruler.culture || province.culture || null);
     });
   };
   /* A track may name the counties where its story takes place. The same

@@ -100,7 +100,9 @@ window.FB = window.FB || {};
     if (Array.isArray(layer.disable) && layer.disable.indexOf(id) >= 0) return false;
     return previous;
   }
-  /* Authoring uses declared scopes before characters or politics exist. */
+  /* Authoring uses declared scopes before characters or politics exist. Without
+     a culture argument this asks whether the date can offer the system at all,
+     so any culture that enables it counts. Pass null for no culture. */
   S.enabledForBookmark = function (bm, id, faith, government, culture) {
     if (!known(id) || !plain(FBDATA.systems[id])) return false;
     var eraId = FB.bookmarkEra(bm), era = FBDATA.eras[eraId];
@@ -109,7 +111,8 @@ window.FB = window.FB || {};
     var value = override(era && era.systems, id, FBDATA.systems[id].defaultEnabled);
     value = override(form && form.systems, id, value);
     value = override(rel && rel.systems, id, value);
-    value = override(cultureLayer(culture, null), id, value);
+    value = culture === undefined ? value === true || cultureEnables(null, id) :
+      override(cultureLayer(culture, null), id, value);
     if (id === 'great_holy_wars' && typeof bm.greatHolyWars === 'boolean') value = bm.greatHolyWars;
     return override(bm.systems, id, value) === true;
   };
@@ -137,6 +140,14 @@ window.FB = window.FB || {};
   function homeCulture(state, pid) {
     return state && state.population ? FB.countyCulture(state, pid) : openingCounty(pid).culture;
   }
+  /* The ruler's own culture. A realm has no separate official culture. */
+  FB.realmCultureId = function (state, rid) {
+    var r = state && state.realms && state.realms[rid];
+    if (!r) return null;
+    var line = r.succession, member = line && line.members && line.members[line.rulerMemberId];
+    var c = state.chars && state.chars[rid === 'player' ? state.player.charId : member && member.charId];
+    return c && c.culture || r.ruler && r.ruler.culture || r.culture || null;
+  };
   function homeOf(state, c, realm) {
     if (!c) return realm && realm.capital || null;
     if (!state || !state.player) return null;

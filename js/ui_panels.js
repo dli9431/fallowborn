@@ -7634,6 +7634,7 @@ window.FB = window.FB || {};
         UI.refresh();
         return;
       }
+      FB.refreshLiveRules(FB.state);
       UI.closeModal();
     });
     $('capital-relocation-cancel').addEventListener('click', UI.closeModal);
