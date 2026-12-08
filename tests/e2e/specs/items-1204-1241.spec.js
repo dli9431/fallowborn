@@ -6,7 +6,7 @@ dependsOnRuntime(__filename, [
   'data/bookmark_manifest.js', 'data/bookmark_1204.js', 'data/bookmark_1241.js',
   'data/bookmark_1241_scaffold_a.js', 'data/bookmark_1241_scaffold_b.js',
   'data/bookmark_1241_scaffold_c.js', 'data/bookmark_1241_scaffold_d.js',
-  'js/items.js', 'js/portrait.js'
+  'data/travel.js', 'js/items.js', 'js/travel.js', 'js/portrait.js'
 ]);
 
 const { test, expect } = require('../support/fixture');
@@ -240,6 +240,13 @@ test('the Crown of Thorns is heard of only while Constantinople holds it',
         paris:eligible('paris', 'catholic', 1241),
         rumored:false
       };
+      // Far from home the rumor names the city, and only while the crown is there.
+      out.afar = [1220, 1239].map(function (year) {
+        eligible('paris', 'catholic', year);
+        return FB.artifactDistantContexts(s).filter(function (context) {
+          return context.artifact === 'crown_of_thorns';
+        }).map(function (context) { return context.destinationId; });
+      });
       eligible('constantinople', 'catholic', 1220);
       out.rumored = FB.artifactRumorContexts(s).some(function (context) {
         return context.artifact === 'crown_of_thorns';
@@ -252,7 +259,7 @@ test('the Crown of Thorns is heard of only while Constantinople holds it',
     });
     expect(result).toEqual({
       years:[false, true, true, false], orthodox:true, muslim:false, paris:false,
-      rumored:true, claimed:true, kept:'held', again:false
+      afar:[['constantinople'], []], rumored:true, claimed:true, kept:'held', again:false
     });
   });
 
