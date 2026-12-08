@@ -127,6 +127,33 @@ FBDATA.stationLadders.administrative_monarchy = JSON.parse(JSON.stringify(FBDATA
   bands[3].maySeekCounty = false;
 })();
 
+/* The kinds of rank 3 lordship each government form gives on a rise path
+   (js/rise_paths.js): settlement, a place held under a count; followers, a
+   following without land; office, a personal post; notable, local standing.
+   A path uses the first of its own rewards that the form allows. A form may
+   carry the same list as its riseRewards field, which replaces the row here.
+   A form with neither gives a settlement where its ladder lands rank 3,
+   otherwise local standing. Governments that select their own leaders may
+   never list settlement or office. */
+FBDATA.riseRewards = {
+  territorial:['settlement','followers','office','notable'],
+  regnum:['settlement','followers','office','notable'],
+  roman_civic:['office','notable'],
+  administrative_monarchy:['office','notable'],
+  aristocratic_monarchy:['office','notable'],
+  federate_polity:['followers','office','notable'],
+  elective_monarchy:['followers','office','notable'],
+  medinan_selection_634:['followers','office','notable'],
+  medinan_selection_pf_634:['followers','office','notable'],
+  lineage_kingship:['followers','notable'],
+  assembly_polity:['followers','notable'],
+  mobile_confederation:['followers','notable'],
+  hosted_following:['followers','notable'],
+  expedition_command:['followers','notable'],
+  city_republic:['notable'],
+  ecclesiastical_principality:['notable']
+};
+
 /* The shared manuscript look is deliberately unchanged. Period-specific
    content can add styles using the registered shapes in js/siteart.js. */
 FBDATA.architectureStyles = {

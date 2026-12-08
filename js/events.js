@@ -6226,6 +6226,8 @@ window.FB = window.FB || {};
         FB.ensureSerfTenure(state, opts.tenureFormationReason || 'rank_change');
       }
     }
+    // A path's lordship is a kind of rank 3 and ends with that rank.
+    if (tier !== 3) delete p.riseReward;
     if (FB.syncPlayerCareer) FB.syncPlayerCareer(state);
     if (FB.travelValidate) FB.travelValidate(state);
     if (FB.validateFocus) FB.validateFocus(state);
@@ -12924,6 +12926,7 @@ window.FB = window.FB || {};
         branch = succeeded ? option.success : option.failure;
         if (option.chance === 'battle' || option.chance === 'war_battle') {
           delete state.player.flags.blessed_war;
+          if (succeeded && ev.wartime) FB.risePaths.noteVictory(state);
         }
       }
       if (branch && branch.text && optionIndex >= 0) {

@@ -22,6 +22,7 @@ dependsOnRuntime(__filename, [
   'data/map_data.js',
   'css/style.css',
   'js/actions.js', 'js/lordships.js', 'js/population.js', 'js/technology.js',
+  'js/rise_paths.js', 'js/station.js', 'js/progression.js',
   'js/events.js',
   'js/main.js',
   'js/model.js',
@@ -134,6 +135,30 @@ test('per-rung prices and multi-rank claims use the complete crossed cost',
       gold:10500, prestige:3100, piety:900
     });
     expect(result.emperorToEmperor).toEqual({ gold:0, prestige:0, piety:0 });
+  });
+
+test('a household without a rise path keeps the ordinary quote and context fields',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const s = FB.state, p = s.player;
+      p.tier = 1; p.travel = null;
+      const before = JSON.stringify(s), rng = FB.getRngState();
+      const status = FB.rankElevationStatus(s, null, { route:'manor' });
+      const ctx = FB.rankElevationContext(s, status);
+      return { path:FB.risePaths.idFor(s, s.chars[p.charId]), step:FB.risePaths.step(s),
+        pure:before === JSON.stringify(s) && rng === FB.getRngState(),
+        standing:FB.standingElevationStatus(s), landless:FB.landlessCountyRoute(s),
+        route:FB.station.promotion(p, s), status:Object.keys(status), ctx:Object.keys(ctx) };
+    });
+    expect(result.path).toBeNull();
+    expect(result.step).toBeNull();
+    expect(result.pure).toBe(true);
+    expect(result.standing).toBeNull();
+    expect(result.landless).toBe(false);
+    expect(result.route).toEqual({ route:'manor', next:2 });
+    expect(result.status).toEqual(['visible', 'eligible', 'ready', 'reason', 'route', 'fromTier', 'targetTier',
+      'region', 'titleData', 'cost', 'site', 'settlementGrant', 'liegeId', 'grantorId']);
+    expect(result.ctx).not.toContain('riseRoute');
   });
 
 test('opening a rank review is free and confirmation spends the day and cost',

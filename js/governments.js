@@ -212,6 +212,15 @@ window.FB = window.FB || {};
       member.sex === 'm' && year - member.born >= 16 && maleLine(member, succession);
   }
 
+  /* Whether a form chooses its leaders by election, office or following, so
+     rising in rank there never brings land or a post. */
+  G.selectsLeaders = function (formId) {
+    var forms = FBDATA.governmentForms, form = own(forms, formId) ? forms[formId] : null;
+    var rule = form && G.strategy('succession', form.succession);
+    return !!rule && !!(rule.civicLeadership || rule.delegatedLeadership || rule.officeBound ||
+      rule.mobileLeadership || rule.commandLeadership);
+  };
+
   G.validate = function () {
     var errors = [], forms = FBDATA.governmentForms;
     if (FB.validateAdministrationProfiles) errors.push.apply(errors, FB.validateAdministrationProfiles());
@@ -227,6 +236,9 @@ window.FB = window.FB || {};
       if (forms[formId].homeAuthority !== undefined && (!FB.homeAuthority ||
           !FB.homeAuthority.policyValid(forms[formId].homeAuthority)))
         errors.push(FB.T('Invalid home authority policy for government {id}.', { id:formId }));
+      var lordships = own(forms[formId], 'riseRewards') ? forms[formId].riseRewards : (FBDATA.riseRewards || {})[formId];
+      if (lordships !== undefined && !FB.risePaths.rewardsValid(lordships, G.selectsLeaders(formId)))
+        errors.push(FB.T('Invalid lordship list for government {id}.', { id:formId }));
       var catalogue = forms[formId].officeCatalogue;
       if (catalogue !== undefined && (!Array.isArray(catalogue) || catalogue.some(function (id, index) {
         var office = FBDATA.authorityOffices && FBDATA.authorityOffices[id];

@@ -1,0 +1,59 @@
+{
+  "name": "Hall households",
+  "risePaths": {
+    "hall_example": {
+      "priority": 50,
+      "selector": { "flag": "hall_example" },
+      "rank": {
+        "m": ["Bound hand", "Free farmer", "Hall farmer", "Hall lord"],
+        "f": ["Bound hand", "Free farmer", "Hall farmer", "Hall lady"]
+      },
+      "steps": {
+        "0": {
+          "routes": {
+            "price": { "rule": "freedom" },
+            "oath": {
+              "requires": { "patron": { "role": "lord", "standing": 10 } },
+              "cost": { "gold": 5, "prestige": 0, "piety": 0 }
+            }
+          }
+        },
+        "1": {
+          "routes": {
+            "household": {
+              "requires": { "plots": 2, "laterGeneration": true },
+              "cost": { "gold": 30, "prestige": 10, "piety": 0 }
+            },
+            "fame": {
+              "requires": { "prestige": 60 },
+              "cost": { "gold": 10, "prestige": 40, "piety": 5 }
+            },
+            "estate": { "rule": "manor" }
+          }
+        },
+        "2": {
+          "rewards": ["followers", "notable"],
+          "routes": {
+            "retinue": {
+              "requires": { "wealth": 100, "prestige": 50 },
+              "cost": { "gold": 60, "prestige": 25, "piety": 5 }
+            }
+          }
+        }
+      }
+    },
+    "ordinary_example": {
+      "priority": 40,
+      "selector": { "flag": "ordinary_example" },
+      "rank": {
+        "m": ["Tied tenant", "Yeoman", "Squire", "Lord of the place"],
+        "f": ["Tied tenant", "Yeoman", "Squire", "Lady of the place"]
+      },
+      "steps": {
+        "0": { "routes": { "price": { "rule": "freedom" } } },
+        "1": { "routes": { "estate": { "rule": "manor" } } },
+        "2": { "routes": { "charter": { "rule": "barony" } } }
+      }
+    }
+  }
+}
