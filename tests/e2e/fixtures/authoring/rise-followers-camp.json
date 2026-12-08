@@ -1,0 +1,76 @@
+{
+  "name": "Camp followers",
+  "risePaths": {
+    "camp_followers": {
+      "priority": 40,
+      "selector": { "cultures": ["norse"] },
+      "rank": {
+        "m": ["Camp captive", "Camp rider", "Camp guest", "Camp chief"],
+        "f": ["Camp captive", "Camp rider", "Camp guest", "Camp lady"]
+      },
+      "inheritance": { "3": "followers" },
+      "followers": { "cap": 40, "war": 20 }
+    }
+  },
+  "focuses": [
+    {
+      "id": "camp_watch",
+      "label": "Share the night watch",
+      "desc": "Sit up with the people who follow you.",
+      "order": 200,
+      "handler": "declarative_focus",
+      "contexts": ["home"],
+      "visibility": { "ageMin": 16, "followers": { "min": 2 } }
+    }
+  ],
+  "focusRoutines": {
+    "camp_watch": [{ "kind": "followers", "amount": 9 }]
+  },
+  "deeds": [
+    {
+      "id": "camp_call",
+      "handler": "declarative_deed",
+      "label": "Light the signal fire",
+      "desc": "Riders who want a leader can see it from far away.",
+      "order": 200,
+      "group": "life",
+      "cooldownDays": 30,
+      "spendsDay": false,
+      "visibility": { "followers": { "max": 30 } }
+    }
+  ],
+  "deedRoutines": {
+    "camp_call": {
+      "costs": { "prestige": 5 },
+      "effects": { "followers": { "count": 6, "loyalty": 4 } },
+      "message": { "key": "news.action.camp_call", "text": "Riders came to your signal fire." }
+    }
+  },
+  "eventPacks": {
+    "camp_followers": { "eras": ["late_antique", "early_medieval", "high_medieval"] }
+  },
+  "events": [
+    {
+      "id": "camp_skirmish",
+      "pack": "camp_followers",
+      "title": "Riders at the ford",
+      "text": "Strangers hold the ford and will not move.",
+      "wartime": true,
+      "trigger": { "followers": { "min": 5, "loyaltyMin": 50 } },
+      "options": [
+        {
+          "label": "Fight for the ford.",
+          "desc": "You may win or lose.",
+          "chance": "battle",
+          "success": { "text": "They ride away.", "effects": { "prestige": 1 } },
+          "failure": { "text": "You ride away.", "effects": { "prestige": -1 } }
+        },
+        {
+          "label": "Turn back.",
+          "desc": "Two followers are ashamed of you and go home.",
+          "effects": { "followers": { "count": -2, "loyalty": -5 } }
+        }
+      ]
+    }
+  ]
+}

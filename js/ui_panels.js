@@ -4674,6 +4674,29 @@ window.FB = window.FB || {};
     $('btn-family-landmarks').onclick = function () { UI.showLifeHistoryCollection(0, false, null, true); };
   }
 
+  /* Shown only to a household whose rise path keeps followers. */
+  function followersSummary(s) {
+    const F = FB.riseFollowers, terms = F.terms(s), B = FBDATA.balance;
+    if (!terms) return '';
+    const now = F.tally(s);
+    let h = kv('Sworn followers', esc(FB.T('{used} of {capacity}', { used:now.count, capacity:terms.cap })));
+    if (!now.count) {
+      return h + '<div class="hint">' + esc(FB.T(
+        'Free people may choose to serve you. Feasts, guests, victories and raids bring them.')) + '</div>';
+    }
+    h += kv('Loyalty of your followers', esc(FB.T('{loyalty} of 100', { loyalty:now.loyalty }))) +
+      kv('Followers’ food and lodging each season', esc(FB.money(F.seasonCost(s)))) +
+      kv('Followers who go to war with you', esc(String(F.warMen(s))));
+    return h + '<div class="hint">' + esc(FB.T(
+      'Loyalty changes by {change} each season while they are fed, and by {unpaid} if they are not. Your leadership counts for {lead} of that. Below {limit} loyalty, some leave each season.', {
+        change:signedNumber(F.seasonChange(s, true)), unpaid:signedNumber(F.seasonChange(s, false)),
+        lead:signedNumber(F.leading(s)), limit:B.followerLeave
+      })) + ' ' + esc(FB.T(
+      'A lost battle costs {defeat} loyalty. If you change religion, it costs {conversion}. If your ruler’s court changes religion, it moves by {court}.', {
+        defeat:B.followerDefeat, conversion:B.followerConversion, court:B.followerCourt
+      })) + '</div>';
+  }
+
   function networkLevyLabel(s, entry) {
     if (entry.kind === 'popular_support') {
       const county = FB.world.byId[entry.pid];
@@ -4738,6 +4761,7 @@ window.FB = window.FB || {};
         ? dt(s, 'localCouncilMotion', entry.positionId, motion, 'name')
         : FB.T('Local ordinance');
     }
+    if (entry.kind === 'followers') return FB.T('Sworn followers');
     if (entry.kind === 'position') return positionName(s, entry.positionId);
     if (entry.kind === 'retainer') {
       const c = entry.charId && s.chars[entry.charId];
@@ -5106,6 +5130,7 @@ window.FB = window.FB || {};
       householdSummary += kv('Enterprise wages each season',
         esc(FB.money(FB.enterpriseLaborSeasonCost(s))));
     }
+    householdSummary += followersSummary(s);
     householdSummary += '</div>' + networkActionHtml('household-plan',
       'id="network-household-plan" data-network-action',
       '📋 ' + esc(FB.T('Household Plan…')),

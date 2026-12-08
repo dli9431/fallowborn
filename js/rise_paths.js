@@ -1,8 +1,9 @@
 /* Fallowborn: rise paths (FBDATA.risePaths, data/rise_*.js).
    A path belongs to people of some cultures, faiths and years and names their
    ranks 0 to 3. It may also give the player's household its own steps between
-   those ranks, say what an heir receives, and list its ways to freedom
-   (js/rise_freedom.js). The path
+   those ranks, say what an heir receives, let the house keep sworn followers
+   (js/rise_followers.js) and list its ways to freedom (js/rise_freedom.js).
+   The path
    follows the person's present culture and religion and the current year, so
    it is never saved. A person no path selects keeps the ordinary rank names
    (js/lexicon.js) and the steps of the era and government (js/station.js). */
@@ -206,10 +207,25 @@ window.FB = window.FB || {};
     }
   };
 
-  /* Whether enough followers stay with this heir. Households keep no record
-     of followers yet, so none do. Must stay pure: the succession screens ask
-     it before the handover does. */
-  P.followersStay = function () { return false; };
+  /* Whether enough followers stay with this heir (js/rise_followers.js). Must
+     stay pure: the succession screens ask it before the handover does. */
+  P.followersStay = function (state, heir) { return FB.riseFollowers.outlook(state, heir).enough; };
+
+  /* Give back a rank the family lost with its followers, where the present
+     government still has that rank. Rank 3 comes back without land, unless
+     the household already holds a settlement. */
+  P.regain = function (state, rank) {
+    var at = FB.station.context(state.player, state);
+    if (!FB.station.has({ tier:rank, formId:at.formId, era:at.era }, 'used', state)) return false;
+    if (rank === LORD) {
+      var allowed = P.allowedRewards(state, at.formId, at.era);
+      var reward = ['followers', 'notable'].filter(function (id) { return allowed.indexOf(id) >= 0; })[0];
+      if (!reward) return false;
+      P.award(state, reward);
+    }
+    FB.setPlayerTier(state, rank, { attachLiege:false });
+    return true;
+  };
 
   /* The rank that counts at a handover. A see, an abbey or a castle post goes
      back when its holder dies or steps down, so only the rank held without it
@@ -326,6 +342,8 @@ window.FB = window.FB || {};
         types:idList(known && 'enterprises') }, optional:'absent' }
     };
     if (rank > 0) fields.laterGeneration = YES;
+    // A bound household keeps no followers.
+    if (rank > 0) fields.followers = FB.riseFollowers.requirementSpec();
     return { type:'object', minProperties:1, fields:fields, optional:'absent' };
   }
 
@@ -381,8 +399,9 @@ window.FB = window.FB || {};
       inheritance:{ type:'object', minProperties:1, fields:{ 1:heirSpec(1), 2:heirSpec(2), 3:heirSpec(3) },
         optional:'absent' },
       childrenFree:YES,
+      followers:FB.riseFollowers.pathSpec(),
       freedom:FB.riseFreedom.pathSpec()
-    } } };
+    }, test:function (path) { return FB.riseFollowers.routesFit(path); } } };
   }
 
   /* Data faults of the whole table. A bundled path may name a culture, faith

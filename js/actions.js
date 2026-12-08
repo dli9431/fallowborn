@@ -4547,7 +4547,7 @@ window.FB = window.FB || {};
       reason:1, ageMin:1, ageMax:1, tierMin:1, tierMax:1, station:1, sex:1,
       professions:1, careerRoles:1, traitsAll:1, traitsAny:1, traitsNone:1,
       faiths:1, cultures:1, flagsAll:1, flagsAny:1, flagsNone:1,
-      atWar:1, independent:1, traveling:1
+      atWar:1, independent:1, traveling:1, followers:1
     };
     if (value.station !== undefined &&
         (typeof value.station !== 'string' || FB.station.meanings.indexOf(value.station) < 0)) {
@@ -4595,6 +4595,10 @@ window.FB = window.FB || {};
       if (value[key] !== undefined && typeof value[key] !== 'boolean') {
         errors.push(path + '.' + key + ' must be boolean.');
       }
+    }
+    if (value.followers !== undefined) {
+      const fault = FB.riseFollowers.conditionFault(value.followers);
+      if (fault) errors.push(path + '.followers ' + fault);
     }
     const lists = {
       professions:references.careers,
@@ -5255,6 +5259,7 @@ window.FB = window.FB || {};
         (!state.player.liege) !== eligibility.independent) return false;
     if (eligibility.traveling !== undefined &&
         (!!state.player.travel) !== eligibility.traveling) return false;
+    if (eligibility.followers && !FB.riseFollowers.meets(state, eligibility.followers)) return false;
     return true;
   }
 
@@ -5585,7 +5590,9 @@ window.FB = window.FB || {};
       if (d.effects !== undefined) {
         if (!object(d.effects)) errors.push(path + '.effects must be a record.');
         else {
-          fields(d.effects,['gold','piety','prestige','popularOpinion','setFlag','opinion'],path + '.effects');
+          fields(d.effects,['gold','piety','prestige','popularOpinion','setFlag','opinion','followers'],path + '.effects');
+          if (d.effects.followers !== undefined && FB.riseFollowers.effectFault(d.effects.followers))
+            errors.push(path + '.effects.followers ' + FB.riseFollowers.effectFault(d.effects.followers));
           for (const key of ['gold','piety','prestige','popularOpinion']) if (d.effects[key] !== undefined) number(d.effects[key],-10000,10000,path + '.effects.' + key);
           if (d.effects.setFlag !== undefined && (typeof d.effects.setFlag !== 'string' || !/^[a-z][a-z0-9_]*$/.test(d.effects.setFlag))) errors.push(path + '.effects.setFlag needs a stable flag.');
           if (d.effects.opinion !== undefined) {
@@ -5687,7 +5694,7 @@ window.FB = window.FB || {};
               number(term.factor, 0, 1, at + '.factor');
             } else errors.push(at + ' has an unknown modifier kind.');
           }
-        } else if (d.kind === 'health' || d.kind === 'countySupport') {
+        } else if (d.kind === 'health' || d.kind === 'countySupport' || d.kind === 'followers') {
           fields(d, ['kind','amount'], at); number(d.amount, d.kind === 'health' ? -.1 : -100, d.kind === 'health' ? .1 : 100, at + '.amount');
         } else if (d.kind === 'standing') {
           fields(d, ['kind','role','create','amount','specialization'], at);
@@ -5736,6 +5743,7 @@ window.FB = window.FB || {};
         if (skillDch(step.chance)) skillUp(state, step.skills ? FB.pick(step.skills) : step.sexSkills ? step.sexSkills[me(state).sex] : step.skill);
       } else if (step.kind === 'trait') { if (dch(step.chance)) FB.addTrait(me(state), step.id); }
       else if (step.kind === 'countySupport') FB.setCountySupport(state, state.player.provinceId, FB.clamp(FB.countySupportBase(state, state.player.provinceId) + step.amount / D, -100, 100));
+      else if (step.kind === 'followers') FB.riseFollowers.company(state, step.amount);
       else if (step.kind === 'standing') {
         const amount = routineStandingAmount(state, step);
         if (!amount) continue;
@@ -5763,6 +5771,7 @@ window.FB = window.FB || {};
       }));
       if (step.kind === 'research') preview.notes.push(FB.T('Research: {amount} per season', { amount:routineResource(state,step,false) }));
       if (step.kind === 'countySupport') preview.notes.push(FB.T('County support: {amount} per season', { amount:step.amount }));
+      if (step.kind === 'followers') preview.notes.push(FB.T('Loyalty of your followers: {amount} per season', { amount:step.amount }));
       if (step.kind === 'trait') preview.notes.push(FB.T('{trait}: {chance}% chance per season', {
         trait:FB.dataText(state, state.player.charId, 'trait', step.id, FBDATA.traits[step.id], 'name', {}),
         chance:Math.round((1 - Math.pow(1 - step.chance / D, D)) * 1000) / 10
@@ -7275,6 +7284,7 @@ window.FB = window.FB || {};
       for (const line of FB.livelihoodBreakdown(state)) { total += line.amount; receipts += Math.max(0, line.amount); }
     }
     if (FB.retainerSeasonCost) total -= FB.retainerSeasonCost(state);
+    total -= FB.riseFollowers.seasonCost(state);
     if (FB.enterpriseLaborSeasonCost) total -= FB.enterpriseLaborSeasonCost(state);
     if (FB.schoolingSeasonCost) total -= FB.schoolingSeasonCost(state);
     const focus = options && options.excludeFocus ? null : FB.focusIncome(state);
@@ -7532,17 +7542,20 @@ window.FB = window.FB || {};
     if (publicCrown && !preserved && FB.playerProvisionEstimate)
       add('gold', FB.T('Army provisions (estimated consumption)'), -FB.playerProvisionEstimate(state));
     goldGroup = 'household';
+    const service = [];
     if (FB.retainerRecords) {
       for (const record of FB.retainerRecords(state)) {
         const c = state.chars[record.charId];
         const def = FBDATA.positions[record.office];
         if (!c || !def) continue;
-        add('gold', FB.T('{position} pay — {name}', {
+        service.push({ label:FB.T('{position} pay — {name}', {
           position:FB.dataText(state, p.charId, 'position', record.office, def, 'name'),
           name:c.name
-        }), -(record.pay || 0));
+        }), amount:-(record.pay || 0) });
       }
     }
+    service.push({ label:FB.T('Food and lodging for your followers'), amount:-FB.riseFollowers.seasonCost(state) });
+    for (const line of service) add('gold', line.label, line.amount);
     if (FB.enterpriseLaborRecords) {
       for (const record of FB.enterpriseLaborRecords(state)) {
         const c = state.chars[record.charId];
@@ -12607,6 +12620,8 @@ window.FB = window.FB || {};
       const penalty = (FBDATA.balance && FBDATA.balance.raidStandingPenalty) || -25;
       FB.adjustStanding(state, FB.political.realmReference(targetRid), penalty, 'deed:raid_expedition');
     }
+
+    FB.riseFollowers.fight(state, !!spoils.success, true);
 
     if (spoils.wounded && state.chars && state.chars[p.charId]) {
       const me = state.chars[p.charId];

@@ -1145,6 +1145,7 @@ window.FB = window.FB || {};
     if (war.battles.length > 8) war.battles.splice(0, war.battles.length - 8);
     FB.notePlayerWarTroopLosses(state, saved.playerLosses);
     if (saved.outcome === 'loss') war.lastDefeatTurn = saved.turn;
+    FB.riseFollowers.fight(state, saved.outcome !== 'loss');
     return saved;
   };
 
@@ -3812,6 +3813,7 @@ window.FB = window.FB || {};
       const personal = row.personal && row.hosts === 1;
       FB.noteLifeEvent(state, row.id, personal ? (won ? 'command' : 'command_defeat') :
         (won ? 'battle' : 'defeat'), { place:place.name, men:row.men, enemyMen:enemyMen });
+      if (row.id === state.player.charId) FB.riseFollowers.fight(state, won);
     }
   }
   function resolveBattle(state, pid, sideA, sideB) {

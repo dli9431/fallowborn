@@ -743,6 +743,9 @@ window.FB = window.FB || {};
         }
       }
     }
+    // Sworn followers go to war as household men. They hold no office.
+    const followers = key === 'retinue' ? FB.riseFollowers.warMen(state) : 0;
+    if (followers) out.push({ kind:'followers', id:null, amount:followers });
     return out;
   };
 

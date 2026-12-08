@@ -5843,6 +5843,8 @@ window.FB = window.FB || {};
           : scope === 'household'
             ? FB.T('Lead your whole household into the {target} faith?', { target:name })
             : FB.T('Turn to the {target} faith?', { target:name });
+        const loss = targetId === currentId ? 0 : FB.riseFollowers.conversionLoss(s);
+        if (loss) lines.push(FB.T('Your sworn followers lose {change} loyalty.', { change:loss }));
       } else {
         lead = scope === 'household'
           ? FB.T('Raise your household in the {target} way of life?', { target:name })
@@ -32363,13 +32365,14 @@ window.FB = window.FB || {};
     });
   };
 
-  /* The rank this heir would take from the present head, and why. Empty where
-     the house hands over a realm instead. */
+  /* The rank this heir would take from the present head, and why. A house that
+     hands over a realm instead shows only its followers, if it has any. */
   function heirRankText(s, heir) {
     const outlook = FB.heirOutlook(s, heir);
-    if (!outlook) return '';
+    if (!outlook) return heirFollowersText(s, heir, false).trim();
     if (outlook.why === 'own_title') {
-      return FB.T('{name} keeps their own office or realm and receives the family’s land and money.', { name:heir.name });
+      return FB.T('{name} keeps their own office or realm and receives the family’s land and money.', { name:heir.name }) +
+        heirFollowersText(s, heir, false);
     }
     const held = FB.titleWordFor(s, outlook.from);
     const reasons = {
@@ -32386,7 +32389,23 @@ window.FB = window.FB || {};
     return FB.T('Rank as head: {rank}.', {
       rank:FB.renderTitleSnapshot(FB.characterRankTitleSnapshot(s, heir, outlook.tier, ''))
     }) + ' ' + reasons[outlook.why] +
+      heirFollowersText(s, heir, outlook.why === 'followers_stay' || outlook.why === 'followers_leave') +
       (outlook.tier === outlook.from ? '' : ' ' + FB.T('The family’s land and money still pass on.'));
+  }
+  /* How many sworn followers would stay with this heir, and what decides it.
+     Empty for a house without followers. */
+  function heirFollowersText(s, heir, decides) {
+    const stay = FB.riseFollowers.outlook(s, heir);
+    if (!stay.count) return '';
+    const params = {
+      staying:stay.staying, count:stay.count, needed:stay.needed, share:stay.share, loyalty:stay.loyalty,
+      grief:signedNumber(stay.grief), skill:signedNumber(stay.skill),
+      age:signedNumber(stay.age), gifts:signedNumber(stay.gifts)
+    };
+    return ' ' + (decides
+      ? FB.T('Followers who would stay: {staying} of {count}. This rank needs {needed}.', params)
+      : FB.T('Followers who would stay: {staying} of {count}.', params)) + ' ' +
+      FB.T('That is {share}%: loyalty {loyalty}, change of head {grief}, skill {skill}, age {age}, gifts {gifts}.', params);
   }
   function heirReviewText(s, row) {
     const rank = row && row.eligible ? heirRankText(s, row.character) : '';

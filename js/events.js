@@ -130,6 +130,7 @@ window.FB = window.FB || {};
   function triggerFreedomRoutes(value) {
     return triggerIds(value, function (id) { return !!FB.riseFreedom.route(id); }, 'names an unknown freedom route: ');
   }
+  function triggerFollowers(value) { return FB.riseFollowers.conditionFault(value); }
   /* government and notGovernment: { forms:[form ids], <strategy slot>:[strategy ids] } */
   function triggerGovernment(value, data) {
     if (!triggerObject(value) || !Object.keys(value).length)
@@ -189,6 +190,7 @@ window.FB = window.FB || {};
     capabilities:triggerCapabilities, notCapabilities:triggerCapabilities,
     stationFlags:triggerStationFlags, notStationFlags:triggerStationFlags,
     cultureTraditions:triggerTraditions, cultureLineage:triggerLineage, freedomRoutes:triggerFreedomRoutes,
+    followers:triggerFollowers,
     faithProps:triggerFaithProperties, notFaithProps:triggerFaithProperties
   };
   // Read only from an event's own trigger, never from an option require.
@@ -230,6 +232,7 @@ window.FB = window.FB || {};
     check(ev.trigger,'events.' + ev.id + '.trigger',false);
     (ev.options || []).forEach(function (option,i) { check(option.require,'events.' + ev.id + '.options[' + i + '].require',true); });
     errors.push.apply(errors,FB.validateEventReviews(ev,context));
+    errors.push.apply(errors,FB.riseFollowers.eventFaults(ev));
     return errors;
   };
   FB.compileEventContent = function (era) {
@@ -5722,6 +5725,7 @@ window.FB = window.FB || {};
     if (tg.freedomRoutes && !tg.freedomRoutes.some(function (id) {
       return FB.riseFreedom.open(state, id);
     })) return false;
+    if (tg.followers && !FB.riseFollowers.meets(state, tg.followers)) return false;
     if (tg.faithProps !== undefined &&
         !faithPropertiesMatch(state, me.religion, tg.faithProps)) return false;
     if (tg.notFaithProps !== undefined &&
@@ -10075,7 +10079,7 @@ window.FB = window.FB || {};
     'communityMigration','communityExpulsion','communityResettlement',
     'countyCommunityProject','settlementCommunityProject',
     'stopCountyCommunityProject','stopSettlementCommunityProject','tenureEnd',
-    'serfFreedom','student'
+    'serfFreedom','student','followers'
   ];
   FB.eventPreviewEffectKeys = {};
   for (let effectKeyIndex = 0; effectKeyIndex < EVENT_EFFECT_KEYS.length;
@@ -10535,6 +10539,11 @@ window.FB = window.FB || {};
         (me.health === undefined ? 8 : me.health) + fx.health <= 0
     });
     previewNumeric(out, 'warService', fx.warService);
+    if (fx.followers) {
+      const band = FB.riseFollowers.change(state, fx.followers);
+      previewNumeric(out, 'followers', band.count);
+      previewNumeric(out, 'followerLoyalty', Math.round(band.loyalty));
+    }
     previewNumeric(out, 'research', fx.research);
     previewNumeric(out, 'commonVoice', fx.popularOpinion);
     previewNumeric(out, 'standing', fx.opinionLiege, { targetKind:'liege' });
@@ -10963,6 +10972,7 @@ window.FB = window.FB || {};
       piety:Number(p.piety) || 0,
       commonVoice:FB.countyPopularSupport(state, ctx && ctx.locationId || state.player.provinceId),
       warService:Number(p.warService) || 0,
+      followers:FB.riseFollowers.tally(state),
       health:me.health === undefined ? 8 : Number(me.health),
       tier:p.tier,
       profession:p.profession || null,
@@ -11041,6 +11051,10 @@ window.FB = window.FB || {};
     diffNumeric(out, 'piety', before.piety, after.piety);
     diffNumeric(out, 'commonVoice', before.commonVoice, after.commonVoice);
     diffNumeric(out, 'warService', before.warService, after.warService);
+    diffNumeric(out, 'followers', before.followers.count, after.followers.count);
+    // New followers bring their own loyalty, and leaving ones take it along.
+    if (before.followers.count && after.followers.count)
+      diffNumeric(out, 'followerLoyalty', before.followers.loyalty, after.followers.loyalty);
     diffNumeric(out, 'health', before.health, after.health, {
       lethal:after.health <= 0
     });
@@ -11510,6 +11524,14 @@ window.FB = window.FB || {};
     if (record.type === 'warService') {
       if (concealedGain) return FB.T('War service may increase');
       return FB.T('War service {change}', { change:numberText(amount) });
+    }
+    if (record.type === 'followers') {
+      if (concealedGain) return FB.T('Followers may join you');
+      return FB.T('Followers {change}', { change:numberText(amount) });
+    }
+    if (record.type === 'followerLoyalty') {
+      if (concealedGain) return FB.T('Your followers’ loyalty may rise');
+      return FB.T('Loyalty of your followers {change}', { change:numberText(amount) });
     }
     if (record.type === 'research') {
       if (concealedGain) return FB.T('Research may advance');
@@ -12075,6 +12097,7 @@ window.FB = window.FB || {};
         FB.noteTraitProgress(state, 'muster_bred', fx.warService);
       }
     }
+    if (fx.followers) FB.riseFollowers.apply(state, fx.followers);
     if (fx.health) me.health = FB.clamp((me.health === undefined ? 8 : me.health) + fx.health, 0, 10);
     // a hard blow leaves a named wound; an explicit ailment names it precisely
     // (an illness effect speaks for itself — no gash for a fever)
@@ -13003,6 +13026,7 @@ window.FB = window.FB || {};
         if (option.chance === 'battle' || option.chance === 'war_battle') {
           delete state.player.flags.blessed_war;
           if (succeeded && ev.wartime) FB.risePaths.noteVictory(state);
+          if (ev.wartime) FB.riseFollowers.fight(state, succeeded);
         }
       }
       if (branch && branch.text && optionIndex >= 0) {

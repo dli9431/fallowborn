@@ -209,7 +209,10 @@ window.FB = window.FB || {};
   add('play.papacySeason', 670, 'seasonBoundary', 'play', function (s) { return FB.papacySeason && FB.systemAvailable(s, 'papacy'); }, function (s) { FB.papacySeason(s); });
   add('play.abbeySeason', 680, 'seasonBoundary', 'play', function (s) { return FB.abbeySeason && FB.systemAvailable(s, 'abbeys'); }, function (s) { FB.abbeySeason(s); });
   add('play.householdStandards', 690, 'seasonBoundary', 'play', function () { return FB.householdStandardsSeason; }, function (s) { FB.householdStandardsSeason(s); });
-  add('play.retainers', 700, 'seasonBoundary', 'play', function () { return FB.retainerSeason; }, function (s) { FB.retainerSeason(s); });
+  add('play.retainers', 700, 'seasonBoundary', 'play', function () { return FB.retainerSeason; }, function (s) {
+    FB.retainerSeason(s);
+    FB.riseFollowers.season(s);
+  });
   add('play.enterpriseLabor', 710, 'seasonBoundary', 'play', function () { return FB.enterpriseLaborSeason; }, function (s) { FB.enterpriseLaborSeason(s); });
   add('play.education', 720, 'seasonBoundary', 'play', null, function (s) { FB.educationSeason(s); });
   add('play.prestige', 730, 'seasonBoundary', 'play', null, function (s, p) {

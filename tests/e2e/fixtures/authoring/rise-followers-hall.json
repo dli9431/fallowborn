@@ -1,0 +1,34 @@
+{
+  "name": "Hall followers",
+  "risePaths": {
+    "hall_followers": {
+      "priority": 50,
+      "selector": { "cultures": ["frankish"] },
+      "rank": {
+        "m": ["Hall thrall", "Hall farmer", "Hall guest", "Hall lord"],
+        "f": ["Hall thrall", "Hall farmwife", "Hall guest", "Hall lady"]
+      },
+      "steps": {
+        "1": {
+          "routes": {
+            "table": {
+              "requires": { "followers": { "count": 5, "loyalty": 40 } },
+              "cost": { "gold": 10, "prestige": 0, "piety": 0 }
+            }
+          }
+        },
+        "2": {
+          "rewards": ["followers", "notable"],
+          "routes": {
+            "band": {
+              "requires": { "followers": { "count": 8 } },
+              "cost": { "gold": 20, "prestige": 5, "piety": 0 }
+            }
+          }
+        }
+      },
+      "inheritance": { "2": "followers", "3": "followers" },
+      "followers": { "cap": 12, "war": 5, "upkeep": 0.5, "stay": { "2": 4, "3": 6 } }
+    }
+  }
+}
