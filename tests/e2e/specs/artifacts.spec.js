@@ -160,6 +160,7 @@ const LEGENDS = [
   ['zulfiqar', 'sunni', 'kingdom', 'iraq', null, 661],
   ['holy_lance', 'catholic', 'empire', 'byzantium', null, 614],
   ['true_cross_fragment', 'catholic', 'kingdom', 'syria', null, 614],
+  ['crown_of_thorns', 'catholic', 'kingdom', 'hellas', null, 1204],
   ['book_of_kells', 'catholic', 'kingdom', 'ireland', 'gaelic', 800],
   ['ring_of_solomon', 'jewish', 'kingdom', 'syria', null, null],
   ['derafsh_kaviani', 'zoroastrian', 'empire', 'persia', null, 636]
