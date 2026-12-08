@@ -2127,10 +2127,19 @@ window.FB = window.FB || {};
     }));
   }
 
-  /* A find comes from what pid makes (by default where the player is). Things
-     out of the earth or a chest may be past their last year of making. */
+  /* The county of the battle just won, as the war recorded it, or undefined. */
+  function wonCounty(state) {
+    const war = state.player.war, battles = war && war.battles;
+    const last = battles && battles[battles.length - 1];
+    return last && last.outcome === 'win' && last.pid || undefined;
+  }
+
+  /* A find comes from what pid makes. Unnamed spoils take the county of the
+     battle just won; otherwise it is where the player is. Things out of the
+     earth or a chest may be past their last year of making. */
   FB.lootItem = function (state, rarity, source, pid) {
     FB.ensureItems(state);
+    if (!pid && source === 'spoils') pid = wonCounty(state);
     const pool = weightedItemPool(state, { rarity:rarity, includeOwned:false,
       pid:pid, old:source === 'earth' || source === 'chest' });
     if (!pool.length) return null;

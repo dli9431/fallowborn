@@ -10842,7 +10842,7 @@ window.FB = window.FB || {};
         hostileReportId:savedBattle && savedBattle.hostileReportId || ''
       });
     if (battle.primaryHostInvolved !== false && FB.chance(0.3)) {
-      FB.lootItem(state, null, 'spoils', battle.pid);
+      FB.lootItem(state, null, 'spoils');
     }
     FB.warOutcome(state);
   };
