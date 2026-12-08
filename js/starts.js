@@ -467,6 +467,32 @@
     });
     return places;
   };
+  /* broughtFrom marks a start for somebody brought alone from elsewhere. Each
+     row gives a culture and religion, for the counties it lists or for every
+     county of the start. They replace the communities of the county in the
+     choices, and no relatives are generated. Null for an ordinary start. */
+  FB.startOrigins = function (scenario, provinceId) {
+    var rows = scenario && scenario.broughtFrom;
+    return rows ? rows.filter(function (row) { return !row.counties || row.counties.indexOf(provinceId) >= 0; }) : null;
+  };
+  function idRows(list) {
+    return Array.isArray(list) && list.length > 0 && list.every(function (id, i) {
+      return typeof id === 'string' && !!id && list.indexOf(id) === i;
+    });
+  }
+  FB.startOriginFault = function (scenario, cultures, religions) {
+    var rows = scenario.broughtFrom;
+    if (!Array.isArray(rows) || !rows.length || rows.length > 16) return 'must list one to sixteen origins.';
+    if (['fixedProvinceId','startCulture','startReligion','rulerRealmId','existingPerson','originalPrincipal','mobilePrincipal']
+      .some(function (field) { return own(scenario, field); })) return 'cannot join a fixed place, people or person.';
+    if (!standardFamily(scenario)) return 'needs the standard family preset alone.';
+    return rows.every(function (row) {
+      return plain(row) && Object.keys(row).every(function (key) { return ['culture','religion','counties'].indexOf(key) >= 0; }) &&
+        typeof row.culture === 'string' && own(cultures, row.culture) &&
+        typeof row.religion === 'string' && own(religions, row.religion) &&
+        (row.counties === undefined || idRows(row.counties));
+    }) ? '' : 'needs a known culture and religion, and unique counties where listed.';
+  };
   FB.startProvinceAllowed = function (scenario, bookmark, provinceId, stories) {
     scenario = FB.startIdentity(scenario, bookmark);
     if (!scenario || !bookmark || scenario.fixedProvinceId && scenario.fixedProvinceId !== provinceId) return false;
@@ -484,6 +510,8 @@
     if (locations !== undefined && (!Array.isArray(locations) || locations.indexOf(provinceId) < 0)) return false;
     var birthplaces = FB.startBirthplaces(scenario, bookmark);
     if (birthplaces && !birthplaces[provinceId]) return false;
+    var origins = FB.startOrigins(scenario, provinceId);
+    if (origins && !origins.length) return false;
     var realm = (bookmark.realms || []).find(function (r) { return r.id === province.realm; });
     var required = (scenario.systems || []).concat(scenario.system ? [scenario.system] : []);
     return required.every(function (id) {

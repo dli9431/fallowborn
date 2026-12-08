@@ -342,6 +342,79 @@ window.FB = window.FB || {};
     if (asksForBattles()) p.riseBattles = { charId:p.charId, won:fightsWon(state, p.charId) + 1 };
   };
 
+  /* ---------- people bought into service ----------
+     A path chosen by a flag may follow one person in another's service. It may
+     keep them unmarried until a rank, queue an event when their lord dies, and
+     take in a captive whom raiders sell. */
+
+  function pathOf(state, person) {
+    var id = person ? P.idFor(state, person) : null;
+    return id ? FBDATA.risePaths[id] : null;
+  }
+
+  /* The first rank at which the player's path lets the head of the house marry,
+     or null while nothing stands in the way. */
+  P.marriageWait = function (state) {
+    var path = pathOf(state, state.chars[state.player.charId]), rank = path && path.marriageFrom;
+    return rank && !FB.station.reaches(state.player, rank, state) ? rank : null;
+  };
+
+  /* The event that asks a free household what it does when its lord dies. A
+     bound household has the review of its dues instead. */
+  P.lordDeathEvent = function (state) {
+    var me = state.chars[state.player.charId], path = me && !me.dead ? pathOf(state, me) : null;
+    return path && path.lordDeath && !FB.station.isSerf(state.player, state) && P.climbing(state) ? path.lordDeath : null;
+  };
+
+  /* Whoever runs away leaves a path that a flag had chosen. */
+  P.leave = function (state) {
+    var path = pathOf(state, state.chars[state.player.charId]);
+    if (path && path.selector.flag) delete state.player.flags[path.selector.flag];
+  };
+
+  /* The county of the nearest living ruler who buys such captives, or null. */
+  function buyerCounty(state, wanted) {
+    var home = FB.world.byId[state.player.provinceId], found = null, nearest = 0;
+    Object.keys(state.realms).sort().forEach(function (id) {
+      var realm = state.realms[id], county = realm && realm.alive && FB.world.byId[realm.capital];
+      if (!county || county.wasteland || id === 'player' || county.id === home.id || !(realm.rank >= wanted.rank) ||
+          !overlaps(wanted.faiths, FB.faithLineage(FB.realmReligionId(state, id), state))) return;
+      var x = county.sx - home.sx, y = county.sy - home.sy, distance = x * x + y * y;
+      if (!found || distance < nearest) { found = county.id; nearest = distance; }
+    });
+    return found;
+  }
+
+  /* Where these raiders would sell the head of the house, or null. Only a
+     person alone is sold this way: no spouse and no living children. Pure. */
+  P.captiveSale = function (state, raidProfile) {
+    var me = state.chars[state.player.charId], table = FBDATA.risePaths, age;
+    if (!me || me.dead || FB.spousesSnapshot(state, me).length || (me.childrenIds || []).some(function (id) {
+      return state.chars[id] && !state.chars[id].dead;
+    })) return null;
+    age = FB.ageOf(me, state.date.year);
+    for (var id in table) if (own(table, id) && table[id].captives) {
+      var rule = table[id].captives, flag = table[id].selector.flag, then = Object.assign({}, state);
+      then.player = Object.assign({}, state.player);
+      then.player.flags = Object.assign({}, state.player.flags);
+      then.player.flags[flag] = 1;
+      if (rule.profiles.indexOf(raidProfile) < 0 || rule.sex && rule.sex !== me.sex || age < rule.ageMin ||
+          age > rule.ageMax || P.idFor(then, me) !== id) continue;
+      var county = buyerCounty(state, rule.ruler);
+      if (county) return { pathId:id, flag:flag, career:table[id].boundCareer, destinationId:county };
+    }
+    return null;
+  };
+
+  /* Whether a start may put a bound person in this career although the career
+     itself asks for a higher rank. flags are the ones the start sets. */
+  P.startsBoundIn = function (careerId, flags, table) {
+    return Object.keys(table || FBDATA.risePaths).some(function (id) {
+      var path = (table || FBDATA.risePaths)[id], flag = path && path.selector && path.selector.flag;
+      return !!flag && path.boundCareer === careerId && own(flags, flag) && !!flags[flag];
+    });
+  };
+
   /* ---------- the climb on screen ----------
      What the screens list and the messages say. Reading any of it draws no
      random number and changes nothing. */
@@ -609,7 +682,7 @@ window.FB = window.FB || {};
       office:YES, sovereign:YES,
       roles:{ type:'array', minItems:1, unique:true, items:{ enum:FB.station.workRoles }, optional:'absent' },
       source:{ type:'string', ref:{ table:'legitimacySources' }, optional:'absent' },
-      plots:whole(99), battles:whole(99), learning:whole(99),
+      plots:whole(99), battles:whole(99), learning:whole(99), martial:whole(99),
       sex:{ enum:['m', 'f'], optional:'absent' },
       patron:{ type:'object', fields:{
         role:{ type:'string', test:function (role) { return own(FB.risePatrons, role); } }, standing:amount()
@@ -662,6 +735,26 @@ window.FB = window.FB || {};
     }), optional:'absent' };
   }
 
+  /* Who raiders may sell into a path, and which rulers buy. rank is the lowest
+     rank of the buying realm. */
+  function captiveSpec(known) {
+    var age = { type:'integer', min:16, max:80 }, faiths = idList(known && 'religions');
+    delete faiths.optional;
+    return { type:'object', optional:'absent', fields:{
+      profiles:{ type:'array', minItems:1, maxItems:32, unique:true, items:{ type:'string', test:function (id, c) {
+        return own(((c.data || FBDATA).raidingTraditions || {}).profiles, id);
+      } } },
+      sex:{ enum:['m', 'f'], optional:'absent' }, ageMin:age, ageMax:age,
+      ruler:{ type:'object', fields:{ faiths:faiths, rank:{ type:'integer', min:1, max:5 } } }
+    }, test:function (rule) { return rule.ageMin <= rule.ageMax; } };
+  }
+  /* An event that only the engine starts. */
+  function queuedEvent(id, c) {
+    return ((c.data || FBDATA).events || []).some(function (ev) {
+      return ev.id === id && !!ev.trigger && ev.trigger.never === true;
+    });
+  }
+
   function catalogueSpec(known) {
     var id = { type:'string', pattern:'^[a-z][a-z0-9_]{0,79}$' };
     var year = { type:'integer', min:1, max:9999, optional:'absent' };
@@ -688,8 +781,16 @@ window.FB = window.FB || {};
       settlementsFrom:idList(known && 'governmentForms'),
       followers:FB.riseFollowers.pathSpec(),
       herds:FB.riseHerds.pathSpec(),
-      freedom:FB.riseFreedom.pathSpec()
-    }, test:function (path) { return FB.riseFollowers.routesFit(path) && FB.riseHerds.routesFit(path); } } };
+      freedom:FB.riseFreedom.pathSpec(),
+      boundCareer:{ type:'string', ref:{ table:'careers' }, optional:'absent' },
+      marriageFrom:{ type:'integer', min:1, max:LORD, optional:'absent' },
+      lordDeath:{ type:'string', pattern:id.pattern, test:queuedEvent, optional:'absent' },
+      captives:captiveSpec(known)
+    }, test:function (path) {
+      // Only a flag can bring one bound person onto a path of their own.
+      return FB.riseFollowers.routesFit(path) && FB.riseHerds.routesFit(path) &&
+        (!path.boundCareer || !!path.selector.flag) && (!path.captives || !!path.boundCareer);
+    } } };
   }
 
   /* Data faults of the whole table. A bundled path may name a culture, faith

@@ -2348,6 +2348,7 @@ window.FB = window.FB || {};
     if (FB.religiousMembershipUnmarried && FB.religiousMembershipUnmarried(state, player)) return false;
     if (FB.papacyCelibateSnapshot &&
         FB.papacyCelibateSnapshot(state, player)) return false;
+    if (FB.risePaths.marriageWait(state)) return false;
     const spouses = FB.spousesSnapshot(state, player).length;
     if (spouses === 0) return true;
     const doctrine = FB.marriageDoctrine(player.religion, state);
@@ -2360,6 +2361,7 @@ window.FB = window.FB || {};
     const me = state.chars[state.player.charId];
     if (FB.religiousMembershipUnmarried && FB.religiousMembershipUnmarried(state, me)) return false;
     if (FB.papacyCelibate && FB.papacyCelibate(state, me)) return false;
+    if (FB.risePaths.marriageWait(state)) return false;
     const n = FB.spousesOf(state, me).length;
     if (n === 0) return true;
     const doctrine = FB.marriageDoctrine(me.religion, state);
@@ -3036,6 +3038,8 @@ window.FB = window.FB || {};
   FB.killChar = function (state, c, opts) {
     if (!c || c.dead) return;
     opts = opts || {};
+    const lordDeathEvent = state.roles && state.roles.lord === c.id && c.id !== state.player.charId
+      ? FB.risePaths.lordDeathEvent(state) : null;
     const serfLordDied = !!(state && state.roles &&
       state.roles.lord === c.id && FB.activeSerfTenure &&
       FB.activeSerfTenure(state));
@@ -3109,6 +3113,7 @@ window.FB = window.FB || {};
       FB.noteSerfHomeTransition(state, 'local_lord_succession',
         serfAuthorityBefore, FB.serfHomeAuthority(state));
     }
+    if (lordDeathEvent) FB.queueEvent(state, lordDeathEvent, {});
   };
 
   /* Can the player begin courting this character? */
@@ -3200,6 +3205,12 @@ window.FB = window.FB || {};
     // An unmarried membership also closes capacity; name the promise instead.
     if (FB.religiousMembershipUnmarried && FB.religiousMembershipUnmarried(state, me)) {
       return blocked('vocation_vow', FB.T('Your vows forbid marriage.'));
+    }
+    const marriageRank = FB.risePaths.marriageWait(state);
+    if (marriageRank) {
+      return blocked('rank', FB.T('You may marry when you reach the rank of {rank}.', {
+        rank:FB.titleWordFor(state, marriageRank)
+      }));
     }
     if (!FB.canWedSnapshot(state)) {
       return blocked('player_married',
@@ -6580,7 +6591,7 @@ window.FB = window.FB || {};
       coastal:1, settlementKindsAny:1, dev0Min:1, dev0Max:1,
       minDev0:1, yearMin:1, yearMax:1, cultureAncestorsAny:1,
       faithLawsAny:1, homeCultureAncestorsAny:1, homeFaithAncestorsAny:1,
-      formedByAny:1, anyOf:1
+      formedByAny:1, risePathsAny:1, anyOf:1
     };
     /* What a place must have before a due may ask for it. Absent facts count
        as present, so a bare rule question answers as it always did. */
@@ -6670,6 +6681,7 @@ window.FB = window.FB || {};
           { field:'homeFaithAncestorsAny', known:knownFaithAncestors, noun:'home faith' },
           { field:'faithLawsAny', known:Object.keys(FBDATA.legalTraditions || {}), noun:'legal tradition' },
           { field:'formedByAny', known:Object.keys(TENURE_FORMED_BY), noun:'way of becoming bound' },
+          { field:'risePathsAny', known:Object.keys(FBDATA.risePaths || {}), noun:'rise path' },
           { field:'traditionsAny', known:knownTraditions, noun:'culture tradition' },
           { field:'provinceIdsAny', known:knownProvinceIds, noun:'province' },
           { field:'terrainAny', known:knownTerrains, noun:'terrain' },
@@ -7008,6 +7020,7 @@ window.FB = window.FB || {};
         home.religion, FB.faithIsA, state)) failed.push('homeFaithAncestorsAny');
     }
     if (sel.formedByAny && sel.formedByAny.indexOf(context.formedBy) < 0) failed.push('formedByAny');
+    if (sel.risePathsAny && sel.risePathsAny.indexOf(context.risePath) < 0) failed.push('risePathsAny');
     const bookmarkId = context.bookmarkId || context.bookmark;
     if (sel.bookmarksAny && sel.bookmarksAny.indexOf(bookmarkId) < 0) {
       failed.push('bookmarksAny');
@@ -7450,6 +7463,7 @@ window.FB = window.FB || {};
       houseId: houseId,
       year: state.date && state.date.year,
       formedBy: formedBy,
+      risePath: FB.risePaths.idFor(state, char),
       state: state
     };
   }
@@ -9713,6 +9727,7 @@ window.FB = window.FB || {};
     writeFamilyFreedom(state, frozen);
     freedomChronicle(state, frozen);
     lawfulFreedomNotice(state, frozen);
+    if (!frozen.lawful) FB.risePaths.leave(state);
     return frozen;
   };
 
@@ -10528,7 +10543,7 @@ window.FB = window.FB || {};
   }
 
   function customPermanent(id) {
-    return /^(?:df_fall|df_fall_flee|bondage_submit|bondage_flee|raid_plunder|raid_enslave|county_petition_grant|rank_elevation_claim|military_settlement_grant|vassal_release|vassal_crush|intrigue_hearing_flee|sibling_marriage_success|sibling_proposal_refused|annul_granted|serf_dues_review_apply|serf_transition_accept|serf_transition_decline_restore|serf_transition_pay|serf_transition_primary|serf_transition_witness_failure|serf_transition_witness_success)$/.test(id);
+    return /^(?:df_fall|df_fall_flee|bondage_submit|bondage_flee|raid_plunder|raid_enslave|captive_sold|county_petition_grant|rank_elevation_claim|military_settlement_grant|vassal_release|vassal_crush|intrigue_hearing_flee|sibling_marriage_success|sibling_proposal_refused|annul_granted|serf_dues_review_apply|serf_transition_accept|serf_transition_decline_restore|serf_transition_pay|serf_transition_primary|serf_transition_witness_failure|serf_transition_witness_success)$/.test(id);
   }
 
   /* Core ids are explicit so a newly authored custom option cannot silently
@@ -10537,6 +10552,7 @@ window.FB = window.FB || {};
      pure preview/report pair before an event is shown. */
   const CORE_CUSTOM_EFFECT_IDS = (
     'freedom_patron_gift freedom_patron_gift_ready ' +
+    'captive_sale_open captive_sold ' +
     'household_service_careful household_service_kind household_service_routine ' +
     'academy_introduction academy_student_dip academy_student_focus academy_student_int academy_student_lea academy_student_ste academy_withdraw auction_invitation_available auction_invitation_open ' +
     'agency_family_counsel agency_family_refuse agency_family_support agency_marriage_accept agency_marriage_decline agency_overture_gift agency_overture_rebuff agency_overture_welcome agency_rebel_buyoff agency_rebel_expose ' +
@@ -10774,7 +10790,7 @@ window.FB = window.FB || {};
     if (id === 'raid_plunder') return [impact('system', {
       system:'property', action:'plunder', permanent:true, variable:true
     })];
-    if (id === 'raid_enslave') return [
+    if (id === 'raid_enslave' || id === 'captive_sold') return [
       impact('rank', { action:'serfdom', permanent:true }),
       impact('home', { action:'changed', permanent:true }),
       impact('system', {
@@ -13210,6 +13226,12 @@ window.FB = window.FB || {};
         changed = true;
       }
     }
+    // A runaway may have left the path whose escape story is being told.
+    ['flightEnding', 'flightEscaped'].forEach(function (key) {
+      if (!beforeEffects.params[key]) return;
+      params[key] = beforeEffects.params[key];
+      changed = true;
+    });
     return changed ? FB.message(message.key, params) : message;
   }
 
@@ -13580,6 +13602,7 @@ window.FB = window.FB || {};
     const s = state.chars[p.courtingId];
     if (!s) return;
     if (FB.religiousCelibate && (FB.religiousCelibate(state, me) || FB.religiousCelibate(state, s))) return false;
+    if (FB.risePaths.marriageWait(state)) return false;
     if (FB.intrigueCaptivityOf &&
         (FB.intrigueCaptivityOf(state, me.id) ||
           FB.intrigueCaptivityOf(state, s.id))) return false;
@@ -14339,8 +14362,27 @@ window.FB = window.FB || {};
      remain the captive family's own. */
   FB.fns.raid_enslave = function (state, ctx) {
     if (!FB.fns.historic_raid_context_valid(state, ctx)) return false;
+    enslaveHousehold(state, ctx.destinationId, null);
+    return true;
+  };
+
+  /* A path may take in a captive whom raiders sell (js/rise_paths.js). */
+  FB.fns.captive_sale_open = function (state, ctx) {
+    return FB.fns.historic_raid_context_valid(state, ctx) && !!FB.risePaths.captiveSale(state, ctx.raidProfile);
+  };
+  FB.fns.captive_sold = function (state, ctx) {
+    const sale = FB.fns.historic_raid_context_valid(state, ctx)
+      ? FB.risePaths.captiveSale(state, ctx.raidProfile) : null;
+    if (!sale) return false;
+    state.player.flags[sale.flag] = 1;
+    enslaveHousehold(state, sale.destinationId, sale.career);
+    return true;
+  };
+
+  /* career is the bound work of a person sold into a path, or null for the
+     work of the land. */
+  function enslaveHousehold(state, destination, career) {
     const p = state.player;
-    const destination = ctx.destinationId;
     p.gold = Math.min(0, Number(p.gold) || 0);
     p.provs = [];
     p.holdings = [];
@@ -14383,6 +14425,7 @@ window.FB = window.FB || {};
       const me = state.chars[p.charId];
       const rank = FB.ageOf(me, state.date.year) < 16 ? 'apprentice' : 'journeyman';
       FB.setCareer(state, me, FB.roleCareer('labor'), rank);
+      if (career) FB.setCareer(state, me, career, rank);
     } else {
       p.profession = FB.roleCareer('labor');
     }
@@ -14391,7 +14434,11 @@ window.FB = window.FB || {};
     if (FB.enterpriseList) FB.enterpriseList(state);
     FB.refreshLiveRules(state);
     if (FB.localFolkArrive) FB.localFolkArrive(state, destination);
-    FB.news(state, FB.msg('news.event.raid_enslaved',
+    if (career) FB.news(state, FB.msg('news.event.captive_sold',
+      'The raiders sell you to a ruler’s officer in {county}. You own nothing, and a new life of service begins.', {
+        county:FB.world.byId[destination].name
+      }));
+    else FB.news(state, FB.msg('news.event.raid_enslaved',
       'Carried to {county}, the household is stripped of property and bound to the land.', {
         county:FB.world.byId[destination].name
       }));
@@ -14399,8 +14446,7 @@ window.FB = window.FB || {};
       FB.map.playerProv = destination;
       FB.map.request();
     }
-    return true;
-  };
+  }
 
   FB.movePlayerRandom = function (state) {
     const p = state.player;
