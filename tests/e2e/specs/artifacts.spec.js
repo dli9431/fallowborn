@@ -95,6 +95,47 @@ test('gates each artifact by faith, culture, and de jure region',
     expect(result.selectorMatches).toBe(true);
   });
 
+test('dated artifacts stay unknown before their year and reject malformed periods',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function () {
+      const s = FB.state;
+      const me = s.chars[s.player.charId];
+      me.religion = 'catholic';
+      function at(id, key, place, culture, year) {
+        s.player.provinceId = FB.world.provs.filter(function (p) {
+          return FB.dejureOf(p.id)[key] === place;
+        })[0].id;
+        if (culture) me.culture = culture;
+        s.date.year = year;
+        return FB.artifactEligible(s, id);
+      }
+      function fault(artifact) {
+        return FB.itemPresentationFault({ name:'Test relic', artifact:artifact });
+      }
+      return {
+        durendal:[at('durendal', 'empire', 'francia', null, 778),
+          at('durendal', 'empire', 'francia', null, 779)],
+        kells:[at('book_of_kells', 'kingdom', 'ireland', 'gaelic', 799),
+          at('book_of_kells', 'kingdom', 'ireland', 'gaelic', 800)],
+        undated:at('excalibur', 'empire', 'britannia', null, 711),
+        faults:[fault({ yearMin:'779' }), fault({ yearMin:900, yearMax:800 }),
+          fault({ eras:['unknown'] })].map(Boolean),
+        valid:fault({ yearMin:779, eras:['early_medieval'] }),
+        catalogue:FB.validateItemPresentation()
+      };
+    });
+
+    expect(result.durendal).toEqual([false, true]);
+    expect(result.kells).toEqual([false, true]);
+    expect(result.undated).toBe(true);
+    expect(result.faults).toEqual([true, true, true]);
+    expect(result.valid).toBeNull();
+    expect(result.catalogue).toEqual([]);
+  });
+
 test('claims an artifact exactly once and derives its loss forever',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);

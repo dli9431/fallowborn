@@ -25,18 +25,20 @@ test('historical production requires the exact technology, date and county cultu
     const rows = ids.map(function (id) {
       const def = FBDATA.items[id];
       const tech = def.requiresTech;
+      const dated = def.yearMin !== undefined;
+      const year = dated ? def.yearMin : 476;
       s.population.counties[province.id].identity.culture = def.cultures[0];
-      s.date.year = def.yearMin;
+      s.date.year = year;
       record.completed = record.completed.filter(function (known) { return known !== tech; });
       const locked = FB.itemAvailability(s, id, province.id);
       record.completed.push(tech);
       const ready = FB.itemAvailability(s, id, province.id).ready;
-      s.date.year = def.yearMin - 1;
+      s.date.year = year - 1;
       const tooEarly = !FB.itemAvailability(s, id, province.id).ready;
-      s.date.year = def.yearMin;
+      s.date.year = year;
       s.population.counties[province.id].identity.culture = 'finnic';
       const foreign = !FB.itemAvailability(s, id, province.id).ready;
-      return { id:id, missing:locked.missing, ready:ready, tooEarly:tooEarly, foreign:foreign,
+      return { id:id, missing:locked.missing, ready:ready, dated:dated, tooEarly:tooEarly, foreign:foreign,
         militaryMarket:def.militaryMarket, art:def.art.kind,
         ledger:FBDATA.techImpactReviews.features['equipment_' + id].mode };
     });
@@ -46,11 +48,13 @@ test('historical production requires the exact technology, date and county cultu
   for (const row of result.rows) {
     expect(row.missing).toHaveLength(1);
     expect(row.ready).toBe(true);
-    expect(row.tooEarly).toBe(true);
+    expect(row.tooEarly).toBe(row.dated);
     expect(row.foreign).toBe(true);
     expect(row.militaryMarket).toBe(true);
     expect(row.ledger).toBe('hard');
   }
+  expect(result.rows.filter(function (row) { return !row.dated; }).map(function (row) { return row.id; }))
+    .toEqual(['lamellar_cuirass', 'steppe_bow', 'crucible_sword', 'pattern_welded_sword']);
   expect(result.rows.find(function (row) { return row.id === 'lamellar_cuirass'; }).art).toBe('lamellar');
 });
 

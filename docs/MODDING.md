@@ -4916,9 +4916,11 @@ unmarried children:
   offer ref; `FB.shopSellables` lists unpledged, unequipped armory objects with their
   flat `itemSellRatio` prices; sales run through the ordinary `FB.sellItem`.
 - **Artifacts.** An `artifact` field on a definition marks a legendary/sacred object:
-  `{ religionGroups:[…], cultures:[…], kingdoms:[…], empires:[…], sacred:true }`, every
-  part optional. The rumor can surface only when the player's faith (inheritance-aware),
-  culture, and the de jure kingdom-or-empire of the home county all match; claiming one
+  `{ religionGroups:[…], cultures:[…], kingdoms:[…], empires:[…], eras:[…], yearMin:Y,
+  yearMax:Y, sacred:true }`, every part optional. The rumor can surface only when the
+  campaign era, the current year (both bounds inclusive), the player's faith
+  (inheritance-aware), culture, and the de jure kingdom-or-empire of the home county all
+  match. Unknown eras, non-integer years and reversed bounds are rejected. Claiming one
   stamps `state.artifacts[id]` once per save, and an artifact that later leaves the family
   never returns to any pool. Artifact definitions should be `unique:true`,
   `eventOnly:true`, `rarity:'legendary'`, and carry a double-edged `fx` profile (negative

@@ -26,6 +26,10 @@ window.FB = window.FB || {};
   FB.itemPresentationFault = function (def) {
     const period = FB.contentPeriodFault(def);
     if (period) return period;
+    if (def.artifact && typeof def.artifact === 'object') {
+      const artifactPeriod = FB.contentPeriodFault(def.artifact);
+      if (artifactPeriod) return 'artifact ' + artifactPeriod;
+    }
     if (def.artEras === undefined) return null;
     if (!def.artEras || typeof def.artEras !== 'object' || Array.isArray(def.artEras)) {
       return 'artEras must be an object.';
@@ -2089,8 +2093,8 @@ window.FB = window.FB || {};
 
   /* ---------- legendary and sacred artifacts ----------
      Gated unique objects: `artifact` on the definition declares the faith,
-     culture, and de jure region of the HOME county under which the rumor can
-     surface. A found artifact is stamped once per save in state.artifacts
+     culture, period, and de jure region of the HOME county under which the
+     rumor can surface. A found artifact is stamped once per save in state.artifacts
      (additive, lazily ensured — no save-version bump); loss is derived from
      FB.itemOwner instead of a second stamp, so an object that leaves the
      family by any door never re-enters a pool. */
@@ -2103,6 +2107,7 @@ window.FB = window.FB || {};
     const def = FBDATA.items && FBDATA.items[defId];
     const gate = def && def.artifact;
     if (!gate || !state || !state.player) return false;
+    if (!FB.contentPeriodEnabled(state, gate)) return false;
     const me = state.chars && state.chars[state.player.charId];
     if (!me || me.dead) return false;
     const groups = gate.religionGroups || [];

@@ -263,17 +263,21 @@ Each row has its own `equipment_<id>` hard technology-impact review:
 | Item | Technology | Earliest year | Production area |
 | --- | --- | --- | --- |
 | Knightly Mail Hauberk | Mail Hauberks | 1200 | Latin West and Nordic counties |
-| Lamellar Cuirass | Scale and Lamellar Armor | 867 | Byzantine, Caucasian, Iranian, Rus and steppe counties |
+| Lamellar Cuirass | Scale and Lamellar Armor | None | Byzantine, Caucasian, Iranian, Rus and steppe counties |
 | Knight's Plate Armor | Plate Armor | 1400 | Latin West and Nordic counties |
 | Mail Coif | Mail Hauberks | 1200 | Latin West and Nordic counties |
 | Mail Chausses | Mail Hauberks | 1200 | Latin West and Nordic counties |
 | Knightly Bascinet | Plate Armor | 1400 | Latin West and Nordic counties |
 | Plate Sabatons | Plate Armor | 1400 | Latin West and Nordic counties |
 | Knightly Lance | Couched Cavalry Lance | 1050 | Latin West and Nordic counties |
-| Steppe Composite Bow | Composite Bow | 867 | Steppe and Iranian counties |
-| Crucible-steel Sword | Crucible Steel | 867 | Iranian, Arabic and Turkic counties |
-| Pattern-welded Sword | Pattern-Welded Blades | 867 | Norse, Frankish, German and English counties |
+| Steppe Composite Bow | Composite Bow | None | Steppe and Iranian counties |
+| Crucible-steel Sword | Crucible Steel | None | Iranian, Arabic and Turkic counties |
+| Pattern-welded Sword | Pattern-Welded Blades | None | Norse, Frankish, German, English and Gothic counties |
 
+The four rows without a year follow their technology alone, so late antique and early
+medieval campaigns produce them once the sovereign knows the technique. Steppe counties
+include the Hunnic and Oghuric followings, and Gothic counties include the Vandal,
+Burgundian, Suevic, Rugian and Gepid cultures derived from them.
 Pattern-Welded Blades gates the composite forging technique of the northern sword;
 the ordinary Broad Sword remains its fallback.
 The dates are conservative catalogue availability floors, not claims of first invention.
@@ -344,7 +348,7 @@ its technology decision is the shared `family_personal_names: none` entry.
 
 Late antique item presentation and stock
 
-Optional item eras restrict fresh production and random acquisitions to the stamped campaign era. Falchion, Kite Shield, Dane Axe and Kettle Helm keep medieval availability and do not enter new late antique stock. Existing ownership, explicit grants and already materialized offers remain grandfathered. The item presentation validator rejects unknown or repeated eras before bookmark activation or a mod transaction.
+Optional item eras restrict fresh production and random acquisitions to the stamped campaign era. Falchion, Kite Shield, Dane Axe, Kettle Helm and Cipher Disk keep medieval availability and do not enter new late antique stock. A legendary artifact may carry the same eras, yearMin and yearMax fields inside its artifact gate, which its rumor and search check against the live campaign. Durendal surfaces from 779, after Roncevaux, and the Book of Kells from 800. An artifact already claimed is unaffected. Existing ownership, explicit grants and already materialized offers remain grandfathered. The item presentation validator rejects unknown or repeated eras before bookmark activation or a mod transaction.
 
 Optional artEras maps known eras to partial procedural-art overrides. It changes no saved item identity, price, quality or effects. The portrait, paper doll and inventory item canvas all resolve the same override. Ordinary Nasal Helm paints as a ridge helmet and ordinary Mail Hauberk paints linked rings in late antique campaigns; their medieval artwork remains unchanged. Equipped-art keys include the resolved art so a retained portrait cannot use another era's equipment image.
 
