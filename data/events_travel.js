@@ -227,6 +227,13 @@ FBDATA.events.push(
       effects:{custom:'travel_capstone_done',
         log:'Began a personal visit with {visitname} in {destination}.'} }
   ]},
+{ id:'travel_capstone_buying', title:'A Market Away from Home', trigger:{never:true},
+  travel:{kind:'capstone', purpose:'buying_journey'},
+  text:'You have reached {destination}. The stalls sell what is made nearby. Visit the market on any day of your stay, then take the road home once the stay is long enough.',
+  options:[
+    { label:'Find lodging near the market.', desc:'Each visit to the market takes a day.',
+      effects:{custom:'travel_capstone_done', log:'Went to {destination} to buy at its market.'} }
+  ]},
 { id:'travel_patron_gone', title:'The Patron Is Gone', trigger:{never:true},
   travel:{kind:'capstone', purpose:'service'},
   text:'You reach {destination}, but the court that promised service has vanished—conquered, scattered, or moved beyond your reach.',

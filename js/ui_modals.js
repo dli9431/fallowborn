@@ -3009,6 +3009,13 @@ window.FB = window.FB || {};
     for (const id in FBDATA.travelPurposes) {
       const def = FBDATA.travelPurposes[id];
       if (def.targeted || FB.travelEligible(s, id) !== true) continue;
+      if (FB.travelPurposeKind(id) === 'buying') {
+        h += '<button class="actionbtn" data-travel-purpose="' + esc(id) + '">' +
+          esc((def.icon || '🧭') + ' ' + travelPurposeText(s, id, 'name')) +
+          '<span class="adesc">' + esc(travelPurposeText(s, id, 'desc')) + ' ' +
+          esc(FB.T('Choose it from the goods your household knows.')) + '</span></button>';
+        continue;
+      }
       const destinations = id === 'trade'
         ? FB.tradeVentureMarkets(s) : FB.travelDestinations(s, id);
       const stakes = id === 'trade' ? FB.tradeVentureStakes(s) : [];
@@ -3046,6 +3053,11 @@ window.FB = window.FB || {};
           UI.showTradeVentureSetup('travel');
           return;
         }
+        if (FB.travelPurposeKind(purposeId) === 'buying') {
+          UI.showGoods({ purposeId:purposeId, returnTo:goodsReturn(UI.showTravelPurposes,
+            '[data-travel-purpose="' + purposeId + '"]') });
+          return;
+        }
         UI.closeModal();
         UI.showTravelDestinations(purposeId);
       });
@@ -3055,6 +3067,8 @@ window.FB = window.FB || {};
     $('travel-purpose-cancel').addEventListener('click', UI.closeModal);
   };
 
+  /* itemId is what a buying journey is for. destinationId selects that county
+     and opens its review at once, with the map and the other choices behind. */
   function showDestinationPicker(opts) {
     const s = FB.state;
     const choices = opts.choices || [];
@@ -3073,6 +3087,7 @@ window.FB = window.FB || {};
       stake:opts.stake || 0,
       source:opts.source || null,
       goodId:opts.goodId || null,
+      itemId:opts.itemId || null,
       choices:choices,
       selected:null,
       wasPaused:wasPaused,
@@ -3124,19 +3139,33 @@ window.FB = window.FB || {};
         UI.travelPickProvince(button.getAttribute('data-travel-destination'), true);
       });
     });
-    setTimeout(function () {
+    if (!opts.destinationId) setTimeout(function () {
       const first = list.querySelector('button');
       if (first) first.focus();
     }, 0);
     const reopen = opts.kind === 'trade_venture'
       ? function () { UI.showTradeVentureMarkets(opts.stake, opts.source,
         opts.goodId); }
+      : opts.itemId ? function () { showBuyingMarkets(opts.itemId, opts.purpose, null, opts.cancelAction); }
       : function () { UI.showTravelDestinations(opts.purpose); };
     mobileNavPush('travel-picker',
       function () { closeTravelPicker(true); },
       reopen,
       function () { return UI.travelPickerOpen(); },
       function () { return true; });
+    if (opts.destinationId && UI.travelPickProvince(opts.destinationId, true)) reviewTravelChoice();
+  }
+
+  /* The ordinary destination picker with the nearest markets for one item. */
+  function showBuyingMarkets(itemId, purposeId, destinationId, cancelAction) {
+    showDestinationPicker({
+      purpose:purposeId,
+      itemId:itemId,
+      destinationId:destinationId,
+      choices:FB.travelDestinations(FB.state, purposeId, itemId),
+      title:FB.T('Choose where to buy {item}', { item:FB.itemBaseName(FB.state, itemId) }),
+      cancelAction:cancelAction
+    });
   }
 
   UI.showTravelDestinations = function (purposeId) {
@@ -3343,9 +3372,9 @@ window.FB = window.FB || {};
   function tradeVentureChoiceQuote(s, picker) {
     const destinationId = picker.selected.destinationId;
     const preview = FB.tradeVenturePreview(s, picker.stake, destinationId, picker.goodId);
-    const stay = FBDATA.balance.travelMinStayDays;
     const dispatch = FB.tradeVentureCanStart(s, 'dispatch', picker.stake, destinationId, picker.goodId);
-    const personalEligibility = FB.travelEligible(s, 'trade', {readOnly:true});
+    const purposeId = 'trade', stay = FB.travelMinimumStay(purposeId);
+    const personalEligibility = FB.travelEligible(s, purposeId, {readOnly:true});
     let accompany = dispatch !== true ? dispatch : personalEligibility !== true
       ? personalEligibility : FB.tradeVentureCanStart(s, 'accompany', picker.stake, destinationId, picker.goodId);
     let personalFunds = null;
@@ -3360,7 +3389,7 @@ window.FB = window.FB || {};
       charId:s.player.charId, gold:s.player.gold, turn:s.turn,
       preview:preview && preview.goodId ? preview : null,
       dispatch:dispatch, accompany:accompany, personalFunds:personalFunds,
-      minimumStay:stay === undefined ? 90 : stay,
+      minimumStay:stay,
       personalChance:FB.namedChance(s, 'travel_trade')
     };
   }
@@ -3850,7 +3879,8 @@ window.FB = window.FB || {};
     const s = FB.state;
     const def = FBDATA.travelPurposes[SH.travelPicker.purpose];
     const pr = FB.world.byId[item.destinationId];
-    const minimumStay = FBDATA.balance.travelMinStayDays || 90;
+    const minimumStay = FB.travelMinimumStay(SH.travelPicker.purpose);
+    const good = SH.travelPicker.itemId ? FB.itemDefinition(SH.travelPicker.itemId) : null;
     const ruler = FB.station.mayArrangeDynasticMarriage(s.player, s);
     const gateway = FB.travelPurposeKind(SH.travelPicker.purpose) === 'frontier' && item.gatewayId
       ? (FB.world.byId[item.gatewayId] || {}).name || item.gatewayId : '';
@@ -3865,6 +3895,12 @@ window.FB = window.FB || {};
           ? FB.T('Already used by this character')
           : FB.T('May open after a year of local life')));
     if (gateway) facts += kv('Route', esc(FB.T('Settled land to {gateway}; last leg enters the waste', { gateway:gateway })));
+    if (good) {
+      facts = kv('To buy', esc(FB.itemBaseName(s, good.id))) + facts +
+        kv('Price there', esc(FB.T('From about {money:price}, paid at the market', {
+          price:FB.itemPriceAt(s, good.id, item.destinationId) }))) +
+        '<div class="progressnote">' + esc(goodStockText(good.def)) + '</div>';
+    }
     let details = '<p>' + esc(ruler
       ? FB.T('At the destination you must remain in guest residence for at least {days} days before returning home.', { days:minimumStay })
       : FB.T('At the destination you must stay and find local work for at least {days} days before returning home.', { days:minimumStay })) +
@@ -3891,7 +3927,8 @@ window.FB = window.FB || {};
       esc(FB.T('Back')) + '</button></div>';
     openModal('Review journey', h, {dismissable:false, historyBack:true});
     $('travel-depart').addEventListener('click', function () {
-      if (FB.travelStart(s, SH.travelPicker.purpose, item.destinationId, item.destinationRealm)) {
+      if (FB.travelStart(s, SH.travelPicker.purpose, item.destinationId, item.destinationRealm,
+        null, SH.travelPicker.itemId)) {
         UI.cancelTravelPicker(true);
         UI.closeModal();
       }
@@ -13321,13 +13358,14 @@ window.FB = window.FB || {};
       ? (travel.phase === 'arrived' ? travel.currentId : null)
       : s.player.provinceId;
     const access = FB.rankAccessStatus(s, { kind:'realm', id:rid });
+    const purposeId = 'relationship';
     const out = {
       eligible:false,
       active:!!destinationId && locationId === destinationId,
       destinationId:destinationId,
       days:0,
       cost:0,
-      minimumStay:FBDATA.balance.travelMinStayDays || 90,
+      minimumStay:FB.travelMinimumStay(purposeId),
       rate:FB.socialAttentionDailyOpinion() * access.standingMultiplier,
       access:access,
       reason:''
@@ -13350,7 +13388,7 @@ window.FB = window.FB || {};
       return out;
     }
     const eligible = FB.travelEligible
-      ? FB.travelEligible(s, 'relationship', { readOnly:true }) : false;
+      ? FB.travelEligible(s, purposeId, { readOnly:true }) : false;
     if (eligible !== true) {
       out.reason = eligible || FB.T('A targeted visit is unavailable.');
       return out;
@@ -29983,6 +30021,11 @@ window.FB = window.FB || {};
     if (barber) barber.addEventListener('click', function () {
       UI.showBarber(cid, exitMode, returnContext);
     });
+    $('equipment-goods').addEventListener('click', function () {
+      UI.showGoods({ returnTo:goodsReturn(function () {
+        UI.showEquipmentModal(cid, exitMode, returnContext);
+      }, '#equipment-goods') });
+    });
     $('equipment-close').addEventListener('click', function () {
       if (householdPlan) {
         finishHouseholdPlanReturn(returnContext, function () {});
@@ -30848,6 +30891,15 @@ window.FB = window.FB || {};
     return parts.join(' · ');
   }
 
+  function itemDesc(s, id) {
+    return dt(s, 'item', id, FBDATA.items[id], 'desc');
+  }
+
+  function itemSlotText(item) {
+    return item.grip === 2 ? FB.T('Both hands') :
+      (item.slot === 'hand' ? FB.T('Either hand') : itemSlotLabel(item.slot));
+  }
+
   function itemTransferRule(owned, assigned, pledged) {
     if (!owned) return FB.T('Controlled by its current owner');
     if (pledged) return FB.T('Pledged; cannot be equipped, sold, or gifted');
@@ -30869,15 +30921,14 @@ window.FB = window.FB || {};
     const fx = itemFxText(item);
     const sell = Math.round(item.value * (FBDATA.balance.itemSellRatio || 0.5));
     const quality = item.ordinary ? FB.itemQualityName(item.quality) : rarityName(def.rarity);
-    const slot = item.grip === 2 ? FB.T('Both hands') :
-      (item.slot === 'hand' ? FB.T('Either hand') : itemSlotLabel(item.slot));
+    const slot = itemSlotText(item);
     const equipLabel = assigned ? FB.T('Change equipment…') : FB.T('Equip…');
     let h = '<div class="item-card"><canvas class="itemart" data-item="' + esc(id) +
       '" width="144" height="144" role="img" aria-label="' + esc(name) + '"></canvas>' +
       '<div class="gm-body-text item-card-copy">' +
       '<p style="font-size:16px"><b>' + def.icon + ' ' + esc(name) +
       '</b> - <span class="cmeta">' + esc(quality) + '</span></p>' +
-      '<p><i>' + esc(dt(s, 'item', item.defId, def, 'desc')) + '</i></p>' +
+      '<p><i>' + esc(itemDesc(s, item.defId)) + '</i></p>' +
       '<p class="cmeta">' + esc(FB.T('Worth about {money:gold}.', {
         gold:item.value
       })) + '</p>' + assetEffectSummary({
@@ -31000,7 +31051,8 @@ window.FB = window.FB || {};
             places:status.where.map(function (place) { return FB.world.byId[place].name; }).join(', ')
           }))) + '</p>';
     }
-    h += '</details>';
+    h += '</details><button type="button" class="btn goods-open" id="shop-goods">' +
+      esc(FB.T('Goods of the world…')) + '</button>';
     /* The panes sit side by side on wide layouts; on mobile/tablet widths
        (.shop-split in style.css) the tab pair above the list toggles which
        pane shows. Re-renders pass the current pane so a transaction never
@@ -31095,8 +31147,193 @@ window.FB = window.FB || {};
         }
       });
     }
+    $('shop-goods').addEventListener('click', function () {
+      UI.showGoods({ returnTo:goodsReturn(function () {
+        UI.showItemShop(pid, kind, pane);
+      }, '#shop-goods') });
+    });
     $('gm-cancel').addEventListener('click', UI.closeModal);
   };
+
+  /* ================= goods of the world =================
+     Every shop good and treasure the household knows, and for each one where
+     it is sold and what a journey there costs. Opened from a shop, an
+     equipment sheet or the travel purposes. */
+  largeListViews.goods = { search:'', filter:'all', sections:{}, scrollTop:0, focusKey:null };
+
+  /* A way back to the sheet that opened the list, for use once a visit to the
+     map has closed it: renders it again at the same place and control. */
+  function goodsReturn(render, selector) {
+    const top = $('gm-body').scrollTop;
+    return function () {
+      render();
+      const body = $('gm-body'), control = body.querySelector(selector);
+      body.scrollTop = top;
+      setTimeout(function () {
+        if (!control || !document.documentElement.contains(control)) return;
+        control.focus({ preventScroll:true });
+        body.scrollTop = top;
+      }, 0);
+    };
+  }
+
+  /* What a buyer can count on at a market that sells the item. */
+  function goodStockText(def) {
+    return def.treasure
+      ? FB.T('There is only one. A city there shows it in some seasons, so you may have to wait or return without it.')
+      : FB.T('The market will have one for sale when you arrive.');
+  }
+
+  /* The places named by a treasure's scope. */
+  function treasureRegion(s, def) {
+    const scope = def.treasure;
+    function names(ids, name) { return (ids || []).map(name); }
+    function placeIn(table) {
+      return function (id) { return table[id] ? table[id].name : id; };
+    }
+    const places = names(scope.countyIds, placeIn(FB.world.byId)).concat(
+      names(scope.kingdoms, placeIn(FBDATA.kingdoms)),
+      names(scope.empires, placeIn(FBDATA.empires)));
+    if (places.length) return places.join(', ');
+    return names(scope.cultures, function (id) { return cultureName(s, id); })
+      .concat(names(scope.religionGroups, function (id) { return religionName(s, id); })).join(', ');
+  }
+
+  function goodPlaceText(s, def, maker) {
+    const region = def.treasure ? treasureRegion(s, def) : '';
+    if (region) return FB.T('A treasure of {region}.', { region:region });
+    if (!maker) return FB.T('Nobody makes it now.');
+    if (madeEverywhere(def)) return FB.T('Made everywhere.');
+    return FB.T('Made in {county}.', { county:FB.world.byId[maker].name });
+  }
+
+  function madeEverywhere(def) {
+    return !def.treasure && !def.requiresTech && !def.cultures && !def.madeIn;
+  }
+
+  function goodSaleText(sale) {
+    if (!sale.ready) return sale.reason;
+    return sale.from
+      ? FB.T('Traders may bring it from {county}.', { county:FB.world.byId[sale.from].name })
+      : FB.T('Sold here in some seasons.');
+  }
+
+  /* options.returnTo renders the sheet that opened the list. options.resume is
+     set after a visit to the map: the list opens on its own again, at its old
+     place, and then the item it names. */
+  UI.showGoods = function (options) {
+    const opts = options || {}, s = FB.state;
+    if (!s || !s.player) return;
+    const here = FB.marketHere(s), known = FB.knownGoods(s);
+    const ids = Object.keys(known), sale = FB.goodsOnSale(s, here.pid, ids);
+    const goods = ids.map(function (id) {
+      const item = FB.resolveItemReadOnly(s, id);
+      return { id:id, item:item, name:FB.itemBaseName(s, id), slot:FB.ITEM_SLOTS.indexOf(
+        item.slot === 'hand' ? FB.ITEM_HAND_SLOTS[0] : item.slot) };
+    }).sort(function (a, b) {
+      return a.slot - b.slot || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1);
+    });
+    function section(id, title, test) {
+      return { id:id, title:title, rows:goods.filter(test).map(function (good) {
+        const def = good.item.def;
+        return { html:'<button type="button" class="actionbtn large-list-row goods-row" data-good="' +
+          esc(good.id) + '"' + largeListRowAttrs({ identity:good.id, focusKey:'good-' + good.id }) +
+          '><span class="large-list-row-main"><span class="goods-icon" aria-hidden="true">' + def.icon +
+          '</span><span class="large-list-row-copy"><span class="large-list-row-title">' +
+          esc(good.name) + '</span><span class="adesc">' + esc(itemSlotText(good.item)) + ' · ' +
+          esc(itemFxText(good.item) || FB.T('No mechanical effect')) + '</span><span class="adesc">' +
+          esc(goodSaleText(sale[good.id])) + '</span><span class="adesc">' +
+          esc(goodPlaceText(s, def, known[good.id])) + '</span></span></span></button>' };
+      }) };
+    }
+    const sections = [
+      section('goods-away', FB.T('Not sold here'), function (good) {
+        return !good.item.def.treasure && !sale[good.id].ready;
+      }),
+      section('goods-treasures', FB.T('Regional treasures'), function (good) {
+        return !!good.item.def.treasure;
+      }),
+      section('goods-local', FB.T('Sold here'), function (good) {
+        return !good.item.def.treasure && sale[good.id].ready;
+      })
+    ].filter(function (part) { return part.rows.length; });
+    openModal(FB.T('Goods of the world'), '<p class="cmeta">' +
+      esc(FB.T('“Here” is {county}.', { county:FB.world.byId[here.pid].name })) + '</p>' +
+      largeListSurfaceHtml('goods', sections, []) +
+      '<div class="gm-footer"><button type="button" class="btn" id="goods-close">' +
+      esc(FB.T('Close')) + '</button></div>', {
+      historyView:true,
+      historyBackRender:opts.resume ? opts.returnTo : null,
+      titleDetailsHtml:'<p>' + esc(FB.T('Your household knows goods made within trade reach of home, and of the places the head of the household has stayed or studied in or sent trade ventures to. It also knows what it owns.')) + '</p>'
+    });
+    initLargeListSurface('goods', { restoreFocus:true });
+    const body = $('gm-body'), search = body.querySelector('[data-list-search]');
+    if (search) search.placeholder = FB.T('Name, slot, effect or place');
+    body.querySelectorAll('[data-good]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        showGood(button.getAttribute('data-good'), known, opts);
+      });
+    });
+    $('goods-close').addEventListener('click', UI.closeModal);
+    /* After the list has settled at its place, so Back returns there. */
+    if (opts.resume) setTimeout(function () {
+      const row = body.querySelector('[data-good="' + opts.resume + '"]');
+      if (row && FB.state === s) row.click();
+    }, 0);
+  };
+
+  /* One item, and the nearest markets that sell it with what the road costs. */
+  function showGood(id, known, opts) {
+    const s = FB.state, item = FB.resolveItemReadOnly(s, id), def = item.def;
+    const here = FB.marketHere(s), name = FB.itemBaseName(s, id);
+    const plan = FB.buyingJourney(s, id, opts.purposeId);
+    const makers = def.treasure || madeEverywhere(def) ? []
+      : FB.itemAvailability(s, id, here.pid, 5).where;
+    const facts = kv('Slot', esc(itemSlotText(item))) +
+      kv('Effects', esc(itemFxText(item) || FB.T('No mechanical effect'))) +
+      kv('Market here', esc(goodSaleText(FB.goodsOnSale(s, here.pid, [id])[id]))) +
+      (makers.length
+        ? kv('Nearest makers', esc(makers.map(function (pid) { return FB.world.byId[pid].name; }).join(', ')))
+        : kv('Where it is from', esc(goodPlaceText(s, def, known[id]))));
+    let cards = '';
+    plan.choices.forEach(function (choice) {
+      const short = choice.cost > s.player.gold;
+      cards += reviewActionCardHtml({
+        data:{ goodsDestination:choice.destinationId },
+        labelHtml:'🧭 ' + esc(FB.T('Travel to {county}…', {
+          county:FB.world.byId[choice.destinationId].name })),
+        disabled:!!plan.reason || short, warn:short,
+        note:FB.T('{legs} county legs · {days} days each way · {money:cost}', {
+          legs:choice.legs, days:choice.days, cost:choice.cost
+        }) + (short ? ' · ' + FB.T('not enough money') : '') + ' · ' +
+          FB.T('from about {money:price} at the market', {
+            price:FB.itemPriceAt(s, id, choice.destinationId) })
+      });
+    });
+    const h = '<div class="item-card"><canvas class="itemart" data-item="' + esc(id) +
+      '" width="144" height="144" role="img" aria-label="' + esc(name) + '"></canvas>' +
+      '<div class="gm-body-text item-card-copy"><p><i>' +
+      esc(itemDesc(s, id)) + '</i></p></div></div>' +
+      reviewFactsCard(name, facts, ' data-good-facts') +
+      reviewFactsCard(travelPurposeText(s, plan.purpose, 'name') || FB.T('Buying journey'),
+        (plan.reason ? '<div class="progressnote warnote" data-good-blocked>' + esc(plan.reason) + '</div>' : '') +
+        (cards ? kv('Minimum stay', esc(FB.T('{days} days', { days:FB.travelMinimumStay(plan.purpose) }))) +
+          '<div class="progressnote">' + esc(goodStockText(def)) + '</div>' : ''), ' data-good-journey') +
+      reviewActionsHtml(cards) +
+      '<div class="gm-footer"><button type="button" class="btn" id="goods-close">' +
+      esc(FB.T('Close')) + '</button></div>';
+    openModal(name, h, { historyView:true });
+    FB.paintFaces($('gm-body'), s);
+    $('gm-body').querySelectorAll('[data-goods-destination]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        UI.closeModal();
+        showBuyingMarkets(id, plan.purpose, button.getAttribute('data-goods-destination'), function () {
+          UI.showGoods({ resume:id, purposeId:opts.purposeId, returnTo:opts.returnTo });
+        });
+      });
+    });
+    $('goods-close').addEventListener('click', UI.closeModal);
+  }
 
   /* who to honor with it — everyone the player knows by name */
   UI.showItemGive = function (id) {
