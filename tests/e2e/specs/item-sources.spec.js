@@ -87,6 +87,27 @@ test('battle spoils come from the county where the battle was won', async functi
   expect(result).toEqual({ home:'london', away:['e2e_roman_cloak'], near:['e2e_london_cloak'] });
 });
 
+test('spoils follow the battle just won, not an earlier one', async function ({ page }, testInfo) {
+  await prepare(page, testInfo);
+  const result = await page.evaluate(function () {
+    function spoils(war) {
+      return window.SOURCES.run(['e2e_london_cloak', 'e2e_roman_cloak'], function (s) {
+        s.player.war = war;
+        FB.lootItem(s, null, 'spoils');
+      });
+    }
+    const won = { turn:0, outcome:'win', pid:'roma' }, lost = { turn:1, outcome:'loss', pid:'roma' };
+    // The campaign registry keeps a war only when it names an enemy.
+    function war(battles) { return { enemy:FB.state.owner.york, battles:battles }; }
+    try {
+      return { peace:spoils(null), won:spoils(war([won])), lost:spoils(war([won, lost])) };
+    } finally { FB.state.player.war = null; }
+  });
+  expect(result).toEqual({
+    peace:['e2e_london_cloak'], won:['e2e_roman_cloak'], lost:['e2e_london_cloak']
+  });
+});
+
 test('plunder comes from the sacked county, the war host’s county or where the player is',
   async function ({ page }, testInfo) {
     await prepare(page, testInfo);
