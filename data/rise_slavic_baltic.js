@@ -8,7 +8,8 @@
    offices from their rulers. Baltic and Finnic households keep elders, forts
    and furs under either faith. Nobody needs an heir to rise. At every step at
    least one route is open to women; the elders, headmen and town offices were
-   men's work.
+   men's work. Routes to rank 3 by war or trade also ask for years of work, so
+   one long war does not make a chief.
 
    slavic_old_custom        Slavs of the old religion; captives serve a set time
    rus_old_custom           Rus of the old religion; a boyar's heir must keep
@@ -42,9 +43,9 @@ FBDATA.risePaths_slavic_baltic = {
           cost:{ gold:10, prestige:25, piety:0 } }
       } },
       2:{ rewards:['followers','notable'], routes:{
-        warrior:{ requires:{ battles:3, followers:{ count:8, loyalty:50 }, patron:{ role:'lord', standing:40 } },
+        warrior:{ requires:{ years:13, battles:3, followers:{ count:8, loyalty:50 }, patron:{ role:'lord', standing:40 } },
           cost:{ gold:60, prestige:50, piety:0 } },
-        trade:{ requires:{ roles:['trading'], years:9, wealth:320, followers:{ count:4 } },
+        trade:{ requires:{ roles:['trading'], years:13, wealth:320, followers:{ count:4 } },
           cost:{ gold:160, prestige:25, piety:0 } },
         fields:{ requires:{ plots:5, prestige:130, followers:{ count:6, loyalty:50 } },
           cost:{ gold:90, prestige:50, piety:0 } },
@@ -83,9 +84,9 @@ FBDATA.risePaths_slavic_baltic = {
           cost:{ gold:10, prestige:20, piety:0 } }
       } },
       2:{ rewards:['followers','notable'], routes:{
-        retinue:{ requires:{ roles:['arms'], years:6, battles:3, followers:{ count:10, loyalty:50 },
+        retinue:{ requires:{ roles:['arms'], years:11, battles:3, followers:{ count:10, loyalty:50 },
           patron:{ role:'lord', standing:50 } }, cost:{ gold:70, prestige:50, piety:0 } },
-        river_trade:{ requires:{ roles:['trading'], years:8, wealth:320, followers:{ count:5 } },
+        river_trade:{ requires:{ roles:['trading'], years:11, wealth:320, followers:{ count:5 } },
           cost:{ gold:160, prestige:25, piety:0 } },
         great_household:{ requires:{ enterprises:{ count:2 }, prestige:100, followers:{ count:5, loyalty:50 } },
           cost:{ gold:100, prestige:45, piety:0 } },
@@ -122,7 +123,8 @@ FBDATA.risePaths_slavic_baltic = {
           cost:{ gold:15, prestige:20, piety:0 } }
       } },
       2:{ rewards:['settlement','notable'], routes:{
-        retinue:{ requires:{ battles:2, patron:{ role:'lord', standing:55 } }, cost:{ gold:90, prestige:70, piety:0 } },
+        retinue:{ requires:{ years:10, battles:2, patron:{ role:'lord', standing:55 } },
+          cost:{ gold:90, prestige:70, piety:0 } },
         market:{ requires:{ roles:['trading'], years:11, wealth:420, patron:{ role:'lord', standing:25 } },
           cost:{ gold:230, prestige:30, piety:0 } },
         great_household:{ requires:{ plots:4, enterprises:{ count:2 }, patron:{ role:'priest', standing:35 } },
@@ -178,7 +180,8 @@ FBDATA.risePaths_slavic_baltic = {
           cost:{ gold:10, prestige:25, piety:0 } }
       } },
       2:{ rewards:['settlement','office','notable'], routes:{
-        retinue:{ requires:{ battles:2, patron:{ role:'lord', standing:55 } }, cost:{ gold:90, prestige:70, piety:0 } },
+        retinue:{ requires:{ years:10, battles:2, patron:{ role:'lord', standing:55 } },
+          cost:{ gold:90, prestige:70, piety:0 } },
         town_office:{ requires:{ sex:'m', roles:['trading','craft','civic','learned'], years:8, learning:11,
           prestige:150, patron:{ role:'priest', standing:30 } }, cost:{ gold:150, prestige:80, piety:0 } },
         trade:{ requires:{ roles:['trading'], years:10, wealth:450 }, cost:{ gold:260, prestige:30, piety:0 } },
@@ -215,7 +218,8 @@ FBDATA.risePaths_slavic_baltic = {
           cost:{ gold:10, prestige:25, piety:0 } }
       } },
       2:{ rewards:['followers','notable'], routes:{
-        war_band:{ requires:{ battles:3, followers:{ count:10, loyalty:50 } }, cost:{ gold:60, prestige:45, piety:0 } },
+        war_band:{ requires:{ years:10, battles:3, followers:{ count:10, loyalty:50 } },
+          cost:{ gold:60, prestige:45, piety:0 } },
         furs_and_amber:{ requires:{ roles:['trading'], years:8, wealth:280, followers:{ count:5 } },
           cost:{ gold:150, prestige:20, piety:0 } },
         fort:{ requires:{ plots:4, wealth:200, followers:{ count:8, loyalty:50 } },
@@ -295,7 +299,7 @@ FBDATA.risePaths_slavic_baltic = {
           cost:{ gold:10, prestige:25, piety:0 } }
       } },
       2:{ rewards:['settlement','notable'], routes:{
-        fort_service:{ requires:{ battles:2, patron:{ role:'lord', standing:50 } },
+        fort_service:{ requires:{ years:10, battles:2, patron:{ role:'lord', standing:50 } },
           cost:{ gold:90, prestige:70, piety:0 } },
         furs:{ requires:{ roles:['trading'], years:11, wealth:400, patron:{ role:'lord', standing:25 } },
           cost:{ gold:230, prestige:30, piety:0 } },

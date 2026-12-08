@@ -135,7 +135,7 @@ FBDATA.risePaths_islamic = {
           cost:{ gold:40, prestige:40, piety:0 } },
         teacher:{ requires:{ roles:['learned', 'cloister', 'clergy'], years:12, learning:12, prestige:60 },
           cost:{ gold:20, prestige:20, piety:40 } },
-        secretary:{ requires:{ sex:'m', roles:['learned', 'civic'], years:8, learning:10, patron:{ role:'lord', standing:60 } },
+        secretary:{ requires:{ sex:'m', roles:['learned', 'civic'], years:10, learning:10, patron:{ role:'lord', standing:60 } },
           cost:{ gold:60, prestige:30, piety:0 } },
         merchant:{ requires:{ roles:['trading'], years:9, wealth:400, prestige:60 }, cost:{ gold:180, prestige:30, piety:0 } },
         office:{ requires:{ office:true, prestige:60 }, cost:{ gold:40, prestige:20, piety:0 } },

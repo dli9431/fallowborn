@@ -138,6 +138,9 @@ test('a thrall of 867 becomes a chief by war, and an heir must keep the follower
     out.alone = RN.quote('warband').reason;
     // The won battles already brought two followers.
     FB.riseFollowers.apply(s, { count:10, loyalty:20 });
+    // One long war is not enough.
+    out.hasty = RN.quote('warband').reason;
+    RN.work('soldier', 10);
     out.chief = RN.claim('warband');
     out.lordship = [FB.risePaths.landless(s), FB.directSettlements(s).length, p.charId === founder, p.lineDepth || 0];
     out.heirs = [RN.heir(14), RN.heir(0)];
@@ -153,6 +156,7 @@ test('a thrall of 867 becomes a chief by war, and an heir must keep the follower
   expect(result.untried).toContain('Battles won in service: 1 (now 0)');
   expect(result.hall).toEqual(['hall', true, '', true, 2, 20, 'Huscarl']);
   expect(result.alone).toContain('Followers: 12 (now 2)');
+  expect(result.hasty).toContain('10 completed years in qualifying work');
   expect(result.chief).toEqual(['warband', true, '', true, 3, 60, 'Hersir']);
   expect(result.lordship.slice(0, 3)).toEqual(['followers', 0, true]);
   expect(result.heirs).toEqual([[3, 'followers_stay'], [2, 'followers_leave']]);
@@ -204,7 +208,7 @@ test('a Christian king gives a sworn man an estate and a pagan ruler does not', 
     s.dev[p.provinceId] = 8;
     FB.rememberSettlementSites(s, p.provinceId);
     Object.assign(p, { gold:200, prestige:100 });
-    RN.work('soldier', 3);
+    RN.work('soldier', 10);
     RN.stand('lord', 60);
     RN.fight(); RN.fight();
     FB.riseFollowers.apply(s, { count:6, loyalty:10 });

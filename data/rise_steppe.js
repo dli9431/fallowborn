@@ -4,7 +4,8 @@
    can read its rank names. An id that already exists is an error.
 
    Herds and followers take the place of land plots. A household rises by its
-   animals, by fights won in service or by the people who follow it. Women
+   animals, by fights won in service or by the people who follow it. A war
+   leader also needs years of work, so one long war does not make one. Women
    keep herds and lead camps at every rank. Rank 3 is the head of a camp with
    sworn followers. It gives no land and does not make its holder leader of a
    confederation, and an heir keeps it only if enough followers stay.
@@ -44,9 +45,9 @@ FBDATA.risePaths_steppe = {
         herd_wealth:{ requires:{ herds:{ count:25 } }, cost:{ gold:15, prestige:10, piety:0 } }
       } },
       2:{ rewards:['followers', 'notable'], routes:{
-        war_leader:{ requires:{ battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
-        great_camp:{ requires:{ herds:{ count:50 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
-        camp_lady:{ requires:{ sex:'f', herds:{ count:35 }, followers:{ count:8, loyalty:50 } },
+        war_leader:{ requires:{ years:10, battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
+        great_camp:{ requires:{ herds:{ count:60 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
+        camp_lady:{ requires:{ sex:'f', herds:{ count:55 }, followers:{ count:8, loyalty:50 } },
           cost:{ gold:30, prestige:20, piety:0 } }
       } }
     },
@@ -86,9 +87,9 @@ FBDATA.risePaths_steppe = {
         companion:{ requires:{ battles:2, herds:{ count:3, kind:'horses' } }, cost:{ gold:10, prestige:15, piety:0 } }
       } },
       2:{ rewards:['followers', 'notable'], routes:{
-        great_camp:{ requires:{ herds:{ count:45 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
-        war_leader:{ requires:{ battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
-        camp_lady:{ requires:{ sex:'f', herds:{ count:35 }, followers:{ count:8, loyalty:50 } },
+        great_camp:{ requires:{ herds:{ count:60 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
+        war_leader:{ requires:{ years:10, battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
+        camp_lady:{ requires:{ sex:'f', herds:{ count:55 }, followers:{ count:8, loyalty:50 } },
           cost:{ gold:30, prestige:20, piety:0 } }
       } }
     },
@@ -126,7 +127,7 @@ FBDATA.risePaths_steppe = {
       } },
       2:{ rewards:['followers', 'notable'], routes:{
         settlement:{ rule:'barony' },
-        royal_service:{ requires:{ roles:['arms'], years:8, standing:40, followers:{ count:8, loyalty:50 } },
+        royal_service:{ requires:{ roles:['arms'], years:10, standing:40, followers:{ count:8, loyalty:50 } },
           cost:{ gold:40, prestige:35, piety:0 } },
         great_household:{ requires:{ herds:{ count:40 }, plots:3, followers:{ count:8, loyalty:50 } },
           cost:{ gold:50, prestige:30, piety:5 } }
@@ -169,9 +170,9 @@ FBDATA.risePaths_steppe = {
         estate:{ rule:'manor', ruler:{ faiths:['christian'] } }
       } },
       2:{ rewards:['followers', 'notable'], routes:{
-        great_camp:{ requires:{ herds:{ count:50 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
-        war_leader:{ requires:{ battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
-        camp_lady:{ requires:{ sex:'f', herds:{ count:35 }, followers:{ count:8, loyalty:50 } },
+        great_camp:{ requires:{ herds:{ count:60 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
+        war_leader:{ requires:{ years:10, battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
+        camp_lady:{ requires:{ sex:'f', herds:{ count:55 }, followers:{ count:8, loyalty:50 } },
           cost:{ gold:30, prestige:20, piety:0 } },
         settlement:{ rule:'barony', ruler:{ faiths:['christian'] } }
       } }
@@ -212,8 +213,8 @@ FBDATA.risePaths_steppe = {
       } },
       2:{ rewards:['followers', 'notable'], routes:{
         land_grant:{ rule:'barony', ruler:{ faiths:['muslim'] } },
-        war_leader:{ requires:{ battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
-        great_camp:{ requires:{ herds:{ count:50 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:5 } }
+        war_leader:{ requires:{ years:10, battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
+        great_camp:{ requires:{ herds:{ count:60 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:5 } }
       } }
     },
     inheritance:{ 2:'kept', 3:'followers' },
@@ -251,9 +252,9 @@ FBDATA.risePaths_steppe = {
         camp_keeper:{ requires:{ sex:'f', herds:{ count:18 }, followers:{ count:3 } }, cost:{ gold:15, prestige:10, piety:0 } }
       } },
       2:{ rewards:['followers', 'notable'], routes:{
-        war_leader:{ requires:{ battles:5, followers:{ count:10, loyalty:55 } }, cost:{ gold:20, prestige:35, piety:0 } },
+        war_leader:{ requires:{ years:10, battles:5, followers:{ count:10, loyalty:55 } }, cost:{ gold:20, prestige:35, piety:0 } },
         great_camp:{ requires:{ herds:{ count:60 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
-        camp_lady:{ requires:{ sex:'f', herds:{ count:35 }, followers:{ count:8, loyalty:50 } },
+        camp_lady:{ requires:{ sex:'f', herds:{ count:55 }, followers:{ count:8, loyalty:50 } },
           cost:{ gold:30, prestige:20, piety:0 } }
       } }
     },
@@ -293,10 +294,10 @@ FBDATA.risePaths_steppe = {
         fields_and_herds:{ requires:{ plots:2, herds:{ count:10 } }, cost:{ gold:20, prestige:10, piety:0 } }
       } },
       2:{ rewards:['followers', 'notable'], routes:{
-        great_household:{ requires:{ herds:{ count:40 }, followers:{ count:8, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
-        merchant_house:{ requires:{ enterprises:{ count:3 }, followers:{ count:6, loyalty:50 } },
+        great_household:{ requires:{ herds:{ count:55 }, followers:{ count:8, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
+        merchant_house:{ requires:{ enterprises:{ count:3 }, wealth:260, followers:{ count:6, loyalty:50 } },
           cost:{ gold:80, prestige:25, piety:0 } },
-        war_leader:{ requires:{ battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } }
+        war_leader:{ requires:{ years:10, battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } }
       } }
     },
     inheritance:{ 2:'kept', 3:'followers' },
@@ -334,9 +335,9 @@ FBDATA.risePaths_steppe = {
         companion:{ requires:{ battles:2, followers:{ count:3 } }, cost:{ gold:10, prestige:15, piety:0 } }
       } },
       2:{ rewards:['followers', 'notable'], routes:{
-        great_camp:{ requires:{ herds:{ count:50 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
-        war_leader:{ requires:{ battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
-        camp_lady:{ requires:{ sex:'f', herds:{ count:35 }, followers:{ count:8, loyalty:50 } },
+        great_camp:{ requires:{ herds:{ count:60 }, followers:{ count:10, loyalty:50 } }, cost:{ gold:40, prestige:25, piety:0 } },
+        war_leader:{ requires:{ years:10, battles:4, followers:{ count:12, loyalty:50 } }, cost:{ gold:30, prestige:30, piety:0 } },
+        camp_lady:{ requires:{ sex:'f', herds:{ count:55 }, followers:{ count:8, loyalty:50 } },
           cost:{ gold:30, prestige:20, piety:0 } }
       } }
     },
