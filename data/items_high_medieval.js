@@ -183,8 +183,78 @@ FBDATA.items_high_medieval = {
       site:{ countyIds:['constantinople'] } },
     fx:{ piety:3, prestige:2, gold:-3 },
     art:{ kind:'relic', woods:['#6b5a34'], metals:['#d3ae4a'], glow:true, wreath:true },
-    desc:'The wreath venerated as the crown of the Passion, long guarded by the emperors at Constantinople. Honoring it as it deserves costs dearly.' }
+    desc:'The wreath venerated as the crown of the Passion, long guarded by the emperors at Constantinople. Honoring it as it deserves costs dearly.' },
+
+  /* later pieces, for campaigns that run past the last start. The place lists
+     name the peoples of western Europe in every start, so a long campaign from
+     an early date reaches them too. */
+  rivet_spectacles: { name:'Rivet Spectacles', icon:'👓', rarity:'fine', value:45,
+    unique:false, slot:'hand', ageMin:16, fx:{ lea:1 }, qualityFx:{ lea:1 },
+    requiresTech:'optics', yearMin:1290, cultures:['frankish', 'german', 'norman', 'english', 'gaelic', 'brezhon', 'iberian', 'italian', 'lombard', 'occitan', 'basque', 'norse', 'roman', 'gothic', 'brittonic', 'pictish_476', 'saxon_476', 'frisian_476', 'elbegermanic_476', 'north_germanic_476'],
+    art:{ kind:'spectacles', metals:['#d8c9a5','#8a6a45'], stones:['#a9c4c6','#b7ccc0'], trims:['#b89042'] },
+    desc:'Two glass lenses on short handles joined by a rivet, held to tired eyes. In 1306 a preacher said the art was not yet twenty years old.' },
+  portolan_chart: { name:'Portolan Chart', icon:'🗺', rarity:'fine', value:70,
+    unique:false, slot:'hand', ageMin:12, fx:{ ste:1, lea:1 }, qualityFx:{ ste:1 },
+    requiresTech:'portolan_charts', yearMin:1290, cultures:['italian', 'lombard', 'iberian', 'roman'],
+    art:{ kind:'book', leathers:['#d9c79c','#cdb98a'], metals:['#2f5d73','#3f5a3a'], trims:['#8b2635','#7a5531'], chart:true },
+    desc:'A skin drawn with coasts and harbour names, crossed by lines of bearing for a pilot to steer by.' },
+  rondel_dagger: { name:'Rondel Dagger', icon:'🗡', rarity:'common', value:28,
+    unique:false, slot:'hand', ageMin:14, militaryMarket:true, fx:{ mar:1 }, qualityFx:{ battle:0.005 },
+    yearMin:1350, cultures:['frankish', 'german', 'norman', 'english', 'gaelic', 'brezhon', 'iberian', 'italian', 'lombard', 'occitan', 'basque', 'norse', 'roman', 'gothic', 'brittonic', 'pictish_476', 'saxon_476', 'frisian_476', 'elbegermanic_476', 'north_germanic_476'],
+    art:{ kind:'seax', metals:['#aeb5b4','#8f9796'], grips:['#4a3021','#2f241c'], trims:['#8d7a55','#6f6a62'], rondel:true },
+    desc:'A stiff stabbing blade with a round disc to guard the hand, worn by knights and by plainer folk.' },
+  brigandine: { name:'Brigandine', icon:'🛡', rarity:'common', value:125,
+    unique:false, slot:'body', ageMin:14, militaryMarket:true, fx:{ battle:0.05 }, qualityFx:{ battle:0.005 },
+    requiresTech:'plate_armor', yearMin:1390, cultures:['frankish', 'german', 'norman', 'english', 'gaelic', 'brezhon', 'iberian', 'italian', 'lombard', 'occitan', 'basque', 'norse', 'roman', 'gothic', 'brittonic', 'pictish_476', 'saxon_476', 'frisian_476', 'elbegermanic_476', 'north_germanic_476'],
+    art:{ kind:'jack', cloths:['#6e2a2a','#2f4a35'], metals:['#c8b678','#b9c0c0'], threads:['#3a2a20'], studs:true },
+    desc:'A cloth coat lined with small iron plates. The rows of rivet heads that hold them show on the outside.' },
+  hand_gun: { name:'Hand Gun', icon:'💥', rarity:'common', value:60,
+    unique:false, slot:'hand', grip:2, ageMin:16, militaryMarket:true, fx:{ battle:0.04 }, qualityFx:{ battle:0.005 },
+    requiresTech:'gunpowder_artillery', yearMin:1390, cultures:['frankish', 'german', 'norman', 'english', 'gaelic', 'brezhon', 'iberian', 'italian', 'lombard', 'occitan', 'basque', 'norse', 'roman', 'gothic', 'brittonic', 'pictish_476', 'saxon_476', 'frisian_476', 'elbegermanic_476', 'north_germanic_476'],
+    art:{ kind:'handgun', woods:['#6b4a2b','#553a24'], metals:['#8d6f3e','#5f6468'] },
+    desc:'A short metal barrel on a wooden pole, set off by putting fire to a small hole near its base.' },
+  chamber_clock: { name:'Chamber Clock', icon:'🕰', rarity:'famed', value:170,
+    unique:false, slot:'hand', ageMin:12, fx:{ ste:2, prestige:0.5 }, qualityFx:{ prestige:0.5 },
+    requiresTech:'mechanical_clock', yearMin:1400, cultures:['frankish', 'german', 'norman', 'english', 'gaelic', 'brezhon', 'iberian', 'italian', 'lombard', 'occitan', 'basque', 'norse', 'roman', 'gothic', 'brittonic', 'pictish_476', 'saxon_476', 'frisian_476', 'elbegermanic_476', 'north_germanic_476'],
+    art:{ kind:'chest', woods:['#4d5052','#3f4244'], metals:['#b89042','#9aa2a2'], trims:['#e4d7b6'], dial:true },
+    desc:'A small iron clock driven by falling weights, made to keep the hours inside a private house.' },
+  printed_book: { name:'Printed Book', icon:'📕', rarity:'fine', value:40,
+    unique:false, slot:'hand', ageMin:8, fx:{ lea:1 }, qualityFx:{ lea:1 },
+    requiresTech:'paper_making', cultures:['frankish', 'german', 'norman', 'english', 'gaelic', 'brezhon', 'iberian', 'italian', 'lombard', 'occitan', 'basque', 'norse', 'roman', 'gothic', 'brittonic', 'pictish_476', 'saxon_476', 'frisian_476', 'elbegermanic_476', 'north_germanic_476'],
+    /* madeIn only dates the spread: its culture ids must exist in every start */
+    madeIn:[
+      { applicability:{ cultures:['german'], yearMin:1455 } },
+      { applicability:{ cultures:['italian', 'lombard'], yearMin:1465 } },
+      { applicability:{ yearMin:1470 } }
+    ],
+    art:{ kind:'book', covers:['#5a2a24','#4a3a24'], pages:['#e6dcc0','#d8ceb0'] },
+    desc:'Pages pressed from movable metal type, one copy much like the next. The craft was new at Mainz in the 1450s.' }
 };
+
+/* New production of the later pieces follows the making county's learning.
+   Owned copies and offers already made stay usable. */
+Object.assign(FBDATA.techImpactReviews.features, {
+  equipment_rivet_spectacles:{ mode:'hard', tech:['optics'],
+    fallback:'Other books and aids to learning keep their own rules.',
+    rationale:'Ground lenses need working knowledge of how glass bends light.' },
+  equipment_portolan_chart:{ mode:'hard', tech:['portolan_charts'],
+    fallback:'Sailing and every other item remain available without a chart.',
+    rationale:'A chart for sale needs the practice of drawing it.' },
+  equipment_rondel_dagger:{ mode:'none',
+    rationale:'A forged dagger of a later shape needs no craft beyond ordinary smithing.' },
+  equipment_brigandine:{ mode:'hard', tech:['plate_armor'],
+    fallback:'Padded Jack remains available without technology.',
+    rationale:'The lining of shaped iron plates belongs to the armorer’s plate craft.' },
+  equipment_hand_gun:{ mode:'hard', tech:['gunpowder_artillery'],
+    fallback:'Ash Spear remains available without technology.',
+    rationale:'A barrel that survives its own charge needs gun founding.' },
+  equipment_chamber_clock:{ mode:'hard', tech:['mechanical_clock'],
+    fallback:'Other household treasures remain available without technology.',
+    rationale:'A weight-driven clock needs the mechanical escapement.' },
+  equipment_printed_book:{ mode:'hard', tech:['paper_making'],
+    fallback:'Hand-copied books keep their own rules.',
+    rationale:'No printing technology is modelled, so the paper supply that presses depend on is the requirement.' }
+});
 
 (function () {
   'use strict';
