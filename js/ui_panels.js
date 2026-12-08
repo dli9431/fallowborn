@@ -2657,7 +2657,7 @@ window.FB = window.FB || {};
       : service && service.status !== 'ended'
       ? FB.T('🧰 Recorded occupation — {career}', { career:detail })
       : FB.T('🧰 Work — {career}', { career:detail }));
-    let h = interactive
+    let h = interactive && FB.deeds.fits(s, 'livelihoods')
       ? '<button type="button" class="actionbtn" id="self-work">' + workLabel + '</button>'
       : '<div class="progressnote">' + workLabel + '</div>';
     const standings = FB.religiousStandings ? FB.religiousStandings(s, c) : [];
@@ -5166,7 +5166,7 @@ window.FB = window.FB || {};
       '📋 ' + esc(FB.T('Household Plan…')),
       esc(FB.T(
         'Review education, work, assignments, matches, and equipment for every managed person.')));
-    if (!FB.station.isLanded(s.player, s)) {
+    if (!FB.station.isLanded(s.player, s) && FB.deeds.fits(s, 'household_service')) {
       const service = FB.householdServiceRecord(s);
       householdSummary += networkActionHtml('service-household',
         'id="network-service" data-network-action', esc(FB.T('Service household…')),
@@ -5595,12 +5595,14 @@ window.FB = window.FB || {};
         'id="network-market" data-network-action',
         '⚖ ' + esc(FB.T('Market…')),
         esc(FB.T(
-          'Inspect local prices, stocks, historical endowments, ventures, and charters.'))) +
-      networkActionHtml('work',
+          'Inspect local prices, stocks, historical endowments, ventures, and charters.')));
+    if (FB.deeds.fits(s, 'livelihoods')) {
+      tradeSummary += networkActionHtml('work',
         'id="network-work" data-network-action',
         '🧰 ' + esc(FB.T('Work & Enterprises…')),
         esc(FB.T(
           'Open the authoritative career, office, enterprise, and staffing controls.')));
+    }
     if (FB.financeUiRelevant(s)) {
       tradeSummary += networkActionHtml('finance',
         'id="network-finance" data-network-action',

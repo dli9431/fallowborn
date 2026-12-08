@@ -10,7 +10,7 @@ dependsOnRuntime(__filename, ['index.html', 'data/starts.js', 'data/starts_laska
   'data/bookmark_1241_core_starts.js', 'data/story_ruler_agendas_1241.js', 'data/mobile_confederations.js', 'data/eras.js',
   'js/starts.js', 'js/main.js', 'js/world.js', 'js/model.js', 'js/station.js', 'js/governments.js',
   'js/bookmark_setup.js', 'js/mobile_confederations.js', 'js/mobile_command.js', 'js/mobile_columns.js',
-  'js/treasury.js', 'js/armies.js', 'js/save.js', 'js/save_v4.js', 'js/ui_misc.js', 'js/ui_modals.js']);
+  'data/actions.js', 'js/actions.js', 'js/economy.js', 'js/ui_panels.js', 'js/treasury.js', 'js/armies.js', 'js/save.js', 'js/save_v4.js', 'js/ui_misc.js', 'js/ui_modals.js']);
 
 /* The leaders of the 1204 and 1241 central conflicts are Historical starts
    that adopt their existing courts or command. */
@@ -101,7 +101,55 @@ test('Batu leads the existing western command without land and keeps it across a
     privateTier:1, privateGold:20, home:'volodymyr', valid:true, restored:true });
 });
 
-test('only the fresh 1241 world offers Batu, and only at the command origin', async function ({ page }, info) {
+test('a leader of a people on the move is not offered commoner work and still manages what is owned', async function ({ page }, info) {
+  await openDate(page, info, '1241');
+  await beginFromCard(page, 'batu_1241', 'Batu');
+  const result = await page.evaluate(function () {
+    const s = FB.state, p = s.player, ids = ['better_household', 'livelihoods', 'household_service'];
+    function shown() { return ids.map(function (id) { return FB.instantStatus(s, id).shown; }); }
+    // The same world seen by another person without land.
+    function leads(charId) {
+      return FB.mobile.landlessLeader(Object.assign({}, s, { player:Object.assign({}, p, { charId:charId }) }));
+    }
+    const before = JSON.stringify(s), rng = FB.getRngState();
+    const out = { batu:ids.map(function (id) { return FB.deeds.fits(s, id); }), coalition:FB.instantStatus(s, 'mobile_coalition').shown,
+      pure:before === JSON.stringify(s) && rng === FB.getRngState(),
+      subordinate:leads(FB.bookmarkActor(s, 'subutai_1241').id), guarded:leads(FB.bookmarkActor(s, 'koten_1241').id),
+      outsider:leads(FB.bookmarkActor(s, 'hungary_ruler_operations_1241').id) };
+    out.listed = shown();
+    p.householdStandards = { board:1 };
+    out.standard = shown();
+    p.householdStandards = {};
+    p.householdService = { v:1, charId:p.charId, roleId:'guard', status:'active' };
+    out.service = shown();
+    p.householdService.status = 'ended';
+    out.ended = shown();
+    delete p.householdService;
+    // A landed lord who also leads a host keeps the ordinary household deeds.
+    const tier = p.tier;
+    p.tier = 3;
+    p.riseReward = { id:'settlement', charId:p.charId, turn:s.turn };
+    out.landed = [FB.station.isLanded(p, s), FB.mobile.landlessLeader(s)];
+    p.tier = tier;
+    delete p.riseReward;
+    // Leaving the following returns the ordinary deeds.
+    const row = FB.mobile.row(s, 'mongol_western_command_1241'), status = row.status;
+    row.status = 'settled';
+    out.after = shown();
+    row.status = status;
+    return out;
+  });
+  expect(result).toEqual({ batu:[false, false, false], coalition:true, pure:true, subordinate:true, guarded:true,
+    outsider:false, landed:[true, false], listed:[false, false, false], standard:[true, false, false], service:[false, false, true],
+    ended:[false, false, false], after:[true, true, true] });
+  await page.evaluate(function () { FB.ui.refresh(); });
+  await page.locator('[data-tab="actions"]').click();
+  for (const id of ['better_household', 'livelihoods', 'household_service']) {
+    await expect(page.locator('#tab-actions [data-action-id="' + id + '"]')).toHaveCount(0);
+  }
+});
+
+test('only the fresh 1241 world offers Batu, and only at the command origin',async function ({ page }, info) {
   await openDate(page, info, '1241');
   // Source review accepts the declaration; any fault text is reported here.
   expect(await page.evaluate(function () {

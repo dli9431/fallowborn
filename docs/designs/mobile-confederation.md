@@ -405,6 +405,9 @@ The Mobile coalition Deed opens shared fact and review cards. Court, field host,
 
 Technology impact is none independently for membership, leadership, recruitment of the baseline following, seasonal access, provisioning, recovery, settlement and household service. These capabilities depend on living relationships, people and resources. Existing advanced unit and crossing gates remain in force; mobility neither bypasses them nor requires an invented discovery. The ledger lives in data/mobile_confederations.js. The researched consumer and its explicit limits are documented in docs/research/476-mobile-confederation.md. The independent river policy and test declaration exercise different membership weights, thresholds, costs and origin through the same engine. Both policies choose the existing fixed regnum settlement form.
 
+Leaders and commoner deeds
+
+The head and the principals of an active following keep a modest private station, but they lead people rather than work for a neighbor. While such a player holds no land, Deeds leaves out Better the household, Work, training & enterprises and Offer household service, together with the Self, Network, character and Household Plan buttons that open work or service and the Making a living lessons. FB.mobile.landlessLeader reads the position, so a guarded leader or a lapsed commission does not bring the deeds back; leaving or settling the following does. A maintained standard, an owned enterprise or an unfinished appointment keeps its own deed listed. The rule is the landlessLeader visibility condition in data/actions.js. Technology impact is none: it changes which existing deeds are offered, not a capability.
 
 Composed command policies
 

@@ -2073,6 +2073,18 @@
       return approvalAI(s,rid,'contract',terms) && enact(s,rid,'contract',terms);
     },proposeMigration:function (s,rid) {return M.ai(s,rid);},offices:function () {return false;}
   }));
+  /* Whether the player leads people on the move, as head of a following or as
+     one of its principals, and holds no land. Custody or a lapsed commission
+     takes away command, not the position, so neither is read here. */
+  M.landlessLeader = function (s) {
+    var rows = s.authority && s.authority.governments || {}, cid = s.player.charId;
+    return !FB.station.isLanded(s.player,s) && Object.keys(rows).some(function (rid) {
+      var r = rows[rid].mobile;
+      return !!r && r.status === 'active' && (r.leaderId === cid || r.members.some(function (m) {
+        return m.principal.id === cid;
+      })) && !!s.realms[rid] && s.realms[rid].alive && M.active(s,rid);
+    });
+  };
   M.localRealms = function (s) {
     return Object.keys(s.authority && s.authority.governments || {}).filter(function (rid) {
       var m = M.active(s,rid) && M.migration(s,rid);

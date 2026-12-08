@@ -3186,7 +3186,8 @@ window.FB = window.FB || {};
   UI.resumeMakingLivingTips = function () {
     if (tipsSilenced()) return false;
     const s = FB.state;
-    if (!s || !s.player || FB.station.isLanded(s.player, s)) return false;
+    if (!s || !s.player || FB.station.isLanded(s.player, s) ||
+        !FB.deeds.fits(s, 'livelihoods')) return false;
     const flags = s.player.flags || {};
     if (!flags.tut_track_family_legacy) return false;
     const seen = FB.game.uiPrefs.tipsSeen || {};
