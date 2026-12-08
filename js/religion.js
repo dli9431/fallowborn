@@ -594,12 +594,10 @@ window.FB = window.FB || {};
       }));
     return selected ? options.filter(function (q) { return q.quote.targetId === selected; })[0].quote : null;
   }
-  /* listed says whether any court here may use the enabled institution. The
-     courts a dated campaign opens with stand until its first new year. */
-  FB.religionYear = function (s, listed) {
-    if (listed === undefined) listed = FB.systemAvailable(s, CONVERSION_SYSTEM);
+  /* The courts a dated campaign opens with stand until its first new year. */
+  FB.religionYear = function (s) {
     if (s.rulerFaithDecisions && s.rulerFaithDecisions.lastAIYear === s.date.year) return;
-    const bm = datedBookmark(s), dated = !!bm && s.date.year > bm.date.year;
+    const listed = FB.systemAvailable(s, CONVERSION_SYSTEM), bm = datedBookmark(s), dated = !!bm && s.date.year > bm.date.year;
     if (!listed && !dated) return;
     if (listed) {
       if (!s.rulerFaithDecisions) s.rulerFaithDecisions = { conversions:{} };
@@ -623,6 +621,15 @@ window.FB = window.FB || {};
         }
       }
     } finally { passMemo = null; }
+  };
+  /* The world's year runs this pass only where the institution is available,
+     and the year's stamp then makes the call below do nothing. Every other
+     campaign weighs its dated courts once the year has settled its realms. */
+  const worldYear = FB.worldTick;
+  FB.worldTick = function (s) {
+    const result = worldYear.apply(FB, arguments);
+    FB.religionYear(s);
+    return result;
   };
   function listedYear(s) {
     Object.keys(s.realms).sort().forEach(function (rid) {
