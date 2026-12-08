@@ -706,6 +706,10 @@ window.FBDATA = window.FBDATA || {};
         mode:'none',
         rationale:'Faith- and culture-gated legendary objects draw on myth and religious provenance; no technology credibly unlocks or improves them.'
       },
+      artifact_quests:{
+        mode:'none',
+        rationale:'Songs and travelers carry a legend to distant households without any discovery. Distance alone makes such a rumor rarer, and household transport keeps its ordinary effect on the road.'
+      },
       commodity_ventures:{
         mode:'none',
         rationale:'Selecting a commodity expands the existing venture and does not create a separately advanced form of exchange.'

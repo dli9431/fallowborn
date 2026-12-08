@@ -223,6 +223,20 @@ window.FB = window.FB || {};
         ctx.moveTo(0,12);ctx.lineTo(0,23);
         ctx.moveTo(-9,26);ctx.lineTo(0,23);ctx.lineTo(9,26);ctx.stroke();
       }
+    } else if (kind === 'helm' && item.art && item.art.great) {
+      /* a closed, flat-topped helmet with two eye slits and breathing holes */
+      ctx.fillStyle = metal;
+      ctx.beginPath(); ctx.moveTo(-21, -27); ctx.lineTo(21, -27); ctx.lineTo(25, -6);
+      ctx.lineTo(21, 28); ctx.lineTo(-21, 28); ctx.lineTo(-25, -6);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#17130f';
+      ctx.fillRect(-19, -8, 16, 5); ctx.fillRect(3, -8, 16, 5);
+      for (let hole = 0; hole < 3; hole++) {
+        ctx.fillRect(-15, 6 + hole * 6, 3, 3); ctx.fillRect(12, 6 + hole * 6, 3, 3);
+      }
+      ctx.strokeStyle = polish; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(0, 27);
+      ctx.moveTo(-23, -13); ctx.lineTo(23, -13); ctx.stroke();
     } else if (kind === 'helm') {
       ctx.fillStyle = metal;
       ctx.beginPath(); ctx.arc(0, 0, 25, Math.PI, 0); ctx.lineTo(23, 12);
@@ -280,6 +294,50 @@ window.FB = window.FB || {};
       ctx.beginPath(); ctx.moveTo(-7, -14); ctx.lineTo(0, -23);
       ctx.lineTo(8, -14); ctx.lineTo(5, -6); ctx.lineTo(-5, -6);
       ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (kind === 'pendant' && item.art && item.art.temples) {
+      /* a pair of rounded pendants on short chains */
+      [-1, 1].forEach(function (side) {
+        ctx.strokeStyle = base; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(side * 18, -34); ctx.lineTo(side * 18, -4); ctx.stroke();
+        ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(side * 18, 10, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.arc(side * 18, 10, 6, 0, Math.PI * 2); ctx.fill();
+      });
+    } else if (kind === 'pendant' && item.art && item.art.tablet) {
+      /* a long rounded tablet on a cord, with columns of writing */
+      ctx.strokeStyle = base; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-20, -44); ctx.lineTo(0, -28); ctx.lineTo(20, -44); ctx.stroke();
+      ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, -17, 13, Math.PI, 0); ctx.arc(0, 29, 13, 0, Math.PI);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#30271f';
+      ctx.beginPath(); ctx.arc(0, -21, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      ctx.beginPath();
+      [-5, 5].forEach(function (column) {
+        for (let mark = -10; mark < 32; mark += 8) {
+          ctx.moveTo(column, mark); ctx.lineTo(column, mark + 4);
+        }
+      });
+      ctx.stroke();
+    } else if (kind === 'relic' && item.art && item.art.wreath) {
+      /* a plaited ring of stems with short thorns, inside a gold rim */
+      ctx.strokeStyle = metal; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = base; ctx.lineWidth = 4;
+      for (let strand = 0; strand < 3; strand++) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 27, 22, strand * Math.PI / 3, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let thorn = 0; thorn < 10; thorn++) {
+        const turn = thorn * Math.PI / 5;
+        ctx.moveTo(Math.cos(turn) * 24, Math.sin(turn) * 24);
+        ctx.lineTo(Math.cos(turn + 0.18) * 33, Math.sin(turn + 0.18) * 33);
+      }
+      ctx.stroke();
     } else if (kind === 'pendant' || kind === 'relic') {
       ctx.strokeStyle = base; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, -9, 25, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
@@ -618,6 +676,23 @@ window.FB = window.FB || {};
       ctx.moveTo(8, 21); ctx.lineTo(3, 35); ctx.stroke();
       ctx.strokeStyle = polish; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(-38, -12); ctx.quadraticCurveTo(-22, 24, 32, 32); ctx.stroke();
+    } else if (kind === 'ewer' && item.art && item.art.beast) {
+      /* a standing lion, filled at the head and emptied at the mouth */
+      ctx.fillStyle = base; ctx.strokeStyle = '#3a2f1c'; ctx.lineWidth = 2;
+      [-24, -12, 12, 24].forEach(function (leg) {
+        ctx.fillRect(leg - 4, 12, 8, 26); ctx.strokeRect(leg - 4, 12, 8, 26);
+      });
+      ctx.beginPath(); ctx.ellipse(2, 8, 30, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-24, -13, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-36, -8); ctx.lineTo(-48, -3); ctx.lineTo(-36, 0);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = metal; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(30, 4); ctx.bezierCurveTo(50, -8, 38, -36, 14, -22);
+      ctx.lineTo(-12, -20); ctx.stroke();
+      ctx.strokeStyle = accent; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(-24, -13, 11, 0.5, 5.2); ctx.stroke();
+      ctx.fillStyle = '#241d18';
+      ctx.beginPath(); ctx.arc(-29, -17, 2.4, 0, Math.PI * 2); ctx.fill();
     } else if (kind === 'ewer') {
       /* a pear-shaped pouring vessel with a spout, handle and foot */
       ctx.fillStyle = base; ctx.strokeStyle = '#33474a'; ctx.lineWidth = 2;
@@ -634,6 +709,20 @@ window.FB = window.FB || {};
       ctx.strokeStyle = accent; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(-14, -1); ctx.quadraticCurveTo(-23, 13, -13, 27);
       ctx.moveTo(-5, 4); ctx.quadraticCurveTo(10, 10, 6, 26); ctx.stroke();
+    } else if (kind === 'crossbow') {
+      /* a bow laid across a stock, with a drawn string, bolt and stirrup */
+      ctx.strokeStyle = base; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, 46); ctx.stroke();
+      ctx.strokeStyle = metal; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(-36, -12); ctx.quadraticCurveTo(0, -44, 36, -12); ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -36, 8, Math.PI * 0.85, Math.PI * 0.15); ctx.stroke();
+      ctx.strokeStyle = accent; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-36, -12); ctx.lineTo(0, 8); ctx.lineTo(36, -12); ctx.stroke();
+      ctx.strokeStyle = polish; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, -38); ctx.lineTo(0, 6); ctx.stroke();
+      ctx.strokeStyle = '#241d18'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(0, 20); ctx.lineTo(8, 32); ctx.stroke();
     } else if (kind === 'bow') {
       ctx.strokeStyle = base; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(-14, -44); ctx.quadraticCurveTo(16, 0, -14, 44); ctx.stroke();
@@ -1042,7 +1131,7 @@ window.FB = window.FB || {};
     var eras = item && item.def && item.def.artEras, era = FB.campaignEra ? FB.campaignEra(state) : null;
     if (plainObjectV2(eras) && plainObjectV2(eras[era])) source = Object.assign({}, source, eras[era]);
     var out = {kind:source.kind || 'generic'};
-    var keys = ['metals','gems','cloths','leathers','woods','covers','grips',
+    var keys = ['metals','gems','cloths','leathers','stones','woods','covers','grips',
       'cords','wraps','threads','trims','pages'];
     var i;
     for (i = 0; i < keys.length; i++) {
@@ -1050,7 +1139,7 @@ window.FB = window.FB || {};
     }
     ['runes','pattern','seal','mark','glow','wings','spurs','stem','bird','mace','curve','arm',
       'hammer','cross','globes','drop','oval','disc','lid','pouch','face','mask','hung',
-      'bands','lapped','cabochon'].forEach(function (key) {
+      'bands','lapped','cabochon','great','beast','temples','tablet','wreath'].forEach(function (key) {
       if (source[key] !== undefined) out[key] = source[key];
     });
     return out;
@@ -4364,9 +4453,23 @@ window.FB = window.FB || {};
       }
       return;
     }
-    if(kind==='bascinet'){
+    if(kind==='bascinet'||(kind==='helm'&&item.art.great)){
       drawItemArt(ctx,item,f.cx,(f.top+f.chinBottom)/2,
         (f.chinBottom-f.top)/60,0,false);
+      return;
+    }
+    if(item.art.temples){
+      /* a small pendant hangs at each side of the face, not across the crown */
+      var drop=(f.right-f.left)*.1;
+      [f.left,f.right].forEach(function (x) {
+        ctx.strokeStyle=pickArt(item,['cords'],'#c8a04a',2);ctx.lineWidth=drop*.22;
+        ctx.beginPath();ctx.moveTo(x,f.eyeY-drop*2);ctx.lineTo(x,f.eyeY+drop);ctx.stroke();
+        ctx.fillStyle=pickArt(item,['metals'],'#d6b044',1);
+        ctx.strokeStyle='#30271f';ctx.lineWidth=1;
+        ctx.beginPath();ctx.arc(x,f.eyeY+drop*2,drop,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.fillStyle=pickArt(item,['gems'],'#285e83',3);
+        ctx.beginPath();ctx.arc(x,f.eyeY+drop*2,drop*.45,0,Math.PI*2);ctx.fill();
+      });
       return;
     }
     if(kind==='coif'){

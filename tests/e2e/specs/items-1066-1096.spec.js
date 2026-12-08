@@ -15,6 +15,12 @@ const { startDeterministicGame } = require('../support/game/start');
 // Every case boots its own page.
 test.describe.configure({ mode:'parallel' });
 
+/* The items of these two starts. The period file also holds later items. */
+const ITEMS = [
+  'canon_of_medicine', 'fatimid_ewer', 'ivory_hunting_horn', 'lewis_chessmen',
+  'monomachos_crown', 'prick_spurs', 'quilted_gambeson', 'reliquary_cross', 'scallop_badge',
+  'seljuk_belt', 'tizona', 'toledo_astrolabe', 'turkish_mace', 'walrus_game_pieces'
+];
 const TREASURES = [
   'fatimid_ewer', 'lewis_chessmen', 'monomachos_crown', 'tizona', 'toledo_astrolabe'
 ];
@@ -107,17 +113,18 @@ Object.keys(HOUSEHOLDS).forEach(function (start) {
     async function ({ page }, testInfo) {
       await openGame(page, testInfo);
       await observe(page, start);
-      const result = await page.evaluate(function (counties) {
+      const result = await page.evaluate(function (input) {
         const s = FB.state;
-        const ids = Object.keys(FBDATA.items_high_medieval).sort();
         const out = { year:s.date.year, city:{}, town:{} };
-        counties.forEach(function (pid) {
+        input.counties.forEach(function (pid) {
           ['city', 'town'].forEach(function (kind) {
-            out[kind][pid] = ids.filter(function (id) { return FB.itemSoldAt(s, id, pid, kind); });
+            out[kind][pid] = input.items.filter(function (id) {
+              return FB.itemSoldAt(s, id, pid, kind);
+            });
           });
         });
         return out;
-      }, Object.keys(HOUSEHOLDS[start]));
+      }, { counties:Object.keys(HOUSEHOLDS[start]), items:ITEMS });
 
       const towns = {};
       Object.keys(HOUSEHOLDS[start]).forEach(function (pid) {
@@ -132,9 +139,9 @@ Object.keys(HOUSEHOLDS).forEach(function (start) {
 test('each new item keeps to its dates and homeland', async function ({ page }, testInfo) {
   await openGame(page, testInfo);
   await observe(page, '1066');
-  const result = await page.evaluate(function (cases) {
+  const result = await page.evaluate(function (input) {
     const s = FB.state;
-    const rows = cases.map(function (row) {
+    const rows = input.cases.map(function (row) {
       s.date.year = row[2];
       return [row[0], row[1], row[2], FB.itemSoldAt(s, row[0], row[1], 'city')];
     });
@@ -155,15 +162,15 @@ test('each new item keeps to its dates and homeland', async function ({ page }, 
         underFaith('seljuk_belt', 'isfahan', 'zoroastrian'),
         underFaith('reliquary_cross', 'constantinople', 'sunni')
       ],
-      ids:Object.keys(FBDATA.items_high_medieval).sort(),
+      ids:input.items.filter(function (id) { return !!FBDATA.items_high_medieval[id]; }),
       // The lance found at Antioch is the Holy Lance already in the catalogue.
-      legends:Object.keys(FBDATA.items_high_medieval).filter(function (id) {
+      legends:input.items.filter(function (id) {
         const def = FBDATA.items[id];
         return !!def.artifact || def.rarity === 'legendary';
       }),
       faults:FB.validateItemPresentation()
     };
-  }, CASES);
+  }, { cases:CASES, items:ITEMS });
 
   expect(result.rows).toEqual(CASES);
   expect(result.faith).toEqual([[true, false], [true, false], [true, false]]);
