@@ -341,6 +341,28 @@ test('the regional list says when traders may bring a missing piece',
       .not.toContainText('Traders may bring it');
   });
 
+test('a regional treasure is marked on the stall and leaves it once bought',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    await page.evaluate(function () {
+      FBDATA.balance.itemTreasureChance = 1;
+      FB.state.player.gold = 1000;
+      FB.ui.showItemShop('damascus', 'city');
+    });
+
+    const card = page.locator('#genmodal .shop-buy[data-shop-ref="damascene_blade"]');
+    await expect(card.locator('.shop-treasure'))
+      .toHaveText('A treasure of this region. There is only one.');
+    await expect(page.locator('#genmodal .shop-treasure')).toHaveCount(1);
+    await card.click();
+    await expect(card).toHaveCount(0);
+    expect(await page.evaluate(function () {
+      return FB.itemOwner(FB.state, 'damascene_blade').kind;
+    })).toBe('armory');
+  });
+
 test('the shop modal shows buy and sell side by side on wide layouts',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);

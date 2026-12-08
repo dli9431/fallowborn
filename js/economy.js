@@ -4516,7 +4516,8 @@ window.FB = window.FB || {};
   };
 
   /* Item lots are made in the venue's county or reach its town or city by
-     trade. localOnly leaves out the trade search. */
+     trade. A treasure is a lot only at a city inside its scope. localOnly
+     leaves out the trade search. */
   function auctionItemCandidates(state, venue, localOnly) {
     const ids = [];
     if (!FB.auctionLotTypeStatus(state, 'item').ready) return [];
@@ -4535,7 +4536,7 @@ window.FB = window.FB || {};
       ids.push(id);
     }
     const offered = localOnly ? ids.filter(function (id) {
-      return FB.itemAvailability(state, id, venue.provinceId).ready;
+      return FB.itemSoldAt(state, id, venue.provinceId, venue.kind);
     }) : Object.keys(FB.itemMarket(state, venue.provinceId, venue.kind, ids));
     return offered.map(function (id) {
       return { id:id, ordinary:FB.itemDefinition(id).ordinary };

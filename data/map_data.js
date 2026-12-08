@@ -816,6 +816,8 @@ FBDATA.holdings = {
    Legacy and mod definitions default to unique, one-handed objects.
    slot: head|neck|body|waist|feet|hand|ring · grip: 2 reserves both hands ·
    ageMin gates equipping · eventOnly excludes random stock and spoils ·
+   treasure is the applicability scope of a unique object: only a city inside
+   it sells or auctions it, and only finds inside it turn it up ·
    art is a deterministic procedural recipe. */
 FBDATA.items = {
   /* repeatable ordinary gear */
@@ -1141,6 +1143,7 @@ FBDATA.items = {
   /* fixed authored heirlooms */
   damascene_blade: { name:'Damascene Blade', icon:'🗡', rarity:'fine', value:60,
     unique:true, slot:'hand', ageMin:14, fx:{ mar:2, battle:0.03 },
+    treasure:{ kingdoms:['syria'] },
     art:{ kind:'sword', metals:['#d9ded9'], grips:['#213f4b'], pattern:'watered' },
     desc:'Water-patterned steel from the east. It does not forgive.' },
   signet_ring:     { name:'Signet Ring', icon:'🔏', rarity:'fine', value:60,
@@ -1177,6 +1180,7 @@ FBDATA.items = {
     desc:'An arm-ring cut with the tallies of some forgotten generosity.' },
   cipher_disk:     { name:'Cipher Disk', icon:'⚙', rarity:'fine', value:60,
     yearMin:1467,
+    treasure:{ kingdoms:['italy'] },
     unique:true, slot:'hand', ageMin:10, fx:{ int:2 },
     art:{ kind:'pendant', metals:['#a8843c','#8f7236'] },
     desc:'Brass rings within rings. What it cannot open, it can usually read.' },
@@ -1459,6 +1463,7 @@ FBDATA.balance = {
   shopQualityOddsTech: { plain:40, well:40, masterwork:20 },
   shopStockTechBonus: 2, // extra offers when the nation knows urban_markets
   shopPriceRatio: 1.1, // always-available convenience over peddler scarcity
+  itemTreasureChance: 0.35, // odds a city stock shows a regional treasure that season
   artifactOfferingRatio: 1.5, // trial offering cost against artifact value
   wivesByGroup: { muslim: 4, pagan: 3 }, // deprecated fallback; faith properties own doctrine
   warWinsToTakeProvince: 3,

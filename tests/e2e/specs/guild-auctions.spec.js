@@ -240,6 +240,42 @@ test('item lots are made in the auction’s county or reach its market by trade'
     });
   });
 
+test('a regional treasure is a lot only at a city inside its scope',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const s = FB.state, items = FBDATA.items, lotTypes = FBDATA.auctionLotTypes;
+      try {
+        FBDATA.items = { damascene_blade:items.damascene_blade };
+        FBDATA.auctionLotTypes = { item:{ weight:1 } };
+        s.player.gold = 500;
+        s.player.provinceId = 'damascus';
+        s.dev.damascus = 7;
+        const venues = FB.auctionVenues(s);
+        const city = venues.filter(function (v) { return v.kind === 'city'; })[0];
+        const town = venues.filter(function (v) { return v.kind === 'town'; })[0];
+        const townLot = FB.beginAuction(s, town);
+        const auction = FB.beginAuction(s, city);
+        const lot = auction && auction.lot.defId;
+        FB.cancelAuction(s);
+        delete s.player.cooldowns.attend_auction;
+        s.player.provinceId = 'london';
+        s.dev.london = 7;
+        return {
+          hasTown:!!town, townLot:townLot, lot:lot,
+          awayCity:FB.auctionVenues(s).some(function (v) { return v.kind === 'city'; }),
+          awayReady:FB.auctionStatus(s).ready
+        };
+      } finally {
+        FBDATA.items = items;
+        FBDATA.auctionLotTypes = lotTypes;
+      }
+    });
+
+    expect(result).toEqual({
+      hasTown:true, townLot:null, lot:'damascene_blade', awayCity:true, awayReady:false
+    });
+  });
+
 test('auctioned claims and enterprises use their existing transfer paths',
   async function ({ page }) {
     const result = await page.evaluate(function () {

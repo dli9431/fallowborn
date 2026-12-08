@@ -30961,8 +30961,9 @@ window.FB = window.FB || {};
     $('gm-cancel').addEventListener('click', UI.closeModal);
   };
 
-  /* The market stall / bazaar: a seasonal stock of ordinary gear for sale,
-     plus a counter for selling unpledged, unequipped armory objects. Buying
+  /* The market stall / bazaar: a seasonal stock of ordinary gear for sale (a
+     city may add one regional treasure), plus a counter for selling unpledged,
+     unequipped armory objects. Buying
      and selling here cost no extra day — the settlement visit already spent
      it — so the modal re-renders in place after each transaction. */
   UI.showItemShop = function (pid, kind, pane) {
@@ -31031,6 +31032,8 @@ window.FB = window.FB || {};
         '<canvas class="itemart" data-item="' + esc(offer.ref) + '" width="54" height="54"></canvas>' +
         '<span><b>' + item.def.icon + ' ' + esc(FB.itemName(s, offer.ref)) + '</b>' +
         '<span class="adesc">' + esc(fx) + '</span>' +
+        (item.def.treasure ? '<span class="adesc shop-treasure">' + esc(FB.T(
+          'A treasure of this region. There is only one.')) + '</span>' : '') +
         (origin ? '<span class="adesc shop-origin">' + esc(FB.T(
           'Brought from {county}. The price includes carriage.', { county:origin.name })) +
           '</span>' : '') +
