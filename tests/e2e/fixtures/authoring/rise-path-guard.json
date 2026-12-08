@@ -1,0 +1,37 @@
+{
+  "name": "Guard and camp households",
+  "risePaths": {
+    "camp_first": {
+      "priority": 1,
+      "selector": { "traditions": ["steppe"] },
+      "rank": {
+        "m": ["Camp captive", "Herder", "Companion", "Camp head"],
+        "f": ["Camp captive", "Herder", "Companion", "Camp mistress"]
+      }
+    },
+    "camp_second": {
+      "priority": 1,
+      "selector": { "traditions": ["steppe"] },
+      "rank": {
+        "m": ["Second captive", "Second herder", "Second companion", "Second head"],
+        "f": ["Second captive", "Second herder", "Second companion", "Second mistress"]
+      }
+    },
+    "camp_rider": {
+      "priority": 10,
+      "selector": { "traditions": ["steppe"], "career": "soldier" },
+      "rank": {
+        "m": ["Groom", "Rider", "Rider of ten", "Rider of a hundred"],
+        "f": ["Groom", "Rider", "Rider of ten", "Rider of a hundred"]
+      }
+    },
+    "court_guard": {
+      "priority": 20,
+      "selector": { "flag": "court_guard_example" },
+      "rank": {
+        "m": ["Recruit", "Guardsman", "Guard officer", "Guard captain"],
+        "f": ["Recruit", "Guardswoman", "Guard officer", "Guard captain"]
+      }
+    }
+  }
+}

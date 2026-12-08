@@ -679,6 +679,54 @@ class ItemFileExtractionTests(unittest.TestCase):
             'data/map_data.js')
 
 
+class RisePathExtractionTests(unittest.TestCase):
+    SOURCE = (
+        "FBDATA.risePaths = FBDATA.risePaths || {};\n"
+        "FBDATA.risePaths_{region} = {{body}};\n"
+        "(function () { Object.keys(FBDATA.risePaths_{region}).forEach(function (id) {\n"
+        "throw new Error('Never execute the merge');\n"
+        "FBDATA.risePaths[id] = FBDATA.risePaths_{region}[id]; }); })();\n"
+    )
+    SHORE = (
+        "shore:{priority:10,selector:{cultures:['norse'],yearMax:900},rank:{"
+        "m:['Bound hand','Farmer','Hall guest','Ship lord'],"
+        "f:['Bound maid','Farmwife','Hall guest','Ship lady']}}"
+    )
+
+    def extract(self, regions):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / 'data'
+            data.mkdir()
+            for region, body in regions.items():
+                source = self.SOURCE.replace('{body}', body).replace('{region}', region)
+                (data / ('rise_' + region + '.js')).write_text(source, encoding='utf-8')
+            inventory = i18n_catalog.Inventory()
+            with patch.object(i18n_catalog, 'ROOT', root), patch.object(i18n_catalog, 'DATA', data):
+                i18n_catalog.extract_rise_paths(inventory)
+            inventory.finish_alias_meta()
+            return inventory
+
+    def test_rank_names_have_stable_owners_without_execution(self):
+        inventory = self.extract({'norse': self.SHORE, 'west': ''})
+        for key, text in (
+            ('risePath.shore.rank.m.0.default', 'Bound hand'),
+            ('risePath.shore.rank.f.3.default', 'Ship lady'),
+        ):
+            with self.subTest(key=key):
+                self.assertEqual(inventory.entries[key], {'text': text})
+                self.assertEqual(inventory.meta[key]['location'].split(':')[0], 'data/rise_norse.js')
+                self.assertEqual(inventory.entries[i18n_catalog.source_key(text)], {'text': text})
+        for text in ('norse', 'Never execute the merge'):
+            self.assertNotIn(i18n_catalog.source_key(text), inventory.entries)
+
+    def test_repeated_ids_and_computed_names_are_errors(self):
+        with self.assertRaisesRegex(ValueError, 'duplicate rise path shore'):
+            self.extract({'norse': self.SHORE, 'west': self.SHORE})
+        with self.assertRaisesRegex(ValueError, 'must list literal names'):
+            self.extract({'norse': 'shore:{rank:{m:names,f:names}}'})
+
+
 class StructuredDataExtractionTests(unittest.TestCase):
     def test_staged_568_culture_labels_have_ordinary_localization_owners(self):
         inventory = i18n_catalog.Inventory()

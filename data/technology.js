@@ -111,6 +111,7 @@ window.FBDATA = window.FBDATA || {};
   FBDATA.techImpactReviews = {
     baselineVersion:'1.127.1',
     features:{
+      rise_paths:{ mode:'none', rationale:'The path a household rises by depends on its culture, its religion and the year. Rising in rank is a social matter that no discovery grants or blocks.' },
       event_canonical_reviews:{ mode:'none', rationale:'Event choices review existing canonical transactions. Consent, payment, current authority and each underlying technology gate still belong to the original owner; opening or cancelling a review grants nothing.' },
       state_aware_events:{ mode:'none', rationale:'Events observe existing government, office, recognition, agreement, membership, law, case and story facts. Observation grants no authority or resources; every existing effect retains its own eligibility and technology gates.' },
       enforceable_guild_grants:{ mode:'hard', tech:['guild_charters'], fallback:'Ordinary enterprise ownership, careers and council operating-law proposals remain available without Guild Charters.', rationale:'Paid ruler-issued guild privileges reuse the established Guild Charters gate for new charters. Existing grants, exemptions, revocation, petitions and ordinary court enforcement survive research or ruler changes without a new gate.' },

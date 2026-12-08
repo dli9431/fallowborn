@@ -294,6 +294,43 @@ test('the resolver prefers culture, then faith, then government, then era, then 
     expect(result.after).toBe('Vassals');
   });
 
+test('a rise path names ranks 0 to 3 ahead of every layer except institutional ranks',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      const savedPaths = FBDATA.risePaths, savedLexicons = FBDATA.lexicons;
+      const me = { id:'e2e_player', sex:'m', religion:'sunni', culture:'arabic' };
+      const s = { start:{ id:'867', era:'early_medieval', defaultGovernment:'territorial' },
+        date:{ year:867, season:0, day:1 }, player:{ charId:me.id, tier:1, flags:{} },
+        chars:{ e2e_player:me }, realms:{} };
+      function words(form) {
+        return [0, 1, 2, 3, 4].map(function (tier) {
+          return FB.lexicon.rank(s, tier, { realm:{ government:form } }).word;
+        });
+      }
+      try {
+        FBDATA.lexicons = JSON.parse(JSON.stringify(savedLexicons));
+        FBDATA.lexicons.cultures.arabic = { rank:JSON.parse(JSON.stringify(savedLexicons.base.rank)) };
+        FBDATA.lexicons.cultures.arabic.rank.m[4] = 'Culture Count';
+        FB.lexicon.reset();
+        const names = ['Path bound', 'Path free', 'Path notable', 'Path lord'];
+        FBDATA.risePaths = { e2e_path:{ priority:1, selector:{ cultures:['arabic'] },
+          rank:{ m:names, f:names } } };
+        const path = words('territorial'), city = words('city_republic');
+        FBDATA.risePaths = {};
+        return { path:path, city:city, plain:words('territorial'), plainCity:words('city_republic') };
+      } finally {
+        FBDATA.risePaths = savedPaths;
+        FBDATA.lexicons = savedLexicons;
+        FB.lexicon.reset();
+      }
+    });
+    expect(result.path).toEqual(['Path bound', 'Path free', 'Path notable', 'Path lord', 'Culture Count']);
+    expect(result.plain).toEqual(['Serf', 'Freeholder', 'Gentry', 'Baron', 'Culture Count']);
+    expect(result.city).toEqual(['Dependent', 'Citizen', 'Professional', 'Civic Notable', 'Senior Citizen']);
+    expect(result.plainCity).toEqual(result.city);
+  });
+
 test('lexicon mods merge by layer and invalid entries are refused',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);

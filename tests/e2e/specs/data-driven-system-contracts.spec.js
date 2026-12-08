@@ -260,6 +260,24 @@ test('unused authoring roots retain the legacy effective-catalogue fingerprint',
   expect(result.actual).toBe(result.expected); expect(result.changed).not.toBe(result.actual);
 });
 
+test('rise paths bind a mod signature only when a mod authors them', async function ({ page }, info) {
+  await openGame(page,info);
+  const result = await page.evaluate(function () {
+    const names = ['Bound','Free','Notable','Lord'];
+    const path = {priority:1,selector:{yearMin:1},rank:{m:names,f:names}};
+    FB.mods.apply({name:'Metadata only'});
+    const plain = FB.mods.sig();
+    // A bundled path is native data, which a mod without paths never restamps.
+    FBDATA.risePaths.e2e_native = path;
+    FB.mods.apply({name:'Metadata only'});
+    const native = FB.mods.sig();
+    FB.mods.apply({name:'Authored path',risePaths:{e2e_authored:path}});
+    return {same:plain === native,changed:FB.mods.sig() !== native,
+      paths:Object.keys(FBDATA.risePaths).slice(-2)};
+  });
+  expect(result).toEqual({same:true,changed:true,paths:['e2e_native','e2e_authored']});
+});
+
 test('remaining authoring schemas reject unknown operations and dangling references without mutation', async function ({page},info) {
   await openGame(page,info);
   const result = await page.evaluate(function () {

@@ -24,6 +24,7 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('aiDecisionPolicies');
   authoringRoots.push('industryLaws');
   authoringRoots.push('holyWarCauses');
+  authoringRoots.push('risePaths');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
   let installedCatalogues = null;
@@ -790,7 +791,7 @@ window.FBMODS = window.FBMODS || [];
     settlementNames:true, settlementSites:true, settlementLayouts:true, titles:true, papacy:true, papacyRules:true,
     currency:true, balance:true, land:true, seas:true, rivers:true,
     bounds:true, geographies:true, seasonKinds:true, climateZones:true,
-    lexicons:true, architectureStyles:true
+    lexicons:true, architectureStyles:true, risePaths:true
   };
 
   function plainObject(value) {
@@ -2786,6 +2787,8 @@ window.FBMODS = window.FBMODS || [];
       validateClimate(mod);
     }
     if (own(mod, 'lexicons')) validateLexicons(mod);
+    const pathFaults = FB.risePaths.catalogFaults(FBDATA, mod.risePaths);
+    if (pathFaults.length) fail('risePaths', pathFaults.join(' '));
     if (own(mod, 'unitClasses')) validateUnitClasses(mod);
     if (own(mod, 'capabilities') || own(mod, 'tech')) validateCapabilities(mod);
     validateRemainingAuthoring(mod);
@@ -2938,6 +2941,7 @@ window.FBMODS = window.FBMODS || [];
     var live = FBDATA, staged = Object.assign({}, live), prepared;
     if (own(mod, 'industryLaws') && !plainObject(mod.industryLaws)) fail('industryLaws', 'must be an object keyed by id.');
     if (own(mod, 'holyWarCauses') && !plainObject(mod.holyWarCauses)) fail('holyWarCauses', 'must be an object keyed by id.');
+    if (own(mod, 'risePaths') && !plainObject(mod.risePaths)) fail('risePaths', 'must be an object keyed by id.');
     ['positionRules','policyGovernance','marketRaidYields','authoringDefaults','actionPolicies','federateServiceStarts','federateMigrations','rankPrestigeYearly','federateContractTerms','tenureArchetypes','tenureDuties','tenureRights','freedomBargaining','eras','wardrobes','settlementLayouts','storyInstances','focusRoutines','deedRoutines','deedEvents','eventChances','eventSubscriptions','tournamentRules','councilSeatRoles','enterpriseMechanics','specializationMarketEffects','householdStandardDemand','abbeys','householdServiceRoles','religiousOfficeRanks','papacyRules','travelRules','travelDefaults','parliamentAgendas','agencyRules','traitMechanics','authorityOffices','legitimacySources','customaryBases','storyPlacements'].forEach(function (key) {
       if (own(mod, key) && !plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
     });
@@ -3359,6 +3363,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.religiousPatronage) mergeTable(FBDATA.religiousPatronage, mod.religiousPatronage);
     if (mod.episcopalClaims) mergeTable(FBDATA.episcopalClaims, mod.episcopalClaims);
     if (mod.holyWarCauses) mergeTable(FBDATA.holyWarCauses, mod.holyWarCauses);
+    if (mod.risePaths) mergeTable(FBDATA.risePaths, mod.risePaths);
     if (mod.religiousCases) mergeTable(FBDATA.religiousCases, mod.religiousCases);
     if (mod.fortProfiles) mergeTable(FBDATA.fortProfiles, mod.fortProfiles);
     if (mod.buildingProfiles) mergeTable(FBDATA.buildingProfiles, mod.buildingProfiles);

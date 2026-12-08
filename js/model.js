@@ -3719,9 +3719,10 @@ window.FB = window.FB || {};
   }
 
   /* Snapshot fields naming where a rank word came from. titleLexicon is the
-     lexicon source ('base', 'eras.late_antique', 'faiths.muslim', or
-     'religion.<id>' for a faith's own rankTitles property); titleReligion
-     stays for faith sources so older readers keep their key. */
+     lexicon source ('base', 'eras.late_antique', 'faiths.muslim',
+     'risePaths.<id>' for a rise path, or 'religion.<id>' for a faith's own
+     rankTitles property); titleReligion stays for faith sources so older
+     readers keep their key. */
   function rankSnapshotFields(snap, rank) {
     snap.titleLexicon = rank.source;
     snap.titleReligion = rank.faithId || null;

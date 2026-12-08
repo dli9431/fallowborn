@@ -1,0 +1,32 @@
+{
+  "name": "Shore households",
+  "cultures": {
+    "shorefolk_example": { "name": "Shorefolk", "parent": "norse", "dyn": "patronym" }
+  },
+  "risePaths": {
+    "shore_old_custom": {
+      "priority": 10,
+      "selector": { "cultures": ["norse"], "faiths": ["pagan"], "yearMax": 900 },
+      "rank": {
+        "m": ["Bound hand", "Shore farmer", "Hall guest", "Ship lord"],
+        "f": ["Bound maid", "Shore farmwife", "Hall guest", "Ship lady"]
+      }
+    },
+    "shore_new_custom": {
+      "priority": 10,
+      "selector": { "cultures": ["norse"], "faiths": ["christian"], "yearMax": 900 },
+      "rank": {
+        "m": ["Tied tenant", "Parish farmer", "King’s man", "Estate lord"],
+        "f": ["Tied tenant", "Parish farmwife", "Queen’s woman", "Estate lady"]
+      }
+    },
+    "shore_late_custom": {
+      "priority": 10,
+      "selector": { "cultures": ["shorefolk_example", "norse"], "yearMin": 901 },
+      "rank": {
+        "m": ["Cottar", "Yeoman", "Harbor elder", "Harbor lord"],
+        "f": ["Cottar", "Yeowoman", "Harbor elder", "Harbor lady"]
+      }
+    }
+  }
+}
