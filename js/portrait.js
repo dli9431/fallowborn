@@ -309,7 +309,26 @@ window.FB = window.FB || {};
       ctx.strokeStyle = polish; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.arc(0, 0, 29, Math.PI, Math.PI * 1.6); ctx.stroke();
     } else if (kind === 'brooch') {
-      if (item.art && item.art.gems) {
+      if (item.art && item.art.bird) {
+        /* a bird of prey: head to one side, raised wings and a fanned tail */
+        ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, -26); ctx.quadraticCurveTo(-4, -44, 12, -40);
+        ctx.lineTo(23, -32); ctx.lineTo(14, -31); ctx.lineTo(9, -24);
+        ctx.lineTo(34, -30); ctx.quadraticCurveTo(38, 2, 13, 16);
+        ctx.lineTo(20, 42); ctx.lineTo(-20, 42); ctx.lineTo(-13, 16);
+        ctx.quadraticCurveTo(-38, 2, -34, -30); ctx.lineTo(-9, -18);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = accent;
+        [[-24, -11], [24, -11], [-7, 31], [7, 31], [2, -34]].forEach(function (cell) {
+          ctx.beginPath(); ctx.arc(cell[0], cell[1], 4, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        });
+        ctx.beginPath(); ctx.arc(0, -1, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = polish; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, 6);
+        ctx.moveTo(-7, -1); ctx.lineTo(7, -1); ctx.stroke();
+      } else if (item.art && item.art.gems) {
         /* a closed ring, two broad joined ends and a long pin */
         ctx.strokeStyle = metal; ctx.lineWidth = 8;
         ctx.beginPath(); ctx.arc(0, -4, 24, 0, Math.PI * 2); ctx.stroke();
@@ -940,7 +959,7 @@ window.FB = window.FB || {};
     for (i = 0; i < keys.length; i++) {
       if (Array.isArray(source[keys[i]])) out[keys[i]] = source[keys[i]].slice();
     }
-    ['runes','pattern','seal','mark','glow','wings','spurs','stem','mace','curve','arm',
+    ['runes','pattern','seal','mark','glow','wings','spurs','stem','bird','mace','curve','arm',
       'hammer','cross','globes','drop','oval','disc','lid','pouch'].forEach(function (key) {
       if (source[key] !== undefined) out[key] = source[key];
     });

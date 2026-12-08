@@ -81,7 +81,78 @@ FBDATA.items_late_antique = {
     yearMax:600, treasure:{ countyIds:['moson', 'szekesfehervar', 'sirmium', 'gyula', 'etelkoz', 'cherson', 'tmutarakan', 'sarkel'] },
     unique:true, slot:'head', fx:{ prestige:2, dip:1 },
     art:{ kind:'crown', metals:['#d4ac40'], gems:['#8d1f2c','#a43a2c','#c9772f'] },
-    desc:'A band of gold set with garnets and glass, of a kind found in women’s graves of the Hun period from the Danube to the Black Sea.' }
+    desc:'A band of gold set with garnets and glass, of a kind found in women’s graves of the Hun period from the Danube to the Black Sea.' },
+
+  /* Ostrogothic Italy. The Gothic court sits among Roman people, so its royal
+     seats are named by county. */
+  eagle_brooch:     { name:'Eagle Brooch', icon:'🦅', rarity:'fine', value:120,
+    madeIn:[{ applicability:{ countyIds:['ravenna', 'pavia', 'verona'], yearMin:489, yearMax:553 } }],
+    unique:false, slot:'neck', fx:{ prestige:1, dip:1 }, qualityFx:{ dip:1 },
+    art:{ kind:'brooch', bird:true, metals:['#d8b348','#c9a23c'], gems:['#8d1f2c','#a32b30'] },
+    desc:'A cloak brooch in the shape of an eagle with spread wings, covered in flat red garnets.' },
+  codex_argenteus:  { name:'Codex Argenteus', icon:'📖', rarity:'famed', value:200,
+    yearMin:500, yearMax:600, treasure:{ countyIds:['ravenna', 'pavia', 'verona', 'brescia'] },
+    unique:true, slot:'hand', ageMin:6, fx:{ lea:2, piety:1 },
+    art:{ kind:'book', covers:['#4a1f4f'], pages:['#c5c3d2'] },
+    desc:'The Gospels in Gothic, written in silver and gold on purple parchment. It was probably copied at Ravenna, perhaps for King Theoderic.' },
+
+  /* Lombard households: in Pannonia until the march of 568, then in Italy.
+     Places are county ids because the Italian counties keep Roman majorities. */
+  s_brooch:         { name:'Langobard S-Brooch', icon:'📌', rarity:'fine', value:55,
+    madeIn:[
+      { applicability:{ countyIds:['moson', 'szekesfehervar'], yearMin:510, yearMax:568 } },
+      { applicability:{ countyIds:['friuli', 'verona', 'brescia', 'milano', 'pavia', 'torino', 'spoleto', 'benevento'], yearMin:569, yearMax:650 } }
+    ],
+    unique:false, slot:'neck', fx:{ dip:1, prestige:0.5 }, qualityFx:{ dip:1 },
+    art:{ kind:'brooch', metals:['#c9b36a','#bda45c'], gems:['#8d1f2c','#7c2230'] },
+    desc:'A small brooch of gilded silver and garnets, bent into an S with a bird’s head at each end.' },
+  gold_foil_cross:  { name:'Gold Foil Cross', icon:'✝', rarity:'fine', value:40,
+    madeIn:[{ applicability:{ countyIds:['friuli', 'verona', 'brescia', 'milano', 'pavia', 'torino', 'spoleto', 'benevento'], yearMin:569, yearMax:700 } }],
+    unique:false, slot:'neck', fx:{ piety:1 }, qualityFx:{ piety:0.5 },
+    art:{ kind:'pendant', cross:true, metals:['#e0bd4f','#d3ae40'], trims:['#a88a2e'] },
+    desc:'A cross cut from thin gold sheet. In Italy the Lombards sewed such crosses to the cloths laid over their dead.' },
+
+  /* Avar households in the Carpathian Basin, from their taking of Pannonia. */
+  avar_belt:        { name:'Avar Belt Set', icon:'➰', rarity:'fine', value:45,
+    madeIn:[{ applicability:{ countyIds:['gyula', 'szekesfehervar', 'moson'], yearMin:568, yearMax:700 } }],
+    unique:false, slot:'waist', ageMin:14, fx:{ mar:1, prestige:0.5 }, qualityFx:{ mar:1 },
+    art:{ kind:'belt', leathers:['#2f2119','#4b3022'], metals:['#b98f45','#d0ad55'] },
+    desc:'A belt hung with side straps and cast or pressed metal mounts. Rich sets in Avar graves are often read as a sign of a man’s standing.' },
+
+  /* Byzantine households. Silkworms reached the empire about 552. */
+  silk_tunic:       { name:'Byzantine Silk Tunic', icon:'👘', rarity:'fine', value:120,
+    madeIn:[{ applicability:{ cultures:['greek'], yearMin:553, yearMax:700 } }],
+    unique:false, slot:'body', fx:{ prestige:1, dip:1 }, qualityFx:{ dip:1 },
+    art:{ kind:'jack', cloths:['#6d2352','#7d2e3a','#2f4a6e'], threads:['#d8b455','#e4d8b8'] },
+    desc:'A tunic of silk with woven bands. Since about the middle of the sixth century the empire has raised silkworms of its own.' },
+  juliana_herbal:   { name:'Anicia Juliana’s Herbal', icon:'🌿', rarity:'famed', value:190,
+    yearMin:512, yearMax:600, treasure:{ countyIds:['constantinople'] },
+    unique:true, slot:'hand', ageMin:6, fx:{ lea:2, health:0.002 },
+    art:{ kind:'book', covers:['#51392a'], pages:['#dfd2a6'] },
+    desc:'Dioscorides on plants and the medicines made from them, with painted pictures, made at Constantinople for the noblewoman Anicia Juliana.' },
+  purple_gospels:   { name:'Painted Purple Gospels', icon:'📕', rarity:'famed', value:200,
+    yearMin:500, yearMax:600, treasure:{ countyIds:['constantinople', 'antioch'] },
+    unique:true, slot:'hand', ageMin:6, fx:{ piety:2, lea:1 },
+    art:{ kind:'book', covers:['#5c1f45'], pages:['#9a5f86'] },
+    desc:'A Gospel book on purple parchment, with painted scenes from the life of Christ.' },
+  justin_cross:     { name:'Cross of Justin', icon:'✝', rarity:'famed', value:190,
+    /* Justin II reigned from 565; the year of the gift is not known. */
+    yearMin:568, yearMax:600, treasure:{ countyIds:['constantinople', 'roma'] },
+    unique:true, slot:'hand', ageMin:10, fx:{ piety:2, prestige:1 },
+    art:{ kind:'relic', cross:true, metals:['#d6b348'], gems:['#2f6e5a','#285e83','#8b2635'] },
+    desc:'A gilded cross set with gems. Its Latin verse says that the emperor Justin gives it to Rome and that his wife adds the ornament.' },
+
+  /* Scandinavian households. */
+  gold_bracteate:   { name:'Gold Bracteate', icon:'🪙', rarity:'fine', value:50,
+    yearMax:560, cultures:['north_germanic_476', 'norse'],
+    unique:false, slot:'neck', fx:{ prestige:0.5, piety:0.5 }, qualityFx:{ prestige:0.5 },
+    art:{ kind:'pendant', metals:['#ddb94e','#cfa843'], trims:['#8f6f22'], cords:['#5a3a24','#3d4b3a'] },
+    desc:'A thin gold disc stamped on one side with heads, beasts or signs, and hung from a loop. Many think it was worn for protection.' },
+  crested_helmet:   { name:'Crested Northern Helmet', icon:'⛑', rarity:'fine', value:60,
+    yearMin:550, yearMax:700, cultures:['north_germanic_476', 'norse'], militaryMarket:true,
+    unique:false, slot:'head', ageMin:14, fx:{ battle:0.02, prestige:0.5 }, qualityFx:{ battle:0.005 },
+    art:{ kind:'ridgeHelm', metals:['#8f8a78','#a08c5c'] },
+    desc:'A rounded iron helmet with a crest from brow to neck and stamped bronze plates, of a kind buried in boats in Uppland.' }
 };
 
 (function () {
