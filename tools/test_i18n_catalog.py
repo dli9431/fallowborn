@@ -604,6 +604,81 @@ class SupplementalCatalogueExtractionTests(unittest.TestCase):
             self.assertNotIn(i18n_catalog.source_key(removed), inventory.entries)
 
 
+class ItemFileExtractionTests(unittest.TestCase):
+    ITEMS = (
+        "FBDATA.items = {knife:{name:'Plain knife',desc:'An old blade',value:20}};\n"
+    )
+    MERGE = (
+        "(function () { Object.keys(FBDATA.items_{period}).forEach(function (id) {\n"
+        "if (Object.prototype.hasOwnProperty.call(FBDATA.items, id))\n"
+        "throw new Error('Never execute the merge');\n"
+        "FBDATA.items[id] = FBDATA.items_{period}[id]; }); })();\n"
+    )
+
+    def period_file(self, period, body):
+        return ('FBDATA.items_' + period + ' = {' + body + '};\n' +
+                self.MERGE.replace('{period}', period))
+
+    def extract(self, files):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / 'data'
+            data.mkdir()
+            sources = {'map_data.js': self.ITEMS}
+            sources.update(files)
+            for name, source in sources.items():
+                (data / name).write_text(source, encoding='utf-8')
+            inventory = i18n_catalog.Inventory()
+            with patch.object(i18n_catalog, 'ROOT', root), patch.object(i18n_catalog, 'DATA', data):
+                i18n_catalog.extract_catalogue_displays(inventory, 'item')
+            inventory.finish_alias_meta()
+            return inventory
+
+    def test_period_item_files_add_display_owners_without_execution(self):
+        inventory = self.extract({
+            'items_late_antique.js': self.period_file(
+                'late_antique',
+                "brooch:{name:'Bow brooch',desc:'Holds a cloak',value:15,"
+                "fx:{dip:1,health:-0.001},art:{kind:'pendant',metals:['#c9ced0']}}"),
+            'items_early_medieval.js': self.period_file('early_medieval', ''),
+            'items_high_medieval.js': self.period_file(
+                'high_medieval',
+                "beads:{name:{default:'Counting beads',muslim:'Prayer beads'},"
+                "desc:'Strung wood',value:10}"),
+        })
+        for key, text, source in (
+            ('item.knife.name.default', 'Plain knife', 'data/map_data.js'),
+            ('item.brooch.name.default', 'Bow brooch', 'data/items_late_antique.js'),
+            ('item.brooch.desc.default', 'Holds a cloak', 'data/items_late_antique.js'),
+            ('item.beads.name.muslim', 'Prayer beads', 'data/items_high_medieval.js'),
+        ):
+            with self.subTest(key=key):
+                self.assertEqual(inventory.entries[key], {'text': text})
+                self.assertEqual(inventory.meta[key]['location'].split(':')[0], source)
+                self.assertEqual(inventory.entries[i18n_catalog.source_key(text)], {'text': text})
+        self.assertNotIn(i18n_catalog.source_key('Never execute the merge'), inventory.entries)
+
+    def test_repeated_item_ids_are_errors(self):
+        copy = "knife:{name:'Other knife',desc:'A second blade'}"
+        with self.assertRaisesRegex(ValueError, 'duplicate item definition knife'):
+            self.extract({'items_late_antique.js': self.period_file('late_antique', copy)})
+        ring = "ring:{name:'Ring',desc:'A band'}"
+        with self.assertRaisesRegex(ValueError, 'duplicate item definition ring'):
+            self.extract({
+                'items_late_antique.js': self.period_file('late_antique', ring),
+                'items_high_medieval.js': self.period_file('high_medieval', ring),
+            })
+
+    def test_shipped_item_sources_keep_their_owners(self):
+        inventory = i18n_catalog.Inventory()
+        i18n_catalog.extract_structured(inventory)
+        inventory.finish_alias_meta()
+        self.assertEqual(inventory.entries['item.keen_seax.name.default'], {'text': 'Keen Seax'})
+        self.assertEqual(
+            inventory.meta['item.keen_seax.name.default']['location'].split(':')[0],
+            'data/map_data.js')
+
+
 class StructuredDataExtractionTests(unittest.TestCase):
     def test_staged_568_culture_labels_have_ordinary_localization_owners(self):
         inventory = i18n_catalog.Inventory()
