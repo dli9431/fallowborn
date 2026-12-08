@@ -1596,7 +1596,7 @@ window.FB = window.FB || {};
     const oldFocus = document.activeElement;
     let retainedFocus = null;
     if (retaining && oldFocus && box.contains(oldFocus)) {
-      for (const attr of ['id', 'data-action-id', 'data-focus-id', 'data-story-card', 'data-story-affairs', 'data-travel-market', 'data-action-section', 'aria-controls']) {
+      for (const attr of ['id', 'data-action-id', 'data-focus-id', 'data-story-card', 'data-story-affairs', 'data-travel-market', 'data-climb-entry', 'data-action-section', 'aria-controls']) {
         if (oldFocus.hasAttribute(attr)) {
           retainedFocus = [attr, oldFocus.getAttribute(attr)];
           break;
@@ -1632,13 +1632,16 @@ window.FB = window.FB || {};
     const townDeed = awayMarket && FB.deeds.action('go_to_town');
     const awayMarketSection = townDeed
       ? FB.deeds.sectionForAction(townDeed, groupingStyle) : null;
+    /* The climb sits with the deeds that raise the household's rank. */
+    const rankDeed = FB.risePaths.climbing(s) && FB.rankElevationDeed('standing');
+    const climbSection = rankDeed ? FB.deeds.sectionForAction(rankDeed, groupingStyle) : null;
     const sectionItems = {};
     emptyDeedSections = {};
     for (const group of sections) {
       if (group.type !== 'deeds') continue;
       sectionItems[group.id] = FB.deeds.items(s, group, groupingStyle, instants);
       if (!sectionItems[group.id].length && !deedStoryCount(storyPlan, group.id) &&
-          !group.statusLine && group.id !== awayMarketSection) {
+          !group.statusLine && group.id !== awayMarketSection && group.id !== climbSection) {
         emptyDeedSections[group.id] = true;
       }
     }
@@ -1738,6 +1741,14 @@ window.FB = window.FB || {};
         body.appendChild(status);
       }
       appendStoryEntries(body, group.id);
+      if (group.id === climbSection) {
+        const built = storyEntryRow('climb', '🧭 ' + FB.T('Your climb…'), '',
+          FB.T('See your four ranks, every way to the next one and what your heir would keep.'),
+          function () { UI.showClimb(); });
+        built.row.className = 'deed-entry settcard';
+        built.button.setAttribute('data-climb-entry', 'true');
+        body.appendChild(built.row);
+      }
       if (group.id === awayMarketSection) {
         const built = storyEntryRow('travel-market', '🏘 ' + FB.T('Visit the market…'), '',
           FB.T('Spend a day at a market in {county}. Buy its goods at local prices, or sell from the armory.', {
@@ -1997,7 +2008,7 @@ window.FB = window.FB || {};
         actionGroupsOpen[group.id] = true;
       }
       const total = ga.length + deedStoryCount(storyPlan, group.id) +
-        (group.id === awayMarketSection ? 1 : 0);
+        (group.id === awayMarketSection ? 1 : 0) + (group.id === climbSection ? 1 : 0);
       const toggle = document.createElement('button');
       const open = !!actionGroupsOpen[group.id];
       toggle.className = 'actiongroup-toggle';
@@ -2308,8 +2319,8 @@ window.FB = window.FB || {};
     return dt(s, 'enterprise', type, FBDATA.enterprises[type], 'name');
   };
   function ordinaryRouteText(s, kind) {
-    if (kind === 'manor') return FB.T('Declare a {term:manor} in Deeds.');
-    if (kind === 'barony') return FB.T('Petition for a barony or found a settlement in Deeds.');
+    if (kind === 'manor') return FB.T('Hold plots of land together and have them recognized in Deeds.');
+    if (kind === 'barony') return FB.T('Ask your lord for a settlement or found one in Deeds.');
     return FB.T('Buy your freedom for {money:gold}, or petition your lord at +20 Standing.', {
       gold:FB.freedomPurchasePrice(s)
     });
@@ -2382,9 +2393,16 @@ window.FB = window.FB || {};
         'Path: save {money:gold} to buy freedom outright, or reach +20 Standing with your lord and petition for exact terms.',
         { gold: FB.freedomPurchasePrice(s) })) + '</div>';
     }
+    const names = FB.risePaths.names(s);
     if (FB.station.isFreeholder(s.player, s)) {
       const cluster = FB.largestLandCluster(s);
-      return '<div class="progressnote path-hint">🧭 ' + esc(FB.T(
+      return '<div class="progressnote path-hint">🧭 ' + esc(names ? FB.T(
+        'Next rank: {rank}. An heir of a later generation must hold your rank. Gather {needed} plots in one settlement ({cluster}/{needed}) and reach {prestige} prestige. Soldiering and religious service offer other roads.',
+        {
+          rank:names[2], cluster:cluster ? cluster.count : 0,
+          needed:FBDATA.balance.manorPlotRequirement,
+          prestige:FBDATA.balance.manorPrestige
+        }) : FB.T(
         'Path: an heir of a later generation must inherit Freeholder standing. Assemble {needed} plots in one settlement ({cluster}/{needed}), then reach {prestige} prestige and fund recognition of the {term:manor}. Soldiering and the church offer other roads.',
         {
           cluster:cluster ? cluster.count : 0,
@@ -2395,6 +2413,12 @@ window.FB = window.FB || {};
     }
     if (FB.station.isGentry(s.player, s)) {
       const command = FB.militaryCommandStatus && FB.militaryCommandStatus(s);
+      if (names) return '<div class="progressnote path-hint">🧭 ' + esc(FB.gentryEstablished(s)
+        ? FB.T('Next rank: {rank}. Ask your lord for a settlement ({prestige} prestige, {standing} Standing), or found one.', {
+          rank:names[3], prestige:FBDATA.balance.baronyPrestige, standing:FBDATA.balance.baronyOpinion })
+        : FB.T('Next rank: {rank}. An heir of a later generation may ask your lord for a settlement or found one. In this life, a battle won while commanding your ruler’s host can raise you (Martial {martial}, {prestige} prestige).', {
+          rank:names[3], martial:command ? command.martialNeeded : 12, prestige:command ? command.prestigeNeeded : 120
+        })) + (FB.gentryEstablished(s) ? ' ' + esc(FB.rankElevationCostText(FB.rankElevationCost(s, 2, 3))) : '') + '</div>';
       const foundingPath = FB.T('An established gentle house may also fund a new settlement charter to become {Term:baron}. Both ordinary routes require an heir of a later generation to inherit Gentry standing.');
       const text = FB.gentryEstablished(s)
         ? FB.T('Path: serve your lord, win renown ({prestige}+ prestige, Standing {standing}+), and petition for investiture as {term:baron}.',
@@ -3908,7 +3932,8 @@ window.FB = window.FB || {};
     h += patronHtml(s) + '</div><div class="gm-footer"><button class="btn" id="rank-details-close">' +
       esc(FB.T('Close')) + '</button></div>';
     openModal(FB.T(landed ? 'Realm & demesne' : 'Station & home'), h,
-      replacing ? { replaceView:true, noFocus:true } : undefined);
+      replacing ? { replaceView:true, noFocus:true } : options.historyView
+        ? { historyView:true, historyBackRender:options.historyBackRender } : undefined);
     rankDetailsSignature = FB.serfTenurePresentationSignature
       ? FB.serfTenurePresentationSignature(s) : null;
     FB.paintFaces($('gm-body'), s);
@@ -5149,8 +5174,9 @@ window.FB = window.FB || {};
           FB.T('Seek paid work and earn an appointment in your lord’s household.')));
     }
     if (!capacity) {
-      householdSummary += '<div class="hint">' + esc(FB.T(
-        'A {term:serf} household cannot yet maintain paid servants.')) + '</div>';
+      householdSummary += '<div class="hint">' + esc(FB.risePaths.names(s)
+        ? FB.T('A bound household cannot yet maintain paid servants.')
+        : FB.T('A {term:serf} household cannot yet maintain paid servants.')) + '</div>';
     } else if (capacity === retainers.length) {
       householdSummary += '<div class="hint">' + esc(FB.T(
         'The household is at its retainer capacity.')) + '</div>';

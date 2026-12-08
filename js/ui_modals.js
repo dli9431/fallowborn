@@ -2044,11 +2044,14 @@ window.FB = window.FB || {};
       holdingNames.push(def ? dt(s, 'holding', id, def, 'name') : id);
     }
     const plots = FB.landPlots(s).length;
+    const names = FB.risePaths.names(s);
     let consequence;
     if (FB.station.isGentry(s.player, s)) {
-      consequence = FB.T('The {term:manor} is forfeited and the house falls to Freeholder.');
+      consequence = names ? FB.T('Your recognized land is forfeited and the household falls to the rank of {rank}.', { rank:names[1] })
+        : FB.T('The {term:manor} is forfeited and the house falls to Freeholder.');
     } else if (FB.station.isFreeholder(s.player, s)) {
-      consequence = FB.T('The debt is extinguished and the household becomes {Term:serf}.');
+      consequence = names ? FB.T('The debt is cleared and the household falls to the rank of {rank}.', { rank:names[0] })
+        : FB.T('The debt is extinguished and the household becomes {Term:serf}.');
     } else {
       consequence = FB.T('Extraordinary labor clears the debt; station does not change.');
     }
@@ -2656,7 +2659,7 @@ window.FB = window.FB || {};
       h += '<p class="decision-outcome-summary">' + esc(FB.renderMessage(msg, context)) + '</p>';
     });
     if (report) h += warPeaceTermsHtml(s, report);
-    const pathRanks = freedom && FB.riseFreedom.listed(s) ? freedomRanks(s) : null;
+    const pathRanks = freedom ? FB.risePaths.names(s) : null;
     if (pathRanks) h += '<p class="decision-outcome-summary">' + esc(FB.T(
       'Your household rises from {from} to {to}. You may now travel, choose your work and own lasting property.', {
         from:pathRanks[0], to:pathRanks[1]
@@ -4072,8 +4075,7 @@ window.FB = window.FB || {};
 
   /* The bound and free rank names a path gives, or the ordinary ones. */
   function freedomRanks(s) {
-    return FB.riseFreedom.listed(s) ? [FB.titleWordFor(s, 0), FB.titleWordFor(s, 1)]
-      : [FB.T('{Term:serf}'), FB.T('Freeholder')];
+    return FB.risePaths.names(s) || [FB.T('{Term:serf}'), FB.T('Freeholder')];
   }
 
   function freedomRelativeChoicesHtml(s, factor) {
@@ -4522,9 +4524,12 @@ window.FB = window.FB || {};
     }[status.reward] : FB.T('Recognition of your household at the displayed rank.');
     if (FB.standingProgression(FB.state)) return FB.T(
       'Recognition at the displayed station. Offices retain their own scope and term; only an explicitly reviewed county investiture transfers land and revenue.');
+    const names = targetTier <= 3 && FB.risePaths.names(FB.state);
     const benefits = {
-      2:FB.T('Gentry standing and the right to manage a {term:manor}.'),
-      3:FB.T('A baronial title, Governance, seasonal tax, and levy.'),
+      2:names ? FB.T('The rank of {rank} and the right to manage your recognized land.', { rank:names[2] })
+        : FB.T('Gentry standing and the right to manage a {term:manor}.'),
+      3:names ? FB.T('The rank of {rank}, Governance, seasonal tax, and levy.', { rank:names[3] })
+        : FB.T('A baronial title, Governance, seasonal tax, and levy.'),
       4:FB.T('Your home county in your name and a count’s domain.'),
       5:FB.T('Ducal rank over the qualifying {term:duchy}.'),
       6:FB.T('Royal rank and access to the Royal Council.'),
@@ -4556,7 +4561,7 @@ window.FB = window.FB || {};
   }
 
   function rankElevationConfirmLabel(route) {
-    if (route === 'manor') return FB.T('Declare the {term:manor}');
+    if (route === 'manor') return FB.risePaths.names(FB.state) ? FB.T('Have your land recognized') : FB.T('Declare the {term:manor}');
     if (route === 'higher') return FB.T('Claim the dignity');
     return FB.T('Present the petition');
   }
@@ -4577,7 +4582,7 @@ window.FB = window.FB || {};
     return detail;
   }
 
-  UI.showCountyProgression = function () {
+  UI.showCountyProgression = function (back) {
     const s = FB.state;
     let h = '<div class="gm-body-text"><p>' + esc(FB.T('Gain a county through investiture, inheritance or a county challenge. Existing baronies and private property keep their owners.')) + '</p></div><div class="gm-list">';
     const grants = FB.countyGrantCandidates(s);
@@ -4598,7 +4603,7 @@ window.FB = window.FB || {};
     Object.keys(s.settlementLordships.disputedCounties || {}).sort().forEach(function (pid) {
       if (FB.settlementCountyHolder(s, pid) === 'player') h += '<button class="actionbtn" data-county-recognition="' + esc(pid) + '">' + esc(FB.T('Seek recognition of {county}', { county:FB.world.byId[pid].name })) + '</button>';
     });
-    openModal(FB.T('The road to Count'), h + '</div>', { historyView:true, noFocus:true });
+    openModal(FB.T('The road to Count'), h + '</div>', { historyView:true, historyBackRender:back, noFocus:true });
     document.querySelectorAll('[data-county-grant]').forEach(function (el) { el.onclick = function () { UI.showRankElevation('county', el.dataset.countyGrant); }; });
     document.querySelectorAll('[data-county-challenge]').forEach(function (el) { el.onclick = function () { UI.showCountyChallenge(el.dataset.countyChallenge); }; });
     document.querySelectorAll('[data-county-recognition]').forEach(function (el) { el.onclick = function () { UI.showCountyRecognition(el.dataset.countyRecognition); }; });
@@ -4680,7 +4685,7 @@ window.FB = window.FB || {};
     };
   };
 
-  UI.showSettlementFounding = function (replace, provinceId) {
+  UI.showSettlementFounding = function (replace, provinceId, back) {
     const s = FB.state, status = FB.settlementFoundingStatus(s);
     const counties = FB.station.holdsCounty(s.player, s) ? FB.realmHeldCounties(s, 'player') : [];
     const selected = provinceId || (counties.indexOf(s.player.provinceId) >= 0 ? s.player.provinceId : counties[0]) || s.player.provinceId;
@@ -4688,7 +4693,10 @@ window.FB = window.FB || {};
     const info = FB.world.sitesByProv[q.provinceId];
     const site = info && info.list[q.settlement];
     const ready = status ? status.ready : q.ready;
-    const reason = status ? status.reason : q.reason;
+    const names = FB.risePaths.names(s);
+    const early = names && !status && FB.station.isGentry(s.player, s) && !FB.gentryEstablished(s);
+    const reason = early ? FB.T('An heir of a later generation must hold the rank of {from} before the household can become {to}.', {
+      from:names[2], to:names[3] }) : status ? status.reason : q.reason;
     const charter = FB.feudalCharterDef('customary_service');
     const capacity = FB.settlementCapacityProjection(s);
     const countId = FB.settlementCountyHolder(s, q.provinceId);
@@ -4703,7 +4711,8 @@ window.FB = window.FB || {};
         rankElevationCostValue({ gold:status ? q.funded : q.gold, prestige:q.prestige, piety:q.piety }))) +
       (status && !q.costsPaid ? kv('Due at completion', esc(FB.T('{prestige} prestige and {piety} piety', q))) : '') +
       kv(status ? 'Construction remaining' : 'Construction time', esc(FB.T('{days} days', { days:status ? status.days : q.days }))) +
-      kv('Benefit', esc(q.rulerFounded ? FB.T('New direct holding') : FB.T('Hereditary holding and {Term:baron} rank')));
+      kv('Benefit', esc(q.rulerFounded ? FB.T('New direct holding') : names
+        ? FB.T('Hereditary holding and the rank of {rank}', { rank:names[3] }) : FB.T('Hereditary holding and {Term:baron} rank')));
     const countyBlocked = !status && q.established >= q.capacity;
     const countyReason = countyBlocked ? (info && q.established >= Math.min(8, info.list.length) ?
       FB.T('All settlement sites in this county are already founded.') :
@@ -4731,7 +4740,7 @@ window.FB = window.FB || {};
         counties.map(function (pid) { return '<option value="' + esc(pid) + '"' +
           (pid === q.provinceId ? ' selected' : '') + '>' + esc(FB.world.byId[pid].name) + '</option>'; }).join('') + '</select>' + h;
     }
-    openModal(FB.T('Settlement charter'), h, { historyView:true, historyBack:true, noFocus:true, replaceView:!!replace,
+    openModal(FB.T('Settlement charter'), h, { historyView:true, historyBack:true, historyBackRender:back, noFocus:true, replaceView:!!replace,
       titleDetailsHtml:'<p>' + esc(q.rulerFounded ? FB.T('Your rank and household seat stay unchanged. You control buildings in the new holding.') : FB.T('Your household seat moves to the new settlement; existing private property stays where it is.')) + '</p><p>' + esc(FB.T('County capacity shows founded sites out of eight physical sites. Development determines how many can currently be founded. Your holding limit is separate: exceeding it reduces direct settlement income and troops. New charters charge gold, prestige and any piety when funded; nothing more is charged at completion. Older charters retain their quoted completion costs.')) + '</p><p>' + esc(FB.T('One charter per household and county. Occupation or siege pauses construction. Your heir keeps the charter if you die, and a change of count does not revoke it. Residents relocate within the county; founding creates no population or development. Completion is automatic when time, local capacity and investiture requirements are met.')) + '</p>' });
     if ($('founding-ruler')) $('founding-ruler').onclick = function () {
       if (!s.chars[count.id] && countId !== 'player') FB.materializeRealmRuler(s, countId, { displayOnly:true });
@@ -4763,6 +4772,16 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* One line for each condition with whether it is met. A chance comes as an
+     event and cannot be asked for. */
+  function requirementRowsHtml(checks) {
+    return checks.map(function (check) {
+      return '<div class="kv" data-rank-requirement="' + esc(check.id) + '" data-met="' + check.met +
+        '"><span>' + esc(check.text) + '</span><b class="' + (check.met ? 'op-good' : check.chance ? '' : 'op-bad') +
+        '">' + esc(check.met ? FB.T('✓ Met') : check.chance ? FB.T('By chance') : FB.T('✗ Not met')) + '</b></div>';
+    }).join('');
+  }
+
   /* Every route to the next rank on a rise path, with each condition and
      cost. Choosing one quotes it; an ordinary rule opens its own sheet. */
   function riseRoutesHtml(status) {
@@ -4770,28 +4789,26 @@ window.FB = window.FB || {};
     status.routes.forEach(function (row, i) {
       const chosen = row.id === status.riseRoute;
       h += '<div class="asset-owned-row" data-rise-route="' + esc(row.id) + '" data-open="' + row.open + '"><p><b>' +
-        esc(FB.T('Route {number}', { number:i + 1 })) + '</b>' + (row.cost ? ' · ' + esc(rankElevationCostValue(row.cost)) : '') + '</p>';
-      row.checks.forEach(function (check) {
-        h += '<div class="kv" data-rank-requirement="' + esc(check.id) + '" data-met="' + check.met +
-          '"><span>' + esc(check.text) + '</span><b class="' + (check.met ? 'op-good' : 'op-bad') +
-          '">' + esc(check.met ? FB.T('✓ Met') : FB.T('✗ Not met')) + '</b></div>';
-      });
+        esc(FB.T('Route {number}', { number:i + 1 })) + '</b>' + (row.cost ? ' · ' + esc(rankElevationCostValue(row.cost)) : '') + '</p>' +
+        requirementRowsHtml(row.checks);
       if (chosen) h += '<p class="hint">' + esc(FB.T('This route is shown below.')) + '</p>';
       else if (row.kind === 'freedom') h += '<p class="hint">' + esc(FB.T('Buy or petition for your freedom in Deeds.')) + '</p>';
       else if (row.open) h += '<button type="button" class="btn" data-rise-choose="' + esc(row.id) +
-        '" data-rise-kind="' + esc(row.kind) + '">' + esc(row.kind === 'manor' ? FB.T('Review the {term:manor}') :
-          row.kind === 'barony' ? FB.T('Review the barony petition') : FB.T('Choose this route')) + '</button>';
+        '" data-rise-kind="' + esc(row.kind) + '">' + esc(row.kind === 'manor' ? FB.T('Review your land') :
+          row.kind === 'barony' ? FB.T('Review the petition for a settlement') : FB.T('Choose this route')) + '</button>';
       h += '</div>';
     });
     return h;
   }
 
-  UI.showRankElevation = function (route, county, riseRoute, replace) {
+  /* back redraws the sheet this one was opened from. */
+  UI.showRankElevation = function (route, county, riseRoute, replace, back) {
     const s = FB.state;
     const status = s && FB.rankElevationStatus
       ? FB.rankElevationStatus(s, null, { route:route, county:county, riseRoute:riseRoute }) : null;
     if (!status || !status.visible) return false;
     const reviewedContext = FB.rankElevationContext(s, status);
+    const names = FB.risePaths.names(s);
     const actionId = rankElevationActionId(route);
     const currentTitle = FB.styledTitle(s);
     const nextTitle = status.titleData
@@ -4810,20 +4827,16 @@ window.FB = window.FB || {};
         ? FB.T('Your private property remains yours. You become Count under the granting ruler.')
         : FB.T('Your existing barony and private property remain yours. You become Count under the granting ruler.')));
     if (route === 'manor') {
-      h += '<div data-rank-requirements><p>' + esc(FB.T('Requirements')) + '</p>';
-      for (const row of FB.manorRequirements(s)) {
-        h += '<div class="kv" data-rank-requirement="' + row.id + '" data-met="' + row.met +
-          '"><span>' + esc(row.text) + '</span><b class="' + (row.met ? 'op-good' : 'op-bad') +
-          '">' + esc(row.met ? FB.T('✓ Met') : FB.T('✗ Not met')) + '</b></div>';
-      }
-      h += '</div>';
+      h += '<div data-rank-requirements><p>' + esc(FB.T('Requirements')) + '</p>' +
+        requirementRowsHtml(FB.risePaths.landChecks(s)) + '</div>';
     }
     if (route === 'barony') {
-      h += kv('Requirements', esc(FB.T(
-        'An established gentle house, at least {prestige} prestige, and at least {standing} Standing with your lord.', {
-          prestige:FBDATA.balance.baronyPrestige,
-          standing:FBDATA.balance.baronyOpinion
-        })));
+      h += kv('Requirements', esc(FB.T(names
+        ? 'An heir of a later generation holding this rank, at least {prestige} prestige, and at least {standing} Standing with your lord.'
+        : 'An established gentle house, at least {prestige} prestige, and at least {standing} Standing with your lord.', {
+        prestige:FBDATA.balance.baronyPrestige,
+        standing:FBDATA.balance.baronyOpinion
+      })));
     }
     if (status.settlementGrant) h += settlementGrantSummary(s, status.settlementGrant, false);
     if (status.routes) h += riseRoutesHtml(status);
@@ -4869,6 +4882,7 @@ window.FB = window.FB || {};
     openModal(FB.T('Rank elevation'), h, {
       modalClass:'rank-elevation-modal',
       historyView:true,
+      historyBackRender:back,
       replaceView:!!replace,
       noFocus:true,
       modalAction:actionId,
@@ -4905,6 +4919,141 @@ window.FB = window.FB || {};
       if (UI.maybeFirstTimeFlowTip) UI.maybeFirstTimeFlowTip();
     });
     $('rank-elevation-cancel').addEventListener('click', UI.closeModal);
+    return true;
+  };
+
+  /* The four household ranks in order, with the place of this household. */
+  function climbRanksHtml(s, climb) {
+    const context = FB.station.context(s.player, s);
+    let h = '<ol class="climb-ranks">';
+    for (let rank = 0; rank < FB.risePaths.rankCount; rank++) {
+      const here = rank === s.player.tier;
+      const place = here ? FB.T('You are here') : rank === climb.next ? FB.T('Next') : rank < s.player.tier ? FB.T('Below you')
+        : FB.station.has({ tier:rank, formId:context.formId, era:context.era }, 'used', s) ? FB.T('Later')
+          : FB.T('Not used by this government');
+      h += '<li data-climb-rank="' + rank + '"' + (here ? ' aria-current="step"' : '') + '><b>' +
+        esc(climb.names ? climb.names[rank] : FB.titleWordFor(s, rank)) + '</b><span>' + esc(place) + '</span></li>';
+    }
+    return h + '</ol>';
+  }
+
+  /* Routes that share one review sheet share its button, under the last one. */
+  function climbRouteSheet(s, row) {
+    if (row.closed || row.kind === 'command') return '';
+    return row.kind === 'standing' && FB.risePaths.step(s) ? 'standing:' + row.id : row.kind;
+  }
+  function climbRoutesHtml(s, climb) {
+    return climb.routes.map(function (row, i) {
+      const sheet = climbRouteSheet(s, row);
+      const last = sheet && !climb.routes.slice(i + 1).some(function (other) { return climbRouteSheet(s, other) === sheet; });
+      const label = row.kind === 'freedom' ? FB.T('Review ways to freedom')
+        : row.kind === 'county' ? FB.T('Review ways to a county') : FB.T('Review this route');
+      return '<div class="asset-owned-row climb-route" data-climb-route="' + esc(row.id) + '" data-closed="' + row.closed +
+        '"><p><b>' + esc(row.name) + '</b>' + (row.cost ? ' · ' + esc(rankElevationCostValue(row.cost)) : '') + '</p>' +
+        (row.closed ? '<p class="warnote">' + esc(FB.T('Closed to you now. It needs:')) + '</p>' : '') +
+        requirementRowsHtml(row.checks) +
+        (row.kind === 'command' ? '<p class="hint">' + esc(FB.T('Ask for a command in Deeds.')) + '</p>' : '') +
+        (last ? '<button type="button" class="actionbtn" data-climb-open="' + esc(sheet) + '" aria-label="' +
+          esc(row.kind === 'freedom' || row.kind === 'county' ? label : FB.T('Review this route: {route}', { route:row.name })) +
+          '">' + esc(label) + '</button>' : '') + '</div>';
+    }).join('');
+  }
+
+  /* Followers, herds and a patron, each only for a household that has them. */
+  function climbHoldingsHtml(s) {
+    const band = FB.riseFollowers.tally(s), view = FB.riseFreedom.tieView(s), patron = view && view.patron;
+    let h = '';
+    if (band.count) h += '<div data-climb-followers>' + kv('Sworn followers', esc(String(band.count))) +
+      kv('Loyalty of your followers', esc(FB.T('{loyalty} of 100', { loyalty:band.loyalty }))) + '</div>';
+    const herds = FB.riseHerds.stock(s);
+    if (herds.length) h += '<div data-climb-herds>' + herds.map(function (row) {
+      return rawKv(FB.riseHerds.name(row.id), esc(String(row.count)));
+    }).join('') + '</div>';
+    if (patron) h += '<div data-climb-patron>' + reviewPeopleHtml(reviewPersonHtml(patron, FB.T('Your patron'), null)) +
+      kv('Standing', esc(String(Math.floor(view.standing)))) +
+      kv('Next duty', esc(FB.T('In {days} days', { days:view.dutyDays }))) + '</div>';
+    return h ? reviewFactsCard(FB.T('What you have'), h, ' data-climb-holdings') : '';
+  }
+
+  /* Whose people and whose rule decide each part of the climb. */
+  function climbDecidersHtml(s, climb) {
+    const me = s.chars[s.player.charId], ruler = FB.risePaths.ruler(s), realm = ruler.id && s.realms[ruler.id];
+    const home = FB.world.byId[s.player.provinceId];
+    function row(id, title, parts, text) {
+      return '<div data-climb-decider="' + id + '">' + rawKv(title, esc(parts.filter(Boolean).join(' · '))) +
+        '<p class="hint">' + esc(text) + '</p></div>';
+    }
+    function people(culture, religion) {
+      return [culture && cultureName(s, culture), religion && religionName(s, religion)];
+    }
+    return reviewFactsCard(FB.T('Who decides what'),
+      row('you', FB.T('Your culture and religion'), people(me.culture, me.religion), climb.names
+        ? FB.T('They decide your rank names, your next step and the work open to you.')
+        : FB.T('They decide the work open to you. They have no ranks of their own here, so the ordinary ranks and steps apply.')) +
+      row('lordship', FB.T('Your ruler'),[realm ? FB.L(realm.name) : FB.T('No ruler'), ruler.faith && religionName(s, ruler.faith)],
+        FB.T('Your ruler decides who can become a lord, which offices exist and what service you owe.')) +
+      row('county', FB.T('Your county'), [home && FB.L(home.name)].concat(
+        people(FB.countyCulture(s, s.player.provinceId), FB.countyReligion(s, s.player.provinceId))),
+      FB.T('The people of your county decide local customs and what bound workers owe.')), ' data-climb-deciders');
+  }
+
+  /* What a conversion or a move would change in the climb, for its review.
+     Empty where the next step stays the same. */
+  function climbChangeHtml(s, change, heading) {
+    const lines = FB.risePaths.changeLines(s, change);
+    return lines.length ? '<div data-climb-change><p><b>' + esc(heading || FB.T('Your climb would change')) +
+      '</b></p><ul class="review-list">' + lines.map(function (line) {
+        return '<li>' + esc(line) + '</li>';
+      }).join('') + '</ul></div>' : '';
+  }
+
+  /* The whole climb on one sheet. view restores the list position and the
+     button a player came back to. */
+  UI.showClimb = function (view) {
+    const s = FB.state;
+    if (!s || !s.player || !FB.risePaths.climbing(s)) {
+      if (view) UI.closeModal();
+      return false;
+    }
+    const climb = FB.risePaths.climb(s), heir = FB.heirsOf(s)[0];
+    const note = climb.note || (climb.routes.length ? '' : FB.T('No way to a higher rank is open to you now.'));
+    const plain = climb.routes.some(function (row) { return row.kind === 'manor'; });
+    let next = climb.title ? kv('Next rank', esc(climb.title)) : '';
+    if (climb.reward) next += kv('Benefits', esc(rankElevationBenefit(climb.next, { riseRoute:1, reward:climb.reward })));
+    if (note) next += '<p class="warnote" data-climb-note>' + esc(note) + '</p>';
+    if (climb.pathClosed) next += '<p class="warnote" data-climb-closed>' + esc(FB.T(
+      'Your ruler keeps the routes of your own people closed. The ordinary routes apply until that changes.')) + '</p>';
+    if (climb.routes.length > 1) next += '<p class="hint">' + esc(FB.T('Any one open route is enough.')) + '</p>';
+    next += climbRoutesHtml(s, climb);
+    if (plain) next += '<p class="hint">' + esc(FB.T('Soldiering and religious service can also raise you. Those chances come as events.')) + '</p>';
+    openModal(FB.T('Your climb'), '<div class="gm-body-text" data-climb>' +
+      reviewFactsCard(FB.T('Your path'), '<p>' + esc(climb.names
+        ? FB.T('Your people have their own ranks and their own way up.')
+        : FB.T('Your household follows the ordinary ranks.')) + '</p>' + climbRanksHtml(s, climb)) +
+      reviewFactsCard(FB.T('The next step'), next, ' data-climb-next') +
+      reviewFactsCard(FB.T('What your heir would keep'), heir
+        ? reviewPeopleHtml(reviewPersonHtml(heir, FB.T('Current lawful heir'), null)) + '<p>' + esc(heirRankText(s, heir)) + '</p>'
+        : '<p class="warnote">' + esc(FB.T('You have no lawful heir. Without one, nothing passes on.')) + '</p>', ' data-climb-heir') +
+      climbHoldingsHtml(s) + climbDecidersHtml(s, climb) +
+      '</div><div class="gm-footer"><button type="button" class="btn" id="climb-close">' + esc(FB.T('Close')) + '</button></div>',
+    { historyView:true, noFocus:!!view, modalClass:'climb-modal' });
+    const body = $('gm-body');
+    FB.paintFaces(body, s);
+    body.querySelectorAll('[data-climb-open]').forEach(function (button) {
+      const sheet = button.dataset.climbOpen;
+      if (view && view.focus === sheet) button.focus({ preventScroll:true });
+      button.addEventListener('click', function () {
+        const top = body.scrollTop, way = sheet.split(':');
+        // A sheet can pay, ask or sign something, so the way back reads the climb again.
+        const back = function () { UI.showClimb({ top:top, focus:sheet }); };
+        if (sheet === 'freedom') UI.showRankDetails({ historyView:true, historyBackRender:back });
+        else if (sheet === 'founding') UI.showSettlementFounding(false, null, back);
+        else if (sheet === 'county') UI.showCountyProgression(back);
+        else UI.showRankElevation(way[0], null, way[1], false, back);
+      });
+    });
+    if (view) body.scrollTop = view.top;
+    $('climb-close').addEventListener('click', UI.closeModal);
     return true;
   };
 
@@ -4964,6 +5113,7 @@ window.FB = window.FB || {};
     if (!c || !destination) return;
     const h = reviewFactsCard(FB.T('Permanent home'), kv('New home', esc(destination.name)) +
       kv('Stays behind', esc(FB.T('Existing land, enterprises, culture and faith'))) +
+      climbChangeHtml(s, { home:t.destinationId }) +
       enterpriseRelocationWarningHtml(s, t.destinationId) +
       '<div class="progressnote warnote"><b>' + esc(FB.T(
       'This is {name}’s only permanent move for this lifetime. No later journey can resettle the household again.', {
@@ -5015,6 +5165,8 @@ window.FB = window.FB || {};
       kv('New county', esc(FB.T('{destination} · development 1 · your culture and faith', { destination:destination.name }))) +
       kv('Answers to', esc(lord)) +
       kv('Household receives', esc(FB.T('A starter land plot, not a county title'))) +
+      climbChangeHtml(s, { home:t.destinationId, holder:holderId || frontier.holderId,
+        owner:s.owner && s.owner[frontier.gatewayId] || frontier.sovereignId }) +
       enterpriseRelocationWarningHtml(s, t.destinationId) +
       '<div class="progressnote warnote"><b>' + esc(FB.T(
       'This is {name}’s only permanent move for this lifetime. No later journey can resettle the household again.', {
@@ -5086,21 +5238,16 @@ window.FB = window.FB || {};
         'If {name} moves the household, these enterprises will lose their workers:', {
           name:FB.fullName(protagonist)
         }));
+    const names = FB.risePaths.names(s);
+    const selfTerms = { heir:heirName, realm:realm ? realm.name : FB.T('the realm'),
+      name:FB.fullName(protagonist), destination:destination.name, rank:names && names[2] };
     const selfDetail = FB.station.rulesRealm(s.player, s)
       ? (heir
-        ? FB.T('{heir} receives {realm}; {name} keeps the marriage and household possessions, but becomes landless gentry in {destination}.', {
-            heir:heirName,
-            realm:realm ? realm.name : FB.T('the realm'),
-            name:FB.fullName(protagonist),
-            destination:destination.name
-          })
-        : FB.T('{name} can remain playable only if a living lawful heir can receive the realm.', {
-            name:FB.fullName(protagonist)
-          }))
-      : FB.T('{name} relinquishes the barony to the local count and becomes landless gentry in {destination}.', {
-          name:FB.fullName(protagonist),
-          destination:destination.name
-        });
+        ? names ? FB.T('{heir} receives {realm}; {name} keeps the marriage and household possessions, but holds no land in {destination} and takes the rank of {rank}.', selfTerms)
+          : FB.T('{heir} receives {realm}; {name} keeps the marriage and household possessions, but becomes landless gentry in {destination}.', selfTerms)
+        : FB.T('{name} can remain playable only if a living lawful heir can receive the realm.', selfTerms))
+      : names ? FB.T('{name} gives up the present rank, holds no land in {destination} and takes the rank of {rank}.', selfTerms)
+        : FB.T('{name} relinquishes the barony to the local count and becomes landless gentry in {destination}.', selfTerms);
     const outlook = heir ? FB.heirOutlook(s, heir) : null;
     const rankLost = !!outlook && outlook.tier !== undefined && !FB.station.same(outlook, s.player);
     const heirDetail = rankLost
@@ -5117,7 +5264,8 @@ window.FB = window.FB || {};
             spouse:FB.fullName(spouse),
             destination:destination.name
           })
-        : FB.T('{heir} keeps the barony and family home. {former} and {spouse} remain married and live in {destination}.', {
+        : FB.T(names ? '{heir} keeps the rank and family home. {former} and {spouse} remain married and live in {destination}.'
+          : '{heir} keeps the barony and family home. {former} and {spouse} remain married and live in {destination}.', {
             heir:heirName,
             former:FB.fullName(protagonist),
             spouse:FB.fullName(spouse),
@@ -5131,12 +5279,14 @@ window.FB = window.FB || {};
     let h = reviewFactsCard(FB.T('Wedding in {destination}', { destination:destination.name }),
       reviewPeopleHtml(people) +
       (heir ? '' : kv('Lawful heir', esc(FB.T('No lawful heir is living.')))) +
-      selfEnterpriseImpact, ' data-marriage-residence') +
+      (selfEligible === true ? climbChangeHtml(s, { home:residence.destinationId, tier:2 }, FB.T('If {name} moves the household', {
+        name:FB.fullName(protagonist) })) : '') + selfEnterpriseImpact, ' data-marriage-residence') +
       reviewActionsHtml(reviewActionCardHtml({
         id:'marriage-residence-self', disabled:selfEligible !== true,
         labelHtml:'👤 ' + esc(FB.T('Abdicate and continue as {name}', { name:FB.fullName(protagonist) })),
         note:selfEligible === true
-          ? FB.T('Becomes landless gentry in {destination}', { destination:destination.name })
+          ? names ? FB.T('Becomes {rank} in {destination}, without land', selfTerms)
+            : FB.T('Becomes landless gentry in {destination}', { destination:destination.name })
           : selfEligible || selfDetail,
         warn:selfEligible !== true,
         details:'<p>' + esc(selfDetail) + '</p>'
@@ -5837,8 +5987,9 @@ window.FB = window.FB || {};
       }
       const name = conversionTargetName(s, kind, targetId);
       const lines = [];
-      let lead;
+      let lead, change = { culture:targetId };
       if (kind === 'faith') {
+        change = { religion:targetId };
         lead = scope === 'realm'
           ? FB.T('Adopt {target} as your realm’s official faith?', { target:name })
           : scope === 'household'
@@ -5905,6 +6056,7 @@ window.FB = window.FB || {};
           return '<li>' + esc(line) + '</li>';
         }).join('') + '</ul>';
       }
+      if (targetId !== currentId) facts += climbChangeHtml(s, change);
       const people = (st.bishops || []).map(function (b) {
         return reviewPersonHtml(s.chars[b.charId], FB.localInstitutionName(b.institutionId));
       }).join('');
@@ -20597,8 +20749,13 @@ window.FB = window.FB || {};
     const settlements = FB.settlementsOf(s, p.provinceId);
     const bonus = Math.round(
       (FBDATA.balance.landConsolidationBonus || 0.10) * 100);
-    const introduction = FB.station.isFreeholder(p, s)
+    const names = FB.risePaths.names(s);
+    const gather = FB.station.isFreeholder(p, s) && (!names || FB.risePaths.nextNeedsPlots(s));
+    const introduction = gather && names
       ? FB.T(
+        'Plots pass to your heirs and earn produce each season. Each additional plot in the same settlement makes the whole holding {bonus}% more productive; gather {needed} together to become {rank}.',
+        { bonus:bonus, needed:FBDATA.balance.manorPlotRequirement, rank:names[2] })
+      : gather ? FB.T(
         'Plots pass to your heirs and earn produce each season. Each additional plot in the same settlement makes the whole holding {bonus}% more productive; gather {needed} together to declare a {term:manor}.',
         { bonus:bonus, needed:FBDATA.balance.manorPlotRequirement })
       : FB.T(

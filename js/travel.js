@@ -1036,14 +1036,18 @@ window.FB = window.FB || {};
     if (def && def.mode === 'quest' && !p.artifactQuest) {
       return FB.T('You are not following a rumor of a legend.');
     }
+    const names = FB.risePaths.names(state);
     if (purposeId === undefined && !FB.station.isFreeUnlanded(p, state)) {
-      return FB.T('The road is open to freeholders and gentry.');
+      return names ? FB.T('The road is open to the ranks of {low} and {high}.', { low:names[1], high:names[2] })
+        : FB.T('The road is open to freeholders and gentry.');
     }
     if (purposeId !== undefined && !purposeTierAllowed(state, def)) {
-      if (!FB.station.isFree(p, state)) return FB.T('{Term:serf.other} cannot take to the road.');
+      if (!FB.station.isFree(p, state)) return names ? FB.T('A bound household cannot take to the road.')
+        : FB.T('{Term:serf.other} cannot take to the road.');
       const range = purposeTierRange(def);
       if (range.min === 1 && range.max === 2) {
-        return FB.T('This journey is open to freeholders and gentry.');
+        return names ? FB.T('This journey is open to the ranks of {low} and {high}.', { low:names[1], high:names[2] })
+          : FB.T('This journey is open to freeholders and gentry.');
       }
       return FB.T('This travel purpose is not open at your rank.');
     }
@@ -2328,8 +2332,12 @@ window.FB = window.FB || {};
       }
       FB.setPlayerTier(state, 2, { attachLiege:false });
       FB.changePlayerLiege(state, null, 'travel:marriage_residence');
+      const rank = FB.risePaths.title(state, 2);
       return relocateHousehold(state, destination, t,
-        FB.msg('news.travel.marriage_residence_self', {
+        rank ? FB.msg('news.travel.marriage_residence_rank',
+          '💍 You give up your old rank and settle with {spouse} in {destination}. Your rank is now {rank}, and you hold no land there.', {
+            spouse:FB.fullName(spouse), destination:FB.world.byId[destination].name, rank:rank
+          }) : FB.msg('news.travel.marriage_residence_self', {
           forms: {
             select:'value', param:'landed', cases:{
               yes:'💍 You yield {realm} to {heir} and settle with {spouse} in {destination} as landless gentry.',
