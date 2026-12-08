@@ -5,7 +5,7 @@
    never a replacement. */
 window.FBDATA = window.FBDATA || {};
 
-/* Pieces for the eighth and ninth centuries. None is common, so everyday gear
+/* Pieces for the eighth to tenth centuries. None is common, so everyday gear
    stays the same everywhere. Years and places limit fresh copies only; owned
    pieces stay usable. */
 FBDATA.items_early_medieval = {
@@ -91,7 +91,87 @@ FBDATA.items_early_medieval = {
     treasure:{ countyIds:['baghdad'] },
     unique:true, slot:'hand', ageMin:10, fx:{ int:2 },
     art:{ kind:'book', covers:['#3c3226'], pages:['#e6dfc6'] },
-    desc:'The scholar al-Kindi sets out how to read a hidden message by counting how often each letter appears.' }
+    desc:'The scholar al-Kindi sets out how to read a hidden message by counting how often each letter appears.' },
+
+  /* regional goods of the ninth and tenth centuries */
+  oval_brooches: { name:'Pair of Oval Brooches', icon:'⭕', rarity:'fine', value:45,
+    yearMin:800, yearMax:1000, cultures:['norse'],
+    unique:false, slot:'neck', fx:{ ste:1, prestige:0.5 }, qualityFx:{ ste:1 },
+    art:{ kind:'brooch', metals:['#b08a48','#9a7a3e'], gems:['#2f5e83','#c8862e'], oval:true },
+    desc:'Two domed brooches that fasten a woman’s overdress in the Norse fashion, often with beads strung between them.' },
+  silver_arm_ring: { name:'Silver Arm Ring', icon:'⭕', rarity:'fine', value:50,
+    yearMin:800, yearMax:1050, cultures:['norse'],
+    unique:false, slot:'ring', ageMin:12, fx:{ prestige:1 }, qualityFx:{ prestige:0.5 },
+    art:{ kind:'ring', metals:['#c9ced0','#b5bcbf'], arm:true },
+    desc:'A heavy band of silver worn on the arm. It can be shown off, or cut up and weighed out to pay for goods.' },
+  thor_hammer_pendant: { name:'Thor’s Hammer Pendant', icon:'🔨', rarity:'fine', value:18,
+    madeIn:[{ applicability:{ cultures:['norse'], religionGroups:['norse_pagan'], yearMin:800, yearMax:1100 } }],
+    trade:'none',
+    unique:false, slot:'neck', fx:{ piety:0.5 }, qualityFx:{ piety:0.5 },
+    art:{ kind:'pendant', metals:['#c3c8c6','#9a7a3e'], cords:['#3a2c1e','#4a3021'], hammer:true },
+    desc:'A small hammer hung at the neck as a sign of Thor.' },
+  english_disc_brooch: { name:'English Disc Brooch', icon:'⭕', rarity:'fine', value:55,
+    yearMin:800, yearMax:950, cultures:['english'],
+    unique:false, slot:'neck', fx:{ dip:1, prestige:0.5 }, qualityFx:{ dip:1 },
+    art:{ kind:'brooch', metals:['#c9ced0','#b9c0c2'], gems:['#2b2b30'], disc:true },
+    desc:'A broad round brooch of silver with black inlay and small lively beasts, in the English manner.' },
+  moravian_globe_buttons: { name:'Moravian Globe Buttons', icon:'📿', rarity:'fine', value:45,
+    madeIn:[{ applicability:{ kingdoms:['moravia'], cultures:['slavic'], yearMin:800, yearMax:950 } }],
+    unique:false, slot:'neck', fx:{ dip:1, prestige:0.5 }, qualityFx:{ prestige:0.5 },
+    art:{ kind:'pendant', metals:['#d1ad47','#c9ced0'], cords:['#6b2f2a','#3a2c1e'], globes:true },
+    desc:'Hollow round buttons of precious or gilded metal, finely worked. The great folk of Moravia wear them on their clothes.' },
+  steppe_sabre: { name:'Steppe Sabre', icon:'🗡', rarity:'fine', value:60,
+    yearMin:700, yearMax:1100, cultures:['magyar', 'khazar', 'turkic'],
+    unique:false, slot:'hand', ageMin:14, fx:{ mar:1, battle:0.02 }, qualityFx:{ battle:0.005 },
+    art:{ kind:'sword', metals:['#b9c1c2','#aab1b0'], grips:['#4a2e22','#2c2a33'], curve:true },
+    desc:'A single-edged blade with a slight curve, made for cutting from the saddle.' },
+  magyar_sabretache: { name:'Magyar Sabretache', icon:'👝', rarity:'fine', value:60,
+    yearMin:895, yearMax:1000, cultures:['magyar'],
+    unique:false, slot:'waist', ageMin:12, fx:{ mar:1, prestige:0.5 }, qualityFx:{ prestige:0.5 },
+    art:{ kind:'belt', leathers:['#4a3021','#35251b'], metals:['#c9ced0','#bfc5c6'], gems:['#c8a04a'], pouch:true },
+    desc:'A belt pouch with a worked silver plate on its flap, a mark of standing among Hungarian horsemen.' },
+  byzantine_enamel_cross: { name:'Byzantine Enamel Cross', icon:'✝', rarity:'fine', value:60,
+    madeIn:[{ applicability:{ cultures:['greek'], religionGroups:['christian'], yearMin:843, yearMax:1200 } }],
+    unique:false, slot:'neck', fx:{ piety:1, prestige:0.5 }, qualityFx:{ piety:0.5 },
+    art:{ kind:'pendant', metals:['#d6b044','#c9a94f'], cords:['#3a2c1e','#4a3021'], gems:['#2f6a58','#285e83'], cross:true },
+    desc:'A small gold cross with holy figures in coloured enamel, made to be worn on the breast.' },
+  cordoban_silk_sash: { name:'Córdoban Silk Sash', icon:'🎀', rarity:'fine', value:50,
+    yearMin:822, cultures:['andalusi'],
+    unique:false, slot:'waist', fx:{ dip:1, prestige:0.5 }, qualityFx:{ prestige:0.5 },
+    art:{ kind:'belt', leathers:['#2f6a58','#8e2f2a'], metals:['#d0aa45'] },
+    desc:'A band of bright silk from Córdoba, where the Umayyad rulers keep a weaving workshop of their own.' },
+
+  /* treasures of the ninth and tenth centuries */
+  alfred_jewel: { name:'Alfred Jewel', icon:'💎', rarity:'famed', value:200,
+    yearMin:871,
+    treasure:{ countyIds:['winchester', 'salisbury', 'dorset', 'bath'] },
+    unique:true, slot:'hand', ageMin:6, fx:{ lea:2, prestige:1 },
+    art:{ kind:'pendant', metals:['#d6b044'], gems:['#2f6a58'], drop:true },
+    desc:'Gold, enamel and rock crystal, lettered to say that Alfred had it made. It may have been the handle of a pointer used in reading.' },
+  mughira_pyxis: { name:'Pyxis of al-Mughira', icon:'🏺', rarity:'famed', value:220,
+    yearMin:968,
+    treasure:{ countyIds:['cordoba'] },
+    unique:true, slot:'hand', ageMin:6, fx:{ dip:2, prestige:1 },
+    art:{ kind:'vessel', metals:['#e8dcc0'], trims:['#9b8459'], lid:true },
+    desc:'A round ivory box with a domed lid, deeply carved with people and beasts, made in 968 for al-Mughira, a caliph’s son.' },
+  paris_psalter: { name:'Paris Psalter', icon:'📖', rarity:'famed', value:200,
+    yearMin:950,
+    treasure:{ countyIds:['constantinople'], religionGroups:['christian'] },
+    unique:true, slot:'hand', ageMin:6, fx:{ piety:2, lea:1 },
+    art:{ kind:'book', covers:['#5a2440'], pages:['#e6d9b0'], gems:['#d6b044'] },
+    desc:'A Greek psalter from Constantinople with full-page paintings, many from the life of David. It is named for the library that holds it today.' },
+  hiddensee_gold: { name:'Hiddensee Gold', icon:'⭕', rarity:'famed', value:220,
+    yearMin:970,
+    treasure:{ countyIds:['szczecin', 'mecklenburg', 'lubeck', 'hedeby', 'roskilde', 'lund'] },
+    unique:true, slot:'neck', fx:{ prestige:2, dip:1 },
+    art:{ kind:'brooch', metals:['#dcb845'], gems:['#a8832c'], disc:true },
+    desc:'A gold neck ring, brooch and hanging pieces worked in the Scandinavian manner. Whose they first were is not certain.' },
+  wenceslas_helmet: { name:'Saint Wenceslas’s Helmet', icon:'⛑', rarity:'famed', value:200,
+    yearMin:935,
+    treasure:{ kingdoms:['bohemia'], religionGroups:['christian'] },
+    unique:true, slot:'head', ageMin:14, fx:{ battle:0.03, piety:1, prestige:1 },
+    art:{ kind:'helm', metals:['#8f9696'], trims:['#cfd4d2'] },
+    desc:'An iron helmet with a figure on its nose guard, honoured at Prague as that of Duke Wenceslas. Its parts were not all made at one time.' }
 };
 
 (function () {
