@@ -729,7 +729,7 @@
       return ['active','contested','suspended'].indexOf(E.status(s,r)) >= 0;
     })[0];
     if (row && ctx.participants.official !== row.holder.id) return null;
-    if (row && row.publicTerms && !FB.systemEnabled(s,'public_offices',{realm:row.institutionId})) return null;
+    if (row && row.publicTerms && !FB.systemEnabled(s,'public_offices',{realm:row.institutionId,standing:true})) return null;
     return !row ? null : row.publicTerms ? FB.publicOfficeQuote(s,E.actor(s),row.id,a.action) :
       FB.officeTransitionQuote(s,E.actor(s),row.id,a.action);
   };
@@ -1429,7 +1429,7 @@
       FB.realmTerritory(s, row.institutionId).indexOf(s.player.provinceId) >= 0 &&
       !(s.player.flags && s.player.flags.in_prison);
     if (!row || row.publicTerms || !issuer || !courtActor(s, issuer, row.institutionId) && !petition ||
-        !FB.systemEnabled(s, 'roman_offices', { realm:row.institutionId })) return null;
+        !FB.systemEnabled(s, 'roman_offices', { realm:row.institutionId, standing:true })) return null;
     var status = officeStatus(s, row), proof = row.recognitionId && recognition(s, row.recognitionId);
     var holderCharacter = row.holder.kind === 'character' && s.chars[row.holder.id];
     var free = row.holder.kind !== 'character' || !!holderCharacter &&

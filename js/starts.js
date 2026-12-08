@@ -481,7 +481,9 @@
     var realm = (bookmark.realms || []).find(function (r) { return r.id === province.realm; });
     var required = (scenario.systems || []).concat(scenario.system ? [scenario.system] : []);
     return required.every(function (id) {
-      return FB.systems.enabledForBookmark(bookmark, id, province.religion, realm && realm.government);
+      var court = realm && FB.systems.subject(id).court ? realm : null;
+      return FB.systems.enabledForBookmark(bookmark, id, court && FB.startRulerFaith(bookmark, court) || province.religion,
+        realm && realm.government, court && court.ruler && court.ruler.culture || province.culture);
     });
   };
   /* A track may name the counties where its story takes place. The same

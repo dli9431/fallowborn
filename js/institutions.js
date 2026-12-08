@@ -1259,7 +1259,7 @@ window.FB = window.FB || {};
   FB.privilegeSummary = function (state) {
     var records = privilegeStore(state, false).filter(function (record) {
       return !!(record && privilegeDef(record.defId) &&
-        FB.systemContentEnabled(state, privilegeDef(record.defId)) &&
+        FB.systemContentEnabled(state, privilegeDef(record.defId), { standing:true }) &&
         (!isFinite(Number(record.endTurn)) || state.turn < record.endTurn));
     }).map(function (record) {
       return {
@@ -1298,7 +1298,7 @@ window.FB = window.FB || {};
   };
 
   FB.hasPrivilege = function (state, defId, scopeId) {
-    if (!FB.systemContentEnabled(state, privilegeDef(defId))) return false;
+    if (!FB.systemContentEnabled(state, privilegeDef(defId), { standing:true })) return false;
     var records = privilegeStore(state, false);
     for (var i = 0; i < records.length; i++) {
       var record = records[i];
@@ -3067,7 +3067,9 @@ window.FB = window.FB || {};
     if (def && def.profileId) return !!(FB.religiousInstitutionEnabled && FB.religiousInstitutionEnabled(s, def));
     if (def && def.officeId && def.officeSystem !== undefined)
       return def.officeSystem === null || FB.systemEnabled(s, def.officeSystem, {faith:def.religion,realm:null});
-    return !!(def && FB.systemEnabled(s, church(def) ? 'episcopal_sees' : 'civic_institutions'));
+    // The institution belongs to its own county, wherever the player lives.
+    return !!(def && FB.systemEnabled(s, church(def) ? 'episcopal_sees' : 'civic_institutions',
+      def.provinceId ? { province:def.provinceId } : undefined));
   }
   FB.localInstitutionEnabled = enabled;
   function row(s, id) { return s.localInstitutions && s.localInstitutions[id]; }

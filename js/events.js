@@ -6927,8 +6927,13 @@ window.FB = window.FB || {};
   function tenureSelectionReport(state, context, catalogue) {
     const systemState = state || (context.bookmarkId ? { start:{ id:context.bookmarkId } } : null);
     const actor = state && state.player && state.chars && state.chars[state.player.charId];
+    /* New terms follow the household's county (or whomever the system follows),
+       never the terms an earlier home is still bound by. */
+    const subject = { standing:false, province:context.provinceId, character:{
+      id:actor && actor.id, culture:context.culture || actor && actor.culture,
+      religion:context.faith === undefined ? actor && actor.religion : context.faith } };
     const archetypes = sortedTenureArchetypes(catalogue).filter(function (item) {
-      return FB.systemContentEnabled(systemState, item.arch, { character:actor, faith:context.faith });
+      return FB.systemContentEnabled(systemState, item.arch, subject);
     });
     const matched = [];
     const rejected = [];
@@ -12538,6 +12543,7 @@ window.FB = window.FB || {};
         if (state.realms.player && state.realms.player.alive) {
           state.realms.player.religion = religion;
         }
+        FB.refreshLiveRules(state);
       }
     }
     if (fx.declareIndependence) FB.doIndependence(state);
@@ -13930,7 +13936,7 @@ window.FB = window.FB || {};
     if (FB.invalidateGuildMonopolies) FB.invalidateGuildMonopolies(state);
     if (FB.reconcileHouseholdLoadouts) FB.reconcileHouseholdLoadouts(state);
     if (FB.enterpriseList) FB.enterpriseList(state);
-    if (FB.validateFocus) FB.validateFocus(state);
+    FB.refreshLiveRules(state);
     if (FB.localFolkArrive) FB.localFolkArrive(state, destination);
     FB.news(state, FB.msg('news.event.raid_enslaved',
       'Carried to {county}, the household is stripped of property and bound to the land.', {

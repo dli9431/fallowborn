@@ -750,7 +750,7 @@ window.FB = window.FB || {};
       p.encounteredCultures = p.encounteredCultures || {};
       p.encounteredCultures[identityId] = 1;
     }
-    if (FB.clearPortraitCache) FB.clearPortraitCache();
+    FB.refreshLiveRules(state);
     if (FB.news) {
       FB.news(state, FB.msg('news.doctrine.reformed', '{identity} has reformed its doctrines.', {
         identity:kind === 'faith'
@@ -1378,7 +1378,7 @@ window.FB = window.FB || {};
         charId:p.charId, turn:state.turn, from:from, to:targetId
       };
     }
-    if (FB.clearPortraitCache) FB.clearPortraitCache();
+    FB.refreshLiveRules(state);
 
     const targetParam = kind === 'faith'
       ? { faith:{ $data:'religion', id:targetId } }
@@ -6052,6 +6052,7 @@ window.FB = window.FB || {};
     localGovernmentDayState = null;
     localGovernmentNextDue = -Infinity;
   }
+  FB.invalidateLocalGovernmentDay = invalidateLocalGovernmentDay;
 
   function localCouncilCareer(profession) {
     return FB.professionHasRole(profession, ['trading', 'craft']) ||
@@ -6433,12 +6434,20 @@ window.FB = window.FB || {};
     return { ready:true, reason:'', missingTech:[] };
   };
 
+  /* A signed contract keeps its terms when a court changes faith or culture.
+     The change decides only whether a new one can be made. */
+  function feudalServiceOpen(state, rid) {
+    const realm = state.realms && state.realms[rid];
+    return FB.systemEnabled(state, 'feudal_service', { realm:rid, standing:!!(realm && realm.feudalContract) });
+  }
+
   FB.feudalContractOf = function (state, rid) {
     const realm = state.realms && state.realms[rid];
     const record = realm && realm.feudalContract;
-    const saved = FB.systemEnabled(state, 'feudal_service', { realm:rid }) && record &&
+    const signed = { realm:rid, standing:true };
+    const saved = record && FB.systemEnabled(state, 'feudal_service', signed) &&
       (!FBDATA.feudalServiceCharters[record.charterId] ||
-        FB.systemContentEnabled(state, FBDATA.feudalServiceCharters[record.charterId], { realm:rid })) && record;
+        FB.systemContentEnabled(state, FBDATA.feudalServiceCharters[record.charterId], signed)) && record;
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
       const tenure = feudalTenure(saved.tenure);
       const grantTurn = typeof saved.grantTurn === 'number' &&
@@ -6449,7 +6458,7 @@ window.FB = window.FB || {};
         : null;
       return {
         liegeId:saved.liegeId || realm.liege || null,
-        charterId:FB.systemContentEnabled(state, FBDATA.feudalServiceCharters[saved.charterId], { realm:rid })
+        charterId:FB.systemContentEnabled(state, FBDATA.feudalServiceCharters[saved.charterId], signed)
           ? saved.charterId : FB.defaultFeudalCharterId(),
         tenure:tenure,
         grantTurn:grantTurn,
@@ -6465,16 +6474,17 @@ window.FB = window.FB || {};
   };
 
   FB.ensureFeudalContracts = function (state) {
-    if (!FB.systemEnabled(state, 'feudal_service')) return;
+    if (!FB.systemEnabled(state, 'feudal_service', { standing:true })) return;
+    const open = FB.systemEnabled(state, 'feudal_service');
     for (const rid of FB.playerVassals(state)) {
-      if (!FB.systemEnabled(state, 'feudal_service', { realm:rid })) continue;
       const realm = state.realms[rid];
+      if (!open && !realm.feudalContract || !feudalServiceOpen(state, rid)) continue;
       if (!realm.feudalContract || typeof realm.feudalContract !== 'object' ||
           Array.isArray(realm.feudalContract)) {
         realm.feudalContract = FB.feudalContractOf(state, rid);
       } else {
         const savedCharter = FBDATA.feudalServiceCharters[realm.feudalContract.charterId];
-        if (savedCharter && !FB.systemContentEnabled(state, savedCharter, { realm:rid })) continue;
+        if (savedCharter && !FB.systemContentEnabled(state, savedCharter, { realm:rid, standing:true })) continue;
         const normalized = FB.feudalContractOf(state, rid);
         realm.feudalContract.liegeId = normalized.liegeId;
         realm.feudalContract.charterId = normalized.charterId;
@@ -6539,7 +6549,7 @@ window.FB = window.FB || {};
   }
 
   FB.feudalRenewalValid = function (state, rid) {
-    if (!FB.systemEnabled(state, 'feudal_service', { realm:rid })) return false;
+    if (!feudalServiceOpen(state, rid)) return false;
     const realm = state.realms[rid];
     if (!realm || !realm.alive || realm.liege !== 'player') return false;
     const contract = FB.feudalContractOf(state, rid);
@@ -6634,7 +6644,7 @@ window.FB = window.FB || {};
     /* Common and gentle households cannot have direct feudal vassals. Avoid
        asking the realm hierarchy for an empty index on every ordinary day;
        their two personal offices above remain validated when present. */
-    if (!FB.station.isLanded(p, state) || !FB.systemEnabled(state, 'feudal_service')) return;
+    if (!FB.station.isLanded(p, state) || !FB.systemEnabled(state, 'feudal_service', { standing:true })) return;
     const realmRevision = FB.realmStateRevision
       ? FB.realmStateRevision() : state.turn;
     if (localGovernmentDayState === state &&
@@ -6642,10 +6652,11 @@ window.FB = window.FB || {};
         localGovernmentDayTier === p.tier &&
         state.turn < localGovernmentNextDue) return;
     const vassals = FB.playerVassals(state).slice();
+    const open = FB.systemEnabled(state, 'feudal_service');
     let nextDue = Infinity;
     for (const rid of vassals) {
-      if (!FB.systemEnabled(state, 'feudal_service', { realm:rid })) continue;
       const realm = state.realms[rid];
+      if (!open && !realm.feudalContract || !feudalServiceOpen(state, rid)) continue;
       if (!realm.feudalContract || typeof realm.feudalContract !== 'object' ||
           Array.isArray(realm.feudalContract)) {
         realm.feudalContract = FB.feudalContractOf(state, rid);

@@ -13,6 +13,10 @@
      default culture.
    appearanceEras: era id -> partial appearance profile for period grooming.
    nameEras: era id -> male, female and optional family name pools.
+   systems: optional systems (data/systems.js) the culture switches on or off,
+     as { enable:[ids], disable:[ids] } or { id:true/false }, inherited through
+     parent cultures. It answers after the era, government and faith and before
+     the bookmark. FBDATA.systemFollows says whose culture a system reads.
    Religion properties.attire is the matching faith profile: tonsure (male
    monastics are tonsured), pendant ('cross', else a stone), clergyPendant
    (clergy wear the neck chain), covers { m, f } (headwear the faith expects

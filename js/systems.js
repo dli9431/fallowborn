@@ -1,4 +1,5 @@
-/* Optional systems: registry default -> era -> government -> faith -> bookmark.
+/* Optional systems: registry default -> era -> government -> faith -> culture ->
+   bookmark. FBDATA.systemFollows says whose faith and culture a system reads.
    Queries are read-only, consume no RNG, and never stamp derived answers in saves. */
 window.FB = window.FB || {};
 (function () {
@@ -47,6 +48,25 @@ window.FB = window.FB || {};
   };
   S.known = known;
 
+  /* Whose faith and culture a system reads (FBDATA.systemFollows): the person
+     asked about, the ruler of the realm they live under, or the people of
+     their county. A ruler answers for their own realm, the same realm the
+     government rule reads. A system without an entry reads the person. */
+  var SUBJECTS = { person:{}, ruler:{ court:true }, county:{ home:true } };
+  S.follows = function (id) {
+    return own(FBDATA.systemFollows, id) ? FBDATA.systemFollows[id] : null;
+  };
+  S.subject = function (id) { return SUBJECTS[S.follows(id)] || SUBJECTS.person; };
+  S.followsFaults = function (table) {
+    if (!plain(table)) return [FB.T('systemFollows must be an object.')];
+    return Object.keys(table).filter(function (id) {
+      return !known(id) || !text(table[id]) || !own(SUBJECTS, table[id]);
+    }).map(function (id) {
+      return known(id) ? FB.T('System {id} must follow person, ruler or county.', { id:id }) :
+        FB.T('Unknown system {id}.', { id:id });
+    });
+  };
+
   /* Boolean maps remain supported for inherited faith definitions. Other
      layers may use the same map or {enable:[ids], disable:[ids]}. */
   S.validateLayer = function (layer, owner) {
@@ -81,7 +101,7 @@ window.FB = window.FB || {};
     return previous;
   }
   /* Authoring uses declared scopes before characters or politics exist. */
-  S.enabledForBookmark = function (bm, id, faith, government) {
+  S.enabledForBookmark = function (bm, id, faith, government, culture) {
     if (!known(id) || !plain(FBDATA.systems[id])) return false;
     var eraId = FB.bookmarkEra(bm), era = FBDATA.eras[eraId];
     var form = FBDATA.governmentForms[government || era && era.defaultGovernment];
@@ -89,9 +109,13 @@ window.FB = window.FB || {};
     var value = override(era && era.systems, id, FBDATA.systems[id].defaultEnabled);
     value = override(form && form.systems, id, value);
     value = override(rel && rel.systems, id, value);
+    value = override(cultureLayer(culture, null), id, value);
     if (id === 'great_holy_wars' && typeof bm.greatHolyWars === 'boolean') value = bm.greatHolyWars;
     return override(bm.systems, id, value) === true;
   };
+  function cultureLayer(culture, state) {
+    return culture && FB.cultureExists(culture, state) ? FB.cultureOf(culture, state).systems : null;
+  }
   S.layerMap = function (layer) {
     var out = {};
     S.ids().forEach(function (id) {
@@ -105,9 +129,24 @@ window.FB = window.FB || {};
     var start = state && state.start;
     return start && start.id !== undefined && FB.bookmark ? FB.campaignBookmark(state) : FB.activeBookmark;
   }
-  function scope(state, context) {
+  /* The people of a county. Before a campaign exists the opening map answers. */
+  function openingCounty(pid) { return FB.world && FB.world.byId && FB.world.byId[pid] || {}; }
+  function homeFaith(state, pid) {
+    return state && state.population ? FB.countyReligion(state, pid) : openingCounty(pid).religion;
+  }
+  function homeCulture(state, pid) {
+    return state && state.population ? FB.countyCulture(state, pid) : openingCounty(pid).culture;
+  }
+  function homeOf(state, c, realm) {
+    if (!c) return realm && realm.capital || null;
+    if (!state || !state.player) return null;
+    return c.id === state.player.charId ? state.player.provinceId : FB.characterResidence(state, c);
+  }
+  function scope(state, context, subject) {
     context = context || {};
-    var explicit = context.character !== undefined || context.realm !== undefined || context.faith !== undefined;
+    subject = subject || SUBJECTS.person;
+    var explicit = context.character !== undefined || context.realm !== undefined || context.faith !== undefined ||
+      context.culture !== undefined || context.province !== undefined;
     var c = context.character;
     if (typeof c === 'string') c = state && state.chars && state.chars[c];
     if (!explicit) c = state && state.player && state.chars && state.chars[state.player.charId];
@@ -121,14 +160,53 @@ window.FB = window.FB || {};
         var pid = FB.characterResidence ? FB.characterResidence(state, c) : null;
         rid = pid && (state.holder && state.holder[pid] || state.owner && state.owner[pid]);
       }
+    } else if (!rid && context.province && state) {
+      rid = state.holder && state.holder[context.province] || state.owner && state.owner[context.province];
     }
     var realm = rid && state && state.realms && state.realms[rid];
-    var faith = context.faith !== undefined ? context.faith : c ? c.religion : realm && realm.religion;
-    if (context.faith === undefined && !faith && state && rid && FB.realmReligionId) faith = FB.realmReligionId(state, rid);
+    var home = subject.home ? context.province || homeOf(state, c, realm) : null;
+    var faith = context.faith;
+    if (faith === undefined) {
+      faith = home ? homeFaith(state, home) : subject.court && realm ? FB.realmReligionId(state, rid) : null;
+      if (!faith) faith = c ? c.religion : realm && realm.religion;
+      if (!faith && state && rid && FB.realmReligionId) faith = FB.realmReligionId(state, rid);
+    }
+    // No bundled culture switches a system, so most worlds skip this lookup.
+    var culture = null;
+    if ((c || realm || home || context.culture) && FB.culturesWithSystems(state).length) {
+      culture = context.culture;
+      if (culture === undefined) {
+        culture = home ? homeCulture(state, home) : subject.court && realm ? FB.realmCultureId(state, rid) : null;
+        if (!culture) culture = c ? c.culture : realm ? FB.realmCultureId(state, rid) : null;
+      }
+    }
     var formId = state && rid && FB.political && FB.political.governmentFormId
       ? FB.political.governmentFormId(state, { kind:'realm', id:rid }) : null;
-    return { faith:faith, government:formId || state && state.start && state.start.defaultGovernment };
+    return { faith:faith, culture:culture, character:c, realm:rid || null,
+      government:formId || state && state.start && state.start.defaultGovernment };
   }
+  /* A bound household keeps the terms it lives under until it is freed, so a
+     change of faith, culture or county never hides its dues or its way out. */
+  function tenureStands(state, id, c) {
+    var p = state && state.player, tenure = p && p.tenure;
+    if (!tenure || tenure.status !== 'active' || !c || c.id !== p.charId || !FB.station.isSerf(p, state)) return false;
+    var arch = (FBDATA.tenureArchetypes || {})[tenure.archetypeId];
+    return !!arch && (arch.systems || [arch.system]).indexOf(id) >= 0;
+  }
+  function cultureEnables(state, id) {
+    return FB.culturesWithSystems(state).some(function (culture) {
+      return override(cultureLayer(culture, state), id, null) === true;
+    });
+  }
+  function faithEnables(state, id) {
+    return Object.keys(FBDATA.religions || {}).concat(Object.keys(state && state.faiths || {})).some(function (faith) {
+      return FB.faithExists(faith, state) && override(FB.religionOf(faith, state).systems, id, null) === true;
+    });
+  }
+  /* context names a character, realm, province, faith or culture; without one
+     of those the protagonist answers. An explicit faith or culture answers for
+     itself. standing:true asks about an office, charter or contract already
+     made: a faith or culture may close a system to new ones, never end those. */
   FB.systemEnabled = function (state, id, context) {
     requireId(id);
     var def = FBDATA.systems[id], bm = bookmark(state, context);
@@ -137,18 +215,24 @@ window.FB = window.FB || {};
     if (id === 'great_holy_wars' && bm && typeof bm.greatHolyWars === 'boolean') return bm.greatHolyWars;
     var eraId = state && FB.campaignEra ? FB.campaignEra(state) : bm && FB.bookmarkEra ? FB.bookmarkEra(bm) : null;
     var era = eraId && FBDATA.eras && FBDATA.eras[eraId];
-    var resolved = scope(state, context);
+    var resolved = scope(state, context, S.subject(id));
     var government = resolved.government || era && era.defaultGovernment;
     var form = government && FBDATA.governmentForms && FBDATA.governmentForms[government];
     var value = override(era && era.systems, id, def.defaultEnabled);
     value = override(form && form.systems, id, value);
+    var beneath = value;
     var religion = resolved.faith && FB.faithExists && FB.faithExists(resolved.faith, state)
       ? FB.religionOf(resolved.faith, state) : null;
     value = override(religion && religion.systems, id, value);
+    value = override(cultureLayer(resolved.culture, state), id, value);
+    if (value !== true && (context && context.standing !== undefined ? context.standing :
+        def.tenure && tenureStands(state, id, resolved.character)))
+      return beneath === true || cultureEnables(state, id) || faithEnables(state, id);
     return value === true;
   };
   /* World hooks must not depend on the player's personal faith. First test
-     the unscoped rules, then the faiths and live realms that can enable them. */
+     the unscoped rules, then the cultures, faiths and live realms that can
+     enable them. */
   FB.systemAvailable = function (state, id) {
     requireId(id);
     var bm = bookmark(state);
@@ -156,6 +240,7 @@ window.FB = window.FB || {};
     if (final !== null) return final;
     if (id === 'great_holy_wars' && bm && typeof bm.greatHolyWars === 'boolean') return bm.greatHolyWars;
     if (FB.systemEnabled(state, id, bm ? { faith:null, realm:null, bookmark:bm } : { faith:null, realm:null })) return true;
+    if (cultureEnables(state, id)) return true;
     var faiths = FBDATA.religions || {};
     for (var faith in faiths) if (own(faiths, faith) &&
         FB.systemEnabled(state, id, bm ? { faith:faith, bookmark:bm } : { faith:faith })) return true;
@@ -168,6 +253,38 @@ window.FB = window.FB || {};
     }
     return false;
   };
+
+  /* ---------- live rules ----------
+     Answers are worked out when asked, so a conversion, a move or a new ruler
+     changes them at once. FB.refreshLiveRules is the one step that brings the
+     few things kept from the old answers up to date. It changes no rank, land,
+     office, charter or contract. Call it after a person or a court changes
+     faith or culture, or the household moves. Each played day and settled
+     event also calls it with watch, which compares a few facts about the
+     household, its ruler and its county and acts only when one has changed.
+     Nothing here is saved. */
+  var seenState = null, seenStamp = '', rulesRevision = 0;
+  function ruleStamp(state) {
+    var p = state.player, c = state.chars[p.charId] || {}, at = scope(state), rid = at.realm, pid = p.provinceId;
+    return JSON.stringify([p.charId, c.culture, c.religion, pid, p.liege || null, rid, at.government,
+      rid && FB.realmReligionId(state, rid), rid && FB.realmCultureId(state, rid),
+      pid && homeFaith(state, pid), pid && homeCulture(state, pid)]);
+  }
+  FB.liveRulesRevision = function () { return rulesRevision; };
+  FB.refreshLiveRules = function (state, watch) {
+    if (!state || !state.player || !state.chars) return false;
+    var stamp = ruleStamp(state), known = seenState === state, changed = !known || seenStamp !== stamp;
+    seenState = state; seenStamp = stamp;
+    // A campaign just opened or loaded kept nothing from an earlier answer.
+    if (watch && (!known || !changed)) return false;
+    rulesRevision++;
+    if (FB.invalidateLocalGovernmentDay) FB.invalidateLocalGovernmentDay();
+    if (FB.invalidatePoliticsState) FB.invalidatePoliticsState();
+    if (FB.clearPortraitCache) FB.clearPortraitCache();
+    if (changed && !state.player.dead && !(FB.game && FB.game.observe)) FB.validateFocus(state);
+    return changed;
+  };
+
   FB.systemContentEnabled = function (state, definition, context) {
     if (!definition) return false;
     var ids = definition.systems || (definition.system ? [definition.system] : []);
@@ -196,7 +313,7 @@ window.FB = window.FB || {};
     return errors;
   };
   S.validate = function () {
-    var errors = [], defs = FBDATA.systems || {};
+    var errors = S.followsFaults(FBDATA.systemFollows || {}), defs = FBDATA.systems || {};
     for (var id in defs) if (own(defs, id)) {
       var def = defs[id];
       if (!/^[a-z][a-z0-9_]*$/.test(id) || !plain(def) || def.id !== id ||

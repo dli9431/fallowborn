@@ -1,0 +1,42 @@
+{
+  "name": "River customs",
+  "cultures": {
+    "river_elder": {
+      "name": "River Elders",
+      "parent": "frankish",
+      "systems": {
+        "enable": ["civic_institutions"],
+        "disable": ["abbeys", "feudal_service", "royal_council", "manorial_tenure"]
+      }
+    },
+    "river_branch": {
+      "name": "River Branch",
+      "parent": "river_elder",
+      "systems": { "enable": ["royal_council", "tournaments"] }
+    }
+  },
+  "religions": {
+    "river_rule": {
+      "name": "River Rule",
+      "parent": "catholic",
+      "relationToParent": "in_fold",
+      "availability": {},
+      "properties": {
+        "systems": { "disable": ["excommunication", "feudal_service", "tournaments"] }
+      }
+    }
+  },
+  "focuses": [
+    {
+      "id": "river_reading",
+      "handler": "declarative_focus",
+      "label": "Read with the brothers",
+      "desc": "Spend the season reading at the abbey.",
+      "order": 900,
+      "contexts": ["home"],
+      "systems": ["abbeys"],
+      "seasonal": { "gold": 1 },
+      "skillChances": { "lea": 0.25 }
+    }
+  ]
+}

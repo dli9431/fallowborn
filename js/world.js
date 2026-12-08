@@ -1396,6 +1396,9 @@ window.FB = window.FB || {};
       return systemChecks[key];
     }
     function availableSystem(id, faith, form) {
+      if (FB.culturesWithSystems(null).some(function (culture) {
+        return FB.systems.enabledForBookmark(definition, id, faith, form, culture);
+      })) return true;
       if (form) return system(id, faith, form);
       if (system(id, faith)) return true;
       if (forms.some(function (candidate) { return system(id, faith, candidate); })) return true;
@@ -4124,6 +4127,15 @@ window.FB = window.FB || {};
        begin following later demographic changes at its capital. */
     const pr = r && FB.world.byId[r.capital];
     return pr ? pr.religion : null;
+  };
+
+  /* The ruler's own culture. A realm has no separate official culture. */
+  FB.realmCultureId = function (state, rid) {
+    const r = state && state.realms && state.realms[rid];
+    if (!r) return null;
+    const line = r.succession, member = line && line.members && line.members[line.rulerMemberId];
+    const c = state.chars && state.chars[rid === 'player' ? state.player.charId : member && member.charId];
+    return c && c.culture || r.ruler && r.ruler.culture || r.culture || null;
   };
 
   FB.adjustReligionRealmOpinions = function (state, religionId, amount) {
@@ -7664,7 +7676,7 @@ window.FB = window.FB || {};
     if (FB.reconcileHouseholdLoadouts) FB.reconcileHouseholdLoadouts(state);
     if (FB.enterpriseList) FB.enterpriseList(state);
     if (FB.syncPlayerCareer) FB.syncPlayerCareer(state);
-    if (FB.validateFocus) FB.validateFocus(state);
+    FB.refreshLiveRules(state);
     if (FB.map) {
       FB.map.playerProv = destinationId;
       FB.map.request();
