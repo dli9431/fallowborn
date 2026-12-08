@@ -78,6 +78,44 @@ test('keeps one seasonal stock per county and kind, then rerolls cleanly',
     expect(result.orphansGone).toBe(true);
   });
 
+test('looking at another market never rerolls a stall within the season',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function () {
+      const home = FB.state.player.provinceId;
+      const shops = [[home, 'town'], [home, 'city'], ['paris', 'town']];
+      function offers() {
+        return shops.map(function (shop) {
+          return JSON.stringify(FB.shopStock(FB.state, shop[0], shop[1]).offers);
+        });
+      }
+      const first = offers();
+      const rng = FB.getRngState();
+      const again = offers();
+      FB.save.restore(JSON.parse(FB.save.serialize()));
+      const loaded = offers();
+      const drew = rng !== FB.getRngState();
+      const refs = [];
+      first.forEach(function (text) {
+        JSON.parse(text).forEach(function (offer) { refs.push(offer.ref); });
+      });
+      FB.state.date.season = (FB.state.date.season + 1) % 4;
+      const next = FB.shopStock(FB.state, home, 'town');
+      return {
+        same:JSON.stringify(again) === JSON.stringify(first),
+        saved:JSON.stringify(loaded) === JSON.stringify(first),
+        drew:drew,
+        held:FB.state.player.shopStockHeld === undefined,
+        kept:refs.filter(function (ref) { return FB.state.itemInstances[ref]; }).length,
+        fresh:next.offers.every(function (offer) { return refs.indexOf(offer.ref) < 0; })
+      };
+    });
+
+    expect(result).toEqual({ same:true, saved:true, drew:false, held:true, kept:0, fresh:true });
+  });
+
 test('buys an offer into the armory at exactly its quoted price',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);

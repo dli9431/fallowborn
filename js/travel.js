@@ -1866,6 +1866,19 @@ window.FB = window.FB || {};
     return stayDays(state, FB.travelEnsure(state));
   };
 
+  /* The town and city markets of the county where the player is staying at a
+     journey's destination, or null anywhere else. */
+  FB.travelMarket = function (state) {
+    const t = state && state.player && state.player.travel;
+    if (!t || t.phase !== 'arrived' || t.participationId || t.partyInterrupted) return null;
+    const here = FB.travelLocation(state);
+    if (!here || here.id !== t.destinationId) return null;
+    const settlements = FB.settlementsOf(state, here.id).filter(function (place) {
+      return place.kind === 'town' || place.kind === 'city';
+    });
+    return settlements.length ? { pid:here.id, settlements:settlements } : null;
+  };
+
   FB.travelTradeReturnRoad = function (travel) {
     if (!travel || travel.householdPartyId || travel.participationId ||
         !settled(travel.destinationId) || !settled(travel.homeId) ||

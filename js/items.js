@@ -2303,9 +2303,12 @@ window.FB = window.FB || {};
 
   /* ---------- the market stall shop ----------
      Town and city settlement visits open a small seasonal stock of ordinary
-     gear. The stock is saved state, rerolled through the seeded RNG only when
-     the season, county, or settlement kind changes; unsold materialized
-     offers are discarded exactly like a declined peddler offer. Prices pass
+     gear, at home or during a destination stay. The stock is saved state, one
+     record for each county and settlement kind opened this season, so looking
+     at another market never rerolls one: player.shopStock is the last opened
+     and player.shopStockHeld keeps the others. The seeded RNG rolls a record
+     when it is first opened in a season; the unsold materialized offers of an
+     earlier season are discarded like a declined peddler offer. Prices pass
      the county market quote and the always-available convenience ratio.
      Goods from counties within trade reach join the local ones, limited to
      balance.itemTradeShare of the stock and dearer by balance.itemTradeMarkup
@@ -2335,6 +2338,40 @@ window.FB = window.FB || {};
     return roll < well ? 'well' : 'masterwork';
   }
 
+  function discardShopOffers(state, record) {
+    for (let i = 0; i < (record.offers || []).length; i++) {
+      const ref = record.offers[i] && record.offers[i].ref;
+      if (ref && own(state.itemInstances, ref) && !FB.itemOwner(state, ref)) {
+        delete state.itemInstances[ref];
+      }
+    }
+  }
+
+  /* Make record the last opened one. A stall visited on a journey is marked,
+     so it stays closed once the player has left. */
+  function openShopRecord(state, record) {
+    const market = state.player.travel ? FB.travelMarket(state) : null;
+    if (market && market.pid === record.pid) record.away = true;
+    state.player.shopStock = record;
+    return record;
+  }
+
+  /* Whether the player can trade at pid's stalls. On a journey only the
+     destination stay's market is open. At home, a stall visited on a journey
+     is closed unless that county is now home. */
+  FB.shopOpen = function (state, pid) {
+    const player = state && state.player;
+    if (!player) return false;
+    if (player.travel) {
+      const market = FB.travelMarket(state);
+      return !!market && market.pid === pid;
+    }
+    return pid === player.provinceId ||
+      !(player.shopStockHeld || []).concat(player.shopStock || []).some(function (record) {
+        return record.away && record.pid === pid;
+      });
+  };
+
   FB.shopStock = function (state, pid, kind) {
     FB.ensureItems(state);
     if (!state || !state.player || (kind !== 'town' && kind !== 'city')) return null;
@@ -2342,16 +2379,20 @@ window.FB = window.FB || {};
     const key = shopSeasonKey(state);
     const old = state.player.shopStock;
     if (old && old.pid === pid && old.kind === kind && old.seasonKey === key) {
-      return old;
+      return openShopRecord(state, old);
     }
-    if (old) {
-      for (let i = 0; i < (old.offers || []).length; i++) {
-        const ref = old.offers[i] && old.offers[i].ref;
-        if (ref && own(state.itemInstances, ref) && !FB.itemOwner(state, ref)) {
-          delete state.itemInstances[ref];
-        }
-      }
+    const records = (state.player.shopStockHeld || []).concat(old || []);
+    const held = [];
+    let found = null;
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      if (record.seasonKey !== key) discardShopOffers(state, record);
+      else if (record.pid === pid && record.kind === kind) found = record;
+      else held.push(record);
     }
+    if (held.length) state.player.shopStockHeld = held;
+    else delete state.player.shopStockHeld;
+    if (found) return openShopRecord(state, found);
     const sizes = bal.shopStockSize || { town:[4, 6], city:[6, 9] };
     const range = sizes[kind] || sizes.town || [4, 6];
     const lo = Math.max(1, Number(range[0]) || 1);
@@ -2398,12 +2439,11 @@ window.FB = window.FB || {};
       if (imported) offer.from = imported.from;
       offers.push(offer);
     }
-    const record = { pid:pid, kind:kind, seasonKey:key, offers:offers };
-    state.player.shopStock = record;
-    return record;
+    return openShopRecord(state, { pid:pid, kind:kind, seasonKey:key, offers:offers });
   };
 
   FB.buyShopItem = function (state, pid, kind, ref) {
+    if (!FB.shopOpen(state, pid)) return null;
     const stock = FB.shopStock(state, pid, kind);
     if (!stock) return null;
     let at = -1;
@@ -2564,7 +2604,10 @@ window.FB = window.FB || {};
   FB.fns = FB.fns || {};
   FB.fns.open_item_shop = function (state, ctx, ev) {
     const kind = ev && ev.id === 'visit_city' ? 'city' : 'town';
-    const pid = state.player.provinceId;
+    const market = state.player.travel ? FB.travelMarket(state) : null;
+    const pid = state.player.travel ? market && market.pid : state.player.provinceId;
+    /* A day that ends the stay at the reviewed market opens no other one. */
+    if (!pid || (ctx && ctx.marketCounty && ctx.marketCounty !== pid)) return false;
     const stock = FB.shopStock(state, pid, kind);
     if (!stock || !stock.offers.length) {
       FB.news(state, FB.msg('news.item.nothing_new',

@@ -690,6 +690,10 @@ window.FBDATA = window.FBDATA || {};
         mode:'soft', tech:['urban_markets','trade_houses'],
         rationale:'Town and city shops receive goods from nearby counties without research. Permanent urban markets and distant trade houses let them draw on makers farther away.'
       },
+      travel_market_shopping:{
+        mode:'none',
+        rationale:'Visiting a town or city market during a destination stay needs no discovery. The stall it opens keeps the item shop’s own technology interaction.'
+      },
       legendary_artifacts:{
         mode:'none',
         rationale:'Faith- and culture-gated legendary objects draw on myth and religious provenance; no technology credibly unlocks or improves them.'
