@@ -854,6 +854,8 @@ window.FB = window.FB || {};
           ? FB.T('{days} days in guest residence', { days:stayed })
           : FB.T('{days} days living and working here', { days:stayed })));
     }
+    const wanted = travel.wantedItem ? FB.itemBaseName(s, travel.wantedItem) : '';
+    if (wanted) status += ' · ' + FB.T('to buy: {item}', { item:wanted });
     if (travel.venture) {
       status += ' · ' + (travel.venture.status === 'resolved'
         ? FB.T('venture settled: {money:payout} returned', {
@@ -2707,7 +2709,9 @@ window.FB = window.FB || {};
       (c.id === s.player.charId
         ? '<button type="button" class="btn barber-action" id="equipment-barber"' +
           (blocked ? ' disabled' : '') + '>' + esc(FB.T('Visit Barber…')) + '</button>'
-        : '') + '</div></div>';
+        : '') +
+      '<button type="button" class="btn goods-open" id="equipment-goods">' +
+      esc(FB.T('Goods of the world…')) + '</button></div></div>';
     return h;
   }
   function wireEquipmentButtons(root, returnMode) {

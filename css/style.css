@@ -4730,9 +4730,11 @@ textarea.modjson, textarea.savetext {
   }
 }
 .equip-note { color: var(--helper-text-color); font-size: var(--ui-label-size); line-height: 1.35; margin-top: 7px; }
-.equip-best-action, .barber-action {
+.equip-best-action, .barber-action, .goods-open {
   width: 100%; min-height: 44px; margin-top: 10px;
 }
+.goods-row { width: 100%; min-height: 44px; }
+.goods-icon { flex: 0 0 32px; align-self: flex-start; font-size: 22px; text-align: center; }
 .barber-modal .modalcard {
   width: min(94vw, 1040px); height: min(88vh, 760px);
 }

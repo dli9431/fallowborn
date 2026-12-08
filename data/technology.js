@@ -698,6 +698,10 @@ window.FBDATA = window.FBDATA || {};
         mode:'none',
         rationale:'A named object turns up where it belongs, not where a discovery puts it. Cities inside its region offer it without research, any requirement of the item itself still applies, and an owned treasure stays usable and sellable everywhere.'
       },
+      buying_journeys:{
+        mode:'none',
+        rationale:'Learning where goods are made and traveling to buy them needs no discovery. An item’s own requirements still decide which counties make it, and household transport keeps its ordinary effect on the road.'
+      },
       legendary_artifacts:{
         mode:'none',
         rationale:'Faith- and culture-gated legendary objects draw on myth and religious provenance; no technology credibly unlocks or improves them.'

@@ -93,6 +93,14 @@ window.FB = window.FB || {};
       ctx.lineTo(-8, -35); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = polish; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, -51); ctx.lineTo(1, -36); ctx.stroke();
+      if (item.art && item.art.wings) {
+        ctx.strokeStyle = '#292521'; ctx.lineWidth = 1.5;
+        for (let w = -1; w <= 1; w += 2) {
+          ctx.beginPath();
+          ctx.moveTo(w * 2, -29); ctx.lineTo(w * 15, -27); ctx.lineTo(w * 2, -20);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+      }
     } else if (kind === 'shield') {
       ctx.fillStyle = base; ctx.strokeStyle = metal; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(0, 0, 31, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -208,23 +216,24 @@ window.FB = window.FB || {};
       ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, 24);
       ctx.moveTo(-6, 15); ctx.lineTo(6, 15); ctx.stroke();
     } else if (kind === 'brooch') {
-      /* Set stones make a bird brooch; plain metal makes a crossbow brooch. */
-      ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.5;
       if (item.art && item.art.gems) {
-        ctx.beginPath();
-        ctx.moveTo(-5, -26); ctx.lineTo(8, -23); ctx.lineTo(16, -17);
-        ctx.lineTo(7, -15); ctx.lineTo(9, -9); ctx.lineTo(27, -4);
-        ctx.lineTo(21, 12); ctx.lineTo(9, 9); ctx.lineTo(12, 27);
-        ctx.lineTo(-12, 27); ctx.lineTo(-9, 9); ctx.lineTo(-21, 12);
-        ctx.lineTo(-27, -4); ctx.lineTo(-9, -9); ctx.lineTo(-9, -20);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = accent; ctx.lineWidth = 1;
-        [[0, -1, 7], [-17, 3, 4], [17, 3, 4], [-4, 19, 4], [4, 19, 4], [0, -19, 3]]
-          .forEach(function (cell) {
-            ctx.beginPath(); ctx.arc(cell[0], cell[1], cell[2], 0, Math.PI * 2);
-            ctx.fill(); ctx.stroke();
-          });
+        /* a closed ring, two broad joined ends and a long pin */
+        ctx.strokeStyle = metal; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(0, -4, 24, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(24, 30);
+        ctx.quadraticCurveTo(0, 40, -24, 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, 35); ctx.stroke();
+        ctx.fillStyle = accent;
+        for (let s = -1; s <= 1; s += 2) {
+          ctx.beginPath(); ctx.arc(s * 10, 25, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(0, -28, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = polish; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-14, -40); ctx.lineTo(9, 46); ctx.stroke();
       } else {
+        /* without set stones: a crossbar with three knobs, a bow and a foot */
+        ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.5;
         ctx.fillRect(-27, -15, 54, 8); ctx.strokeRect(-27, -15, 54, 8);
         [[-27, -11], [27, -11], [0, -21]].forEach(function (knob) {
           ctx.beginPath(); ctx.arc(knob[0], knob[1], 6, 0, Math.PI * 2);
@@ -253,6 +262,34 @@ window.FB = window.FB || {};
       ctx.moveTo(-23, 15); ctx.lineTo(-14, 17);
       ctx.moveTo(-28, 38); ctx.lineTo(-19, 40);
       ctx.stroke();
+    } else if (kind === 'vessel') {
+      ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.8;
+      if (item.art && item.art.stem) {
+        /* a cup raised on a knopped foot */
+        ctx.beginPath(); ctx.moveTo(-5, 4); ctx.lineTo(5, 4); ctx.lineTo(5, 24);
+        ctx.lineTo(22, 39); ctx.lineTo(-22, 39); ctx.lineTo(-5, 24);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 13, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-22, -34); ctx.lineTo(22, -34);
+        ctx.quadraticCurveTo(21, 3, 0, 6);
+        ctx.quadraticCurveTo(-21, 3, -22, -34); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(-20, -26); ctx.lineTo(20, -26); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -11, 7, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        /* a shallow dish seen from a little above */
+        ctx.fillRect(-16, 17, 32, 10); ctx.strokeRect(-16, 17, 32, 10);
+        ctx.beginPath(); ctx.moveTo(-40, -6);
+        ctx.quadraticCurveTo(-32, 22, 0, 22);
+        ctx.quadraticCurveTo(32, 22, 40, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, -6, 40, 17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = accent; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, -6, 31, 12, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-15, -6); ctx.quadraticCurveTo(-7, -14, 0, -6);
+        ctx.quadraticCurveTo(7, 2, 15, -6); ctx.stroke();
+      }
+      ctx.strokeStyle = polish; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-16, -17); ctx.quadraticCurveTo(-15, -8, -9, -3); ctx.stroke();
     } else if (kind === 'belt') {
       ctx.fillStyle = base; ctx.strokeStyle = '#2d211a'; ctx.lineWidth = 2;
       ctx.fillRect(-43, -8, 86, 16); ctx.strokeRect(-43, -8, 86, 16);
@@ -292,6 +329,15 @@ window.FB = window.FB || {};
         ctx.stroke();
         ctx.strokeStyle = '#241d18';
         ctx.lineWidth = 2.2;
+        if (item.art && item.art.spurs) {
+          /* a strap over the shoe and one point behind the heel */
+          ctx.strokeStyle = metal; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.moveTo(b * 31, 22); ctx.lineTo(b * 14, 27); ctx.stroke();
+          ctx.fillStyle = metal;
+          ctx.beginPath(); ctx.moveTo(b * 14, 23); ctx.lineTo(b * 3, 27); ctx.lineTo(b * 14, 31);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = base; ctx.strokeStyle = '#241d18'; ctx.lineWidth = 2.2;
+        }
       }
     } else if (kind === 'chest') {
       ctx.fillStyle = base; ctx.fillRect(-30, -24, 60, 48); ctx.strokeRect(-30, -24, 60, 48);
@@ -313,13 +359,51 @@ window.FB = window.FB || {};
       ctx.strokeStyle = base; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(0, -38); ctx.lineTo(0, 47); ctx.stroke();
       ctx.fillStyle = metal; ctx.strokeStyle = '#292521'; ctx.lineWidth = 1.5;
+      if (item.art && item.art.mace) {
+        /* a knobbed head in place of the blade */
+        ctx.beginPath();
+        ctx.moveTo(0, -46); ctx.lineTo(7, -37); ctx.lineTo(17, -31); ctx.lineTo(10, -23);
+        ctx.lineTo(8, -13); ctx.lineTo(-8, -13); ctx.lineTo(-10, -23); ctx.lineTo(-17, -31);
+        ctx.lineTo(-7, -37); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = polish; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(-3, -39); ctx.lineTo(-3, -17); ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0, -40); ctx.quadraticCurveTo(26, -36, 27, -14);
+        ctx.quadraticCurveTo(26, -2, 0, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = polish; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(4, -32); ctx.quadraticCurveTo(20, -29, 22, -15); ctx.stroke();
+        ctx.strokeStyle = '#241d18'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-5, -40); ctx.lineTo(5, -40); ctx.stroke();
+      }
+    } else if (kind === 'horn') {
+      /* a curved tusk, wide at the mouth, with two carrying bands */
+      ctx.fillStyle = base; ctx.strokeStyle = '#3a3024'; ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(0, -40); ctx.quadraticCurveTo(26, -36, 27, -14);
-      ctx.quadraticCurveTo(26, -2, 0, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.moveTo(-40, -26); ctx.quadraticCurveTo(-22, 20, 40, 30);
+      ctx.lineTo(38, 36); ctx.quadraticCurveTo(-34, 40, -48, -16);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = metal; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-34, -13); ctx.lineTo(-45, -2);
+      ctx.moveTo(8, 21); ctx.lineTo(3, 35); ctx.stroke();
       ctx.strokeStyle = polish; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(4, -32); ctx.quadraticCurveTo(20, -29, 22, -15); ctx.stroke();
-      ctx.strokeStyle = '#241d18'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(-5, -40); ctx.lineTo(5, -40); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-38, -12); ctx.quadraticCurveTo(-22, 24, 32, 32); ctx.stroke();
+    } else if (kind === 'ewer') {
+      /* a pear-shaped pouring vessel with a spout, handle and foot */
+      ctx.fillStyle = base; ctx.strokeStyle = '#33474a'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-7, -28); ctx.lineTo(-19, -42); ctx.lineTo(8, -34); ctx.lineTo(7, -18);
+      ctx.bezierCurveTo(32, -2, 31, 30, 11, 38);
+      ctx.lineTo(-11, 38);
+      ctx.bezierCurveTo(-31, 30, -32, -2, -7, -18);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = metal; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(7, -31); ctx.bezierCurveTo(34, -34, 36, -8, 22, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-13, 43); ctx.lineTo(13, 43);
+      ctx.moveTo(-7, -19); ctx.lineTo(7, -19); ctx.stroke();
+      ctx.strokeStyle = accent; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-14, -1); ctx.quadraticCurveTo(-23, 13, -13, 27);
+      ctx.moveTo(-5, 4); ctx.quadraticCurveTo(10, 10, 6, 26); ctx.stroke();
     } else if (kind === 'bow') {
       ctx.strokeStyle = base; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(-14, -44); ctx.quadraticCurveTo(16, 0, -14, 44); ctx.stroke();
@@ -734,7 +818,7 @@ window.FB = window.FB || {};
     for (i = 0; i < keys.length; i++) {
       if (Array.isArray(source[keys[i]])) out[keys[i]] = source[keys[i]].slice();
     }
-    ['runes','pattern','seal','mark','glow'].forEach(function (key) {
+    ['runes','pattern','seal','mark','glow','wings','spurs','stem'].forEach(function (key) {
       if (source[key] !== undefined) out[key] = source[key];
     });
     return out;

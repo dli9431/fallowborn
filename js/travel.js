@@ -16,18 +16,20 @@ window.FB = window.FB || {};
   }
   FB.validateTravelRules = function () {
     const errors = [], table = FBDATA.travelRules, defaults = FBDATA.travelDefaults, purposes = FBDATA.travelPurposes;
-    const kinds = ['pilgrimage','trade','study','service','expedition','frontier','relationship','tournament'];
+    const kinds = ['pilgrimage','trade','study','service','expedition','frontier','relationship','tournament','buying'];
     function object(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
     function fields(o, keys, path) { for (const key of Object.keys(o)) if (keys.indexOf(key) < 0) errors.push(path + '.' + key + ' is unsupported.'); }
     if (!object(table) || !object(defaults) || !object(purposes) || Object.keys(purposes).length > 128) return ['travelRules requires bounded purpose, role and default tables.'];
-    fields(defaults, ['trade','relationship','tournament'], 'travelDefaults');
+    fields(defaults, ['trade','relationship','tournament','buying'], 'travelDefaults');
+    if (defaults.buying !== undefined && (!table[defaults.buying] || table[defaults.buying].kind !== 'buying')) errors.push('travelDefaults.buying needs a matching purpose.');
     for (const kind of ['trade','relationship','tournament']) if (!table[defaults[kind]] || table[defaults[kind]].kind !== kind) errors.push('travelDefaults.' + kind + ' needs a matching purpose.');
     for (const id of Object.keys(table)) if (!Object.prototype.hasOwnProperty.call(purposes, id)) errors.push('travelRules.' + id + ' has no purpose definition.');
     for (const id of Object.keys(purposes)) {
       const def = purposes[id], rule = table[id], path = 'travelRules.' + id;
       if (!/^[a-z][a-z0-9_]*$/.test(id) || !object(rule) || !object(def)) { errors.push(path + ' needs a purpose and role record.'); continue; }
       fields(rule, ['kind','encounters','arrivalEvent'], path);
-      fields(def, ['name','icon','desc','cost','stake','minTier','maxTier','mode','minDev','targeted','repeatable','eras','yearMin','yearMax','system','systems'], 'travelPurposes.' + id);
+      fields(def, ['name','icon','desc','cost','stake','minTier','maxTier','mode','minDev','targeted','repeatable','eras','yearMin','yearMax','system','systems','minStayDays'], 'travelPurposes.' + id);
+      if (def.minStayDays !== undefined && (!Number.isInteger(def.minStayDays) || def.minStayDays < 1 || def.minStayDays > 360)) errors.push('travelPurposes.' + id + '.minStayDays must be a whole number from 1 to 360.');
       if (kinds.indexOf(rule.kind) < 0) errors.push(path + '.kind is unknown.');
       for (const key of ['name','desc']) if (typeof def[key] !== 'string' || !def[key].trim()) errors.push('travelPurposes.' + id + '.' + key + ' is required.');
       for (const key of ['cost','stake','minTier','maxTier','minDev']) {
@@ -37,7 +39,7 @@ window.FB = window.FB || {};
       if (['minTier','maxTier'].some(function (key) { return def[key] !== undefined && !Number.isInteger(def[key]); }) || def.minTier !== undefined && def.maxTier !== undefined && def.minTier > def.maxTier) errors.push('travelPurposes.' + id + ' has an invalid tier range.');
       for (const key of ['targeted','repeatable']) if (def[key] !== undefined && typeof def[key] !== 'boolean') errors.push('travelPurposes.' + id + '.' + key + ' must be boolean.');
       const targeted = rule.kind === 'relationship' || rule.kind === 'tournament';
-      if (!!def.targeted !== targeted || !targeted && ['sites','developed','capitals','foreign','frontier'].indexOf(def.mode) < 0 || rule.kind === 'frontier' && def.mode !== 'frontier' || rule.kind !== 'frontier' && def.mode === 'frontier') errors.push('travelPurposes.' + id + ' has an incompatible target mode.');
+      if (!!def.targeted !== targeted || !targeted && ['sites','developed','capitals','foreign','frontier','makers'].indexOf(def.mode) < 0 || (rule.kind === 'buying') !== (def.mode === 'makers') || rule.kind === 'frontier' && def.mode !== 'frontier' || rule.kind !== 'frontier' && def.mode === 'frontier') errors.push('travelPurposes.' + id + ' has an incompatible target mode.');
       if (!purposes[rule.encounters] || !table[rule.encounters] || table[rule.encounters].kind !== rule.kind) errors.push(path + '.encounters needs a purpose of the same kind.');
       if (rule.kind !== 'tournament' && !(FBDATA.events || []).some(function (event) { return event.id === rule.arrivalEvent; })) errors.push(path + '.arrivalEvent is unknown.');
       if (rule.kind === 'tournament' && rule.arrivalEvent !== undefined) errors.push(path + ' delegates arrival to scheduled games.');
@@ -133,6 +135,13 @@ window.FB = window.FB || {};
       if (FB.noteTraitProgress) FB.noteTraitProgress(state, 'roadwise', 1);
     }
   }
+  /* The days a journey must stay at its destination before the road home: the
+     purpose's own minStayDays, or the common minimum. */
+  FB.travelMinimumStay = function (purposeId) {
+    const def = purpose(purposeId);
+    return def && def.minStayDays !== undefined
+      ? def.minStayDays : balance('travelMinStayDays', 90);
+  };
   function stayDays(state, travel) {
     if (!travel || travel.stayStartTurn === undefined) return 0;
     return Math.max(0, state.turn - travel.stayStartTurn);
@@ -169,6 +178,8 @@ window.FB = window.FB || {};
     }
     if (t && t.targetCharId !== undefined &&
         typeof t.targetCharId !== 'string') delete t.targetCharId;
+    if (t && t.wantedItem !== undefined &&
+        typeof t.wantedItem !== 'string') delete t.wantedItem;
     if (t && t.targetCourtship !== undefined) {
       t.targetCourtship = !!t.targetCourtship;
     }
@@ -1122,11 +1133,67 @@ window.FB = window.FB || {};
     return sortDestinations(out);
   };
 
-  FB.travelDestinations = function (state, purposeId) {
+  /* The markets a buying journey for one item can reach by road, nearest
+     first and bounded by balance.travelBuyingMaxDestinations. Reads only. */
+  function makerDestinations(state, purposeId, itemId) {
+    const home = state.player.provinceId, search = routeSearch(home);
+    const out = [], seen = {}, legs = {};
+    if (!search) return out;
+    legs[home] = 0;
+    function steps(pid) {
+      if (legs[pid] === undefined) legs[pid] = steps(search.prev[pid]) + 1;
+      return legs[pid];
+    }
+    const places = FB.world.provs.filter(function (pr) {
+      return search.prev[pr.id] !== undefined;
+    }).map(function (pr) {
+      return { destinationId:pr.id, legs:steps(pr.id) };
+    });
+    const cap = Math.max(1, Math.floor(balance('travelBuyingMaxDestinations', 5)));
+    sortDestinations(places);
+    for (let i = 0; i < places.length && out.length < cap; i++) {
+      if (places[i].destinationId !== home &&
+          FB.itemSeller(state, itemId, places[i].destinationId)) {
+        addDestination(state, out, seen, purposeId, places[i].destinationId, null,
+          { readOnly:true }, search);
+      }
+    }
+    return out;
+  }
+
+  /* A buying journey for one item: its purpose, the nearest markets with
+     their costs, and the reason it cannot start, or ''. The markets are listed
+     even when the journey is blocked. Reads only. */
+  FB.buyingJourney = function (state, itemId, purposeId) {
+    const id = purposeId || FB.travelDefault('buying');
+    const plan = { purpose:id, choices:[], reason:'' };
+    const info = FB.itemDefinition(itemId);
+    if (!info || FB.travelPurposeKind(id) !== 'buying') {
+      plan.reason = FB.T('That travel purpose is unavailable.');
+      return plan;
+    }
+    plan.choices = makerDestinations(state, id, itemId);
+    const eligible = FB.travelEligible(state, id, { readOnly:true });
+    if (info.unique && FB.itemOwner(state, itemId)) {
+      plan.reason = FB.T('There is only one, and it already has an owner.');
+    } else if (eligible !== true) {
+      plan.reason = eligible;
+    } else if (!plan.choices.length) {
+      plan.reason = FB.T('No other market that sells it can be reached by road.');
+    }
+    return plan;
+  };
+
+  /* itemId is the item a buying journey is for; other purposes ignore it. */
+  FB.travelDestinations = function (state, purposeId, itemId) {
     const def = purpose(purposeId);
     const out = [];
     const seen = {};
     if (!def || def.targeted || FB.travelEligible(state, purposeId, {readOnly:true}) !== true) return out;
+    if (def.mode === 'makers') {
+      const plan = FB.buyingJourney(state, itemId, purposeId);
+      return plan.reason ? out : plan.choices;
+    }
     const search = def.mode === 'developed'
       ? null : routeSearch(state.player.provinceId);
 
@@ -1281,6 +1348,7 @@ window.FB = window.FB || {};
       completed:false
     };
     if (venture) p.travel.venture = venture;
+    if (opts.wantedItem) p.travel.wantedItem = opts.wantedItem;
     if (opts.targetCharId) p.travel.targetCharId = opts.targetCharId;
     if (opts.targetCourtship) p.travel.targetCourtship = true;
     if (opts.targetRulerRealm) {
@@ -1326,13 +1394,13 @@ window.FB = window.FB || {};
   }
 
   FB.travelStart = function (state, purposeId, destinationId, destinationRealm,
-      venturePayload) {
+      venturePayload, itemId) {
     const def = purpose(purposeId);
     if (def && def.mode === 'frontier' && !FB.wastelandSettlementEligible(
         FB.world && FB.world.byId[destinationId])) return false;
     if (FB.travelEligible(state, purposeId) !== true) return false;
     if (!def || def.targeted) return false;
-    const choices = FB.travelDestinations(state, purposeId);
+    const choices = FB.travelDestinations(state, purposeId, itemId);
     let choice = null;
     for (let i = 0; i < choices.length; i++) {
       if (choices[i].destinationId === destinationId &&
@@ -1343,7 +1411,8 @@ window.FB = window.FB || {};
     }
     if (!choice || state.player.gold < choice.cost) return false;
     return beginJourney(state, purposeId, choice, {
-      venturePayload:venturePayload
+      venturePayload:venturePayload,
+      wantedItem:def.mode === 'makers' ? itemId : null
     });
   };
 
@@ -1439,7 +1508,7 @@ window.FB = window.FB || {};
     out.cost = readOnly
       ? FB.travelCostSnapshot(FB.travelDefault('relationship'), route, state)
       : FB.travelCost(FB.travelDefault('relationship'), route, state);
-    out.minimumStay = balance('travelMinStayDays', 90);
+    out.minimumStay = FB.travelMinimumStay(out.purpose);
     out.daysToThreshold = activeDays;
     out.daysFromDeparture = activeDays === null ? null : out.days + activeDays;
     return out;
@@ -1910,8 +1979,13 @@ window.FB = window.FB || {};
     if (!t.householdPartyId && FB.travelPurposeKind(t.purpose) === 'trade' && !FB.travelTradeReturnRoad(t)) {
       return FB.T('The saved road home is no longer passable.');
     }
-    const remaining = balance('travelMinStayDays', 90) - stayDays(state, t);
+    const remaining = FB.travelMinimumStay(t.purpose) - stayDays(state, t);
     if (remaining <= 0) return true;
+    if (FB.travelPurposeKind(t.purpose) === 'buying') {
+      return FB.T('Stay near the market for {days} more days before returning home.', {
+        days:remaining
+      });
+    }
     if (FB.travelPurposeKind(t.purpose) === 'relationship') {
       return FB.T('Remain on the visit for {days} more days before returning home.', {
         days:remaining
@@ -2443,6 +2517,8 @@ window.FB = window.FB || {};
     t.workEvents = 0;
     t.nextWorkTurn = state.turn + nextWorkDelay();
     clearQueued(state);
+    /* A buyer came for the market and has already heard how long the stay is. */
+    if (FB.travelPurposeKind(t.purpose) === 'buying') return;
     queueItem(state, FB.travelPurposeKind(t.purpose) === 'relationship'
       ? 'travel_arrival_choice_relationship'
       : (FB.travelPurposeKind(t.purpose) === 'frontier'

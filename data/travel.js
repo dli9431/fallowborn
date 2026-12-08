@@ -84,6 +84,19 @@ FBDATA.travelPurposes = {
     mode:'frontier',
     repeatable:true
   },
+  /* mode makers: the destinations are the nearest markets that sell one
+     chosen item as their own goods. minStayDays replaces the common
+     balance.travelMinStayDays for a purpose. */
+  buying_journey: {
+    name:'Buying journey',
+    icon:'🛒',
+    desc:'Travel to a market that sells something you cannot get at home.',
+    cost:2,
+    minTier:1,
+    mode:'makers',
+    repeatable:true,
+    minStayDays:30
+  },
   relationship: {
     name:'Relationship visit',
     icon:'🤝',
@@ -164,6 +177,7 @@ FBDATA.balance.travelWorkEventMinDays = 55;
 FBDATA.balance.travelWorkEventMaxDays = 85;
 FBDATA.balance.travelSettleOfferDays = 360;
 FBDATA.balance.travelSettleWorkEvents = 4;
+FBDATA.balance.travelBuyingMaxDestinations = 5; // markets offered for one item
 /* Mercenary contracts grow out of paid-service journeys: a soldier arriving
    at a warring realm's capital may sign on for a fixed term of seasons. */
 FBDATA.balance.travelExpeditionMaxDestinations = 40;
@@ -227,10 +241,16 @@ FBDATA.travelRules = {
     "encounters": "frontier",
     "arrivalEvent": "travel_capstone_frontier"
   },
+  "buying_journey": {
+    "kind": "buying",
+    "encounters": "buying_journey",
+    "arrivalEvent": "travel_capstone_buying"
+  },
   "relationship": {
     "kind": "relationship",
     "encounters": "relationship",
     "arrivalEvent": "travel_capstone_relationship"
   }
 };
-FBDATA.travelDefaults = { trade:"trade", relationship:"relationship", tournament:"tournament" };
+FBDATA.travelDefaults = { trade:"trade", relationship:"relationship", tournament:"tournament",
+  buying:"buying_journey" };
