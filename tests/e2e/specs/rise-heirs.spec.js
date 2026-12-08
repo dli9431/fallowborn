@@ -37,6 +37,8 @@ async function startHousehold(page, testInfo) {
       me.born = s.date.year - 55;
       if (pathId === 'band_example') me.culture = 'norse';
       else if (pathId) p.flags[pathId] = 1;
+      // A Frankish household has no bundled rise path in 867.
+      else me.culture = 'frankish';
       s.eventQueue = [];
       Object.assign(p, { tier:tier, gold:1000, travel:null, liege:null, lineDepth:1, freeholderGeneration:0,
         gentryGeneration:0, landPlotMigration:1, landPlots:[], holdings:['hearth_garden'],

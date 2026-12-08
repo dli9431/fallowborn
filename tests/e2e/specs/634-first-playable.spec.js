@@ -439,7 +439,7 @@ test('634 missing, duplicate and unresolved regional inputs reject in detached s
       failures.push({kind:kind,rejected:!!rejected,pure:data === JSON.stringify(FBDATA) &&
         rng === FB.getRngState() && uid === FB.getUidCounter(),faults:rejected ? [] : report});
     });
-    return {control:control.ready && control.starts.length === 2 && control.starts.every(function (start) { return start.ready; }),
+    return {control:control.ready && control.starts.length === 3 && control.starts.every(function (start) { return start.ready; }),
       failures:failures};
   },source);
   expect(problems).toEqual({control:true,failures:['missing','missing_county','duplicate_county','duplicate_court',

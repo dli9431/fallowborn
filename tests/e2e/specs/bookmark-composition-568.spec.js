@@ -111,7 +111,7 @@ for (const bad of ['sigebert','ravenna']) {
         faults:['568','634','476','867','1066'].map(function (id) { return FB.validateBookmark(FB.bookmark(id)); }),
         rejected:report.starts.find(function (unit) { return unit.id === rejected; })};
     },bad);
-    expect(result).toMatchObject({report:{published:true},accepted:7,absent:true,faults:[[],[],[],[],[]],rejected:{ready:false}});
+    expect(result).toMatchObject({report:{published:true},accepted:8,absent:true,faults:[[],[],[],[],[]],rejected:{ready:false}});
     expect(result.rejected.faults.join(' ')).toContain(bad === 'sigebert' ? 'gold' : 'unknown story type');
     await beginBookmarkFromTitle(page,'568','craftsman_568');
     expect(await page.evaluate(function () { return FB.state.start.scenarioId; })).toBe('craftsman_568');
@@ -163,7 +163,7 @@ test('a Ravenna graph assembly error retains its source message and leaves healt
   expect(rejected.ready).toBe(false);
   expect(rejected.faults.join(' ')).toContain('data/story_households_568_ravenna.js:');
   expect(rejected.faults.join(' ')).toContain('transitions');
-  expect(report.starts.filter(function (unit) { return unit.ready; })).toHaveLength(7);
+  expect(report.starts.filter(function (unit) { return unit.ready; })).toHaveLength(8);
   await beginBookmarkFromTitle(page,'568','farmer_568');
 });
 
