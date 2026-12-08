@@ -1,0 +1,21 @@
+{
+  "name": "Forest court lords",
+  "courtChanges": {
+    "forest_lords_example": {
+      "priority": 60,
+      "to": ["orthodox"],
+      "conversionOnly": true,
+      "stages": [
+        { "kind": "dues", "years": 5 },
+        { "kind": "grants", "years": 5 }
+      ],
+      "lords": {
+        "weights": { "favor": 10 },
+        "traits": { "brave": -40, "patient": 40 },
+        "follow": { "at": 20, "favor": 3, "support": { "old": -6 } },
+        "resist": { "at": -20, "favor": 9 },
+        "leave": { "reasons": ["favor"], "favor": -10 }
+      }
+    }
+  }
+}

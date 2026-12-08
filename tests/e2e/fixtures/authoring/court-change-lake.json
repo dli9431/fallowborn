@@ -1,0 +1,21 @@
+{
+  "name": "Lake court lords",
+  "courtChanges": {
+    "lake_lords_example": {
+      "priority": 60,
+      "from": ["norse_pagan"],
+      "to": ["orthodox"],
+      "stages": [
+        { "kind": "clergy", "years": 6 },
+        { "kind": "offices", "years": 4 }
+      ],
+      "setbacks": { "lords": { "share": 0.5, "stopYears": 1 } },
+      "lords": {
+        "weights": { "people": 60 },
+        "follow": { "at": 50, "favor": 4 },
+        "resist": { "at": -50, "favor": 7 },
+        "rise": { "reasons": ["people"] }
+      }
+    }
+  }
+}
