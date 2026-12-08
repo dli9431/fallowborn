@@ -682,6 +682,10 @@ window.FBDATA = window.FBDATA || {};
         mode:'soft', tech:['urban_markets'],
         rationale:'The town and city gear stall is available without research; established urban markets widen its seasonal stock and shift its quality upward.'
       },
+      item_production_places:{
+        mode:'none',
+        rationale:'Where an item is made depends on the county, its people, the date and the realm that holds it, not on one discovery. Each item keeps its own technology requirements, plain everyday gear stays available everywhere, and owned equipment and open offers remain usable.'
+      },
       legendary_artifacts:{
         mode:'none',
         rationale:'Faith- and culture-gated legendary objects draw on myth and religious provenance; no technology credibly unlocks or improves them.'

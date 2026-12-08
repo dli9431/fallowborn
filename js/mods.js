@@ -2568,7 +2568,8 @@ window.FBMODS = window.FBMODS || [];
       if (fault) fail('cultures.' + id, fault);
     }
     for (const id in mod.items || {}) {
-      const fault = FB.itemPresentationFault(mod.items[id]);
+      const fault = FB.itemPresentationFault(mod.items[id]) ||
+        FB.itemProductionFault(mod.items[id]);
       if (fault) fail('items.' + id, fault);
     }
     if (own(mod, 'papacy')) {

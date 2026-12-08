@@ -357,7 +357,7 @@ test('runtime mods may replace the historic raid families and are validated',
     });
   });
 
-test('an era restriction hides a unit class and an equipment window hides an item',
+test('an era restriction hides a unit class while dated items follow the current year',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
     await startDeterministicGame(page);
@@ -389,7 +389,16 @@ test('an era restriction hides a unit class and an equipment window hides an ite
         out.allowed = FB.unitClassEraAllowed(state, pair.classId);
         out.after = FB.unitClassUnlocked(state, pair.classId, pair.rid);
         out.levy = FB.unitClassEraAllowed(state, FB.unitRoleClass('levy_infantry'));
-        out.late = FB.itemAvailability(state, 'e2e_late_jack');
+        /* an older mod's equipment window still loads but no longer hides an
+           item whose own date has come */
+        out.late = FB.itemAvailability(state, 'e2e_late_jack').ready;
+        const year = state.date.year;
+        state.date.year = 699;
+        out.early = FB.itemAvailability(state, 'e2e_late_jack');
+        state.date.year = year;
+        out.shippedWindows = Object.keys(FBDATA.eras).filter(function (id) {
+          return id !== eraId && FBDATA.eras[id].military && FBDATA.eras[id].military.equipment;
+        });
         out.plain = FB.itemAvailability(state, 'padded_jack').ready;
       } finally {
         era.military = savedMilitary;
@@ -408,6 +417,8 @@ test('an era restriction hides a unit class and an equipment window hides an ite
     expect(result.restored).toBe(true);
     expect(result.lateBefore).toBe(true);
     expect(result.old).toMatchObject({ ready:false, reason:'No longer made after 800.' });
-    expect(result.late).toMatchObject({ ready:false, reason:'Not made in this era.' });
+    expect(result.late).toBe(true);
+    expect(result.early).toMatchObject({ ready:false, code:'yearMin', reason:'Available from 700.' });
+    expect(result.shippedWindows).toEqual([]);
     expect(result.plain).toBe(true);
   });

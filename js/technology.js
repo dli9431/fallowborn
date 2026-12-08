@@ -550,9 +550,23 @@ window.FB = window.FB || {};
     };
   };
 
+  /* The requirements a realm has not completed, read without creating or
+     normalizing its record. No realm, or a realm with no record, knows nothing. */
+  FB.techMissingSnapshot = function (state, requirement, realmId) {
+    var rid = realmId ? FB.techRealmId(state, realmId) : null;
+    var record = rid && state.realmTech && own(state.realmTech, rid)
+      ? state.realmTech[rid] : null;
+    var known = record && Array.isArray(record.completed) ? record.completed : [];
+    return asList(requirement).filter(function (id) { return known.indexOf(id) < 0; });
+  };
+
   FB.techRequirementReason = function (state, requirement, realmId) {
     var status = FB.techRequirementStatus(state, requirement, realmId);
-    var ids = status.missing.length ? status.missing : status.requirements;
+    return FB.techRequirementText(state,
+      status.missing.length ? status.missing : status.requirements);
+  };
+
+  FB.techRequirementText = function (state, ids) {
     var viewerId = state && state.player ? state.player.charId : null;
     var names = ids.map(function (id) {
       var def = FBDATA.tech && FBDATA.tech[id];

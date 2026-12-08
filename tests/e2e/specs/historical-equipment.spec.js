@@ -3,7 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'data/map_data.js', 'data/technology.js', 'data/economy.js',
   'js/population.js', 'js/items.js', 'js/economy.js', 'js/technology.js', 'js/model.js',
-  'js/portrait.js', 'js/ui_modals.js', 'js/save.js'
+  'js/portrait.js', 'js/ui_modals.js', 'js/save.js', 'js/lordships.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
@@ -56,6 +56,34 @@ test('historical production requires the exact technology, date and county cultu
   expect(result.rows.filter(function (row) { return !row.dated; }).map(function (row) { return row.id; }))
     .toEqual(['lamellar_cuirass', 'steppe_bow', 'crucible_sword', 'pattern_welded_sword']);
   expect(result.rows.find(function (row) { return row.id === 'lamellar_cuirass'; }).art).toBe('lamellar');
+});
+
+test('shipped equipment needs the technology of the realm that holds the county', async function ({ page }) {
+  const result = await page.evaluate(function () {
+    const s = FB.state, id = 'steppe_bow', home = s.player.provinceId;
+    const homeRealm = FB.techRealmId(s);
+    const abroad = FB.world.provs.map(function (province) { return province.id; }).find(function (pid) {
+      const holder = FB.settlementCountyHolder(s, pid);
+      return holder && FB.techRealmId(s, holder) !== homeRealm;
+    });
+    const records = [homeRealm, FB.settlementCountyHolder(s, abroad)].map(function (rid) {
+      const record = FB.realmTechRecord(s, rid);
+      record.completed = record.completed.filter(function (tech) { return tech !== 'composite_bow'; });
+      return record;
+    });
+    [home, abroad].forEach(function (pid) { s.population.counties[pid].identity.culture = 'magyar'; });
+    function row() {
+      return [home, abroad].map(function (pid) { return FB.itemAvailability(s, id, pid).ready; });
+    }
+    const out = { none:row() };
+    records[0].completed.push('composite_bow');
+    out.homeKnows = row();
+    records[0].completed.pop();
+    records[1].completed.push('composite_bow');
+    out.abroadKnows = row();
+    return out;
+  });
+  expect(result).toEqual({ none:[false, false], homeKnows:[true, false], abroadKnows:[false, true] });
 });
 
 test('stalls sell well-made armor while auctions preserve masterwork lots through save and technology loss', async function ({ page }) {
