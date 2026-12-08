@@ -1,0 +1,26 @@
+{
+  "name": "River court change",
+  "religions": {
+    "river_vow_example": {
+      "name": "River Vow",
+      "parent": "catholic",
+      "relationToParent": "in_fold",
+      "availability": {},
+      "properties": { "systems": { "disable": ["event_works"] } }
+    }
+  },
+  "courtChanges": {
+    "river_vow_court_example": {
+      "priority": 50,
+      "from": ["norse_pagan"],
+      "to": ["river_vow_example"],
+      "stages": [
+        { "kind": "clergy", "years": 2, "support": { "new": 5 } },
+        { "kind": "laws", "years": 1, "systems": ["event_works"] },
+        { "kind": "offices", "years": 2 }
+      ],
+      "setbacks": { "war": { "reverse": true } },
+      "pace": { "fast": { "speed": 2, "piety": 25 } }
+    }
+  }
+}

@@ -148,10 +148,13 @@ window.FB = window.FB || {};
 
   /* ---------- steps ---------- */
 
+  /* While a court changes its religion (js/court_change.js), faiths holds both
+     the official one and the other one that still leads to lordship. */
   function rulerOf(state) {
     var id = FB.station.rulerRealm(state), realm = id && state.realms ? state.realms[id] : null;
     var context = FB.station.context(state.player, state);
-    return { id:id || null, faith:realm && realm.religion || null, formId:context.formId, era:context.era };
+    var faith = realm && realm.religion || null, other = realm && FB.courtChanges.otherFaith(state, id);
+    return { id:id || null, faith:faith, faiths:[faith, other].filter(Boolean), formId:context.formId, era:context.era };
   }
 
   /* The lordships a government gives people of this path. settlementsFrom
@@ -180,7 +183,9 @@ window.FB = window.FB || {};
     var reward = (step.rewards || []).filter(function (id) { return allowed.indexOf(id) >= 0; })[0] || null;
     var routes = Object.keys(step.routes).map(function (id) {
       var def = step.routes[id], wanted = def.ruler || {}, row = { id:id, def:def, kind:def.rule || 'standing' };
-      row.faith = !wanted.faiths || !!ruler.faith && overlaps(wanted.faiths, FB.faithLineage(ruler.faith, state));
+      row.faith = !wanted.faiths || ruler.faiths.some(function (faith) {
+        return overlaps(wanted.faiths, FB.faithLineage(faith, state));
+      });
       row.government = !wanted.governments || wanted.governments.indexOf(ruler.formId) >= 0;
       row.reward = def.rule ? def.rule === RULES[0] || lands : !step.rewards || !!reward;
       row.open = row.faith && row.government && row.reward;

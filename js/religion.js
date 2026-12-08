@@ -198,9 +198,12 @@ window.FB = window.FB || {};
       });
     });
   }
-  function recordConversion(s, rid, charId, generation, from, target) {
+  /* official is the court's own faith until now. It starts or turns the slow
+     change of the court in js/court_change.js. */
+  function recordConversion(s, rid, charId, generation, from, target, official) {
     if (!s.rulerFaithDecisions) s.rulerFaithDecisions = { conversions:{} };
     s.rulerFaithDecisions.conversions[rid] = { charId:charId, generation:generation, turn:s.turn, from:from, to:target };
+    FB.courtChanges.converted(s, rid, official, target);
   }
   /* The player's realm conversion where js/actions.js owns the gates and the
      price. The official faith is what the court abandons; a ruler who only
@@ -208,13 +211,13 @@ window.FB = window.FB || {};
   FB.playerConversionTerms = function (s, target) {
     const official = FB.realmReligionId(s, 'player');
     const from = official && official !== target ? official : s.chars[s.player.charId].religion;
-    return Object.assign({ abandonedFaith:from }, courtTerms(s, 'player', from, target, (s.player.provs || []).filter(function (pid) {
+    return Object.assign({ abandonedFaith:from, officialFaith:official }, courtTerms(s, 'player', from, target, (s.player.provs || []).filter(function (pid) {
       return FB.world.byId[pid];
     })));
   };
   FB.settlePlayerConversion = function (s, target, q) {
     settleCounties(s, 'player', q);
-    recordConversion(s, 'player', s.player.charId, FB.realmRulerGeneration(s, 'player'), q.abandonedFaith, target);
+    recordConversion(s, 'player', s.player.charId, FB.realmRulerGeneration(s, 'player'), q.abandonedFaith, target, q.officialFaith);
   };
 
   /* ---------- dated targets ----------
@@ -500,7 +503,7 @@ window.FB = window.FB || {};
       FB.adjustRulerRegard(s, row.id, rid, row.value + delta - FB.rulerRegard(s, row.id, rid), 'religion:public_conversion');
     });
     q.vassalIds.forEach(function (id) { FB.adjustRulerRegard(s, id, rid, q.vassalStanding, 'religion:public_conversion'); });
-    recordConversion(s, rid, q.charId, q.generation, q.from, target);
+    recordConversion(s, rid, q.charId, q.generation, q.from, target, q.from);
     FB.refreshLiveRules(s);
     const told = { name:FB.fullName(s.chars[q.charId]), faith:{ $data:'religion', id:target }, realm:FB.realmNameParam(s, rid) };
     FB.news(s, q.dated ? FB.msg('news.religion.dated_ruler_conversion',
@@ -685,6 +688,8 @@ window.FB = window.FB || {};
           fail('state.churchCouncils.' + rid);
       }
     }
+    const changing = FB.courtChanges.stateFault(s);
+    if (changing) fail(changing);
     return true;
   };
   FB.validateReligionInstitutionsData = function () {
@@ -694,6 +699,6 @@ window.FB = window.FB || {};
       if (typeof id !== 'string' || !FB.faithAssignable(id, null) || targets.indexOf(id) !== i)
         errors.push(FB.T('Invalid public ruler faith target {id}.', { id:String(id) }));
     });
-    return errors.concat(FB.rulerConversionTargetFaults());
+    return errors.concat(FB.rulerConversionTargetFaults(), FB.courtChanges.faults());
   };
 })();

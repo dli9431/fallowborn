@@ -1484,7 +1484,7 @@ window.FB = window.FB || {};
 
   function legalForm(state, authorityId, target) {
     var rid = authorityId === 'player' ? FB.playerRealmId(state) : authorityId;
-    var religion = rid && FB.realmReligionId ? FB.realmReligionId(state, rid) :
+    var religion = rid && FB.realmReligionId ? FB.courtChanges.lawFaith(state, rid) || FB.realmReligionId(state, rid) :
       target && target.religion;
     var tradition = religion && FB.faithValue(state, religion, 'legalTradition').value;
     var culture = target && target.culture || '';

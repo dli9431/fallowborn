@@ -156,7 +156,12 @@ window.FB = window.FB || {};
     if (!state || !state.player) return null;
     return c.id === state.player.charId ? state.player.provinceId : FB.characterResidence(state, c);
   }
-  function scope(state, context, subject) {
+  /* A court that is changing its religion (js/court_change.js) may keep the old
+     one for system id a while longer. */
+  function courtFaith(state, rid, id) {
+    return id && state.courtChanges && FB.courtChanges.systemFaith(state, rid, id) || FB.realmReligionId(state, rid);
+  }
+  function scope(state, context, subject, id) {
     context = context || {};
     subject = subject || SUBJECTS.person;
     var explicit = context.character !== undefined || context.realm !== undefined || context.faith !== undefined ||
@@ -181,7 +186,7 @@ window.FB = window.FB || {};
     var home = subject.home ? context.province || homeOf(state, c, realm) : null;
     var faith = context.faith;
     if (faith === undefined) {
-      faith = home ? homeFaith(state, home) : subject.court && realm ? FB.realmReligionId(state, rid) : null;
+      faith = home ? homeFaith(state, home) : subject.court && realm ? courtFaith(state, rid, id) : null;
       if (!faith) faith = c ? c.religion : realm && realm.religion;
       if (!faith && state && rid && FB.realmReligionId) faith = FB.realmReligionId(state, rid);
     }
@@ -230,7 +235,7 @@ window.FB = window.FB || {};
     if (id === 'great_holy_wars' && bm && typeof bm.greatHolyWars === 'boolean') return bm.greatHolyWars;
     var eraId = state && FB.campaignEra ? FB.campaignEra(state) : bm && FB.bookmarkEra ? FB.bookmarkEra(bm) : null;
     var era = eraId && FBDATA.eras && FBDATA.eras[eraId];
-    var resolved = scope(state, context, S.subject(id));
+    var resolved = scope(state, context, S.subject(id), id);
     var government = resolved.government || era && era.defaultGovernment;
     var form = !(context && context.localCustom) && government && FBDATA.governmentForms &&
       FBDATA.governmentForms[government];
@@ -284,7 +289,7 @@ window.FB = window.FB || {};
     var p = state.player, c = state.chars[p.charId] || {}, at = scope(state), rid = at.realm, pid = p.provinceId;
     return JSON.stringify([p.charId, c.culture, c.religion, pid, p.liege || null, rid, at.government,
       rid && FB.realmReligionId(state, rid), rid && FB.realmCultureId(state, rid),
-      pid && homeFaith(state, pid), pid && homeCulture(state, pid)]);
+      pid && homeFaith(state, pid), pid && homeCulture(state, pid), state.courtChanges && rid && FB.courtChanges.stamp(state, rid)]);
   }
   FB.liveRulesRevision = function () { return rulesRevision; };
   FB.refreshLiveRules = function (state, watch) {

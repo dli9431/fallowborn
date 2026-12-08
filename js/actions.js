@@ -1164,7 +1164,9 @@ window.FB = window.FB || {};
         out.reason = FB.T('That faith cannot be adopted.');
         return out;
       }
-      if (targetId === c.religion) {
+      // A setback can take a ruler's faith away from the court, not from the ruler.
+      if (targetId === c.religion && (scope === 'self' || scope === 'household' ||
+          !FB.courtChanges.mayResume(state, targetId))) {
         out.reason = FB.T('You already confess that faith.');
         return out;
       }

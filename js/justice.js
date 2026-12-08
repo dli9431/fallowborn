@@ -461,6 +461,9 @@
     if (!c) return { id:null, definition:null, source:null };
     var id = FB.faithValue(s, c.religion, 'legalTradition').value || FBDATA.faithDefaults.legalTradition, source = 'faith';
     if (courtKind !== 'religious') {
+      // A court that is changing its religion keeps the old law until that step ends.
+      var changing = rid && FB.courtChanges.lawFaith(s, rid);
+      if (changing) id = FB.faithValue(s, changing, 'legalTradition').value || FBDATA.faithDefaults.legalTradition;
       var formId = FB.station.context(c, s).formId;
       var government = FBDATA.governmentForms[formId];
       var declaration = government && government.legalTradition;
