@@ -776,6 +776,12 @@ window.FB = window.FB || {};
     return FB.itemNameFromSnapshot(state, viewer, FB.itemSnapshot(state, ref));
   };
 
+  /* An item definition's own localized name, with no quality word. */
+  FB.itemBaseName = function (state, id, viewer) {
+    const item = rawResolved(state, id);
+    return item ? localizedBaseName(state, viewer, item) : '';
+  };
+
   FB.itemNameReadOnly = function (state, ref, viewer) {
     const item = rawResolved(state, ref);
     if (!item) return '';
@@ -2049,6 +2055,39 @@ window.FB = window.FB || {};
     return null;
   }
 
+  /* How many county steps a shop of this kind in pid draws goods from. */
+  function tradeReach(state, pid, kind) {
+    const row = (FBDATA.balance.itemTradeReach || {})[kind], home = FB.world.byId[pid];
+    if (!row || !home) return 0;
+    const realmId = countyTechRealm(state, pid);
+    let reach = row.base + (home.coastal && row.port || 0);
+    for (const tech in row.tech || {}) {
+      if (!FB.techMissingSnapshot(state, tech, realmId).length) reach += row.tech[tech];
+    }
+    return reach;
+  }
+
+  /* Calls visit(counties, steps) with the counties one border or crossing from
+     pid, then two and so on, each ring in id order. Stops after farthest steps
+     or once visit returns false. */
+  function tradeRings(pid, farthest, visit) {
+    const seen = Object.create(null);
+    let ring = [pid];
+    seen[pid] = true;
+    for (let steps = 1; steps <= farthest; steps++) {
+      const next = [];
+      ring.forEach(function (from) {
+        for (const to in FB.world.adj[from] || {}) {
+          if (seen[to] || !FB.world.byId[to] || FB.world.byId[to].wasteland) continue;
+          seen[to] = true;
+          next.push(to);
+        }
+      });
+      ring = next.sort();
+      if (visit(ring, steps) === false) return;
+    }
+  }
+
   /* Which of these items, not made in pid, its town or city shop can get by
      trade: id -> { from, steps }, the nearest county making it and how many
      county borders or crossings away it is. Counties on the other side of a
@@ -2056,13 +2095,9 @@ window.FB = window.FB || {};
      item is found. Reads only; nothing is drawn, created or saved. */
   FB.itemImports = function (state, pid, kind, ids) {
     const out = Object.create(null);
-    const row = (FBDATA.balance.itemTradeReach || {})[kind], home = FB.world.byId[pid];
-    if (!row || !home) return out;
-    const realmId = countyTechRealm(state, pid);
-    let reach = row.base + (home.coastal && row.port || 0), farthest = 0;
-    for (const tech in row.tech || {}) {
-      if (!FB.techMissingSnapshot(state, tech, realmId).length) reach += row.tech[tech];
-    }
+    if (!(FBDATA.balance.itemTradeReach || {})[kind] || !FB.world.byId[pid]) return out;
+    const reach = tradeReach(state, pid, kind);
+    let farthest = 0;
     let wanted = ids.map(function (id) {
       const def = FBDATA.items[id];
       return { id:id, def:def, reach:def.trade === 'none' || def.treasure ? 0 :
@@ -2085,29 +2120,20 @@ window.FB = window.FB || {};
         return side && side !== warSide(chain, war);
       });
     }
-    const seen = Object.create(null);
-    let ring = [pid];
-    seen[pid] = true;
-    for (let steps = 1; steps <= farthest && wanted.length; steps++) {
-      const next = [];
-      ring.forEach(function (from) {
-        for (const to in FB.world.adj[from] || {}) {
-          if (seen[to] || !FB.world.byId[to] || FB.world.byId[to].wasteland) continue;
-          seen[to] = true;
-          next.push(to);
-        }
-      });
-      ring = next.sort(); /* equally near makers are taken in id order */
+    if (!wanted.length) return out;
+    /* equally near makers are taken in id order */
+    tradeRings(pid, farthest, function (counties, steps) {
       wanted = wanted.filter(function (good) { return good.reach >= steps; });
-      for (let i = 0; i < next.length && wanted.length; i++) {
-        if (!sends(next[i])) continue;
+      for (let i = 0; i < counties.length && wanted.length; i++) {
+        if (!sends(counties[i])) continue;
         wanted = wanted.filter(function (good) {
-          if (productionBlock(state, good.def, next[i])) return true;
-          out[good.id] = { from:next[i], steps:steps };
+          if (productionBlock(state, good.def, counties[i])) return true;
+          out[good.id] = { from:counties[i], steps:steps };
           return false;
         });
       }
-    }
+      return wanted.length > 0;
+    });
     return out;
   };
 
@@ -2369,7 +2395,9 @@ window.FB = window.FB || {};
      balance.itemTradeShare of the stock and dearer by balance.itemTradeMarkup
      for each county step; such an offer saves the county it came from.
      A city inside a treasure's scope may also show that one object in one of
-     its slots, by balance.itemTreasureChance each season.
+     its slots, by balance.itemTreasureChance each season. The good a buying
+     journey came for is always in a stock rolled during its stay, and when a
+     treasure is shown it is the one that journey came for.
      Selling reuses FB.sellItem's flat ratio and posts no extra day. */
   function shopSeasonKey(state) {
     const d = (state && state.date) || {};
@@ -2404,6 +2432,22 @@ window.FB = window.FB || {};
     }
   }
 
+  /* The item a buying journey came to pid for, or null. */
+  function soughtItem(state, pid) {
+    const travel = state.player.travel;
+    const market = travel && travel.wantedItem ? FB.travelMarket(state) : null;
+    return market && market.pid === pid ? travel.wantedItem : null;
+  }
+
+  /* A stall's price for one item, with the county's market quote. */
+  function shopPrice(state, item, pid, carriage) {
+    const bal = FBDATA.balance || {};
+    const ratio = bal.shopPriceRatio === undefined ? 1.1 : Number(bal.shopPriceRatio);
+    const quoted = FB.marketCostQuote ? FB.marketCostQuote(state, item.value,
+      item.def.marketBasket, pid, 'up') : item.value;
+    return Math.max(1, Math.ceil(quoted * ratio * carriage));
+  }
+
   /* The treasure a new city stock shows this season, or null. One already on
      another stall this season is not shown twice, and nothing is drawn where
      there is none to show. */
@@ -2419,7 +2463,9 @@ window.FB = window.FB || {};
     }).sort();
     if (!ids.length) return null;
     const chance = Number((FBDATA.balance || {}).itemTreasureChance) || 0;
-    return FB.rng() < chance ? FB.pick(ids) : null;
+    if (FB.rng() >= chance) return null;
+    const sought = soughtItem(state, pid);
+    return ids.indexOf(sought) >= 0 ? sought : FB.pick(ids);
   }
 
   /* Make record the last opened one. A stall visited on a journey is marked,
@@ -2494,20 +2540,18 @@ window.FB = window.FB || {};
     const imports = importsLeft ? FB.itemImports(state, pid, kind, away) : {};
     for (const id in imports) pool.push(id);
     pool.sort(); /* stable pool order keeps the seeded roll load-order independent */
-    const ratio = bal.shopPriceRatio === undefined ? 1.1 : Number(bal.shopPriceRatio);
     const offers = [];
     function priced(ref, carriage) {
-      const item = rawResolved(state, ref);
-      const quoted = FB.marketCostQuote ? FB.marketCostQuote(state, item.value,
-        item.def.marketBasket, pid, 'up') : item.value;
-      return { ref:ref, price:Math.max(1, Math.ceil(quoted * ratio * carriage)) };
+      return { ref:ref, price:shopPrice(state, rawResolved(state, ref), pid, carriage) };
     }
     const treasure = shopTreasure(state, pid, kind, held);
     if (treasure) offers.push(priced(treasure, 1));
     const used = {};
-    let usedCount = 0;
-    while (offers.length < size && usedCount < pool.length) {
-      const defId = FB.pick(pool);
+    let usedCount = 0, sought = soughtItem(state, pid);
+    if (pool.indexOf(sought) < 0 || imports[sought]) sought = null;
+    while (offers.length < size && usedCount < pool.length || sought) {
+      const defId = sought || FB.pick(pool);
+      sought = null;
       if (used[defId]) continue;
       used[defId] = 1;
       usedCount++;
@@ -2558,6 +2602,130 @@ window.FB = window.FB || {};
       if (loanPledgesRef(state, ref) || assignmentForRaw(state, ref)) continue;
       out.push({ ref:ref, price:Math.round(item.value * ratio) });
     }
+    return out;
+  };
+
+  /* ---------- goods of the world ----------
+     What the household knows of the things shops sell, and where they are
+     sold. All of it is worked out from existing records when asked; nothing is
+     saved, drawn or changed. */
+
+  /* The best market in a county, or null where there are only villages. */
+  FB.countyMarketKind = function (state, pid) {
+    let kind = null;
+    FB.settlementsOf(state, pid).forEach(function (place) {
+      if (place.kind === 'city' || (place.kind === 'town' && !kind)) kind = place.kind;
+    });
+    return kind;
+  };
+
+  /* The county the player trades in: that of a destination stay with a market,
+     or home. kind is null where there are only villages. */
+  FB.marketHere = function (state) {
+    const market = state.player.travel ? FB.travelMarket(state) : null;
+    const pid = market ? market.pid : state.player.provinceId;
+    return { pid:pid, kind:FB.countyMarketKind(state, pid) };
+  };
+
+  /* The kind of market that sells an item as its own goods in pid, or null. */
+  FB.itemSeller = function (state, id, pid) {
+    const def = FBDATA.items[id];
+    if (!def || productionBlock(state, def, pid)) return null;
+    const kind = FB.countyMarketKind(state, pid);
+    return kind && treasurePlace(state, def, pid, kind) ? kind : null;
+  };
+
+  /* What a stall in pid asks for a plain copy of its own goods. */
+  FB.itemPriceAt = function (state, id, pid) {
+    return shopPrice(state, rawResolved(state, id), pid, 1);
+  };
+
+  /* Counties the household has dealings with, home first: where the head is
+     staying, where completed journeys led (study among them), and where its
+     trade ventures went. */
+  function knownCounties(state) {
+    const player = state.player, travel = player.travel, out = [];
+    function add(pid) {
+      const county = FB.world.byId[pid];
+      if (county && !county.wasteland && out.indexOf(pid) < 0) out.push(pid);
+    }
+    add(player.provinceId);
+    if (travel && travel.phase === 'arrived') add(travel.currentId);
+    (player.travelHistory || []).forEach(function (trip) { add(trip.destinationId); });
+    ((state.economy && state.economy.investments) || []).forEach(function (venture) {
+      add(venture.destinationId);
+    });
+    return out;
+  }
+
+  /* The shop goods and treasures the household knows: id -> a county that
+     makes it, or null when none does now. It knows what is made within trade
+     reach of its known counties, what trade brings to its home market, and
+     what it owns. */
+  FB.knownGoods = function (state) {
+    const out = Object.create(null), seen = Object.create(null);
+    const home = state.player.provinceId;
+    let unknown = Object.keys(FBDATA.items).filter(function (id) {
+      const info = definitionOf(id);
+      return (info.ordinary || info.def.treasure) && !info.eventOnly;
+    });
+    const goods = unknown.slice();
+    unknown = unknown.filter(function (id) {
+      return FB.contentPeriodEnabled(state, FBDATA.items[id]);
+    });
+    function look(counties) {
+      counties.forEach(function (pid) {
+        if (seen[pid]) return;
+        seen[pid] = true;
+        unknown = unknown.filter(function (id) {
+          const def = FBDATA.items[id];
+          if (productionBlock(state, def, pid) || !treasurePlace(state, def, pid)) return true;
+          out[id] = pid;
+          return false;
+        });
+      });
+      return unknown.length > 0;
+    }
+    knownCounties(state).forEach(function (pid) {
+      if (look([pid])) {
+        tradeRings(pid, tradeReach(state, pid, FB.countyMarketKind(state, pid) || 'town'), look);
+      }
+    });
+    const imports = FB.itemImports(state, home, FB.countyMarketKind(state, home), unknown);
+    for (const id in imports) out[id] = imports[id].from;
+    (state.player.items || []).forEach(function (ref) {
+      const item = rawResolved(state, ref);
+      if (!item || own(out, item.defId) || goods.indexOf(item.defId) < 0) return;
+      out[item.defId] = nearestMakers(state, item.def, home, 1)[0] || null;
+    });
+    return out;
+  };
+
+  /* Whether the best market in pid offers each good, and why not:
+     id -> { ready, from, reason }. from is the county trade brings it from. */
+  FB.goodsOnSale = function (state, pid, ids) {
+    const kind = FB.countyMarketKind(state, pid), out = Object.create(null);
+    const sold = kind ? FB.itemMarket(state, pid, kind, ids) : {};
+    ids.forEach(function (id) {
+      const def = FBDATA.items[id], row = { ready:false, from:null, reason:'' };
+      out[id] = row;
+      if (def.treasure && FB.itemOwner(state, id)) {
+        row.reason = FB.T('There is only one, and it already has an owner.');
+      } else if (own(sold, id)) {
+        row.ready = true;
+        row.from = sold[id] ? sold[id].from : null;
+      } else if (!kind) {
+        row.reason = FB.T('This county has no town or city market.');
+      } else {
+        const local = FB.itemAvailability(state, id, pid);
+        if (!local.ready) {
+          row.reason = local.reason + ' ' + (def.trade === 'none' || def.treasure
+            ? FB.T('Traders do not carry it.') : FB.T('No trader brings it here.'));
+        } else {
+          row.reason = FB.T('Only a city in its region sells it.');
+        }
+      }
+    });
     return out;
   };
 
