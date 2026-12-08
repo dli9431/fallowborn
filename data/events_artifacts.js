@@ -6,7 +6,9 @@
    field (data/map_data.js, docs/designs/items.md). A found artifact is
    stamped once per save in state.artifacts; lost or destroyed artifacts
    never re-enter the rumor pool. `artifact_coveted` is the recurring loss
-   pressure on a held artifact. A Christian relic's people and places sit in
+   pressure on a held artifact. `artifact_rumor_distant` names a county beyond
+   the home region: following it saves a quest and the trial waits there, at
+   the end of a journey (js/items.js, artifact quests). A Christian relic's people and places sit in
    the `christian` faithFamily case; any other viewer (a convert, an heir or a
    modded gate) reads neutral keepers. See docs/MODDING.md for the event
    schema.
@@ -17,7 +19,7 @@ FBDATA.events = FBDATA.events || [];
 (function () {
   var firstEvent = FBDATA.events.length;
   FBDATA.eventPacks = FBDATA.eventPacks || {};
-  FBDATA.eventPacks.artifacts = { eras:['early_medieval','high_medieval'] };
+  FBDATA.eventPacks.artifacts = { eras:['late_antique','early_medieval','high_medieval'] };
 
 FBDATA.events.push(
 
@@ -27,7 +29,10 @@ FBDATA.events.push(
   contextSelector:'artifact_rumors',
   text:{ forms:{ select:'value', param:'artifact', cases:{
     excalibur:'A harper from the west sings of a sword beneath still water in {province}, waiting for a hand the lake approves of. The song is older than the {term:temple.other} here.',
-    tyrfing:'A skald drinks too much and talks too freely: a barrow in {province} holds a blade forged by dwarves, cursed to kill whenever it is drawn. He says he never went in. He says it twice.',
+    tyrfing:{ select:'value', param:'era', cases:{
+      late_antique:'A singer drinks too much and talks too freely: a barrow in {province} holds a blade forged by dwarves, cursed to kill whenever it is drawn. He says he never went in. He says it twice.',
+      other:'A skald drinks too much and talks too freely: a barrow in {province} holds a blade forged by dwarves, cursed to kill whenever it is drawn. He says he never went in. He says it twice.'
+    }},
     gungnir:'An old one-eyed wanderer — or so the story runs — was seen casting a spear across the northern fells. Where it fell, the spear of the Allfather is said to wait for an arm worthy of the throw.',
     mjolnir_amulet:'A farmer ploughing stony ground turned up an iron hammer on a cord, heavy as a thunderhead. The old folk make the old sign and say Thor marks his own.',
     durendal:'A dying {term:knight} of the Marches confesses it at last: Roland’s sword did not stay beneath the rocks of Roncevaux. It passed from hand to fearful hand, and it lies hidden still.',
@@ -51,6 +56,30 @@ FBDATA.events.push(
     { label:'Pay it no mind.', desc:'Some songs are only songs.', effects:{ } }
   ]},
 
+/* ---------- the rumor from afar ---------- */
+{ id:'artifact_rumor_distant', title:'A Legend from Afar',
+  trigger:{ minAge:16, chance:0.06 }, weight:2, cooldown:20,
+  contextSelector:'artifact_distant_rumors',
+  text:{ forms:{ select:'value', param:'artifact', cases:{
+    excalibur:'A traveling harper sings of Excalibur, the sword that lies beneath still water. Asked where, he names {destination}.',
+    tyrfing:'A trader from the north tells of Tyrfing, a cursed blade that lies with the dead in a barrow. He has seen the barrow himself, he says, in {destination}.',
+    gungnir:'A guest at the fire tells of Gungnir, the Allfather’s spear, fallen among the fells and waiting for an arm. The place he names is {destination}.',
+    mjolnir_amulet:'A peddler tells of an iron hammer on a cord that the thunder god is said to have marked as his own. It hangs in a holy place in {destination}.',
+    durendal:'A traveler tells of Durendal, Roland’s sword, hidden by frightened hands after the battle in the pass. People in {destination} are said to know where.',
+    zulfiqar:'An old soldier tells of Zulfiqar, the forked blade of Ali. A family keeps it as a trust, he says, in {destination}.',
+    holy_lance:'A pilgrim tells of the Holy Lance, kept under guard in {destination}, and of the rich men who ask after it.',
+    true_cross_fragment:'A pilgrim tells of a splinter of the True Cross, hidden from the conquerors somewhere in {destination}. He has a map, and no strength left to follow it.',
+    book_of_kells:'A traveler from Ireland tells of the great Gospel book of Columba’s house. Its keepers move it by night, and were last seen in {destination}.',
+    ring_of_solomon:'A dealer in curiosities tells of the Ring of Solomon, the wise king’s seal. It lies in a strongbox in {destination}, he says, and its owner does not believe the stories.',
+    derafsh_kaviani:'An exile tells of the Derafsh Kaviani, the banner raised against the tyrant Zahhak. It was not lost, he says. It hangs in a fire temple in {destination}.',
+    other:'A traveler speaks of a relic out of legend, hidden far from here in {destination}.'
+  }}},
+  options:[
+    { label:'Follow the rumor to {destination}…', desc:'See what the journey takes. You can also set out later.',
+      effects:{ custom:'artifact_quest_begin' } },
+    { label:'Pay it no mind.', desc:'Some songs are only songs.', effects:{ } }
+  ]},
+
 /* ---------- the trial ---------- */
 { id:'artifact_trial', title:'The Claim of Legend', trigger:{ never:true },
   contextValidator:'artifact_trial_valid',
@@ -58,7 +87,10 @@ FBDATA.events.push(
     excalibur:'The lake is cold and still, and the sword’s hilt breaks the water like a reed. The old people watching from the shore say nothing. Whatever rises to meet you, it will judge the hand, not the title.',
     tyrfing:'The barrow opens like a mouth. Inside: a dead king on his bench, and across his knees a blade that gleams without light. The curse is part of the price. It always was.',
     gungnir:'The spear stands upright in a cleft of black rock where no hand could have set it. Ravens watch from every stone. The wind itself seems to wait.',
-    mjolnir_amulet:'The amulet hangs in a god-house of the old faith, between carved pillars and watchful eyes. Taking it would be easy. Deserving it is the question the carved faces ask.',
+    mjolnir_amulet:{ select:'value', param:'era', cases:{
+      late_antique:'The amulet hangs in a holy place, between carved posts and watchful eyes. Taking it would be easy. Deserving it is the question the carved faces ask.',
+      other:'The amulet hangs in a god-house of the old faith, between carved pillars and watchful eyes. Taking it would be easy. Deserving it is the question the carved faces ask.'
+    }},
     durendal:'The sword lies in a charcoal-burner’s shrine, wrapped in a rotted banner, its golden hilt heavy with older bones. The village knows what it has, and fears it.',
     zulfiqar:'The blade rests with an old family who guard it as a trust, not a treasure. Their elders will not be threatened — but they can be persuaded, shamed, or bought.',
     holy_lance:{ select:'value', param:'faithFamily', cases:{
@@ -87,13 +119,13 @@ FBDATA.events.push(
       success:{ text:'Steel, nerve, and a long moment where the world holds its breath — then the legend is in your hand.',
         effects:{ custom:'artifact_grant' } },
       failure:{ text:'It goes wrong badly and fast. You escape with your life, and little else of yours intact.',
-        effects:{ health:-1 } } },
+        effects:{ health:-1, custom:'artifact_search_failed' } } },
     { label:'Prove your devotion. (25 piety)',
       require:{ custom:'artifact_is_sacred', pietyMin:25 },
       desc:'Fasts, vigils, and gifts to the {temple}, until the guardians believe.',
       effects:{ piety:-25, custom:'artifact_grant' } },
     { label:'Walk away.', desc:'Let the legend keep its secret a while longer.',
-      effects:{ } }
+      effects:{ custom:'artifact_search_decline' } }
   ]},
 
 /* ---------- the price of holding it ---------- */
@@ -103,8 +135,14 @@ FBDATA.events.push(
   text:{ forms:{ select:'value', param:'artifact', cases:{
     excalibur:'An embassy arrives with soft words and a hard core: a crowned neighbor has heard the lake’s sword rides with your family, and would “give it a keeping worthy of its name.”',
     tyrfing:'A seer warns you, pale to the lips: men who dream of the cursed blade have begun to dream of you. An offer follows within the week — generous, and not really an offer.',
-    gungnir:'A war-band of the old faith feasts in your hall and counts the spears on your wall. Their chief names the Allfather’s weapon over the mead, and asks what ransom would buy it.',
-    mjolnir_amulet:'A goði of the old faith demands the hammer be “returned to the god’s own house” — his house, naturally — and hints at what refusal will cost your name.',
+    gungnir:{ select:'value', param:'era', cases:{
+      late_antique:'A war-band feasts in your hall and counts the spears on your wall. Their chief names the Allfather’s weapon over the mead, and asks what ransom would buy it.',
+      other:'A war-band of the old faith feasts in your hall and counts the spears on your wall. Their chief names the Allfather’s weapon over the mead, and asks what ransom would buy it.'
+    }},
+    mjolnir_amulet:{ select:'value', param:'era', cases:{
+      late_antique:'The keeper of a holy place demands that the hammer be returned to the god, by which he means to himself. He hints at what refusal will cost your name.',
+      other:'A goði of the old faith demands the hammer be “returned to the god’s own house” — his house, naturally — and hints at what refusal will cost your name.'
+    }},
     durendal:{ select:'value', param:'faithFamily', cases:{
       christian:'A {term:bishop} writes with honeyed insistence: Roland’s sword belongs in a cathedral treasury, and your family’s “temporary stewardship” has grown notable. Men of consequence are asking after it.',
       other:'The keeper of a rich treasury writes with honeyed insistence: Roland’s sword belongs there under guard, and your family’s “temporary stewardship” has grown notable. Men of consequence are asking after it.'

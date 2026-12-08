@@ -97,6 +97,18 @@ FBDATA.travelPurposes = {
     repeatable:true,
     minStayDays:30
   },
+  /* mode quest: the one destination is the place named by the rumor of a
+     legend the household follows. */
+  legend_search: {
+    name:'Search for a legend',
+    icon:'✨',
+    desc:'Go to the place a rumor names and search for what lies there.',
+    cost:5,
+    minTier:1,
+    mode:'quest',
+    repeatable:true,
+    minStayDays:10
+  },
   relationship: {
     name:'Relationship visit',
     icon:'🤝',
@@ -246,6 +258,11 @@ FBDATA.travelRules = {
     "encounters": "buying_journey",
     "arrivalEvent": "travel_capstone_buying"
   },
+  "legend_search": {
+    "kind": "quest",
+    "encounters": "legend_search",
+    "arrivalEvent": "artifact_trial"
+  },
   "relationship": {
     "kind": "relationship",
     "encounters": "relationship",
@@ -253,4 +270,4 @@ FBDATA.travelRules = {
   }
 };
 FBDATA.travelDefaults = { trade:"trade", relationship:"relationship", tournament:"tournament",
-  buying:"buying_journey" };
+  buying:"buying_journey", quest:"legend_search" };

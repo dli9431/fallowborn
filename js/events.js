@@ -6352,6 +6352,15 @@ window.FB = window.FB || {};
         if (ev.contextSelector && !selectorOptions(ev.contextSelector).length) continue;
       }
       if (ev.trigger.chance !== undefined && !FB.chance(ev.trigger.chance)) continue;
+      if (ev.contextSelector && FB.eventContextDraw) {
+        const drawn = FB.eventContextDraw(state, ev.contextSelector,
+          stateContextOptions && stateContextOptions[ev.id] || selectorOptions(ev.contextSelector));
+        if (drawn === null) continue;
+        if (drawn) {
+          if (!stateContextOptions) stateContextOptions = Object.create(null);
+          stateContextOptions[ev.id] = [drawn];
+        }
+      }
       eligible.push(ev);
     }
     if (eligible.length) {
