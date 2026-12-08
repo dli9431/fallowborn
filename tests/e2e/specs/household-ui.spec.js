@@ -324,9 +324,9 @@ test('uses the shared question-mark disclosure for household adjustments on comp
     await expect(details).toBeHidden();
   });
 
-test('keeps work and enterprise management available at every adult rank',
+test('offers work and enterprises below county rule, and at every rank to a household that owns one',
   async function ({ page }) {
-    const shown = await page.evaluate(function () {
+    const result = await page.evaluate(function () {
       const s = FB.state;
       const protagonist = s.chars[s.player.charId];
       protagonist.born = s.date.year - 30;
@@ -340,15 +340,47 @@ test('keeps work and enterprise management available at every adult rank',
       for (let i = 0; i < FB.instants.length; i++) {
         if (FB.instants[i].id === 'livelihoods') deed = FB.instants[i];
       }
-      const result = [];
-      for (let tier = 0; tier <= 7; tier++) {
-        s.player.tier = tier;
-        result.push(deed.show(s));
+      function byTier(read) {
+        const result = [];
+        for (let tier = 0; tier <= 7; tier++) {
+          s.player.tier = tier;
+          result.push(read());
+        }
+        return result;
       }
-      return result;
+      function shown() { return deed.show(s); }
+      const none = byTier(shown);
+      s.player.enterprises = [{ uid:'enterprise_rank_fixture', type:'market_stall_business',
+        provinceId:s.player.provinceId, settlement:0, workerId:null }];
+      const out = { none:none, owner:byTier(shown),
+        offered:byTier(function () { return FB.enterprisesOffered(s); }) };
+      // An auction offers a ruler no business either.
+      const lotTypes = FBDATA.auctionLotTypes;
+      s.player.gold = 1000;
+      s.dev[s.player.provinceId] = 7;
+      FBDATA.auctionLotTypes = { item:{ weight:0 }, enterprise:{ weight:1 }, claim:{ weight:0 } };
+      try {
+        const venue = FB.auctionVenues(s)[0];
+        s.player.tier = 4;
+        out.rulerLot = FB.beginAuction(s, venue);
+        s.player.tier = 1;
+        const auction = FB.beginAuction(s, venue);
+        out.commonerLot = auction && auction.lot.kind;
+        s.player.auction = null;
+      } finally {
+        FBDATA.auctionLotTypes = lotTypes;
+      }
+      s.player.tier = 4;
+      FB.ui.showLivelihoods();
+      return out;
     });
 
-    expect(shown).toEqual([true, true, true, true, true, true, true, true]);
+    const below = [true, true, true, true, false, false, false, false];
+    expect(result).toEqual({ none:below, owner:[true, true, true, true, true, true, true, true],
+      offered:below, rulerLot:null, commonerLot:'enterprise' });
+    await expect(page.locator('[data-enterprise="enterprise_rank_fixture"]').first()).toBeVisible();
+    await expect(page.locator('[data-enterprise-settlement]')).toHaveCount(0);
+    await expect(page.locator('#gm-body')).toContainText('opens no new ones in your position');
   });
 
 test('landed rulers keep household standards active with title-scaled reduction floors',

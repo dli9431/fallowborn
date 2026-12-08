@@ -1765,10 +1765,12 @@ sheet; it never attempts a purchase. That sheet lists every simultaneous blocker
 current and required values, links to missing technology when the player's role can inspect
 it, and returns to the exact live catalogue view. A ready row still buys directly, while a
 no-worker warning remains non-blocking and states that the property will produce nothing
-until staffed. The Work sheet always exposes each household settlement's catalogue entry,
-including when every enterprise there is unavailable.
+until staffed. Where new enterprises are offered, the Work sheet exposes each household
+settlement's catalogue entry, including when every enterprise there is unavailable. Otherwise
+one line says that the household opens no new ones.
 
-The Work & Enterprises deed remains available to an adult protagonist at every station,
+The Work & Enterprises deed remains available to an adult protagonist below county rule, and
+at every station to a household that owns an enterprise (see holdings.md),
 because an owner may hire qualified local labor even when no resident relative can staff
 a business. The sheet treats a tier-3+ protagonist's career as a read-only former calling.
 Career changes, guild steps, and personal enterprise assignment are removed while household

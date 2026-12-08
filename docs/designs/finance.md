@@ -341,6 +341,7 @@ no coin.
 Lots are an unowned Fine/Famed item (transferred through the ordinary item API), one
 valid neighboring foreign county title right (the existing single fabricated-claim
 record, with `source:'auction'`), or an ordinary family enterprise at the exact venue.
+Enterprise lots are offered only where Work & Enterprises offers new ones (see holdings.md).
 The auction itself and ordinary heirloom lots have no technology gate. Historical military
 item lots inherit their production gates. Enterprise lots inherit the
 selected enterprise's own `requiresTech`; county title rights require Notarial Contracts,

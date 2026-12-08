@@ -149,7 +149,7 @@ test('a leader of a people on the move is not offered commoner work and still ma
   }
 });
 
-test('only the fresh 1241 world offers Batu, and only at the command origin',async function ({ page }, info) {
+test('only the fresh 1241 world offers Batu, and only at the command origin', async function ({ page }, info) {
   await openDate(page, info, '1241');
   // Source review accepts the declaration; any fault text is reported here.
   expect(await page.evaluate(function () {

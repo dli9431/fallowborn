@@ -1262,7 +1262,9 @@ and at least one of these fields:
 | `cultures` | non-empty array of effective culture ids |
 | `flagsAll`, `flagsAny`, `flagsNone` | non-empty arrays of lowercase player-flag ids |
 | `atWar`, `independent`, `traveling` | boolean |
+| station, notStation | one station permission from FB.station.meanings, such as rulesRealm, that the player must have or must not have |
 | landlessLeader | boolean; true for a player without land who heads a mobile following or is one of its principals |
+| courtFigure | boolean; true while the player is the existingPerson of the start or a member of that person's declared household |
 
 All supplied fields must pass together. `traitsAll` and `flagsAll` require every
 listed id, `traitsAny` and `flagsAny` require at least one, and `traitsNone` and
@@ -1277,7 +1279,7 @@ visibility and eligibility checks always run as protected invariant guards. Data
 can narrow availability, but cannot expose an action without the rival, realm, journey,
 office, resources, or other context its implementation expects.
 
-A built-in deed may also declare visibility. It takes the same fields without a reason and hides the deed when it fails. Better the household, Work, training & enterprises and Offer household service stay listed while the household still has maintained standards, an enterprise or an unfinished appointment to manage. These three ship with landlessLeader false. An override replaces the whole visibility record.
+A built-in deed may also declare visibility. It takes the same fields without a reason and hides the deed when it fails. Better the household, Work, training & enterprises and Offer household service stay listed while the household still has maintained standards, an enterprise or an unfinished appointment to manage. These three ship with landlessLeader false. Work and service also ship with courtFigure false, and work with notStation rulesRealm. The work deed's visibility also decides whether the work sheet and auctions offer new enterprises, even to a household that already owns one. An override replaces the whole visibility record.
 
 For baseline actions, the private `handler`, deed `flow`, `noConsume`, picker and
 confirmation behavior, cooldown timing callbacks, tutorial behavior, and every executable

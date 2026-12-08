@@ -23159,7 +23159,12 @@ window.FB = window.FB || {};
     }
     const staffedHint = enterpriseFooter;
     enterpriseFooter = '';
-    const settlements = FB.settlementsOf(s, s.player.provinceId);
+    const offered = FB.enterprisesOffered(s);
+    const settlements = offered ? FB.settlementsOf(s, s.player.provinceId) : [];
+    if (!offered) {
+      enterpriseFooter = '<div class="hint">' + esc(FB.T(
+        'Your household keeps the enterprises it owns, but opens no new ones in your position.')) + '</div>';
+    }
     for (let i = 0; i < settlements.length; i++) {
       const catalogue = FB.enterpriseCatalogue(s, s.player.provinceId, i);
       let available = 0;
@@ -23178,7 +23183,7 @@ window.FB = window.FB || {};
       enterpriseSections.push({
         id:'family-enterprises', title:FB.T('Family enterprises'),
         rows:enterpriseModels,
-        empty:FB.T('No enterprise yet. Open one in a settlement below.')
+        empty:offered ? FB.T('No enterprise yet. Open one in a settlement below.') : FB.T('No enterprise.')
       });
     } else {
       const groups = {}, groupOrder = [];
