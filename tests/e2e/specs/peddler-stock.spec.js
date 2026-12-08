@@ -2,15 +2,20 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'data/map_data.js',
+  'data/markets.js',
+  'data/counties.js',
   'js/economy.js',
   'js/items.js',
   'js/market.js',
+  'js/mods.js',
+  'js/travel.js',
   'js/ui_modals.js',
   'data/economy.js'
 ]);
 
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 
 /* Peddler stock bands: FB.offerItem (the peddler's full table) rolls a rarity
@@ -172,4 +177,75 @@ test('labels the rare aspirational offer and still sells it',
     expect(result.purchase.cleared).toBe(true);
     expect(result.gear.ordinary).toBe(true);
     expect(result.gear.offerClass).toBeUndefined();
+  });
+
+function placedCloak(name, county, extra) {
+  return Object.assign({
+    name:name, icon:'🧥', rarity:'common', value:40, unique:false, slot:'body',
+    fx:{ ste:1 }, qualityFx:{ ste:1 }, art:{ kind:'jack', cloths:['#76664a'], threads:['#b49a69'] },
+    desc:'A cloak of waxed wool.', madeIn:[{ applicability:{ countyIds:[county] } }]
+  }, extra);
+}
+
+const PLACED = {
+  name:'Placed peddler goods',
+  items:{
+    e2e_london_cloak:placedCloak('London Cloak', 'london'),
+    e2e_parish_cloak:placedCloak('Parish Cloak', 'london', { trade:'none' }),
+    e2e_roman_cloak:placedCloak('Roman Cloak', 'roma')
+  }
+};
+
+test('carries what the visited county makes or gets by trade, dearer for the road',
+  async function ({ page }, testInfo) {
+    await openGameWithMods(page, testInfo, PLACED);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function () {
+      const s = FB.state, all = FBDATA.items, few = {};
+      const near = Object.keys(FB.world.adj.london).sort().filter(function (id) {
+        return !FB.world.byId[id].wasteland;
+      })[0];
+      ['e2e_london_cloak', 'e2e_parish_cloak', 'e2e_roman_cloak'].forEach(function (id) {
+        few[id] = all[id];
+      });
+      const location = FB.travelLocation;
+      function visit(pid) {
+        const seen = {};
+        FB.travelLocation = function () { return FB.world.byId[pid]; };
+        for (let i = 0; i < 30; i++) {
+          FB.clearItemOffer(s);
+          s.eventQueue.length = 0;
+          if (!FB.offerItem(s, false)) continue;
+          const offer = s.player.itemOffer;
+          const item = FB.resolveItem(s, offer.ref);
+          const quote = FB.marketCostQuote(s, item.value, item.def.marketBasket, pid, 'up');
+          const steps = offer.from ? 1 : 0;
+          seen[offer.id] = {
+            from:offer.from || '',
+            priced:offer.price === Math.ceil(quote * (1 + FBDATA.balance.itemTradeMarkup * steps))
+          };
+        }
+        FB.clearItemOffer(s);
+        s.eventQueue.length = 0;
+        return seen;
+      }
+      s.wars = {};
+      FBDATA.items = few;
+      try {
+        return { london:visit('london'), near:visit(near), far:visit('baghdad') };
+      } finally {
+        FBDATA.items = all;
+        FB.travelLocation = location;
+      }
+    });
+
+    expect(result).toEqual({
+      london:{
+        e2e_london_cloak:{ from:'', priced:true },
+        e2e_parish_cloak:{ from:'', priced:true }
+      },
+      near:{ e2e_london_cloak:{ from:'london', priced:true } },
+      far:{}
+    });
   });

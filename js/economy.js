@@ -4515,10 +4515,12 @@ window.FB = window.FB || {};
     return out;
   };
 
-  function auctionItemCandidates(state, pid) {
-    const out = [];
-    if (!FB.auctionLotTypeStatus(state, 'item').ready) return out;
-    if (!FBDATA.items || !FB.itemDefinition || !FB.itemOwner) return out;
+  /* Item lots are made in the venue's county or reach its town or city by
+     trade. localOnly leaves out the trade search. */
+  function auctionItemCandidates(state, venue, localOnly) {
+    const ids = [];
+    if (!FB.auctionLotTypeStatus(state, 'item').ready) return [];
+    if (!FBDATA.items || !FB.itemDefinition || !FB.itemOwner) return [];
     for (const id in FBDATA.items) {
       const info = FB.itemDefinition(id);
       if (!info || (!info.def.militaryMarket &&
@@ -4529,11 +4531,15 @@ window.FB = window.FB || {};
          ordinary Fine/Famed definitions still create a temporary auction
          instance when a mod supplies one. */
       if (info.def.eventOnly) continue;
-      if (!FB.itemAvailability(state, id, pid).ready) continue;
       if (info.unique && FB.itemOwner(state, id)) continue;
-      out.push({ id:id, ordinary:info.ordinary });
+      ids.push(id);
     }
-    return out;
+    const offered = localOnly ? ids.filter(function (id) {
+      return FB.itemAvailability(state, id, venue.provinceId).ready;
+    }) : Object.keys(FB.itemMarket(state, venue.provinceId, venue.kind, ids));
+    return offered.map(function (id) {
+      return { id:id, ordinary:FB.itemDefinition(id).ordinary };
+    });
   }
 
   function auctionEnterpriseCandidates(state, venue) {
@@ -4551,7 +4557,7 @@ window.FB = window.FB || {};
 
   function auctionWeightedLotType(state, venue) {
     const types = [];
-    const items = auctionItemCandidates(state, venue.provinceId);
+    const items = auctionItemCandidates(state, venue);
     const enterprises = auctionEnterpriseCandidates(state, venue);
     const claims = auctionClaimCandidates(state);
     const definitions = FBDATA.auctionLotTypes || {};
@@ -4706,13 +4712,15 @@ window.FB = window.FB || {};
     const venues = [];
     if (!venueCandidates.length) return { ready:false, active:null,
       reason:FB.T('A town or city market is required.') };
-    /* Every venue is a market of the home county. */
-    const items = auctionItemCandidates(state, state.player.provinceId);
+    /* Every venue is a market of the home county. Trade, which reaches farther
+       to a city than a town, is searched only when nothing else can be sold. */
+    const local = auctionItemCandidates(state, venueCandidates[0], true);
     const claims = auctionClaimCandidates(state);
     for (let i = 0; i < venueCandidates.length; i++) {
       const venue = venueCandidates[i];
-      if (items.length ||
-          auctionEnterpriseCandidates(state, venue).length || claims.length) {
+      if (local.length || claims.length ||
+          auctionEnterpriseCandidates(state, venue).length ||
+          auctionItemCandidates(state, venue).length) {
         venues.push(venue);
       }
     }

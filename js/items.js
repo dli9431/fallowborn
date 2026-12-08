@@ -1892,8 +1892,8 @@ window.FB = window.FB || {};
   }
 
   /* The first scope field a county fails, or ''. Dates come last, so a date
-     answer means the place itself fits. */
-  function scopeBlock(state, pid, realmId, scope) {
+     answer means the place itself fits. old ignores yearMax. */
+  function scopeBlock(state, pid, realmId, scope, old) {
     if (scope.eras && scope.eras.indexOf(FB.campaignEra(state)) < 0) return 'eras';
     if (scope.countyIds && scope.countyIds.indexOf(pid) < 0) return 'countyIds';
     if (scope.kingdoms || scope.empires) {
@@ -1915,14 +1915,16 @@ window.FB = window.FB || {};
       }
     }
     if (scope.yearMin !== undefined && state.date.year < scope.yearMin) return 'yearMin';
-    if (scope.yearMax !== undefined && state.date.year > scope.yearMax) return 'yearMax';
+    if (!old && scope.yearMax !== undefined && state.date.year > scope.yearMax) return 'yearMax';
     return '';
   }
 
   /* Why a county does not make an item, or null when it does. The item's own
      fields must all pass. With a madeIn list, one entry must pass as well; if
-     none does, the answer comes from the entry closest to passing. */
-  function productionBlock(state, def, pid) {
+     none does, the answer comes from the entry closest to passing. old asks
+     about a thing made earlier and kept: no yearMax ends it, while yearMin and
+     technology still keep out what is not yet made. */
+  function productionBlock(state, def, pid, old) {
     if (def.eras && def.eras.indexOf(FB.campaignEra(state)) < 0) return { code:'eras' };
     const local = def.requiresTech || def.cultures || def.madeIn;
     const county = local ? itemCounty(state, pid) : null;
@@ -1932,7 +1934,7 @@ window.FB = window.FB || {};
     if (def.yearMin && state.date.year < def.yearMin) {
       return { code:'yearMin', year:def.yearMin };
     }
-    if (def.yearMax && state.date.year > def.yearMax) {
+    if (!old && def.yearMax && state.date.year > def.yearMax) {
       return { code:'yearMax', year:def.yearMax };
     }
     if (def.cultures && !countyCultureIn(state, county, def.cultures)) {
@@ -1942,7 +1944,7 @@ window.FB = window.FB || {};
     let best = null, bestRank = -1;
     for (let i = 0; i < def.madeIn.length; i++) {
       const way = def.madeIn[i], scope = way.applicability || {};
-      let block = { code:scopeBlock(state, county, realmId, scope) }, rank = 1;
+      let block = { code:scopeBlock(state, county, realmId, scope, old) }, rank = 1;
       if (block.code === 'eras') rank = 0;
       else if (block.code === 'yearMin' || block.code === 'yearMax') {
         block.year = scope[block.code];
@@ -1987,10 +1989,11 @@ window.FB = window.FB || {};
   /* The one check for fresh stock and finds in a county (by default where the
      player is). code names the failed rule and reason says it to the player.
      Passing nearest adds where: that many counties making the item now,
-     closest first. Reads only; nothing is drawn, created or saved. */
-  FB.itemAvailability = function (state, id, pid, nearest) {
+     closest first. old is for buried and hoarded finds, which may be older
+     than the current year. Reads only; nothing is drawn, created or saved. */
+  FB.itemAvailability = function (state, id, pid, nearest, old) {
     const def = FBDATA.items[id];
-    const block = def ? productionBlock(state, def, pid) : { code:'unknown' };
+    const block = def ? productionBlock(state, def, pid, old) : { code:'unknown' };
     const status = {
       ready:!block,
       code:block ? block.code : '',
@@ -2073,6 +2076,22 @@ window.FB = window.FB || {};
     return out;
   };
 
+  /* What a trader in pid can offer from ids: goods made there, and goods a
+     shop of that kind would get by trade. Returns id -> null for a local good
+     or its FB.itemImports record, in the order of ids. Reads only. */
+  FB.itemMarket = function (state, pid, kind, ids) {
+    const away = ids.filter(function (id) {
+      return !FB.itemAvailability(state, id, pid).ready;
+    });
+    const imports = away.length ? FB.itemImports(state, pid, kind, away) : {};
+    const out = Object.create(null);
+    ids.forEach(function (id) {
+      if (away.indexOf(id) < 0) out[id] = null;
+      else if (imports[id]) out[id] = imports[id];
+    });
+    return out;
+  };
+
   function weightedItemPool(state, opts) {
     opts = opts || {};
     const pool = [];
@@ -2080,7 +2099,7 @@ window.FB = window.FB || {};
       const info = definitionOf(id);
       if (!info) continue;
       if (info.eventOnly) continue;
-      if (!FB.itemAvailability(state, id).ready) continue;
+      if (!FB.itemAvailability(state, id, opts.pid, 0, opts.old).ready) continue;
       if (opts.ordinary && !info.ordinary) continue;
       if (opts.rarity && info.def.rarity !== opts.rarity) continue;
       if (!opts.includeOwned && info.unique && FB.itemOwner(state, id)) continue;
@@ -2108,9 +2127,12 @@ window.FB = window.FB || {};
     }));
   }
 
-  FB.lootItem = function (state, rarity, source) {
+  /* A find comes from what pid makes (by default where the player is). Things
+     out of the earth or a chest may be past their last year of making. */
+  FB.lootItem = function (state, rarity, source, pid) {
     FB.ensureItems(state);
-    const pool = weightedItemPool(state, { rarity:rarity, includeOwned:false });
+    const pool = weightedItemPool(state, { rarity:rarity, includeOwned:false,
+      pid:pid, old:source === 'earth' || source === 'chest' });
     if (!pool.length) return null;
     const defId = FB.pick(pool);
     const info = definitionOf(defId);
@@ -2133,7 +2155,8 @@ window.FB = window.FB || {};
      definitions are collected, so depletion of owned uniques no longer leaves
      a wealthy house seeing mostly ordinary stock until a class is truly
      exhausted. An offer above the band's home class is the rare aspirational
-     piece and is labeled so the mismatch reads in the offer text. */
+     piece and is labeled so the mismatch reads in the offer text. The pack
+     holds what the visited county makes and what trade brings a town there. */
   function peddlerBandRole(state) {
     let idx = PEDDLER_ROLES.indexOf(FB.societalRole(state));
     if (idx < 0) idx = 0;
@@ -2151,13 +2174,18 @@ window.FB = window.FB || {};
       { common:24, fine:5, famed:1 };
     const order = ['common', 'fine', 'famed'];
     const byClass = { common:[], fine:[], famed:[] };
+    const ids = [];
     for (const id in FBDATA.items) {
       const info = definitionOf(id);
       if (!info) continue;
       if (info.eventOnly) continue;
-      if (!FB.itemAvailability(state, id).ready) continue;
       if (info.unique && FB.itemOwner(state, id)) continue;
-      const rarity = own(RARITY_RANK, info.def.rarity) ? info.def.rarity : 'common';
+      ids.push(id);
+    }
+    const goods = FB.itemMarket(state, itemCounty(state), 'town', ids);
+    for (const id in goods) {
+      const def = FBDATA.items[id];
+      const rarity = own(RARITY_RANK, def.rarity) ? def.rarity : 'common';
       byClass[rarity].push(id);
     }
     let home = 'common';
@@ -2173,7 +2201,10 @@ window.FB = window.FB || {};
     for (let i = 0; i < order.length; i++) {
       const rarity = order[i];
       const w = byClass[rarity].length ? Math.max(0, band[rarity] || 0) : 0;
-      if (roll < w) return { id:FB.pick(byClass[rarity]), rarity:rarity, home:home };
+      if (roll < w) {
+        const id = FB.pick(byClass[rarity]);
+        return { id:id, rarity:rarity, home:home, imported:goods[id] };
+      }
       roll -= w;
     }
     return null;
@@ -2183,6 +2214,7 @@ window.FB = window.FB || {};
     FB.ensureItems(state);
     let defId = null;
     let offerClass = null;
+    let imported = null;
     if (ordinary) {
       const pool = weightedItemPool(state, {
         ordinary:true,
@@ -2193,6 +2225,7 @@ window.FB = window.FB || {};
       const pick = peddlerOfferPick(state);
       if (pick) {
         defId = pick.id;
+        imported = pick.imported;
         offerClass = RARITY_RANK[pick.rarity] > RARITY_RANK[pick.home]
           ? 'aspirational' : 'other';
       }
@@ -2206,15 +2239,14 @@ window.FB = window.FB || {};
     const ref = info.ordinary ? FB.createItemInstance(state, defId,
       info.def.militaryMarket ? { quality:FB.rng() < 0.7 ? 'plain' : 'well' } : undefined) : defId;
     const item = rawResolved(state, ref);
-    const location = FB.travelLocation && FB.travelLocation(state);
-    const price = FB.marketCostQuote ? FB.marketCostQuote(state, item.value,
-      info.def.marketBasket, location ? location.id : state.player.provinceId,
-      'up') : item.value;
+    const quoted = FB.marketCostQuote ? FB.marketCostQuote(state, item.value,
+      info.def.marketBasket, itemCounty(state), 'up') : item.value;
     state.player.itemOffer = {
       ref:ref,
       id:defId,
-      price:price
+      price:imported ? Math.ceil(quoted * carriageRatio(imported)) : quoted
     };
+    if (imported) state.player.itemOffer.from = imported.from;
     FB.queueEvent(state, 'item_offer', offerClass ? { offerClass:offerClass } : {});
     return ref;
   };
@@ -2279,6 +2311,11 @@ window.FB = window.FB || {};
     return !!(FB.hasCapability && FB.hasCapability(state, 'permanent_markets'));
   }
 
+  /* The price rise on a good brought some county steps by trade. */
+  function carriageRatio(imported) {
+    return 1 + Math.max(0, Number((FBDATA.balance || {}).itemTradeMarkup) || 0) * imported.steps;
+  }
+
   function shopQualityRoll(odds) {
     const plain = Math.max(0, odds && odds.plain || 0);
     const well = Math.max(0, odds && odds.well || 0);
@@ -2326,7 +2363,6 @@ window.FB = window.FB || {};
     let importsLeft = Math.floor(Math.min(size, pool.length) *
       FB.clamp(Number(bal.itemTradeShare) || 0, 0, 1));
     const imports = importsLeft ? FB.itemImports(state, pid, kind, away) : {};
-    const markup = Math.max(0, Number(bal.itemTradeMarkup) || 0);
     for (const id in imports) pool.push(id);
     pool.sort(); /* stable pool order keeps the seeded roll load-order independent */
     const ratio = bal.shopPriceRatio === undefined ? 1.1 : Number(bal.shopPriceRatio);
@@ -2348,7 +2384,7 @@ window.FB = window.FB || {};
       if (!item) continue;
       const quoted = FB.marketCostQuote ? FB.marketCostQuote(state, item.value,
         item.def.marketBasket, pid, 'up') : item.value;
-      const carriage = imported ? 1 + markup * imported.steps : 1;
+      const carriage = imported ? carriageRatio(imported) : 1;
       const offer = { ref:ref, price:Math.max(1, Math.ceil(quoted * ratio * carriage)) };
       if (imported) offer.from = imported.from;
       offers.push(offer);
@@ -2587,7 +2623,13 @@ window.FB = window.FB || {};
   };
   FB.fns.buy_item = function (state) { FB.buyItemOffer(state); };
   FB.fns.clear_item_offer = function (state) { FB.clearItemOffer(state); };
-  FB.fns.loot_item = function (state) { FB.lootItem(state, null, 'plunder'); };
+  /* Plunder is taken where it was won: the event's county, else the county of
+     the player's war host, else where the player is. */
+  FB.fns.loot_item = function (state, ctx) {
+    const host = FB.warPlayerHost && FB.warPlayerHost(state, ctx);
+    FB.lootItem(state, null, 'plunder',
+      ctx && FB.world.byId[ctx.pid] ? ctx.pid : host && host.at);
+  };
   FB.fns.find_artifact = function (state) { FB.lootItem(state, 'famed', 'earth'); };
   FB.fns.plot_loot = function (state) {
     FB.lootItem(state, null, 'chest');
