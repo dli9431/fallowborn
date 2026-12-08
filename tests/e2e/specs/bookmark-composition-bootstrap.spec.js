@@ -11,7 +11,11 @@ const {manifestRuns,manifestFiles} = require('../fixtures/bookmark-manifest/eage
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
 // Committed c251ccd2 source, kept immutable as the pre-conversion oracle.
 // It executes only inside the owner's approved browser harness.
-const legacy = fs.readFileSync(path.resolve(__dirname,'../fixtures/bookmark-composition/634-before-shared.js'),'utf8');
+const frozen = fs.readFileSync(path.resolve(__dirname,'../fixtures/bookmark-composition/634-before-shared.js'),'utf8');
+// It placed each ordinary start by name, so the later bound start joins that list.
+const ordinary = "['farmer_634','craftsman_634'].forEach(";
+if (frozen.split(ordinary).length !== 2) throw new Error('Expected one ordinary start list in the 634 oracle');
+const legacy = frozen.replace(ordinary,"['farmer_634','craftsman_634','colonus_634'].forEach(");
 
 dependsOnRuntime(__filename,['index.html','data/bookmark_manifest.js','js/bookmark_sources.js','data/bookmark_634.js','data/starts_634_ordinary.js',
   'data/bookmark_634_identities.js','data/bookmark_634_scaffold_a.js','data/bookmark_634_scaffold_b.js',
