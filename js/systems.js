@@ -13,9 +13,12 @@ window.FB = window.FB || {};
     if (!known(id)) throw new Error('Unknown system ' + String(id) + '.');
   }
   S.ids = function () { return Object.keys(FBDATA.systems || {}); };
+  /* Bound dues belong to the county's people, so the ruler's government form
+     does not close them. The era, the county and the start date still can. */
   FB.tenureEnabled = function (state) {
     return S.ids().some(function (id) {
-      return !!FBDATA.systems[id].tenure && FB.systemEnabled(state, id);
+      return !!FBDATA.systems[id].tenure && (FB.systemEnabled(state, id) ||
+        FB.systemEnabled(state, id, { localCustom:true }));
     });
   };
   S.estateTenureDefinition = function (ids) {
@@ -202,7 +205,7 @@ window.FB = window.FB || {};
     var p = state && state.player, tenure = p && p.tenure;
     if (!tenure || tenure.status !== 'active' || !c || c.id !== p.charId || !FB.station.isSerf(p, state)) return false;
     var arch = (FBDATA.tenureArchetypes || {})[tenure.archetypeId];
-    return !!arch && (arch.systems || [arch.system]).indexOf(id) >= 0;
+    return !!arch && (arch.systems || [arch.system]).concat(arch.alsoUnder || []).indexOf(id) >= 0;
   }
   function cultureEnables(state, id) {
     return FB.culturesWithSystems(state).some(function (culture) {
@@ -217,7 +220,8 @@ window.FB = window.FB || {};
   /* context names a character, realm, province, faith or culture; without one
      of those the protagonist answers. An explicit faith or culture answers for
      itself. standing:true asks about an office, charter or contract already
-     made: a faith or culture may close a system to new ones, never end those. */
+     made: a faith or culture may close a system to new ones, never end those.
+     localCustom:true leaves out the ruler's government form. */
   FB.systemEnabled = function (state, id, context) {
     requireId(id);
     var def = FBDATA.systems[id], bm = bookmark(state, context);
@@ -228,7 +232,8 @@ window.FB = window.FB || {};
     var era = eraId && FBDATA.eras && FBDATA.eras[eraId];
     var resolved = scope(state, context, S.subject(id));
     var government = resolved.government || era && era.defaultGovernment;
-    var form = government && FBDATA.governmentForms && FBDATA.governmentForms[government];
+    var form = !(context && context.localCustom) && government && FBDATA.governmentForms &&
+      FBDATA.governmentForms[government];
     var value = override(era && era.systems, id, def.defaultEnabled);
     value = override(form && form.systems, id, value);
     var beneath = value;
@@ -296,11 +301,17 @@ window.FB = window.FB || {};
     return changed;
   };
 
+  /* alsoUnder lists dues systems that open the same content by local custom,
+     whatever the ruler's government form. */
   FB.systemContentEnabled = function (state, definition, context) {
     if (!definition) return false;
-    var ids = definition.systems || (definition.system ? [definition.system] : []);
-    for (var i = 0; i < ids.length; i++) if (!FB.systemEnabled(state, ids[i], context)) return false;
-    return true;
+    var ids = definition.systems || (definition.system ? [definition.system] : []), i;
+    for (i = 0; i < ids.length; i++) if (!FB.systemEnabled(state, ids[i], context)) break;
+    if (i === ids.length) return true;
+    var also = definition.alsoUnder || [];
+    if (!also.length) return false;
+    var custom = Object.assign({}, context, { localCustom:true });
+    return also.some(function (id) { return FB.systemEnabled(state, id, custom); });
   };
   S.validateContent = function (definition, owner) {
     if (!definition || typeof definition !== 'object') return [];
@@ -312,6 +323,13 @@ window.FB = window.FB || {};
     if (ids !== undefined) {
       if (!Array.isArray(ids) || !ids.length) errors.push(FB.T('{owner}: systems must be a nonempty list.', { owner:owner }));
       else errors.push.apply(errors, S.validateLayer({ enable:ids }, owner));
+    }
+    if (definition.alsoUnder !== undefined) {
+      var also = definition.alsoUnder;
+      if (ids === undefined || !Array.isArray(also) || !also.length || also.length > 8 ||
+          also.some(function (id, index) {
+            return !known(id) || !FBDATA.systems[id].tenure || also.indexOf(id) !== index;
+          })) errors.push(FB.T('{owner}: alsoUnder needs systems and must list different dues systems.', { owner:owner }));
     }
     ['trigger','require'].forEach(function (key) {
       if (definition[key]) errors.push.apply(errors, S.validateContent(definition[key], owner + '.' + key));

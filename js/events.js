@@ -6510,6 +6510,13 @@ window.FB = window.FB || {};
     return null;
   }
 
+  /* The ways a household can become bound. The saved record keeps the one
+     that applied, and an archetype may ask for it with formedByAny. */
+  const TENURE_FORMED_BY = {
+    new_game: 1, legacy_repair: 1, debt_bondage: 1,
+    commendation: 1, forced_settlement: 1, rank_change: 1
+  };
+
   FB.validateTenureData = function (catalogue, dutiesCatalogue, rightsCatalogue, eventDefinitions) {
     const nativeSelectors = !catalogue && FB.bookmarkSources && FB.bookmarkSources.nativeSelectorKnowsBookmark;
     catalogue = catalogue || (FBDATA && FBDATA.tenureArchetypes);
@@ -6527,7 +6534,7 @@ window.FB = window.FB || {};
     }
 
     function tenureEvent(id) {
-      return eventDefinitions ? eventDefinitions.some(function (row) { return row.id === id; }) : FB.eventById(id);
+      return eventDefinitions ? eventDefinitions.filter(function (row) { return row.id === id; })[0] : FB.eventById(id);
     }
     function fields(row, keys, path) {
       if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error(path + ' must be a record.');
@@ -6571,8 +6578,24 @@ window.FB = window.FB || {};
       bookmarksAny:1, culturesAny:1, faithAncestor:1,
       traditionsAny:1, provinceIdsAny:1, terrainAny:1,
       coastal:1, settlementKindsAny:1, dev0Min:1, dev0Max:1,
-      minDev0:1
+      minDev0:1, yearMin:1, yearMax:1, cultureAncestorsAny:1,
+      faithLawsAny:1, homeCultureAncestorsAny:1, homeFaithAncestorsAny:1,
+      formedByAny:1, anyOf:1
     };
+    /* What a place must have before a due may ask for it. Absent facts count
+       as present, so a bare rule question answers as it always did. */
+    function checkPlaceNeeds(needs, path) {
+      fields(needs, ['church','lord','terrainAny'], path);
+      if (!Object.keys(needs).length) throw new Error(path + ' must name at least one need.');
+      for (const key of ['church','lord']) if (needs[key] !== undefined && needs[key] !== true) throw new Error(path + '.' + key + ' must be true when present.');
+      const list = needs.terrainAny;
+      if (list !== undefined && (!Array.isArray(list) || !list.length || list.some(function (id, index) {
+        return knownTerrains.indexOf(id) < 0 || list.indexOf(id) !== index;
+      }))) throw new Error(path + '.terrainAny must list different known terrains.');
+    }
+    for (const ev of eventDefinitions || FBDATA.events || []) {
+      if (ev && ev.placeNeeds !== undefined) checkPlaceNeeds(ev.placeNeeds, 'events.' + ev.id + '.placeNeeds');
+    }
 
     for (const dutyKey in dutiesCatalogue) {
       if (!Object.prototype.hasOwnProperty.call(dutiesCatalogue, dutyKey)) continue;
@@ -6602,7 +6625,9 @@ window.FB = window.FB || {};
       seenArchetypeKeys[archKey] = true;
 
       const arch = catalogue[archKey];
-      fields(arch, ['id','systems','system','priority','name','desc','nameKey','summaryKey','descKey','workLabel','workDescription','workLabelKey','workDescriptionKey','selector','duties','rights','contextSlots','conditionalDuties','transitionTerms'], 'tenureArchetypes.' + archKey);
+      fields(arch, ['id','systems','system','priority','name','desc','nameKey','summaryKey','descKey','workLabel','workDescription','workLabelKey','workDescriptionKey','selector','duties','rights','contextSlots','conditionalDuties','transitionTerms','alsoUnder','underLord','placeNeeds'], 'tenureArchetypes.' + archKey);
+      if (arch.underLord !== undefined && arch.underLord !== true) throw new Error('Archetype ' + archKey + ' underLord must be true when present.');
+      if (arch.placeNeeds !== undefined) checkPlaceNeeds(arch.placeNeeds, 'tenureArchetypes.' + archKey + '.placeNeeds');
       if (arch.id !== archKey) throw new Error('tenureArchetypes.' + archKey + '.id must match its key.');
       const systemFaults = FB.systems.validateContent(arch, 'tenureArchetypes.' + archKey);
       if (systemFaults.length) throw new Error(systemFaults.join(' '));
@@ -6618,70 +6643,97 @@ window.FB = window.FB || {};
         throw new Error('Archetype ' + archKey + ' must have name/desc localization fields.');
       }
 
-      const sel = arch.selector;
-      if (!sel || typeof sel !== 'object') throw new Error('Archetype ' + archKey + ' selector must be an object.');
-
-      for (const selectorField in sel) {
-        if (!selectorFields[selectorField]) {
-          throw new Error('Archetype ' + archKey + ' selector has unknown field ' + selectorField + '.');
-        }
-      }
-
-      const hasConstraints = Object.keys(sel).length > 0;
+      const rootSelector = arch.selector;
+      if (!rootSelector || typeof rootSelector !== 'object') throw new Error('Archetype ' + archKey + ' selector must be an object.');
+      const hasConstraints = Object.keys(rootSelector).length > 0;
       if (arch.priority === 0 && !hasConstraints) unconditionalFallbackCount++;
-
-      const arraySelectors = [
-        { field:'bookmarksAny', known:knownBookmarks, noun:'bookmark' },
-        { field:'culturesAny', known:knownCultures, noun:'culture' },
-        { field:'traditionsAny', known:knownTraditions, noun:'culture tradition' },
-        { field:'provinceIdsAny', known:knownProvinceIds, noun:'province' },
-        { field:'terrainAny', known:knownTerrains, noun:'terrain' },
-        { field:'settlementKindsAny', known:knownSettlementKinds, noun:'settlement kind' }
-      ];
-      for (let a = 0; a < arraySelectors.length; a++) {
-        const rule = arraySelectors[a];
-        if (sel[rule.field] === undefined) continue;
-        if (!Array.isArray(sel[rule.field]) || !sel[rule.field].length || sel[rule.field].length > 512) {
-          throw new Error('Archetype ' + archKey + ' selector ' + rule.field +
-            ' must be a non-empty array.');
-        }
-        for (let v = 0; v < sel[rule.field].length; v++) {
-          const value = sel[rule.field][v];
-          if (sel[rule.field].indexOf(value) !== v) {
-            throw new Error('Archetype ' + archKey + ' selector ' + rule.field +
-              ' contains duplicate value ' + value + '.');
-          }
-          if (rule.known.length && rule.known.indexOf(value) < 0 &&
-              !(rule.field === 'bookmarksAny' && nativeSelectors && nativeSelectors(value))) {
-            throw new Error('Archetype ' + archKey + ' selector ' + rule.field +
-              ' names unknown ' + rule.noun + ': ' + value);
+      let parts = [];
+      if (rootSelector.anyOf !== undefined) {
+        parts = rootSelector.anyOf;
+        if (!Array.isArray(parts) || !parts.length || parts.length > 8 || parts.some(function (part) {
+          return !part || typeof part !== 'object' || Array.isArray(part) || !Object.keys(part).length || part.anyOf !== undefined;
+        })) throw new Error('Archetype ' + archKey + ' selector anyOf must list one to eight plain, non-empty selectors.');
+      }
+      /* The main selector and every anyOf part follow the same rules. */
+      for (const sel of [rootSelector].concat(parts)) {
+        for (const selectorField in sel) {
+          if (!selectorFields[selectorField]) {
+            throw new Error('Archetype ' + archKey + ' selector has unknown field ' + selectorField + '.');
           }
         }
-      }
 
-      if (sel.provinceIdsAny && !sel.bookmarksAny) {
-        throw new Error('Archetype ' + archKey +
-          ' selector provinceIdsAny requires bookmarksAny.');
-      }
-      if (sel.coastal !== undefined && typeof sel.coastal !== 'boolean') {
-        throw new Error('Archetype ' + archKey + ' selector coastal must be boolean.');
-      }
-      if (sel.dev0Min !== undefined && sel.minDev0 !== undefined) {
-        throw new Error('Archetype ' + archKey +
-          ' selector may not declare both dev0Min and legacy minDev0.');
-      }
-      const minimumDev = sel.dev0Min !== undefined ? sel.dev0Min : sel.minDev0;
-      for (const devField of ['dev0Min','dev0Max','minDev0']) {
-        if (sel[devField] !== undefined &&
-            (!Number.isInteger(sel[devField]) || sel[devField] < 1 || sel[devField] > 10)) {
-          throw new Error('Archetype ' + archKey + ' selector ' + devField +
-            ' must be an integer within development 1–10.');
+        const arraySelectors = [
+          { field:'bookmarksAny', known:knownBookmarks, noun:'bookmark' },
+          { field:'culturesAny', known:knownCultures, noun:'culture' },
+          { field:'cultureAncestorsAny', known:knownCultures, noun:'culture line' },
+          { field:'homeCultureAncestorsAny', known:knownCultures, noun:'home culture' },
+          { field:'homeFaithAncestorsAny', known:knownFaithAncestors, noun:'home faith' },
+          { field:'faithLawsAny', known:Object.keys(FBDATA.legalTraditions || {}), noun:'legal tradition' },
+          { field:'formedByAny', known:Object.keys(TENURE_FORMED_BY), noun:'way of becoming bound' },
+          { field:'traditionsAny', known:knownTraditions, noun:'culture tradition' },
+          { field:'provinceIdsAny', known:knownProvinceIds, noun:'province' },
+          { field:'terrainAny', known:knownTerrains, noun:'terrain' },
+          { field:'settlementKindsAny', known:knownSettlementKinds, noun:'settlement kind' }
+        ];
+        for (let a = 0; a < arraySelectors.length; a++) {
+          const rule = arraySelectors[a];
+          if (sel[rule.field] === undefined) continue;
+          if (!Array.isArray(sel[rule.field]) || !sel[rule.field].length || sel[rule.field].length > 512) {
+            throw new Error('Archetype ' + archKey + ' selector ' + rule.field +
+              ' must be a non-empty array.');
+          }
+          for (let v = 0; v < sel[rule.field].length; v++) {
+            const value = sel[rule.field][v];
+            if (sel[rule.field].indexOf(value) !== v) {
+              throw new Error('Archetype ' + archKey + ' selector ' + rule.field +
+                ' contains duplicate value ' + value + '.');
+            }
+            if (rule.known.length && rule.known.indexOf(value) < 0 &&
+                !(rule.field === 'bookmarksAny' && nativeSelectors && nativeSelectors(value))) {
+              throw new Error('Archetype ' + archKey + ' selector ' + rule.field +
+                ' names unknown ' + rule.noun + ': ' + value);
+            }
+          }
         }
-      }
-      if (minimumDev !== undefined && sel.dev0Max !== undefined &&
-          minimumDev > sel.dev0Max) {
-        throw new Error('Archetype ' + archKey +
-          ' selector dev0Min may not exceed dev0Max.');
+
+        for (const yearField of ['yearMin','yearMax']) {
+          if (sel[yearField] !== undefined && (!Number.isInteger(sel[yearField]) || sel[yearField] < 1 || sel[yearField] > 3000)) {
+            throw new Error('Archetype ' + archKey + ' selector ' + yearField + ' must be a whole year from 1 to 3000.');
+          }
+        }
+        if (sel.yearMin !== undefined && sel.yearMax !== undefined && sel.yearMin > sel.yearMax) {
+          throw new Error('Archetype ' + archKey + ' selector yearMin may not exceed yearMax.');
+        }
+        if (sel.provinceIdsAny && ![sel, rootSelector].some(function (row) {
+          return row.bookmarksAny || row.yearMin !== undefined || row.yearMax !== undefined;
+        })) {
+          throw new Error('Archetype ' + archKey +
+            ' selector provinceIdsAny requires bookmarksAny, yearMin or yearMax.');
+        }
+        if (sel.coastal !== undefined && typeof sel.coastal !== 'boolean') {
+          throw new Error('Archetype ' + archKey + ' selector coastal must be boolean.');
+        }
+        if (sel.dev0Min !== undefined && sel.minDev0 !== undefined) {
+          throw new Error('Archetype ' + archKey +
+            ' selector may not declare both dev0Min and legacy minDev0.');
+        }
+        const minimumDev = sel.dev0Min !== undefined ? sel.dev0Min : sel.minDev0;
+        for (const devField of ['dev0Min','dev0Max','minDev0']) {
+          if (sel[devField] !== undefined &&
+              (!Number.isInteger(sel[devField]) || sel[devField] < 1 || sel[devField] > 10)) {
+            throw new Error('Archetype ' + archKey + ' selector ' + devField +
+              ' must be an integer within development 1–10.');
+          }
+        }
+        if (minimumDev !== undefined && sel.dev0Max !== undefined &&
+            minimumDev > sel.dev0Max) {
+          throw new Error('Archetype ' + archKey +
+            ' selector dev0Min may not exceed dev0Max.');
+        }
+        if (sel.faithAncestor && knownFaithAncestors.indexOf(sel.faithAncestor) < 0 &&
+            !(FBDATA.religions && FBDATA.religions[sel.faithAncestor])) {
+          throw new Error('Archetype ' + archKey + ' names unknown faith ancestor: ' + sel.faithAncestor);
+        }
       }
 
       const expectedWorkLabelKey = 'tenure_work_' + archId + '_label';
@@ -6697,10 +6749,6 @@ window.FB = window.FB || {};
           ' has unknown workDescriptionKey or missing workDescription.');
       }
 
-      if (sel.faithAncestor && knownFaithAncestors.indexOf(sel.faithAncestor) < 0 &&
-          !(FBDATA.religions && FBDATA.religions[sel.faithAncestor])) {
-        throw new Error('Archetype ' + archKey + ' names unknown faith ancestor: ' + sel.faithAncestor);
-      }
       const slots = arch.contextSlots || [];
       if (!Array.isArray(slots) || slots.length > 4) throw new Error('tenureArchetypes.' + archKey + '.contextSlots exceeds four slots.');
       const seenSlotIds = {};
@@ -6877,9 +6925,89 @@ window.FB = window.FB || {};
     return archetypes;
   }
 
+  /* An estate possessor holds these terms. Archetypes marked underLord answer
+     to the county's lord even where their dues system is an estate system. */
+  function estateTerms(arch) {
+    return !!arch && !arch.underLord &&
+      !!FB.systems.estateTenureDefinition(arch.systems || []);
+  }
+
+  /* The household's date. Only the question itself supplies one, so a question
+     without a year or a known start fits no dated archetype. */
+  function tenureYear(context) {
+    if (Number.isInteger(context.year)) return context.year;
+    const bookmarkId = context.bookmarkId || context.bookmark;
+    const bookmark = bookmarkId ? FB.bookmark(bookmarkId) : null;
+    return bookmark && bookmark.date ? bookmark.date.year : null;
+  }
+
+  /* The people of the home county: the live ones in a campaign, the opening
+     map before one. Null means the question named no known county. */
+  function tenureHomePeople(state, context) {
+    const id = context.provinceId;
+    const county = id && FB.world && FB.world.byId && FB.world.byId[id];
+    if (!county) return null;
+    if (state && state.population) {
+      return { culture:FB.countyCulture(state, id), religion:FB.countyReligion(state, id),
+        communities:FB.countyCommunities(state, id) };
+    }
+    return { culture:county.culture, religion:county.religion,
+      communities:county.communities && county.communities.length
+        ? county.communities : [{ religion:county.religion }] };
+  }
+
+  /* A church is a local community of the household's own communion. */
+  function tenurePlaceHas(state, context, needs) {
+    if (!needs) return true;
+    if (needs.terrainAny && context.terrain !== undefined &&
+        needs.terrainAny.indexOf(context.terrain) < 0) return false;
+    const home = tenureHomePeople(state, context);
+    if (!home) return true;
+    if (needs.lord && state && state.owner &&
+        !FB.settlementCountyHolder(state, context.provinceId)) return false;
+    return !needs.church || home.communities.some(function (row) {
+      return row.religion === context.faith ||
+        FB.faithIsA(row.religion, context.faith, state) ||
+        FB.faithIsA(context.faith, row.religion, state);
+    });
+  }
+
+  function descendsFromAny(list, id, isA, state) {
+    return !!id && list.some(function (ancestor) {
+      return ancestor === id || isA(id, ancestor, state);
+    });
+  }
+
   function tenureSelectorFailures(state, context, arch) {
     const sel = arch.selector || {};
+    const failed = selectorFieldFailures(state, context, sel);
+    if (sel.anyOf && !sel.anyOf.some(function (part) {
+      return !selectorFieldFailures(state, context, part).length;
+    })) failed.push('anyOf');
+    if (!failed.length && (!tenurePlaceHas(state, context, arch.placeNeeds) ||
+        !resolveTenureDuties(state, context, arch))) failed.push('placeNeeds');
+    return failed;
+  }
+
+  function selectorFieldFailures(state, context, sel) {
     const failed = [];
+    if (sel.yearMin !== undefined || sel.yearMax !== undefined) {
+      const year = tenureYear(context);
+      if (sel.yearMin !== undefined && !(year !== null && year >= sel.yearMin)) failed.push('yearMin');
+      if (sel.yearMax !== undefined && !(year !== null && year <= sel.yearMax)) failed.push('yearMax');
+    }
+    if (sel.cultureAncestorsAny && !descendsFromAny(sel.cultureAncestorsAny,
+      context.culture, FB.cultureIsA, state)) failed.push('cultureAncestorsAny');
+    if (sel.faithLawsAny && sel.faithLawsAny.indexOf(
+      FB.faithValue(state, context.faith, 'legalTradition').value) < 0) failed.push('faithLawsAny');
+    if (sel.homeCultureAncestorsAny || sel.homeFaithAncestorsAny) {
+      const home = tenureHomePeople(state, context) || {};
+      if (sel.homeCultureAncestorsAny && !descendsFromAny(sel.homeCultureAncestorsAny,
+        home.culture, FB.cultureIsA, state)) failed.push('homeCultureAncestorsAny');
+      if (sel.homeFaithAncestorsAny && !descendsFromAny(sel.homeFaithAncestorsAny,
+        home.religion, FB.faithIsA, state)) failed.push('homeFaithAncestorsAny');
+    }
+    if (sel.formedByAny && sel.formedByAny.indexOf(context.formedBy) < 0) failed.push('formedByAny');
     const bookmarkId = context.bookmarkId || context.bookmark;
     if (sel.bookmarksAny && sel.bookmarksAny.indexOf(bookmarkId) < 0) {
       failed.push('bookmarksAny');
@@ -6979,12 +7107,9 @@ window.FB = window.FB || {};
     };
   };
 
-  FB.selectSerfTenureArchetype = function (context, catalogue) {
-    catalogue = catalogue || _validatedTenureCatalogue || FB.validateTenureData();
-    context = context || {};
-    const selected = tenureSelectionReport(context.state, context, catalogue).selected;
-    if (!selected) return null;
-
+  /* The dues this place can really ask for. A due whose event needs a church,
+     a lord or ground the place lacks is left out. Null means too few remain. */
+  function resolveTenureDuties(state, context, selected) {
     const resolvedDuties = [];
     const slotsMap = {};
     for (let s = 0; s < (selected.contextSlots || []).length; s++) {
@@ -7019,6 +7144,8 @@ window.FB = window.FB || {};
         if (slotResolution.eventId) eventId = slotResolution.eventId;
         if (slotResolution.firstDue) firstDue = slotResolution.firstDue;
       }
+      const dutyEvent = FB.eventById(eventId);
+      if (dutyEvent && !tenurePlaceHas(state, context, dutyEvent.placeNeeds)) continue;
       resolvedDuties.push({
         id: duty.id,
         eventId: eventId,
@@ -7026,6 +7153,15 @@ window.FB = window.FB || {};
         intervalTurns: duty.intervalTurns
       });
     }
+    return resolvedDuties.length < 2 || estateTerms(selected) &&
+      resolvedDuties.length < selected.duties.length ? null : resolvedDuties;
+  }
+
+  FB.selectSerfTenureArchetype = function (context, catalogue) {
+    catalogue = catalogue || _validatedTenureCatalogue || FB.validateTenureData();
+    context = context || {};
+    const selected = tenureSelectionReport(context.state, context, catalogue).selected;
+    if (!selected) return null;
 
     const resolvedRights = [];
     for (let r = 0; r < (selected.rights || []).length; r++) {
@@ -7046,7 +7182,7 @@ window.FB = window.FB || {};
 
     return {
       archetype: selected,
-      resolvedDuties: resolvedDuties,
+      resolvedDuties: resolveTenureDuties(context.state, context, selected),
       resolvedRights: resolvedRights
     };
   };
@@ -7124,7 +7260,7 @@ window.FB = window.FB || {};
   FB.colonateTenure = function (state) {
     const tenure = FB.activeSerfTenure(state);
     const arch = tenure && FBDATA.tenureArchetypes[tenure.archetypeId];
-    return arch && FB.systems.estateTenureDefinition(arch.systems || []) ? tenure : null;
+    return estateTerms(arch) ? tenure : null;
   };
   FB.colonateFlightEvent = function () {
     const rules = FB.colonateRules();
@@ -7153,7 +7289,7 @@ window.FB = window.FB || {};
   FB.validateColonateTenure = function (state) {
     const tenure = state.player && state.player.tenure;
     const arch = tenure && FBDATA.tenureArchetypes[tenure.archetypeId];
-    if (!arch || !FB.systems.estateTenureDefinition(arch.systems || [])) return true;
+    if (!estateTerms(arch)) return true;
     if (tenure.version !== 1 || ['active','closed'].indexOf(tenure.status) < 0 ||
         typeof tenure.landownerId !== 'string' || !state.chars[tenure.landownerId] ||
         tenure.landownerId === state.player.charId ||
@@ -7274,17 +7410,10 @@ window.FB = window.FB || {};
       state.player.flags.colonus_flight_until === ctx.flightAttemptTurn + 360);
   };
 
-  FB.ensureSerfTenure = function (state, formedBy) {
-    if (!FB.tenureEnabled(state)) return null;
-    if (!state || !state.player || !FB.station.isSerf(state.player, state)) return null;
+  /* Everything the archetype choice reads about this household: who it is,
+     where it lives, how it was bound and the year. Draws nothing. */
+  function householdTenureContext(state, formedBy) {
     const p = state.player;
-    if (p.tenure && p.tenure.status === 'active') {
-      if (!FB.activeSerfTenure(state)) return null;
-      normalizeSerfTenure(state, p.tenure);
-      return p.tenure;
-    }
-
-    FB.validateTenureData();
     const homeProvId = p.provinceId || p.home;
     if (!homeProvId) return null;
 
@@ -7308,7 +7437,7 @@ window.FB = window.FB || {};
     const bookmarkId = (state.start && state.start.id) || '867';
     const houseId = p.houseFounderId || p.charId || 'household';
 
-    const selected = FB.selectSerfTenureArchetype({
+    return {
       provinceId: homeProvId,
       settlementIndex: settIdx,
       culture: culture,
@@ -7319,32 +7448,61 @@ window.FB = window.FB || {};
       settlementKind: settlementKind,
       bookmarkId: bookmarkId,
       houseId: houseId,
+      year: state.date && state.date.year,
+      formedBy: formedBy,
       state: state
-    });
-    if (!selected) return null;
+    };
+  }
 
-    function calculateFirstDue(firstDue, intervalTurns) {
-      firstDue = firstDue || { season: 0, day: 30, cycle: 0 };
-      const named = typeof firstDue.season === 'string'
-        ? calendarSeasonIndex(firstDue.season.toLowerCase()) : undefined;
-      const sIdx = typeof firstDue.season === 'string'
-        ? (named !== undefined ? named : 0)
-        : (firstDue.season || 0);
-      const targetYear = state.date.year + (firstDue.cycle || 0);
-      const targetDay = firstDue.day || 30;
-      const targetOrdinal = targetYear * 360 + sIdx * 90 + (targetDay - 1);
-      const currentOrdinal = FB.dateOrdinal(state.date);
-      let diff = targetOrdinal - currentOrdinal;
-      while (diff < 0) {
-        diff += (intervalTurns || 720);
-      }
-      return (state.turn || 0) + diff;
+  function firstTenureDueTurn(state, firstDue, intervalTurns) {
+    firstDue = firstDue || { season: 0, day: 30, cycle: 0 };
+    const named = typeof firstDue.season === 'string'
+      ? calendarSeasonIndex(firstDue.season.toLowerCase()) : undefined;
+    const sIdx = typeof firstDue.season === 'string'
+      ? (named !== undefined ? named : 0)
+      : (firstDue.season || 0);
+    const targetYear = state.date.year + (firstDue.cycle || 0);
+    const targetDay = firstDue.day || 30;
+    const targetOrdinal = targetYear * 360 + sIdx * 90 + (targetDay - 1);
+    const currentOrdinal = FB.dateOrdinal(state.date);
+    let diff = targetOrdinal - currentOrdinal;
+    while (diff < 0) {
+      diff += (intervalTurns || 720);
     }
+    return (state.turn || 0) + diff;
+  }
+
+  function newConditionalDuty(state, cd) {
+    return {
+      id: cd.id,
+      eventId: cd.eventId,
+      pendingTurn: null,
+      lastResolvedTurn: null,
+      nextEligibleTurn: state.turn || 0,
+      currentWarId: null
+    };
+  }
+
+  FB.ensureSerfTenure = function (state, formedBy) {
+    if (!FB.tenureEnabled(state)) return null;
+    if (!state || !state.player || !FB.station.isSerf(state.player, state)) return null;
+    const p = state.player;
+    if (p.tenure && p.tenure.status === 'active') {
+      if (!FB.activeSerfTenure(state)) return null;
+      normalizeSerfTenure(state, p.tenure);
+      return p.tenure;
+    }
+
+    FB.validateTenureData();
+    const validFormedBy = formedBy && TENURE_FORMED_BY[formedBy] ? formedBy : 'new_game';
+    const context = householdTenureContext(state, validFormedBy);
+    const selected = context && FB.selectSerfTenureArchetype(context);
+    if (!selected) return null;
 
     const duties = [];
     for (let d = 0; d < selected.resolvedDuties.length; d++) {
       const duty = selected.resolvedDuties[d];
-      const nextDueTurn = calculateFirstDue(duty.firstDue, duty.intervalTurns);
+      const nextDueTurn = firstTenureDueTurn(state, duty.firstDue, duty.intervalTurns);
       duties.push({
         id: duty.id,
         eventId: duty.eventId,
@@ -7356,22 +7514,8 @@ window.FB = window.FB || {};
     const conditional = [];
     const archDef = selected.archetype;
     for (let c = 0; c < (archDef.conditionalDuties || []).length; c++) {
-      const cd = archDef.conditionalDuties[c];
-      conditional.push({
-        id: cd.id,
-        eventId: cd.eventId,
-        pendingTurn: null,
-        lastResolvedTurn: null,
-        nextEligibleTurn: state.turn || 0,
-        currentWarId: null
-      });
+      conditional.push(newConditionalDuty(state, archDef.conditionalDuties[c]));
     }
-
-    const allowedFormedBy = {
-      new_game: 1, legacy_repair: 1, debt_bondage: 1,
-      commendation: 1, forced_settlement: 1, rank_change: 1
-    };
-    const validFormedBy = (formedBy && allowedFormedBy[formedBy]) ? formedBy : 'new_game';
 
     const tenure = {
       version: 1,
@@ -7379,8 +7523,8 @@ window.FB = window.FB || {};
       formedTurn: state.turn || 0,
       formedBy: validFormedBy,
       status: 'active',
-      provinceId: homeProvId,
-      settlement: settIdx,
+      provinceId: context.provinceId,
+      settlement: context.settlementIndex,
       rights: selected.resolvedRights.slice(),
       duties: duties,
       conditional: conditional,
@@ -7396,7 +7540,7 @@ window.FB = window.FB || {};
     };
 
     p.tenure = tenure;
-    if (FB.systems.estateTenureDefinition(archDef.systems || [])) FB.ensureColonatePossessor(state);
+    if (estateTerms(archDef)) FB.ensureColonatePossessor(state);
     FB.refreshSerfTenureDueCache(state, tenure);
     normalizeSerfTenure(state, tenure);
     return tenure;
@@ -7775,10 +7919,30 @@ window.FB = window.FB || {};
     return cause === 'custom_confirmed' || cause === 'custom_unconfirmed';
   }
 
+  const SERF_AUTHORITY_REVIEW = 'serf_tenure_review';
   function removeQueuedTenureReviews(state) {
     if (!state.eventQueue) return;
     state.eventQueue = state.eventQueue.filter(function (item) {
-      return item.id !== 'serf_tenure_review';
+      return item.id !== SERF_AUTHORITY_REVIEW;
+    });
+  }
+
+  /* Estates keep their register, and some start dates have no review of custom
+     by a new authority. The yearly look at the dues still covers those homes. */
+  function authorityReviewOpen(state) {
+    const ev = FB.eventById(SERF_AUTHORITY_REVIEW);
+    return !!ev && !FB.colonateTenure(state) && FB.eventPeriodEnabled(state, ev) &&
+      FB.systemContentEnabled(state, ev);
+  }
+
+  function dropStaleDutyEvents(state, tenure) {
+    if (!state.eventQueue) return;
+    state.eventQueue = state.eventQueue.filter(function (item) {
+      const ev = FB.eventById(item.id);
+      return !(ev && ['serf_tenure_context_valid','colonus_duty_valid'].indexOf(ev.contextValidator) >= 0 &&
+        item.ctx && item.ctx.tenureFormedTurn === tenure.formedTurn &&
+        (item.ctx.tenureRevision === undefined ? 0 :
+          item.ctx.tenureRevision) !== tenure.revision);
     });
   }
 
@@ -7798,7 +7962,7 @@ window.FB = window.FB || {};
   }
 
   FB.noteSerfHomeTransition = function (state, cause, before, after, details) {
-    if (FB.colonateTenure(state)) return false;
+    if (!authorityReviewOpen(state)) return false;
     const tenure = FB.activeSerfTenure(state);
     if (!tenure || SERF_TRANSITION_CAUSES.indexOf(cause) < 0) return false;
     normalizeSerfTenure(state, tenure);
@@ -8203,15 +8367,7 @@ window.FB = window.FB || {};
       (FBDATA.balance.serfTenureTransitionCooldown || 360);
     delete p.tenureTransition;
     removeQueuedTenureReviews(state);
-    if (mechanicsChanged && state.eventQueue) {
-      state.eventQueue = state.eventQueue.filter(function (item) {
-        const ev = FB.eventById(item.id);
-        return !(ev && ['serf_tenure_context_valid','colonus_duty_valid'].indexOf(ev.contextValidator) >= 0 &&
-          item.ctx && item.ctx.tenureFormedTurn === tenure.formedTurn &&
-          (item.ctx.tenureRevision === undefined ? 0 :
-            item.ctx.tenureRevision) !== tenure.revision);
-      });
-    }
+    if (mechanicsChanged) dropStaleDutyEvents(state, tenure);
     if (mechanicsChanged && p.freedomOffer &&
         p.freedomOffer.status === 'offered') {
       p.freedomOffer.status = 'superseded';
@@ -8601,6 +8757,224 @@ window.FB = window.FB || {};
     return true;
   }
 
+  /* ---------- yearly look at the dues ----------
+     tenure.dueReview saves the year of the last look and the facts it saw: the
+     household's culture and faith, its home, and who holds the county. When a
+     new year finds other facts, the archetype is chosen again. Terms that stay
+     the same are kept as they are. Other terms are shown to the player and
+     then replace the old ones in the same record, so dues already met, an
+     agreed price and time already served all carry over. */
+  function duesReviewBasis(state, provinceId, settlement) {
+    const me = state.chars[state.player.charId] || {};
+    const rid = FB.settlementCountyHolder(state, provinceId);
+    return [me.culture, me.religion, provinceId, settlement, rid || '',
+      rid ? serfRealmPoliticalIdentity(state, rid).generation : ''].join('|');
+  }
+
+  function duesReviewEvent() {
+    return FBDATA.events.filter(function (ev) {
+      return ev.contextValidator === 'serf_dues_review_valid';
+    })[0] || null;
+  }
+
+  function duesReviewCause(state, tenure, moved) {
+    if (moved) return 'moved_home';
+    const seen = String(tenure.dueReview && tenure.dueReview.basis || '').split('|');
+    const me = state.chars[state.player.charId];
+    if (seen[1] !== String(me.religion)) return 'changed_faith';
+    return seen[0] !== String(me.culture) ? 'changed_people' : 'changed_lord';
+  }
+
+  /* Pure. The terms this household would be bound by today, or null where no
+     dues can be formed. */
+  function serfDuesReview(state, tenure) {
+    const context = householdTenureContext(state, tenure.formedBy);
+    const selected = context && FB.selectSerfTenureArchetype(context);
+    if (!selected) return null;
+    const moved = context.provinceId !== tenure.provinceId ||
+      context.settlementIndex !== tenure.settlement;
+    const same = selected.archetype.id === tenure.archetypeId;
+    let duties = selected.resolvedDuties;
+    let rights = selected.resolvedRights;
+    if (same) {
+      /* A lord's earlier changes to the same custom stand. Only a due this
+         place cannot ask for goes, and one it can ask for again comes back. */
+      const standing = {};
+      const kept = [];
+      (tenure.duties || []).forEach(function (duty) {
+        const fresh = duties.filter(function (row) { return row.id === duty.id; })[0];
+        const customary = selected.archetype.duties.some(function (row) { return row.id === duty.id; });
+        if (customary && !fresh) return;
+        standing[duty.id] = true;
+        kept.push({ id:duty.id, eventId:fresh && moved && !duty.mode ? fresh.eventId : duty.eventId });
+      });
+      duties = kept.concat(duties.filter(function (row) { return !standing[row.id]; })).slice(0, 4);
+      if (!moved) rights = (tenure.rights || []).slice();
+    }
+    function listed(rows) { return rows.map(function (row) { return row.id + ':' + row.eventId; }).join(','); }
+    const key = [selected.archetype.id, context.provinceId, context.settlementIndex,
+      listed(duties), rights.join(',')].join('|');
+    return { archetype:selected.archetype, duties:duties, rights:rights, moved:moved,
+      provinceId:context.provinceId, settlement:context.settlementIndex, key:key,
+      changed:key !== [tenure.archetypeId, tenure.provinceId, tenure.settlement,
+        listed(tenure.duties || []), (tenure.rights || []).join(',')].join('|') };
+  }
+
+  /* Pure. Each new due takes the place of an old one: the same due, else the
+     same kind of work, else the next in the list. It never falls before the
+     old one would have, so nobody pays twice. A due with no old one waits a
+     full year. */
+  function carriedTenureDuties(state, tenure, review) {
+    const open = (tenure.duties || []).slice();
+    function take(test) {
+      for (let i = 0; i < open.length; i++) if (test(open[i])) return open.splice(i, 1)[0];
+      return null;
+    }
+    const priors = review.duties.map(function (row) {
+      return take(function (duty) { return duty.id === row.id; });
+    });
+    review.duties.forEach(function (row, index) {
+      if (!priors[index]) priors[index] = take(function (duty) { return duty.eventId === row.eventId; });
+    });
+    return review.duties.map(function (row, index) {
+      const prior = priors[index] || open.shift() || null;
+      /* An agreed payment in place of the work stands too. */
+      if (prior && prior.id === row.id) return Object.assign({}, prior, prior.mode ? {} : { eventId:row.eventId });
+      const earliest = prior ? prior.nextDueTurn : (state.turn || 0) + 360;
+      let due = firstTenureDueTurn(state, row.firstDue, row.intervalTurns);
+      while (due < earliest) due += 360;
+      return { id:row.id, eventId:row.eventId, nextDueTurn:due,
+        lastResolvedTurn:prior ? prior.lastResolvedTurn : null };
+    });
+  }
+
+  function applySerfDuesReview(state, tenure, review) {
+    const p = state.player;
+    tenure.duties = carriedTenureDuties(state, tenure, review);
+    tenure.conditional = (review.archetype.conditionalDuties || []).map(function (cd) {
+      return (tenure.conditional || []).filter(function (row) { return row.id === cd.id; })[0] ||
+        newConditionalDuty(state, cd);
+    });
+    tenure.archetypeId = review.archetype.id;
+    tenure.rights = review.rights.slice();
+    tenure.provinceId = review.provinceId;
+    tenure.settlement = review.settlement;
+    tenure.revision = (tenure.revision || 0) + 1;
+    delete tenure.authorityCheckpoint;
+    if (review.moved) FB.serfParticipantTenureChanged(state);
+    else {
+      delete p.tenureTransition;
+      removeQueuedTenureReviews(state);
+    }
+    if (!estateTerms(review.archetype)) delete tenure.landownerId;
+    else {
+      if (review.moved) delete tenure.landownerId;
+      FB.ensureColonatePossessor(state);
+    }
+    dropStaleDutyEvents(state, tenure);
+    FB.refreshSerfTenureDueCache(state, tenure);
+    normalizeSerfTenure(state, tenure);
+    const offer = p.freedomOffer;
+    if (openFreedomOffer(offer) && offer.tenureFormedTurn === tenure.formedTurn) {
+      const lord = FB.freedomCurrentLord(state);
+      offer.tenureRevision = tenure.revision;
+      offer.provinceId = tenure.provinceId;
+      offer.settlementIndex = tenure.settlement;
+      if (lord) offer.lordId = lord.id;
+    }
+    tenure.dueReview = { year:state.date.year,
+      basis:duesReviewBasis(state, tenure.provinceId, tenure.settlement) };
+    FB.news(state, FB.msg('news.serf.dues_looked_at',
+      '📜 The household’s dues at {province} were looked at again: {terms}.', {
+        province:FB.world.byId[tenure.provinceId].name,
+        terms:FB.dataParam('tenureArchetype', tenure.archetypeId)
+      }));
+    return true;
+  }
+
+  /* True while the household still has to answer new terms. */
+  function reviewSerfDues(state, tenure) {
+    const year = state.date.year;
+    const saved = tenure.dueReview;
+    if (!saved || typeof saved !== 'object' || !Number.isInteger(saved.year) ||
+        typeof saved.basis !== 'string') {
+      tenure.dueReview = { year:year,
+        basis:duesReviewBasis(state, tenure.provinceId, tenure.settlement) };
+      return false;
+    }
+    if (saved.year >= year) return false;
+    const home = serfFreedomHome(state);
+    const basis = duesReviewBasis(state, home.provinceId, home.settlementIndex);
+    if (basis !== saved.basis) {
+      const review = serfDuesReview(state, tenure);
+      if (!review) {
+        saved.year = year;
+        return false;
+      }
+      if (review.changed) {
+        const ev = duesReviewEvent();
+        if (ev && (state.eventQueue || []).some(function (item) {
+          return item.id === ev.id && FB.eventContextStillValid(state, ev, item.ctx);
+        })) return true;
+        if (ev && FB.queueEvent(state, ev.id, {
+          reviewKey:review.key, reviewCause:duesReviewCause(state, tenure, review.moved),
+          oldTerms:FB.dataParam('tenureArchetype', tenure.archetypeId),
+          newTerms:FB.dataParam('tenureArchetype', review.archetype.id),
+          protagonistId:state.player.charId, locationId:review.provinceId,
+          tenureFormedTurn:tenure.formedTurn, tenureRevision:tenure.revision || 0
+        })) return true;
+        return applySerfDuesReview(state, tenure, review);
+      }
+    }
+    tenure.dueReview = { year:year, basis:basis };
+    return false;
+  }
+
+  function currentDuesReview(state, ctx) {
+    const tenure = state && state.player && !state.player.travel && FB.activeSerfTenure(state);
+    if (!tenure || !ctx || ctx.protagonistId !== state.player.charId ||
+        ctx.tenureFormedTurn !== tenure.formedTurn ||
+        ctx.tenureRevision !== (tenure.revision || 0)) return null;
+    const review = serfDuesReview(state, tenure);
+    return review && review.changed && review.key === ctx.reviewKey ? review : null;
+  }
+
+  /* Old and new terms side by side for the review event. Pure. */
+  FB.serfDuesReviewView = function (state, ctx) {
+    const review = currentDuesReview(state, ctx);
+    if (!review) return null;
+    const tenure = state.player.tenure;
+    const charId = state.player.charId;
+    function named(kind, table, id) {
+      return FB.tenureText(state, charId, kind, id, table[id], 'name', 'nameKey');
+    }
+    function side(archetypeId, provinceId, settlement, duties, rights) {
+      const sites = FB.settlementsOf(state, provinceId);
+      const site = sites[settlement] || sites[0];
+      const county = FB.L(FB.world.byId[provinceId].name);
+      return {
+        archetypeId:archetypeId,
+        name:named('tenureArchetype', FBDATA.tenureArchetypes, archetypeId),
+        home:site ? FB.T('{settlement}, {county}', { settlement:site.name, county:county }) : county,
+        duties:duties.filter(function (duty) { return FBDATA.tenureDuties[duty.id]; }).map(function (duty) {
+          const due = FB.dateAtTurn(state, duty.nextDueTurn);
+          return { id:duty.id, name:named('tenureDuty', FBDATA.tenureDuties, duty.id),
+            nextDueTurn:duty.nextDueTurn, when:FB.seasonName(due.season) + ' ' + due.year };
+        }),
+        rights:rights.filter(function (id) { return FBDATA.tenureRights[id]; }).map(function (id) {
+          return { id:id, name:named('tenureRight', FBDATA.tenureRights, id) };
+        })
+      };
+    }
+    const offer = state.player.freedomOffer;
+    return {
+      before:side(tenure.archetypeId, tenure.provinceId, tenure.settlement, tenure.duties || [], tenure.rights || []),
+      after:side(review.archetype.id, review.provinceId, review.settlement,
+        carriedTenureDuties(state, tenure, review), review.rights),
+      agreedPrice:openFreedomOffer(offer) || FB.riseFreedom.agreements(state).length > 0
+    };
+  };
+
   FB.tenureDay = function (state) {
     if (!FB.tenureEnabled(state)) return;
     if (!state || !state.player || !FB.station.isSerf(state.player, state)) return;
@@ -8618,8 +8992,17 @@ window.FB = window.FB || {};
       removeQueuedTenureReviews(state);
     }
 
+    if (reviewSerfDues(state, tenure)) return;
+
     const curLocation = state.player.travel ? state.player.travel.currentId : (state.player.provinceId || state.player.home);
-    if (curLocation !== tenure.provinceId) return;
+    if (curLocation !== tenure.provinceId) {
+      if (!tenure.dueReview.noticed) {
+        tenure.dueReview.noticed = true;
+        FB.news(state, FB.msg('news.serf.dues_await_review',
+          '📜 The household has a new home. Its dues will be looked at again in the new year.'));
+      }
+      return;
+    }
 
     const colonate = FB.colonateTenure(state);
     if (colonate) FB.ensureColonatePossessor(state);
@@ -8891,6 +9274,16 @@ window.FB = window.FB || {};
     return FB.T('an unrecorded home');
   }
 
+  function openFreedomOffer(offer) {
+    return !!offer && (offer.status === 'offered' || offer.status === 'service');
+  }
+
+  function fledAnEstate(state, turn) {
+    const last = state.player.tenure;
+    return last && last.endedTurn === turn
+      ? estateTerms(FBDATA.tenureArchetypes[last.archetypeId]) : FB.colonateEnabled(state);
+  }
+
   function familyFreedomLine(state, entry) {
     const protagonist = familyFreedomName(state, entry.protagonistId,
       FB.T('An earlier head of the household'));
@@ -8907,7 +9300,7 @@ window.FB = window.FB || {};
       return FB.T('{protagonist} received the possessor’s consent for ordination at {home} in {year}.', { protagonist:protagonist, home:home, year:entry.year });
     }
     if (entry.route === 'flight') {
-      if (FB.colonateEnabled(state)) return FB.T(
+      if (fledAnEstate(state, entry.turn)) return FB.T(
         '{protagonist} fled estate dependency from {home} in {year}; no lawful charter was granted.', {
           protagonist:protagonist, home:home, year:entry.year
         });
@@ -9211,7 +9604,7 @@ window.FB = window.FB || {};
         '📜 {protagonist} received {lord}’s consent for ordination at {home}.', {
           protagonist:protagonist, lord:lord, home:home
         });
-    } else if (FB.colonateEnabled(state)) {
+    } else if (fledAnEstate(state, frozen.turn)) {
       message = FB.msg('news.freedom.colonate_flight',
         '🏃 {protagonist} fled estate dependency from {home}; no lawful charter was granted.', {
           protagonist:protagonist, home:home
@@ -9328,7 +9721,7 @@ window.FB = window.FB || {};
     FB.riseFreedom.day(state);
     if (FB.ensureFreedomOffer) FB.ensureFreedomOffer(state);
     const offer = state.player.freedomOffer;
-    if (!offer || (offer.status !== 'offered' && offer.status !== 'service')) return;
+    if (!openFreedomOffer(offer)) return;
     const p = state.player;
     const tenure = FB.activeSerfTenure && FB.activeSerfTenure(state);
     const home = serfFreedomHome(state);
@@ -9348,10 +9741,14 @@ window.FB = window.FB || {};
           term.serviceDays !== offer.serviceDays) offer.status = 'invalid';
       return;
     }
+    /* A household that moved keeps its agreed price. The service ends at the
+       new home once the yearly look at the dues has reached it. */
+    const awaitingReview = !!tenure && tenure.provinceId === offer.provinceId &&
+      tenure.settlement === offer.settlementIndex;
     if (!FB.station.isSerf(p, state) || !tenure ||
         tenure.formedTurn !== offer.tenureFormedTurn ||
-        home.provinceId !== offer.provinceId ||
-        home.settlementIndex !== offer.settlementIndex ||
+        !awaitingReview && (home.provinceId !== offer.provinceId ||
+        home.settlementIndex !== offer.settlementIndex) ||
         !term || term.serviceDays !== offer.serviceDays ||
         !Number.isInteger(offer.serviceEndTurn)) {
       offer.status = 'invalid';
@@ -9843,6 +10240,14 @@ window.FB = window.FB || {};
     return true;
   };
 
+  FB.fns.serf_dues_review_valid = function (state, ctx) {
+    return !!currentDuesReview(state, ctx);
+  };
+  FB.fns.serf_dues_review_apply = function (state, ctx) {
+    const review = currentDuesReview(state, ctx);
+    return !!review && applySerfDuesReview(state, state.player.tenure, review);
+  };
+
   FB.fns.serf_tenure_transition_valid = function (state, ctx) {
     const record = state && state.player && state.player.tenureTransition;
     if (!record || record.status !== 'queued' || !record.queued ||
@@ -10123,7 +10528,7 @@ window.FB = window.FB || {};
   }
 
   function customPermanent(id) {
-    return /^(?:df_fall|df_fall_flee|bondage_submit|bondage_flee|raid_plunder|raid_enslave|county_petition_grant|rank_elevation_claim|military_settlement_grant|vassal_release|vassal_crush|intrigue_hearing_flee|sibling_marriage_success|sibling_proposal_refused|annul_granted|serf_transition_accept|serf_transition_decline_restore|serf_transition_pay|serf_transition_primary|serf_transition_witness_failure|serf_transition_witness_success)$/.test(id);
+    return /^(?:df_fall|df_fall_flee|bondage_submit|bondage_flee|raid_plunder|raid_enslave|county_petition_grant|rank_elevation_claim|military_settlement_grant|vassal_release|vassal_crush|intrigue_hearing_flee|sibling_marriage_success|sibling_proposal_refused|annul_granted|serf_dues_review_apply|serf_transition_accept|serf_transition_decline_restore|serf_transition_pay|serf_transition_primary|serf_transition_witness_failure|serf_transition_witness_success)$/.test(id);
   }
 
   /* Core ids are explicit so a newly authored custom option cannot silently
@@ -10141,7 +10546,7 @@ window.FB = window.FB || {};
     'ghw_recruit_adventurers ghw_recruit_knights ghw_recruit_mercenaries ghw_recruit_volunteers ghw_service_danger ghw_service_safe guild_monopoly_paid guild_monopoly_persuade_failure guild_monopoly_persuade_success hc_defy intrigue_captive_ransom_pay intrigue_captive_ransom_refuse intrigue_hearing_challenge intrigue_hearing_flee intrigue_hearing_pay intrigue_hearing_penance intrigue_hearing_resist intrigue_hearing_submit intrigue_warning_countertrap intrigue_warning_ignore intrigue_warning_investigate intrigue_warning_security local_council_elected local_folk_activity_resolve local_folk_activity_valid ' +
     'loot_item lifepath_author_work merc_contract_accept merc_contract_collect merc_contract_release merc_contract_renew offer_gear offer_item open_item_shop papal_grant_absolution papal_refuse_absolution parliament_aid_hike_rebuff parliament_aid_up parliament_emergency_subsidy_won parliament_levy_relief_won parliament_motion_done parliament_redress_lost parliament_redress_won parliament_revocation_consent_pass parliament_scutage_lost parliament_scutage_pass parliament_subsidy_pay parliament_trade_redress ' +
     'plot_correspondence_failure plot_correspondence_preserve plot_correspondence_provoke plot_correspondence_steal plot_council_expose plot_council_failure plot_council_manufacture plot_council_mercy plot_discovery_abandon plot_discovery_contain plot_discovery_failure plot_discovery_success plot_end plot_guild_compensation plot_guild_defend plot_guild_expose plot_guild_failure plot_loot plot_obligation_evidence plot_obligation_failure plot_obligation_relief plot_rival_discredit plot_rival_dossier plot_rival_failure plot_rival_settlement polly_court polly_rout prison_cede_land prison_pay record_liege_grant military_settlement_grant military_settlement_available ' +
-    'raid_enslave raid_plunder rank_elevation_claim rank_elevation_offer realm_policy_persecution_noted realm_policy_refugees_refused realm_policy_refugees_welcome realm_policy_settlers_employ realm_policy_settlers_welcome serf_commuted_pay serf_flight_failure serf_neighbor_clear serf_neighbor_context_valid serf_neighbor_officer_current serf_neighbor_shifted serf_old_custom_ready serf_old_custom_replace_officer serf_old_custom_replacement_valid serf_old_custom_sync serf_transition_accept serf_transition_decline_restore serf_transition_pay serf_transition_primary serf_transition_witness_failure serf_transition_witness_success sibling_courtship_approach sibling_exposure_end sibling_marriage_success sibling_proposal_refused travel_capstone_done travel_expedition_record travel_study_career travel_trade_bold_failure travel_trade_bold_success travel_trade_cautious travel_work_career vassal_crush vassal_favor vassal_insist vassal_reclaim vassal_refuse vassal_release vassal_snub ' +
+    'raid_enslave raid_plunder rank_elevation_claim rank_elevation_offer realm_policy_persecution_noted realm_policy_refugees_refused realm_policy_refugees_welcome realm_policy_settlers_employ realm_policy_settlers_welcome serf_commuted_pay serf_dues_review_apply serf_flight_failure serf_neighbor_clear serf_neighbor_context_valid serf_neighbor_officer_current serf_neighbor_shifted serf_old_custom_ready serf_old_custom_replace_officer serf_old_custom_replacement_valid serf_old_custom_sync serf_transition_accept serf_transition_decline_restore serf_transition_pay serf_transition_primary serf_transition_witness_failure serf_transition_witness_success sibling_courtship_approach sibling_exposure_end sibling_marriage_success sibling_proposal_refused travel_capstone_done travel_expedition_record travel_study_career travel_trade_bold_failure travel_trade_bold_success travel_trade_cautious travel_work_career vassal_crush vassal_favor vassal_insist vassal_reclaim vassal_refuse vassal_release vassal_snub ' +
     'war_accept_tribute war_allied_withdrawal war_desert war_discipline war_discipline_deserters war_disorder war_hold war_hunt war_loss war_mass war_mercs war_negotiated_withdrawal war_pay_deserters war_press_on war_raise war_siege war_submission_tribute war_submit war_supply war_terms war_thin war_win ' +
     'agency_marriage_affordable attainder_can_pay attainder_risk bishop_simony_accept can_afford_item council_charter_due council_domain_pressure_due council_has_members council_has_sycophant council_has_unseated council_market_charter_due council_market_concession council_market_prerogative council_muster_due council_sanctuary_confirm council_sanctuary_due council_sanctuary_relief council_sanctuary_tax council_scheme_ripe council_scheme_watched council_two_members diplomacy_alliance_active diplomacy_can_offer_alliance diplomacy_can_offer_pact diplomacy_pact_active distraint_can_settle distraint_can_yield finance_can_invest finance_in_default friendship_kindled_ready ghw_has_field_host intrigue_captive_ransom_can_pay intrigue_hearing_can_pay intrigue_hearing_can_penance intrigue_hearing_can_resist liege_land_grant lifepath_realm_at_peace merc_contract_ongoing parliament_aid_can_rise parliament_has_scutage parliament_motion_failed parliament_motion_passed parliament_redress_possible prison_can_cede prison_can_pay rank_elevation_context_valid serf_commuted_pay_ready serf_transition_adverse serf_transition_pay_ready serf_transition_restore serf_transition_witness suitor_above_station war_active_occupation war_campaign_deep war_campaign_exhausted war_can_hunt war_can_pay_deserters war_can_siege war_deserters_due war_enemy_offer_possible war_has_allied_host war_host_abroad war_host_under_pressure war_live_host war_negotiation_possible war_objective_under_debate war_submission_tribute_affordable wed_above_station wed_below_station'
   ).split(' ');

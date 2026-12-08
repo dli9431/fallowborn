@@ -1041,43 +1041,52 @@ FBDATA.householdStandards = {
 };
 
 /* Persistent serf tenure archetypes (tier 0 households).
-   Core game data: deterministic selectors match bookmark, household identity,
-   permanent-home environment, settlement, and starting development. */
+   Core game data: deterministic selectors match the household's culture and
+   faith, the people and ground of its home, how it was bound, and the year.
+   alsoUnder opens terms by local custom under another dues system, whatever
+   the ruler's government form. Dated terms start with the migrations of 375
+   and stay open. Only the two estate versions that name counties list start
+   dates, because county ids belong to those dates' maps. */
 FBDATA.tenureArchetypes = {
   roman_estate: {
-    id:'roman_estate', systems:['colonate'], priority:100,
-    name:'Roman estate tenancy', desc:'Registered cultivation of an estate in Italy or the imperial provinces. The household owes a crop share and accounts; it cannot freely leave the land.',
+    id:'roman_estate', systems:['colonate'], alsoUnder:['colonate'], priority:600,
+    name:'Roman estate tenancy', desc:'Registered cultivation of an estate in the old Roman lands. The household owes a crop share and accounts; it cannot freely leave the land.',
     nameKey:'tenure_archetype_roman_estate_name', summaryKey:'tenure_archetype_roman_estate_summary',
     workLabel:'Cultivate the estate fields',
     workDescription:'Cultivate the household’s leased fields and meet estate dues.',
     workLabelKey:'tenure_work_roman_estate_label', workDescriptionKey:'tenure_work_roman_estate_desc',
-    selector:{ bookmarksAny:['476','493'] },
+    /* Roman law bound tenants to their land from 332. The county's people carry
+       the custom, under any later king. */
+    selector:{ yearMin:332, anyOf:[
+      { homeCultureAncestorsAny:['roman','greek','coptic'] },
+      { homeCultureAncestorsAny:['syriac'], homeFaithAncestorsAny:['nicene','chalcedonian','miaphysite'] }
+    ] },
     duties:[
       { id:'estate_crop_share', eventId:'colonus_crop_due', firstDue:{ season:'autumn', day:30, cycle:0 }, intervalTurns:360 },
       { id:'estate_accounts', eventId:'colonus_accounts_due', firstDue:{ season:'spring', day:30, cycle:0 }, intervalTurns:360 }
     ], rights:['estate_dwelling','estate_cultivation'], contextSlots:[], conditionalDuties:[]
   },
   roman_gaul: {
-    id:'roman_gaul', systems:['colonate'], priority:400,
+    id:'roman_gaul', systems:['colonate'], alsoUnder:['colonate'], priority:650,
     name:'Gallic Roman estate tenancy', desc:'A Gallic estate keeps its tenant register across changing courts. The possessor receives crop and account dues without granting the household ownership.',
     nameKey:'tenure_archetype_roman_gaul_name', summaryKey:'tenure_archetype_roman_gaul_summary',
     workLabel:'Cultivate the estate fields',
     workDescription:'Cultivate the household’s leased fields and meet estate dues.',
     workLabelKey:'tenure_work_roman_gaul_label', workDescriptionKey:'tenure_work_roman_gaul_desc',
-    selector:{ bookmarksAny:['476','493'], provinceIdsAny:['laon', 'paris', 'reims', 'orleans', 'lyon', 'arles', 'toulouse', 'bordeaux'] },
+    selector:{ bookmarksAny:['451','476','493','568','634'], homeCultureAncestorsAny:['roman'], provinceIdsAny:['laon', 'paris', 'reims', 'orleans', 'lyon', 'arles', 'toulouse', 'bordeaux'] },
     duties:[
       { id:'estate_crop_share', eventId:'colonus_crop_due', firstDue:{ season:'autumn', day:30, cycle:0 }, intervalTurns:360 },
       { id:'estate_accounts', eventId:'colonus_accounts_due', firstDue:{ season:'spring', day:30, cycle:0 }, intervalTurns:360 }
     ], rights:['estate_dwelling','estate_cultivation'], contextSlots:[], conditionalDuties:[]
   },
   roman_africa: {
-    id:'roman_africa', systems:['colonate'], priority:400,
+    id:'roman_africa', systems:['colonate'], alsoUnder:['colonate'], priority:650,
     name:'African Roman estate tenancy', desc:'A Roman farming household cultivates an African estate under its possessor. Crop shares and rent accounts continue under the current court.',
     nameKey:'tenure_archetype_roman_africa_name', summaryKey:'tenure_archetype_roman_africa_summary',
     workLabel:'Cultivate the estate fields',
     workDescription:'Cultivate the household’s leased fields and meet estate dues.',
     workLabelKey:'tenure_work_roman_africa_label', workDescriptionKey:'tenure_work_roman_africa_desc',
-    selector:{ bookmarksAny:['476','493'], provinceIdsAny:['tunis', 'kairouan', 'tripoli', 'sirte'] },
+    selector:{ bookmarksAny:['451','476','493','568','634'], homeCultureAncestorsAny:['roman'], provinceIdsAny:['tunis', 'kairouan', 'tripoli', 'sirte'] },
     duties:[
       { id:'estate_crop_share', eventId:'colonus_crop_due', firstDue:{ season:'autumn', day:30, cycle:0 }, intervalTurns:360 },
       { id:'estate_accounts', eventId:'colonus_accounts_due', firstDue:{ season:'spring', day:30, cycle:0 }, intervalTurns:360 }
@@ -1085,8 +1094,8 @@ FBDATA.tenureArchetypes = {
   },
 
   latin_manorial: {
-    id: 'latin_manorial', systems:['manorial_tenure'],
-    priority: 300,
+    id: 'latin_manorial', systems:['manorial_tenure'], alsoUnder:['manorial_tenure'],
+    priority: 300, placeNeeds:{ church:true },
     name: 'Manorial customary tenure',
     desc: 'A cottage and household strips held by custom in return for work and local dues.',
     nameKey: 'tenure_archetype_latin_manorial_name',
@@ -1128,7 +1137,7 @@ FBDATA.tenureArchetypes = {
     transitionTerms: { commutableDuties: ['week_work'] }
   },
   irrigated_fellah: {
-    id: 'irrigated_fellah', systems:['manorial_tenure'],
+    id: 'irrigated_fellah', systems:['manorial_tenure'], alsoUnder:['manorial_tenure'],
     priority: 300,
     name: 'Irrigated fellah tenure',
     desc: 'Household fields held through village custom, with shared waterwork and crop obligations.',
@@ -1158,7 +1167,7 @@ FBDATA.tenureArchetypes = {
     transitionTerms: { commutableDuties: ['irrigation_labor'] }
   },
   norse_coastal_service: {
-    id: 'norse_coastal_service', systems:['manorial_tenure'],
+    id: 'norse_coastal_service', systems:['manorial_tenure'], alsoUnder:['manorial_tenure','colonate'],
     priority: 550,
     name: 'Coastal household-service tenure',
     desc: 'A dependent household place held through shore work, boat service, and seasonal dues.',
@@ -1169,9 +1178,9 @@ FBDATA.tenureArchetypes = {
     workLabelKey: 'tenure_work_norse_coastal_service_label',
     workDescriptionKey: 'tenure_work_norse_coastal_service_desc',
     selector: {
-      bookmarksAny: ['867', '1066'],
-      culturesAny: ['norse'],
-      faithAncestor: 'pagan',
+      yearMin: 375,
+      cultureAncestorsAny: ['norse'],
+      faithLawsAny: ['customary'],
       coastal: true,
       terrainAny: ['farmland', 'forest', 'hills', 'marsh'],
       settlementKindsAny: ['village', 'town']
@@ -1195,7 +1204,7 @@ FBDATA.tenureArchetypes = {
     }
   },
   pastoral_steppe: {
-    id: 'pastoral_steppe', systems:['manorial_tenure'],
+    id: 'pastoral_steppe', systems:['manorial_tenure'], alsoUnder:['manorial_tenure','colonate'],
     priority: 500,
     name: 'Pastoral dependent tenure',
     desc: 'A household place among the herds, held through pasture custom and seasonal service.',
@@ -1206,9 +1215,9 @@ FBDATA.tenureArchetypes = {
     workLabelKey: 'tenure_work_pastoral_steppe_label',
     workDescriptionKey: 'tenure_work_pastoral_steppe_desc',
     selector: {
-      bookmarksAny: ['867', '1066'],
-      faithAncestor: 'pagan',
-      traditionsAny: ['steppe'],
+      yearMin: 375,
+      faithLawsAny: ['customary'],
+      traditionsAny: ['steppe', 'middle_eastern', 'other'],
       terrainAny: ['steppe'],
       settlementKindsAny: ['village'],
       dev0Max: 3
@@ -1232,7 +1241,7 @@ FBDATA.tenureArchetypes = {
     }
   },
   woodland_dependence: {
-    id: 'woodland_dependence', systems:['manorial_tenure'],
+    id: 'woodland_dependence', systems:['manorial_tenure'], alsoUnder:['manorial_tenure','colonate'],
     priority: 450,
     name: 'Woodland customary tenure',
     desc: 'A household clearing held through woodland labor, seasonal dues, and limited customary use.',
@@ -1243,9 +1252,9 @@ FBDATA.tenureArchetypes = {
     workLabelKey: 'tenure_work_woodland_dependence_label',
     workDescriptionKey: 'tenure_work_woodland_dependence_desc',
     selector: {
-      bookmarksAny: ['867', '1066'],
-      faithAncestor: 'pagan',
-      traditionsAny: ['slavic_baltic', 'uralic'],
+      yearMin: 375,
+      faithLawsAny: ['customary'],
+      traditionsAny: ['slavic_baltic', 'uralic', 'other'],
       terrainAny: ['forest'],
       settlementKindsAny: ['village'],
       dev0Max: 3
@@ -1264,7 +1273,7 @@ FBDATA.tenureArchetypes = {
     transitionTerms: { commutableDuties: ['woodland_service'] }
   },
   pagan_household_service: {
-    id: 'pagan_household_service', systems:['manorial_tenure'],
+    id: 'pagan_household_service', systems:['manorial_tenure'], alsoUnder:['manorial_tenure','colonate'],
     priority: 300,
     name: 'Household-service tenure',
     desc: 'A dwelling and subsistence use held under the authority of a master’s household.',
@@ -1275,8 +1284,8 @@ FBDATA.tenureArchetypes = {
     workLabelKey: 'tenure_work_pagan_household_service_label',
     workDescriptionKey: 'tenure_work_pagan_household_service_desc',
     selector: {
-      faithAncestor: 'pagan',
-      traditionsAny: ['west_european', 'slavic_baltic', 'uralic'],
+      faithLawsAny: ['customary'],
+      traditionsAny: ['west_european', 'celtic', 'slavic_baltic', 'uralic', 'other'],
       terrainAny: ['farmland', 'forest', 'hills', 'mountains']
     },
     duties: [
@@ -1307,8 +1316,46 @@ FBDATA.tenureArchetypes = {
       }
     }
   },
+  /* No fields: work in a house, at a garrison's gate or in a workshop. It
+     covers captives no farming custom fits, cities, and dry or cold ground. */
+  bound_house_service: {
+    id: 'bound_house_service', systems:['colonate'], alsoUnder:['manorial_tenure','colonate'], underLord: true,
+    priority: 250,
+    name: 'House, garrison and workshop service',
+    desc: 'The household has no fields. It is bound to a house, a garrison or a workshop and works there for its keep.',
+    nameKey: 'tenure_archetype_bound_house_service_name',
+    summaryKey: 'tenure_archetype_bound_house_service_summary',
+    workLabel: 'Work in the house',
+    workDescription: 'Cook, carry, mend and clean where the household is bound.',
+    workLabelKey: 'tenure_work_bound_house_service_label',
+    workDescriptionKey: 'tenure_work_bound_house_service_desc',
+    selector: { anyOf: [
+      { formedByAny: ['forced_settlement'] },
+      { settlementKindsAny: ['city'],
+        traditionsAny: ['byzantine_caucasian', 'slavic_baltic', 'uralic', 'steppe', 'middle_eastern', 'african', 'other'] },
+      { settlementKindsAny: ['village'], terrainAny: ['desert', 'steppe', 'tundra'],
+        traditionsAny: ['byzantine_caucasian', 'slavic_baltic', 'uralic', 'steppe', 'middle_eastern', 'african', 'other'] }
+    ] },
+    duties: [
+      { id: 'household_service', eventId: 'bound_house_turn', firstDue: { season: 'spring', day: 30, cycle: 0 }, intervalTurns: 720 },
+      { id: 'bound_post_work', intervalTurns: 720 }
+    ],
+    contextSlots: [
+      {
+        id: 'bound_post_work',
+        cases: [
+          { settlementKindsAny: ['town', 'city'], eventId: 'bound_workshop_turn', firstDue: { season: 'autumn', day: 30, cycle: 1 } }
+        ],
+        fallback: 'bound_garrison_turn',
+        fallbackFirstDue: { season: 'autumn', day: 30, cycle: 1 }
+      }
+    ],
+    conditionalDuties: [],
+    rights: [],
+    transitionTerms: { commutableDuties: ['household_service'] }
+  },
   dependent_farming: {
-    id: 'dependent_farming', systems:['manorial_tenure'],
+    id: 'dependent_farming', systems:['manorial_tenure'], alsoUnder:['manorial_tenure','colonate'],
     priority: 0,
     name: 'Dependent farming tenure',
     desc: 'A household holding used by local custom in return for labor and seasonal service.',
@@ -1352,6 +1399,7 @@ FBDATA.tenureDuties = {
   household_service: { name: 'Household service', desc: 'Subsistence labor and household tasks owed under the authority of the master.' },
   masters_harvest: { name: 'Master’s harvest', desc: 'Mandatory harvest labor on the master’s fields before household harvesting.' },
   local_heavy_service: { name: 'Heavy service due', desc: 'Mandatory heavy labor and cartage obligations owed to the master.' },
+  bound_post_work: { name: 'Garrison or workshop turn', desc: 'A turn of work at the garrison or the workshop on top of the work of the house.' },
   customary_labor: { name: 'Customary labor', desc: 'Seasonal manual service owed to the local authority under customary tenure.' },
   seasonal_harvest: { name: 'Seasonal harvest', desc: 'Mandatory field harvest assistance rendered under local custom.' },
   marriage_leave: { name: 'Marriage leave', desc: 'Customary dues and leave owed to the lord upon household marriage.' },

@@ -183,7 +183,7 @@ window.FB = window.FB || {};
     latin_manorial:'fieldwork', irrigated_fellah:'irrigation',
     norse_coastal_service:'boats', pastoral_steppe:'herding',
     woodland_dependence:'woodland', pagan_household_service:'service',
-    dependent_farming:'fieldwork'
+    dependent_farming:'fieldwork', bound_house_service:serviceFocusArtKinds.helper
   };
   let endTurnLabel = null, endTurnHtml = '', focusArt = null, focusArtFitKey = '';
   function endTurnParts() {

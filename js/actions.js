@@ -3710,7 +3710,7 @@ window.FB = window.FB || {};
     },
     show:function (s) {
       return FB.station.isSerf(s.player, s) && !!(FB.activeSerfTenure &&
-        FB.activeSerfTenure(s));
+        FB.activeSerfTenure(s)) && !FB.colonateTenure(s);
     },
     run:function () {
       if (FB.ui && FB.ui.showRankDetails) FB.ui.showRankDetails();
@@ -5090,7 +5090,7 @@ window.FB = window.FB || {};
         : (declarativeDeed ? declarativeDeedFields : baselineFields);
       for (const key in def) {
         if (Object.prototype.hasOwnProperty.call(def, key) &&
-            !actionOwn(allowedFields, key) && key !== 'systems' && key !== 'system') {
+            !actionOwn(allowedFields, key) && key !== 'systems' && key !== 'system' && key !== 'alsoUnder') {
           errors.push(path + '.' + key + ' is not recognized.');
         }
       }

@@ -1,0 +1,49 @@
+{
+  "name": "Weir households",
+  "events": [
+    {
+      "id": "weir_mending",
+      "title": "The Weir Needs Mending",
+      "trigger": { "never": true },
+      "contextValidator": "serf_tenure_context_valid",
+      "systems": ["manorial_tenure"],
+      "alsoUnder": ["manorial_tenure", "colonate"],
+      "placeNeeds": { "lord": true, "terrainAny": ["farmland", "marsh"] },
+      "text": "The spring water broke the fish weir. Your household is sent to mend it.",
+      "options": [
+        { "label": "Mend the weir.", "desc": "Costs 1 health.", "effects": { "health": -1 } }
+      ]
+    }
+  ],
+  "tenureDuties": {
+    "weir_work": { "name": "Weir work", "desc": "Mend the fish weir each year." }
+  },
+  "tenureArchetypes": {
+    "weir_keepers": {
+      "id": "weir_keepers",
+      "systems": ["manorial_tenure"],
+      "alsoUnder": ["manorial_tenure", "colonate"],
+      "priority": 900,
+      "name": "Weir keeping",
+      "desc": "The household keeps a fish weir for the county’s lord.",
+      "workLabel": "Keep the weir",
+      "workDescription": "Set the nets and clear the weir.",
+      "workLabelKey": "tenure_work_weir_keepers_label",
+      "workDescriptionKey": "tenure_work_weir_keepers_desc",
+      "selector": {
+        "yearMin": 860,
+        "yearMax": 870,
+        "cultureAncestorsAny": ["norse"],
+        "faithLawsAny": ["customary"]
+      },
+      "duties": [
+        { "id": "weir_work", "eventId": "weir_mending", "firstDue": { "season": "spring", "day": 20, "cycle": 0 }, "intervalTurns": 360 },
+        { "id": "household_service", "eventId": "bound_house_turn", "firstDue": { "season": "winter", "day": 20, "cycle": 0 }, "intervalTurns": 720 },
+        { "id": "seasonal_harvest", "eventId": "serf_boon_harvest", "firstDue": { "season": "autumn", "day": 20, "cycle": 0 }, "intervalTurns": 720 }
+      ],
+      "rights": [],
+      "contextSlots": [],
+      "conditionalDuties": []
+    }
+  }
+}
