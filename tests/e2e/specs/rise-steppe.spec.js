@@ -198,7 +198,11 @@ test('a 451 Hunnic captive rises in the coalition by war and never becomes its l
     out.land = ST.noLand();
     const before = coalition();
     out.companion = ST.rise('companion', function () { ST.won(2); FB.riseHerds.buy(s, 'horses', 3); });
-    out.lord = ST.rise('war_leader', function () { ST.won(4); ST.band(12, 80); });
+    out.lord = ST.rise('war_leader', function () {
+      ST.won(4);
+      ST.band(12, 80);
+      FB.careerOf(s, s.chars[p.charId]).experience = 10;
+    });
     out.kept = [before === coalition(), FB.mobile.leader(s, rid).id === p.charId, !!s.realms.player];
     out.lordship = [FB.risePaths.landless(s), FB.station.rulesRealm(p, s), FB.station.holdsCounty(p, s)];
     const climb = FB.risePaths.climb(s);
@@ -240,7 +244,7 @@ for (const row of [
         FB.riseHerds.buy(s, 'horses', 4);
       });
       out.lord = ST.rise('great_camp', function () {
-        FB.riseHerds.buy(s, 'sheep', 50 - FB.riseHerds.total(s));
+        FB.riseHerds.buy(s, 'sheep', 60 - FB.riseHerds.total(s));
         ST.band(12, 80);
       });
       out.lordship = FB.risePaths.landless(s);
@@ -271,7 +275,7 @@ test('a woman rises by her herds and her people, and a man may not take her rout
     ST.bind();
     out.free = ST.rise('herd_work', ST.serve)[1];
     out.keeper = ST.rise('herd_wealth', function () { FB.riseHerds.buy(s, 'cattle', 30); })[1];
-    FB.riseHerds.buy(s, 'sheep', 5);
+    FB.riseHerds.buy(s, 'sheep', 25);
     ST.band(8, 60);
     me.sex = 'm';
     out.man = [ST.missing('camp_lady'), ST.quote('camp_lady').ready];

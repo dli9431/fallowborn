@@ -7,7 +7,8 @@
    except a settlement therefore asks for followers, and an heir who cannot
    keep them drops one rank. Nobody needs an heir to rise. The routes by trade
    and by land are open to women; speaking for others at the assembly was
-   men's work.
+   men's work. Routes by war also ask for years of work, so one long war does
+   not make a chief.
 
    norse_early_halls   before 750, with plain names: the later words are not
                        known from these centuries
@@ -43,7 +44,8 @@ FBDATA.risePaths_norse = {
           cost:{ gold:10, prestige:20, piety:0 } }
       } },
       2:{ rewards:['followers','notable'], routes:{
-        warband:{ requires:{ battles:3, followers:{ count:12, loyalty:50 } }, cost:{ gold:60, prestige:40, piety:0 } },
+        warband:{ requires:{ years:10, battles:3, followers:{ count:12, loyalty:50 } },
+          cost:{ gold:60, prestige:40, piety:0 } },
         trading_ship:{ requires:{ roles:['trading'], years:8, wealth:300, followers:{ count:6 } },
           cost:{ gold:150, prestige:20, piety:0 } },
         new_land:{ requires:{ plots:5, followers:{ count:6, loyalty:50 } }, cost:{ gold:80, prestige:40, piety:0 } },
@@ -86,7 +88,7 @@ FBDATA.risePaths_norse = {
       } },
       2:{ rewards:['settlement','followers','notable'], routes:{
         kings_man:{ ruler:{ faiths:['christian'] },
-          requires:{ battles:2, followers:{ count:6 }, patron:{ role:'lord', standing:50 } },
+          requires:{ years:10, battles:2, followers:{ count:6 }, patron:{ role:'lord', standing:50 } },
           cost:{ gold:80, prestige:60, piety:0 } },
         trading_ship:{ requires:{ roles:['trading'], years:10, wealth:400, followers:{ count:5 } },
           cost:{ gold:220, prestige:30, piety:0 } },

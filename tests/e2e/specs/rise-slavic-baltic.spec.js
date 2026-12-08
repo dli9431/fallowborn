@@ -184,6 +184,7 @@ test('a Lithuanian captive becomes a fort chief by war, and an heir must keep th
     RS.fight(); RS.fight();
     out.alone = RS.quote('war_band').reason;
     FB.riseFollowers.apply(s, { count:10, loyalty:20 });
+    RS.work('soldier', 10);
     out.chief = RS.claim('war_band');
     out.lordship = [FB.risePaths.landless(s), FB.directSettlements(s).length];
     Object.assign(p.riseFollowers, { count:12, loyalty:60, gifts:0 });
@@ -219,7 +220,7 @@ test('a Slav serves out a set time, rises by trade as a woman and passes the ran
     out.elder = RS.quote('elder').reason;
     out.second = RS.claim('trade');
     Object.assign(p, { gold:330, prestige:60 });
-    RS.work('merchant', 9);
+    RS.work('merchant', 13);
     out.alone = RS.quote('trade').ready;
     FB.riseFollowers.apply(s, { count:4, loyalty:10 });
     out.third = RS.claim('trade');
