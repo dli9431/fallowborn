@@ -146,6 +146,13 @@ test('a JSON culture switches systems for the person, ruler or county each one f
       e2e.county('river_elder');
       out.civic.push(e2e.on('civic_institutions'), FB.systemAvailable(s, 'civic_institutions'));
       e2e.county();
+      // Checking a date’s content names no culture, so any culture that opens the system counts.
+      const form = FB.political.governmentFormId(s, { kind:'realm', id:e2e.rid });
+      out.review = [[null, undefined], [null, null], [null, 'river_elder'],
+        [{ disable:['civic_institutions'] }, undefined]].map(function (row) {
+        const bm = Object.assign({}, FB.bookmark(s.start.id), { systems:row[0] });
+        return FB.systems.enabledForBookmark(bm, 'civic_institutions', e2e.faith, form, row[1]);
+      });
       // The ruler’s religion decides for a system that follows the ruler.
       me.religion = 'river_rule';
       out.faith = [e2e.on('tournaments')];
@@ -172,7 +179,7 @@ test('a JSON culture switches systems for the person, ruler or county each one f
     });
     expect(result).toEqual({ plain:[true, true, true], person:[false, true, true], ruler:[true, false, true],
       county:[true, true, false], restored:[true, true, true], elder:false, branch:[true, false],
-      civic:[false, true, true], faith:[true, false, true, false], explicit:[false, true, true], pure:true });
+      civic:[false, true, true], review:[true, false, true, false], faith:[true, false, true, false], explicit:[false, true, true], pure:true });
   });
 
 test('a JSON mod can change whom a system follows', async function ({ page }, testInfo) {
@@ -241,6 +248,12 @@ test('converting there and back, saving and loading give the same rules, and one
       out.liege = [settle(), settle()];
       FB.changePlayerLiege(s, null, 'test:liege');
       settle();
+      p.provinceId = Object.keys(s.population.counties).find(function (id) {
+        return id !== e2e.home && s.owner[id] === s.owner[e2e.home];
+      });
+      out.home = [settle(), settle()];
+      p.provinceId = e2e.home;
+      settle();
       // A ruler who converts through the public decision refreshes at once.
       const status = FB.rulerFaithConversionStatus, spend = FB.treasurySpend;
       FB.rulerFaithConversionStatus = function () {
@@ -261,7 +274,7 @@ test('converting there and back, saving and loading give the same rules, and one
     });
     expect(result).toEqual({ done:[true, true, true, true, true, true], same:[true, true, true, true],
       reading:'river_reading', moved:true, abbeys:[true, false], sanctions:false, kept:true, quiet:0,
-      rulerFaith:[1, 0], county:[1, 0], liege:[1, 0], public:[true, 1, 0], loaded:[true, true, true, true] });
+      rulerFaith:[1, 0], county:[1, 0], liege:[1, 0], home:[1, 0], public:[true, 1, 0], loaded:[true, true, true, true] });
   });
 
 test('bound terms, a signed service contract and a council seat outlast a change that closes the system',
