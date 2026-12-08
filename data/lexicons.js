@@ -11,7 +11,8 @@
      governments  FBDATA.governmentForms id (the viewer's own realm or immediate liege)
      faiths       FBDATA.religions id; a faith inherits its ancestors'
                   entries (nicene reads christian), nearest first
-     cultures     FBDATA.cultures id
+     cultures     FBDATA.cultures id; a culture inherits its ancestors'
+                  entries, nearest first
    A more specific layer overrides a less specific one: culture, then faith,
    then government, then era, then base.
 
@@ -22,7 +23,9 @@
        same forms for a female viewer when the word changes with sex.
        Running text reaches a term with {term:id}, {term:id.other} or
        {term:id.title}; {Term:...} capitalizes the first letter.
-     rank: { m:[8], f:[8] } the station ladder labels, tiers 0 to 7.
+     rank: { m:[8], f:[8] } the station ladder labels, tiers 0 to 7. On a
+       culture, rank.faiths may list faith ids; the labels then name only
+       people of those faiths and their branches.
      labels: kind -> id -> field path -> English. Display relabels for
        structured data text (FB.dataText). The unitRole kind names a unit
        role (FB.unitClassRole) and relabels that role's default class.
@@ -701,10 +704,6 @@ FBDATA.lexicons = {
         pulpit:{ one:'speaking place', other:'speaking places' },
         sacred_emblem:{ one:'sacred image', other:'sacred images' },
         tithe:{ one:'offering', other:'offerings', title:'Offering' }
-      },
-      rank:{
-        m:['Thrall','Karl','Huscarl','Hersir','Jarl','High Chief','King','High King'],
-        f:['Thrall','Karl','Shieldmaiden','Lady','Jarl','High Chief','Queen','High Queen']
       }
     },
     zoroastrian:{
@@ -1153,7 +1152,18 @@ FBDATA.lexicons = {
     }
   },
 
-  cultures:{}
+  cultures:{
+    /* Norse people of the old religion. Their rise path (data/rise_norse.js)
+       uses the same words for ranks 0 to 3. Christian Norse rulers keep the
+       shared titles. */
+    norse:{
+      rank:{
+        faiths:['norse_pagan'],
+        m:['Thrall','Karl','Huscarl','Hersir','Jarl','High Chief','King','High King'],
+        f:['Thrall','Free Woman','Great Householder','Lady','Jarl','High Chief','Queen','High Queen']
+      }
+    }
+  }
 };
 
 /* Words for faiths that dated bookmark sources declare: faith id -> { terms }.

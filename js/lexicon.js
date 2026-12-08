@@ -1,6 +1,6 @@
 /* Fallowborn: the lexicon resolver (FBDATA.lexicons, data/lexicons.js).
    Political words resolve through one layered lookup: culture, then faith
-   (nearest ancestor first), then government form, then era, then base, the
+   (each nearest ancestor first), then government form, then era, then base, the
    most specific layer that defines a term winning. Running text reaches it
    through {term:...} placeholders (js/i18n.js), rank titles through
    FB.lexicon.rank and structured data relabels through FB.lexicon.label.
@@ -83,26 +83,36 @@ window.FB = window.FB || {};
      lookup pays only for the layers that could answer it. ctx may name
      viewer (a character or id; default the player, null for none), realm,
      faith, culture
-     and sex; explicit values win over the viewer's. */
+     and sex; explicit values win over the viewer's. A realm named without a
+     viewer stands for its ruler, whose own culture wins over the culture of
+     the land. */
   function resolver(state, ctx) {
     ctx = ctx || {};
     var cache = {}, c;
+    function realm() {
+      return typeof ctx.realm === 'string' ? state && state.realms && state.realms[ctx.realm] : ctx.realm;
+    }
+    function rulerCulture() {
+      var court = ctx.viewer === null ? realm() : null;
+      return court && court.ruler && court.ruler.culture || null;
+    }
     var get = {
       viewer:function () { return viewerChar(state, ctx.viewer); },
       eras:function () { return state && FB.campaignEra ? FB.campaignEra(state) : null; },
       governments:function () {
         var subject = r('viewer');
-        if (ctx.realm !== undefined && ctx.realm !== null) {
-          subject = typeof ctx.realm === 'string'
-            ? state && state.realms && state.realms[ctx.realm] : ctx.realm;
-        }
+        if (ctx.realm !== undefined && ctx.realm !== null) subject = realm();
         return state && subject ? FB.station.context(subject, state).formId : null;
       },
       faiths:function () {
         var faith = ctx.faith || ((c = r('viewer')) ? c.religion : null);
         return !faith ? [] : FB.faithLineage ? FB.faithLineage(faith, state) : [faith];
       },
-      cultures:function () { return ctx.culture || ((c = r('viewer')) ? c.culture : null); },
+      cultures:function () { return rulerCulture() || ctx.culture || ((c = r('viewer')) ? c.culture : null); },
+      cultureLine:function () {
+        var id = r('cultures'), line = id && FB.cultureLineage ? FB.cultureLineage(id, state) : [];
+        return line.length || !id ? line : [id];
+      },
       sex:function () { return ctx.sex || ((c = r('viewer')) ? c.sex : null); }
     };
     function r(field) {
@@ -120,6 +130,7 @@ window.FB = window.FB || {};
   };
   function layerIds(r, layer) {
     if (layer === 'faiths') return r('faiths');
+    if (layer === 'cultures') return r('cultureLine');
     var id = r(layer);
     return id ? [id] : [];
   }
@@ -293,7 +304,9 @@ window.FB = window.FB || {};
      ranks names its own; otherwise the person's rise path names ranks 0 to 3
      (js/rise_paths.js) and the layers name the rest. Faith-layer entries come
      from FBDATA.lexicons.faiths or, for a modded or runtime faith, from its
-     own properties.rankTitles. Returns { source, faithId, sex, tier, word }. */
+     own properties.rankTitles. A culture's ladder with a faiths list names
+     only people of those faiths and their branches. Returns { source, faithId,
+     sex, tier, word }. */
   L.rank = function (state, tier, ctx) {
     var r = resolver(state, ctx);
     var sex = r('sex') === 'f' ? 'f' : 'm';
@@ -303,6 +316,9 @@ window.FB = window.FB || {};
         typeof titles[sex][bandIndex] === 'string' && !!titles[sex][bandIndex];
     }
     var lineage = r('faiths');
+    function fitsFaith(titles) {
+      return !titles.faiths || titles.faiths.some(function (id) { return lineage.indexOf(id) >= 0; });
+    }
     var legacy = lineage.length && FB.faithValue
       ? FB.faithValue(state, lineage[0], 'rankTitles') : null;
     var legacySource = legacy && plain(legacy.value) ? legacy.sourceId || lineage[0] : null;
@@ -322,7 +338,7 @@ window.FB = window.FB || {};
       var ids = layerIds(r, layer);
       for (var i = 0; i < ids.length && !found; i++) {
         var e = entry(layer, ids[i]);
-        if (e && hasBand(e.rank)) {
+        if (e && hasBand(e.rank) && fitsFaith(e.rank)) {
           found = { source:layer + '.' + ids[i], titles:e.rank,
             faithId:layer === 'faiths' ? ids[i] : null };
         } else if (layer === 'faiths' && ids[i] === legacySource && hasBand(legacy.value)) {
@@ -405,8 +421,13 @@ window.FB = window.FB || {};
         }
       }
     }
-    function checkRank(where, rank, ladder) {
+    function checkRank(where, rank, ladder, layer) {
       if (rank === undefined) return;
+      if (plain(rank) && rank.faiths !== undefined && (layer !== 'cultures' || !Array.isArray(rank.faiths) ||
+          !rank.faiths.length || !rank.faiths.every(function (id, i) {
+            return typeof id === 'string' && rank.faiths.indexOf(id) === i &&
+              (own(FBDATA.religions, id) || !!extra && own(extra.faiths, id));
+          }))) fault(where, 'rank.faiths must list known faiths, once each, on a culture.');
       if (!FB.station.titlesValid(rank, ladder)) {
         fault(where, 'rank needs m and f labels for every used ladder band.');
       }
@@ -432,7 +453,7 @@ window.FB = window.FB || {};
         }
         checkTerms(where, e.terms, false);
         checkRank(where, e.rank, layer === 'eras' ? FB.station.definition({ era:id }, null) :
-          layer === 'governments' ? FB.station.definition({ formId:id }, null) : undefined);
+          layer === 'governments' ? FB.station.definition({ formId:id }, null) : undefined, layer);
         if (e.labels !== undefined && !plain(e.labels)) fault(where, 'labels must be an object.');
       }
     }
