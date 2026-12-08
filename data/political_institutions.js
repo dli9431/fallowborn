@@ -9,6 +9,89 @@ window.FBDATA = window.FBDATA || {};
    These targets belong to the enabled institution, not engine faith switches. */
 FBDATA.rulerFaithTargets = ['nicene','homoian','chalcedonian','miaphysite'];
 
+/* When and why other courts may accept a new faith. These rows serve every
+   campaign whose period and start say nothing about ruler_conversion.
+
+   faiths    the offered faith; the first one the campaign's date allows
+   from      the official faiths it can replace (children of each count too)
+   cultures  the ruling cultures it belongs to (children of each count too)
+   yearMin, yearMax   the first and last year it is open
+   reasons   points for each reason that is true in the living world
+   resist    points the old faith's followers and a hostile court take away
+   chance    yearly chance once the points reach threshold
+
+   The dates mark the first attested court of each kind. Nothing here names a
+   realm or a ruler, so a court converts only when its own neighbors, marriage,
+   trade, missionaries, subjects or overlord give it reason to. */
+FBDATA.rulerConversionTargets = {
+  /* Saxon, Danish and Norse courts: Widukind 785, Harald Klak 826, Guthrum
+     878, Harald Bluetooth about 965. */
+  latin_from_northern_custom:{ faiths:['catholic'], from:['germanic_pagan','norse_pagan'], yearMin:650,
+    reasons:{ neighbor:14, spouse:14, trade:6, missionaries:12, subjects:40, overlord:16 },
+    resist:{ followers:8, court:20 } },
+  /* Carantania in the 740s, Bohemian lords 845, Mieszko of Poland 966. */
+  latin_from_slavic_custom:{ faiths:['catholic'], from:['slavic_pagan'], yearMin:740,
+    reasons:{ neighbor:14, spouse:14, trade:6, missionaries:12, subjects:40, overlord:16 },
+    resist:{ followers:8, court:20 } },
+  /* Kaupo of the Livs about 1191, Mindaugas of Lithuania about 1251. */
+  latin_from_baltic_custom:{ faiths:['catholic'], from:['baltic_pagan'], yearMin:1186,
+    reasons:{ neighbor:14, spouse:10, trade:6, missionaries:12, subjects:40, overlord:16 },
+    resist:{ followers:10, court:20 } },
+  /* Geza and Stephen of Hungary, the Cuman lord Bortz 1227. */
+  latin_from_steppe_custom:{ faiths:['catholic'], from:['tengri'], yearMin:950,
+    reasons:{ neighbor:14, spouse:14, trade:4, missionaries:12, subjects:40, overlord:16 },
+    resist:{ followers:8, court:20 } },
+  /* Boris of Bulgaria 864, Olga and Vladimir of Kyiv in the tenth century. */
+  greek_from_northern_custom:{ faiths:['orthodox'], from:['slavic_pagan','norse_pagan'], yearMin:860,
+    reasons:{ neighbor:14, spouse:16, trade:8, missionaries:12, subjects:40, overlord:16 },
+    resist:{ followers:8, court:20 } },
+  /* Bulgaria's Turkic court, the Magyar Gyula about 953, the Pecheneg Kegen. */
+  greek_from_steppe_custom:{ faiths:['orthodox'], from:['tengri'], yearMin:860,
+    reasons:{ neighbor:14, spouse:14, trade:6, missionaries:12, subjects:40, overlord:16 },
+    resist:{ followers:8, court:20 } },
+  /* Patriarch Timothy I writes of a Turkic king and a metropolitan for the
+     Turks in the 780s and 790s; the Keraits are dated about 1007. Which
+     Turkic people Timothy meant is disputed. */
+  east_syriac_from_steppe_custom:{ faiths:['east_syriac'], from:['tengri'], yearMin:780, yearMax:1300,
+    reasons:{ neighbor:8, spouse:16, trade:10, missionaries:16, subjects:40, overlord:10 },
+    resist:{ followers:8, court:20 } },
+  /* Volga Bulgars about 922, Qarakhanids in the tenth century, Berke of the
+     Golden Horde, Ghazan in Iran 1295. */
+  muslim_from_steppe_custom:{ faiths:['umayyad_sunni_711','sunni'], from:['tengri','buddhist_476'], yearMin:737,
+    reasons:{ neighbor:12, spouse:10, trade:14, missionaries:14, subjects:40, overlord:14 },
+    resist:{ followers:8, court:20 } },
+  /* Amazigh leaders during and after the conquest of the Maghreb. */
+  muslim_from_amazigh_custom:{ faiths:['umayyad_sunni_711','sunni'], from:['berber_traditional'], yearMin:670,
+    reasons:{ neighbor:14, spouse:10, trade:8, missionaries:12, subjects:40, overlord:16 },
+    resist:{ followers:8, court:20 } },
+  /* Takrur and Gao in the eleventh century, through trade more than war. */
+  muslim_from_sahel_custom:{ faiths:['sunni'], cultures:['sahelian_476'], yearMin:1000,
+    reasons:{ neighbor:6, spouse:8, trade:18, missionaries:16, subjects:40, overlord:14 },
+    resist:{ followers:8, court:20 } },
+  /* Jaisiah of Sind about 718, the Kabul Shah about 815, the Bavandid and
+     Qarinid houses of Tabaristan in the 840s and 850s. */
+  muslim_from_eastern_courts:{ faiths:['umayyad_sunni_711','sunni'],
+    from:['zoroastrian','hindu_711','buddhist_711','buddhist_476'], yearMin:650,
+    reasons:{ neighbor:14, spouse:10, trade:8, missionaries:10, subjects:40, overlord:16 },
+    resist:{ followers:10, court:20 } },
+  /* The Khazar court between Byzantium and the Caliphate. The sources allow
+     dates from about 740 to the 860s, and some historians doubt the event. */
+  jewish_between_empires:{ faiths:['jewish'], from:['tengri'], cultures:['khazar'], yearMin:740, yearMax:900,
+    reasons:{ between:24, spouse:10, trade:12, missionaries:14, subjects:40 },
+    resist:{ followers:8, court:20 } },
+  /* Turkic courts over Buddhist subjects. Hyecho in 726 and Wukong about 760
+     describe Turkic kings as patrons, not the moment they became Buddhist. */
+  buddhist_turkic_courts:{ faiths:['buddhist_711'], from:['tengri'], cultures:['turkic'], yearMin:650, yearMax:870,
+    reasons:{ spouse:14, trade:8, missionaries:12, subjects:40 },
+    resist:{ followers:8, court:20 } },
+  /* Kuchlug of the Naimans, through his marriage by Juvayni's account, and
+     the early Mongol rulers of Iran. */
+  buddhist_inner_asian_courts:{ faiths:['buddhist_476'], from:['tengri','east_syriac'], cultures:['turkic'],
+    yearMin:1204, yearMax:1300,
+    reasons:{ spouse:20, trade:6, missionaries:12, subjects:40, overlord:10 },
+    resist:{ followers:8, court:20 } }
+};
+
 /* Physical seats, not territorial realms. Unnamed officeholders are generated;
    Carthage's Nicene see is deliberately vacant in spring 476. */
 FBDATA.localInstitutions = {};

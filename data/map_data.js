@@ -1680,6 +1680,12 @@ FBDATA.balance = {
   rulerConversionOldFaithLoss:30, rulerConversionUnrestShare:0.15,
   rulerConversionAIMinShare:0.35, rulerConversionAIThreshold:24,
   rulerConversionAIChance:0.06,
+  /* dated ruler conversions (rulerConversionTargets): the yearly chance, how
+     much stronger a pressing neighbor is, how rich a market county is, which
+     share of a county is a community, and how low support makes a court hostile */
+  rulerConversionDatedChance:0.03, rulerConversionNeighborRatio:1.5,
+  rulerConversionMarketDev:4, rulerConversionCommunityShare:0.02,
+  rulerConversionHostileSupport:-15,
   faithConversionRealmPiety: 600, faithConversionRealmPrestige: 400,
   faithConversionInFoldMult: 0.6, faithConversionSchismaticMult: 0.8,
   faithConversionForeignMult: 1.0, faithConversionHostileMult: 1.25,
@@ -1697,7 +1703,9 @@ FBDATA.balance = {
   cultureAdoptionHouseholdPrestige: 450, cultureAdoptionHouseholdPiety: 150,
   cultureAdoptionSameGroupMult: 0.8, cultureAdoptionForeignMult: 1.25,
   conversionPopularOpinionSelf: -10, conversionPopularOpinionHousehold: -30,
-  conversionPopularOpinionRealm: -50,
+  /* a realm conversion moves support county by county (rulerConversion*);
+     this adds a further change in the home county */
+  conversionPopularOpinionRealm: 0,
   /* Doctrine reform creates a campaign child identity on the first change.
      Further departures cost more; enough departures break parent affinity. */
   doctrineReformCooldownDays: 360, doctrineReformEscalation: 0.25,

@@ -9349,7 +9349,7 @@ window.FB = window.FB || {};
       if (FB.fortAIYear) FB.fortAIYear(state);
       if (FB.populationYear) FB.populationYear(state);
       if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: religion'); }
-      if (FB.religionYear && FB.systemAvailable(state, 'ruler_conversion')) FB.religionYear(state);
+      if (FB.religionYear) FB.religionYear(state, FB.systemAvailable(state, 'ruler_conversion'));
       if (FB.papacyYearly && FB.systemAvailable(state, 'papacy')) FB.papacyYearly(state);
       if (FB.greatHolyWarYearly && FB.systemAvailable(state, 'great_holy_wars')) FB.greatHolyWarYearly(state);
       if (timing) { timing.leave(phase); phase = timing.enter('World annual phase: indexes and family links'); }

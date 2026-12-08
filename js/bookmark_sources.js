@@ -698,7 +698,10 @@
     ['religiousAffiliations','religiousInstitutionProfiles','religiousActivities','religiousPatronage'].forEach(function (root) {
       walk(FBDATA[root]);
     });
-    names('religions',FBDATA.rulerFaithTargets);
+    names('religions',Object.keys(FBDATA.rulerConversionTargets || {}).reduce(function (all,key) {
+      var row = FBDATA.rulerConversionTargets[key];
+      return all.concat(list(row && row.faiths));
+    },list(FBDATA.rulerFaithTargets)));
     Object.keys(FBDATA.legalTraditions || {}).forEach(function (key) { need('legalTraditions',key); });
     Object.keys(FBDATA.governmentForms || {}).forEach(function (key) {
       law(FBDATA.governmentForms[key] && FBDATA.governmentForms[key].legalTradition,true);

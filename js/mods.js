@@ -28,6 +28,7 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('freedomRoutes');
   authoringRoots.push('governmentLadders');
   authoringRoots.push('systemFollows');
+  authoringRoots.push('rulerConversionTargets');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
   let installedCatalogues = null;
@@ -794,7 +795,8 @@ window.FBMODS = window.FBMODS || [];
     settlementNames:true, settlementSites:true, settlementLayouts:true, titles:true, papacy:true, papacyRules:true,
     currency:true, balance:true, land:true, seas:true, rivers:true,
     bounds:true, geographies:true, seasonKinds:true, climateZones:true,
-    lexicons:true, architectureStyles:true, risePaths:true, freedomRoutes:true, governmentLadders:true, systemFollows:true
+    lexicons:true, architectureStyles:true, risePaths:true, freedomRoutes:true, governmentLadders:true, systemFollows:true,
+    rulerConversionTargets:true
   };
 
   function plainObject(value) {
@@ -2820,6 +2822,8 @@ window.FBMODS = window.FBMODS || [];
     if (rankFaults.length) fail('rankPrestigeYearly', rankFaults.join(' '));
     const ambitionFaults = FB.validateHistoricalAmbitions(FBDATA.historicalAmbitions);
     if (ambitionFaults.length) fail('historicalAmbitions', ambitionFaults.join(' '));
+    const conversionFaults = FB.rulerConversionTargetFaults(mod.rulerConversionTargets);
+    if (conversionFaults.length) fail('rulerConversionTargets', conversionFaults.join(' '));
     const religionInstitutionFaults = FB.validateReligionInstitutionsData();
     if (religionInstitutionFaults.length) fail('rulerFaithTargets', religionInstitutionFaults.join(' '));
     const federateFaults = FB.validateFederateData(stories);
@@ -2958,6 +2962,7 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'freedomRoutes') && !Array.isArray(mod.freedomRoutes)) fail('freedomRoutes', 'must be an array.');
     if (own(mod, 'governmentLadders') && !plainObject(mod.governmentLadders)) fail('governmentLadders', 'must be an object keyed by id.');
     if (own(mod, 'systemFollows') && !plainObject(mod.systemFollows)) fail('systemFollows', 'must be an object keyed by system id.');
+    if (own(mod, 'rulerConversionTargets') && !plainObject(mod.rulerConversionTargets)) fail('rulerConversionTargets', 'must be an object keyed by id.');
     ['positionRules','policyGovernance','marketRaidYields','authoringDefaults','actionPolicies','federateServiceStarts','federateMigrations','rankPrestigeYearly','federateContractTerms','tenureArchetypes','tenureDuties','tenureRights','freedomBargaining','eras','wardrobes','settlementLayouts','storyInstances','focusRoutines','deedRoutines','deedEvents','eventChances','eventSubscriptions','tournamentRules','councilSeatRoles','enterpriseMechanics','specializationMarketEffects','householdStandardDemand','abbeys','householdServiceRoles','religiousOfficeRanks','papacyRules','travelRules','travelDefaults','parliamentAgendas','agencyRules','traitMechanics','authorityOffices','legitimacySources','customaryBases','storyPlacements'].forEach(function (key) {
       if (own(mod, key) && !plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
     });
@@ -3384,6 +3389,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.freedomRoutes) mergeById(FBDATA.freedomRoutes, mod.freedomRoutes, 'route');
     if (mod.governmentLadders) { mergeTable(FBDATA.governmentLadders, mod.governmentLadders); FB.governments.invalidate(); }
     if (mod.systemFollows) mergeTable(FBDATA.systemFollows, mod.systemFollows);
+    if (mod.rulerConversionTargets) mergeTable(FBDATA.rulerConversionTargets, mod.rulerConversionTargets);
     if (mod.religiousCases) mergeTable(FBDATA.religiousCases, mod.religiousCases);
     if (mod.fortProfiles) mergeTable(FBDATA.fortProfiles, mod.fortProfiles);
     if (mod.buildingProfiles) mergeTable(FBDATA.buildingProfiles, mod.buildingProfiles);
