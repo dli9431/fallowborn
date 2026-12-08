@@ -76,6 +76,8 @@ test.beforeEach(async function ({ page }, testInfo) {
   await page.evaluate(function () {
     const s = FB.state;
     const me = s.chars[s.player.charId];
+    // These cases test ordinary freedom: a Frankish household has no rise path in 867.
+    me.culture = 'frankish';
     me.born = s.date.year - 30;
     s.player.travel = null;
     delete s.player.flags.in_prison;
@@ -88,6 +90,7 @@ test.beforeEach(async function ({ page }, testInfo) {
     const boundKin = (FB.parentsOf ? FB.parentsOf(s, me) : []).concat(
       FB.siblingsOf ? FB.siblingsOf(s, me) : []);
     boundKin.forEach(function (c) {
+      c.culture = 'frankish'; // A kinsman who inherits keeps the ordinary rules too.
       c.station = 0;
       c.unfree = true;
     });

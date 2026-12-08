@@ -2,6 +2,7 @@
 const { seedDoctrineContacts } = require('../support/game/doctrines');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/rise_insular.js',
   'data/cultures.js',
   'data/lexicons.js',
   'js/actions.js',
@@ -25,8 +26,8 @@ const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 
 function primaryFileOnly(testInfo) {
-  test.skip(testInfo.project.name !== 'chromium-file',
-    'The faith-graph probes run against the primary file target.');
+  test.skip(!/^chromium-(file|served)$/.test(testInfo.project.name),
+    'The faith-graph probes run against the two Chromium targets.');
 }
 
 test('legacy religion heads and title tables compile through compatibility aliases',
@@ -360,7 +361,7 @@ test('runtime faiths and relations round-trip while old v3 saves self-heal',
     expect(result.restored.absolutionShown).toBe(false);
     expect(result.restored.obedientOffice).toBe('catholic');
     expect(result.restored.obedientPapacy).toBe(true);
-    expect(result.restored.title).toBe('Freeholder');
+    expect(result.restored.title).toBe('Ceorl');
     expect(result.old.faiths).toEqual({});
     expect(result.old.relations).toEqual({});
     expect(result.old.next).toBe(1);

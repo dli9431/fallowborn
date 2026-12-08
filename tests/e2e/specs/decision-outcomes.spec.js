@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/rise_insular.js',
   'index.html',
   'css/style.css', 'data/events_common.js', 'data/events_peasant.js',
   'data/events_tournament.js', 'data/events_lifepaths.js', 'data/events_council.js',
@@ -153,6 +154,8 @@ test('freedom service acceptance and completion have separate truthful outcomes'
     await start(page, testInfo);
     await page.evaluate(function () {
       const s = FB.state;
+      // Ordinary freedom is under test: a Frankish household has no rise path in 867.
+      s.chars[s.player.charId].culture = 'frankish';
       FB.setPlayerTier(s, 0, { tenureFormationReason:'rank_change' });
       FB.ensureSerfTenure(s, 'new_game');
       const lord = FB.getRole(s, 'lord', true);
@@ -306,7 +309,7 @@ test('a final downfall confirms land and station lost even when it also ends a w
     await expect(page.locator('#ev-title')).toHaveText('Station lost');
     await expect(page.locator('.decision-outcome-summary').first()).toHaveText(
       'The uprising defeats your host, and you flee without your lands or title.');
-    await expect(page.locator('.decision-outcome-changes')).toContainText('Gentlewoman');
+    await expect(page.locator('.decision-outcome-changes')).toContainText('Landed Lady');
     expect(await page.evaluate(function () {
       return { tier:FB.state.player.tier, lands:FB.state.player.provs.length,
         duplicates:FB.state.eventQueue.filter(function (e) { return e.id === 'decision_outcome'; }).length };

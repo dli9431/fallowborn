@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/rise_insular.js',
   'index.html', 'js/main.js', 'js/starts.js', 'js/lordships.js', 'js/actions.js',
   'js/events.js',
   'js/save.js',
@@ -125,7 +126,7 @@ test('earning Freeholder unlocks every tier-one beginning across reloads',
       highestStartTier:1
     });
     await expect(page.locator('.toast', { hasText:'New beginnings unlocked' }))
-      .toContainText('Freeholder');
+      .toContainText('Ceorl');
 
     await openTitle(page, testInfo);
     expect(await page.evaluate(function () {

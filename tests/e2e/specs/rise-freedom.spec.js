@@ -73,7 +73,8 @@ async function bindHousehold(page, culture) {
 
 test('a household without a listed path keeps the six standard routes', async function ({ page }, testInfo) {
   await openGame(page, testInfo);
-  await bindHousehold(page);
+  // A Frankish household has no rise path in 867, so the ordinary rules apply.
+  await bindHousehold(page, 'frankish');
   const result = await page.evaluate(function (ids) {
     const s = FB.state, p = s.player, F = FB.riseFreedom, e2e = window.e2eFreedom, out = {};
     e2e.standing(90);

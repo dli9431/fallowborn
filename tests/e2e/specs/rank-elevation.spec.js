@@ -39,6 +39,8 @@ test.beforeEach(async function ({ page }, testInfo) {
   await openTitle(page, testInfo);
   await startDeterministicGame(page);
   await page.evaluate(function () {
+    // These cases test the ordinary ranks: a Frankish household has no rise path in 867.
+    FB.state.chars[FB.state.player.charId].culture = 'frankish';
     FB.state.dev[FB.state.player.provinceId] = 8;
     FB.rememberSettlementSites(FB.state, FB.state.player.provinceId);
   });

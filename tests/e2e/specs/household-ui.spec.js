@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/rise_insular.js',
   'data/actions.js',
   'data/economy.js',
   'data/map_data.js',
@@ -215,7 +216,7 @@ test('adjusts living standards and work outfits inline with tooltip terms',
     await expect(tooltip).toBeVisible();
     await expect(tooltip).toContainText(
       'Adds 2.5 percentage points to yearly education chances.');
-    await expect(tooltip).toContainText('Requires Freeholder rank.');
+    await expect(tooltip).toContainText('Requires Ceorl rank.');
 
     const purchased = await page.evaluate(function () {
       return {

@@ -60,6 +60,8 @@ describeSharedPage('retirement and rank elevation', sharedBoot, function () {
 test('phone rank elevation keeps Freeholder on one line', async function ({ page }) {
   await startDeterministicGame(page);
   await page.evaluate(function () {
+    // The ordinary word is under test: a Frankish household has no rise path in 867.
+    FB.state.chars[FB.state.player.charId].culture = 'frankish';
     FB.state.player.tier = 1;
     FB.ui.showRankElevation('manor');
   });
@@ -1101,8 +1103,8 @@ describeSharedPage('starting-family presets', sharedBoot, function () {
 
   test('a seven-part code started twice serializes identically',
     async function ({ browser, page }, testInfo) {
-      test.skip(testInfo.project.name !== 'chromium-file',
-        'The preset determinism canary runs against the primary file target.');
+      test.skip(!/^chromium-(file|served)$/.test(testInfo.project.name),
+        'The preset determinism canary runs against the two Chromium targets.');
 
       async function fingerprint(targetPage) {
         /* Each browser context owns its progression profile. Normalize the
