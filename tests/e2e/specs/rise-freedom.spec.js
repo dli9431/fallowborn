@@ -333,6 +333,14 @@ test('a patron asks small duties, gives help, and the tie ends in each stated wa
       const target = { kind:'character', id:patron.id };
       out.start = [freed.route, p.tier, p.gold === gold, p.patronTie.patronId === patron.id];
       out.retained = [F.referencesCharacter(s, patron.id), FB.courtRecordRetained(s, patron)];
+      // Only the tie keeps this record, so the answer follows the tie alone.
+      const stranger = FB.makeCharacter(s, { name:'Distant patron', sex:'m', born:s.date.year - 50,
+        culture:patron.culture, religion:patron.religion, station:3, traits:[] });
+      out.tieAlone = [FB.courtRecordRetained(s, stranger)];
+      p.patronTie.patronId = stranger.id;
+      out.tieAlone.push(FB.courtRecordRetained(s, stranger));
+      p.patronTie.patronId = patron.id;
+      out.tieAlone.push(FB.courtRecordRetained(s, stranger));
       out.early = F.askHelp(s);
       s.eventQueue = [];
       e2e.pass(90);
@@ -392,6 +400,7 @@ test('a patron asks small duties, gives help, and the tie ends in each stated wa
     });
     expect(result.start).toEqual(['freed_client', 1, true, true]);
     expect(result.retained).toEqual([true, true]);
+    expect(result.tieAlone).toEqual([false, true, false]);
     expect(result.early).toBe(false);
     expect(result.duty).toEqual(['patron_duty', 0]);
     expect(result.gift).toEqual([4, 5]);

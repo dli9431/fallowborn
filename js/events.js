@@ -8723,6 +8723,13 @@ window.FB = window.FB || {};
       ? FB.riseFreedom.contractReason(state) : FB.riseFreedom.refusal();
   };
 
+  /* A patron, or a lord named in a running agreement, keeps their record. */
+  const retainedCourtRecord = FB.courtRecordRetained;
+  FB.courtRecordRetained = function (state, c, kinById, familyLinks) {
+    return !!c && FB.riseFreedom.referencesCharacter(state, c.id) ||
+      retainedCourtRecord(state, c, kinById, familyLinks);
+  };
+
   function eventFreedomRoute(id) {
     const route = typeof id === 'string' && FB.riseFreedom.route(id);
     return !!route && route.event === true;
