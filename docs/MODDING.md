@@ -2049,7 +2049,8 @@ declared `era` must hold the start year. A campaign stamps its era at creation, 
 later data edit never moves it to another period. An era's `technology` slot names
 its technology window and starting-knowledge policy (late_antique 476–649, early_medieval
 650–999, high_medieval 1000–1300, all `historical`), and its optional `military` slot may
-exclude unit roles that are not core and set an equipment window
+exclude unit roles that are not core. An equipment window from an older mod is accepted
+but has no effect
 ([tech](designs/tech.md#traditions-and-bookmark-seeding), [war](designs/war.md)). Because
 a start must fall inside the catalogue's coverage, an older bookmark without an `era`
 dated before 476 or after 1300 is now rejected. eras and governmentForms are complete-record runtime-mod roots. Technology coverage remains an engine-owned capability boundary.
@@ -4500,8 +4501,16 @@ by key, and site objects replace by their required stable `id`.
 }
 ```
 
+- Optional `minStayDays` (whole number from 1 to 360) replaces the common
+  `balance.travelMinStayDays` for one purpose.
+- `mode:"makers"` is the buying journey and is required for, and limited to, a purpose
+  whose `travelRules` kind is `buying`. Its destinations are the nearest reachable markets
+  that sell one chosen item as their own goods, at most
+  `balance.travelBuyingMaxDestinations` (core 5). `mode:"quest"` pairs the same way with
+  kind `quest`: its one destination is the county named by the followed artifact rumor.
 - A purpose carries localized `name`/`desc`, optional `icon`, added upfront
-  `cost`, and one destination `mode`: `sites`, `developed` (with `minDev`),
+  `cost`, and one destination `mode`: `makers` or `quest` (above), `sites`,
+  `developed` (with `minDev`),
   `capitals` (the current capitals of living realms), `foreign` (every
   reachable settled county of another culture, nearest first, capped at
   `balance.travelExpeditionMaxDestinations`), or `frontier` (every wasteland
@@ -4848,7 +4857,9 @@ policy tables before any mod data is applied; errors identify the exact event fi
 
 ## Items
 
-`FBDATA.items` (in `data/map_data.js`, mod key `items`) define objects that can live in
+`FBDATA.items` (in `data/map_data.js`, with period additions in
+`data/items_late_antique.js`, `data/items_early_medieval.js` and
+`data/items_high_medieval.js`; mod key `items`) define objects that can live in
 the shared family armory and be equipped by the current head, spouses, or resident
 unmarried children:
 
@@ -4875,10 +4886,35 @@ unmarried children:
 - `art.kind` selects procedural art (`generic`, `seax`, `sword`, `spear`, `shield`,
   `book`, `jack`, `helm`, `crown`, `ring`, `pendant`, `relic`, `belt`, `boots`,
   `chest`, `picks`, `axe`, `bow`, `staff`, `sickle`, `spade`, `crook`, `billhook`,
-  `hook`, `quern`, `peel`, `tally`, or `basket`). The kind accepts the color arrays demonstrated by core items:
+  `hook`, `quern`, `peel`, `tally`, `basket`, `ridgeHelm`, `brooch`, `whip`, `vessel`,
+  `horn`, `ewer`, `crossbow`, `spectacles`, or `handgun`). The kind accepts the color arrays demonstrated by core items:
   `metals`, `grips`, `woods`, `cloths`, `threads`, `leathers`, `gems`, `trims`,
   `cords`, `covers`, `pages`, `wraps`, and `stones`. Missing art uses `generic`. Drawing depends
-  only on the saved seed; do not put gameplay randomness in an art recipe.
+  only on the saved seed; do not put gameplay randomness in an art recipe. A `brooch` with
+  `gems` draws a gem-set ring brooch and without them a crossbow brooch.
+- Optional `art` details are `true` flags that change the drawing only. A missing flag
+  draws the plain kind. They have no validator.
+
+  | `art.kind` | Flags |
+  | --- | --- |
+  | `sword`, `seax` | `curve` (curved blade), `rondel` (round disc guard) |
+  | `spear` | `wings` |
+  | `axe` | `mace` (mace head) |
+  | `boots` | `spurs` |
+  | `book` | `chart` (a sea chart) |
+  | `chest` | `dial` (a clock case) |
+  | `jack` | `bands`, `lapped`, `studs` (rivet heads) |
+  | `ridgeHelm` | `mask` |
+  | `helm` | `great` (closed great helm) |
+  | `crown` | `hung` (a hanging votive crown) |
+  | `ring` | `arm` (arm ring) |
+  | `pendant` | `temples` (paired temple pendants), `tablet` |
+  | `relic` | `wreath` (thorn wreath) |
+  | `pendant`, `relic` | `hammer`, `cross` (flat cross without a cord, set with stones when `gems` is given), `globes`, `drop`, `cabochon` |
+  | `brooch` | `bird` (bird of prey), `oval`, `disc` |
+  | `vessel` | `stem` (footed cup), `lid`, `face` (`gems` adds set discs) |
+  | `ewer` | `beast` (lion-shaped) |
+  | `belt` | `pouch` |
 - `fx` is active only while equipped. `mar/dip/ste/int/lea` and `health` affect the
   wearer; `battle`, `gold`, `prestige`, and `piety` count only on the current head.
   Unequipped armory objects have no mechanical effect.
@@ -4903,13 +4939,27 @@ unmarried children:
   `buy_item` / `clear_item_offer` / `can_afford_item` (trigger),
   `loot_item` (random spoils), `find_artifact` (famed only), `plot_loot` (spoils + ends the
   plot). Owned unique objects are excluded while repeatable templates may recur. War
-  victories and raids also issue exact spoils. To grant one **specific definition**, use
+  victories also issue exact spoils. To grant one **specific definition**, use
   the `giveItem: "id"` effect; it creates a new instance when that definition is repeatable.
+- Random grants follow the place. `FB.lootItem(state, rarity, source, pid)` draws from
+  what `pid` makes: war spoils default to the county of the battle just won, `loot_item`
+  uses the event's county, else the war host's county, else where the player is, and the
+  `earth` and `chest` sources (`find_artifact`, `plot_loot`) ignore `yearMax`.
+  `offer_item` and item auction lots add what trade brings the county
+  (`FB.itemMarket(state, pid, kind, ids)`); `offer_gear` stays local. A peddler's imported
+  offer saves an optional `from` county and carries the trade markup.
 - The **market shop** hooks: `open_item_shop` (used by the town/city visit events) opens
-  the seasonal stall modal. `FB.shopStock(state, pid, 'town'|'city')` keeps one saved
-  stock record (`player.shopStock`), rerolled through the seeded RNG only when the season,
-  county, or settlement kind changes; unsold materialized instances are discarded on
-  reroll. Knobs: `balance.shopStockSize` (per-kind `[min,max]`), `shopQualityOdds` /
+  the seasonal stall modal at home or at the market of a destination stay.
+  `FB.shopStock(state, pid, 'town'|'city')` keeps one saved stock record for each county
+  and settlement kind opened in the season (`player.shopStock` is the last opened,
+  `player.shopStockHeld` the others), rolled through the seeded RNG when first opened;
+  unsold materialized instances of an earlier season are discarded.
+  `FB.shopOpen(state, pid)` says whether the player can trade there. Imported offers save
+  `from`. `balance.itemTradeReach` needs a `town` and a `city` row, each
+  `{ base, port, tech:{ id:steps } }` (`port` and `tech` optional) with whole numbers from
+  0 to 12; `balance.itemTradeMarkup` (added to the price per county step) and
+  `balance.itemTradeShare` (the most of a stock that may be imported, from 0 to 1) are
+  numbers. Other knobs: `balance.shopStockSize` (per-kind `[min,max]`), `shopQualityOdds` /
   `shopQualityOddsTech` (curated quality rolls; the `…Tech` table applies when the nation
   knows `urban_markets`), `shopStockTechBonus` (extra offers with that technology),
   `shopPriceRatio` (multiplier over the county market quote). `FB.buyShopItem` buys an
@@ -4917,12 +4967,19 @@ unmarried children:
   flat `itemSellRatio` prices; sales run through the ordinary `FB.sellItem`.
 - **Artifacts.** An `artifact` field on a definition marks a legendary/sacred object:
   `{ religionGroups:[…], cultures:[…], kingdoms:[…], empires:[…], eras:[…], yearMin:Y,
-  yearMax:Y, sacred:true }`, every part optional. The rumor can surface only when the
-  campaign era, the current year (both bounds inclusive), the player's faith
-  (inheritance-aware), culture, and the de jure kingdom-or-empire of the home county all
-  match. Unknown eras, non-integer years and reversed bounds are rejected. The shipped
-  rumor events run only in the `early_medieval` and `high_medieval` eras, so an artifact
-  for another era also needs a rumor event that runs there. Claiming one
+  yearMax:Y, site:{…}, sacred:true }`, every part optional. A rumor can surface only when
+  the campaign era, the current year (both bounds inclusive), the player's faith
+  (inheritance-aware) and culture match. The home rumor also needs the home county to lie
+  in the `site` or in the de jure kingdom or empire named; an artifact with neither is near
+  everyone. Unknown eras, non-integer years and reversed bounds are rejected. `site` takes
+  the same scope fields as `treasure` (below) and must name at least one; it lets a
+  fitting, travel-eligible household that lives elsewhere hear of the artifact and search
+  for it on a journey. `balance.artifactRumorHalfLegs` (whole number from 1 to 100, core
+  10) is the county legs over which the odds of a distant rumor halve, and
+  `balance.artifactQuestDays` (1 to 3600, core 720) how long a followed rumor waits for
+  departure. The distant event uses the `artifact_distant_rumors` selector and the
+  `artifact_quest_begin` effect; the trial's failure and walk-away options use
+  `artifact_search_failed` and `artifact_search_decline`. Claiming one
   stamps `state.artifacts[id]` once per save, and an artifact that later leaves the family
   never returns to any pool. Artifact definitions should be `unique:true`,
   `eventOnly:true`, `rarity:'legendary'`, and carry a double-edged `fx` profile (negative
@@ -6207,7 +6264,55 @@ and `leathers` palettes. Matching core knightly sets share technology, year, cul
 and market rules across head/body/feet: mail uses `mail_hauberks` and 1200, plate uses
 `plate_armor` and 1400. These remain ordinary independently equipped items.
 
-Items may declare `requiresTech` (one technology id or an all-of array), `yearMin`, `yearMax` (the last production year), and `cultures` (county culture ids, inheritance-aware). An era's equipment window also skips an item whose own `yearMin`-`yearMax` window lies wholly outside it. These gate new random stock and finds through `FB.itemAvailability(state,id,pid)`, never existing ownership or explicit story grants. `militaryMarket:true` reserves market Masterworks for auctions while stalls and peddlers produce Plain/Well-made instances. Open offers are grandfathered. Item requirements participate in technology validation and detail discovery. Art additionally accepts `mail`, `lamellar`, `plate`, and `coif`.
+Items may declare `requiresTech` (one technology id or an all-of array), `yearMin`, `yearMax` (the last production year), and `cultures` (county culture ids, inheritance-aware). `requiresTech` is checked against the sovereign over the realm that holds the county. `yearMin` and `yearMax` follow the current year in every campaign. Buried and chest finds ignore `yearMax`, both on the item and in `madeIn` applicability. These gate new random stock and finds through `FB.itemAvailability(state,id,pid)`, never existing ownership or explicit story grants. `militaryMarket:true` reserves market Masterworks for auctions while stalls and peddlers produce Plain/Well-made instances. Open offers are grandfathered. Item requirements participate in technology validation and detail discovery. Art additionally accepts `mail`, `lamellar`, `plate`, and `coif`.
+
+#### Where an item is made, carried and sold
+
+- `madeIn` (optional) is a nonempty list of the ways an item can be made. Each entry has an
+  optional `requiresTech` and an optional `applicability` object with the building fields
+  `yearMin`, `yearMax`, `eras`, `countyIds`, `cultures` and `traditions`, and also
+  `kingdoms`, `empires` and `religionGroups`. All fields of one entry must pass, and the
+  item is made in a county when its own fields and any one entry pass, so alternatives go
+  in separate entries. `cultures` and `religionGroups` include derived cultures and faiths.
+  Titles use bare ids (`england`, not `k_england`). Unknown keys and ids are rejected.
+- `trade` (optional) is `"none"` for a good that never leaves its makers, or a whole number
+  from 1 to 12 that replaces the shop's own trade reach.
+- `treasure` (optional, unique items that are not `eventOnly`) is a nonempty object with
+  any of the `applicability` fields. Only a city inside it sells or auctions the item,
+  finds turn it up only inside it, and trade never carries it, so it cannot be combined
+  with a `trade` distance. `balance.itemTreasureChance`, a number from 0 to 1, is the odds
+  that a city stock shows a treasure in a season.
+- A `madeIn` or `treasure` scope should not name a culture that only one start date
+  declares; use the item's `cultures` field for it.
+- `FB.itemAvailability(state,id,pid,nearest,old)` returns `ready`, `code`, `missing` and
+  `reason`; with `nearest` also `where`, the closest counties making the item now. `old`
+  asks about a buried or hoarded find. `FB.itemSoldAt(state,id,pid,kind)` adds the treasure
+  place check for a seller. The reads draw no randomness.
+
+A missing field keeps the unrestricted behavior.
+
+```json
+{
+  "items": {
+    "river_horn": {
+      "name":"River Horn", "icon":"📯", "rarity":"fine", "value":40,
+      "unique":false, "slot":"hand", "fx":{"dip":1}, "art":{"kind":"horn"},
+      "trade":2,
+      "madeIn":[
+        { "applicability":{ "countyIds":["london"] } },
+        { "requiresTech":"urban_markets", "applicability":{ "kingdoms":["england"], "yearMin":900 } }
+      ],
+      "desc":"A plain signal horn from the river wards."
+    },
+    "ferry_seal": {
+      "name":"Ferry Seal", "icon":"🔏", "rarity":"fine", "value":60,
+      "unique":true, "slot":"ring", "fx":{"ste":2}, "art":{"kind":"ring"},
+      "treasure":{ "kingdoms":["england"] },
+      "desc":"The seal once carried by the keeper of an old crossing."
+    }
+  }
+}
+```
 
 ## Cultural marriage lineage
 
@@ -7629,7 +7734,7 @@ Policies declare kind lay, canonical or concordat, bounded tax and strength modi
 
 Travel roles and defaults
 
-travelRules maps each travelPurposes id to kind, encounters and arrivalEvent. Supported kinds are pilgrimage, trade, study, service, expedition, frontier, relationship and tournament. They select existing journey algorithms. encounters names a purpose of the same kind whose encounter pool is shared; arrivalEvent names an effective event. Tournament arrival belongs to the scheduled-games transaction and accepts no arrivalEvent. New purposes retain their own saved identity, prices, destination filters and history. Purpose records require name, desc and bounded cost; minTier/maxTier are integers from zero to seven. Targeted relationship and tournament purposes require targeted:true. Only frontier purposes use mode:frontier. There are at most 128 purposes. travelDefaults selects trade, relationship and tournament purposes for the corresponding automatic entry points. Both roots merge entries by id. Custom arrival events use the existing travel_capstone_done effect when they complete an ordinary journey.
+travelRules maps each travelPurposes id to kind, encounters and arrivalEvent. Supported kinds are pilgrimage, trade, study, service, expedition, frontier, relationship, tournament, buying and quest. A buying purpose uses mode makers and a quest purpose mode quest; optional travelDefaults.buying and travelDefaults.quest name the purposes used from Goods of the world and for a followed artifact rumor, and each must match its kind. They select existing journey algorithms. encounters names a purpose of the same kind whose encounter pool is shared; arrivalEvent names an effective event. Tournament arrival belongs to the scheduled-games transaction and accepts no arrivalEvent. New purposes retain their own saved identity, prices, destination filters and history. Purpose records require name, desc and bounded cost; minTier/maxTier are integers from zero to seven. Targeted relationship and tournament purposes require targeted:true. Only frontier purposes use mode:frontier. There are at most 128 purposes. travelDefaults selects trade, relationship and tournament purposes for the corresponding automatic entry points. Both roots merge entries by id. Custom arrival events use the existing travel_capstone_done effect when they complete an ordinary journey.
 
 Estates agendas
 

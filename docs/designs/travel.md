@@ -22,7 +22,8 @@ The dated toledo_refuge_711 purpose supplies a personal journey to the existing 
 
 Adult serfs cannot travel overland. Freeholders and gentry (tiers 1–2) may use
 every ordinary purpose; barons and higher may make relationship visits,
-pilgrimages, and study journeys. A journey begins as personal and temporary:
+pilgrimages, study journeys, expeditions, buying journeys, searches for a legend and
+trips to scheduled games. A journey begins as personal and temporary:
 `player.provinceId` remains the household home while `player.travel.currentId`
 follows the traveler. This keeps holdings, enterprises, contracts, pregnancies,
 household work, and local political ownership anchored to the household unless
@@ -33,8 +34,8 @@ move.
 
 `data/travel.js` defines `FBDATA.travelPurposes`, `FBDATA.travelSites`, and the
 travel balance values. The core purposes are pilgrimage, trade, study, paid
-service, adventuring expedition, frontier withdrawal, and a character-targeted
-relationship visit:
+service, adventuring expedition, frontier withdrawal, buying journey, search for a
+legend, and a character-targeted relationship visit:
 
 The purpose picker prefixes each localized name with its data-defined system emoji.
 Frontier withdrawal uses the broadly supported tent glyph (`⛺`) so the option retains
@@ -53,6 +54,9 @@ a visible icon on older Windows emoji fonts.
   charted once per character through the ordinary completed-destination rule;
 - frontier withdrawal (`mode:'frontier'`, tiers 1–2 only) offers every wasteland
   bordering a reachable settled gateway county — see the frontier section below;
+- a buying journey (`mode:'makers'`) offers the nearest markets that sell one chosen
+  item, and a search for a legend (`mode:'quest'`) leads to the one county its rumor
+  named — see the buying and legend sections below;
 - relationship visits use `FB.characterResidence` for one named character and
   therefore do not appear in the generic destination picker.
 
@@ -83,8 +87,10 @@ route supplies alone. Self-founded ventures use that helper so their selected
 map/list choices to Finance and Travel without applying the personal travel cooldown.
 
 Arrival begins a destination stay rather than an immediate return-or-settle choice.
-The traveler must remain for `balance.travelMinStayDays` (90) before returning,
-receives a destination event every
+The traveler must remain for the minimum stay before returning. It is
+`balance.travelMinStayDays` (90) unless the purpose sets `minStayDays`; the core buying
+journey asks for 30 days and a search for a legend for 10 (`FB.travelMinimumStay`).
+The traveler also receives a destination event every
 `travelWorkEventMinDays`–`travelWorkEventMaxDays` (55–85), and may remain
 indefinitely. For tier-1/2 travelers, permanent settlement becomes available
 after `travelSettleOfferDays` (360) and at least `travelSettleWorkEvents` (four)
@@ -121,7 +127,7 @@ and additive destination-stay fields (`stayStartTurn`, `nextWorkTurn`, `workEven
 and last work event). A signed mercenary contract adds `travel.contract`
 (`realmId`, `startedTurn`, `paidSeasons`, `renewals`), described below. Accompanied trade ventures also save an optional `venture` child for outbound cargo
 and an optional `returnVenture` child (`kind`, `goodId`, `stake`, `ladingFee`, `quantity`, `strategy`, `status`)
-when cargo is loaded at the destination market before returning. A targeted journey also saves optional `targetCharId`, whether
+when cargo is loaded at the destination market before returning. A buying journey also saves optional `wantedItem`, and a followed legend rumor is held beside the journey in optional `player.artifactQuest` (`artifact`, `destinationId`, `charId`, `expiresTurn`, `departed`). A targeted journey also saves optional `targetCharId`, whether
 departure initiated courtship, and a reigning-ruler realm/generation stamp when
 applicable. A qualifying destination wedding adds
 `marriageResidence:{spouseId,destinationId,promptPending}`. This child is
@@ -165,7 +171,7 @@ technology gate or data capability is introduced.
 County arrivals can queue `travel.kind: "culture"` or `"road"` events. A journey
 has caps of three culture and four road encounters. A genuinely foreign
 destination guarantees a culture event if the route supplied none. A purpose
-capstone then introduces the required stay. Once 90 days have passed the
+capstone then introduces the required stay. Once the minimum stay has passed the
 **Turn back toward home** deed follows the saved outbound route; turning back
 before reaching the destination still reverses the counties already reached and
 refunds nothing. Staying longer keeps producing destination stories.
@@ -189,6 +195,37 @@ following an invalid realm reference.
 Commoner destination stays retain local-work choices. Tier-3+ stays use guest
 quarters and court-residence events, and relationship journeys use personal-visit
 events at every rank.
+
+## Market visits and buying journeys
+
+During a destination stay in a county with a town or city, a **Visit the market…** card
+sits in Deeds where going into town sits at home. It offers only that county's markets,
+spends one day like a visit at home and opens the ordinary shop with local goods and
+prices. It has no cooldown of its own and does not touch the home visit's cooldown.
+`FB.travelMarket` names the open market; leaving the destination closes it, including for
+purchases made through the engine. A county with only villages offers none, and home shop
+access is unchanged. Stock rules are in [items.md](items.md). Technology impact
+`travel_market_shopping` is `none`.
+
+A **buying journey** goes to one of the nearest reachable markets that sell a chosen item
+as their own goods, at most `balance.travelBuyingMaxDestinations` (5). The player starts it
+from Goods of the world, and cost, days, minimum stay, the price there and any blocking
+reason are shown before departure (`FB.buyingJourney`). It is repeatable, opens at tier 1,
+costs a 2 gold fee plus route supplies, has a 30-day minimum stay and uses the ordinary
+departure cooldown. The saved `wantedItem` makes an ordinary good part of a stock rolled
+during the stay. After its arrival story a buyer gets no further arrival choice. Buying
+journeys need no technology (`buying_journeys` is `none`).
+
+## Searching for a legend
+
+**Search for a legend** is open from tier 1 while a quest waits; the rumor and quest rules
+are in [items.md](items.md). It leads to the one county the rumor named, costs a 5 gold
+fee plus route supplies, asks for a 10-day stay and uses the ordinary departure cooldown.
+`FB.questJourney` quotes it even when departure is blocked. Arrival records the completed
+journey and queues the artifact trial, which is queued again if a load lost it before it
+was answered. Turning back, settling elsewhere or any cancellation ends the quest. A
+journey whose quest ends on the way out turns back. Technology impact `artifact_quests`
+is `none`.
 
 ## Mercenary contracts and expeditions
 
@@ -372,6 +409,9 @@ The public surface is `FB.travelLocation`, `FB.travelRoute`,
 `FB.travelReturnEligible`, `FB.travelSettlementEligible`,
 `FB.travelMarriageResidenceEligible`, `FB.travelMarriageResidence`,
 `FB.travelTurnBack`, `FB.travelReturn`, `FB.travelSettle`, and `FB.travelCancel`.
+The market, buying and legend surface is `FB.travelMarket`, `FB.travelMinimumStay`,
+`FB.buyingJourney`, `FB.questJourney`, `FB.travelQuestOpen`, `FB.travelNearest` and
+`FB.travelRoadOpen`.
 The contract surface is `FB.mercContractOffer` and `FB.mercContractActive`.
 The frontier surface is `FB.frontierSettlementEligible`, `FB.frontierStatus`,
 and `FB.frontierSettle`, with the event handlers `frontier_milestone`,
@@ -408,7 +448,7 @@ Arrival at the declared destination emits travel_arrival through the shared even
 
 Authoring contracts
 
-Travel purpose identity is independent of its algorithm. travelRules declares the shared journey kind, encounter purpose and arrival event, while travelDefaults selects automatic trade, social and scheduled-games entry points. New purpose ids keep their own saved history and use the existing cost, route, patron, settlement and stale-journey checks. The complete field contract is in docs/MODDING.md.
+Travel purpose identity is independent of its algorithm. travelRules declares the shared journey kind, encounter purpose and arrival event, while travelDefaults selects automatic trade, social, scheduled-games, buying and legend-search entry points. New purpose ids keep their own saved history and use the existing cost, route, patron, settlement and stale-journey checks. The complete field contract is in docs/MODDING.md.
 
 Named companions on ordinary journeys
 

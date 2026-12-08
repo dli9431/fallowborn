@@ -364,6 +364,12 @@ Deeds section labels
 
 Section label, subhead and statusLine fields in data/actions.js use stable deedSection.<id>.<field> owners and render through FB.deeds.text. The static extractor registers all three display fields without executing the registry. Runtime section overrides retain those owners and use the normal current-source English fallback. Section ids, types, order, layout, availability, system requirements and deed membership are locale-neutral.
 
+Item catalogue text
+
+Item name and desc are structured data under the item namespace. Core definitions live in data/map_data.js; the period files data/items_late_antique.js, data/items_early_medieval.js and data/items_high_medieval.js add more through one table each, such as FBDATA.items_late_antique. The extractor reads every data/items_*.js table without executing it, so write each definition as a literal object inside the table, with a bare identifier as its id and literal display strings. These files add definitions only: there is no item correction table, a repeated id is an error, and a later assignment to a display field of FBDATA.items is rejected. Items in data/map_data.js keep their source owner. Use plain short English with the typographic apostrophe and no template literals.
+
+Item ids and the madeIn, treasure, trade and art fields are locale-neutral. Goods of the world names a treasure's region from the places, cultures and faiths in its scope through their existing name owners, and county names reach sentences through placeholders. Shop, Goods of the world, buying-journey and legend-search chrome uses FB.T; artifact quest news is saved as FB.msg descriptors with the item and place as parameters.
+
 Late antique presentation text
 
 The late antique purse uses literal label and singular/plural unit names in data/eras.js. Its compact symbol and coin icon are locale-neutral. Era lexicon terms and item/unit relabels remain in data/lexicons.js and render through FB.term or FB.dataText. Never interpolate a rendered political term into a saved record. Period proper-name pools and procedural appearance/art ids are not translated. The expanded title subtitle uses data-i18n; start descriptions and introductions retain scenario structured-data owners. New culture display names retain culture owners. Feature branches keep English fallback and leave catalog regeneration to an explicitly requested integration.

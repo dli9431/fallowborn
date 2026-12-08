@@ -113,9 +113,9 @@ the neck - the crop has no chest); a ring is a band and stone on the ring finger
 reference/snapshot id, art kind and palette, quality, `visualSeed`, motif, and grip. It
 never grows with the household.
 
-Ordinary gear can recur through town/city markets, peddlers, raids, plots, and war
+Ordinary gear can recur through town/city markets, peddlers, plunder, plots, and war
 spoils. `offer_gear` guarantees an ordinary market offer; `offer_item` uses the full
-eligible table, conditioned on the customer by peddler stock bands
+table for the visited county, conditioned on the customer by peddler stock bands
 (`balance.peddlerStockBands`, keyed by societal role): the offer first rolls a rarity
 class from the band, then picks inside the class, so a serf sees mostly common gear and
 a crowned house mostly heirlooms. Each `balance.peddlerWealthShift` purse threshold
@@ -129,13 +129,25 @@ references. Unique objects already owned are removed from random pools rather th
 duplicated. The Man-at-Arms starts in a Plain Ash Spear and Padded Jack; the Hedge Knight
 starts with a Well-made Broad Sword and Plain Round Shield.
 
+**Random acquisitions follow the place.** War spoils come from what the county of the
+battle just won makes. `loot_item` uses the event's county, else the county of the
+player's war host, else where the player is. A peddler's full table holds what the
+visited county makes and what trade brings a town there; an imported offer costs
+`balance.itemTradeMarkup` more for each county step and saves its source county in
+`player.itemOffer.from`. Item auction lots are made in the venue's county or reach its
+town or city by trade, and carry no trade markup. Buried (`find_artifact`) and chest
+(`plot_loot`) finds may be past `yearMax`, but `yearMin`, technology, era and place still
+apply. `offer_gear` stays local.
+
 **The market stall is a small seasonal shop.** The town and city visit events offer a
 "Browse the market stalls" / "Walk the great bazaar" option that opens a shop modal over
-`FB.shopStock(state, pid, kind)`: one saved `player.shopStock` record holding exact,
-materialized ordinary offers (quality pre-rolled from the curated
-`balance.shopQualityOdds` table rather than the loot table's 70/25/5), rerolled through
-the seeded RNG only when the season, county, or settlement kind changes. Unsold
-materialized instances are discarded on reroll exactly like a declined peddler offer, so
+`FB.shopStock(state, pid, kind)`, holding exact, materialized ordinary offers (quality
+pre-rolled from the curated `balance.shopQualityOdds` table rather than the loot table's
+70/25/5). Stock is saved for each county and settlement kind opened in the season:
+`player.shopStock` is the last opened record and `player.shopStockHeld` keeps the others.
+A record rolls through the seeded RNG only when it is first opened in a season, so looking
+at another market, or saving and loading, never rerolls one. Unsold materialized
+instances of an earlier season are discarded exactly like a declined peddler offer, so
 the shop never leaks orphaned registry entries. Prices pass the quality-adjusted value
 through the county market quote and `balance.shopPriceRatio` (the always-available
 convenience premium over peddler scarcity). The `urban_markets` technology widens the
@@ -149,13 +161,76 @@ layouts; on mobile/tablet widths (`.shop-split` in `style.css`) a Buy/Sell tab p
 above the list toggles the visible pane, and the modal re-renders after each
 transaction without flipping the player's current pane.
 
+The same shop serves a destination stay in a county with a town or city (see
+[travel.md](travel.md)), with that county's goods and prices. A stall visited on a journey
+is marked `away` in its record and stays closed to purchases once the player has left,
+unless that county has become home.
+
+**Trade brings goods from elsewhere.** When a town or city shop restocks, goods made in
+other counties within reach may join the local ones. Reach counts county borders and
+crossings and comes from `balance.itemTradeReach`: a base for the settlement kind, a bonus
+for a coastal county, and a bonus for each listed technology known to the realm that holds
+the county. The shipped town reach is 1, plus 1 on the coast, 1 with `urban_markets` and 1
+with `trade_houses`; the city reach is 2, plus 1, 1 and 2. `FB.itemImports` runs one bounded
+outward search and changes nothing. Imports fill at most `balance.itemTradeShare` (0.34) of
+the stock, measured against locally made goods, so a county that makes nothing for its
+stalls gets no imports. Each county step adds `balance.itemTradeMarkup` (0.10) to the
+price, and the offer saves its origin in `from`. Counties on the other side of a war send
+nothing, and a stock already set out keeps its imports until the next restock. An item may
+set `trade:'none'` or its own reach from 1 to 12 steps. Shop cards name an imported
+offer's county of origin, and the shop's regional arms list says when traders may bring a
+missing piece. The soft technology impact is recorded as `item_trade_reach`. The shop
+record fields `from`, `away` and `player.shopStockHeld` are optional and may be missing.
+
+**Regional treasures.** A unique item may carry `treasure`, one applicability scope. Only a
+city inside it sells or auctions the item, finds turn it up only inside it, and peddlers
+and trade never carry it. A new city stock shows at most one such object, in one of its
+slots, with odds `balance.itemTreasureChance` (0.35) each season, and never on two stalls
+in the same season. It leaves a stall once the family owns it. The item's own date,
+technology and making rules still apply. Ownership, sale and loss follow the ordinary
+unique item rules, so a treasure that is sold or lost can be offered again. The shipped
+Damascene Blade belongs to Syria and the Cipher Disk to Italy. Technology impact:
+`regional_treasures` is `none`.
+
+**Goods of the world** lists the shop goods and treasures a household knows: those made
+within trade reach of home, of places the head has stayed or studied in, and of trade
+venture destinations, those trade brings to the home market, and those it owns. The list
+is worked out from existing records (`FB.knownGoods`) and saves nothing. Succession clears
+the travel history, so an heir does not inherit what only the previous head's journeys
+taught. For each good it shows the slot, the effects, whether the market here sells it and
+why not, and where it is made or which region a treasure belongs to. It opens from the
+shop, the equipment sheet and the travel purposes; Back from an item returns to the same
+row and scroll position. From an item the player can start a buying journey to one of the
+nearest markets that sell it. An ordinary good the journey came for is always in a stock
+rolled during its stay. A treasure still appears only in some seasons; when a city shows
+one, it is the one the journey came for if that one is eligible. Technology impact:
+`buying_journeys` is `none`.
+
 **Legendary and sacred artifacts are gated, singular, dual-edged, and losable.** A
 definition with an `artifact` field (`religionGroups`, `cultures`, `kingdoms`,
-`empires`, `eras`, `yearMin`, `yearMax`, `sacred`) is a unique, `eventOnly`,
-`rarity:'legendary'` object the rumor event (`data/events_artifacts.js`) can surface only
-when the campaign era, the current year, the player's faith (inheritance-aware through
-`FB.faithIsA`), culture, and the de jure kingdom or empire of the home county all match.
-The shipped rumor events run only in the two medieval eras. Excalibur does not turn up in Egypt. Claiming one stamps
+`empires`, `eras`, `yearMin`, `yearMax`, `site`, `sacred`) is a unique, `eventOnly`,
+`rarity:'legendary'` object that the rumor events (`data/events_artifacts.js`) can surface
+only when the campaign era, the current year, the player's faith (inheritance-aware
+through `FB.faithIsA`) and culture all match. The rumor events run in all three eras. The
+home rumor also needs the home county to lie in the artifact's `site` or in its de jure
+kingdoms or empires; an artifact with none of these is near everyone. Households that live
+in the region search from home, including serfs.
+
+An artifact's optional `site` names the counties or region where it is searched for. A
+fitting household that lives elsewhere, is free to travel and follows no other rumor can
+hear of it from afar, with odds that halve every `balance.artifactRumorHalfLegs` (10)
+county legs. Following the rumor saves the household's one quest in
+`player.artifactQuest` and opens a sheet with the place, cost, days and deadline; the same
+sheet opens from the travel purposes and Goods of the world. The pay, fight, pray or walk
+away trial happens on arrival. The household must set out within
+`balance.artifactQuestDays` (720); the ordinary travel cooldown can use up part of that
+time. Finding the artifact, failing, walking away, giving up, turning back, settling
+elsewhere, captivity, a lost road, death, succession, expiry before departure or no longer
+fitting the artifact's rules clears the quest. A household that moves into the region
+before setting out searches from home instead. The quest field is optional and absent
+without a quest. Technology impact: `artifact_quests` is `none`.
+
+Excalibur does not turn up in Egypt. Claiming one stamps
 `state.artifacts[id]` once per save, a stamp that survives succession (unlike `once`,
 flags, and cooldowns, which reset per life); loss is derived from `FB.itemOwner` rather
 than a second stamp, so an artifact that leaves the family by any door — sale, gift,
@@ -237,7 +312,8 @@ successor then automatically takes the strongest age-valid, unpledged gear from 
 armory in every slot. Mechanical effects outrank value, and the two hand slots compare the
 best one-handed pair against every two-handed object without consuming RNG.
 
-Related: [characters.md](characters.md) for wearer-specific skill and health effects,
+Related: [travel.md](travel.md) for market visits, buying journeys and legend searches,
+[characters.md](characters.md) for wearer-specific skill and health effects,
 [ui.md](ui.md) for paper-doll interaction, and [state-and-saves.md](state-and-saves.md)
 for version-3 migration.
 
@@ -245,12 +321,15 @@ for version-3 migration.
 ## Historical military equipment
 
 Fresh production and random acquisition use `FB.itemAvailability`: all `requiresTech`
-innovations must be completed by the effective player sovereign, `yearMin` is a hard
-historical floor, an optional `yearMax` is the last production year, and `cultures`
-matches the market county (including derived cultures). An era may also declare an
-equipment window (`military.equipment` in data/eras.js); its campaigns never produce an
-item whose own `yearMin`–`yearMax` window lies wholly outside it, and the shop says the
-item is not made in this era. Late antique campaigns declare a 375-649 equipment window, retaining existing date and technology gates. The medieval eras keep their prior unrestricted window.
+innovations must be completed by the sovereign over the realm that holds the county,
+`yearMin` is a hard historical floor, an optional `yearMax` is the last production year
+(buried and chest finds ignore it), and `cultures` matches the county (including derived
+cultures). Dates follow the current year, so a campaign that began in late antiquity makes
+later goods once their year comes. A county that no living realm holds knows no
+technology. An optional `madeIn` list gives an item a homeland and lets other counties
+make it once their realm learns the technology. The shop names the nearest places that
+make a missing piece. Technology impact `item_production_places` is `none`, because each
+item keeps its own technology requirements.
 This is a regional production rule, not an ethnic restriction on the wearer. Explicit
 story grants, existing possessions, and already materialized shop/peddler/auction offers
 are grandfathered. Relocation never prevents wearing, inheriting, gifting, or selling gear.
@@ -276,7 +355,7 @@ Each row has its own `equipment_<id>` hard technology-impact review:
 | Pattern-welded Sword | Pattern-Welded Blades | None | Norse, Frankish, German, English and Gothic counties |
 
 The four rows without a year follow their technology alone, so late antique and early
-medieval campaigns produce them once the sovereign knows the technique. Steppe counties
+medieval campaigns produce them once the county's sovereign knows the technique. Steppe counties
 include the Hunnic, Oghuric and central steppe cultures, and Gothic counties include the Vandal,
 Burgundian, Suevic, Rugian and Gepid cultures derived from them.
 Pattern-Welded Blades gates the composite forging technique of the northern sword;
@@ -295,10 +374,10 @@ and [Regia Anglorum, Byzantine lamellar](https://regia.org/research/warfare/lame
 
 `militaryMarket:true` routes Plain and Well-made production to ordinary seasonal shops
 and peddlers, and Masterwork production to auctions, using the existing 1/2/4 value and
-quality-effect scales. Random loot retains its ordinary quality roll. No new auction-wide
-gate applies. Cached offers keep exact quality, price, and ownership behavior. The shop's
-native disclosure lists every new definition and its exact missing technology, date, or
-regional restriction, even when no copy rolled into stock. Technology details discover
+quality-effect scales. Random loot retains its ordinary quality roll.
+Cached offers keep exact quality, price, and ownership behavior. The shop's
+native disclosure lists every `militaryMarket` definition and its exact missing technology,
+date, or regional restriction, even when no copy rolled into stock. Technology details discover
 item requirements, and technology validation checks the item table.
 
 Procedural `mail`, `lamellar`, `plate`, and `coif` art uses saved palettes and visual seeds.
@@ -349,8 +428,72 @@ its technology decision is the shared `family_personal_names: none` entry.
 
 Late antique item presentation and stock
 
-Optional item eras restrict fresh production and random acquisitions to the stamped campaign era. Falchion, Kite Shield, Dane Axe, Kettle Helm and Cipher Disk keep medieval availability and do not enter new late antique stock. A legendary artifact may carry the same eras, yearMin and yearMax fields inside its artifact gate, which its rumor and search check against the live campaign. Durendal surfaces from 779, after Roncevaux, and the Book of Kells from 800. An artifact already claimed is unaffected. Existing ownership, explicit grants and already materialized offers remain grandfathered. The item presentation validator rejects unknown or repeated eras before bookmark activation or a mod transaction.
+Optional item eras restrict fresh production and random acquisitions to the stamped campaign era. Shipped items use years and homelands instead of eras: Falchion from 1200, War Hammer from 1350, Kite Shield 975-1250, Kettle Helm from 1175, Dane Axe 975-1300, Book of Hours from 1240, Spangenhelm until 700, Noble's Torc until 1100 and Cipher Disk from 1467. Falchion, War Hammer, Kite Shield, Kettle Helm, Dane Axe, Book of Hours, Brass Astrolabe and Silk Sash are made only in their home counties. A legendary artifact may carry the same eras, yearMin and yearMax fields inside its artifact gate, which its rumor and search check against the live campaign. Excalibur surfaces from 540, the Holy Lance and True Cross from 614, the Derafsh Kaviani from 636, Zulfiqar from 661, Durendal from 779, the Book of Kells from 800 and the Crown of Thorns from 1204 to 1238. An artifact already claimed is unaffected. Existing ownership, explicit grants and already materialized offers remain grandfathered. The item presentation validator rejects unknown or repeated eras before bookmark activation or a mod transaction.
 
 Optional artEras maps known eras to partial procedural-art overrides. It changes no saved item identity, price, quality or effects. The portrait, paper doll and inventory item canvas all resolve the same override. Ordinary Nasal Helm paints as a ridge helmet and ordinary Mail Hauberk paints linked rings in late antique campaigns; their medieval artwork remains unchanged. Equipped-art keys include the resolved art so a retained portrait cannot use another era's equipment image.
 
 Technology impact: content_period_membership remains none. Restricting period stock is historical membership, not a research dependency. Existing production technology gates remain independent and owned items are usable in every era.
+
+## Items by place and period
+
+Core definitions live in `data/map_data.js`. Period additions live in
+`data/items_late_antique.js`, `data/items_early_medieval.js` and
+`data/items_high_medieval.js`, which join `FBDATA.items` before `data/markets.js` assigns
+market baskets and refuse an id that already exists. Item ids are permanent, and owned
+pieces stay usable, wearable and sellable whatever the rules for fresh stock say. Years,
+technology and place fields limit fresh copies; the campaign era is not used as a date,
+because it never changes after the start. Common items without `militaryMarket` are the
+everyday gear: every equipment slot keeps at least one such piece available in every
+county of every start. Years and county lists are game limits, not claims about the first
+or last use of a type.
+
+**Fifth century.** The late antique file adds eleven dated pieces for Roman, Germanic and
+steppe households, four of them regional treasures. Courts that rule mostly Roman counties
+are named by county. Last years of making keep the pieces out of medieval stock, though
+buried finds may still turn them up.
+
+**493 and 568.** Eagle brooches are made at the Ostrogothic royal seats from 489 to 553.
+Langobard S-brooches are made in Pannonia from 510 to 568 and in Lombard Italy from 569 to
+650, where gold foil crosses are also made from 569. Avar belt sets are made in the
+Carpathian Basin from 568, silk tunics in Greek counties from 553, and bracteates and
+crested helmets among northern peoples. Three books and one cross are city treasures
+with their own years and counties.
+
+**Seventh century.** Persian counties make silver plates and riding coats, Arabian counties
+a straight sword, Egypt a woven tunic, the English kingdoms a garnet pendant and the
+Visigothic kingdom a belt buckle. The David Plates, the Cup of Khosrow, a masked helmet
+and a Visigothic votive crown are regional treasures. None of these is made after 700.
+
+**Eighth and ninth centuries.** These goods are all fine rarity: Ulfberht Sword, Winged
+Spear and Frankish Riding Spurs (Frankish and German), Khazar Belt Set, Irish Ring Brooch
+(Gaelic), Córdoban Leather Shoes (Andalusi), Abbasid Lustre Dish (Basra and Baghdad) and
+Paper Notebook (Arabic and Persian from 795, Andalusi from 1150). The treasures are the
+Lindisfarne Gospels, Tara Brooch, Tassilo Chalice, Godescalc Evangelistary,
+Al-Khwarizmi’s Star Tables and Al-Kindi’s Treatise on Deciphering.
+
+**Ninth and tenth centuries.** Further fine goods serve Norse, English, Moravian, steppe,
+Magyar, Byzantine and Andalusi counties, limited by year and county culture, faith or
+kingdom. The Alfred Jewel, the Pyxis of al-Mughira, the Paris Psalter, the Hiddensee Gold
+and Saint Wenceslas’s Helmet are treasures, each with its own year and home.
+
+**Eleventh and twelfth centuries.** High medieval items are limited by year, county
+culture, faith or de jure region. The Toledo Astrolabe, a Fatimid rock crystal ewer, the
+Crown of Monomachos, the Lewis Chessmen and Tizona are regional treasures.
+
+**Thirteenth century.** Western, Byzantine, Ayyubid, Rus and Mongol-ruled counties gain
+their own goods and treasures. The Crossbow is made in any county from 1100 whose
+sovereign knows `crossbows`. The Crown of Thorns is a legendary artifact, searched for at
+Constantinople from 1204 to 1238.
+
+**Campaigns past the last start.** Rivet Spectacles and the Portolan Chart are made from
+1290, the Rondel Dagger from 1350, the Brigandine and Hand Gun from 1390, the Chamber
+Clock from 1400, and the Printed Book from 1455 in German counties, 1465 in Italian and
+Lombard ones and 1470 among the other listed western peoples. All but the dagger need a
+technology in the making county; the book uses `paper_making` because printing is not
+modelled. The brigandine matches mail at 5% battle and stays below plate. These pieces
+record their own `equipment_<id>` technology reviews in `data/items_high_medieval.js`.
+
+**Period art.** Items are drawn in code. The period pieces add the `brooch`, `whip`,
+`vessel`, `horn`, `ewer`, `crossbow`, `spectacles` and `handgun` kinds, and optional detail
+flags that change the drawing of a kind. The flags are listed in
+[MODDING.md](../MODDING.md); they change no effect, price or saved identity.
