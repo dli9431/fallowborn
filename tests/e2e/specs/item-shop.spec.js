@@ -276,6 +276,33 @@ test('a dated piece reaches the stalls only in its own years',
     expect(result).toEqual([['round_shield'], ['kite_shield', 'round_shield'], ['round_shield']]);
   });
 
+test('the regional list says when traders may bring a missing piece',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const maker = await page.evaluate(function () {
+      const s = FB.state, pid = s.player.provinceId;
+      /* In peace, a neighbor makes the bow; the home county does not. */
+      s.wars = {};
+      const next = Object.keys(FB.world.adj[pid]).sort().find(function (id) {
+        return !FB.world.byId[id].wasteland && FB.settlementCountyHolder(s, id);
+      });
+      s.population.counties[next].identity.culture = 'magyar';
+      FB.realmTechRecord(s, FB.settlementCountyHolder(s, next)).completed.push('composite_bow');
+      FB.ui.showItemShop(pid, 'town');
+      return FB.world.byId[next].name;
+    });
+
+    const summary = page.locator('#genmodal summary', { hasText:'Regional arms and armor' });
+    await summary.click();
+    const list = summary.locator('..');
+    await expect(list.locator('p', { hasText:'Steppe Composite Bow' }))
+      .toContainText('Traders may bring it from ' + maker + '.');
+    await expect(list.locator('p', { hasText:'Plate Armor' }).first())
+      .not.toContainText('Traders may bring it');
+  });
+
 test('the shop modal shows buy and sell side by side on wide layouts',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);

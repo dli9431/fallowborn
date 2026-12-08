@@ -30976,12 +30976,17 @@ window.FB = window.FB || {};
       esc(FB.T('Your purse: {money:gold}', { gold:gold })) + '</p></div>';
     h += '<details><summary>' + esc(FB.T('Regional arms and armor')) + '</summary><p>' +
       esc(FB.T('Plain and well-made equipment may appear at stalls. Masterworks are auction lots. Existing equipment remains usable everywhere.')) + '</p>';
-    for (const id in FBDATA.items) {
+    const regional = Object.keys(FBDATA.items).filter(function (id) {
+      return FBDATA.items[id].militaryMarket;
+    });
+    const imports = FB.itemImports(s, pid, kind, regional);
+    for (const id of regional) {
       const def = FBDATA.items[id];
-      if (!def.militaryMarket) continue;
       const status = FB.itemAvailability(s, id, pid, 3);
       h += '<p><b>' + esc(dt(s, 'item', id, def, 'name')) + '</b> — ' +
         esc(status.ready ? FB.T('May appear in seasonal stock or auctions.') : status.reason) +
+        (imports[id] ? ' ' + esc(FB.T('Traders may bring it from {county}.', {
+          county:FB.world.byId[imports[id].from].name })) : '') +
         (status.ready || !status.where.length ? '' : ' ' + esc(FB.T(
           'Nearest places that make it: {places}.', {
             places:status.where.map(function (place) { return FB.world.byId[place].name; }).join(', ')
@@ -31013,11 +31018,15 @@ window.FB = window.FB || {};
       if (!item) continue;
       const fx = itemFxText(item) || FB.T('No mechanical effect');
       const afford = gold >= offer.price;
+      const origin = offer.from && FB.world.byId[offer.from];
       h += '<button class="actionbtn shop-buy" data-shop-ref="' + esc(offer.ref) + '"' +
         (afford ? '' : ' disabled') + '>' +
         '<canvas class="itemart" data-item="' + esc(offer.ref) + '" width="54" height="54"></canvas>' +
         '<span><b>' + item.def.icon + ' ' + esc(FB.itemName(s, offer.ref)) + '</b>' +
         '<span class="adesc">' + esc(fx) + '</span>' +
+        (origin ? '<span class="adesc shop-origin">' + esc(FB.T(
+          'Brought from {county}. The price includes carriage.', { county:origin.name })) +
+          '</span>' : '') +
         '<span class="adesc">' + esc(afford
           ? FB.T('Buy it ({money:gold})', { gold:offer.price })
           : FB.T('{money:gold} — beyond your purse', { gold:offer.price })) +
