@@ -9713,10 +9713,14 @@ window.FB = window.FB || {};
 
   /* ================= settlement picker ================= */
   const SETT_ICON = { village: '🏡', town: '🏘', city: '🏙' };
+  /* Where to spend a day. During a destination stay only the town and city
+     markets there are offered, each with its stall option alone. */
   UI.showSettlements = function () {
     const s = FB.state;
+    const market = s.player.travel ? FB.travelMarket(s) : null;
+    if (s.player.travel && !market) return;
     let visiting = false;
-    const list = FB.settlementsOf(s, s.player.provinceId);
+    const list = market ? market.settlements : FB.settlementsOf(s, s.player.provinceId);
     let h = '<div class="gm-list">';
     for (const st of list) {
       h += '<button class="actionbtn" data-visit="' + esc(st.name) + '" data-kind="' + st.kind + '">' +
@@ -9724,9 +9728,10 @@ window.FB = window.FB || {};
         '<span class="adesc">' + esc(FB.T('{kind} · a day’s outing',
           { kind: settlementKindName(st.kind) })) + '</span></button>';
     }
-    h += '</div><button class="btn" id="gm-cancel">Stay home</button>';
+    h += '</div><button class="btn" id="gm-cancel">' +
+      esc(market ? FB.T('Not today') : FB.T('Stay home')) + '</button>';
     function dismissOuting() {
-      if (!visiting && FB.state === s) {
+      if (!market && !visiting && FB.state === s) {
         delete s.player.cooldowns.go_to_town;
         UI.refresh();
       }
@@ -9737,9 +9742,11 @@ window.FB = window.FB || {};
         const ev = FB.eventById('visit_' + btn.dataset.kind);
         if (!ev || FB.state !== s) return;
         const ctx = FB.eventContext(s, { settlement:btn.dataset.visit });
+        if (market) ctx.marketCounty = market.pid;
         let choices = '<p>' + esc(FB.eventText(s, s.player.charId, ev, 'text', ctx)) +
           '</p><p class="decision-cost">' + esc(FB.T('Spends one day.')) + '</p>';
         ev.options.forEach(function (option, index) {
+          if (market && !(option.effects && option.effects.custom === 'open_item_shop')) return;
           const status = FB.eventOptionStatus(s, ev, option, ctx);
           if (!status.visible) return;
           const detailsId = 'outing-choice-details-' + index;
@@ -30960,7 +30967,7 @@ window.FB = window.FB || {};
      it — so the modal re-renders in place after each transaction. */
   UI.showItemShop = function (pid, kind, pane) {
     const s = FB.state;
-    if (!s || !FB.shopStock) return;
+    if (!s || !FB.shopStock || !FB.shopOpen(s, pid)) return;
     const stock = FB.shopStock(s, pid, kind);
     if (!stock) return;
     pane = pane === 'sell' ? 'sell' : 'buy';
@@ -31079,7 +31086,7 @@ window.FB = window.FB || {};
     for (let i = 0; i < sells.length; i++) {
       sells[i].addEventListener('click', function () {
         const ref = this.getAttribute('data-sell-ref');
-        if (ref && FB.sellItem(s, ref)) {
+        if (ref && FB.shopOpen(s, pid) && FB.sellItem(s, ref)) {
           UI.refresh();
           UI.showItemShop(pid, kind, pane);
         }

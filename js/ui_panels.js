@@ -78,6 +78,7 @@ window.FB = window.FB || {};
   let actionsVisibleSignature = '';
   let actionsSectionsSignature = '';
   let actionsLifeStage = '';
+  let actionsAwayMarket = '';
   let deedStatusRefreshedState = null;
   let deedStatusRefreshedTurn = 0;
   let actionsDirty = true;
@@ -1588,7 +1589,7 @@ window.FB = window.FB || {};
     const oldFocus = document.activeElement;
     let retainedFocus = null;
     if (retaining && oldFocus && box.contains(oldFocus)) {
-      for (const attr of ['id', 'data-action-id', 'data-focus-id', 'data-story-card', 'data-story-affairs', 'data-action-section', 'aria-controls']) {
+      for (const attr of ['id', 'data-action-id', 'data-focus-id', 'data-story-card', 'data-story-affairs', 'data-travel-market', 'data-action-section', 'aria-controls']) {
         if (oldFocus.hasAttribute(attr)) {
           retainedFocus = [attr, oldFocus.getAttribute(attr)];
           break;
@@ -1619,13 +1620,20 @@ window.FB = window.FB || {};
       storyDecisionsState = s;
       storyDecisionsSeen = {};
     }
+    /* The destination market sits where going into town sits at home. */
+    const awayMarket = FB.travelMarket(s);
+    const townDeed = awayMarket && FB.deeds.action('go_to_town');
+    const awayMarketSection = townDeed
+      ? FB.deeds.sectionForAction(townDeed, groupingStyle) : null;
     const sectionItems = {};
     emptyDeedSections = {};
     for (const group of sections) {
       if (group.type !== 'deeds') continue;
       sectionItems[group.id] = FB.deeds.items(s, group, groupingStyle, instants);
       if (!sectionItems[group.id].length && !deedStoryCount(storyPlan, group.id) &&
-          !group.statusLine) emptyDeedSections[group.id] = true;
+          !group.statusLine && group.id !== awayMarketSection) {
+        emptyDeedSections[group.id] = true;
+      }
     }
     const visibleSignature = instants.map(function (item) {
       return item.a.id;
@@ -1723,6 +1731,15 @@ window.FB = window.FB || {};
         body.appendChild(status);
       }
       appendStoryEntries(body, group.id);
+      if (group.id === awayMarketSection) {
+        const built = storyEntryRow('travel-market', '🏘 ' + FB.T('Visit the market…'), '',
+          FB.T('Spend a day at a market in {county}. Buy its goods at local prices, or sell from the armory.', {
+            county:FB.world.byId[awayMarket.pid].name
+          }), function () { UI.showSettlements(); });
+        built.row.className = 'deed-entry settcard';
+        built.button.setAttribute('data-travel-market', awayMarket.pid);
+        body.appendChild(built.row);
+      }
       for (const listedItem of items) {
         let item = listedItem;
         if (listedItem.statusDeferred) {
@@ -1972,7 +1989,8 @@ window.FB = window.FB || {};
         storyDecisionsSeen[key] = true;
         actionGroupsOpen[group.id] = true;
       }
-      const total = ga.length + deedStoryCount(storyPlan, group.id);
+      const total = ga.length + deedStoryCount(storyPlan, group.id) +
+        (group.id === awayMarketSection ? 1 : 0);
       const toggle = document.createElement('button');
       const open = !!actionGroupsOpen[group.id];
       toggle.className = 'actiongroup-toggle';
@@ -2132,6 +2150,7 @@ window.FB = window.FB || {};
     actionsRenderedGrouping = groupingStyle;
     actionsVisibleSignature = visibleSignature;
     actionsSectionsSignature = deedSectionsSignature();
+    actionsAwayMarket = awayMarket ? awayMarket.pid : '';
     for (const id of retainedDetails) {
       const button = box.querySelector('[aria-controls="' + id + '"]');
       if (button && button.getAttribute('aria-expanded') === 'false') button.click();
@@ -2185,6 +2204,12 @@ window.FB = window.FB || {};
        rebuild immediately even when the bounded live-status interval has not
        elapsed, so child-era disabled controls cannot survive past age 16. */
     if (actionLifeStage(s) !== actionsLifeStage) {
+      renderActions();
+      return;
+    }
+    /* A destination market opens or closes with the stay, not on a cadence. */
+    const market = FB.travelMarket(s);
+    if ((market ? market.pid : '') !== actionsAwayMarket) {
       renderActions();
       return;
     }
