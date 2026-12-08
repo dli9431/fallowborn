@@ -246,6 +246,13 @@ retains its effective English fallback and can use the same structured owners.
   `FB.dataText(state, viewer, 'ambition', id, definition, field, {})`. Requirement
   labels and numeric previews use `FB.T`; completed foundations and actual rewards
   use `news.ambition.*` descriptors. Preserve stable definition and message IDs.
+- **Rise paths:** rank names in the literal `FBDATA.risePaths_<suffix>` tables of
+  `data/rise_*.js` are extracted as `risePath.<id>.rank.<m|f>.<0-3>.default`, so every
+  path lists literal `m` and `f` names. The bundled herd names are literals in
+  `js/rise_herds.js` (`H.bundledNames`) and render through `FB.L`. The catalog tool does
+  not yet extract freedom route names and text, path flight stories (message keys
+  `fx.rise_path.<path>.<route>.text` and `.escaped`) or start `pathIntros`; these show
+  their English source.
 
 - **Durable / shared messages (chronicle, `FB.news`, `FB.fx`, anything stored in state):** emit an
   opaque descriptor, never rendered prose. From shared sim code: `FB.news(state,

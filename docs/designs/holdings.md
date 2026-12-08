@@ -561,6 +561,30 @@ toggle. It contains counts, costs, active standards, Household Plan, Hire a reta
 when available, character cards and Show all. The generic introductory sentence
 is omitted. Collapsing the section hides the entire card.
 
+## Family herds
+
+A [rise path](realms.md#rise-paths) may let its households keep herds (js/rise_herds.js;
+`FBDATA.herdKinds` and `herdPerils` in data/economy.js). Unless the path also keeps land
+plots (`landPlots`), a herding household buys no new plots while its next rank does not
+need a manor; plots it owns stay and still earn.
+
+- Sheep and goats, cattle, horses and camels are bought, sold and earn at home-county
+  market prices. Free households buy animals up to the path's limit and any owner may
+  sell, at `balance.herdSaleShare` (0.75) of the price. Trading needs an adult head at
+  home.
+- Animals breed in spring.
+- Bad seasons of the county's climate (hard winter, drought) kill a stated share of each
+  kind, rounded up.
+- Raids on the home county and plunder take a share, bailiffs seize animals before plots,
+  and captivity takes all.
+- Herds are family property. They need no settlement, move with the household and pass to
+  heirs.
+- A household that leaves the path keeps its animals, which earn and suffer but do not
+  breed.
+
+Herds can be a route requirement. A household with no herd path keeps plot purchases,
+earns the same and draws no weather rolls. Technology impact: none (`family_herds`).
+
 ## Permanent abbey endowments
 
 A Catholic patron can donate 100 family gold or the complete reviewed group of

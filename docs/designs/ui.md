@@ -379,6 +379,36 @@ terms. Shared modal history preserves the originating list on Back. Explicit
 settlement revocation/restoration use separate reviews and retained sheet history.
 All new controls use shared cards/buttons, localization and keyboard/mobile flow.
 
+## Rise paths and court changes
+
+**Your climb** in Rank & Realm lists a household's four ranks and where it stands, every
+route to the next one with each condition, closed routes with their reason, what the heir
+would keep and who decides what. Followers, herds and a patron appear only when present.
+Its child sheets return to the same list position and button on Back, Escape and browser
+Back. No rank is left without a route or a stated reason. The recognition sheet and the
+next step hint show every route, its cost and the first thing missing.
+
+Households on a [rise path](realms.md#rise-paths) see its rank names in hints, toasts,
+tips, deeds, reviews and saved news. Conversion and permanent-move reviews list what
+would change in the next step before the player confirms; households without a path see
+those lines too when the change would alter their next step. Heir, retirement, death and
+wedding screens state the rank each heir of a rank 0 to 3 house would take and why.
+
+Sworn followers appear in the People panel with their number against the path's limit.
+The home county's Land tab shows **Family herds** with counts, income, limit and loss
+rules and a **Buy or sell animals** sheet. On a path with its own ways to freedom, the
+station sheet shows each route with the first thing missing, pays a saved contract and
+shows the patron.
+
+A changing court appears on ruler sheets and in the climb view. A ruling player opens a
+sheet from realm details to see the steps and to review the price of hurrying or slowing
+the present step. A landed vassal opens **Court change** in Rank & Realm to follow, stay
+quiet or resist, with each result shown before choosing.
+
+On a bound start, character creation names the path's first rank (**You begin as**). A
+start for someone brought from elsewhere reads **You were brought to** instead of
+Birthplace and offers only its listed peoples.
+
 ## Settlement charters
 
 Both settlement grant lists use the shared title hover/focus tooltip and compact

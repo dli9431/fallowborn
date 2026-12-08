@@ -372,6 +372,30 @@ Quadrant-c corrections use the same literal inputs: Tours references the existin
 
 The quadrant d corrections edit data/bookmark_568_scaffold_d.js in place: Coimbra references the existing Suevic court, Adiabene has a Syriac Christian principal community, and Nobadia, Ghadames and Awjila include Christian minorities. Each weighted community list totals 10000. The complete composer copies these declarations into the fresh 568 world through the existing bookmark and population contracts. Numeric shares are simulation inputs, with population totals and ordered site layouts preserved. This changes content only, with no new capability, technology gate or saved field; existing saved ownership and population records remain authoritative. Evidence and retained uncertainties are recorded in docs/research/568-bookmark.md.
 
+## Bound beginnings before 650
+
+451 offers a tenant household at Arles (the date itself stays hidden), 493 one at Rome,
+Ravenna, Ancona or Syracuse, 568 one in the Fayyum and 634 one at Syracuse or Palermo,
+each on the existing estate tenure with crop and account dues, a next rank and a release
+that can be bought. Only the Egyptian household is on a named
+[rise path](realms.md#rise-paths); the others climb the ordinary government ranks.
+
+The medieval Serf start takes its bound rank and introduction from the household's rise
+path where the start's `pathIntros` lists it. Western households and Quick Starts keep
+the ordinary text.
+
+## Guard recruit starts
+
+867, 1066, 1096, 1204 and 1241 offer a young man bought for a Muslim ruler's guard
+(data/starts_slave_soldier.js): male, age 17, bound, no relatives, barracks service
+instead of fields. The cities are Baghdad and Cordoba (867); Rayy, Ghazni and Fustat
+(1066); Isfahan, Ghazni, Damascus and Aleppo (1096); Fustat, Damascus, Aleppo, Mosul and
+Ghazni (1204); and Fustat, Damascus, Aleppo and Mosul (1241). Baghdad stands for Samarra,
+which the 867 map does not have. A start with `broughtFrom` is for somebody brought alone
+from elsewhere: character creation shows **You were brought to** instead of Birthplace and
+offers only the listed peoples. The [guard paths](realms.md#slave-soldiers) take over from
+the first day.
+
 Bookmark platform and authoring
 
 The selectable Spring 1096 opening includes pilgrim_household_1096 at Cologne through data/starts_pilgrim_1096.js. It is an invented established craft household with ordinary resources and no opening property, public mandate, vow or host membership. Its complete local storyline and optional goals live in data/story_pilgrim_1096.js; personal pilgrimage uses the existing destination and canonical journey transaction. The household is always unlocked and appears with the ordinary compatible roles in new-game setup. Retained worlds and restored people, journeys and receipts keep their existing contracts. This date-owned content adds no engine capability or new technology dependency.

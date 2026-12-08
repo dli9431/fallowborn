@@ -284,15 +284,33 @@ tooltip or compact `?` disclosure without adding a separate teaching row. The fi
 the one-time teaching acknowledgement, while an autoresolved duty deliberately leaves that
 acknowledgement available for the next visible duty.
 
-The catalogue contains seven formation-time archetypes: `latin_manorial`,
+The catalogue contains nine lord-based archetypes: `latin_manorial`,
 `irrigated_fellah`, `pastoral_steppe`, `woodland_dependence`,
-`norse_coastal_service`, `pagan_household_service`, and the unconditional
-`dependent_farming` fallback. `FB.serfTenureSelection` and its read-only diagnostic share
-one priority/declaration-order matcher. Selection combines household culture and faith
-with the bookmark and permanent home's baseline terrain, derived coast, `dev0`, and
-settlement; an active saved record remains authoritative until the explicit replacement
-lifecycle runs. Regional tenure has technology impact **none**: it describes baseline
-social conditions rather than unlocking a capability through research.
+`norse_coastal_service`, `pagan_household_service`, `bound_house_service` (work in a
+house, garrison or workshop, with no fields), `guard_barracks` and the unconditional
+`dependent_farming` fallback. Three Roman estate archetypes serve the late antique
+starts. `FB.serfTenureSelection` and its read-only diagnostic share one
+priority/declaration-order matcher. Selection combines the household's culture and
+faith, the people, ground, coast, `dev0` and settlement of its home, how it was bound,
+the year and, for the barracks, the household's rise path. Captives whom no farming
+custom fits, and non-Western households in cities or in desert, steppe or tundra
+villages, owe house, garrison or workshop service. `guard_barracks` replaces field work
+for both guard paths; its turns are the long drill and the night watch, and the watch can
+be commuted. `alsoUnder` opens terms by local custom whatever the ruler's government
+form, while the era and start date can still close them. A due whose event has unmet
+`placeNeeds` (a church, lord or mill ground the place does not have) is left out. An
+active saved record stands until a replacement or the yearly review. Regional tenure
+has technology impact **none**: it describes baseline social conditions rather than
+unlocking a capability through research.
+
+`tenure.dueReview` saves the year of the last look at the dues and the household's
+culture, faith, home and county holder at that time. When a new year finds other facts,
+the archetype is chosen again. The same terms stay as they are, without a message. Other
+terms are shown beside the old ones in `serf_dues_looked_at` and then replace them in the
+same record. A due never falls before the old one would have, and agreed payments,
+accepted freedom offers and freedom agreements carry over. A household that moved to
+another county owes nothing until that review. A freedom offer not yet accepted still
+lapses when the lord changes or the household moves.
 
 Scheduled event context additively carries the exact tenure archetype, province,
 settlement, formed turn, duty, due turn, and composite variant id. Regional localized
@@ -314,6 +332,8 @@ one recognized right, or restore a previously challenged right. The safe first o
 preserves existing terms, so autoresolve cannot silently worsen them.
 
 The authority review binds the exact current county ruler even when that person resides at a different capital. Its transition validator checks the current home authority and revision; residence is not an additional gate for that ruler. A resident witness keeps the same-home requirement. The holder's death may record both holder succession and local-person replacement in one pending review, without a second queued presentation.
+
+Week work, harvest, mill and quartered-officer dues also accept a county holder who lives elsewhere. Their officer and neighbor or witness must be local.
 
 Mechanical amendments increment the active tenure revision once. Ordinary duty contexts
 and freedom offers carry that revision, making an older queued choice stale before any
@@ -403,9 +423,11 @@ receives the elevated station, and parents or collateral siblings remain bound u
 freedom route explicitly includes them. The centralized `FB.setPlayerTier` boundary owns
 this invariant so religious appointments, deliberate title awards, and modded custom
 promotions cannot leave older children behind as serfs.
-The bounded `serfFreedom:{route:'old_custom'|'flight'}` event effect preflights its
-route before any sibling effect, rejects combinations with `tierSet` or `tierUp`, and
-resolves before movement. Direct purchase and saved negotiated offers call the same
+The bounded `serfFreedom:{route}` event effect accepts any freedom route marked
+`event:true` (bundled: `old_custom`, `flight` and path routes such as the brave act); a
+route with terms also needs the household's path to offer it and a living lord. It
+preflights its route before any sibling effect, rejects combinations with `tierSet` or
+`tierUp`, and resolves before movement. Direct purchase and saved negotiated offers call the same
 boundary. It freezes the old home and tenure, charges at most once, closes tenure,
 writes one route-specific message descriptor, and records bounded semantic family
 history. Autoresolve scores `serfFreedom` and the exact-offer acceptance handler as
@@ -867,6 +889,48 @@ and the expedition family (`travel_expedition_record`). The once-per-life durabl
 works — Book of Remedies, Star Tables — use ordinary declarative `giveItem`;
 the randomized commissioned treatise uses `lifepath_author_work` in
 `js/economy.js`. All of them resolve identically when autoresolved.
+
+## Path ways to freedom and patrons
+
+The ways out of bondage are a typed table, `FBDATA.freedomRoutes` (data/economy.js,
+js/rise_freedom.js). Six standard routes keep their saved ids and transactions:
+purchase, manumission, old custom, flight, military service and ordination. Six more
+cover a contract paid in parts, a service term, a brave act, a gift, a will, and freedom
+with the former master as patron. A [rise path](realms.md#rise-paths) may list its own
+ways to freedom, with its own names, terms and text. Without a list, the standard six
+apply; a list replaces them. On a listed path the station sheet shows each route with the
+first thing missing.
+
+A contract, service term or promise by will keeps the terms it was made under after a
+change of culture, faith, ruler, home or year. A contract part left unpaid past its grace
+days ends the contract, the money paid is lost, and a new contract or service term must
+wait 360 days. A contract shuts out other prices and service, not a gift, a deed or a
+will.
+
+A freed household may keep its former master as patron, with Standing, small duties and
+help in return. The tie ends by agreement, the patron's death, a move, or the household
+being bound again.
+
+The flight event tells the town story of a year and a day, a plain road story or the
+path's own story. A path's story is saved as a message key, never as prose. Technology
+impact: `freedom_routes` and `patron_ties` are none.
+
+## Events under a converting ruler
+
+data/events_rise_conversion.js holds 14 events (pack rise_conversion) for households
+whose ruler's court is [changing religion](conversion.md#court-changes). Each uses the
+`court_change` condition with court ruler and back false, most also naming the
+household's side and some the court's step. Nothing fires for a ruler about their own
+court, while a court turns back, or for a household of neither religion, and a waiting
+event cannot be answered once its condition stops holding. Five are for courts turning
+Christian, three for courts turning Muslim and six for any change; the judge is left out
+of changes between churches and of courts returning to local custom. Going along and
+holding back can both help a household rise. No event changes anyone's religion: the
+Convert faith deed stays the way to change sides. The events add no capability and no
+technology gate.
+
+The other data/events_rise_*.js packs support the regional paths and sworn followers.
+They wait for their own people and years and change nobody's religion.
 
 ## Period-adapted events
 

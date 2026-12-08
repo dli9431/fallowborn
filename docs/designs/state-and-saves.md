@@ -171,6 +171,23 @@ Optional religion decisions
 
 state.churchCouncils stores the last provincial council per realm, including its ruler and generation, turn, faith, price, participating office and character ids, counties and recognition ids. state.rulerFaithDecisions stores conversions[realmId] with ruler, generation, turn, from and to, plus optional lastAIYear. Both records are created only by enabled mutations, persist in the ordinary v4 envelope and are validated before adoption. Reads, restore and legacy migration create neither record and repeat no payment, council or conversion. Disabled institutions keep their records dormant. Completed character pointers are historical strings and remain valid after ordinary dead-court compaction. Current eligibility always reads the living ruler and office snapshots rather than those historical pointers.
 
+state.courtChanges[realmId] exists only while that court is changing its religion. It holds rowId, fromFaithId, toFaithId, stage, days, direction (1 or -1), since, turn and optional haltUntil, pace and lords (the lords who follow or resist, by realm or character id, each with its choice and turn). It is created on the first change, deleted when the change ends and validated before adoption. A record whose row is gone, or has fewer steps, reads as no change. No save version changes.
+
+### Rise path records
+
+A household's rise path is derived from the protagonist, the year and loaded data and is never saved. Its additive fields are created only when first needed and tolerated when missing, with no save version change:
+
+- `player.riseReward { id, charId, turn }`: a rank 3 lordship without land, or a settlement where the ladder has no landed rank 3. It ends when the household leaves rank 3. An office stays with `charId`.
+- `player.riseBattles { charId, won }`: wartime event fights the player has won, saved only while some loaded path asks for battles.
+- `rise:true` on a founding settlement charter bought on a path step, so it keeps its promised rank if the path changes.
+- `pregnant.bornFree`: written only when a head on a path with childrenFree hands over while a child is on the way.
+- `player.riseFollowers { count, loyalty, gifts, faith, court, fightTurn, lost }`: exists only while the house has followers or may still win old ones back. `lost` records followers who left a young heir.
+- `player.riseHerds { stock:{ kindId:number }, young:{ kindId:fraction } }`: exists only while the family has animals.
+- `player.freedomAgreements { version, active, askUntil }` and `player.patronTie { version, patronId, route, turn, provinceId, patronProvinceId, serial, nextDutyTurn, nextHelpTurn, terms }`: both keep the terms they were made under.
+- `player.tenure.dueReview { year, basis, noticed }`: the last yearly look at a bound household's dues; `noticed` is optional.
+
+A path's flight story is saved as a message key, never as prose, and a saved title keeps its stored word with `risePaths.<id>` as its lexicon source. Existing saves keep their rank and property and use path rules from their next promotion or succession. Bound households that had no dues gain them through the existing tenure repair.
+
 Late antique recognition adds a Curialis player track with semantic phase, result, office ID and outcome turn. It attaches only to a Curialis start at Ravenna; existing federate and medieval saves gain no new story record. Saving an opening preserves it without executing a choice, and loading a completed opening neither charges again nor creates another appointment. AI realms may also hold stationPrestige and stationStandingYear, additive numeric fields for earned recognition and the last annual accrual; older realms initialize these at their next yearly review. Band identities, authority records, career IDs and existing clerical path indexes retain their saved formats. No save version bump is needed.
 
 Water service extension contract
@@ -2261,7 +2278,7 @@ state.religiousHeads and state.religiousHeadVacancies remain keyed by stable off
 
 Derived system availability
 
-System availability is derived from the campaign's existing start stamp and scoped government and faith definitions, with the bookmark as the final layer. It adds no save field or format change. Load repair skips disabled Papacy, abbey and tournament initialization; their existing records remain dormant. Disabled tenure, office and contract queries expose inert results rather than reactivating records. Existing greatHolyWars bookmark flags remain compatible with the resolver. See docs/designs/systems.md.
+System availability is derived from the campaign's existing start stamp and scoped government, faith and culture definitions, with the bookmark as the final layer. It adds no save field or format change; the live-rules stamp and revision are never saved. Load repair skips disabled Papacy, abbey and tournament initialization; their existing records remain dormant. Disabled tenure, office and contract queries expose inert results rather than reactivating records. Existing greatHolyWars bookmark flags remain compatible with the resolver. See docs/designs/systems.md.
 
 The save loading path passes state.start.geography into bookmark activation before restoring state. An existing stamp selects the campaign's original base even if the bookmark now declares another one. A legacy save without the stamp uses the current bookmark declaration and gains the migration stamp once. Raster caching and activation queuing distinguish bookmark/geography pairs.
 

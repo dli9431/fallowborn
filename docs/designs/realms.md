@@ -103,13 +103,15 @@ Validation. Override tables may name existing keys only. FB.balanceLayers.proble
 
 ## Station and rank queries
 
-Engine eligibility reads FB.station, FB.realmRank and FB.socialStation from js/station.js. Each era declares a ladder in data/eras.js. Early and high medieval campaigns retain FBDATA.stationLadders.feudal; late antique campaigns use FBDATA.stationLadders.late_antique. A government form may name a registered ladder strategy containing partial bands, ranks and social tables; supplied fields override the era row, including explicit false flags. Era and strategy validation rejects unknown fields, malformed flags, invalid scale references and promotion routes before activation.
+Engine eligibility reads FB.station, FB.realmRank and FB.socialStation from js/station.js. Each era declares a ladder in data/eras.js. Early and high medieval campaigns retain FBDATA.stationLadders.feudal; late antique campaigns use FBDATA.stationLadders.late_antique. A government form may name a row of FBDATA.governmentLadders (data/government_ladders.js) containing partial bands, ranks and social tables; supplied fields override the era row, including explicit false flags. Era and ladder validation rejects unknown fields, malformed flags, invalid scale references and promotion routes before activation.
+
+A [rise path](#rise-paths) may give the player's household its own steps from ranks 0, 1 and 2 (js/rise_paths.js). FB.station.promotion and FB.station.usesStanding read that step only for the player record; numbers, bare tiers and other people keep the ladder.
 
 The saved station scale remains eight bands, 0 through 7. Each band declares used, order, eligibilityTier, socialStation, realmRank, role, succession, promotion and previous. Named boolean meanings describe freedom, gentle standing, land, county control, realm rule, Estates membership, council eligibility and rank identity. Military command, justice and dynastic marriage have separate meanings, so permission need not imply land ownership. An unused band answers no permission, fails a supplied minimum and exceeds a supplied maximum. Numeric thresholds still address the abstract eligibilityTier; they no longer compare the saved tier directly.
 
 Queries accept the subject followed by an optional state, or a threshold followed by state for reaches and exceeds. Omitted state uses FB.state; null uses the shared baseline. Explicit state is passed by simulation consumers, including creation, succession, restoration and inactive campaign reads. The subject's own realm form wins, then a landless player's immediate liege or home holder, then the campaign's stamped default. NPCs resolve their own ruling realm or residence. The resolver reads authority government rows without invoking political actor queries or repairing saved state. Bare tiers are prospective player bands; a realmId or formId supplies another subject's context. Portrait descriptors retain formId and era, without retaining a campaign reference.
 
-Realm rank rows hold order, tier and their named meanings. FB.station.realmRank and FB.realmRank.tier replace the former tier-minus-three and rank-plus-three conversions. Relative dignity checks use above, higherTier and higherRank; same tests persisted identity. Promotion reviews read the band's promotion route and next band, higher claims resolve their named target band and skip unused bands, title lapse reads previous, and household succession reads personal or dynastic. Crossed recognition costs and their displayed order follow ladder ordering, while prices and de jure substance remain with the existing promotion system. Form-specific careers and political offices remain separate consumers of this contract.
+Realm rank rows hold order, tier and their named meanings. FB.station.realmRank and FB.realmRank.tier replace the former tier-minus-three and rank-plus-three conversions. Relative dignity checks use above, higherTier and higherRank; same tests persisted identity. Promotion reviews read the household's path step or the band's promotion route and next band, higher claims resolve their named target band and skip unused bands, title lapse reads previous, and household succession reads personal or dynastic. Crossed recognition costs and their displayed order follow ladder ordering, while prices and de jure substance remain with the existing promotion system. Form-specific careers and political offices remain separate consumers of this contract.
 
 NPC social station remains the independent five-class saved scale. FB.stationOf keeps its legacy lord/notable inference; FB.socialStation reads the era/form social rows for free, gentle, noble and royal eligibility, relative gaps and policy thresholds. Player social class comes from its band mapping, with the existing papal/cardinal override. Changing a ladder does not rewrite existing NPC class identities.
 
@@ -170,6 +172,200 @@ FB.station.subject maps an NPC's existing social class or reigning realm rank in
 Patron Standing belongs to the candidate being reviewed. Player recognition retains the existing player-to-patron Standing query. A reigning non-player vassal uses its realm's favor at the direct liege's court; a non-ruling candidate uses that person's recorded standing with civic or church institutions in the patron's directly held counties. The highest recorded local standing supplies that path, and an unrecorded relationship begins at zero. Changing the player's reputation cannot qualify or disqualify another candidate. No separate reputation meter or saved field is introduced.
 
 Technology impact: period_station_recognition is none. Standing, office, acclamation and ordinary county investiture are political and social relationships. No research gate is attached to baseline recovery or the climb. The civic career expansion retains period_476_civic_career as none. Baseline tenant work is separately reviewed as period_tenant_work, also none; it conveys no colonate tenure. Regression coverage is in tests/e2e/specs/476-ladder-careers.spec.js.
+
+## Rise paths
+
+A rise path (`FBDATA.risePaths`, data/rise_*.js, js/rise_paths.js) describes how the
+people of some cultures, faiths and years climb from bondage to a first lordship. It
+covers ranks 0 to 3 only. Count and above keep the rules elsewhere in this document,
+and a person no path selects keeps the ordinary rank names and the steps of the era
+and government.
+
+Who decides what:
+
+- The household head's own culture and religion, with the current year, choose the
+  path: rank names, next step, routes, herds, followers and ways to freedom. A path may
+  also ask for one career, for a household flag, or for a campaign whose era ladder does
+  or does not make rank 3 a landed lord.
+- The ruler's faith and government decide which routes are open, what rank 3 gives and
+  whether a settlement can be granted.
+- The county's people decide the dues of a bound household
+  ([events.md](events.md#persistent-serf-tenure--customary-obligations)).
+
+The path is derived each time and never saved. A conversion, culture change, move, new
+ruler or new year changes only the next step. By itself it takes away no rank, land,
+office, contract or agreed price.
+
+### Names, steps and lordships
+
+Rank names 0 to 3 come from the path, except under governments with institutional
+ranks. Saved titles keep the word they were saved with and record `risePaths.<id>` as
+their lexicon source.
+
+A step lists routes, and any one route is enough. A route keeps the ordinary freedom,
+manor or barony rule with its usual numbers and screens, or states its own
+requirements and cost: career, years, wealth, prestige, Standing, a patron, learning or
+martial skill, religious rank, owned enterprises, land plots, sex, an heir of a later
+generation, battles won, followers or herds. A route may also require the ruler's faith
+or government. When the present ruler leaves every route closed, the era and government
+step applies. Recognition by a path route is certain once its requirements are met, and
+the quote rechecks every fact and refuses a changed household, ruler, path or price.
+The ordinary ways to freedom stay open beside any path.
+
+Rank 3 gives the first of the path's rewards that the government allows: a settlement,
+followers, a personal office or local notable standing. A government form lists its
+rewards in `riseRewards`, or in `FBDATA.riseRewards` (data/eras.js) for the bundled
+forms. City republics and church principalities give only notable standing; assemblies,
+lineage kingships, mobile followings and expedition commands give followers or notable
+standing. A government that selects its own leaders never hands out land or a post this
+way, and rank 3 never makes its holder leader of a confederation. When no settlement is
+free, the screen gives that reason; the path does not fall through to its next reward.
+
+`player.riseReward` records a lordship without land, or a settlement where the ladder
+has no landed rank 3, and ends when the household leaves rank 3. An office is personal,
+so an heir is a local notable. A lord without land may seek a county wherever the
+ladder leads past rank 3, at the ordinary prestige, Standing and cost. Where a
+government's ladder has no step past rank 3, as under the administrative and aristocratic
+monarchies, rank 3 is the end and the screen says so.
+
+Battles won in service are the wartime event fights the player wins, saved in
+`player.riseBattles` while some path asks for battles, and the victories in personal
+command in the person's life history. A ruler's victory does not count for a soldier who
+took no part in it.
+
+While a court changes its religion, both the official and the other faith satisfy a
+route's ruler condition until the last step begins
+([conversion.md](conversion.md#court-changes)). The condition reads the household's
+immediate lord or realm, whose faith may differ from the sovereign's.
+
+FB.risePaths.climb reads the next step without changing the campaign.
+FB.risePaths.changeLines lists what a conversion or a permanent move would change, and
+the reviews show it before confirmation. Households on a path see its rank names in
+hints, deeds, reviews and news; others keep the ordinary wording.
+
+What an heir receives is in [characters.md](characters.md#succession-and-inheritance),
+sworn followers in [characters.md](characters.md#sworn-followers), herds in
+[holdings.md](holdings.md#family-herds) and ways to freedom in
+[events.md](events.md#path-ways-to-freedom-and-patrons).
+
+### Pace
+
+Only slave soldiers reach rank 3 sooner than a long working life, in about 12 to 20
+years. Norse, steppe and Byzantine households can reach it in one good life of about 20
+to 30 years of play. The Western climb is the slow, secure one and still waits for
+heirs. All route numbers and the years that divide one version of a path from the next
+are game choices, not recorded customs. Each data/rise_*.js header names the historical
+basis and its limits.
+
+### Western and late Roman households
+
+Campaigns that begin in 650 or later have landed lords in their era ladder, and that
+ladder is the Western climb (serf, freeholder, gentry, baron). No bundled path selects
+Latin Western households there apart from the insular peoples below. Campaigns that
+begin earlier use the late antique and government ladders until 750. From 751 those
+campaigns use the `western` path for Frankish, German, Norman, Lombard, Italian,
+Occitan, Iberian, Basque, Ashkenazi, Roman, Gothic and Langobard people and their
+descendant cultures, with the ordinary manor and barony rules, both waits for an heir,
+and service to a lord as a second way to gentry. Surviving Roman civic and federate
+rulers may then grant these households a settlement.
+
+### English, Gaelic and Brythonic households
+
+- English to 1066: Bondman or Bondwoman, Ceorl, Thegn or Landed Lady, King’s Thegn or
+  Great Lady. A ceorl rises by land, service to a lord or years in trade; a thegn by the
+  barony rule, the king's service or a great household. From 1067 an English household
+  keeps its rank and follows the Western steps. The change follows the year, not the
+  ruler.
+- Gaels: Bound Tenant, Cattle Farmer, Man or Woman of Means, Lord or Lady, rising by
+  cattle, learning or the church, then by clients, mastery as a poet or judge, or heading
+  a church.
+- Britons: Bondman or Bondwoman, Free Kinsman or Kinswoman, Landed Kinsman or
+  Kinswoman, Lord or Lady, rising by family land, the war band or a free art, then as
+  head of a kindred (men), war captain, head of a great household or head of a church.
+
+Gaelic and Brythonic lordships hold no land. Ranks 2 and 3 pass to the heir.
+
+### Norse households
+
+Norse households rise by war, trade, land or the assembly without waiting for an heir,
+and women can rise by trade or land. Four versions follow religion and year: the old
+religion before 750 and from 750, Christians to 1279 and from 1280. Until 1280 a Norse
+lord without a settlement needs followers, and an heir who cannot keep them drops one
+rank. A Christian ruler may give a sworn man a settlement.
+
+### Slavic, Rus, Baltic and Finnic households
+
+Slavic and Rus households of the old religion rise by war, trade, fields or a place as
+elder or great householder. Christian Slavs and Rus gain estates or offices, and the
+Slavic routes change in 1200. Baltic and Finnic households keep elders, forts and furs
+under either faith. The heirs of pagan Rus boyars and Baltic fort chiefs must keep
+enough followers. Sámi households have no path and keep the ordinary steps.
+
+### Steppe households
+
+Steppe households rise by herds, battles won and followers instead of land plots.
+There are paths for Hunnic and Avar, Oghuric and central steppe, Magyar, Mongol, Khazar
+and Turkic households. Rank 3 is the head of a camp with sworn followers. It gives no
+land and does not make its holder leader of a confederation. An heir keeps it only if
+enough followers stay, and otherwise takes rank 2. Under a Christian ruler the manor and
+settlement rules open to Magyars, and Christian Magyars follow an estate path from 1001.
+From 946 a Muslim ruler may grant a settlement to Muslim households of Turkic culture.
+Magyar Christian and Khazar households keep land plots beside their herds. Inside a
+confederation the government's own rank words win.
+
+### Islamic world households
+
+Muslim households rise by kin and followers or by a patron until 749, by market,
+learning, taxes and the army from 750, and by schools, trade, endowments or an iqta from
+946. Rank 3 is the standing of a sheikh and passes to the heir, except that an Arab heir
+before 750 must keep enough followers. The iqta route gives standing only, with no
+income or land. Muslim Turks in town careers share the later steps; other Muslim Turks
+keep the steppe paths. Other communities of Arab, Andalusi and Syriac culture rise by
+trade, medicine, clerk work, worship and land. No path uses Sayyid or Sharif as an
+earned rank, and the shared Muslim title ladder uses Notable instead.
+
+### Byzantine households
+
+Byzantine households can reach rank 3 in one life. Christian Greeks follow three dated
+versions of the path (to 699, 700 to 1099, from 1100, when an Orthodox ruler may grant a
+pronoia); Greek-speaking Jewish and Samaritan households rise by land, trade and
+learning; Coptic and Syriac Christians use clerk, church and land routes to 641. Rank 3
+is local notable standing and passes to the heir with land and money. Public offices
+come from the office systems and stay with the person appointed.
+
+### Persian, Armenian and Georgian households
+
+Persians who are not Muslims (Zoroastrians, Christians and Jews) climb as dehqans, with
+separate steps to 650, from 651 to 1099 and later. Before 651 every way to lordship asks
+for the ruler's favor, which can bring a village. Muslim Persians who work in
+administration keep the dehqan steps from 651 to 1099; other Muslim Persians use the
+Islamic world paths. Armenians and Georgians rise through mounted service, church,
+letters or land to the lordship of a village. Ranks 2 and 3 pass to the heir.
+
+### Berber, Coptic, Nubian and Ethiopian households
+
+Berbers, Copts, Nubians and Abyssinians have their own paths (data/rise_africa.js), each
+with an earlier and a later version. Berber households rise by herds, caravans, learning
+and war to head of a clan, and need followers to pass that rank on. Copts from 642 rise
+by village and tax office, writing, medicine, worship, trade and land. Nubians and
+Ethiopians rise by royal service, the church, the army and land, and may still petition
+for a settlement. West African and Horn coast peoples have no path and keep the ordinary
+ranks and steps.
+
+### Slave soldiers
+
+The flag `slave_soldier` puts one man on `guard_soldier_muslim`, or on `guard_soldier`
+while he keeps another religion, from 833. He serves in the barracks, is freed with a tie
+to his master, and rises by battles, skill, favor and comrades. He may marry once free.
+The flag is personal, so the rank ends with him; his children are born free and inherit
+the property. Becoming a Muslim keeps his rank and changes only the next step. Running
+away ends the path. When his lord dies, a freed man chooses a side. The starts are in
+[bookmarks.md](bookmarks.md#guard-recruit-starts) and the raid sale in
+[descent.md](descent.md#raid-capture--forced-settlement-non-rulers-tiers-02). Nothing
+lets the player buy or sell people.
+
+Technology impact: rise_paths, rise_path_steps, rise_path_heirs and the regional
+reviews are none. Rising in rank is a social matter.
 
 ## Canonical de jure title IDs (476 Phase 3)
 
@@ -256,14 +452,16 @@ A landed Baron petitions a higher ruler in the home county's ancestor chain.
 A directly governing Duke or higher ruler can also grant from their own demesne.
 Only that ruler's directly held, unoccupied counties are offered, excluding their
 capital and last personal county. The selected county and grantor are part of the
-stale-review check. The petition requires 65 Standing with that grantor and 400
-prestige, charges existing county investiture resources only on acceptance, and
-uses the existing 1,440-day county petition cooldown. Acceptance chance is
+stale-review check. The petition requires `balance.countyOpinion` (65) Standing
+with that grantor and `balance.countyPrestige` (400) prestige, charges existing
+county investiture resources only on acceptance, and uses the county petition
+wait, `balance.countyPetitionDays` (1,440 days). Acceptance chance is
 clamped to 10%-85%, with base 25% plus Standing/200. Existing inherited titles
 continue through absorbRealm; baronies and works are preserved on elevation.
 
 A landed Baron can challenge a county containing their barony. An explicit
-superior-authorization petition succeeds with a county claim and 65 Standing;
+superior-authorization petition succeeds with a county claim and the same
+`countyOpinion` Standing;
 it is free and has the ordinary county petition cooldown. Authorization is tied
 to the challenger, incumbent and superior ruler identities. Without authorization,
 the superior defends the incumbent even against a valid claim. Independent

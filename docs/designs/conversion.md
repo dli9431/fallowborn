@@ -8,7 +8,7 @@ The dated family profiles declare explicit consumer lists without conversion or 
 
 Late antique public ruler conversion
 
-With ruler_conversion and episcopal_sees enabled, realm scope dispatches to FB.rulerFaithConversionStatus and FB.applyRulerFaithConversion in js/religion.js. Personal, household and medieval realm conversion retain their behavior below. FBDATA.rulerFaithTargets authors public professions; the late antique table supplies Nicene, Homoian, Chalcedonian and Miaphysite identities. A ruler already personally following the target can still change the court's different official faith. Public profession requires adulthood, peace, a living territorial court and at least one directly held county. Player encounter rules, cooldowns and once-per-ruler limits remain. Reviewed facts include ruler, generation, funds, household, bishops, communities, support and old recognition ids; changes invalidate the review before spending.
+With ruler_conversion and episcopal_sees enabled, realm scope dispatches to FB.rulerFaithConversionStatus and FB.applyRulerFaithConversion in js/religion.js. Personal and household conversion retain their behavior below. Medieval realm conversion keeps its gates and price below and shares the county, recognition and record results of this section. [Medieval AI courts](#medieval-courts) follow the dated rows of FBDATA.rulerConversionTargets. A change of official faith then moves the court [over years](#court-changes). FBDATA.rulerFaithTargets authors public professions; the late antique table supplies Nicene, Homoian, Chalcedonian and Miaphysite identities. A ruler already personally following the target can still change the court's different official faith. Public profession requires adulthood, peace, a living territorial court and at least one directly held county. Player encounter rules, cooldowns and once-per-ruler limits remain. Reviewed facts include ruler, generation, funds, household, bishops, communities, support and old recognition ids; changes invalidate the review before spending.
 
 The player pays the ordinary relation-scaled realm price, initially 600 piety and 400 prestige. AI courts have no player piety or prestige purse and instead pay 60 treasury gold with the same relation multiplier. The player brings the managed household; AI rulers bring living spouses and minor children, leaving independent adult followers alone. Official faith and governing elite faith change together. Culture, secular law, government form, rights, ownership, population, settlement partitions and conversion projects keep their existing values.
 
@@ -201,8 +201,10 @@ cost:
   baseline (`faithStandingBase` / `faithAdjustedStanding`), simply changing
   `char.religion` re-bases every character and realm Standing against the old faith:
   old co-religionists fall from +15 toward −10 or −25 with no extra code.
-- **Popular opinion**: −10 (self), −30 (household), −50 (realm) via
-  `FB.applyEffects({popularOpinion})`.
+- **Popular opinion**: −10 (self), −30 (household) via
+  `FB.applyEffects({popularOpinion})`. A realm conversion moves support in each held
+  county by its own communities; `conversionPopularOpinionRealm` (0) adds a further
+  home county change.
 - **Old-fold and old-culture realms**: household and realm conversions apply an explicit
   Standing hit (−10 / −25 for faith, −15 for culture) with every realm of the abandoned
   fold or culture via `FB.adjustStanding`, on top of the automatic re-base.
@@ -210,7 +212,8 @@ cost:
   household culture conversion by a landed ruler costs −25 Standing with every vassal realm.
 - **Zealot & Cultural unrest**: the `zealot_unrest` county modifier (1440 days: unrest +0.35,
   popular support −12, tax −8%, levy −5%) is applied to the home county on a household
-  faith conversion, and to **every player-held county** on a realm faith conversion.
+  faith conversion, and, on a realm faith conversion, to each held county where at
+  least 15% of the people follow the abandoned faith.
   The `cultural_unrest` county modifier (1440 days: unrest +0.35, popular support −12, tax −8%,
   levy −5%) is applied to the home county and player-held counties that do not share the new
   culture on a household culture conversion. This ongoing unrest depresses popular opinion
@@ -235,6 +238,80 @@ conversions across all scopes while active. Realm faith conversion is additional
 ruler**, recorded as `player.realmFaithConversion = {charId, turn, from, to}` (the same
 pattern as the once-per-ruler capital move) — a crowned convert does not get to shop
 for religions.
+
+## Medieval courts
+
+AI rulers in medieval campaigns can publicly change religion without an enabled
+institution. `FBDATA.rulerConversionTargets` (data/political_institutions.js) holds
+dated rows for Latin and Greek Christian, East Syriac, Muslim, Khazar Jewish and
+Buddhist targets. No row names a realm or a ruler. The rows serve campaigns whose
+period and start do not mention `ruler_conversion`; late antique campaigns keep
+`rulerFaithTargets`, their draws and their records.
+
+A court's reasons count for it: a much stronger neighbor, a spouse, a rich market county
+next door, missionaries or a first community, subjects, an overlord, and standing
+between two rival powers. The old faith's followers, a hostile court and the zealous
+trait count against. By default a court needs 24 points
+(`rulerConversionAIThreshold`) and then has a 3% chance each year
+(`rulerConversionDatedChance`). The draw depends only on the campaign seed, date, year,
+realm and ruler, so the shared random stream never moves. Courts stay as authored until
+the first new year. The quote, the AI gold price and the county, recognition and record
+results are those of public ruler conversion above. A conversion changes no rank, land,
+office, contract or population. Technology impact: none (dated_ruler_conversion).
+
+## Court changes
+
+A change of official religion starts a slow change of the court (js/court_change.js).
+A ruler's public conversion starts one, and so does a new ruler of another religious
+family where the row allows it. For an AI realm this also changes the official religion
+at succession; governments that select their leaders are exempt.
+`FBDATA.courtChanges` (data/court_changes.js) gives the steps for the old and new
+religious families, in the order clergy, dues, laws, grants, offices. Bundled changes
+take 10 to 17 years.
+
+- Both religions lead to lordship until the last step begins; then the old one closes
+  for new promotions. Nothing already held is lost.
+- Religious law follows the laws step, and listed court systems follow their own step.
+- Each finished step moves Popular support by each county's share of the two faiths.
+- A ruler of the old religion turns the court back. A later conversion goes on from the
+  present step.
+- A lost war or open revolt in a listed share of the ruler's own counties stops or
+  reverses the change, as the row says. A revolt counts only from one year after the last
+  start or turn.
+- A government form changes only in the last step, when the row names a new form, the
+  present form declares it as a target and the ordinary transition checks accept it. The
+  only bundled case is lineage kingship to regnum, from old custom to Christianity.
+- A ruling player may pay support or piety to hurry or slow the present step. After a
+  setback a ruling player may proclaim again the religion they still hold, at the full
+  price, once the usual cooldown has passed.
+- When the grants step ends, an AI ruler's grown kin accept the new religion, except
+  devout kin and the player's household.
+
+### Lords who accept or resist
+
+While a court moves toward the new religion, its direct vassals and settlement lords
+follow, stay quiet or resist, and choose again each new year without chance. They weigh
+their faith, traits, favor or Standing with the ruler, strength and their own people.
+Those who follow gain favor and those who resist lose it, and both move religious
+support in their counties. Strong enough resistance stops the change or turns it back.
+A vassal who has resisted for a year may rise in the existing independence war, or leave
+for a lord of the old religion, only when every reason listed in the data is true, and
+at most one goes each year. A player who is a landed vassal answers from Rank & Realm,
+sees the results first and may change the answer later; resisting never starts a war for
+them. Settlement lords under an AI ruler have no saved Standing with that ruler, so their
+answer only moves county support.
+
+### Households
+
+Households under a changing court see their own
+[events](events.md#events-under-a-converting-ruler). No event changes anyone's religion;
+**Convert faith…** stays the way to change sides. Sworn followers lose or gain loyalty
+when the household or its ruler's court changes religion
+([characters.md](characters.md#sworn-followers)). A conversion review lists what would
+change in the household's next step on its [rise path](realms.md#rise-paths), and a
+bound household's dues are looked at again in the new year.
+
+Technology impact: none (gradual_court_conversion).
 
 ## Soft gating (Interaction & Presence)
 
