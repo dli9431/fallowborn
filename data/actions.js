@@ -161,7 +161,10 @@ FBDATA.focuses = [
   { id:'govern', label:'🏛 Govern the demesne', order:26,
     desc:'Ledgers, judgments, and roads. (+revenue, +standing)', handler:'govern' },
   { id:'patronize', label:'📜 Patronize scholars', order:27,
-    handler:'patronize' }
+    handler:'patronize' },
+  { id:'lead_followers', label:'🛡 Keep your followers company', order:28,
+    desc:'Eat, train and settle quarrels with your sworn followers. Earns no focus income.',
+    contexts:['home'], visibility:{ ageMin:16, followers:{ min:1 } }, handler:'declarative_focus' }
 ];
 
 FBDATA.deeds = [
@@ -388,11 +391,24 @@ FBDATA.deeds = [
     desc:'Review the local mandate, represented interests and reserved decisions.',
     section:'realm', group:'realm', flow:'choices', handler:'community_assembly' },
   { id:'seek_station', availableWhileTraveling:true, label:'🏛 Seek station recognition', order:93,
-    section:'realm', group:'realm', flow:'choices', handler:'seek_station' }
+    section:'realm', group:'realm', flow:'choices', handler:'seek_station' },
+  { id:'feast_followers', label:'🛡 Feast your followers', order:105,
+    desc:'Feed your followers well at your own table. Guests who like what they see may swear to you too.',
+    section:'life', group:'life', flow:'immediate', cooldownDays:180, spendsDay:true,
+    visibility:{ ageMin:16, followers:{ min:0 } }, handler:'declarative_deed' },
+  { id:'gift_followers', label:'🛡 Give gifts to your followers', order:106,
+    desc:'Give weapons, cloaks and silver. Followers remember gifts for some years, and they count when an heir takes over.',
+    section:'life', group:'life', flow:'immediate', cooldownDays:90, spendsDay:true,
+    visibility:{ ageMin:16, followers:{ min:1 } }, handler:'declarative_deed' },
+  { id:'host_followers_kin', label:'🛡 Host your kin', order:107,
+    desc:'Give your kin and their friends a place by your fire. Some of them choose to stay and serve you.',
+    section:'life', group:'life', flow:'immediate', cooldownDays:360, spendsDay:true,
+    visibility:{ ageMin:16, followers:{ min:0 } }, handler:'declarative_deed' }
 ];
 
 /* Ordered daily work operations; resources and Standing are seasonal rates. */
 FBDATA.focusRoutines = {
+  lead_followers:[{ kind:'followers', amount:6 }, { kind:'training', chance:0.3, skills:['mar', 'dip'] }],
   "study": [
     {
       "kind": "training",
@@ -865,7 +881,13 @@ FBDATA.deedRoutines = {
   swear_friend:{ effects:{setFlag:'sworn_friend',prestige:4,opinion:{role:'friend',amt:20}},
     message:{key:'news.action.brotherhood',text:'Swore an oath of brotherhood.'} },
   squeeze_taxes:{ income:{kind:'tax',factor:0.8,minimum:4}, effects:{popularOpinion:-6} },
-  convene_synod:{ costs:{gold:10}, queueEvent:'bishop_synod' }
+  convene_synod:{ costs:{gold:10}, queueEvent:'bishop_synod' },
+  feast_followers:{ costs:{gold:10}, effects:{followers:{count:1,loyalty:10}},
+    message:{key:'news.action.feast_followers',text:'🛡 You feasted your followers.'} },
+  gift_followers:{ costs:{gold:20}, effects:{followers:{loyalty:12,gifts:10}},
+    message:{key:'news.action.gift_followers',text:'🛡 You gave gifts to your followers.'} },
+  host_followers_kin:{ costs:{gold:8}, effects:{followers:{count:3,loyalty:2}},
+    message:{key:'news.action.host_followers_kin',text:'🛡 Your kin and their friends stayed as your guests.'} }
 };
 
 /* Policy values for canonical stateful work and social transactions. */

@@ -1395,6 +1395,14 @@ FBDATA.balance = {
   baronyPrestige: 400, baronyOpinion: 60,
   countyPrestige: 400, countyOpinion: 65, // prestige, and Standing with the ruler, that a county petition needs
   baronyPetitionDays: 360, countyPetitionDays: 1440, // wait before the next petition of that kind
+  /* Sworn followers (js/rise_followers.js). Loyalty runs from 0 to 100. */
+  followerStart: 50, followerUpkeep: 0.25, // loyalty of a first follower; gold for each one's food each season
+  followerDrift: 2, followerUnpaid: 15, followerLeadSkill: 6, // loyalty lost each season, and more unfed; skill that neither helps nor hurts
+  followerLeave: 25, // below this loyalty some leave each season, up to half of them
+  followerVictory: 6, followerDefeat: 8, followerBattleGain: 2, followerRaidGain: 3,
+  followerConversion: 15, followerCourt: 8, followerFloor: 10, // a change of religion never takes loyalty below the floor
+  followerGiftMost: 20, followerGiftFade: 2, // goodwill from gifts, and how much is forgotten each season
+  followerGrief: 25, followerStay: 5, // loyalty lost when the head changes; followers an heir needs where a path gives no number
   settlementFoundingSeasons: 4,
   militaryBaronyMartial: 12, militaryBaronyPrestige: 120, // founder's exceptional field-command gate
   taxPerDev: 1.5, levyPerDev: 90,

@@ -5636,6 +5636,7 @@ FB.CHANGELOG = [
       return;
     }
     FB.refreshLiveRules(s, true);
+    FB.riseFollowers.notice(s);
     if (FB.ui && FB.ui.showPendingMarriageResidence &&
         FB.ui.showPendingMarriageResidence()) {
       return;
@@ -6687,6 +6688,7 @@ FB.CHANGELOG = [
     }
     // The path's rule, read while the outgoing head's facts are all in place.
     const inherited = FB.risePaths.inheritance(s, heir);
+    const followers = FB.riseFollowers.outlook(s, heir);
     /* Capture residents before worker, loadout, and match cleanup sees the heir. */
     if (FB.inheritHousehold) FB.inheritHousehold(s, old, heir.id);
     /* Complete the old-save property migration before taking the inheritance
@@ -6849,6 +6851,7 @@ FB.CHANGELOG = [
     else if (FB.clearLoadout) FB.clearLoadout(s, old.id);
     if (FB.autoEquipBest) FB.autoEquipBest(s, heir.id);
     if (FB.retainerSuccession) FB.retainerSuccession(s);
+    FB.riseFollowers.handover(s, heir, followers, inherited);
     if (FB.enterpriseList) FB.enterpriseList(s);
 
     // only property passes; personal standing must be rebuilt somewhat
