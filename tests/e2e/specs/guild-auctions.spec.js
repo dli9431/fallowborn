@@ -186,6 +186,60 @@ test('bounded item auctions fix their rival, survive restore, and clean temporar
     expect(result.focusRestored).toBe(true);
   });
 
+test('item lots are made in the auction’s county or reach its market by trade',
+  async function ({ page }) {
+    const result = await page.evaluate(function () {
+      const s = FB.state, home = s.player.provinceId;
+      const near = Object.keys(FB.world.adj[home]).sort().filter(function (id) {
+        return !FB.world.byId[id].wasteland;
+      })[0];
+      const items = FBDATA.items, lotTypes = FBDATA.auctionLotTypes;
+      function lot(county, extra) {
+        return Object.assign({
+          name:'Placed lot', icon:'book', rarity:'fine', value:40, unique:false,
+          slot:'hand', fx:{}, art:{ kind:'book' }, desc:'A deterministic auction test item.',
+          madeIn:[{ applicability:{ countyIds:[county] } }]
+        }, extra);
+      }
+      const goods = {
+        lot_home:lot(home), lot_near:lot(near), lot_far:lot('roma'),
+        lot_kept:lot(near, { trade:'none' })
+      };
+      function offer(ids) {
+        FBDATA.items = {};
+        ids.forEach(function (id) { FBDATA.items[id] = goods[id]; });
+      }
+      try {
+        FBDATA.auctionLotTypes = { item:{ weight:1 } };
+        s.wars = {};
+        s.player.gold = 500;
+        s.dev[home] = 7;
+        const venue = FB.auctionVenues(s)[0];
+        const seen = {};
+        offer(Object.keys(goods));
+        for (let i = 0; i < 30; i++) {
+          s.player.auction = null;
+          if (s.player.cooldowns) delete s.player.cooldowns.attend_auction;
+          seen[FB.beginAuction(s, venue).lot.defId] = true;
+        }
+        s.player.auction = null;
+        delete s.player.cooldowns.attend_auction;
+        offer(['lot_near']);
+        const byTradeAlone = FB.auctionStatus(s).ready;
+        offer(['lot_far', 'lot_kept']);
+        const outOfPlace = FB.auctionStatus(s).ready;
+        return { seen:Object.keys(seen).sort(), byTradeAlone:byTradeAlone, outOfPlace:outOfPlace };
+      } finally {
+        FBDATA.items = items;
+        FBDATA.auctionLotTypes = lotTypes;
+      }
+    });
+
+    expect(result).toEqual({
+      seen:['lot_home', 'lot_near'], byTradeAlone:true, outOfPlace:false
+    });
+  });
+
 test('auctioned claims and enterprises use their existing transfer paths',
   async function ({ page }) {
     const result = await page.evaluate(function () {
