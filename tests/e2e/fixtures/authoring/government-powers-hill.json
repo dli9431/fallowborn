@@ -1,0 +1,21 @@
+{
+  "name": "Hill rulers powers example",
+  "governmentPowers": {
+    "marsh_turkic_moot": null,
+    "marsh_gift_hall": {
+      "power": "test_gift_hall",
+      "realms": ["marsh_court", "marsh_neighbor"],
+      "numbers": { "seats": 4 }
+    },
+    "hill_west_hall": {
+      "power": "test_gift_hall",
+      "priority": 20,
+      "traditions": ["west_european"],
+      "faiths": ["catholic"],
+      "governments": ["regnum"],
+      "yearMin": 1100,
+      "yearMax": 1100,
+      "numbers": { "seats": 30 }
+    }
+  }
+}

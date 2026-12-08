@@ -30,6 +30,7 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('systemFollows');
   authoringRoots.push('rulerConversionTargets');
   authoringRoots.push('courtChanges');
+  authoringRoots.push('governmentPowers');
   authoringRoots.push('herdKinds');
   authoringRoots.push('herdPerils');
   let baseCatalogues = null;
@@ -801,6 +802,7 @@ window.FBMODS = window.FBMODS || [];
     lexicons:true, architectureStyles:true, risePaths:true, freedomRoutes:true, governmentLadders:true, systemFollows:true,
     rulerConversionTargets:true,
     courtChanges:true,
+    governmentPowers:true,
     herdKinds:true, herdPerils:true
   };
 
@@ -2844,6 +2846,8 @@ window.FBMODS = window.FBMODS || [];
     if (conversionFaults.length) fail('rulerConversionTargets', conversionFaults.join(' '));
     const courtChangeFaults = FB.courtChanges.faults(mod.courtChanges);
     if (courtChangeFaults.length) fail('courtChanges', courtChangeFaults.join(' '));
+    const powerFaults = FB.governmentPowers.faults(mod.governmentPowers);
+    if (powerFaults.length) fail('governmentPowers', powerFaults.join(' '));
     const religionInstitutionFaults = FB.validateReligionInstitutionsData();
     if (religionInstitutionFaults.length) fail('rulerFaithTargets', religionInstitutionFaults.join(' '));
     const federateFaults = FB.validateFederateData(stories);
@@ -2986,6 +2990,7 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'systemFollows') && !plainObject(mod.systemFollows)) fail('systemFollows', 'must be an object keyed by system id.');
     if (own(mod, 'rulerConversionTargets') && !plainObject(mod.rulerConversionTargets)) fail('rulerConversionTargets', 'must be an object keyed by id.');
     if (own(mod, 'courtChanges') && !plainObject(mod.courtChanges)) fail('courtChanges', 'must be an object keyed by id.');
+    if (own(mod, 'governmentPowers') && !plainObject(mod.governmentPowers)) fail('governmentPowers', 'must be an object keyed by id.');
     ['positionRules','policyGovernance','marketRaidYields','authoringDefaults','actionPolicies','federateServiceStarts','federateMigrations','rankPrestigeYearly','federateContractTerms','tenureArchetypes','tenureDuties','tenureRights','freedomBargaining','eras','wardrobes','settlementLayouts','storyInstances','focusRoutines','deedRoutines','deedEvents','eventChances','eventSubscriptions','tournamentRules','councilSeatRoles','enterpriseMechanics','specializationMarketEffects','householdStandardDemand','abbeys','householdServiceRoles','religiousOfficeRanks','papacyRules','travelRules','travelDefaults','parliamentAgendas','agencyRules','traitMechanics','authorityOffices','legitimacySources','customaryBases','storyPlacements'].forEach(function (key) {
       if (own(mod, key) && !plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
     });
@@ -2997,6 +3002,12 @@ window.FBMODS = window.FBMODS || [];
       else if (own(PUBLIC_KEYS, key) && plainObject(mod[key])) staged[key] = combinedTable(live[key], mod[key], key);
     });
     if (own(mod, 'freedomRoutes')) staged.freedomRoutes = FB.riseFreedom.combineRoutes(live.freedomRoutes, mod.freedomRoutes);
+    // A null government power row removes the row it names.
+    Object.keys(mod.governmentPowers || {}).forEach(function (id) {
+      if (mod.governmentPowers[id] !== null) return;
+      if (!own(live.governmentPowers, id)) fail('governmentPowers.' + id, 'removes a row that does not exist.');
+      delete staged.governmentPowers[id];
+    });
     // Story placement merges type and story records individually, as activation does.
     if (own(mod, 'storyPlacements')) staged.storyPlacements = FB.stories.mergePlacements(live.storyPlacements, mod.storyPlacements);
     staged.bookmarks = combinedBookmarks(mod);
@@ -3416,6 +3427,13 @@ window.FBMODS = window.FBMODS || [];
     if (mod.systemFollows) mergeTable(FBDATA.systemFollows, mod.systemFollows);
     if (mod.rulerConversionTargets) mergeTable(FBDATA.rulerConversionTargets, mod.rulerConversionTargets);
     if (mod.courtChanges) mergeTable(FBDATA.courtChanges, mod.courtChanges);
+    if (mod.governmentPowers) {
+      mergeTable(FBDATA.governmentPowers, mod.governmentPowers);
+      for (const rowId in mod.governmentPowers) {
+        if (FBDATA.governmentPowers[rowId] === null) delete FBDATA.governmentPowers[rowId];
+      }
+      FB.governmentPowers.invalidate();
+    }
     if (mod.religiousCases) mergeTable(FBDATA.religiousCases, mod.religiousCases);
     if (mod.fortProfiles) mergeTable(FBDATA.fortProfiles, mod.fortProfiles);
     if (mod.buildingProfiles) mergeTable(FBDATA.buildingProfiles, mod.buildingProfiles);
