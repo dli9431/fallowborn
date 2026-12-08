@@ -1,0 +1,20 @@
+{
+  "name": "River rule at court",
+  "religions": {
+    "river_rule_example": {
+      "name": "River Rule",
+      "parent": "catholic",
+      "relationToParent": "in_fold",
+      "availability": {}
+    }
+  },
+  "rulerConversionTargets": {
+    "river_court_example": {
+      "faiths": ["river_rule_example"],
+      "from": ["norse_pagan"],
+      "reasons": { "subjects": 100 },
+      "threshold": 15,
+      "chance": 1
+    }
+  }
+}

@@ -9,6 +9,7 @@ dependsOnRuntime(__filename, [
   'js/world.js',
   'js/modifiers.js',
   'js/papacy.js',
+  'js/religion.js',
   'js/population.js',
   'js/economy.js',
   'js/keys.js',
@@ -242,6 +243,53 @@ test('gates realm conversion to landed rulers and makes it once per ruler',
   expect(result.modifiers).toContain('zealot_unrest');
   expect(result.countyCommunitiesStable).toBe(true);
   expect(result.countyProjectsStable).toBe(true);
+});
+
+test('a medieval realm conversion keeps its price and moves each county by its own people',
+  async function ({ page }) {
+  const status = await page.evaluate(function () {
+    const s = FB.state, p = s.player, me = s.chars[p.charId];
+    me.religion = 'catholic'; me.born = s.date.year - 35;
+    p.piety = 5000; p.prestige = 5000; p.tier = 4; p.liege = null; p.provs = ['london', 'york'];
+    s.realms.player = { id:'player', name:'Testdom', alive:true, rank:1, capital:'london', religion:'catholic', ruler:{ generation:1 } };
+    p.provs.forEach(function (pid) { s.owner[pid] = 'player'; s.holder[pid] = 'player'; });
+    FB.invalidateRealmCache();
+    FB.convertCountyCommunity(s, 'london', { kind:'faith', target:'catholic', rate:1 });
+    FB.convertCountyCommunity(s, 'york', { kind:'faith', target:'sunni', rate:1 });
+    const before = JSON.stringify(s), quote = FB.conversionStatus(s, 'faith', 'sunni', 'realm');
+    FB.ui.showConversionPicker('faith');
+    return { ok:quote.ok, reason:quote.reason, piety:quote.pietyCost, prestige:quote.prestigeCost, opinion:quote.popularOpinion,
+      listed:!!quote.rulerDecision, pure:before === JSON.stringify(s),
+      counties:quote.counties.map(function (row) { return [row.provinceId, row.support, row.unrest]; }) };
+  });
+  // The full 600 piety and 400 prestige: the two faiths are foreign to each other.
+  expect(status).toEqual({ ok:true, reason:'', piety:600, prestige:400, opinion:0, listed:false, pure:true,
+    counties:[['london', -30, true], ['york', 20, false]] });
+
+  await page.locator('[data-conv-scope="realm"]').click();
+  await page.locator('.conversion-card[data-conv-target="sunni"]').press('Enter');
+  const review = page.locator('[data-conversion-review]');
+  await expect(review).toContainText(/Popular support [-−]30; abandoned faith share 100%\./);
+  await expect(review).toContainText(/Popular support \+?20; abandoned faith share 0%\./);
+  await expect(review).toContainText('in 1 counties with substantial old-faith communities');
+  await expect(review).not.toContainText('every county you hold');
+
+  const result = await page.evaluate(function () {
+    const s = FB.state, p = s.player;
+    const support = p.provs.map(function (pid) { return FB.countySupportBase(s, pid); });
+    document.getElementById('conv-confirm').click();
+    const record = s.rulerFaithDecisions.conversions.player, lost = JSON.parse(JSON.stringify(s));
+    delete lost.realms.player;
+    return { paid:[5000 - p.piety, 5000 - p.prestige], faith:s.realms.player.religion, from:record.from, to:record.to,
+      mine:record.charId === p.charId, kept:[p.tier, s.realms.player.rank, p.provs.join()],
+      support:p.provs.map(function (pid, i) { return FB.countySupportBase(s, pid) - support[i]; }),
+      unrest:p.provs.map(function (pid) {
+        return (s.modifiers.county[pid] || []).filter(function (m) { return m.id === 'zealot_unrest'; }).length;
+      }),
+      valid:FB.validateReligionInstitutionState(s) && FB.validateReligionInstitutionState(lost) };
+  });
+  expect(result).toEqual({ paid:[600, 400], faith:'sunni', from:'catholic', to:'sunni', mine:true,
+    kept:[4, 1, 'london,york'], support:[-30, 20], unrest:[1, 0], valid:true });
 });
 
 test('excommunicates an apostate from the papal faith while a Pope reigns',

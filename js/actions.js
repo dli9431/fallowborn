@@ -811,7 +811,8 @@ window.FB = window.FB || {};
 
   function conversionPopularOpinion(scope) {
     if (scope === 'realm') {
-      return conversionBalance('conversionPopularOpinionRealm', -50);
+      // Each county already answers by its own communities.
+      return conversionBalance('conversionPopularOpinionRealm', 0);
     }
     if (scope === 'household') {
       return conversionBalance('conversionPopularOpinionHousehold', -30);
@@ -1241,10 +1242,13 @@ window.FB = window.FB || {};
     out.popularOpinion = conversionPopularOpinion(scope);
     if (scope !== 'self') {
       if (kind === 'faith') {
-        out.oldFoldRealmIds = conversionOldFoldRealmIds(state, c.religion);
-        out.foldStanding = scope === 'realm'
-          ? conversionBalance('faithConversionRealmRealmStanding', -25)
-          : conversionBalance('faithConversionHouseholdRealmStanding', -10);
+        if (scope === 'realm') {
+          Object.assign(out, FB.playerConversionTerms(state, targetId));
+          out.foldStanding = conversionBalance('faithConversionRealmRealmStanding', -25);
+        } else {
+          out.oldFoldRealmIds = conversionOldFoldRealmIds(state, c.religion);
+          out.foldStanding = conversionBalance('faithConversionHouseholdRealmStanding', -10);
+        }
       } else {
         out.oldFoldRealmIds = conversionOldCultureRealmIds(state, c.culture);
         out.foldStanding = conversionBalance('cultureAdoptionHouseholdRealmStanding', -15);
@@ -1307,6 +1311,7 @@ window.FB = window.FB || {};
         state.authority.governments.player;
       if (governing && governing.eliteFaithId !== undefined)
         governing.eliteFaithId = targetId;
+      FB.settlePlayerConversion(state, targetId, status);
     }
 
     if (status.popularOpinion) {
@@ -1325,8 +1330,9 @@ window.FB = window.FB || {};
 
     if (scope !== 'self' && FB.addModifier) {
       const modId = kind === 'faith' ? 'zealot_unrest' : 'cultural_unrest';
+      // A realm conversion has already stirred the counties that resist it.
       const pids = (kind === 'faith' && scope === 'realm')
-        ? (p.provs || [])
+        ? []
         : (p.provs && p.provs.length ? p.provs : [p.provinceId]);
       for (let i = 0; i < pids.length; i++) {
         if (pids[i]) {
