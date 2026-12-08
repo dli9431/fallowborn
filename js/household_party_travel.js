@@ -314,7 +314,8 @@
     FB.T('Travel time: {days} days.',{days:q.road && q.road.days || 0}),
     FB.T('Travellers or affected people: {names}.',{names:q.people.map(function(id){return name(s,id);}).join(', ') || FB.T('Nobody')}),
     FB.T('Excluded from this decision: {names}.',{names:q.excluded.map(function(id){return name(s,id);}).join(', ') || FB.T('Nobody')}),
-    FB.T('The ordinary journey supplies movement. Separation preserves the reached county. Settlement changes only the eligible people still accompanying you.')];};
+    FB.T('The ordinary journey supplies movement. Separation preserves the reached county. Settlement changes only the eligible people still accompanying you.')]
+    .concat(q.action==='party_settle' ? FB.risePaths.changeLines(s,{home:s.player.travel.destinationId}) : []);};
   J.lines=function(s,t){return t.version>=2 ? t.journey.members.map(function(m){var pid=J.location(s,m.personId) || m.lastPlace;
     return FB.T('{name}: {place}.',{name:name(s,m.personId),place:FB.world.byId[pid] ? FB.world.byId[pid].name : pid});}).concat(P.camps.lines(s,t)) : [];};
 })();

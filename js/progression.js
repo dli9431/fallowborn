@@ -192,6 +192,26 @@
     pathRows(need).forEach(function (item) { add(Object.keys(item.term)[0], meets(f, item.term), item.text); });
     return checks;
   }
+  function routeRow(f, row, checks, cost) {
+    var missing = checks.filter(function (check) { return !check.met; })[0];
+    return { id:row.id, kind:row.kind, open:row.open, cost:cost, checks:checks,
+      missing:missing ? missing.text : '', paid:!cost || f.gold >= cost.gold && f.prestige >= cost.prestige &&
+        f.piety >= cost.piety };
+  }
+  /* The routes of a path step, or of a ladder with recognition routes, with
+     each condition checked. The climb view lists them (js/rise_paths.js). */
+  FB.riseRouteRows = function (s, rows) {
+    var c = s.chars[s.player.charId], f = facts(s, c), r = riseFacts(s, c);
+    return rows.map(function (row) { return routeRow(f, row, riseChecks(s, c, f, r, row), row.def.cost || null); });
+  };
+  FB.ladderRouteRows = function (s, rule) {
+    var f = facts(s, s.chars[s.player.charId]);
+    return rule.paths.map(function (path, i) {
+      return routeRow(f, { id:'ladder_' + (i + 1), kind:'standing', open:true }, pathRows(path).map(function (item) {
+        return { id:Object.keys(item.term)[0], met:!!meets(f, item.term), text:item.text };
+      }), rule.cost);
+    });
+  };
   /* The recognition quote of a household on a rise path. Each route has its
      own requirements and cost. The asked route is quoted, else the first one
      ready, else the first qualified, else the first open. */
@@ -203,11 +223,7 @@
       grant = site && FB.settlementGrantQuote(s, home, site.settlement, c.id, FB.settlementCountyHolder(s, home));
     }
     var routes = rule.routes.map(function (row) {
-      var checks = riseChecks(s, c, f, r, row), cost = row.def.cost || null;
-      var missing = checks.filter(function (check) { return !check.met; })[0];
-      return { id:row.id, kind:row.kind, open:row.open, cost:cost, checks:checks,
-        missing:missing ? missing.text : '', paid:!cost || f.gold >= cost.gold && f.prestige >= cost.prestige &&
-          f.piety >= cost.piety };
+      return routeRow(f, row, riseChecks(s, c, f, r, row), row.def.cost || null);
     });
     var open = routes.filter(function (row) { return row.open && row.kind === 'standing'; });
     var qualified = open.filter(function (row) { return !row.missing; });

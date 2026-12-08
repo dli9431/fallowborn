@@ -7552,8 +7552,11 @@ window.FB = window.FB || {};
     if (FB.station.isGentry(p, state)) {
       p.manor = null;
       FB.setPlayerTier(state, 1);
-      FB.news(state, FB.msg('news.economy.bondage_gentry',
-        '⛓ The {term:manor} passes to the creditor. The debt is extinguished, and the family falls to freeholder.', {}));
+      const rank = FB.risePaths.title(state, 1);
+      FB.news(state, rank ? FB.msg('news.economy.bondage_land',
+        '⛓ Your recognized land passes to the creditor. The debt is cleared, and the family falls to the rank of {rank}.', { rank:rank })
+        : FB.msg('news.economy.bondage_gentry',
+          '⛓ The {term:manor} passes to the creditor. The debt is extinguished, and the family falls to freeholder.', {}));
     } else if (FB.station.isFreeholder(p, state)) {
       FB.setPlayerTier(state, 0, { tenureFormationReason: 'debt_bondage' });
       FB.news(state, FB.msg('news.economy.bondage',

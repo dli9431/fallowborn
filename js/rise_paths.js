@@ -143,12 +143,11 @@ window.FB = window.FB || {};
     return { id:id || null, faith:realm && realm.religion || null, formId:context.formId, era:context.era };
   }
 
-  /* The household's own step to its next rank, or null where the era and
-     government step applies: outside ranks 0 to 2, on a path without this
-     step, on a ladder that skips the next rank, or while the present ruler
-     leaves every route closed. The manor and barony rules need a government
-     that gives settlements. */
-  P.step = function (state) {
+  /* Every route of the path's step from the household's rank, open or closed
+     under the present ruler. null outside ranks 0 to 2, on a path without this
+     step and on a ladder that skips the next rank. The manor and barony rules
+     need a government that gives settlements. */
+  P.routes = function (state) {
     var p = state && state.player, me = p && state.chars && state.chars[p.charId];
     if (!me || !own(RULES, p.tier)) return null;
     var pathId = P.idFor(state, me), steps = pathId && FBDATA.risePaths[pathId].steps;
@@ -167,7 +166,15 @@ window.FB = window.FB || {};
       if (row.open && kinds.indexOf(row.kind) < 0) kinds.push(row.kind);
       return row;
     });
-    return kinds.length ? { pathId:pathId, next:p.tier + 1, reward:reward, routes:routes, kinds:kinds } : null;
+    return { pathId:pathId, next:p.tier + 1, reward:reward, routes:routes, kinds:kinds };
+  };
+
+  /* The household's own step to its next rank, or null where the era and
+     government step applies: where the path has no routes for it, or while the
+     present ruler leaves all of them closed. */
+  P.step = function (state) {
+    var step = P.routes(state);
+    return step && step.kinds.length ? step : null;
   };
 
   /* Whether the household may now seek recognition, alone or beside an
@@ -307,6 +314,250 @@ window.FB = window.FB || {};
   P.noteVictory = function (state) {
     var p = state.player;
     if (asksForBattles()) p.riseBattles = { charId:p.charId, won:fightsWon(state, p.charId) + 1 };
+  };
+
+  /* ---------- the climb on screen ----------
+     What the screens list and the messages say. Reading any of it draws no
+     random number and changes nothing. */
+
+  function head(state) {
+    var p = state && state.player;
+    return p && state.chars && state.chars[p.charId] || null;
+  }
+
+  /* The names of ranks 0 to 3 for a household on a path, or null. A household
+     without a path keeps the ordinary wording. */
+  P.names = function (state) {
+    var me = head(state), names = [];
+    if (!me || !P.idFor(state, me)) return null;
+    for (var rank = 0; rank < P.rankCount; rank++) names.push(FB.titleWordFor(state, rank));
+    return names;
+  };
+
+  /* One of those names for a saved message, or null without a path. */
+  P.title = function (state, rank) {
+    var me = head(state);
+    return me && P.idFor(state, me) ? { $title:FB.rankTitleSnapshot(state, rank) } : null;
+  };
+
+  P.ruler = rulerOf;
+
+  /* Whether the household is still on ranks 0 to 3 and rules no realm. */
+  P.climbing = function (state) {
+    var realm = state && state.realms && state.realms.player;
+    return !!head(state) && !FB.station.above(state.player, LORD, state) && !(realm && realm.alive) &&
+      !FB.playerPope(state);
+  };
+
+  function check(id, met, text) { return { id:id, met:!!met, text:text }; }
+  function ready(status) {
+    return check('ready', status.ready, status.ready ? FB.T('Nothing else is missing') : status.reason);
+  }
+  function afford(state, cost) {
+    var p = state.player;
+    return check('cost', p.gold >= cost.gold && p.prestige >= cost.prestige && p.piety >= cost.piety,
+      FB.T('Enough to pay the cost'));
+  }
+  function shown(id, kind, name, checks, cost) {
+    return { id:id, kind:kind, name:name, checks:checks, cost:cost || null, closed:false,
+      met:checks.every(function (row) { return row.met; }) };
+  }
+
+  /* One way out of bondage with what it asks. Old custom and flight come as
+     events, so nobody can ask for them, except to leave an estate. */
+  function freedomRoute(state, row, estate) {
+    var checks = [], status;
+    if (row.kind === 'outright') {
+      status = FB.freedomPurchaseStatus(state);
+      checks.push(check('price', status.gold >= status.quote.price, FB.T('{money:gold} to pay (now {money:current})', {
+        gold:status.quote.price, current:state.player.gold })));
+    } else if (row.kind === 'petition') {
+      status = FB.freedomPetitionStatus(state);
+      checks.push(check('patron', status.ready || status.invitation || status.standing >= status.threshold,
+        FB.T('{needed} Standing with your lord (now {current})', {
+          needed:status.threshold, current:Math.round(status.standing) })));
+    } else if (row.agreed) status = FB.riseFreedom.status(state, row.route);
+    else if (estate || row.kind === 'released_career') status = FB.colonateReleaseStatus(state, row.route);
+    if (!status) checks.push({ id:'chance', met:false, chance:true, text:row.kind === 'escape'
+      ? FB.T('A chance may come when your lord thinks badly of you.')
+      : FB.T('A chance may come when your lord takes common land.') });
+    else if (checks.every(function (item) { return item.met; })) checks.push(ready(status));
+    return shown(row.route, 'freedom', row.name, checks);
+  }
+
+  /* The path's own ways to freedom, or the ordinary ones. An estate may also
+     release its household for another calling. */
+  function freedomRoutes(state, brief) {
+    var F = FB.riseFreedom, estate = !!FB.colonateTenure(state), listed = F.listed(state);
+    return FBDATA.freedomRoutes.filter(function (row) {
+      return F.offered(state, row.route) && (listed || row.kind === 'outright' || row.kind === 'petition' ||
+        (estate ? !!FB.colonateReleaseRoute(row.route) : row.kind !== 'released_career'));
+    }).map(function (row) {
+      var route = { route:row.route, kind:row.kind, agreed:!!row.terms, name:F.name(state, row.route) };
+      return brief ? shown(route.route, 'freedom', route.name, []) : freedomRoute(state, route, estate);
+    });
+  }
+
+  function heirHolds(met, names, text) {
+    return check('generation', met, names ? FB.T('An heir of a later generation holding this rank') : text);
+  }
+
+  /* The conditions of FB.manorRequirements in the words of the path. */
+  P.landChecks = function (state) {
+    var names = P.names(state);
+    return FB.manorRequirements(state).map(function (row) {
+      return row.id === 'generation' ? heirHolds(row.met, names, row.text) : row;
+    });
+  };
+
+  function landRoutes(state, names, next) {
+    return [shown('manor', 'manor', names ? FB.T('Hold plots of land together') : FB.T('Declare a {term:manor}'),
+      P.landChecks(state), FB.rankElevationCost(state, state.player.tier, next))];
+  }
+
+  /* A settlement may be asked for, founded, or won in battle by the first
+     head of a house that has just risen. */
+  function settlementRoutes(state, names, next) {
+    var heirs = FB.gentryEstablished(state), project = FB.activeSettlementFounding(state);
+    var charter = FB.settlementFoundingEligibility(state, state.player.provinceId);
+    var held = heirHolds(heirs, names, FB.T('Gentry standing inherited by an heir of a later generation'));
+    var out = [
+      shown('barony', 'barony', names ? FB.T('Ask your lord for a settlement') : FB.T('Petition for a barony'),
+        [held].concat(FB.baronyRequirements(state)), FB.rankElevationCost(state, state.player.tier, next)),
+      shown('founding', 'founding', FB.T('Found a settlement'), project
+        ? [check('ready', true, FB.T('Your charter is paid and the settlement is being built'))]
+        : heirs ? [held, ready(charter)] : [held], project ? null : charter)
+    ];
+    if (!heirs) out.push(shown('command', 'command', FB.T('Win a battle for your ruler'),
+      [ready(FB.militaryCommandStatus(state))]));
+    return out;
+  }
+
+  function countyRoutes(state, names, next) {
+    var p = state.player, B = FBDATA.balance, offer = FB.countyGrantCandidates(state)[0];
+    var standing = offer ? FB.standingOf(state, FB.political.realmReference(offer.grantorId)) : 0;
+    var cost = FB.rankElevationCost(state, p.tier, next);
+    var out = [shown('county', 'county', FB.T('Ask a higher ruler for a county'), [
+      check('grantor', offer, FB.T('A higher ruler with a county to give')),
+      check('standing', offer && standing >= B.countyOpinion, FB.T('{needed} Standing with that ruler (now {current})', {
+        needed:B.countyOpinion, current:Math.round(standing) })),
+      check('prestige', p.prestige >= B.countyPrestige, FB.T('At least {needed} prestige (now {current})', {
+        needed:B.countyPrestige, current:Math.floor(p.prestige) })),
+      afford(state, cost)
+    ], cost)];
+    if (FB.landedBaron(state)) out.push(shown('challenge', 'county', FB.T('Challenge a count'), [
+      check('settlement', true, FB.T('A settlement of your own in the county'))]));
+    return out;
+  }
+
+  var ORDINARY = { manor:landRoutes, barony:settlementRoutes, county:countyRoutes };
+  function ordinaryRoutes(state, kind, names, next, brief) {
+    return kind === RULES[0] ? freedomRoutes(state, brief) : own(ORDINARY, kind) ? ORDINARY[kind](state, names, next) : [];
+  }
+  function recognitionRoutes(state, rows) {
+    return rows.map(function (row, i) {
+      return shown(row.id, row.kind, FB.T('Route {number}', { number:i + 1 }),
+        row.open && row.cost ? row.checks.concat(afford(state, row.cost)) : row.checks, row.cost);
+    });
+  }
+
+  /* The next rank, every route to it with each condition, and the reason when
+     there is none. Routes of the path that the ruler closes come last, each
+     with the first thing that closes it. brief leaves out the answers of
+     today's lord, for a household that has not changed or moved yet. */
+  P.climb = function (state, brief) {
+    var p = state.player, names = P.names(state), all = P.routes(state), step = P.step(state);
+    var next = FB.station.next(p, state), rule = step ? null : FB.station.promotion(p, state);
+    var mine = all ? recognitionRoutes(state, FB.riseRouteRows(state, all.routes)) : [];
+    var out = { names:names, next:next, title:next === null ? '' : FB.titleWordFor(state, next),
+      reward:step ? step.reward : null, pathClosed:!!all && !step, routes:[], note:'' };
+    if (next === null) out.note = P.landless(state)
+      ? FB.T('This government gives no county to a lord without land. A change of ruler may open the way.')
+      : FB.T('Your government offers your household no higher rank. A change of ruler or government may open the way.');
+    else if (step) {
+      out.routes = mine.filter(function (row, i) { return all.routes[i].open && row.kind === 'standing'; });
+      // The ordinary ways to freedom stay open beside any path.
+      (p.tier || step.kinds.indexOf(RULES[0]) >= 0 ? step.kinds : step.kinds.concat(RULES[0])).forEach(function (kind) {
+        out.routes = out.routes.concat(ordinaryRoutes(state, kind, names, next, brief));
+      });
+    } else if (rule) out.routes = rule.route === 'standing' ? recognitionRoutes(state, FB.ladderRouteRows(state, rule))
+      : ordinaryRoutes(state, rule.route, names, next, brief);
+    var quote = brief || next === null ? null : FB.standingElevationStatus(state);
+    // Childhood, a journey or a ruler with nothing to give can still stop a route that is met.
+    if (quote && !quote.ready && out.routes.some(function (row) { return row.kind === 'standing' && row.met; }))
+      out.note = quote.reason;
+    mine.forEach(function (row, i) {
+      if (all.routes[i].open) return;
+      row.closed = true;
+      row.checks = row.checks.filter(function (item) { return !item.met; }).slice(0, 1);
+      out.routes.push(row);
+    });
+    return out;
+  };
+
+  /* The campaign as it would read after the head changes culture or religion,
+     or the household moves to change.home, where holder and owner may then
+     rule. tier is the rank a move leaves the head. A shallow copy, so the
+     campaign itself stays as it is. */
+  function changed(state, change) {
+    var out = Object.assign({}, state), p = out.player = Object.assign({}, state.player);
+    out.chars = Object.assign({}, state.chars);
+    var me = out.chars[p.charId] = Object.assign({}, state.chars[p.charId]);
+    if (change.culture) me.culture = change.culture;
+    if (change.religion) me.religion = change.religion;
+    if (change.tier !== undefined) {
+      p.tier = change.tier;
+      delete p.riseReward;
+      out.realms = Object.assign({}, state.realms);
+      delete out.realms.player;
+    }
+    if (change.home) {
+      Object.assign(p, { provinceId:change.home, liege:null, travel:null });
+      out.roles = {};
+      ['holder', 'owner'].forEach(function (key) {
+        if (!change[key]) return;
+        out[key] = Object.assign({}, state[key]);
+        out[key][change.home] = change[key];
+      });
+    }
+    return out;
+  }
+
+  /* What decides the next step, without the household's progress toward it. */
+  function stepKey(state) {
+    var p = state.player, step = P.step(state), rule = step ? null : FB.station.promotion(p, state);
+    return JSON.stringify([P.idFor(state, head(state)), FB.station.next(p, state),
+      step ? [step.reward, step.routes.map(function (row) { return [row.id, row.open]; })]
+        : rule && [rule.route, rule.cost, rule.paths],
+      FB.station.isSerf(p, state) && FBDATA.freedomRoutes.map(function (row) {
+        return FB.riseFreedom.offered(state, row.route);
+      })]);
+  }
+
+  /* What a conversion or a move would do to the next step, as lines for its
+     review. Empty where the step stays the same. */
+  P.changeLines = function (state, change) {
+    if (change.tier === undefined && !P.climbing(state)) return [];
+    var then = changed(state, change);
+    if (stepKey(state) === stepKey(then)) return [];
+    var next = FB.station.next(state.player, state), now = next === null ? '' : FB.titleWordFor(state, next);
+    var after = P.climb(then, true), freedom = [], lines = [];
+    if (after.next === null) lines.push(FB.T('You would have no next rank. {reason}', { reason:after.note }));
+    else if (!now) lines.push(FB.T('Your next rank would be {rank}.', { rank:after.title }));
+    else lines.push(now === after.title
+      ? FB.T('Your next rank would still be {rank}, but the ways to reach it change.', { rank:now })
+      : FB.T('Your next rank would be {rank} instead of {now}.', { rank:after.title, now:now }));
+    after.routes.forEach(function (row) {
+      var needs = row.checks.map(function (item) { return item.text; }).join(' · ');
+      if (row.closed) lines.push(FB.T('{route} would be closed. It needs: {requirement}', {
+        route:row.name, requirement:needs }));
+      else if (row.kind === 'freedom') freedom.push(row.name);
+      else lines.push(FB.T('{route}: {requirements}', { route:row.name, requirements:needs }) +
+        (row.cost ? ' · ' + FB.rankElevationCostText(row.cost) : ''));
+    });
+    if (freedom.length) lines.push(FB.T('Ways to freedom: {routes}.', { routes:freedom.join(FB.T('; ')) }));
+    if (change.tier === undefined) lines.push(FB.T('You keep your present rank.'));
+    return lines;
   };
 
   /* ---------- definition checks ---------- */

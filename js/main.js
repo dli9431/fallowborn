@@ -6580,8 +6580,10 @@ FB.CHANGELOG = [
       'Died owing a goat. The goat has not forgotten.', {}));
     if (s.player.prestige >= 400) pool.push(FB.msg('legend.condition.famous',
       'So famous that strangers are mourning professionally.', {}));
-    if (FB.station.isSerf(s.player, s)) pool.push(FB.msg('legend.condition.serf',
-      'Born a {term:serf}, died a {term:serf}, and outstubborned everyone in between.', {}));
+    if (FB.station.isSerf(s.player, s)) pool.push(FB.risePaths.names(s) ? FB.msg('legend.condition.bound',
+      'Died without freedom, and outstubborned everyone who withheld it.', {})
+      : FB.msg('legend.condition.serf',
+        'Born a {term:serf}, died a {term:serf}, and outstubborned everyone in between.', {}));
     if (FB.station.isRoyal(s.player, s)) pool.push(FB.msg('legend.condition.emperor',
       'Ruled an {term:empire}; the {term:empire} has been formally notified.', {}));
     let best = null, bestV = 0;
@@ -7026,7 +7028,11 @@ FB.CHANGELOG = [
         '👤 Enough followers stayed with {heir}. The family keeps its rank.', { heir:FB.fullName(heir) }));
     }
     if (FB.station.isFreeholder(outgoingTier, s) && FB.station.isSerf(successionTier, s)) {
-      FB.news(s, FB.msg('news.life.unfree_successor',
+      const rank = FB.risePaths.title(s, 0);
+      FB.news(s, rank ? FB.msg('news.life.never_freed_successor',
+        '⛓ {name} was never freed with the family. Property passes on, but the rank of the new household head is {rank}.', {
+          name:FB.fullName(heir), rank:rank
+        }) : FB.msg('news.life.unfree_successor',
         '⛓ {name} was never included in the family’s manumission. Property passes on, but the new household head remains a {term:serf}.', {
           name:FB.fullName(heir)
         }));

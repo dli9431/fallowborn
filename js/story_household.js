@@ -831,14 +831,16 @@
             { days:q.facts.modifier.days, unrest:Math.round(100 * (q.facts.modifier.fx.unrest || 0)), support:q.facts.modifier.fx.commonVoice || 0,
               tax:Math.round(100 * (q.facts.modifier.fx.tax || 0)), levy:Math.round(100 * (q.facts.modifier.fx.levy || 0)) }) : FB.T('No household conversion unrest is added.'),
           terms.excommunicates ? FB.T('The old obedience may excommunicate you for apostasy.') : FB.T('No papal excommunication applies.'),
-          FB.T('Culture, property, taxes and safety are not guaranteed by conversion.')];
+          FB.T('Culture, property, taxes and safety are not guaranteed by conversion.')
+        ].concat(FB.risePaths.changeLines(s, { religion:op.faithId }));
         if (op.kind === 'mobile_work') return [FB.T('The coalition pays you {money:gold} from its treasury and consumes one food unit.', { gold:terms.review.cost }),
           FB.T('This is one paid service today. It grants no membership, pasture, land, conversion or authority over the following.')];
         if (op.kind === 'return_home') return [FB.T('Use the existing journey to return home. Ordinary minimum-stay rules still apply; completion requires actual arrival.')];
         if (op.kind === 'travel_site' || op.kind === 'travel_mobile' || op.kind === 'travel_realm') return [FB.T('Journey price: {gold}. Route time: {days} days.', { gold:terms.cost, days:terms.days }),
           FB.T('Traveller: {name}. Relatives remain at home until an ordinary household settlement.', { name:FB.fullName(s.chars[s.player.charId]) }),
           FB.T('Travel risks and interruptions apply. Arrival grants no land or protection.')];
-        if (op.kind === 'settle_household') return [FB.T('Move the household through the ordinary settlement rules. This uses your one permanent move in this lifetime.')];
+        if (op.kind === 'settle_household') return [FB.T('Move the household through the ordinary settlement rules. This uses your one permanent move in this lifetime.')]
+          .concat(FB.risePaths.changeLines(s, { home:s.player.travel.destinationId }));
         return [FB.T('Record this decision without a payment, grant or change of identity.')];
       },
       validate:function (t, s) {

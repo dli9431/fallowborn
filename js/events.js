@@ -6195,8 +6195,9 @@ window.FB = window.FB || {};
       if (unlocked.startsChanged && FB.ui) {
         const names = ['{Term:serf}', 'Freeholder', 'Gentry', '{Term:baron}'];
         const unlockedTier = Math.min(3, tier);
+        const pathNames = FB.risePaths.names(state);
         FB.ui.toast('🔓 New beginnings unlocked through {station}.', {
-          station:FB.T(names[unlockedTier])
+          station:pathNames ? pathNames[unlockedTier] : FB.T(names[unlockedTier])
         });
       }
     }
@@ -8910,7 +8911,7 @@ window.FB = window.FB || {};
         '{protagonist} fled estate dependency from {home} in {year}; no lawful charter was granted.', {
           protagonist:protagonist, home:home, year:entry.year
         });
-      if (FB.riseFreedom.flightStory(state, state.chars[state.player.charId], 'escaped')) return FB.T(
+      if (FB.risePaths.names(state)) return FB.T(
         '{protagonist} ran away from {home} with the household in {year}. No one released them.', {
           protagonist:protagonist, home:home, year:entry.year
         });
@@ -9215,7 +9216,7 @@ window.FB = window.FB || {};
         '🏃 {protagonist} fled estate dependency from {home}; no lawful charter was granted.', {
           protagonist:protagonist, home:home
         });
-    } else if (FB.riseFreedom.flightStory(state, state.chars[state.player.charId], 'escaped')) {
+    } else if (FB.risePaths.names(state)) {
       message = FB.msg('news.freedom.flight_road',
         '🏃 {protagonist} ran away from {home} with the household. No one released them.', {
           protagonist:protagonist, home:home

@@ -22,6 +22,14 @@ window.FB = window.FB || {};
     return FB.T('You can do this when you come of age at 16.');
   }
   function female(state) { return me(state).sex === 'f'; }
+  /* A deed name for households on a rise path (js/rise_paths.js). Others keep
+     the authored label. */
+  function pathLabel(label) {
+    return function (s) {
+      return FB.risePaths.names(s) ? label()
+        : FB.dataText(s, s.player.charId, 'action', this.id, this, 'label', {});
+    };
+  }
   function vocationalMultiplier(state, focus) {
     const service = FB.householdServiceRecord && FB.householdServiceRecord(state);
     if (focus && focus.id === 'toil' && service && service.status === 'active') return 1;
@@ -318,7 +326,10 @@ window.FB = window.FB || {};
         : (FB.playerGreatHolyWarHostActive && FB.playerGreatHolyWarHostActive(s))
           ? 'Command your host in the holy war. (+martial over time)'
         : (FB.activeMilitaryCommand && FB.activeMilitaryCommand(s))
-          ? 'Lead your ruler’s contingent. A field victory may win a barony. (+Martial, +ruler Standing)'
+          ? (FB.risePaths.names(s)
+            ? FB.T('Lead your ruler’s contingent. A field victory may win the rank of {rank}. (+Martial, +ruler Standing)', {
+              rank:FB.risePaths.names(s)[3] })
+            : 'Lead your ruler’s contingent. A field victory may win a barony. (+Martial, +ruler Standing)')
         : FB.T('Serve in your {term:liege}’s host. (+{term:liege} Standing)');
     },
     show: function (s) {
@@ -3744,8 +3755,11 @@ window.FB = window.FB || {};
     show:function (s) { return FB.risePaths.offersRecognition(s) && FB.station.next(s.player, s) !== null; },
     run:function () { FB.ui.showRankElevation('standing'); } },
   { id: 'declare_manor', opensChoices:true, noConsume:true,
-    desc: function () {
-      return FB.T('Review recognition from Freeholder to Gentry.');
+    uiLabel:pathLabel(function () { return '🏡 ' + FB.T('Have your land recognized'); }),
+    desc: function (s) {
+      const names = FB.risePaths.names(s);
+      return names ? FB.T('Review recognition from {from} to {to}.', { from:names[1], to:names[2] })
+        : FB.T('Review recognition from Freeholder to Gentry.');
     },
     show: function (s) { return FB.station.isFreeholder(s.player, s) && !FB.standingProgression(s); },
     run: function () {
@@ -3759,8 +3773,11 @@ window.FB = window.FB || {};
     run:function () { FB.ui.showSettlementFounding(); } },
   { id: 'petition_barony', opensChoices:true, noConsume:true,
     deferCooldown:true,
-    desc: function () {
-      return FB.T('Review a petition from Gentry to {Term:baron}.');
+    uiLabel:pathLabel(function () { return '📜 ' + FB.T('Ask your lord for a settlement'); }),
+    desc: function (s) {
+      const names = FB.risePaths.names(s);
+      return names ? FB.T('Review a petition to rise from {from} to {to}.', { from:names[2], to:names[3] })
+        : FB.T('Review a petition from Gentry to {Term:baron}.');
     },
     show: function (s) { return FB.station.isGentry(s.player, s) && !FB.standingProgression(s); },
     run: function () {
@@ -3847,9 +3864,14 @@ window.FB = window.FB || {};
     desc: function (s) {
       const status = FB.militaryCommandStatus(s);
       const patron = status.patronRealmId && s.realms[status.patronRealmId];
-      return FB.T('Lead a contingent for {ruler}. Win a real field battle before the host disperses and earn a barony in your own lifetime.', {
-        ruler:patron && patron.ruler ? patron.ruler.name : FB.T('your ruler')
-      });
+      const ruler = patron && patron.ruler ? patron.ruler.name : FB.T('your ruler');
+      const names = FB.risePaths.names(s);
+      return names
+        ? FB.T('Lead a contingent for {ruler}. Win a real field battle before the host disperses and earn the rank of {rank} in your own lifetime.', {
+          ruler:ruler, rank:names[3] })
+        : FB.T('Lead a contingent for {ruler}. Win a real field battle before the host disperses and earn a barony in your own lifetime.', {
+          ruler:ruler
+        });
     },
     show: function (s) {
       const status = FB.militaryCommandStatus(s);
@@ -3985,7 +4007,9 @@ window.FB = window.FB || {};
       const liege = s.player.liege && s.realms[s.player.liege];
       if (FB.landlessCountyRoute(s)) return FB.T('Ask a higher ruler for a county.');
       if (FB.station.isBaron(s.player, s)) {
-        return FB.T('Review a petition from {Term:baron} to Count.');
+        const names = FB.risePaths.names(s);
+        return names ? FB.T('Review a petition to rise from {from} to {to}.', { from:names[3], to:FB.titleWordFor(s, 4) })
+          : FB.T('Review a petition from {Term:baron} to Count.');
       }
       if (FB.station.rulesRealm(s.player, s) && liege && liege.alive && !FB.realmRank.isRoyal(liege, s)) {
         return FB.T('Ask for greater lands. Only the crown can raise you to {term:duke}.');
@@ -9900,8 +9924,13 @@ window.FB = window.FB || {};
       '🌾 The household buys another plot at {settlement}.',
       { settlement:site.settlementName }));
     if (FB.ui && FB.ui.maybeTip) {
-      FB.ui.maybeTip('first-plot',
-        '💡 Your first plot of land! Plots yield every season and a cluster makes a {term:manor}. The Land tab manages them.',
+      const names = FB.risePaths.names(state);
+      FB.ui.maybeTip('first-plot', !names
+        ? '💡 Your first plot of land! Plots yield every season and a cluster makes a {term:manor}. The Land tab manages them.'
+        : FB.risePaths.nextNeedsPlots(state)
+          ? FB.T('💡 Your first plot of land! Plots yield every season, and enough of them together can make you {rank}. The Land tab manages them.', {
+            rank:names[2] })
+          : FB.T('💡 Your first plot of land! Plots yield every season. The Land tab manages them.'),
         '#sidetabs .tab[data-tab="prov"]');
     }
     return true;
@@ -9950,6 +9979,31 @@ window.FB = window.FB || {};
           gold:cost.gold, current:p.gold
         }) }
     ];
+  };
+
+  /* What a petition for a settlement asks beside the later generation, read
+     without meeting the lord. FB.rankElevationStatus stays the authority. */
+  FB.baronyRequirements = function (state) {
+    const p = state.player, B = FBDATA.balance;
+    const lord = FB.getRole(state, 'lord', false);
+    const standing = lord ? Math.round(FB.standingOf(state, { kind:'character', id:lord.id })) : 0;
+    const cost = FB.rankElevationCost(state, p.tier, FB.station.next(p, state));
+    const wait = rankElevationCooldownStatus(state, 'barony');
+    const rows = [
+      { id:'home', met:!p.travel, text:FB.T('At home, not travelling') },
+      { id:'site', met:!!FB.baronyPetitionSite(state), text:FB.T('A settlement your count can grant') },
+      { id:'prestige', met:p.prestige >= B.baronyPrestige,
+        text:FB.T('At least {needed} prestige (now {current})', {
+          needed:B.baronyPrestige, current:Math.floor(p.prestige)
+        }) },
+      { id:'patron', met:!!lord && standing >= B.baronyOpinion,
+        text:FB.T('{needed} Standing with your lord (now {current})', {
+          needed:B.baronyOpinion, current:standing
+        }) },
+      { id:'cost', met:!rankElevationShortage(state, cost), text:FB.T('Enough to pay the cost') }
+    ];
+    if (wait) rows.push({ id:'cooldown', met:false, text:wait });
+    return rows;
   };
 
   function rankElevationAmount(values, tier) {
@@ -10084,6 +10138,7 @@ window.FB = window.FB || {};
     if (route === 'county') return 'petition_liege';
     return route === 'higher' ? 'claim_higher_title' : null;
   }
+  FB.rankElevationDeed = function (route) { return FB.deeds.action(rankElevationActionId(route)); };
 
   function rankElevationCooldownStatus(state, route) {
     const id = rankElevationActionId(route);
@@ -10130,6 +10185,7 @@ window.FB = window.FB || {};
         ? FB.station.next(p, state) : null))
       : Math.floor(Number(targetTier));
     let eligible = !!target && FB.station.above(target, p, state) && target === expectedTarget;
+    const names = route === 'manor' || route === 'barony' ? FB.risePaths.names(state) : null;
     let reason = '';
     let site = null;
     let grantorId = null;
@@ -10143,7 +10199,10 @@ window.FB = window.FB || {};
         reason = FB.T('Only a freeholder may declare a first {term:manor}.');
       } else if (!FB.freeholderEstablished(state)) {
         eligible = false;
-        reason = FB.T('An heir of a later generation must inherit your Freeholder standing before the household can seek Gentry recognition.');
+        reason = names
+          ? FB.T('An heir of a later generation must hold the rank of {from} before the household can become {to}.', {
+            from:names[1], to:names[2] })
+          : FB.T('An heir of a later generation must inherit your Freeholder standing before the household can seek Gentry recognition.');
       } else if (!adult(state)) {
         eligible = false;
         reason = adultDeedReason();
@@ -10154,9 +10213,12 @@ window.FB = window.FB || {};
         });
       } else if (p.prestige < FBDATA.balance.manorPrestige) {
         eligible = false;
-        reason = FB.T('You need at least {needed} prestige to declare a {term:manor}.', {
-          needed:FBDATA.balance.manorPrestige
-        });
+        reason = names
+          ? FB.T('You need at least {needed} prestige to become {rank}.', {
+            needed:FBDATA.balance.manorPrestige, rank:names[2] })
+          : FB.T('You need at least {needed} prestige to declare a {term:manor}.', {
+            needed:FBDATA.balance.manorPrestige
+          });
       }
     } else if (route === 'barony') {
       site = FB.baronyPetitionSite(state);
@@ -10166,7 +10228,10 @@ window.FB = window.FB || {};
         ? FB.standingOf(state, { kind:'character', id:lord.id }) : 0;
       if (!FB.station.isGentry(p, state) || !FB.gentryEstablished(state)) {
         eligible = false;
-        reason = FB.T('Only an established gentle house may accept this barony.');
+        reason = names
+          ? FB.T('An heir of a later generation must hold the rank of {from} before the household can become {to}.', {
+            from:names[2], to:names[3] })
+          : FB.T('Only an established gentle house may accept this barony.');
       } else if (!site) {
         eligible = false;
         reason = FB.T('Your count has no eligible settlement to grant. The county seat is protected.');
@@ -10183,7 +10248,7 @@ window.FB = window.FB || {};
             needed:FBDATA.balance.baronyOpinion,
             current:Math.round(standing)
           })
-          : FB.T('No current lord can grant this barony.');
+          : names ? FB.T('No current lord can grant this rank.') : FB.T('No current lord can grant this barony.');
       }
     } else if (route === 'county') {
       const candidates = FB.countyGrantCandidates(state);
