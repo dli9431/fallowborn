@@ -351,7 +351,7 @@ Colonate authoring
 
 colonate is a registered optional system, enabled by late_antique and independent of manorial_tenure. The tenure catalogue can declare systems:['colonate'] alongside its normal selectors, display owners, rights and duties. Core Roman records add landownerId to the existing saved tenancy; their two annual duty rows and exact rights are validated on save and restore. colonus_duty_valid and colonus_flight_valid are registered event context validators. The former uses the ordinary tenure identity, duty and date stamp plus a required possessor context participant. The latter requires the live owner, current protagonist/home/revision and saved attempt/cooldown stamps. A completed flight stamp prevents replay after restore.
 
-military_service and ordination are engine-reviewed lawful familyFreedom routes, available through FB.colonateReleaseStatus and FB.resolveColonateRelease with an unchanged quote. They are not new declarative serfFreedom effect routes; that effect still accepts only old_custom and flight. Roman flight is a colonate-gated authored event using the existing flight effect. No new trigger or effect key is added. Each scenario's existing system/system-list requirement now also guards picker, codes and direct creation.
+military_service and ordination are engine-reviewed lawful familyFreedom routes, available through FB.colonateReleaseStatus and FB.resolveColonateRelease with an unchanged quote. They are not declarative serfFreedom effect routes; that effect accepts only freedom routes marked event:true. Roman flight is a colonate-gated authored event using the existing flight effect. No new trigger or effect key is added. Each scenario's existing system/system-list requirement now also guards picker, codes and direct creation.
 
 Bookmark visibility and local institutions
 
@@ -1046,6 +1046,152 @@ screen instead of silently falling back to another start.
 > active mod set — loading it under a different mod set is refused with a message saying
 > which world it needs (the load dialog marks such slots too).
 
+## Rise paths
+
+`risePaths` is a mod root: an object of at most 256 rows keyed by permanent lowercase
+id. A path gives the ranks 0 to 3 of some people their own names, steps and rules. The
+bundled rows are in data/rise_*.js, which load after the culture, lexicon, economy and
+market data; their events are in data/events_rise_*.js, which load after the artifact
+events. `FB.risePaths.idFor(state, person)` is the pure selector. A mod row replaces the
+whole row with the same id. The root marks a mod signature only when a mod authors paths,
+and a mod's own rows must name known cultures, faiths and governments. A missing optional
+field keeps the ordinary behavior. See [realms.md](designs/realms.md#rise-paths) for the
+rules.
+
+| Field | Value |
+|---|---|
+| `priority` | required whole number 0 to 10000. The highest matching path wins; the earlier definition wins a tie |
+| `selector` | required, with at least one of `cultures`, `traditions`, `faiths`, `yearMin`, `yearMax`, `eraLandsLords`, `career`, `flag`. Every field present must match. Cultures and faiths also match through their parents; years are inclusive. `eraLandsLords` (true or false) matches campaigns whose era ladder does or does not make rank 3 a landed lord; it is not a date. `career` is an exact career id. `flag` reads a player household flag, so it matches only the player's character |
+| `rank` | required `{m:[4 names], f:[4 names]}` |
+| `steps` | object with keys `0`, `1`, `2`, each with `routes` (and, at 2, `rewards`) |
+| `inheritance` | object with keys `1`, `2`, `3`: `kept`, `personal` or `followers`; `followers` is refused at rank 1. A rank without a value keeps the rule of the era and government |
+| `childrenFree` | `true` only: children are born free while a parent on this path is bound |
+| `settlementsFrom` | government form ids that give this path's people settlements although the form's own `riseRewards` list does not. A government that selects its own leaders is ignored |
+| `followers` | `{cap: 1 to 200, war: 0 to cap, upkeep?: 0 to 10, stay?: {"2"?, "3"?: 1 to cap}}`. `upkeep` is money per follower each season at the local food price (default `balance.followerUpkeep`); `stay` is how many an heir needs to keep that rank (default `balance.followerStay`) |
+| `herds` | `{kinds: [herdKinds ids], cap: 1 to 1000, landPlots?: true}` |
+| `freedom` | `{routes: {<route>: {name?, text?, terms?}}}`. The list replaces the standard ways to freedom and must hold at least one route the household can ask for. The `flight` entry also takes `text` and `escaped` (success text), or `town: true` (the year-and-a-day story) instead of them |
+| `boundCareer` | career id. A tier 0 start that sets the path's flag may use this career although the career asks for a higher rank. Needs `selector.flag` |
+| `marriageFrom` | 1 to 3. The player's head of house cannot marry below this rank |
+| `lordDeath` | id of an event with `trigger.never: true`, queued when the lord of a free household on this path dies while it is on ranks 0 to 3 |
+| `captives` | `{profiles: [raid profile ids], sex?: "m"/"f", ageMin, ageMax (16 to 80), ruler: {faiths: [religion ids], rank: 1 to 5}}`. These raiders may sell a captive with no spouse or living children to the nearest ruler who fits; `rank` is the lowest rank of the buying realm. Needs `boundCareer` |
+
+A step has `routes`, 1 to 16 entries keyed by permanent id. A route has either `rule`
+(`freedom` at 0, `manor` at 1, `barony` at 2) or both `requires` and `cost` with `gold`,
+`prestige` and `piety`. Any route may have `ruler` with `faiths` and `governments` lists.
+`requires` accepts `wealth`, `prestige`, `years`, `standing`, `counties`, `office`,
+`sovereign`, `roles`, `source`, `plots`, `battles`, `learning`, `martial` (1 to 99),
+`sex` (`m` or `f`), `patron` with a `role` (`lord`, `priest` or `steward`) and a
+`standing`, `religiousRank` (a map of religious path to rank, any one of which is enough)
+and `enterprises` with a `count` and optional `types`. At steps 1 and 2 only it also
+accepts `laterGeneration`, `followers` (`{count, loyalty?}`; the same path must keep
+followers and `count` may not exceed its cap) and `herds` (`{count, kind?}`, which must
+fit the path's kinds and cap). A path whose herds replace plots may not require `plots`.
+`battles` counts event options with chance `battle` or `war_battle` that the player wins
+in an event marked `wartime`, and victories in personal command. Every requirement of a
+route applies, and any one route is enough.
+
+Step 2 lists `rewards` in order (`settlement`, `followers`, `office`, `notable`) exactly
+when it has a route with requirements. A government form may list the rewards it allows
+in `riseRewards`. The manor and barony rules need a government that gives settlements.
+Governments that select their own leaders may not list `settlement` or `office`. Quotes
+recheck every fact and refuse a changed household, ruler, path or price.
+
+```json
+{
+  "risePaths": {
+    "river_guild": {
+      "priority": 20,
+      "selector": { "cultures": ["frankish"], "yearMin": 800 },
+      "rank": {
+        "m": ["Bondman", "Boatman", "Ferry Master", "River Lord"],
+        "f": ["Bondwoman", "Boatwoman", "Ferry Mistress", "River Lady"]
+      },
+      "steps": {
+        "1": { "routes": {
+          "trade": { "requires": { "roles": ["trading"], "years": 4, "wealth": 200 },
+            "cost": { "gold": 80, "prestige": 20, "piety": 0 } }
+        } },
+        "2": { "rewards": ["notable"], "routes": {
+          "toll_house": { "requires": { "enterprises": { "count": 2 }, "prestige": 150 },
+            "cost": { "gold": 150, "prestige": 60, "piety": 0 } }
+        } }
+      },
+      "inheritance": { "2": "kept", "3": "kept" }
+    }
+  }
+}
+```
+
+### Sworn followers
+
+Event triggers and Deed or focus `visibility` or `eligibility` accept
+`followers: {min?, max?, loyaltyMin?, loyaltyMax?}` with at least one field. It is false
+for a household whose path keeps no followers. Event options, their `success` and
+`failure` results and `deedRoutines` effects accept
+`followers: {count?, loyalty?, gifts?, back?}`; `back` settles the one chance to win back
+followers who left a child heir. `focusRoutines` accepts
+`{kind: "followers", amount: -100 to 100}`, the loyalty change per season. Balance keys:
+`followerStart`, `followerUpkeep`, `followerDrift`, `followerUnpaid`,
+`followerLeadSkill`, `followerLeave`, `followerVictory`, `followerDefeat`,
+`followerBattleGain`, `followerRaidGain`, `followerConversion`, `followerCourt`,
+`followerFloor`, `followerGiftMost`, `followerGiftFade`, `followerGrief`,
+`followerStay`.
+
+### Herds
+
+`herdKinds` and `herdPerils` are keyed tables a JSON mod may add to or replace.
+
+- `herdKinds.<id>`: `{name, icon, price, yield, breed, breedSeasons: [season kinds], marketBasket, losses?: {perilId: share}, raidLoss}`.
+- `herdPerils.<id>`: `{cause: "cold"/"dry", seasonKinds, chance, zones?: {climateZone: chance}}`.
+- `balance.herdSaleShare` (0.75) is the share of the market price paid for animals sold.
+
+### Ways to freedom
+
+`freedomRoutes` is an array of rows keyed by `route`, a permanent saved id; a mod row
+replaces or adds a whole row. Each row is
+`{route, kind, lawful, event?, name?, text?, terms?, reward?}`. The `kind`, `lawful` and
+`event` values of the six standard rows (`purchase`, `manumission`, `old_custom`,
+`flight`, `military_service`, `ordination`) are fixed, and those rows take no `terms` or
+`reward`. New kinds and their terms:
+
+| `kind` | `terms` |
+|---|---|
+| `installments` | `minStanding`, `priceFactor`, `parts`, `partDays`, `graceDays`, `patron?` |
+| `served_term` | `minStanding`, `serviceDays`, `patron?` |
+| `brave_deed` | `minStanding`, `flag`, `patron?` |
+| `free_gift` | `minStanding`, `patron?` |
+| `by_will` | `minStanding` |
+| `client_tie` | `minStanding`, `priceFactor`, `patron` |
+
+`patron` is `{eventId, dutyDays, gift, helpDays, help, helpStanding, helpCost, endStanding}`,
+and `eventId` names a `trigger.never` event with `contextValidator: "freedom_patron_valid"`.
+`reward` is `{prestige?, piety?, familyStanding?}`. `event: true` lets the `serfFreedom`
+effect grant the route; it is not allowed on `installments`, `served_term` or `by_will`.
+A `brave_deed` route needs an event that sets its `flag` or grants the route.
+
+The event trigger `freedomRoutes` lists route ids and passes when the household's path
+offers one of them; a petition route is closed while a freedom contract is running. The
+text selectors `flightStory` and `flightEnding` and the tokens `{flightText}` and
+`{flightEscaped}` carry a path's own flight story.
+
+### Court changes
+
+`courtChanges` is a mod root: an object of at most 128 rows keyed by id
+(data/court_changes.js, js/court_change.js; see
+[conversion.md](designs/conversion.md#court-changes)).
+
+| Field | Value |
+|---|---|
+| `priority` | required whole number 0 to 10000. The highest matching row wins; the earlier row wins a tie |
+| `from` | optional religion ids, matched by lineage. Absent means every family outside `to` |
+| `to` | required religion ids, matched by lineage |
+| `conversionOnly` | `true` only: a new ruler alone does not start this row |
+| `stages` | 2 to 5 rows in the order `clergy`, `dues`, `laws`, `grants`, `offices`, 5 to 30 years in total. Each has `kind`, `years` (1 to 12), optional `support {old, new}` (-30 to 30) and optional `systems` (ids that follow the ruler, each used once in the row) |
+| `setbacks` | optional `war`, `revolt` and `lords`. Each has either `stopYears` (1 to 10) or `reverse: true`. `revolt` also needs `share` (above 0, up to 1) and `lords` a `share` (above 0, up to 10). `setbacks.lords` requires `lords` |
+| `lords` | optional `{weights {faith?, people?, favor?, strength?}, traits?, follow, resist, leaders? {support}, rise?, leave?}`. `follow` and `resist` are `{at, favor, support? {old, new}}`, with `follow.at` above `resist.at`. `rise` and `leave` are `{reasons, favor?, strength?}`; `reasons` lists at least one of `faith`, `people`, `favor`, `strength`, and `favor` or `strength` is given exactly when listed. A row without `lords` asks nobody |
+| `pace` | optional `fast` (`speed` above 1, up to 4) and `slow` (`speed` 0.25 to below 1). Each needs `support` (1 to 30), `piety` (1 to 2000) or both |
+| `governments` | optional map from a present government form id to a new one |
+
 ## Starting scenarios and family presets
 
 Coalition member protagonists
@@ -1130,6 +1276,15 @@ A scenario has this shape:
 - `id` is a lowercase `a-z`, `0-9`, `_` start-code id. `name`, `desc`, and `intro`
   are localized display sources. Optional `intro_f`, `intro_muslim`, and `intro_other`
   retain the core faith/sex introduction routing.
+- Optional `pathIntros` is for a bound (`tier` 0) start. It maps 1 to 256 known
+  [`risePaths`](#rise-paths) ids to non-blank text of at most 2,000 characters. A
+  household on a listed path opens with that text, and the character screen names the
+  path's first rank. Other households and Quick Starts keep the ordinary introduction.
+- Optional `broughtFrom` is 1 to 16 rows of `{culture, religion, counties?}` for somebody
+  brought alone from elsewhere. The start belongs to these peoples instead of the
+  county's own and generates no relatives. It needs the standard family preset alone and
+  cannot join `fixedProvinceId`, `startCulture`, `startReligion`, `rulerRealmId`,
+  `existingPerson`, `originalPrincipal` or `mobilePrincipal`.
 - `tier` is 0–3. `profession` must name an effective `careers` entry; `gold`,
   `prestige`, and `piety` are non-negative. Optional `sex` is `m` or `f`.
 - `landPlots` creates that many plots at the selected birthplace. `holdings` grants
@@ -2227,17 +2382,20 @@ The lexicon holds the words that name political concepts: vassal, liege, fief, h
         "labels": { "holding": { "warhorse": { "name": "Cavalry mount" } } }
       }
     },
-    "faiths": {
-      "norse_pagan": {
+    "cultures": {
+      "norse": {
         "rank": {
+          "faiths": ["norse_pagan"],
           "m": ["Thrall", "Karl", "Huscarl", "Hersir", "Jarl", "High Chief", "King", "High King"],
-          "f": ["Thrall", "Karl", "Shieldmaiden", "Lady", "Jarl", "High Chief", "Queen", "High Queen"]
+          "f": ["Thrall", "Free Woman", "Great Householder", "Lady", "Jarl", "High Chief", "Queen", "High Queen"]
         }
       }
     }
   }
 }
 ```
+
+Culture entries also apply to child cultures. A culture's `rank` may include `faiths`, a list of faith ids; its titles then name only people of those faiths and their branches. A realm's title reads its ruler's own culture before the culture of its capital county. The shared `pagan` faith entry carries a neutral rank ladder (Bondsman to High King) for pagan people whose [rise path](#rise-paths), culture or nearer faith gives no rank names. A rise path's own names take ranks 0 to 3, except under governments with institutional ranks.
 
 Fields of an entry (all optional except base terms and base rank):
 - terms: term id to its noun forms. one is the singular and other the plural; title is the capitalized standalone label (when left out, one with its first letter capitalized). An optional f object holds the same forms for a female viewer. A layer may only override a term the base defines.
@@ -2302,6 +2460,7 @@ lists every registered reader and its owning availability tag:
 | `active_story_stage` | `storyId`, `stage` | `story_tracks`: a declared nonterminal stage of a staged story, with its existing record at that phase and no result |
 | `recent_church_council` | optional `sameCommunion` (boolean) | `church_councils`: the ruling protagonist's realm convened a provincial council within the council cooldown; `sameCommunion` compares the ruler's faith with the faith of the bishops who met |
 | `recent_ruler_conversion` | `ruler`: `player`, `overlord`, plus optional `shared` (boolean) | `ruler_conversion`: the protagonist's own recorded realm conversion, or the nearest recorded conversion by a court above their home; it lasts `faithConversionHouseholdCooldown` days, only while the converting ruler keeps that faith, and never for a change inside one communion; `shared` compares the protagonist's faith with the new official faith |
+| `court_change` | `court`: `own`, `ruler`, plus optional `from`, `to` (religion ids by lineage), `side` (`old`, `new`), `stages` (list of step kinds) and `back` (boolean) | `event_authority`: the protagonist's own [changing court](#court-changes), or the nearest changing court above the household; `side` compares the protagonist's religion and `back` reads a court that is turning back |
 
 Every published date validates every event condition. A `religious_activity_available`
 or `religious_service_funding` call that names an activity or fund only some dated
@@ -2719,7 +2878,9 @@ a count-or-higher vassal receives an adjacent county the liege holds directly, n
 liege's seat or his last county, and stays inside the realm; a resulting duchy majority
 raises him to duke only when his living liege is a king or greater) · `profession`,
 `restoreProfession` · `queue: "event_id"` (chain events) ·
-`serfFreedom:{route:"old_custom"|"flight"}` (a bounded tier-0-to-tier-1
+`serfFreedom:{route:"<route id>"}` (any [freedom route](#ways-to-freedom) marked
+`event:true`, bundled `old_custom` and `flight` among them; a route with `terms` also needs
+the household's path to offer it and a living lord. It is a bounded tier-0-to-tier-1
 transition for an exact story context; it requires a living protagonist and active
 home tenure, closes that tenure, writes semantic family history and one Chronicle
 landmark, and runs before movement. It cannot be combined in the same effect object with
@@ -3715,6 +3876,13 @@ is inherited and appears in the seasonal ledger. Every plot at one settlement is
 as a single pledged-loan collateral group; the contract freezes that group's count and
 default removes up to that many matching plots. If fewer than `manorPlotRequirement`
 remain beneath the declared manor, the manor and gentry station are lost.
+
+`balance.countyOpinion` (65) is the Standing a county petition needs with the granting
+ruler, and `balance.countyPrestige` (400) is the prestige it needs. A count asking for
+more land needs the same two numbers, and a superior authorizes a county challenge at the
+same Standing. `balance.baronyPetitionDays` (360) and `balance.countyPetitionDays` (1440)
+are the waits after a barony or county petition. The price of the rank stays in the
+rank-elevation arrays.
 
 ## Maintained household standards
 
@@ -6572,7 +6740,7 @@ FB.tournaments exposes pure quote, entry, roundPreview, travelQuote, capacity, e
 
 Station ladder definitions
 
-FBDATA.eras entries may declare ladder objects with bands (keys 0 to 7), ranks (keys 0 to 4) and social (keys 0 to 4). FBDATA.stationLadders.feudal supplies the shared complete baseline. Government forms may select a ladder strategy registered through FB.governments.register('ladder', id, overrides); the strategy supplies partial rows over the era definition. eras and governmentForms are validated runtime-mod roots; executable ladder strategies remain trusted engine registrations. A missing or null era ladder and an omitted form ladder retain the shared baseline.
+FBDATA.eras entries may declare ladder objects with bands (keys 0 to 7), ranks (keys 0 to 4) and social (keys 0 to 4). FBDATA.stationLadders.feudal supplies the shared complete baseline. A government form names a row of FBDATA.governmentLadders (data/government_ladders.js) as its ladder. The row supplies partial bands, ranks and social rows over the era definition, and a field it leaves out keeps the era value. eras, governmentForms and governmentLadders are validated runtime-mod roots. governmentLadders is keyed by lowercase slugs. A mod may add a row or replace a whole row, and a new or existing government form may name it. The id inherited_ladder belongs to the engine and changes nothing. Ladders hold no code. A missing or null era ladder and an omitted form ladder retain the shared baseline. A form may also list riseRewards, the rank 3 lordships it gives on a [rise path](#rise-paths).
 
 Band fields are used (boolean), order, eligibilityTier, socialStation, realmRank and previous (integer scale mappings), role (serf, commoner, gentry, lord or crowned), succession (personal or dynastic), promotion (null or an object with route and next) and named permission flags. Promotion routes are freedom, manor, barony, county, higher or standing; next is null or a band from 0 to 7. Permissions include the existing FB.station meanings plus mayCommand, mayAdministerJustice, mayArrangeDynasticMarriage and maySeekCounty. Rank rows declare order, tier and the FB.realmRank meanings. Social rows declare order and isLowborn, isFree, isGentle, isNoble and isRoyal. A supplied false flag overrides inherited true. used:false disables that band's permissions and data-threshold eligibility without changing saved identities.
 
@@ -6651,9 +6819,11 @@ Character head offices may declare holderRole as a nonempty role string and minA
 
 Eras, government forms, faith properties and bookmarks may declare systems as an object with enable and disable arrays of registered ids. Existing boolean maps, such as systems:{papacy:true}, remain supported. A layer may omit a system to inherit the previous answer. Nonboolean map values, unknown ids, malformed lists and repeated ids, including an id in both lists, fail validation. Faith layers normalize to boolean maps before inheritance, so a child's disable list can override a parent's enable list. Runtime mods may supply these layers on bookmarks and religions; era and government declarations belong to their data registries.
 
-Resolution is registry default, campaign era, scoped government, scoped faith, then bookmark. Context may name realm, faith or character; without one it uses the current protagonist. A character uses their own living realm, liege or residence holder for the government layer. Explicit faith:null omits the faith layer. The campaign's stamped era stays fixed as years pass. FB.faithHasSystem keeps its existing signature and delegates to the resolver for the named faith. Legacy bookmark greatHolyWars booleans remain accepted as a final great_holy_wars override, beneath an explicit systems override.
+Cultures may declare systems in the same two forms as faiths (`cultures.<id>.systems`), inherited through parent cultures. A mod may supply `systemFollows`, an object of registered system id to `person`, `ruler` or `county`, saying whose faith and culture the system reads; a system with no entry reads the person.
 
-Content definitions may declare systems as a nonempty array of required ids, or system as one required id. Do not declare both. All requirements must be enabled. Deeds, focuses, events, event triggers, options and option requirements, traits, policies, privileges, elections, political blocs, religious paths, feudal service charters, tenure archetypes and council seats carry these requirements. Content disabled in the current scope is hidden and cannot be invoked directly. Bookmarks and mods reject unknown content requirements, including nested event options, before application. See docs/designs/systems.md for lifecycle and save behavior.
+Resolution is registry default, campaign era, scoped government, faith, culture, then bookmark. Context may name realm, province, faith, culture or character; without one it uses the current protagonist. A character uses their own living realm, liege or residence holder for the government layer. Explicit faith:null omits the faith layer. The campaign's stamped era stays fixed as years pass. FB.faithHasSystem keeps its existing signature and delegates to the resolver for the named faith. Legacy bookmark greatHolyWars booleans remain accepted as a final great_holy_wars override, beneath an explicit systems override.
+
+Content definitions may declare systems as a nonempty array of required ids, or system as one required id. Do not declare both. All requirements must be enabled. alsoUnder may list one to eight different dues systems that open the same content by local custom, without asking the ruler's government form. Deeds, focuses, events, event triggers, options and option requirements, traits, policies, privileges, elections, political blocs, religious paths, feudal service charters, tenure archetypes and council seats carry these requirements. Content disabled in the current scope is hidden and cannot be invoked directly. Bookmarks and mods reject unknown content requirements, including nested event options, before application. See docs/designs/systems.md for lifecycle and save behavior.
 
 Display government resolution uses FB.station.context consistently for lexicon lookups and portraits. An explicit lexicon realm overrides the viewer; otherwise the player's own living realm or immediate liege applies, NPC rulers use their realm, and other NPCs use their residence holder. A form's costume affects those subjects only, with the era costume as fallback. Campaign loading may call FB.activateBookmark(id, progress, done, { geography: savedGeographyId }) to retain a saved physical base without changing the bookmark registry.
 
@@ -6964,7 +7134,7 @@ Optional defaultLayout names settlementLayouts, currency uses the currency schem
 
 Government-form schema
 
-FBDATA.governmentForms and the governmentForms mod root are keyed by stable lowercase slugs. Each record names registered holders, succession, territory and consent strategies. Optional levy, revenue, council, diplomacy, ai and ladder slots use deprecated engine_default aliases of named implementations when omitted. The retired vocabulary field is rejected; use the government lexicon layer. Data cannot create a strategy implementation. Current strategies and office scope rules are documented under Scoped authority definitions; agnatic_seniority additionally requires the authored court founder/ancestry contract.
+FBDATA.governmentForms and the governmentForms mod root are keyed by stable lowercase slugs. Each record names registered holders, succession, territory and consent strategies. Optional levy, revenue, council, diplomacy, ai and ladder slots use deprecated engine_default aliases of named implementations when omitted. The retired vocabulary field is rejected; use the government lexicon layer. Data cannot create a strategy implementation. The ladder slot is the exception, because a ladder is a row of governmentLadders. Current strategies and office scope rules are documented under Scoped authority definitions; agnatic_seniority additionally requires the authored court founder/ancestry contract.
 
 Optional costume names a wardrobe, officeCatalogue lists unique registered appointable offices, systems and balance use their ordinary override schemas, and legalTradition selects a known tradition or the supported faith delegation. Law definitions and jurisdiction mappings use the legal schema already documented in this guide. A realm may choose a form, otherwise the era default applies. An offered start's explicit governmentForm must be present in its bookmark opening.
 
@@ -7028,7 +7198,7 @@ Keep released instance ids and saved field meanings stable. When a new type need
 
 Government strategy interfaces and parameters
 
-See docs/designs/governments.md for every method and typed context. Holders ids are feudal_vassals and direct. Succession ids are dynastic, agnatic_seniority, office and acclamation; the last two explicitly delegate to dynastic. Territory ids are fixed and non_territorial. Consent ids are territorial and delegated. The default levy is feudal_levy, revenue demesne_revenue, council royal_council, diplomacy territorial_diplomacy, AI realm_decisions and ladder inherited_ladder. Federate_contracts and roman_offices compose the shared AI with existing contract and office decisions. Existing roman_civic and federate_polity ladder overlays remain registered.
+See docs/designs/governments.md for every method and typed context. Holders ids are feudal_vassals and direct. Succession ids are dynastic, agnatic_seniority, office and acclamation; the last two explicitly delegate to dynastic. Territory ids are fixed and non_territorial. Consent ids are territorial and delegated. The default levy is feudal_levy, revenue demesne_revenue, council royal_council, diplomacy territorial_diplomacy, AI realm_decisions and ladder inherited_ladder. Federate_contracts and roman_offices compose the shared AI with existing contract and office decisions. The other ladders are rows of governmentLadders: roman_civic, federate_polity, local_standing, local_service, civic_careers, ecclesiastical_careers, public_careers and aristocratic_careers.
 
 A form may declare strategyParameters with council:{seats:[seatId,...]} and/or ai:{warChance:number}. Council seat ids must exist in the effective council catalogue, be unique and remain in the catalogue's order; an empty list selects no seats. War chance is finite and between zero and one inclusive. Other parameter slots or fields are rejected. Omission retains original defaults. Numerical balance, system toggles, officeCatalogue, legalTradition, costume and lexicons continue using their existing schemas. JSON cannot register callbacks, strategies or expressions.
 
@@ -7761,7 +7931,9 @@ Tenure and freedom JSON catalogues
 
 tenureArchetypes, tenureDuties and tenureRights accept complete records merged by stable id. Their effective tables are limited to 128 records each. Duty/right labels and descriptions retain their existing localized text fields. Archetypes require a matching id, priority 0-10000, name and description, stable workLabelKey/workDescriptionKey, English work text, bounded selectors, two to four scheduled duties, up to two rights, four context slots and eight conditional duties. The catalogue must retain exactly one priority-zero archetype with an empty selector; no particular id selects the fallback. System gates still apply to every candidate, including the fallback.
 
-Selectors retain the documented bookmark, culture, faith ancestry, tradition, province, terrain, coastal, settlement and development conditions. Array selectors contain up to 512 unique known values. Province selectors require explicit bookmarks. A scheduled duty declares a known duty id, intervalTurns 1-7200 and a known event or context slot. Dates contain season, day 1-90 and cycle 0-20. A context slot has up to sixteen terrain/settlement cases, each naming an event, plus a fallback event. Due dates can live on the duty or on every case and fallbackFirstDue. Rights may be an id or a rightId with terrainAny. Existing transitionTerms retain their canonical commutation and additional-service contract; authoring never grants property or frees a household by changing its label.
+Selectors retain the documented bookmark, culture, faith ancestry, tradition, province, terrain, coastal, settlement and development conditions. Array selectors contain up to 512 unique known values. Province selectors (`provinceIdsAny`) require `bookmarksAny`, `yearMin` or `yearMax`. A scheduled duty declares a known duty id, intervalTurns 1-7200 and a known event or context slot. Dates contain season, day 1-90 and cycle 0-20. A context slot has up to sixteen terrain/settlement cases, each naming an event, plus a fallback event. Due dates can live on the duty or on every case and fallbackFirstDue. Rights may be an id or a rightId with terrainAny. Existing transitionTerms retain their canonical commutation and additional-service contract; authoring never grants property or frees a household by changing its label.
+
+Optional selector fields are `yearMin` and `yearMax` (whole years 1 to 3000); `cultureAncestorsAny`; `faithLawsAny` (legal tradition ids); `homeCultureAncestorsAny` and `homeFaithAncestorsAny` (the county's main people); `formedByAny` (`new_game`, `legacy_repair`, `debt_bondage`, `commendation`, `forced_settlement`, `rank_change`); `risePathsAny` (a nonempty list of rise path ids); and `anyOf` (1 to 8 plain selectors, one of which must fit). An archetype may set `underLord: true`, so the county's lord is the master even under an estate system. An archetype or event may declare `placeNeeds: {church: true, lord: true, terrainAny: [...]}` with at least one need; a due whose place lacks it is left out. A bound household's record gains `dueReview` when first needed; the archetype is chosen again in a new year after its culture, faith, home or county holder changes.
 
 freedomTerms replaces or appends complete stable-id bands in order, up to 32 effective records. Each has minStanding, optional maxStanding (default 100), positive priceFactor at most 10 and serviceDays 0-360. Bands must cover petitionMinStanding through 100 without overlaps or gaps and include both immediate and service-bearing terms. freedomBargaining merges scalar petitionMinStanding, offerDays, petitionCooldownDays and finalServiceDays. The cooldown is at least offerDays and at most 7200; service-bearing bands match finalServiceDays. Effective definitions are validated before storage. Existing offers retain their frozen price, coverage, authority and service terms; changed mod fingerprints prevent silent reuse under different definitions.
 
@@ -7792,6 +7964,8 @@ Opening service, migration and ruler faith targets
 federateServiceStarts and federateMigrations accept at most 128 records each. A service start array contains at most 32 explicit templateId/patronRealmId/federateRealmId/hostId records, with optional bounded payPerSeason, initialPay and absolute endTurn overrides. It must name a compiled court_settlement story and one of that opening's hosts belonging to the declared federate realm. Migration records retain the fields above; duration is at most 36000 days and unit composition must sum to positive men at most 1000000. Neither root executes a story or creates commitments during validation.
 
 rulerFaithTargets replaces the complete nonempty list of public ruler-conversion and church-council faith choices. It contains at most 128 unique assignable faith ids, including faiths in the same import. The annual AI, current conversion quote and shared council menu use this list. Existing system, ruler, succession, authority, cost and household gates still apply.
+
+rulerConversionTargets is an object keyed by permanent id. Imported rows add to the table or replace a row with the same id. A row has faiths (1 to 8 assignable faith ids; the first one the campaign's date allows is offered), optional from (official faiths it can replace, children included), optional cultures (ruling cultures, children included), optional yearMin and yearMax, reasons (at least one of neighbor, between, spouse, trade, missionaries, subjects, overlord, each 0 to 100), optional resist (followers, court, each 0 to 100), optional chance (0 to 1, default rulerConversionDatedChance) and optional threshold (1 to 400, default rulerConversionAIThreshold). FB.rulerConversionTargetFaults checks the table, and a mod's own rows must name known faiths and cultures. The rows serve campaigns whose period and start do not mention ruler_conversion. FB.rulerConversionOptions lists one court's points without changing anything.
 
 Stateful action policy
 

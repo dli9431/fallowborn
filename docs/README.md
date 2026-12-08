@@ -366,6 +366,34 @@ does not bypass the superior: authorization, unauthorized victory, usurpation an
 later recognition have distinct disclosed consequences. Other baronies survive a
 county transfer.
 
+#### Rising by your own people's ways
+
+The climb from bondage to a first lordship depends on who you are and when you live. Many
+peoples (the Latin West, the Norse, the British Isles, the Slavs and Balts, the steppe,
+the Islamic world, Byzantium, Persia and the Caucasus, and North and East Africa) have
+their own **rise paths** for some or all dates, with their own rank names and ways up.
+Everyone else follows the ordinary ladder above, and every house follows the ordinary
+rules from Count upward.
+
+**Rank & Realm → Your climb** shows your four ranks, every route to the next one with
+what is still missing, and what your heir would keep. A route may ask for service,
+battles, trade, learning, a patron, land or an heir of a later generation. Your own
+culture and faith choose the path; your ruler's faith and government decide which routes
+are open. Converting, moving or a change of ruler affects only your next step, and the
+review shows how before you confirm.
+
+- **Sworn followers.** Some houses rise by the people who follow them. Feasts, gifts,
+  guests, battles and raids win them. Feed them each season and keep their loyalty or
+  they leave. An heir must hold them.
+- **Herds.** Some households live from sheep and goats, cattle, horses or camels in place
+  of buying plots. Trade them from the home county's Land tab. Animals breed in spring and
+  die in hard winters and droughts, and raiders and bailiffs take them.
+- **Ways to freedom.** Besides buying freedom, a people may offer a work contract paid
+  over time, a term of service, a gift, release by the lord's will or a brave act. A freed
+  household may have a **patron**, who asks small duties and gives help.
+- **Heirs.** Depending on the path, a rank stays in the family, is held by keeping the
+  followers, or ends with the person who earned it.
+
 #### The religious ladder
 
 The household also has a **religious ladder** under **Work, training & enterprises**.
@@ -427,6 +455,13 @@ nothing, and a duchy of a single county carries no duke's title. The de jure map
 (`R`, or the 🗺 button) paint every duchy and kingdom on the map and name your strongest
 claim; a tapped county's panel lists exactly how many of its counties you hold and how many
 the title still demands.
+
+When a ruler takes a new religion, the court changes over many years: clergy first, then
+dues, laws, grants and offices. Both faiths can still rise until the last step, and
+nothing already held is lost. Lost wars, revolt or a ruler of the old faith can halt or
+reverse it. A ruling player may pay to hurry or slow the present step. A landed vassal
+chooses from **Rank & Realm → Court change** to follow, stay quiet or resist. Households
+below see events of their own, and **Convert faith…** remains the way to change sides.
 
 Land also partitions each county’s one population total into live Culture and Faith
 shares. These are separate: migration carries both identities, faith conversion preserves
@@ -539,6 +574,11 @@ begin anywhere on a map spanning Europe, the Middle East, and North Africa. Befo
 a scenario, choose the authored Spring 867 or Spring 1066 world. The latter begins after
 Harold Godwinson's coronation and before the Norwegian and Norman invasions; those invasion
 chains are not yet scripted.
+
+For many peoples the Serf start names their own bound rank. Bound beginnings are also
+offered in 493, 568 and 634. In 867,
+1066, 1096, 1204 and 1241 you can also begin as a young man bought for a Muslim ruler's
+guard, alone and far from home, and rise as a soldier.
 
 **Starting quickly:** New Game offers six portrait cards with complete Serf lives: Christian,
 pagan, and Muslim choices in both 867 and 1066. Pick one to go straight to the story introduction,

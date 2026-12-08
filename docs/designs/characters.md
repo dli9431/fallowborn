@@ -1141,6 +1141,31 @@ erase the higher title. Old saves repair current heads and retained protagonist 
 without inventing a title for an unrecorded life. This is saved presentation history,
 not a new gameplay capability, so it has no technology impact entry.
 
+## Sworn followers
+
+A [rise path](realms.md#rise-paths) may let a free household keep sworn followers:
+people who chose to serve the head of the house and may leave. Nobody owns them, and a
+bound household keeps none (js/rise_followers.js). The path sets how many a house can
+keep and how many go to war, where they join the household's own men in an existing unit
+class. Only households with followers or a follower path show them.
+
+- Feasts, hosted kin, events, won battles and raids bring followers up to the path's cap.
+  Gifts raise loyalty, and recent gifts count when an heir takes over.
+- They cost food money each season at the local price. Loyalty changes with the skill of
+  the head, pay, victories, defeats and gifts. Below `followerLeave` (25) loyalty some
+  leave each season. A defeat lowers loyalty but kills no followers.
+- A change of religion in the household or at the ruler's court moves loyalty by a shown
+  amount and never empties it at once.
+- At succession the share who stay is the loyalty left, minus 25 for the change of head,
+  plus or minus the heir's skill and age, plus recent gifts. A child heir may ask the
+  others back once, on coming of age. If enough return, the family also takes back a
+  rank it lost with them, when it has not changed rank since and the government still has
+  that rank.
+- A household that leaves a follower path loses them over the following seasons.
+
+Followers can be a route requirement. The numbers are the `follower*` keys of
+`FBDATA.balance`. Technology impact: none.
+
 ## Succession and inheritance
 
 A freedom offer belongs to the protagonist who received it, so ordinary death or
@@ -1158,8 +1183,8 @@ resolution stamps the exact living people covered by its charter: the protagonis
 living spouses, living descendants, and any parents or siblings explicitly added to the
 purchase or negotiated terms. Personal `character.unfree` state distinguishes those
 bound people from unrelated free Lowborn characters at the same station, so character
-sheets and family-tree status use the character's faith- and sex-aware tier-0 title
-(for example Serf, Thrall, Fellah/Fellaha, or Bondman/Bondwoman). Parents and collateral
+sheets and family-tree status use the character's rise path, faith- and sex-aware tier-0
+title (for example Serf, Thrall, Bound Worker, or Bondman/Bondwoman). Parents and collateral
 siblings otherwise remain bound.
 Future children inherit the recorded station of their parents. If a tier-1 head is
 followed by an unmanumitted collateral heir, household property still passes but the new
@@ -1201,6 +1226,24 @@ successor's current age to explain inherited progress and childhood limits. Its 
 succession coachmark is likewise selected after the heir choice and points to Chronicle;
 gold, property, enterprises, and debts continue to follow their existing inheritance
 rules. This is onboarding presentation and continuity, with no technology impact.
+
+**A rise path may decide what the heir receives.** A household of rank 0 to 3 passes on
+its rank by the rule of its [rise path](realms.md#rise-paths), or by the era and
+government where the path names none. `FB.risePaths.inheritance` gives the path's answer
+and `FB.heirOutlook` gives the rank and reason for one heir. The heir, retirement, death
+and wedding screens show it before `FB.game.succeedTo` applies the same rules at death or
+a living handover. `kept` passes the rank on, `personal` leaves the heir a free commoner,
+and `followers` keeps the rank only if `FB.risePaths.followersStay` says enough followers
+stay, otherwise the family drops one rank. Land, property and money pass in every case.
+A settlement held by the household or the heir sets the path's rule aside. A see, an
+abbey or a castle post goes back first, so only the rank held without it counts. Rulers,
+popes and rank 4 and above keep their own rules. The holder's path at the moment of
+handover decides, and a path rule makes its heir free even if nobody had freed them. When
+a path rule drops the family below gentry, `player.gentryGeneration` is cleared; a
+settlement charter then being built is kept but waits until the family is gentry again.
+Where a path has `childrenFree`, children of a bound parent are born free, stay free if
+the household is bound again and add nothing to the price of freedom. Technology impact:
+none (`rise_path_heirs`).
 
 **Voluntary retirement is a living handover, not a second succession system.** A
 living head aged `balance.retirementAge` (50) or older may use the Hand over the

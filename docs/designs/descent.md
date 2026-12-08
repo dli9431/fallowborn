@@ -138,7 +138,8 @@ the writ (`finance_in_default`):
 `distraint_writ` offers to **pay** (`distraint_settle`), to **yield goods**
 (`distraint_yield_one` — one asset quietly against the balance), or to
 **stall**, which serves the writ (`distraint_seizure`). The bailiffs
-(`distraint_seize`) take holdings at their cost value, then land plots at
+(`distraint_seize`) take holdings at their cost value, then any
+[family herds](holdings.md#family-herds), then land plots at
 `FB.landPlotCost`, cheapest first, until the book-debt is covered — items
 are never distrained, matching `loseAllLand`'s rule that personal treasures
 stay sacred. The writ scene defines distraint in plain language and lists the
@@ -170,7 +171,17 @@ gentry or freeholder station falls directly to tier 0. Culture, faith, family,
 portable armory items, and the house's remembered peak remain intact, leaving
 a severe new beginning rather than a disguised game over. The alternative is
 an explicitly lethal final escape attempt; its success still pays
-`raid_plunder`, and its failure records raid death provenance.
+`raid_plunder`, and its failure records raid death provenance. Plunder can take
+animals from [family herds](holdings.md#family-herds), and captivity takes them all.
+
+A captive who fits a rise path's `captives` rule has a third choice: to be sold into
+that path. The bundled case is the [slave soldier](realms.md#slave-soldiers): a man of
+16 to 24 who is not a Muslim, taken by northern, Saxon, steppe or Rus raiders, from 833,
+with no spouse or living children. He loses his property, moves to the capital of the
+nearest Muslim ruler of duchy rank or higher and serves in the barracks. Relatives who
+live with him follow the ordinary capture rule, and the choice says so. The events
+define `captive_sale_open` and `captive_sold`. Nothing lets the player buy or sell
+people.
 
 ## Devastation & the protection bargain (war, commoners, tiers 0–2)
 
@@ -198,6 +209,7 @@ and exposed. The chevauchée and the commendation wave, as one mechanic.
 | 2→0 | Capture and forced settlement after a slave raid |
 | 1→0 | Debt bondage, the protection bargain, capture and forced settlement |
 | any→2 | `df_*` catastrophes (existing), `FB.loseAllLand` (existing) |
+| 3→2, 3→1, 2→1 at succession | A [rise path's heir rule](characters.md#succession-and-inheritance): too few followers stay (one rank), or the rank was personal (to free commoner) |
 
 The mechanics interlock into organic spirals rather than isolated checks:
 capture → ransom → debt → distraint; devastation → poverty → debt →
