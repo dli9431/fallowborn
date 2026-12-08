@@ -18,6 +18,7 @@ dependsOnRuntime(__filename, [
 ].concat(eventPackFiles));
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { openGameWithMods } = require('../support/game/stored-mod');
 
 /* The words the base lexicon reproduces, so a converted string's English can
    be rebuilt independently of the game: {term:vassal.other} -> vassals. */
@@ -169,7 +170,7 @@ test('867 rank titles keep their faith ladders through the lexicon',
       return {
         catholic:[word('catholic', 'm', 4), word('catholic', 'f', 7)],
         sunni:[word('sunni', 'm', 4), word('sunni', 'f', 6)],
-        norse:word('norse_pagan', 'm', 4),
+        norse:FB.lexicon.rank(s, 4, { faith:'norse_pagan', culture:'norse', sex:'m', viewer:null }).word,
         jewish:word('jewish', 'm', 6),
         zoroastrian:word('zoroastrian', 'f', 7),
         source:FB.lexicon.rank(s, 4, { faith:'sunni', viewer:null }).source,
@@ -189,6 +190,77 @@ test('867 rank titles keep their faith ladders through the lexicon',
     expect(result.snapshot).toEqual({ lexicon:'base', word:'Serf' });
     expect(result.legacy).toBe('Emira');
     expect(result.player).toBe('Baroness');
+  });
+
+test('Norse titles belong to Norse people of the old religion, their branches and their rulers',
+  async function ({ page }, testInfo) {
+    await start(page, testInfo, '867');
+    const result = await page.evaluate(function () {
+      const s = FB.state, out = {};
+      function title(culture, faith, sex) {
+        const rank = FB.lexicon.rank(s, 4, { culture:culture, faith:faith, sex:sex || 'm', viewer:null });
+        return [rank.source, rank.word];
+      }
+      out.old = [title('norse', 'norse_pagan'), title('norse', 'norse_pagan', 'f')];
+      out.others = [title('norse', 'catholic'), title('norse', 'sunni'), title('slavic', 'slavic_pagan'),
+        title('sami', 'norse_pagan'), title('turkic', 'tengri')].map(function (row) { return row[1]; });
+      FBDATA.cultures.e2e_islanders = Object.assign({}, FBDATA.cultures.norse, { name:'Islanders', parent:'norse' });
+      FB.invalidateCultureData();
+      try { out.branch = title('e2e_islanders', 'norse_pagan'); } finally {
+        delete FBDATA.cultures.e2e_islanders;
+        FB.invalidateCultureData();
+      }
+      // A Norse ruler keeps the title over a county of another people.
+      // A territorial government has no rank words of its own.
+      const rid = Object.keys(s.realms).sort().find(function (id) {
+        return id !== 'player' && s.realms[id].alive && FB.governments.forRealm(s, id).id === 'territorial';
+      });
+      s.realms[rid].ruler.culture = 'norse';
+      function court(faith) {
+        return FB.lexicon.rank(s, 4, { realm:rid, culture:'english', faith:faith, sex:'m', viewer:null }).word;
+      }
+      out.ruler = [court('norse_pagan'), court('catholic')];
+      s.realms[rid].ruler.culture = 'english';
+      out.ruler.push(court('norse_pagan'));
+      // A title saved before the words moved still reads the same.
+      out.saved = FB.renderTitleSnapshot({ group:'pagan', religion:'slavic_pagan', titleLexicon:'faiths.pagan',
+        titleReligion:'pagan', titleSex:'m', tier:4, word:'Jarl' });
+      out.errors = FB.lexicon.validate();
+      return out;
+    });
+    expect(result.old).toEqual([['cultures.norse', 'Jarl'], ['cultures.norse', 'Jarl']]);
+    expect(result.others).toEqual(['Count', 'Emir', 'Count', 'Count', 'Count']);
+    expect(result.branch).toEqual(['cultures.norse', 'Jarl']);
+    expect(result.ruler).toEqual(['Jarl', 'Count', 'Count']);
+    expect(result.saved).toBe('Jarl');
+    expect(result.errors).toEqual([]);
+  });
+
+test('a JSON mod limits a culture ladder to some faiths and a faulty list is refused',
+  async function ({ page }, testInfo) {
+    const words = ['One', 'Two', 'Three', 'Four', 'Hill Chief', 'Six', 'Seven', 'Eight'];
+    const mod = { name:'Hill titles', lexicons:{ cultures:{ gaelic:{ rank:{ faiths:['christian'], m:words, f:words } } } } };
+    await openGameWithMods(page, testInfo, JSON.stringify(mod));
+    const result = await page.evaluate(function (mod) {
+      const before = JSON.stringify(FBDATA), out = {};
+      function word(faith) { return FB.lexicon.rank(null, 4, { culture:'gaelic', faith:faith, viewer:null }).word; }
+      function review(edit) {
+        const copy = JSON.parse(JSON.stringify(mod));
+        edit(copy.lexicons);
+        return FB.mods.validate(copy).join(' ');
+      }
+      out.words = [word('catholic'), word('sunni')];
+      out.valid = review(function () {});
+      out.refused = [
+        review(function (lex) { lex.cultures.gaelic.rank.faiths = []; }),
+        review(function (lex) { lex.cultures.gaelic.rank.faiths = ['no_such_faith']; }),
+        review(function (lex) { lex.cultures.gaelic.rank.faiths = ['christian', 'christian']; }),
+        review(function (lex) { lex.faiths = { muslim:lex.cultures.gaelic }; })
+      ].map(function (text) { return text.indexOf('rank.faiths must list known faiths') >= 0; });
+      out.pure = before === JSON.stringify(FBDATA);
+      return out;
+    }, mod);
+    expect(result).toEqual({ words:['Hill Chief', 'Emir'], valid:'', refused:[true, true, true, true], pure:true });
   });
 
 test('titles and station permissions use the subject realm or immediate liege rather than the sovereign',
