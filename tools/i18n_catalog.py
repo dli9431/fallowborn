@@ -544,6 +544,7 @@ def catalogue_literal_maps(path: Path, namespace: str) -> list[tuple[str, Node]]
         "tech": ("tech", ("tech_", "techCorrections_")),
         "building": ("buildings", ("buildings_", "buildingCorrections_")),
         "item": ("items", ("items_",)),
+        "risePath": ("risePaths", ("risePaths_",)),
     }[namespace]
     tokens = lex_js(path.read_text(encoding="utf-8"))
     maps = []
@@ -2705,6 +2706,32 @@ def extract_lexicons(inv: Inventory) -> None:
                     )
 
 
+def extract_rise_paths(inv: Inventory) -> None:
+    """Read the rank names of every literal rise path in data/rise_*.js."""
+    seen: set[str] = set()
+    for path in sorted(DATA.glob("rise_*.js")):
+        rel = path.relative_to(ROOT).as_posix()
+        for table, declaration in catalogue_literal_maps(path, "risePath"):
+            for path_id, node in declaration.value.items():
+                if path_id in seen:
+                    raise ValueError(f"duplicate rise path {path_id} in {path.name}")
+                seen.add(path_id)
+                rank = node_object((node_object(node) or {}).get("rank")) or {}
+                for sex in ("m", "f"):
+                    names = node_array(rank.get(sex)) or []
+                    if not names or any(name.kind != "string" for name in names):
+                        raise ValueError(f"{path.name}: {table}.{path_id}.rank.{sex}"
+                                         " must list literal names")
+                    for index, name in enumerate(names):
+                        inv.add(
+                            f"risePath.{path_id}.rank.{sex}.{index}.default",
+                            {"text": name.value},
+                            f"{rel}:{name.line}",
+                            f"Rise path {path_id}, {sex} rank title, tier {index}.",
+                            ("rank_title",),
+                        )
+
+
 def term_placeholder_errors(entries: dict[str, dict[str, Any]]) -> list[str]:
     """Every {term:...} placeholder must name a base lexicon term and a form
     it has; a malformed one would render literally."""
@@ -3004,6 +3031,7 @@ def build_inventory() -> Inventory:
     extract_government_selections(inv)
     extract_mobile_presentations(inv)
     extract_lexicons(inv)
+    extract_rise_paths(inv)
     extract_literal_aliases(inv)
     add_core_records(inv)
     inv.finish_alias_meta()

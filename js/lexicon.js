@@ -289,9 +289,11 @@ window.FB = window.FB || {};
       form:form, capital:capital });
   };
 
-  /* The rank ladder word for tier 0 to 7. Faith-layer entries come from
-     FBDATA.lexicons.faiths or, for a modded or runtime faith, from its own
-     properties.rankTitles. Returns { source, faithId, sex, tier, word }. */
+  /* The rank ladder word for tier 0 to 7. A government with institutional
+     ranks names its own; otherwise the person's rise path names ranks 0 to 3
+     (js/rise_paths.js) and the layers name the rest. Faith-layer entries come
+     from FBDATA.lexicons.faiths or, for a modded or runtime faith, from its
+     own properties.rankTitles. Returns { source, faithId, sex, tier, word }. */
   L.rank = function (state, tier, ctx) {
     var r = resolver(state, ctx);
     var sex = r('sex') === 'f' ? 'f' : 'm';
@@ -308,6 +310,12 @@ window.FB = window.FB || {};
     var institutionId = r('governments'), institution = entry('governments', institutionId);
     if (institution && institution.institutionalRanks && hasBand(institution.rank))
       found = { source:'governments.' + institutionId, titles:institution.rank, faithId:null };
+    if (!found && bandIndex < FB.risePaths.rankCount) {
+      var person = r('viewer') || {};
+      var pathId = FB.risePaths.idFor(state, { id:person.id, career:person.career,
+        culture:r('cultures'), religion:lineage[0] });
+      if (pathId) found = { source:'risePaths.' + pathId, titles:FBDATA.risePaths[pathId].rank, faithId:null };
+    }
     for (var li = 0; li < LAYERS.length && !found; li++) {
       var layer = LAYERS[li];
       if (!only[layer] && !(layer === 'faiths' && legacySource)) continue;
@@ -333,6 +341,9 @@ window.FB = window.FB || {};
     var s = sex === 'f' ? 'f' : 'm';
     if (String(source).indexOf('religion.') === 0) {
       return source + '.rankTitles.' + s + '.' + tier + '.default';
+    }
+    if (String(source).indexOf('risePaths.') === 0) {
+      return source.replace('risePaths.', 'risePath.') + '.rank.' + s + '.' + tier + '.default';
     }
     return 'lexicon.' + source + '.rank.' + s + '.' + tier + '.default';
   };
