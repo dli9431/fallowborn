@@ -540,9 +540,11 @@ def parse_technologies(path: Path) -> list[tuple[str, Node, Node]]:
 
 def catalogue_literal_maps(path: Path, namespace: str) -> list[tuple[str, Node]]:
     """Read authored catalogue tables, rejecting ambiguous display mutations."""
-    prefixes = ("tech_", "techCorrections_") if namespace == "tech" else (
-        "buildings_", "buildingCorrections_")
-    registry = "tech" if namespace == "tech" else "buildings"
+    registry, prefixes = {
+        "tech": ("tech", ("tech_", "techCorrections_")),
+        "building": ("buildings", ("buildings_", "buildingCorrections_")),
+        "item": ("items", ("items_",)),
+    }[namespace]
     tokens = lex_js(path.read_text(encoding="utf-8"))
     maps = []
 
@@ -596,10 +598,13 @@ def extract_catalogue_displays(inv: Inventory, namespace: str) -> None:
         base = TECHNOLOGY_FILE
     else:
         base = DATA / "map_data.js"
-        root = node_object(find_assignment(base, "FBDATA", "buildings")) or {}
+        registry = "items" if namespace == "item" else "buildings"
+        root = node_object(find_assignment(base, "FBDATA", registry)) or {}
         definitions.update((item_id, (node_object(node) or {}, base))
                            for item_id, node in root.items())
-        pattern, correction_prefix = "buildings_*.js", "buildingCorrections_"
+        pattern = registry + "_*.js"
+        # Items take additions only; no item correction table is read.
+        correction_prefix = "itemCorrections_" if namespace == "item" else "buildingCorrections_"
 
     additions, corrections = [], []
     # Include base files in the mutation audit, but supplements alone own maps.
@@ -1508,7 +1513,7 @@ def extract_structured(inv: Inventory) -> None:
                             f'data/religious_institutions.js:{line}', 'Local religious role.', ())
 
     for data_name, namespace in STRUCTURED_DATA.items():
-        if data_name in ("tech", "buildings"):
+        if data_name in ("tech", "buildings", "items"):
             extract_catalogue_displays(inv, namespace)
             continue
         if data_name in ("techDomains", "techTraditions"):
