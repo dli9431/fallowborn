@@ -62,6 +62,19 @@ FBDATA.events.push(
     { label:'Follow them and send word.', desc:'A safe and useful job.', effects:{ prestige:2 } }
   ] },
 
+/* ---------- Bound households whose path frees them for a brave act ---------- */
+{ id:'rise_isl_camel_thieves', title:'Thieves in the Herd',
+  trigger:{ tierMax:0, minAge:16, yearMax:749, freedomRoutes:['brave_act'], hasRole:'lord', notFlags:['brave_for_master'], chance:0.5,
+    cultureLineage:['arabic','andalusi','persian','syriac','coptic','greek','armenian','georgian','iberian','italian'] }, weight:5, cooldown:12,
+  text:'You wake in the dark and hear men untying your owner’s camels. The guard is asleep, and the thieves have not seen you.',
+  options:[
+    { label:'Shout and go for them.', desc:'If you drive them off, your owner remembers it and you may later ask for freedom. If not, you may be badly hurt.', chance:0.6,
+      success:{ text:'They run and leave the camels behind. Your owner tells every guest what you did.',
+        effects:{ setFlag:'brave_for_master', opinion:{ role:'lord', amt:15 }, prestige:5 } },
+      failure:{ text:'One of them has a knife. They are gone with the camels before help comes.', effects:{ health:-2, opinion:{ role:'lord', amt:3 } } } },
+    { label:'Wake the guard.', desc:'You stay safe. Your owner is glad you raised the alarm.', effects:{ opinion:{ role:'lord', amt:3 } } }
+  ] },
+
 /* ---------- Muslims of every date ---------- */
 { id:'rise_isl_own_day', title:'A Day of Your Own',
   trigger:{ tierMax:0, minAge:16, religionGroup:'muslim', chance:0.5,

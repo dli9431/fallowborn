@@ -410,3 +410,26 @@ test('each Islamic world household sees four to eight events of its own time and
     expect(result.others).toEqual(['physicians_book', 'ledger', 'trade_letter', 'community_case']);
     expect(result.neighbors).toEqual([[], [], [], []]);
   });
+
+test('bound households can earn the brave act their path offers',
+  async function ({ page }, testInfo) {
+    await startHistoricalGame(page, testInfo, { bookmark:'867', code:'RISEISL-867-farmer-baghdad-m-Hasan' });
+    await installTools(page);
+    const result = await page.evaluate(function () {
+      const ev = FB.eventById('rise_isl_camel_thieves'), who = Object.assign({}, ev.trigger);
+      // Chance and the presence of a lord are each household's own.
+      delete who.chance;
+      delete who.hasRole;
+      function seen(year, culture, religion) {
+        FB.state.date.year = year;
+        return FB.checkTrigger(RI.head(0, { culture:culture, religion:religion, unfree:true }), who, {});
+      }
+      return {
+        pack:ev.pack, flag:ev.options[0].success.effects.setFlag,
+        offered:[seen(711, 'arabic', 'sunni'), seen(711, 'persian', 'sunni'), seen(600, 'arabic', 'miaphysite')],
+        others:[seen(867, 'arabic', 'sunni'), seen(600, 'syriac', 'miaphysite'), seen(711, 'frankish', 'catholic')]
+      };
+    });
+    expect(result).toEqual({ pack:'rise_islamic', flag:'brave_for_master',
+      offered:[true, true, true], others:[false, false, false] });
+  });
