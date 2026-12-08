@@ -40,7 +40,7 @@ const disabled = ['episcopal_sees','civic_institutions','papacy','excommunicatio
   'feudal_service','scutage','manorial_tenure','crown_bloc','great_holy_wars'];
 const source = fs.readFileSync(path.resolve(__dirname,'../../../data/bookmark_634.js'),'utf8');
 const startSource = fs.readFileSync(path.resolve(__dirname,'../../../data/starts_634_ordinary.js'),'utf8');
-const startIds = ['farmer_634','craftsman_634','ctesiphon_household_634','umar_634','heraclius_634','yazdegerd_634',
+const startIds = ['farmer_634','craftsman_634','colonus_634','ctesiphon_household_634','umar_634','heraclius_634','yazdegerd_634',
   'damascus_household_634','frontier_household_634','medina_household_634'];
 
 async function chooseBeginning(page) {
@@ -56,7 +56,7 @@ async function expectUnlocked634Roster(page) {
   expect(await page.locator('#scenariolist [data-scenario]').evaluateAll(function (cards) {
     return cards.map(function (card) { return card.getAttribute('data-scenario'); });
   })).toEqual(['umar_634','heraclius_634','yazdegerd_634','ctesiphon_household_634','damascus_household_634',
-    'frontier_household_634','medina_household_634','farmer_634','craftsman_634']);
+    'frontier_household_634','medina_household_634','farmer_634','craftsman_634','colonus_634']);
   for (const id of startIds) {
     const card = page.locator('#scenariolist [data-scenario="' + id + '"]');
     await expect(card).toBeVisible();
@@ -126,7 +126,7 @@ test('634 is offered chronologically and all nine implemented starts are selecta
   await expect(page.locator('#scenariolist [data-scenario="federate_476"]')).toBeVisible();
   await page.locator('#btn-ng-back').click();
   await page.locator('#bookmarklist [data-bookmark="634"]').click();
-  await expect(page.locator('#scenariolist [data-scenario]')).toHaveCount(9);
+  await expect(page.locator('#scenariolist [data-scenario]')).toHaveCount(10);
 });
 
 test('634 and all nine starts remain selectable with released rules',async function ({page},info) {
@@ -306,7 +306,8 @@ test('634 reuses shared site metadata and publishes detached starts once',async 
       }),stagingInert:stagingInert,unchanged:before === JSON.stringify(FBDATA) && state === FB.state &&
         rng === FB.getRngState() && uid === FB.getUidCounter()};
   },{source:source,startSource:startSource})).toEqual({siteFields:['x','y'],named:true,preserved:true,
-    starts:[{id:'farmer_634',count:1,detached:true,equal:true},{id:'craftsman_634',count:1,detached:true,equal:true}],
+    starts:[{id:'farmer_634',count:1,detached:true,equal:true},{id:'craftsman_634',count:1,detached:true,equal:true},
+      {id:'colonus_634',count:1,detached:true,equal:true}],
     stagingInert:true,unchanged:true});
 });
 
@@ -331,7 +332,7 @@ test('failed 634 composition leaves other bookmarks and ordinary starts playable
         return row.bookmarkIds && row.bookmarkIds.indexOf('634') >= 0;
       }).map(function (row) { return row.id; }),
       otherBookmarks:['476','867','1066'].map(function (id) { return FB.validateBookmark(FB.bookmark(id)); })};
-  })).toEqual({registered:false,staged:['farmer_634','craftsman_634'],published:[],otherBookmarks:[[],[],[]]});
+  })).toEqual({registered:false,staged:['farmer_634','craftsman_634','colonus_634'],published:[],otherBookmarks:[[],[],[]]});
   await beginBookmarkFromTitle(page,'867');
   expect(await page.evaluate(function () { return FB.state.start.id; })).toBe('867');
 });

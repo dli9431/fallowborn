@@ -5,6 +5,7 @@ dependsOnRuntime(__filename, [
   'data/actions.js',
   'data/rise_insular.js',
   'data/rise_islamic.js',
+  'data/rise_persia_caucasus.js',
   'js/actions.js',
   'js/events.js',
   'js/main.js',
@@ -91,7 +92,7 @@ test('a new founder tree includes generated kin with bound-status flavor',
     }));
     expect(family.outsiderStatus).toBe('Lowborn');
     expect(family.flavored.map(function (entry) { return entry.name; }))
-      .toEqual(['Thrall', 'Bound Worker', 'Bound Worker', 'Bondwoman']);
+      .toEqual(['Thrall', 'Bound Worker', 'Bound Worker', 'Bound Worker']);
     family.flavored.forEach(function (entry) {
       expect(entry.tree).toContain(entry.name);
     });

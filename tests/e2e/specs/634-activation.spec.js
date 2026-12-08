@@ -39,8 +39,9 @@ const starts = [
   {id:'farmer_634',home:'kufa',tracks:[]},
   {id:'craftsman_634',home:'damascus',tracks:[]}
 ];
-const offeredIds = starts.map(function (entry) { return entry.id; });
-const worldStartIds = ['farmer_634','craftsman_634','ctesiphon_household_634','umar_634','heraclius_634',
+// bound-starts.spec.js plays the bound tenant start.
+const offeredIds = starts.map(function (entry) { return entry.id; }).concat(['colonus_634']);
+const worldStartIds = ['farmer_634','craftsman_634','colonus_634','ctesiphon_household_634','umar_634','heraclius_634',
   'yazdegerd_634','damascus_household_634','frontier_household_634','medina_household_634'];
 
 async function chooseBeginning(page) {
@@ -133,7 +134,7 @@ for (const review of [false,true]) test('634 offers exactly the approved starts 
   await page.locator('#scenariolist [data-scenario="yazdegerd_634"]').click();
   await expect(page.locator('#cg-name')).toHaveValue('Yazdegerd III');
   await page.locator('#btn-cg-back').click();
-  await expect(page.locator('#scenariolist [data-scenario]')).toHaveCount(9);
+  await expect(page.locator('#scenariolist [data-scenario]')).toHaveCount(10);
 });
 
 for (const entry of starts) test(entry.id+' code and direct creation select full content and restore without initialization',async function ({page},info) {

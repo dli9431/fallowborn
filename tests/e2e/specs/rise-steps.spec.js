@@ -92,6 +92,8 @@ test('a path that keeps the ordinary rules gives the ordinary quotes, costs and 
     await startDeterministicGame(page);
     await installTools(page);
     const result = await page.evaluate(function () {
+      // A Frankish household has no bundled rise path in 867.
+      FB.state.chars[FB.state.player.charId].culture = 'frankish';
       const original = FB.save.serialize();
       function journey(flag) {
         FB.save.restore(JSON.parse(original));

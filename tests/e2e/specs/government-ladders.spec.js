@@ -182,6 +182,8 @@ test('a JSON mod adds a government with its own ladder, and a household rises by
     const result = await page.evaluate(function () {
       FB.game.setPaused(true);
       const s = FB.state, p = s.player, S = FB.station, rid = S.rulerRealm(s), out = {};
+      // A Frankish household has no rise path in 867, so the government's ladder decides.
+      s.chars[p.charId].culture = 'frankish';
       FB.setPlayerTier(s, 1);
       Object.assign(p, { gold:59, prestige:3, piety:0, travel:null });
       out.ordinary = [S.promotion(p, s).route, S.isLanded(3, s)];

@@ -201,7 +201,8 @@ window.FB = window.FB || {};
 
   FB.validateItemPresentation = function () {
     const errors = [];
-    const awaitDates = !!FB.bookmarkSources && !FB.bookmarkSources.datesLoaded(null);
+    const sources = FB.bookmarkSources;
+    const awaitDates = !!sources && !!sources.loadDates && !sources.datesLoaded(null);
     for (const id in FBDATA.items) {
       const fault = FB.itemPresentationFault(FBDATA.items[id]);
       if (fault) {

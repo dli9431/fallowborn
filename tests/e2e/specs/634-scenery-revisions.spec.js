@@ -12,7 +12,7 @@ const {beginBookmarkFromTitle} = require('../support/game/bookmark-acceptance');
 const {installPageGuards} = require('../support/page-contract');
 const fixtureRoot = path.resolve(__dirname,'../fixtures/634-scenery-revisions');
 const {routeEagerDocument,manifestRuns,manifestFiles} = require('../fixtures/bookmark-manifest/eager-document');
-const currentStarts = ['farmer_634','craftsman_634','ctesiphon_household_634','umar_634','heraclius_634','yazdegerd_634',
+const currentStarts = ['farmer_634','craftsman_634','colonus_634','ctesiphon_household_634','umar_634','heraclius_634','yazdegerd_634',
   'damascus_household_634','frontier_household_634','medina_household_634'];
 const scenic = {
   scenery_a:['w_sahara_w','w_sahara_c','w_sahara_e','w_sahel','w_nubia','w_arabia'],

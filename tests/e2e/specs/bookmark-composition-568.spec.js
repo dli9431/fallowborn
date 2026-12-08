@@ -84,7 +84,7 @@ test('568 contributors remain detached until bootstrap on standard',async functi
     return {stage:window.__568Stage,published:reports.filter(function (row) { return row.id === 'spring_568' || row.id === 'autumn_634'; })
       .every(function (row) { return row.published && row.starts.every(function (unit) { return unit.ready; }); }),
       faults:FB.bookmarkRevisions('568').map(function (world) { return FB.validateBookmark(world); })};
-  })).toEqual({stage:{absent:true,unchanged:true,engine:false,units:8},published:true,faults:[[],[],[],[]]});
+  })).toEqual({stage:{absent:true,unchanged:true,engine:false,units:9},published:true,faults:[[],[],[],[]]});
 });
 
 for (const bad of ['sigebert','ravenna']) {

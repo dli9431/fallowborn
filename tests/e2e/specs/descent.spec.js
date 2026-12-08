@@ -700,6 +700,8 @@ test('the writ explains distraint and the exact property and station at risk',
       var p = s.player;
       var economy = FB.ensureEconomy(s);
       FB.game.setPaused(true);
+      // A Frankish household has no rise path in 867, so the ordinary rank word applies.
+      s.chars[p.charId].culture = 'frankish';
       p.tier = 1;
       p.flags = {};
       p.gold = 0;

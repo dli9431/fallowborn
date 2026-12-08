@@ -187,9 +187,10 @@ test('867 rank titles keep their faith ladders through the lexicon',
     expect(result.zoroastrian).toBe('Banbishnan Banbishn');
     expect(result.source).toBe('faiths.muslim');
     expect(result.base).toBe('base');
-    expect(result.snapshot).toEqual({ lexicon:'base', word:'Serf' });
+    // The player is English, so the rise path names the lower ranks.
+    expect(result.snapshot).toEqual({ lexicon:'risePaths.anglo_saxon', word:'Bondwoman' });
     expect(result.legacy).toBe('Emira');
-    expect(result.player).toBe('Baroness');
+    expect(result.player).toBe('Great Lady');
   });
 
 test('Norse titles belong to Norse people of the old religion, their branches and their rulers',

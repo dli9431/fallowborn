@@ -100,7 +100,7 @@ test('Yazdegerd is offered, complete and isolated to the capable full court revi
     if (!scenario || !FB.bookmark('634')) throw new Error(JSON.stringify(FB.bookmarkRuntimeDiagnostics()));
     const before=JSON.stringify([FBDATA,FB.getRngState(),FB.getUidCounter()]);
     const full=FB.bookmark('634','core_courts_v4'),old=FB.bookmark('634');
-    const oldStarts=['farmer_634','craftsman_634','ctesiphon_household_634','umar_634','heraclius_634',
+    const oldStarts=['farmer_634','craftsman_634','colonus_634','ctesiphon_household_634','umar_634','heraclius_634',
       'damascus_household_634','frontier_household_634','medina_household_634'];
     const revisions=FB.bookmarkRevisions('634');
     const faults=revisions.map(function (b) { return FB.validateBookmark(b); });
@@ -108,7 +108,7 @@ test('Yazdegerd is offered, complete and isolated to the capable full court revi
     return {hidden:[scenario.hidden,full.hidden],fresh:old.revision,faults:faults.every(function (f) { return !f.length; }),
       earlier:earlier.every(function (b) { return JSON.stringify(b.starts)===JSON.stringify(oldStarts) &&
         !FB.startRuntimeReport(scenario,b).available; }),
-      full:JSON.stringify(full.starts)===JSON.stringify(oldStarts.slice(0,5).concat(['yazdegerd_634'],oldStarts.slice(5))) &&
+      full:JSON.stringify(full.starts)===JSON.stringify(oldStarts.slice(0,6).concat(['yazdegerd_634'],oldStarts.slice(6))) &&
         FB.startRuntimeReport(scenario,full).available,
       tracks:FB.startStoryTracks(scenario,'baghdad',null,full),locations:full.startLocations.yazdegerd_634,
       isolated:['476','568','867','1066'].every(function (id) { return !FB.startRuntimeReport(scenario,FB.bookmark(id)).available; }),

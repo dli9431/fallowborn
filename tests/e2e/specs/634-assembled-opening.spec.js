@@ -88,7 +88,7 @@ test('complete opening consumes each court once and preserves the retained ident
   })).toEqual({fresh:'core_courts_v4',visible:true,hidden:false,counts:[527,506,122,244,50,50],
     courts:true,landscape:true,layouts:true,earlierEmpty:true,
     institutions:['constantinople_see','jerusalem_see','rome_see','ctesiphon_catholicos_634','antioch_west_syriac_claim_634','alexandria_imperial_claim_634'],
-    scoped:true,actors:true,starts:['craftsman_634','ctesiphon_household_634','damascus_household_634','farmer_634','frontier_household_634','heraclius_634','medina_household_634','umar_634','yazdegerd_634'],
+    scoped:true,actors:true,starts:['colonus_634','craftsman_634','ctesiphon_household_634','damascus_household_634','farmer_634','frontier_household_634','heraclius_634','medina_household_634','umar_634','yazdegerd_634'],
     identities:[['ctesiphon_household_634','east_syriac_local_634',null],['damascus_household_634','chalcedonian_local_634',null],
       ['heraclius_634','chalcedonian','administrative_monarchy'],['umar_634','medinan_court_634','medinan_selection_634']],held:true,fronts:[['syrian_front_634',true,true,false],['iraqi_front_634',true,true,false]],baseline:{}});
 });

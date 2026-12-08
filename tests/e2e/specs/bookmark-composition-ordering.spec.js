@@ -51,8 +51,9 @@ function inputFor(prefix) {
         sites:window.FBDATA.settlementSites,layouts:window.FBDATA.settlementLayouts,faiths:window.FBDATA.religions,
         forms:window.FBDATA.governmentForms,starts:window.FBDATA.startScenarios});
       window.__orderingStage.placements = FBDATA.bookmarkCompositionSources.autumn_634.input.starts.map(function (unit) { return unit.after; });
-      var earlier = ['farmer_568','craftsman_568','ravenna_household_568','sigebert_568','chilperic_568','guntram_568'];
-      window.__orderingStage.expected = [window.__orderingLiveStarts.concat(earlier),window.__orderingLiveStarts.concat(earlier,['farmer_634'])];
+      var earlier = ['farmer_568','craftsman_568','colonus_568','ravenna_household_568','sigebert_568','chilperic_568','guntram_568'];
+      window.__orderingStage.expected = [window.__orderingLiveStarts.concat(earlier),window.__orderingLiveStarts.concat(earlier,['farmer_634']),
+        window.__orderingLiveStarts.concat(earlier,['farmer_634','craftsman_634'])];
     `;
     await page.route('**/data/bookmark_634.js',function (route) {
       return route.fulfill({contentType:'application/javascript',body:source634.replace('function (FBDATA) {','function (FBDATA) {' + before).replace(/\}\);\s*$/,after + '\n});')});
