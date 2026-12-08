@@ -1147,7 +1147,9 @@ test('milestone-four phase A projects protected baseline action catalogues and r
       };
     });
 
-    expect(result.counts).toEqual([28, 105]);
+    // Built-in actions may be added, never lost.
+    expect(result.counts[0]).toBeGreaterThanOrEqual(29);
+    expect(result.counts[1]).toBeGreaterThanOrEqual(108);
     expect(result.gamesOrder).toEqual([
       'take_road', 'games_calendar', 'host_games', 'travel_turn_back'
     ]);
@@ -1218,6 +1220,7 @@ test('milestone-four phase A rejects malformed internal action data without muta
       });
       return {
         cases:cases,
+        lastFocusOrder:FBDATA.focuses.length - 1,
         rebuildError:rebuildError,
         rebuildAtomic:rebuildAtomic,
         dataUnchanged:beforeData === JSON.stringify({
@@ -1227,7 +1230,7 @@ test('milestone-four phase A rejects malformed internal action data without muta
       };
     });
 
-    expect(result.cases[0]).toContain('order must be an integer from 0 to 27');
+    expect(result.cases[0]).toContain('order must be an integer from 0 to ' + result.lastFocusOrder + '.');
     expect(result.cases[1]).toContain('must retain its baseline handler');
     expect(result.cases[2]).toContain('extra is not recognized');
     expect(result.cases[3]).toContain('flow must match its baseline handler');
@@ -1722,7 +1725,7 @@ test('milestone-four phase C adds previewable declarative deeds with atomic exec
         day:p.cooldowns.e2e_declarative_day
       };
       FB.installActionData(FBDATA.focuses, FBDATA.deeds.filter(function (def) {
-        return def.handler !== 'declarative_deed';
+        return def.id.indexOf('e2e_') !== 0;
       }));
       const missing = FB.instantStatus(s, 'e2e_declarative_exchange');
       return {
@@ -1887,13 +1890,14 @@ test('milestone-four phase D adds deterministic declarative focuses and restores
       delete p.flags.e2e_focus_visible;
       delete p.flags.e2e_focus_eligible;
       const rngBefore = FB.getRngState();
+      const originalCount = FBDATA.focuses.length;
       FB.mods.apply({
         focuses:[
           {
             id:'e2e_declarative_study', handler:'declarative_focus',
             label:'Keep the charter books',
             desc:'Work through a safe, authored daily routine.',
-            order:28, contexts:['home'], vocational:'farmer',
+            order:originalCount, contexts:['home'], vocational:'farmer',
             requiresTech:'crop_rotation',
             visibility:{ flagsAll:['e2e_focus_visible'] },
             eligibility:{
@@ -1908,7 +1912,7 @@ test('milestone-four phase D adds deterministic declarative focuses and restores
             id:'e2e_declarative_afield', handler:'declarative_focus',
             label:'Keep the field journal',
             desc:'A focus explicitly supported while afield.',
-            order:29, contexts:['afield'], seasonal:{ piety:9 }
+            order:originalCount + 1, contexts:['afield'], seasonal:{ piety:9 }
           }
         ]
       });
@@ -1948,7 +1952,7 @@ test('milestone-four phase D adds deterministic declarative focuses and restores
       const rngPure = FB.getRngState() === rngBefore;
       FB.ui.refresh();
       return {
-        count:FBDATA.focuses.length,
+        added:FBDATA.focuses.length - originalCount,
         hidden:{ shown:hidden.shown, can:hidden.can, preview:hidden.preview },
         techBlocked:{
           shown:techBlocked.shown, can:techBlocked.can,
@@ -1978,7 +1982,7 @@ test('milestone-four phase D adds deterministic declarative focuses and restores
       };
     });
 
-    expect(setup.count).toBe(30);
+    expect(setup.added).toBe(2);
     expect(setup.hidden).toEqual({ shown:false, can:false, preview:null });
     expect(setup.techBlocked).toEqual({
       shown:true, can:false, reason:'Requires Two-Course Rotation.'
@@ -2065,7 +2069,7 @@ test('milestone-four phase D adds deterministic declarative focuses and restores
       p.cooldowns = p.cooldowns || {};
       p.cooldowns.e2e_unrelated_focus_marker = 42;
       FB.installActionData(FBDATA.focuses.filter(function (def) {
-        return def.handler !== 'declarative_focus';
+        return def.id.indexOf('e2e_') !== 0;
       }), FBDATA.deeds);
       FB.validateFocus(s);
       const fallbackStatus = FB.focusStatus(s, p.focus);
@@ -2110,7 +2114,7 @@ test('milestone-four phase D rejects unsafe declarative focuses without mutation
         return Object.assign({
           id:'e2e_unsafe_focus', handler:'declarative_focus',
           label:'Unsafe focus', desc:'A rejected declarative focus.',
-          order:28, contexts:['home'], seasonal:{ gold:1 }
+          order:FBDATA.focuses.length, contexts:['home'], seasonal:{ gold:1 }
         }, patch || {});
       }
       function without(field) {
@@ -2572,7 +2576,7 @@ test('milestone-four phase E rejects unregistered action capabilities atomically
           id:'e2e_capability_focus', handler:'declarative_focus',
           capability:'fallback_focus', fallbackScore:10,
           label:'Capability focus', desc:'A bounded fallback focus.',
-          order:28, contexts:['home'], seasonal:{ gold:1 }
+          order:FBDATA.focuses.length, contexts:['home'], seasonal:{ gold:1 }
         }, patch || {});
       }
       function attempt(data, expected) {
