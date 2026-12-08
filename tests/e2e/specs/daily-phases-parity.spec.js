@@ -11,17 +11,18 @@ dependsOnFixtureGuard(__filename);
 // Complete serialized state, RNG and UID captured before extracting the scheduler.
 // sha256 follows property order, so it also changes when a state field is created
 // in a new place; sortedSha256 does not, which tells the two apart in a failure.
+// Saved titles store their word and its source, so new rank names change the hashes.
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:2013589264, uid:1574,
-      refreshes:2, autosaves:0, stateBytes:1983555, sha256:'c9ed0c5b364561615056bc817c0260c612e1d85b9efc557607c4a2659e4e5d8e',
-      sortedSha256:'c1ca28a4d46dc79fc7eae1a6f9d92add5cb5c53264ddeda74a4892dea4a24bf6' },
+      refreshes:2, autosaves:0, stateBytes:1983579, sha256:'0606df8b9d013d501fd354d42659dce351a3d858be327ebf1c76a8602ac3f2da',
+      sortedSha256:'84d152cf13373ad1356276a015f7b4e17e09b7c029c0db6f1c562f37649b8027' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:421720933, uid:1645,
-      refreshes:4, autosaves:1, stateBytes:2137588, sha256:'21d1eae0d859130cd134b4ac029315ed19a842975853d6143425dec7617a2df4',
-      sortedSha256:'5162c851a28d53f5274fbdb9aeb24e56e3889b24e39606d7b4341ea2a958f0ef' },
+      refreshes:4, autosaves:1, stateBytes:2137612, sha256:'b9b1ae43725c04b9fe6334d1eafab45e83abaa4025b425cdb66ed8d136d84bdb',
+      sortedSha256:'e42ac855e74062671cd62e48ee7469750dc9cced5402c1d8b7b4359ab2047f89' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:705046803, uid:1690,
-      refreshes:6, autosaves:2, stateBytes:2552794, sha256:'1326c3fe049d94b7e43c77148bbbba628d098f2958972120aa52b7998ca37bf0',
-      sortedSha256:'5960714e31ee94e48672ee7ba2c79dff96553ca3fcd2f20e99e5f846e94f4170' }
+      refreshes:6, autosaves:2, stateBytes:2552818, sha256:'9954c542750b9a5b8d7721f2c4b02f3ace1539869d3c390d17b08dbc914af7c5',
+      sortedSha256:'239fa665177037f7bb147ff8d24a173af6b79a79ff68875a54def59507de7e10' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:1765797802, uid:3124,
