@@ -3,6 +3,8 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'css/style.css',
   'data/actions.js',
+  'data/rise_insular.js',
+  'data/rise_islamic.js',
   'js/actions.js',
   'js/events.js',
   'js/main.js',
@@ -70,6 +72,7 @@ test('a new founder tree includes generated kin with bound-status flavor',
       FB.ui.showFamilyTree();
       return {
         me:me.id, parents:parents, siblings:siblings, statuses:statuses,
+        sexes:parents.concat(siblings).map(function (id) { return s.chars[id].sex; }),
         outsiderStatus:FB.characterStationName(s, outsider),
         flavored:flavored.map(function (c) {
           return {
@@ -82,12 +85,13 @@ test('a new founder tree includes generated kin with bound-status flavor',
 
     expect(family.parents.length).toBeGreaterThan(0);
     expect(family.siblings.length).toBeGreaterThan(0);
-    expect(family.statuses.every(function (status) {
-      return status === 'Serf';
-    })).toBe(true);
+    // The founder's family is English, so its rise path names the bound rank.
+    expect(family.statuses).toEqual(family.sexes.map(function (sex) {
+      return sex === 'f' ? 'Bondwoman' : 'Bondman';
+    }));
     expect(family.outsiderStatus).toBe('Lowborn');
     expect(family.flavored.map(function (entry) { return entry.name; }))
-      .toEqual(['Thrall', 'Fellah', 'Fellaha', 'Bondwoman']);
+      .toEqual(['Thrall', 'Bound Worker', 'Bound Worker', 'Bondwoman']);
     family.flavored.forEach(function (entry) {
       expect(entry.tree).toContain(entry.name);
     });

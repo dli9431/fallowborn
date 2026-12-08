@@ -684,9 +684,11 @@ FBDATA.lexicons = {
         tithe:{ one:'zakat', other:'zakat', title:'Zakat' },
         wedding_livestock:{ one:'lamb', other:'lambs' }
       },
+      /* Sheikh is a word of respect for age, learning or leadership. No rank
+         uses Sayyid or Sharif, which came to mean descent from the Prophet. */
       rank:{
-        m:['Fellah','Freeman','Sayyid','Sheikh','Emir','Grand Emir','Sultan','Great Sultan'],
-        f:['Fellaha','Freewoman','Sayyida','Sheikha','Emira','Grand Emira','Sultana','Great Sultana']
+        m:['Fellah','Freeman','Notable','Sheikh','Emir','Grand Emir','Sultan','Great Sultan'],
+        f:['Fellaha','Freewoman','Notable','Sheikha','Emira','Grand Emira','Sultana','Great Sultana']
       }
     },
     /* pagan is the shared ancestor of the Germanic, Norse, Slavic, Baltic,
