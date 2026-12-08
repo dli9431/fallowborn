@@ -1,0 +1,32 @@
+{
+  "name": "Guard households",
+  "risePaths": {
+    "guard_example": {
+      "priority": 60,
+      "selector": { "flag": "guard_example" },
+      "rank": {
+        "m": ["Bought recruit", "Freed guard", "Guard officer", "Guard commander"],
+        "f": ["Bound maid", "Freed woman", "Officer of the house", "Keeper of the house"]
+      },
+      "childrenFree": true,
+      "inheritance": { "1": "personal", "2": "personal", "3": "personal" }
+    },
+    "estate_example": {
+      "priority": 60,
+      "selector": { "flag": "estate_example" },
+      "rank": {
+        "m": ["Tied tenant", "Yeoman", "Squire", "Lord of the place"],
+        "f": ["Tied tenant", "Yeoman", "Squire", "Lady of the place"]
+      },
+      "inheritance": { "1": "kept", "2": "kept", "3": "kept" }
+    },
+    "plain_example": {
+      "priority": 60,
+      "selector": { "flag": "plain_example" },
+      "rank": {
+        "m": ["Tied hand", "Plain farmer", "Plain squire", "Plain lord"],
+        "f": ["Tied hand", "Plain farmer", "Plain squire", "Plain lady"]
+      }
+    }
+  }
+}

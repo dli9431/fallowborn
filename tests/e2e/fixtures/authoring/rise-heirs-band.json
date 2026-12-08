@@ -1,0 +1,14 @@
+{
+  "name": "War band households",
+  "risePaths": {
+    "band_example": {
+      "priority": 50,
+      "selector": { "cultures": ["norse"] },
+      "rank": {
+        "m": ["Band thrall", "Band farmer", "Band guest", "Band chief"],
+        "f": ["Band thrall", "Band farmwife", "Band guest", "Band lady"]
+      },
+      "inheritance": { "2": "followers", "3": "followers" }
+    }
+  }
+}

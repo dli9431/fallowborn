@@ -6159,6 +6159,7 @@ window.FB = window.FB || {};
       else delete current.unfree;
     }
     if (FB.station.isSerf(tier, state) && current) {
+      const childrenFree = FB.risePaths.childrenFree(state, current);
       const seen = {};
       const queue = [current];
       for (let i = 0; i < queue.length; i++) {
@@ -6172,7 +6173,7 @@ window.FB = window.FB || {};
         for (let j = 0; j < spouses.length; j++) {
           if (!seen[spouses[j].id]) queue.push(spouses[j]);
         }
-        const children = FB.childrenOf ? FB.childrenOf(state, member) : [];
+        const children = FB.childrenOf && !childrenFree ? FB.childrenOf(state, member) : [];
         for (let j = 0; j < children.length; j++) {
           if (!seen[children[j].id]) queue.push(children[j]);
         }
@@ -12457,10 +12458,12 @@ window.FB = window.FB || {};
     }
     if (fx.clearSuitor) FB.clearCourtship(state);
     if (fx.adoptChild) {
+      const bornFree = FB.risePaths.childrenFree(state, me);
       const baby = FB.makeCharacter(state, {
         culture: me.culture, religion: me.religion, born: state.date.year,
         traitsN: 0, fatherId: null, motherId: null, dyn: me.dyn,
-        station:FB.stationOf(me), unfree:FB.isUnfreeCharacter(state, me)
+        station:Math.max(FB.stationOf(me), bornFree ? 1 : 0),
+        unfree:!bornFree && FB.isUnfreeCharacter(state, me)
       });
       me.childrenIds.push(baby.id);
       FB.touchFamily();

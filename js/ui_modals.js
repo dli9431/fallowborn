@@ -5100,7 +5100,15 @@ window.FB = window.FB || {};
           name:FB.fullName(protagonist),
           destination:destination.name
         });
-    const heirDetail = heir
+    const outlook = heir ? FB.heirOutlook(s, heir) : null;
+    const rankLost = !!outlook && outlook.tier !== undefined && !FB.station.same(outlook, s.player);
+    const heirDetail = rankLost
+      ? FB.T('{heir} keeps the family home. {former} and {spouse} remain married and live in {destination}.', {
+          heir:heirName,
+          former:FB.fullName(protagonist),
+          spouse:FB.fullName(spouse),
+          destination:destination.name
+        }) : heir
       ? (FB.station.rulesRealm(s.player, s)
         ? FB.T('{heir} keeps the family’s existing realm and home. {former} and {spouse} remain married and live in {destination}.', {
             heir:heirName,
@@ -5137,7 +5145,7 @@ window.FB = window.FB || {};
           ? FB.T('Abdicate and continue as {heir}', { heir:heirName })
           : FB.T('Abdicate and continue as the heir')),
         note:heirEligible === true
-          ? FB.T('The heir keeps the realm and family home')
+          ? (rankLost ? heirRankText(s, heir) : FB.T('The heir keeps the realm and family home'))
           : heirEligible || heirDetail,
         warn:heirEligible !== true,
         details:'<p>' + esc(heirDetail) + '</p>'
@@ -32355,6 +32363,36 @@ window.FB = window.FB || {};
     });
   };
 
+  /* The rank this heir would take from the present head, and why. Empty where
+     the house hands over a realm instead. */
+  function heirRankText(s, heir) {
+    const outlook = FB.heirOutlook(s, heir);
+    if (!outlook) return '';
+    if (outlook.why === 'own_title') {
+      return FB.T('{name} keeps their own office or realm and receives the family’s land and money.', { name:heir.name });
+    }
+    const held = FB.titleWordFor(s, outlook.from);
+    const reasons = {
+      rank_passes:FB.T('This rank passes to the heir.'),
+      family_settlement:FB.T('The family’s settlement keeps this rank in the family.'),
+      rank_ends:FB.T('The rank of {rank} ends with its holder.', { rank:held }),
+      government_ends:FB.T('Under this government, the rank of {rank} ends with its holder.', { rank:held }),
+      followers_stay:FB.T('Enough followers will stay with {name}.', { name:heir.name }),
+      followers_leave:FB.T('Too few followers will stay with {name}.', { name:heir.name }),
+      bond_ends:FB.T('{name} is free, so the bond does not pass on.', { name:heir.name }),
+      still_bound:FB.T('{name} is bound too.', { name:heir.name }),
+      never_freed:FB.T('{name} was never freed.', { name:heir.name })
+    };
+    return FB.T('Rank as head: {rank}.', {
+      rank:FB.renderTitleSnapshot(FB.characterRankTitleSnapshot(s, heir, outlook.tier, ''))
+    }) + ' ' + reasons[outlook.why] +
+      (outlook.tier === outlook.from ? '' : ' ' + FB.T('The family’s land and money still pass on.'));
+  }
+  function heirReviewText(s, row) {
+    const rank = row && row.eligible ? heirRankText(s, row.character) : '';
+    return heirEligibilityText(s, row) + (rank ? ' ' + rank : '');
+  }
+
   /* ---------- name an heir ---------- */
   UI.showHeirPick = function () {
     const s = FB.state;
@@ -32397,7 +32435,7 @@ window.FB = window.FB || {};
       h += '<button class="actionbtn" data-namedheir="' + c.id + '">' + FB.faceTag(c, 36, 42) + ' ' +
         (s.player.namedHeirId === c.id ? '★ ' : '') + esc(FB.fullName(c)) +
         '<span class="adesc">' + esc(details + ' · ' +
-          heirEligibilityText(s, row)) + '</span></button>';
+          heirReviewText(s, row)) + '</span></button>';
     }
     const ineligible = review.filter(function (row) {
       return !row.eligible;
@@ -32473,7 +32511,7 @@ window.FB = window.FB || {};
         data:{ retireHeir:c.id },
         labelHtml:FB.faceTag(c, 32, 38) + ' ' + (s.player.namedHeirId === c.id ? '★ ' : '') +
           esc(FB.T('Retire and continue as {name}', { name: FB.fullName(c) })),
-        note:details + ' · ' + heirEligibilityText(s, reviewById[c.id])
+        note:details + ' · ' + heirReviewText(s, reviewById[c.id])
       });
     }
     h += '<div class="panelh">' + esc(FB.T('Choose the adult successor')) + '</div>' +
@@ -32712,7 +32750,7 @@ window.FB = window.FB || {};
         });
         h += '<button class="actionbtn" data-heir="' + c.id + '">' + FB.faceTag(c, 36, 42) + ' ' +
           esc(FB.fullName(c)) + '<span class="adesc">' +
-          esc(details + ' · ' + heirEligibilityText(s, reviewRow)) +
+          esc(details + ' · ' + heirReviewText(s, reviewRow)) +
           '</span></button>';
       }
       h += '</div>';

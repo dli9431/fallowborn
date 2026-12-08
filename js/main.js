@@ -6097,14 +6097,15 @@ FB.CHANGELOG = [
       /* clamp: stacked fertility multipliers must stay a probability, never a
          certainty — an extreme trait means very fertile, not 29 births per couple */
       if (!familyFull && FB.chance(Math.min(fert, FBDATA.balance.kinConceiveCap || 0.75))) {
+        const bornFree = FB.risePaths.childrenFree(s, father, mother);
         const baby = FB.makeCharacter(s, {
           culture: k.culture, religion: k.religion, born: year,
           traits: FB.inheritTraits(father, mother), traitsN: 0,
           fatherId: father.id, motherId: mother.id,
           dyn: FB.childDynastySource(s, k, sp, false).dyn ||
             (!FB.marriageLineageContract(k, sp) && k.sex === 'm' ? me.dyn : null),
-          station:Math.max(FB.stationOf(father), FB.stationOf(mother)),
-          unfree:FB.socialStation.isLowborn(father, s) && FB.socialStation.isLowborn(mother, s) &&
+          station:Math.max(FB.stationOf(father), FB.stationOf(mother), bornFree ? 1 : 0),
+          unfree:!bornFree && FB.socialStation.isLowborn(father, s) && FB.socialStation.isLowborn(mother, s) &&
             (FB.isUnfreeCharacter(s, father) ||
               FB.isUnfreeCharacter(s, mother))
         });
@@ -6158,6 +6159,7 @@ FB.CHANGELOG = [
           (mother.id === me.id || (father && father.id === me.id)
             ? me : (father || mother));
         s.pregnant = null;
+        const bornFree = !!pregnancy.bornFree || FB.risePaths.childrenFree(s, father, mother);
         const baby = FB.makeCharacter(s, {
           culture: lineParent.culture, religion: lineParent.religion,
           born: s.date.year,
@@ -6166,8 +6168,8 @@ FB.CHANGELOG = [
           dyn: pregnancy.dynastyParentId
             ? pregnancy.dynasty : lineParent.dyn,
           station:Math.max(father ? FB.stationOf(father) : 0,
-            FB.stationOf(mother)),
-          unfree:(!father || FB.socialStation.isLowborn(father, s)) &&
+            FB.stationOf(mother), bornFree ? 1 : 0),
+          unfree:!bornFree && (!father || FB.socialStation.isLowborn(father, s)) &&
             FB.socialStation.isLowborn(mother, s) &&
             ((father && FB.isUnfreeCharacter(s, father)) ||
               FB.isUnfreeCharacter(s, mother))
@@ -6375,6 +6377,38 @@ FB.CHANGELOG = [
     }).map(function (row) {
       return row.character;
     });
+  };
+
+  /* The rank an heir takes from a held rank by the rules of the era and
+     government. */
+  function ordinaryHeirTier(s, heir, held) {
+    if (FB.playerAbbeyOnly && FB.playerAbbeyOnly(s)) return 2;
+    return FB.station.succession(held, s) === 'personal'
+      ? (FB.isUnfreeCharacter(s, heir)
+        ? 0 : FB.clamp(FB.stationOf(heir), 0, 1)) : held;
+  }
+
+  /* What a household of rank 0 to 3 passes to this heir, at death or at a
+     living handover: the rank held (from), the rank the heir takes (tier) and
+     the reason (why). null above those ranks and for rulers and popes. Pure:
+     the succession screens show it before G.succeedTo applies the same rules. */
+  FB.heirOutlook = function (s, heir) {
+    const realm = s.realms && s.realms.player;
+    if (!heir || FB.station.above(s.player, 3, s) || realm && realm.alive ||
+        FB.playerPope && FB.playerPope(s)) return null;
+    if (FB.realmIdForRulerCharacter(s, heir) || FB.bishopricSnapshot(s, heir) || FB.abbeyOf(s, heir)) {
+      return { why:'own_title' };
+    }
+    const inherited = FB.risePaths.inheritance(s, heir);
+    if (inherited) return inherited;
+    const from = FB.risePaths.heldRank(s), tier = ordinaryHeirTier(s, heir, from);
+    let why = 'government_ends';
+    if (tier === from) {
+      why = FB.station.isSerf(tier, s) ? 'still_bound'
+        : FB.risePaths.heirRule(s) ? 'family_settlement' : 'rank_passes';
+    } else if (FB.station.isSerf(tier, s)) why = 'never_freed';
+    else if (FB.station.isSerf(from, s)) why = 'bond_ends';
+    return { from:from, tier:tier, why:why };
   };
 
   G.die = function (cause, provenance) {
@@ -6651,6 +6685,8 @@ FB.CHANGELOG = [
       }
       return false;
     }
+    // The path's rule, read while the outgoing head's facts are all in place.
+    const inherited = FB.risePaths.inheritance(s, heir);
     /* Capture residents before worker, loadout, and match cleanup sees the heir. */
     if (FB.inheritHousehold) FB.inheritHousehold(s, old, heir.id);
     /* Complete the old-save property migration before taking the inheritance
@@ -6664,6 +6700,7 @@ FB.CHANGELOG = [
       (old.childrenIds || []).map(function (id) { return s.chars[id]; }))
       .some(function (child) { return child && child.id === heir.id; });
     const outgoingTier = p.tier;
+    const heldRank = FB.risePaths.heldRank(s);
     if (FB.governmentSelection && FB.governmentSelection.releasePlayerCourt)
       FB.governmentSelection.releasePlayerCourt(s, old, livingAbdication);
     /* Permanent holdings belong to the dynasty, not the outgoing
@@ -6676,9 +6713,7 @@ FB.CHANGELOG = [
     let inheritedHoldings = (papalCustody &&
       Array.isArray(papalCustody.holdings)
       ? papalCustody.holdings : FB.holdingList(s)).slice();
-    const successionTier = FB.playerAbbeyOnly && FB.playerAbbeyOnly(s) ? 2 : FB.station.succession(outgoingTier, s) === 'personal'
-      ? (FB.isUnfreeCharacter(s, heir)
-        ? 0 : FB.clamp(FB.stationOf(heir), 0, 1)) : outgoingTier;
+    const successionTier = inherited ? inherited.tier : ordinaryHeirTier(s, heir, heldRank);
     const tutorialCarry = FB.tutorialActive(s) ? {} : null;
     if (tutorialCarry) {
       for (const key in p.flags) {
@@ -6742,6 +6777,9 @@ FB.CHANGELOG = [
         (s.pregnant.motherId === old.id || s.pregnant.fatherId === old.id)) {
       s.pregnant.lineParentId = old.id;
     }
+    // A child on the way keeps the birth its parent's path gives it.
+    if (s.pregnant && (s.pregnant.motherId === old.id || s.pregnant.fatherId === old.id) &&
+        FB.risePaths.childrenFree(s, old)) s.pregnant.bornFree = true;
     FB.careerOf(s, heir); // initialize from the heir's own life before changing the player pointer
     FB.removeTrait(heir, 'excommunicated'); // the sentence was personal to the dead ruler
     FB.learnMaternalCustoms(s);
@@ -6752,13 +6790,20 @@ FB.CHANGELOG = [
       FB.settlementLordshipsPlayerSuccession(s, old.id, heir.id);
     }
     if (FB.chronicleNoteHead) FB.chronicleNoteHead(s);
-    if (successionTier !== p.tier) {
+    // A path's rule makes its heir free, also one who was never freed before.
+    if (successionTier !== p.tier || inherited && heir.unfree) {
       FB.setPlayerTier(s, successionTier, {
         skipOutgoingStatus:true,
         stationFarewell:false,
         tenureFormationReason:'succession_personal_status',
         tenureEndReason:'succession_personal_status'
       });
+    }
+    const rankLost = inherited && inherited.tier !== inherited.from;
+    // The family must become gentle again before a later heir counts as established.
+    if (rankLost && !FB.station.isGentle(p, s)) p.gentryGeneration = null;
+    if ((rankLost || heldRank !== outgoingTier) && !FB.station.isLanded(p, s)) {
+      FB.changePlayerLiege(s, null, 'succession:rank_ended');
     }
     if (FB.freedomSuccession) FB.freedomSuccession(s);
     if (FB.serfParticipantSuccession) FB.serfParticipantSuccession(s);
@@ -6962,6 +7007,20 @@ FB.CHANGELOG = [
       FB.news(s, FB.msg('news.life.succession',
         '👤 {name} takes up the family’s story. Generation {generation}.',
         { name: FB.fullName(heir), generation: s.generation }));
+    }
+    if (inherited && inherited.why === 'rank_ends') {
+      FB.news(s, FB.msg('news.life.rank_ended',
+        '👤 The rank {former} held was theirs alone. {heir} takes over as a free commoner and keeps the family’s land and money.', {
+          former:FB.fullName(old), heir:FB.fullName(heir)
+        }));
+    } else if (inherited && inherited.why === 'followers_leave') {
+      FB.news(s, FB.msg('news.life.followers_left',
+        '👤 Too few followers stayed with {heir}. The family drops one rank and keeps its land and money.', {
+          heir:FB.fullName(heir)
+        }));
+    } else if (inherited && inherited.why === 'followers_stay') {
+      FB.news(s, FB.msg('news.life.followers_stayed',
+        '👤 Enough followers stayed with {heir}. The family keeps its rank.', { heir:FB.fullName(heir) }));
     }
     if (FB.station.isFreeholder(outgoingTier, s) && FB.station.isSerf(successionTier, s)) {
       FB.news(s, FB.msg('news.life.unfree_successor',
