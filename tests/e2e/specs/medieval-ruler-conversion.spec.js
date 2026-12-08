@@ -172,7 +172,39 @@ test('the same seed gives the same conversions and weighing changes nothing', as
   expect(new Set(result.first.map(function (row) { return row.split(',')[1]; }))).toEqual(new Set(['sunni', '-']));
 });
 
-test('conversion records survive a save and the loss of the realm', async function ({ page }, testInfo) {
+test('the world’s own year weighs the dated courts once', async function ({ page }, testInfo) {
+  await start867(page, testInfo);
+  const result = await page.evaluate(function () {
+    const e = window.e2eCourts, s = FB.state, pass = FB.religionYear;
+    let calls = 0;
+    e.chance(1);
+    // Most small courts open with less gold than the price, so fund the willing.
+    const fiscal = FB.treasurySnapshot(s, {}).rows, willing = Object.keys(s.realms).sort().filter(function (rid) {
+      return FB.rulerConversionOptions(s, rid).some(function (option) { return option.willing; });
+    }), purses = willing.map(function (rid) {
+      const option = FB.rulerConversionOptions(s, rid)[0], quote = FB.rulerFaithConversionStatus(s, rid, option.targetId), row = fiscal[rid];
+      return { realm:rid, gold:Math.round(FB.treasuryAvailable(s, rid)), price:quote.goldCost, reason:quote.reason,
+        season:row ? Math.round(10 * (row.income + row.duesIn - row.duesOut - row.upkeep - Math.max(0, row.government || 0))) / 10 : null };
+    });
+    willing.forEach(function (rid) { FB.treasuryTransfer(s, null, rid, 500); });
+    s.date.year++; s.turn += 360;
+    FB.religionYear = function () { calls++; return pass.apply(FB, arguments); };
+    let year;
+    try { year = FB.worldTick(s); } finally { FB.religionYear = pass; }
+    const records = JSON.stringify(s.rulerFaithDecisions);
+    pass(s);
+    return { purses:purses, calls:calls, context:!!(year && year.courtMortalityHandled),
+      stamped:(s.rulerFaithDecisions || {}).lastAIYear, converted:Object.keys(e.records()),
+      once:records === JSON.stringify(s.rulerFaithDecisions) };
+  });
+  const text = '867 willing courts: ' + JSON.stringify(result.purses) + ' converted: ' + result.converted.join();
+  testInfo.annotations.push({ type:'willing-courts-867', description:text });
+  console.log(text);
+  expect(result).toMatchObject({ calls:1, context:true, stamped:868, once:true });
+  expect(result.converted.length).toBeGreaterThan(0);
+});
+
+test('conversion records survive a save and the loss of the realm',async function ({ page }, testInfo) {
   await start867(page, testInfo);
   const result = await page.evaluate(function () {
     const e = window.e2eCourts;
@@ -385,7 +417,7 @@ test('imported hill missions close a bundled row and answer a hostile court', as
       const before = measure(function () { if (FB.systemAvailable(s, 'ruler_conversion')) FB.religionYear(s); });
       FB.game._fastForwardTiming = { count:function (label, amount) { counts[label.split(' ').pop()] = amount; } };
       let after;
-      try { after = measure(function () { FB.religionYear(s, FB.systemAvailable(s, 'ruler_conversion')); }); }
+      try { after = measure(function () { FB.religionYear(s); }); }
       finally { if (timing) FB.game._fastForwardTiming = timing; else delete FB.game._fastForwardTiming; }
       const courts = [];
       Object.keys(s.realms).sort().forEach(function (rid) {
