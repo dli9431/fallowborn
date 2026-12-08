@@ -91,8 +91,15 @@ window.FB = window.FB || {};
     return null;
   };
 
+  /* balance.itemTreasureChance: the odds that a new season's city stock shows
+     a treasure. */
+  FB.itemTreasureChanceFault = function (value) {
+    return typeof value === 'number' && value >= 0 && value <= 1
+      ? null : 'must be a number from 0 to 1.';
+  };
+
   /* Era, government, bookmark and mod balance layers are all checked through
-     balanceLayers.problems, so a layer's reach table is checked there too. */
+     balanceLayers.problems, so the item keys of a layer are checked there too. */
   const balanceProblems = FB.balanceLayers.problems;
   const describeBalance = FB.balanceLayers.describe;
   FB.balanceLayers.problems = function (table) {
@@ -100,6 +107,9 @@ window.FB = window.FB || {};
     const fault = reach && typeof reach === 'object' && !Array.isArray(reach)
       ? FB.itemTradeReachFault(reach) : null;
     if (fault) out.push({ kind:'item_trade', key:'itemTradeReach', fault:fault });
+    const chance = table && table.itemTreasureChance;
+    const odds = typeof chance === 'number' ? FB.itemTreasureChanceFault(chance) : null;
+    if (odds) out.push({ kind:'item_trade', key:'itemTreasureChance', fault:odds });
     return out;
   };
   FB.balanceLayers.describe = function (problem) {
@@ -113,15 +123,41 @@ window.FB = window.FB || {};
      here also accepts kingdoms, empires and religionGroups. With awaitDates,
      ids a dated source may still declare are left for the complete check.
      trade is 'none' for a good that never leaves its makers, or the county
-     steps it travels in place of the shop's own reach. */
+     steps it travels in place of the shop's own reach. treasure is one such
+     applicability scope on a unique item, naming where it can turn up. */
+  function productionScopeFault(scope, refs, awaitDates) {
+    refs.kingdoms = knownTitles('kingdom', scope && scope.kingdoms);
+    refs.empires = knownTitles('empire', scope && scope.empires);
+    const faults = FB.applicabilityFaults(scope, refs, awaitDates
+      ? ['countyIds', 'cultures', 'traditions', 'religionGroups', 'kingdoms', 'empires'] : null);
+    return faults.length ? faults[0] : null;
+  }
+
+  function treasureFault(def, refs, awaitDates) {
+    if (def.unique === false || def.eventOnly) {
+      return 'treasure needs a unique item that is not eventOnly.';
+    }
+    if (def.trade !== undefined && def.trade !== 'none') {
+      return 'treasure is never carried by trade.';
+    }
+    const fault = productionScopeFault(def.treasure, refs, awaitDates);
+    if (fault) return 'treasure ' + fault;
+    return Object.keys(def.treasure).length ? null : 'treasure must name its scope.';
+  }
+
   FB.itemProductionFault = function (def, awaitDates) {
     if (def.trade !== undefined && def.trade !== 'none' && !tradeSteps(def.trade, 1)) {
       return 'trade must be none or a whole number from 1 to ' + TRADE_REACH_MAX + '.';
     }
-    if (def.madeIn === undefined) return null;
-    if (!Array.isArray(def.madeIn) || !def.madeIn.length) return 'madeIn must be a nonempty list.';
+    if (def.madeIn === undefined && def.treasure === undefined) return null;
     const refs = FB.applicabilityReferences();
     refs.religionGroups = FBDATA.religions || {};
+    if (def.treasure !== undefined) {
+      const fault = treasureFault(def, refs, awaitDates);
+      if (fault) return fault;
+    }
+    if (def.madeIn === undefined) return null;
+    if (!Array.isArray(def.madeIn) || !def.madeIn.length) return 'madeIn must be a nonempty list.';
     for (let i = 0; i < def.madeIn.length; i++) {
       const way = def.madeIn[i], at = 'madeIn[' + i + '] ';
       if (!way || typeof way !== 'object' || Array.isArray(way)) return at + 'must be an object.';
@@ -135,12 +171,8 @@ window.FB = window.FB || {};
         })) return at + 'requiresTech must name unique known technologies.';
       }
       if (way.applicability === undefined) continue;
-      const scope = way.applicability;
-      refs.kingdoms = knownTitles('kingdom', scope && scope.kingdoms);
-      refs.empires = knownTitles('empire', scope && scope.empires);
-      const faults = FB.applicabilityFaults(scope, refs, awaitDates
-        ? ['countyIds', 'cultures', 'traditions', 'religionGroups', 'kingdoms', 'empires'] : null);
-      if (faults.length) return at + faults[0];
+      const fault = productionScopeFault(way.applicability, refs, awaitDates);
+      if (fault) return at + fault;
     }
     return null;
   };
@@ -159,6 +191,9 @@ window.FB = window.FB || {};
     }
     const reach = FB.itemTradeReachFault(FBDATA.balance.itemTradeReach);
     if (reach) errors.push(FB.T('Balance key {key}: {fault}', { key:'itemTradeReach', fault:reach }));
+    const chance = FBDATA.balance.itemTreasureChance;
+    const odds = chance === undefined ? null : FB.itemTreasureChanceFault(chance);
+    if (odds) errors.push(FB.T('Balance key {key}: {fault}', { key:'itemTreasureChance', fault:odds }));
     return errors;
   };
 
@@ -2030,7 +2065,7 @@ window.FB = window.FB || {};
     }
     let wanted = ids.map(function (id) {
       const def = FBDATA.items[id];
-      return { id:id, def:def, reach:def.trade === 'none' ? 0 :
+      return { id:id, def:def, reach:def.trade === 'none' || def.treasure ? 0 :
         Math.min(TRADE_REACH_MAX, def.trade || reach) };
     }).filter(function (good) {
       if (!good.reach || !FB.contentPeriodEnabled(state, good.def) ||
@@ -2076,12 +2111,30 @@ window.FB = window.FB || {};
     return out;
   };
 
-  /* What a trader in pid can offer from ids: goods made there, and goods a
-     shop of that kind would get by trade. Returns id -> null for a local good
-     or its FB.itemImports record, in the order of ids. Reads only. */
+  /* Whether a treasure may turn up in pid; anything else always may. A shop
+     kind asks about a sale, which only a city makes, and no kind asks about a
+     find. Production gates are checked apart. Reads only. */
+  function treasurePlace(state, def, pid, kind, old) {
+    if (!def.treasure) return true;
+    if (kind && kind !== 'city') return false;
+    const county = itemCounty(state, pid);
+    return !scopeBlock(state, county, countyTechRealm(state, county), def.treasure, old);
+  }
+
+  /* Whether a seller of this kind in pid offers an item as its own goods: it
+     is made there and, for a treasure, the seller is a city inside its scope.
+     Reads only. */
+  FB.itemSoldAt = function (state, id, pid, kind) {
+    return FB.itemAvailability(state, id, pid).ready &&
+      treasurePlace(state, FBDATA.items[id], pid, kind);
+  };
+
+  /* What a trader in pid can offer from ids: goods sold there as its own, and
+     goods a shop of that kind would get by trade. Returns id -> null for a
+     local good or its FB.itemImports record, in the order of ids. Reads only. */
   FB.itemMarket = function (state, pid, kind, ids) {
     const away = ids.filter(function (id) {
-      return !FB.itemAvailability(state, id, pid).ready;
+      return !FB.itemSoldAt(state, id, pid, kind);
     });
     const imports = away.length ? FB.itemImports(state, pid, kind, away) : {};
     const out = Object.create(null);
@@ -2100,6 +2153,7 @@ window.FB = window.FB || {};
       if (!info) continue;
       if (info.eventOnly) continue;
       if (!FB.itemAvailability(state, id, opts.pid, 0, opts.old).ready) continue;
+      if (!treasurePlace(state, info.def, opts.pid, null, opts.old)) continue;
       if (opts.ordinary && !info.ordinary) continue;
       if (opts.rarity && info.def.rarity !== opts.rarity) continue;
       if (!opts.includeOwned && info.unique && FB.itemOwner(state, id)) continue;
@@ -2165,7 +2219,8 @@ window.FB = window.FB || {};
      a wealthy house seeing mostly ordinary stock until a class is truly
      exhausted. An offer above the band's home class is the rare aspirational
      piece and is labeled so the mismatch reads in the offer text. The pack
-     holds what the visited county makes and what trade brings a town there. */
+     holds what the visited county makes and what trade brings a town there,
+     so it never holds a treasure. */
   function peddlerBandRole(state) {
     let idx = PEDDLER_ROLES.indexOf(FB.societalRole(state));
     if (idx < 0) idx = 0;
@@ -2313,6 +2368,8 @@ window.FB = window.FB || {};
      Goods from counties within trade reach join the local ones, limited to
      balance.itemTradeShare of the stock and dearer by balance.itemTradeMarkup
      for each county step; such an offer saves the county it came from.
+     A city inside a treasure's scope may also show that one object in one of
+     its slots, by balance.itemTreasureChance each season.
      Selling reuses FB.sellItem's flat ratio and posts no extra day. */
   function shopSeasonKey(state) {
     const d = (state && state.date) || {};
@@ -2347,9 +2404,31 @@ window.FB = window.FB || {};
     }
   }
 
+  /* The treasure a new city stock shows this season, or null. One already on
+     another stall this season is not shown twice, and nothing is drawn where
+     there is none to show. */
+  function shopTreasure(state, pid, kind, others) {
+    const listed = Object.create(null);
+    others.forEach(function (record) {
+      (record.offers || []).forEach(function (offer) { listed[offer.ref] = true; });
+    });
+    const ids = Object.keys(FBDATA.items).filter(function (id) {
+      const info = definitionOf(id);
+      return info.def.treasure && info.unique && !info.eventOnly && !listed[id] &&
+        !FB.itemOwner(state, id) && FB.itemSoldAt(state, id, pid, kind);
+    }).sort();
+    if (!ids.length) return null;
+    const chance = Number((FBDATA.balance || {}).itemTreasureChance) || 0;
+    return FB.rng() < chance ? FB.pick(ids) : null;
+  }
+
   /* Make record the last opened one. A stall visited on a journey is marked,
-     so it stays closed once the player has left. */
+     so it stays closed once the player has left. A unique object the family
+     has come by since the stock was set out is no longer on it. */
   function openShopRecord(state, record) {
+    record.offers = (record.offers || []).filter(function (offer) {
+      return own(state.itemInstances, offer.ref) || !FB.itemOwner(state, offer.ref);
+    });
     const market = state.player.travel ? FB.travelMarket(state) : null;
     if (market && market.pid === record.pid) record.away = true;
     state.player.shopStock = record;
@@ -2417,6 +2496,14 @@ window.FB = window.FB || {};
     pool.sort(); /* stable pool order keeps the seeded roll load-order independent */
     const ratio = bal.shopPriceRatio === undefined ? 1.1 : Number(bal.shopPriceRatio);
     const offers = [];
+    function priced(ref, carriage) {
+      const item = rawResolved(state, ref);
+      const quoted = FB.marketCostQuote ? FB.marketCostQuote(state, item.value,
+        item.def.marketBasket, pid, 'up') : item.value;
+      return { ref:ref, price:Math.max(1, Math.ceil(quoted * ratio * carriage)) };
+    }
+    const treasure = shopTreasure(state, pid, kind, held);
+    if (treasure) offers.push(priced(treasure, 1));
     const used = {};
     let usedCount = 0;
     while (offers.length < size && usedCount < pool.length) {
@@ -2429,13 +2516,8 @@ window.FB = window.FB || {};
       let quality = shopQualityRoll(odds);
       if (FBDATA.items[defId].militaryMarket && quality === 'masterwork') quality = 'well';
       const ref = FB.createItemInstance(state, defId, { quality:quality });
-      if (!ref) continue;
-      const item = rawResolved(state, ref);
-      if (!item) continue;
-      const quoted = FB.marketCostQuote ? FB.marketCostQuote(state, item.value,
-        item.def.marketBasket, pid, 'up') : item.value;
-      const carriage = imported ? carriageRatio(imported) : 1;
-      const offer = { ref:ref, price:Math.max(1, Math.ceil(quoted * ratio * carriage)) };
+      if (!ref || !rawResolved(state, ref)) continue;
+      const offer = priced(ref, imported ? carriageRatio(imported) : 1);
       if (imported) offer.from = imported.from;
       offers.push(offer);
     }

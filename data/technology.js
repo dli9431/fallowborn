@@ -694,6 +694,10 @@ window.FBDATA = window.FBDATA || {};
         mode:'none',
         rationale:'Visiting a town or city market during a destination stay needs no discovery. The stall it opens keeps the item shop’s own technology interaction.'
       },
+      regional_treasures:{
+        mode:'none',
+        rationale:'A named object turns up where it belongs, not where a discovery puts it. Cities inside its region offer it without research, any requirement of the item itself still applies, and an owned treasure stays usable and sellable everywhere.'
+      },
       legendary_artifacts:{
         mode:'none',
         rationale:'Faith- and culture-gated legendary objects draw on myth and religious provenance; no technology credibly unlocks or improves them.'

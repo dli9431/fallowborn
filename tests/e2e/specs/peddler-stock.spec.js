@@ -179,6 +179,31 @@ test('labels the rare aspirational offer and still sells it',
     expect(result.gear.offerClass).toBeUndefined();
   });
 
+test('never packs a regional treasure, even in its own region',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function () {
+      const s = FB.state, id = 'damascene_blade';
+      const items = FBDATA.items;
+      s.player.tier = 6;
+      s.player.provinceId = 'damascus';
+      try {
+        FBDATA.items = { damascene_blade:items[id] };
+        return {
+          peddled:FB.offerItem(s, false),
+          townSells:FB.itemSoldAt(s, id, 'damascus', 'town'),
+          citySells:FB.itemSoldAt(s, id, 'damascus', 'city')
+        };
+      } finally {
+        FBDATA.items = items;
+      }
+    });
+
+    expect(result).toEqual({ peddled:null, townSells:false, citySells:true });
+  });
+
 function placedCloak(name, county, extra) {
   return Object.assign({
     name:name, icon:'🧥', rarity:'common', value:40, unique:false, slot:'body',
