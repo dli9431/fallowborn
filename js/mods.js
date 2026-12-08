@@ -28,6 +28,8 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('freedomRoutes');
   authoringRoots.push('governmentLadders');
   authoringRoots.push('systemFollows');
+  authoringRoots.push('herdKinds');
+  authoringRoots.push('herdPerils');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
   let installedCatalogues = null;
@@ -794,7 +796,8 @@ window.FBMODS = window.FBMODS || [];
     settlementNames:true, settlementSites:true, settlementLayouts:true, titles:true, papacy:true, papacyRules:true,
     currency:true, balance:true, land:true, seas:true, rivers:true,
     bounds:true, geographies:true, seasonKinds:true, climateZones:true,
-    lexicons:true, architectureStyles:true, risePaths:true, freedomRoutes:true, governmentLadders:true, systemFollows:true
+    lexicons:true, architectureStyles:true, risePaths:true, freedomRoutes:true, governmentLadders:true, systemFollows:true,
+    herdKinds:true, herdPerils:true
   };
 
   function plainObject(value) {
@@ -2794,6 +2797,8 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'lexicons')) validateLexicons(mod);
     const routeFaults = FB.riseFreedom.routeFaults(FBDATA);
     if (routeFaults.length) fail('freedomRoutes', routeFaults.join(' '));
+    const herdFaults = FB.riseHerds.catalogFaults(FBDATA);
+    if (herdFaults.length) fail('herdKinds', herdFaults.join(' '));
     const pathFaults = FB.risePaths.catalogFaults(FBDATA, mod.risePaths);
     if (pathFaults.length) fail('risePaths', pathFaults.join(' '));
     if (own(mod, 'unitClasses')) validateUnitClasses(mod);
@@ -2955,6 +2960,8 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'industryLaws') && !plainObject(mod.industryLaws)) fail('industryLaws', 'must be an object keyed by id.');
     if (own(mod, 'holyWarCauses') && !plainObject(mod.holyWarCauses)) fail('holyWarCauses', 'must be an object keyed by id.');
     if (own(mod, 'risePaths') && !plainObject(mod.risePaths)) fail('risePaths', 'must be an object keyed by id.');
+    if (own(mod, 'herdKinds') && !plainObject(mod.herdKinds)) fail('herdKinds', 'must be an object keyed by id.');
+    if (own(mod, 'herdPerils') && !plainObject(mod.herdPerils)) fail('herdPerils', 'must be an object keyed by id.');
     if (own(mod, 'freedomRoutes') && !Array.isArray(mod.freedomRoutes)) fail('freedomRoutes', 'must be an array.');
     if (own(mod, 'governmentLadders') && !plainObject(mod.governmentLadders)) fail('governmentLadders', 'must be an object keyed by id.');
     if (own(mod, 'systemFollows') && !plainObject(mod.systemFollows)) fail('systemFollows', 'must be an object keyed by system id.');
@@ -3381,6 +3388,8 @@ window.FBMODS = window.FBMODS || [];
     if (mod.episcopalClaims) mergeTable(FBDATA.episcopalClaims, mod.episcopalClaims);
     if (mod.holyWarCauses) mergeTable(FBDATA.holyWarCauses, mod.holyWarCauses);
     if (mod.risePaths) mergeTable(FBDATA.risePaths, mod.risePaths);
+    if (mod.herdKinds) mergeTable(FBDATA.herdKinds, mod.herdKinds);
+    if (mod.herdPerils) mergeTable(FBDATA.herdPerils, mod.herdPerils);
     if (mod.freedomRoutes) mergeById(FBDATA.freedomRoutes, mod.freedomRoutes, 'route');
     if (mod.governmentLadders) { mergeTable(FBDATA.governmentLadders, mod.governmentLadders); FB.governments.invalidate(); }
     if (mod.systemFollows) mergeTable(FBDATA.systemFollows, mod.systemFollows);

@@ -1483,3 +1483,32 @@ FBDATA.religiousOfficeRanks = {
 };
 
 FBDATA.positionRules = { tutor:{ teaches:true }, councilman:{ localCouncil:true } };
+
+/* Family herds (js/rise_herds.js), kept by households whose rise path names
+   them. price and yield are gold at the ordinary price of the market basket;
+   yield, breed and every loss share are for one animal or one herd of that
+   kind. losses name the bad seasons below and raidLoss is what raiders take.
+   Shares are rounded up to whole animals. */
+FBDATA.herdKinds = {
+  sheep:{ name:'Sheep and goats', icon:'🐑', price:12, yield:0.3, breed:0.12, breedSeasons:['spring'],
+    marketBasket:{ provisions:0.7, wares:0.3 },
+    losses:{ herd_hard_winter:0.2, herd_drought:0.15 }, raidLoss:0.2 },
+  cattle:{ name:'Cattle', icon:'🐄', price:24, yield:0.55, breed:0.08, breedSeasons:['spring'],
+    marketBasket:{ provisions:0.7, materials:0.1, transport:0.2 },
+    losses:{ herd_hard_winter:0.2, herd_drought:0.25 }, raidLoss:0.25 },
+  horses:{ name:'Horses', icon:'🐎', price:36, yield:0.8, breed:0.06, breedSeasons:['spring'],
+    marketBasket:{ transport:0.8, provisions:0.2 },
+    losses:{ herd_hard_winter:0.1, herd_drought:0.2 }, raidLoss:0.3 },
+  camels:{ name:'Camels', icon:'🐫', price:44, yield:0.9, breed:0.04, breedSeasons:['spring'],
+    marketBasket:{ transport:0.8, wares:0.2 },
+    losses:{ herd_hard_winter:0.25, herd_drought:0.05 }, raidLoss:0.25 }
+};
+
+/* Bad seasons. One can come only in a county whose local season kind
+   (data/climate.js) is listed, with the chance of the county's climate zone
+   or else the plain chance. cause picks the words the player reads. */
+FBDATA.herdPerils = {
+  herd_hard_winter:{ cause:'cold', seasonKinds:['winter'], chance:0.15, zones:{ steppe:0.25, continental:0.2 } },
+  herd_drought:{ cause:'dry', seasonKinds:['summer', 'dry_summer', 'hot_dry'], chance:0.05,
+    zones:{ steppe:0.15, arid:0.2, mediterranean:0.1 } }
+};

@@ -1395,6 +1395,8 @@ FBDATA.balance = {
   baronyPrestige: 400, baronyOpinion: 60,
   countyPrestige: 400, countyOpinion: 65, // prestige, and Standing with the ruler, that a county petition needs
   baronyPetitionDays: 360, countyPetitionDays: 1440, // wait before the next petition of that kind
+  /* Family herds (js/rise_herds.js). The animals are in data/economy.js. */
+  herdSaleShare: 0.75, // share of the market price paid for animals sold
   /* Sworn followers (js/rise_followers.js). Loyalty runs from 0 to 100. */
   followerStart: 50, followerUpkeep: 0.25, // loyalty of a first follower; gold for each one's food each season
   followerDrift: 2, followerUnpaid: 15, followerLeadSkill: 6, // loyalty lost each season, and more unfed; skill that neither helps nor hurts

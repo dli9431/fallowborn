@@ -1,0 +1,24 @@
+{
+  "name": "Hill herds",
+  "risePaths": {
+    "hill_herds": {
+      "priority": 50,
+      "selector": { "cultures": ["frankish"] },
+      "rank": {
+        "m": ["Hill bondman", "Hill farmer", "Hill byreholder", "Hill lord"],
+        "f": ["Hill bondwoman", "Hill farmwife", "Hill byreholder", "Hill lady"]
+      },
+      "steps": {
+        "1": {
+          "routes": {
+            "byre": {
+              "requires": { "herds": { "count": 4, "kind": "cattle" }, "plots": 1 },
+              "cost": { "gold": 10, "prestige": 0, "piety": 0 }
+            }
+          }
+        }
+      },
+      "herds": { "kinds": ["cattle"], "cap": 10, "landPlots": true }
+    }
+  }
+}

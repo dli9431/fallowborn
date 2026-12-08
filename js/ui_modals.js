@@ -2062,6 +2062,7 @@ window.FB = window.FB || {};
       kv('Household holdings at risk', esc(holdingNames.length
         ? holdingNames.join(', ') : FB.T('None'))) +
       kv('Land plots at risk', esc(String(plots))) +
+      (FB.riseHerds.total(s) ? kv('Animals at risk', esc(String(FB.riseHerds.total(s)))) : '') +
       kv('If property is exhausted', esc(consequence)) + '</div>';
   }
 
@@ -20660,6 +20661,69 @@ window.FB = window.FB || {};
     $('gm-cancel').addEventListener('click', UI.closeModal);
   };
 
+  /* ================= the family herds ================= */
+  function herdTradeChoice(s, id, buying, number) {
+    const H = FB.riseHerds, count = H.count(s, id);
+    const status = buying ? H.buyStatus(s, id, number) : H.sellStatus(s, id, number);
+    const after = Math.max(0, buying ? count + number : count - number);
+    function term(label, value) {
+      return '<span><small>' + esc(label) + '</small><b>' + esc(value) + '</b></span>';
+    }
+    return '<button type="button" class="actionbtn household-standard-choice" data-herd-kind="' + esc(id) +
+      '" data-herd-buy="' + (buying ? 1 : 0) + '" data-herd-number="' + number + '"' +
+      (status.ok ? '' : ' aria-disabled="true"') + '><span class="household-standard-choice-head"><b>' +
+      esc(buying ? FB.T('Buy {count}', { count:number }) : FB.T('Sell {count}', { count:number })) +
+      '</b></span><span class="household-standard-choice-terms">' +
+      term(buying ? FB.T('Cost') : FB.T('You receive'),
+        FB.T('{money:amount}', { amount:buying ? status.cost : status.value })) +
+      term(FB.T('Income each season'), FB.T('{money:before} → {money:after}', {
+        before:Math.round(H.incomeOf(s, id, count) * 10) / 10,
+        after:Math.round(H.incomeOf(s, id, after) * 10) / 10
+      })) + '</span>' + (status.ok ? '' : '<span class="adesc">' + esc(status.reason) + '</span>') + '</button>';
+  }
+
+  UI.showHerds = function (replaceView) {
+    const s = FB.state, H = FB.riseHerds, terms = H.terms(s);
+    let h = '<div class="gm-body-text"><p>' + esc(FB.T(
+      'Animals are bought and sold at the prices of your home county. A sale pays {percent}% of the price.', {
+        percent:Math.round(FBDATA.balance.herdSaleShare * 100)
+      })) + '</p>' + (terms ? '<p>' + esc(FB.T('Your herds hold {used} of {capacity} animals.', {
+        used:H.total(s), capacity:terms.cap
+      })) + '</p>' : '') + '</div><div class="gm-list" data-herd-market>';
+    for (const id in FBDATA.herdKinds) {
+      const kept = !!terms && terms.kinds.indexOf(id) >= 0;
+      if (!kept && !H.count(s, id)) continue;
+      h += '<div class="panelh">' + esc(FB.T('{animal}: {count}', {
+        animal:FBDATA.herdKinds[id].icon + ' ' + H.name(id), count:H.count(s, id)
+      })) + '</div>';
+      if (kept) h += herdTradeChoice(s, id, true, 1) + herdTradeChoice(s, id, true, 5);
+      h += herdTradeChoice(s, id, false, 1) + herdTradeChoice(s, id, false, 5);
+    }
+    h += '</div><button class="btn" id="gm-cancel">' + esc(FB.T('Close')) + '</button>';
+    openModal(FB.T('🐑 Family herds'), h, { replaceView:!!replaceView });
+    document.querySelectorAll('[data-herd-kind]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (button.getAttribute('aria-disabled') === 'true') return;
+        const id = button.dataset.herdKind, buying = button.dataset.herdBuy === '1';
+        const number = parseInt(button.dataset.herdNumber, 10);
+        const scrollTop = $('gm-body').scrollTop;
+        if (!(buying ? FB.riseHerds.buy(FB.state, id, number) : FB.riseHerds.sell(FB.state, id, number))) return;
+        UI.refresh();
+        UI.showHerds(true);
+        const body = $('gm-body');
+        const row = body.querySelector('[data-herd-kind="' + id + '"][data-herd-buy="' + (buying ? 1 : 0) +
+          '"][data-herd-number="' + number + '"]');
+        body.scrollTop = scrollTop;
+        setTimeout(function () {
+          if (!row || !body.contains(row) || $('genmodal').classList.contains('hidden')) return;
+          row.focus({ preventScroll:true });
+          body.scrollTop = scrollTop;
+        }, 0);
+      });
+    });
+    $('gm-cancel').addEventListener('click', UI.closeModal);
+  };
+
   /* ================= consolidated household plan ================= */
   const HOUSEHOLD_PLAN_RETURN = 'household-plan';
   const ENTERPRISE_STAFFING_RETURN = 'enterprise-staffing-preview';
@@ -32369,10 +32433,12 @@ window.FB = window.FB || {};
      hands over a realm instead shows only its followers, if it has any. */
   function heirRankText(s, heir) {
     const outlook = FB.heirOutlook(s, heir);
-    if (!outlook) return heirFollowersText(s, heir, false).trim();
+    const animals = FB.riseHerds.total(s);
+    const herds = animals ? ' ' + FB.T('Animals in the family herds that pass on: {count}.', { count:animals }) : '';
+    if (!outlook) return (heirFollowersText(s, heir, false) + herds).trim();
     if (outlook.why === 'own_title') {
       return FB.T('{name} keeps their own office or realm and receives the family’s land and money.', { name:heir.name }) +
-        heirFollowersText(s, heir, false);
+        heirFollowersText(s, heir, false) + herds;
     }
     const held = FB.titleWordFor(s, outlook.from);
     const reasons = {
@@ -32390,7 +32456,7 @@ window.FB = window.FB || {};
       rank:FB.renderTitleSnapshot(FB.characterRankTitleSnapshot(s, heir, outlook.tier, ''))
     }) + ' ' + reasons[outlook.why] +
       heirFollowersText(s, heir, outlook.why === 'followers_stay' || outlook.why === 'followers_leave') +
-      (outlook.tier === outlook.from ? '' : ' ' + FB.T('The family’s land and money still pass on.'));
+      (outlook.tier === outlook.from ? '' : ' ' + FB.T('The family’s land and money still pass on.')) + herds;
   }
   /* How many sworn followers would stay with this heir, and what decides it.
      Empty for a house without followers. */

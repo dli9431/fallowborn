@@ -2,8 +2,8 @@
    A path belongs to people of some cultures, faiths and years and names their
    ranks 0 to 3. It may also give the player's household its own steps between
    those ranks, say what an heir receives, let the house keep sworn followers
-   (js/rise_followers.js) and list its ways to freedom (js/rise_freedom.js).
-   The path
+   (js/rise_followers.js) or herds (js/rise_herds.js) and list its ways to
+   freedom (js/rise_freedom.js). The path
    follows the person's present culture and religion and the current year, so
    it is never saved. A person no path selects keeps the ordinary rank names
    (js/lexicon.js) and the steps of the era and government (js/station.js). */
@@ -190,6 +190,12 @@ window.FB = window.FB || {};
     return rule;
   };
 
+  /* Whether the household's next rank is now won with a manor of plots. */
+  P.nextNeedsPlots = function (state) {
+    var step = P.step(state), rule = step ? null : FB.station.promotion(state.player, state);
+    return step ? step.kinds.indexOf(RULES[1]) >= 0 : !!rule && rule.route === RULES[1];
+  };
+
   /* ---------- what the heir receives ----------
      A path may name a rule for each of its ranks above bondage. kept passes
      the rank on. personal ends the rank with its holder and leaves the heir a
@@ -344,6 +350,8 @@ window.FB = window.FB || {};
     if (rank > 0) fields.laterGeneration = YES;
     // A bound household keeps no followers.
     if (rank > 0) fields.followers = FB.riseFollowers.requirementSpec();
+    // A bound household cannot buy or breed animals.
+    if (rank > 0) fields.herds = FB.riseHerds.requirementSpec();
     return { type:'object', minProperties:1, fields:fields, optional:'absent' };
   }
 
@@ -400,8 +408,9 @@ window.FB = window.FB || {};
         optional:'absent' },
       childrenFree:YES,
       followers:FB.riseFollowers.pathSpec(),
+      herds:FB.riseHerds.pathSpec(),
       freedom:FB.riseFreedom.pathSpec()
-    }, test:function (path) { return FB.riseFollowers.routesFit(path); } } };
+    }, test:function (path) { return FB.riseFollowers.routesFit(path) && FB.riseHerds.routesFit(path); } } };
   }
 
   /* Data faults of the whole table. A bundled path may name a culture, faith

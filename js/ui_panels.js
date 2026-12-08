@@ -1453,6 +1453,11 @@ window.FB = window.FB || {};
             gold:Math.round(FB.landYield(s) * 10) / 10
           })) + '</div>';
       }
+      if (FB.riseHerds.total(s)) {
+        h += '<div class="progressnote">' + esc(FB.T('🐑 Animals in your herds: {count} · +{money:gold}/season', {
+          count:FB.riseHerds.total(s), gold:Math.round(FB.riseHerds.income(s) * 10) / 10
+        })) + '</div>';
+      }
       if (FB.station.isLanded(s.player, s)) {
         const lg = s.player.liege && s.player.liege !== 'player' && s.realms[s.player.liege];
         h += '<div class="progressnote">' + esc(FB.T('💰 Seasonal revenue ~{money:gold} · 🛡 levy ~{men} men', {
@@ -7670,6 +7675,64 @@ window.FB = window.FB || {};
       '"><span>' + esc(FB.T(label)) + '</span><b>' + value + '</b></div>';
   }
 
+  /* The family's animals, shown on the home county for a household that
+     keeps herds or still owns animals. The rules for losses are written out
+     with the numbers of this county. */
+  function herdSection(s, pid) {
+    const H = FB.riseHerds;
+    if (pid !== s.player.provinceId) return '';
+    const terms = H.terms(s), total = H.total(s);
+    if (!terms && !total) return '';
+    const ids = Object.keys(FBDATA.herdKinds).filter(function (id) {
+      return H.count(s, id) || !!terms && terms.kinds.indexOf(id) >= 0;
+    });
+    function line(label, value) {
+      return '<div class="kv land-kv"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>';
+    }
+    function hint(text) { return '<div class="hint">' + esc(text) + '</div>'; }
+    function shares(of) {
+      return ids.map(function (id) {
+        return FB.T('{animal} {percent}%', {
+          animal:H.name(id), percent:Math.round(of(FBDATA.herdKinds[id]) * 100)
+        });
+      }).join(', ');
+    }
+    let h = '<section class="land-section" data-family-herds><h3 class="land-section-title">' +
+      esc(FB.T('Family herds')) + '</h3>';
+    for (const id of ids) {
+      const count = H.count(s, id);
+      h += line(FBDATA.herdKinds[id].icon + ' ' + H.name(id), FB.T('{count} · +{money:gold}/season', {
+        count:count, gold:Math.round(H.incomeOf(s, id, count) * 10) / 10
+      }));
+    }
+    if (terms) h += line(FB.T('Herd size'), FB.T('{used} of {capacity}', { used:total, capacity:terms.cap }));
+    for (const peril of H.perils(s)) {
+      const params = {
+        chance:Math.round(peril.chance * 100),
+        season:peril.seasonKinds.map(function (kind) { return FB.seasonKindName(s, kind); }).join(', '),
+        losses:shares(function (def) { return H.lossShare(def, peril.id); })
+      };
+      h += hint(peril.cold
+        ? FB.T('Hard winter: {chance}% chance each season of this kind here: {season}. It kills {losses}.', params)
+        : FB.T('Drought: {chance}% chance each season of this kind here: {season}. It kills {losses}.', params));
+    }
+    h += hint(FB.T('Raiders in this county drive off {losses}. All losses are rounded up to whole animals.', {
+      losses:shares(function (def) { return def.raidLoss; })
+    }));
+    if (terms) {
+      h += hint(FB.T('Young born at the next birth season: {count}. A single animal of its kind has none.', {
+        count:H.births(s).reduce(function (sum, row) { return sum + row.count; }, 0)
+      }));
+      h += hint(FB.T('Herds need no land. They move with your household and pass to your heirs.'));
+      if (H.replacesPlots(s)) h += hint(FB.T(
+        'Your household keeps herds instead of buying land plots. Plots you already own stay yours.'));
+    } else {
+      h += hint(FB.T('Your household does not live by herding now. The animals stay yours and still earn, but they have no young and you cannot buy more.'));
+    }
+    return h + '<button type="button" class="btn small" id="btn-family-herds">' +
+      esc(FB.T('Buy or sell animals')) + '</button></section>';
+  }
+
   function countyCommunityAxisGroups(s, communities, kind, dominantId) {
     const field = kind === 'faith' ? 'religion' : 'culture';
     const counts = Object.create(null);
@@ -8151,6 +8214,7 @@ window.FB = window.FB || {};
     if (hostToShow) {
       h += renderWarCard(s, hostToShow, pr);
     }
+    h += herdSection(s, pid);
     if (pr.wasteland) {
       h += '<div class="cmeta">' + esc(FB.T('Trackless {terrain}. No lord rules here — it feeds no {term:duchy} or crown.',
         { terrain: terrainName(pr.terrain) })) + '</div>';
@@ -8469,6 +8533,8 @@ window.FB = window.FB || {};
     if (SH.bindCardInfoToggles) SH.bindCardInfoToggles(box);
     const b = $('btn-center-home');
     if (b) b.addEventListener('click', function () { FB.map.centerHome(); });
+    const herds = $('btn-family-herds');
+    if (herds) herds.addEventListener('click', function () { UI.showHerds(); });
     const countyMarket = $('county-market');
     if (countyMarket) countyMarket.addEventListener('click', function () {
       UI.showMarket(pid, FB.map.marketGood || 'provisions');

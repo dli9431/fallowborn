@@ -126,6 +126,7 @@
     });
     return { plots:plots, patrons:patrons, battles:FB.risePaths.battlesWon(s, c), lea:FB.skillOf(c, 'lea'), sex:c.sex,
       religion:c.religion, ranks:Object.assign({}, c.religiousRanks), followers:FB.riseFollowers.tally(s),
+      herds:FB.riseHerds.tally(s),
       later:FB.station.isGentle(p, s) ? FB.gentryEstablished(s) : FB.freeholderEstablished(s),
       ventures:(p.enterprises || []).map(function (row) { return row.type; }) };
   }
@@ -172,6 +173,13 @@
         ? FB.T('Followers: {needed} (now {current}), with loyalty {loyalty} or more (now {currentLoyalty})', {
           needed:need.followers.count, current:band.count, loyalty:wantedLoyalty, currentLoyalty:band.loyalty })
         : FB.T('Followers: {needed} (now {current})', { needed:need.followers.count, current:band.count }));
+    }
+    if (need.herds) {
+      var kind = need.herds.kind, animals = kind ? r.herds.kinds[kind] || 0 : r.herds.total;
+      add('herds', animals >= need.herds.count, kind
+        ? FB.T('{animal} in your herds: {needed} (now {current})', {
+          animal:FB.riseHerds.name(kind), needed:need.herds.count, current:animals })
+        : FB.T('Animals in your herds: {needed} (now {current})', { needed:need.herds.count, current:animals }));
     }
     if (need.patron) {
       var patron = r.patrons[need.patron.role], params = { needed:need.patron.standing, current:patron.standing };

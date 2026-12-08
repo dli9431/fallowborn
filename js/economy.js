@@ -7459,8 +7459,9 @@ window.FB = window.FB || {};
       loan.face = 0;
     }
   }
-  /* take one asset — the cheapest holding, else one land plot — against the
-     open defaults; returns the gold value applied, 0 when nothing is left */
+  /* take one asset — the cheapest holding, else animals up to the sum owed,
+     else one land plot — against the open defaults; returns the gold value
+     applied, 0 when nothing is left */
   function seizeOneAsset(state) {
     const holdings = FB.holdingList(state);
     const plots = FB.landPlots(state);
@@ -7477,6 +7478,8 @@ window.FB = window.FB || {};
       FB.news(state, FB.msg('news.finance.distraint_holding',
         '⚖ The bailiffs take {asset} against the debt.',
         { asset: FB.dataParam('holding', bestId) }));
+    } else if (FB.riseHerds.total(state)) {
+      value = FB.riseHerds.seize(state, totalDefaultDue(state));
     } else if (plots.length) {
       plots.splice(0, 1);
       value = FB.landPlotCost ? FB.landPlotCost() : 120;
@@ -7510,7 +7513,8 @@ window.FB = window.FB || {};
     return FB.settleFinanceDefault(state);
   };
   FB.fns.distraint_can_yield = function (state) {
-    return FB.holdingList(state).length > 0 || FB.landPlots(state).length > 0;
+    return FB.holdingList(state).length > 0 || FB.landPlots(state).length > 0 ||
+      FB.riseHerds.total(state) > 0;
   };
   /* the voluntary version: one asset handed over quietly, no writ served */
   FB.fns.distraint_yield_one = function (state) {
