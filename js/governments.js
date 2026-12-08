@@ -3,7 +3,9 @@
    per behavior slot, and engine consumers dispatch through the form instead
    of choosing rules by bookmark. Registration happens at script load only;
    default strategy ids are referenced by government-form data; an optional
-   royal succession policy override is saved with the compact genealogy. */
+   royal succession policy override is saved with the compact genealogy.
+   Ladders hold no code, so they are rows of FBDATA.governmentLadders
+   (data/government_ladders.js). Only the empty default is registered here. */
 window.FB = window.FB || {};
 
 (function () {
@@ -40,6 +42,24 @@ window.FB = window.FB || {};
 
   for (var slotId in SLOTS) if (own(SLOTS, slotId)) registry[slotId] = {};
 
+  /* The data row a ladder id names, or null. */
+  function ladderRow(slot, id) {
+    return slot === 'ladder' && own(FBDATA.governmentLadders, id) ? FBDATA.governmentLadders[id] : null;
+  }
+
+  /* Data faults of the whole ladder table. A row may not take the id of a
+     ladder the engine registers, which would leave the row unread. */
+  G.ladderFaults = function () {
+    var table = FBDATA.governmentLadders, errors = [];
+    for (var id in table) if (own(table, id)) {
+      if (!ID.test(id) || id === ENGINE_DEFAULT || own(registry.ladder, id) ||
+          !table[id] || typeof table[id] !== 'object')
+        errors.push(FB.T('Invalid government ladder {id}.', { id:id }));
+      else errors.push.apply(errors, FB.station.validateLadder(table[id], id, true));
+    }
+    return errors;
+  };
+
   G.slots = function () { return Object.keys(SLOTS); };
   G.engineDefault = ENGINE_DEFAULT;
 
@@ -48,7 +68,7 @@ window.FB = window.FB || {};
       throw new Error('Unknown government strategy slot ' + slot + '.');
     if (typeof id !== 'string' || !ID.test(id))
       throw new Error('Invalid ' + slot + ' strategy id ' + id + '.');
-    if (id === ENGINE_DEFAULT || own(registry[slot], id))
+    if (id === ENGINE_DEFAULT || own(registry[slot], id) || ladderRow(slot, id))
       throw new Error('Duplicate ' + slot + ' strategy ' + id + '.');
     if (!strategy || typeof strategy !== 'object' || Array.isArray(strategy) ||
         !Object.keys(strategy).length)
@@ -61,7 +81,8 @@ window.FB = window.FB || {};
   G.strategy = function (slot, id) {
     if (id === ENGINE_DEFAULT) id = defaults[slot];
     var entry = own(SLOTS, slot) && own(registry[slot], id) ? registry[slot][id] : null;
-    if (entry && entry.delegate) {
+    if (!entry) return ladderRow(slot, id);
+    if (entry.delegate) {
       var target = registry[slot][entry.delegate];
       return target && !target.delegate ? Object.assign({}, target, entry) : null;
     }
@@ -222,7 +243,7 @@ window.FB = window.FB || {};
   };
 
   G.validate = function () {
-    var errors = [], forms = FBDATA.governmentForms;
+    var errors = G.ladderFaults(), forms = FBDATA.governmentForms;
     if (FB.validateAdministrationProfiles) errors.push.apply(errors, FB.validateAdministrationProfiles());
     if (FB.aristocracy) errors.push.apply(errors, FB.aristocracy.validateProfiles());
     if (!forms || typeof forms !== 'object') return errors;
@@ -250,7 +271,8 @@ window.FB = window.FB || {};
           o.formId === formId || typeof o.name !== 'string' || !o.name ||
           options.findIndex(function (other) { return other && other.formId === o.formId; }) !== index;
       }))) errors.push(FB.T('Invalid transformation options for government {id}.', { id:formId }));
-      var ladder = forms[formId].ladder && G.strategy('ladder', forms[formId].ladder);
+      // Table rows are checked once above, whether or not a form names them.
+      var ladder = own(registry.ladder, forms[formId].ladder) ? registry.ladder[forms[formId].ladder] : null;
       if (forms[formId].selectionProfile !== undefined && FB.governmentSelection)
         errors.push.apply(errors, FB.governmentSelection.profileFaults(forms[formId].selectionProfile).map(function (detail) {
           return FB.T('Invalid selection profile for government {id}: {detail}', { id:formId, detail:FB.T(detail) });
@@ -281,21 +303,8 @@ window.FB = window.FB || {};
      holder generation. consent.territorial lets a realm's territorial
      rule answer local civic consent; delegated leaves it to an office. */
   var BUILT_IN = {
-    ladder:{
-      roman_civic:{ bands:{
-        2:{ promotion:{ route:'standing', next:3, cost:{ gold:50, prestige:20, piety:0 },
-          paths:[{ roles:['civic'], years:5, wealth:100, prestige:60 }, { office:true, prestige:30 }] } },
-        4:{ succession:'personal' }, 5:{ succession:'personal' },
-        6:{ succession:'personal' }, 7:{ succession:'personal' }
-      } },
-      federate_polity:{ bands:{
-        2:{ succession:'personal', promotion:{ route:'standing', next:3, cost:{ gold:40, prestige:20, piety:0 },
-          paths:[{ roles:['arms'], years:5, prestige:60 }, { office:true, prestige:30 }, { wealth:250, prestige:80 }] } },
-        3:{ succession:'personal' },
-        1:{ promotion:{ route:'standing', next:2, cost:{ gold:20, prestige:10, piety:0 },
-          paths:[{ roles:['arms'], years:2, prestige:20 }, { office:true, prestige:10 }, { wealth:120, prestige:40 }] } }
-      } }
-    },
+    // Changes nothing in the era's ladder.
+    ladder:{ inherited_ladder:{ bands:{} } },
     succession:{
       dynastic:{ eligible:function (member, succession, year, frontier) {
         return !!member && frontier.indexOf(member.id) >= 0;
@@ -324,7 +333,6 @@ window.FB = window.FB || {};
     for (var builtId in BUILT_IN[builtSlot]) if (own(BUILT_IN[builtSlot], builtId))
       G.register(builtSlot, builtId, BUILT_IN[builtSlot][builtId]);
   }
-  G.register('ladder', 'inherited_ladder', { bands:{} });
 
   /* Adapters preserve the public call sites and the exact legacy evaluation
      order. A strategy receives named context fields, never an argument bag.

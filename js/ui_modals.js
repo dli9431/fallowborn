@@ -4632,8 +4632,9 @@ window.FB = window.FB || {};
     let challengeCards = '';
     if (q.superior && !q.authorized) challengeCards += reviewActionCardHtml({
       id:'county-consent', label:FB.T('Request authorization'), disabled:!consentReady,
-      note:FB.T('Free · requires a county claim and 65 Standing'),
-      details:'<p>' + esc(FB.T('Authorization requires a county claim and 65 Standing with the superior. Requests are free; retry after {days} days.', { days:FB.countyPetitionDays() })) + '</p>'
+      note:FB.T('Free · requires a county claim and {standing} Standing', { standing:FBDATA.balance.countyOpinion }),
+      details:'<p>' + esc(FB.T('Authorization requires a county claim and {standing} Standing with the superior. Requests are free; retry after {days} days.',
+        { standing:FBDATA.balance.countyOpinion, days:FB.countyPetitionDays() })) + '</p>'
     });
     challengeCards += reviewActionCardHtml({
       id:'county-declare', label:FB.T('Declare county challenge'), danger:true,

@@ -1,0 +1,24 @@
+{
+  "name": "River council ranks example",
+  "governmentLadders": {
+    "river_council_example": {
+      "bands": {
+        "1": { "promotion": { "route": "standing", "next": 2, "cost": { "gold": 12, "prestige": 3, "piety": 0 },
+          "paths": [{ "wealth": 60 }, { "roles": ["trading", "craft"], "years": 2 }] } },
+        "2": { "succession": "personal", "promotion": null },
+        "3": { "promotion": null, "isLanded": false, "isBaron": false, "isFreeUnlanded": true, "role": "gentry" }
+      },
+      "ranks": { "1": { "tier": 3 } }
+    }
+  },
+  "governmentForms": {
+    "river_council_example": {
+      "holders": "direct",
+      "succession": "dynastic",
+      "territory": "fixed",
+      "consent": "territorial",
+      "ladder": "river_council_example",
+      "systems": { "disable": ["feudal_service"] }
+    }
+  }
+}

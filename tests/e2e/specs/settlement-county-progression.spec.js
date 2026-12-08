@@ -86,6 +86,56 @@ test('no spare county and changed ownership reject grants without payment', asyn
   expect(r.reason).toContain('last personal county');
 });
 
+test('county petitions keep their Standing, prestige, cost and wait, for the challenge and the count’s request too', async function ({ page }) {
+  const r = await page.evaluate(function () {
+    const s = FB.state, p = s.player, f = countyFixture;
+    function stage(standing, prestige, days) {
+      FB.setRealmRulerStanding(s, f.kingId, standing);
+      p.prestige = prestige;
+      p.cooldowns = days === undefined ? {} : { petition_liege:s.turn - days };
+    }
+    function quote(standing, prestige, days) {
+      stage(standing, prestige, days);
+      const q = FB.rankElevationStatus(s, null, { route:'county', county:f.grant });
+      return [q.eligible, q.ready, q.reason];
+    }
+    function request(standing, prestige, days) {
+      stage(standing, prestige, days);
+      return FB.instantStatus(s, 'petition_liege').reason;
+    }
+    const out = { baron:[quote(64, 400), quote(65, 399), quote(65, 400), quote(65, 400, 1), quote(65, 400, 1439),
+      quote(65, 400, 1440)] };
+    out.cost = FB.rankElevationStatus(s, null, { route:'county', county:f.grant }).cost;
+    p.fabricatedClaims = {};
+    p.fabricatedClaims[f.pid] = { pid:f.pid, madeTurn:s.turn };
+    out.consent = [64, 65].map(function (standing) {
+      FB.setRealmRulerStanding(s, f.kingId, standing);
+      const first = FB.requestCountyChallenge(s, FB.countyChallengeQuote(s, f.pid));
+      s.settlementLordships.countyConsentTurn = s.turn - 1439;
+      const early = FB.requestCountyChallenge(s, FB.countyChallengeQuote(s, f.pid));
+      s.settlementLordships.countyConsentTurn = s.turn - 1440;
+      return [first, early];
+    });
+    Object.assign(p, { tier:4, liege:f.kingId, provs:[f.pid] });
+    out.count = [request(64, 400), request(65, 399), request(65, 400, 1439)];
+    out.ready = FB.instantStatusReadyTurn(s, 'petition_liege') - s.turn;
+    return out;
+  });
+  expect(r.baron).toEqual([
+    [false, false, 'You need 65 Standing with the granting ruler (now 64).'],
+    [false, false, 'You need at least 400 prestige (now 399).'],
+    [true, true, ''],
+    [true, false, 'You may try again in 1439 days.'],
+    [true, false, 'You may try again in 1 days.'],
+    [true, true, '']
+  ]);
+  expect(r.cost).toEqual({ gold:800, prestige:400, piety:0 });
+  expect(r.consent).toEqual([[{ accepted:false }, false], [{ accepted:true }, false]]);
+  expect(r.count).toEqual([expect.stringContaining('must be 65 or more (now 64).'),
+    'You need at least 400 prestige (now 399).', 'Ready in 1 days.']);
+  expect(r.ready).toBe(1);
+});
+
 for (const kind of ['sanctioned', 'claim', 'usurpation']) {
   test(kind + ' challenge musters automatically and checks recruitment without nearby hosts', async function ({ page }) {
     const r = await page.evaluate(function (kind) {

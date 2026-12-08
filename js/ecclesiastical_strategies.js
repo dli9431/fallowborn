@@ -61,11 +61,6 @@
     offices:function (s,rid) { return E.tick(s,rid); },
     goals:function (s,rid,c) { return E.decision(s,rid,'war').allowed ? G.strategy('ai','realm_decisions').goals(s,rid,c) : { warChance:0,allianceChance:0 }; }
   }));
-  var base = G.strategy('ladder','local_service'), bands = {};
-  for (var i = 0; i < FB.station.bandCount; i++) bands[i] = Object.assign({},base.bands[i]);
-  bands[1].promotion = { route:'standing',next:2,cost:{ gold:10,prestige:5,piety:0 },paths:[{ roles:['clergy','cloister','civic','labor','craft','arms'],years:2,prestige:10 }] };
-  bands[2].promotion = { route:'standing',next:3,cost:{ gold:20,prestige:10,piety:0 },paths:[{ roles:['clergy','cloister','civic','craft','arms'],years:4,prestige:30 }] };
-  G.register('ladder','ecclesiastical_careers',{ bands:bands });
 
   var delegated = C.isDelegated, initialize = C.initialize, delegate = C.delegate, tick = C.tick, day = C.day;
   C.isDelegated = function (s,rid) { return !E.active(s,rid) && delegated(s,rid); };

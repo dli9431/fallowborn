@@ -81,17 +81,6 @@
   var campaign = ai.campaign;
   ai.campaign = function (s, rid, c) { if (S.recognized(s, rid)) return campaign(s, rid, c); return false; };
   G.register('ai', 'local_kingship', ai);
-  G.register('ladder', 'local_standing', { bands:{
-    1:{ promotion:{ route:'standing', next:2, cost:{ gold:20, prestige:10, piety:0 },
-      paths:[{ wealth:120, prestige:40 }, { roles:['labor','craft','arms','clergy','cloister','learned'], years:3, prestige:25 }] } },
-    2:{ succession:'personal', promotion:{ route:'standing', next:3, cost:{ gold:30, prestige:20, piety:0 },
-      paths:[{ roles:['labor','craft','arms','clergy','cloister','learned'], years:6, prestige:60 }, { wealth:250, prestige:80 }] } },
-    3:{ succession:'personal', promotion:null, maySeekCounty:false },
-    4:{ succession:'personal', promotion:null, sitsInEstates:false },
-    5:{ succession:'personal', promotion:null, sitsInEstates:false },
-    6:{ succession:'personal', promotion:null, mayHoldCouncil:false },
-    7:{ succession:'personal', promotion:null, mayHoldCouncil:false }
-  } });
 
   var advance = FB.advanceRealmSuccession;
   FB.advanceRealmSuccession = function (s, rid, opts) {

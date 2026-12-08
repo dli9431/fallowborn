@@ -699,7 +699,14 @@ test('a refused barony petition keeps its investiture and starts its cooldown',
       const afterStatus = FB.rankElevationStatus(
         s, null, { route:'barony' });
       const launcherAfter = FB.instantStatus(s, 'petition_barony');
+      const refusedTurn = p.cooldowns.petition_barony;
+      const waits = [1, 359, 360].map(function (days) {
+        p.cooldowns.petition_barony = s.turn - days;
+        return FB.rankElevationStatus(s, null, { route:'barony' }).reason;
+      });
+      p.cooldowns.petition_barony = refusedTurn;
       return {
+        waits:waits,
         attempted:attempt.attempted,
         claimed:attempt.claimed,
         tier:p.tier,
@@ -718,6 +725,7 @@ test('a refused barony petition keeps its investiture and starts its cooldown',
     });
 
     expect(result).toEqual({
+      waits:['You may try again in 359 days.', 'You may try again in 1 days.', ''],
       attempted:true,
       claimed:false,
       tier:2,

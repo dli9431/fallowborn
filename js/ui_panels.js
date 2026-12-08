@@ -2343,7 +2343,8 @@ window.FB = window.FB || {};
     if (!reward) return '';
     const rule = FB.station.promotion(s.player, s);
     const next = !rule ? FB.T('This government gives no county to a lord without land. A change of ruler may open the way.') :
-      rule.route === 'county' ? FB.T('Path: a higher ruler may grant you a county. You need 65 Standing with them and 400 prestige.') +
+      rule.route === 'county' ? FB.T('Path: a higher ruler may grant you a county. You need {standing} Standing with them and {prestige} prestige.',
+        { standing:FBDATA.balance.countyOpinion, prestige:FBDATA.balance.countyPrestige }) +
         ' ' + FB.rankElevationCostText(FB.rankElevationCost(s, 3, 4)) : '';
     const held = { followers:FB.T('You lead followers but hold no land.'), office:FB.T('You hold a personal post but no land.'),
       notable:FB.T('You are a leading local figure but hold no land.') }[reward];

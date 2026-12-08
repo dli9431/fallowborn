@@ -9,8 +9,12 @@ window.FB = window.FB || {};
   'use strict';
 
   const D = 90; // days per season
-  const RANK_PETITION_DAYS = { barony:360, county:1440 };
-  FB.countyPetitionDays = function () { return RANK_PETITION_DAYS.county; };
+  /* The wait after a petition for a barony or a county. Other routes have none. */
+  function rankPetitionDays(route) {
+    if (route === 'county') return FBDATA.balance.countyPetitionDays;
+    return route === 'barony' ? FBDATA.balance.baronyPetitionDays : 0;
+  }
+  FB.countyPetitionDays = function () { return rankPetitionDays('county'); };
 
   function me(state) { return state.chars[state.player.charId]; }
   function adult(state) { return FB.ageOf(me(state), state.date.year) >= 16; }
@@ -3990,22 +3994,20 @@ window.FB = window.FB || {};
     },
     can: function (s) {
       if (FB.station.isBaron(s.player, s) || FB.landlessCountyRoute(s)) return true;
+      const B = FBDATA.balance, days = FB.countyPetitionDays();
       const last = s.player.cooldowns && s.player.cooldowns.petition_liege;
-      if (last !== undefined &&
-          s.turn - last < RANK_PETITION_DAYS.county) {
-        return FB.T('Ready in {days} days.', {
-          days:RANK_PETITION_DAYS.county - (s.turn - last)
-        });
+      if (last !== undefined && s.turn - last < days) {
+        return FB.T('Ready in {days} days.', { days:days - (s.turn - last) });
       }
       const standing = FB.standingOf(s, {
         kind:'realm', id:s.player.liege
       });
-      if (standing < 65) return FB.T(
-        'Your Standing with your {term:liege} must be 65 or more (now {current}).',
-        { current: Math.round(standing) });
-      if (s.player.prestige < 400) return FB.T(
-        'You need at least 400 prestige (now {current}).',
-        { current: Math.round(s.player.prestige) });
+      if (standing < B.countyOpinion) return FB.T(
+        'Your Standing with your {term:liege} must be {needed} or more (now {current}).',
+        { needed:B.countyOpinion, current:Math.round(standing) });
+      if (s.player.prestige < B.countyPrestige) return FB.T(
+        'You need at least {needed} prestige (now {current}).',
+        { needed:B.countyPrestige, current:Math.round(s.player.prestige) });
       if (FB.station.rulesRealm(s.player, s) && !FB.liegeGrantCandidates(s).length) {
         return FB.T('Your {term:liege} holds no adjoining land in his gift.');
       }
@@ -4015,7 +4017,7 @@ window.FB = window.FB || {};
       if (FB.station.isBaron(s.player, s) || FB.landlessCountyRoute(s)) return null;
       const last = s.player.cooldowns && s.player.cooldowns.petition_liege;
       return last === undefined
-        ? null : last + RANK_PETITION_DAYS.county;
+        ? null : last + FB.countyPetitionDays();
     },
     run: function (s) {
       if (FB.station.isBaron(s.player, s) || FB.landlessCountyRoute(s)) {
@@ -10048,7 +10050,7 @@ window.FB = window.FB || {};
 
   function rankElevationCooldownStatus(state, route) {
     const id = rankElevationActionId(route);
-    const days = RANK_PETITION_DAYS[route] || 0;
+    const days = rankPetitionDays(route);
     const last = id && state.player.cooldowns && state.player.cooldowns[id];
     if (!days || last === undefined || state.turn - last >= days) return '';
     return FB.T('You may try again in {days} days.', {
@@ -10158,12 +10160,18 @@ window.FB = window.FB || {};
       } else if (FB.realmWars(state, 'player').length) {
         eligible = false;
         reason = FB.T('Finish your campaign before petitioning for a county.');
-      } else if (standing < 65) {
+      } else if (standing < FBDATA.balance.countyOpinion) {
         eligible = false;
-        reason = FB.T('You need 65 Standing with the granting ruler (now {current}).', { current:Math.round(standing) });
-      } else if (p.prestige < 400) {
+        reason = FB.T('You need {needed} Standing with the granting ruler (now {current}).', {
+          needed:FBDATA.balance.countyOpinion,
+          current:Math.round(standing)
+        });
+      } else if (p.prestige < FBDATA.balance.countyPrestige) {
         eligible = false;
-        reason = FB.T('You need at least 400 prestige (now {current}).', { current:Math.round(p.prestige) });
+        reason = FB.T('You need at least {needed} prestige (now {current}).', {
+          needed:FBDATA.balance.countyPrestige,
+          current:Math.round(p.prestige)
+        });
       }
     } else if (route === 'higher' && !expectedTarget) {
       eligible = false;

@@ -552,7 +552,6 @@
   var ai = Object.assign({},G.strategy('ai','realm_decisions'));
   ai.offices = FB.publicAdministrationAI;
   G.register('ai','public_administration',ai);
-  G.register('ladder','public_careers',FBDATA.stationLadders.administrative_monarchy);
 
   FB.validateAdministrationProfiles = function (table) {
     var errors = [], profiles = table || FBDATA.administrationProfiles;

@@ -54,7 +54,7 @@ window.FBDATA = window.FBDATA || {};
 
 /* Eight stable station bands. Permissions, eligibility thresholds, social
    classes, realm mappings and promotion routes are data, not tier arithmetic.
-   Government ladder strategies may override individual row fields. */
+   Government ladders (data/government_ladders.js) may override row fields. */
 FBDATA.stationLadders = { feudal:{
   bands:{
     0:{'used':true,'order':0,'eligibilityTier':0,'socialStation':0,'realmRank':0,'previous':0,'role':'serf','succession':'personal','promotion':{'route':'freedom','next':1},'isSerf':true},

@@ -72,13 +72,6 @@
     offices:function (s,rid) { V.tick(s,rid); return false; },
     raid:function () { return false; },breakawayChance:function () { return 0; },canNegotiate:function () { return false; }
   }));
-  var bands = {}, base = G.strategy('ladder','local_service');
-  for (var i = 0; i < FB.station.bandCount; i++) bands[i] = Object.assign({},base.bands[i]);
-  bands[1].promotion = { route:'standing',next:2,cost:{ gold:10,prestige:5,piety:0 },paths:[{ roles:['civic','craft','labor','arms'],years:2,prestige:10 },{ wealth:100,prestige:20 }] };
-  bands[2].promotion = { route:'standing',next:3,cost:{ gold:20,prestige:10,piety:0 },paths:[{ roles:['civic','craft','arms'],years:4,prestige:30 }] };
-  // Realm rank describes an institution's size, independently of the personal
-  // station of a magistrate. Never collapse a civic polity's public account.
-  G.register('ladder','civic_careers',{ bands:bands });
 
   var transfer = FB.transferProvince;
   FB.transferProvince = function (s,pid,toRealm) {

@@ -1,0 +1,28 @@
+{
+  "name": "Warden ranks and an easier county example",
+  "governmentLadders": {
+    "warden_ranks_example": {
+      "bands": {
+        "3": { "mayAdministerJustice": false, "succession": "personal" }
+      }
+    }
+  },
+  "governmentForms": {
+    "territorial": {
+      "legalTradition": { "default": "faith", "cultures": { "greek": "byzantine" },
+        "realms": { "byzantium": "byzantine", "byzantium_1066": "byzantine" } },
+      "holders": "feudal_vassals",
+      "succession": "dynastic",
+      "territory": "fixed",
+      "consent": "territorial",
+      "levy": "feudal_levy",
+      "revenue": "demesne_revenue",
+      "council": "royal_council",
+      "diplomacy": "territorial_diplomacy",
+      "ai": "federate_contracts",
+      "ladder": "warden_ranks_example",
+      "systems": { "enable": ["feudal_service"] }
+    }
+  },
+  "balance": { "countyPrestige": 250, "countyOpinion": 30, "baronyPetitionDays": 90, "countyPetitionDays": 720 }
+}

@@ -85,8 +85,6 @@ FBDATA.governmentForms.aristocratic_monarchy = {
     'sasanian_shahrab','sasanian_receiver','sasanian_host_commander'],
   systems:{ enable:['public_offices'], disable:['roman_offices','feudal_service','scutage','estates','crown_bloc','royal_council'] }
 };
-FBDATA.stationLadders.aristocratic_careers = JSON.parse(JSON.stringify(FBDATA.stationLadders.administrative_monarchy));
-FBDATA.stationLadders.aristocratic_careers.bands[2].succession = 'personal';
 Object.assign(FBDATA.techImpactReviews.features, {
   aristocratic_royal_recognition:{ mode:'none', rationale:'Royal descent, live recognition, declared opening stewardship and continuing public authority during minority are political relationships, not discoveries. Existing material and military gates remain.' },
   aristocratic_hereditary_jurisdiction:{ mode:'none', rationale:'A surviving family may inherit declared local customary jurisdiction without acquiring a throne or a governor commission.' },

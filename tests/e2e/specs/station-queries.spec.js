@@ -3,8 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
-  'index.html', 'data/eras.js', 'data/political_institutions.js', 'data/starts_1241.js', 'data/starts_courts_800.js',
-  'js'
+  'index.html', 'data/eras.js', 'data/government_ladders.js', 'data/political_institutions.js', 'data/starts_1241.js',
+  'data/starts_courts_800.js', 'js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
@@ -181,7 +181,21 @@ test('station and realm rank queries give the feudal ladder answers',
       const tierHelpers = ['reaches','exceeds','societalRole','bandCount','meanings','has',
         'socialClass','realmRank','above','higherTier','same','promotion','next','previous','succession',
         'tierFor','lowerSocialClass','titlesValid','context','definition','validateLadder',
-        'usesStanding','subject'];
+        'usesStanding','subject','rulerRealm','workRoles'];
+      const work = ['labor','craft','trading','civic','arms','clergy','cloister','learned','noble'];
+      if (JSON.stringify(S.workRoles) !== JSON.stringify(work)) out.push('workRoles ' + S.workRoles);
+      /* The realm a household answers to: its own, then its liege, then the
+         holder and the owner of its home county. */
+      const household = { player:{ provinceId:'home', liege:'liege' }, realms:{ player:{ alive:true } },
+        holder:{ home:'holder' }, owner:{ home:'owner' } };
+      const answers = [S.rulerRealm(household)];
+      household.realms.player.alive = false;
+      answers.push(S.rulerRealm(household));
+      household.player.liege = null;
+      answers.push(S.rulerRealm(household));
+      household.holder = {};
+      answers.push(S.rulerRealm(household));
+      if (answers.join() !== 'player,liege,holder,owner') out.push('rulerRealm ' + answers);
 
       Object.keys(S).forEach(function (name) {
         if (!tierRules[name] && tierHelpers.indexOf(name) < 0) out.push('untested station query ' + name);

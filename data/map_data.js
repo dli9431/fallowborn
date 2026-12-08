@@ -1393,6 +1393,8 @@ FBDATA.balance = {
   rankElevationPrestigeByTier: [0,0,100,250,400,600,1000,1500],
   rankElevationPietyByTier: [0,0,0,0,0,0,300,600],
   baronyPrestige: 400, baronyOpinion: 60,
+  countyPrestige: 400, countyOpinion: 65, // prestige, and Standing with the ruler, that a county petition needs
+  baronyPetitionDays: 360, countyPetitionDays: 1440, // wait before the next petition of that kind
   settlementFoundingSeasons: 4,
   militaryBaronyMartial: 12, militaryBaronyPrestige: 120, // founder's exceptional field-command gate
   taxPerDev: 1.5, levyPerDev: 90,
