@@ -1,0 +1,82 @@
+{
+  "name": "Marsh courts powers example",
+  "geographies": {
+    "marsh_powers_lands": {
+      "bounds": { "lonMin": 0, "lonMax": 6, "latMin": 0, "latMax": 5 },
+      "land": [[0.5, 0.5, 5.5, 0.5, 5.5, 4.5, 0.5, 4.5]],
+      "gridWidth": 240,
+      "provinces": [
+        { "id": "marsh_ford", "x": 1.5, "y": 2.5, "terrain": "farmland" },
+        { "id": "marsh_fields", "x": 3.1, "y": 2.5, "terrain": "farmland" },
+        { "id": "marsh_ridge", "x": 4.7, "y": 2.5, "terrain": "farmland" }
+      ],
+      "seas": [],
+      "rivers": [],
+      "sites": {},
+      "defaultLayout": null
+    }
+  },
+  "bookmarks": {
+    "marsh_powers_world": {
+      "id": "marsh_powers_world",
+      "name": "Marsh Courts",
+      "desc": "A fictional government powers example.",
+      "date": { "year": 1100, "season": 0, "day": 1 },
+      "era": "high_medieval",
+      "geography": "marsh_powers_lands",
+      "settlementLayout": null,
+      "religiousHeads": {},
+      "provinces": [
+        { "id": "marsh_ford", "name": "Ford", "realm": "marsh_court", "culture": "german", "religion": "catholic", "dev": 5, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "marsh_fields", "name": "Fields", "realm": "marsh_neighbor", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "marsh_ridge", "name": "Ridge", "realm": "marsh_outer", "culture": "turkic", "religion": "sunni", "dev": 3, "population0": 12000,
+          "communities": [{ "culture": "turkic", "religion": "sunni", "populationShare0": 10000 }] }
+      ],
+      "realms": [
+        { "id": "marsh_court", "name": "Marsh Court", "capital": "marsh_ford", "color": "#458c96", "aggression": 0, "rank": 2,
+          "government": "regnum", "culture": "german", "religion": "catholic",
+          "ruler": { "name": "Alda", "culture": "german", "born": 1065, "mar": 6, "trait": "patient", "sex": "f" } },
+        { "id": "marsh_neighbor", "name": "Field Court", "capital": "marsh_fields", "color": "#aa7944", "aggression": 0, "rank": 2,
+          "government": "regnum", "culture": "german", "religion": "catholic",
+          "ruler": { "name": "Neri", "culture": "german", "born": 1065, "mar": 6, "trait": "patient", "sex": "f" } },
+        { "id": "marsh_outer", "name": "Ridge Court", "capital": "marsh_ridge", "color": "#845588", "aggression": 0, "rank": 2,
+          "government": "regnum", "culture": "turkic", "religion": "sunni",
+          "ruler": { "name": "Sarin", "culture": "turkic", "born": 1065, "mar": 6, "trait": "patient", "sex": "f" } }
+      ],
+      "duchies": {},
+      "kingdoms": {},
+      "empires": {},
+      "scripted": [],
+      "straits": [],
+      "crossingClasses": {},
+      "localInstitutions": {},
+      "stories": [],
+      "hidden": false
+    }
+  },
+  "governmentPowers": {
+    "marsh_gift_hall": {
+      "power": "test_gift_hall",
+      "realms": ["marsh_court"],
+      "governments": ["regnum"],
+      "cultures": ["german"],
+      "faiths": ["christian"],
+      "yearMin": 1090,
+      "yearMax": 1110,
+      "numbers": { "seats": 12, "share": 0.25 }
+    },
+    "marsh_turkic_moot": {
+      "power": "test_moot",
+      "cultures": ["turkic"],
+      "numbers": { "days": 90 }
+    },
+    "marsh_spare_moot": {
+      "power": "test_moot",
+      "realms": ["marsh_neighbor"],
+      "yearMin": 1105,
+      "numbers": { "days": 30 }
+    }
+  }
+}

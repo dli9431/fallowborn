@@ -246,6 +246,7 @@ window.FB = window.FB || {};
     var errors = G.ladderFaults(), forms = FBDATA.governmentForms;
     if (FB.validateAdministrationProfiles) errors.push.apply(errors, FB.validateAdministrationProfiles());
     if (FB.aristocracy) errors.push.apply(errors, FB.aristocracy.validateProfiles());
+    if (FB.governmentPowers) errors.push.apply(errors, FB.governmentPowers.faults());
     if (!forms || typeof forms !== 'object') return errors;
     for (var formId in forms) if (own(forms, formId)) {
       if (!ID.test(formId) || !forms[formId] || typeof forms[formId] !== 'object') {
