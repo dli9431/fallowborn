@@ -40,15 +40,16 @@ FBDATA.startScenarios_451 = [
     tracks:['gallic_curialis_track_451','opening_gallic_curialis_451','gallic_household_party_451'],
     trackLocations:{gallic_curialis_track_451:['orleans'],opening_gallic_curialis_451:['orleans']},
     intro:'You are {name}, a fictional curialis at {province}. Review ordinary records work in Deeds. Selecting work pays nothing immediately. Local war and a changed sovereign open separate reviews; they grant no office, refuge or relocation. Named relatives decide household association separately.'},
-  {id:'gallic_colonus_451',bookmarkIds:['451'],systems:['colonate'],alwaysUnlocked:true,hidden:true,
+  {id:'gallic_colonus_451',bookmarkIds:['451'],systems:['colonate'],alwaysUnlocked:true,
     name:'An Arles tenant household',
-    desc:'Held: no estate archetype admits this date, so this household cannot receive actual tenure and recurring obligations. A tenant label alone grants neither.',
+    desc:'A tenant household bound to an estate at Arelate. Meet crop and account dues, earn the possessor’s consent, buy release or risk flight.',
     fixedProvinceId:'arles',sex:'m',startAge:24,startCulture:'gallo_roman',startReligion:'nicene',
     tier:0,profession:'colonus',gold:5,prestige:0,piety:0,
-    familyPresets:{standard:{name:'Young tenant household'},established:{name:'Established tenant household'}},
+    familyPresets:{standard:{name:'Young tenant household',diff:'age 24 · parents and siblings'},
+      established:{name:'Established tenant household',diff:'spouse and young children'}},
     tracks:['gallic_colonus_track_451','opening_gallic_colonus_451','gallic_household_party_451'],
     trackLocations:{gallic_colonus_track_451:['arles'],opening_gallic_colonus_451:['arles']},
-    intro:'You are {name}, a fictional colonus at {province}. Review estate & freedom in Deeds for your possessor, recurring dues and permitted release routes. Ordinary work must actually pay before the household story completes. Household association grants neither release, refuge nor carriage.'}
+    intro:'You are {name}, a colonus at {province}. Your household works an estate’s fields, owes it crop and account dues and may not simply leave. Open Review estate & freedom in Deeds to meet the possessor, see what you owe and weigh the ways out. Your household story in Deeds follows your first day’s earnings.'}
 ];
 /* Association is deliberately separate from admission, shelter and carriage. */
 FBDATA.storyInstances.gallic_household_party_451 = {

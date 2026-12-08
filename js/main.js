@@ -3017,6 +3017,7 @@ FB.CHANGELOG = [
     document.querySelectorAll('input[name=cg-sex]').forEach(function (r) {
       r.addEventListener('change', function () {
         $('cg-name').value = FB.randomName(G.pending.culture, r.value);
+        updateCgStation();
       });
     });
     $('btn-cg-back').addEventListener('click', function () {
@@ -3969,7 +3970,28 @@ FB.CHANGELOG = [
       provinceCommunity(pr, G.pending.culture, G.pending.religion);
   }
 
+  /* A bound start with its own words for each rise path names the bound rank
+     of the chosen community before the life begins. */
+  function updateCgStation() {
+    let line = $('cg-station');
+    if (!line) {
+      line = document.createElement('div');
+      line.id = 'cg-station';
+      line.className = 'cg-place hidden';
+      $('cg-family').parentNode.insertBefore(line, $('cg-family'));
+    }
+    const scenario = G.pending.scenario;
+    const pathId = scenario.pathIntros
+      ? FB.startPathId(scenario, FB.activeBookmark, selectedCommunity()) : null;
+    const sex = document.querySelector('input[name=cg-sex]:checked').value;
+    line.classList.toggle('hidden', !pathId);
+    line.textContent = pathId ? FB.T('You begin as: {rank}', {
+      rank:FB.dataText(null, null, 'risePath', pathId, FBDATA.risePaths[pathId], 'rank.' + sex + '.0', {})
+    }) : '';
+  }
+
   function updateCgSummary() {
+    updateCgStation();
     /* the bottom card holds only the start seed — the scenario, birthplace,
        and community already say themselves on the cards above */
     $('cg-summary').innerHTML = FB.esc(FB.T('🔑 World seed:')) + ' <b>' +
@@ -4480,6 +4502,11 @@ FB.CHANGELOG = [
     let introPath = 'intro';
     if (intro.path && sc[intro.path]) introPath = intro.path;
     else if (intro.female && sex === 'f' && sc.intro_f) introPath = 'intro_f';
+    /* A rise path's own words replace these. Quick Starts keep their text. */
+    const risePath = sc.pathIntros && quickStartId === 'custom' ? FB.risePaths.idFor(state, me) : null;
+    if (risePath && Object.prototype.hasOwnProperty.call(sc.pathIntros, risePath)) {
+      introPath = 'pathIntros.' + risePath;
+    }
     const introHint = !firstPlayerOnboarding ||
       (G.uiPrefs && G.uiPrefs.hideBeginnerHints)
       ? FB.T('The Deeds tab lists your daily focus and one-shot deeds.')

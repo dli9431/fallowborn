@@ -31,10 +31,6 @@ for (const file of startFixtureFiles) {
       });
       return {ids:offered.filter(function (id) { return id !== 'farmer_451'; }).sort(),
         held:fixture.held.filter(function (id) { return offered.indexOf(id) >= 0; }),
-        hidden:fixture.heldDefinitions.map(function (row) {
-          const sc = FBDATA.startScenarios.find(function (sc) { return sc.id === row.id; });
-          return {id:row.id,hidden:sc && sc.hidden};
-        }),
         starts:fixture.starts.map(function (row) {
           const sc = FBDATA.startScenarios.find(function (sc) { return sc.id === row.id; });
           if (!sc) return {id:row.id,errors:FB.bookmarkSources.reports()};
@@ -44,7 +40,6 @@ for (const file of startFixtureFiles) {
     },fixture);
     expect(result.ids).toEqual(fixture.starts.map(function (row) { return row.id; }).sort());
     expect(result.held).toEqual([]);
-    result.hidden.forEach(function (row) { expect(row.hidden,row.id).toBe(true); });
     result.starts.forEach(function (row,index) {
       const expected = fixture.starts[index];
       expect(row.report,JSON.stringify(row)).toMatchObject({valid:true});
@@ -116,12 +111,18 @@ for (const file of startFixtureFiles) {
   test(file + ': held definitions reject ordinary start codes',async function ({page},info) {
     await useReleasedStartRules(page);
     await openGame(page,info);
-    await page.evaluate(function () { FBDATA.bookmarks['451'].hidden = false; });
+    await page.evaluate(function (rows) {
+      FBDATA.bookmarks['451'].hidden = false;
+      rows.forEach(function (row) {
+        FBDATA.startScenarios.find(function (sc) { return sc.id === row.id; }).hidden = true;
+      });
+    },fixture.rehidden);
     const full = page.locator('#btn-choose-beginning');
     if (await full.isVisible()) await full.click();
     else await page.getByRole('button',{name:'New Game',exact:true}).click();
     await page.locator('#btn-bm-seed').click();
-    for (const row of fixture.heldDefinitions) {
+    expect(fixture.rehidden.length).toBeGreaterThan(0);
+    for (const row of fixture.rehidden) {
       await page.locator('#ng-seed').fill('HELD-451-' + row.id + '-' + row.province + '-m-Review-standard');
       await page.locator('#ng-seed').press('Enter');
       await expect(page.locator('#ng-seed-err')).not.toHaveText('');
@@ -275,6 +276,12 @@ test('existing raw worlds and every retained revision keep their fingerprints',a
     });
     await control.route('**/data/bookmark_sources.js',function (route) {
       const source = fs.readFileSync(path.join(gameRoot,'data/bookmark_sources.js'),'utf8').replace("finish(['451',","finish([");
+      return route.fulfill({status:200,contentType:'application/javascript',body:source});
+    });
+    // Dues that name the removed date would make the control catalogue refuse every world.
+    await control.route('**/data/economy.js',function (route) {
+      const source = fs.readFileSync(path.join(gameRoot,'data/economy.js'),'utf8')
+        .split("bookmarksAny:['451',").join('bookmarksAny:[');
       return route.fulfill({status:200,contentType:'application/javascript',body:source});
     });
     await openGame(control,info);

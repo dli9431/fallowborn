@@ -487,6 +487,25 @@
         (row.counties === undefined || idRows(row.counties));
     }) ? '' : 'needs a known culture and religion, and unique counties where listed.';
   };
+  /* pathIntros gives a bound start its own opening text for the rise paths it
+     names. A path it leaves out keeps the start's ordinary text. */
+  FB.startPathIntroFault = function (scenario, paths) {
+    var rows = scenario.pathIntros, ids = plain(rows) ? Object.keys(rows) : [];
+    if (!ids.length || ids.length > 256) return 'must give text for one to 256 rise paths.';
+    if (!FB.station.isSerf(scenario, null)) return 'belongs to a bound start.';
+    return ids.every(function (id) {
+      return own(paths, id) && typeof rows[id] === 'string' && !!rows[id].trim() && rows[id].length <= 2000;
+    }) ? '' : 'needs a known rise path and text for each entry.';
+  };
+  /* The rise path a new household of this start and community would be on, or
+     null. Pure: it reads declarations before any campaign exists. */
+  FB.startPathId = function (scenario, bookmark, community) {
+    if (!scenario || !bookmark || !bookmark.date || !community) return null;
+    var effects = scenario.startEffects || {};
+    return FB.risePaths.idFor({ date:{ year:bookmark.date.year }, start:{ id:bookmark.id }, faiths:{}, cultures:{},
+      player:{ charId:'start', profession:scenario.profession, flags:effects.flags || {} } },
+      { id:'start', culture:community.culture, religion:community.religion });
+  };
   FB.startProvinceAllowed = function (scenario, bookmark, provinceId, stories) {
     scenario = FB.startIdentity(scenario, bookmark);
     if (!scenario || !bookmark || scenario.fixedProvinceId && scenario.fixedProvinceId !== provinceId) return false;

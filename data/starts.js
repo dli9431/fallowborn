@@ -18,7 +18,10 @@
      birthplaces: optional typed rule for where the start may begin
        (institutions, capitalsOf, realms, counties, storyCounties); see
        FB.startBirthplaces in js/starts.js
-     intro, intro_f, intro_muslim, intro_other: the opening text */
+     intro, intro_f, intro_muslim, intro_other: the opening text
+     pathIntros: for a bound start, { risePathId:text }; a household on a
+       listed rise path opens with that text and the character screen names
+       the path's bound rank. Quick Starts keep the text above */
 window.FBDATA = window.FBDATA || {};
 
 (function () {
@@ -145,10 +148,55 @@ window.FBDATA = window.FBDATA || {};
       familyPresets:{ established:{ name:'Civic household', diff:'age 30 · spouse and young children' },
         standard:{ name:'Unmarried curialis', diff:'age 30 · parents and siblings' } },
       intro:'You are {name}, a curialis of {province}. New kings hold the courts, yet the city still needs its records. Work for your household, deal with the council, and seek an ordinary appointment without inheriting an earlier court dispute.' },
+    /* Estate tenants of these years: the papyri on estates near Ravenna and
+       Syracuse, and Pope Gelasius's letters on the church's tenants around
+       Rome and in Picenum. */
+    { id:'colonus_493', bookmarkIds:['493'], systems:['colonate'], alwaysUnlocked:true,
+      birthplaces:{ counties:['roma','ravenna','ancona','siracusa'] },
+      name:'Colonus', desc:'A tenant household bound to an Italian estate as Theoderic takes over from Odoacer. Meet crop and account dues, earn the possessor’s consent, buy release or risk flight.',
+      tier:0, profession:'colonus', gold:5, prestige:0, piety:0,
+      startAge:24, startCulture:'roman', startReligion:'nicene',
+      familyPresets:{
+        standard:{ name:'Young tenant household', diff:'age 24 · parents and siblings' },
+        established:{ name:'Established tenant household', diff:'spouse and young children' }
+      },
+      intro:'You are {name}, a colonus of {province}. A new king rules Italy, but the estate still has your household on its register. You work its fields, owe it crop and account dues and may not simply leave. Open Review estate & freedom in Deeds to meet the possessor, see what you owe and weigh the ways out.' },
     { id:'serf', eras:['early_medieval','high_medieval'], name:'Serf',
       desc:'Bound to the land, with no property or freedom.',
       tier:0, profession:'farmer', gold:5, prestige:0, piety:0,
-      intro:'You are {name}, a serf of {province}. The lord owns your labor; the church owns your Sundays; the soil will own your bones — unless you claw your way to something more.' },
+      intro:'You are {name}, a serf of {province}. The lord owns your labor; the church owns your Sundays; the soil will own your bones — unless you claw your way to something more.',
+      pathIntros:{
+        anglo_saxon:'You are {name}, born into bondage in {province}. You work another household’s land before your own, and the law counts you far below a free ceorl. A way out can be found, for you and perhaps for your children.',
+        gaelic:'You are {name}, a bound tenant in {province}. Your family works a lord’s land and herds and cannot walk away from them. Cattle, kin and a lord’s favor decide who rises here.',
+        brythonic:'You are {name}, born into bondage in {province}. Your family has no share among the free kindred and owes work and food to another house. Land and a free kindred’s name lie far above you.',
+        byzantine:'You are {name}, a bound tenant in {province}. The land you work belongs to another, and so do a share of its crop and many of your days. The empire’s wars and taxes reach even this field.',
+        byzantine_pronoia:'You are {name}, a paroikos of {province}. You farm land held under a lord, and owe rent, dues and days of work for it. Your children are born into the same register unless you change it.',
+        byzantine_communities:'You are {name}, bound to work in {province}, in a household that keeps its own worship. Your labor is owed to another. Trade, learning and your own community offer what public office will not.',
+        islamic_kin:'You are {name}, a bound worker in {province}. You labor for another household and have no standing of your own. A person who goes free usually keeps a tie with the family that freed them.',
+        islamic_clients:'You are {name}, a bound worker in {province}. Your labor belongs to another household. Freedom here often brings a patron with it, and service to that patron can lead further.',
+        islamic_city:'You are {name}, a bound worker in {province}. Your labor belongs to another household, in a land of markets, schools and tax registers. First you must win your freedom.',
+        islamic_schools:'You are {name}, a bound worker in {province}. Your labor belongs to another household, while officers live on district taxes and schools draw students. First you must win your freedom.',
+        islamic_communities:'You are {name}, a bound worker in {province}, born to a community that keeps its own worship. Your labor belongs to another household. Trade, healing and letters may serve you once you are free.',
+        norse_early_halls:'You are {name}, a thrall in {province}. You work for another family’s hall and fields and own little that you can call your own. Your master’s word weighs more than yours.',
+        norse_old_custom:'You are {name}, a thrall in {province}. You work your master’s farm and have no voice at the assembly. A freed thrall still owes the old master respect, but the road goes on from there.',
+        norse_kings_men:'You are {name}, a thrall in {province}. You work your master’s farm. Priests call it a good deed to free a thrall, but the choice is your master’s.',
+        slavic_old_custom:'You are {name}, a bound worker in {province}. You work for another household and stand outside the commune of free farmers. The village remembers who was brave and who kept their word.',
+        slavic_princes_men:'You are {name}, a bound worker in {province}. A great household holds your labor, and a prince’s men decide much that happens here. You may not leave without its consent.',
+        slavic_estates_towns:'You are {name}, a bound peasant of {province}. You owe a lord rent and work. New villages and growing towns draw people who have the right to move, and you do not have it yet.',
+        rus_old_custom:'You are {name}, a bound worker in {province}. You serve another household and stand outside the commune. Rivers, trade and war carry people far from where they began.',
+        rus_boyar_service:'You are {name}, a bound worker in {province}. Your work belongs to a great household, until a debt is paid, a master relents or you take your own way out.',
+        baltic_hillforts:'You are {name}, held in bondage near the hill forts of {province}. You work for a free household that keeps you. Those who defend the fort are remembered.',
+        finnic_hunting_grounds:'You are {name}, held in bondage in {province}. You work for a household that lives by farm, forest and water. Furs, patience and courage can change a person’s place.',
+        baltic_finnic_christian:'You are {name}, a bound peasant of {province}. You owe a lord work and a share of what you raise. A new church and new law have not lifted that debt.',
+        steppe_court_riders:'You are {name}, a captive servant in a camp near {province}. You tend another family’s animals and move when the camp moves. Riders who prove themselves can be heard.',
+        steppe_river_herders:'You are {name}, a bound herder of {province}. The animals you tend belong to others. Herds of your own are the first step away from this.',
+        steppe_magyar_estate:'You are {name}, a bound servant of {province}. You owe your work to a landed household, a church or a royal castle. Freedom, then land, stand between you and the people who give orders.',
+        steppe_magyar_camp:'You are {name}, a bound servant in {province}. You tend another household’s herds and fields. A clan remembers who rode with it.',
+        steppe_turkic_grant:'You are {name}, a bound servant in {province}. You work for a household that answers to a commander. Service and a patron count for much once you are free.',
+        steppe_turkic_camp:'You are {name}, a bound herder of {province}. The herds you tend belong to others. A free rider with animals and a leader’s trust stands far higher.',
+        steppe_mongol_camp:'You are {name}, a bound servant in a camp near {province}. You serve another family and move with its herds. A commander’s notice can change a life.',
+        steppe_khazar_household:'You are {name}, a bound servant of {province}. You serve a household that lives by its herds and its trade. First you must win your freedom.'
+      } },
     { id:'farmer', eras:['early_medieval','high_medieval'], name:'Free Farmer',
       desc:'Free, with a small plot and modest savings.',
       tier:1, profession:'farmer', gold:20, prestige:5, piety:0,

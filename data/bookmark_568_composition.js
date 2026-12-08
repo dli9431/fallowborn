@@ -17,7 +17,7 @@ FB.bookmarkSources.stage({"source":"data/bookmark_568_composition.js","bookmarks
     if (!draft.bookmark || !draft.catalogs || draft.bookmark.revision !== 'eastern_courts_v3')
       throw new Error('Missing complete 568 revision chain.');
     var bookmark = copy(draft.bookmark), units = copy(draft.starts);
-    if (units.length !== 8) throw new Error('Missing complete 568 start groups.');
+    if (units.length !== 9) throw new Error('Missing complete 568 start groups.');
     units.forEach(function (unit) {
       var id = unit.definition.id;
       function binding(layer, authored) {
