@@ -115,7 +115,16 @@ test('dated artifacts stay unknown before their year and reject malformed period
       function fault(artifact) {
         return FB.itemPresentationFault({ name:'Test relic', artifact:artifact });
       }
+      function period(gate, year) {
+        FBDATA.items.test_relic = { name:'Test relic', artifact:gate };
+        s.date.year = year;
+        const open = FB.artifactEligible(s, 'test_relic');
+        delete FBDATA.items.test_relic;
+        return open;
+      }
       return {
+        yearMax:[period({ yearMax:900 }, 900), period({ yearMax:900 }, 901)],
+        eras:[period({ eras:['early_medieval'] }, 867), period({ eras:['late_antique'] }, 867)],
         durendal:[at('durendal', 'empire', 'francia', null, 778),
           at('durendal', 'empire', 'francia', null, 779)],
         kells:[at('book_of_kells', 'kingdom', 'ireland', 'gaelic', 799),
@@ -128,6 +137,8 @@ test('dated artifacts stay unknown before their year and reject malformed period
       };
     });
 
+    expect(result.yearMax).toEqual([true, false]);
+    expect(result.eras).toEqual([true, false]);
     expect(result.durendal).toEqual([false, true]);
     expect(result.kells).toEqual([false, true]);
     expect(result.undated).toBe(true);

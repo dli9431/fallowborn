@@ -151,10 +151,11 @@ transaction without flipping the player's current pane.
 
 **Legendary and sacred artifacts are gated, singular, dual-edged, and losable.** A
 definition with an `artifact` field (`religionGroups`, `cultures`, `kingdoms`,
-`empires`, `sacred`) is a unique, `eventOnly`, `rarity:'legendary'` object the rumor
-event (`data/events_artifacts.js`) can surface only when the player's faith
-(inheritance-aware through `FB.faithIsA`), culture, and the de jure kingdom or empire of
-the home county all match — Excalibur does not turn up in Egypt. Claiming one stamps
+`empires`, `eras`, `yearMin`, `yearMax`, `sacred`) is a unique, `eventOnly`,
+`rarity:'legendary'` object the rumor event (`data/events_artifacts.js`) can surface only
+when the campaign era, the current year, the player's faith (inheritance-aware through
+`FB.faithIsA`), culture, and the de jure kingdom or empire of the home county all match.
+The shipped rumor events run only in the two medieval eras. Excalibur does not turn up in Egypt. Claiming one stamps
 `state.artifacts[id]` once per save, a stamp that survives succession (unlike `once`,
 flags, and cooldowns, which reset per life); loss is derived from `FB.itemOwner` rather
 than a second stamp, so an artifact that leaves the family by any door — sale, gift,
@@ -276,7 +277,7 @@ Each row has its own `equipment_<id>` hard technology-impact review:
 
 The four rows without a year follow their technology alone, so late antique and early
 medieval campaigns produce them once the sovereign knows the technique. Steppe counties
-include the Hunnic and Oghuric followings, and Gothic counties include the Vandal,
+include the Hunnic, Oghuric and central steppe cultures, and Gothic counties include the Vandal,
 Burgundian, Suevic, Rugian and Gepid cultures derived from them.
 Pattern-Welded Blades gates the composite forging technique of the northern sword;
 the ordinary Broad Sword remains its fallback.

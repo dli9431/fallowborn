@@ -4920,7 +4920,9 @@ unmarried children:
   yearMax:Y, sacred:true }`, every part optional. The rumor can surface only when the
   campaign era, the current year (both bounds inclusive), the player's faith
   (inheritance-aware), culture, and the de jure kingdom-or-empire of the home county all
-  match. Unknown eras, non-integer years and reversed bounds are rejected. Claiming one
+  match. Unknown eras, non-integer years and reversed bounds are rejected. The shipped
+  rumor events run only in the `early_medieval` and `high_medieval` eras, so an artifact
+  for another era also needs a rumor event that runs there. Claiming one
   stamps `state.artifacts[id]` once per save, and an artifact that later leaves the family
   never returns to any pool. Artifact definitions should be `unique:true`,
   `eventOnly:true`, `rarity:'legendary'`, and carry a double-edged `fx` profile (negative

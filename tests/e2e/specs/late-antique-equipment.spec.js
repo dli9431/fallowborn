@@ -40,6 +40,8 @@ test('late antique counties produce early equipment by technology while medieval
           ready('pattern_welded_sword', 'vandal', true),
           ready('steppe_bow', 'hunnic_451', true),
           ready('steppe_bow', 'oghuric_476', true),
+          ready('steppe_bow', 'central_steppe_476', true),
+          ready('lamellar_cuirass', 'central_steppe_476', true),
           ready('lamellar_cuirass', 'hunnic_451', true),
           ready('lamellar_cuirass', 'oghuric_476', true),
           ready('crucible_sword', 'persian', true)
@@ -54,6 +56,6 @@ test('late antique counties produce early equipment by technology while medieval
     expect(result.medievalDisk).toBe(true);
     expect(result.lateDisk).toBe('Not made in this era.');
     expect(result.lateMail).toBe(false);
-    expect(result.made).toEqual(Array(7).fill(true));
+    expect(result.made).toEqual(Array(9).fill(true));
     expect(result.blocked).toEqual([false, false]);
   });
