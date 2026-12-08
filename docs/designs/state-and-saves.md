@@ -788,8 +788,10 @@ other focus; its fixed score remains effective mod data protected by the active-
 fingerprint. Save format stays 3.
 
 The item shop and legendary artifacts are additive save-format-3 data, both lazily
-ensured without a version bump. `state.player.shopStock` holds the current seasonal
-stall record (`{pid, kind, seasonKey, offers:[{ref, price}]}`); its materialized
+ensured without a version bump. `state.player.shopStock` holds the last opened seasonal
+stall record (`{pid, kind, seasonKey, offers:[{ref, price, from?}], away?}`), where `from`
+is the county an imported offer came from and `away` marks a stall visited on a journey.
+`state.player.shopStockHeld` keeps the season's other stalls. The materialized
 ordinary offers live in `state.itemInstances` like any exact instance, and unsold ones
 are discarded when the stock rerolls. `state.artifacts` maps a claimed artifact's
 definition id to `{found: turn}` and deliberately survives succession, giving each

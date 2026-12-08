@@ -234,6 +234,9 @@ FBDATA.items_high_medieval = {
 /* New production of the later pieces follows the making county's learning.
    Owned copies and offers already made stay usable. */
 Object.assign(FBDATA.techImpactReviews.features, {
+  equipment_war_crossbow:{ mode:'hard', tech:['crossbows'],
+    fallback:'Ash Spear and Broad Sword remain available without technology.',
+    rationale:'A crossbow for sale needs the craft of making its lock and bow.' },
   equipment_rivet_spectacles:{ mode:'hard', tech:['optics'],
     fallback:'Other books and aids to learning keep their own rules.',
     rationale:'Ground lenses need working knowledge of how glass bends light.' },
