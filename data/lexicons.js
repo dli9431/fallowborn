@@ -704,6 +704,12 @@ FBDATA.lexicons = {
         pulpit:{ one:'speaking place', other:'speaking places' },
         sacred_emblem:{ one:'sacred image', other:'sacred images' },
         tithe:{ one:'offering', other:'offerings', title:'Offering' }
+      },
+      /* Neutral ranks for pagans whose culture, rise path or nearer faith
+         names none of their own. */
+      rank:{
+        m:['Bondsman','Free Householder','Notable','Chief','Great Chief','High Chief','King','High King'],
+        f:['Bondswoman','Free Householder','Notable','Chief','Great Chief','High Chief','Queen','High Queen']
       }
     },
     zoroastrian:{

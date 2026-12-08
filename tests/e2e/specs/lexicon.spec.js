@@ -229,9 +229,10 @@ test('Norse titles belong to Norse people of the old religion, their branches an
       return out;
     });
     expect(result.old).toEqual([['cultures.norse', 'Jarl'], ['cultures.norse', 'Jarl']]);
-    expect(result.others).toEqual(['Count', 'Emir', 'Count', 'Count', 'Count']);
+    // Other pagans read the shared neutral ladder.
+    expect(result.others).toEqual(['Count', 'Emir', 'Great Chief', 'Great Chief', 'Great Chief']);
     expect(result.branch).toEqual(['cultures.norse', 'Jarl']);
-    expect(result.ruler).toEqual(['Jarl', 'Count', 'Count']);
+    expect(result.ruler).toEqual(['Jarl', 'Count', 'Great Chief']);
     expect(result.saved).toBe('Jarl');
     expect(result.errors).toEqual([]);
   });
