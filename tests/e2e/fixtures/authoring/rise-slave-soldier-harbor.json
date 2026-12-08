@@ -1,0 +1,94 @@
+{
+  "name": "Harbor works",
+  "events": [
+    {
+      "id": "harbor_new_master",
+      "title": "A New Master of the Works",
+      "trigger": { "never": true },
+      "text": "The lord of the harbor is dead. The man who takes his place walks along the slipways and asks who can be trusted.",
+      "options": [
+        { "label": "Show him the accounts.", "desc": "The new lord thinks well of you.", "effects": { "opinion": { "role": "lord", "amt": 5 } } }
+      ]
+    }
+  ],
+  "risePaths": {
+    "harbor_worker": {
+      "priority": 70,
+      "selector": { "flag": "harbor_worker" },
+      "rank": {
+        "m": ["Bound Shipwright", "Freed Shipwright", "Yard Foreman", "Master of the Harbor"],
+        "f": ["Bound Sailmaker", "Freed Sailmaker", "Loft Forewoman", "Mistress of the Harbor"]
+      },
+      "boundCareer": "craftsman",
+      "marriageFrom": 2,
+      "lordDeath": "harbor_new_master",
+      "captives": {
+        "profiles": ["steppe_riders"],
+        "ageMin": 25,
+        "ageMax": 45,
+        "ruler": { "faiths": ["christian"], "rank": 3 }
+      },
+      "steps": {
+        "0": { "routes": { "freedom": { "rule": "freedom" } } },
+        "1": {
+          "routes": {
+            "yard_watch": {
+              "requires": { "years": 3, "martial": 6 },
+              "cost": { "gold": 10, "prestige": 5, "piety": 0 }
+            }
+          }
+        }
+      },
+      "childrenFree": true,
+      "inheritance": { "1": "personal", "2": "personal", "3": "personal" }
+    }
+  },
+  "tenureArchetypes": {
+    "harbor_works": {
+      "id": "harbor_works",
+      "systems": ["colonate"],
+      "alsoUnder": ["manorial_tenure", "colonate"],
+      "underLord": true,
+      "priority": 900,
+      "name": "Harbor works",
+      "desc": "The household has no fields. It builds and mends ships for the lord of the harbor.",
+      "workLabel": "Work in the yard",
+      "workDescription": "Cut planks, boil pitch and sew sails.",
+      "workLabelKey": "tenure_work_harbor_works_label",
+      "workDescriptionKey": "tenure_work_harbor_works_desc",
+      "selector": { "risePathsAny": ["harbor_worker"] },
+      "duties": [
+        { "id": "household_service", "eventId": "bound_house_turn", "firstDue": { "season": "winter", "day": 20, "cycle": 0 }, "intervalTurns": 720 },
+        { "id": "bound_post_work", "eventId": "bound_house_turn", "firstDue": { "season": "spring", "day": 20, "cycle": 0 }, "intervalTurns": 720 }
+      ],
+      "rights": [],
+      "contextSlots": [],
+      "conditionalDuties": []
+    }
+  },
+  "startScenarios": [
+    {
+      "id": "harbor_worker_867",
+      "name": "Worker of the harbor",
+      "desc": "You were brought to a great harbor to build ships.",
+      "intro": "You are {name}. Dealers brought you to {province}, and the lord of the harbor paid for you.",
+      "bookmarkIds": ["867"],
+      "birthplaces": { "counties": ["constantinople", "athens"] },
+      "broughtFrom": [
+        { "culture": "slavic", "religion": "slavic_pagan" },
+        { "culture": "turkic", "religion": "tengri", "counties": ["constantinople"] }
+      ],
+      "alwaysUnlocked": true,
+      "tier": 0,
+      "profession": "craftsman",
+      "startAge": 25,
+      "gold": 1,
+      "prestige": 0,
+      "piety": 0,
+      "startEffects": { "flags": { "harbor_worker": 1 } },
+      "familyPresets": {
+        "standard": { "name": "Alone in the yard", "diff": "age 25 · no relatives", "desc": "You have no family here." }
+      }
+    }
+  ]
+}

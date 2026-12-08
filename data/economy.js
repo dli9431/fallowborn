@@ -1354,6 +1354,28 @@ FBDATA.tenureArchetypes = {
     rights: [],
     transitionTerms: { commutableDuties: ['household_service'] }
   },
+  /* Recruits bought for a ruler's guard (data/rise_slave_soldiers.js). */
+  guard_barracks: {
+    id: 'guard_barracks', systems:['colonate'], alsoUnder:['manorial_tenure','colonate'], underLord: true,
+    priority: 700,
+    name: 'Barracks service',
+    desc: 'You have no fields. You live in the barracks, train with the other recruits and serve in your master’s guard.',
+    nameKey: 'tenure_archetype_guard_barracks_name',
+    summaryKey: 'tenure_archetype_guard_barracks_summary',
+    workLabel: 'Work in the barracks',
+    workDescription: 'Feed the horses, clean the weapons and carry water for the guard.',
+    workLabelKey: 'tenure_work_guard_barracks_label',
+    workDescriptionKey: 'tenure_work_guard_barracks_desc',
+    selector: { risePathsAny: ['guard_soldier', 'guard_soldier_muslim'] },
+    duties: [
+      { id: 'guard_drill', eventId: 'rise_guard_long_drill', firstDue: { season: 'spring', day: 45, cycle: 0 }, intervalTurns: 720 },
+      { id: 'guard_watch', eventId: 'rise_guard_night_watch', firstDue: { season: 'autumn', day: 45, cycle: 0 }, intervalTurns: 720 }
+    ],
+    contextSlots: [],
+    conditionalDuties: [],
+    rights: [],
+    transitionTerms: { commutableDuties: ['guard_watch'] }
+  },
   dependent_farming: {
     id: 'dependent_farming', systems:['manorial_tenure'], alsoUnder:['manorial_tenure','colonate'],
     priority: 0,
@@ -1400,6 +1422,8 @@ FBDATA.tenureDuties = {
   masters_harvest: { name: 'Master’s harvest', desc: 'Mandatory harvest labor on the master’s fields before household harvesting.' },
   local_heavy_service: { name: 'Heavy service due', desc: 'Mandatory heavy labor and cartage obligations owed to the master.' },
   bound_post_work: { name: 'Garrison or workshop turn', desc: 'A turn of work at the garrison or the workshop on top of the work of the house.' },
+  guard_drill: { name: 'The long drill', desc: 'A month of hard drill with bow, lance and horse.' },
+  guard_watch: { name: 'Night watch', desc: 'A turn on the palace wall at night.' },
   customary_labor: { name: 'Customary labor', desc: 'Seasonal manual service owed to the local authority under customary tenure.' },
   seasonal_harvest: { name: 'Seasonal harvest', desc: 'Mandatory field harvest assistance rendered under local custom.' },
   marriage_leave: { name: 'Marriage leave', desc: 'Customary dues and leave owed to the lord upon household marriage.' },

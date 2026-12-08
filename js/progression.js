@@ -124,7 +124,7 @@
       patrons[role] = person ? { id:person.id,
         standing:Math.round(FB.standingOf(s, { kind:'character', id:person.id })) } : { id:null, standing:0 };
     });
-    return { plots:plots, patrons:patrons, battles:FB.risePaths.battlesWon(s, c), lea:FB.skillOf(c, 'lea'), sex:c.sex,
+    return { plots:plots, patrons:patrons, battles:FB.risePaths.battlesWon(s, c), lea:FB.skillOf(c, 'lea'), mar:FB.skillOf(c, 'mar'), sex:c.sex,
       religion:c.religion, ranks:Object.assign({}, c.religiousRanks), followers:FB.riseFollowers.tally(s),
       herds:FB.riseHerds.tally(s),
       later:FB.station.isGentle(p, s) ? FB.gentryEstablished(s) : FB.freeholderEstablished(s),
@@ -157,6 +157,8 @@
     }
     if (need.learning) add('skill', r.lea >= need.learning, FB.T('{skill} {needed} or more (now {current})', {
       skill:FB.skillName('lea'), needed:need.learning, current:Math.floor(r.lea) }));
+    if (need.martial) add('martial', r.mar >= need.martial, FB.T('{skill} {needed} or more (now {current})', {
+      skill:FB.skillName('mar'), needed:need.martial, current:Math.floor(r.mar) }));
     if (need.religiousRank) add('religiousRank', Object.keys(need.religiousRank).some(function (id) {
       return religiousRankMet(s, c, f, id, need.religiousRank[id]);
     }), FB.T('Religious rank: {ranks}', { ranks:Object.keys(need.religiousRank).map(function (id) {

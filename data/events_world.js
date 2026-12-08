@@ -143,7 +143,11 @@ FBDATA.events.push(
         effects:{ custom:'raid_plunder', log:'Escaped a captive column after losing household wealth.' } },
       failure:{ text:'The guard catches you before the slope ends. The blow is deliberate, final, and meant as a lesson to every captive still standing.',
         effects:{ health:-10, deathProvenance:{ kind:'raid', province:'context' },
-          log:'Died attempting to escape a raiding column.' } } }
+          log:'Died attempting to escape a raiding column.' } } },
+    { label:'Show the dealers how well you ride and fight.',
+      desc:'They sell you to a Muslim ruler’s guard. You lose all you own and train as a bound recruit. You can win your freedom there and rise. Relatives who live with you are bound in the same city.',
+      require:{ custom:'captive_sale_open' }, manualOnly:true,
+      effects:{ custom:'captive_sold', log:'Was taken by raiders and sold to a ruler’s guard.' } }
   ]},
 
 { id:'levy_call', title:'The {Term:levy} Is Called',

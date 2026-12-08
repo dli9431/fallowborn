@@ -2248,8 +2248,13 @@ FB.CHANGELOG = [
     return ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0).toString(36).toUpperCase();
   }
 
+  /* The peoples this start may belong to: its own origins, or the county's. */
+  function startCommunities(province) {
+    return FB.startOrigins(G.pending && G.pending.scenario, province.id) || FB.provinceCommunities(province);
+  }
+
   function provinceCommunity(province, cultureId, religionId) {
-    const communities = FB.provinceCommunities(province);
+    const communities = startCommunities(province);
     for (const community of communities) {
       if (community.culture === cultureId && community.religion === religionId) {
         return community;
@@ -2353,6 +2358,8 @@ FB.CHANGELOG = [
       }
       let cultureId = (scen.rulerRealmId || scen.existingPerson || scen.originalPrincipal || scen.mobilePrincipal) ? scen.startCulture : prov.culture;
       let religionId = (scen.rulerRealmId || scen.existingPerson || scen.originalPrincipal || scen.mobilePrincipal) ? scen.startReligion : prov.religion;
+      const origins = FB.startOrigins(scen, prov.id);
+      if (origins) { cultureId = origins[0].culture; religionId = origins[0].religion; }
       if (!legacy && parts.length === 9) {
         const identity = parts[8].toLowerCase().split('.');
         if (identity.length !== 2 || !identity[0] || !identity[1]) return { error: bad };
@@ -2360,9 +2367,9 @@ FB.CHANGELOG = [
            community; seedCode spells it whenever it differs from the county's. */
         const courtIdentity = (scen.rulerRealmId || scen.existingPerson || scen.originalPrincipal || scen.mobilePrincipal) &&
           identity[0] === scen.startCulture && identity[1] === scen.startReligion;
-        if (!courtIdentity && !Array.isArray(prov.communities)) return { error: bad };
+        if (!courtIdentity && !origins && !Array.isArray(prov.communities)) return { error: bad };
         const authored = courtIdentity ? { culture:identity[0], religion:identity[1] } :
-          prov.communities.filter(function (community) {
+          (origins || prov.communities).filter(function (community) {
             return community.culture === identity[0] &&
               community.religion === identity[1];
           })[0];
@@ -3695,7 +3702,8 @@ FB.CHANGELOG = [
         return community.culture === scenario.startCulture &&
           community.religion === scenario.startReligion;
       })[0] : null;
-    const chosen = preserved || declared;
+    const origins = FB.startOrigins(scenario, pr.id);
+    const chosen = preserved || declared || origins && origins[0];
     G.pending.culture = chosen ? chosen.culture : pr.culture;
     G.pending.religion = chosen ? chosen.religion : pr.religion;
     G.pending.communityProvinceId = pr.id;
@@ -3860,7 +3868,7 @@ FB.CHANGELOG = [
        pending pair survives a trip back to the same county; pickProvince
        restores the principal pair when the county actually changes. */
     const pr = FB.world.byId[G.pending.provinceId];
-    const communities = FB.provinceCommunities(pr);
+    const communities = startCommunities(pr);
     const currentCommunity = fixedIdentity ? { culture:G.pending.scenario.startCulture,
       religion:G.pending.scenario.startReligion } : provinceCommunity(
       pr, G.pending.culture, G.pending.religion);
@@ -3869,11 +3877,13 @@ FB.CHANGELOG = [
     /* Fixed-place starts skip the map, so every start names its birthplace. */
     const birthSite = FB.settlementsOf(null, pr.id)[G.pending.settlementIdx || 0];
     const provinceName = FB.L(pr.name);
-    $('cg-place').textContent = FB.T('Birthplace: {place}', {
+    const startPlace = {
       place:birthSite && birthSite.name && birthSite.name !== provinceName
         ? FB.T('{settlement}, {province}', { settlement:birthSite.name, province:provinceName })
         : provinceName
-    });
+    };
+    $('cg-place').textContent = G.pending.scenario.broughtFrom ? FB.T('You were brought to: {place}', startPlace)
+      : FB.T('Birthplace: {place}', startPlace);
     const communityBox = $('cg-community');
     /* the community choice only exists when the county actually holds more
        than one — a single-community county has nothing to ask */
@@ -3952,7 +3962,7 @@ FB.CHANGELOG = [
 
   function selectedCommunity() {
     const pr = FB.world.byId[G.pending.provinceId];
-    const communities = FB.provinceCommunities(pr);
+    const communities = startCommunities(pr);
     const radio = document.querySelector('input[name=cg-community]:checked');
     const index = radio ? parseInt(radio.value, 10) : -1;
     return communities[index] ||
@@ -4274,7 +4284,7 @@ FB.CHANGELOG = [
        the historical item draws; a named pool adds one deliberate seeded pick. */
     grantStartingItems(state, me, startEffects);
 
-    if (!sc.rulerRealmId && !sc.existingPerson && !sc.originalPrincipal && !sc.mobilePrincipal) {
+    if (!sc.rulerRealmId && !sc.existingPerson && !sc.originalPrincipal && !sc.mobilePrincipal && !sc.broughtFrom) {
       // parents, the first rung of the kin tree
       const dad = FB.makeCharacter(state, {
         sex: 'm', culture: cultureId, religion: religionId,

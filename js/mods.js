@@ -1269,6 +1269,10 @@ window.FBMODS = window.FBMODS || [];
       fail(path + '.alwaysUnlocked', 'must be true or false.');
     }
     if (own(scenario, 'hidden') && typeof scenario.hidden !== 'boolean') fail(path + '.hidden', 'must be true or false.');
+    if (own(scenario, 'broughtFrom')) {
+      const originFault = FB.startOriginFault(scenario, rules.cultures, rules.religions);
+      if (originFault) fail(path + '.broughtFrom', originFault);
+    }
     if (own(scenario, 'birthplaces')) {
       const rule = scenario.birthplaces, rulePath = path + '.birthplaces';
       if (!rule || typeof rule !== 'object' || Array.isArray(rule) || !Object.keys(rule).length) {
@@ -1517,7 +1521,7 @@ window.FBMODS = window.FBMODS || [];
         fixedProvinceId:true, startAge:true, startCulture:true,
         startReligion:true, revisionIdentities:true, familyPresets:true, tracks:true, trackLocations:true, hidden:true,
         rulerRealmId:true, existingPerson:true, originalPrincipal:true, mobilePrincipal:true, governmentForm:true, characterName:true, onboarding:true, requirements:true,
-        system:true, systems:true, birthplaces:true
+        system:true, systems:true, birthplaces:true, broughtFrom:true
       }, path);
       if (!/^[a-z][a-z0-9_]*$/.test(scenario.id || '')) {
         fail(path + '.id', 'must be a lowercase start-code id.');
@@ -1543,7 +1547,10 @@ window.FBMODS = window.FBMODS || [];
       if (career.maleOnly && scenario.sex !== 'm') {
         fail(path + '.profession', 'requires a male-only scenario.');
       }
-      if ((!FB.station.reaches(scenario, career.tierMin, null)) ||
+      // A rise path may put a bound person to work in a career of free people.
+      const boundWork = FB.station.isSerf(scenario, null) && FB.risePaths.startsBoundIn(scenario.profession,
+        scenario.startEffects && scenario.startEffects.flags, combinedTable(FBDATA.risePaths, mod.risePaths, 'risePaths'));
+      if ((!FB.station.reaches(scenario, career.tierMin, null) && !boundWork) ||
           (FB.station.exceeds(scenario, career.tierMax, null))) {
         fail(path + '.profession', 'is unavailable at tier ' + scenario.tier + '.');
       }
