@@ -1,0 +1,90 @@
+{
+  "name": "Harbor households",
+  "freedomRoutes": [
+    {
+      "route": "oar_term_example",
+      "kind": "served_term",
+      "lawful": true,
+      "name": "Row for your freedom",
+      "text": "Row in the harbor boats for the agreed time.",
+      "terms": {
+        "minStanding": 5,
+        "serviceDays": 400,
+        "patron": {
+          "eventId": "harbor_duty_example",
+          "dutyDays": 60,
+          "gift": 2,
+          "helpDays": 200,
+          "help": 12,
+          "helpStanding": 0,
+          "helpCost": 3,
+          "endStanding": 20
+        }
+      },
+      "reward": { "prestige": 7 }
+    },
+    {
+      "route": "rescue_example",
+      "kind": "brave_deed",
+      "lawful": true,
+      "event": true,
+      "terms": { "minStanding": -10, "flag": "rescued_master_example" }
+    }
+  ],
+  "events": [
+    {
+      "id": "harbor_duty_example",
+      "pack": "peasant",
+      "title": "Nets to Mend",
+      "trigger": { "never": true },
+      "contextValidator": "freedom_patron_valid",
+      "participants": [{ "slot": "patron", "source": "context", "required": true }],
+      "text": "{patron} asks your household to mend the harbor nets.",
+      "options": [
+        { "label": "Mend them.", "desc": "Your patron is pleased.", "effects": { "standingCharacter": { "participant": "patron", "amt": 2 } } }
+      ]
+    },
+    {
+      "id": "harbor_rescue_example",
+      "pack": "peasant",
+      "title": "A Boat Goes Over",
+      "trigger": { "never": true, "freedomRoutes": ["rescue_example"] },
+      "text": "You pull your master from the harbor.",
+      "options": [
+        { "label": "Accept your freedom.", "desc": "The household goes free.", "effects": { "serfFreedom": { "route": "rescue_example" } } }
+      ]
+    }
+  ],
+  "risePaths": {
+    "harbor_households": {
+      "priority": 10,
+      "selector": { "cultures": ["norse"] },
+      "rank": {
+        "m": ["Oar hand", "Boatman", "Harbor elder", "Harbor lord"],
+        "f": ["Net hand", "Boatwoman", "Harbor elder", "Harbor lady"]
+      },
+      "freedom": {
+        "routes": {
+          "oar_term_example": {},
+          "rescue_example": {},
+          "flight": {}
+        }
+      }
+    },
+    "harbor_town_households": {
+      "priority": 20,
+      "selector": { "cultures": ["norse"], "flag": "harbor_town_example" },
+      "rank": {
+        "m": ["Town hand", "Townsman", "Town elder", "Town lord"],
+        "f": ["Town hand", "Townswoman", "Town elder", "Town lady"]
+      },
+      "freedom": {
+        "routes": {
+          "purchase": {},
+          "manumission": {},
+          "flight": { "town": true }
+        }
+      }
+    }
+  }
+}

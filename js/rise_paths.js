@@ -1,10 +1,10 @@
 /* Fallowborn: rise paths (FBDATA.risePaths, data/rise_*.js).
    A path belongs to people of some cultures, faiths and years and names their
    ranks 0 to 3. It may also give the player's household its own steps between
-   those ranks. The path follows the person's present culture and religion and
-   the current year, so it is never saved. A person no path selects keeps the
-   ordinary rank names (js/lexicon.js) and the steps of the era and government
-   (js/station.js). */
+   those ranks and list its ways to freedom (js/rise_freedom.js). The path
+   follows the person's present culture and religion and the current year, so
+   it is never saved. A person no path selects keeps the ordinary rank names
+   (js/lexicon.js) and the steps of the era and government (js/station.js). */
 window.FB = window.FB || {};
 
 (function () {
@@ -306,7 +306,8 @@ window.FB = window.FB || {};
       rank:{ type:'object', fields:{ m:names, f:names } },
       steps:{ type:'object', minProperties:1, fields:{
         0:stepSpec(0, known), 1:stepSpec(1, known), 2:stepSpec(2, known)
-      }, optional:'absent' }
+      }, optional:'absent' },
+      freedom:FB.riseFreedom.pathSpec()
     } } };
   }
 

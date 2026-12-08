@@ -31,6 +31,15 @@ FBDATA.events.push(
       success:{ text:'Your household escapes the estate’s reach. You live elsewhere as fugitives, with no lawful release recorded.', effects:{ serfFreedom:{ route:'flight' }, moveRandom:true, gold:-3, prestige:5 } },
       failure:{ text:'The pursuers bring your household back. The estate register and its dues still bind you.', effects:{ health:-2, prestige:-10, standingCharacter:{ participant:'possessor', amt:-20 } } } },
     { label:'Remain on the estate.', desc:'Keep the tenancy and seek a lawful release. The flight opportunity expires for 360 days.', effects:{} }
+  ] },
+{ id:'patron_duty', pack:'peasant', title:'Your Patron Sends Word',
+  trigger:{ never:true }, contextValidator:'freedom_patron_valid',
+  participants:[{ slot:'patron', source:'context', required:true }],
+  text:'{patron} once held your household and is now your patron. A messenger comes from {patron} and asks what your household will do this year.',
+  options:[
+    { label:'Go and work for a day.', desc:'Costs 1 health and pleases your patron.', effects:{ health:-1, standingCharacter:{ participant:'patron', amt:4 } } },
+    { label:'Send a gift. ({money:patronGift})', desc:'Pay {money:patronGift}. Your patron is pleased.', require:{ custom:'freedom_patron_gift_ready' }, effects:{ custom:'freedom_patron_gift', standingCharacter:{ participant:'patron', amt:5 } } },
+    { label:'Make an excuse.', desc:'You do nothing this year, and your patron thinks less of you.', effects:{ standingCharacter:{ participant:'patron', amt:-10 } } }
   ] }
 );
 
@@ -793,7 +802,7 @@ FBDATA.events.push(
       failure:{ text:'“Custom is what the lord says it is.” The tally stands — and there is a fine for arguing.', effects:{ gold:-4, health:-1, standingCharacter:[{participant:'lord', amt:-5},{participant:'witness', amt:-3}] } } }
   ]},
 { id:'lords_notice', systems:['manorial_tenure'], title:'The Lord’s Eye', tenureAware:true,
-  trigger:{ tierMax:0, roleOpinionAbove:{role:'lord', value:25}, chance:0.001 }, weight:10, once:true,
+  trigger:{ tierMax:0, freedomRoutes:['manumission'], roleOpinionAbove:{role:'lord', value:25}, chance:0.001 }, weight:10, once:true,
   text:{ forms:{ select:'value', param:'tenureArchetypeId', cases:{
     pastoral_steppe:'{lord} reins in beside the household herds. “You. You’re the one who works like two people. What is it you want in this life?”',
     woodland_dependence:'{lord} stops beside the household clearing. “You. You’re the one who works like two people. What is it you want in this life?”',
@@ -895,22 +904,38 @@ FBDATA.events.push(
 
 /* ---------- serf flight ---------- */
 { id:'flee_serfdom', systems:['manorial_tenure'], title:'The Open Road',
-  trigger:{ tierMax:0, chance:0.001, roleOpinionBelow:{role:'lord', value:-20} }, weight:6, cooldown:12,
+  trigger:{ tierMax:0, freedomRoutes:['flight'], chance:0.001, roleOpinionBelow:{role:'lord', value:-20} }, weight:6, cooldown:12,
   participants:[
     {slot:'lord', source:'role', role:'lord', required:true, create:true, authorityRole:'lord', sameHome:true},
     {slot:'confidant', source:'flight_contact', kindParam:'confidantKind', sameHome:true}
   ],
-  text:{forms:{select:'value', param:'confidantKind', cases:{
+  text:{forms:{select:'value', param:'flightStory', cases:{
+    path:'{flightText}',
+    road:{select:'value', param:'confidantKind', cases:{
+      friend:'Beyond {province} nobody knows your household or who holds it. {confidant} has left food and named a hiding place along the road.',
+      rival:'Beyond {province} nobody knows your household or who holds it. {confidant} has been asking which road your household might take.',
+      other:'Beyond {province} nobody knows your household or who holds it. The road is long and you will be hunted, but the door stands open tonight.'
+    }},
+    other:{select:'value', param:'confidantKind', cases:{
     friend:'They say a {term:serf} who reaches a town and lives there a year and a day is free. {confidant} has left food and named a hiding place along the road.',
     rival:'They say a {term:serf} who reaches a town and lives there a year and a day is free. {confidant} has been asking which road your household might take.',
     other:'They say a {term:serf} who reaches a town and lives there a year and a day is free. The road is long, the law is against you — but the door stands open tonight.'
+    }}
   }}},
   options:[
     { label:'Run.', desc:{forms:{select:'value', param:'confidantKind', cases:{friend:'{confidant} makes the road look likely, though every family member slows the flight.', rival:'{confidant} makes the road risky, and a larger family is harder to hide.', other:'Freedom at the end of the road — or a halter. Every family member makes the flight harder.'}}}, chance:'serf_flight',
-      success:{ text:{forms:{select:'value', param:'confidantKind', cases:{
+      success:{ text:{forms:{select:'value', param:'flightEnding', cases:{
+        path:'{flightEscaped}',
+        road:{select:'value', param:'confidantKind', cases:{
+          friend:'Weeks of hunger lead to the hiding place {confidant} named. You get away. Nobody here knows who held you.',
+          rival:'You leave the road {confidant} watched and get away by another. Nobody here knows who held you.',
+          other:'After weeks of hunger on the road you get away. Nobody here knows who held you.'
+        }},
+        other:{select:'value', param:'confidantKind', cases:{
         friend:'Weeks of hedgerows and hunger lead to the hiding place {confidant} named. You make it: a new province, a new name, a free life.',
         rival:'You abandon the road {confidant} watched and make it by another path: a new province, a new name, a free life.',
         other:'Weeks of hedgerows and hunger — but you make it. A new province, a new name, a free life.'
+        }}
       }}}, effects:{ serfFreedom:{route:'flight'}, moveRandom:true, gold:-3, prestige:5 } },
       failure:{ text:'{lord}’s riders catch you at the ford. You are dragged back in a halter.', effects:{ health:-2, prestige:-10, standingCharacter:{participant:'lord', amt:-20}, custom:'serf_flight_failure' } } },
     { label:'Stay. This is home, chains and all.', desc:'Better the known yoke than the unknown road.', effects:{ } }
@@ -918,7 +943,7 @@ FBDATA.events.push(
 
 /* ================= THE OLD CUSTOM — five-part landmark chain ================= */
 { id:'old_custom_stakes', systems:['manorial_tenure'], title:'Stakes in the Common',
-  trigger:{ tierMax:0, minAge:16, chance:0.001 }, weight:15, once:true,
+  trigger:{ tierMax:0, freedomRoutes:['old_custom'], minAge:16, chance:0.001 }, weight:15, once:true,
   participants:[
     {slot:'lord', source:'role', role:'lord', required:true, create:true, authorityRole:'lord', sameHome:true},
     {slot:'officer', source:'role', role:'steward', required:true, create:true, authorityRole:'steward', sameHome:true},

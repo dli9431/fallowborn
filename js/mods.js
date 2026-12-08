@@ -25,6 +25,7 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('industryLaws');
   authoringRoots.push('holyWarCauses');
   authoringRoots.push('risePaths');
+  authoringRoots.push('freedomRoutes');
   authoringRoots.push('governmentLadders');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
@@ -792,7 +793,7 @@ window.FBMODS = window.FBMODS || [];
     settlementNames:true, settlementSites:true, settlementLayouts:true, titles:true, papacy:true, papacyRules:true,
     currency:true, balance:true, land:true, seas:true, rivers:true,
     bounds:true, geographies:true, seasonKinds:true, climateZones:true,
-    lexicons:true, architectureStyles:true, risePaths:true, governmentLadders:true
+    lexicons:true, architectureStyles:true, risePaths:true, freedomRoutes:true, governmentLadders:true
   };
 
   function plainObject(value) {
@@ -2790,6 +2791,8 @@ window.FBMODS = window.FBMODS || [];
       validateClimate(mod);
     }
     if (own(mod, 'lexicons')) validateLexicons(mod);
+    const routeFaults = FB.riseFreedom.routeFaults(FBDATA);
+    if (routeFaults.length) fail('freedomRoutes', routeFaults.join(' '));
     const pathFaults = FB.risePaths.catalogFaults(FBDATA, mod.risePaths);
     if (pathFaults.length) fail('risePaths', pathFaults.join(' '));
     if (own(mod, 'unitClasses')) validateUnitClasses(mod);
@@ -2945,6 +2948,7 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'industryLaws') && !plainObject(mod.industryLaws)) fail('industryLaws', 'must be an object keyed by id.');
     if (own(mod, 'holyWarCauses') && !plainObject(mod.holyWarCauses)) fail('holyWarCauses', 'must be an object keyed by id.');
     if (own(mod, 'risePaths') && !plainObject(mod.risePaths)) fail('risePaths', 'must be an object keyed by id.');
+    if (own(mod, 'freedomRoutes') && !Array.isArray(mod.freedomRoutes)) fail('freedomRoutes', 'must be an array.');
     if (own(mod, 'governmentLadders') && !plainObject(mod.governmentLadders)) fail('governmentLadders', 'must be an object keyed by id.');
     ['positionRules','policyGovernance','marketRaidYields','authoringDefaults','actionPolicies','federateServiceStarts','federateMigrations','rankPrestigeYearly','federateContractTerms','tenureArchetypes','tenureDuties','tenureRights','freedomBargaining','eras','wardrobes','settlementLayouts','storyInstances','focusRoutines','deedRoutines','deedEvents','eventChances','eventSubscriptions','tournamentRules','councilSeatRoles','enterpriseMechanics','specializationMarketEffects','householdStandardDemand','abbeys','householdServiceRoles','religiousOfficeRanks','papacyRules','travelRules','travelDefaults','parliamentAgendas','agencyRules','traitMechanics','authorityOffices','legitimacySources','customaryBases','storyPlacements'].forEach(function (key) {
       if (own(mod, key) && !plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
@@ -2956,6 +2960,7 @@ window.FBMODS = window.FBMODS || [];
       if (lists.indexOf(key) >= 0) staged[key] = combinedList(live[key], mod[key], key);
       else if (own(PUBLIC_KEYS, key) && plainObject(mod[key])) staged[key] = combinedTable(live[key], mod[key], key);
     });
+    if (own(mod, 'freedomRoutes')) staged.freedomRoutes = FB.riseFreedom.combineRoutes(live.freedomRoutes, mod.freedomRoutes);
     // Story placement merges type and story records individually, as activation does.
     if (own(mod, 'storyPlacements')) staged.storyPlacements = FB.stories.mergePlacements(live.storyPlacements, mod.storyPlacements);
     staged.bookmarks = combinedBookmarks(mod);
@@ -3368,6 +3373,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.episcopalClaims) mergeTable(FBDATA.episcopalClaims, mod.episcopalClaims);
     if (mod.holyWarCauses) mergeTable(FBDATA.holyWarCauses, mod.holyWarCauses);
     if (mod.risePaths) mergeTable(FBDATA.risePaths, mod.risePaths);
+    if (mod.freedomRoutes) mergeById(FBDATA.freedomRoutes, mod.freedomRoutes, 'route');
     if (mod.governmentLadders) { mergeTable(FBDATA.governmentLadders, mod.governmentLadders); FB.governments.invalidate(); }
     if (mod.religiousCases) mergeTable(FBDATA.religiousCases, mod.religiousCases);
     if (mod.fortProfiles) mergeTable(FBDATA.fortProfiles, mod.fortProfiles);

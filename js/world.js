@@ -5924,6 +5924,7 @@ window.FB = window.FB || {};
     if (FB.mobile && FB.mobile.referencesCharacter(state, c && c.id)) return true;
     if (FB.expeditionPreparation && FB.expeditionPreparation.referencesCharacter(state, c && c.id)) return true;
     if (!state || !c || !state.player) return false;
+    if (FB.riseFreedom.referencesCharacter(state, c.id)) return true;
     if (FB.religiousInstitutionReferencesCharacter && FB.religiousInstitutionReferencesCharacter(state,c.id)) return true;
     if (FB.holyWarCauseReferencesCharacter && FB.holyWarCauseReferencesCharacter(state,c.id)) return true;
     if (FB.industryLaws && FB.industryLaws.referencesCharacter(state, c.id)) return true;
