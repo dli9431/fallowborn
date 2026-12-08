@@ -372,30 +372,34 @@
     row.sentenceIds = [];
     return row;
   }
+  /* A vassal realm renounces its lords and fights the sovereign for its
+     independence. The caller gives the reason and records the offense. */
+  FB.vassalRises = function (s, rid, rebelId) {
+    var r = s.realms[rid], territory = FB.realmTerritory(s, rid).slice();
+    var top = FB.topRealm(s, rid), formerLiege = r.liege;
+    if (FB.ordinaryWarBetween(s, rid, top)) return false;
+    r.liege = null;
+    territory.forEach(function (pid) { s.owner[pid] = rid; });
+    FB.invalidateRealmCache();
+    if (FB.mergeRealmTech) FB.mergeRealmTech(s, rid, top);
+    if (top === 'player') {
+      FB.registerOrdinaryWar(s, 'player', { enemy:rid, target:null, wins:0, losses:0,
+        seasons:0, defending:true, casus:{ type:'independence', rebel:rid,
+          formerLiege:formerLiege, rebelCharId:rebelId } });
+      FB.warFooting(s);
+      FB.announcePlayerDefense(s);
+    } else if (s.realms[top]) {
+      FB.registerOrdinaryWar(s, top, { enemy:rid, years:0, captures:0,
+        casus:{ type:'independence', rebel:rid, formerLiege:formerLiege, rebelCharId:rebelId } });
+    }
+    return true;
+  };
   function resist(s, p) {
     if (!p.resistance) return;
     var rid = realmOf(s, p.targetId), arid = realmOf(s, p.actorId);
     if (p.targetId === s.player.charId) {
       if (FB.fns.attainder_resist) FB.fns.attainder_resist(s);
-    } else if (rid && arid) {
-      var r = s.realms[rid], territory = FB.realmTerritory(s, rid).slice();
-      var top = FB.topRealm(s, rid), formerLiege = r.liege;
-      if (FB.ordinaryWarBetween(s, rid, top)) return;
-      r.liege = null;
-      territory.forEach(function (pid) { s.owner[pid] = rid; });
-      FB.invalidateRealmCache();
-      if (FB.mergeRealmTech) FB.mergeRealmTech(s, rid, top);
-      if (top === 'player') {
-        FB.registerOrdinaryWar(s, 'player', { enemy:rid, target:null, wins:0, losses:0,
-          seasons:0, defending:true, casus:{ type:'independence', rebel:rid,
-            formerLiege:formerLiege, rebelCharId:p.targetId } });
-        FB.warFooting(s);
-        FB.announcePlayerDefense(s);
-      } else if (s.realms[top]) {
-        FB.registerOrdinaryWar(s, top, { enemy:rid, years:0, captures:0,
-          casus:{ type:'independence', rebel:rid, formerLiege:formerLiege, rebelCharId:p.targetId } });
-      }
-    }
+    } else if (rid && arid && !FB.vassalRises(s, rid, p.targetId)) return;
     FB.justiceRecordOffense(s, p.actorId, p.targetId, 'rebellion', 'redhanded', true,
       p.actorId, 'arrest-resistance:' + p.actorId + ':' + p.targetId + ':' + s.turn);
   }

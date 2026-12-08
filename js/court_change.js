@@ -13,6 +13,8 @@
      turn       turn up to which days are counted
      haltUntil  the change stands still until this turn
      pace       the player's paid pace for the present step
+     lords      the lords who follow or resist, by realm or character id, with
+                their choice and its turn. Every other lord stays quiet.
    A record whose row is gone or has fewer steps reads as no change. Reading
    draws no random number and changes nothing. */
 window.FB = window.FB || {};
@@ -97,13 +99,32 @@ window.FB = window.FB || {};
     warStops:function (p) { return FB.msg('news.court_change.war_stops', 'After a lost war, {realm} stops changing toward {faith} for now.', p); },
     warTurns:function (p) { return FB.msg('news.court_change.war_turns', 'After a lost war, the court of {realm} returns to {old}.', p); },
     revoltStops:function (p) { return FB.msg('news.court_change.revolt_stops', 'Revolt stops the change toward {faith} in {realm} for now.', p); },
-    revoltTurns:function (p) { return FB.msg('news.court_change.revolt_turns', 'Revolt forces the court of {realm} to return to {old}.', p); }
+    revoltTurns:function (p) { return FB.msg('news.court_change.revolt_turns', 'Revolt forces the court of {realm} to return to {old}.', p); },
+    asks:function (p) { return FB.msg('news.court_change.asks', 'The court of {realm} asks where you stand on {faith}. Answer in Rank & Realm. Until then you stay quiet.', p); },
+    resists:function (p) { return FB.msg('news.court_change.resists', '{lord} resists the change toward {faith} in {realm}.', p); },
+    lordsStop:function (p) { return FB.msg('news.court_change.lords_stop', 'The lords who resist stop the change toward {faith} in {realm} for now.', p); },
+    lordsTurn:function (p) { return FB.msg('news.court_change.lords_turn', 'The lords who resist force the court of {realm} to return to {old}.', p); },
+    rise:function (p) { return FB.msg('news.court_change.rise', '{lord} rises against {realm} over the change toward {faith}. {reasons}', p); },
+    leave:function (p) { return FB.msg('news.court_change.leave', '{lord} leaves {realm} over the change toward {faith} and swears to {next}. {reasons}', p); }
   };
-  function tell(s, c, id) {
+  // Why a lord may rise or leave. A row lists those that must all be true.
+  var REASONS = {
+    faith:function (p) { return FB.msg('news.court_change.reason_faith', 'They keep {old}.', p); },
+    people:function (p) { return FB.msg('news.court_change.reason_people', 'Most of their people keep {old}.', p); },
+    favor:function (p) { return FB.msg('news.court_change.reason_favor', 'They are out of favor at court.', p); },
+    strength:function (p) { return FB.msg('news.court_change.reason_strength', 'They are strong enough to fight.', p); }
+  };
+  function reasonsMessage(c, ids) {
+    var p = { count:['one', 'two', 'three'][ids.length - 1] || 'other' };
+    ids.forEach(function (id, i) { p['abcd'.charAt(i)] = FB.messageParam(REASONS[id]({ old:faithParam(c.rec.fromFaithId) })); });
+    return FB.msg('news.court_change.reasons', { forms:{ select:'value', param:'count', cases:{
+      one:'{a}', two:'{a} {b}', three:'{a} {b} {c}', other:'{a} {b} {c} {d}' } } }, p);
+  }
+  function tell(s, c, id, more) {
     if (!near(s, c.id)) return;
     var total = c.row.stages.reduce(function (sum, stage, i) { return sum + length(c, i); }, 0);
-    FB.news(s, NEWS[id]({ realm:FB.realmNameParam(s, c.id), old:faithParam(c.rec.fromFaithId),
-      faith:faithParam(c.rec.toFaithId), years:years(total) }));
+    FB.news(s, NEWS[id](Object.assign({ realm:FB.realmNameParam(s, c.id), old:faithParam(c.rec.fromFaithId),
+      faith:faithParam(c.rec.toFaithId), years:years(total) }, more)));
   }
 
   /* ---------- time ---------- */
@@ -132,11 +153,13 @@ window.FB = window.FB || {};
     });
     return total ? count / total : 0;
   }
+  function supportChange(s, rec, pid, by) {
+    return by ? Math.round((by.old || 0) * share(s, rec, pid, -1) + (by.new || 0) * share(s, rec, pid, 1)) : 0;
+  }
   // A finished step moves support in the ruler's counties. An undone one moves it back.
   function shiftSupport(s, c, stage, sign) {
-    var by = stage.support;
-    if (by) FB.realmHeldCounties(s, c.id).forEach(function (pid) {
-      var change = Math.round((by.old || 0) * share(s, c.rec, pid, -1) + (by.new || 0) * share(s, c.rec, pid, 1));
+    FB.realmHeldCounties(s, c.id).forEach(function (pid) {
+      var change = supportChange(s, c.rec, pid, stage.support);
       if (change) FB.adjustCountySupport(s, pid, sign * change);
     });
   }
@@ -199,6 +222,8 @@ window.FB = window.FB || {};
   }
   function turnTo(s, c, direction) {
     settle(s, c);
+    // Lords answer again if the court turns toward the new religion once more.
+    if (c.rec.direction !== direction) delete c.rec.lords;
     c.rec.direction = direction;
     c.rec.since = s.turn;
     delete c.rec.haltUntil;
@@ -222,6 +247,7 @@ window.FB = window.FB || {};
       turnTo(s, c, side);
       name(c.rec, side, to);
       tell(s, c, side > 0 ? 'again' : 'back');
+      if (C.answerCourt(s) === rid) tell(s, c, 'asks');
       return true;
     }
     var rowId = choose(s, from, to, takeover);
@@ -231,6 +257,7 @@ window.FB = window.FB || {};
     s.courtChanges[rid] = { rowId:rowId, fromFaithId:from, toFaithId:to, stage:0, days:0,
       direction:1, since:s.turn, turn:s.turn };
     tell(s, get(s, rid), 'begins');
+    if (C.answerCourt(s) === rid) tell(s, get(s, rid), 'asks');
     return true;
   }
   // A ruler has changed the official religion of the court.
@@ -317,8 +344,255 @@ window.FB = window.FB || {};
       // Another rule may have set the official religion since last year.
       if (sideOf(s, c.rec, official) !== c.rec.direction)
         change(s, rid, c.rec.direction > 0 ? c.rec.toFaithId : c.rec.fromFaithId, official, false);
-      if (get(s, rid)) advance(s, rid);
+      c = get(s, rid);
+      if (c) hearLords(s, c);
+      if (c) advance(s, rid);
     });
+  };
+
+  /* ---------- lords ---------- */
+
+  /* Where a row has lords, the direct vassals and the settlement lords of a
+     court that moves toward the new religion follow, stay quiet or resist.
+     They choose again each new year, without chance. The player chooses at any
+     time. A new answer takes back what the old one did. Lords who resist can
+     stop or turn a weak court. A vassal who has resisted for a year may rise or
+     leave, but only when every reason that the row lists is true. */
+  var ANSWERS = { follow:1, quiet:0, resist:-1 };
+  function sum(list, value) { return list.reduce(function (total, item) { return total + value(item); }, 0); }
+  function worth(s, pid) { return s.dev[pid] || 1; }
+  function strengthOf(s, rid) { return sum(FB.realmHeldCounties(s, rid), function (pid) { return worth(s, pid); }); }
+  function vassal(s, c, id) {
+    var who = person(s, id), strength = FB.realmStrength(s, id);
+    return { id:id, leader:false, person:who, faith:who && who.religion || FB.realmReligionId(s, id),
+      counties:FB.realmHeldCounties(s, id), strength:strength, ratio:strength / Math.max(1, strengthOf(s, c.id)) };
+  }
+  // A lord of settlements in the ruler's own counties weighs as much as those settlements.
+  function leader(s, id, who, sites) {
+    var counties = sites.map(function (site) { return site.provinceId; }).filter(function (pid, i, all) { return all.indexOf(pid) === i; });
+    var strength = sum(sites, function (site) {
+      return worth(s, site.provinceId) / Math.max(1, FB.settlementVisibleCount(s, site.provinceId));
+    });
+    return { id:id, leader:true, person:who, faith:who.religion, counties:counties, strength:strength,
+      ratio:strength / Math.max(1, sum(counties, function (pid) { return worth(s, pid); })) };
+  }
+  // The court that asks the player for an answer, or null.
+  C.answerCourt = function (s) {
+    var p = s.player, c = p && !p.dead && p.liege ? get(s, p.liege) : null;
+    return c && c.row.lords && c.rec.direction > 0 && FB.station.isLanded(p, s) && !FB.playerChurchOfficeOnly(s) ? c.id : null;
+  };
+  function playerLord(s, c) {
+    var realm = s.realms[ME];
+    return realm && realm.alive ? vassal(s, c, ME) : leader(s, ME, s.chars[s.player.charId], FB.directSettlements(s));
+  }
+  function lordsOf(s, c) {
+    var sites = {}, out = FB.realmDirectVassals(s, c.id).filter(function (id) { return id !== ME; })
+      .map(function (id) { return vassal(s, c, id); });
+    FB.realmHeldCounties(s, c.id).forEach(function (pid) {
+      var count = FB.settlementVisibleCount(s, pid);
+      for (var slot = 0; slot < count; slot++) {
+        var holder = FB.settlementHolder(s, pid, slot, count);
+        if (!holder || holder.kind !== 'character' || holder.id === s.player.charId) continue;
+        (sites[holder.id] = sites[holder.id] || []).push({ provinceId:pid, settlement:slot });
+      }
+    });
+    Object.keys(sites).forEach(function (id) {
+      if (s.chars[id] && !FB.realmIdForRulerCharacter(s, s.chars[id])) out.push(leader(s, id, s.chars[id], sites[id]));
+    });
+    if (C.answerCourt(s) === c.id) out.push(playerLord(s, c));
+    return out;
+  }
+  /* Favor between a lord and the ruler. No record joins a settlement lord and
+     a ruler other than the player, so nothing counts or moves there. */
+  function favorOf(s, c, lord) {
+    if (!lord.leader || lord.id === ME) return FB.rulerRegard(s, lord.id, c.id);
+    return c.id === ME ? FB.standingOf(s, { kind:'character', id:lord.id }) : 0;
+  }
+  function moveFavor(s, c, lord, amount) {
+    if (!amount) return;
+    if (!lord.leader || lord.id === ME) FB.adjustRulerRegard(s, lord.id, c.id, amount, 'court_change:answer');
+    else if (c.id === ME) FB.adjustStanding(s, { kind:'character', id:lord.id }, amount, 'court_change:answer');
+  }
+  // The part of a lord's own people on one side, over all their counties.
+  function peopleOf(s, c, lord, side) {
+    return lord.counties.length ? sum(lord.counties, function (pid) { return share(s, c.rec, pid, side); }) / lord.counties.length : 0;
+  }
+  // What moves a lord toward the ruler, above zero, or away.
+  function weigh(s, c, lord) {
+    var rule = c.row.lords, w = rule.weights, side = sideOf(s, c.rec, lord.faith);
+    var parts = { faith:side * (w.faith || 0), people:(peopleOf(s, c, lord, 1) - peopleOf(s, c, lord, -1)) * (w.people || 0),
+      favor:favorOf(s, c, lord) / 100 * (w.favor || 0), strength:FB.clamp(1 - 2 * lord.ratio, -1, 1) * (w.strength || 0),
+      traits:side * FB.traitMechanic(lord.person, 'conversionResistance', true) +
+        sum(FB.traitIds(lord.person), function (id) { return own(rule.traits, id) ? rule.traits[id] : 0; }) };
+    Object.keys(parts).forEach(function (id) { parts[id] = Math.round(parts[id]) || 0; });
+    return parts;
+  }
+  function choice(s, c, lord) {
+    var parts = weigh(s, c, lord), total = sum(Object.keys(parts), function (id) { return parts[id]; });
+    return total >= c.row.lords.follow.at ? 'follow' : total <= c.row.lords.resist.at ? 'resist' : 'quiet';
+  }
+  function answerOf(c, id) { return own(c.rec.lords, id) ? c.rec.lords[id].choice : 'quiet'; }
+  /* A vassal's answer moves support in the vassal's own counties. A settlement
+     lord's answer moves it in the ruler's counties where that lord holds. */
+  function effect(s, c, lord, answer, pid) {
+    var local = c.row.lords.leaders;
+    if (answer === 'quiet') return 0;
+    return lord.leader ? local ? ANSWERS[answer] * local.support : 0 : supportChange(s, c.rec, pid, c.row.lords[answer].support);
+  }
+  function answerEffects(s, c, lord, answer) {
+    var rule = c.row.lords, was = answerOf(c, lord.id);
+    function favor(id) { return id === 'quiet' ? 0 : ANSWERS[id] * rule[id].favor; }
+    return { favor:favor(answer) - favor(was), support:lord.counties.map(function (pid) {
+      return { provinceId:pid, change:effect(s, c, lord, answer, pid) - effect(s, c, lord, was, pid) };
+    }).filter(function (row) { return row.change !== 0; }) };
+  }
+  function setAnswer(s, c, lord, answer) {
+    if (answer === answerOf(c, lord.id)) return;
+    var effects = answerEffects(s, c, lord, answer), rec = c.rec;
+    moveFavor(s, c, lord, effects.favor);
+    effects.support.forEach(function (row) { FB.adjustCountySupport(s, row.provinceId, row.change); });
+    if (!rec.lords) rec.lords = {};
+    if (answer === 'quiet') delete rec.lords[lord.id];
+    else rec.lords[lord.id] = { choice:answer, turn:s.turn };
+    if (!Object.keys(rec.lords).length) delete rec.lords;
+    if (answer === 'resist' && c.id === ME && !lord.leader) tell(s, c, 'resists', { lord:FB.realmNameParam(s, lord.id) });
+  }
+  /* The strength of both sides. forced is true when those who resist are
+     strong enough to stop or turn the court. instead tries another answer for
+     one lord. */
+  function tally(s, c, lords, instead) {
+    var rule = c.row.setbacks && c.row.setbacks.lords, out = { ruler:strengthOf(s, c.id), follow:0, resist:0 };
+    lords.forEach(function (lord) {
+      var answer = instead && instead.id === lord.id ? instead.answer : answerOf(c, lord.id);
+      if (answer !== 'quiet') out[answer] += lord.strength;
+    });
+    out.needed = rule ? rule.share * (out.ruler + out.follow) : null;
+    out.forced = !!rule && out.resist > 0 && out.resist >= out.needed;
+    out.turns = !!rule && !!rule.reverse;
+    return out;
+  }
+  function holds(s, c, lord, rule) {
+    var tests = {
+      faith:function () { return sideOf(s, c.rec, lord.faith) < 0; },
+      people:function () { return peopleOf(s, c, lord, -1) > 0.5; },
+      favor:function () { return favorOf(s, c, lord) <= rule.favor; },
+      strength:function () { return lord.strength >= rule.strength * strengthOf(s, c.id); }
+    };
+    return !!rule && rule.reasons.every(function (id) { return tests[id](); });
+  }
+  /* Another lord of the old religion who can take this vassal: the next lord
+     above the court, or a greater sovereign next door who is at peace. The
+     player's realm never takes one without asking. */
+  function haven(s, c, lord, top) {
+    var above = s.realms[c.id].liege, rank = s.realms[lord.id].rank || 1, found = {};
+    function fits(id) {
+      var r = s.realms[id];
+      return !!r && r.alive && id !== ME && (r.rank || 1) > rank && sideOf(s, c.rec, FB.realmReligionId(s, id)) < 0 &&
+        !FB.governments.selectsLeaders(FB.governments.forRealm(s, id).id);
+    }
+    if (above && fits(above)) return above;
+    FB.realmTerritory(s, lord.id).forEach(function (pid) {
+      Object.keys(FB.world.adj[pid] || {}).forEach(function (next) { if (s.owner[next] && s.owner[next] !== top) found[s.owner[next]] = 1; });
+    });
+    return Object.keys(found).sort().filter(function (id) { return fits(id) && !s.realms[id].liege && !FB.isRealmAtWar(s, id); })
+      .sort(function (a, b) { return (s.realms[b].rank || 1) - (s.realms[a].rank || 1) || (a < b ? -1 : 1); })[0] || null;
+  }
+  // What a vassal who resists does at a new year on this turn, with the reasons, or null.
+  function departure(s, c, lord, turn) {
+    var rules = c.row.lords, saved = own(c.rec.lords, lord.id) ? c.rec.lords[lord.id] : null, top = FB.topRealm(s, c.id);
+    if (lord.leader || lord.id === ME || !saved || saved.choice !== 'resist' || turn - saved.turn < YEAR ||
+        turn - c.rec.since < YEAR || FB.intrigueRealmRulerCaptive(s, lord.id) ||
+        FB.isRealmAtWar(s, lord.id) || FB.isRealmAtWar(s, top)) return null;
+    if (holds(s, c, lord, rules.rise) && !FB.truceExpiry(s, lord.id, top) && !FB.truceExpiry(s, lord.id, c.id))
+      return { way:'rise', reasons:rules.rise.reasons.slice(), to:null };
+    var to = holds(s, c, lord, rules.leave) ? haven(s, c, lord, top) : null;
+    return to ? { way:'leave', reasons:rules.leave.reasons.slice(), to:to } : null;
+  }
+  // One vassal at most goes in a year, the strongest first, and none while the lords can force the court.
+  function nextToGo(s, c, lords, turn) {
+    return tally(s, c, lords).forced ? null : lords.slice().sort(function (a, b) {
+      return b.strength - a.strength || (a.id < b.id ? -1 : 1);
+    }).reduce(function (found, lord) {
+      var plan = found ? null : departure(s, c, lord, turn);
+      return plan ? { lord:lord, plan:plan } : found;
+    }, null);
+  }
+  function swearTo(s, id, to, top) {
+    var r = s.realms[id], territory = FB.realmTerritory(s, id).slice(), next = FB.topRealm(s, to);
+    r.liege = to;
+    r.favor = 20;
+    delete r.feudalContract;
+    territory.forEach(function (pid) { s.owner[pid] = next; });
+    FB.invalidateRealmCache();
+    if (next !== top) FB.adjustRulerRegard(s, top, next, -20, 'court_change:lost_vassal');
+    if (FB.ui && FB.ui.mapDirty) FB.ui.mapDirty();
+  }
+  function depart(s, c, lord, plan) {
+    var top = FB.topRealm(s, c.id), more = { lord:FB.realmNameParam(s, lord.id), reasons:FB.messageParam(reasonsMessage(c, plan.reasons)) };
+    if (plan.way === 'leave') more.next = FB.realmNameParam(s, plan.to);
+    // Told first, because the household may live under the lord who goes.
+    tell(s, c, plan.way, more);
+    delete c.rec.lords[lord.id];
+    if (!Object.keys(c.rec.lords).length) delete c.rec.lords;
+    if (plan.way === 'leave') {
+      swearTo(s, lord.id, plan.to, top);
+      return;
+    }
+    var rebel = person(s, lord.id) || FB.materializeRealmRuler(s, lord.id);
+    if (rebel) FB.justiceRecordRebellion(s, top, rebel.id, 'court-change:' + lord.id + ':' + s.turn);
+    FB.vassalRises(s, lord.id, rebel && rebel.id);
+  }
+  function hearLords(s, c) {
+    var rec = c.rec, lords = c.row.lords && rec.direction > 0 ? lordsOf(s, c) : null;
+    if (!lords) return;
+    Object.keys(rec.lords || {}).forEach(function (id) {
+      if (!lords.some(function (lord) { return lord.id === id; })) delete rec.lords[id];
+    });
+    if (rec.lords && !Object.keys(rec.lords).length) delete rec.lords;
+    lords.forEach(function (lord) { if (lord.id !== ME) setAnswer(s, c, lord, choice(s, c, lord)); });
+    if (s.turn - rec.since < YEAR) return;
+    if (tally(s, c, lords).forced) {
+      setback(s, c, c.row.setbacks.lords, s.turn, 'lordsStop', 'lordsTurn');
+      return;
+    }
+    var going = nextToGo(s, c, lords, s.turn);
+    if (going) depart(s, c, going.lord, going.plan);
+  }
+  /* What the lords of a court do now, or null where they are not asked. next is
+     what a vassal does at the new year if nothing changes. */
+  C.lords = function (s, rid) {
+    var c = get(s, rid), lords = c && c.row.lords && c.rec.direction > 0 ? lordsOf(s, c) : null;
+    if (!lords) return null;
+    var turn = s.turn + (4 - s.date.season) * YEAR / 4 - s.date.day + 1;
+    var going = nextToGo(s, c, lords, turn);
+    return { realmId:rid, tally:tally(s, c, lords), rows:lords.map(function (lord) {
+      var plan = going && going.lord === lord ? going.plan : null;
+      return { id:lord.id, leader:lord.leader, answer:answerOf(c, lord.id), strength:lord.strength, favor:favorOf(s, c, lord),
+        parts:weigh(s, c, lord), next:plan && { way:plan.way, to:plan.to, reasons:plan.reasons, why:reasonsMessage(c, plan.reasons) } };
+    }) };
+  };
+  // The player's answer to the court above them, with everything it changes.
+  C.answerQuote = function (s, answer) {
+    var rid = C.answerCourt(s), c = rid && get(s, rid), q = { realmId:rid, answer:answer, current:null, allowed:false, reason:'',
+      favor:0, support:[], tally:null };
+    if (!c) q.reason = FB.T('Your ruler’s court asks for no answer.');
+    else if (!own(ANSWERS, answer)) q.reason = FB.T('That answer is not open.');
+    else {
+      var lord = playerLord(s, c), effects = answerEffects(s, c, lord, answer);
+      q.current = answerOf(c, ME);
+      q.favor = effects.favor;
+      q.support = effects.support;
+      q.tally = tally(s, c, lordsOf(s, c), { id:ME, answer:answer });
+      if (q.current === answer) q.reason = FB.T('This is already your answer.');
+    }
+    q.allowed = !q.reason;
+    return q;
+  };
+  C.answer = function (s, reviewed) {
+    var q = reviewed && C.answerQuote(s, reviewed.answer), c = q && q.allowed && get(s, q.realmId);
+    if (!c || JSON.stringify(q) !== JSON.stringify(reviewed)) return false;
+    setAnswer(s, c, playerLord(s, c), q.answer);
+    return true;
   };
 
   /* ---------- readers ---------- */
@@ -576,17 +850,41 @@ window.FB = window.FB || {};
         support:number('integer', 1, 30), piety:number('integer', 1, 2000) },
       test:function (rule) { return rule.speed !== 1 && (own(rule, 'support') || own(rule, 'piety')); } };
     }
+    function sides(min, max) {
+      return { type:'object', optional:'absent', minProperties:1, fields:{ old:number('number', min, max), new:number('number', min, max) } };
+    }
+    function answer() {
+      return { type:'object', fields:{ at:{ type:'number', min:-300, max:300 }, favor:{ type:'integer', min:1, max:50 }, support:sides(-30, 30) } };
+    }
+    // Nobody rises or leaves without a listed reason, and a limit needs its reason.
+    function departure() {
+      return { type:'object', optional:'absent', fields:{
+        reasons:{ type:'array', minItems:1, unique:true, items:{ type:'string', enum:Object.keys(REASONS) } },
+        favor:number('number', -100, 100), strength:number('number', 0.05, 10) },
+      test:function (rule) {
+        return ['favor', 'strength'].every(function (id) { return own(rule, id) === rule.reasons.indexOf(id) >= 0; });
+      } };
+    }
     return { type:'object', maxProperties:128, keys:id, values:{ type:'object', fields:{
       priority:{ type:'integer', min:0, max:10000 },
       from:faiths(true), to:faiths(), conversionOnly:{ type:'boolean', value:true, optional:'absent' },
       stages:{ type:'array', minItems:2, maxItems:KIND_IDS.length, items:{ type:'object', fields:{
         kind:{ type:'string', enum:KIND_IDS }, years:{ type:'integer', min:1, max:12 },
-        support:{ type:'object', optional:'absent', minProperties:1,
-          fields:{ old:number('number', -30, 30), new:number('number', -30, 30) } },
+        support:sides(-30, 30),
         systems:{ type:'array', optional:'absent', minItems:1, maxItems:32, unique:true,
           items:{ type:'string', test:followsCourt } } } } },
       setbacks:{ type:'object', optional:'absent', minProperties:1, fields:{ war:setback(),
-        revolt:setback({ share:{ type:'number', exclusiveMin:0, max:1 } }) } },
+        revolt:setback({ share:{ type:'number', exclusiveMin:0, max:1 } }),
+        lords:setback({ share:{ type:'number', exclusiveMin:0, max:10 } }) } },
+      lords:{ type:'object', optional:'absent', fields:{
+        weights:{ type:'object', minProperties:1, fields:{ faith:number('number', 0, 100), people:number('number', 0, 100),
+          favor:number('number', 0, 100), strength:number('number', 0, 100) } },
+        traits:{ type:'object', optional:'absent', minProperties:1, maxProperties:64, keys:ref('traits'),
+          values:{ type:'number', min:-50, max:50 } },
+        follow:answer(), resist:answer(),
+        leaders:{ type:'object', optional:'absent', fields:{ support:{ type:'integer', min:1, max:10 } } },
+        rise:departure(), leave:departure() },
+      test:function (rule) { return rule.follow.at > rule.resist.at; } },
       pace:{ type:'object', optional:'absent', minProperties:1, fields:{ fast:pace(1, 4), slow:pace(0.25, 1) } },
       governments:{ type:'object', optional:'absent', minProperties:1, maxProperties:64,
         keys:ref('governmentForms'), values:ref('governmentForms') }
@@ -597,7 +895,7 @@ window.FB = window.FB || {};
         systems = systems.concat(stage.systems || []);
         return !i || KIND_IDS.indexOf(stage.kind) > KIND_IDS.indexOf(row.stages[i - 1].kind);
       });
-      return ordered && total >= 5 && total <= 30 && systems.every(function (system, i) { return systems.indexOf(system) === i; });
+      return ordered && (!own(row.setbacks, 'lords') || own(row, 'lords')) && total >= 5 && total <= 30 && systems.every(function (system, i) { return systems.indexOf(system) === i; });
     } } };
   }
   /* A bundled row may name a religion that a dated source has not published
@@ -610,6 +908,11 @@ window.FB = window.FB || {};
   C.stateFault = function (s) {
     var all = s.courtChanges;
     function whole(n, min, max) { return Number.isInteger(n) && n >= min && n <= max; }
+    function answered(lords) {
+      return plain(lords) && Object.keys(lords).every(function (id) {
+        return plain(lords[id]) && ANSWERS[lords[id].choice] && own(ANSWERS, lords[id].choice) && whole(lords[id].turn, 0, s.turn);
+      });
+    }
     if (all === undefined) return null;
     if (!plain(all)) return 'state.courtChanges';
     var bad = Object.keys(all).filter(function (rid) {
@@ -618,7 +921,8 @@ window.FB = window.FB || {};
         !FB.faithExists(r.fromFaithId, s) || !FB.faithExists(r.toFaithId, s) ||
         !whole(r.stage, 0, KIND_IDS.length - 1) || !whole(r.days, 0, 12 * YEAR) || r.direction !== 1 && r.direction !== -1 ||
         !whole(r.since, 0, s.turn) || !whole(r.turn, r.since, s.turn) ||
-        r.haltUntil !== undefined && !whole(r.haltUntil, 0, s.turn + 10 * YEAR) || r.pace !== undefined && !own(PACES, r.pace);
+        r.haltUntil !== undefined && !whole(r.haltUntil, 0, s.turn + 10 * YEAR) || r.pace !== undefined && !own(PACES, r.pace) ||
+        r.lords !== undefined && !answered(r.lords);
     })[0];
     return bad === undefined ? null : 'state.courtChanges.' + bad;
   };

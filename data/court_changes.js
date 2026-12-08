@@ -19,6 +19,27 @@
                   support of every county in hand or in piety.
    governments    the government a court may take in the last step, for each
                   present one. The present one must declare it as a target.
+   lords          how the direct vassals and the settlement lords of the court
+                  answer. Absent means that nobody asks them.
+     weights      how much each thing can count for the ruler or against:
+                  faith     the lord's own religion, new or old.
+                  people    the religion of the lord's own people.
+                  favor     the lord's Standing with the ruler, at 100.
+                  strength  a weak lord gives way. One as strong as the ruler's
+                            own land does not. For a settlement lord it is the
+                            part of the county in that lord's hands.
+     traits       what a trait adds. Devout lords hold to their side besides.
+     follow       a total of at or more follows. at or less resists. Others stay
+     resist       quiet. favor is what the lord gains or loses with the ruler,
+                  support what changes in the lord's own counties.
+     leaders      support in the ruler's county for each settlement lord there.
+     rise, leave  a vassal who has resisted for a year rises or goes to another
+                  lord of the old religion when every one of the reasons is
+                  true: faith (keeps the old religion), people (most of them
+                  keep it), favor (at or below the number) and strength (that
+                  part of the ruler's own land).
+   setbacks.lords stops or reverses the change when those who resist have at
+                  least share of the strength of the ruler and the followers.
 
    The lengths are game choices that fit the sources loosely. Laws, church dues
    and new offices followed a king's baptism by years or decades: the Kentish
@@ -148,3 +169,24 @@ FBDATA.courtChanges = {
     setbacks:{ war:{ stopYears:2 }, revolt:{ share:0.34, reverse:true } },
     pace:{ fast:{ speed:2, support:6 }, slow:{ speed:0.5, piety:60 } } }
 };
+
+/* Every row above asks its lords in the same way. Great men often followed a
+   strong king and held back from a weak one. The sagas tell how Norwegian
+   chiefs made Hakon the Good give way in the 10th century, and how Swedes drove
+   out King Inge in the 11th. The numbers are game choices. A public conversion
+   alone costs about 60 Standing with vassals of the old religion, so an
+   ordinary one under a strong ruler stays quiet, and only worse Standing is a
+   reason to go. Between two churches the lords only delay. */
+Object.keys(FBDATA.courtChanges).forEach(function (id) {
+  var row = FBDATA.courtChanges[id];
+  row.lords = {
+    weights:{ faith:25, people:15, favor:25, strength:20 },
+    traits:{ brave:-5, craven:10, proud:-5, humble:5, ambitious:-5, content:5, wrathful:-5, patient:5, cynical:5 },
+    follow:{ at:5, favor:15, support:{ old:-2, new:2 } },
+    resist:{ at:-60, favor:15, support:{ old:3, new:-3 } },
+    leaders:{ support:2 },
+    rise:{ reasons:['faith', 'favor', 'strength'], favor:-80, strength:0.5 },
+    leave:{ reasons:['faith', 'people', 'favor'], favor:-80 }
+  };
+  row.setbacks.lords = row.conversionOnly ? { share:1, stopYears:2 } : { share:1, reverse:true };
+});

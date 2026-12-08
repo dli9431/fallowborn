@@ -923,7 +923,7 @@ window.FB = window.FB || {};
             stage.done ? FB.T('New religion') : FB.T('Old religion'))) + '</div>';
       }).join('') +
       (change.halted ? '<p class="warnote" data-court-halted>' + esc(FB.T(
-        'A lost war or a revolt has stopped the change for {days} days.', { days:change.halted })) + '</p>' : '') +
+        'A lost war, a revolt or the lords have stopped the change for {days} days.', { days:change.halted })) + '</p>' : '') +
       '<p class="hint">' + esc(courtRoutesText(s, change)) + '</p>', ' data-court-change');
   }
   function courtPaceText(q) {
@@ -932,23 +932,71 @@ window.FB = window.FB || {};
     if (q.piety) price.push(FB.T('−{amount} piety', { amount:q.piety }));
     return price.length ? price.join(' · ') : FB.T('Free. A price already paid does not come back.');
   }
-  /* The ruling player's own court. view restores the place a player came back
-     to, and from draws the sheet this one was opened on. */
-  UI.showCourtChange = function (view, from) {
-    const s = FB.state, change = s && FB.courtChanges.view(s, 'player');
+  /* What both sides of the lords weigh, and what follows at the new year. */
+  function courtTallyHtml(tally) {
+    return kv('The ruler’s own land', String(Math.round(tally.ruler))) + kv('Lords who follow', String(Math.round(tally.follow))) +
+      kv('Lords who resist', String(Math.round(tally.resist))) + (tally.needed === null ? '' :
+      (tally.turns ? kv('Turns the court back at', String(Math.ceil(tally.needed))) : kv('Stops the change at', String(Math.ceil(tally.needed)))) +
+      (tally.forced ? '<p class="warnote" data-court-forced>' + esc(tally.turns
+        ? FB.T('The lords who resist are strong enough. The court turns back at a new year, once the change is a year old.')
+        : FB.T('The lords who resist are strong enough. The change stops at a new year, once it is a year old.')) + '</p>' : ''));
+  }
+  function courtLordsHtml(s, lords) {
+    const names = { follow:FB.T('Follows'), quiet:FB.T('Stays quiet'), resist:FB.T('Resists') };
+    const leaders = lords.rows.filter(function (row) { return row.leader; });
+    function count(answer) { return leaders.filter(function (row) { return row.answer === answer; }).length; }
+    function next(plan) {
+      return (plan.way === 'rise' ? FB.T('This lord rises against you at the new year if nothing changes.')
+        : FB.T('This lord leaves you for {realm} at the new year if nothing changes.', { realm:FB.L(s.realms[plan.to].name) })) +
+        ' ' + FB.renderMessage(plan.why, { state:s });
+    }
+    return reviewFactsCard(FB.T('Your lords'), courtTallyHtml(lords.tally) + lords.rows.filter(function (row) { return !row.leader; })
+      .map(function (row) {
+        return '<div data-court-lord="' + esc(row.id) + '">' + rawKv(FB.L(s.realms[row.id].name), esc(names[row.answer])) +
+          '<p class="hint">' + esc(FB.T('Religion {faith} · People {people} · Standing {favor} · Strength {strength} · Traits {traits}', {
+            faith:signedNumber(row.parts.faith), people:signedNumber(row.parts.people), favor:signedNumber(row.parts.favor),
+            strength:signedNumber(row.parts.strength), traits:signedNumber(row.parts.traits) })) + '</p>' +
+          (row.next ? '<p class="warnote">' + esc(next(row.next)) + '</p>' : '') + '</div>';
+      }).join('') + (leaders.length ? kv('Settlement lords', esc(FB.T('{follow} follow · {quiet} stay quiet · {resist} resist', {
+      follow:count('follow'), quiet:count('quiet'), resist:count('resist') }))) : '') +
+      '<p class="hint">' + esc(FB.T('Lords choose again at each new year. Better Standing can win them over.')) + '</p>', ' data-court-lords');
+  }
+  function courtAnswerText(q) {
+    const parts = [];
+    if (q.favor) parts.push(FB.T('{amount} Standing with your ruler', { amount:signedNumber(q.favor) }));
+    q.support.forEach(function (row) {
+      parts.push(FB.T('{amount} popular support in {county}', { amount:signedNumber(row.change),
+        county:FB.L(FB.world.byId[row.provinceId].name) }));
+    });
+    return parts.length ? parts.join(' · ') : FB.T('Nothing changes.');
+  }
+  /* A changing court: the one the player rules, or the one above them that
+     asks for an answer. view restores the place a player came back to, and
+     from draws the sheet this one was opened on. */
+  UI.showCourtChange = function (view, from, above) {
+    const s = FB.state, rid = above ? s && FB.courtChanges.answerCourt(s) : 'player', change = s && FB.courtChanges.view(s, rid);
     if (!change) {
       if (view) UI.closeModal();
       return false;
     }
     FB.game.setPaused(true);
-    const reform = FB.courtChanges.governmentQuote(s, 'player'), decisions = {};
+    const reform = above ? null : FB.courtChanges.governmentQuote(s, 'player'), decisions = {};
     function card(id, label, q, note, details, facts, run) {
       decisions[id] = { label:label, facts:facts, note:details, run:run };
       return reviewActionCardHtml({ data:{ courtDecision:id }, detailsId:'court-decision-' + id, label:label,
         disabled:!q.allowed, warn:!q.allowed, note:q.reason || note, details:'<p>' + esc(details) + '</p>' });
     }
     const labels = { fast:FB.T('Hurry this step'), slow:FB.T('Slow this step') };
-    const paces = FB.courtChanges.paces(s).concat(change.pace ? [null] : []).map(function (id) {
+    const stands = { follow:[FB.T('Follow your ruler'), FB.T('You stand with the new religion of the court. Your own religion stays as it is.')],
+      quiet:[FB.T('Stay quiet'), FB.T('You take no side. This takes back what your last answer changed.')],
+      resist:[FB.T('Resist the change'), FB.T('You stand against the change. This starts no war. Declaring independence and swearing to another lord stay your own decisions.')] };
+    const answers = above ? Object.keys(stands).map(function (id) {
+      const q = FB.courtChanges.answerQuote(s, id), result = courtAnswerText(q);
+      return card(id, stands[id][0], q, result, stands[id][1], kv('Result', esc(result)) + courtTallyHtml(q.tally),
+        function () { return FB.courtChanges.answer(s, q); });
+    }).join('') : '';
+    const lords = above ? null : FB.courtChanges.lords(s, 'player');
+    const paces = above ? '' : FB.courtChanges.paces(s).concat(change.pace ? [null] : []).map(function (id) {
       const q = FB.courtChanges.paceQuote(s, id), price = courtPaceText(q);
       return card(id || 'ordinary', id ? labels[id] : FB.T('Return to the ordinary pace'), q, price,
         FB.T('The pace lasts until this step ends. The next step starts at the ordinary pace.'),
@@ -959,8 +1007,10 @@ window.FB = window.FB || {};
       FB.T('The court takes a new form of government. Households, rights, offices and agreements keep their records. Without this decision the present form stays.'),
       kv('Price', esc(FB.T('None'))), function () { return FB.courtChanges.reform(s, reform); }) : '';
     openModal(FB.T('Court change'), '<div class="gm-body-text" data-court-change-sheet>' + courtChangeHtml(s, change) +
-      reviewActionsHtml(paces + government) + '<p class="hint">' + esc(FB.T(
-      'A lost war can stop the change, and a strong revolt can turn it back. Ranks, lands, offices and agreements already held stay in either case.')) +
+      (lords && lords.rows.length ? courtLordsHtml(s, lords) : '') +
+      reviewActionsHtml(answers + paces + government) + '<p class="hint">' + esc(above ? FB.T(
+      'You may change your answer at any time while the court moves toward the new religion. Your rank, land and offices stay.') : FB.T(
+      'A lost war can stop the change. A strong revolt or strong lords can stop it or turn it back. Ranks, lands, offices and agreements already held stay in either case.')) +
       '</p></div><div class="gm-footer"><button type="button" class="btn" id="court-change-close">' + esc(FB.T('Close')) + '</button></div>',
     { modalClass:'fullsheet-modal', historyView:true, historyBackRender:from, noFocus:!!view });
     const body = $('gm-body');
@@ -968,7 +1018,7 @@ window.FB = window.FB || {};
       const id = button.dataset.courtDecision, decision = decisions[id];
       if (view && view.focus === id) button.focus({ preventScroll:true });
       button.addEventListener('click', function () {
-        const top = body.scrollTop, back = function () { UI.showCourtChange({ top:top, focus:id }); };
+        const top = body.scrollTop, back = function () { UI.showCourtChange({ top:top, focus:id }, undefined, above); };
         openModal(decision.label, reviewFactsCard('', decision.facts) + '<p>' + esc(decision.note) + '</p>' +
           reviewActionsHtml(reviewActionCardHtml({ id:'court-decision-confirm', label:FB.T('Confirm decision') })),
         { modalClass:'fullsheet-modal', historyView:true, historyBackRender:back });
