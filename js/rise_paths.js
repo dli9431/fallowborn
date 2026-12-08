@@ -1,6 +1,7 @@
 /* Fallowborn: rise paths (FBDATA.risePaths, data/rise_*.js).
    A path belongs to people of some cultures, faiths and years and names their
-   ranks 0 to 3. Nothing here is saved: the path follows the person's present
+   ranks 0 to 3. It may also list its ways to freedom (js/rise_freedom.js).
+   Nothing here is saved: the path follows the person's present
    culture and religion and the current year. A person no path selects keeps
    the ordinary rank names (js/lexicon.js). */
 window.FB = window.FB || {};
@@ -70,7 +71,8 @@ window.FB = window.FB || {};
       }, test:function (rule) {
         return rule.yearMin === undefined || rule.yearMax === undefined || rule.yearMin <= rule.yearMax;
       } },
-      rank:{ type:'object', fields:{ m:names, f:names } }
+      rank:{ type:'object', fields:{ m:names, f:names } },
+      freedom:FB.riseFreedom.pathSpec()
     } } };
   }
 

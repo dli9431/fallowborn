@@ -1909,6 +1909,19 @@ window.FB = window.FB || {};
     return FB.freedomPurchaseQuote(state).price;
   };
 
+  FB.freedomServiceActive = function (state) {
+    const offer = state.player.freedomOffer;
+    return !!offer && offer.status === 'service';
+  };
+
+  /* A freedom contract replaces an open offer of other terms. */
+  FB.supersedeFreedomOffer = function (state) {
+    const offer = state.player.freedomOffer;
+    if (!offer || offer.status !== 'offered') return;
+    offer.status = 'superseded';
+    offer.supersededTurn = state.turn || 0;
+  };
+
   FB.freedomPurchaseStatus = function (state, additionalIds) {
     const quote = FB.freedomPurchaseQuote(state, additionalIds);
     const out = {
@@ -1935,9 +1948,13 @@ window.FB = window.FB || {};
       out.reason = FB.T('No active customary tenure binds this household.');
       return out;
     }
-    if (state.player.freedomOffer &&
-        state.player.freedomOffer.status === 'service') {
+    if (FB.freedomServiceActive(state)) {
       out.reason = FB.T('Final service is already underway.');
+      return out;
+    }
+    const refusal = FB.freedomStartRefusal(state);
+    if (refusal) {
+      out.reason = refusal;
       return out;
     }
     const lord = freedomCurrentLord(state);
@@ -2132,6 +2149,12 @@ window.FB = window.FB || {};
     const id = state && state.roles && state.roles.lord;
     const lord = id && state.chars && state.chars[id];
     return lord && !lord.dead ? lord : null;
+  }
+  FB.freedomCurrentLord = freedomCurrentLord;
+
+  /* A lord's own invitation stays open after the household's path changes. */
+  function freedomPetitionRefusal(state, invitation) {
+    return invitation ? FB.riseFreedom.contractReason(state) : FB.freedomStartRefusal(state, true);
   }
 
   function freedomTermAtStanding(standing) {
@@ -2344,6 +2367,8 @@ window.FB = window.FB || {};
         tenure.settlement !== home.settlementIndex) {
       out.reason = FB.T('No active customary tenure binds this household.'); return out;
     }
+    const refusal = freedomPetitionRefusal(state, out.invitation);
+    if (refusal) { out.reason = refusal; return out; }
     if (!lord) {
       out.reason = FB.T('No current lord can receive the petition.'); return out;
     }
@@ -2380,6 +2405,7 @@ window.FB = window.FB || {};
     if (!resolvedLord || !status.ready ||
         (existing && (state.turn || 0) < existing.cooldownUntil)) return false;
     const invitation = freedomInvitation(state);
+    if (freedomPetitionRefusal(state, invitation)) return false;
     const source = invitation ? invitation.source : 'petition';
     const actualStanding = FB.standingOf(state, {
       kind:'character', id:resolvedLord.id
@@ -2576,6 +2602,7 @@ window.FB = window.FB || {};
   };
 
   FB.freedomSuccession = function (state) {
+    if (state && state.player) FB.riseFreedom.succession(state);
     const record = state && state.player && state.player.freedomOffer;
     if (record && record.status === 'offered' &&
         record.protagonistId !== state.player.charId) record.status = 'invalid';

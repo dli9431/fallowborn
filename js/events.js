@@ -127,6 +127,9 @@ window.FB = window.FB || {};
   function triggerLineage(value) {
     return triggerIds(value, triggerText, '');
   }
+  function triggerFreedomRoutes(value) {
+    return triggerIds(value, function (id) { return !!FB.riseFreedom.route(id); }, 'names an unknown freedom route: ');
+  }
   /* government and notGovernment: { forms:[form ids], <strategy slot>:[strategy ids] } */
   function triggerGovernment(value, data) {
     if (!triggerObject(value) || !Object.keys(value).length)
@@ -185,7 +188,7 @@ window.FB = window.FB || {};
     government:triggerGovernment, notGovernment:triggerGovernment,
     capabilities:triggerCapabilities, notCapabilities:triggerCapabilities,
     stationFlags:triggerStationFlags, notStationFlags:triggerStationFlags,
-    cultureTraditions:triggerTraditions, cultureLineage:triggerLineage,
+    cultureTraditions:triggerTraditions, cultureLineage:triggerLineage, freedomRoutes:triggerFreedomRoutes,
     faithProps:triggerFaithProperties, notFaithProps:triggerFaithProperties
   };
   // Read only from an event's own trigger, never from an option require.
@@ -4305,6 +4308,10 @@ window.FB = window.FB || {};
         return (me && me.religion && FB.faithGroup && FB.faithGroup(me.religion, state)) || undefined;
       case 'cultureTradition':
         return (me && me.culture && FB.cultureGroup && FB.cultureGroup(me.culture, state)) || undefined;
+      case 'flightStory':
+        return FB.riseFreedom.flightStory(state, me, 'text');
+      case 'flightEnding':
+        return FB.riseFreedom.flightStory(state, me, 'escaped');
       default:
         return undefined;
     }
@@ -4520,6 +4527,12 @@ window.FB = window.FB || {};
         case 'cultureTradition': {
           const contextValue = ctx && ctx[k] !== undefined ? ctx[k] : textContextParam(state, me, k);
           out[k] = contextValue !== undefined ? contextValue : '';
+          break;
+        }
+        case 'flightText':
+        case 'flightEscaped': {
+          const flight = FB.riseFreedom.flightText(state, me, k === 'flightText' ? 'text' : 'escaped', semantic);
+          if (flight !== undefined) out[k] = flight;
           break;
         }
         case 'spouse': {
@@ -5705,6 +5718,9 @@ window.FB = window.FB || {};
         tg.cultureTraditions.indexOf(FB.cultureGroup(me.culture, state)) < 0) return false;
     if (tg.cultureLineage && !tg.cultureLineage.some(function (id) {
       return FB.cultureIsA(me.culture, id, state);
+    })) return false;
+    if (tg.freedomRoutes && !tg.freedomRoutes.some(function (id) {
+      return FB.riseFreedom.open(state, id);
     })) return false;
     if (tg.faithProps !== undefined &&
         !faithPropertiesMatch(state, me.religion, tg.faithProps)) return false;
@@ -7173,6 +7189,7 @@ window.FB = window.FB || {};
     out.owner = owner;
     if (!tenure || !me || me.dead || p.dead) out.reason = FB.T('No living bound estate household can take this route.');
     else if (!routeDef) out.reason = FB.T('Unknown release route.');
+    else if (!FB.riseFreedom.offered(state, route)) out.reason = FB.riseFreedom.refusal();
     else if (p.travel || p.provinceId !== tenure.provinceId ||
         (p.homeSettlement || 0) !== tenure.settlement) out.reason = FB.T('Return to the registered estate home.');
     else if (FB.ageOf(me, state.date.year) < 16) out.reason = FB.T('This route requires an adult.');
@@ -8493,7 +8510,8 @@ window.FB = window.FB || {};
       purchase && purchase.affordable ? 1 : 0,
       transition && transition.revision || '',
       family && family.first && family.first.turn || '',
-      family && family.firstLawful && family.firstLawful.turn || ''
+      family && family.firstLawful && family.firstLawful.turn || '',
+      FB.riseFreedom.signature(state)
     ].join('|');
   };
 
@@ -8692,27 +8710,28 @@ window.FB = window.FB || {};
   /* =========================================================================
      Deliberate serf freedom. All real tier-0-to-tier-1 freedom routes pass
      through this boundary; generic rank changes deliberately do not infer a
-     route or create family history.
+     route or create family history. FBDATA.freedomRoutes lists the routes and
+     js/rise_freedom.js decides which of them a household's path offers.
      ========================================================================= */
 
-  const SERF_FREEDOM_ROUTES = {
-    purchase:{ lawful:true, tenureEndReason:'purchase' },
-    manumission:{ lawful:true, tenureEndReason:'manumission' },
-    old_custom:{ lawful:true, tenureEndReason:'old_custom' },
-    flight:{ lawful:false, tenureEndReason:'flight' },
-    military_service:{ lawful:true, tenureEndReason:'military_service' },
-    ordination:{ lawful:true, tenureEndReason:'ordination' }
+  /* Why the household cannot start a purchase or a petition, or ''. An offer
+     or final service already agreed goes on. */
+  FB.freedomStartRefusal = function (state, petition) {
+    return FB.riseFreedom.offered(state, petition ? 'manumission' : 'purchase')
+      ? FB.riseFreedom.contractReason(state) : FB.riseFreedom.refusal();
   };
-  const EVENT_SERF_FREEDOM_ROUTES = { old_custom:true, flight:true };
-  FB.serfFreedomRoutes = SERF_FREEDOM_ROUTES;
 
+  function eventFreedomRoute(id) {
+    const route = typeof id === 'string' && FB.riseFreedom.route(id);
+    return !!route && route.event === true;
+  }
   function serfFreedomEffectError(fx) {
     if (!fx || !Object.prototype.hasOwnProperty.call(fx, 'serfFreedom')) return '';
     if (typeof fx.serfFreedom !== 'object' ||
         Array.isArray(fx.serfFreedom) ||
         Object.keys(fx.serfFreedom).length !== 1 ||
-        !EVENT_SERF_FREEDOM_ROUTES[fx.serfFreedom.route]) {
-      return 'serfFreedom must contain the authored route old_custom or flight.';
+        !eventFreedomRoute(fx.serfFreedom.route)) {
+      return 'serfFreedom must contain the authored route old_custom or flight, or another freedom route marked event.';
     }
     if (fx.tierSet !== undefined || fx.tierUp !== undefined) {
       return 'serfFreedom cannot be combined with tierSet or tierUp.';
@@ -8738,8 +8757,8 @@ window.FB = window.FB || {};
   }
 
   function freedomRecordEntry(value) {
-    if (!value || typeof value !== 'object' || Array.isArray(value) ||
-        !SERF_FREEDOM_ROUTES[value.route] ||
+    const route = value && typeof value === 'object' ? FB.riseFreedom.route(value.route) : null;
+    if (!route || Array.isArray(value) ||
         typeof value.protagonistId !== 'string' || !value.protagonistId ||
         typeof value.provinceId !== 'string' || !value.provinceId ||
         !Number.isInteger(value.settlementIndex) || value.settlementIndex < 0 ||
@@ -8747,8 +8766,8 @@ window.FB = window.FB || {};
         !Number.isInteger(value.year) || value.year < 0 ||
         !Number.isInteger(value.price) || value.price < 0 ||
         !Number.isInteger(value.serviceDays) || value.serviceDays < 0 ||
-        value.serviceDays > 360) return null;
-    const lawful = SERF_FREEDOM_ROUTES[value.route].lawful;
+        value.serviceDays > 360 && !route.terms) return null;
+    const lawful = route.lawful;
     if (!!value.lawful !== lawful) return null;
     if (lawful && value.lordId !== null &&
         typeof value.lordId !== 'string') return null;
@@ -8851,6 +8870,9 @@ window.FB = window.FB || {};
     const home = familyFreedomPlace(state, entry);
     const lord = familyFreedomName(state, entry.lordId,
       FB.T('the local lord'));
+    if (FB.riseFreedom.route(entry.route).terms) return FB.riseFreedom.historyLine(entry, {
+      protagonist:protagonist, lord:lord, home:home, price:entry.price, days:entry.serviceDays, year:entry.year
+    });
     if (entry.route === 'military_service') {
       return FB.T('{protagonist} received the possessor’s release for military service at {home} in {year}.', { protagonist:protagonist, home:home, year:entry.year });
     }
@@ -8860,6 +8882,10 @@ window.FB = window.FB || {};
     if (entry.route === 'flight') {
       if (FB.colonateEnabled(state)) return FB.T(
         '{protagonist} fled estate dependency from {home} in {year}; no lawful charter was granted.', {
+          protagonist:protagonist, home:home, year:entry.year
+        });
+      if (FB.riseFreedom.flightStory(state, state.chars[state.player.charId], 'escaped')) return FB.T(
+        '{protagonist} ran away from {home} with the household in {year}. No one released them.', {
           protagonist:protagonist, home:home, year:entry.year
         });
       return FB.T(
@@ -8950,7 +8976,7 @@ window.FB = window.FB || {};
     spec = spec || {};
     ctx = ctx || {};
     const route = spec.route;
-    const routeDef = SERF_FREEDOM_ROUTES[route];
+    const routeDef = FB.riseFreedom.route(route);
     const out = { ready:false, reason:'invalid_route', route:route || null };
     if (!routeDef || !state || !state.player || !state.chars) return out;
     const p = state.player;
@@ -8972,8 +8998,18 @@ window.FB = window.FB || {};
     let offer = null;
     let recordProtagonistId = protagonist.id;
     let memberIds = null;
+    let grant = null;
 
-    if (route === 'purchase') {
+    if (routeDef.terms) {
+      grant = FB.riseFreedom.grant(state, routeDef, spec, ctx);
+      if (!grant.ready) { out.reason = grant.reason; return out; }
+      price = grant.price;
+      serviceDays = grant.serviceDays;
+      memberIds = grant.memberIds;
+    } else if (route === 'purchase') {
+      if (FB.freedomStartRefusal(state)) {
+        out.reason = 'route_not_offered'; return out;
+      }
       if (p.travel || FB.ageOf(protagonist, state.date.year) < 16) {
         out.reason = 'adult_at_home_required'; return out;
       }
@@ -9059,9 +9095,9 @@ window.FB = window.FB || {};
     out.ready = true;
     out.reason = '';
     out.lawful = routeDef.lawful;
-    out.tenureEndReason = routeDef.tenureEndReason;
+    out.tenureEndReason = route;
     out.protagonistId = recordProtagonistId;
-    out.lordId = route === 'flight' ? null
+    out.lordId = grant ? grant.lordId : route === 'flight' ? null
       : (offer ? offer.lordId : (lord ? lord.id : null));
     out.provinceId = home.provinceId;
     out.settlementIndex = home.settlementIndex;
@@ -9073,6 +9109,8 @@ window.FB = window.FB || {};
     out.termId = termId;
     out.offer = offer;
     out.memberIds = memberIds;
+    out.totalPrice = grant ? grant.totalPrice : offer ? offer.price : price;
+    out.patron = grant ? grant.patron : null;
     return out;
   };
 
@@ -9110,7 +9148,12 @@ window.FB = window.FB || {};
       settlementIndex:frozen.settlementIndex
     });
     let message;
-    if (frozen.route === 'purchase') {
+    if (FB.riseFreedom.route(frozen.route).terms) {
+      message = FB.riseFreedom.freedMessage(frozen, {
+        protagonist:protagonist, lord:lord, home:home,
+        days:frozen.serviceDays, price:frozen.totalPrice
+      });
+    } else if (frozen.route === 'purchase') {
       message = FB.msg('news.freedom.purchase',
         '📜 {protagonist} bought lawful freedom from {lord} at {home} for {money:price}.', {
           protagonist:protagonist, lord:lord, home:home, price:frozen.totalPrice
@@ -9146,6 +9189,11 @@ window.FB = window.FB || {};
         '🏃 {protagonist} fled estate dependency from {home}; no lawful charter was granted.', {
           protagonist:protagonist, home:home
         });
+    } else if (FB.riseFreedom.flightStory(state, state.chars[state.player.charId], 'escaped')) {
+      message = FB.msg('news.freedom.flight_road',
+        '🏃 {protagonist} ran away from {home} with the household. No one released them.', {
+          protagonist:protagonist, home:home
+        });
     } else {
       message = FB.msg('news.freedom.flight',
         '🏃 {protagonist} fled serfdom from {home}; no lawful charter was granted.', {
@@ -9174,7 +9222,8 @@ window.FB = window.FB || {};
     const status = FB.serfFreedomStatus(state, spec, ctx);
     if (!status.ready) return false;
     const offer = status.offer;
-    const totalPrice = offer ? offer.price : status.price;
+    const totalPrice = status.totalPrice;
+    const reward = FB.riseFreedom.route(status.route).reward;
     const frozen = {
       route:status.route, lawful:status.lawful,
       protagonistId:status.protagonistId, lordId:status.lordId,
@@ -9233,6 +9282,14 @@ window.FB = window.FB || {};
         FB.adjustStanding(state, { kind:'character', id:id }, 20, 'freedom:purchased');
       });
     }
+    if (reward) {
+      state.player.prestige += reward.prestige || 0;
+      state.player.piety += reward.piety || 0;
+      if (reward.familyStanding) gratefulIds.forEach(function (id) {
+        FB.adjustStanding(state, { kind:'character', id:id }, reward.familyStanding, 'freedom:family');
+      });
+    }
+    FB.riseFreedom.freed(state, frozen, status.patron);
     writeFamilyFreedom(state, frozen);
     freedomChronicle(state, frozen);
     lawfulFreedomNotice(state, frozen);
@@ -9241,6 +9298,7 @@ window.FB = window.FB || {};
 
   FB.freedomDay = function (state) {
     if (!state || !state.player) return;
+    FB.riseFreedom.day(state);
     if (FB.ensureFreedomOffer) FB.ensureFreedomOffer(state);
     const offer = state.player.freedomOffer;
     if (!offer || (offer.status !== 'offered' && offer.status !== 'service')) return;
@@ -9908,6 +9966,7 @@ window.FB = window.FB || {};
   };
   FB.indexEventMessages = function () {
     eventLogIndex = [];
+    FB.riseFreedom.registerMessages();
     function registerSource(key, source) {
       if (typeof source === 'string') {
         FB.registerMessage(key + '.default', { text: source });
@@ -10045,6 +10104,7 @@ window.FB = window.FB || {};
      registry. Adapters may be replaced by an owning system with a more exact
      pure preview/report pair before an event is shown. */
   const CORE_CUSTOM_EFFECT_IDS = (
+    'freedom_patron_gift freedom_patron_gift_ready ' +
     'household_service_careful household_service_kind household_service_routine ' +
     'academy_introduction academy_student_dip academy_student_focus academy_student_int academy_student_lea academy_student_ste academy_withdraw auction_invitation_available auction_invitation_open ' +
     'agency_family_counsel agency_family_refuse agency_family_support agency_marriage_accept agency_marriage_decline agency_overture_gift agency_overture_rebuff agency_overture_welcome agency_rebel_buyoff agency_rebel_expose ' +
@@ -10115,10 +10175,9 @@ window.FB = window.FB || {};
         permanent:true
       })];
     }
-    if (id === 'serf_commuted_pay') {
-      return [impact('gold', {
-        amount:-Math.max(0, Number(ctx && ctx.commutationGold) || 0)
-      })];
+    if (id === 'serf_commuted_pay' || id === 'freedom_patron_gift') {
+      const due = ctx && (id === 'serf_commuted_pay' ? ctx.commutationGold : ctx.patronGift);
+      return [impact('gold', { amount:-Math.max(0, Number(due) || 0) })];
     }
     if (id === 'freedom_lords_notice') {
       return [impact('queue', { eventId:'manumission', possible:true }),
@@ -12714,7 +12773,8 @@ window.FB = window.FB || {};
     'news.career.comes_of_age news.career.mastered ' +
     'news.freedom.purchase news.freedom.manumission news.freedom.manumission_service ' +
     'news.freedom.old_custom news.freedom.flight news.freedom.family_manumission news.freedom.service_accepted ' +
-    'news.freedom.colonate_flight ' +
+    'news.freedom.colonate_flight news.freedom.flight_road news.freedom.contract news.freedom.served ' +
+    'news.freedom.brave_act news.freedom.gift news.freedom.will news.freedom.client ' +
     'news.war.conquest news.war.crown_restored news.war.tribute_without_prize news.war.province_lost news.war.landless ' +
     'news.war.reparations news.war.captured news.war.tribute news.war.peace_bought ' +
     'news.war.submission news.war.submission_tribute news.war.negotiated_withdrawal ' +
@@ -12861,7 +12921,7 @@ window.FB = window.FB || {};
       const optionStatus = FB.eventOptionStatus(state, ev, option, ctx);
       if (optionStatus.systemLocked || optionStatus.techLocked || optionStatus.fiscalLocked ||
           (ev && ['justice_response_valid', 'intrigue_hearing_valid'].indexOf(ev.contextValidator) >= 0 && !optionStatus.ready) ||
-          (ev && ev.contextValidator === 'colonus_duty_valid' && !optionStatus.ready) ||
+          (ev && ['colonus_duty_valid', 'freedom_patron_valid'].indexOf(ev.contextValidator) >= 0 && !optionStatus.ready) ||
           (ev && ['commons_uprising_valid', 'commons_uprising_local_valid'].indexOf(ev.contextValidator) >= 0 && !optionStatus.ready) ||
           (option.effects &&
             (option.effects.custom === 'freedom_accept_offer' ||

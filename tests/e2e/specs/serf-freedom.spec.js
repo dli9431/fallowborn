@@ -16,6 +16,8 @@ dependsOnRuntime(__filename, [
   'js/main.js',
   'js/messages.js',
   'js/model.js',
+  'js/rise_freedom.js',
+  'js/rise_paths.js',
   'js/save.js',
   'js/ui_misc.js',
   'js/ui_modals.js',
@@ -1295,5 +1297,8 @@ test('purchased freedom earns gratitude only once from each newly freed relative
       individual:FB.standingOf(s, other) - otherBefore };
   });
   expect(result).toEqual({ gain:20, unselected:0, repeated:false, final:20, individual:20 });
+  expect(await page.evaluate(function () {
+    return !!(FB.state.player.freedomAgreements || FB.state.player.patronTie);
+  })).toBe(false);
 });
 });

@@ -22,6 +22,40 @@ FBDATA.freedomBargaining = {
   finalServiceDays:90
 };
 
+/* Every way out of bondage. `route` is a permanent saved id. A row without
+   terms is a standard route and is open to every household whose rise path
+   lists no routes of its own. A row with terms is open only where a rise path
+   lists it under `freedom.routes`; the path may change its name, text and
+   terms. `event:true` lets an event grant the route with the serfFreedom
+   effect. The kinds and their terms are described in js/rise_freedom.js. */
+FBDATA.freedomRoutes = [
+  { route:'purchase', kind:'outright', lawful:true },
+  { route:'manumission', kind:'petition', lawful:true },
+  { route:'old_custom', kind:'custom_judgment', lawful:true, event:true },
+  { route:'flight', kind:'escape', lawful:false, event:true },
+  { route:'military_service', kind:'released_career', lawful:true },
+  { route:'ordination', kind:'released_career', lawful:true },
+  { route:'freedom_contract', kind:'installments', lawful:true,
+    terms:{ minStanding:0, priceFactor:1.2, parts:6, partDays:180, graceDays:90 },
+    reward:{ prestige:15, piety:5, familyStanding:20 } },
+  { route:'earned_service', kind:'served_term', lawful:true,
+    terms:{ minStanding:20, serviceDays:2160 },
+    reward:{ prestige:10, familyStanding:10 } },
+  { route:'brave_act', kind:'brave_deed', lawful:true, event:true,
+    terms:{ minStanding:0, flag:'brave_for_master' },
+    reward:{ prestige:20, familyStanding:10 } },
+  { route:'masters_gift', kind:'free_gift', lawful:true, event:true,
+    terms:{ minStanding:70 },
+    reward:{ prestige:10, piety:5, familyStanding:10 } },
+  { route:'masters_will', kind:'by_will', lawful:true,
+    terms:{ minStanding:45 },
+    reward:{ prestige:5, familyStanding:10 } },
+  { route:'freed_client', kind:'client_tie', lawful:true, event:true,
+    terms:{ minStanding:35, priceFactor:0.5, patron:{ eventId:'patron_duty',
+      dutyDays:360, gift:3, helpDays:1080, help:15, helpStanding:20, helpCost:5, endStanding:30 } },
+    reward:{ prestige:10, piety:5, familyStanding:20 } }
+];
+
 /* Religious houses own their endowments separately from family property. */
 FBDATA.abbeys = {
   maxHouses:12, foundationCost:160, foundationCapital:80,
