@@ -1,0 +1,20 @@
+{
+  "description": "Spring 568 and Autumn 634 each gain one bound estate household after the free ordinary starts.",
+  "changes": [
+    {
+      "file": "data/bookmark_568_composition.js",
+      "before": "units.length !== 8",
+      "after": "units.length !== 9"
+    },
+    {
+      "file": "data/starts_568.js",
+      "before": "begin your family’s story.'}\n];",
+      "after": "begin your family’s story.'},\n  /* Egyptian papyri of the sixth century record tenants registered to great\n     estates. How tightly that held them is still argued over. */\n  {id:'colonus_568',bookmarkIds:['568'],systems:['colonate'],alwaysUnlocked:true,\n    birthplaces:{counties:['fayyum']},\n    name:'Egyptian Estate Household',\n    desc:'A tenant household on the register of a great estate in the Arsinoite country of Egypt. Meet crop and account dues, buy release or find another way out.',\n    tier:0,profession:'colonus',gold:5,prestige:0,piety:0,\n    startAge:24,startCulture:'coptic',startReligion:'miaphysite',\n    familyPresets:{standard:{name:'Young tenant household',diff:'age 24 · parents and siblings'},\n      established:{name:'Established tenant household',diff:'spouse and young children'}},\n    intro:'You are {name}, a bound tenant of {province}. A great estate keeps your household on its register. You work its land, owe it crop and account dues and may not simply leave. Open Review estate & freedom in Deeds to meet the possessor, see what you owe and weigh the ways out.'}\n];"
+    },
+    {
+      "file": "data/starts_634_ordinary.js",
+      "before": "begin your family’s story.'}\n];",
+      "after": "begin your family’s story.'},\n  /* Pope Gregory I's letters of the 590s set out what tenants on the Roman\n     church's Sicilian estates paid. */\n  {id:'colonus_634',bookmarkIds:['634'],systems:['colonate'],alwaysUnlocked:true,\n    birthplaces:{counties:['siracusa','palermo']},\n    name:'Sicilian Estate Household',\n    desc:'A tenant household bound to a great estate in Sicily, far from the armies in Syria. Meet crop and account dues, buy release or find another way out.',\n    tier:0,profession:'colonus',gold:5,prestige:0,piety:0,\n    startAge:24,startCulture:'roman',startReligion:'nicene',\n    familyPresets:{standard:{name:'Young tenant household',diff:'age 24 · parents and siblings'},\n      established:{name:'Established tenant household',diff:'spouse and young children'}},\n    intro:'You are {name}, a bound tenant of {province}. Sicily’s grain feeds distant cities, and part of what you grow goes to an estate that keeps your household on its register. Open Review estate & freedom in Deeds to meet the possessor, see what you owe and weigh the ways out.'}\n];"
+    }
+  ]
+}

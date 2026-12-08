@@ -1521,7 +1521,7 @@ window.FBMODS = window.FBMODS || [];
         fixedProvinceId:true, startAge:true, startCulture:true,
         startReligion:true, revisionIdentities:true, familyPresets:true, tracks:true, trackLocations:true, hidden:true,
         rulerRealmId:true, existingPerson:true, originalPrincipal:true, mobilePrincipal:true, governmentForm:true, characterName:true, onboarding:true, requirements:true,
-        system:true, systems:true, birthplaces:true, broughtFrom:true
+        system:true, systems:true, birthplaces:true, broughtFrom:true, pathIntros:true
       }, path);
       if (!/^[a-z][a-z0-9_]*$/.test(scenario.id || '')) {
         fail(path + '.id', 'must be a lowercase start-code id.');
@@ -1537,6 +1537,10 @@ window.FBMODS = window.FBMODS || [];
         }
       }
       integerRange(scenario.tier, 0, scenario.rulerRealmId ? FB.station.bandCount - 1 : 3, path + '.tier');
+      if (own(scenario, 'pathIntros')) {
+        const fault = FB.startPathIntroFault(scenario, combinedTable(FBDATA.risePaths, mod.risePaths, 'risePaths'));
+        if (fault) fail(path + '.pathIntros', fault);
+      }
       if (typeof scenario.profession !== 'string' ||
           !own(refs.careers, scenario.profession) ||
           !plainObject(refs.careers[scenario.profession])) {

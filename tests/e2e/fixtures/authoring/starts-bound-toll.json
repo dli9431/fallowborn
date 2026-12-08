@@ -1,0 +1,22 @@
+{
+  "name": "River toll house",
+  "startScenarios": [
+    {
+      "id": "toll_servant_867",
+      "bookmarkIds": ["867"],
+      "alwaysUnlocked": true,
+      "name": "Toll House Servant",
+      "desc": "Bound to the household that keeps a river toll.",
+      "tier": 0,
+      "profession": "farmer",
+      "gold": 8,
+      "prestige": 0,
+      "piety": 0,
+      "intro": "You are {name}, a servant at the toll house of {province}.",
+      "pathIntros": {
+        "anglo_saxon": "You are {name}, born to the toll house of {province}. You haul the keeper’s ropes before you eat.",
+        "slavic_old_custom": "You are {name}, a servant at the ford of {province}. The keeper’s boats come before your own supper."
+      }
+    }
+  ]
+}
