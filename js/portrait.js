@@ -206,6 +206,26 @@ window.FB = window.FB || {};
       ctx.beginPath(); ctx.moveTo(-7, -14); ctx.lineTo(0, -23);
       ctx.lineTo(8, -14); ctx.lineTo(5, -6); ctx.lineTo(-5, -6);
       ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if ((kind === 'pendant' || kind === 'relic') && item.art && item.art.cross) {
+      /* a flat cross with widening arms, the lower one longest, and no cord */
+      ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, -41); ctx.lineTo(10, -41); ctx.lineTo(6, -17); ctx.lineTo(30, -22);
+      ctx.lineTo(30, -2); ctx.lineTo(6, -7); ctx.lineTo(12, 43); ctx.lineTo(-12, 43);
+      ctx.lineTo(-6, -7); ctx.lineTo(-30, -2); ctx.lineTo(-30, -22); ctx.lineTo(-6, -17);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (item.art.gems) {
+        ctx.fillStyle = accent;
+        [[0, -33], [-22, -12], [22, -12], [0, -12], [0, 12], [0, 34]].forEach(function (stone) {
+          ctx.beginPath(); ctx.arc(stone[0], stone[1], 4.5, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        });
+      } else {
+        /* pressed lines only */
+        ctx.strokeStyle = accent; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, -35); ctx.lineTo(0, 37);
+        ctx.moveTo(-24, -12); ctx.lineTo(24, -12); ctx.stroke();
+      }
     } else if (kind === 'pendant' || kind === 'relic') {
       ctx.strokeStyle = base; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, -9, 25, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
@@ -216,7 +236,26 @@ window.FB = window.FB || {};
       ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, 24);
       ctx.moveTo(-6, 15); ctx.lineTo(6, 15); ctx.stroke();
     } else if (kind === 'brooch') {
-      if (item.art && item.art.gems) {
+      if (item.art && item.art.bird) {
+        /* a bird of prey: head to one side, raised wings and a fanned tail */
+        ctx.fillStyle = metal; ctx.strokeStyle = '#30271f'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, -26); ctx.quadraticCurveTo(-4, -44, 12, -40);
+        ctx.lineTo(23, -32); ctx.lineTo(14, -31); ctx.lineTo(9, -24);
+        ctx.lineTo(34, -30); ctx.quadraticCurveTo(38, 2, 13, 16);
+        ctx.lineTo(20, 42); ctx.lineTo(-20, 42); ctx.lineTo(-13, 16);
+        ctx.quadraticCurveTo(-38, 2, -34, -30); ctx.lineTo(-9, -18);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = accent;
+        [[-24, -11], [24, -11], [-7, 31], [7, 31], [2, -34]].forEach(function (cell) {
+          ctx.beginPath(); ctx.arc(cell[0], cell[1], 4, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        });
+        ctx.beginPath(); ctx.arc(0, -1, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = polish; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, 6);
+        ctx.moveTo(-7, -1); ctx.lineTo(7, -1); ctx.stroke();
+      } else if (item.art && item.art.gems) {
         /* a closed ring, two broad joined ends and a long pin */
         ctx.strokeStyle = metal; ctx.lineWidth = 8;
         ctx.beginPath(); ctx.arc(0, -4, 24, 0, Math.PI * 2); ctx.stroke();
@@ -818,7 +857,7 @@ window.FB = window.FB || {};
     for (i = 0; i < keys.length; i++) {
       if (Array.isArray(source[keys[i]])) out[keys[i]] = source[keys[i]].slice();
     }
-    ['runes','pattern','seal','mark','glow','wings','spurs','stem'].forEach(function (key) {
+    ['runes','pattern','seal','mark','glow','wings','spurs','stem','bird','cross'].forEach(function (key) {
       if (source[key] !== undefined) out[key] = source[key];
     });
     return out;
