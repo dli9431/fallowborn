@@ -28,7 +28,16 @@ test('late antique counties produce early equipment by technology while medieval
         identity.culture = culture;
         return FB.itemAvailability(s, id, pid).ready;
       }
+      /* The stamped era stays late antique, but dated goods follow the year. */
+      s.date.year = 1205;
+      const longCampaign = {
+        mail:ready('knightly_mail', 'frankish', true),
+        unlearned:ready('knightly_mail', 'frankish', false),
+        foreign:ready('knightly_mail', 'finnic', true)
+      };
+      s.date.year = 568;
       return {
+        longCampaign:longCampaign,
         registered:['gothic', 'vandal', 'hunnic_451', 'oghuric_476'].map(function (id) {
           return FB.cultureExists(id, s);
         }),
@@ -56,6 +65,7 @@ test('late antique counties produce early equipment by technology while medieval
     expect(result.medievalDisk).toBe(true);
     expect(result.lateDisk).toBe('Not made in this era.');
     expect(result.lateMail).toBe(false);
+    expect(result.longCampaign).toEqual({ mail:true, unlearned:false, foreign:false });
     expect(result.made).toEqual(Array(9).fill(true));
     expect(result.blocked).toEqual([false, false]);
   });

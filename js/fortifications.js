@@ -56,7 +56,10 @@ window.FB = window.FB || {};
     return null;
   };
 
-  function buildingScopeReferences() {
+  /* Applicability scopes are shared with item production (js/items.js). The
+     references name every list a scope may use and the ids it may contain;
+     an owner can add lists of its own. */
+  FB.applicabilityReferences = function () {
     var counties = Object.create(null);
     function add(rows) {
       if (!Array.isArray(rows)) return;
@@ -73,15 +76,16 @@ window.FB = window.FB || {};
     });
     return { eras:FBDATA.eras || {}, countyIds:counties,
       cultures:FBDATA.cultures || {}, traditions:FBDATA.techTraditions || {} };
-  }
+  };
 
-  function buildingScopeFaults(scope, refs) {
+  /* deferred lists the references whose unknown ids are not faults yet,
+     because the dated sources that may declare them have not loaded. */
+  FB.applicabilityFaults = function (scope, refs, deferred) {
     var errors = [], own = Object.prototype.hasOwnProperty;
     if (!scope || typeof scope !== 'object' || Array.isArray(scope))
       return ['applicability must be an object.'];
-    var allowed = { yearMin:1, yearMax:1, eras:1, countyIds:1, cultures:1, traditions:1 };
     Object.keys(scope).forEach(function (key) {
-      if (!own.call(allowed, key)) errors.push('applicability has unknown key ' + key + '.');
+      if (key !== 'yearMin' && key !== 'yearMax' && !own.call(refs, key)) errors.push('applicability has unknown key ' + key + '.');
     });
     ['yearMin','yearMax'].forEach(function (key) {
       if (scope[key] !== undefined && (typeof scope[key] !== 'number' ||
@@ -90,8 +94,8 @@ window.FB = window.FB || {};
     });
     if (scope.yearMin !== undefined && scope.yearMax !== undefined && scope.yearMin > scope.yearMax)
       errors.push('applicability yearMin must not exceed yearMax.');
-    ['eras','countyIds','cultures','traditions'].forEach(function (key) {
-      var list = scope[key];
+    Object.keys(refs).forEach(function (key) {
+      var list = scope[key], later = !!deferred && deferred.indexOf(key) >= 0;
       if (list === undefined) return;
       if (!Array.isArray(list) || !list.length) {
         errors.push('applicability.' + key + ' must be a nonempty list.');
@@ -99,14 +103,14 @@ window.FB = window.FB || {};
       }
       var seen = Object.create(null);
       list.forEach(function (id) {
-        if (typeof id !== 'string' || !own.call(refs[key], id))
+        if (typeof id !== 'string' || !later && !own.call(refs[key], id))
           errors.push('applicability.' + key + ' has unknown reference ' + String(id) + '.');
         else if (seen[id]) errors.push('applicability.' + key + ' has duplicate ' + id + '.');
         seen[id] = true;
       });
     });
     return errors;
-  }
+  };
 
   /* New construction only. Read the target's declared resident identity and
      the payer's sovereign knowledge without normalizing or creating state. */
@@ -209,8 +213,8 @@ window.FB = window.FB || {};
         errors.push('Building ' + id + ' settlementDraw must be true or false.');
       }
       if (def.applicability !== undefined) {
-        if (!scopeRefs) scopeRefs = buildingScopeReferences();
-        buildingScopeFaults(def.applicability, scopeRefs).forEach(function (error) {
+        if (!scopeRefs) scopeRefs = FB.applicabilityReferences();
+        FB.applicabilityFaults(def.applicability, scopeRefs).forEach(function (error) {
           errors.push('Building ' + id + ' ' + error);
         });
       }

@@ -44,11 +44,58 @@ window.FB = window.FB || {};
     return null;
   };
 
+  /* A scope names titles by their bare id, as FB.dejureOf returns them. */
+  function knownTitles(rank, ids) {
+    const out = {};
+    (Array.isArray(ids) ? ids : []).forEach(function (id) {
+      if (typeof id === 'string' && !/^[dke]_/.test(id) && FB.titleIds.known(rank, id)) out[id] = true;
+    });
+    return out;
+  }
+
+  /* madeIn lists the ways an item can be made. Each entry has an optional
+     requiresTech and an optional building-style applicability scope, which
+     here also accepts kingdoms, empires and religionGroups. With awaitDates,
+     ids a dated source may still declare are left for the complete check. */
+  FB.itemProductionFault = function (def, awaitDates) {
+    if (def.madeIn === undefined) return null;
+    if (!Array.isArray(def.madeIn) || !def.madeIn.length) return 'madeIn must be a nonempty list.';
+    const refs = FB.applicabilityReferences();
+    refs.religionGroups = FBDATA.religions || {};
+    for (let i = 0; i < def.madeIn.length; i++) {
+      const way = def.madeIn[i], at = 'madeIn[' + i + '] ';
+      if (!way || typeof way !== 'object' || Array.isArray(way)) return at + 'must be an object.';
+      for (const key in way) {
+        if (key !== 'requiresTech' && key !== 'applicability') return at + 'has unknown key ' + key + '.';
+      }
+      if (way.requiresTech !== undefined) {
+        const list = Array.isArray(way.requiresTech) ? way.requiresTech : [way.requiresTech];
+        if (!list.length || list.some(function (id, index) {
+          return typeof id !== 'string' || !own(FBDATA.tech, id) || list.indexOf(id) !== index;
+        })) return at + 'requiresTech must name unique known technologies.';
+      }
+      if (way.applicability === undefined) continue;
+      const scope = way.applicability;
+      refs.kingdoms = knownTitles('kingdom', scope && scope.kingdoms);
+      refs.empires = knownTitles('empire', scope && scope.empires);
+      const faults = FB.applicabilityFaults(scope, refs, awaitDates
+        ? ['countyIds', 'cultures', 'traditions', 'religionGroups', 'kingdoms', 'empires'] : null);
+      if (faults.length) return at + faults[0];
+    }
+    return null;
+  };
+
   FB.validateItemPresentation = function () {
     const errors = [];
+    const awaitDates = !!FB.bookmarkSources && !FB.bookmarkSources.datesLoaded(null);
     for (const id in FBDATA.items) {
       const fault = FB.itemPresentationFault(FBDATA.items[id]);
-      if (fault) errors.push(FB.T('Item {id} has invalid period presentation: {fault}', { id:id, fault:fault }));
+      if (fault) {
+        errors.push(FB.T('Item {id} has invalid period presentation: {fault}', { id:id, fault:fault }));
+        continue;
+      }
+      const production = FB.itemProductionFault(FBDATA.items[id], awaitDates);
+      if (production) errors.push(FB.T('Item {id}: {fault}', { id:id, fault:production }));
     }
     return errors;
   };
@@ -1753,36 +1800,139 @@ window.FB = window.FB || {};
   };
 
   /* Production gates apply to fresh stock and random finds, never ownership. */
-  FB.itemAvailability = function (state, id, pid) {
-    const def = FBDATA.items[id];
-    if (!def) return { ready:false, reason:FB.T('Unknown item.') };
-    if (def.eras && def.eras.indexOf(FB.campaignEra(state)) < 0) return { ready:false,
-      reason:FB.T('Not made in this era.') };
-    const missing = def.requiresTech ? FB.techRequirementStatus(state, def.requiresTech) :
-      { ready:true, missing:[] };
-    if (!missing.ready) return { ready:false, missing:missing.missing,
-      reason:FB.techRequirementReason(state, def.requiresTech) };
-    if (def.yearMin && state.date.year < def.yearMin) return { ready:false,
-      reason:FB.T('Available from {year}.', { year:def.yearMin }) };
-    if (def.yearMax && state.date.year > def.yearMax) return { ready:false,
-      reason:FB.T('No longer made after {year}.', { year:def.yearMax }) };
-    /* the campaign era's equipment window (data/eras.js): an item whose own
-       production window lies wholly outside it is never made in the era */
-    const military = FB.eraMilitary ? FB.eraMilitary(state) : null;
-    const equipment = military && military.equipment;
-    if (equipment && ((def.yearMin && def.yearMin > equipment.to) ||
-        (def.yearMax && def.yearMax < equipment.from))) {
-      return { ready:false, reason:FB.T('Not made in this era.') };
+  function itemCounty(state, pid) {
+    if (pid) return pid;
+    const location = FB.travelLocation && FB.travelLocation(state);
+    return (location && location.id) || state.player.provinceId;
+  }
+
+  /* A county works with the knowledge of the sovereign over its holder. Null
+     when no living realm holds it. */
+  function countyTechRealm(state, pid) {
+    let rid = FB.settlementCountyHolder(state, pid);
+    if (!rid) {
+      const owner = state.owner && state.owner[pid];
+      rid = owner && state.realms && state.realms[owner] && state.realms[owner].alive
+        ? owner : null;
     }
-    if (!def.cultures) return { ready:true, missing:[], reason:'' };
-    const location = !pid && FB.travelLocation && FB.travelLocation(state);
-    const province = FB.world && FB.world.byId[pid || (location && location.id) || state.player.provinceId];
-    const culture = province && (FB.countyCulture
-      ? FB.countyCulture(state, province.id) : province.culture);
-    if (def.cultures && !def.cultures.some(function (id) {
-      return culture === id || (FB.cultureIsA && FB.cultureIsA(culture, id, state));
-    })) return { ready:false, reason:FB.T('Not made in this region.') };
-    return { ready:true, missing:[], reason:'' };
+    return rid ? FB.techRealmId(state, rid) : null;
+  }
+
+  function countyCultureIn(state, pid, cultures) {
+    const culture = FB.countyCulture(state, pid);
+    return !!culture && cultures.some(function (id) {
+      return culture === id || FB.cultureIsA(culture, id, state);
+    });
+  }
+
+  /* The first scope field a county fails, or ''. Dates come last, so a date
+     answer means the place itself fits. */
+  function scopeBlock(state, pid, realmId, scope) {
+    if (scope.eras && scope.eras.indexOf(FB.campaignEra(state)) < 0) return 'eras';
+    if (scope.countyIds && scope.countyIds.indexOf(pid) < 0) return 'countyIds';
+    if (scope.kingdoms || scope.empires) {
+      const title = FB.dejureOf(pid);
+      if (scope.kingdoms && scope.kingdoms.indexOf(title.kingdom) < 0) return 'kingdoms';
+      if (scope.empires && scope.empires.indexOf(title.empire) < 0) return 'empires';
+    }
+    if (scope.cultures && !countyCultureIn(state, pid, scope.cultures)) return 'cultures';
+    if (scope.religionGroups) {
+      const faith = FB.countyReligion(state, pid);
+      if (!faith || !scope.religionGroups.some(function (group) {
+        return FB.faithIsA(faith, group, state);
+      })) return 'religionGroups';
+    }
+    if (scope.traditions) {
+      const learned = realmId ? FB.techTraditionsForRealm(state, realmId) : [];
+      if (!learned.some(function (id) { return scope.traditions.indexOf(id) >= 0; })) {
+        return 'traditions';
+      }
+    }
+    if (scope.yearMin !== undefined && state.date.year < scope.yearMin) return 'yearMin';
+    if (scope.yearMax !== undefined && state.date.year > scope.yearMax) return 'yearMax';
+    return '';
+  }
+
+  /* Why a county does not make an item, or null when it does. The item's own
+     fields must all pass. With a madeIn list, one entry must pass as well; if
+     none does, the answer comes from the entry closest to passing. */
+  function productionBlock(state, def, pid) {
+    if (def.eras && def.eras.indexOf(FB.campaignEra(state)) < 0) return { code:'eras' };
+    const local = def.requiresTech || def.cultures || def.madeIn;
+    const county = local ? itemCounty(state, pid) : null;
+    const realmId = county ? countyTechRealm(state, county) : null;
+    const missing = FB.techMissingSnapshot(state, def.requiresTech, realmId);
+    if (missing.length) return { code:'tech', missing:missing };
+    if (def.yearMin && state.date.year < def.yearMin) {
+      return { code:'yearMin', year:def.yearMin };
+    }
+    if (def.yearMax && state.date.year > def.yearMax) {
+      return { code:'yearMax', year:def.yearMax };
+    }
+    if (def.cultures && !countyCultureIn(state, county, def.cultures)) {
+      return { code:'cultures' };
+    }
+    if (!def.madeIn) return null;
+    let best = null, bestRank = -1;
+    for (let i = 0; i < def.madeIn.length; i++) {
+      const way = def.madeIn[i], scope = way.applicability || {};
+      let block = { code:scopeBlock(state, county, realmId, scope) }, rank = 1;
+      if (block.code === 'eras') rank = 0;
+      else if (block.code === 'yearMin' || block.code === 'yearMax') {
+        block.year = scope[block.code];
+        rank = 2;
+      } else if (!block.code) {
+        block = { code:'tech', missing:FB.techMissingSnapshot(state, way.requiresTech, realmId) };
+        if (!block.missing.length) return null;
+        rank = 3;
+      }
+      if (rank > bestRank) { best = block; bestRank = rank; }
+    }
+    return best;
+  }
+
+  function productionReason(state, block) {
+    if (block.code === 'eras') return FB.T('Not made in this era.');
+    if (block.code === 'tech') return FB.techRequirementText(state, block.missing);
+    if (block.code === 'yearMin') return FB.T('Available from {year}.', { year:block.year });
+    if (block.code === 'yearMax') return FB.T('No longer made after {year}.', { year:block.year });
+    return FB.T('Not made in this region.');
+  }
+
+  /* Up to limit counties that make the item now, nearest to pid first. */
+  function nearestMakers(state, def, pid, limit) {
+    if (!FB.contentPeriodEnabled(state, def)) return [];
+    const from = FB.world.byId[pid];
+    const counties = FB.world.provs.filter(function (province) {
+      return !province.wasteland;
+    }).map(function (province) {
+      const dx = from ? province.sx - from.sx : 0, dy = from ? province.sy - from.sy : 0;
+      return { id:province.id, distance:province.id === pid ? -1 : dx * dx + dy * dy };
+    }).sort(function (a, b) {
+      return a.distance - b.distance || (a.id < b.id ? -1 : 1);
+    });
+    const out = [];
+    for (let i = 0; i < counties.length && out.length < limit; i++) {
+      if (!productionBlock(state, def, counties[i].id)) out.push(counties[i].id);
+    }
+    return out;
+  }
+
+  /* The one check for fresh stock and finds in a county (by default where the
+     player is). code names the failed rule and reason says it to the player.
+     Passing nearest adds where: that many counties making the item now,
+     closest first. Reads only; nothing is drawn, created or saved. */
+  FB.itemAvailability = function (state, id, pid, nearest) {
+    const def = FBDATA.items[id];
+    const block = def ? productionBlock(state, def, pid) : { code:'unknown' };
+    const status = {
+      ready:!block,
+      code:block ? block.code : '',
+      missing:(block && block.missing) || [],
+      reason:!def ? FB.T('Unknown item.') : (block ? productionReason(state, block) : '')
+    };
+    if (nearest) status.where = def ? nearestMakers(state, def, itemCounty(state, pid), nearest) : [];
+    return status;
   };
 
   function weightedItemPool(state, opts) {

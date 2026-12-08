@@ -31,13 +31,12 @@
            realm's traditions had widely adopted by the start year and
            exposes what had emerged there; at 476 that is the inherited
            late-antique foundations
-     military: null, or the unit and equipment sets the era restricts for
-       its whole campaign (a campaign keeps its stamped era as years pass):
+     military: null, or the unit roles the era restricts for its whole
+       campaign (a campaign keeps its stamped era as years pass):
          excludeRoles: unit roles (FB.UNIT_ROLES) the era never fields; only
            roles that are not core may be excluded
-         equipment: { from, to }: the era's equipment window; fresh stock and
-           finds skip an item whose own production window (yearMin, yearMax)
-           lies wholly outside it
+         equipment: { from, to }: accepted from older mods but has no effect;
+           an item's own yearMin and yearMax follow the current year
 
      systems: optional enable/disable lists or boolean overrides for known
        FBDATA.systems ids, beneath government, faith and bookmark rules
@@ -161,7 +160,7 @@ FBDATA.eras = {
     systems:{ enable:['colonate','civic_institutions','episcopal_sees','roman_offices','church_councils','ruler_conversion','tournaments'], disable:['papacy','scutage','manorial_tenure','excommunication','abbeys',
       'feudal_service','crown_bloc','great_holy_wars'] },
     technology:{ from:476, to:649, startingKnowledge:'historical' },
-    military:{ equipment:{ from:375, to:649 } },
+    military:null,
     currency:{ id:'solidus', label:'Solidi', icon:'🪙', smallestPerGold:1,
       units:[{ id:'solidus', value:1, symbol:'s', singular:'solidus', plural:'solidi',
         position:'after', space:true }], showZeroMinor:false, maxUnits:1 },

@@ -26250,7 +26250,10 @@ window.FB = window.FB || {};
       for (const target in (entry.data || {})) {
         if (!Object.prototype.hasOwnProperty.call(entry.data, target) ||
             !entry.data[target]) continue;
-        if (techRequiresId(entry.data[target].requiresTech, id)) {
+        if (techRequiresId(entry.data[target].requiresTech, id) ||
+            entry.kind === 'item' && (entry.data[target].madeIn || []).some(function (way) {
+              return techRequiresId(way.requiresTech, id);
+            })) {
           addContent(entry.kind, target);
         }
       }
@@ -30976,9 +30979,13 @@ window.FB = window.FB || {};
     for (const id in FBDATA.items) {
       const def = FBDATA.items[id];
       if (!def.militaryMarket) continue;
-      const status = FB.itemAvailability(s, id, pid);
+      const status = FB.itemAvailability(s, id, pid, 3);
       h += '<p><b>' + esc(dt(s, 'item', id, def, 'name')) + '</b> — ' +
-        esc(status.ready ? FB.T('May appear in seasonal stock or auctions.') : status.reason) + '</p>';
+        esc(status.ready ? FB.T('May appear in seasonal stock or auctions.') : status.reason) +
+        (status.ready || !status.where.length ? '' : ' ' + esc(FB.T(
+          'Nearest places that make it: {places}.', {
+            places:status.where.map(function (place) { return FB.world.byId[place].name; }).join(', ')
+          }))) + '</p>';
     }
     h += '</details>';
     /* The panes sit side by side on wide layouts; on mobile/tablet widths

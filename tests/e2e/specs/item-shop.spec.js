@@ -220,6 +220,38 @@ test('the shop modal lists every offer and sells through the UI',
     expect(after.armory).toBeGreaterThan(0);
   });
 
+test('the shop names the nearest places that make a missing regional piece',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function () {
+      const s = FB.state, pid = s.player.provinceId;
+      /* Paris makes the bow; the home county does not. */
+      s.population.counties.paris.identity.culture = 'magyar';
+      FB.realmTechRecord(s, FB.settlementCountyHolder(s, 'paris')).completed.push('composite_bow');
+      const bow = FB.itemAvailability(s, 'steppe_bow', pid, 3);
+      const plate = FB.itemAvailability(s, 'knights_plate', pid, 3);
+      FB.ui.showItemShop(pid, 'town');
+      return {
+        ready:bow.ready, first:bow.where[0], plate:plate.where,
+        names:bow.where.map(function (id) { return FB.world.byId[id].name; }).join(', ')
+      };
+    });
+
+    expect(result.ready).toBe(false);
+    expect(result.first).toBe('paris');
+    /* nobody makes plate yet, so no place is offered */
+    expect(result.plate).toEqual([]);
+    const summary = page.locator('#genmodal summary', { hasText:'Regional arms and armor' });
+    await summary.click();
+    const list = summary.locator('..');
+    await expect(list.locator('p', { hasText:'Steppe Composite Bow' }))
+      .toContainText('Nearest places that make it: ' + result.names + '.');
+    await expect(list.locator('p', { hasText:'Plate Armor' }).first())
+      .not.toContainText('Nearest places');
+  });
+
 test('the shop modal shows buy and sell side by side on wide layouts',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);
