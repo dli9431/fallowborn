@@ -2618,7 +2618,7 @@ window.FB = window.FB || {};
     if (UI.eventReceiptToast) UI.eventReceiptToast(receipt);
     const milestones = receipt.milestones || [];
     const freedom = milestones.some(function (msg) {
-      return /^news\.freedom\.(purchase|manumission|manumission_service|old_custom|flight|colonate_flight)$/.test(msg.key);
+      return /^news\.freedom\.(purchase|manumission|manumission_service|old_custom|flight|colonate_flight|flight_road|contract|served|brave_act|gift|will|client)$/.test(msg.key);
     });
     const report = receipt.reportId && FB.hostileReport(s, receipt.reportId);
     const rankLoss = (receipt.impacts || []).some(function (r) {
@@ -2655,7 +2655,12 @@ window.FB = window.FB || {};
       h += '<p class="decision-outcome-summary">' + esc(FB.renderMessage(msg, context)) + '</p>';
     });
     if (report) h += warPeaceTermsHtml(s, report);
-    if (freedom) h += '<p class="decision-outcome-summary">' + esc(FB.T(
+    const pathRanks = freedom && FB.riseFreedom.listed(s) ? freedomRanks(s) : null;
+    if (pathRanks) h += '<p class="decision-outcome-summary">' + esc(FB.T(
+      'Your household rises from {from} to {to}. You may now travel, choose your work and own lasting property.', {
+        from:pathRanks[0], to:pathRanks[1]
+      })) + '</p>';
+    else if (freedom) h += '<p class="decision-outcome-summary">' + esc(FB.T(
       'Your household rises from {Term:serf} to Freeholder, free of customary service and able to travel, pursue free livelihoods, and own lasting property.')) + '</p>';
     let changes = '';
     (receipt.impacts || []).forEach(function (r) {
@@ -2664,7 +2669,8 @@ window.FB = window.FB || {};
     });
     let details = changes ? '<div class="event-impact-chips full decision-outcome-changes">' +
       changes + '</div>' : '';
-    if (freedom) details += '<p>' + esc(FB.T(
+    if (pathRanks) details += '<p>' + esc(FB.T('Family landmarks records how your household became free.')) + '</p>';
+    else if (freedom) details += '<p>' + esc(FB.T(
       'Freeholders may pursue free livelihoods and acquire land. Family landmarks records the route to freedom.')) + '</p>';
     if (report) details += '<p>' + esc(FB.T('{wins} victories · {losses} defeats · {seasons} seasons', {
       wins:report.wins || 0, losses:report.losses || 0, seasons:report.seasons || 0
@@ -4063,12 +4069,18 @@ window.FB = window.FB || {};
     });
   };
 
-  function freedomRelativeChoicesHtml(s) {
+  /* The bound and free rank names a path gives, or the ordinary ones. */
+  function freedomRanks(s) {
+    return FB.riseFreedom.listed(s) ? [FB.titleWordFor(s, 0), FB.titleWordFor(s, 1)]
+      : [FB.T('{Term:serf}'), FB.T('Freeholder')];
+  }
+
+  function freedomRelativeChoicesHtml(s, factor) {
     const relatives = FB.freedomAdditionalRelatives
       ? FB.freedomAdditionalRelatives(s) : [];
     if (!relatives.length) return '';
-    let h = '<div class="panelh">' +
-      esc(FB.T('Add relatives to this charter')) + '</div><p class="adesc">' +
+    let h = '<div class="panelh">' + esc(FB.riseFreedom.listed(s)
+      ? FB.T('Add relatives') : FB.T('Add relatives to this charter')) + '</div><p class="adesc">' +
       esc(FB.T(
         'Spouses and descendants are included. Add any parents or siblings below.')) +
       '</p><div data-freedom-relative-choices>';
@@ -4081,7 +4093,7 @@ window.FB = window.FB || {};
         (s.chars[relative.id] ? FB.faceTag(s.chars[relative.id], 44, 50) : '') + '<span class="freedom-relative-copy"><b>' +
         esc(relative.name) + '</b><span class="adesc">' +
         esc(FB.T('{relation} · adds {money:price}', {
-          relation:relation, price:relative.cost
+          relation:relation, price:Math.ceil(relative.cost * (factor || 1))
         })) + '</span></span></label>';
     }
     return h + '</div>';
@@ -4193,13 +4205,72 @@ window.FB = window.FB || {};
     };
   };
 
+  /* Review sheet for a way to freedom that a rise path adds. */
+  UI.showFreedomRoute = function (id, replaceView) {
+    const s = FB.state, F = FB.riseFreedom;
+    if (!s || !s.player || !FB.station.isSerf(s.player, s)) return;
+    let status = F.status(s, id);
+    if (!status.terms) return;
+    const terms = status.terms, patron = terms.patron, ranks = freedomRanks(s);
+    function money(value) { return esc(FB.T('{money:price}', { price:value })); }
+    function factsHtml() {
+      let h = status.lord ? reviewPeopleHtml(reviewPersonHtml(status.lord, FB.T('Current lord'), null)) : '';
+      h += kv('Standing needed', esc(FB.T('{needed}; you have {current}', {
+        needed:terms.minStanding, current:Math.floor(status.standing) })));
+      if (terms.priceFactor) h += kv('Price', money(status.price));
+      if (terms.parts) h += kv('Each part', money(status.part)) +
+        kv('Parts', esc(FB.T('Pay the first now, then one every {days} days', { days:terms.partDays }))) +
+        kv('A late part', esc(FB.T('After {days} more days the agreement ends and what you paid is lost.', { days:terms.graceDays })));
+      if (terms.serviceDays) h += kv('Service', esc(FB.T('{days} days', { days:terms.serviceDays })));
+      if (patron) h += kv('Duties to your patron', esc(FB.T('Every {days} days: a day of work or a gift of {money:gift}.', {
+        days:patron.dutyDays, gift:patron.gift }))) +
+        kv('Help from your patron', esc(FB.T('{money:help} at {standing} Standing, once every {days} days.', {
+          help:patron.help, standing:patron.helpStanding, days:patron.helpDays })));
+      return reviewFactsCard('', h + kv('Who goes free', esc(FB.T('You, your spouses and your descendants'))));
+    }
+    openModal(F.name(s, id), '<div class="gm-body-text" data-freedom-route-sheet="' + esc(id) + '">' +
+      rankTransitionHtml(ranks[0], ranks[1]) + '<p>' + esc(F.text(s, id)) + '</p>' +
+      '<div data-freedom-route-facts></div>' +
+      (terms.parts ? freedomRelativeChoicesHtml(s, terms.priceFactor) : '') +
+      '<p class="progressnote" data-freedom-route-status></p></div>' +
+      reviewActionsHtml(reviewActionCardHtml({ id:'freedom-route-confirm', label:FB.T('Agree'),
+        note:FB.T('Takes 1 day') })) +
+      '<div class="gm-footer"><button type="button" class="btn" id="freedom-route-back">' + esc(FB.T('Back')) +
+      '</button></div>', { historyView:true, replaceView:!!replaceView, historyBack:true,
+        historyBackRender:UI.showRankDetails });
+    const root = $('gm-body');
+    function refresh() {
+      status = F.status(s, id, selectedFreedomRelatives(root));
+      const note = root.querySelector('[data-freedom-route-status]');
+      root.querySelector('[data-freedom-route-facts]').innerHTML = factsHtml();
+      note.textContent = status.ready ? FB.T('Available now.') : status.reason;
+      note.classList.toggle('warnote', !status.ready);
+      $('freedom-route-confirm').disabled = !status.ready;
+      FB.paintFaces(root, s);
+    }
+    root.querySelectorAll('[data-freedom-relative]').forEach(function (box) {
+      box.addEventListener('change', refresh);
+    });
+    refresh();
+    $('freedom-route-back').addEventListener('click', function () { modalHistoryBack(UI.showRankDetails); });
+    $('freedom-route-confirm').addEventListener('click', function () {
+      if (!F.ask(s, id, { quote:status.quote, additionalIds:selectedFreedomRelatives(root) })) {
+        UI.toast(FB.T('Circumstances changed. Review the route again.'));
+        UI.showFreedomRoute(id, true);
+        return;
+      }
+      UI.closeModal();
+      FB.game.passDay({ skipFocus:true });
+    });
+  };
+
   UI.showFreedomPurchase = function () {
     const s = FB.state;
     if (!s || !s.player || !FB.station.isSerf(s.player, s)) return;
-    const quote = FB.freedomPurchaseQuote(s);
+    const quote = FB.freedomPurchaseQuote(s), ranks = freedomRanks(s), listed = FB.riseFreedom.listed(s);
     const h = '<div class="gm-body-text" data-freedom-purchase-sheet>' +
-      rankTransitionHtml(FB.T('{Term:serf}'), FB.T('Freeholder')) +
-      '<p>' + esc(FB.T(
+      rankTransitionHtml(ranks[0], ranks[1]) +
+      '<p>' + esc(listed ? FB.T('Buy freedom for yourself, your spouses and your descendants.') : FB.T(
         'Buy a lawful charter for the household head, every living spouse, and every living descendant.')) + '</p>' +
       '<div class="kv"><span>' + esc(FB.T('Total price')) +
       '</span><b data-freedom-live-price>' +
@@ -4208,7 +4279,7 @@ window.FB = window.FB || {};
       freedomRelativeChoicesHtml(s) +
       '<p class="progressnote" data-freedom-purchase-status></p>' +
       '</div>' + reviewActionsHtml(reviewActionCardHtml({
-        id:'freedom-purchase-confirm', label:FB.T('Buy the selected charter'),
+        id:'freedom-purchase-confirm', label:listed ? FB.T('Buy freedom') : FB.T('Buy the selected charter'),
         note:FB.T('Pays the total price · takes 1 day')
       })) +
       '<div class="gm-footer"><button type="button" class="btn" id="freedom-purchase-close">' +
@@ -4251,8 +4322,9 @@ window.FB = window.FB || {};
     const showReview = !!view && !options.intro;
     const advocates = !showReview && petition.ready && FB.freedomAdvocates
       ? FB.freedomAdvocates(s) : [];
+    const ranks = freedomRanks(s);
     let h = '<div class="gm-body-text" data-freedom-routes>' +
-      rankTransitionHtml(FB.T('{Term:serf}'), FB.T('Freeholder')) +
+      rankTransitionHtml(ranks[0], ranks[1]) +
       (lord ? FB.faceTag(lord, 44, 50) : '') +
       kv('Current lord', esc(lordName)) +
       (!showReview ? '<p>' + esc(FB.T('Ask for a price and any final service.')) + '</p>' +
@@ -29669,7 +29741,9 @@ window.FB = window.FB || {};
       button.onclick = function () { showServiceReview(button.dataset.serviceReview, false, serviceViewPosition(button.id)); };
     });
     if ($('service-leave')) $('service-leave').onclick = function () { showServiceReview(r.roleId, true, serviceViewPosition('service-leave')); };
-    if ($('service-freedom')) $('service-freedom').onclick = function () { UI.showFreedomPetition(); };
+    if ($('service-freedom')) $('service-freedom').onclick = function () {
+      if (FB.riseFreedom.listed(s)) UI.showRankDetails(); else UI.showFreedomPetition();
+    };
     ['patron','officer'].forEach(function (kind) {
       const button = $('service-' + kind), person = kind === 'patron' ? status.patron : officer;
       if (button) button.onclick = function () {

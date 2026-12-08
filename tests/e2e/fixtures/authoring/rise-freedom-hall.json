@@ -1,0 +1,47 @@
+{
+  "name": "Hall households",
+  "risePaths": {
+    "hall_households": {
+      "priority": 10,
+      "selector": { "cultures": ["norse"] },
+      "rank": {
+        "m": ["Hall hand", "Hall freedman", "Hall guest", "Hall lord"],
+        "f": ["Hall maid", "Hall freedwoman", "Hall guest", "Hall lady"]
+      },
+      "freedom": {
+        "routes": {
+          "purchase": { "name": "Pay the full price" },
+          "freedom_contract": {
+            "name": "Pay for the ale feast in parts",
+            "text": "Bring silver to the hall each season until the price is paid.",
+            "terms": { "priceFactor": 2, "parts": 4, "partDays": 60, "graceDays": 20 }
+          },
+          "masters_gift": { "terms": { "minStanding": 40 } },
+          "masters_will": { "terms": { "minStanding": 30 } },
+          "freed_client": {
+            "name": "Go free under the hall",
+            "terms": {
+              "minStanding": 10,
+              "priceFactor": 0,
+              "patron": {
+                "eventId": "patron_duty",
+                "dutyDays": 90,
+                "gift": 4,
+                "helpDays": 120,
+                "help": 25,
+                "helpStanding": 15,
+                "helpCost": 6,
+                "endStanding": 50
+              }
+            }
+          },
+          "flight": {
+            "name": "Take a boat by night",
+            "text": "A boat lies at the landing with its oars inside. By morning the hall could be far behind you.",
+            "escaped": "You row until the hall’s fires are gone. On the far shore nobody asks who held you."
+          }
+        }
+      }
+    }
+  }
+}

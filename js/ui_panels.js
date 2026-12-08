@@ -2362,6 +2362,15 @@ window.FB = window.FB || {};
         'Path: review station recognition in Deeds. Civic means, completed service and effective appointments offer alternative routes; a county needs a living grantor.')) +
         ' ' + esc(FB.rankElevationCostText(q.cost)) + '</div>';
     }
+    const freedomMenu = FB.riseFreedom.menu(s);
+    if (freedomMenu) {
+      const next = freedomMenu.find(function (row) { return row.ready; }) ||
+        freedomMenu.find(function (row) { return row.agreed; }) || freedomMenu[0];
+      return '<div class="progressnote path-hint">🧭 ' + esc(FB.T('Path: your household can become free in these ways: {routes}.', {
+        routes:freedomMenu.map(function (row) { return row.name; }).join(FB.T('; '))
+      })) + ' ' + esc(next.ready ? FB.T('Ready now: {route}.', { route:next.name })
+        : FB.T('{route}: {reason}', { route:next.name, reason:next.reason })) + '</div>';
+    }
     if (FB.station.isSerf(s.player, s)) {
       return '<div class="progressnote path-hint">🧭 ' + esc(FB.T(
         'Path: save {money:gold} to buy freedom outright, or reach +20 Standing with your lord and petition for exact terms.',
@@ -3598,6 +3607,90 @@ window.FB = window.FB || {};
   };
 
   let rankDetailsSignature = null;
+
+  function freedomAgreementsHtml(s) {
+    const F = FB.riseFreedom;
+    return F.agreements(s).map(function (rec) {
+      const days = F.daysLeft(s, rec), lord = s.chars[rec.lordId];
+      let facts = '', action = '';
+      if (rec.price) {
+        const pay = F.payStatus(s);
+        facts = kv('Paid', esc(FB.T('{money:paid} of {money:price}', { paid:rec.paid, price:rec.price }))) +
+          kv('Next part', esc(days >= 0 ? FB.T('Due in {days} days', { days:days })
+            : FB.T('Late. {days} days left to pay.', { days:rec.graceDays + days })));
+        action = reviewActionsHtml(reviewActionCardHtml({ id:'freedom-pay-part', disabled:!pay.ready,
+          label:FB.T('Pay {money:part}', { part:pay.amount }), note:pay.reason, warn:!pay.ready }));
+      } else if (rec.serviceDays) {
+        facts = kv('Service', esc(FB.T('{days} days left', { days:Math.max(0, days) })));
+      } else if (lord) facts = kv('Promised by', esc(FB.fullName(lord)));
+      return '<div data-freedom-agreement="' + esc(rec.route) + '">' +
+        reviewFactsCard(F.name(s, rec.route), facts) + action + '</div>';
+    }).join('');
+  }
+
+  /* A path's own list of ways to freedom. An offer made before the household
+     changed its path stays open here. */
+  function freedomMenuHtml(s, menu, offer) {
+    let h = '', petitioned = false;
+    menu.forEach(function (row) {
+      const petition = row.kind === 'petition', chance = row.kind === 'custom_judgment' || row.kind === 'escape';
+      if (FB.colonateTenure(s) && (row.kind === 'escape' || row.kind === 'released_career')) return;
+      petitioned = petitioned || petition;
+      const card = { label:row.name, note:row.reason || FB.T('Review before deciding'), warn:!row.ready,
+        detailsId:'freedom-route-details-' + row.route, details:row.text ? '<p>' + esc(row.text) + '</p>' : '' };
+      if (row.agreed) card.data = { freedomRoute:row.route };
+      else if (row.kind === 'outright') card.id = 'rank-buy-freedom';
+      else if (petition) {
+        card.id = 'rank-petition-freedom';
+        card.disabled = !offer && !row.ready;
+      } else card.disabled = chance || !row.ready;
+      h += reviewActionCardHtml(card);
+    });
+    if (offer && !petitioned) h += reviewActionCardHtml({ id:'rank-petition-freedom',
+      label:FB.T('Review freedom terms…') });
+    return '<div class="gm-list" data-freedom-menu>' + h + '</div>';
+  }
+
+  function patronHtml(s) {
+    const view = FB.riseFreedom.tieView(s);
+    if (!view || !view.patron) return '';
+    const terms = view.tie.terms;
+    return '<div data-patron-tie>' + reviewFactsCard(FB.T('Patron'),
+      reviewPeopleHtml(reviewPersonHtml(view.patron, FB.T('Former master'), null)) +
+      kv('Standing', esc(String(Math.floor(view.standing)))) +
+      kv('Next duty', esc(FB.T('In {days} days', { days:view.dutyDays })))) +
+      reviewActionsHtml(reviewActionCardHtml({ id:'patron-help', label:FB.T('Ask your patron for help'),
+        disabled:!!view.helpReason, warn:!!view.helpReason, note:view.helpReason ||
+          FB.T('Gives {money:gold} · costs {standing} Standing', { gold:terms.help, standing:terms.helpCost })
+      }) + reviewActionCardHtml({ id:'patron-end', label:FB.T('Agree to end the tie'),
+        disabled:!!view.endReason, warn:!!view.endReason, note:view.endReason ||
+          FB.T('No more duties and no more help')
+      })) + '</div>';
+  }
+
+  function bindFreedomCards(s) {
+    const F = FB.riseFreedom;
+    function bind(id, act) {
+      const button = $(id);
+      if (button) button.addEventListener('click', function () {
+        const bound = FB.station.isSerf(s.player, s);
+        if (!act(s)) UI.toast(FB.T('Circumstances changed. Review the route again.'));
+        else if (bound && !FB.station.isSerf(s.player, s)) {
+          UI.closeModal();
+          FB.game.passDay({ skipFocus:true });
+          return;
+        }
+        UI.refresh();
+        UI.showRankDetails({ replaceView:true });
+      });
+    }
+    bind('freedom-pay-part', F.payPart);
+    bind('patron-help', F.askHelp);
+    bind('patron-end', F.endByAgreement);
+    $('gm-body').querySelectorAll('[data-freedom-route]').forEach(function (button) {
+      button.addEventListener('click', function () { UI.showFreedomRoute(button.dataset.freedomRoute); });
+    });
+  }
   UI.showRankDetails = function (options) {
     options = options || {};
     const s = FB.state;
@@ -3727,12 +3820,13 @@ window.FB = window.FB || {};
           petitionReason = FB.T(
             'Build Standing with your current lord before petitioning.');
         }
+        const menu = FB.riseFreedom.menu(s);
         h += '<div class="freedom-routes" data-freedom-routes ' +
           'data-serf-freedom-routes>' +
-          '<div class="panelh">' + esc(FB.T('Freedom')) + '</div>' +
-          kv('Buy freedom outright', esc(FB.T('{money:price}', {
+          '<div class="panelh">' + esc(FB.T('Freedom')) + '</div>' + freedomAgreementsHtml(s) +
+          (menu ? '' : kv('Buy freedom outright', esc(FB.T('{money:price}', {
             price:freedomQuote.price
-          })));
+          }))));
         if (offer) {
           if (offer.status === 'offered') acknowledgeOfferTerms = true;
           const offerService = offer.serviceDays
@@ -3764,7 +3858,8 @@ window.FB = window.FB || {};
             })) + '</div>';
           }
         }
-        h += '<div class="gm-list"><button type="button" class="actionbtn" id="rank-buy-freedom">' +
+        if (menu) h += freedomMenuHtml(s, menu, offer) + '</div>';
+        else h += '<div class="gm-list"><button type="button" class="actionbtn" id="rank-buy-freedom">' +
           esc(FB.T('Purchase freedom')) + '</button>' +
           '<button type="button" class="actionbtn" id="rank-petition-freedom"' +
           (offer || (petition && petition.ready) ? '' : ' disabled') + '>' +
@@ -3783,7 +3878,7 @@ window.FB = window.FB || {};
             { id:'military_service', label:FB.T('Review military release…') },
             { id:'ordination', label:FB.T('Review ordination consent…') },
             { id:'flight', label:FB.T('Review flight risks…') }
-          ];
+          ].filter(function (route) { return FB.riseFreedom.offered(s, route.id); });
           h += '<div class="gm-list">';
           routes.forEach(function (route) {
             const status = FB.colonateReleaseStatus(s, route.id);
@@ -3804,13 +3899,14 @@ window.FB = window.FB || {};
         h += '<p class="adesc">' + esc(homeInfo) + '</p>';
       }
     }
-    h += '</div><div class="gm-footer"><button class="btn" id="rank-details-close">' +
+    h += patronHtml(s) + '</div><div class="gm-footer"><button class="btn" id="rank-details-close">' +
       esc(FB.T('Close')) + '</button></div>';
     openModal(FB.T(landed ? 'Realm & demesne' : 'Station & home'), h,
       replacing ? { replaceView:true, noFocus:true } : undefined);
     rankDetailsSignature = FB.serfTenurePresentationSignature
       ? FB.serfTenurePresentationSignature(s) : null;
     FB.paintFaces($('gm-body'), s);
+    bindFreedomCards(s);
     const freedomPurchase = $('rank-buy-freedom');
     document.querySelectorAll('[data-colonate-route]').forEach(function (button) {
       button.addEventListener('click', function () {
