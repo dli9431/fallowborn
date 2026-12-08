@@ -174,7 +174,8 @@ test('invalid section mods leave both registries and projections intact',
         { deedSections:[{ id:'work', type:'stories' }] },
         { deedSections:[{ id:'work' }, { id:'work' }] },
         { deeds:[{ id:'give_alms', section:'missing_section' }] },
-        { deeds:[{ id:'give_alms', actionTypeSection:'work' }] }
+        { deeds:[{ id:'give_alms', actionTypeSection:'work' }] },
+        { deeds:[{ id:'give_alms', visibility:{ landlessLeader:'no' } }] }
       ];
       return cases.map(function (mod) {
         const original = JSON.stringify({ sections:FBDATA.deedSections, deeds:FBDATA.deeds });
@@ -186,7 +187,23 @@ test('invalid section mods leave both registries and projections intact',
           focuses === FB.focuses && revision === FB.actionCatalogRevision };
       });
     });
-    expect(results).toEqual(Array.from({ length:8 }, function () { return { rejected:true, unchanged:true }; }));
+    expect(results).toEqual(Array.from({ length:9 }, function () { return { rejected:true, unchanged:true }; }));
+  });
+
+test('a mod can hide a built-in deed by condition without exposing one its handler hides',
+  async function ({ page }, testInfo) {
+    await startRegistryGame(page, testInfo);
+    expect(await page.evaluate(function () {
+      const s = FB.state;
+      function shown(id) { return FB.instantStatus(s, id).shown; }
+      const before = [shown('give_alms'), shown('send_envoy'), shown('livelihoods')];
+      FB.mods.apply(JSON.parse('{"deeds":[{"id":"give_alms","visibility":{"flagsAll":["e2e_almoner"]}},' +
+        '{"id":"send_envoy","visibility":{"landlessLeader":false}},' +
+        '{"id":"livelihoods","visibility":{"landlessLeader":true}}]}'));
+      const hidden = [shown('give_alms'), shown('send_envoy'), shown('livelihoods')];
+      s.player.flags.e2e_almoner = 1;
+      return { before:before, hidden:hidden, allowed:shown('give_alms') };
+    })).toEqual({ before:[true, false, true], hidden:[false, false, false], allowed:true });
   });
 
 test('travelling presentation retains the existing allowlist as deed metadata',

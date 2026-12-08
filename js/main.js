@@ -5240,8 +5240,9 @@ FB.CHANGELOG = [
     { id:'making_a_living', icon:'🌾', event:'tut_livelihood',
       title:function () { return FB.T('Making a living'); },
       // livelihoods and enterprises belong to the lower stations — landed
-      // rulers (tier 3+) finish with the family track instead
-      when:function (s) { return !FB.station.isLanded(s.player, s); },
+      // rulers (tier 3+) and leaders of a people on the move finish with the
+      // family track instead
+      when:function (s) { return !FB.station.isLanded(s.player, s) && FB.deeds.fits(s, 'livelihoods'); },
       note:function (s) {
         const flags = s.player.flags || {};
         if (!flags.tut_successor_child && !flags.tut_successor_relative) {

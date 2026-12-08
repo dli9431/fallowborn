@@ -917,7 +917,7 @@ window.FBMODS = window.FBMODS || [];
           system:true, systems:true }
       : { id:true, label:true, desc:true, order:true, group:true, layoutGroup:true,
           section:true, actionTypeSection:true, availableWhileTraveling:true,
-          cooldownDays:true, requiresTech:true, eligibility:true,
+          cooldownDays:true, requiresTech:true, visibility:true, eligibility:true,
           system:true, systems:true };
     const declarativeDeedAllowed = {
       id:true, handler:true, label:true, desc:true, order:true, group:true,

@@ -313,6 +313,12 @@
     var spouseId = original && original.spouseId ? selectedCharId(b.realmId, original.spouseId) : null;
     return !!(original && c && (!c.spouseId || c.spouseId === spouseId));
   };
+  /* The player is a known person of a court, or of that person's original
+     household, whatever private station the start gave them. */
+  FB.startingCourtFigure = function (s) {
+    var b = s.start && s.start.existingPerson;
+    return !!b && b.household.some(function (row) { return row.charId === s.player.charId; });
+  };
   FB.startSelectionReferencesCharacter = function (s, cid) {
     var b = s && s.start && s.start.existingPerson;
     var principal = s && s.start && s.start.originalPrincipal;

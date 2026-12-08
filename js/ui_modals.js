@@ -21519,7 +21519,7 @@ window.FB = window.FB || {};
     }
     return {
       content:householdPlanLines(primary, secondary),
-      action:age >= 10 ? 'assignment' : null,
+      action:age >= 10 && FB.deeds.fits(s, 'livelihoods') ? 'assignment' : null,
       target:staffedIds.length === 1 ? staffedIds[0] : null
     };
   }
@@ -23302,7 +23302,12 @@ window.FB = window.FB || {};
     }
     const staffedHint = enterpriseFooter;
     enterpriseFooter = '';
-    const settlements = FB.settlementsOf(s, s.player.provinceId);
+    const offered = FB.enterprisesOffered(s);
+    const settlements = offered ? FB.settlementsOf(s, s.player.provinceId) : [];
+    if (!offered) {
+      enterpriseFooter = '<div class="hint">' + esc(FB.T(
+        'Your household keeps the enterprises it owns, but opens no new ones in your position.')) + '</div>';
+    }
     for (let i = 0; i < settlements.length; i++) {
       const catalogue = FB.enterpriseCatalogue(s, s.player.provinceId, i);
       let available = 0;
@@ -23321,7 +23326,7 @@ window.FB = window.FB || {};
       enterpriseSections.push({
         id:'family-enterprises', title:FB.T('Family enterprises'),
         rows:enterpriseModels,
-        empty:FB.T('No enterprise yet. Open one in a settlement below.')
+        empty:offered ? FB.T('No enterprise yet. Open one in a settlement below.') : FB.T('No enterprise.')
       });
     } else {
       const groups = {}, groupOrder = [];
@@ -29015,7 +29020,8 @@ window.FB = window.FB || {};
     h += localFolkSheetHtml(s, c);
     h += '<button type="button" class="btn chronicle-full-link" id="cm-life-history">' +
       esc(FB.T('Life history')) + '</button>';
-    const servicePatron = !FB.station.isLanded(s.player, s) && FB.householdServiceStatus(s).patron;
+    const servicePatron = !FB.station.isLanded(s.player, s) &&
+      FB.deeds.fits(s, 'household_service') && FB.householdServiceStatus(s).patron;
     if (!c.dead && servicePatron && (c.id === servicePatron.id || c.id === s.roles.steward || c.id === s.player.charId)) {
       h += '<button type="button" class="actionbtn" id="cm-household-service">' +
         esc(FB.T('Service household…')) + '</button>';

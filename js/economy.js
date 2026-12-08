@@ -4547,7 +4547,7 @@ window.FB = window.FB || {};
   }
 
   function auctionEnterpriseCandidates(state, venue) {
-    if (!FB.auctionLotTypeStatus(state, 'enterprise').ready) return [];
+    if (!FB.enterprisesOffered(state) || !FB.auctionLotTypeStatus(state, 'enterprise').ready) return [];
     const available = FB.enterpriseAvailable(state, venue.provinceId,
       venue.settlement, false);
     return available.filter(function (entry) { return !entry.techLocked; });

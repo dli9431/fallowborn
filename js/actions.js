@@ -3643,6 +3643,12 @@ window.FB = window.FB || {};
 
   { id: 'better_household', opensChoices:true, noConsume: true,
     show: function () { return true; },
+    inUse: function (s) {
+      const standards = s.player.householdStandards || {};
+      return !!FB.householdShortfallFirst(s) || Object.keys(standards).some(function (id) {
+        return standards[id] > 0;
+      });
+    },
     can: function (s) {
       if (!adult(s)) {
         if (FB.householdShortfallFirst(s)) return true;
@@ -3670,6 +3676,7 @@ window.FB = window.FB || {};
       return adult(s) || FB.householdMembers(s).length > 1 ||
         FB.enterpriseList(s).length > 0;
     },
+    inUse: function (s) { return (s.player.enterprises || []).length > 0; },
     run: function () { if (FB.ui && FB.ui.showLivelihoods) FB.ui.showLivelihoods(); } },
 
   { id: 'petition_monopoly',
@@ -3733,6 +3740,10 @@ window.FB = window.FB || {};
       return r && r.status !== 'ended' ? FB.T('Review household service…') : FB.T('Offer household service…');
     },
     show:function (s) { return !FB.station.isLanded(s.player, s); },
+    inUse:function (s) {
+      const r = FB.householdServiceRecord(s);
+      return !!r && r.status !== 'ended';
+    },
     run:function (s) {
       if (FB.ui && FB.ui.showHouseholdService) FB.ui.showHouseholdService();
     } },
@@ -4576,14 +4587,16 @@ window.FB = window.FB || {};
       return;
     }
     const allowed = {
-      reason:1, ageMin:1, ageMax:1, tierMin:1, tierMax:1, station:1, sex:1,
+      reason:1, ageMin:1, ageMax:1, tierMin:1, tierMax:1, station:1, notStation:1, sex:1,
       professions:1, careerRoles:1, traitsAll:1, traitsAny:1, traitsNone:1,
       faiths:1, cultures:1, flagsAll:1, flagsAny:1, flagsNone:1,
-      atWar:1, independent:1, traveling:1, followers:1
+      atWar:1, independent:1, traveling:1, landlessLeader:1, courtFigure:1, followers:1
     };
-    if (value.station !== undefined &&
-        (typeof value.station !== 'string' || FB.station.meanings.indexOf(value.station) < 0)) {
-      errors.push(path + '.station must name a station permission.');
+    for (const key of ['station','notStation']) {
+      if (value[key] !== undefined &&
+          (typeof value[key] !== 'string' || FB.station.meanings.indexOf(value[key]) < 0)) {
+        errors.push(path + '.' + key + ' must name a station permission.');
+      }
     }
     let restrictions = 0;
     for (const key in value) {
@@ -4623,7 +4636,7 @@ window.FB = window.FB || {};
     if (value.sex !== undefined && value.sex !== 'm' && value.sex !== 'f') {
       errors.push(path + '.sex must be m or f.');
     }
-    for (const key of ['atWar','independent','traveling']) {
+    for (const key of ['atWar','independent','traveling','landlessLeader','courtFigure']) {
       if (value[key] !== undefined && typeof value[key] !== 'boolean') {
         errors.push(path + '.' + key + ' must be boolean.');
       }
@@ -5044,10 +5057,25 @@ window.FB = window.FB || {};
       return section[field] ? FB.dataText(state, state.player.charId,
         'deedSection', section.id, section, field, {}) : '';
     },
+    /* Whether a deed's data visibility suits the player. */
+    suits:function (state, id) {
+      const action = deedById[id];
+      return !!action && (!action.visibility || actionEligibilityMet(state, action.visibility));
+    },
+    /* Something already owned or promised keeps its deed, so it can still be
+       managed or ended. Other buttons that open the same sheet ask this too. */
+    fits:function (state, id) {
+      const action = deedById[id];
+      return FB.deeds.suits(state, id) || !!action && !!action.inUse && action.inUse(state);
+    },
     commitmentActions:function (name) {
       return FB.instants.filter(function (action) { return action.commitment === name; });
     }
   };
+
+  /* Whether the household may look for new enterprises at home or at auction.
+     One already owned keeps the work sheet open but adds no others. */
+  FB.enterprisesOffered = function (state) { return FB.deeds.suits(state, 'livelihoods'); };
 
   function validateActionRecords(records, handlers, baselineIds, kind, references) {
     const errors = [];
@@ -5058,7 +5086,7 @@ window.FB = window.FB || {};
       ? { id:1, label:1, desc:1, order:1, vocational:1,
           shortcutFamily:1, eligibility:1, handler:1 }
       : { id:1, label:1, desc:1, order:1, group:1, flow:1, layoutGroup:1,
-          cooldownDays:1, requiresTech:1, eligibility:1, handler:1,
+          cooldownDays:1, requiresTech:1, visibility:1, eligibility:1, handler:1,
           section:1, actionTypeSection:1, availableWhileTraveling:1, commitment:1 };
     const declarativeDeedFields = {
       id:1, label:1, desc:1, order:1, group:1, flow:1, layoutGroup:1,
@@ -5219,6 +5247,10 @@ window.FB = window.FB || {};
         validateActionTechRequirements(def.requiresTech,
           kind + '.' + def.id + '.requiresTech', references.tech, errors);
         if (declarativeDeed) validateDeclarativeDeed(def, path, references, errors);
+        else if (def.visibility !== undefined) {
+          validateActionConditions(def.visibility,
+            kind + '.' + def.id + '.visibility', references, errors, false);
+        }
       }
       if (def.eligibility !== undefined) {
         validateActionConditions(def.eligibility,
@@ -5258,6 +5290,7 @@ window.FB = window.FB || {};
     if (eligibility.ageMin !== undefined && age < eligibility.ageMin) return false;
     if (eligibility.ageMax !== undefined && age > eligibility.ageMax) return false;
     if (eligibility.station && !FB.station.has(state.player, eligibility.station, state)) return false;
+    if (eligibility.notStation && FB.station.has(state.player, eligibility.notStation, state)) return false;
     if (!FB.station.reaches(state.player, eligibility.tierMin, state)) return false;
     if (FB.station.exceeds(state.player, eligibility.tierMax, state)) return false;
     if (eligibility.sex && character.sex !== eligibility.sex) return false;
@@ -5291,6 +5324,10 @@ window.FB = window.FB || {};
         (!state.player.liege) !== eligibility.independent) return false;
     if (eligibility.traveling !== undefined &&
         (!!state.player.travel) !== eligibility.traveling) return false;
+    if (eligibility.landlessLeader !== undefined &&
+        FB.mobile.landlessLeader(state) !== eligibility.landlessLeader) return false;
+    if (eligibility.courtFigure !== undefined &&
+        FB.startingCourtFigure(state) !== eligibility.courtFigure) return false;
     if (eligibility.followers && !FB.riseFollowers.meets(state, eligibility.followers)) return false;
     return true;
   }
@@ -5916,6 +5953,10 @@ window.FB = window.FB || {};
         return actionEligibilityMet(state, def.eligibility)
           ? true : actionEligibilityReason(state, kind, def);
       };
+    }
+    if (kind === 'action' && def.visibility && !out.declarative) {
+      const fittingShow = out.show;
+      out.show = function (state) { return !!fittingShow(state) && FB.deeds.fits(state, def.id); };
     }
     if (kind === 'focus' && FBDATA.actionPolicies[def.id]) out.preview = function (state) { return statefulFocusPreview(state,out); };
     if (kind === 'action' && (def.id === 'mediate' || def.id === 'scheme_rival')) out.preview = function (state) { return socialDeedPreview(state,def.id); };

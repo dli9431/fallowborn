@@ -887,7 +887,9 @@ Adults at Serf, Freeholder and Gentry station may **Offer household service** to
 the actual ruler of their home county. **Review household service** then manages
 one personal appointment, separate from career, station, family freedom and the
 player's own retainers. No AI-wide household roster or daily character scan is
-created. The existing local steward is the named household contact.
+created. The existing local steward is the named household contact. The head or a
+principal of a mobile following, or a known person of a court chosen at the start, is
+not offered new service, but can still manage or leave an appointment made earlier.
 
 The four paths are estate assistant → storekeeper → reeve/estate overseer →
 steward; tally assistant → clerk → tutor; carrier → purchasing agent → factor;

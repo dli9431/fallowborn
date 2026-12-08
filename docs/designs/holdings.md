@@ -297,8 +297,12 @@ session UI choices. Household Plan reuses the selected sort for assignment label
 drilling between the screens cannot imply a different enterprise order.
 data/economy_maritime.js changes only the Fishing Boat requirements: coastal_piloting for purchase, harbor_works for Decked Fishing Boat at upgrade index 0, and naval_levies for Fishing Flotilla at index 1. The stable enterprise id, display/localization owners, cost 40, seasonal base yield 2.5, laborPay 1.25, upgrade costs 140/420, staffing 2/3 and every population, levy and once-only development effect remain unchanged. Ordinary paid and staffed transactions own production; an unstaffed expansion supplies no yield or upgrade effects. Existing boats and completed levels keep operating without the new research requirements, and restore does not reseed knowledge or replay development. Technology impact commercial_fishing is soft with ordinary household fishing as baseline; decked_fishing_capacity and fishing_flotilla_organization are separately hard with the preceding paid boat as fallback. No northern cargo hull, sternpost rudder, graving basin, fleet or free recruitment is implied. See docs/research/technology-maritime.md.
 
-The Work & Enterprises deed remains available to adult protagonists at every station:
-landed rulers cannot resume a personal calling, but they can still manage family workers,
+A player without land who leads a people on the move is not offered Better the household or Work & Enterprises unless the household already maintains a standard or owns an enterprise. See Leaders and commoner deeds in mobile-confederation.md.
+
+Enterprise income is meant for households below county rule. A player who rules a county or more (the rulesRealm station permission), or who began as a known person of a court such as Aetius or Alexander, is not offered Work & Enterprises unless the household already owns an enterprise. An owner keeps the sheet, staffing, local hires and upgrades, but the sheet lists no settlement catalogues and auctions offer no enterprise lots. FB.enterprisesOffered reads this from the deed's visibility in data/actions.js. An enterprise bought with a maritime work invoice keeps its own rules, and an auction lot already open is honored. Careers and apprenticeships of the family stay in Household Plan. Technology impact is none: rank decides the offer, and no discovery changes it.
+
+The Work & Enterprises deed otherwise remains available to adult protagonists, barons included:
+landed lords cannot resume a personal calling, but they can still manage family workers,
 owned businesses, and qualified local hires. Local hiring is a baseline labor contract;
 individual enterprise acquisition and upgrade requirements retain their authored technology
 gates.
