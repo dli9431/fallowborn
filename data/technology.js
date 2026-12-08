@@ -464,6 +464,18 @@ window.FBDATA = window.FBDATA || {};
         mode:'none',
         rationale:'Formation-time household and home context changes the description of baseline serf work and obligations; it is not an optional capability unlocked by sovereign research.'
       },
+      place_and_year_serf_dues:{
+        mode:'none',
+        rationale:'The people and ground of a home, the household’s own faith and the year decide which old custom binds it. No research opens or closes these dues.'
+      },
+      house_garrison_workshop_service:{
+        mode:'none',
+        rationale:'Bound work in a house, at a garrison or in a workshop is as old as the settlements in the game and needs no discovery.'
+      },
+      yearly_serf_dues_review:{
+        mode:'none',
+        rationale:'Looking again at a household’s dues after it converts, moves or gets a new lord is ordinary custom, not a capability a realm discovers.'
+      },
       serf_tenure_authority_review:{
         mode:'none',
         rationale:'A household responding when its existing local or political authority changes is a baseline social and customary consequence, not a capability unlocked by sovereign research.'

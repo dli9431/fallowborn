@@ -2252,6 +2252,25 @@ window.FB = window.FB || {};
       '</p></div>';
   }
 
+  /* Old and new dues side by side when the yearly look finds other terms. */
+  function duesReviewTermsHtml(s, ctx) {
+    const view = ctx && ctx.reviewKey && FB.serfDuesReviewView
+      ? FB.serfDuesReviewView(s, ctx) : null;
+    if (!view) return '';
+    function side(title, terms, mark) {
+      return '<div class="progressnote" data-serf-dues-review="' + mark + '"><b>' + esc(title) + '</b>' +
+        kv('Terms', esc(terms.name)) + kv('Home', esc(terms.home)) +
+        terms.duties.map(function (duty) {
+          return kv('Due', esc(FB.T('{duty}: next in {date}', { duty:duty.name, date:duty.when })));
+        }).join('') +
+        kv('Rights', esc(terms.rights.length
+          ? terms.rights.map(function (right) { return right.name; }).join(', ') : FB.T('None'))) + '</div>';
+    }
+    return side(FB.T('Old terms'), view.before, 'before') + side(FB.T('New terms'), view.after, 'after') +
+      '<p class="adesc">' + esc(FB.T('A due you have met is not asked for again before its old date.')) +
+      (view.agreedPrice ? ' ' + esc(FB.T('The price agreed for your freedom does not change.')) : '') + '</p>';
+  }
+
   function showEvent(ev, ctx) {
     const s = FB.state;
     dismissOutcome = null;
@@ -2275,7 +2294,7 @@ window.FB = window.FB || {};
         detailsId + '"><p>' + esc(FB.eventText(s, s.player.charId, ev, 'desc', ctx)) +
         '</p></div></div>';
     }
-    bodyHtml += freedomOfferTermsHtml(s, ev);
+    bodyHtml += freedomOfferTermsHtml(s, ev) + duesReviewTermsHtml(s, ctx);
     if (ctx.synodalFeeAgenda) {
       let reviewed = null;
       ev.options.some(function (option) {

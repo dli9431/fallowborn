@@ -1,0 +1,33 @@
+{
+  "name": "Kiln households",
+  "tenureArchetypes": {
+    "kiln_hands": {
+      "id": "kiln_hands",
+      "systems": ["colonate"],
+      "alsoUnder": ["manorial_tenure", "colonate"],
+      "underLord": true,
+      "priority": 800,
+      "placeNeeds": { "church": true },
+      "name": "Kiln work",
+      "desc": "A household in debt works at the lord’s kilns. It holds no fields.",
+      "workLabel": "Feed the kilns",
+      "workDescription": "Carry clay and wood to the kilns.",
+      "workLabelKey": "tenure_work_kiln_hands_label",
+      "workDescriptionKey": "tenure_work_kiln_hands_desc",
+      "selector": {
+        "formedByAny": ["debt_bondage"],
+        "anyOf": [
+          { "homeCultureAncestorsAny": ["english"], "homeFaithAncestorsAny": ["catholic"] },
+          { "settlementKindsAny": ["city"], "yearMin": 1000 }
+        ]
+      },
+      "duties": [
+        { "id": "household_service", "eventId": "bound_workshop_turn", "firstDue": { "season": "summer", "day": 20, "cycle": 0 }, "intervalTurns": 360 },
+        { "id": "bound_post_work", "eventId": "bound_garrison_turn", "firstDue": { "season": "winter", "day": 20, "cycle": 0 }, "intervalTurns": 360 }
+      ],
+      "rights": [],
+      "contextSlots": [],
+      "conditionalDuties": []
+    }
+  }
+}

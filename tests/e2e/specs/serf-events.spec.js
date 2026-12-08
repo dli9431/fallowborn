@@ -474,6 +474,7 @@ test('Phase 4 tenure catalogue ships seven complete definitions and validates ev
           provinceNeedsBookmark:validationError(function (arch) {
             arch.selector.provinceIdsAny = [FBDATA.bookmarks['867'].provinces[0].id];
             delete arch.selector.bookmarksAny;
+            delete arch.selector.yearMin;
           }),
           coastal:validationError(function (arch) {
             arch.selector.coastal = 'yes';
@@ -615,7 +616,7 @@ test('Phase 4 selection uses formation facts, explains rejections, preserves dec
     });
     expect(result.boundaryFailures.pastoralBookmark.reason.rejected.filter(function (entry) {
       return entry.archetypeId === 'pastoral_steppe';
-    })[0].fields).toContain('bookmarksAny');
+    })[0].fields).toContain('yearMin');
     expect(result.boundaryFailures.pastoralDev.reason.rejected.filter(function (entry) {
       return entry.archetypeId === 'pastoral_steppe';
     })[0].fields).toContain('dev0Max');
