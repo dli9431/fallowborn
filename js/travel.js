@@ -16,12 +16,12 @@ window.FB = window.FB || {};
   }
   FB.validateTravelRules = function () {
     const errors = [], table = FBDATA.travelRules, defaults = FBDATA.travelDefaults, purposes = FBDATA.travelPurposes;
-    const kinds = ['pilgrimage','trade','study','service','expedition','frontier','relationship','tournament','buying'];
+    const kinds = ['pilgrimage','trade','study','service','expedition','frontier','relationship','tournament','buying','quest'];
     function object(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
     function fields(o, keys, path) { for (const key of Object.keys(o)) if (keys.indexOf(key) < 0) errors.push(path + '.' + key + ' is unsupported.'); }
     if (!object(table) || !object(defaults) || !object(purposes) || Object.keys(purposes).length > 128) return ['travelRules requires bounded purpose, role and default tables.'];
-    fields(defaults, ['trade','relationship','tournament','buying'], 'travelDefaults');
-    if (defaults.buying !== undefined && (!table[defaults.buying] || table[defaults.buying].kind !== 'buying')) errors.push('travelDefaults.buying needs a matching purpose.');
+    fields(defaults, ['trade','relationship','tournament','buying','quest'], 'travelDefaults');
+    for (const kind of ['buying','quest']) if (defaults[kind] !== undefined && (!table[defaults[kind]] || table[defaults[kind]].kind !== kind)) errors.push('travelDefaults.' + kind + ' needs a matching purpose.');
     for (const kind of ['trade','relationship','tournament']) if (!table[defaults[kind]] || table[defaults[kind]].kind !== kind) errors.push('travelDefaults.' + kind + ' needs a matching purpose.');
     for (const id of Object.keys(table)) if (!Object.prototype.hasOwnProperty.call(purposes, id)) errors.push('travelRules.' + id + ' has no purpose definition.');
     for (const id of Object.keys(purposes)) {
@@ -39,7 +39,7 @@ window.FB = window.FB || {};
       if (['minTier','maxTier'].some(function (key) { return def[key] !== undefined && !Number.isInteger(def[key]); }) || def.minTier !== undefined && def.maxTier !== undefined && def.minTier > def.maxTier) errors.push('travelPurposes.' + id + ' has an invalid tier range.');
       for (const key of ['targeted','repeatable']) if (def[key] !== undefined && typeof def[key] !== 'boolean') errors.push('travelPurposes.' + id + '.' + key + ' must be boolean.');
       const targeted = rule.kind === 'relationship' || rule.kind === 'tournament';
-      if (!!def.targeted !== targeted || !targeted && ['sites','developed','capitals','foreign','frontier','makers'].indexOf(def.mode) < 0 || (rule.kind === 'buying') !== (def.mode === 'makers') || rule.kind === 'frontier' && def.mode !== 'frontier' || rule.kind !== 'frontier' && def.mode === 'frontier') errors.push('travelPurposes.' + id + ' has an incompatible target mode.');
+      if (!!def.targeted !== targeted || !targeted && ['sites','developed','capitals','foreign','frontier','makers','quest'].indexOf(def.mode) < 0 || (rule.kind === 'buying') !== (def.mode === 'makers') || (rule.kind === 'quest') !== (def.mode === 'quest') || rule.kind === 'frontier' && def.mode !== 'frontier' || rule.kind !== 'frontier' && def.mode === 'frontier') errors.push('travelPurposes.' + id + ' has an incompatible target mode.');
       if (!purposes[rule.encounters] || !table[rule.encounters] || table[rule.encounters].kind !== rule.kind) errors.push(path + '.encounters needs a purpose of the same kind.');
       if (rule.kind !== 'tournament' && !(FBDATA.events || []).some(function (event) { return event.id === rule.arrivalEvent; })) errors.push(path + '.arrivalEvent is unknown.');
       if (rule.kind === 'tournament' && rule.arrivalEvent !== undefined) errors.push(path + ' delegates arrival to scheduled games.');
@@ -1007,6 +1007,14 @@ window.FB = window.FB || {};
     return FB.station.reaches(state.player, range.min, state) && !FB.station.exceeds(state.player, range.max, state);
   }
 
+  /* Whether the household's station and the date allow a journey for a legend
+     at all. War, money and rest are left to travelEligible. */
+  FB.travelQuestOpen = function (state) {
+    const def = purpose(FB.travelDefault('quest'));
+    return !!def && FB.contentPeriodEnabled(state, def) && FB.systemContentEnabled(state, def) &&
+      purposeTierAllowed(state, def);
+  };
+
   FB.travelEligible = function (state, purposeId, options) {
     const p = state.player;
     const c = me(state);
@@ -1024,6 +1032,9 @@ window.FB = window.FB || {};
     if (def && (!FB.contentPeriodEnabled(state, def) || !FB.systemContentEnabled(state, def))) return FB.T('This travel purpose is unavailable.');
     if (purposeId !== undefined && !def) {
       return FB.T('That travel purpose is unavailable.');
+    }
+    if (def && def.mode === 'quest' && !p.artifactQuest) {
+      return FB.T('You are not following a rumor of a legend.');
     }
     if (purposeId === undefined && !FB.station.isFreeUnlanded(p, state)) {
       return FB.T('The road is open to freeholders and gentry.');
@@ -1133,27 +1144,65 @@ window.FB = window.FB || {};
     return sortDestinations(out);
   };
 
-  /* The markets a buying journey for one item can reach by road, nearest
-     first and bounded by balance.travelBuyingMaxDestinations. Reads only. */
-  function makerDestinations(state, purposeId, itemId) {
-    const home = state.player.provinceId, search = routeSearch(home);
-    const out = [], seen = {}, legs = {};
-    if (!search) return out;
-    legs[home] = 0;
+  /* Every other county the roads of this search reach, with its legs. */
+  function reachablePlaces(search) {
+    const legs = {};
+    legs[search.from] = 0;
     function steps(pid) {
       if (legs[pid] === undefined) legs[pid] = steps(search.prev[pid]) + 1;
       return legs[pid];
     }
-    const places = FB.world.provs.filter(function (pr) {
-      return search.prev[pr.id] !== undefined;
+    return FB.world.provs.filter(function (pr) {
+      return search.prev[pr.id] !== undefined && pr.id !== search.from;
     }).map(function (pr) {
       return { destinationId:pr.id, legs:steps(pr.id) };
     });
+  }
+
+  /* For each test, the nearest county by road that passes it, or null; the
+     lower id wins a tie. A county closed to an exile is passed over. Reads only. */
+  FB.travelNearest = function (state, tests) {
+    const search = routeSearch(state.player.provinceId);
+    const places = search ? reachablePlaces(search).filter(function (place) {
+      return !FB.justiceExileBlocks ||
+        !FB.justiceExileBlocks(state, state.player.charId, place.destinationId);
+    }) : [];
+    return tests.map(function (test) {
+      let best = null;
+      places.forEach(function (place) {
+        if (best && (place.legs > best.legs || place.legs === best.legs &&
+            place.destinationId > best.destinationId)) return;
+        if (test(place.destinationId)) best = place;
+      });
+      return best && best.destinationId;
+    });
+  };
+
+  /* Whether a road to the county is still open. A journey under way looks at
+     the legs it has left. Before that any road from home will do, and it is
+     looked for only every 30 days. Reads only. */
+  FB.travelRoadOpen = function (state, pid, trip) {
+    if (!settled(pid) || FB.justiceExileBlocks &&
+        FB.justiceExileBlocks(state, state.player.charId, pid)) return false;
+    if (!trip) return state.turn % 30 !== 0 || !!FB.travelRoute(state.player.provinceId, pid);
+    let at = trip.currentId;
+    return trip.remainingRoute.every(function (next) {
+      const open = settled(next) && (FB.world.adj[at] || {})[next] !== undefined;
+      at = next;
+      return open;
+    });
+  };
+
+  /* The markets a buying journey for one item can reach by road, nearest
+     first and bounded by balance.travelBuyingMaxDestinations. Reads only. */
+  function makerDestinations(state, purposeId, itemId) {
+    const search = routeSearch(state.player.provinceId);
+    const out = [], seen = {};
+    if (!search) return out;
+    const places = sortDestinations(reachablePlaces(search));
     const cap = Math.max(1, Math.floor(balance('travelBuyingMaxDestinations', 5)));
-    sortDestinations(places);
     for (let i = 0; i < places.length && out.length < cap; i++) {
-      if (places[i].destinationId !== home &&
-          FB.itemSeller(state, itemId, places[i].destinationId)) {
+      if (FB.itemSeller(state, itemId, places[i].destinationId)) {
         addDestination(state, out, seen, purposeId, places[i].destinationId, null,
           { readOnly:true }, search);
       }
@@ -1184,6 +1233,20 @@ window.FB = window.FB || {};
     return plan;
   };
 
+  /* The journey the household's quest asks for: its purpose, the one
+     destination with its cost and days, and the reason it cannot start, or ''.
+     The destination is quoted even when the journey is blocked. Reads only. */
+  FB.questJourney = function (state, purposeId) {
+    const id = purposeId || FB.travelDefault('quest'), found = [];
+    const quest = state.player.artifactQuest;
+    if (quest) {
+      addDestination(state, found, {}, id, quest.destinationId, null, { readOnly:true });
+    }
+    const eligible = FB.travelEligible(state, id, { readOnly:true });
+    return { purpose:id, choice:found[0] || null, reason:eligible !== true ? eligible :
+      (found.length ? '' : FB.T('No road leads there now.')) };
+  };
+
   /* itemId is the item a buying journey is for; other purposes ignore it. */
   FB.travelDestinations = function (state, purposeId, itemId) {
     const def = purpose(purposeId);
@@ -1193,6 +1256,10 @@ window.FB = window.FB || {};
     if (def.mode === 'makers') {
       const plan = FB.buyingJourney(state, itemId, purposeId);
       return plan.reason ? out : plan.choices;
+    }
+    if (def.mode === 'quest') {
+      const journey = FB.questJourney(state, purposeId);
+      return journey.reason ? out : [journey.choice];
     }
     const search = def.mode === 'developed'
       ? null : routeSearch(state.player.provinceId);
@@ -1347,6 +1414,7 @@ window.FB = window.FB || {};
       seenEvents:{},
       completed:false
     };
+    if (FB.travelPurposeKind(purposeId) === 'quest') p.artifactQuest.departed = true;
     if (venture) p.travel.venture = venture;
     if (opts.wantedItem) p.travel.wantedItem = opts.wantedItem;
     if (opts.targetCharId) p.travel.targetCharId = opts.targetCharId;
@@ -1713,6 +1781,15 @@ window.FB = window.FB || {};
     return FB.wastelandSettlementEligible(destination);
   }
 
+  /* The quest's trial waits at the destination until it is answered, also
+     after a load that lost the open event. */
+  function queueSearch(state, t) {
+    const quest = state.player.artifactQuest, eventId = FBDATA.travelRules[t.purpose].arrivalEvent;
+    if (!quest || (state.eventQueue || []).some(function (item) { return item.id === eventId; })) return;
+    queueItem(state, eventId, t, { artifact:quest.artifact,
+      artifactprice:FB.artifactOfferingCost(state, quest.artifact) });
+  }
+
   function arriveDestination(state) {
     const t = state.player.travel;
     if (!t) return;
@@ -1733,6 +1810,12 @@ window.FB = window.FB || {};
     FB.queueLifecycleEvents(state, 'travel_arrival', { locationId:t.currentId, destinationId:t.destinationId }, { travel:true });
     if (FB.travelPurposeKind(t.purpose) === 'tournament') {
       t.stayStartTurn = state.turn; t.stayStarted = true; t.completed = true;
+      return;
+    }
+    if (FB.travelPurposeKind(t.purpose) === 'quest') {
+      recordCompletion(state);
+      t.stayStartTurn = state.turn; t.stayStarted = true; t.workEvents = 0;
+      queueSearch(state, t);
       return;
     }
     if (FB.travelPurposeKind(t.purpose) === 'service' && !servicePatronAlive(state, t)) {
@@ -1879,6 +1962,7 @@ window.FB = window.FB || {};
   FB.travelTick = function (state) {
     if (FB.tournaments && FB.systemAvailable(state, 'tournaments')) FB.tournaments.reconcile(state);
     const p = state.player;
+    FB.artifactQuestCheck(state);
     const t = FB.travelEnsure(state);
     if (!t) return;
     if (t.householdPartyId && FB.householdParties) {
@@ -1908,6 +1992,13 @@ window.FB = window.FB || {};
       !frontierAttemptValid(state, t)) {
       FB.travelCancel(state);
       return;
+    }
+    if (FB.travelPurposeKind(t.purpose) === 'quest' && t.phase !== 'return') {
+      if (t.phase === 'outbound' && !p.artifactQuest) {
+        FB.travelTurnBack(state);
+        return;
+      }
+      if (t.phase === 'arrived') queueSearch(state, t);
     }
     if (t.phase === 'arrived') {
       if (FB.travelPurposeKind(t.purpose) !== 'tournament') tickDestinationStay(state);
@@ -1983,6 +2074,11 @@ window.FB = window.FB || {};
     if (remaining <= 0) return true;
     if (FB.travelPurposeKind(t.purpose) === 'buying') {
       return FB.T('Stay near the market for {days} more days before returning home.', {
+        days:remaining
+      });
+    }
+    if (FB.travelPurposeKind(t.purpose) === 'quest') {
+      return FB.T('Rest here for {days} more days before returning home.', {
         days:remaining
       });
     }
@@ -2119,8 +2215,14 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* A quest journey that turns home, settles or breaks off ends its search. */
+  function leaveQuest(state, t) {
+    if (FB.travelPurposeKind(t.purpose) === 'quest') FB.artifactQuestEnd(state, 'given_up');
+  }
+
   function relocateHousehold(state, destination, t, message) {
     const p = state.player;
+    leaveQuest(state, t);
     const party = t.householdPartyId && FB.householdParties && FB.householdParties.journeys;
     const movers = party && party.settlementPeople(state,t);
     if (movers) {
@@ -2262,6 +2364,7 @@ window.FB = window.FB || {};
     if (t && t.householdPartyId) return false;
     if (t && FB.travelPurposeKind(t.purpose) === 'tournament' && FB.tournaments) return FB.tournaments.returnHome(state, false);
     if (!t || FB.travelReturnEligible(state) !== true) return false;
+    leaveQuest(state, t);
     clearQueued(state);
     if (t.phase === 'outbound' && t.venture && t.venture.status === 'active') {
       t.venture.status = 'cancelled';
@@ -2291,6 +2394,7 @@ window.FB = window.FB || {};
     const route = FB.travelPurposeKind(t.purpose) === 'trade'
       ? FB.travelTradeReturnRoad(t).route
       : [t.homeId].concat(t.outboundRoute.slice(0, -1)).reverse();
+    leaveQuest(state, t);
     clearQueued(state);
     t.phase = 'return';
     t.remainingRoute = route;
@@ -2444,7 +2548,11 @@ window.FB = window.FB || {};
 
   FB.travelCancel = function (state, reason, silent) {
     const p = state && state.player;
-    if (!p || !p.travel) return false;
+    if (!p) return false;
+    /* A silent cancel comes from death, succession or captivity. It ends a
+       quest that has not set out as well. */
+    if (silent) FB.artifactQuestEnd(state, 'seeker_gone');
+    if (!p.travel) return false;
     const traveler = me(state);
     if (!silent && FB.travelPurposeKind(p.travel.purpose) === 'tournament' && traveler && !traveler.dead && traveler.health > 0 && !p.dead &&
         !(p.flags && p.flags.in_prison) && p.travel.charId === p.charId &&
@@ -2466,6 +2574,8 @@ window.FB = window.FB || {};
       t.returnVenture.status = 'cancelled';
       t.returnVenture.cancelledTurn = state.turn;
     }
+    if (p.flags && p.flags.in_prison) FB.artifactQuestCheck(state);
+    leaveQuest(state, t);
     p.travel = null;
     if (!silent) {
       if ((t.venture && t.venture.status === 'active') || (t.returnVenture && t.returnVenture.status === 'cancelled')) {

@@ -4,6 +4,8 @@ dependsOnRuntime(__filename, [
   'js/title_ids.js',
   'js/modifiers.js',
   'js/items.js',
+  'js/travel.js',
+  'data/travel.js',
   'data/actions.js',
   'js/actions.js',
   'js/events.js',
@@ -194,6 +196,29 @@ test('no legend surfaces before its story can fit',
     LEGENDS.forEach(function (row, index) {
       expect(result.rows[index], row[0]).toEqual([row[5] === null, true]);
     });
+  });
+
+test('every legend names settled counties for its search, and their people search from home',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+
+    const result = await page.evaluate(function (legends) {
+      const s = FB.state;
+      const me = s.chars[s.player.charId];
+      return legends.map(function (row) {
+        me.religion = row[1];
+        if (row[4]) me.culture = row[4];
+        s.date.year = row[5] === null ? 867 : row[5];
+        const counties = FBDATA.items[row[0]].artifact.site.countyIds;
+        return counties.length > 0 && counties.every(function (pid) {
+          s.player.provinceId = pid;
+          return !FB.world.byId[pid].wasteland && FB.artifactEligible(s, row[0]);
+        });
+      });
+    }, LEGENDS);
+
+    expect(result).toEqual(LEGENDS.map(function () { return true; }));
   });
 
 test('claims an artifact exactly once and derives its loss forever',
