@@ -210,6 +210,17 @@ FBDATA.balance.marketHardshipMortalityCap = 0.02;
 FBDATA.balance.marketCorridorCapacityBonus = 0.25;
 FBDATA.balance.marketCorridorReturnBonus = 0.10;
 
+/* Goods that town and city shops stock from other counties (js/items.js).
+   Reach counts county borders and crossings: base, plus port on the coast,
+   plus each listed technology known to the realm that holds the county. An
+   item's own trade field replaces this reach. */
+FBDATA.balance.itemTradeReach = {
+  town:{ base:1, port:1, tech:{ urban_markets:1, trade_houses:1 } },
+  city:{ base:2, port:1, tech:{ urban_markets:1, trade_houses:2 } }
+};
+FBDATA.balance.itemTradeMarkup = 0.10; // added to the price for each step
+FBDATA.balance.itemTradeShare = 0.34; // the most of a stock that may be imported
+
 /* Core tangible definitions carry their baskets. Mods loaded later remain
    untagged unless their author opts in, and therefore keep multiplier 1. */
 (function () {

@@ -53,11 +53,71 @@ window.FB = window.FB || {};
     return out;
   }
 
+  const TRADE_REACH_MAX = 12; /* county steps; bounds every trade search */
+
+  function tradeSteps(value, least) {
+    return Number.isInteger(value) && value >= least && value <= TRADE_REACH_MAX;
+  }
+
+  /* balance.itemTradeReach: for a town and for a city, the county steps its
+     shop draws goods from. Both rows need a base; port and each technology of
+     the realm that holds the county add to it. */
+  FB.itemTradeReachFault = function (table) {
+    if (!table || typeof table !== 'object' || Array.isArray(table)) return 'must be an object.';
+    const kinds = ['town', 'city'];
+    for (const kind in table) {
+      if (kinds.indexOf(kind) < 0) return 'has unknown settlement kind ' + kind + '.';
+    }
+    for (const kind of kinds) {
+      const row = table[kind];
+      if (!row || typeof row !== 'object' || Array.isArray(row)) return kind + ' must be an object.';
+      for (const key in row) {
+        if (key !== 'base' && key !== 'port' && key !== 'tech') return kind + ' has unknown key ' + key + '.';
+      }
+      if (!tradeSteps(row.base, 0) || row.port !== undefined && !tradeSteps(row.port, 0)) {
+        return kind + ' base and port must be whole numbers from 0 to ' + TRADE_REACH_MAX + '.';
+      }
+      if (row.tech === undefined) continue;
+      if (!row.tech || typeof row.tech !== 'object' || Array.isArray(row.tech)) {
+        return kind + ' tech must be an object.';
+      }
+      for (const id in row.tech) {
+        if (!own(FBDATA.tech, id)) return kind + ' tech names unknown technology ' + id + '.';
+        if (!tradeSteps(row.tech[id], 0)) {
+          return kind + ' tech ' + id + ' must be a whole number from 0 to ' + TRADE_REACH_MAX + '.';
+        }
+      }
+    }
+    return null;
+  };
+
+  /* Era, government, bookmark and mod balance layers are all checked through
+     balanceLayers.problems, so a layer's reach table is checked there too. */
+  const balanceProblems = FB.balanceLayers.problems;
+  const describeBalance = FB.balanceLayers.describe;
+  FB.balanceLayers.problems = function (table) {
+    const out = balanceProblems(table), reach = table && table.itemTradeReach;
+    const fault = reach && typeof reach === 'object' && !Array.isArray(reach)
+      ? FB.itemTradeReachFault(reach) : null;
+    if (fault) out.push({ kind:'item_trade', key:'itemTradeReach', fault:fault });
+    return out;
+  };
+  FB.balanceLayers.describe = function (problem) {
+    return problem.kind === 'item_trade'
+      ? FB.T('Balance key {key}: {fault}', { key:problem.key, fault:problem.fault })
+      : describeBalance(problem);
+  };
+
   /* madeIn lists the ways an item can be made. Each entry has an optional
      requiresTech and an optional building-style applicability scope, which
      here also accepts kingdoms, empires and religionGroups. With awaitDates,
-     ids a dated source may still declare are left for the complete check. */
+     ids a dated source may still declare are left for the complete check.
+     trade is 'none' for a good that never leaves its makers, or the county
+     steps it travels in place of the shop's own reach. */
   FB.itemProductionFault = function (def, awaitDates) {
+    if (def.trade !== undefined && def.trade !== 'none' && !tradeSteps(def.trade, 1)) {
+      return 'trade must be none or a whole number from 1 to ' + TRADE_REACH_MAX + '.';
+    }
     if (def.madeIn === undefined) return null;
     if (!Array.isArray(def.madeIn) || !def.madeIn.length) return 'madeIn must be a nonempty list.';
     const refs = FB.applicabilityReferences();
@@ -97,6 +157,8 @@ window.FB = window.FB || {};
       const production = FB.itemProductionFault(FBDATA.items[id], awaitDates);
       if (production) errors.push(FB.T('Item {id}: {fault}', { id:id, fault:production }));
     }
+    const reach = FB.itemTradeReachFault(FBDATA.balance.itemTradeReach);
+    if (reach) errors.push(FB.T('Balance key {key}: {fault}', { key:'itemTradeReach', fault:reach }));
     return errors;
   };
 
@@ -1806,15 +1868,19 @@ window.FB = window.FB || {};
     return (location && location.id) || state.player.provinceId;
   }
 
+  /* The living realm that holds a county, or null. */
+  function countyRealm(state, pid) {
+    const rid = FB.settlementCountyHolder(state, pid);
+    if (rid) return rid;
+    const owner = state.owner && state.owner[pid];
+    return owner && state.realms && state.realms[owner] && state.realms[owner].alive
+      ? owner : null;
+  }
+
   /* A county works with the knowledge of the sovereign over its holder. Null
      when no living realm holds it. */
   function countyTechRealm(state, pid) {
-    let rid = FB.settlementCountyHolder(state, pid);
-    if (!rid) {
-      const owner = state.owner && state.owner[pid];
-      rid = owner && state.realms && state.realms[owner] && state.realms[owner].alive
-        ? owner : null;
-    }
+    const rid = countyRealm(state, pid);
     return rid ? FB.techRealmId(state, rid) : null;
   }
 
@@ -1933,6 +1999,78 @@ window.FB = window.FB || {};
     };
     if (nearest) status.where = def ? nearestMakers(state, def, itemCounty(state, pid), nearest) : [];
     return status;
+  };
+
+  /* The side a county takes in a war, or null. chain runs from its holder up
+     to the sovereign: when a vassal fights that vassal's own lord, the county
+     stands with the nearer of the two. */
+  function warSide(chain, war) {
+    for (let i = 0; i < chain.length; i++) {
+      if (war.indexOf(chain[i]) >= 0) return chain[i];
+    }
+    return null;
+  }
+
+  /* Which of these items, not made in pid, its town or city shop can get by
+     trade: id -> { from, steps }, the nearest county making it and how many
+     county borders or crossings away it is. Counties on the other side of a
+     war send nothing. The search stops at the longest reach, or once every
+     item is found. Reads only; nothing is drawn, created or saved. */
+  FB.itemImports = function (state, pid, kind, ids) {
+    const out = Object.create(null);
+    const row = (FBDATA.balance.itemTradeReach || {})[kind], home = FB.world.byId[pid];
+    if (!row || !home) return out;
+    const realmId = countyTechRealm(state, pid);
+    let reach = row.base + (home.coastal && row.port || 0), farthest = 0;
+    for (const tech in row.tech || {}) {
+      if (!FB.techMissingSnapshot(state, tech, realmId).length) reach += row.tech[tech];
+    }
+    let wanted = ids.map(function (id) {
+      const def = FBDATA.items[id];
+      return { id:id, def:def, reach:def.trade === 'none' ? 0 :
+        Math.min(TRADE_REACH_MAX, def.trade || reach) };
+    }).filter(function (good) {
+      if (!good.reach || !FB.contentPeriodEnabled(state, good.def) ||
+          !productionBlock(state, good.def, pid)) return false;
+      farthest = Math.max(farthest, good.reach);
+      return true;
+    });
+    const chain = FB.liegeChain(state, countyRealm(state, pid)), wars = [];
+    chain.forEach(function (rid) {
+      FB.warOpponents(state, rid).forEach(function (enemy) { wars.push([rid, enemy]); });
+    });
+    function sends(place) {
+      if (!wars.length) return true;
+      const other = FB.liegeChain(state, countyRealm(state, place));
+      return !wars.some(function (war) {
+        const side = warSide(other, war);
+        return side && side !== warSide(chain, war);
+      });
+    }
+    const seen = Object.create(null);
+    let ring = [pid];
+    seen[pid] = true;
+    for (let steps = 1; steps <= farthest && wanted.length; steps++) {
+      const next = [];
+      ring.forEach(function (from) {
+        for (const to in FB.world.adj[from] || {}) {
+          if (seen[to] || !FB.world.byId[to] || FB.world.byId[to].wasteland) continue;
+          seen[to] = true;
+          next.push(to);
+        }
+      });
+      ring = next.sort(); /* equally near makers are taken in id order */
+      wanted = wanted.filter(function (good) { return good.reach >= steps; });
+      for (let i = 0; i < next.length && wanted.length; i++) {
+        if (!sends(next[i])) continue;
+        wanted = wanted.filter(function (good) {
+          if (productionBlock(state, good.def, next[i])) return true;
+          out[good.id] = { from:next[i], steps:steps };
+          return false;
+        });
+      }
+    }
+    return out;
   };
 
   function weightedItemPool(state, opts) {
@@ -2128,6 +2266,9 @@ window.FB = window.FB || {};
      the season, county, or settlement kind changes; unsold materialized
      offers are discarded exactly like a declined peddler offer. Prices pass
      the county market quote and the always-available convenience ratio.
+     Goods from counties within trade reach join the local ones, limited to
+     balance.itemTradeShare of the stock and dearer by balance.itemTradeMarkup
+     for each county step; such an offer saves the county it came from.
      Selling reuses FB.sellItem's flat ratio and posts no extra day. */
   function shopSeasonKey(state) {
     const d = (state && state.date) || {};
@@ -2174,12 +2315,19 @@ window.FB = window.FB || {};
     if (tech) size += Math.max(0, Number(bal.shopStockTechBonus) || 0);
     const odds = (tech && bal.shopQualityOddsTech) || bal.shopQualityOdds ||
       { plain:55, well:32, masterwork:13 };
-    const pool = [];
+    const pool = [], away = [];
     for (const id in FBDATA.items) {
       const info = definitionOf(id);
-      if (info && info.ordinary && !info.eventOnly &&
-          FB.itemAvailability(state, id, pid).ready) pool.push(id);
+      if (!info || !info.ordinary || info.eventOnly) continue;
+      (FB.itemAvailability(state, id, pid).ready ? pool : away).push(id);
     }
+    /* The share is measured against local goods, so a place that makes
+       nothing for its stalls draws no traders either. */
+    let importsLeft = Math.floor(Math.min(size, pool.length) *
+      FB.clamp(Number(bal.itemTradeShare) || 0, 0, 1));
+    const imports = importsLeft ? FB.itemImports(state, pid, kind, away) : {};
+    const markup = Math.max(0, Number(bal.itemTradeMarkup) || 0);
+    for (const id in imports) pool.push(id);
     pool.sort(); /* stable pool order keeps the seeded roll load-order independent */
     const ratio = bal.shopPriceRatio === undefined ? 1.1 : Number(bal.shopPriceRatio);
     const offers = [];
@@ -2190,6 +2338,8 @@ window.FB = window.FB || {};
       if (used[defId]) continue;
       used[defId] = 1;
       usedCount++;
+      const imported = imports[defId];
+      if (imported && importsLeft-- <= 0) continue;
       let quality = shopQualityRoll(odds);
       if (FBDATA.items[defId].militaryMarket && quality === 'masterwork') quality = 'well';
       const ref = FB.createItemInstance(state, defId, { quality:quality });
@@ -2198,7 +2348,10 @@ window.FB = window.FB || {};
       if (!item) continue;
       const quoted = FB.marketCostQuote ? FB.marketCostQuote(state, item.value,
         item.def.marketBasket, pid, 'up') : item.value;
-      offers.push({ ref:ref, price:Math.max(1, Math.ceil(quoted * ratio)) });
+      const carriage = imported ? 1 + markup * imported.steps : 1;
+      const offer = { ref:ref, price:Math.max(1, Math.ceil(quoted * ratio * carriage)) };
+      if (imported) offer.from = imported.from;
+      offers.push(offer);
     }
     const record = { pid:pid, kind:kind, seasonKey:key, offers:offers };
     state.player.shopStock = record;
