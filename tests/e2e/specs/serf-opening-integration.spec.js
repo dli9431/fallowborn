@@ -38,6 +38,8 @@ async function startSerfFixture(page, testInfo, tutorial) {
   await startDeterministicGame(page, { keepTutorial:!!tutorial });
   await page.evaluate(function (keepTutorial) {
     const s = FB.state;
+    // These cases test ordinary freedom: a Frankish household has no rise path in 867.
+    s.chars[s.player.charId].culture = 'frankish';
     FB.setPlayerTier(s, 0, { tenureFormationReason:'rank_change' });
     FB.ensureSerfTenure(s, 'rank_change');
     FB.getRole(s, 'lord', true);
@@ -66,6 +68,8 @@ test('tier 0 onboarding keeps three First steps and links one integrated tenure 
       'Your station and routes to freedom are in Rank & Realm');
     await page.getByRole('button', { name:'Begin', exact:true }).click();
     await page.evaluate(function () {
+      // The ordinary tenure screen is under test: a Frankish household has no rise path in 867.
+      FB.state.chars[FB.state.player.charId].culture = 'frankish';
       FB.ui.showTab('actions');
       FB.ui.refresh();
     });

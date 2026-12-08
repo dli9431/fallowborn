@@ -955,7 +955,6 @@ test('peasant events adapt lexicon terms, faith abstentions and forms while pres
         goodOxDesc:FB.eventText(s, viewer, FB.eventById('good_ox_year'), 'options.0.desc', {}),
         benchText:FB.eventText(s, viewer, FB.eventById('bench_mark'), 'text', {}),
         benchOp1Desc:FB.eventText(s, viewer, FB.eventById('bench_mark'), 'options.1.desc', {}),
-        fleeText:FB.eventText(s, viewer, FB.eventById('flee_serfdom'), 'text', { confidantKind:'other' }),
         boonOp0:FB.eventText(s, viewer, FB.eventById('serf_boon_harvest'), 'options.0.label', { dutyId:'demesne_harvest' }),
         reviewChallenge:FB.eventText(s, viewer, FB.eventById('serf_tenure_review'), 'text', {
           proposalKind:'challenge_right',
@@ -968,6 +967,11 @@ test('peasant events adapt lexicon terms, faith abstentions and forms while pres
           proposalKind:'challenge_right'
         })
       };
+      // The town flight story is the one a household without a rise path hears.
+      const savedCulture = me.culture;
+      me.culture = 'frankish';
+      baseParity.fleeText = FB.eventText(s, viewer, FB.eventById('flee_serfdom'), 'text', { confidantKind:'other' });
+      me.culture = savedCulture;
 
       me.religion = savedReligion;
       s.player.gold = savedGold;
