@@ -51,7 +51,7 @@ FBDATA.events.push(
   ] },
 { id:'rise_byz_ford', title:'Raiders at the Ford',
   trigger:{ careerRoles:['arms'], cultureLineage:['greek'], realmAtWar:true, chance:0.4 }, wartime:true, weight:10, cooldown:4,
-  text:'Raiders are driving the villageâ€™s cattle toward the river. Your officer wants them stopped at the ford before the rest of the troop can arrive.',
+  text:'Raiders are driving the village’s cattle toward the river. Your officer wants them stopped at the ford before the rest of the troop can arrive.',
   options:[
     { label:'Hold the ford.', desc:'A win counts as a battle won in service. A loss may wound you.', chance:'battle',
       success:{ text:'The raiders turn back and leave the cattle. Your officer saw it all.', effects:{ gold:6, prestige:8, skills:{ mar:1 }, log:'Held the ford against raiders.' } },
@@ -75,7 +75,7 @@ FBDATA.events.push(
   text:'An older soldier holds a grant for his service: the taxes and dues of some households are paid to him instead of to the court. The grant is called a pronoia. The land does not become his, and he does not expect his son to have the grant after him.',
   options:[
     { label:'Ask how he won it.', desc:'Learn how to speak to those who give such things.', effects:{ skills:{ dip:1 } } },
-    { label:'Help him collect the dues.', desc:'You may be paid for it, or earn the villagersâ€™ dislike.', chance:0.6,
+    { label:'Help him collect the dues.', desc:'You may be paid for it, or earn the villagers’ dislike.', chance:0.6,
       success:{ text:'The households pay without trouble, and he gives you a share.', effects:{ gold:6 } },
       failure:{ text:'The villagers say he asks for more than the grant allows.', effects:{ popularOpinion:-3 } } },
     { label:'Leave him to it.', desc:'Nothing changes.', effects:{} }
@@ -90,7 +90,7 @@ FBDATA.events.push(
       effects:{ gold:-10, opinion:{ role:'lord', amt:8 } } },
     { label:'Visit the family.', desc:'People value the kindness.', effects:{ popularOpinion:2 } }
   ] },
-{ id:'rise_byz_notary_test', title:'The Notaryâ€™s Questions',
+{ id:'rise_byz_notary_test', title:'The Notary’s Questions',
   trigger:{ minAge:16, tierMin:1, tierMax:2, careerRoles:['civic','learned'], sex:'m', cultureLineage:['greek'], yearMin:912, chance:0.4 }, weight:8, cooldown:10,
   text:'In Constantinople a new notary must know the law, write a clean hand and win the votes of the other notaries. A notary you know offers to question you the same way.',
   options:[
@@ -101,14 +101,14 @@ FBDATA.events.push(
       effects:{ gold:-8, skills:{ lea:1 } } },
     { label:'Not this year.', desc:'Nothing changes.', effects:{} }
   ] },
-{ id:'rise_byz_first_claim', title:'The Neighborâ€™s Field',
+{ id:'rise_byz_first_claim', title:'The Neighbor’s Field',
   trigger:{ minAge:16, tierMin:1, tierMax:2, cultureLineage:['greek'], yearMin:922, chance:0.3 }, weight:6, cooldown:12,
-  text:'A neighbor must sell a field. The law gives kin and neighbors the first claim on it, ahead of powerful outsiders. A rich manâ€™s agent is already walking the boundary.',
+  text:'A neighbor must sell a field. The law gives kin and neighbors the first claim on it, ahead of powerful outsiders. A rich man’s agent is already walking the boundary.',
   options:[
-    { label:'Speak for the neighborsâ€™ claim.', desc:'This depends on how well you speak and know the law.', chance:'rise_byz_plea',
+    { label:'Speak for the neighbors’ claim.', desc:'This depends on how well you speak and know the law.', chance:'rise_byz_plea',
       success:{ text:'The field stays in the village, and your name is spoken with thanks.', effects:{ prestige:8, popularOpinion:4 } },
       failure:{ text:'The agent has better witnesses.', effects:{ prestige:-3 } } },
-    { label:'Take the agentâ€™s money and say nothing.', desc:'Gain coin. Your neighbors will not forget it.', effects:{ gold:8, popularOpinion:-6 } },
+    { label:'Take the agent’s money and say nothing.', desc:'Gain coin. Your neighbors will not forget it.', effects:{ gold:8, popularOpinion:-6 } },
     { label:'Stay out of it.', desc:'Nothing changes.', effects:{} }
   ] },
 { id:'rise_byz_greek_receipt', title:'A Receipt in Greek',
