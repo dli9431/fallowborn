@@ -1,8 +1,10 @@
 /* Fallowborn: rise paths (FBDATA.risePaths, data/rise_*.js).
    A path belongs to people of some cultures, faiths and years and names their
-   ranks 0 to 3. Nothing here is saved: the path follows the person's present
-   culture and religion and the current year. A person no path selects keeps
-   the ordinary rank names (js/lexicon.js). */
+   ranks 0 to 3. It may also give the player's household its own steps between
+   those ranks. The path follows the person's present culture and religion and
+   the current year, so it is never saved. A person no path selects keeps the
+   ordinary rank names (js/lexicon.js) and the steps of the era and government
+   (js/station.js). */
 window.FB = window.FB || {};
 
 (function () {
@@ -50,11 +52,242 @@ window.FB = window.FB || {};
     return found;
   };
 
+  /* ---------- lordships ----------
+     What rank 3 gives. band lists the rank 3 permissions that differ from the
+     ladder of the household's government. A lordship without land never adds
+     a permission the government withholds. */
+  var LANDLESS = { isBaron:false, isLanded:false, isFreeUnlanded:true, sitsInEstates:false,
+    mayAdministerJustice:false, role:'gentry' };
+  var UNARMED = Object.assign({ mayCommand:false }, LANDLESS);
+  var REWARDS = {
+    settlement:{ isBaron:true, isLanded:true, isFreeUnlanded:false, role:'lord' },
+    followers:LANDLESS,
+    office:UNARMED,
+    notable:UNARMED
+  };
+  // The ordinary rule a path may keep at each rank.
+  var RULES = { 0:'freedom', 1:'manor', 2:'barony' };
+  // The saved rank that carries a lordship.
+  var LORD = 3;
+
+  /* One rank 3 ladder value under the household's saved lordship. A lord
+     without land may seek a county wherever the ladder leads past rank 3. */
+  P.rankFlag = function (record, key, ladder) {
+    var band = own(REWARDS, record.id) ? REWARDS[record.id] : null;
+    if (band && !band.isLanded && key === 'maySeekCounty') return !!ladder('promotion');
+    return own(band, key) ? band[key] : ladder(key);
+  };
+
+  /* The lordships a government may give: the form's own riseRewards list, or
+     its row in FBDATA.riseRewards (data/eras.js). A form with no list gives
+     what its ladder gives at rank 3: a settlement where rank 3 holds land,
+     otherwise local standing. */
+  P.allowedRewards = function (state, formId, era) {
+    var forms = FBDATA.governmentForms, form = own(forms, formId) ? forms[formId] : null;
+    if (form && form.riseRewards) return form.riseRewards;
+    if (own(FBDATA.riseRewards, formId)) return FBDATA.riseRewards[formId];
+    return [!FB.governments.selectsLeaders(formId) &&
+      FB.station.isLanded({ tier:LORD, formId:formId, era:era }, state) ? 'settlement' : 'notable'];
+  };
+
+  /* A government that selects its own leaders may recognize a following or a
+     local notable. It never gives land or a post this way. */
+  P.rewardsValid = function (list, selectsLeaders) {
+    return Array.isArray(list) && list.length > 0 && list.every(function (id, i) {
+      return typeof id === 'string' && own(REWARDS, id) && list.indexOf(id) === i &&
+        !(selectsLeaders && (id === 'settlement' || id === 'office'));
+    });
+  };
+
+  /* The lordship the player's household holds without land, or null. A post
+     belongs to the person who earned it, so an heir is a local notable. */
+  P.landless = function (state) {
+    var p = state.player, record = p && FB.station.same(p, LORD) && p.riseReward;
+    if (!record || record.id === 'settlement' || !own(REWARDS, record.id)) return null;
+    return record.id === 'office' && record.charId !== p.charId ? 'notable' : record.id;
+  };
+
+  function record(state, id) {
+    state.player.riseReward = { id:id, charId:state.player.charId, turn:state.turn };
+  }
+
+  /* Call after the household gains a settlement lordship. Its rank 3 is then
+     a landed one, also where the era's ladder has none. granted marks a
+     settlement that itself raises the household to rank 3. */
+  P.settled = function (state, holderId, granted) {
+    var p = state.player, before = p && p.riseReward;
+    if (!p || holderId !== p.charId || !before && !granted || FB.station.above(p, LORD, state)) return;
+    delete p.riseReward;
+    if (!FB.station.isLanded(LORD, state)) record(state, 'settlement');
+    if (before && before.id !== 'settlement' && FB.station.same(p, LORD)) {
+      if (FB.unassignEnterpriseWorker) FB.unassignEnterpriseWorker(state, p.charId);
+      if (FB.syncPlayerCareer) FB.syncPlayerCareer(state);
+      if (FB.validateFocus) FB.validateFocus(state);
+    }
+  };
+
+  /* Record a lordship without land just before the household takes rank 3.
+     A household that already holds a settlement is a landed lord instead. */
+  P.award = function (state, id) {
+    if (FB.directSettlements(state).length) P.settled(state, state.player.charId, true);
+    else record(state, id);
+  };
+
+  /* ---------- steps ---------- */
+
+  function rulerOf(state) {
+    var id = FB.station.rulerRealm(state), realm = id && state.realms ? state.realms[id] : null;
+    var context = FB.station.context(state.player, state);
+    return { id:id || null, faith:realm && realm.religion || null, formId:context.formId, era:context.era };
+  }
+
+  /* The household's own step to its next rank, or null where the era and
+     government step applies: outside ranks 0 to 2, on a path without this
+     step, on a ladder that skips the next rank, or while the present ruler
+     leaves every route closed. The manor and barony rules need a government
+     that gives settlements. */
+  P.step = function (state) {
+    var p = state && state.player, me = p && state.chars && state.chars[p.charId];
+    if (!me || !own(RULES, p.tier)) return null;
+    var pathId = P.idFor(state, me), steps = pathId && FBDATA.risePaths[pathId].steps;
+    if (!own(steps, p.tier)) return null;
+    var step = steps[p.tier], ruler = rulerOf(state), kinds = [];
+    if (!FB.station.has({ tier:p.tier + 1, formId:ruler.formId, era:ruler.era }, 'used', state)) return null;
+    var allowed = p.tier ? P.allowedRewards(state, ruler.formId, ruler.era) : [];
+    var lands = allowed.indexOf('settlement') >= 0;
+    var reward = (step.rewards || []).filter(function (id) { return allowed.indexOf(id) >= 0; })[0] || null;
+    var routes = Object.keys(step.routes).map(function (id) {
+      var def = step.routes[id], wanted = def.ruler || {}, row = { id:id, def:def, kind:def.rule || 'standing' };
+      row.faith = !wanted.faiths || !!ruler.faith && overlaps(wanted.faiths, FB.faithLineage(ruler.faith, state));
+      row.government = !wanted.governments || wanted.governments.indexOf(ruler.formId) >= 0;
+      row.reward = def.rule ? def.rule === RULES[0] || lands : !step.rewards || !!reward;
+      row.open = row.faith && row.government && row.reward;
+      if (row.open && kinds.indexOf(row.kind) < 0) kinds.push(row.kind);
+      return row;
+    });
+    return kinds.length ? { pathId:pathId, next:p.tier + 1, reward:reward, routes:routes, kinds:kinds } : null;
+  };
+
+  /* Whether the household may now seek recognition, alone or beside an
+     ordinary rule. */
+  P.offersRecognition = function (state) {
+    var step = P.step(state);
+    return step ? step.kinds.indexOf('standing') >= 0 : FB.station.usesStanding(state.player, state);
+  };
+
+  /* The step as a ladder promotion rule, of the asked kind where offered.
+     priced adds the cost of the recognition now open, as a ladder rule has.
+     It counts an appointment that the reader is about to grant. */
+  P.promotion = function (state, kind, priced) {
+    var step = P.step(state);
+    if (!step) return null;
+    kind = step.kinds.indexOf(kind) >= 0 ? kind : step.kinds[0];
+    var rule = kind === 'standing' ? { route:kind, next:step.next, pathId:step.pathId, reward:step.reward,
+      routes:step.routes } : { route:kind, next:step.next };
+    if (priced && step.kinds.indexOf('standing') >= 0) rule.cost = FB.standingElevationStatus(state, null, null, true).cost;
+    return rule;
+  };
+
+  /* ---------- battles won in service ---------- */
+
+  function asksForBattles() {
+    var table = FBDATA.risePaths;
+    return Object.keys(table || {}).some(function (id) {
+      var steps = table[id].steps || {};
+      return Object.keys(steps).some(function (rank) {
+        return Object.keys(steps[rank].routes).some(function (routeId) {
+          return own(steps[rank].routes[routeId].requires, 'battles');
+        });
+      });
+    });
+  }
+
+  function fightsWon(state, charId) {
+    var row = state.player.riseBattles;
+    return row && row.charId === charId ? Number(row.won) || 0 : 0;
+  }
+
+  /* Battles this person won in service: wartime fights won in events, and the
+     victories in personal command that their life history records. */
+  P.battlesWon = function (state, c) {
+    var life = FB.lifeHistory(state, c.id);
+    return fightsWon(state, c.id) + (life && life.entries || []).filter(function (entry) {
+      return entry.msg.key === 'news.biography.command';
+    }).length;
+  };
+
+  /* Count a wartime fight the player won in an event. Saved only while some
+     path asks for battles. */
+  P.noteVictory = function (state) {
+    var p = state.player;
+    if (asksForBattles()) p.riseBattles = { charId:p.charId, won:fightsWon(state, p.charId) + 1 };
+  };
+
+  /* ---------- definition checks ---------- */
+
   function idList(table) {
     var items = { type:'string', pattern:'^[a-z][a-z0-9_]*$' };
     if (table) items.ref = { table:table };
     return { type:'array', minItems:1, maxItems:128, unique:true, items:items, optional:'absent' };
   }
+  function amount(optional) {
+    var spec = { type:'number', min:0, max:1000000 };
+    if (optional) spec.optional = 'absent';
+    return spec;
+  }
+  function whole(max) { return { type:'integer', min:1, max:max, optional:'absent' }; }
+  var YES = { type:'boolean', value:true, optional:'absent' };
+
+  /* The standing requirements of a ladder (js/progression.js) and the ones
+     only a path route may ask for. */
+  function requirementSpec(rank, known) {
+    var fields = {
+      wealth:amount(true), prestige:amount(true), years:amount(true), standing:amount(true), counties:whole(1000),
+      office:YES, sovereign:YES,
+      roles:{ type:'array', minItems:1, unique:true, items:{ enum:FB.station.workRoles }, optional:'absent' },
+      source:{ type:'string', ref:{ table:'legitimacySources' }, optional:'absent' },
+      plots:whole(99), battles:whole(99), learning:whole(99),
+      sex:{ enum:['m', 'f'], optional:'absent' },
+      patron:{ type:'object', fields:{
+        role:{ type:'string', test:function (role) { return own(FB.risePatrons, role); } }, standing:amount()
+      }, optional:'absent' },
+      religiousRank:{ type:'object', minProperties:1, maxProperties:32, test:function (wanted, c) {
+        var paths = (c.data || FBDATA).religiousPaths;
+        return Object.keys(wanted).every(function (id) {
+          return typeof wanted[id] === 'string' && (!known || own(paths, id) &&
+            paths[id].ranks.some(function (row) { return row.id === wanted[id]; }));
+        });
+      }, optional:'absent' },
+      enterprises:{ type:'object', fields:{ count:{ type:'integer', min:1, max:99 },
+        types:idList(known && 'enterprises') }, optional:'absent' }
+    };
+    if (rank > 0) fields.laterGeneration = YES;
+    return { type:'object', minProperties:1, fields:fields, optional:'absent' };
+  }
+
+  /* A route either keeps the ordinary rule of its rank, with its own numbers
+     and screens, or states its requirements and cost. */
+  function stepSpec(rank, known) {
+    var fields = { routes:{ type:'object', minProperties:1, maxProperties:16,
+      keys:{ type:'string', pattern:'^[a-z][a-z0-9_]{0,79}$' },
+      values:{ type:'object', fields:{
+        rule:{ type:'string', value:RULES[rank], optional:'absent' },
+        ruler:{ type:'object', minProperties:1, fields:{ faiths:idList(known && 'religions'),
+          governments:idList(known && 'governmentForms') }, optional:'absent' },
+        requires:requirementSpec(rank, known),
+        cost:{ type:'object', fields:{ gold:amount(), prestige:amount(), piety:amount() }, optional:'absent' }
+      }, test:function (route) {
+        return own(route, 'rule') !== own(route, 'requires') && own(route, 'requires') === own(route, 'cost');
+      } } } };
+    if (rank === 2) fields.rewards = { type:'array', test:function (list) { return P.rewardsValid(list); },
+      optional:'absent' };
+    return { type:'object', fields:fields, test:function (step) {
+      return rank !== 2 || own(step, 'rewards') === Object.keys(step.routes).some(function (id) {
+        return !own(step.routes[id], 'rule');
+      });
+    }, optional:'absent' };
+  }
+
   function catalogueSpec(known) {
     var id = { type:'string', pattern:'^[a-z][a-z0-9_]{0,79}$' };
     var year = { type:'integer', min:1, max:9999, optional:'absent' };
@@ -70,13 +303,17 @@ window.FB = window.FB || {};
       }, test:function (rule) {
         return rule.yearMin === undefined || rule.yearMax === undefined || rule.yearMin <= rule.yearMax;
       } },
-      rank:{ type:'object', fields:{ m:names, f:names } }
+      rank:{ type:'object', fields:{ m:names, f:names } },
+      steps:{ type:'object', minProperties:1, fields:{
+        0:stepSpec(0, known), 1:stepSpec(1, known), 2:stepSpec(2, known)
+      }, optional:'absent' }
     } } };
   }
 
-  /* Data faults of the whole table. A bundled path may name a culture or faith
-     that a dated source has not published yet, so only the authored rows (a
-     mod's own, or every row once all dates are published) must name known ones. */
+  /* Data faults of the whole table. A bundled path may name a culture, faith
+     or government that a dated source has not published yet, so only the
+     authored rows (a mod's own, or every row once all dates are published)
+     must name known ones. */
   P.catalogFaults = function (data, authored) {
     var faults = FB.schema.faults(data.risePaths || {}, catalogueSpec(false), 'risePaths', { data:data });
     return faults.length || !authored ? faults

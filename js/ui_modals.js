@@ -4440,7 +4440,13 @@ window.FB = window.FB || {};
     return route === 'higher' ? 'claim_higher_title' : '';
   }
 
-  function rankElevationBenefit(targetTier) {
+  function rankElevationBenefit(targetTier, status) {
+    if (status && status.riseRoute) return status.reward ? {
+      settlement:FB.T('A settlement held under your count, with its tax and levy.'),
+      followers:FB.T('A lord’s rank and the lead of your own followers. It brings no land.'),
+      office:FB.T('A lord’s rank and a personal post. The post is yours alone and brings no land. Your heirs keep local standing.'),
+      notable:FB.T('A lord’s rank as a leading local figure. It brings no land and no command.')
+    }[status.reward] : FB.T('Recognition of your household at the displayed rank.');
     if (FB.standingProgression(FB.state)) return FB.T(
       'Recognition at the displayed station. Offices retain their own scope and term; only an explicitly reviewed county investiture transfers land and revenue.');
     const benefits = {
@@ -4502,6 +4508,7 @@ window.FB = window.FB || {};
     const s = FB.state;
     let h = '<div class="gm-body-text"><p>' + esc(FB.T('Gain a county through investiture, inheritance or a county challenge. Existing baronies and private property keep their owners.')) + '</p></div><div class="gm-list">';
     const grants = FB.countyGrantCandidates(s);
+    if (!grants.length && FB.landlessCountyRoute(s)) h += '<p class="warnote">' + esc(FB.T('No county is available from a higher ruler. Their seat, last personal county and {term:vassal.other}’ counties are protected.')) + '</p>';
     grants.forEach(function (q) {
       h += '<button class="actionbtn" data-county-grant="' + esc(q.provinceId) + '">' +
         esc(FB.T('Petition {ruler} for {county}', { ruler:s.realms[q.grantorId].name, county:FB.world.byId[q.provinceId].name })) + '</button>';
@@ -4682,10 +4689,33 @@ window.FB = window.FB || {};
     return true;
   };
 
-  UI.showRankElevation = function (route, county) {
+  /* Every route to the next rank on a rise path, with each condition and
+     cost. Choosing one quotes it; an ordinary rule opens its own sheet. */
+  function riseRoutesHtml(status) {
+    let h = kv('Recognition routes', esc(FB.T('Meet every requirement in one of these routes:')));
+    status.routes.forEach(function (row, i) {
+      const chosen = row.id === status.riseRoute;
+      h += '<div class="asset-owned-row" data-rise-route="' + esc(row.id) + '" data-open="' + row.open + '"><p><b>' +
+        esc(FB.T('Route {number}', { number:i + 1 })) + '</b>' + (row.cost ? ' · ' + esc(rankElevationCostValue(row.cost)) : '') + '</p>';
+      row.checks.forEach(function (check) {
+        h += '<div class="kv" data-rank-requirement="' + esc(check.id) + '" data-met="' + check.met +
+          '"><span>' + esc(check.text) + '</span><b class="' + (check.met ? 'op-good' : 'op-bad') +
+          '">' + esc(check.met ? FB.T('✓ Met') : FB.T('✗ Not met')) + '</b></div>';
+      });
+      if (chosen) h += '<p class="hint">' + esc(FB.T('This route is shown below.')) + '</p>';
+      else if (row.kind === 'freedom') h += '<p class="hint">' + esc(FB.T('Buy or petition for your freedom in Deeds.')) + '</p>';
+      else if (row.open) h += '<button type="button" class="btn" data-rise-choose="' + esc(row.id) +
+        '" data-rise-kind="' + esc(row.kind) + '">' + esc(row.kind === 'manor' ? FB.T('Review the {term:manor}') :
+          row.kind === 'barony' ? FB.T('Review the barony petition') : FB.T('Choose this route')) + '</button>';
+      h += '</div>';
+    });
+    return h;
+  }
+
+  UI.showRankElevation = function (route, county, riseRoute, replace) {
     const s = FB.state;
     const status = s && FB.rankElevationStatus
-      ? FB.rankElevationStatus(s, null, { route:route, county:county }) : null;
+      ? FB.rankElevationStatus(s, null, { route:route, county:county, riseRoute:riseRoute }) : null;
     if (!status || !status.visible) return false;
     const reviewedContext = FB.rankElevationContext(s, status);
     const actionId = rankElevationActionId(route);
@@ -4702,7 +4732,9 @@ window.FB = window.FB || {};
       esc(route) + '">' + rankTransitionHtml(currentTitle, nextTitle);
     if (route === 'county' && status.site) h += kv('County granted', esc(FB.world.byId[status.site.provinceId].name)) +
       kv('Granting ruler', esc(s.realms[status.grantorId].name)) +
-      kv('Existing holdings', esc(FB.T('Your existing barony and private property remain yours. You become Count under the granting ruler.')));
+      kv('Existing holdings', esc(FB.landlessCountyRoute(s)
+        ? FB.T('Your private property remains yours. You become Count under the granting ruler.')
+        : FB.T('Your existing barony and private property remain yours. You become Count under the granting ruler.')));
     if (route === 'manor') {
       h += '<div data-rank-requirements><p>' + esc(FB.T('Requirements')) + '</p>';
       for (const row of FB.manorRequirements(s)) {
@@ -4720,7 +4752,8 @@ window.FB = window.FB || {};
         })));
     }
     if (status.settlementGrant) h += settlementGrantSummary(s, status.settlementGrant, false);
-    if (status.requirements) {
+    if (status.routes) h += riseRoutesHtml(status);
+    else if (status.requirements) {
       h += kv('Recognition routes', esc(FB.T('Meet every requirement in one of these routes:')));
       status.requirements.forEach(function (line) { h += '<p class="hint">' + esc(line) + '</p>'; });
       if (status.site) h += kv('County granted', esc(FB.world.byId[status.site.provinceId].name)) +
@@ -4728,7 +4761,7 @@ window.FB = window.FB || {};
     }
     h += kv(route === 'barony' ? FB.T('Cost if granted') : FB.T('Cost'),
       esc(rankElevationCostValue(status.cost))) +
-      kv('Benefits', esc(rankElevationBenefit(status.targetTier)));
+      kv('Benefits', esc(rankElevationBenefit(status.targetTier, status)));
     const crossedRanks = route === 'standing' ? [] : FB.rankElevationBreakdown(s, s.player.tier, status.targetTier);
     if (crossedRanks.length > 1) {
       h += '<div data-rank-elevation-breakdown><p>' + esc(FB.T(
@@ -4755,13 +4788,14 @@ window.FB = window.FB || {};
       esc(rankElevationConfirmLabel(route)) + '</button>' + cardInfoButton(detailsId) + '</div>' +
       '<div class="settcard-details hidden" id="' + detailsId + '">' +
       '<div class="modal-action-terms">' + kv(route === 'barony' ? 'Cost if granted' : 'Cost', esc(rankElevationCostValue(status.cost))) +
-      kv('Benefits', esc(rankElevationBenefit(status.targetTier))) +
+      kv('Benefits', esc(rankElevationBenefit(status.targetTier, status))) +
       (status.ready ? '' : '<p>' + esc(reason) + '</p>') + '</div></div></div>' +
       (route === 'barony' ? reviewActionCardHtml({ id:'rank-founding',
         label:FB.T('Found a new settlement instead') }) : '') + '</div>';
     openModal(FB.T('Rank elevation'), h, {
       modalClass:'rank-elevation-modal',
       historyView:true,
+      replaceView:!!replace,
       noFocus:true,
       modalAction:actionId,
       modalTarget:'action:' + actionId,
@@ -4770,15 +4804,24 @@ window.FB = window.FB || {};
         'Guide: ranks and roles')
     });
     if ($('rank-founding')) $('rank-founding').onclick = function () { UI.showSettlementFounding(); };
+    document.querySelectorAll('[data-rise-choose]').forEach(function (el) { el.onclick = function () {
+      const body = $('gm-body'), top = body.scrollTop, id = el.dataset.riseChoose;
+      if (el.dataset.riseKind !== 'standing') { UI.showRankElevation(el.dataset.riseKind); return; }
+      UI.showRankElevation(route, county, id, true);
+      body.scrollTop = top;
+      // Keep keyboard users at the list: focus the next route that can be chosen.
+      const next = document.querySelector('[data-rise-choose]') || $('rank-elevation-confirm');
+      if (next) next.focus();
+    }; });
     const confirm = $('rank-elevation-confirm');
     if (confirm) confirm.addEventListener('click', function () {
       if (confirm.getAttribute('aria-disabled') === 'true') {
-        UI.showRankElevation(route, county);
+        UI.showRankElevation(route, county, riseRoute);
         return;
       }
       const result = FB.attemptRankElevation(FB.state, route, reviewedContext);
       if (!result || !result.attempted) {
-        UI.showRankElevation(route, county);
+        UI.showRankElevation(route, county, riseRoute);
         return;
       }
       UI.closeModal();

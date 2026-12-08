@@ -1,0 +1,66 @@
+{
+  "name": "Court and proof households",
+  "governmentForms": {
+    "example_crown": {
+      "holders": "direct",
+      "succession": "dynastic",
+      "territory": "fixed",
+      "consent": "territorial",
+      "riseRewards": ["office", "followers"]
+    }
+  },
+  "risePaths": {
+    "court_example": {
+      "priority": 50,
+      "selector": { "flag": "court_example" },
+      "rank": {
+        "m": ["Bondsman", "Townsman", "Court clerk", "Court lord"],
+        "f": ["Bondswoman", "Townswoman", "Court clerk", "Court lady"]
+      },
+      "steps": {
+        "1": {
+          "routes": {
+            "chapel": {
+              "ruler": { "faiths": ["sunni"] },
+              "requires": { "prestige": 5 },
+              "cost": { "gold": 1, "prestige": 1, "piety": 0 }
+            }
+          }
+        },
+        "2": {
+          "rewards": ["settlement", "office", "notable"],
+          "routes": {
+            "charter": { "rule": "barony", "ruler": { "governments": ["territorial"] } },
+            "post": {
+              "requires": { "standing": 30, "prestige": 40 },
+              "cost": { "gold": 70, "prestige": 30, "piety": 0 }
+            }
+          }
+        }
+      }
+    },
+    "proof_example": {
+      "priority": 50,
+      "selector": { "flag": "proof_example" },
+      "rank": {
+        "m": ["Proof one", "Proof two", "Proof three", "Proof four"],
+        "f": ["Proof one", "Proof two", "Proof three", "Proof four"]
+      },
+      "steps": {
+        "1": {
+          "routes": {
+            "land": { "requires": { "plots": 2 }, "cost": { "gold": 1, "prestige": 0, "piety": 0 } },
+            "heir": { "requires": { "laterGeneration": true }, "cost": { "gold": 2, "prestige": 0, "piety": 0 } },
+            "battle": { "requires": { "battles": 1 }, "cost": { "gold": 3, "prestige": 0, "piety": 0 } },
+            "friend": { "requires": { "patron": { "role": "steward", "standing": 25 } }, "cost": { "gold": 4, "prestige": 0, "piety": 0 } },
+            "book": { "requires": { "learning": 30 }, "cost": { "gold": 5, "prestige": 0, "piety": 0 } },
+            "church": { "requires": { "religiousRank": { "catholic_lay": "pilgrim" } }, "cost": { "gold": 6, "prestige": 0, "piety": 0 } },
+            "trade": { "requires": { "enterprises": { "count": 1, "types": ["field_strip"] } }, "cost": { "gold": 7, "prestige": 0, "piety": 0 } },
+            "woman": { "requires": { "sex": "f" }, "cost": { "gold": 8, "prestige": 0, "piety": 0 } },
+            "man": { "requires": { "sex": "m" }, "cost": { "gold": 9, "prestige": 0, "piety": 0 } }
+          }
+        }
+      }
+    }
+  }
+}

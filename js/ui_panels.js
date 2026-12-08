@@ -2297,10 +2297,67 @@ window.FB = window.FB || {};
     return h + '</ul></div>';
   }
 
-  function nextStepHint(s) {
+  /* The name of one kind of enterprise, also for rank requirement texts
+     (js/progression.js). */
+  FB.enterpriseTypeName = function (s, type) {
+    return dt(s, 'enterprise', type, FBDATA.enterprises[type], 'name');
+  };
+  function ordinaryRouteText(s, kind) {
+    if (kind === 'manor') return FB.T('Declare a {term:manor} in Deeds.');
+    if (kind === 'barony') return FB.T('Petition for a barony or found a settlement in Deeds.');
+    return FB.T('Buy your freedom for {money:gold}, or petition your lord at +20 Standing.', {
+      gold:FB.freedomPurchasePrice(s)
+    });
+  }
+  /* The hint for a rise path that asks for more than the ordinary rules: the
+     next rank, each route to it, its cost and the first thing missing. A path
+     that keeps only the ordinary rules keeps their hint. */
+  function riseStepHint(s) {
+    const q = FB.risePaths.offersRecognition(s) && FB.standingElevationStatus(s);
+    if (!q || !q.routes) return '';
+    let freedom = FB.station.isSerf(s.player, s);
+    let h = '<div class="progressnote path-hint" data-rise-hint>🧭 ' + esc(FB.T('Next rank: {title}', {
+      title:FB.renderTitleSnapshot(q.titleData)
+    })) + '<ul>';
+    q.routes.forEach(function (row) {
+      let text = '';
+      if (row.kind === 'freedom') freedom = false;
+      if (row.kind !== 'standing') {
+        text = row.open ? ordinaryRouteText(s, row.kind) : FB.T('Still needed: {requirement}', { requirement:row.missing });
+      } else {
+        text = FB.rankElevationCostText(row.cost) + ' ' + (row.missing
+          ? FB.T('Still needed: {requirement}', { requirement:row.missing })
+          : !q.eligible ? q.reason : row.paid ? FB.T('Ready: seek recognition in Deeds.')
+            : FB.T('You cannot yet pay the displayed recognition cost.'));
+      }
+      h += '<li data-rise-route="' + esc(row.id) + '">' + esc(text) + '</li>';
+    });
+    // The ordinary ways to freedom stay open beside any path.
+    if (freedom) h += '<li>' + esc(ordinaryRouteText(s)) + '</li>';
+    return h + '</ul></div>';
+  }
+  /* A lord without land: what they hold, and the way to a county or why
+     there is none. */
+  function landlessHint(s) {
+    const reward = FB.risePaths.landless(s);
+    if (!reward) return '';
+    const rule = FB.station.promotion(s.player, s);
+    const next = !rule ? FB.T('This government gives no county to a lord without land. A change of ruler may open the way.') :
+      rule.route === 'county' ? FB.T('Path: a higher ruler may grant you a county. You need 65 Standing with them and 400 prestige.') +
+        ' ' + FB.rankElevationCostText(FB.rankElevationCost(s, 3, 4)) : '';
+    const held = { followers:FB.T('You lead followers but hold no land.'), office:FB.T('You hold a personal post but no land.'),
+      notable:FB.T('You are a leading local figure but hold no land.') }[reward];
+    return '<div class="progressnote path-hint" data-rise-lordship="' + esc(reward) + '">🧭 ' +
+      esc(held + (next ? ' ' + next : '')) + '</div>' + (next ? '' : nextStepText(s));
+  }
+
+  function nextStepHint(s) { return riseStepHint(s) || landlessHint(s) || nextStepText(s); }
+  function nextStepText(s) {
     if (FB.standingProgression(s)) {
       const q = FB.standingElevationStatus(s);
-      if (!q) return '<div class="progressnote path-hint">' + esc(FB.T('You stand at the summit of the world.')) + '</div>';
+      if (!q) return '<div class="progressnote path-hint">' + esc(FB.station.isImperial(s.player, s)
+        ? FB.T('You stand at the summit of the world.')
+        : FB.T('Your government offers your household no higher rank. A change of ruler or government may open the way.')) + '</div>';
       return '<div class="progressnote path-hint">' + esc(FB.T(
         'Path: review station recognition in Deeds. Civic means, completed service and effective appointments offer alternative routes; a county needs a living grantor.')) +
         ' ' + esc(FB.rankElevationCostText(q.cost)) + '</div>';
@@ -5250,7 +5307,7 @@ window.FB = window.FB || {};
             (rankOrder[career.guildRank] || 0) <
             (rankOrder[enterpriseDef.guildRank] === undefined
               ? 99 : rankOrder[enterpriseDef.guildRank])) continue;
-        unlocked.push(dt(s, 'enterprise', eid, enterpriseDef, 'name'));
+        unlocked.push(FB.enterpriseTypeName(s, eid));
       }
       const requirements = [];
       if (step) {

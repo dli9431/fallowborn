@@ -3698,8 +3698,11 @@ window.FB = window.FB || {};
   /* These rank launchers deliberately have zero catalogue cooldown. The
      on-demand sheet owns attempt eligibility and displays the real cooldown. */
   { id:'seek_station', opensChoices:true, noConsume:true,
-    desc:function () { return FB.T('Review civic means, completed service and live mandates for the next station.'); },
-    show:function (s) { return FB.standingProgression(s) && FB.station.next(s.player, s) !== null; },
+    desc:function (s) {
+      return FB.risePaths.step(s) ? FB.T('Review the next rank, every way to reach it and what is still needed.') :
+        FB.T('Review civic means, completed service and live mandates for the next station.');
+    },
+    show:function (s) { return FB.risePaths.offersRecognition(s) && FB.station.next(s.player, s) !== null; },
     run:function () { FB.ui.showRankElevation('standing'); } },
   { id: 'declare_manor', opensChoices:true, noConsume:true,
     desc: function () {
@@ -3941,6 +3944,7 @@ window.FB = window.FB || {};
     deferCooldown:true,
     desc: function (s) {
       const liege = s.player.liege && s.realms[s.player.liege];
+      if (FB.landlessCountyRoute(s)) return FB.T('Ask a higher ruler for a county.');
       if (FB.station.isBaron(s.player, s)) {
         return FB.T('Review a petition from {Term:baron} to Count.');
       }
@@ -3950,12 +3954,15 @@ window.FB = window.FB || {};
       return FB.T('Ask for greater lands and higher style.');
     },
     show: function (s) {
+      if (FB.landlessCountyRoute(s)) return true;
+      // A settlement lord on a path may live where a county needs recognition.
+      if (s.player.riseReward && FB.station.usesStanding(s.player, s)) return false;
       return FB.station.isLanded(s.player, s) && !FB.station.isRoyal(s.player, s) &&
         (FB.station.isBaron(s.player, s) || !!s.player.liege) &&
         !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
     },
     can: function (s) {
-      if (FB.station.isBaron(s.player, s)) return true;
+      if (FB.station.isBaron(s.player, s) || FB.landlessCountyRoute(s)) return true;
       const last = s.player.cooldowns && s.player.cooldowns.petition_liege;
       if (last !== undefined &&
           s.turn - last < RANK_PETITION_DAYS.county) {
@@ -3978,13 +3985,13 @@ window.FB = window.FB || {};
       return true;
     },
     statusReadyTurn: function (s) {
-      if (FB.station.isBaron(s.player, s)) return null;
+      if (FB.station.isBaron(s.player, s) || FB.landlessCountyRoute(s)) return null;
       const last = s.player.cooldowns && s.player.cooldowns.petition_liege;
       return last === undefined
         ? null : last + RANK_PETITION_DAYS.county;
     },
     run: function (s) {
-      if (FB.station.isBaron(s.player, s)) {
+      if (FB.station.isBaron(s.player, s) || FB.landlessCountyRoute(s)) {
         if (FB.ui && FB.ui.showRankElevation) {
           FB.ui.showCountyProgression();
         }
@@ -9884,12 +9891,21 @@ window.FB = window.FB || {};
     return isFinite(value) ? Math.max(0, value) : 0;
   }
 
+  /* A lord without land whose government leads from rank 3 to a county. */
+  FB.landlessCountyRoute = function (state) {
+    const rule = FB.risePaths.landless(state) ? FB.station.promotion(state.player, state) : null;
+    return !!rule && rule.route === 'county';
+  };
+
   FB.rankElevationCost = function (state, fromTier, toTier) {
     const B = FBDATA.balance || {};
     const from = FB.clamp(Math.floor(Number(fromTier) || 0), 0, 7);
     const to = FB.clamp(Math.floor(Number(toTier) || 0), 0, 7);
     const cost = { gold:0, prestige:0, piety:0 };
-    if (FB.station.usesStanding(from, state)) {
+    // The manor and barony rules of a rise path keep their cost in every era.
+    const step = state && state.player && state.player.tier === from ? FB.risePaths.step(state) : null;
+    const ordinary = !!step && step.kinds.some(function (kind) { return kind !== 'standing'; });
+    if (!ordinary && FB.station.usesStanding(from, state)) {
       let current = from;
       for (let step = 0; step < FB.station.bandCount && FB.station.above(to, current, state); step++) {
         const rule = FB.station.promotion(current, state);
@@ -9973,7 +9989,8 @@ window.FB = window.FB || {};
 
   function rankElevationTitleData(state, targetTier) {
     let place = '';
-    if (FB.station.isBaron(targetTier, state) || FB.station.isCount(targetTier, state)) {
+    if (FB.station.isBaron(targetTier, state) || FB.station.isCount(targetTier, state) ||
+        targetTier === 3 && FB.risePaths.step(state)) {
       const home = FB.world && FB.world.byId[state.player.provinceId];
       place = home ? home.name : state.player.provinceId;
     } else if (FB.station.isDuke(targetTier, state)) {
@@ -9990,7 +10007,7 @@ window.FB = window.FB || {};
   }
 
   function rankElevationRouteVisible(player, route, state) {
-    const rule = FB.station.promotion(player, state);
+    const rule = FB.station.promotion(player, state, route);
     return !!(rule && rule.route === route && FB.station.next(player, state) !== null);
   }
 
@@ -10021,12 +10038,12 @@ window.FB = window.FB || {};
       cost:{ gold:0, prestige:0, piety:0 }
     };
     let route = options.route || '';
-    const promotion = FB.station.promotion(p, state);
+    const promotion = FB.station.promotion(p, state, route);
     if (!route) route = promotion && promotion.route || '';
     if (promotion && promotion.route === 'standing') {
       if (route !== 'standing') return { visible:false, eligible:false, ready:false,
         route:route, cost:{ gold:0, prestige:0, piety:0 }, reason:FB.T('Use the current station recognition routes.') };
-      const standing = FB.standingElevationStatus(state, null, options.county);
+      const standing = FB.standingElevationStatus(state, null, options.county, false, options.riseRoute);
       if (targetTier !== undefined && targetTier !== null && targetTier !== standing.targetTier) return null;
       return standing;
     }
@@ -10108,7 +10125,7 @@ window.FB = window.FB || {};
       grantorId = candidate && candidate.grantorId || null;
       site = candidate ? { provinceId:candidate.provinceId, settlement:0 } : null;
       const standing = grantorId ? FB.standingOf(state, FB.political.realmReference(grantorId)) : 0;
-      if (!FB.landedBaron(state) || !candidate) {
+      if (!FB.landedBaron(state) && !FB.landlessCountyRoute(state) || !candidate) {
         eligible = false;
         reason = FB.T('No higher ruler can grant a county. Their seat, last personal county and {term:vassal.other}’ counties are protected.');
       } else if (FB.realmWars(state, 'player').length) {
@@ -10155,7 +10172,7 @@ window.FB = window.FB || {};
   };
 
   function rankElevationContext(state, status) {
-    return {
+    const ctx = {
       protagonistId:state.player.charId,
       route:status.route,
       region:status.region || null,
@@ -10175,6 +10192,8 @@ window.FB = window.FB || {};
       siteSettlement:status.site ? status.site.settlement : null,
       standingStamp:status.stamp || null
     };
+    if (status.riseRoute) ctx.riseRoute = status.riseRoute;
+    return ctx;
   }
 
   FB.rankElevationContextStatus = function (state, ctx) {
@@ -10182,7 +10201,8 @@ window.FB = window.FB || {};
         ctx.fromTier !== state.player.tier ||
         ctx.liegeId !== (state.player.liege || null)) return null;
     const status = FB.rankElevationStatus(state, ctx.targetTier, {
-      route:ctx.route, region:ctx.region || null, county:ctx.route === 'county' || ctx.route === 'standing' ? ctx.siteProvinceId : null
+      route:ctx.route, region:ctx.region || null, county:ctx.route === 'county' || ctx.route === 'standing' ? ctx.siteProvinceId : null,
+      riseRoute:ctx.riseRoute
     });
     if (!status || !status.eligible || (status.stamp || null) !== (ctx.standingStamp || null) || status.cost.gold !== ctx.goldCost ||
         status.cost.prestige !== ctx.prestigeCost ||
@@ -10211,16 +10231,20 @@ window.FB = window.FB || {};
   FB.claimRankElevation = function (state, ctx, options) {
     const status = FB.rankElevationContextStatus(state, ctx);
     if (!status || !status.ready) return false;
-    const p = state.player;
-    if (status.route === 'standing' && status.site && !FB.countyInvestiture(state,
+    const p = state.player, settles = !!status.riseRoute && status.reward === 'settlement';
+    if (status.route === 'standing' && status.site && !settles && !FB.countyInvestiture(state,
       status.site.provinceId, status.grantorId, status.grantorId)) return false;
     if (status.route === 'county' && !FB.countyInvestiture(state, status.site.provinceId, status.grantorId, status.grantorId)) return false;
-    if (status.route === 'barony' && !FB.confirmSettlementGrant(state, status.settlementGrant)) return false;
+    if ((status.route === 'barony' || settles) &&
+        !FB.confirmSettlementGrant(state, status.settlementGrant)) return false;
     if (status.route === 'county') FB.recordLiegeGrant(state);
     p.gold -= status.cost.gold;
     p.prestige -= status.cost.prestige;
     p.piety -= status.cost.piety;
-    if (status.route === 'standing') {
+    if (status.riseRoute) {
+      if (status.reward && !settles) FB.risePaths.award(state, status.reward);
+      if (!settles) FB.setPlayerTier(state, status.targetTier, { attachLiege:false });
+    } else if (status.route === 'standing') {
       if (status.site && status.formId) FB.authoritySetGovernment(state, 'player', status.formId);
       FB.setPlayerTier(state, status.targetTier, { attachLiege:false });
       if (FB.station.rulesRealm(p, state)) FB.foundPlayerRealm(state);

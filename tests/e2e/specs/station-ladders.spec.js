@@ -3,6 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'data/eras.js', 'data/political_institutions.js', 'data/lexicons.js',
   'data/actions.js', 'data/bookmarks.js', 'data/map_data.js', 'data/starts.js', 'data/cultures.js',
+  'js/rise_paths.js',
   'js/station.js', 'js/governments.js', 'js/authority.js', 'js/world.js',
   'js/model.js', 'js/events.js', 'js/main.js', 'js/actions.js',
   'js/council.js', 'js/parliament.js', 'js/justice.js', 'js/armies.js',
@@ -112,6 +113,35 @@ test('a landless command band changes its own permissions without changing anoth
       reachesSix:true, social:1, gentle:true, next:5, previous:1,
       localRoyal:true, localCloneRoyal:true, unrelatedNpcLanded:true, unrelatedRoyal:false, localTier:2,
       liveLanded:true, liveCouncil:false, pure:true, didChangeGovernment:true, faults:[] });
+  });
+
+test('a saved lordship without land changes only rank 3 of the household that holds it',
+  async function ({ page }, testInfo) {
+    await startParityGame(page, testInfo, FRESH_JOURNEYS.find(function (j) {
+      return j.bookmark === '867' && j.scenario === 'baron';
+    }));
+    const result = await page.evaluate(function () {
+      const s = FB.state, p = s.player, S = FB.station;
+      function band(o) {
+        return [S.isBaron(o, s), S.isLanded(o, s), S.mayCommand(o, s), S.maySeekCounty(o, s), S.societalRole(o, s)];
+      }
+      const other = { tier:3, formId:'territorial', era:'early_medieval' };
+      const out = { ladder:band(other) };
+      p.riseReward = { id:'followers', charId:p.charId, turn:s.turn };
+      out.household = band(p); out.number = band(3); out.other = band(other); out.gentry = S.isGentry(2, s);
+      p.riseReward.id = 'notable';
+      out.notable = band(p);
+      FB.setPlayerTier(s, 2);
+      out.ended = p.riseReward === undefined;
+      return out;
+    });
+    expect(result.ladder).toEqual([true, true, true, false, 'lord']);
+    expect(result.household).toEqual([false, false, true, true, 'gentry']);
+    expect(result.number).toEqual(result.household);
+    expect(result.other).toEqual(result.ladder);
+    expect(result.gentry).toBe(true);
+    expect(result.notable).toEqual([false, false, false, true, 'gentry']);
+    expect(result.ended).toBe(true);
   });
 
 test('unused bands permit sparse titles and never shift a saved band to a neighboring title',

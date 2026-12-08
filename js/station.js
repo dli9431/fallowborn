@@ -64,7 +64,15 @@ window.FB = window.FB || {};
     }
     return table === 'bands' && !active && key !== 'used' ? undefined : answer;
   }
-  function band(o, key, s) { return value(o, s, 'bands', tierOf(o), key); }
+  function band(o, key, s) {
+    s = stateOf(s);
+    /* Rank 3 of the player's household may be a lordship without land, or a
+       settlement where the ladder gives none (js/rise_paths.js). */
+    var record = tierOf(o) === 3 && s && s.player && s.player.riseReward;
+    if (record && (o === s.player || !object(o))) return FB.risePaths.rankFlag(record, key,
+      function (field) { return value(o, s, 'bands', 3, field); });
+    return value(o, s, 'bands', tierOf(o), key);
+  }
   function used(o, s) { return band(o, 'used', s) === true; }
   S.bandCount = 8;
   var meanings = ['isSerf','isFreeholder','isGentry','isBaron','isCount','isDuke',
@@ -88,10 +96,20 @@ window.FB = window.FB || {};
   S.above = function (o, other, s) { return band(o, 'order', s) > band(other, 'order', s); };
   S.higherTier = function (o, other, s) { return tierOf(S.above(o, other, s) ? o : other); };
   S.same = function (o, other) { return tierOf(o) === tierOf(other); };
-  S.promotion = function (o, s) { return band(o, 'promotion', s); };
+  /* The player's household follows the step of its rise path, where the path
+     has one. kind asks for one kind of promotion when a step offers several.
+     A reader that names no kind also gets the cost of recognition. */
+  function promotionRule(o, s, kind, priced) {
+    s = stateOf(s);
+    return s && s.player && o === s.player && FB.risePaths.promotion(s, kind, priced) || band(o, 'promotion', s);
+  }
+  S.promotion = function (o, s, kind) { return promotionRule(o, s, kind, kind === undefined); };
   S.usesStanding = function (o, s) {
-    var rule = S.promotion(o, s);
-    if (!rule) rule = S.promotion(atTier(o, S.previous(o, s), s), s);
+    s = stateOf(s);
+    var step = s && s.player && o === s.player ? FB.risePaths.step(s) : null;
+    if (step) return step.kinds.length === 1 && step.kinds[0] === 'standing';
+    var rule = band(o, 'promotion', s);
+    if (!rule) rule = band(atTier(o, S.previous(o, s), s), 'promotion', s);
     return !!rule && rule.route === 'standing';
   };
   /* NPCs retain their independent social scale. Territorial rulers use the
@@ -112,7 +130,7 @@ window.FB = window.FB || {};
     return { tier:tier, formId:context.formId, era:context.era };
   };
   S.next = function (o, s) {
-    var rule = S.promotion(o, s);
+    var rule = promotionRule(o, s);
     return rule && rule.next !== null && used(atTier(o, rule.next, s), s)
       ? rule.next : null;
   };
@@ -127,6 +145,7 @@ window.FB = window.FB || {};
       if (S.has(atTier(o, tier, s), meaning, s)) return tier;
     return null;
   };
+  S.rulerRealm = function (s) { return homeRealm(s, s.player); };
   S.context = function (o, s) {
     s = stateOf(s);
     return { formId:formOf(o, s), era:object(o) && o.era ||
@@ -179,6 +198,7 @@ window.FB = window.FB || {};
   C.reaches = function (o, min, s) { return min === undefined || C.gap(o, min, s) >= 0; };
   C.exceeds = function (o, max, s) { return max !== undefined && C.gap(o, max, s) > 0; };
   C.same = function (o, other) { return socialOf(o) === socialOf(other); };
+  S.workRoles = ['labor','craft','trading','civic','arms','clergy','cloister','learned','noble'];
   S.validateLadder = function (ladder, label, partial) {
     if (ladder === null || ladder === undefined) return [];
     var errors = [];
@@ -223,7 +243,7 @@ window.FB = window.FB || {};
                     if (typeof path[k] !== 'boolean') fault(FB.T('Invalid standing requirements.'));
                   } else if (k === 'roles') {
                     if (!Array.isArray(path[k]) || !path[k].length || path[k].some(function (role) {
-                      return ['labor','craft','trading','civic','arms','clergy','cloister','learned','noble'].indexOf(role) < 0;
+                      return S.workRoles.indexOf(role) < 0;
                     })) fault(FB.T('Invalid standing requirements.'));
                   } else if (k === 'source') {
                     if (!FBDATA.legitimacySources || !own(FBDATA.legitimacySources, path[k])) fault(FB.T('Invalid standing requirements.'));

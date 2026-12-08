@@ -689,6 +689,8 @@ window.FB = window.FB || {};
       prestige:current.prestige, piety:current.piety, costsPaid:true, startedTurn:state.turn,
       dueTurn:state.turn + current.days, lastTurn:state.turn, pausedDays:0
     };
+    // A charter bought on a rise path keeps its promised rank if the path changes.
+    if (FB.risePaths.step(state)) root.founding[current.provinceId].rise = true;
     FB.invalidateSettlementLordships(state);
     FB.news(state, FB.msg('news.lordship.founding_funded',
       'Your household commits {money:gold} to found {settlement}. The charter preserves its future lordship for your heirs.', {
@@ -760,6 +762,7 @@ window.FB = window.FB || {};
     }
     root.founding[pid].status = 'complete';
     root.founding[pid].completedTurn = state.turn;
+    if (!q.rulerFounded) FB.risePaths.settled(state, p.charId, !!q.rise);
     if (!FB.station.isLanded(p, state)) FB.setPlayerTier(state, 3);
     if (!(p.provs && p.provs.length)) FB.changePlayerLiege(state, FB.settlementCountyHolder(state, pid), 'settlement:founding');
     if (state.peakTier === undefined || FB.station.above(p, state.peakTier, state)) {
@@ -989,6 +992,7 @@ window.FB = window.FB || {};
     const c = state.chars[quote.recipientId];
     c.station = Math.max(3, FB.stationOf(c));
     if (quote.recipientId === state.player.charId) {
+      FB.risePaths.settled(state, quote.recipientId, !!FB.risePaths.step(state));
       FB.setPlayerTier(state, 3);
       FB.changePlayerLiege(state, quote.realmId, 'settlement:grant');
       FB.recordLiegeGrant(state);
@@ -1249,6 +1253,7 @@ window.FB = window.FB || {};
     r.successorId = null;
     r.playerHouse = next.id === state.player.charId;
     FB.invalidateSettlementLordships(state, site.provinceId);
+    FB.risePaths.settled(state, next.id);
     return true;
   }
   FB.settlementLordshipsCharacterDied = function (state, characterId) {
@@ -1274,6 +1279,8 @@ window.FB = window.FB || {};
       const r = record(state, site.provinceId, site.settlement);
       if (r.playerHouse) succeedRecord(state, site, next);
     });
+    // The heir may already be a settlement lord in their own right.
+    if (next && entriesFor(state, next.id).length) FB.risePaths.settled(state, next.id);
   };
   function territorialBaron(state) {
     const p = state.player, c = p && state.chars && state.chars[p.charId];
