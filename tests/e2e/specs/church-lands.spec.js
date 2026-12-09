@@ -103,7 +103,8 @@ test('a pope farms one county, sends a steward to another and then leases it, wi
 
       // A quote from another day does nothing.
       s.turn++;
-      out.stale = [L.act(s, farm), FB.treasuryAvailable(s, rid), s.churchLands === undefined];
+      // Bishops of 1204 keep records of their own; only the pope's counts.
+      out.stale = [L.act(s, farm), FB.treasuryAvailable(s, rid), !(s.churchLands && s.churchLands[rid])];
       s.turn--;
 
       const support = FB.countySupportBase(s, 'benevento');
@@ -479,7 +480,7 @@ test('a second mod changes the pope’s leases and ends protectors, and bad numb
       const gold = FB.treasuryAvailable(s, rid);
       out.view = L.view(s, rid);
       LANDS.nextSeason();
-      out.gone = [s.churchLands === undefined, FB.treasuryAvailable(s, rid) === gold];
+      out.gone = [!(s.churchLands && s.churchLands[rid]), FB.treasuryAvailable(s, rid) === gold];
       return out;
     });
     expect(r).toMatchObject({ blocker:'', fine:0, years:2, more:true, guarded:false, hire:null, leased:true, view:null, gone:[true, true] });

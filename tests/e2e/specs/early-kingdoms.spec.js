@@ -17,11 +17,14 @@ const { quotedCounts } = require('../support/content-id-reviews');
 // Every case boots its own page.
 test.describe.configure({ mode:'parallel' });
 
-const FRANKS = { brother_kings:'frankish_brother_kings', realm_division:'frankish_division',
+// Every kingdom of these peoples also holds the choices of kings nobody plays.
+const CHOICES = 'early_king_choices';
+const FRANKS = { brother_kings:'frankish_brother_kings', realm_division:'frankish_division', king_choices:CHOICES,
   royal_warband:'early_royal_warband', shared_spoils:'early_shared_spoils', travelling_court:'early_travelling_court' };
-const GOTHS = { royal_warband:'gothic_court_warriors', shared_spoils:'gothic_royal_treasure' };
-const LOMBARDS = { royal_warband:'lombard_kings_men', shared_spoils:'lombard_dukes_share' };
-const ENGLISH = { royal_warband:'english_hall_warriors', shared_spoils:'early_shared_spoils', travelling_court:'english_food_rents' };
+const GOTHS = { royal_warband:'gothic_court_warriors', shared_spoils:'gothic_royal_treasure', king_choices:CHOICES };
+const LOMBARDS = { royal_warband:'lombard_kings_men', shared_spoils:'lombard_dukes_share', king_choices:CHOICES };
+const ENGLISH = { royal_warband:'english_hall_warriors', shared_spoils:'early_shared_spoils', travelling_court:'english_food_rents',
+  king_choices:CHOICES };
 const KHWARAZM = 'KHWARAZM-1204-muhammad_1204-gurganj_district-m-Muhammad_II';
 
 /* KT.rows(rid) names the row behind each power of a realm. */

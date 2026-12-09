@@ -311,7 +311,7 @@ test('a pope looks after pilgrims only where a see or shrine stands, and the off
     expect(r.blocked[2]).toBeNull();
     expect(r.pure).toBe(true);
     expect(r.places).toEqual(['benevento:1', 'roma:1']);
-    // One place: 20 pilgrims at 0.5 gold, with 30, 50 and 60 percent more.
+    // One place: 20 pilgrims at 0.25 gold, with 30, 50 and 60 percent more.
     expect(r.quotes.slice(0, 3)).toEqual(['', '', '']);
     expect(r.quotes.slice(3)).toEqual([15, 20, 25, 26, 0, 2, 5]);
     expect(r.poor).toContain('Requires');
@@ -319,8 +319,8 @@ test('a pope looks after pilgrims only where a see or shrine stands, and the off
     expect(r.held).toEqual({ hostel:true, road:true, festival:true });
     expect(r.again).toContain('Already in place until');
     expect(r.county).toBe(true);
-    // 20 x 2.4 = 48 pilgrims leave 24 gold; the hostel costs 2.
-    expect(r.seasons.slice(0, 4).every(function (n) { return Math.abs(n - 22) < 0.3; })).toBe(true);
+    // 20 x 2.4 = 48 pilgrims leave 12 gold; the hostel costs 2.
+    expect(r.seasons.slice(0, 4).every(function (n) { return Math.abs(n - 10) < 0.3; })).toBe(true);
     expect(Math.abs(r.seasons[4])).toBeLessThan(0.11);
     expect(r.last.held).toEqual({ hostel:false, road:false, festival:false });
     expect(r.standing).toBe(20);
