@@ -1158,6 +1158,7 @@
     state.warAISeason = state.turn;
     Object.keys(state.realms).sort().forEach(function (rid) {
       FB.realmCampaignAI(state, rid);
+      FB.kingsAI.season(state, rid);
     });
   };
   /* Attacking ordinary wars plus an active great holy war, the count an AI

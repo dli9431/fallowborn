@@ -34,14 +34,18 @@ FBDATA.governmentPowers = FBDATA.governmentPowers || {};
      claimYears    how long a passed over heir keeps a claim
      claimChance   the chance each year that such an heir rises
      claimSupport  an heir rises only where average support is below this
-   Frankish kings' sons divided the realm in 511 and 561 and often later.
-   Gundioc's sons shared Burgundian rule in the 470s, but in 516 the kingdom
-   passed to one son. */
+     mostKingdoms  optional: the most kingdoms that heirs of one old realm may
+                   rule at once. A share that would make more goes to one heir.
+   Frankish kings' sons divided the realm in 511 and 561, each time into four
+   kingdoms, and often later. After 855 there were five. Gundioc's sons shared
+   Burgundian rule in the 470s, but in 516 the kingdom passed to one son. */
 Object.assign(FBDATA.governmentPowers, {
   frankish_division:{ power:'realm_division', governments:['regnum'], cultures:['frankish'], yearMin:511, yearMax:887,
-    numbers:{ minCounties:3, maxShares:4, truceDays:720, prestige:200, support:15, claimYears:10, claimChance:0.15, claimSupport:0 } },
+    numbers:{ minCounties:3, maxShares:4, truceDays:720, prestige:200, support:15, claimYears:10, claimChance:0.15, claimSupport:0,
+      mostKingdoms:5 } },
   burgundian_division:{ power:'realm_division', governments:['regnum'], cultures:['burgundian'], yearMin:451, yearMax:490,
-    numbers:{ minCounties:3, maxShares:4, truceDays:720, prestige:200, support:15, claimYears:10, claimChance:0.15, claimSupport:0 } }
+    numbers:{ minCounties:3, maxShares:4, truceDays:720, prestige:200, support:15, claimYears:10, claimChance:0.15, claimSupport:0,
+      mostKingdoms:4 } }
 });
 
 /* brother_kings: heirs who divided a realm remember it and deal with each other
@@ -180,7 +184,29 @@ Object.assign(FBDATA.governmentPowers, {
   });
 })();
 
+/* king_choices: what a sovereign ruler the player does not play does with the
+   powers above, one thing a season at most (js/government_powers_ai.js).
+     keep           the percent of the treasury's usual reserve the ruler never
+                    spends on these choices
+     chances        the percent chance each season that the ruler looks at a
+                    choice: spoils, shares, brothers, heirs, gift, travel
+     heirAge        how old the ruler must be to let an heir rule a share early
+     heirs          the most heirs who do so at once
+     shareYears     how long after a division the ruler leaves the other shares
+                    alone, however strong
+     shareStrength  how many times stronger than a share's ruler the ruler must be
+                    to buy or claim it
+   A realm divided in 511 was one again by 558, and one divided in 561 by 613.
+   With shareYears 15 and shares 4 a reunion is meant to take about two
+   generations. The numbers are game choices. */
+Object.assign(FBDATA.governmentPowers, {
+  early_king_choices:{ power:'king_choices', governments:['regnum', 'lineage_kingship'], yearMax:1000,
+    numbers:{ keep:50, heirAge:45, heirs:1, shareYears:15, shareStrength:1.2,
+      chances:{ spoils:100, shares:4, brothers:25, heirs:10, gift:50, travel:25 } } }
+});
+
 Object.assign(FBDATA.techImpactReviews.features, {
+  choices_of_other_kings:{ mode:'none', rationale:'Kings the player does not play now use powers that other entries already review. When they act follows their money, strength, age and family, which no discovery grants or ends.' },
   travelling_courts:{ mode:'none', rationale:'A king moves the court between royal counties that feed it. This rests on custom, hospitality and the king’s own land, which no discovery grants or ends. The tax a county gives up already follows the tax technologies.' },
   sharing_the_spoils:{ mode:'none', rationale:'A king chooses who gets plunder and tribute already won: warriors, great men, religion or the royal purse. The choice rests on custom and loyalty that no discovery grants or ends, and it adds no money.' },
   royal_warbands:{ mode:'none', rationale:'A king wins warriors with feasts, treasure, weapons and land, and loses them by neglect or defeat. No discovery makes a warrior swear or leave. They fight in the household class that the army technologies already shape.' },

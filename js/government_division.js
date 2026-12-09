@@ -45,7 +45,8 @@ window.FB = window.FB || {};
     minCounties:whole(2, 100), maxShares:whole(2, 8), truceDays:whole(0, 7200),
     prestige:whole(0, 5000), support:whole(0, 100),
     claimYears:whole(0, 60), claimSupport:whole(-100, 100),
-    claimChance:{ type:'number', min:0, max:1 }
+    claimChance:{ type:'number', min:0, max:1 },
+    mostKingdoms:{ type:'integer', min:2, max:100, optional:'absent' }
   } });
   var KINGS = 'brother_kings', GUARD = 'brother_guardian';
   FB.governmentPowers.register(KINGS, { numbers:{
@@ -337,6 +338,21 @@ window.FB = window.FB || {};
     })[0];
   }
 
+  // The realm a line of divided kingdoms began with. Their ids keep it.
+  function root(rid) {
+    var match = /^heirs_(.+)_\d+$/.exec(rid);
+    return match ? match[1] : rid;
+  }
+  /* How many kingdoms this one may become. Where the custom sets a limit, the
+     kingdoms that other heirs of the same old realm rule count against it. */
+  function room(s, rid, numbers) {
+    if (numbers.mostKingdoms === undefined) return Infinity;
+    var first = root(rid), old = kingdoms(s).filter(function (m) { return isKin(m, rid); });
+    return numbers.mostKingdoms - Object.keys(s.realms).filter(function (id) {
+      return id !== rid && rules(s, id) && (root(id) === first || old.some(function (m) { return isKin(m, id); }));
+    }).length;
+  }
+
   /* The shares of a realm. chosenId is the person the player continues as, who
      always has a share. settled is a county to heir table from the ruler. */
   function divide(s, rid, numbers, heirs, chosenId, settled) {
@@ -346,7 +362,8 @@ window.FB = window.FB || {};
     heirs = heirs.map(function (h) {
       return Object.assign({ own:rid !== ME && h.charId === s.player.charId ? ME : null }, h);
     });
-    for (var n = Math.min(heirs.length, numbers.maxShares, Math.floor(total / numbers.minCounties)); n > 1; n--) {
+    var most = Math.min(heirs.length, numbers.maxShares, Math.floor(total / numbers.minCounties), room(s, rid, numbers));
+    for (var n = most; n > 1; n--) {
       var some = heirs.slice(0, n);
       if (chosenId && !some.some(function (h) { return h.charId === chosenId; }))
         some[n - 1] = heirs.filter(function (h) { return h.charId === chosenId; })[0];
@@ -414,8 +431,7 @@ window.FB = window.FB || {};
 
   function realmRank(s, rid) { return Math.max(1, Math.min(3, Number(s.realms[rid].rank) || 1)); }
   function newId(s, rid) {
-    var match = /^heirs_(.+)_\d+$/.exec(rid), n = 1;
-    var stem = 'heirs_' + (match ? match[1] : rid) + '_';
+    var stem = 'heirs_' + root(rid) + '_', n = 1;
     while (s.realms[stem + n]) n++;
     return stem + n;
   }
@@ -590,12 +606,15 @@ window.FB = window.FB || {};
     var numbers = usual && rid !== ME ? D.custom(s, rid) : null;
     if (!numbers) return advance.apply(FB, arguments);
     FB.refreshRealmSuccession(s, rid);
-    var late = s.realms[rid].ruler.name, shares = divide(s, rid, numbers, courtHeirs(s, rid));
+    var late = s.realms[rid].ruler.name, heirs = courtHeirs(s, rid), shares = divide(s, rid, numbers, heirs);
     (shares || []).forEach(function (share) {
       var c = s.chars[share.charId] || FB.materializeRoyalMember(s, rid, share.memberId);
       share.charId = c ? c.id : null;
     });
     var heir = advance.apply(FB, arguments);
+    // An heir who already ruled a part of the realm joins it to the crown.
+    var part = heir && heirs.length && heir.id === heirs[0].memberId && heirs[0].sub;
+    if (part && s.realms[rid].alive && alive(s, part) && s.realms[part].liege === rid) FB.absorbRoyalBranch(s, rid, part);
     if (!heir || !shares || heir.id !== shares[0].memberId) return heir;
     // A player who inherits joins the realm to their own.
     var crown = s.realms[rid].alive ? rid : ME, court = s.realms[rid].succession;
@@ -628,6 +647,7 @@ window.FB = window.FB || {};
     var heirs = playerHeirs(s), said = will(s, heirs);
     var shares = divide(s, ME, numbers, heirs, null, said.counties);
     return { numbers:numbers, heirs:heirIds(heirs), shares:shares, singleId:said.heirId, set:!!said.counties && !!shares,
+      room:room(s, ME, numbers),
       land:units(s, ME).map(function (unit) {
         return { id:unit.id, counties:unit.counties, vassal:unit.vassal || null,
           fixed:unit.id === s.realms[ME].capital || heirs.some(function (h) { return !!h.sub && h.sub === unit.vassal; }),
@@ -641,7 +661,8 @@ window.FB = window.FB || {};
     var view = D.review(s), given = {}, count = {}, direct = {};
     if (!view) return notHere();
     if (!view.shares || view.shares.length < view.heirs.length)
-      return blocked(FB.T('The realm is too small to give every heir a share.'));
+      return blocked(view.room < view.heirs.length ? FB.T('Your family’s old realm cannot be split into that many kingdoms.') :
+        FB.T('The realm is too small to give every heir a share.'));
     view.land.forEach(function (unit) {
       var id = unit.fixed ? unit.charId : choices[unit.id];
       if (view.heirs.indexOf(id) < 0) id = unit.charId;
@@ -667,32 +688,72 @@ window.FB = window.FB || {};
     delete rec.heirs; delete rec.counties;
   };
 
-  /* A grown heir rules the share now, under the ruler. */
+  /* A grown heir rules the share now, under the ruler. who is the heir's record
+     at court or in the family, c the full character if there is one. */
+  function lowerRank(s, rid) { return Math.max(1, realmRank(s, rid) - 1); }
+  function earlyQuote(s, rid, share, who, c) {
+    if (share.sub) return blocked(FB.T('{name} already rules a kingdom under you.', { name:who.name }));
+    if (share.counties.indexOf(s.realms[rid].capital) >= 0) return blocked(FB.T('The heir who gets your capital has to wait for it.'));
+    if (FB.ageOf(who, s.date.year) < ADULT) return blocked(FB.T('{name} must be at least {age} years old.', { name:who.name, age:ADULT }));
+    if (FB.isRealmAtWar(s, rid)) return blocked(FB.T('You must be at peace.'));
+    if (c && FB.isReigningRealmRuler(s, c) || !FB.royalRegionQuote(s, rid, share.counties))
+      return blocked(FB.T('This land cannot be given now.'));
+    return { ok:true, charId:share.charId, counties:share.counties, direct:share.direct, seat:share.seat };
+  }
+  function seatEarly(s, rid, quote, c) {
+    var moved = {}, before = rid === ME ? null : serfHome(s, quote.counties);
+    var realm = D.seat(s, spec(s, rid, quote.seat, lowerRank(s, rid), c), c.id, quote.counties);
+    if (!realm) return null;
+    inheritRule(s, rid, realm.id);
+    quote.counties.forEach(function (pid) { moved[pid] = rid; });
+    landMoved(s, moved, before);
+    return realm;
+  }
   D.quoteKingdom = function (s, charId) {
     var view = D.review(s), c = s.chars[charId];
     if (!view) return notHere();
     var share = (view.shares || []).filter(function (one) { return one.charId === charId; })[0];
     if (view.singleId) return blocked(FB.T('You have named a single heir.'));
     if (!share) return blocked(FB.T('This heir has no share.'));
-    if (share.sub) return blocked(FB.T('{name} already rules a kingdom under you.', { name:c.name }));
-    if (share.counties.indexOf(s.realms[ME].capital) >= 0) return blocked(FB.T('The heir who gets your capital has to wait for it.'));
-    if (FB.ageOf(c, s.date.year) < ADULT) return blocked(FB.T('{name} must be at least {age} years old.', { name:c.name, age:ADULT }));
-    if (FB.isRealmAtWar(s, ME)) return blocked(FB.T('You must be at peace.'));
-    if (FB.isReigningRealmRuler(s, c) || !FB.royalRegionQuote(s, ME, share.counties))
-      return blocked(FB.T('This land cannot be given now.'));
-    return { ok:true, charId:charId, counties:share.counties, direct:share.direct, seat:share.seat };
+    return earlyQuote(s, ME, share, c, c);
   };
   D.giveKingdom = function (s, charId) {
-    var quote = D.quoteKingdom(s, charId), c = s.chars[charId], moved = {};
+    var quote = D.quoteKingdom(s, charId), c = s.chars[charId];
     if (!quote.ok) return quote;
-    var realm = D.seat(s, spec(s, ME, quote.seat, Math.max(1, realmRank(s, ME) - 1), c), charId, quote.counties);
+    var realm = seatEarly(s, ME, quote, c);
     if (!realm) return blocked(FB.T('This land cannot be given now.'));
-    inheritRule(s, ME, realm.id);
-    quote.counties.forEach(function (pid) { moved[pid] = ME; });
-    landMoved(s, moved, null);
     FB.news(s, FB.msg('news.realm.heir_kingdom', '👑 {name} now rules {county} and its lands under you.',
       { name:c.name, county:countyName(quote.seat) }));
     return Object.assign({ realmId:realm.id }, quote);
+  };
+
+  /* The same choice for a ruler the player does not play. seated counts the
+     heirs who already rule their share, and heirs quotes the others. A vassal
+     too high to serve the heir, or a ruler too low to have one, keeps the share
+     from being given early. */
+  D.courtShares = function (s, rid) {
+    var numbers = rid === ME ? null : D.custom(s, rid);
+    if (!numbers) return null;
+    var family = s.realms[rid].succession, shares = divide(s, rid, numbers, courtHeirs(s, rid)) || [];
+    var high = FB.realmDirectVassals(s, rid).filter(function (id) { return realmRank(s, id) >= lowerRank(s, rid); });
+    return { seated:shares.filter(function (share) { return !!share.sub; }).length,
+      heirs:shares.filter(function (share) { return !share.sub && share.charId !== s.player.charId; }).map(function (share) {
+        var q = earlyQuote(s, rid, share, family.members[share.memberId], s.chars[share.charId]);
+        if (q.ok && (realmRank(s, rid) < 2 || high.some(function (id) { return share.counties.indexOf(s.realms[id].capital) >= 0; })))
+          q = blocked(FB.T('This land cannot be given now.'));
+        return Object.assign(q, { memberId:share.memberId });
+      }) };
+  };
+  D.giveCourtShare = function (s, rid, memberId) {
+    var view = D.courtShares(s, rid);
+    var quote = view && view.heirs.filter(function (one) { return one.memberId === memberId; })[0];
+    if (!quote || !quote.ok) return quote || notHere();
+    var c = FB.materializeRoyalMember(s, rid, memberId), late = ruler(s, rid).name;
+    var realm = c && !FB.isReigningRealmRuler(s, c) && seatEarly(s, rid, quote, c);
+    if (!realm) return blocked(FB.T('This land cannot be given now.'));
+    if (FB.game.observe || rid === FB.playerRealmId(s)) FB.news(s, FB.msg('news.realm.court_heir_kingdom',
+      '👑 {ruler} lets {name} rule {county} and its lands.', { ruler:late, name:c.name, county:countyName(quote.seat) }));
+    return Object.assign({ realmId:realm.id }, quote, { charId:c.id });
   };
 
   /* One heir takes the whole realm. The others keep a claim. */
@@ -810,6 +871,8 @@ window.FB = window.FB || {};
     return { name:c ? c.name : court.name,
       age:c ? FB.ageOf(c, s.date.year) : court.born === undefined ? court.age : s.date.year - court.born };
   }
+
+  D.rulerAge = function (s, rid) { return ruler(s, rid).age; };
 
   /* What is remembered of a realm, read before its land is divided. */
   function memoryOf(s, rid) {

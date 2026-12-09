@@ -29,6 +29,12 @@
      plan      four county ids, or null for home, from spring to winter
      counties  county id to { visit, matter }: the days a stay was last counted
                and a matter last settled
+
+   A king the player does not play may visit a county too
+   (js/government_powers_ai.js). Such a visit is settled on the day it begins:
+   the treasury pays the difference between the county's tax and its food, and
+   support there rises. Only realm.courtVisits, county id to the day of the last
+   visit, is saved.
    Reading draws no random number and changes nothing. */
 window.FB = window.FB || {};
 (function () {
@@ -107,14 +113,15 @@ window.FB = window.FB || {};
     var now = FB.countyRevoltStatus(s, pid);
     return !!now && (now.phase === 'armed' || now.phase === 'occupied');
   }
-  // A siege or occupation in one of the ruler's own wars.
-  function invaded(s, pid) {
-    return FB.realmWars(s, ME).some(function (war) {
+  // A siege or occupation in one of the ruler's own wars. rid is the player's
+  // realm when left out, here and below.
+  function invaded(s, pid, rid) {
+    return FB.realmWars(s, rid || ME).some(function (war) {
       var siege = war.occupations && war.occupations[pid];
       return !!siege && (!!siege.occupied || siege.progress > 0);
     });
   }
-  function unsafe(s, pid) { return FB.countyOccupiedOrBesieged(s, pid) || invaded(s, pid) || revolt(s, pid); }
+  function unsafe(s, pid, rid) { return FB.countyOccupiedOrBesieged(s, pid) || invaded(s, pid, rid) || revolt(s, pid); }
   /* Why the court cannot be where it last went, or '' when it can. */
   function trouble(s) {
     var row = record(s), pid = row && row.at;
@@ -158,14 +165,14 @@ window.FB = window.FB || {};
   /* Counties the court can reach through its own realm, with their distance.
      Dry or hard roads count for more, as on every journey. calm leaves present
      fighting out, for a plan. */
-  function roads(s, from, limit, calm) {
+  function roads(s, from, limit, calm, rid) {
     var land = {}, cost = {}, open = [from], out = {};
-    FB.realmTerritory(s, ME).forEach(function (pid) { land[pid] = true; });
+    FB.realmTerritory(s, rid || ME).forEach(function (pid) { land[pid] = true; });
     cost[from] = 0;
     function enter(at) {
       return function (near) {
         var far = cost[at] + FB.landRouteUnits(at, near);
-        if (!land[near] || far > limit || cost[near] <= far || !calm && unsafe(s, near)) return;
+        if (!land[near] || far > limit || cost[near] <= far || !calm && unsafe(s, near, rid)) return;
         cost[near] = far;
         open.push(near);
       };
@@ -183,40 +190,43 @@ window.FB = window.FB || {};
 
   /* ---------- what a county gives ---------- */
 
-  /* How a county would take the court at the season's end on day end. */
-  function welcome(s, pid, n, end) {
+  function mood(s, pid, n, tired) {
     var food = FB.marketProvisionSnapshot(s, pid);
     var w = { hungry:!!food && food.price >= n.poor.price,
-      ruined:FB.countyPopulation(s, pid) * 100 < FB.countyPopulationBaseline(s, pid) * n.poor.people,
-      tired:recent(county(s, pid).visit, end, n) };
+      ruined:FB.countyPopulation(s, pid) * 100 < FB.countyPopulationBaseline(s, pid) * n.poor.people, tired:tired };
     w.poor = w.hungry || w.ruined;
     w.change = w.poor || w.tired ? 0 - (w.poor ? n.poor.support : 0) - (w.tired ? n.overstay : 0) : n.welcome;
     return w;
   }
+  /* How a county would take the court at the season's end on day end. */
+  function welcome(s, pid, n, end) { return mood(s, pid, n, recent(county(s, pid).visit, end, n)); }
   function seasonEnd(s) { return s.turn + DAYS + 1 - s.date.day; }
 
   /* tax is what one county brings the ruler now. worth is what it could bring
      in. A ruler who holds too much loses most of that on the way, but not with
-     the court on the spot. food is what the county gives the court instead of
-     its tax. parts are the ruler's tax lines (FB.playerTaxParts), which count
-     every county as if it paid. */
-  C.exchange = function (s, pid, parts, context) {
-    var n = C.terms(s), direct = {}, count = FB.settlementVisibleCount(s, pid), tax = 0, worth = 0;
-    var rent = parts.rentBase ? parts.rents / parts.rentBase : 1;
-    var more = parts.taxable ? (parts.taxable + parts.national + parts.council + parts.positions + parts.monopoly +
-      parts.papacy) / parts.taxable : 1;
-    context = context || {};
-    FB.directSettlements(s).forEach(function (site) { if (site.provinceId === pid) direct[site.settlement] = true; });
+     the court on the spot. pays says what the ruler's own land there pays. */
+  function yields(s, rid, pid, context, pays) {
+    var direct = {}, count = FB.settlementVisibleCount(s, pid), tax = 0, worth = 0;
+    FB.directSettlements(s, rid).forEach(function (site) { if (site.provinceId === pid) direct[site.settlement] = true; });
     for (var slot = 0; slot < count; slot++) {
       var fiscal = FB.settlementFiscalProjection(s, pid, slot, context), a = fiscal && fiscal.amounts;
       if (!a) continue;
-      var paid = direct[slot] ? (a.tax * rent + a.tolls) * more : a.dues;
+      var paid = direct[slot] ? pays(a) : a.dues;
       tax += paid;
       worth += direct[slot] ? paid / (a.countyPenalty * a.settlementPenalty || 1) : paid;
     }
     tax = Math.max(0, tax);
-    worth = Math.max(tax, worth);
-    var rest = parts.total - (parts.hostTax || 0) - (parts.hostFood || 0) - tax;
+    return { tax:tax, worth:Math.max(tax, worth) };
+  }
+  /* food is what the county gives the court instead of its tax. parts are the
+     ruler's tax lines (FB.playerTaxParts), which count every county as if it
+     paid. */
+  C.exchange = function (s, pid, parts, context) {
+    var n = C.terms(s), rent = parts.rentBase ? parts.rents / parts.rentBase : 1;
+    var more = parts.taxable ? (parts.taxable + parts.national + parts.council + parts.positions + parts.monopoly +
+      parts.papacy) / parts.taxable : 1;
+    var gives = yields(s, ME, pid, context || {}, function (a) { return (a.tax * rent + a.tolls) * more; });
+    var tax = gives.tax, worth = gives.worth, rest = parts.total - (parts.hostTax || 0) - (parts.hostFood || 0) - tax;
     // Public money never feeds the household's own men.
     var eaten = FB.governmentCostParts(rest, (s.player.provs || []).length, FB.playerVassals(s).length, s.player, s).court +
       (FB.treasurySeparated(s, ME) ? 0 : FB.riseFollowers.seasonCost(s));
@@ -413,5 +423,58 @@ window.FB = window.FB || {};
       welcome:at ? welcome(s, at, n, seasonEnd(s)) : null,
       exchange:at ? C.exchange(s, at, FB.playerTaxParts(s)) : null,
       plan:C.plan(s).map(function (pid, i) { return C.quotePlan(s, i, pid); }) };
+  };
+
+  /* ---------- a king the player does not play ---------- */
+
+  function courtNumbers(s, rid) {
+    var realm = rid !== ME && s.realms[rid];
+    if (!realm || !realm.alive || realm.liege) return null;
+    var power = FB.governmentPowers.get(s, rid, POWER);
+    return power ? power.numbers : null;
+  }
+  function visits(s, rid) { return plain(s.realms[rid].courtVisits) ? s.realms[rid].courtVisits : {}; }
+  /* The counties such a court can reach and would be welcome in, those with the
+     least popular support first. */
+  C.courtChoices = function (s, rid) {
+    var n = courtNumbers(s, rid), seat = n && s.realms[rid].capital, seen = n && visits(s, rid);
+    var land = n ? FB.realmHeldCounties(s, rid).filter(function (pid) { return pid !== seat && !recent(seen[pid], s.turn, n); }) : [];
+    if (!land.length) return [];
+    var near = roads(s, seat, n.reach[SEASONS[s.date.season]], false, rid);
+    return land.filter(function (pid) {
+      return near[pid] !== undefined && !unsafe(s, pid, rid) && mood(s, pid, n, false).change > 0;
+    }).sort(function (a, b) {
+      return FB.countyPopularSupport(s, a) - FB.countyPopularSupport(s, b) || (a < b ? -1 : 1);
+    });
+  };
+  /* tax, worth and food are the player's (C.exchange). cost is what the treasury
+     loses by the visit, below 0 for a gain. */
+  C.courtQuote = function (s, rid, pid) {
+    var n = courtNumbers(s, rid);
+    if (!n || C.courtChoices(s, rid).indexOf(pid) < 0) return blocked(FB.T('Too far for this season, or no safe road.'));
+    var q = yields(s, rid, pid, {}, function (a) { return a.tax + a.tolls + a.national; });
+    var books = FB.treasurySummary(s, rid), eaten = books && books.last ? Math.max(0, Number(books.last.court) || 0) : 0;
+    q.provinceId = pid;
+    q.support = n.welcome;
+    q.food = Math.min(eaten, q.worth * n.food / 100);
+    q.cost = q.tax - q.food;
+    q.blocker = FB.treasuryAvailable(s, rid) < q.cost ? FB.T('Requires {money:cost}.', { cost:q.cost }) : '';
+    q.ok = !q.blocker;
+    return q;
+  };
+  C.courtVisit = function (s, rid, pid, reserve) {
+    var q = C.courtQuote(s, rid, pid), n = courtNumbers(s, rid);
+    if (!q.ok) return q;
+    if (q.cost > 0 ? !FB.treasurySpendOptional(s, rid, q.cost, reserve) : !FB.treasuryCredit(s, rid, -q.cost))
+      return blocked(FB.T('Requires {money:cost}.', { cost:q.cost }));
+    var seen = visits(s, rid), kept = {};
+    Object.keys(seen).forEach(function (id) { if (recent(seen[id], s.turn, n)) kept[id] = seen[id]; });
+    kept[pid] = s.turn;
+    s.realms[rid].courtVisits = kept;
+    FB.adjustCountySupport(s, pid, q.support);
+    if (pid === s.player.provinceId) FB.news(s, FB.msg('news.court.other_king',
+      '🏰 {ruler} brings the court to {county} this season. The county feeds it instead of paying tax. Popular support there rises by {support}.', {
+        ruler:s.realms[rid].ruler.name, county:name(pid), support:q.support }));
+    return q;
   };
 })();

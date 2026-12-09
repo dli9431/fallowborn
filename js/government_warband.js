@@ -22,6 +22,13 @@
      realm.warband { men, turn, fade }
      men    warriors who came (above 0) or left (below 0) on that turn
      fade   how many of them are made good each season after it
+   A king who makes choices (js/government_powers_ai.js) also has
+     realm.warbandGifts { gifted, goodwill, feast, treasure }
+     gifted            the day of the last gift, from which goodwill fades
+     feast, treasure   the day of the last such gift
+   Such a king pays the player's price for a feast or treasure. A feast wins men
+   back, and goodwill keeps men from leaving for a generous neighbor. Without a
+   gift for too long some leave, never more than neighbors could draw away.
    Reading draws no random number and changes nothing. */
 window.FB = window.FB || {};
 (function () {
@@ -125,6 +132,7 @@ window.FB = window.FB || {};
     if (room <= 0 || !W.generous(s)) return;
     neighbors(s).some(function (other) {
       if (other.strength >= mine) return true;
+      if (W.courtBand(s, other.id).generous) return false;
       var left = Math.floor(W.terms(s, other.id).cap * n.share / 100) + Math.min(0, W.change(s, other.id));
       var men = Math.min(n.men, room, left);
       if (men <= 0) return false;
@@ -244,6 +252,7 @@ window.FB = window.FB || {};
     });
   };
   var CHOICES = { weapon:'items', land:'sites' };
+  function price(n, row, men) { return row.gold ? Math.ceil(row.gold * Math.max(n.table, men)) : 0; }
 
   /* What a gift costs and brings, and the first thing missing. id names the
      item or village. Without one the quote says whether any can be given. */
@@ -255,8 +264,8 @@ window.FB = window.FB || {};
     var last = (p.cooldowns || {})[POWER + ':' + gift], wait = last === undefined ? 0 : last + row.days - s.turn;
     var fx = { count:gift === 'feast' ? row.men : gift === 'land' ? -1 : 0, gifts:row.goodwill,
       loyalty:row.loyalty === undefined ? chosen ? chosen.loyalty : 0 : row.loyalty };
-    var change = F.change(s, fx), q = { gift:gift, gold:row.gold ? Math.ceil(row.gold * Math.max(n.table, have)) : 0,
-      fx:fx, chosen:chosen, count:change.count, loyalty:Math.round(change.loyalty), days:row.days };
+    var change = F.change(s, fx), q = { gift:gift, gold:price(n, row, have), fx:fx,
+      chosen:chosen, count:change.count, loyalty:Math.round(change.loyalty), days:row.days };
     q.blocker = FB.ageOf(king(s), s.date.year) < ADULT ? FB.T('You must be at least {age} years old.', { age:ADULT }) :
       p.travel || p.flags && p.flags.in_prison ? FB.T('You must be at your court.') :
       have < NEEDS[gift] ? FB.T('Warriors needed at court: {needed}. You have {current}.', { needed:NEEDS[gift], current:have }) :
@@ -301,6 +310,59 @@ window.FB = window.FB || {};
     return { terms:terms, now:F.tally(s), goodwill:band ? Math.round(Number(band.gifts) || 0) : 0, generous:W.generous(s),
       giftDue:band && Number.isFinite(band.gifted) ? Math.max(0, band.gifted + n.giftDays - s.turn) : null,
       rival:other && s.chars[other.charId] ? { charId:other.charId, count:other.count, needed:n.rival.men } : null };
+  };
+
+  /* ---------- a king the player does not play ---------- */
+
+  /* The warriors at such a court. null where the ruler keeps no warband. */
+  W.courtBand = function (s, rid) {
+    var terms = rid === ME ? null : W.terms(s, rid), row = terms && s.realms[rid].warbandGifts;
+    if (!terms) return null;
+    var given = plain(row) && Number.isFinite(row.gifted), seasons = given ? Math.floor((s.turn - row.gifted) / SEASON) : 0;
+    var goodwill = given ? Math.max(0, (Number(row.goodwill) || 0) - seasons * (Number(FBDATA.balance.followerGiftFade) || 0)) : 0;
+    return { terms:terms, men:Math.max(0, terms.cap + Math.min(0, W.change(s, rid))), gifted:given ? row.gifted : null,
+      goodwill:goodwill, generous:goodwill > 0 && goodwill >= terms.king.draw.goodwill };
+  };
+  /* Adds goodwill after a gift. gift names a feast or treasure. */
+  W.courtThanks = function (s, rid, goodwill, gift) {
+    var band = W.courtBand(s, rid), realm = s.realms[rid], row = plain(realm.warbandGifts) ? realm.warbandGifts : {};
+    if (!band) return;
+    row.goodwill = Math.min(Number(FBDATA.balance.followerGiftMost) || 0, band.goodwill + goodwill);
+    row.gifted = s.turn;
+    if (gift) row[gift] = s.turn;
+    realm.warbandGifts = row;
+  };
+  W.courtQuote = function (s, rid, gift) {
+    var band = W.courtBand(s, rid), n = band && band.terms.king, row = n && n.gifts[gift];
+    if (!row || row.gold === undefined) return blocked(FB.T('You do not keep a warband.'));
+    var last = (plain(s.realms[rid].warbandGifts) ? s.realms[rid].warbandGifts : {})[gift];
+    var wait = Number.isFinite(last) ? last + row.days - s.turn : 0;
+    var q = { gift:gift, gold:price(n, row, band.men), men:Math.min(row.men || 0, band.terms.cap - band.men), goodwill:row.goodwill };
+    q.blocker = wait > 0 ? FB.T('Ready in {days} days.', { days:wait }) :
+      !band.men && !q.men ? FB.T('Warriors needed at court: {needed}. You have {current}.', { needed:1, current:0 }) :
+      FB.treasuryAvailable(s, rid) < q.gold ? FB.T('Requires {money:cost}.', { cost:q.gold }) : '';
+    q.ok = !q.blocker;
+    return q;
+  };
+  /* reserve is what the ruler keeps back for other needs. */
+  W.courtGive = function (s, rid, gift, reserve) {
+    var q = W.courtQuote(s, rid, gift);
+    if (!q.ok) return q;
+    if (!FB.treasurySpendOptional(s, rid, q.gold, reserve)) return blocked(FB.T('Requires {money:cost}.', { cost:q.gold }));
+    W.courtThanks(s, rid, q.goodwill, gift);
+    if (q.men > 0) move(s, rid, q.men, W.terms(s, rid).king.draw.recover);
+    return q;
+  };
+  /* Warriors who had no gift for too long leave. The wait starts when the king
+     is first seen. */
+  W.courtSeason = function (s, rid) {
+    var band = W.courtBand(s, rid), n = band && band.terms.king;
+    if (!n) return;
+    if (band.gifted === null) { s.realms[rid].warbandGifts = { gifted:s.turn, goodwill:0 }; return; }
+    if (s.turn - band.gifted < n.giftDays) return;
+    var cap = band.terms.cap, gone = Math.min(Math.ceil(cap * n.insult / 100),
+      Math.floor(cap * n.draw.share / 100) + Math.min(0, W.change(s, rid)));
+    if (gone > 0) move(s, rid, -gone, n.draw.recover);
   };
 })();
 
@@ -500,5 +562,87 @@ window.FB = window.FB || {};
   F.season = function (s) {
     S.season(s);
     return season.apply(this, arguments);
+  };
+
+  /* ---------- a king the player does not play ----------
+
+     Other wars pay such a king nothing, so the spoils are what the player pays
+     for peace, as reparations or as a ransom. They wait in the king's treasury:
+       realm.spoils { gold, turn }
+     The king shares them by the same numbers with the warriors or the great men,
+     and first with whoever the custom names. Warriors who had gifts enough come
+     after the great men. A custom of keeping everything gives nothing away. */
+
+  S.courtPot = function (s, rid) {
+    var row = rid !== ME && s.realms[rid] && s.realms[rid].spoils;
+    return plain(row) && row.gold > 0 && Number.isFinite(row.gold) && Number.isFinite(row.turn) ? row : null;
+  };
+  function courtNumbers(s, rid) {
+    var power = FB.kingsAI.terms(s, rid) && FB.governmentPowers.get(s, rid, POWER);
+    return power ? power.numbers : null;
+  }
+  S.courtGain = function (s, rid, amount) {
+    if (!(amount > 0) || !courtNumbers(s, rid)) return;
+    var pot = S.courtPot(s, rid) || { gold:0, turn:s.turn };
+    pot.gold += amount;
+    s.realms[rid].spoils = pot;
+  };
+  function paid(run) {
+    return function (s) {
+      var rid = s.player.war && s.player.war.enemy, king = rid && courtNumbers(s, rid);
+      var before = king ? FB.treasuryAvailable(s, rid) : 0, out = run.apply(this, arguments);
+      if (king) S.courtGain(s, rid, FB.treasuryAvailable(s, rid) - before);
+      return out;
+    };
+  }
+  FB.warLoseProvince = paid(FB.warLoseProvince);
+  FB.fns.war_terms = paid(FB.fns.war_terms);
+  FB.fns.war_submission_tribute = paid(FB.fns.war_submission_tribute);
+  FB.fns.prison_pay = paid(FB.fns.prison_pay);
+
+  /* What sharing would cost the treasury and bring. */
+  S.courtQuote = function (s, rid, way) {
+    var n = courtNumbers(s, rid), pot = n && S.courtPot(s, rid), band = pot && W.courtBand(s, rid);
+    if (!pot) return blocked(FB.T('You have no spoils to share.'));
+    var great = FB.realmDirectVassals(s, rid).slice(), warband = way === WAYS[0], men = band ? band.men : 0;
+    var q = { way:way, gain:pot.gold, goodwill:0, standing:0, great:great,
+      coin:Math.max(0, Math.min(Math.ceil(pot.gold * n.part / 100), Math.floor(pot.gold), Math.floor(FB.treasuryAvailable(s, rid)))) };
+    if (warband) q.goodwill = portion(n.warriors.goodwill, q.coin, n.warriors.gold * Math.max(n.warriors.table, men));
+    else q.standing = portion(n.great.standing, q.coin, n.great.gold * Math.max(1, great.length));
+    q.blocker = way !== WAYS[0] && way !== WAYS[1] ? FB.T('Your rule has no custom of sharing spoils.') :
+      warband && !men ? FB.T('No warriors serve at your court.') :
+      !warband && !great.length ? FB.T('No great man holds land under you.') :
+      !q.coin ? FB.T('Nothing is left of the spoils to give.') : '';
+    q.ok = !q.blocker;
+    return q;
+  };
+  S.courtShare = function (s, rid, way) {
+    var q = S.courtQuote(s, rid, way);
+    if (!q.ok) return q;
+    delete s.realms[rid].spoils;
+    if (way === WAYS[0]) {
+      FB.treasurySpend(s, rid, q.coin);
+      W.courtThanks(s, rid, q.goodwill);
+      return q;
+    }
+    q.great.forEach(function (id) {
+      var part = q.coin / q.great.length, account = FB.treasuryCounterparty(s, id);
+      FB.treasuryTransfer(s, rid, account, part, true);
+      FB.adjustRulerRegard(s, id, rid, q.standing, POWER);
+      if (id === ME) FB.news(s, FB.msg('news.spoils.court_great',
+        '👑 {ruler} shares the spoils of war with the great men. You get {money:gold}.', { ruler:s.realms[rid].ruler.name, gold:part }));
+    });
+    return q;
+  };
+  /* The king's own choice. null when there is nothing to share, or the king
+     keeps it. */
+  S.courtDecide = function (s, rid) {
+    if (!S.courtPot(s, rid)) return null;
+    var n = courtNumbers(s, rid), band = n && W.courtBand(s, rid);
+    var first = n && n.custom === WAYS[1] || band && band.generous ? [WAYS[1], WAYS[0]] : [WAYS[0], WAYS[1]];
+    var way = n && n.custom !== WAYS[3] ? first.filter(function (one) { return S.courtQuote(s, rid, one).ok; })[0] : null;
+    if (way) return S.courtShare(s, rid, way);
+    delete s.realms[rid].spoils;
+    return null;
   };
 })();

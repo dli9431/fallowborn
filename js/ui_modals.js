@@ -32928,7 +32928,9 @@ window.FB = window.FB || {};
     });
     const state = single ? FB.T('{name} is your only heir.', { name:single.name }) : review.shares ?
       review.set ? FB.T('You have set out these shares.') : FB.T('By custom your heirs divide the realm like this.') :
-      review.heirs.length > 1 ? FB.T('The realm is too small to divide. It goes to one heir.') : FB.T('The realm goes whole to one heir.');
+      review.heirs.length > 1 ? review.room < 2 ?
+        FB.T('Your family’s old realm already has as many kingdoms as its custom allows. Your realm goes to one heir.') :
+        FB.T('The realm is too small to divide. It goes to one heir.') : FB.T('The realm goes whole to one heir.');
     openModal(FB.T('Your heirs and the realm'), '<div class="gm-body-text" data-realm-division><p>' + esc(state) + '</p>' +
       (review.shares && !single ? realmSharesHtml(s, review.shares, ' data-division-shares') : '') +
       (review.claims.length ? reviewFactsCard(FB.T('Claims on your realm'), review.claims.map(function (claim) {
