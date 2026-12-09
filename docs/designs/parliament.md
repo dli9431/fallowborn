@@ -91,27 +91,7 @@ therefore remains mechanically authoritative without mutating state when opened.
 visible and browser Back actions return to Governance's Institution section when it was
 opened there. The former `the_estates` deed id remains a direct-call compatibility alias.
 
-The focused Estates sheet includes a responsive semicircular chamber. It draws one
-seat per influence vote in deterministic concentric rows. DOM and accessible order
-remain bloc then member house, while an active forecast spatially divides the plotted
-seats into support on the left, undecided in the center, and opposition on the right.
-The three camps use labelled totals and distinct check, question, and cross marks as
-well as stronger fills; bloc color remains the seat outline. With no motion the same
-chamber shows neutral composition, and lobbying immediately reflows the forecast.
-The visible legend keeps bloc name, posture, influence, eligible lobbying, and native
-focusable ruler links compact. Exact natural-support probability, ruler age, economic
-power, influence, and every reason-coded factor use the shared desktop hover/focus
-tooltip or compact-layout `?` disclosure instead of permanent explanatory rows. The
-chamber heading likewise owns the assembly rules, campaign status, and lobbying result
-as on-demand detail. Seats are pointer/touch shortcuts to the existing ruler sheet and
-stay out of keyboard tab order; closing that ruler sheet restores this exact Estates
-view before Estates itself returns to Governance. Governance and Network retain their
-existing card/list presentations.
-The chamber is a non-shrinking item inside the sheet's scrollable column, so a
-long campaign action list scrolls beneath it instead of collapsing its plotted area.
-At phone width its camp totals become three full-width rows. The legend has no nested
-vertical scroller in compact layouts and permits vertical panning across its cards and
-member links, so the sheet continues moving when a swipe starts inside the legend.
+The focused Estates sheet's chamber is described under Presentation below.
 
 `fallowborn-parliament-demo-save.txt` at the game root is an ordinary unmodded
 FBS2 export for inspecting this surface. It resumes a tier-4 vassal during an active
@@ -403,7 +383,9 @@ bloc then member house, while an active forecast assigns the plotted positions t
 three unmistakable spatial camps: green checked support on the left, gold questioned
 undecided votes in the center, and red crossed opposition on the right. Labelled camp
 totals and the majority threshold repeat the meaning without relying on color.
-An idle chamber shows neutral composition. The compact adjacent legend retains bloc
+Seats sit in deterministic concentric rows and keep their bloc color as the seat
+outline. An idle chamber shows neutral composition, and lobbying immediately
+reflows the forecast. The compact adjacent legend retains bloc
 name, posture, influence, eligible Lobby control, and native focusable member links.
 Exact natural-support probability, member age and territorial economic power, the
 factor calculation, assembly instructions, campaign result, and action explanations
@@ -412,7 +394,9 @@ than visible helper paragraphs. Seat taps remain shortcuts to the same ruler/rea
 sheet and the dots stay out of repetitive keyboard traversal. A ruler opened from a
 seat or legend link adds its own modal-history layer, so Back restores Estates first;
 Estates then returns to Governance's Institution section. Campaign re-renders replace
-only the current Estates layer and preserve that route. Chamber content stacks without
+only the current Estates layer and preserve that route. The chamber is a
+non-shrinking item inside the sheet's scrollable column, so a long campaign action
+list scrolls beneath it instead of collapsing its plotted area. Chamber content stacks without
 horizontal overflow on narrow layouts. At phone width the three camp totals stack into
 full-width labelled rows so their names cannot collide. The legend stops being a nested
 scroll container and explicitly permits vertical panning, allowing a drag begun over a

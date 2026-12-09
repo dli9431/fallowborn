@@ -1159,9 +1159,10 @@ and emperors to nobody. The mutation rechecks the same target list so a stale pi
 cannot create an equal- or lower-ranked liege.
 
 The Land panel's **Notable folk** is a live political view of this hierarchy. It lists
-the selected county's direct holder, every living realm sworn directly to that holder
-(rank first, then stable realm name/id), and the holder's complete liege chain through
-the sovereign, with duplicates removed. Each row paints the canonical reigning
+the selected county's direct holder and the holder's complete liege chain through
+the sovereign, following lieges upward only, with duplicates removed. Direct vassals
+are not listed as rows; when the player holds the county, a compact vassal summary
+stands in for them (see Presentation below). Each row paints the canonical reigning
 character's portrait and derives age and Martial from that full character record. The
 protagonist occupies the same list when `'player'` is one of those realm nodes.
 Generated province characters from `FB.provNotables` are a defensive fallback only
