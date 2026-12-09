@@ -173,6 +173,24 @@ state.churchCouncils stores the last provincial council per realm, including its
 
 state.courtChanges[realmId] exists only while that court is changing its religion. It holds rowId, fromFaithId, toFaithId, stage, days, direction (1 or -1), since, turn and optional haltUntil, pace and lords (the lords who follow or resist, by realm or character id, each with its choice and turn). It is created on the first change, deleted when the change ends and validated before adoption. A record whose row is gone, or has fewer steps, reads as no change. No save version changes.
 
+### Government power records
+
+A government power's answer is derived from the ruler, culture, faith, government and year and is never saved. Every field below is additive, created when first needed, tolerated when missing and removed when empty, and the save version is unchanged. Missing or outdated parts read as the custom.
+
+- `player.riseFollowers` may also hold `gifted` (turn of the last gift) and `rival { charId, count }` for a king's warband. An AI realm may hold `warband { men, turn, fade }`.
+- `player.spoils { gold, items, turn }` collects gains of war until shared, and `player.spoilsCustom` holds the ruler's chosen custom.
+- `player.courtTravel { at, moved, plan, counties }` exists only once a king moves the court.
+- `state.realmDivision` exists only once a ruler uses it. `kingId` names the ruler that `heirs`, `counties` (county id to heir id) and `heirId` (the single heir) belong to. `claims` lists passed-over heirs with `charId`, `counties`, `until`, `chance` and `support`. `kingdoms` is the memory of divided realms that brother kings use.
+- An AI realm may hold `kingChoice { season, id }`, `warbandGifts { gifted, goodwill, feast, treasure }`, `spoils { gold, turn }` and `courtVisits { countyId: turn }`.
+
+### Church power records
+
+- `state.churchLands[realmId] = { paid, counties: { countyId: { steward } or { tenant, rent, end } or { farmed }, each with last }, protector: { lord or captain, men, pay or share, since, quiet, unpaid, tried, held: { county, since, rightId } } }`.
+- `state.churchPeace[realmId] = { paid, peace: { start, end, counties, terms, broken, breaches }, kept, lost, shelter: { offenseId: { accused, county, until } }, refused: { offenseId: turn }, care: { countyId: { hostel, road, festival, last } } }`. `kept` and `lost` count peaces that ended unbroken or broken.
+- `state.churchFactions[realmId]` holds `paid`, `groups` (group id to mood, ask, since, hush, sore, low, stage), `charter`, `say`, `dues`, `offices`, `exile` (id, start, until, refuge, by, ask, failed), `exiles` and `returns`.
+- An AI religious realm may hold `churchChoice { season, id }` (id is answer, home, peace, protector or lease).
+- A holder's death in a church ruler start uses the existing vacancy records and the additive `retired` marker. No other saved field is added for the three starts.
+
 ### Rise path records
 
 A household's rise path is derived from the protagonist, the year and loaded data and is never saved. Its additive fields are created only when first needed and tolerated when missing, with no save version change:

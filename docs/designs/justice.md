@@ -362,6 +362,8 @@ effects; it does not add a new medical simulation.
 
 ## Custody, AI, and compatibility
 
+A person sheltered under a religious ruler's sanctuary (the church_sanctuary power, see ecclesiastical-principality.md) cannot be arrested: FB.justiceArrestProjection returns the blocker `under_shelter` until the shelter ends or is refused, and the justice modal gives that blocker its own label. Refusing sanctuary leaves the pursuer free to arrest through this ordinary law.
+
 Judicial prisoners use the intrigue captive list with explicit authority,
 provisional/term expiry, offense, penalty credit, and sentence history fields.
 There is no one-prisoner judicial limit; private abduction keeps its existing

@@ -1300,6 +1300,22 @@ A scenario has this shape:
   existing built-in focus. This bounded vocabulary cannot invoke event effects or
   inject arbitrary state.
 
+Optional `officeFamily` is for a start whose government form has
+`use.succession.officeBound` and which names a `rulerRealmId`: the ruler holds an office
+that does not pass to the family, so the family is declared. It has exactly `tier`
+(0 to 3, below the start's own tier: the rank the family keeps), `house` (a family name
+of 1 to 40 characters) and `relatives` (1 to 6 siblings of the holder). Each relative has
+`sex` (`m` or `f`), `age` (16 to 90) and optionally `married` (boolean), `role` (a church
+career, whose role is clergy or cloister and which is open to that sex; it cannot be set
+with `married`) and `children` (up to 6 of `{sex, age, role?}`, only for a married
+relative, each at least 16 years younger than the parent). `FB.startOfficeFamilyFault` is
+pure and js/mods.js refuses a fault before anything changes. The start opens the player as
+the office's sitting incumbent with this family and ordinary family property. The
+church realm's land and public treasury stay with the office. When the holder dies the
+office falls vacant and fills by its own rules, and the player goes on as a relative at
+the declared tier. data/starts_church_rulers.js and
+tests/e2e/fixtures/church-ruler-starts-mod.json are examples.
+
 The seven baseline scenario ids cannot be removed or renamed, and replacements must
 retain their original tiers because old-life progression repair derives the starting
 station from the saved start code. Other fields may be replaced. Same-mod career,
@@ -2466,6 +2482,8 @@ lists every registered reader and its owning availability tag:
 | `recent_church_council` | optional `sameCommunion` (boolean) | `church_councils`: the ruling protagonist's realm convened a provincial council within the council cooldown; `sameCommunion` compares the ruler's faith with the faith of the bishops who met |
 | `recent_ruler_conversion` | `ruler`: `player`, `overlord`, plus optional `shared` (boolean) | `ruler_conversion`: the protagonist's own recorded realm conversion, or the nearest recorded conversion by a court above their home; it lasts `faithConversionHouseholdCooldown` days, only while the converting ruler keeps that faith, and never for a change inside one communion; `shared` compares the protagonist's faith with the new official faith |
 | `court_change` | `court`: `own`, `ruler`, plus optional `from`, `to` (religion ids by lineage), `side` (`old`, `new`), `stages` (list of step kinds) and `back` (boolean) | `event_authority`: the protagonist's own [changing court](#court-changes), or the nearest changing court above the household; `side` compares the protagonist's religion and `back` reads a court that is turning back |
+| `realm_power` | `of`: `own`, `sovereign`, `holder`; `power` (a registered government power) | `governments`: the realm the player rules, the sovereign above the household, or the holder of the current county, has that power under [Government powers](#government-powers) |
+| `church_rule` | `holder` (boolean), plus optional `power`, `seized`, `guarded`, `leased`, `charter`, `peace` (booleans) | `governments`: `holder` true reads the religious realm the player rules, false the one the player lives under; the optional fields compare its powers, lay protector, leased counties, open charter demand and holy peace |
 
 Every published date validates every event condition. A `religious_activity_available`
 or `religious_service_funding` call that names an activity or fund only some dated
@@ -8607,6 +8625,144 @@ Retired controls: aiWarChance has no reader and is no longer declared. Use war c
 A partial diplomacy aimOrder is an ordering prefix, not an eligibility list: omitted registered aims retain their original relative order after the prefix, and greater trait weights still win. Expansion contacts count adjacency to the deciding realm's territory, including vassal subtrees. A zero-total weighted investment choice declines private-baron construction without spending or drawing a choice.
 
 docs/research/ai-decision-acceptance.md maps every parameter to its active owner, distinguishes realm decisions from global actor/rebel/approach queues, describes actual fact projections and remaining engine invariants, and records complete import/restore/replay and distribution acceptance commands. Distance in capital-based diplomatic projections is squared map distance; approach relevance keeps its own existing distance unit. Investment ranking quotes actual county/profile cost when requested and derives frontier from neighboring ownership. A policy does not bypass a later canonical transaction review. The old aiWarChance default was unread and has been removed; use aiWarPolicy chance/bellicoseChance or an existing explicit government warChance. No new saved policy record or technology capability is introduced.
+
+## Government powers
+
+`governmentPowers` is an object keyed by permanent row id. A row says who gets one
+power the engine registers (js/government_powers.js) and gives that power's numbers.
+Fields: `power` (a registered power id, required), `governments`, `cultures`,
+`traditions`, `faiths` and `realms` (each a list of 1 to 128 unique ids; at least one is
+required, every field given must match, and `cultures` and `faiths` also match their
+parents), `yearMin`, `yearMax` (whole years), `priority` (0 to 10000, default 0) and
+`numbers` (exactly the fields that power registered). For each power the highest
+priority row wins, then the earlier row. The answer follows the present ruler, culture,
+faith, government and year, is never saved and draws no random number. A realm no row
+describes plays by the ordinary rules. A row that names an authored realm also applies
+when a ruler start renames that realm to `player`.
+
+A mod adds a row, replaces a whole row by id, or removes one with `null`; removing a row
+that does not exist is refused. Mod rows must name known ids, and `realms` must be
+declared by some world. Bad numbers are refused before anything changes. The bundled rows
+live in data/government_powers.js (the shared royal rows), data/government_powers_kings.js
+(rows that give one people its own numbers, at priority 1) and
+data/government_powers_church.js. Each file comments every number.
+
+Event state reader `realm_power` takes `{of, power}`: `of` is `own` (the realm the player
+rules), `sovereign` (the sovereign above the household) or `holder` (the holder of the
+current county). It is read under the `governments` availability tag.
+
+Powers of early kings (sovereign rulers only). Rows in data/government_powers.js
+document each number:
+
+- `royal_warband`: `base` (1 to 200), `perCounty` (0 to 200), `most` (1 to 200), `war` (0
+  to 100), `upkeep` (0 to 10), `table` (1 to 200), `gifts` (`feast` {gold, men, loyalty,
+  goodwill, days}, `treasure` {gold, loyalty, goodwill, days}, `weapon` {goodwill, days},
+  `land` {loyalty, goodwill, days}), `giftDays` (90 to 3600), `insult` (0 to 100), `draw`
+  {goodwill, men, share, recover}, `rival` {standing, men}, `oath` (0 to 100) and
+  `disgrace` (a trait id to a percent of 1 to 100). It uses the record of sworn followers
+  in `player.riseFollowers`, with a king's terms. Follower conditions in events, Deeds and
+  focuses take an optional `of`: `household` (the default), `king` or `any`.
+- `shared_spoils`: `custom` (`to_warriors`, `to_great_men`, `to_religion` or `keep_all`),
+  `part` (1 to 100), `days` (0 to 360), `warriors` {gold 0.01 to 100 for each warrior,
+  table 1 to 200, loyalty 0 to 100, goodwill 0 to 100}, `great` {gold 1 to 10000 for each
+  direct vassal, standing 0 to 100}, `religion` {gold 1 to 10000, piety 0 to 1000} and
+  `anger` (0 to 100).
+- `travelling_court`: `reach` {spring, summer, autumn, winter, each 0 to 20}, `food` (0 to
+  300, a percent of what the county could bring in), `welcome` (0 to 100), `rest` (1 to
+  3600 days), `overstay` (0 to 100), `poor` {price 1 to 10, people 0 to 100, food 0 to
+  100, support 0 to 100}, `flight` (0 to 1000) and `matters` {`dispute` {support,
+  prestige}, `official` {gold, support}, `payment` {share 1 to 100, support}}.
+- `realm_division`: `minCounties` (2 to 100), `maxShares` (2 to 8), `truceDays` (0 to
+  7200), `prestige` (0 to 5000), `support` (0 to 100), `claimYears` (0 to 60),
+  `claimChance` (0 to 1), `claimSupport` (-100 to 100) and the optional `mostKingdoms` (2
+  to 100): the most kingdoms the heirs of one old realm may rule at once, the player
+  included. Without it there is no limit. It works only for sovereign realms with
+  ordinary dynastic succession, and never while an authored inheritance settlement for
+  that realm is open.
+- `brother_kings`: `years`, `gathered`, `reunionPrestige`, `standing`, `pactStanding`,
+  `giftGold`, `warGold`, `guardPrestige`, `heirDays`, `truceDays`, `buyGold`, `buyStrength`,
+  `claimYears` and `claimSupport`. Heirs who divided a realm remember it for `years`.
+- `king_choices`: what a sovereign king the player does not play does once a season:
+  `keep` (0 to 1000), `heirAge` (16 to 120), `heirs` (0 to 8), `shareYears` (0 to 300),
+  `shareStrength` (0 to 100) and `chances` {spoils, shares, brothers, heirs, gift,
+  travel}, each a whole percent.
+
+The seven context selectors of the early_kings pack are `royal_heirs` (participants
+`elder` and `younger`, two grown heirs who will share the realm), `royal_consort`
+(`queen`), `royal_consort_child` (`queen` and `child`, her child under 16 by the ruler),
+`royal_daughter` (`daughter`, a grown daughter who rules nothing and has no share),
+`court_host` (`locationId`, the county where the travelling court stays),
+`court_poor_host` (the same, only while that county is hungry or ruined) and
+`brother_king` (`realmId` and `rulerGeneration`, for a relative who rules part of the
+family's divided realm). Declare each named person as a required participant with source
+`context`. This is an engine extension point, as for the selectors above.
+
+Powers of religious rulers (any realm bound to a religious office, whatever its faith).
+Rows in data/government_powers_church.js document each number. church-lands-river.json,
+church-lands-short-leases.json, church-peace-river.json, church-peace-brief.json,
+church-factions-hill.json and church-factions-brief.json in tests/e2e/fixtures/authoring
+are working examples.
+
+- `church_lands` (all required, whole numbers unless noted): `landYield`, `stewardWage`,
+  `farmGain`, `farmSupport` and `leaseGain` (0 to 100), `stewardFee`, `farmFee` and
+  `leaseFine` (0 to 1000), `stewardGain` (any number 0 to 20), `leaseYears` (1 to 60) and
+  `leaseRent` (1 to 200). `landYield` is the least percent of a county's full output that
+  a steward, lease or direct farming brings in.
+- `lay_protector` (all required): `lordMen` and `shareMax` (1 to 100), `captainMen` (1 to
+  200), `maxMen` (1 to 10000), `menPay` (any number 0 to 1000), `risk`, `riskMax`,
+  `seized`, `standing` and `courtBase` (0 to 100), `shareRisk` (0 to 500), `rightYears`,
+  `quietYears` and `courtYears` (0 to 60), `rightBasis` (a customaryBases id),
+  `confirmRaise` (0 to 200), `courtGold` and `appealGold` (0 to 10000), `courtSkill` (any
+  number 0 to 20), `courtMight` (any number 0 to 100) and `appealFavor` (-100 to 100).
+- `church_peace`: `seasons`, `fee`, `reach`, `agreeRegard`, `warCauses` (casus types),
+  `breakSupport`, `breakPiety`, `breakRegard`, `keptPrestige` and `aiChance`. The terms are
+  copied into a peace when it is proclaimed. It never forbids an attack.
+- `church_sanctuary`: `seasons`, `grantCost`, `grantSupport`, `grantAnger`, `grantPiety`,
+  `refuseFavor`, `refuseSupport` and `refusePiety`.
+- `pilgrim_care`: `sites` (building ids), `hostelBuilding` (a building id), `seasons`,
+  `pilgrims`, `offering`, `hostelFee`, `hostelKeep`, `hostelGain`, `roadFee`, `roadGain`,
+  `festivalFee`, `festivalGain` and `festivalStanding`. Nothing is paid where there is no
+  place: the realm's capital, or a county with a standing building from `sites`.
+- `church_factions` (all required): `chapterAsks`, `townAsks` and `noblesAsks` are lists
+  of up to four unique ids from `office`, `dues`, `charter` and `say`. Whole numbers 0 to
+  100: `calm`, `recover`, `askBelow`, `askChance`, `ignoreLoss`, `grantGain`,
+  `bargainGain`, `playGain`, `refuseLoss`, `playLoss`, `floor`, `bargainShare`, `duesCut`,
+  `charterSupport`, `withholdBelow`, `withholdShare`, `gatesBelow`, `gatesShare`,
+  `gateSupport`, `revoltBelow`, `exileShare`, `forceBase`, `forceMax`, `forceSupport`,
+  `dealMood`, `allyMood`, `forceMood` and `timeMood`. `quiet`, `bargainQuiet` and
+  `forceDelay` are 0 to 40. `duesSeasons`, `revoltSeasons` and `exileSeasons` are 1 to 40.
+  `sayPrestige` and `exilePrestige` are 0 to 1000, `allyRegard` is -100 to 100,
+  `forceMight` is any number 0 to 100, and `officeCost`, `charterCost`, `playCost`,
+  `dealCost`, `allyFee` and `forceCost` are any number 0 to 10000. The order
+  `revoltBelow <= gatesBelow <= withholdBelow <= askBelow <= calm` must hold.
+- `church_choices` (all required): `keep` (0 to 10000), `guardSeasons` (0 to 40),
+  `leaseMost` (0 to 100) and `chances` {protector, lease}, each a whole percent. They
+  govern the one choice a season of a religious ruler the player does not play.
+
+Event state reader `church_rule` takes `{holder, power?, seized?, guarded?, leased?,
+charter?, peace?}`: `holder` (required boolean) is true when the player rules the
+religious realm and false when the player lives under one, `power` is an optional
+registered power id the realm must have, and each other flag compares the realm's lands
+and peace. The church_rulers pack also uses eight custom effects, each with preview,
+capture and report adapters and its own impact text: `church_protector_leaves`,
+`church_chapter_pleased`, `church_chapter_slighted`, `church_town_pleased`,
+`church_town_slighted`, `church_nobles_pleased`, `church_nobles_slighted` and
+`church_town_presses`.
+
+A realm bound to a religious office may declare `churchOpening: { recognized: true,
+protector: "<county id>" }` in a world, optional and allowed only on such a realm.
+`recognized` is true or false, and true only where the profile has `layRecognition`.
+`protector` names a county another realm holds; whoever holds it when a new campaign
+opens protects the lands for a share of their income, and is passed over if not a
+neighbor or unable to serve. The player is never made a protector this way. Wrong values
+are refused. The church_rulers_v1 fresh-start revision of data/bookmark_church_rulers.js
+uses it for the bishops and abbess of 1096, 1204 and 1241. A chapter is active when the
+office it serves sets its own officeSystem, and its representative takes that office's
+holderSex and holderRole unless the row gives its own.
+
+Every power records its own `FBDATA.techImpactReviews.features` entry, all with mode
+`none`, in the data file that holds its rows. The table itself is also `none`
+(government_powers).
 
 ## Family landmark presentation records
 

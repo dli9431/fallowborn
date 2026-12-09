@@ -1168,6 +1168,13 @@ class. Only households with followers or a follower path show them.
 Followers can be a route requirement. The numbers are the `follower*` keys of
 `FBDATA.balance`. Technology impact: none.
 
+A sovereign king with the royal_warband power keeps the same saved record under a
+king's terms (js/government_warband.js): a size from the realm's counties, a cost in
+food, gifts of feasts, treasure, weapons and land, and a loyalty of at most `oath` for
+a new king. Existing follower events, Deeds and focuses apply to households only
+unless the content sets `followers.of` to `king` or `any`. See realms.md, Early kings and
+their powers.
+
 ## Succession and inheritance
 
 A freedom offer belongs to the protagonist who received it, so ordinary death or
@@ -1197,6 +1204,15 @@ Active tenure duties, rights, revision, and bounded authority-review history als
 to the continuing household. A pending or queued tenure review is personal to the outgoing
 head and clears on succession; the new head silently acknowledges the current authority as
 their checkpoint, so no old lord, witness Standing, or unresolved proposal transfers.
+
+Office-family succession. A player who holds a church office that does not pass to the
+family (a start with startScenarios[].officeFamily, see ecclesiastical-principality.md,
+Playing a church ruler) continues after death as a relative of the declared family. G.die
+vacates a local office the player held through E.holderDied, and the heir review gives the
+reason `office_ends` with the family's declared tier instead of the office's rank. A
+resigned archbishop or abbess can hand the house to a relative at once, through the
+existing living-abdication succession without the age gate; the Hand over the house sheet
+shows the choices. The office's land and public treasury never pass to the family.
 
 `FB.heirReview` is the shared read-only succession explanation. `FB.heirsOf` filters
 that review instead of rebuilding the order. The review preserves the existing named

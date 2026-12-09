@@ -272,6 +272,10 @@ Promotion result dialogs guard acknowledgement for 350 ms and reject held shortc
 and in-flight pointer activation. Character-sheet returns retain the existing receipt.
 Money, prestige, and piety receipts use before/after transaction values.
 
+## Worldly powers of the Pope
+
+The Pope keeps the powers above (excommunication, legates, investiture and holy wars). The government powers of ecclesiastical_principality add the worldly side for the realm that holds the office, whether or not the player rules it: lands (stewards, leases and direct farming), a lay protector, a holy peace, sanctuary, pilgrim care and trouble at home. They are described in ecclesiastical-principality.md and use only the public treasury. The 1204 Innocent III start (data/starts_church_rulers.js) opens the player as the sitting Pope with family declared by officeFamily, and a papal death runs the existing conclave while the player continues as a relative. The opening guide points to Papacy & College first. A Pope cannot resign. A relative reaches a college seat only through the existing consistory rules, which require a bishop.
+
 ## Women's religious houses
 
 Abbey leadership uses its own institutional record and election, preserving the
