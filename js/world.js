@@ -50,7 +50,7 @@ window.FB = window.FB || {};
   var REVISION_FIELDS = ['hidden','geography','opening','openingRevision','provinces','realms','balance',
     'duchies','kingdoms','empires','straits','crossingClasses','localInstitutions',
     'settlementLayout','climate','religiousHeads','starts','stories','storyRegions','scripted','homeAuthorityPolicies','localPassagePolicies',
-    'openingRevisions','openingLegacyRevision','startLocations','startTrackOverrides','openingInfrastructure','siteResourceAssignments',
+    'openingRevisions','openingLegacyRevision','startLocations','startTrackOverrides','openingInfrastructure','openingLandmarks','siteResourceAssignments',
     'buildingInstitutionAssignments','buildingOperationAssignments','productionSites','productionExchangeAssignments','productionProducerAssignments','buildingSeasonAssignments','maritimeWorkAssignments','relayServiceAssignments'];
   function validRevisionCatalogue(catalogue, selected) {
     return plainRecord(catalogue) && ownKey(catalogue, 'baseline') &&
