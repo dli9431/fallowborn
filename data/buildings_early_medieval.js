@@ -2,7 +2,9 @@
    The early Islamic world: garrison towns, roadside inns, frontier lodges, court textile
    workshops, water-lifting gardens and slave-soldier barracks. It also holds the Norse,
    insular and Frankish buildings: halls, assembly places, royal estates, church towers
-   and palaces. */
+   and palaces. The Slavic, Baltic, Finnic and steppe buildings are a sanctuary, a grove,
+   a bathhouse, a horse herd, a sacred mound and a fur trading post. Dated steppe cultures
+   such as hunnic_451 are named in the lists because they have no parent. */
 window.FBDATA = window.FBDATA || {};
 FBDATA.buildings_early_medieval = {
   garrison_quarter:{
@@ -180,6 +182,89 @@ FBDATA.buildings_early_medieval = {
       countyBonus:{ tax:5, retinue:15 }
     },
     desc:'A royal palace with a great hall and chapel, where the traveling court stayed to hold assemblies and judge cases, as at Aachen, Ingelheim and later Goslar. It is a seat for the court, not a fort.'
+  },
+  slavic_sanctuary:{
+    role:'worship', name:'Slavic Sanctuary', icon:'🗿',
+    cost:85, upkeep:1, devMin:1, maxCounty:1,
+    requiresTech:['bloomery_iron'],
+    applicability:{ yearMin:700, yearMax:1200 },
+    affinity:{
+      cultures:['slavic', 'rus'], faiths:['slavic_pagan'],
+      rulerBonus:{ prestige:0.5, piety:0.5 },
+      countyBonus:{ tax:2, piety:1 }
+    },
+    special:{
+      kind:'gathering', form:'rite', title:'Rite at the Sanctuary',
+      text:'The keepers prepare the yearly rite at the fenced sanctuary. The district brings grain, mead and cakes, and looks to the holder to open the feast and keep the peace.',
+      choices:[
+        { label:'Sponsor the rite and feed the whole district.', gold:-20, prestige:4, piety:2 },
+        { label:'Let the keepers hold the rite as custom asks.', piety:1 },
+        { label:'Take a share of the offerings for the treasury.', gold:8, piety:-2 }
+      ]
+    },
+    desc:'A fenced cult place with carved wooden or stone figures, where a district gathered for its yearly rites. Hillfort sanctuaries such as Arkona and Gross Raden, and the carved Zbruch stone, show how Slavic communities honored their gods before conversion. The written reports come mostly from outside observers, so many details are disputed. It works only while the ruler or the county keeps the old Slavic faith.'
+  },
+  sacred_grove:{
+    role:'worship', name:'Sacred Grove', icon:'🌳',
+    cost:80, upkeep:1, devMin:1, maxCounty:1,
+    requiresTech:['pack_saddles'],
+    applicability:{ yearMin:800 },
+    affinity:{
+      cultures:['baltic'], faiths:['baltic_pagan'],
+      rulerBonus:{ piety:1, prestige:0.5 },
+      countyBonus:{ piety:1, tax:1 }
+    },
+    special:{ kind:'pilgrimage', faiths:['baltic_pagan'], goldPerVisitor:1, goldCap:10 },
+    desc:'A stand of old trees kept for offerings and rites, where people came from far off to leave gifts. Written sources, mostly from outsiders and later years, describe holy groves among the Baltic peoples, so the details are uncertain. While it works, followers of the Baltic faith in other realms visit and leave gifts.'
+  },
+  northern_bathhouse:{
+    role:'care', name:'Northern Bathhouse', icon:'♨',
+    cost:60, upkeep:1, devMin:1, maxCounty:1,
+    requiresTech:['cooperage'],
+    applicability:{ yearMin:800 },
+    affinity:{
+      cultures:['slavic', 'rus', 'finnic'],
+      rulerBonus:{ health:0.004 },
+      countyBonus:{ populationCrisisProtection:0.06, populationCapacity:0.02 }
+    },
+    desc:'A small timber house heated by a stone stove, with water thrown on the hot stones for steam. Ibn Rusta described such Slavic bathhouses about the year 900, and the sauna is old among the Finnic peoples. Later folk custom used it for washing and to care for the sick and for mothers after childbirth.'
+  },
+  royal_horse_herd:{
+    role:'training', name:'Royal Horse Herd', icon:'🐎',
+    cost:100, upkeep:2, devMin:1, maxCounty:1,
+    requiresTech:['cavalry_saddles'],
+    applicability:{ yearMin:400 },
+    affinity:{
+      cultures:['magyar', 'turkic', 'khazar', 'hunnic_451', 'avar_568', 'oghuric_476', 'central_steppe_476'],
+      rulerBonus:{ prestige:0.5, battle:0.02 },
+      countyBonus:{ levy:40 }
+    },
+    special:{ kind:'unit', unitClass:'horsearcher', men:15 },
+    desc:'Open grassland kept for the ruler’s own herds, tended by herdsmen and drawn on for remounts. Steppe armies lived on their horses, and riders took several mounts on each campaign. While it works, its horse archers join the host.'
+  },
+  sacred_mound:{
+    role:'worship', name:'Sacred Mound', icon:'⛰',
+    cost:75, upkeep:1, devMin:1, maxCounty:1,
+    requiresTech:['iron_weaponry'],
+    applicability:{ yearMin:400 },
+    affinity:{
+      faiths:['tengri', 'steppe_traditional_476', 'hunnic_court_practices_451'],
+      rulerBonus:{ piety:1, prestige:0.5 },
+      countyBonus:{ piety:1, levy:30 }
+    },
+    desc:'A raised mound of earth and stone where a steppe people gathered to honor the sky, the earth and its dead, and to swear oaths. Greek and Latin writers on the Huns and later Turkic inscriptions describe such offerings, though what each people held is only partly known.'
+  },
+  fur_trading_post:{
+    role:'marketplace', name:'Fur Trading Post', icon:'🦊',
+    cost:90, upkeep:1, devMin:1, maxCounty:1, terrains:['forest', 'tundra'],
+    requiresTech:['weights_measures'],
+    applicability:{ yearMin:800 },
+    affinity:{
+      cultures:['rus', 'finnic', 'sami', 'turkic'],
+      rulerBonus:{ prestige:1 },
+      countyBonus:{ tax:4, migrationAttraction:1 }
+    },
+    desc:'A fenced yard where hunters bring pelts of sable, squirrel and marten, and traders weigh and bundle them for far buyers. Northern furs went by river to the Rus, the Volga Bulgars and on to the caliphate, as Ibn Rusta and Ibn Fadlan describe. Needs forest or tundra.'
   }
 };
 (function () {
@@ -197,7 +282,13 @@ FBDATA.buildings_early_medieval = {
     oenach_ground:[['weights_measures'], 'Fairs, games and local assemblies remain available without a built oenach ground.'],
     round_tower:[['lime_mortar'], 'Ordinary churches, bells and monastic stores remain available without a round tower.'],
     palace_school:[['classical_grammar'], 'Private tutors, monastic schools and ordinary education remain available without a palace school.'],
-    pfalz_palace:[['lime_mortar', 'bureaucratic_offices'], 'The court keeps using ordinary halls, estates and traveling government without a pfalz palace.']
+    pfalz_palace:[['lime_mortar', 'bureaucratic_offices'], 'The court keeps using ordinary halls, estates and traveling government without a pfalz palace.'],
+    slavic_sanctuary:[['bloomery_iron'], 'Ordinary halls, feasts and household worship remain available without a Slavic sanctuary.'],
+    sacred_grove:[['pack_saddles'], 'Household offerings, ordinary worship and travel to other holy places remain available without a sacred grove.'],
+    northern_bathhouse:[['cooperage'], 'Washing at home, ordinary care and existing public baths remain available without a northern bathhouse.'],
+    royal_horse_herd:[['cavalry_saddles'], 'Levies, retinues and ordinary riding horses remain available without a royal horse herd.'],
+    sacred_mound:[['iron_weaponry'], 'Household offerings, ordinary worship and oath taking remain available without a sacred mound.'],
+    fur_trading_post:[['weights_measures'], 'Ordinary markets, barter and the existing trade in pelts remain available without a fur trading post.']
   };
   Object.keys(reviews).forEach(function (id) {
     FBDATA.techImpactReviews.features['building_' + id] = {
