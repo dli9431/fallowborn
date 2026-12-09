@@ -27,7 +27,12 @@
 
    Rulers the player does not play answer by themselves once a season. They grant
    what they can pay for, bargain when they can pay only part, refuse when they
-   cannot, and seek their return after half the time in exile.
+   cannot, and seek their return after half the time in exile. Answering is one
+   of the church rulers' seasonal choices (js/government_church_ai.js), which
+   may hold it back when another choice came first that season.
+
+   Events may please or slight a group by a bargain's gain or a slight's loss,
+   and may have the town press for its charter.
 
    The public treasury pays and is paid. Household money is never touched. Where
    the office has a chapter among the local institutions
@@ -528,13 +533,82 @@ window.FB = window.FB || {};
       return !!q && q.ok && F.act(s, q);
     });
   }
-  function returnFor(s, rid) {
+  // Whether a demand has waited a season for its answer.
+  function due(s, row) { return !!row && !!row.ask && own(ASKS, row.ask) && row.since < s.turn; }
+  /* A ruler the player does not play answers, at one sitting, every demand
+     that has waited a season. Returns how many were answered. The church
+     rulers' choices (js/government_church_ai.js) count it as one decision. */
+  F.courtDay = function (s, rid) {
+    var rec = record(s, rid), count = 0;
+    if (!rec || !numbers(s, rid)) return 0;
+    Object.keys(GROUPS).forEach(function (g) {
+      var row = grp(rec, g);
+      if (due(s, row)) { answerFor(s, rid, g, row); count++; }
+    });
+    return count;
+  };
+  /* A ruler the player does not play seeks a way home. True when they act. */
+  F.seekReturn = function (s, rid) {
     var q = F.quote(s, rid, 'return_deal', {}), allies = F.allies(s, rid);
-    if (q && q.ok && F.act(s, q)) return;
-    if (allies.length && (q = F.quote(s, rid, 'return_ally', { allyId:allies[0] })) && q.ok && F.act(s, q)) return;
+    if (q && q.ok && F.act(s, q)) return true;
+    if (allies.length && (q = F.quote(s, rid, 'return_ally', { allyId:allies[0] })) && q.ok && F.act(s, q)) return true;
     q = F.quote(s, rid, 'return_force', {});
-    if (q && q.ok) F.act(s, q);
-  }
+    return !!(q && q.ok) && F.act(s, q);
+  };
+  /* Whether a demand waits for an answer now. Pure. */
+  F.waiting = function (s, rid) {
+    var rec = numbers(s, rid) && !exileOf(s, rid) && record(s, rid);
+    return !!rec && Object.keys(GROUPS).some(function (g) { return due(s, grp(rec, g)); });
+  };
+
+  /* ---------- what events read and change ---------- */
+
+  F.groups = Object.keys(GROUPS);
+  // The group a charter is for, and the ask that is a charter.
+  var CHARTERED = F.groups.filter(function (g) { return !!GROUPS[g].charter; })[0];
+  var CHARTER = Object.keys(ASKS).filter(function (kind) { return ASKS[kind] === ASKS.charter; })[0];
+  // Kept on the module so other scripts never spell the ids out.
+  F.charterGroup = CHARTERED;
+  F.charterAsk = CHARTER;
+  /* A group's mood, or null where the ruler has no such power. Pure. */
+  F.mood = function (s, rid, g) {
+    var n = numbers(s, rid);
+    return n && own(GROUPS, g) ? moodOf(s, rid, g, n) : null;
+  };
+  /* What an event that pleases or slights a group does to its mood: a
+     bargain's gain, or what being set aside costs. Pure. */
+  F.swayBy = function (s, rid, pleased) {
+    var n = numbers(s, rid);
+    return !n ? 0 : pleased ? n.bargainGain : -n.playLoss;
+  };
+  /* Moves a group's mood as an event decides. Returns the change. The next
+     season's settling tells of any new anger, as it does for any other change. */
+  F.sway = function (s, rid, g, pleased) {
+    var n = numbers(s, rid);
+    if (!n || !own(GROUPS, g) || exileOf(s, rid)) return 0;
+    var row = group(begin(s, rid), g, n), was = row.mood;
+    setMood(s, rid, row, g, row.mood + F.swayBy(s, rid, pleased));
+    var change = row.mood - was;
+    tidy(s, rid);
+    return change;
+  };
+  /* Whether the town may still ask for its charter: the data lets it, it has
+     none and nothing of its own is waiting. Pure. */
+  F.charterOpen = function (s, rid) {
+    var n = numbers(s, rid), rec = record(s, rid), row = grp(rec, CHARTERED);
+    return !!n && !!CHARTERED && !exileOf(s, rid) && (n[GROUPS[CHARTERED].asks] || []).indexOf(CHARTER) >= 0 &&
+      !ASKS[CHARTER].stop(s, rec, CHARTERED) && !(row && row.ask);
+  };
+  /* The town presses for its charter now, as an event decides. True when it does. */
+  F.press = function (s, rid) {
+    if (!F.charterOpen(s, rid)) return false;
+    var made = group(begin(s, rid), CHARTERED, numbers(s, rid));
+    made.ask = CHARTER;
+    made.since = s.turn;
+    delete made.hush;
+    tell(s, rid, FB.msg('news.church_factions.asked', 'Someone in your lands presses a demand. See Trouble at home in the church sheet.', {}));
+    return true;
+  };
 
   function settle(s, rid, n, local) {
     var rec = record(s, rid);
@@ -545,16 +619,13 @@ window.FB = window.FB || {};
     if (ex) {
       lose(s, rid, worth(s, rid) * n.exileShare / 100);
       if (s.turn >= ex.until) endExile(s, rid, n, n.timeMood);
-      else if (!local && s.turn >= ex.start + Math.ceil(n.exileSeasons / 2) * SEASON) returnFor(s, rid);
+      else if (!local && s.turn >= ex.start + Math.ceil(n.exileSeasons / 2) * SEASON) F.seekReturn(s, rid);
       return;
     }
     var names = Object.keys(GROUPS);
     if (rec && duesOn(s, rec) === false && rec.dues) delete rec.dues;
     // Old demands are answered first by a ruler nobody plays.
-    if (rec && !local) names.forEach(function (g) {
-      var row = grp(rec, g);
-      if (row && row.ask && own(ASKS, row.ask) && row.since < s.turn) answerFor(s, rid, g, row);
-    });
+    if (rec && !local) F.courtDay(s, rid);
     // An answer may have tidied the record away.
     rec = record(s, rid);
     if (rec) {

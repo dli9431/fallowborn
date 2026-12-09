@@ -46,8 +46,44 @@
     });
     return out;
   };
+  /* What a ruler the player does not play chose this season
+     (js/government_church_ai.js). */
+  function choiceText(id) {
+    return { answer:FB.T('Answered the demands that were waiting'),home:FB.T('Sought a way home from exile'),
+      peace:FB.T('Proclaimed a holy peace'),protector:FB.T('Took a protector or went to law against one'),
+      lease:FB.T('Leased a county') }[id] || '';
+  }
+  /* What each power's card says now, and whether something waits for the ruler. */
+  function landsStatus(s,rid) {
+    var L = FB.churchLands,now = L.view(s,rid),p = now.protector,parts = [];
+    if (now.guarded) parts.push(!p ? FB.T('Nobody protects these lands.') : p.held ?
+      FB.T('{name} takes the dues of {place}.',{ name:p.name,place:FB.world.byId[p.held].name }) : FB.T('Protector: {name}.',{ name:p.name }));
+    if (now.lands) parts.push(FB.T('Counties leased: {leased} of {count}.',{ leased:L.status(s,rid).leased.length,count:now.counties.length }));
+    return { note:parts.join(' '),warn:!!p && (!!p.held || p.unpaid) };
+  }
+  function peaceStatus(s,rid) {
+    var now = FB.churchPeace.view(s,rid),parts = [];
+    if (now.peace) parts.push(now.now ? FB.T('A holy peace holds until {year}.',{ year:yearAt(s,now.now.end) }) : FB.T('No holy peace is proclaimed.'));
+    if (now.refuge && now.fugitives.length) parts.push(FB.T('People asking for sanctuary: {count}.',{ count:now.fugitives.length }));
+    if (now.pilgrims) parts.push(FB.T('Places of pilgrimage: {count}.',{ count:now.counties.length }));
+    return { note:parts.join(' '),warn:now.refuge && now.fugitives.length > 0 };
+  }
+  function factionsStatus(s,rid) {
+    var now = FB.churchFactions.view(s,rid),parts = [];
+    var waiting = now.groups.filter(function (g) { return !!g.ask; }).length,shut = now.groups.some(function (g) { return g.gates; });
+    if (now.exile) return { note:FB.T('In exile until {year}.',{ year:yearAt(s,now.exile.until) }),warn:true };
+    if (shut) parts.push(FB.T('The gates of {place} are shut.',{ place:place(s,rid) }));
+    parts.push(waiting ? FB.T('Demands waiting for an answer: {count}.',{ count:waiting }) : FB.T('Nobody asks for anything now.'));
+    return { note:parts.join(' '),warn:shut || waiting > 0 };
+  }
+  function powerCard(id,label,status,about) {
+    return SH.reviewActionCardHtml({ id:id,label:label,warn:status.warn,note:status.note,details:'<p>' + esc(about) + '</p>' });
+  }
+
+  /* The ruler's sheet. The actions come first, then the person and the money,
+     then the legal terms behind one disclosure. */
   UI.showEcclesiasticalGovernment = function (rid,view) {
-    var s = FB.state,r = E.row(s,rid),p = E.profile(s,rid),entries = [],facts = '',actions = '',people = '';
+    var s = FB.state,r = E.row(s,rid),p = E.profile(s,rid),entries = [],facts = '',actions = '',people = '',summary = '';
     view = view || {};
     function add(label,q,apply,details) {
       if (!q) return;
@@ -58,13 +94,16 @@
     }
     if (r && p) {
       var c = E.incumbent(s,rid),def = r.institutionId && FB.localInstitutionDefinitions(s)[r.institutionId];
+      var exile = FB.churchFactions && FB.churchFactions.exiled(s,rid),chosen = FB.churchAI && FB.churchAI.decided(s,rid);
+      summary = kv(FB.T('Spiritual status'),c ? FB.T('Occupied') : FB.T('Vacant')) +
+        kv(FB.T('Temporal status'),exile ? FB.T('In exile until {year}',{ year:yearAt(s,exile.until) }) :
+          E.recognized(s,rid) ? FB.T('Recognized') : FB.T('Interim administration')) +
+        (chosen && !(c && c.id === s.player.charId) ? kv(FB.T('This season'),choiceText(chosen)) : '') +
+        kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Public reserve'),FB.money(p.reserve,s)) +
+        kv(FB.T('Household money'),FB.money(s.player.gold,s));
       facts = kv(FB.T('Institution'),s.realms[rid].name) +
         kv(FB.T('Constitution'),FB.dataText(s,s.player.charId,'ecclesiasticalProfile',r.profileId,p,'name',{})) +
         kv(FB.T('Spiritual office'),def ? FB.localInstitutionName(r.institutionId,s) : FB.religiousHeadTitle(s,s.realms[rid].religion)) +
-        kv(FB.T('Spiritual status'),c ? FB.T('Occupied') : FB.T('Vacant')) +
-        kv(FB.T('Temporal status'),E.recognized(s,rid) ? FB.T('Recognized') : FB.T('Interim administration')) +
-        kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Public reserve'),FB.money(p.reserve,s)) +
-        kv(FB.T('Household money'),FB.money(s.player.gold,s)) +
         kv(FB.T('Vacancy powers'),p.interim.map(powerName).join(', ')) +
         kv(FB.T('Chapter assent'),!p.chapter ? FB.T('Not separately required') : E.chapter(s,rid) ? FB.T('Assent') : FB.T('Withheld')) +
         kv(FB.T('Lay superior'),s.realms[rid].liege ? s.realms[s.realms[rid].liege].name : FB.T('None'));
@@ -84,25 +123,40 @@
           FB.T('Only a recorded holder who no longer meets the spiritual office requirements may be removed through this review.'));
       }
     } else {
-      facts = kv(FB.T('Institution'),s.realms[rid].name) + kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s));
+      summary = kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s));
+      facts = kv(FB.T('Institution'),s.realms[rid].name);
       E.conversionBindings(s,rid).forEach(function (t) {
         var def = FBDATA.ecclesiasticalProfiles[t.profileId];
         add(FB.T('Review constitution: {name}',{ name:FB.dataText(s,s.player.charId,'ecclesiasticalProfile',t.profileId,def,'name',{}) }),
           E.conversionQuote(s,rid,t),E.convert,FB.T('Bind existing temporal jurisdiction to the current spiritual incumbent. No election, new person, property transfer or household confiscation takes place.'));
       });
     }
-    if (FB.churchLands.view(s,rid)) actions += SH.reviewActionCardHtml({ id:'ecclesiastical-lands',label:FB.T('Lands and protector'),
-      note:FB.T('See how each county is run and who defends it.') });
-    if (FB.churchPeace && FB.churchPeace.view(s,rid)) actions += SH.reviewActionCardHtml({ id:'ecclesiastical-peace',label:FB.T('Peace, sanctuary and pilgrims'),
-      note:FB.T('Proclaim a holy peace, shelter or turn away the pursued and look after pilgrims.') });
-    if (FB.churchFactions && FB.churchFactions.view(s,rid)) actions += SH.reviewActionCardHtml({ id:'ecclesiastical-factions',label:FB.T('Trouble at home'),
-      note:FB.T('Answer the chapter, the townspeople and the local families, or win back the see if you are driven out.') });
+    // What the ruler does each season comes before the rarer reviews.
+    var powers = (FB.churchLands.view(s,rid) ? powerCard('ecclesiastical-lands',FB.T('Lands and protector'),landsStatus(s,rid),
+        FB.T('See how each county is run and who defends it.')) : '') +
+      (FB.churchPeace && FB.churchPeace.view(s,rid) ? powerCard('ecclesiastical-peace',FB.T('Peace, sanctuary and pilgrims'),peaceStatus(s,rid),
+        FB.T('Proclaim a holy peace, shelter or turn away the pursued and look after pilgrims.')) : '') +
+      (FB.churchFactions && FB.churchFactions.view(s,rid) ? powerCard('ecclesiastical-factions',FB.T('Trouble at home'),factionsStatus(s,rid),
+        FB.T('Answer the chapter, the townspeople and the local families, or win back the see if you are driven out.')) : '');
+    var legal = !!view.legal;
     UI.openModal(FB.T('Ecclesiastical government'),'<div data-ecclesiastical-list data-modal-scroll>' +
-      SH.reviewFactsCard(FB.T('Office and temporal jurisdiction'),people + facts) + SH.reviewActionsHtml(actions) + '</div>',
+      SH.reviewActionsHtml(powers + actions) + SH.reviewFactsCard(FB.T('Office and public money'),people + summary) +
+      '<section class="ecclesiastical-legal"><button type="button" class="large-list-section-toggle" id="ecclesiastical-legal-toggle" ' +
+      'aria-expanded="' + legal + '" aria-controls="ecclesiastical-legal"><span class="large-list-section-title">' + esc(FB.T('Legal details')) +
+      '</span><span class="large-list-section-caret" aria-hidden="true">' + (legal ? '▾' : '▸') + '</span></button>' +
+      '<div class="large-list-section-body' + (legal ? '' : ' hidden') + '" id="ecclesiastical-legal">' +
+      SH.reviewFactsCard(FB.T('Office and temporal jurisdiction'),facts) + '</div></section></div>',
       { modalClass:'fullsheet-modal',titleDetailsHtml:'<p>' + esc(FB.T('Religious office, temporal control, institutional property and private household property have separate authority. Military obligations still require ordinary troops, supplies and public funds.')) + '</p>' });
-    var body = SH.$('gm-body'), list = body.querySelector('[data-ecclesiastical-list]');
+    var body = SH.$('gm-body'), list = body.querySelector('[data-ecclesiastical-list]'), toggle = SH.$('ecclesiastical-legal-toggle');
     function position() { return { scroll:list.scrollTop,bodyScroll:body.scrollTop,focus:document.activeElement && document.activeElement.id,
+      legal:toggle.getAttribute('aria-expanded') === 'true',
       details:Array.from(list.querySelectorAll('.settcard-info[aria-expanded="true"]')).map(function (n) { return n.getAttribute('aria-controls'); }) }; }
+    toggle.onclick = function () {
+      var open = toggle.getAttribute('aria-expanded') !== 'true';
+      toggle.setAttribute('aria-expanded',String(open));
+      toggle.querySelector('.large-list-section-caret').textContent = open ? '▾' : '▸';
+      SH.$('ecclesiastical-legal').classList.toggle('hidden',!open);
+    };
     (view.details || []).forEach(function (id) { var n = list.querySelector('[aria-controls="' + id + '"]'); if (n) n.click(); });
     list.scrollTop = view.scroll || 0; body.scrollTop = view.bodyScroll || 0;
     if (view.focus && SH.$(view.focus)) SH.$(view.focus).focus({ preventScroll:true });

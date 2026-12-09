@@ -203,3 +203,27 @@ Object.assign(FBDATA.governmentPowers, {
 Object.assign(FBDATA.techImpactReviews.features, {
   church_unrest_exile:{ mode:'none', rationale:'A chapter, a town and local families press a religious ruler, who may grant, bargain, refuse or be driven out and return. This rests on custom, money and force that no discovery grants or ends, and any men use the army technologies.' }
 });
+
+/* church_choices: what a religious ruler the player does not play decides
+   (js/government_church_ai.js). Such a ruler makes at most one choice each
+   season, with the player's deeds and prices: first answer the demands that
+   wait (church_factions), then perhaps proclaim a peace (church_peace's
+   aiChance), then perhaps take a protector or lease a county.
+     keep          gold kept back in the public treasury above the office's reserve
+     guardSeasons  seasons of wages a ruler must have in hand before paying a
+                   protector in gold. One who cannot promises a share instead.
+     leaseMost     the most of the office's counties, in percent, under a lease
+     chances       percent chance each season that the ruler looks at each choice:
+                   protector (take one, or go to law against one who holds a
+                   county) and lease
+   Bishops and abbots chose and replaced their lay advocates, sued them in
+   church and royal courts, and leased outlying estates to neighbors for a fixed
+   rent. The numbers are game values. */
+Object.assign(FBDATA.governmentPowers, {
+  religious_choices:{ power:'church_choices', governments:['ecclesiastical_principality'], yearMin:1070,
+    numbers:{ keep:20, guardSeasons:4, leaseMost:50, chances:{ protector:20, lease:15 } } }
+});
+
+Object.assign(FBDATA.techImpactReviews.features, {
+  church_ruler_choices:{ mode:'none', rationale:'Religious rulers the player does not play answer their people, proclaim peace, take protectors and lease land with the deeds the player has. No discovery grants or ends these choices, and each deed keeps its own rules.' }
+});
