@@ -85,7 +85,11 @@ test('one technology and one building correction preserve every mechanical value
       techOwners:Object.keys(FBDATA.techCorrections_wind),
       buildingOwners:Object.keys(FBDATA.buildingCorrections_wind),
       techIds:Object.keys(FBDATA.tech).sort(),baseTechIds:Object.keys(window.techCorrections_wind_before),
-      buildingIds:Object.keys(FBDATA.buildings).sort(),baseBuildingIds:Object.keys(window.buildingCorrections_wind_before),
+      buildingIds:Object.keys(FBDATA.buildings).filter(function (id) {
+        return ['general','late_antique','early_medieval','high_medieval','landmarks'].every(function (n) {
+          return !Object.prototype.hasOwnProperty.call(FBDATA['buildings_' + n] || {}, id);
+        });
+      }).sort(),baseBuildingIds:Object.keys(window.buildingCorrections_wind_before),
       order:scripts.indexOf('data/technology_wind.js') > scripts.indexOf('data/technology.js') &&
         scripts.indexOf('data/buildings_wind.js') > scripts.indexOf('data/technology_wind.js') &&
         scripts.indexOf('data/buildings_wind.js') < scripts.indexOf('data/bookmarks.js'),

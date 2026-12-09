@@ -113,6 +113,12 @@ test('all supplements compose once with stable effects, grants, budgets and rele
           JSON.stringify(base.buildings[id][key]) !== JSON.stringify(FBDATA.buildings[id][key]);
       });
     });
+    /* Cultural building files may add buildings later; this spec pins the older catalogue only. */
+    const olderBuildings = Object.keys(FBDATA.buildings).filter(function (id) {
+      return ['general','late_antique','early_medieval','high_medieval','landmarks'].every(function (n) {
+        return !Object.prototype.hasOwnProperty.call(FBDATA['buildings_' + n] || {}, id);
+      });
+    });
     const heldTech = ['stockfish_curing',
       'vertical_axis_windmill','pastoral_waterworks','tuna_trapping','cotton_cultivation',
       'sugar_processing','manuscript_scholarship','galley_yard_practice','horizontal_watermill',
@@ -127,8 +133,8 @@ test('all supplements compose once with stable effects, grants, budgets and rele
       techOwners:owners('techCorrections_', techMaps, FBDATA.tech),
       buildingOwners:owners('buildingCorrections_', buildingMaps, FBDATA.buildings),
       techIds:Object.keys(FBDATA.tech).sort(), baseIds:Object.keys(base.tech).sort(),
-      addedBuildings:Object.keys(FBDATA.buildings).filter(function (id) { return !base.buildings[id]; }),
-      counts:[Object.keys(FBDATA.tech).length,Object.keys(FBDATA.buildings).length],
+      addedBuildings:olderBuildings.filter(function (id) { return !base.buildings[id]; }),
+      counts:[Object.keys(FBDATA.tech).length,olderBuildings.length],
       scalarChanges:scalarChanges, buildingChanges:buildingChanges,
       caps:FBDATA.techCaps, baseCaps:base.caps, grants:FBDATA.capabilities, baseGrants:base.capabilities,
       fortLevels:FBDATA.fortLevels, baseFortLevels:base.fortLevels,

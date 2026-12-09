@@ -51,7 +51,9 @@ test('water catalogue owns exact graph, schedules, prices, construction scopes a
     return {tech:FBDATA.tech_waterworks,buildings:FBDATA.buildings_waterworks,
       reviews:['engineered_aqueduct','engineered_qanat','engineered_cistern'].map(function(id){return FBDATA.techImpactReviews.features[id];}),
       errors:FB.validateTechnologyData(true).concat(FB.validateBuildingData(FBDATA.buildings,true),FB.buildingOperations.catalogFaults(FBDATA)),
-      counts:[Object.keys(FBDATA.tech).length,Object.keys(FBDATA.buildings).length],
+      counts:[Object.keys(FBDATA.tech).length,Object.keys(FBDATA.buildings).filter(function(id){
+        return ['general','late_antique','early_medieval','high_medieval','landmarks'].every(function(n){
+          return !Object.prototype.hasOwnProperty.call(FBDATA['buildings_'+n]||{},id);});}).length],
       sources:Array.from(document.scripts).map(function(e){return e.getAttribute('src');}).filter(Boolean)};
   });
   expect(r.errors).toEqual([]);expect(r.counts).toEqual([195,31]);
