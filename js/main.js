@@ -5675,6 +5675,7 @@ FB.CHANGELOG = [
     }
     FB.refreshLiveRules(s, true);
     FB.riseFollowers.notice(s);
+    FB.courtTravel.notice(s);
     if (FB.ui && FB.ui.showPendingMarriageResidence &&
         FB.ui.showPendingMarriageResidence()) {
       return;

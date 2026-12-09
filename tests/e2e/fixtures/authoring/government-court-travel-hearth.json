@@ -1,0 +1,14 @@
+{
+  "name": "Hearth court example",
+  "governmentPowers": {
+    "early_travelling_court": {
+      "power": "travelling_court",
+      "cultures": ["frankish"],
+      "numbers": { "reach": { "spring": 1, "summer": 1, "autumn": 1, "winter": 0 },
+        "food": 100, "welcome": 10, "rest": 90, "overstay": 20,
+        "poor": { "price": 1.2, "people": 50, "food": 0, "support": 30 }, "flight": 0,
+        "matters": { "dispute": { "support": 1, "prestige": 2 }, "official": { "gold": 0, "support": 5 },
+          "payment": { "share": 100, "support": 9 } } }
+    }
+  }
+}

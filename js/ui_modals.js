@@ -33135,8 +33135,124 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* Where a king's court stays and its plan for the year
+     (js/government_court_travel.js). view.list shows the counties to choose
+     from: move, or plan with view.season. */
+  UI.showTravellingCourt = function (view, from) {
+    const s = FB.state, C = FB.courtTravel, court = s ? C.view(s) : null, list = view && view.list, season = view && view.season;
+    if (!court) {
+      if (view) UI.closeModal();
+      return false;
+    }
+    FB.game.setPaused(true);
+    const n = court.numbers, links = {};
+    const sheet = divisionDecisions(s, function (place) {
+      UI.showTravellingCourt(Object.assign({ list:list, season:season }, place), from);
+    });
+    function county(pid) { return FB.L(FB.world.byId[pid].name); }
+    function mood(w) {
+      return [w.hungry ? FB.T('Food is scarce here.') : '', w.ruined ? FB.T('Many people here have died or left.') : '',
+        w.tired ? FB.T('Your court stays too long or comes back too soon.') : ''].filter(Boolean).join(' ') ||
+        FB.T('This county can take your court well.');
+    }
+    function exchange(x, w) {
+      return kv('Tax this county does not pay', esc(FB.money(Math.round(x.tax)))) +
+        kv('Food for your court', esc(FB.money(Math.round(x.food)))) +
+        kv('Popular support there at the end of the season', esc(signedNumber(w.change)));
+    }
+    function link(id, label, note, warn, open) {
+      links[id] = open;
+      return reviewActionCardHtml({ id:id, label:label, note:note, warn:warn });
+    }
+    let h = '', title = FB.T('Your travelling court');
+    if (list === 'move') {
+      title = FB.T('Move your court');
+      h = '<p>' + esc(FB.T('Your court can go {reach} counties far this season. It goes through your own realm and can move once each season.', {
+        reach:court.reach })) + '</p>' + (reviewActionsHtml(C.choices(s).map(function (q) {
+        const pid = q.provinceId, x = q.exchange, w = q.welcome;
+        return sheet.card('move-' + pid, county(pid), q, x ? FB.T('Tax given up {money:tax} · Food {money:food} · Support {change}', {
+          tax:Math.round(x.tax), food:Math.round(x.food), change:signedNumber(w.change) }) : '', w ? mood(w) : '', x ? exchange(x, w) : '',
+        function () { return C.move(s, pid).ok; });
+      }).join('')) || '<p class="hint">' + esc(FB.T('You hold no other county yourself.')) + '</p>');
+    } else if (list === 'plan') {
+      title = FB.T('Your court in {season}', { season:FB.seasonName(season) });
+      const near = C.planRoads(s, season);
+      const choice = function (pid) {
+        const q = C.quotePlan(s, season, pid, near), label = pid ? county(pid) : FB.T('At home');
+        const note = pid ? FB.T('Popular support there {change}', { change:signedNumber(q.change) }) : FB.T('The usual taxes');
+        return sheet.card('plan-' + (pid || 'home'), label, q, note,
+          pid ? q.tired ? FB.T('The county gets too little rest between visits.') : FB.T('Your court comes here every year in this season.')
+            : FB.T('Your court stays at home in this season.'),
+          kv('Season', esc(FB.seasonName(season))) + kv('Your court stays', esc(label)) + kv('Price', esc(FB.T('None'))),
+          function () { return C.setPlan(s, season, pid).ok; });
+      };
+      h = reviewActionsHtml([null].concat(C.choices(s).map(function (q) { return q.provinceId; })).map(choice).join(''));
+    } else {
+      const matters = {
+        dispute:[FB.T('Settle a dispute'), FB.T('Two families quarrel over land. You hear both and decide.')],
+        official:[FB.T('Replace a bad official'), FB.T('An official took more than was owed. You dismiss them and pay the people they wronged.')],
+        payment:[FB.T('Collect a late payment'), FB.T('Some dues were never paid. You collect them now, and people resent it.')]
+      };
+      let cards = link('court-move', FB.T('Move your court'), FB.T('It can go {reach} counties far this season.', { reach:court.reach }), false,
+        function (back) { UI.showTravellingCourt({ list:'move', top:0 }, back); });
+      if (court.at) {
+        const bench = FB.instantStatus(s, 'hold_court'), place = { county:county(court.at) };
+        cards += reviewActionCardHtml({ id:'court-hold', label:FB.T('Hold court in {county}', place), disabled:!bench.can, warn:!bench.can,
+          note:bench.can ? FB.T('Takes a day. You hear the people of this county.') : FB.translateKnown(bench.reason || '') });
+        cards += C.matters.map(function (kind) {
+          const q = C.quoteMatter(s, kind);
+          const price = q.cost ? FB.T('Costs {money:cost}', { cost:q.cost }) : FB.T('No gold cost');
+          return sheet.card(kind, matters[kind][0], q, [price, q.gain ? FB.T('You get {money:gold}', { gold:q.gain }) : '',
+            FB.T('Support {change}', { change:signedNumber(q.support) }),
+            q.prestige ? FB.T('Prestige {change}', { change:signedNumber(q.prestige) }) : ''].filter(Boolean).join(' · '), matters[kind][1],
+          kv('Price', esc(price)) + (q.gain ? kv('Gold collected', esc(FB.money(q.gain))) : '') +
+            kv('Popular support there', esc(signedNumber(q.support))) +
+            (q.prestige ? kv('Prestige', esc(signedNumber(q.prestige))) : '') +
+            kv('Next matter in this county', esc(FB.T('In {days} days', { days:q.days }))),
+          function () { return C.settle(s, kind).ok; });
+        }).join('');
+        cards += sheet.card('home', FB.T('Go home'), C.quote(s, null), FB.T('Free. The county pays its tax again.'),
+          FB.T('Your court returns to your capital. It cannot go out again this season.'),
+          kv('Price', esc(FB.T('None'))) + kv('Your court stays', esc(county(court.home))), function () { return C.move(s, null).ok; });
+      }
+      const plan = court.plan.map(function (q) {
+        const pid = q.provinceId;
+        return link('court-plan-' + q.season, FB.T('{season}: {place}', { season:FB.seasonName(q.season), place:pid ? county(pid) : FB.T('At home') }),
+          q.fault || (pid ? FB.T('Popular support there {change}', { change:signedNumber(q.change) }) : FB.T('The usual taxes')), !!q.fault || q.tired,
+          function (back) { UI.showTravellingCourt({ list:'plan', season:q.season, top:0 }, back); });
+      }).join('');
+      h = reviewFactsCard('', kv('Your court stays', esc(court.at ? county(court.at) : FB.T('At home'))) +
+        (court.at ? exchange(court.exchange, court.welcome) + '<p class="adesc">' + esc(mood(court.welcome)) + '</p>'
+          : '<p class="adesc">' + esc(FB.T('At home, every county pays its usual tax.')) + '</p>'), ' data-court-travel') +
+        reviewActionsHtml(cards) + '<h3>' + esc(FB.T('Plan for the year')) + '</h3><p>' + esc(FB.T(
+        'The plan repeats every year. When a county is hungry, ruined, at war or too far away, your court stays at home for that season.')) +
+        '</p>' + reviewActionsHtml(plan + (court.plan.some(function (q) { return q.provinceId; })
+        ? sheet.card('clear', FB.T('End the plan'), { ok:true }, FB.T('Free'), FB.T('Your court stays where it is until you move it.'),
+          kv('Price', esc(FB.T('None'))), function () { return C.clearPlan(s); }) : '')) +
+        '<p class="hint">' + esc(FB.T(
+          'A county feeds your court instead of paying tax, but never more than your court and its warriors eat. If you hold too much land, this food can be worth more than the tax. The county needs {days} days of rest between visits. If fighting reaches it, your court flees and you lose up to {prestige} prestige. Your capital and your own journeys do not change.', {
+            days:n.rest, prestige:n.flight })) + '</p>';
+    }
+    openModal(title, '<div class="gm-body-text" data-court-travel-sheet>' + h +
+      '</div><div class="gm-footer"><button type="button" class="btn" id="division-close">' + esc(FB.T('Close')) + '</button></div>',
+    { modalClass:'fullsheet-modal', historyView:true, historyBackRender:from, noFocus:!!(view && view.focus) });
+    const body = sheet.wire(view);
+    Object.keys(links).forEach(function (id) {
+      const button = $(id);
+      if (view && view.focus === id) button.focus({ preventScroll:true });
+      button.addEventListener('click', function () { links[id](sheet.returnTo(id)); });
+    });
+    const bench = $('court-hold');
+    if (bench) bench.addEventListener('click', function () {
+      UI.closeModal();
+      FB.runInstant(s, 'hold_court');
+    });
+    if (view) body.scrollTop = view.top;
+    return true;
+  };
+
   /* The other rulers of a realm the player's family divided. */
-  UI.showBrotherKings = function (view, from) {
+  UI.showBrotherKings =function (view, from) {
     const s = FB.state, D = FB.realmDivision, realms = s ? D.brotherKings(s, 'player') : [];
     if (!realms.length) {
       if (view) UI.closeModal();

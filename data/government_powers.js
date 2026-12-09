@@ -142,7 +142,46 @@ Object.assign(FBDATA.governmentPowers, {
       anger:8 } }
 });
 
+/* travelling_court: the ruler's court can stay in other counties the ruler holds
+   (js/government_court_travel.js). Only a sovereign ruler's does.
+     reach     how many counties far the court can move in spring, summer, autumn
+               and winter, 20 or less
+     food      the worth of the food a county gives, as a percent of what it could
+               bring in: its tax without what a ruler who holds too much loses.
+               The court takes no more than it eats.
+     welcome   popular support won by a season's stay
+     rest      days before the county can have the court again, or the ruler can
+               settle another matter there
+     overstay  support lost by a stay before that
+     poor      a bad host: food costs at least price times the usual, or fewer than
+               people percent of its people are left. It gives food percent of the
+               usual food, and the stay loses support there.
+     flight    prestige lost when the court has to flee
+     matters   what the ruler can settle during a visit
+       dispute   support and prestige won
+       official  gold paid to the people a bad official wronged, support won
+       payment   the percent collected of what it could bring in, support lost
+   Frankish, Ottonian, English and Norwegian kings moved between estates and
+   hosts who fed them, and Charles-Edwards describes Irish and Welsh kings on
+   circuit. How far food dues alone fed a royal household is disputed: Lambert
+   and Leggett read many of them as feasts for a visit. Gothic and Vandal kings
+   ruled from fixed seats, so no row names them. The numbers are game choices. */
+(function () {
+  function numbers() {
+    return { reach:{ spring:3, summer:4, autumn:3, winter:1 }, food:75, welcome:4, rest:270, overstay:6,
+      poor:{ price:1.5, people:70, food:50, support:8 }, flight:15,
+      matters:{ dispute:{ support:3, prestige:5 }, official:{ gold:20, support:6 }, payment:{ share:50, support:4 } } };
+  }
+  Object.assign(FBDATA.governmentPowers, {
+    early_travelling_court:{ power:'travelling_court', governments:['regnum', 'lineage_kingship'],
+      cultures:['frankish', 'german', 'english', 'norse'], yearMax:1000, numbers:numbers() },
+    celtic_travelling_court:{ power:'travelling_court', governments:['regnum', 'lineage_kingship'],
+      traditions:['celtic'], yearMax:1000, numbers:numbers() }
+  });
+})();
+
 Object.assign(FBDATA.techImpactReviews.features, {
+  travelling_courts:{ mode:'none', rationale:'A king moves the court between royal counties that feed it. This rests on custom, hospitality and the king’s own land, which no discovery grants or ends. The tax a county gives up already follows the tax technologies.' },
   sharing_the_spoils:{ mode:'none', rationale:'A king chooses who gets plunder and tribute already won: warriors, great men, religion or the royal purse. The choice rests on custom and loyalty that no discovery grants or ends, and it adds no money.' },
   royal_warbands:{ mode:'none', rationale:'A king wins warriors with feasts, treasure, weapons and land, and loses them by neglect or defeat. No discovery makes a warrior swear or leave. They fight in the household class that the army technologies already shape.' },
   kings_of_a_divided_realm:{ mode:'none', rationale:'Relatives who divided a realm make pacts, guard children, buy out or fight each other. These rest on kinship, gold and arms that no discovery grants or ends, and their wars already use the army technologies.' },
