@@ -111,3 +111,15 @@ The 32 claim slots intentionally remain permanent civil source records. Each sta
 Committed settlement observation
 
 Successful acceptance or competent adjudication publishes claim_settled with the existing claim/profile ids, original public realm and exact county/settlement. Refusal, stale quotes, repeated acceptance and restore publish nothing. The shared event queue observes the completed agreement without replaying its payment or granting another right; see events.md.
+
+Presentation
+
+Episcopal rent reviews use the same fact cards, participant portraits and action
+disclosures through Visit the diocese, Hold ecclesiastical court and The Bishopric.
+They disclose the exact current holding, charter evidence, dispute, existing and
+offered seasonal rates, next-season start, finite term, one-time compensation,
+private payer, institutional receiving account and zero review/court fees.
+Browsing spends no day. The counterparty can refuse; temporal enforcement has
+its own competence gate. Confirmation and outcome return with body/list scroll,
+action focus and disclosures retained. Closed or suspended agreements remain
+readable. Existing pastoral events retain their ordinary day and cooldown.

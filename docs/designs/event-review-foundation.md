@@ -90,3 +90,9 @@ compact confirmation returns. Fixtures remain development-only.
 This foundation is observation and presentation over existing capabilities.
 The existing `state_aware_events` and `event_canonical_reviews` technology-impact
 decisions remain **none**; no new technology eligibility or save envelope is added.
+
+## Presentation
+
+### Event canonical review return
+
+A review-bearing event option opens a retained confirmation within the existing event sheet. Shared fact/action cards show the selected canonical decision, actual cost and blocker. Confirm delegates to the original owner with the exact reviewed quote. Cancel, Back and Escape restore the same mounted choice nodes, open disclosures, list position and originating focus; a stale confirmation returns a review-again message and spends nothing. The event remains unanswered until a successful confirmation or its explicit refusal. Existing event input guards, full-width controls and keyboard/mobile navigation apply.

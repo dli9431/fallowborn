@@ -60,3 +60,17 @@ A household_refuge declaration can name an existing party without granting carri
 Original attachment continuity
 
 Required association records come from the original campaign attachment snapshot rather than today's start catalogue. A later party track does not attach on restore, and a successor cannot inherit missing consent by changing the current start definition. Fresh opted-in campaigns retain the original record even after closure. Legacy absence stays absent while saved dependency, reservation and carrier references remain strictly validated. See state-and-saves.md for the optional provenance and envelope contract.
+
+Presentation
+
+Named household plans
+
+The existing story sheet shows exact household invitation names, reply states and caregiver links. Adult replies and parent-care consent remain separate from asking for participation. Every review states that the plan costs no money or action days and grants no travel or admission. A caregiver removal names every affected dependent before confirmation. The common story modal history retains Back, Escape, Close, scroll and originating-choice focus; no additional picker or navigation layer is introduced.
+
+Named journey decisions
+
+The existing household story sheet shows each traveller's actual county alongside individual consent. Departure, separation, renewed consent, return and settlement use the shared review and confirmation flow with exact affected names, exclusions and private cost. A prepaid return displays zero additional cost; interruption recovery displays its new route cost. Settlement remains disabled until ordinary residence and work requirements are met. Back, Escape and Close retain the same story, list scroll and originating Deeds focus. Camp admission is not offered by this ordinary-journey adapter.
+
+Named camp and survivor reviews
+
+The existing household story sheet exposes named companion requests, separate host consent, finite companion places and the original remaining deadline. Review lists exact affected/travelling people, everyone excluded, any private road cost and route duration. Family refusal preserves solo admission; review explains when whole-party withdrawal or dependent care ends personal carriage at the checkpoint. A new personal recovery road appears only for a protagonist already in the original roster, and never enrolls an absent heir. Camp admission supplies no work, settlement or refuge permission. Unavailable choices retain the shared review and blocker. Back, Escape, Close, outcome Continue, scrolling and originating-control focus remain on the existing story navigation. All new chrome uses complete literal FB.T messages and stores no rendered prose.

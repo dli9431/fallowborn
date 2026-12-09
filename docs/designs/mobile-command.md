@@ -111,3 +111,31 @@ Optional mobile.guardedParty keeps the original leader and declared existing com
 Selecting a command for existing funding and consent
 
 The ordinary Mobile coalition deed reaches every currently local or principal-linked following. Multiple eligible followings appear as named choices before their existing command sheets; a single following opens directly. The selected sheet and confirmation identify the following separately from the paying account. Private contributions, lawful public grants and actual outside-ruler acceptance continue through their unchanged current quotes and canonical commits. Selection gives no command or outside consent. A moved, ended, missing or replaced target requires a fresh selection; declaration order cannot retarget a review. This presentation fix introduces no technology dependency, authoring option or saved state.
+
+Presentation
+
+Mobile command reviews
+
+The shared mobile sheet names the commander, effective or suspended mandate, available appointing superior, separate public treasury, civilian camp and field host. Command forms omit coalition voting weights, majority thresholds, proposals and assent actions. Only declared operations are listed; current authority and canonical blockers remain visible. A living superior may review commissioning a member or recalling the mandate. These reviews disclose zero cost, stopped orders, retained people/resources and no private rank or property award. Existing modal history preserves inputs, scroll, disclosures and originating focus through review Back, Escape, stale confirmation and Continue. Suspended commands retain their supplies, people and expenses.
+
+Independent and external command presentation
+
+The shared mobile sheet explicitly labels an independent expedition and explains that its physical origin supplies no sponsor, access or land. An external warrant displays its actual proper authority label and remaining days, then Expired at its boundary. Appointment/recall cards are absent for an external warrant because no local actor owns that decision. Existing operation cards retain the exact shared quote, costs, blockers and modal return behavior. The facts describe a finite political warrant, with no invented portrait, home, public purse or promise of continued outside support.
+
+Command funding reviews
+
+The shared mobile sheet exposes separate Contribute private funds and Grant public funds cards only under the command's declared funding policy. It shows the selected paying account, command recipient and exact contribution before confirmation; a missing public account remains an explicit funding blocker. The private household purse is identified separately from public treasuries. Amount/source controls, list scroll, disclosures and originating focus survive Back, Escape and the outcome Continue route through the existing modal history. A changed account or mandate rejects confirmation without a transfer.
+
+Landed command facts
+
+The existing mobile command sheet shows an opted-in command's home office and remaining personal term alongside its public treasury and actual mandate status. Its localized explanation states that the command cannot pass to an heir or another member and that home decisions require presence or exact civil delegation. It adds no new navigation or review operation. Existing Back, dismissal, scroll and focus behavior and current disabled-operation reviews remain shared. The original officeholder and finite term are projected from canonical declarations and records, never saved display prose.
+
+Mobile religious commitment review
+
+The existing mobile sheet offers Pledge the existing host and Withdraw the host from the holy war for explicit command constitutions. The same fact/action/confirmation cards disclose zero immediate payment, the real current host, the separate civilian camp, the lack of a personal vow or new resources, and preserved losses/service after withdrawal. Missing current authority, faith compatibility or host eligibility disables commitment with a visible reason. No research gate is added. Player review and AI use the same canonical campaign transaction. Escape, Back and outcome Continue retain the mobile sheet selectors, scroll and focus through the existing modal-history boundary. Imported declarations use the same localized chrome and their ordinary effective display labels.
+
+The holy-war overview retains original interrupted and withdrawn mobile participants with their recorded service, but shows zero active troops for them. The active mobile force appears once under its exact host reference; a separate mobile personal vow does not copy the commander’s home host into the total. The existing disclosure tooltip names the vow status.
+
+Mobile command focus after refreshed reviews
+
+When a refreshed mobile command action becomes disabled after confirmation, returning to its list focuses that action’s existing focusable review card. Enabled actions retain button focus. Inputs, disclosures and scroll positions remain retained; the disabled control is never enabled merely to restore focus.

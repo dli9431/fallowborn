@@ -27,3 +27,13 @@ County-only guards use the first ordinary home slot; an exact curated guard site
 Detached principal birthplace validation
 
 Candidate start validation passes its compiled story registry through fixed birthplace and track-location checks to the original-principal profile. It never depends on whether the candidate graph is already published in the live registry. A missing candidate track, invalid guarded actor or unavailable home still rejects; successful review publishes the original start and graph once without creating gameplay actors.
+
+Presentation
+
+Protective release reviews
+
+The shared mobile command sheet shows the original personal party, each actual county, guard locality, original hosting ruler, remaining term and current protective disposition. Review protective release uses ordinary fact/action cards, a visible zero cost and the first current authority blocker. Both the disclosure and confirmation state that release moves nobody and command still requires actual camp presence. Confirmation rechecks exact current people, position and lawful control through the common selection source. Back, Escape, Continue, disclosures, list/body scroll and originating focus retain the existing mobile navigation. Expired and interrupted guards remain visibly unresolved; the UI promises no automatic safety, departure or command.
+
+Guarded principal beginning presentation
+
+A guarded originalPrincipal beginning appears as a Story start with a fixed identity summary, one standard existing-party family card and the declared guard county or exact curated site as birthplace. The identity summary explains that protective guard withholds command and personal travel and that release requires the hosting authority. Generated-family, editable-identity and alternative-settlement controls cannot change this original person. Start codes and direct entry enforce the same home slot, including an exact site beyond slot zero. Existing setup card return, Back, keyboard focus and mobile layout remain shared. Personal records use the ordinary story sheet; guard release remains on its existing shared review, with no self-release control added.

@@ -203,3 +203,21 @@ African affinity, appearance, and Northeast African learning. Recorded identitie
 campaigns are not migrated. Reforming only the head leaves relatives' identities intact;
 use household adoption to prepare consenting managed partners. The capability's technology
 review is `matrilineal_marriage`, mode none (cultural custom).
+
+## Presentation
+
+The culture value beside it is also a focusable link. Its compact, informational Culture
+sheet shows the player's current culture, regional tradition, dynasty naming style,
+representative men's and women's names, and every cultural doctrine. **Reform cultural
+doctrines...** uses the same preview and confirmation pattern. **Adopt a new culture…** opens the existing
+personal/household picker. A campaign culture uses the same home-following row and explicit
+settlement-project shortcut as Faith; other territorial assimilation remains in Land. The
+identity-sheet actions keep their
+supporting explanation in the shared desktop tooltip or compact `?` disclosure. On compact
+layouts, the conversion action and its disclosure form one equal-height split row.
+
+Doctrine option sheets hide unencountered choices using the same encounter rules as
+conversion. Option disclosures and confirmations show the exact Popular support
+penalty and recovery duration alongside costs and parent divergence. The overview
+explains escalating per-ruler costs and that restoring a parent doctrine incurs
+no new backlash.

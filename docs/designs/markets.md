@@ -495,3 +495,13 @@ marketRaidYields declares the strongest local endowment bonus per raid basket, i
 Typed material exchanges and producer diversion
 
 Optional production exchange profiles quote actual source market prices for already-existing exact material lots, with explicit finite source ownership, buyer demand/budget and actual cash. One county or one existing adjacent market edge is supported; intercounty exchange blocks while either realm is at war. The transaction never fills lots from the broad commodity baskets. At the actual seasonal market boundary, declared typed output from an actually staffed household enterprise can be diverted to its existing lawful production asset. marketEnterpriseOutput excludes that exact physical share, ordinary household income excludes its corresponding proceeds, and armyProducerSnapshot excludes the same income base. All other output, price, army allocation, wages and broad county stocks retain their canonical owners. Receipts and typed inventory live solely in state.production. finite_production_exchange is none because ordinary exchange and allocation need no discovery; recipe gates remain separate. See docs/designs/production.md for the exact accounting equations and independent ordinary JSON examples.
+
+## Presentation
+
+County provisions sheets show current civilian food consumption per season and
+food spoiled in the latest seasonal report; uncomputed spoilage uses the existing
+Updates next season placeholder. These numeric rows remain visible.
+
+The Market sheet's selector, textual trend, stock and seasonal report, named endowments, disruptions,
+ventures, charters, and hardship duplicate every canvas meaning for keyboard, touch,
+screen-reader, and color-vision access.

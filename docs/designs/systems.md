@@ -62,3 +62,9 @@ Papal world-hook availability permits dispatch but does not enable every office.
 Data-owned dependent tenure
 
 A system may declare tenure metadata; enabled declarations permit the shared dependent-household scheduler. estatePossessor marks registered estate tenancy and declares blockedCareerRoles, reviewDeedId and releaseRoutes. Each release route names a target careerId and careerRank or an eventId resolved through the existing registry. providesOrdination marks a system that enables local bishop consent. Engine readers select these properties rather than named system, career, event or deed ids. Trusted system validation rejects unknown references and duplicate routes. These internal selectors preserve existing eligibility and saved record shapes.
+
+Presentation
+
+Optional institution visibility
+
+Navigation, map controls, Deeds entries, event options, policy and privilege lists, trait chips and technology unlock descriptions omit content whose system requirements are disabled. Apply FB.systemContentEnabled before building a preview or evaluating eligibility. A disabled institution does not show a locked card with a requirement explanation. Direct modal calls and action mutations recheck availability. In a campaign without feudal service, county and duchy grants use the ordinary hereditary transfer review without service-charter or tenure selectors.

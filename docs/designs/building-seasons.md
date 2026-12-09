@@ -49,3 +49,13 @@ fish_drying_cool permits the explicitly configured cool_season kind, with seven-
 Actual-input construction preview
 
 A production seasonal profile may opt into constructionInputs:true. Its required seasonProfile construction check previews empty enrollment and the ordinary selected construction invoice plus maintenance reserve on a detached campaign. The preview opens the actual lawful seasonal window, acquires only real currently available inputs through declared canonical purchase or owned-transfer routes and checks an ordinary paid recipe reservation for the original holder. Actual existing allocated stock, original ownership, local care, finite lawful grazing, work availability and current processing funds must all pass. No future harvest or NPC farm output is assumed. The check publishes no stock, term, payment, RNG or identity change; actual purchase enrolls only the empty asset. Actual input delivery, seasonal opening and paid operation remain separate transactions. Omitted or false constructionInputs keeps existing seasonal preflight. Water-operation consumers cannot select this production preview. This refines the none seasonal_building_commitments and seasonal_parent_farm decisions, preserving ordinary farming and retained repair.
+
+Presentation
+
+Seasonal operation reviews
+
+Actual assigned settlement assets expose Review seasonal operation through the shared Governance fact/action cards. The sheet shows local and permitted seasons, original finite end, care, available actual stock and declared lifetime. Open and Allocate each have a separate confirmation stating resource consumption, stock cost and the absence of automatic output or free work. Existing paid water and production reviews show the seasonal blocker. Back, Escape and confirmation return retain scroll, disclosures and originating focus, including settlement return. Full-width native controls use the existing keyboard and phone patterns; all new chrome uses literal FB.T and existing building/good localization owners.
+
+Seasonal construction requirements
+
+Building Works uses the shared seasonal construction projection for unavailable required-season cards. The existing price, disabled construction control and Details explain the declared site, local season, lawful water or grazing, care/work, actual deliverable inputs and construction/processing funds. Input delivery, opening the term and paid production remain separate ordinary reviews. Existing layout, keyboard controls, disclosures and retained modal navigation are unchanged.

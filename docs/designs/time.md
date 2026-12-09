@@ -984,3 +984,27 @@ Stateful toil, trading, command and plotting retain their canonical owners. Boun
 Seasonal physical boundaries
 
 After the canonical date advances, optional buildingSeasons first records once-only term interruptions and stock expiry against existing resource/production owners, before other daily consumers. A separate bounded due-period/local-season AI dispatch reuses the same useful funded water-service transactions; it performs no production shift or population update. Player and observer dates share this checkpoint. Pure projections already hide expired stock and benefits, and restore never runs either checkpoint. See docs/designs/building-seasons.md.
+
+## Presentation
+
+Cultivate the court names the actual Standing recipient and displays its fixed seasonal prestige and Standing rewards alongside Diplomacy training. The amounts come from the declared focus routine. Previewing the focus uses a non-creating role lookup and cannot create a patron, spend RNG or repair inventory.
+
+Recurring deed readiness is an opt-in Settings control. The ready deed button
+itself is restyled (brighter border, warm fill, soft glow) and carries an inline
+Ready again chip, rather than boxing the whole card or flashing.
+Notices switch to Deeds from any panel and close the Self/Kin drawer; dialogs and
+fast-forward defer them. The switch uses ordinary panel navigation so Back can
+return to the previous tab. Opening a collapsed section reuses its disclosure
+handler and leaves other controls mounted. Visible keyboard focus stays in place;
+if the switch hides the focused control, focus moves to the revealed deed. Revealing the notice
+also pauses time; Play resumes it. Further refreshes retain the highlight without
+scrolling or pausing again; unavailable cards lose it.
+
+Automation uses the existing labeled checkbox cards and Details disclosures for
+immediate recurring deeds. Only deeds visible for the current character's role
+and situation, with any adulthood requirement met, appear. Cooldowns and temporary
+resource shortages remain visible beside the interval and one-day cost. Saved
+selections for hidden deeds are retained; costs and political risks are disclosed
+before choosing. The shared
+Automation indicator includes recurring selections. Settings and checklist use
+the existing modal navigation, scroll restoration and mobile hit targets.

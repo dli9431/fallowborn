@@ -514,13 +514,16 @@ ordinary close-family weddings can improve later defensive-alliance negotiations
 
 
 The Deeds **Seek a match** entry offers local prospects to everyone, with **Find a
-dynastic match** also available to rulers (Baron or higher). Choosing the route
-spends nothing and does not refresh prospects; only
+dynastic match** also available to rulers (Baron or higher). Non-rulers have no
+dynastic button, explanatory text or `W` shortcut; `Q` still seeks local prospects.
+Choosing the route spends nothing and does not refresh prospects; only
 choosing local matchmaking invokes the existing search and cooldown. The separate
-Deeds finder button is removed. Descendant shortcuts remain available; the standalone
-Kin finder button is removed.
+Deeds finder button is removed. Descendant shortcuts remain available; Kin has no
+standalone finder button above the family list.
 The finder keeps **Marriage for** visible and groups the other inputs beneath a
-native **Filters** disclosure, collapsed on opening. Initial focus stays on the
+native **Filters & sorting** disclosure, collapsed on opening. A labeled native Sort
+select offers Recommended, Claims (more and higher titles), and Alliance power
+(realm levies); the selection survives nested reviews with the other preferences. Initial focus stays on the
 dialog, avoiding the mobile keyboard. Candidate cards use procedural portraits,
 including read-only previews of compact court members. Standing requirements, travel, and dowry terms appear directly on each card
 alongside availability reasons. The card tooltip / compact question-mark
@@ -534,7 +537,7 @@ a full-width Review action with aligned secondary details. Courtship travel
 confirmation keeps cost, travel and minimum-stay time, estimated Standing readiness,
 and personal-attention commitment visible; calculations and potential post-wedding
 residence choices use title Details. These follow the mandatory navigation and
-decision-presentation rules in [ui.md](ui.md).
+decision-presentation rules in [ui-standard.md](ui-standard.md).
 
 Marriage finder card details contain only county/capital and the realm levies line;
 requirements and travel/dowry costs remain visible text. Court territory is not
@@ -605,3 +608,110 @@ mesopotamian_traditional explicitly uses one-spouse capacity and direct separati
 Locally recognized dissolution
 
 An effective faith may declare marriage.divorce.enabled false to withhold the ordinary marriage-ending action until a locally recognized procedure exists. FB.marriageEndStatus returns a visible blocker before costs or cooldowns can authorize the action. Both the direct and petition interaction routes re-read this status before payment, and the ordinary marriage-end event trigger uses the same gate. Omission retains the existing route; it changes neither legacy marriages nor first-marriage eligibility. A disabled ending is a held procedure, not proof that a tradition forbids divorce.
+
+## Presentation
+
+The Descendant Match Assistant exposes one native age-preference selector:
+highest rank within five years either side, youngest eligible candidate, highest
+rank of the same age, or highest rank strictly younger. Searches remain available
+from birth. Household Plan summarizes the saved preference; live review explains
+age-filter rejections. Saving changes recommendations only, never existing pledges.
+
+Marriage finder character/court returns retain the existing DOM through modal
+history. Its primary Review action spans the card; secondary details share a row
+and stack on the narrowest screens. Relationship travel review shows its upfront
+cost, each-way travel, minimum stay, Standing readiness estimate, and personal
+attention commitment before departure. Rate calculations and later residence
+choices are disclosed through the title Details control.
+
+The character interaction card exposes exceptional sibling courtship only on
+an actual full- or half-sibling target. Its disabled state explains the first
+failed hard gate or trait score. The approach review shows player trait score,
+target response chance, permanent refusal, and illicit exposure versus shared
+xwēdōdah recognition before spending a day. The proposal review shows the
+60%-capped final chance, exact rite or irregular-union costs, absence of dowry,
+compact, and alliance, plus child health-risk bands. The Guide's Family
+category preserves the complete rule summary and searchable trait list.
+
+Every live betrothal commitment names the other party as a character-sheet link. A managed
+descendant's picker may replace or explicitly end the pledge; a manageable sibling's sheet
+and Household Plan row may end an accepted pledge, and an inherited protagonist pledge
+exposes the same release on Self. Every release surface confirms that paid dowry is forfeited.
+Royal
+family sheets keep their family-marriage control visible after a pledge: a pledge to a
+managed descendant reopens that descendant's replacement picker, while other commitments
+show the exact reason a new arrangement cannot be proposed.
+
+An available person in a ruler's displayed family exposes **Arrange a family marriage…**
+on that person's character sheet. Its bounded picker lists only the protagonist's managed
+children and grandchildren, with age, station, acceptance chance, dowry direction, and
+any exact blocking reason. The proposal spends its day only after one descendant is
+chosen; Back returns to the same royal character sheet.
+
+A separate **Descendant Match Assistant** summary and native management button sit above
+the same ledger. Its keyboard/mobile-safe policy form exposes an enable checkbox, station
+select, and optional non-negative caps for dowry, immediate gold, and required prestige.
+Its live shared tooltip/compact `?` details show every currently eligible resident child
+or grandchild, the recommended family (or the absence of one), station, age, dowry,
+immediate gold, and prestige requirement as fields change. The same sheet saves directly,
+without an intermediate review modal, and explicitly states that no pledge, resource
+spend, or day advance occurs. Recommended match cells name the candidate and
+terms; their ordinary match picker puts that candidate first with a visible marker while
+retaining every manual family choice.
+An eligible unpledged descendant's match cell explicitly offers to arrange a match. A
+living mutual pledge remains an actionable cell: reopening it labels the picker as a
+change, keeps the current pledge intact while alternatives are reviewed, and warns that
+selecting another family forfeits any dowry already paid before sealing the replacement.
+Ordinary candidate rows use a compact portrait, name, station, age, and dowry summary.
+Recommendation rationale, eligibility explanations, prestige detail, social consequences,
+and child-identity projection live in the shared desktop tooltip or touch/tablet `?`
+disclosure instead of filling every row.
+The match picker exposes a whole-descendant manual-management reservation. It removes an
+existing recommendation and omits that descendant from future assistant passes without
+removing their candidates or manual pledge choices.
+
+A tier-3+ courtship-visit review also previews the possible post-wedding
+residence choice. If that wedding occurs at the destination, the event flow
+immediately opens a non-dismissable three-action generic modal: remain as the
+abdicated protagonist, continue as the live lawful heir, or decide later.
+Unavailable abdication paths stay visible with localized reasons; the first
+enabled native button receives focus and all three choices receive the ordinary
+number-key hints and mobile bottom-sheet layout. Deferral leaves **Stay after
+marriage…** in Life & Family until the journey ends, so keyboard and touch users
+can reopen the same live-validated decision.
+
+### Marriage finder and diplomatic partners
+
+The local Seeking a Match shortlist shows each generated candidate's procedural
+portrait, five effective skills and localized trait buttons alongside identity,
+Standing requirements and dowry in every distribution. Each portrait uses that
+candidate's own saved gender and appearance. Skills and traits wrap across the card; on compact
+screens, trait buttons and action controls retain 44px targets. Meet spans the
+available action row and shows its one-day cost; the shared Details control keeps
+fertility and family consequences accessible. Opening a trait retains the list DOM,
+scroll, expanded Details and originating focus for Back or Escape. Closing and
+reopening the shortlist reuses the same candidates, portraits, stats and traits.
+
+**Find a marriage...** appears in rulers' Deeds **Seek a match** route chooser,
+and descendant match pickers, and managed descendant character sheets. A descendant
+entry preselects that person. The modal uses native labeled search, number, select,
+and checkbox controls in the existing scrolling bottom sheet, with full-width
+inputs and minimum 44px controls. Search preferences live only in UI session state.
+Existing modal history retains filters, scroll, and focus after reviewing a match
+or court; proposal execution revalidates the selected pair against live state.
+
+### Marriage lineage reviews
+
+Protagonist, descendant, and negotiated royal proposals open a marriage-terms review with
+a labeled native select, paternal default, disabled maternal option when either partner
+lacks permission, and a live house preview. Native keyboard selection and the confirmation
+button work at compact widths. A separate cultural-invitation review names the target,
+exact culture, all-doctrine conversion, price, day cost, percentage, heir resistance,
+per-pair attempt limit, refusal Standing loss, cooldown, and unchanged faith/dynasty/family.
+Marriage is still a separate proposal. Opening either review performs no writes or rolls.
+The Deeds proposal also uses this review; its day and proposal cooldown begin only on
+confirmation, preserving the existing wartime suitor event after the terms are chosen.
+
+### Marriage finder realm detail reads
+
+A finder redraw shares the county count, capital and current/maximum host availability across candidates from the same realm. The cache lives only for that redraw, so filter changes and reopened views read current facts. Court and character return tests use the modal Back control, preserving filter disclosure, scroll and focused action. Close continues to exit the modal stack.

@@ -641,7 +641,7 @@ focus fallback is still authoring behavior rather than research available to the
 
 Related: [state-and-saves.md](state-and-saves.md), [development.md](development.md),
 [war.md](war.md), [finance.md](finance.md), [markets.md](markets.md), [time.md](time.md),
-[ui.md](ui.md), and [mods.md](mods.md).
+[ui-standard.md](ui-standard.md), and [mods.md](mods.md).
 
 Learning-doctrine tooltips compare authored widespread-adoption dates with the
 current cultural tradition, using the attestation and emergence floors from the
@@ -754,3 +754,41 @@ Paper Workshop and workshop_papermaking discoverably consume the existing paper_
 
 paper_batch_manufacture is hard with paper_making; household learning, manuscript copying and purchased writing materials remain available. bloomery_batch_smelting and smithy_batch_forging are independent hard bloomery_iron decisions, with ordinary hand work and purchased finished iron goods or tools as their respective fallbacks. These decisions cover the optional physical plant and its independently gateable recipes. Exact missing technology remains visible in shared batch review, and funded original work is grandfathered. Construction/date/accounting and finite exchange keep their existing none decisions. Paper Scholarship's national research effect is neither required nor credited by physical paper production.
 AI sovereign scoring and slot choice consume aiResearchPolicy, with typed multipliers and optional domainWeights documented in docs/designs/ai-decisions.md. Neutral score arithmetic and weighted draw order retain the prior algorithm. Policy preferences do not complete knowledge, bypass prerequisites, create slots or change player automation selection. This internal preference conversion creates no separately gated technology capability.
+
+## Presentation
+
+Technology detail sheets use the same convention for a concise national-research
+summary: gameplay effect first, then affected realms, research commitment, and the
+lasting allegiance rule. Historical dates, exposure, progress, prerequisites, and
+controls remain on the sheet face.
+
+Rank & Realm keeps the no-day-cost **Technology…** deed for Freeholders, Gentry,
+and landed rulers. Commoners can read national knowledge without research controls;
+sovereigns direct projects and vassals may advocate them. `FB.techUiRelevant` gates
+the deed, Land rating, Guide category and generated entries, contextual detail links,
+and modal entry points at tier 1. The Ongoing commitments research row additionally
+requires the player to control the effective sovereign's research. Serfs do not
+receive these dedicated technology routes. A common household
+still sees the exact named national prerequisite where it gates one of its
+careers, standards, schools, or enterprises, because that text explains the
+household choice without presenting an authority surface it cannot use. Its
+mobile-safe full sheet names the effective sovereign nation and traditions, seasonal
+rate, reserve, occupied slots, and active projects. The catalogue supports domain,
+status, and text filters; Active/Available/Exposed/Completed/All views; and stable domain
+sections rather than historical-era headings. Entries open keyboard-focusable details
+with clickable prerequisite chips, attestation and
+regional-adoption windows, historical context, effects, unlocks, exposure, and an exact
+effective research cost and progress. The modal title is the sole icon/name heading;
+exposure is presented as its percentage discount. Eligible and active projects put an
+estimated number of research seasons beside the cost. The effects section names only concrete
+gameplay changes—numeric modifiers and content actually gated by the technology—and is
+omitted when there are none; historical practice/rule tags and per-entry bibliography stay
+in the design/research documentation. Sovereigns receive start controls for free slots;
+a successful start returns to the catalogue so its active-project strip and updated status
+are immediately visible. The catalogue's Automatic research button selects manual,
+cheapest-first, or a preferred domain and fills open slots as soon as an automatic mode
+is chosen; the general Automation sheet exposes the same linked setting. An incomplete
+inactive technology's detail sheet can reserve it from both automatic modes while retaining
+the manual start action; reserved entries are marked in the catalogue. Eligible tier-3+
+vassals receive advocacy controls. Foreign ruler sheets show the same nation's
+completed/exposed totals and active projects read-only.

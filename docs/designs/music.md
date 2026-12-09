@@ -166,3 +166,13 @@ boundary, deployment fails instead of silently dropping tracks or leaving contex
 Faith bank properties
 
 The context resolver reads effective music.lineage and music.fallback. Exact faith selectors retain priority, followed by the ordered authored lineage and remaining faith ancestry within the existing culture and role loops. The configured fallback supplies the general bank before the final catalog fallback. A custom child may override music lineage independently of its legal or marriage doctrine. Playback, title themes, offline banks and distribution flags retain their existing behavior; no new audio assets or dependencies are introduced.
+
+## Presentation
+
+During gameplay, the song title opens the full music controls and a separate compact button
+immediately to its right pauses or resumes playback. Desktop centers the pair below the map. Mobile
+uses a narrower lower-right presentation, opposite the lower-left toast region; shallow portrait
+maps keep the HUD in a tighter vertical rail above the playback cluster. Both the HUD
+and native music buttons retain 44-pixel minimum
+touch targets. Settings keeps focus-loss pausing as the default and
+offers an opt-in background-playback checkbox for inactive tabs, windows, and locked screens.

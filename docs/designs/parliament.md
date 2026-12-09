@@ -390,3 +390,100 @@ Collective pressure gates take the candidate demand definition and test its decl
 policyGovernance supplies crown-level tolerance and community conversion adjustments. Authority, religion and population share one pure projection, and the ordinary policy transaction retains fees, dates and saved level ids. Local ordinance definitions retain their shared annual voting cadence and one-ordinance limit; their effects are bounded and validated.
 
 Motion posture comes from the policy definition, then authoringDefaults.motionPostures. The declared fallback preserves legacy complete replacements that omitted posture, without retaining a historical motion/trait table in the engine. An explicitly empty posture disables those contributions.
+
+## Presentation
+
+### Estates chamber
+
+The Estates sheet replaces "Vote chance" with bloc totals and "Lobbying
+strength." Its focused view adds a responsive semicircular chamber while
+Governance and Network keep their detailed card/list presentations. One circular
+seat represents each exact influence vote. Its DOM order remains deterministically
+bloc then member house, while an active forecast assigns the plotted positions to
+three unmistakable spatial camps: green checked support on the left, gold questioned
+undecided votes in the center, and red crossed opposition on the right. Labelled camp
+totals and the majority threshold repeat the meaning without relying on color.
+An idle chamber shows neutral composition. The compact adjacent legend retains bloc
+name, posture, influence, eligible Lobby control, and native focusable member links.
+Exact natural-support probability, member age and territorial economic power, the
+factor calculation, assembly instructions, campaign result, and action explanations
+all use the shared desktop hover/focus tooltip or compact-layout `?` disclosure rather
+than visible helper paragraphs. Seat taps remain shortcuts to the same ruler/realm
+sheet and the dots stay out of repetitive keyboard traversal. A ruler opened from a
+seat or legend link adds its own modal-history layer, so Back restores Estates first;
+Estates then returns to Governance's Institution section. Campaign re-renders replace
+only the current Estates layer and preserve that route. Chamber content stacks without
+horizontal overflow on narrow layouts. At phone width the three camp totals stack into
+full-width labelled rows so their names cannot collide. The legend stops being a nested
+scroll container and explicitly permits vertical panning, allowing a drag begun over a
+bloc card or member link to continue scrolling the Estates sheet. Each action's compact
+details button occupies the full right edge of that action row, matching its top and
+bottom even when the action label wraps. Lobbying, disclosure, action, and legend-member
+controls retain the 44-pixel minimum touch target.
+
+Technology-locked motions remain visible with the exact missing innovation and open its
+detail sheet instead of beginning a campaign. Other unavailable motions keep their ordinary
+disabled reason and selector behavior.
+
+### Privileges & collective demands
+
+The Institution section and Network's Trade & Guild summary also open the shared
+**Privileges & collective demands** sheet. Its title tooltip explains the durable-contract
+and authoritative-ledger split instead of opening with a prose wall. Each contract card
+keeps identity, holder, territorial scope, exact effect, remaining or indefinite duration,
+current revocation availability, and any revocation action on its face. Grantor provenance,
+the full legal rule and reason, rights, exemptions, and obligations use the shared desktop
+hover/focus tooltip or compact-layout `?` disclosure. A deliberate confirmation sheet
+precedes unlawful early revocation and states the Popular support, mistreatment, and organized
+opposition consequences. Pending demands remain prominent. The **Organized grievances**
+roll uses human group names and the privilege around which each group is organizing; it does
+not expose internal constituency ids or an unexplained `1/5` scale. The card tooltip or
+compact disclosure states the exact +10 to +50 demand-ranking priority, how it grows and
+clears, and that it does not independently start a revolt or battle.
+
+### Redress chance
+
+The Estates sheet keeps the ordinary assembly voice visible and, when obligation evidence
+matches the current liege contract, adds the higher redress-only percentage beside it and
+uses that exact chance in the motion preview.
+
+### Local commons uprising presentation
+
+The final petition names the county, refused privilege, recovery threshold, and 90-day
+grace period. The rising event keeps the county's support-scaled 25-100% tax and levy penalties and
+180-day maximum disruption visible. Paid negotiation and suppression show their costs
+and success/failure consequences through the ordinary event renderer and impact ledger.
+Privileges & collective demands retains the incident's countdown, exact concession
+effects and duration, and an inline Grant concession action. That action uses the event
+resolver, revalidates live identity, and preserves scroll and disclosures while updating
+the roll. Land and Governance show the active disruption through ordinary modifier chips.
+
+Coordinated commons uprisings list all participating counties in both event notices
+and the privilege roll. The inline concession identifies effects as applying to every
+listed county (including subordinate lands) and global resource changes as occurring once.
+Each county shows its own awaiting-answer, warning, or active phase and remaining days.
+The roll explains the support threshold and spread interval, shows the next spread check
+or paused status, and retains one concession button for the current roster. Spread
+petitions identify the newly threatened county and explain that acknowledging starts
+its full grace period. Existing county deadlines remain unchanged.
+
+The uprising section also offers **Negotiate in my counties** when the player directly
+holds affected counties. Its local block names exactly those counties and shows the
+20-gold cost, Diplomacy success percentage, demanded privilege effects and duration,
+failure consequence, and one-attempt limit. Insufficient funds or a spent attempt is
+explained beside a disabled button. The existing wider concession remains available.
+Resolution preserves sheet scroll/disclosures and returns keyboard focus to Back,
+using the same redraw path as a wider concession. Local successes and failures appear
+in the Chronicle; AI negotiations describe counties rather than naming an unseen person.
+
+Generic promotion and inline uprising results use the same 350 ms acknowledgement
+guard as event outcomes, including held number keys and pointer input begun before
+the transition. Initial focus stays on the dialog. Continue, Escape, and mobile Back
+acknowledge once; nested character reviews retain the mounted promotion receipt.
+Actual money, prestige, and piety changes use settled consequence chips inside the
+shared Details tooltip/disclosure, including generic promotion and inline uprising results.
+Inline uprising results return to the privilege list with scroll and disclosures intact.
+
+Final petitions and uprising notices name affected counties once, retain the response window or current disruption and spread risk, and use short sentence-case titles. Concession disclosures group identical county terms once beside the complete county list; the underlying per-county impact ledger stays intact. Bishop appointment actions form a spaced full-width stack, including wrapped cost/chance labels and Back.
+
+Commons option disclosures use short, separate consequence chips for settlement, county scope, duration, modifier benefits/costs, and transfer persistence. The deferral uses four chips for grace, recovery, conditional loss, and disruption duration; zero upkeep and repeated narrative are omitted.

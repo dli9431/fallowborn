@@ -550,3 +550,23 @@ Opted-in homeAuthority forms use FB.homeAuthority.quote for new levies, appointm
 Committed event observations
 
 Successful scoped appointments and confirmations publish office_appointed; contest, removal and expiry publish office_lost once. Explicit spiritual assignments and vacancies share those ids. Recognition-source band changes are observed around canonical recognition, succession and death writes, with nested writes coalesced. Fixed-term recognitions close at the existing seasonal authority boundary. A contract signs only on the second current approval and publishes its terminal breach or expiry once; repeated reads, refusal, restore and release of an already expired record publish nothing. A successful government-form write publishes government_transformed. Payloads and availability are defined in events.md and MODDING.md; these observations grant no authority.
+
+## Presentation
+
+Governing-identity review returns retain the mounted selectors and their originating focus. Ecclesiastical incumbent sheets use the shared modal history so Back and Escape restore the institution list, scroll and disclosures.
+
+### Shared political reads (476 Phase 1)
+
+Realm and character interaction cards resolve ruler identity and current feudal
+relationships through FB.political. These reads never create a court or repair
+saved records; explicit court display preparation retains its existing boundary.
+Settlement grant review uses the shared grant permission adapter via the existing
+quote. Text, displayed fiscal terms, focus and return behavior remain unchanged.
+
+### Governing identity review
+
+Governance, Position exposes governing identity for a player realm. The sheet separates current elite culture, faith and law from treatment controls and local community consequences. Native labeled selectors use the shared field skin and full-width 44px controls. The review names the selected institutional identity and policies, each county's current and proposed annual support, and the zero payment and time cost. It uses shared review fact and action cards, with explanatory rules in title Details and action Details. Back, Not now and Escape retain the actual selector nodes, scroll and originating focus through modal history. Stale confirmation leaves the review open and asks for a fresh review. Successful confirmation closes the flow and refreshes ordinary panels. Foreign realm interaction sheets show declared elite identity without changing their communities.
+
+### Contracted host scope presentation
+
+The ordinary appointment scope picker includes the exact foreign host under effective nonhostile bilateral service with the appointing patron. The same authority predicate determines the office's current power, so a released, expired or succeeded contract removes that choice and its active mandate. The 476 Strabo commission uses this shared presentation without a special historical screen or hidden authority exemption.

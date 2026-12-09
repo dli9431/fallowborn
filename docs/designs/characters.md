@@ -1643,3 +1643,188 @@ Holy-war ruler preferences, court loyalty, conversion resistance and rivalry for
 Separate original personal parties
 
 A following's optional guardedParty retains original direct opening actors without creating kin or a second household roster. Guarded personal location precedes the mobile court capital; after reviewed release, existing residence and actual personal journeys own each person's position. Ordinary custody/exile remains independent and can supersede the protective location. The original people and provider remain referenced for matching restore, including after death. A moving civilian camp never carries the personal party. See docs/designs/mobile-guard.md for the shared restriction and finite authority contract.
+
+## Presentation
+
+Service household opens from the commoner Deed, Network, the active appointment
+in Self, and the local patron/officer's character sheet. The list groups four
+service paths, names the patron and contact, and keeps pay and the first blocker
+visible. Shared card Details disclose the role's work, training and contribution.
+Review shows every missing requirement and the one-day acceptance/renewal cost;
+the action retains a focusable cost-disclosure wrapper when disabled. Leaving
+requires its own review. Cancel, Not now, Escape and person-sheet Back restore
+list scroll, expanded details and the originating control. Confirmed appointments
+close the flow, advance one deed day and refresh the contextual Daily Focus.
+Freedom terms remain available separately; a household appointment does not free
+the family. These screens and behaviors are shared across every distribution.
+
+Service household uses the Work & Enterprises and Governance layouts, not prose
+blocks. A Governance-style fact card shows the patron and household officer as
+portrait rows, then the appointment, pay, completed working days and status as
+label/value rows, with the first blocker as a warning note. Each service path is
+a collapsible large-list section with All, Available and Unavailable filters.
+Role cards show icon, name, pay, the first blocker or progress, and a state label.
+The review sheet repeats the patron portrait, keeps pay, training, Daily Focus
+and term Standing as rows, and lists unmet requirements in their own card. Term
+rules, duty coverage and role descriptions live in the title Details control.
+
+Service role Details and the review's Appointment fit card show the net trait
+adjustment, localized contributing trait names with signed weights, and every
+effective skill plus trait fit against its required value. The ±2 cap and the
+distinction from ordinary trait stat effects belong in the title Details.
+Unmet requirements use the same adjusted totals as acceptance, and stay visible
+on the card face and review. Entry jobs with no skill minima omit the fit card.
+
+Service facts show Days in this role separately from Total household service.
+Accounts and teaching keep the exact completed-working-day progress toward Lettered
+visible on role cards and appointment reviews. Self labels the saved career as
+Recorded occupation and the appointment as Work, with a role-day count patched
+on live ticks. Career reviews show completed vocational years and their New Year
+cadence; learned trainees also show their career literacy threshold in trainee years.
+These displays do not convert calendar time into earned service or career experience.
+
+Every character sheet exposes Life history, including the read-only sheets reached
+from deceased family-tree portraits. History uses the same identity/portrait and
+Chronicle entry styles; Back and Escape retain the sheet and the originating tree
+position and branch state. Chronicle also exposes Remembered lives, a paged list
+of played and manually preserved biographies. Archived people open from their
+detached identity without recreating a character. Collection returns preserve page,
+scroll and focus, choosing a nearby surviving row after removal.
+
+Kin also exposes Explore the played family under Family landmarks, alongside
+the existing freedom summary. This read-only overview pages every played life
+in the existing portrait list, with selected dated recorded landmarks. Each row
+opens Life history; Back, Escape and mobile Back retain page, scroll and focus.
+The overview labels first rank attainment as first recorded, discloses missing
+earlier events and condensation, and does not repeat the complete biography.
+
+Follow life and Preserve this life disclose the 50-life collection capacity,
+including dead people, and that only future events can be newly recorded.
+Stop following keeps the collected history. Remove preservation is an explicit
+inline disclosure with its destructive retention consequence, confirmation and
+Cancel; Cancel does not leave the history. Empty/condensed histories explain their
+limits without inventing missing events. All editions use the same controls.
+
+Life history keeps the portrait identity card on top, then a Record fact card
+showing how the life is kept, when recording began, following state, the number of
+accomplishments and preserved places used. Follow, Preserve and Stop/Resume are
+full-width action cards whose consequences use the shared Details disclosure. A full
+collection keeps a disabled action focusable and shows its warning on the face.
+Accomplishments render as Chronicle entries with the year and a category (titles
+and office, war, or life). Remembered lives opens with a collection fact card and
+lists portrait rows with dates, accomplishment count and a state label. Archive
+rules move to the title Details control.
+
+When bounded family freedom history exists, Kin renders **Family landmarks** immediately
+after the family-tree button. `data-family-freedom`, `data-family-freedom-first`, and
+`data-family-freedom-lawful` distinguish the first route and optional later lawful route.
+The presentation adapter resolves historical ids with neutral fallbacks and never exposes
+raw ids or saved prose.
+
+The Work picker presents eligible Craft and Trade **Guild paths** beside existing learned
+career examinations. Each induction button derives the configured fee and complete rank,
+Guild Standing, skill, and technology requirements from the owning career definition;
+unmet rows include current values.
+
+For an active learned career, the career sheet presents the whole path rather than hiding
+future branches: trainee and license, both permanent specialties, personal skill/year
+requirements, and their national technology gates. Currently attemptable examinations are
+native buttons showing the live pass chance and training-adjusted fee; unmet requirements
+and a failed-attempt cooldown remain visible as explanations. Passing or failing spends a
+day and returns to the originating person or Household Plan flow. Landed protagonists see
+the preserved path as biography but receive no examination actions.
+
+Only the current protagonist's Equipment sheet also shows **Visit Barber…**. Its nested
+full-sheet picker paints a large equipment- and headwear-free bust. The preview, whole-coin
+gold quote, and status stay stationary while only the adjacent options pane scrolls.
+Desktop offers every ordinary hairstyle as native, minimum-44-pixel choice buttons. Mobile
+replaces each full grid with minimum-44-pixel **Previous / current / Next** cycling controls
+for hair and, where applicable, facial-hair family and style. Adult men choose among
+clean-shaven, stubble, moustache, beard, beard with moustache, goatee, and sideburn families;
+the style group immediately filters to valid designs in that family, including six distinct
+moustaches. Women and minors do not render those controls. Every choice updates only the preview,
+the desktop grid's `aria-pressed` state, and the mobile current-value announcement. Only
+**Pay and apply** may mutate the character. Apply re-quotes and revalidates travel, unresolved
+events, funds, and a changed appearance, deducts gold once, consumes no day, then returns to
+Equipment. The visible Back control and browser Back both return to the same Equipment sheet
+without mutation. On narrow screens the stationary preview stacks above the independently
+scrolling cycling controls without horizontal overflow. Short phone viewports compact the
+preview beside its quote and keep both footer actions on one row so the cycling pane retains
+usable height.
+
+Managed minor character sheets — the protagonist, children, and resident unmarried
+grandchildren — separate the education-focus picker from the instruction picker.
+Every school/tutor row shows the projected full-year directed-learning chance and exact
+training-cost-modified seasonal fee; unavailable rank, technology, town, focus, and age
+combinations remain visible with their exact reason. A school with annual mortality states
+its per-term and four-term danger in the picker. The upbringing summary repeats the current
+arrangement, projected chance, fee, paused payment state, and any completed dangerous terms
+even after the child switches to another arrangement. From birth, child and grandchild
+sheets also expose the same arranged-match picker. Career, guild, religious-standing,
+enterprise, and equipment controls use managed household eligibility at both render and
+action time, so a stale sheet cannot manage someone who has married out or otherwise left.
+
+Household-office reviews keep the first appointment blocker on each office button and
+list all unmet requirements in its shared Details disclosure. Married adult descendants
+can open a read-only review explaining why leaving the managed household prevents an
+unpaid appointment. Occupied offices name the holder, provide a portrait link, and explain
+how to dismiss a paid retainer or relieve an unpaid family holder. Person-sheet Back or
+Escape restores the office list's scroll, open disclosures and originating control.
+If eligibility changes before confirmation, the review refreshes in place and retains its
+disclosures and scroll without spending a day. Retainer dismissal previews −15 Standing,
+immediate departure and no deed-day cost; Back and Escape return to the retained
+management view and its originating Dismiss control.
+
+Living character sheets also own personal relationship controls. **Cultivate relationship**
+and **Stop cultivating** assign or withdraw the one social-attention slot without spending
+a day when the character is local; while courting, the suitor holds that slot until the
+courtship ends. A distant character instead offers **Travel to cultivate…**, or
+**Travel to continue cultivating…** beside Stop for an existing paused assignment.
+The review names the person and county, route, days, cost, 90-day minimum stay,
+rank-access-adjusted daily rate, and estimated time to +40. Confirming assigns attention and
+departs as one operation. The assigned person's sheet repeats their Standing,
+access-adjusted daily rate, and estimated active days to the relevant threshold. **Call
+friend** remains visibly disabled below the shared +40 threshold; **Propose marriage**
+uses the candidate's exact courtship threshold, including culture and faith premiums.
+**Offer a gift…** opens a keyboard-focusable cash-and-armory picker. Cash and every exact armory
+object show their access-adjusted cost and +Standing value and either readiness or
+recipient-specific days remaining
+on the shared cash/item gift cooldown. Equipped and pledged objects remain visible but
+disabled with the blocking reason. Managed household recipients see cash only and an
+explanation that their objects remain under shared-armory management. A cross-sovereign
+recipient instead shows the frozen courier days and explains that Standing/cooldown begin
+on arrival. While a delivery is outbound or returning, both the character button and
+picker show its destination, phase, and remaining ETA and disable another gift.
+
+Guild officer/guildmaster and chartered Council confirmation campaigns use one election
+sheet. It always shows the office, weighted electorate, fixed term, candidates, expected
+support, campaign closing date, and pending result. One native-button tactic may be chosen;
+the final result view records each constituency and the weighted tally. Career and Council
+management expose active campaigns and preserve their originating Back route.
+
+After succession, Household Plan and character sheets retain education, instruction,
+work, assignment, and equipment controls for inherited resident dependents. Kin marks
+inherited siblings as family dependents rather than treating noble birth as an
+independent station. Adult cells retain the existing age/career requirements; children
+under six may choose a focus but lessons begin at six. Match authority keeps its own
+existing eligibility. All routes reuse the existing pickers and modal return state.
+
+An **Education Policy** summary and native management button sit above the Household Plan
+ledger. Its keyboard/mobile-safe flow uses a native focus select, instruction checkbox,
+and non-negative number input. The same sheet provides a direct Save action and a live
+details card: desktop hover or keyboard focus opens the shared tooltip, while compact and
+touch layouts use the adjacent touch-sized `?` disclosure. Those details name every
+currently affected eligible child and show the proposed focus, instruction, projected
+yearly chance, per-child seasonal fee, and any institutional mortality warning. Save stays in the body and Back/Close use the shared navigation footer; there is no intermediate review modal.
+It explicitly states that existing choices stay unchanged, the cap is per child, and no
+coin is reserved. Education and instruction cells label policy choices, manual overrides,
+unrecorded choices, and instruction waiting for a focus. Both detailed pickers retain a
+Follow household policy action which clears and reapplies only that picker’s dimension.
+Both pickers also expose a whole-student manual-management reservation. Reserved students
+are omitted from the education-policy details and application until the reservation is removed;
+**Follow household policy** removes it and immediately reapplies that picker’s dimension.
+
+Focused household management is also derived from the shared authority boundary.
+`FB.isExternalHouseholdAuthority` suppresses equipment, career, and prospective-retainer
+actions for a reigning ruler or local lord even when that character is a spouse or cultivated
+contact; the owning mutations revalidate the same exclusion.

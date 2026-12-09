@@ -312,3 +312,35 @@ The Papacy's year table now has an 800 entry before the unchanged 867 and 1066 e
 Institutional temporal consumer
 
 Fresh 1204 papal government uses ecclesiastical_principality and the existing 1179 two-thirds election profile without enclosed-conclave rules. papalOfficeIncumbentSnapshot projects the canonical territorial claimant without repair or election. Player accession in this form retains household possessions and personal station; legacy territorial campaigns retain custody behavior. See ecclesiastical-principality.md.
+
+## Presentation
+
+The Papacy deed opens `fullsheet-modal papacy-modal`. Claimant, recognition, authority,
+College size, election phase, ballot number, and investiture effects remain visible;
+patronage, election law, outside assent, enclosure, tactic explanations, elector metadata,
+and longer rules use the shared modal-header or card tooltip/disclosure system. The latest
+saved ballot is a responsive candidate-grouped flow: candidate totals head columns of the
+electors who backed them, while pre-ballot state uses the same layout for projected leans.
+Columns collapse into one vertical sequence on narrow/short screens, avoiding crossing
+edges and preserving full-size names and touch targets. Every elector, candidate,
+obedience, election tactic, regnal name, policy, sanction, and governance action remains
+a native button or labeled control, so normal modal focus, number-key hints, screen-reader
+labels, sticky footer behavior, and browser-history navigation apply.
+Mandatory Papal name, investiture, sponsorship, and deposition choices pause time and
+reopen this sheet until resolved. The Work picker exposes “Petition for the red hat”
+with exact unmet requirements.
+
+Religious progression keeps Lay standing and the active Vocation visible together. Abbot
+and Bishop rows open appointment previews instead of deducting a rank price; the previews
+name every unmet gate, appointing authority, current chance, cooldown, and optional
+cathedral endowment. An appointed player gains a Bishopric full-sheet from the Self panel.
+It shows the see, tenure, authority and investiture policy, Papal recognition and Standing,
+episcopal focus, temporalities, office piety, household retinue, non-hereditary succession,
+and the four church powers with their costs and cooldowns.
+
+Faith & Community contains the contextual absolution, Papal-restoration, and
+Caliphate-claim deeds. Their resource/land consequences use ordinary focusable
+confirmation sheets. The occupied Caliphate deed remains visible but disabled while
+the player realm is already at war or committed to a great holy war, and its final
+confirmation revalidates the live succession cause. A Catholic Papal conquest is marked as sacrilege in the war list
+and uses its own second confirmation; no penalty is applied until that final button.

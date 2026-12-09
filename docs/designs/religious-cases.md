@@ -224,3 +224,14 @@ military technology rules remain independent.
 Committed judgment observation
 
 An imposed canonical penance, imprisonment, enforcement or exact-fief confiscation publishes case_judged with the existing case, profile, offense, defendant, county and settled status. Repeated judgment notifications on a closed case are inert. Accusation, dismissal, voluntary settlement and restore publish no judgment. This is the ordinary event subscription surface described in events.md, with no new prosecution or queue.
+
+## Presentation
+
+Named ecclesiastical cases use the shared participant portraits, fact cards,
+action disclosures and retained confirmation/result flow. The docket names the
+actual accusation, evidence, private funds, custody, selected fief and each
+payment/property recipient before commitment. It distinguishes a proposed
+settlement, an accusation and an imposed judgment, and discloses political and
+popular costs. Back, Escape, Continue and civil-review returns retain focus,
+scroll and disclosures. Empty dockets explain that identity and wealth supply
+no cause.

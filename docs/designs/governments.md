@@ -223,3 +223,11 @@ Weighted AI candidate retry lists may be empty. Public selection retains its law
 Committed form-change observation
 
 A successful canonical form write, including a moving government's settlement transformation, publishes government_transformed with realmId, beforeFormId and formId. Seeding, reads, rejected changes, equal forms and restore publish nothing. The subscription queue and observation availability remain owned by the event engine; no form or polity-specific event id is embedded in government dispatch.
+
+Presentation
+
+Local kingship review
+
+Both Deeds layouts expose Local kingship in an affected community. Its full sheet uses shared Governance fact cards, ordinary people rows, native candidate/terms selectors and shared action-card Details. It shows current recognition, vacancy, each interest's scope, weight and living principal, support or refusal, obligations, payment and the first blocker. Candidate eligibility is distinct from household work and property. Recognition, withholding, withdrawal, negotiation, accession, community enrollment, abdication and permitted form changes open a separate cost/consequence review. Stale confirmation spends nothing. Back, Escape and outcome Continue retain candidate, terms, scroll, expanded Details and semantic action focus. Abdication or a form change closes the former court view when its context no longer exists.
+
+Local kingship and elective crown reviews retain shared action-card disclosure ids and their aria-expanded state when returning from confirmation. Candidate and obligation selectors, body scroll and action focus remain attached to that same review. Political rank and relationship words in construction blockers, peace decisions and council explanations use lexicon placeholders inside localized strings.

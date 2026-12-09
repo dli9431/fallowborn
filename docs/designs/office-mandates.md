@@ -117,3 +117,15 @@ other principal's recognition or historical winner.
 Technology impact `court_office_mandates` is **none**: relationships, authority,
 support and resources govern service; ordinary military/material gates remain.
 Focused coverage is `tests/e2e/specs/office-mandates.spec.js`.
+
+## Presentation
+
+### Offices and legitimacy reviews
+
+Court mandate sheets open from retained office and public-administration rows.
+They disclose exact delegated powers, favor threshold, finite term, public funds,
+private-property separation, bilateral service pay and dismissal/acclamation
+risks. Native labeled selectors use the shared field style; named actual people
+have portrait rows. Concrete second reviews use shared fact and action cards.
+Browsing and cancellation spend nothing; Back, Escape, confirmation and outcome
+returns retain selector values, disclosures, scroll and focus.

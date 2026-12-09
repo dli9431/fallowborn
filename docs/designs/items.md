@@ -314,7 +314,7 @@ best one-handed pair against every two-handed object without consuming RNG.
 
 Related: [travel.md](travel.md) for market visits, buying journeys and legend searches,
 [characters.md](characters.md) for wearer-specific skill and health effects,
-[ui.md](ui.md) for paper-doll interaction, and [state-and-saves.md](state-and-saves.md)
+Presentation below for paper-doll interaction, and [state-and-saves.md](state-and-saves.md)
 for version-3 migration.
 
 
@@ -497,3 +497,63 @@ record their own `equipment_<id>` technology reviews in `data/items_high_medieva
 `vessel`, `horn`, `ewer`, `crossbow`, `spectacles` and `handgun` kinds, and optional detail
 flags that change the drawing of a kind. The flags are listed in
 [MODDING.md](../MODDING.md); they change no effect, price or saved identity.
+
+## Presentation
+
+The equipment paper doll renders Mail Chausses as ring-covered leggings and footwear,
+Plate Sabatons as steel foot plates, and the Knightly Bascinet as a visored helmet.
+The existing Feet and Head controls equip them with the standard keyboard and touch flow.
+
+**Managed household sheets keep compact bust portraits and open equipment separately.**
+The Self sheet and the sheets for living spouses, resident unmarried children and
+grandchildren, and paid retainers each offer an **Equip items…** button. It opens a
+dedicated modal with one deterministic 192×360 full-body
+figure and eight native slot buttons in a two-column grid. Bust and figure are two frames
+of the same normalized identity and one-pass Canvas painter; the figure does not compose a
+second temporary face canvas. Only the most recently rendered opaque figure is retained,
+so reopening an unchanged sheet is one MRU blit rather than another cold illustration.
+The modal is centered on desktop
+and becomes a scrolling full-screen sheet with a bottom-pinned close control on mobile.
+Its compact heading explicitly centers its flex content and stacks the character's full
+name above **Equipment**, keeping both lines visually centered on tablet and mobile layouts.
+
+Every slot button is at least 44 px high, participates in ordinary Tab/Enter/Space
+navigation, and opens a keyboard-focusable compatible-armory list over the still-visible equipment
+sheet; no drag-and-drop path is required. On roomy fine-pointer layouts, hovering or
+keyboard-focusing a slot shows its current exact object, description, quality, effects,
+value, two-handed or automatic-protection state when applicable, and selection guidance;
+empty slots disclose that state and the same guidance. Touch, tablet-width, and short
+layouts suppress that hover/focus side tooltip and expose an enabled 44 px `?` beside
+every slot, including disabled and empty slots, to toggle those same details inline.
+Slot cards retain two equal grid columns at every supported width. Each wrapped action
+fills its complete cell and reserves the same two-line item-name height, keeping every
+closed row even without clipping the slot label. On compact layouts the `?` keeps its
+44 px hit target but has no visible box: its glyph floats vertically centered at the
+trailing edge of a fixed-height slot face. The expandable detail is a sibling below that
+face, never the icon's positioning container, so opening either card in a two-column row
+cannot move its own glyph or the paired card's glyph into the detail area.
+Choosing an object applies the equipment change immediately; displaced objects return to
+the armory without a second confirmation. Equipment controls disable during travel or an
+unresolved event.
+The same sheet’s **Equip Best…** button computes the deterministic current plan, immediately
+revalidates and applies it, then refreshes that equipment sheet with a completion toast.
+It opens no review or confirmation modal, costs no day, and consumes no RNG. Manual slot
+buttons remain the primary fine-grained control.
+
+Each owned item card has a **Protect from automatic equipment changes** checkbox. Protected
+armory items are omitted from Equip Best and succession, protected worn items keep their
+assignment when possible, and the hand pair is preserved together if either hand is
+protected. Manual equipment controls remain available.
+The mechanically active totals from worn items appear beneath the figure, including an
+explicit empty state. On narrow phones the figure and bonus summary stack above the same
+two-column grid.
+
+The item card reuses the isolated procedural object renderer and reports exact quality,
+quality-adjusted effects, value, current wearer, pledge state, and valid equip/unequip,
+gift, and sale actions. Family/event/topbar cards retain compact bust portraits, with only
+readable equipment cues such as a helmet, pendant, crown, or armor edge. The succession
+modal is the other full-body surface: it paints the frozen final loadout beside the
+“Worn at death” list before any heir may be selected. That render passes the explicit
+snapshot map to the descriptor and never consults the successor's live loadout.
+
+The shop exposes a keyboard-accessible native Regional arms and armor disclosure listing equipment and exact technology, historical date, or region locks. Technology sheets include item production unlocks. Equipped mail, lamellar, plate, and coifs have distinct procedural details; appearance still requires owner visual review.

@@ -63,3 +63,9 @@ tests/e2e/specs/civic-debt-installment.spec.js covers exact account transfers, t
 Shared institutional settlement ownership
 
 The institutionalProperty succession capability is shared with ecclesiastical governments. Settlement holder matching and private actor normalization use that capability, so an incumbent cannot acquire public settlements merely by being the ruler, and private magistrate settlements do not become civic property. Existing public accounts and election records are unchanged.
+
+Presentation
+
+Civic public reviews
+
+The Civic government deed uses shared full-sheet fact, person and action cards with native counterpart/county selectors and action disclosures. Tenure, eligibility, influence, public treasury/reserve, household funds and concrete proposal consequences remain visible. Confirmation names the exact office, participant, partner, site, duration, receipt share, payment, repayment or campaign. Back, Escape and outcome return retain selection, scroll, focus and expanded disclosures. Review civic constitution uses native profile/founder selectors and a second review of the existing ruler, retained counties, scoped public rights, household plots and enterprises, and each retained household obligation with its current amount and due term.

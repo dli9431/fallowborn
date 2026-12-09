@@ -138,3 +138,38 @@ The abbeys system guards houses, office eligibility, repair and seasonal work. H
 Declared institution property
 
 Explicit activity foundations reuse abbeys.houses with activityInstitutionId and the local declaration's abbeyId. They conserve transferred plots, capital, treasury and earmarked service funds. Legacy abbey queries exclude these records, and repair preserves them without assigning a Catholic holder or paying a second rent. Their services consume funded units under docs/designs/religious-activities.md; they inherit no legacy allowance, automatic yield, admission or office rule.
+
+## Presentation
+
+### Abbey management
+
+Abbeys and patronage is available through Deeds, Self and Work. Shared review
+cards show the holder portrait, treasury, seasonal gross revenue, upkeep and
+allowance, community support, dynasty patron, privileges and elective succession.
+Election, endowment, residence and privilege reviews show exact costs, duration,
+probability and irreversible commitments. A labeled cost row distinguishes
+institutional spending (Abbey treasury) from family spending (Family funds). Permanent endowments explicitly warn that property and
+future income leave the family; office acceptance explicitly takes vows.
+
+All named people have portraits and linked character sheets. Retained modal
+history preserves Back, Cancel, Escape and character-sheet journeys; mutation
+returns restore scroll, focus and expanded disclosures. Outcomes use the shared
+religious-office result and receipt, then spend one deed day on acknowledgement.
+Changed terms at confirmation replace the review in place with a warning rather
+than adding a history entry. After the result, the refreshed sheet's Back opens
+its parent (the house list, or Work when opened from Work) instead of closing.
+
+A reopened abbey sheet waits for outcome dismissal to clear the old history, then rebuilds its real parent first. Footer Back, Escape and browser Back restore that retained parent. Ordinary nested navigation restores the existing view. The root house list keeps Back disabled and Close enabled; the completed action never appears in return history.
+
+A blocked action shows its first unmet requirement on the face, and every one in
+Details.
+
+Election candidates and prospective residents use the shared large-list rows:
+portrait, name, chance or first blocker, and a state label, with All, Available
+and Unavailable filters and search once a list is long. The whole row opens its
+review, which names the candidate or resident and every unmet requirement.
+Residents are grouped as Current residents, Offer schooling, Offer residence and
+Offer refuge. Effect numbers in review text come from FBDATA.abbeys, the same
+values the engine applies.
+
+No new visual style or distribution-specific layout is introduced.
