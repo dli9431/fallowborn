@@ -86,6 +86,90 @@ FBDATA.buildings_late_antique = {
     },
     requiresTech:'lime_mortar',
     desc:'A small domed or many-sided building with a font, where converts are baptized beside the church. It serves a Christian holder or a county of Christian residents.'
+  },
+  fire_temple:{
+    name:'Fire Temple', icon:'🔥', role:'worship',
+    cost:100, upkeep:2, devMin:4, maxCounty:1,
+    affinity:{
+      faiths:['zoroastrian'],
+      rulerBonus:{ piety:1 },
+      countyBonus:{ piety:2, tax:2 }
+    },
+    special:{ kind:'pilgrimage', faiths:['zoroastrian'], goldPerVisitor:1, goldCap:10 },
+    requiresTech:'lime_mortar',
+    desc:'A domed hall of brick and mortar that keeps a sacred fire burning, as the Sasanian fire temples did. Great fires such as Adur Gushnasp drew pilgrims. It serves a Zoroastrian holder or a county of Zoroastrian residents.'
+  },
+  dehqan_estate:{
+    name:'Dehqan Estate', icon:'🐎', role:'training',
+    cost:120, upkeep:2, devMin:4, maxCounty:1,
+    affinity:{
+      cultures:['persian'],
+      rulerBonus:{ prestige:1 },
+      countyBonus:{ tax:3, levy:30 }
+    },
+    special:{ kind:'unit', unitClass:'cav', men:20 },
+    requiresTech:'cavalry_saddles',
+    desc:'A fortified country house of a landed Persian gentry family, whose lord keeps mounted riders for the shah’s host. Scholars still debate how closely estates and service were tied. It serves a Persian holder or a county of Persian residents.'
+  },
+  syriac_school:{
+    name:'Syriac School', icon:'📖', role:'scholarship',
+    cost:110, upkeep:2, devMin:5, maxCounty:1,
+    affinity:{
+      cultures:['syriac'],
+      faiths:['east_syriac','miaphysite'],
+      rulerBonus:{ prestige:0.5 },
+      countyBonus:{ research:0.5, piety:1 }
+    },
+    special:{ kind:'school', edu:0.1 },
+    requiresTech:'manuscript_codex',
+    desc:'A church school where teachers train students in scripture, commentary and medicine, as at Nisibis and Edessa. It serves a Syriac, East Syriac or Miaphysite holder, or a county of Syriac residents of those faiths.'
+  },
+  jewish_academy:{
+    name:'Jewish Academy', icon:'✡', role:'scholarship',
+    cost:100, upkeep:2, devMin:4, maxCounty:1,
+    affinity:{
+      faiths:['jewish'],
+      rulerBonus:{ prestige:0.5 },
+      countyBonus:{ research:0.5, tax:2 }
+    },
+    special:{ kind:'school', edu:0.1 },
+    requiresTech:'written_law',
+    desc:'A house of study where scholars and students debate law and scripture, as at Sura and Pumbedita in Babylonia. It serves a Jewish holder or a county of Jewish residents.'
+  },
+  caucasian_domed_church:{
+    name:'Caucasian Domed Church', icon:'⛪', role:'worship',
+    cost:140, upkeep:2, devMin:5, maxCounty:1,
+    applicability:{ yearMin:480 },
+    affinity:{
+      cultures:['armenian','georgian'],
+      rulerBonus:{ piety:1 },
+      countyBonus:{ piety:3, populationCrisisProtection:0.05 }
+    },
+    requiresTech:'lime_mortar',
+    desc:'A stone church with a central dome on a cross or round plan, as Armenian and Georgian builders raised at Etchmiadzin and near Mtskheta. It serves an Armenian or Georgian holder or a county of such residents.'
+  },
+  aksumite_church:{
+    name:'Aksumite Church', icon:'⛪', role:'worship',
+    cost:90, upkeep:1, devMin:3, maxCounty:1,
+    affinity:{
+      cultures:['abyssinian'],
+      rulerBonus:{ piety:1 },
+      countyBonus:{ piety:2, tax:2 }
+    },
+    requiresTech:'lime_mortar',
+    desc:'A church of dressed stone banded with timber beams, as at Aksum and the hilltop monastery of Debre Damo. It serves an Abyssinian holder or a county of Abyssinian residents.'
+  },
+  pilgrim_martyrium:{
+    name:'Pilgrim Martyrium', icon:'🕯', role:'worship',
+    cost:130, upkeep:2, devMin:4, maxCounty:1,
+    affinity:{
+      cultures:['coptic'],
+      rulerBonus:{ piety:1 },
+      countyBonus:{ piety:2, tax:3 }
+    },
+    special:{ kind:'pilgrimage', faiths:['christian'], goldPerVisitor:1, goldCap:12 },
+    requiresTech:'lime_mortar',
+    desc:'A great church over a martyr’s tomb with lodgings for visitors, as at Abu Mena in the Egyptian desert, where pilgrims came for the saint’s blessing. It serves a Coptic holder or a county of Coptic residents.'
   }
 };
 (function () {
@@ -97,7 +181,14 @@ FBDATA.buildings_late_antique = {
     late_roman_villa:['land_registers','Ordinary estates, rents and farming remain available without a villa.'],
     mead_hall:['spear_shield_drill','Existing levies, retinues and household feasts remain available without a great hall.'],
     homoian_basilica:['lime_mortar','Modest premises, ordinary worship and existing churches remain available without a basilica.'],
-    baptistery:['lime_mortar','Baptism and ordinary worship remain available without a separate baptistery.']
+    baptistery:['lime_mortar','Baptism and ordinary worship remain available without a separate baptistery.'],
+    fire_temple:['lime_mortar','Ordinary worship and household fires remain available without a masonry fire temple.'],
+    dehqan_estate:['cavalry_saddles','Existing levies, retinues and cavalry classes remain available without a gentry estate.'],
+    syriac_school:['manuscript_codex','Household teaching, existing schools and study journeys remain available without a church school.'],
+    jewish_academy:['written_law','Household teaching, existing schools and study journeys remain available without an academy.'],
+    caucasian_domed_church:['lime_mortar','Modest premises, ordinary worship and existing churches remain available without a domed church.'],
+    aksumite_church:['lime_mortar','Modest premises, ordinary worship and existing churches remain available without a stone church.'],
+    pilgrim_martyrium:['lime_mortar','Ordinary worship, local shrines and journeys remain available without a great martyrium.']
   };
   FBDATA.techImpactReviews.features = FBDATA.techImpactReviews.features || {};
   Object.keys(reviews).forEach(function (id) {
