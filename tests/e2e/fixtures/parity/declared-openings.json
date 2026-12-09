@@ -176,8 +176,16 @@
     "bookmark": "1241"
   },
   {
+    "scenario": "innocent_1204",
+    "bookmark": "1204"
+  },
+  {
     "scenario": "irene_800",
     "bookmark": "800"
+  },
+  {
+    "scenario": "judenta_zurich_1241",
+    "bookmark": "1241"
   },
   {
     "scenario": "justin_568",
@@ -190,6 +198,10 @@
   {
     "scenario": "kilij_arslan_1096",
     "bookmark": "1096"
+  },
+  {
+    "scenario": "konrad_cologne_1241",
+    "bookmark": "1241"
   },
   {
     "scenario": "koten_1241",

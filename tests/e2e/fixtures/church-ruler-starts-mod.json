@@ -1,0 +1,102 @@
+{
+  "name": "Fen priory example",
+  "geographies": {
+    "fen_priory_map": {
+      "bounds": { "lonMin": 0, "lonMax": 6, "latMin": 0, "latMax": 5 },
+      "land": [[0.2, 0.2, 5.8, 0.2, 5.8, 4.8, 0.2, 4.8]],
+      "seas": [], "rivers": [], "gridWidth": 240, "defaultLayout": null,
+      "provinces": [
+        { "id": "fen_priory", "x": 1.2, "y": 2.5, "terrain": "farmland" },
+        { "id": "fen_ward", "x": 3, "y": 2.5, "terrain": "farmland" },
+        { "id": "fen_crown", "x": 4.8, "y": 2.5, "terrain": "farmland" }
+      ]
+    }
+  },
+  "settlementSites": {
+    "fen_priory_site": { "x": 1.2, "y": 2.5 },
+    "fen_ward_site": { "x": 3, "y": 2.5 },
+    "fen_crown_site": { "x": 4.8, "y": 2.5 }
+  },
+  "settlementLayouts": {
+    "fen_priory_layout": {
+      "fen_priory": [{ "site": "fen_priory_site", "name": "Fen Priory", "kind": "town" }],
+      "fen_ward": [{ "site": "fen_ward_site", "name": "Ward", "kind": "town" }],
+      "fen_crown": [{ "site": "fen_crown_site", "name": "Crown Fen", "kind": "town" }]
+    }
+  },
+  "ecclesiasticalProfiles": {
+    "fen_priory_lordship": {
+      "name": "Fen priory lands", "source": "local_office", "chapter": true, "layRecognition": true,
+      "appointmentCost": 0, "recognitionCost": 0, "reserve": 5, "revenueRate": 1, "levyRate": 1,
+      "interim": ["revenue", "peace", "defence", "levy"], "reserved": ["war", "treaty", "grant"],
+      "powers": ["ban", "peace", "revenue"]
+    }
+  },
+  "startScenarios": [{
+    "id": "fen_farmer", "name": "Fen household", "desc": "A farming household below the priory.",
+    "intro": "Your household farms the fen.", "tier": 1, "profession": "farmer", "gold": 12, "prestige": 0, "piety": 0,
+    "startAge": 25, "startCulture": "german", "startReligion": "catholic", "bookmarkIds": ["fen_priory_world"],
+    "eras": ["high_medieval"], "alwaysUnlocked": true,
+    "familyPresets": { "standard": { "name": "Local household", "diff": "Age 25" } }
+  }, {
+    "id": "fen_prioress", "name": "Prioress of Fen", "desc": "You are the prioress and rule the fen. The priory is not inherited: when you die or resign, the nuns choose the next prioress and you play on as one of your relatives.",
+    "intro": "You are Hiltrud, prioress of Fen. When you die or resign, the nuns choose the next prioress, and you play on as one of your relatives. Open Ecclesiastical government in Deeds.",
+    "tier": 4, "profession": "monk", "gold": 20, "prestige": 30, "piety": 40,
+    "sex": "f", "startCulture": "german", "startReligion": "catholic", "bookmarkIds": ["fen_priory_world"],
+    "eras": ["high_medieval"], "alwaysUnlocked": true, "fixedProvinceId": "fen_priory",
+    "rulerRealmId": "fen_priory_realm", "governmentForm": "ecclesiastical_principality", "characterName": "Hiltrud",
+    "onboarding": "ruler", "startEffects": { "landPlots": 1 },
+    "officeFamily": { "tier": 1, "house": "of Fen", "relatives": [
+      { "sex": "m", "age": 44, "married": true, "children": [{ "sex": "f", "age": 20 }, { "sex": "m", "age": 17 }] },
+      { "sex": "f", "age": 36, "role": "monk" }
+    ] },
+    "familyPresets": { "standard": { "name": "The Fen family", "diff": "age 40 · prioress",
+      "desc": "Your brother farms nearby with his children, and your sister is a nun. The priory lands stay with the office." } }
+  }],
+  "bookmarks": {
+    "fen_priory_world": {
+      "id": "fen_priory_world", "name": "Fen Priory", "desc": "A small priory under a king, with a lord beside it.",
+      "date": { "year": 1150, "season": 0, "day": 1 }, "era": "high_medieval", "geography": "fen_priory_map",
+      "settlementLayout": "fen_priory_layout", "greatHolyWars": false, "religiousHeads": {},
+      "systems": { "enable": [], "disable": [] }, "starts": ["fen_farmer", "fen_prioress"], "stories": [],
+      "startLocations": { "fen_farmer": ["fen_crown"], "fen_prioress": ["fen_priory"] },
+      "provinces": [
+        { "id": "fen_priory", "name": "Fen Priory", "realm": "fen_priory_realm", "culture": "german", "religion": "catholic", "dev": 5 },
+        { "id": "fen_ward", "name": "Ward", "realm": "fen_ward_realm", "culture": "german", "religion": "catholic", "dev": 6 },
+        { "id": "fen_crown", "name": "Crown Fen", "realm": "fen_crown_realm", "culture": "german", "religion": "catholic", "dev": 10 }
+      ],
+      "realms": [
+        {
+          "id": "fen_crown_realm", "name": "Crown Fen", "capital": "fen_crown", "color": "#aa7944", "aggression": 0, "rank": 3,
+          "religion": "catholic", "government": "territorial",
+          "ruler": { "name": "Otto", "sex": "m", "culture": "german", "born": 1115, "mar": 6, "trait": "patient" }
+        },
+        {
+          "id": "fen_ward_realm", "name": "Ward", "capital": "fen_ward", "color": "#845588", "aggression": 0, "rank": 1,
+          "religion": "catholic", "government": "territorial", "liege": "fen_crown_realm",
+          "ruler": { "name": "Alda", "sex": "f", "culture": "german", "born": 1115, "mar": 6, "trait": "patient" }
+        },
+        {
+          "id": "fen_priory_realm", "name": "Fen Priory", "capital": "fen_priory", "color": "#458c96", "aggression": 0, "rank": 1,
+          "religion": "catholic", "government": "ecclesiastical_principality", "liege": "fen_crown_realm",
+          "ruler": { "name": "Hiltrud", "sex": "f", "culture": "german", "born": 1110, "mar": 4, "trait": "patient" },
+          "ecclesiastical": { "profileId": "fen_priory_lordship", "officeId": "fen_prioress_office", "institutionId": "fen_prioress_seat" },
+          "churchOpening": { "recognized": true, "protector": "fen_ward" }
+        }
+      ],
+      "localInstitutions": {
+        "fen_prioress_seat": {
+          "city": "Fen Priory", "kind": "see", "provinceId": "fen_priory", "site": "fen_priory_site", "culture": "german",
+          "religion": "catholic", "officeId": "fen_prioress_office", "officeSystem": null, "chapterId": "fen_nuns",
+          "officeProfile": { "holderSex": "f", "holderRole": "monk", "minAge": 30 },
+          "representative": { "name": "Hiltrud", "born": 1110 }
+        },
+        "fen_nuns": {
+          "city": "Fen Priory", "kind": "congregation", "provinceId": "fen_priory", "site": "fen_priory_site",
+          "culture": "german", "religion": "catholic"
+        }
+      },
+      "duchies": {}, "kingdoms": {}, "empires": {}, "straits": [], "scripted": []
+    }
+  }
+}

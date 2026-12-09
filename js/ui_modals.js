@@ -32784,6 +32784,7 @@ window.FB = window.FB || {};
       family_settlement:FB.T('The family’s settlement keeps this rank in the family.'),
       rank_ends:FB.T('The rank of {rank} ends with its holder.', { rank:held }),
       government_ends:FB.T('Under this government, the rank of {rank} ends with its holder.', { rank:held }),
+      office_ends:FB.T('The church office is not inherited. The family keeps its own rank.'),
       followers_stay:FB.T('Enough followers will stay with {name}.', { name:heir.name }),
       followers_leave:FB.T('Too few followers will stay with {name}.', { name:heir.name }),
       bond_ends:FB.T('{name} is free, so the bond does not pass on.', { name:heir.name }),
@@ -33683,6 +33684,11 @@ window.FB = window.FB || {};
     const provenance = lg && lg.id === me.id ? deathProvenanceText(s, lg) : '';
     if (provenance) h += '<p class="cmeta">' + esc(provenance) + '</p>';
     if (lg && lg.id === me.id) h += wornAtDeathHtml(s, lg);
+    // A church office goes by its own rules; the player goes on in the family.
+    const office = FB.startOfficeHolder && FB.startOfficeHolder(s, me.id);
+    if (office) h += '<p class="hint" data-office-ends>' + esc(FB.T(
+      'Your office is not inherited. {realm} passes by its own rules and keeps its lands. You play on as one of your relatives, with the family’s own money and land.',
+      { realm:FB.L(s.realms[office].name) })) + '</p>';
     const debt = FB.financeActiveLoans ? FB.financeActiveLoans(s) : [];
     if (debt.length) {
       let due = 0;

@@ -4235,20 +4235,24 @@ FB.CHANGELOG = [
         { adoptedPlayer:explicitInfrastructure && !!sc.rulerRealmId && !!state.realms.player });
       if (FB.mobileInitialize) FB.mobileInitialize(state, FBDATA.realms);
     }
-    if (sc.mobilePrincipal) {
-      if (!FB.prepareStartingMobileActors(state, sc))
+    /* A church office holder is the office's own incumbent, so the office
+       and its institutions exist before the player becomes that person. */
+    const officeStart = !!sc.rulerRealmId && FB.startOfficeBound(sc);
+    if (sc.mobilePrincipal || officeStart) {
+      if (sc.mobilePrincipal && !FB.prepareStartingMobileActors(state, sc))
         throw new Error(FB.T('Starting household has no matching authored person.'));
       if (explicitInfrastructure) {
         FB.initializeOpeningInfrastructure(state);
         if (FB.repairForts) FB.repairForts(state);
       }
       initializeStartResources();
-      if (FB.mobileInitializeAuthored) FB.mobileInitializeAuthored(state, FBDATA.realms);
+      if (sc.mobilePrincipal && FB.mobileInitializeAuthored) FB.mobileInitializeAuthored(state, FBDATA.realms);
     }
     const me = sc.mobilePrincipal ? FB.startingMobilePrincipal(state, sc) :
       sc.originalPrincipal ? FB.prepareStartingPrincipalActor(state, sc) :
       sc.existingPerson ? FB.adoptStartingPerson(state, sc) :
       commandStart ? FB.prepareStartingCommandActor(state, sc) :
+      officeStart ? FB.prepareStartingOfficeHolder(state, sc) :
       sc.rulerRealmId ? FB.ensureRealmCourt(state, sc.rulerRealmId) : FB.makeCharacter(state, {
       name: name, sex: sex, culture: cultureId, religion: religionId,
       born: start.year - (sc.startAge || preset.age || FBDATA.balance.startAge),
@@ -4257,7 +4261,8 @@ FB.CHANGELOG = [
     });
     if ((sc.existingPerson || sc.originalPrincipal || sc.mobilePrincipal) && !me) throw new Error(FB.T('Starting household has no matching authored person.'));
     if (commandStart && !me) throw new Error(FB.T('Starting command has no authored principal.'));
-    if (sc.rulerRealmId && !commandStart) {
+    if (officeStart && !me) throw new Error(FB.T('Starting church office has no matching holder.'));
+    if (sc.rulerRealmId && !commandStart && !officeStart) {
       FB.materializeRealmConsort(state, sc.rulerRealmId);
       for (const member of FB.realmFamily(state, sc.rulerRealmId)) {
         if (member.alive !== false && member.role !== 'consort' && member.charId !== me.id)
@@ -4399,7 +4404,9 @@ FB.CHANGELOG = [
       }
 
     } // ordinary generated household
-    if (explicitInfrastructure && !sc.mobilePrincipal) {
+    if (officeStart && !FB.prepareStartingOfficeFamily(state, sc, me))
+      throw new Error(FB.T('Starting church office has no matching holder.'));
+    if (explicitInfrastructure && !sc.mobilePrincipal && !officeStart) {
       if (sc.rulerRealmId && !commandStart) {
         if (!FB.prepareStartingLandedHome(state,sc) && FB.stories) FB.stories.start(state, {});
         if (!FB.adoptStartingRealm(state, sc, { deferSetup:true }))
@@ -4408,16 +4415,18 @@ FB.CHANGELOG = [
       FB.initializeOpeningInfrastructure(state);
       if (FB.repairForts) FB.repairForts(state);
     }
-    if (!sc.mobilePrincipal) initializeStartResources();
+    if (!sc.mobilePrincipal && !officeStart) initializeStartResources();
     if (sc.originalPrincipal) {
       if (FB.stories) FB.stories.start(state, {});
       if (!FB.adoptStartingPrincipal(state, sc))
         throw new Error(FB.T('Starting household has no matching authored person.'));
     }
-    if (commandStart) {
+    if (commandStart || officeStart) {
       if (FB.stories) FB.stories.start(state, {});
       if (!FB.adoptStartingRealm(state, sc, { deferSetup:true }))
         throw new Error('Starting ruler could not adopt the authored realm.');
+      // A sitting pope holds the office as an elected one would.
+      if (officeStart && FB.papacyOpenPlayerOffice) FB.papacyOpenPlayerOffice(state);
     }
     if (FB.localFolkArrive) FB.localFolkArrive(state, provId);
     if (FB.ensureSettlementLordships) FB.ensureSettlementLordships(state, { fresh:true });
@@ -4449,7 +4458,7 @@ FB.CHANGELOG = [
     if (FB.ensureIntrigue) FB.ensureIntrigue(state);
     if (FB.ensurePolitics) FB.ensurePolitics(state);
     if (explicitInfrastructure) FB.scriptedTick(state);
-    if (sc.rulerRealmId && !explicitInfrastructure && !commandStart) {
+    if (sc.rulerRealmId && !explicitInfrastructure && !commandStart && !officeStart) {
       if (FB.stories) FB.stories.start(state, {});
       if (!FB.adoptStartingRealm(state, sc))
         throw new Error('Starting ruler could not adopt the authored realm.');
@@ -5232,6 +5241,12 @@ FB.CHANGELOG = [
       when:function (s) { return s.start && s.start.onboarding === 'ruler'; },
       title:function () { return FB.T('Ruling a court'); },
       note:function (s) {
+        // A church office points to the powers that come with it.
+        const scenario = FB.campaignStart(s), E = FB.ecclesiasticalGovernment;
+        const office = FB.startOfficeBound(scenario) && E.profile(s, scenario.rulerRealmId);
+        if (office) return office.source === 'papal_election'
+          ? FB.T('Your office is not inherited. Begin with Papacy & College in Deeds, where the pope’s powers are.')
+          : FB.T('Your office is not inherited. Begin with Ecclesiastical government in Deeds: Lands and protector, then Trouble at home.');
         return FB.stories.cards(s).length
           ? FB.T('Review Governance, Offices & Legitimacy and your current story in Deeds. An office or contract grants only its named powers; territory follows actual possession.')
           : FB.T('Review Governance and Offices & Legitimacy in Deeds. An office or contract grants only its named powers; territory follows actual possession.');
@@ -6425,6 +6440,9 @@ FB.CHANGELOG = [
      government. */
   function ordinaryHeirTier(s, heir, held) {
     if (FB.playerAbbeyOnly && FB.playerAbbeyOnly(s)) return 2;
+    // A church office stays with the office; the family keeps its own rank.
+    const officeFamily = FB.startOfficeFamilyTier ? FB.startOfficeFamilyTier(s) : null;
+    if (officeFamily !== null) return officeFamily;
     return FB.station.succession(held, s) === 'personal'
       ? (FB.isUnfreeCharacter(s, heir)
         ? 0 : FB.clamp(FB.stationOf(heir), 0, 1)) : held;
@@ -6436,6 +6454,13 @@ FB.CHANGELOG = [
      the succession screens show it before G.succeedTo applies the same rules. */
   FB.heirOutlook = function (s, heir) {
     const realm = s.realms && s.realms.player;
+    /* A church office the head holds is not inherited: an heir takes the
+       family's own rank, whatever the office's rank. */
+    const officeFamily = heir && FB.startOfficeFamilyTier ? FB.startOfficeFamilyTier(s) : null;
+    if (officeFamily !== null) {
+      return FB.realmIdForRulerCharacter(s, heir) || FB.bishopricSnapshot(s, heir) || FB.abbeyOf(s, heir)
+        ? { why:'own_title' } : { from:s.player.tier, tier:officeFamily, why:'office_ends' };
+    }
     if (!heir || FB.station.above(s.player, 3, s) || realm && realm.alive ||
         FB.playerPope && FB.playerPope(s)) return null;
     if (FB.realmIdForRulerCharacter(s, heir) || FB.bishopricSnapshot(s, heir) || FB.abbeyOf(s, heir)) {
@@ -6480,6 +6505,9 @@ FB.CHANGELOG = [
     if (FB.endRoyalCompact) FB.endRoyalCompact(s);
     if (FB.breakAlliance) FB.breakAlliance(s, 'player');
     if (FB.papacyCharacterDied) FB.papacyCharacterDied(s, me, { preserve:true });
+    // A local church office falls vacant as it does at any holder's death.
+    if (FB.ecclesiasticalGovernment && FB.ecclesiasticalGovernment.holderDied)
+      FB.ecclesiasticalGovernment.holderDied(s, me);
     if (!papalClaimant && FB.royalCharDied) FB.royalCharDied(s, me);
     p.dead = true;
     recordLegend(s, me, causeMsg, causeText, provenance,
@@ -7126,7 +7154,7 @@ FB.CHANGELOG = [
     });
   };
 
-  G.retirementBlockers = function (s) {
+  G.retirementBlockers = function (s, opts) {
     const blockers = [];
     const p = s && s.player;
     const me = p && s.chars[p.charId];
@@ -7134,7 +7162,7 @@ FB.CHANGELOG = [
       blockers.push(FB.T('Only a living head of the house can retire.'));
       return blockers;
     }
-    if (FB.ageOf(me, s.date.year) < G.retirementAge()) {
+    if (!(opts && opts.anyAge) && FB.ageOf(me, s.date.year) < G.retirementAge()) {
       blockers.push(FB.T('Retirement waits until age {age}.',
         { age: G.retirementAge() }));
     }
@@ -7189,6 +7217,30 @@ FB.CHANGELOG = [
     if (FB.noteLifeEvent) FB.noteLifeEvent(s, old.id, 'retirement', {});
     // the old head stays at the family home rather than following the roster
     if (!old.homeProvinceId) old.homeProvinceId = p.provinceId;
+    return G.succeedTo(heirId, {
+      livingAbdication: true,
+      retirement: true,
+      formerName: FB.fullName(old)
+    });
+  };
+
+  /* A church ruler who has resigned the start's office may hand the house to
+     a relative at once: as at death, the office already goes by its own
+     rules. Retirement's other gates apply; its age gate does not. Pure. */
+  G.officeHandoverHeirs = function (s) {
+    const p = s && s.player, me = p && s.chars[p.charId];
+    const rid = me && !me.dead && FB.startOfficeHolder && FB.startOfficeHolder(s, me.id);
+    const holder = rid && FB.ecclesiasticalGovernment.incumbent(s, rid);
+    if (!rid || holder && holder.id === me.id || G.retirementBlockers(s, { anyAge:true }).length) return [];
+    return G.retirementHeirs(s);
+  };
+
+  G.officeHandover = function (heirId) {
+    const s = FB.state, old = s.chars[s.player.charId];
+    if (!G.officeHandoverHeirs(s).some(function (c) { return c.id === heirId; })) return false;
+    old.retired = true;
+    if (FB.noteLifeEvent) FB.noteLifeEvent(s, old.id, 'retirement', {});
+    if (!old.homeProvinceId) old.homeProvinceId = s.player.provinceId;
     return G.succeedTo(heirId, {
       livingAbdication: true,
       retirement: true,
