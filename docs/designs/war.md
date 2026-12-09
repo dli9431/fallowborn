@@ -1323,6 +1323,21 @@ levy base after flat county/building/technology troops. Muster-Bred contributes 
 That line is added before ruler Martial and the domain penalty, and vassal contributions
 remain outside all direct-domain percentages.
 
+**Unit special buildings.** An active building whose special is of kind unit adds its listed
+men of an existing, unhired unit class to the household composition after every ordinary
+source, as one entry named by the building (kind building), so percentages, the domain penalty
+and levy conversions never scale them. The same men join an AI realm's muster on top of its
+levy, when the AI host is raised in js/armies.js; `FB.realmHostAvailability` does not count
+them. The class's own era and technology rules still apply and its culture doctrine does
+not. Idle, ruined and otherwise dormant buildings add nobody, each building type counts once per
+holder, and a baron-held unit building adds nobody because barons raise no host. See
+docs/designs/development.md, Special effects.
+
+**Ruler bonus in AI battle power.** An AI ruler's personal battle bonus from matching affinity
+buildings it holds (`FB.buildingRulerBonuses(state, realmId).battle`, counted once per
+building type) is added beside its technology battle bonus when AI host power is computed. A
+player's battle bonus reaches battle through `FB.holdingBonus`.
+
 An active ruler household guard contributes its authored flat levy and men-at-arms once,
 outside county and vassal scaling. Its `battle` fraction joins technology, holdings,
 items, and war blessings in both real field-battle power and the event battle estimate.
