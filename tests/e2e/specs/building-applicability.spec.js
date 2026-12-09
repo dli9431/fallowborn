@@ -8,6 +8,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const examples = require('../fixtures/authoring/building-applicability.json');
 
 dependsOnRuntime(__filename, [
+  'js/building_operations.js',
   'data/building_profiles.js','js/building_profiles.js',
   'data/map_data.js', 'data/technology.js', 'data/eras.js', 'data/geographies.js',
   'data/geography_expansion.js', 'data/counties.js', 'data/cultures.js',
@@ -450,4 +451,42 @@ test('Building Works exposes the localized first reason and a stale Raise spends
   await expect(page.locator('#gm-title')).toContainText('York');
   // The reason remains visible with Details closed, without hover or focus.
   await expect(card).toContainText('Construction was available through 900.');
+});
+
+test('an applicability reason precedes the affinity requirement and both gates must pass', async function ({ page }, info) {
+  const affinity = 'Requires a holder or county residents who share a listed culture or faith.';
+  await importedStart(page, info);
+  await page.evaluate(function () {
+    const s = FB.state, id = 'dated_copy_room';
+    // A local variant lists a faith that neither the household nor York shares.
+    FBDATA.buildings[id] = Object.assign({}, FBDATA.buildings[id], {
+      affinity:{ faiths:['sunni'], rulerBonus:{ prestige:1 }, countyBonus:{ tax:1 } }
+    });
+    s.chars[s.player.charId].religion = 'catholic';
+    s.population.counties.york.identity.religion = 'catholic';
+    s.date.year = 859;
+    FB.ui.showBuildings('york');
+  });
+  const raise = page.locator('[data-bquick="dated_copy_room"]');
+  const card = page.locator('.settcard').filter({ hasText:'Dated Copy Room' });
+  await expect(card).toContainText('Construction is available from 860.');
+  await expect(card).not.toContainText(affinity);
+  await expect(raise).toBeDisabled();
+  await page.evaluate(function () { FB.state.date.year = 860; FB.ui.showBuildings('york'); });
+  await expect(card).toContainText(affinity);
+  await expect(raise).toBeDisabled();
+  const gates = await page.evaluate(function () {
+    const s = FB.state, id = 'dated_copy_room';
+    const idle = FB.canBuildAt(s, 'york', 0, id);
+    s.population.counties.york.identity.religion = 'sunni';
+    const county = FB.canBuildAt(s, 'york', 0, id);
+    s.date.year = 901;
+    const late = FB.canBuildAt(s, 'york', 0, id);
+    s.date.year = 860;
+    FB.ui.showBuildings('york');
+    return { idle:idle, county:county, late:late };
+  });
+  expect(gates).toEqual({ idle:false, county:true, late:false });
+  await expect(raise).toBeEnabled();
+  await expect(card).not.toContainText(affinity);
 });

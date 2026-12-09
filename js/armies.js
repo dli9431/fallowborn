@@ -3640,7 +3640,9 @@ window.FB = window.FB || {};
         martial = Math.max(martial, commander ? FB.skillOf(commander, 'mar') : 0);
       }
       pw = army.men * q * (1 + martial / (B().battleMarAI || 22));
-      pw *= 1 + (FB.techBonus ? FB.techBonus(state, 'battle', army.realm) : 0);
+      pw *= 1 + (FB.techBonus ? FB.techBonus(state, 'battle', army.realm) : 0) +
+        // The ruler's personal bonus from matching affinity buildings it holds.
+        (r && r.alive && FB.buildingRulerBonuses ? FB.buildingRulerBonuses(state, army.realm).battle : 0);
     }
     if (pid && FB.fortBattleBonus) {
       pw *= 1 + FB.fortBattleBonus(state, pid, army);
