@@ -420,6 +420,53 @@ land to the lawful heir while governing the Church through the **Papacy** deed. 
 also shows Papal authority, investiture policy, sanctions, and—if rival claimants divide
 Catholic rulers—the durable obediences of a schism.
 
+#### Ruling a church realm
+
+A bishop, an abbess or the Pope who holds land has a **public treasury** that is separate
+from the household's money, and the lands pass to the next office holder, never to your
+family. In some dated starts you begin as one: Innocent III at Rome in 1204, Konrad of
+Hochstaden at Köln in 1241 or Judenta of Hagenbuch, abbess of Zürich, in 1241 (the
+1241 starts need the newer world revision). When you die the office fills by its own rules
+and you go on as a relative, with a family and property set out before you begin. The
+**Ecclesiastical government** deed leads with what you can do:
+
+- **Lands and protector:** send a steward to a county, lease it for a fixed rent, or farm
+  it directly. Take a lay protector, a neighboring lord or captain who defends the lands
+  for pay or a share of income. A strong protector may start treating the land as their
+  own. You can confirm, replace or sue them, or appeal to a superior.
+- **Peace, sanctuary and pilgrims:** from the late tenth century a Catholic ruler can
+  proclaim a holy peace, which costs whoever breaks it but never makes land safe from
+  attack. You can shelter or turn away someone fleeing a lord or feud, and care for
+  pilgrims where the see or a monastery or cathedral gives them a place to come to.
+- **Trouble at home:** from the later eleventh century the chapter or convent, the town and
+  the local families press you for offices, lower dues, a charter or a say. Ignored groups
+  withhold money, shut the gates or drive you out for a time. You keep the office in exile
+  and can return by a deal, an ally or force.
+
+Rulers you do not play make one such choice a season, and the legal terms of the office
+sit behind a collapsed section on the same screen.
+
+#### Early kings
+
+Early kings of the Franks, Goths, Lombards, Anglo-Saxons and Celtic peoples, up to about
+the year 1000, can do things later kings cannot. They are choices with a cost, and a king
+who ignores them plays as before. The **Your kingdom** deed gathers them:
+
+- **Warband:** sworn warriors who live at court. Win them with feasts, treasure, weapons
+  and land. They cost food, fight with your household men, and leave or back a rival
+  relative if they go unpaid, are beaten or are insulted. A new king must win them again.
+- **Spoils:** choose who gets plunder and tribute, the warriors, your great men or the
+  church, or keep it all and anger the warriors. Unless you choose, your custom decides.
+- **Travelling court:** once a season move the court to another county you hold. It feeds
+  the court instead of paying tax, and you can settle one local matter there. Set a plan
+  for the year and it repeats.
+- **Dividing the realm:** among the peoples who did it, chiefly the Franks and Burgundians,
+  your realm is shared between your children at your death. You see the shares before
+  you choose which heir to continue as, and may set them out in advance, let a grown heir
+  rule a share early, or name one heir at a price. The other shares become independent
+  kingdoms, whose kings can make pacts, guard a nephew, claim a share, or one day reunite
+  the realm.
+
 ### The feudal ladder
 
 Every county on the map belongs to someone: a count, who answers to a duke, who answers to

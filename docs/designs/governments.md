@@ -192,6 +192,20 @@ Ecclesiastical institutions
 ecclesiastical_principality binds a canonical religious office to continuing temporal jurisdiction. All ten dispatch slots are explicit. institutionalProperty is a shared succession capability used by civic and ecclesiastical forms alongside publicCrown to keep private settlement actors separate from public institutions. See docs/designs/ecclesiastical-principality.md.
 
 
+Religious rulers can also manage their counties and take a lay protector, keep a holy peace, shelter or refuse a fugitive, look after pilgrims, answer their chapter and townspeople, and open as a bishop's or abbess's realm. See Lands and protectors, Peace, sanctuary and pilgrims, Trouble at home and Rulers the player does not play in [ecclesiastical-principality.md](ecclesiastical-principality.md).
+
+Government powers
+
+FBDATA.governmentPowers (data/government_powers*.js) says which rulers can do what others cannot. js/government_powers.js registers each power with the numbers it needs, and loads after js/governments.js. A row names a power and who gets it by government form, culture, culture group, the ruler's religion, realm id and years. The answer follows the present ruler, government and year, is never saved, is cached and read-only and draws no random number. A realm no row describes plays by the ordinary rules. For each power the highest priority row wins, then the earlier one. Rules name no culture, faith, government, county, realm or bookmark: engine code reads typed numbers, and JSON mods add, replace or remove rows (docs/MODDING.md, Government powers). The event state reader realm_power reads a power under the governments tag.
+
+Powers do not follow the government alone. Later realms with the same form, such as Khwarazm in 1204, hold none of the early-king powers, because the rows name their peoples and years. data/government_powers.js holds the shared royal rows, data/government_powers_kings.js gives some peoples their own numbers at priority 1 and data/government_powers_church.js holds the rows of religious rulers.
+
+Early kings (a sovereign regnum or lineage_kingship ruler of a west European or Celtic people to 1000, with rows for Goths, Lombards, Burgundians and Anglo-Saxons): royal_warband, shared_spoils, travelling_court, realm_division, brother_kings and, for rulers the player does not play, king_choices. See realms.md, Early kings and their powers, and war.md, Sharing the spoils.
+
+Religious rulers (any realm bound to a religious office by ecclesiastical_principality): church_lands, lay_protector, church_peace, church_sanctuary, pilgrim_care, church_factions and church_choices. Rows carry year limits where history does: holy peace from 989, factions and choices from 1070, sanctuary and pilgrim care from 800.
+
+Every power uses the existing transactions for money, land, realms, offices, opinion and war. Public money stays separate from household money where the government already separates them. Work runs once a season for the player and at most once a season for an AI realm, with no full-map scan. New saved fields are additive, created when first needed and tolerated when missing, and the save version is unchanged. Technology impact: none for the table; each power records its own entry (royal_warbands, sharing_the_spoils, travelling_courts, dividing_the_realm, kings_of_a_divided_realm, choices_of_other_kings, early_kingdom_customs, religious_land_management, lay_protectors, church_holy_peace, church_sanctuary_shelter, pilgrim_hostels_roads, church_unrest_exile, church_ruler_choices, church_ruler_openings and church_office_starts), all none.
+
 Runtime definition composition
 
 Effective JSON government profiles, constituencies and authority office definitions resolve together during staged mod validation. Same-file forms may name newly authored offices and profiles. Public authority declarations describe powers, scopes, issuer policies and qualifications; they cannot replace the registered government strategy implementation or bypass its canonical ledgers. Two ordinary JSON examples under tests/e2e/fixtures/authoring combine civic or mobile profiles with newly imported stories.

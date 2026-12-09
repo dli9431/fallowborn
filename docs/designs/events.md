@@ -534,6 +534,17 @@ ends the pact, alliance, or direction expires the later story. Code-queued succe
 stories instead use `contextValidator:"diplomacy_succession_valid"` with a saved
 `rulerGeneration`; stale queued embassies are dropped before either visible or automated
 resolution. Custom triggers and option requirements receive that same context.
+A selector can also name people in a nested `participants` object. Each named person is
+compared, so the story ends when one of them dies or no longer fits. The early_kings
+pack (data/events_early_kings.js, js/royal_stories.js) uses this for heirs, queens,
+children and daughters, with the selectors royal_heirs, royal_consort,
+royal_consort_child, royal_daughter, court_host, court_poor_host and brother_king.
+Seventeen events cover a slighted warrior, a rival offering gold, a county that cannot
+feed the court, sons quarrelling over shares and a treasure with a history; women act for
+themselves in eight of them. The church_rulers pack (data/events_church_rulers.js) has 14
+events from 1070, for a ruling church office and for the people under it, gated by the
+church_rule state reader. The `realm_power` and `church_rule` readers are listed in
+docs/MODDING.md.
 Plot discovery and all plot resolution events use
 `contextValidator:"plot_event_context_valid"` in the same way. Their queued context
 carries `plotId`, so losing the active plot or changing any target component expires the
