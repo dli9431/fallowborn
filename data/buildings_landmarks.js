@@ -1,7 +1,8 @@
 /* One-of-a-kind landmark buildings in their real counties. Building ids are permanent.
-   Latin West and Christian East: dates follow the usual scholarly and heritage accounts, and where
-   sources differ the description says so. Every landmark needs a Duke or higher,
-   a holder and county of a listed culture or faith, and high development. */
+   Latin West, Christian East, Islamic world, Persia and the old religions: dates follow the usual
+   scholarly and heritage accounts, and where sources differ the description says so. Every landmark
+   needs a Duke or higher and high development; with an affinity it also needs a holder and county
+   of a listed culture or faith. The Lighthouse of Alexandria lists none and needs no match. */
 window.FBDATA = window.FBDATA || {};
 FBDATA.buildings_landmarks = {
   old_st_peters:{
@@ -252,6 +253,148 @@ FBDATA.buildings_landmarks = {
       countyBonus:{ piety:7, tax:5, migrationAttraction:4 }
     },
     desc:'Churches cut down into the living rock and linked by trenches, traditionally begun in the reign of King Lalibela. Sources place the work between the late twelfth and the thirteenth century. Only one can exist.'
+  },
+  /* Islamic world, Persia and the old religions. Dates follow the usual scholarly and
+     heritage accounts, and the description says where they are debated. The Kaaba and the
+     Prophet’s Mosque are not buildings the player can raise, own or lose. */
+  dome_of_the_rock:{
+    role:'worship', name:'Dome of the Rock', icon:'🕌',
+    cost:900, upkeep:6, devMin:5, maxCounty:1, dev:1, pop:10, prestige:25,
+    requiresTech:['lime_mortar','geometry','glassblowing'],
+    applicability:{ yearMin:691 },
+    landmark:{ county:'jerusalem', tierMin:5 },
+    affinity:{
+      faiths:['muslim'],
+      rulerBonus:{ piety:5, prestige:2 },
+      countyBonus:{ piety:12, tax:6, migrationAttraction:3 }
+    },
+    desc:'The domed shrine on the Temple Mount, called the Haram al-Sharif, raised by Caliph Abd al-Malik and finished in 691 or 692. Only one can exist.'
+  },
+  great_mosque_damascus:{
+    role:'worship', name:'Great Mosque of Damascus', icon:'🕌',
+    cost:1000, upkeep:7, devMin:6, maxCounty:1, dev:1, pop:15, prestige:25,
+    requiresTech:['lime_mortar','geometry','glassblowing'],
+    applicability:{ yearMin:706 },
+    landmark:{ county:'damascus', tierMin:5 },
+    affinity:{
+      faiths:['muslim'],
+      rulerBonus:{ prestige:4, piety:3 },
+      countyBonus:{ tax:10, piety:6, migrationAttraction:3 }
+    },
+    desc:'The Umayyad mosque with its glass mosaics, built for Caliph al-Walid I from 706 and finished about 715. Only one can exist.'
+  },
+  great_mosque_kairouan:{
+    role:'worship', name:'Great Mosque of Kairouan', icon:'🕌',
+    cost:700, upkeep:5, devMin:6, maxCounty:1, dev:1, pop:10, prestige:20,
+    requiresTech:['lime_mortar','geometry','glazed_pottery'],
+    applicability:{ yearMin:670 },
+    landmark:{ county:'kairouan', tierMin:5 },
+    affinity:{
+      faiths:['muslim'],
+      rulerBonus:{ piety:3, prestige:2 },
+      countyBonus:{ piety:6, tax:6, populationCrisisProtection:0.08 }
+    },
+    desc:'The mosque of the garrison city, founded in 670. Most of the present building, with its tiled mihrab, comes from the Aghlabid rebuilding of the ninth century. Only one can exist.'
+  },
+  great_mosque_cordoba:{
+    role:'worship', name:'Great Mosque of Córdoba', icon:'🕌',
+    cost:1100, upkeep:7, devMin:7, maxCounty:1, dev:1, pop:15, prestige:30,
+    requiresTech:['lime_mortar','geometry','stone_sawing'],
+    applicability:{ yearMin:785 },
+    landmark:{ county:'cordoba', tierMin:5 },
+    affinity:{
+      cultures:['andalusi','arabic','berber'], faiths:['muslim'],
+      rulerBonus:{ prestige:5, piety:2, edu:0.05 },
+      countyBonus:{ tax:12, piety:5, research:1, migrationAttraction:3 }
+    },
+    desc:'The mosque of the emirs and caliphs of Córdoba, begun by Abd al-Rahman I in 785 or 786 and enlarged several times in the ninth and tenth centuries, with its forest of double arches. Only one can exist.'
+  },
+  great_mosque_samarra:{
+    role:'worship', name:'Great Mosque of Samarra', icon:'🕌',
+    cost:800, upkeep:5, devMin:6, maxCounty:1, dev:1, pop:10, prestige:25,
+    requiresTech:['lime_mortar','geometry','glassblowing'],
+    applicability:{ yearMin:848 },
+    landmark:{ county:'samarra', tierMin:5 },
+    affinity:{
+      faiths:['muslim'],
+      rulerBonus:{ prestige:4, piety:2 },
+      countyBonus:{ tax:9, piety:4, migrationAttraction:3 }
+    },
+    desc:'The vast brick mosque of the Abbasid caliphs, built for al-Mutawakkil between 848 and about 851, with its spiral minaret. Only one can exist.'
+  },
+  al_azhar:{
+    role:'worship', name:'Al-Azhar Mosque', icon:'🕌',
+    cost:600, upkeep:5, devMin:6, maxCounty:1, dev:1, pop:10, prestige:20,
+    requiresTech:['lime_mortar','geometry','paper_scholarship'],
+    applicability:{ yearMin:970 },
+    landmark:{ county:'fustat', tierMin:5 },
+    affinity:{
+      faiths:['muslim'],
+      rulerBonus:{ piety:3, prestige:2, edu:0.05 },
+      countyBonus:{ piety:5, tax:5, research:1, migrationAttraction:2 }
+    },
+    desc:'The congregational mosque of the new Fatimid city beside Fustat, begun in 970 and opened for prayer in 972. It grew into a centre of teaching. Only one can exist.'
+  },
+  al_qarawiyyin:{
+    role:'worship', name:'Al-Qarawiyyin Mosque', icon:'🕌',
+    cost:550, upkeep:4, devMin:5, maxCounty:1, dev:1, pop:10, prestige:20,
+    requiresTech:['lime_mortar','geometry','paper_making'],
+    applicability:{ yearMin:859 },
+    landmark:{ county:'fes', tierMin:5 },
+    affinity:{
+      faiths:['muslim'],
+      rulerBonus:{ piety:3, prestige:1, edu:0.05 },
+      countyBonus:{ piety:4, tax:5, research:1 }
+    },
+    desc:'The mosque of Fes founded in 859 by Fatima al-Fihri, enlarged by later dynasties and long a centre of learning, though when it became a full school is debated. Only one can exist.'
+  },
+  arch_of_ctesiphon:{
+    role:'civic', name:'Arch of Ctesiphon', icon:'🏛',
+    cost:800, upkeep:5, devMin:6, maxCounty:1, dev:1, pop:10, prestige:25,
+    requiresTech:['lime_mortar','geometry'],
+    applicability:{ yearMin:540 },
+    landmark:{ county:'baghdad', tierMin:5 },
+    affinity:{
+      cultures:['persian'], faiths:['zoroastrian'],
+      rulerBonus:{ prestige:4, battle:0.05 },
+      countyBonus:{ tax:10, levy:100, migrationAttraction:2 }
+    },
+    desc:'The great vaulted audience hall of the Sasanian kings at Ctesiphon, placed here in the nearest county, Baghdad. Scholars date it between the third and sixth centuries and often favour the reign of Khosrow I. Only one can exist.'
+  },
+  adur_gushnasp:{
+    role:'worship', name:'Adur Gushnasp Fire Temple', icon:'🔥',
+    cost:700, upkeep:5, devMin:5, maxCounty:1, dev:1, pop:10, prestige:20,
+    requiresTech:['lime_mortar','geometry'],
+    applicability:{ yearMin:450 },
+    landmark:{ county:'tabriz', tierMin:5 },
+    affinity:{
+      cultures:['persian'], faiths:['zoroastrian'],
+      rulerBonus:{ piety:4, prestige:2 },
+      countyBonus:{ piety:8, tax:5, populationCrisisProtection:0.08 }
+    },
+    desc:'The great fire sanctuary of the Sasanian kings and priests, on the mountain site now called Takht-e Soleyman and placed here in the nearest county, Tabriz. Sources date its rise from the fifth century to the reign of Khosrow I. Heraclius raided it in 624. Only one can exist.'
+  },
+  pharos_of_alexandria:{
+    role:'port', name:'Lighthouse of Alexandria', icon:'🗼',
+    cost:800, upkeep:5, devMin:6, maxCounty:1, dev:1, pop:10, prestige:25,
+    tax:12, migrationAttraction:4,
+    requiresTech:['lime_mortar','geometry','harbor_works'],
+    applicability:{ yearMin:-280 },
+    landmark:{ county:'alexandria', tierMin:5 },
+    desc:'The great tower on the island of Pharos, raised under the first Ptolemies in the third century before Christ. It needs no particular culture or faith. Earthquakes damaged it in 956, 1303 and 1323. Only one can exist.'
+  },
+  uppsala_temple:{
+    role:'worship', name:'Temple at Uppsala', icon:'🏛',
+    cost:500, upkeep:4, devMin:5, maxCounty:1, dev:1, pop:10, prestige:20,
+    requiresTech:['bloomery_iron','lost_wax_casting'],
+    applicability:{ yearMin:600 },
+    landmark:{ county:'uppsala', tierMin:5 },
+    affinity:{
+      cultures:['norse'], faiths:['norse_pagan'],
+      rulerBonus:{ piety:4, prestige:2 },
+      countyBonus:{ piety:7, tax:3, levy:100 }
+    },
+    desc:'The great cult site of the Svear at Old Uppsala. Adam of Bremen described a golden temple in the 1070s. Excavators have found a large hall and timber remains, and its true form and date are disputed. Only one can exist.'
   }
 };
 (function () {
@@ -262,10 +405,14 @@ FBDATA.buildings_landmarks = {
   });
   /* A landmark adds no new rule: its listed technologies gate new construction only,
      and standing copies, ruins and repairs keep the ordinary rules. */
+  var FALLBACKS = {
+    pharos_of_alexandria:'Ordinary harbour and quay buildings remain available; a standing or ruined lighthouse keeps its usual rules.',
+    arch_of_ctesiphon:'Ordinary civic halls remain available; a standing or ruined arch keeps its usual rules.'
+  };
   Object.keys(FBDATA.buildings_landmarks).forEach(function (id) {
     FBDATA.techImpactReviews.features['building_' + id] = {
       mode:'hard', tech:FBDATA.buildings_landmarks[id].requiresTech.slice(),
-      fallback:'Ordinary great temples and cathedrals remain available; standing and ruined landmarks keep their usual rules.',
+      fallback:FALLBACKS[id] || 'Ordinary great temples, mosques and cathedrals remain available; standing and ruined landmarks keep their usual rules.',
       rationale:'A new copy needs the masonry, geometry and other listed crafts of its day; ordinary worship buildings, existing copies and repairs need none of them.'
     };
   });
