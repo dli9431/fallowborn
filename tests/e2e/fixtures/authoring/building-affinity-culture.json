@@ -1,0 +1,16 @@
+{
+  "name": "Culture and faith affinity example",
+  "buildings": {
+    "affinity_test_hall": {
+      "role": "civic", "name": "Affinity Test Hall", "icon": "H",
+      "desc": "A test hall that works for a listed culture or faith, or for a county of both.",
+      "cost": 80, "upkeep": 2, "dev": 1, "prestige": 2, "maxCounty": 1, "aiBuildOrder": -4,
+      "affinity": {
+        "cultures": ["gothic", "hunnic_451"],
+        "faiths": ["sunni"],
+        "rulerBonus": { "prestige": 1.5 },
+        "countyBonus": { "tax": 4, "levy": 50, "populationCapacity": 0.02 }
+      }
+    }
+  }
+}

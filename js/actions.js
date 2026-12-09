@@ -9829,6 +9829,10 @@ window.FB = window.FB || {};
       const def = FBDATA.holdings[id];
       if (def && def.fx && def.fx[key]) sum += def.fx[key];
     }
+    /* A matching affinity building's personal ruler bonus reaches the
+       household here, where its seasonal piety and prestige and its battle,
+       education and health keys are already read. */
+    if (Object.prototype.hasOwnProperty.call(FB.buildingRulerBonusKeys, key)) sum += FB.buildingRulerBonuses(state)[key];
     return sum;
   };
 
@@ -10710,8 +10714,12 @@ window.FB = window.FB || {};
        code and test setup, so detect both without walking the records again. */
     const operationKey = raw && (raw.some(function (r) { return r && r.waterOperation; }) || FB.buildingSeasons.hasCounty(state,pid))
       ? FB.buildingOperations.countyKey(state, pid, raw) : '';
+    /* Ruler and county affinity depends on the holder, its ruler and the
+       county's residents. Only counties with such a building pay for the key. */
+    const affinityKey = raw && FB.buildingOperations.hasAffinity(raw)
+      ? FB.buildingOperations.affinityKey(state, pid, raw) : '';
     if (previous && previous.raw === raw && previous.institutionKey === institutionKey && previous.operationKey === operationKey &&
-        previous.length === (raw ? raw.length : 0)) return previous;
+        previous.affinityKey === affinityKey && previous.length === (raw ? raw.length : 0)) return previous;
 
     if (!raw) {
       buildingIndexByCounty[pid] = EMPTY_BUILDING_INDEX;
@@ -10722,6 +10730,7 @@ window.FB = window.FB || {};
       raw:raw,
       institutionKey:institutionKey,
       operationKey:operationKey,
+      affinityKey:affinityKey,
       length:raw.length,
       list:raw,
       all:Object.create(null),
@@ -10788,6 +10797,10 @@ window.FB = window.FB || {};
       if (!fortification && !(def && def.fort)) index.standingNonFort++;
       if (!def || def.fort) continue;
       if (entry.institutionBinding && !FB.buildingInstitutionOperating(state, pid, entry)) continue;
+      // Personal, so kept apart from the settlement's ordinary bonuses.
+      if (def.affinityStatus && def.affinityStatus.ruler && def.rulerBonus) {
+        (local.ruler || (local.ruler = Object.create(null)))[id] = def.rulerBonus;
+      }
       for (const key in def) {
         const amount = def[key];
         if (typeof amount !== 'number' || !amount) continue;
@@ -10919,6 +10932,91 @@ window.FB = window.FB || {};
     for (const site of FB.directSettlements(state)) sum += FB.buildingBonusAt(state, site.provinceId, site.settlement, key);
     return sum;
   };
+
+  /* Personal ruler bonuses of affinity buildings (FB.BUILDING_AFFINITY_BONUS).
+     Without any such building in the catalogue no holdings are walked. */
+  const RULER_BONUS_KEYS = FB.buildingRulerBonusKeys = Object.freeze({ piety:1, prestige:1, battle:1, edu:1, health:1 });
+  function rulerBonusCatalogue() {
+    const table = FBDATA.buildings || {};
+    for (const id in table) {
+      const affinity = table[id] && table[id].affinity;
+      if (affinity && affinity.rulerBonus && Object.keys(affinity.rulerBonus).length) return true;
+    }
+    return false;
+  }
+
+  /* The active, holder-matching affinity buildings in the actor's own
+     settlements (the player's when actor is omitted). Each building type
+     counts once for its holder, however many copies stand. */
+  FB.buildingRulerBonuses = function (state, actor) {
+    const out = { piety:0, prestige:0, battle:0, edu:0, health:0 };
+    if (!state || !rulerBonusCatalogue()) return out;
+    const seen = Object.create(null);
+    for (const site of FB.directSettlements(state, actor)) {
+      const local = buildingIndexFor(state, site.provinceId).bySettlement[site.settlement];
+      const rows = local && local.ruler;
+      if (!rows) continue;
+      for (const id in rows) {
+        if (seen[id]) continue;
+        seen[id] = true;
+        for (const key in rows[id]) {
+          if (Object.prototype.hasOwnProperty.call(RULER_BONUS_KEYS, key)) out[key] += Number(rows[id][key]) || 0;
+        }
+      }
+    }
+    return out;
+  };
+
+  /* Who keeps a seasonal ruler bonus outside the player's household (the
+     player is paid through FB.holdingBonus). An AI ruler keeps prestige as
+     the realm's station prestige and piety personally, as rank progression
+     reads them; a baron keeps both personally. One key per person. */
+  function rulerBonusPayee(state, holder) {
+    if (!holder || !state.chars) return null;
+    if (holder.kind !== 'character') {
+      const realm = state.realms && state.realms[holder.id];
+      if (holder.id === 'player' || !realm || !realm.alive) return null;
+      const ruler = FB.realmRulerCharacterSnapshot(state, holder.id);
+      return { key:ruler ? 'c:' + ruler.id : 'r:' + holder.id, realm:realm, character:ruler || null };
+    }
+    const c = state.chars[holder.id];
+    if (!c || c.dead || c.id === state.player.charId) return null;
+    const rid = FB.realmIdForRulerCharacter(state, c);
+    const realm = rid && rid !== 'player' && state.realms[rid] && state.realms[rid].alive ? state.realms[rid] : null;
+    return { key:'c:' + c.id, realm:realm, character:c };
+  }
+
+  /* Seasonal piety and prestige for AI rulers and barons. Walks only
+     counties holding an affinity building; battle, education and health
+     have no AI reader, so AI holders receive only these two parts. */
+  FB.buildingRulerSeason = function (state) {
+    if (!state || !state.buildings || !state.player || !rulerBonusCatalogue()) return;
+    const paid = Object.create(null);
+    for (const pid of Object.keys(state.buildings).sort()) {
+      const raw = state.buildings[pid];
+      if (!Array.isArray(raw) || !FB.buildingOperations.hasAffinity(raw)) continue;
+      const index = buildingIndexFor(state, pid);
+      for (const slot of Object.keys(index.bySettlement).sort(function (a, b) { return a - b; })) {
+        const rows = index.bySettlement[slot].ruler;
+        if (!rows) continue;
+        const payee = rulerBonusPayee(state, FB.settlementHolder(state, pid, Number(slot)));
+        if (!payee) continue;
+        for (const id in rows) {
+          if (paid[payee.key + ':' + id]) continue;
+          paid[payee.key + ':' + id] = true;
+          const bonus = rows[id];
+          if (bonus.piety && payee.character) {
+            payee.character.piety = (Number(payee.character.piety) || 0) + bonus.piety;
+          }
+          if (bonus.prestige && payee.realm) {
+            payee.realm.stationPrestige = Math.max(0, Number(payee.realm.stationPrestige) || 0) + bonus.prestige;
+          } else if (bonus.prestige && payee.character) {
+            payee.character.prestige = (Number(payee.character.prestige) || 0) + bonus.prestige;
+          }
+        }
+      }
+    }
+  };
   FB.buildingDemesneContext = function (state) {
     const provinces = FB.buildingCounties(state), standing = Object.create(null), byProvince = Object.create(null);
     for (const site of FB.directSettlements(state)) {
@@ -10983,6 +11081,8 @@ window.FB = window.FB || {};
         Math.floor(idx) !== idx || !FB.settlementConstructionAuthority(state, pid, idx).direct ||
         idx < 0 || idx >= context.visibleCount) return false;
     if (!FB.buildingApplicabilityStatus(state, pid, id).ready) return false;
+    // New construction needs a matching holder or county; repair does not.
+    if (def.affinity && !FB.buildingAffinityStatus(state, pid, idx, id, def).constructable) return false;
     if (profileId != null && !FB.buildingProfiles.status(state, pid, idx, id, profileId).ready) return false;
     if (!FB.buildingInstitutionStatus(state, pid, idx, id, undefined, null, def).allowed) return false;
     if (!FB.buildingOperations.constructionReady(state, pid, idx, id, FB.settlementActor(state), profileId)) return false;
@@ -11008,6 +11108,7 @@ window.FB = window.FB || {};
     if (!sts[idx] || !FB.settlementConstructionAuthority(state, pid, idx, rid).direct) return false;
     const actor = FB.settlementActor(state, rid);
     if (!FB.buildingApplicabilityStatus(state, pid, id, actor).ready) return false;
+    if (def.affinity && !FB.buildingAffinityStatus(state, pid, idx, id, def).constructable) return false;
     if (profileId != null && !FB.buildingProfiles.status(state, pid, idx, id, profileId, rid).ready) return false;
     if (!FB.buildingInstitutionStatus(state, pid, idx, id, rid, null, def).allowed) return false;
     if (!FB.buildingOperations.constructionReady(state, pid, idx, id, actor, profileId)) return false;

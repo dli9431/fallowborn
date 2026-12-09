@@ -179,6 +179,60 @@ window.FB = window.FB || {};
     return { ready:true, code:null, reason:'' };
   };
 
+  /* Optional ruler and county affinity of a building. cultures and faiths
+     match through their parents. An id the running start does not declare
+     must be a dated id ending in its year, such as hunnic_451; it never
+     matches outside its start. rulerBonus is personal to the holder and
+     countyBonus adds to the ordinary ongoing building fields. The numbers
+     are the inclusive upper bounds of each supported field. */
+  FB.BUILDING_AFFINITY_BONUS = {
+    rulerBonus:{ piety:20, prestige:20, battle:0.5, edu:0.5, health:0.05 },
+    countyBonus:{ tax:100, piety:20, research:2, levy:1000, retinue:1000, archers:1000,
+      populationCapacity:1, populationFamineProtection:1, populationCrisisProtection:1,
+      migrationAttraction:20 }
+  };
+
+  FB.buildingAffinityFaults = function (affinity) {
+    var own = Object.prototype.hasOwnProperty, errors = [];
+    if (!affinity || typeof affinity !== 'object' || Array.isArray(affinity))
+      return ['affinity must be an object.'];
+    Object.keys(affinity).forEach(function (key) {
+      if (['cultures', 'faiths', 'rulerBonus', 'countyBonus'].indexOf(key) < 0)
+        errors.push('affinity has unknown key ' + key + '.');
+    });
+    if (affinity.cultures === undefined && affinity.faiths === undefined)
+      errors.push('affinity must list cultures, faiths or both.');
+    [['cultures', FBDATA.cultures], ['faiths', FBDATA.religions]].forEach(function (row) {
+      var key = row[0], table = row[1] || {}, list = affinity[key], seen = Object.create(null);
+      if (list === undefined) return;
+      if (!Array.isArray(list) || !list.length || list.length > 64) {
+        errors.push('affinity.' + key + ' must be a list of 1 to 64 ids.');
+        return;
+      }
+      list.forEach(function (id) {
+        if (typeof id !== 'string' || !/^[a-z][a-z0-9_]{0,79}$/.test(id) ||
+            !own.call(table, id) && !/_[0-9]{3,4}$/.test(id))
+          errors.push('affinity.' + key + ' has unknown reference ' + String(id) + '.');
+        else if (seen[id]) errors.push('affinity.' + key + ' has duplicate ' + id + '.');
+        seen[id] = true;
+      });
+    });
+    Object.keys(FB.BUILDING_AFFINITY_BONUS).forEach(function (key) {
+      var bonus = affinity[key], limits = FB.BUILDING_AFFINITY_BONUS[key];
+      if (!bonus || typeof bonus !== 'object' || Array.isArray(bonus)) {
+        errors.push('affinity.' + key + ' must be an object.');
+        return;
+      }
+      Object.keys(bonus).forEach(function (field) {
+        var value = bonus[field];
+        if (!own.call(limits, field)) errors.push('affinity.' + key + ' has unsupported field ' + field + '.');
+        else if (typeof value !== 'number' || !isFinite(value) || value < 0 || value > limits[field])
+          errors.push('affinity.' + key + '.' + field + ' must be a number from 0 to ' + limits[field] + '.');
+      });
+    });
+    return errors;
+  };
+
   /* Validation errors for a buildings table (an empty list when valid).
      requireRole: shipped data must declare every role explicitly. */
   FB.validateBuildingData = function (table, requireRole) {
@@ -215,6 +269,12 @@ window.FB = window.FB || {};
       if (def.applicability !== undefined) {
         if (!scopeRefs) scopeRefs = FB.applicabilityReferences();
         FB.applicabilityFaults(def.applicability, scopeRefs).forEach(function (error) {
+          errors.push('Building ' + id + ' ' + error);
+        });
+      }
+      if (def.affinity !== undefined) {
+        if (role === 'fortification') errors.push('Building ' + id + ' affinity cannot apply to the fortification.');
+        else FB.buildingAffinityFaults(def.affinity).forEach(function (error) {
           errors.push('Building ' + id + ' ' + error);
         });
       }

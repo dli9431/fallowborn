@@ -133,15 +133,95 @@
       equal(identity(s,v.actor,pid,r.s),v.authority) && sourcesCurrent(s,v.sources,v.actor) &&
       (!r.institutionBinding || FB.buildingInstitutionOperating(s,pid,r));
   }
-  /* Only this projection supplies ongoing values for an opted-in record. */
+  /* Ruler and county affinity. The ruler is whoever receives the settlement's
+     effects: its baron, or else the county holder's ruler. Only the county's
+     main residents count. Reads saved identity without creating state. */
+  function slotOf(r) { return typeof r === 'string' ? 0 : Math.max(0, Math.floor(Number(r && r.s) || 0)); }
+  function affinityOf(r) {
+    var d = FBDATA.buildings[typeof r === 'string' ? r : r && r.id];
+    return d && d.affinity || null;
+  }
+  function holderIdentity(s,holder) {
+    if (!holder || !s.chars) return null;
+    var rid = holder.kind !== 'character' ? holder.id : null, r = rid && s.realms && s.realms[rid];
+    var c = !rid ? s.chars[holder.id] : rid === 'player' ? s.player && s.chars[s.player.charId] : FB.realmRulerCharacterSnapshot(s,rid);
+    if (c && !c.dead) return {charId:c.id,culture:c.culture || null,faith:c.religion || null};
+    if (!r) return null;
+    return {charId:null,culture:r.ruler && r.ruler.culture || r.culture || null,faith:FB.realmReligionId(s,rid) || null};
+  }
+  function listed(list,id,isA,s) {
+    return !!id && Array.isArray(list) && list.some(function (v) { return isA(id,v,s); });
+  }
+  function affinityStatus(s,pid,slot,a,count) {
+    var holder = FB.settlementHolder(s,pid,slot,count), who = holderIdentity(s,holder);
+    var countyCulture = FB.countyCulture(s,pid), countyFaith = FB.countyReligion(s,pid);
+    var rulerCulture = !!who && listed(a.cultures,who.culture,FB.cultureIsA,s);
+    var rulerFaith = !!who && listed(a.faiths,who.faith,FB.faithIsA,s);
+    var ruler = rulerCulture || rulerFaith;
+    var county = (!a.cultures || listed(a.cultures,countyCulture,FB.cultureIsA,s)) &&
+      (!a.faiths || listed(a.faiths,countyFaith,FB.faithIsA,s));
+    return {applies:true,holder:holder ? {kind:holder.kind,id:holder.id} : null,rulerId:who ? who.charId : null,
+      rulerCulture:who ? who.culture : null,rulerFaith:who ? who.faith : null,countyCulture:countyCulture,countyFaith:countyFaith,
+      rulerMatch:{culture:rulerCulture,faith:rulerFaith},ruler:ruler,county:county,idle:!ruler && !county,
+      constructable:ruler || county,code:ruler && county ? 'both' : ruler ? 'holder' : county ? 'county' : 'idle'};
+  }
+  /* The one pure status of a building's ruler and county match at a site:
+     whether the holder matches, whether the county's residents match, whether
+     the building is idle, and why. A building without affinity always works. */
+  FB.buildingAffinityStatus = function (s,pid,slot,buildingId,definition) {
+    var d = definition || FBDATA.buildings && FBDATA.buildings[buildingId], a = d && d.affinity;
+    if (!a) return {applies:false,ruler:false,county:false,idle:false,constructable:true,code:null,reason:''};
+    if (!s || !s.player || !FB.world.byId[pid] || typeof slot !== 'number' || !isFinite(slot) || slot < 0 || Math.floor(slot) !== slot)
+      return {applies:true,ruler:false,county:false,idle:true,constructable:false,code:'context',reason:FB.T('Construction context is unavailable.')};
+    var out = affinityStatus(s,pid,slot,a);
+    out.reason = out.code === 'both' ? FB.T('Its holder and the county’s residents both match.') :
+      out.code === 'holder' ? FB.T('Its holder matches; the county’s residents do not.') :
+      out.code === 'county' ? FB.T('The county’s residents match; its holder does not.') :
+      FB.T('Idle: neither its holder nor the county’s residents share a listed culture or faith.');
+    return out;
+  };
+  /* Every input of the county's affinity statuses. The building index keeps
+     its aggregation while this key holds, so a ruler's death or conversion,
+     a new holder and a changed county identity each refresh only this county. */
+  O.affinityKey = function (s,pid,rows) {
+    var slots = [];
+    rows.forEach(function (r) { if (r && !r.ruined && affinityOf(r) && slots.indexOf(slotOf(r)) < 0) slots.push(slotOf(r)); });
+    if (!slots.length) return '';
+    var parts = [FB.countyCulture(s,pid),FB.countyReligion(s,pid)];
+    slots.sort(function (a,b) { return a - b; }).forEach(function (slot) {
+      // A standing record anchors its own settlement, so slot + 1 is visible.
+      var holder = FB.settlementHolder(s,pid,slot,slot + 1), who = holderIdentity(s,holder);
+      parts.push(slot,holder ? holder.kind + ':' + holder.id : null,who ? [who.charId,who.culture,who.faith] : null);
+    });
+    return JSON.stringify(parts);
+  };
+  O.hasAffinity = function (rows) { return rows.some(function (r) { return !!r && !r.ruined && !!affinityOf(r); }); };
+  var EFFECT_FIELDS = ['tax','dev','pop','prestige','piety','research','levy','retinue','archers','defense','siege',
+    'populationCapacity','populationFamineProtection','populationCrisisProtection','migrationAttraction','communityFaithPressure','upkeep'];
+  function dormantOf(d) {
+    var dormant = Object.assign({},d);
+    EFFECT_FIELDS.forEach(function (k) { dormant[k] = 0; });
+    return dormant;
+  }
+  /* Only this projection supplies ongoing values for an opted-in record. An
+     idle affinity building is dormant: no effects and no upkeep. A matching
+     county adds countyBonus to the ordinary fields; a matching holder gets
+     rulerBonus as the personal (non-numeric) rulerBonus field. */
   O.effects = function (s,pid,r,buildingId) {
     var d = FB.buildingProfiles.assetDefinition(r,buildingId) || {};
+    var match = d.affinity && s ? affinityStatus(s,pid,slotOf(r),d.affinity,slotOf(r) + 1) : null;
     if (r.buildingProfile && !FB.buildingProfiles.operationReady(s,pid,r) ||
-        FB.buildingInstitutionRequiresBinding(d) && !FB.buildingInstitutionOperating(s,pid,r)) {
-      var dormant = Object.assign({},d);
-      ['tax','dev','pop','prestige','piety','research','levy','retinue','archers','defense','siege',
-        'populationCapacity','populationFamineProtection','populationCrisisProtection','migrationAttraction','communityFaithPressure','upkeep'].forEach(function (k) { dormant[k] = 0; });
+        FB.buildingInstitutionRequiresBinding(d) && !FB.buildingInstitutionOperating(s,pid,r) || match && match.idle) {
+      var dormant = dormantOf(d);
+      if (match) dormant.affinityStatus = match;
       return dormant;
+    }
+    if (match) {
+      d = Object.assign({},d);
+      var countyBonus = d.affinity.countyBonus || {};
+      if (match.county) Object.keys(countyBonus).forEach(function (k) { d[k] = (Number(d[k]) || 0) + countyBonus[k]; });
+      if (match.ruler) d.rulerBonus = Object.assign({},d.affinity.rulerBonus || {});
+      d.affinityStatus = match;
     }
     if (!r.waterOperation) return FB.buildingSeasons.effects(s,pid,r,d);
     var out = Object.assign({},d), p = profile(r), on = active(s,pid,r);

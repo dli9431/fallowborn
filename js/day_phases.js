@@ -124,7 +124,11 @@ window.FB = window.FB || {};
       if (s.date.season > 3) { s.date.season = 0; s.date.year++; c.newYear = true; }
     }
   });
-  add('building.boundary', 150, 'daily', 'both', null, function (s) { FB.buildingSeasons.boundary(s); });
+  add('building.boundary', 150, 'daily', 'both', null, function (s, p, c) {
+    FB.buildingSeasons.boundary(s);
+    // AI rulers and barons take their seasonal affinity ruler bonus here.
+    if (c.seasonBoundary) FB.buildingRulerSeason(s);
+  });
   add('building.dayAI', 160, 'daily', 'both', null, function (s) { FB.buildingSeasons.dayAI(s); });
   add('government.supportDay', 170, 'daily', 'both', function () { return FB.governments.support; }, function (s) { FB.governments.support.day(s); });
   add('play.firstDayActivation', 180, 'daily', 'play', null, function (s, p, c) {

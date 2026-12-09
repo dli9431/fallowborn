@@ -1,0 +1,15 @@
+{
+  "name": "Faith affinity example",
+  "buildings": {
+    "affinity_test_chapel": {
+      "role": "worship", "name": "Affinity Test Chapel", "icon": "C",
+      "desc": "A test chapel that works while its holder or the county shares its faith.",
+      "cost": 60, "upkeep": 1, "maxCounty": 1, "aiBuildOrder": -3,
+      "affinity": {
+        "faiths": ["christian"],
+        "rulerBonus": { "piety": 2, "prestige": 1, "battle": 0.05, "edu": 0.02, "health": 0.004 },
+        "countyBonus": { "tax": 3, "piety": 1 }
+      }
+    }
+  }
+}

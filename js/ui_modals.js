@@ -9746,6 +9746,7 @@ window.FB = window.FB || {};
     }));
     if (FB.buildingRole(id) === 'food_store') fx.push(FB.T('Unlocks granary choices during famine'));
     if (d.operationProfile) fx.push(FB.T('Requires a separate funded water-service allocation. An idle facility grants no ongoing benefit.'));
+    if (d.affinity) fx.push(FB.T('Works only while its holder or the county’s residents share a listed culture or faith. A matching holder and a matching county each add their own bonus; with neither it stands idle, with no upkeep.'));
     return fx;
   }
 
@@ -9780,6 +9781,10 @@ window.FB = window.FB || {};
     const pr = FB.world.byId[pid];
     const applicability = FB.buildingApplicabilityStatus(s, pid, id);
     if (!applicability.ready) return applicability.reason;
+    if (d.affinity && !FB.settlementsOf(s, pid).some(function (v, idx) {
+      return FB.settlementConstructionAuthority(s, pid, idx).direct &&
+        FB.buildingAffinityStatus(s, pid, idx, id, d).constructable;
+    })) return FB.T('Requires a holder or county residents who share a listed culture or faith.');
     if (d.requiresTech && !FB.techRequirementMet(s, d.requiresTech)) {
       return techRequirementText(s, d.requiresTech);
     }
@@ -11866,13 +11871,16 @@ window.FB = window.FB || {};
               'Repair restores the existing building at half its current replacement cost. Construction rewards are not awarded again.')) + '</p>'
           }));
         } else {
+          // An affinity building says who matches now, or why it stands idle.
+          const effectText = buildingEffects(d, id).concat(d.affinity
+            ? [FB.buildingAffinityStatus(s, pid, idx, id, d).reason] : []).join(' · ');
           h += settAssetCard(detId, d.icon, name,
-            buildingEffects(d, id).join(' · '),
+            effectText,
             assetEffectSummary({
               compact:true,
               scope:buildingScope(s, pid, idx, id),
               recurringCost:assetSeasonalMoneyCost(d.upkeep),
-              effect:buildingEffects(d, id).join(' · '),
+              effect:effectText,
               transferRule:buildingTransferRule(),
               expiry:buildingExpiryRule(id)
             }) + '<div class="hint settdesc">' +
