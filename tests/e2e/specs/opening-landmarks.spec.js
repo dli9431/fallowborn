@@ -11,6 +11,7 @@ const valley = require('../fixtures/authoring/opening-landmarks-valley.json');
 test.describe.configure({ mode:'parallel' });
 
 dependsOnRuntime(__filename, [
+  'data/bookmark_sources.js', 'data/buildings_landmarks.js',
   'index.html', 'js/fortifications.js', 'js/main.js', 'js/world.js', 'js/save.js', 'js/save_v4.js',
   'js/mods.js', 'js/actions.js', 'js/lordships.js', 'js/population.js', 'js/market.js',
   'js/treasury.js', 'js/governments.js', 'data/map_data.js', 'data/technology.js', 'data/eras.js'
@@ -278,29 +279,35 @@ test('observer boot places the valley landmarks beside its declared works, and i
     });
   });
 
-test('bundled worlds declare no opening landmarks and a bundled start is unchanged by the step',
+test('bundled worlds declare opening landmarks only in their fresh revision and a retained world start is unchanged by the step',
   async function ({ page }, info) {
     await openGame(page, info);
     const catalogue = await page.evaluate(function (ids) {
       return ids.map(function (id) {
         const worlds = FBDATA.bookmarks[id] ? FB.bookmarkRevisions(id) : [];
-        return { id:id, revisions:worlds.length, declared:worlds.filter(function (world) {
+        const fresh = FBDATA.bookmarks[id] ? FBDATA.bookmarks[id].revision || 'baseline' : null;
+        return { id:id, revisions:worlds.length, fresh:fresh, declared:worlds.filter(function (world) {
           const plan = FB.compileOpeningLandmarks(world);
           return world.openingLandmarks !== undefined || plan.explicit || plan.placements.length;
-        }).map(function (world) { return world.revision; }) };
+        }).map(function (world) { return world.revision || 'baseline'; }) };
       });
     }, BOOKMARK_IDS);
+    // Only the fresh revision of each date lists its landmarks (landmarks-at-start.spec.js
+    // checks each list); every retained revision still declares none.
     catalogue.forEach(function (row) {
       expect(row.revisions, row.id + ' revisions').toBeGreaterThan(0);
-      expect(row.declared, row.id + ' opening landmarks').toEqual([]);
+      expect(row.declared, row.id + ' opening landmarks').toEqual([row.fresh]);
     });
+    // The released 867 baseline keeps no list, so its start is unchanged by the step.
+    await page.evaluate(function () { FBDATA.bookmarks['867'].revision = 'baseline'; });
     await watchOpening(page, '867');
     await startDeterministicGame(page);
     expect(await page.evaluate(function () {
       const s = FB.state, before = JSON.stringify(s), rng = FB.getRngState(), uid = FB.getUidCounter();
       const again = window.__initializeOpeningLandmarks(s);
-      return { start:s.start.id, applies:window.__landmarkBoot.applies, marker:s.openingLandmarkState,
-        again:again, unchanged:before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter() };
-    })).toEqual({ start:'867', marker:undefined, again:false, unchanged:true,
+      return { start:s.start.id, revision:s.start.revision, applies:window.__landmarkBoot.applies,
+        marker:s.openingLandmarkState, again:again,
+        unchanged:before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter() };
+    })).toEqual({ start:'867', revision:'baseline', marker:undefined, again:false, unchanged:true,
       applies:[{ applied:false, onlyLedger:true, rng:true, uid:true, landmarks:[] }] });
   });
