@@ -198,9 +198,13 @@ Object.assign(FBDATA.governmentPowers, {
                     to buy or claim it
    A realm divided in 511 was one again by 558, and one divided in 561 by 613.
    With shareYears 15 and shares 4 a reunion is meant to take about two
-   generations. The numbers are game choices. */
+   generations. The numbers are game choices.
+   The row names the same peoples as the powers above, so no other court holds
+   a choice it has nothing to use on. Lombards of the Romance group have their
+   own row (data/government_powers_kings.js). */
 Object.assign(FBDATA.governmentPowers, {
-  early_king_choices:{ power:'king_choices', governments:['regnum', 'lineage_kingship'], yearMax:1000,
+  early_king_choices:{ power:'king_choices', governments:['regnum', 'lineage_kingship'],
+    traditions:['west_european', 'celtic'], yearMax:1000,
     numbers:{ keep:50, heirAge:45, heirs:1, shareYears:15, shareStrength:1.2,
       chances:{ spoils:100, shares:4, brothers:25, heirs:10, gift:50, travel:25 } } }
 });

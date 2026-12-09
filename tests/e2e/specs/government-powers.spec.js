@@ -305,7 +305,9 @@ test('a row naming an authored realm follows the player who rules it, and events
       function asks(of, power) {
         return FB.eventStateReaders.test(s, [{ reader:'realm_power', args:{ of:of, power:power } }], {});
       }
-      function read() { return Object.keys(P.forRealm(s, 'player')); }
+      // Bundled rows give the Franks powers of their own; only the test powers count here.
+      function mine(id) { return Object.keys(P.forRealm(s, id)).filter(function (power) { return /^test_/.test(power); }); }
+      function read() { return mine('player'); }
       out.realm = [s.start.rulerRealmId, !!s.realms.player];
       out.pagan = read();
       out.hall = P.get(s, 'player', 'test_gift_hall');
@@ -313,7 +315,7 @@ test('a row naming an authored realm follows the player who rules it, and events
       out.missing = asks('own', 'test_moot');
       // Another ruler of the same religion holds nothing.
       out.others = Object.keys(s.realms).filter(function (id) {
-        return id !== 'player' && Object.keys(P.forRealm(s, id)).length;
+        return id !== 'player' && mine(id).length;
       });
       const faith = me.religion;
       me.religion = 'nicene';

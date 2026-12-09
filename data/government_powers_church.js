@@ -121,10 +121,15 @@ Object.assign(FBDATA.governmentPowers, {
      festivalStanding  prestige each season of a festival
    Pilgrims to Rome, Santiago, Cologne and many smaller shrines needed
    hostels and safe roads, and the church and its towns lived partly by
-   their offerings. */
+   their offerings.
+   Offerings come in only while a measure lasts. At 0.5 gold safe roads for
+   one see paid 13 gold a season for a fee of 15: more than the public income
+   of Zürich in 1241 and most of Cologne's. At 0.25 the roads earn their fee
+   and about 11 gold more over a year, a festival earns its fee and brings
+   standing, and a hostel about pays for itself. */
 Object.assign(FBDATA.governmentPowers, {
   religious_pilgrims:{ power:'pilgrim_care', governments:['ecclesiastical_principality'], yearMin:800,
-    numbers:{ sites:['monastic_house', 'cathedral'], hostelBuilding:'hospice', seasons:4, pilgrims:20, offering:0.5,
+    numbers:{ sites:['monastic_house', 'cathedral'], hostelBuilding:'hospice', seasons:4, pilgrims:20, offering:0.25,
       hostelFee:20, hostelKeep:2, hostelGain:50, roadFee:15, roadGain:30, festivalFee:25, festivalGain:60, festivalStanding:5 } }
 });
 

@@ -61,6 +61,9 @@ FBDATA.governmentPowers = FBDATA.governmentPowers || {};
     lombard_dukes_share:{ power:'shared_spoils', governments:kings.slice(), cultures:['langobard_568', 'lombard'],
       yearMin:451, yearMax:774, priority:1, numbers:changed('early_shared_spoils', { custom:'to_great_men', part:60,
         great:{ gold:15, standing:14 } }) },
+    // The shared choices row names peoples by group, and the later Lombards are Romance.
+    lombard_king_choices:{ power:'king_choices', governments:kings.slice(), cultures:['lombard'],
+      yearMin:451, yearMax:774, priority:1, numbers:changed('early_king_choices', {}) },
 
     english_hall_warriors:{ power:'royal_warband', governments:kings.slice(), cultures:['english'],
       yearMin:451, yearMax:900, priority:1, numbers:changed('early_royal_warband', { giftDays:270, gifts:{
