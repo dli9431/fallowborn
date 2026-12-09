@@ -91,6 +91,8 @@
           E.conversionQuote(s,rid,t),E.convert,FB.T('Bind existing temporal jurisdiction to the current spiritual incumbent. No election, new person, property transfer or household confiscation takes place.'));
       });
     }
+    if (FB.churchLands.view(s,rid)) actions += SH.reviewActionCardHtml({ id:'ecclesiastical-lands',label:FB.T('Lands and protector'),
+      note:FB.T('See how each county is run and who defends it.') });
     UI.openModal(FB.T('Ecclesiastical government'),'<div data-ecclesiastical-list data-modal-scroll>' +
       SH.reviewFactsCard(FB.T('Office and temporal jurisdiction'),people + facts) + SH.reviewActionsHtml(actions) + '</div>',
       { modalClass:'fullsheet-modal',titleDetailsHtml:'<p>' + esc(FB.T('Religious office, temporal control, institutional property and private household property have separate authority. Military obligations still require ordinary troops, supplies and public funds.')) + '</p>' });
@@ -100,6 +102,11 @@
     (view.details || []).forEach(function (id) { var n = list.querySelector('[aria-controls="' + id + '"]'); if (n) n.click(); });
     list.scrollTop = view.scroll || 0; body.scrollTop = view.bodyScroll || 0;
     if (view.focus && SH.$(view.focus)) SH.$(view.focus).focus({ preventScroll:true });
+    var landsCard = SH.$('ecclesiastical-lands');
+    if (landsCard) landsCard.onclick = function () {
+      var pos = position();
+      UI.showChurchLands(rid,{ up:function () { UI.showEcclesiasticalGovernment(rid,pos); } });
+    };
     var person = SH.$('ecclesiastical-person');
     if (person) person.onclick = function () {
       var incumbent = E.incumbent(s,rid);
@@ -132,6 +139,136 @@
           SH.$('ecclesiastical-continue').onclick = function () { SH.modalHistoryBack(back); };
           if (SH.markActionsDirty) SH.markActionsDirty();
         };
+      };
+    });
+  };
+
+  /* ---------- lands and protector (js/government_church_lands.js) ---------- */
+
+  function yearAt(s,turn) { return FB.dateAtTurn(s,turn).year; }
+  function lordName(s,id) { return s.realms[id] ? FB.L(s.realms[id].name) : id; }
+  function personName(s,id) { return s.chars[id] ? FB.fullName(s.chars[id]) : FB.T('Unknown'); }
+  function changeText(change) {
+    return change >= 0 ? FB.T('about {money:amount} more each season',{ amount:change }) :
+      FB.T('about {money:amount} less each season',{ amount:-change });
+  }
+  function payText(q) {
+    return q.share ? FB.T('{share}% of the income each season',{ share:q.share }) : FB.T('{money:pay} each season',{ pay:q.pay });
+  }
+  function runBy(s,row) {
+    return !row ? FB.T('Custom') : row.steward ? FB.T('Steward: {name}',{ name:personName(s,row.steward) }) :
+      row.farmed ? FB.T('Farmed directly') :
+      FB.T('Leased to {name} until {year}',{ name:lordName(s,row.tenant),year:yearAt(s,row.end) });
+  }
+  /* What a deed is called, what it brings and what to know about it. */
+  function landDeed(s,q) {
+    var t = q.terms,place = q.provinceId && FB.world.byId[q.provinceId].name;
+    return {
+      land_steward:function () { return { label:t.stewardId ? FB.T('Send {name} as steward',{ name:personName(s,t.stewardId) }) : FB.T('Send a steward'),
+        result:FB.T('Income: {change}',{ change:changeText(q.change) }),
+        about:FB.T('A steward who lives in these lands runs the county for a wage. The better their stewardship, the more it brings in.') }; },
+      land_lease:function () { return { label:t.tenantId ? FB.T('Lease to {name}',{ name:lordName(s,t.tenantId) }) : FB.T('Lease this county'),
+        result:FB.T('You get {money:fine} now and {money:rent} each season until {year}.',{ fine:q.fine,rent:q.rent,year:yearAt(s,q.end) }),
+        about:FB.T('The tenant keeps what the county brings in. The rent stays the same until the lease ends, and you cannot end it early.') }; },
+      land_farm:function () { return { label:FB.T('Farm it directly'),
+        result:FB.T('Income: {change}. Popular support: -{support}.',{ change:changeText(q.change),support:q.support }),
+        about:FB.T('You pay to stock the land and work it yourself. People lose their holdings and resent it.') }; },
+      land_recall:function () { return { label:FB.T('Return it to custom'),
+        result:FB.T('The county is run by custom again.'),about:FB.T('What you paid to begin is not returned.') }; },
+      guard_hire:function () { var name = t.lord ? lordName(s,t.lord) : personName(s,t.captain); return { label:FB.T('Take {name} as protector',{ name:name }),
+        result:FB.T('{men} for {pay}. Chance to seize a county: {risk}% each season.',{ men:SH.menText(s,q.men),pay:payText(q),risk:q.risk }),
+        about:FB.T('They defend these lands with their own men. The stronger they are beside you, the likelier they are to treat the land as their own. This replaces any protector you have.') }; },
+      guard_confirm:function () { return { label:FB.T('Confirm the protector by charter'),
+        result:FB.T('Their pay becomes {pay}. They seize nothing before {year}.',{ pay:payText(q),year:yearAt(s,q.until) }),
+        about:FB.T('A charter fixes what the protector may take. They give back any county they hold.') }; },
+      guard_dismiss:function () { return { label:FB.T('Dismiss the protector'),
+        result:FB.T('These lands lose their protector.'),about:FB.T('A lord who is dismissed thinks less of you.') }; },
+      guard_court:function () { return { label:FB.T('Take the protector to court'),
+        result:FB.T('{chance}% chance to win back {place}.',{ chance:q.chance,place:place }),
+        about:FB.T('Your learning helps. A strong protector is harder to move. A lord you take to court thinks less of you, win or lose.') }; },
+      guard_appeal:function () { return { label:q.superior ? FB.T('Appeal to {name}',{ name:lordName(s,q.superior) }) : FB.T('Appeal to a superior'),
+        result:FB.T('The protector must give back {place}.',{ place:place }),
+        about:FB.T('A superior helps if they think at least as well of you as of your protector.') }; }
+    }[q.deed]();
+  }
+  function costText(q) { return q.cost > 0 ? FB.T('Costs {money:cost}.',{ cost:q.cost }) : FB.T('No cost.'); }
+
+  /* view.up draws the sheet this one was opened from. */
+  UI.showChurchLands = function (rid,view) {
+    var s = FB.state,L = FB.churchLands,now = L.view(s,rid),c = E.incumbent(s,rid),mine = !!c && c.id === s.player.charId,entries = [];
+    view = view || {};
+    function up() { if (view.up) view.up(); else UI.showEcclesiasticalGovernment(rid); }
+    if (!now) return up();
+    // One card for one deed, whatever the number of ways to pay for it.
+    function card(deed,choices) {
+      var quotes = choices.map(function (terms) { return L.quote(s,rid,deed,terms); }).filter(Boolean);
+      if (!mine || !quotes.length) return '';
+      var open = quotes.filter(function (q) { return q.ok; }),q = open[0] || quotes[0],text = landDeed(s,q),index = entries.length;
+      entries.push({ label:text.label,about:text.about,quotes:open });
+      return SH.reviewActionCardHtml({ id:'church-lands-action-' + index,label:text.label,disabled:!open.length,warn:!open.length,
+        note:open.length ? costText(q) + ' ' + text.result : q.blocker,
+        details:'<p>' + esc(text.about) + '</p>',data:{ churchLandsReview:index,deed:deed } });
+    }
+    var p = now.protector,steward = mine && now.lands ? L.stewards(s,rid)[0] : null,tenant = mine && now.lands ? L.tenants(s,rid)[0] : null;
+    var html = SH.reviewFactsCard(FB.T('Public money'),
+      kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Public reserve'),FB.money(E.profile(s,rid).reserve,s)) +
+      kv(FB.T('Household money'),FB.T('Never used here')) +
+      (c ? '' : kv(FB.T('Vacant'),FB.T('Leases and protectors go on. Nothing new is granted.'))));
+    if (now.guarded) {
+      html += SH.reviewFactsCard(FB.T('Protector'),p ? kv(FB.T('Name'),p.name) + kv(FB.T('Promised'),SH.menText(s,p.men)) +
+        kv(FB.T('Ready to defend you now'),SH.menText(s,p.serves)) +
+        kv(FB.T('Pay'),p.share === null ? FB.T('{money:pay} each season',{ pay:p.pay }) :
+          FB.T('{share}% of the income, now {money:pay} each season',{ share:p.share,pay:p.pay })) +
+        (p.unpaid ? kv(FB.T('Last payment'),FB.T('Missed. They will not defend you until they are paid.')) : '') +
+        (p.quiet ? kv(FB.T('Rights settled until'),yearAt(s,p.quiet)) : '') +
+        (p.held ? kv(FB.T('Takes the dues of'),FB.world.byId[p.held].name) : '') +
+        (p.court ? kv(FB.T('Court'),FB.T('Held by the protector as a matter of custom')) : '') : esc(FB.T('Nobody protects these lands.')));
+      html += SH.reviewActionsHtml(card('guard_confirm',[{}]) + card('guard_court',[{}]) + card('guard_appeal',[{}]) + card('guard_dismiss',[{}]));
+    }
+    now.counties.forEach(function (entry) {
+      var pid = entry.id,row = entry.row;
+      html += SH.reviewFactsCard(FB.world.byId[pid].name,kv(FB.T('Income by custom'),FB.T('{money:amount} each season',{ amount:entry.receipts })) +
+        (now.lands ? kv(FB.T('Run by'),runBy(s,row)) : '') +
+        (row && Number.isFinite(row.last) ? kv(FB.T('Changed last season'),changeText(row.last)) : '')) +
+        SH.reviewActionsHtml(card('land_lease',[{ provinceId:pid,tenantId:tenant }]) + card('land_steward',[{ provinceId:pid,stewardId:steward }]) +
+          card('land_farm',[{ provinceId:pid }]) + card('land_recall',[{ provinceId:pid }]));
+    });
+    if (mine && now.guarded) {
+      var hires = L.protectors(s,rid).map(function (who) {
+        return card('guard_hire',[Object.assign({ share:false },who),Object.assign({ share:true },who)]);
+      }).join('');
+      html += SH.reviewFactsCard(p ? FB.T('Other protectors') : FB.T('Possible protectors'),
+        esc(hires ? FB.T('Neighboring lords and captains, the weakest first.') : FB.T('Nobody nearby can serve.'))) + SH.reviewActionsHtml(hires);
+    }
+    UI.openModal(FB.T('Lands and protector'),'<div data-church-lands data-modal-scroll>' + html + '</div>',
+      { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:up });
+    var body = SH.$('gm-body'),list = body.querySelector('[data-church-lands]');
+    list.scrollTop = view.scroll || 0; body.scrollTop = view.bodyScroll || 0;
+    if (view.focus && SH.$(view.focus)) SH.$(view.focus).focus({ preventScroll:true });
+    list.querySelectorAll('[data-church-lands-review]').forEach(function (button) {
+      button.onclick = function () {
+        var entry = entries[Number(button.getAttribute('data-church-lands-review'))];
+        var pos = { up:view.up,scroll:list.scrollTop,bodyScroll:body.scrollTop,focus:button.id };
+        function back() { UI.showChurchLands(rid,pos); }
+        UI.openModal(entry.label,SH.reviewFactsCard(FB.T('Exact decision terms'),
+          (entry.quotes[0].provinceId ? kv(FB.T('County'),FB.world.byId[entry.quotes[0].provinceId].name) : '') +
+          kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Household money'),FB.T('Never used here')) +
+          '<p>' + esc(entry.about) + '</p>') +
+          SH.reviewActionsHtml(entry.quotes.map(function (q,index) {
+            return SH.reviewActionCardHtml({ id:'church-lands-confirm-' + index,label:entry.quotes.length < 2 ? FB.T('Confirm decision') :
+              q.share ? FB.T('Promise a share') : FB.T('Promise pay'),note:costText(q) + ' ' + landDeed(s,q).result });
+          }).join('')),{ modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
+        entry.quotes.forEach(function (q,index) {
+          SH.$('church-lands-confirm-' + index).onclick = function () {
+            var success = s === FB.state && L.act(s,q),after = success && L.view(s,rid);
+            UI.openModal(success ? FB.T('Decision recorded') : FB.T('Terms changed'),SH.reviewFactsCard('',
+              esc(!success ? FB.T('Review current terms again. Nothing was spent.') : q.deed !== 'guard_court' ? landDeed(s,q).result :
+                after.protector.held ? FB.T('You lost the case. The protector keeps the dues.') : FB.T('You won the case. The county is yours again.'))) +
+              '<button class="actionbtn" type="button" id="church-lands-continue">' + esc(FB.T('Continue')) + '</button>',{ replaceView:true });
+            SH.$('church-lands-continue').onclick = function () { SH.modalHistoryBack(back); };
+            if (SH.markActionsDirty) SH.markActionsDirty();
+          };
+        });
       };
     });
   };
