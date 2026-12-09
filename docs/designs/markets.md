@@ -408,38 +408,7 @@ technology interaction: exchange is universal while `urban_markets` and
 has no separate technology gate. These decisions are recorded in
 `FBDATA.techImpactReviews`.
 
-## Presentation and public API
-
-The Market lens has one styled native basket selector. On narrow screens its
-label stacks above the selector and Market action; that action row stays paired
-when space permits and wraps into two full-width rows before either label clips.
-The county Market sheet always stacks its label over a full-width disclosure menu.
-Its keyboard-navigable option list overlays the sheet without changing modal size,
-but remains locked to the trigger and clipped by the modal viewport rather than using
-a browser popup that can escape the window. The lens's
-centered legend and the map use the same high-contrast teal `▼ cheap`, gold
-`● steady`, and coral
-`▲ dear` language; county shading strengthens the same three bands without
-making price depend on color alone. Patterned lines are bounded to four active
-player ventures/charters and never expose the full simulation graph. All
-controls remain native keyboard-focusable buttons/selects with the repository's
-44-pixel mobile target floor.
-
-The fixed desktop side panels can leave the center map column narrow before the
-mobile layout applies. At compact desktop widths the lens uses the same stacked
-label, action row, and legend structure, caps itself to the map column minus the
-right HUD lane, and never overlays the Land tabs or panel.
-
-The county Market sheet is reachable from the lens, the Market card inside the
-Land panel's Development section, venture review, and Network → Trade & Guild.
-Settlement sheets do not repeat the county-wide shortcut. The sheet's selector uses
-the same dark parchment field and dropdown styling as the lens, stacking below its
-label on mobile.
-The sheet shows endowments and their effects, stock, price/trend, last-season
-production/demand/import/export,
-player household/enterprise contributions, shocks, ventures, charters, and
-hardship. Before the first seasonal report, transient fields say when they will
-update.
+## Public API
 
 The public engine surface is `FB.ensureMarket`, `FB.marketSeason`,
 `FB.marketCounty`, `FB.marketPrice`, `FB.marketCostQuote`,
@@ -497,6 +466,41 @@ Typed material exchanges and producer diversion
 Optional production exchange profiles quote actual source market prices for already-existing exact material lots, with explicit finite source ownership, buyer demand/budget and actual cash. One county or one existing adjacent market edge is supported; intercounty exchange blocks while either realm is at war. The transaction never fills lots from the broad commodity baskets. At the actual seasonal market boundary, declared typed output from an actually staffed household enterprise can be diverted to its existing lawful production asset. marketEnterpriseOutput excludes that exact physical share, ordinary household income excludes its corresponding proceeds, and armyProducerSnapshot excludes the same income base. All other output, price, army allocation, wages and broad county stocks retain their canonical owners. Receipts and typed inventory live solely in state.production. finite_production_exchange is none because ordinary exchange and allocation need no discovery; recipe gates remain separate. See docs/designs/production.md for the exact accounting equations and independent ordinary JSON examples.
 
 ## Presentation
+
+### Market lens and sheet
+
+The Market lens has one styled native basket selector. On narrow screens its
+label stacks above the selector and Market action; that action row stays paired
+when space permits and wraps into two full-width rows before either label clips.
+The county Market sheet always stacks its label over a full-width disclosure menu.
+Its keyboard-navigable option list overlays the sheet without changing modal size,
+but remains locked to the trigger and clipped by the modal viewport rather than using
+a browser popup that can escape the window. The lens's
+centered legend and the map use the same high-contrast teal `▼ cheap`, gold
+`● steady`, and coral
+`▲ dear` language; county shading strengthens the same three bands without
+making price depend on color alone. Patterned lines are bounded to four active
+player ventures/charters and never expose the full simulation graph. All
+controls remain native keyboard-focusable buttons/selects with the repository's
+44-pixel mobile target floor.
+
+The fixed desktop side panels can leave the center map column narrow before the
+mobile layout applies. At compact desktop widths the lens uses the same stacked
+label, action row, and legend structure, caps itself to the map column minus the
+right HUD lane, and never overlays the Land tabs or panel.
+
+The county Market sheet is reachable from the lens, the Market card inside the
+Land panel's Development section, venture review, and Network → Trade & Guild.
+Settlement sheets do not repeat the county-wide shortcut. The sheet's selector uses
+the same dark parchment field and dropdown styling as the lens, stacking below its
+label on mobile.
+The sheet shows endowments and their effects, stock, price/trend, last-season
+production/demand/import/export,
+player household/enterprise contributions, shocks, ventures, charters, and
+hardship. Before the first seasonal report, transient fields say when they will
+update.
+
+### Provisions and accessibility
 
 County provisions sheets show current civilian food consumption per season and
 food spoiled in the latest seasonal report; uncomputed spoilage uses the existing

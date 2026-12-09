@@ -619,24 +619,11 @@ liege relationship remain active. Enforcement victory occupies the offender's se
 ends the named campaign, and costs the offender 50 prestige without revoking land.
 A truce or existing campaign between those opponents prevents a second enforcement war.
 
-The existing conquest list provides a checkbox beside each target button. Checking
-one lawful claim highlights the other currently compatible claims against the same
-defender; selected counties must remain connected to the player's frontier. Each
-selected county retains its chosen lawful basis. Multi labels require an available
-connected package of at least two lawful claims against the same defender; a
-lawful claim with no such partner has no checkbox or Single label. The Claims
-filter can isolate multi-claim or single targets; Multiple claims first sorts larger
-available packages ahead of smaller packages and single objectives. The same selection is available
-in Select on Map: clicking a county toggles its selection directly, with no map
-checkbox. Selected counties are highlighted; compatible additions retain small
-markers. Dashed gold lines join adjacent markers in the same lawful package,
-including before selection. Removing the final county clears the highlight and disables review. Review selected claims uses the existing War Justification sheet.
+A claim package combines lawful claims against one defender. Selected counties must
+remain connected to the player's frontier, and each keeps its chosen lawful basis.
 The catalogue follows connected lawful claims beyond the current frontier, while
 continuing to reject unclaimed counties and objectives against another defender.
-Opening the map centers the selected claim, then an available lawful claim or
-other target when none is selected, before falling back to a realm capital or home.
-There is no separate claim-package modal. Unchecking a connecting county retains
-other selections and explains any connectivity blocker before declaration.
+Selecting a package is described under Presentation (Concurrent campaign navigation).
 
 Several own fabricated or held de jure rights can form one connected claim package
 against one defender, touching the attacker's frontier. Aggression remains exactly
@@ -2596,21 +2583,20 @@ minimum besieger strength, and seasonal attrition. Ordinary war summaries give t
 snapshotted step count and exact shortage, while map-order feedback distinguishes a host
 that will stop at a strongpoint from one whose weighted route bypasses it.
 
-### Numeric and Decimal Formatting Standards
+### Realm host figures
 
-- *Whole Numbers by Default*: Never display raw floating-point decimals to players. All general gameplay quantities — including troops, hosts, levies, population counts, opinion, standing, prestige, piety, development scores, distances, and percentages — must be rounded to whole integers (`Math.round`, `Math.floor`, or `Math.ceil`).
-- *Strict Decimal Limits for Finances*: Decimals are restricted strictly to financial, coinage, and economic interfaces where sub-unit fractions are required for comprehension (such as fine interest rates, per-season coin rates, or investment dividends). In these exceptional cases, values must be strictly capped and formatted to at most **2 decimal places** (`.toFixed(2)` or `Math.round(n * 100) / 100`).
-- *Realm Host Capacity Formatting*: Every Realm host or Realm muster display reads
-  `FB.realmHostAvailability`, so the Land panel and ruler sheets cannot present different
-  armies for the same realm. It shows current available forces versus maximum capacity
-  (`~{current}/{max} men`) while rearming and simplifies to `~{max} men` when fully
-  available. Player values use the real `FB.playerLevy` composition against the
-  `FB.playerMaxLevy` full-population baseline; AI values use the same `FB.aiBaseHost`
-  calculation that raises their field army. The selected county separately labels its
-  development/population-derived number **County levy (gross)** because that local levy
-  is not itself the sovereign's deployable host. A non-sovereign landed player, including
-  a baron with no county in hand, receives a prominent **Your available force** Realm row
-  from the same projection rather than having to open a declaration flow.
+General number formatting (whole numbers, finance decimals) follows ui-standard.md.
+Every Realm host or Realm muster display reads `FB.realmHostAvailability`, so the Land
+panel and ruler sheets cannot present different armies for the same realm. It shows
+current available forces versus maximum capacity (`~{current}/{max} men`) while
+rearming and simplifies to `~{max} men` when fully available. Player values use the
+real `FB.playerLevy` composition against the `FB.playerMaxLevy` full-population
+baseline; AI values use the same `FB.aiBaseHost` calculation that raises their field
+army. The selected county separately labels its development/population-derived number
+**County levy (gross)** because that local levy is not itself the sovereign's
+deployable host. A non-sovereign landed player, including a baron with no county in
+hand, receives a prominent **Your available force** Realm row from the same projection
+rather than having to open a declaration flow.
 
 ### War events
 
@@ -2632,8 +2618,12 @@ On the map, clicking or tapping a county toggles it directly: multiple compatibl
 claims stay highlighted, and clicking a selected county removes its highlight.
 Available additions use small markers connected by dashed gold lines when their
 counties are adjacent lawful objectives in the same available package; lines never
-join different defenders or unclaimed targets. There is no map checkbox. An empty selection
-disables review.
+join different defenders or unclaimed targets; they appear even before any selection.
+There is no map checkbox. Removing the final county clears the highlight, and an
+empty selection disables review. Opening the map centers the selected claim, then an
+available lawful claim or other target when none is selected, before falling back to
+a realm capital or home. Unchecking a connecting county retains the other selections
+and explains any connectivity blocker before declaration.
 The existing War Justification sheet reviews every selected objective, with no
 separate package modal. List filters, scroll, disclosures, checkbox/basis selections,
 and return focus survive map and review navigation. Unlawful declaration

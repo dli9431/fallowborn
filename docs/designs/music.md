@@ -169,10 +169,8 @@ The context resolver reads effective music.lineage and music.fallback. Exact fai
 
 ## Presentation
 
-During gameplay, the song title opens the full music controls and a separate compact button
-immediately to its right pauses or resumes playback. Desktop centers the pair below the map. Mobile
-uses a narrower lower-right presentation, opposite the lower-left toast region; shallow portrait
-maps keep the HUD in a tighter vertical rail above the playback cluster. Both the HUD
-and native music buttons retain 44-pixel minimum
-touch targets. Settings keeps focus-loss pausing as the default and
+During gameplay, the music button on the map HUD rail opens and closes the music
+controls overlay over the map (see Playback and controls). Shallow portrait maps keep the
+HUD in a tighter vertical rail. The HUD button and the overlay's native controls retain
+44-pixel minimum touch targets. Settings keeps focus-loss pausing as the default and
 offers an opt-in background-playback checkbox for inactive tabs, windows, and locked screens.

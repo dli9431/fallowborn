@@ -130,81 +130,12 @@ Committed exile and shared intrigue-custody capture append turning points for
 tracked life histories. Arrest/sentence previews do not. Biography preservation
 does not keep an unrelated dead prisoner's full character in the simulation.
 
-On compact/touch layouts, each roster card's Details control sits inside the
-card to the right of its text. It remains a sibling button, so opening details
-never activates character review. Text reserves room for its 44px touch target.
-
-Sentencing has a dedicated Sentence carried out modal with the prisoner's portrait,
-actual effects, and expandable receipts. Continue or Back returns to the roster.
-The roster and custody screens never embed result receipts. Successful arrests
-still open sentencing directly; failed arrests return to the roster with a toast
-and a notice naming and picturing the target and giving the retry date. The
-notice stays with that roster view across search, sort, and review returns, and
-clears on the next justice action or a fresh roster opening. Failure scrolls to
-the top so the notice is visible.
-
-Justice navigation is roster to arrest review, then sentencing after capture.
-Selecting a sentence opens Review judgment with visible consequences and costs.
-Only its named action applies the sentence and opens Sentence carried out.
-Back from review returns to sentencing without mutation; Continue or Back from
-Sentence carried out returns to the roster. Arrests retain their direct flow.
-The Imprisoned group stays first in either rank direction and shows portrait,
-name, title, recorded offense, and release date (or no date set). Closed offenses
-may describe a prisoner's history; they never establish a new sentencing cause.
-Search/sort and return position persist. Navigation is reset on settlement so
-Back cannot reopen a completed action or an executed character.
-
-All sentence previews and disclosures label Popular support loss explicitly.
-Zero-cost justified actions say No loss — justified action; previously credited
-penalties say No additional loss. Zero-change county ledgers are omitted.
-Outcome receipts label actual changes as Popular support change per county,
-or explicitly state no loss. These are changes, never approval levels or gains.
-
-Custody details and all sentence buttons share one card beneath the prisoner.
-Buttons use sentence names and open Review judgment; judgment, support, consequences,
-money, and deadlines live in the hover/focus tooltip and touch Details disclosure.
-Only blockers remain beneath buttons. Review judgment exposes all immediate terms
-before its action commits the sentence. Details retain hover/focus and touch disclosures.
-Unsentenced judicial detention is labeled Provisional custody ends, with an
-explicit explanation that release follows after 90 days unless sentenced.
-Imposed prison terms instead show Sentence ends. Evidence does not itself impose
-a sentence or extend provisional detention.
-
-The character's Arrest card contains offense/evidence above arrest odds and costs.
-Justified arrests show Popular support: No loss — justified arrest. Unjust arrests
-label the loss explicitly: 20 per directly governed county if caught, 10 if the
-attempt fails. These are penalties, not current support levels; mechanics are unchanged.
-
-The Governance entry uses the same normal-weight action label and shared
-description styling as the other Political actions buttons, with a scales-of-justice icon.
-
-The Justice roster uses compact character cards in a four-column desktop grid,
-reducing to three, two, or one column on narrower screens. Each whole-card button
-places the portrait beside current title, name, standing with the player, and
-family relationship when applicable. Custody appears only for held characters.
-Cards use content-sized heights, eight-pixel padding and gaps, and no repeated
-Review label. The roster sheet widens to accommodate four readable columns.
-Each tier has a labeled divider and its own grid, beginning on a new row.
-Family and royalty share the first group by default, followed by dukes, counts,
-barons, gentry, freeholders, and serfs. Lowest-title order reverses the groups;
-A–Z orders names within each group. Empty groups disappear when filtered.
-Hover/focus reveals the shared character card and offense evidence; a separate
-touch Details button provides the same information. Expanded details survive review returns.
-Justified arrest is a filtered sort option showing only projections with both
-`ready` and `justified`: proven cause alone does not bypass custody, jurisdiction,
-location, or cooldown blockers. It combines with search and retains highest-rank order.
-Search remains separate from the sort selector: highest title first (default),
-lowest title first, or A–Z, with name and identity breaking rank ties. Current
-realm rank supplies ruling titles; other members use their character station.
-Members of a living noble house use its recorded `royalLine.realmId` rank for
-grouping and show House of the realm, rather than claiming its ruler's title.
-Generic station-3 nobles without a recorded house remain with Barons and other
-nobles. Display names never determine rank. Roster tooltips put offense/evidence
-above the character card.
-Sorting reorders existing rows and preserves search and focus. Review return
-paths also retain the selected order and scroll position.
-Roster entries never receive number or letter hotkeys; use Tab and Enter/Space
-to review a person. The Governance entry remains a section action with a letter shortcut.
+Closed offenses may describe a prisoner's history; they never establish a new
+sentencing cause. Evidence does not itself impose a sentence or extend
+provisional detention. The roster's Justified arrest filter shows only
+projections with both `ready` and `justified`: proven cause alone does not
+bypass custody, jurisdiction, location, or cooldown blockers. Display names
+never determine rank grouping. Justice presentation is under Presentation below.
 
 Territorial barons and higher rulers can arrest local characters and sentence
 prisoners. Player and AI use `js/justice.js`; evidence never substitutes for
@@ -474,17 +405,19 @@ the prisoner, actual effects and Details, then returns to the roster via Continu
 or Back. No result block appears on roster or custody screens. Arrest success
 continues straight to sentencing without an intervening result screen.
 Failed arrests show both a toast and a top-of-roster status card with the
-target's portrait/name and retry date. This transient notice survives search,
-sorting, and review returns; a new justice action or fresh opening clears it.
+target's portrait/name and retry date, and scroll the roster to the top so the
+notice is visible. This transient notice survives search, sorting, and review
+returns; a new justice action or fresh opening clears it.
 
 The flow is roster, arrest review, sentencing after capture, Review judgment,
 Sentence carried out, then roster. Selecting a sentence does not apply it.
 Existing prisoners link directly to sentencing from a first Imprisoned group,
-with portrait, name, title, crime, and release date. This group remains first in
+with portrait, name, title, crime, and release date (or no date set). This group remains first in
 either rank order. Search and the justified-arrest filter still apply.
 Sentence choices use tooltips and touch Details; Review judgment shows immediate
 terms before its named action applies them. Sentence carried out has Continue. A separate sentencing result reports actual effects. A short input guard prevents
-rapid consecutive actions, and settled navigation cannot reopen a spent action.
+rapid consecutive actions. Navigation is reset on settlement, so Back cannot
+reopen a completed action or an executed character.
 
 Justice support previews distinguish penalties from approval: Popular support
 loss gives the amount per directly governed county, while justified zero-cost
@@ -497,22 +430,26 @@ offense/evidence, and sentence-name buttons in one Custody card. Sentence button
 open Review judgment; their judgment, support, consequence, money, and deadline rows
 belong in hover/focus tooltips and touch Details, with only blockers beneath
 the buttons. Separate Review buttons and duplicate headings are
-omitted. Unsentenced custody explains its 90-day expiry and release unless a
-sentence is imposed. Sentenced prisoners show Sentence ends instead.
+omitted. Unsentenced custody is labeled Provisional custody ends and explains its
+90-day expiry and release unless a sentence is imposed. Sentenced prisoners show
+Sentence ends instead.
 
 Arrest sheets place offense/evidence inside the Arrest card. Its popular-support
 row explains No loss — justified arrest instead of showing two unexplained zeroes.
 Unjust-arrest rows explicitly label support loss if caught or if the attempt fails,
-with the amount per directly governed county.
+with the amount per directly governed county: 20 if caught, 10 if the attempt fails.
+These are penalties, not current support levels.
 
-Governance's Political actions section opens Justice and prisoners. Character
+Governance's Political actions section opens Justice and prisoners through a
+normal-weight action button with a scales-of-justice icon and the shared
+description styling; it is a section action with a letter shortcut. Character
 interaction sheets expose Attempt arrest or Punish, with jurisdiction and
 custody blockers explained in the review. Searchable lists put the ruler's
 characters in a compact four-column desktop card grid, reducing the column count
 on narrow screens. Portraits sit beside title, name, standing, and family relationship
 when applicable; held characters also show custody. The whole card opens review,
 without a repeated Review label. Eight-pixel padding/gaps and content-sized cards
-keep the roster dense. The default order
+keep the roster dense, and the sheet widens to fit four readable columns. The default order
 uses separate labeled tier grids: Family and royalty, Dukes, Counts, Barons,
 Gentry, Freeholders, and Serfs. Each group begins on a fresh row; empty groups
 are hidden. Hover/focus tooltips and a separate touch Details control expose
@@ -520,12 +457,14 @@ the character card and offense evidence. Roster tooltips place the
 offense/evidence line above the character card.
 Noble house members group by their recorded living realm's rank and display
 House of the realm; only actual rulers display its ruling title. Unaffiliated
-station-3 nobles share Barons and other nobles. A–Z sorts within groups. Justified
+station-3 nobles share Barons and other nobles. Lowest-title order reverses the
+groups; A–Z sorts within groups. Justified
 arrest filters to targets with a proven cause who can currently be arrested,
 combines with search, and retains rank grouping. The default sort
 is highest current title first; a separate native selector offers lowest title
 first and A–Z. Rank ties use name then stable identity. Search, sort, scroll,
-and focus are retained on return. Confirmation
+and focus are retained on return. Roster entries never receive number or letter
+hotkeys; Tab and Enter/Space review a person. Confirmation
 shows identity, evidence, proportionate/unjust status, actual money, release
 date or exile destination, arrest odds and resistance risk, and support cost per
 county. A disclosure itemizes counties and clamped before/after values.

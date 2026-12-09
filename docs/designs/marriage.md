@@ -512,47 +512,7 @@ expand existing marriage, household, rank-access, or travel permissions. Complet
 ordinary close-family weddings can improve later defensive-alliance negotiations
 (see the diplomacy design). They do not grant descendant weddings an automatic alliance.
 
-
-The Deeds **Seek a match** entry offers local prospects to everyone, with **Find a
-dynastic match** also available to rulers (Baron or higher). Non-rulers have no
-dynastic button, explanatory text or `W` shortcut; `Q` still seeks local prospects.
-Choosing the route spends nothing and does not refresh prospects; only
-choosing local matchmaking invokes the existing search and cooldown. The separate
-Deeds finder button is removed. Descendant shortcuts remain available; Kin has no
-standalone finder button above the family list.
-The finder keeps **Marriage for** visible and groups the other inputs beneath a
-native **Filters & sorting** disclosure, collapsed on opening. A labeled native Sort
-select offers Recommended, Claims (more and higher titles), and Alliance power
-(realm levies); the selection survives nested reviews with the other preferences. Initial focus stays on the
-dialog, avoiding the mobile keyboard. Candidate cards use procedural portraits,
-including read-only previews of compact court members. Standing requirements, travel, and dowry terms appear directly on each card
-alongside availability reasons. The card tooltip / compact question-mark
-disclosure shows county count and capital, followed by **Realm levies: current/max men**. Both values always appear, even at full strength, using `FB.realmHostAvailability`. Alliance context uses the title
-details disclosure. Filters and disclosure state survive nested modal Back.
-This is presentation and navigation only; marriage eligibility is unchanged.
-
-Finder cards omit generic courtship/travel instructions. Character and court
-reviews restore the retained list position and controls on Back. Mobile cards use
-a full-width Review action with aligned secondary details. Courtship travel
-confirmation keeps cost, travel and minimum-stay time, estimated Standing readiness,
-and personal-attention commitment visible; calculations and potential post-wedding
-residence choices use title Details. These follow the mandatory navigation and
-decision-presentation rules in [ui-standard.md](ui-standard.md).
-
-Marriage finder card details contain only county/capital and the realm levies line;
-requirements and travel/dowry costs remain visible text. Court territory is not
-presented as the candidate's personal property, and marriage never promises an
-immediate land transfer or unconditional alliance. Cancelling a finder-origin
-travel review returns to the finder, using retained history when available; the
-fallback route also targets the finder rather than the character sheet.
-
-All list-to-modal returns, including **Not now**, Cancel, visible Back, Escape,
-and browser/mobile Back, must preserve the list position. This is mandatory even
-when a fallback must rebuild the list. Restore filters and expanded details before
-scroll, then restore originating focus without scrolling. Apply the saved offset
-after the source layout and focus are restored. Finder fallback navigation retains
-these values in UI session state; none belongs in the game save. Regression tests
-must cover nonzero scroll for both retained-history and rebuilt-list returns.
+The finder's routes, cards and return paths are described under Presentation below.
 
 ## Agreed marriage lineage
 
@@ -616,13 +576,6 @@ highest rank within five years either side, youngest eligible candidate, highest
 rank of the same age, or highest rank strictly younger. Searches remain available
 from birth. Household Plan summarizes the saved preference; live review explains
 age-filter rejections. Saving changes recommendations only, never existing pledges.
-
-Marriage finder character/court returns retain the existing DOM through modal
-history. Its primary Review action spans the card; secondary details share a row
-and stack on the narrowest screens. Relationship travel review shows its upfront
-cost, each-way travel, minimum stay, Standing readiness estimate, and personal
-attention commitment before departure. Rate calculations and later residence
-choices are disclosed through the title Details control.
 
 The character interaction card exposes exceptional sibling courtship only on
 an actual full- or half-sibling target. Its disabled state explains the first
@@ -699,6 +652,47 @@ and checkbox controls in the existing scrolling bottom sheet, with full-width
 inputs and minimum 44px controls. Search preferences live only in UI session state.
 Existing modal history retains filters, scroll, and focus after reviewing a match
 or court; proposal execution revalidates the selected pair against live state.
+
+The Deeds **Seek a match** entry offers local prospects to everyone, with **Find a
+dynastic match** also available to rulers (Baron or higher). Non-rulers have no
+dynastic button, explanatory text or `W` shortcut; `Q` still seeks local prospects.
+Choosing the route spends nothing and does not refresh prospects; only
+choosing local matchmaking invokes the existing search and cooldown. There is no
+separate Deeds finder button. Descendant shortcuts remain available; Kin has no
+standalone finder button above the family list.
+
+The finder keeps **Marriage for** visible and groups the other inputs beneath a
+native **Filters & sorting** disclosure, collapsed on opening. A labeled native Sort
+select offers Recommended, Claims (more and higher titles), and Alliance power
+(realm levies); the selection survives nested reviews with the other preferences.
+Initial focus stays on the dialog, avoiding the mobile keyboard. Candidate cards use
+procedural portraits, including read-only previews of compact court members. Standing
+requirements, travel, and dowry terms appear directly on each card alongside
+availability reasons; cards omit generic courtship/travel instructions. The card
+tooltip / compact question-mark disclosure contains only county count and capital,
+followed by **Realm levies: current/max men**. Both values always appear, even at full
+strength, using `FB.realmHostAvailability`. Alliance context uses the title details
+disclosure. Court territory is not presented as the candidate's personal property, and
+marriage never promises an immediate land transfer or unconditional alliance. This is
+presentation and navigation only; marriage eligibility is unchanged.
+
+Character and court reviews retain the existing finder DOM through modal history and
+restore the list position, filters and disclosure state on Back. The primary Review
+action spans the card; secondary details share a row and stack on the narrowest
+screens. Courtship travel review keeps its upfront cost, each-way travel, minimum
+stay, estimated Standing readiness, and personal-attention commitment visible before
+departure; rate calculations and potential post-wedding residence choices use the
+title Details control. Cancelling a finder-origin travel review returns to the
+finder, using retained history when available; the fallback route also targets the
+finder rather than the character sheet.
+
+Every finder return, including **Not now**, Cancel, visible Back, Escape, and
+browser/mobile Back, follows the list-return rules in [ui-standard.md](ui-standard.md),
+even when a fallback must rebuild the list. Restore filters and expanded details
+first, then originating focus without scrolling, and apply the saved offset after the
+source layout and focus are restored. Finder fallback navigation keeps these
+values in UI session state, never in the game save. Regression tests cover nonzero
+scroll for both retained-history and rebuilt-list returns.
 
 ### Marriage lineage reviews
 
