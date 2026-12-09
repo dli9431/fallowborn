@@ -44,7 +44,40 @@ Object.assign(FBDATA.governmentPowers, {
     numbers:{ minCounties:3, maxShares:4, truceDays:720, prestige:200, support:15, claimYears:10, claimChance:0.15, claimSupport:0 } }
 });
 
+/* brother_kings: heirs who divided a realm remember it and deal with each other
+   (js/government_division.js). The late ruler's row sets the numbers.
+     years            how long the old realm is remembered
+     gathered         the percent of every share one ruler needs to reunite it
+     reunionPrestige  what the ruler who does so gains
+     standing         gained by accepting or guarding a new ruler, lost by a claim
+     pactStanding     the least standing the other ruler asks for a pact
+     giftGold         the gift for a pact, or for a young ruler's guardian to give
+     warGold          what it costs to call a pact partner to war
+     guardPrestige    what a guardian gains
+     heirDays         how long the others can decide about a dead ruler's heir
+     truceDays        the truce that comes with accepting one
+     buyGold          the price of a share for each of its counties
+     buyStrength      how many times stronger the buyer must be
+     claimYears       how long a claim on a share lasts
+     claimSupport     popular support a claim costs in each county held, unless
+                      the share has a new ruler
+   After Chlodomer's death in 524 his brothers Childebert and Chlothar had two of
+   his sons killed and split the share. They failed to take Theudebert's. Guntram
+   protected
+   his nephews Childebert II and Chlothar II. Chlothar I held every share by 558.
+   Gundobad ruled the Burgundians alone after his brother Godegisel's death
+   around 500. */
+Object.assign(FBDATA.governmentPowers, {
+  frankish_brother_kings:{ power:'brother_kings', governments:['regnum'], cultures:['frankish'], yearMin:511, yearMax:887,
+    numbers:{ years:75, gathered:75, reunionPrestige:300, standing:20, pactStanding:20, giftGold:100, warGold:150, guardPrestige:50,
+      heirDays:360, truceDays:720, buyGold:80, buyStrength:1.5, claimYears:10, claimSupport:10 } },
+  burgundian_brother_kings:{ power:'brother_kings', governments:['regnum'], cultures:['burgundian'], yearMin:451, yearMax:490,
+    numbers:{ years:75, gathered:75, reunionPrestige:300, standing:20, pactStanding:20, giftGold:100, warGold:150, guardPrestige:50,
+      heirDays:360, truceDays:720, buyGold:80, buyStrength:1.5, claimYears:10, claimSupport:10 } }
+});
+
 Object.assign(FBDATA.techImpactReviews.features, {
+  kings_of_a_divided_realm:{ mode:'none', rationale:'Relatives who divided a realm make pacts, guard children, buy out or fight each other. These rest on kinship, gold and arms that no discovery grants or ends, and their wars already use the army technologies.' },
   dividing_the_realm:{ mode:'none', rationale:'Heirs divide a kingdom by the custom of their people. Whether they do is a matter of family law and consent that no discovery grants or ends.' },
   government_powers:{ mode:'none', rationale:'The table only says which rulers hold a power, by government, people, religion and year. Those are political and social facts that no discovery grants or ends. Each power records its own decision.' }
 });

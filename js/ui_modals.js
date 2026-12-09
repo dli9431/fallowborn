@@ -13906,6 +13906,8 @@ window.FB = window.FB || {};
     if (cause.type === 'claims') return FB.T('Combined territorial claims');
     if (cause.type === 'aggression') return FB.T('War of Aggression');
     if (cause.type === 'fabricated') return FB.T('Fabricated county claim');
+    if (cause.basis === 'share_claim') return FB.T('Claim on a share of the divided realm');
+    if (cause.basis === 'brother_war') return FB.T('War beside your pact partner');
     if (cause.type === 'customary') {
       const bases = { tenure:FB.T('Tenure'), judgment:FB.T('Judgment'),
         recognition:FB.T('Recognition'), possession:FB.T('Possession') };
@@ -32828,6 +32830,47 @@ window.FB = window.FB || {};
       'Your household money, land and goods stay with you. Vassals and buildings go with their land. A war of defense goes with the county fought over, and other wars, debts and offices stay with you.')) + '</p>';
   }
 
+  /* Decision cards that open a review and come back to the same place. reopen
+     draws the sheet again with a view: its scroll position and focused card. */
+  function divisionDecisions(s, reopen) {
+    const decisions = {};
+    let body = null;
+    function returnTo(id) {
+      const top = body.scrollTop;
+      return function () { reopen({ top:top, focus:id }); };
+    }
+    function finish(done, note, back) {
+      markActionsDirty();
+      openModal(done ? FB.T('Decision recorded') : FB.T('Terms changed'), '<p>' + esc(done ? note :
+        FB.T('Review the current terms again. Nothing was spent.')) + '</p>' +
+        reviewActionsHtml(reviewActionCardHtml({ id:'division-continue', label:FB.T('Continue') })),
+      { replaceView:true, modalClass:'fullsheet-modal' });
+      $('division-continue').onclick = function () { modalHistoryBack(back); UI.refresh(); };
+    }
+    return { returnTo:returnTo, finish:finish,
+      card:function (id, label, q, note, details, facts, run) {
+        decisions[id] = { label:label, facts:facts, note:details, run:run };
+        return reviewActionCardHtml({ data:{ divisionDecision:id }, detailsId:'division-decision-' + id, label:label,
+          disabled:!q.ok, warn:!q.ok, note:q.blocker || note, details:'<p>' + esc(details) + '</p>' });
+      },
+      wire:function (view) {
+        body = $('gm-body');
+        body.querySelectorAll('[data-division-decision]').forEach(function (button) {
+          const id = button.dataset.divisionDecision, decision = decisions[id];
+          if (view && view.focus === id) button.focus({ preventScroll:true });
+          button.addEventListener('click', function () {
+            const back = returnTo(id);
+            openModal(decision.label, reviewFactsCard('', decision.facts) + '<p>' + esc(decision.note) + '</p>' +
+              reviewActionsHtml(reviewActionCardHtml({ id:'division-confirm', label:FB.T('Confirm decision') })),
+            { modalClass:'fullsheet-modal', historyView:true, historyBackRender:back });
+            $('division-confirm').onclick = function () { finish(s === FB.state && decision.run(), decision.note, back); };
+          });
+        });
+        $('division-close').addEventListener('click', UI.closeModal);
+        return body;
+      } };
+  }
+
   /* A ruler's choices about the division. view restores the place a player
      came back to, and from draws the sheet this one was opened on. */
   UI.showRealmDivision = function (view, from) {
@@ -32837,12 +32880,7 @@ window.FB = window.FB || {};
       return false;
     }
     FB.game.setPaused(true);
-    const decisions = {}, single = review.singleId && s.chars[review.singleId];
-    function card(id, label, q, note, details, facts, run) {
-      decisions[id] = { label:label, facts:facts, note:details, run:run };
-      return reviewActionCardHtml({ data:{ divisionDecision:id }, detailsId:'division-decision-' + id, label:label,
-        disabled:!q.ok, warn:!q.ok, note:q.blocker || note, details:'<p>' + esc(details) + '</p>' });
-    }
+    const sheet = divisionDecisions(s, UI.showRealmDivision), card = sheet.card, single = review.singleId && s.chars[review.singleId];
     function countyList(list) { return list.map(function (pid) { return FB.L(FB.world.byId[pid].name); }).join(' · '); }
     let cards = '';
     if (!single && review.shares && review.heirs.length > 1) {
@@ -32890,34 +32928,10 @@ window.FB = window.FB || {};
         n:review.numbers.minCounties })) + '</p></div><div class="gm-footer"><button type="button" class="btn" id="division-close">' +
       esc(FB.T('Close')) + '</button></div>',
     { modalClass:'fullsheet-modal', historyView:true, historyBackRender:from, noFocus:!!view });
-    const body = $('gm-body');
-    function returnTo(id) {
-      const top = body.scrollTop;
-      return function () { UI.showRealmDivision({ top:top, focus:id }); };
-    }
-    function finish(done, note, back) {
-      markActionsDirty();
-      openModal(done ? FB.T('Decision recorded') : FB.T('Terms changed'), '<p>' + esc(done ? note :
-        FB.T('Review the current terms again. Nothing was spent.')) + '</p>' +
-        reviewActionsHtml(reviewActionCardHtml({ id:'division-continue', label:FB.T('Continue') })),
-      { replaceView:true, modalClass:'fullsheet-modal' });
-      $('division-continue').onclick = function () { modalHistoryBack(back); UI.refresh(); };
-    }
-    body.querySelectorAll('[data-division-decision]').forEach(function (button) {
-      const id = button.dataset.divisionDecision, decision = decisions[id];
-      if (view && view.focus === id) button.focus({ preventScroll:true });
-      button.addEventListener('click', function () {
-        const back = returnTo(id);
-        openModal(decision.label, reviewFactsCard('', decision.facts) + '<p>' + esc(decision.note) + '</p>' +
-          reviewActionsHtml(reviewActionCardHtml({ id:'division-confirm', label:FB.T('Confirm decision') })),
-        { modalClass:'fullsheet-modal', historyView:true, historyBackRender:back });
-        $('division-confirm').onclick = function () { finish(s === FB.state && decision.run(), decision.note, back); };
-      });
-    });
-    const set = $('division-set');
+    const body = sheet.wire(view), set = $('division-set');
     if (set && view && view.focus === set.id) set.focus({ preventScroll:true });
     if (set) set.addEventListener('click', function () {
-      const back = returnTo(set.id);
+      const back = sheet.returnTo(set.id);
       openModal(FB.T('Set out the shares'), '<div class="gm-body-text" data-division-form><p>' + esc(FB.T(
         'A vassal’s land stays together. Your capital goes to the first heir.')) + '</p>' + review.land.map(function (unit, i) {
         const name = unit.vassal ? FB.T('{realm} ({counties})', { realm:FB.L(s.realms[unit.vassal].name),
@@ -32941,11 +32955,100 @@ window.FB = window.FB || {};
       };
       $('gm-body').querySelectorAll('[data-division-land]').forEach(function (select) { select.addEventListener('change', check); });
       $('division-save').onclick = function () {
-        finish(s === FB.state && FB.realmDivision.setShares(s, choices()).ok, FB.T('Your heirs know their shares.'), back);
+        sheet.finish(s === FB.state && FB.realmDivision.setShares(s, choices()).ok, FB.T('Your heirs know their shares.'), back);
       };
     });
     if (view) body.scrollTop = view.top;
-    $('division-close').addEventListener('click', UI.closeModal);
+    return true;
+  };
+
+  /* The other rulers of a realm the player's family divided. */
+  UI.showBrotherKings = function (view, from) {
+    const s = FB.state, D = FB.realmDivision, realms = s ? D.brotherKings(s, 'player') : [];
+    if (!realms.length) {
+      if (view) UI.closeModal();
+      return false;
+    }
+    FB.game.setPaused(true);
+    const sheet = divisionDecisions(s, UI.showBrotherKings);
+    function year(turn) { return FB.dateAtTurn(s, turn).year; }
+    // Each deed's label, then what it does.
+    const texts = {
+      pact:function (name) {
+        return [FB.T('Make a pact with {name}', { name:name }),
+          FB.T('You defend each other while you both live. When one of you is at war, the other has a just cause to attack the same enemy at the border.')];
+      },
+      war:function (name, q) {
+        return q.cause ? [FB.T('Call {name} to war against {enemy}', { name:name, enemy:FB.L(s.realms[q.cause.enemy].name) }),
+          FB.T('{name} attacks {county} and keeps it if the war is won.', { name:name, county:FB.L(FB.world.byId[q.cause.target].name) })] :
+          [FB.T('Call {name} to war', { name:name }), FB.T('{name} attacks your enemy at the border.', { name:name })];
+      },
+      guard:function (name, q) {
+        return [FB.T('Become the guardian of {name}', { name:name }),
+          FB.T('You defend {name}. You cannot attack or claim this share until {year}. You gain {prestige} prestige.', {
+            name:name, year:year(q.until), prestige:q.prestige })];
+      },
+      accept:function (name, q) {
+        return [FB.T('Accept {name} as the new ruler', { name:name }),
+          FB.T('You keep a truce of {days} days and {name} thinks better of you. You can no longer buy the share or claim it at no cost.', {
+            days:q.days, name:name })];
+      },
+      buy:function (name) {
+        return [FB.T('Buy off {name}', { name:name }),
+          FB.T('{name} gives up the crown and holds the same land as your vassal.', { name:name })];
+      },
+      claim:function (name, q) {
+        return [FB.T('Claim the share of {name}', { name:name }),
+          FB.T('For {years} years you have a just cause for war over the land of the old realm that {name} holds. A pact between you ends and {name} thinks worse of you.', {
+            years:q.years, name:name })];
+      }
+    };
+    function price(q) {
+      return q.gold ? FB.T('Costs {money:cost}', { cost:q.gold }) :
+        q.support ? FB.T('−{support} popular support in each county you hold', { support:q.support }) : FB.T('Free');
+    }
+    function warCard(rid, label, why) {
+      const causes = FB.realmWarCauses(s, rid, false).filter(function (cause) { return cause.type !== 'aggression'; });
+      return reviewActionCardHtml({ data:{ brotherWar:rid }, label:label, disabled:!causes.length, warn:!causes.length,
+        note:causes.length ? FB.T('Opens the war screen.') : FB.truceText(s, 'player', rid) || why });
+    }
+    function rulerHtml(row) {
+      let cards = '';
+      D.brotherDeeds.forEach(function (deed) {
+        const q = D.quoteBrother(s, deed, 'player', row.realmId);
+        if (q.hidden) return;
+        const text = texts[deed](row.name, q);
+        cards += sheet.card(deed + '-' + row.realmId, text[0], q, price(q), text[1], kv('Price', esc(price(q))),
+          function () { return D.dealBrother(s, deed, 'player', row.realmId).ok; });
+      });
+      if (row.claim) cards += warCard(row.realmId, FB.T('Go to war for the share of {name}', { name:row.name }),
+        FB.T('None of this land can be attacked now.'));
+      if (row.pact) FB.warOpponents(s, row.realmId).forEach(function (enemy) {
+        if (enemy !== 'player' && s.realms[enemy]) cards += warCard(enemy, FB.T('Join {name} against {enemy}', {
+          name:row.name, enemy:FB.L(s.realms[enemy].name) }), FB.T('You cannot attack this enemy now.'));
+      });
+      return reviewFactsCard(row.name, kv('Realm', esc(FB.L(s.realms[row.realmId].name))) + kv('Age', esc(String(row.age))) +
+        kv('Land of the old realm', esc(countyCountText(s, row.counties))) +
+        kv('Standing', esc(String(Math.round(FB.rulerRegard(s, row.realmId, 'player'))))) +
+        (row.guard ? '<p class="adesc">' + esc(FB.T('You are the guardian of {name}.', { name:row.name })) + '</p>' :
+          row.pact ? '<p class="adesc">' + esc(FB.T('You have a pact.')) + '</p>' : '') +
+        (row.claim ? '<p class="adesc">' + esc(FB.T('You claim this share until {year}.', { year:year(row.claim) })) + '</p>' : '') +
+        (row.open ? '<p class="adesc">' + esc(FB.T('A new ruler. You can decide what to do for {days} more days.', { days:row.open - s.turn })) + '</p>' : '') +
+        (row.kin ? '' : '<p class="adesc">' + esc(FB.T('Not one of your family.')) + '</p>'),
+      ' data-brother-king="' + esc(row.realmId) + '"') + reviewActionsHtml(cards);
+    }
+    openModal(FB.T('Rulers of the divided realm'), '<div class="gm-body-text" data-brother-kings>' + realms.map(function (old) {
+      return reviewFactsCard(FB.L(old.name), kv('Shares you hold', esc(FB.T('{n} of {total}', { n:old.gathered, total:old.shares }))) +
+        kv('Remembered until', esc(String(year(old.until)))) + '<p class="hint">' + esc(FB.T(
+        'Hold at least {n}% of every share, with no relative ruling the rest, and the realm is one again under its old name. It is forgotten sooner if only one line of the family still rules.',
+        { n:old.terms.gathered })) + '</p>', ' data-old-realm') + old.kings.map(rulerHtml).join('');
+    }).join('') + '</div><div class="gm-footer"><button type="button" class="btn" id="division-close">' + esc(FB.T('Close')) + '</button></div>',
+    { modalClass:'fullsheet-modal', historyView:true, historyBackRender:from, noFocus:!!view });
+    const body = sheet.wire(view);
+    body.querySelectorAll('[data-brother-war]').forEach(function (button) {
+      button.addEventListener('click', function () { UI.showWarTargets(button.dataset.brotherWar); });
+    });
+    if (view) body.scrollTop = view.top;
     return true;
   };
 

@@ -3783,6 +3783,9 @@ window.FB = window.FB || {};
         (FB.realmDivision.custom(s, 'player') ? '<button type="button" class="actionbtn" id="rank-realm-division">' +
           esc(FB.T('Your heirs and the realm')) + '<span class="adesc">' + esc(FB.T(
           'Your heirs divide the realm when you die. Set out the shares or name one heir.')) + '</span></button>' : '') +
+        (FB.realmDivision.brotherKings(s, 'player').length ? '<button type="button" class="actionbtn" id="rank-brother-kings">' +
+          esc(FB.T('Rulers of the divided realm')) + '<span class="adesc">' + esc(FB.T(
+          'Your family shares an old realm. Make a pact, protect a child or claim a share.')) + '</span></button>' : '') +
         '<div class="panelh">' + esc(FB.T('Direct demesne')) + '</div>' +
         '<p class="adesc">' + esc(countyNames.length
           ? countyNames.join(' · ')
@@ -3989,6 +3992,10 @@ window.FB = window.FB || {};
     const realmDivision = $('rank-realm-division');
     if (realmDivision) realmDivision.addEventListener('click', function () {
       UI.showRealmDivision(null, function () { UI.showRankDetails(); });
+    });
+    const brotherKings = $('rank-brother-kings');
+    if (brotherKings) brotherKings.addEventListener('click', function () {
+      UI.showBrotherKings(null, function () { UI.showRankDetails(); });
     });
     $('rank-details-close').addEventListener('click', UI.closeModal);
     /* Building a sheet stays a pure state read. Once the mounted surface has

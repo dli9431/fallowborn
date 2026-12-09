@@ -1,0 +1,13 @@
+{
+  "name": "Hill brother kings example",
+  "governmentPowers": {
+    "hill_brother_kings": {
+      "power": "brother_kings",
+      "governments": ["regnum"],
+      "cultures": ["german"],
+      "numbers": { "years": 60, "gathered": 100, "reunionPrestige": 40, "standing": 10, "pactStanding": 0, "giftGold": 20,
+        "warGold": 30, "guardPrestige": 15, "heirDays": 90, "truceDays": 180, "buyGold": 10, "buyStrength": 1,
+        "claimYears": 5, "claimSupport": 10 }
+    }
+  }
+}

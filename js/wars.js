@@ -656,7 +656,7 @@
   FB.territorialWarRights = function (state, rid, pid) {
     const out = [], dj = FB.dejureOf(pid), r = state.realms[rid];
     if (!r || !r.alive) return out;
-    if (!dj.duchy) out.push.apply(out, FB.customaryWarRights(state, rid, pid));
+    out.push.apply(out, FB.customaryWarRights(state, rid, pid));
     if (rid === 'player') {
       const p = state.player;
       const titles = { duchy:FB.station.isDucal(p, state) ? FB.playerDuchies(state) : [],
@@ -678,17 +678,17 @@
   };
   FB.customaryWarRights = function (state, rid, pid) {
     const province = FB.world && FB.world.byId[pid];
-    if (!province || province.wasteland || FB.dejureOf(pid).duchy ||
-        !FB.political.territorialClaims) return [];
+    if (!province || province.wasteland) return [];
+    // Rulers who share a divided realm have their own causes in any county.
+    let rights = FB.realmDivision.warRights(state, rid, pid);
     const actors = [{ kind:'realm', id:rid }];
     if (rid === 'player') actors.push({ kind:'character', id:state.player.charId });
-    const out = [];
-    actors.forEach(function (actor) {
-      FB.political.territorialClaims(state, actor, pid).forEach(function (right) {
-        out.push({ type:'customary', target:pid, rightId:right.id, basis:right.basis });
-      });
+    if (!FB.dejureOf(pid).duchy && FB.political.territorialClaims) actors.forEach(function (actor) {
+      rights = rights.concat(FB.political.territorialClaims(state, actor, pid));
     });
-    return out;
+    return rights.map(function (right) {
+      return { type:'customary', target:pid, rightId:right.id, basis:right.basis };
+    });
   };
   function territorialRightsForInspection(state, rid, pid, inspection) {
     if (!inspection) return FB.territorialWarRights(state, rid, pid);

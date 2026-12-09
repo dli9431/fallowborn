@@ -11260,8 +11260,8 @@ window.FB = window.FB || {};
   }
 
   function deJureCauses(state, pid, titles) {
-    const dj = FB.dejureOf(pid);
-    if (!dj.duchy) return FB.customaryWarRights(state, 'player', pid);
+    const dj = FB.dejureOf(pid), customary = FB.customaryWarRights(state, 'player', pid);
+    if (!dj.duchy) return customary;
     const out = [];
     if (dj.duchy && titles.duchy[dj.duchy]) {
       out.push({ type:'dejure', target:pid,
@@ -11275,7 +11275,7 @@ window.FB = window.FB || {};
       out.push({ type:'dejure', target:pid,
         titleKind:'empire', titleId:dj.empire });
     }
-    return out;
+    return out.concat(customary);
   }
 
   function deJureCause(state, pid, titles) {
