@@ -233,6 +233,106 @@ window.FB = window.FB || {};
     return errors;
   };
 
+  /* Optional special effect of a building, one of four typed kinds. It works
+     only while the building stands and is active (not idle, ruined or
+     otherwise dormant), and each building type counts once for its holder.
+       unit:       { kind, unitClass, men } adds men of an existing, unhired
+                   unit class to the holder's host; the class keeps its own
+                   era and technology rules.
+       pilgrimage: { kind, faiths, goldPerVisitor, goldCap } makes the county
+                   a pilgrimage destination for travellers of a listed faith
+                   and pays its holder each season goldPerVisitor for every
+                   living realm of a listed faith, at most goldCap.
+       gathering:  { kind, form, title, text, choices } offers its holder a
+                   yearly feast, games, rite or assembly with two or three
+                   choices, each a label and optional gold, prestige and
+                   piety changes.
+       school:     { kind, edu } adds to the yearly education chance of the
+                   holder's children and makes the county a study destination.
+     The numbers are inclusive bounds; display text is a literal string or a
+     faith-branch record with a default. */
+  FB.BUILDING_SPECIAL_LIMITS = {
+    unit:{ men:100 },
+    pilgrimage:{ goldPerVisitor:2, goldCap:20 },
+    gathering:{ gold:[-60, 30], prestige:[-20, 20], piety:[-20, 20], text:600 },
+    school:{ edu:0.25 }
+  };
+  FB.BUILDING_SPECIAL_KINDS = ['unit', 'pilgrimage', 'gathering', 'school'];
+  FB.BUILDING_GATHERING_FORMS = ['feast', 'games', 'rite', 'assembly'];
+
+  FB.buildingSpecialFaults = function (special) {
+    var own = Object.prototype.hasOwnProperty, errors = [], L = FB.BUILDING_SPECIAL_LIMITS;
+    function plain(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+    function exact(o, path, allowed) {
+      Object.keys(o).forEach(function (key) {
+        if (allowed.indexOf(key) < 0) errors.push(path + ' has unknown key ' + key + '.');
+      });
+    }
+    function number(v, lo, hi, path, positive) {
+      if (typeof v !== 'number' || !isFinite(v) || v < lo || v > hi || positive && v <= 0)
+        errors.push(path + ' must be a number ' + (positive ? 'above ' : 'from ') + lo + ' to ' + hi + '.');
+    }
+    function displayText(v) {
+      function line(t) { return typeof t === 'string' && t.trim().length > 0 && t.length <= L.gathering.text; }
+      if (line(v)) return true;
+      return plain(v) && line(v.default) && Object.keys(v).every(function (key) {
+        return /^[a-z][a-z0-9_]{0,79}$/.test(key) && line(v[key]);
+      });
+    }
+    if (!plain(special)) return ['special must be an object.'];
+    if (FB.BUILDING_SPECIAL_KINDS.indexOf(special.kind) < 0)
+      return ['special.kind must be one of ' + FB.BUILDING_SPECIAL_KINDS.join(', ') + '.'];
+    if (special.kind === 'unit') {
+      exact(special, 'special', ['kind', 'unitClass', 'men']);
+      var unit = typeof special.unitClass === 'string' && own.call(FBDATA.unitClasses || {}, special.unitClass)
+        ? FBDATA.unitClasses[special.unitClass] : null;
+      if (!unit || !plain(unit)) errors.push('special.unitClass has unknown reference ' + String(special.unitClass) + '.');
+      else if (unit.hired) errors.push('special.unitClass cannot be a hired company.');
+      if (!Number.isSafeInteger(special.men) || special.men < 1 || special.men > L.unit.men)
+        errors.push('special.men must be a whole number from 1 to ' + L.unit.men + '.');
+    } else if (special.kind === 'pilgrimage') {
+      exact(special, 'special', ['kind', 'faiths', 'goldPerVisitor', 'goldCap']);
+      var list = special.faiths, seen = Object.create(null);
+      if (!Array.isArray(list) || !list.length || list.length > 64) {
+        errors.push('special.faiths must be a list of 1 to 64 ids.');
+      } else {
+        list.forEach(function (id) {
+          if (typeof id !== 'string' || !/^[a-z][a-z0-9_]{0,79}$/.test(id) ||
+              !own.call(FBDATA.religions || {}, id) && !/_[0-9]{3,4}$/.test(id))
+            errors.push('special.faiths has unknown reference ' + String(id) + '.');
+          else if (seen[id]) errors.push('special.faiths has duplicate ' + id + '.');
+          seen[id] = true;
+        });
+      }
+      number(special.goldPerVisitor, 0, L.pilgrimage.goldPerVisitor, 'special.goldPerVisitor', true);
+      number(special.goldCap, 0, L.pilgrimage.goldCap, 'special.goldCap', true);
+    } else if (special.kind === 'gathering') {
+      exact(special, 'special', ['kind', 'form', 'title', 'text', 'choices']);
+      if (FB.BUILDING_GATHERING_FORMS.indexOf(special.form) < 0)
+        errors.push('special.form must be one of ' + FB.BUILDING_GATHERING_FORMS.join(', ') + '.');
+      ['title', 'text'].forEach(function (key) {
+        if (!displayText(special[key])) errors.push('special.' + key + ' must be display text of 1 to ' + L.gathering.text + ' characters.');
+      });
+      if (!Array.isArray(special.choices) || special.choices.length < 2 || special.choices.length > 3) {
+        errors.push('special.choices must list two or three choices.');
+      } else {
+        special.choices.forEach(function (choice, i) {
+          var path = 'special.choices.' + i;
+          if (!plain(choice)) { errors.push(path + ' must be an object.'); return; }
+          exact(choice, path, ['label', 'gold', 'prestige', 'piety']);
+          if (!displayText(choice.label)) errors.push(path + '.label must be display text of 1 to ' + L.gathering.text + ' characters.');
+          ['gold', 'prestige', 'piety'].forEach(function (key) {
+            if (choice[key] !== undefined) number(choice[key], L.gathering[key][0], L.gathering[key][1], path + '.' + key);
+          });
+        });
+      }
+    } else {
+      exact(special, 'special', ['kind', 'edu']);
+      number(special.edu, 0, L.school.edu, 'special.edu', true);
+    }
+    return errors;
+  };
+
   /* Optional one-of-a-kind landmark: the county that holds it, the
      settlement site within that county when it is known, and tierMin, the
      least rank (0 to 7) of whoever pays for it. County and site ids are
@@ -635,6 +735,12 @@ window.FB = window.FB || {};
       if (def.affinity !== undefined) {
         if (role === 'fortification') errors.push('Building ' + id + ' affinity cannot apply to the fortification.');
         else FB.buildingAffinityFaults(def.affinity).forEach(function (error) {
+          errors.push('Building ' + id + ' ' + error);
+        });
+      }
+      if (def.special !== undefined) {
+        if (role === 'fortification') errors.push('Building ' + id + ' special cannot apply to the fortification.');
+        else FB.buildingSpecialFaults(def.special).forEach(function (error) {
           errors.push('Building ' + id + ' ' + error);
         });
       }

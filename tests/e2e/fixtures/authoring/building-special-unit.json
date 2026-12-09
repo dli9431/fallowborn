@@ -1,0 +1,16 @@
+{
+  "name": "Special unit example",
+  "buildings": {
+    "special_test_cavalry_estate": {
+      "role": "training", "name": "Special Test Cavalry Estate", "icon": "K",
+      "desc": "A test estate whose armoured riders join its holder’s host while it works.",
+      "cost": 120, "upkeep": 2, "maxCounty": 1,
+      "affinity": {
+        "faiths": ["christian"],
+        "rulerBonus": { "prestige": 0.5 },
+        "countyBonus": { "levy": 20 }
+      },
+      "special": { "kind": "unit", "unitClass": "cataphract", "men": 20 }
+    }
+  }
+}

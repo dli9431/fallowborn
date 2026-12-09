@@ -1,0 +1,16 @@
+{
+  "name": "Special pilgrimage example",
+  "buildings": {
+    "special_test_shrine": {
+      "role": "worship", "name": "Special Test Shrine", "icon": "S",
+      "desc": "A test shrine that draws pilgrims of a listed faith while it works.",
+      "cost": 90, "upkeep": 1, "maxCounty": 1,
+      "affinity": {
+        "faiths": ["christian"],
+        "rulerBonus": { "piety": 1 },
+        "countyBonus": { "piety": 1 }
+      },
+      "special": { "kind": "pilgrimage", "faiths": ["catholic"], "goldPerVisitor": 0.25, "goldCap": 6 }
+    }
+  }
+}

@@ -9854,6 +9854,61 @@ window.FB = window.FB || {};
     return lines;
   }
 
+  function gatheringFormName(form) {
+    if (form === 'feast') return FB.T('a feast');
+    if (form === 'games') return FB.T('games');
+    if (form === 'rite') return FB.T('a rite');
+    return FB.T('an assembly');
+  }
+
+  /* What a building's special effect does (FB.buildingSpecialFaults). active
+     is false for a standing copy that does not work now, true for one that
+     does and null on a card that is not a standing copy. */
+  function specialFactLines(s, id, def, active) {
+    const sp = def && def.special;
+    if (!sp) return [];
+    const lines = [];
+    if (sp.kind === 'unit') {
+      const unit = FBDATA.unitClasses && FBDATA.unitClasses[sp.unitClass];
+      const unitName = unit ? dt(s, 'unitClass', sp.unitClass, unit, 'name') : sp.unitClass;
+      lines.push({ text:FB.T('Special: +{men} {unitclass} for its holder’s host while it works.', {
+        men:sp.men, unitclass:unitName
+      }) });
+      if (unit && (!FB.unitClassEraAllowed(s, sp.unitClass) ||
+          unit.requiresTech && !FB.techRequirementMet(s, unit.requiresTech))) {
+        lines.push({ text:FB.T('Your realm cannot field {unitclass} yet: their own date and technology rules apply.', {
+          unitclass:unitName
+        }), tone:'warn' });
+      }
+    } else if (sp.kind === 'pilgrimage') {
+      const visitors = FB.buildingPilgrimVisitors(s, sp.faiths);
+      lines.push({ text:FB.T('Special: travellers of {faiths} may make a pilgrimage here.', {
+        faiths:affinityListNames(s, sp.faiths, 'faith') || FB.T('no faith in this world')
+      }) });
+      lines.push({ text:FB.T('Visitors from {count} realms of these faiths bring its holder {money:gold} each season ({money:per} each, at most {money:cap}).', {
+        count:visitors, gold:Math.min(sp.goldCap, Math.round(visitors * sp.goldPerVisitor * 100) / 100),
+        per:sp.goldPerVisitor, cap:sp.goldCap
+      }) });
+    } else if (sp.kind === 'gathering') {
+      lines.push({ text:FB.T('Special: each year its holder is offered {form}: {title}.', {
+        form:gatheringFormName(sp.form), title:dt(s, 'building', id, def, 'special.title')
+      }) });
+    } else if (sp.kind === 'school') {
+      lines.push({ text:FB.T('Special: +{amount}% yearly education chance for its holder’s children, and travellers may choose this county for study.', {
+        amount:Math.round(sp.edu * 1000) / 10
+      }) });
+    }
+    if (active === false) {
+      lines.push({ text:FB.T('Not working now, so its special effect is paused.'), tone:'warn' });
+    }
+    return lines;
+  }
+
+  // Every fact line of a building card: its affinity, then its special effect.
+  function buildingFactLines(s, pid, slot, id, d, idle) {
+    return affinityFactLines(s, pid, slot, id, d, idle).concat(specialFactLines(s, id, d, null));
+  }
+
   function affinityFactsHtml(lines) {
     if (!lines.length) return '';
     return '<div class="building-affinity-facts">' + lines.map(function (line) {
@@ -10374,7 +10429,7 @@ window.FB = window.FB || {};
           (slots.length && !short ? '' : ' disabled') + '>' +
           esc(FB.T('Raise')) + '</button>', {
             attrs:' data-building-card="' + esc(id) + '" data-building-reach="' + reach + '"',
-            html:affinityFactsHtml(affinityFactLines(s, pid, slots.length ? slots[0] : directSlot, id, d, idle))
+            html:affinityFactsHtml(buildingFactLines(s, pid, slots.length ? slots[0] : directSlot, id, d, idle))
           }));
       }
       h += buildingGroupSectionsHtml(groups, true) + '<button class="btn" id="gm-cancel">' +
@@ -10472,7 +10527,7 @@ window.FB = window.FB || {};
         ' data-build="' + esc(b.id) + '"' + (short ? ' disabled' : '') + '>' +
         esc(FB.T('Raise')) + '</button>', {
           attrs:' data-building-card="' + esc(b.id) + '"',
-          html:affinityFactsHtml(affinityFactLines(s, pid, idx, b.id, b.def, null))
+          html:affinityFactsHtml(buildingFactLines(s, pid, idx, b.id, b.def, null))
         }));
     }
     h += buildingGroupSectionsHtml(groups, false) +
@@ -11014,7 +11069,8 @@ window.FB = window.FB || {};
       const status = def.affinity ? FB.buildingAffinityStatus(s, pid, idx, r.id, def) : null;
       h += assetCard('settlement-landmark-details-' + n, def.icon, name,
         buildingEffects(d, r.id).concat(status ? [status.reason] : []).join(' · '), null, desc, null, {
-          attrs:attrs, html:status ? standingAffinityFactsHtml(s, pid, idx, r.id, def, status) : ''
+          attrs:attrs, html:(status ? standingAffinityFactsHtml(s, pid, idx, r.id, def, status) : '') +
+            affinityFactsHtml(specialFactLines(s, r.id, def, !!d.special))
         });
     });
     return h;
@@ -12186,7 +12242,9 @@ window.FB = window.FB || {};
           // An affinity building says who matches now, or why it stands idle.
           const affinity = d.affinity ? FB.buildingAffinityStatus(s, pid, idx, id, d) : null;
           const effectText = buildingEffects(d, id).concat(affinity ? [affinity.reason] : []).join(' · ');
-          const facts = affinity ? standingAffinityFactsHtml(s, pid, idx, id, d, affinity) : '';
+          // A special effect works only while its projection is active.
+          const facts = (affinity ? standingAffinityFactsHtml(s, pid, idx, id, d, affinity) : '') +
+            affinityFactsHtml(specialFactLines(s, id, FBDATA.buildings[id], !!d.special));
           h += assetCard(detId, d.icon, name, effectText, null,
             assetEffectSummary({
               compact:true,

@@ -415,6 +415,22 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* Active unit special buildings (FB.buildingSpecialUnits) add their men to
+     the household's composition after every ordinary source, named by the
+     building, so percentages and levy conversions never scale them. */
+  const compositionBreakdownBase = FB.playerCompositionBreakdown;
+  FB.playerCompositionBreakdown = function (state, baseline) {
+    const out = compositionBreakdownBase(state, baseline);
+    if (!FB.buildingSpecialUnits) return out;
+    for (const row of FB.buildingSpecialUnits(state, 'player')) {
+      if (!Object.prototype.hasOwnProperty.call(out.units, row.unitClass)) continue;
+      out.units[row.unitClass] += row.men;
+      out.total += row.men;
+      out.entries.push({ unit:row.unitClass, kind:'building', amount:row.men, buildingId:row.buildingId, count:1 });
+    }
+    return out;
+  };
+
   /* a host's composition, migrating hosts from before levy tiers (their men
      were all levy but the hired companies); classes a save predates or a mod
      removed default to 0 */
@@ -2104,6 +2120,12 @@ window.FB = window.FB || {};
       cohortMen += cohort[classId];
     }
     if (cohortMen) units.levy -= cohortMen;
+    // Active unit special buildings send their few men on top of the levy.
+    for (const row of FB.buildingSpecialUnits ? FB.buildingSpecialUnits(state, rid) : []) {
+      if (!Object.prototype.hasOwnProperty.call(units, row.unitClass)) continue;
+      units[row.unitClass] += row.men;
+      men += row.men;
+    }
     const policy = projection && (projection.getPolicy ? projection.getPolicy() : projection.policy);
     const candidate = { id:'muster:' + rid, realm:rid, at:territory.rally, men:men, units:units, supply:100 };
     let fallback = false;

@@ -128,6 +128,8 @@ window.FB = window.FB || {};
     FB.buildingSeasons.boundary(s);
     // AI rulers and barons take their seasonal affinity ruler bonus here.
     if (c.seasonBoundary) FB.buildingRulerSeason(s);
+    // Special buildings pay pilgrim income each season and offer gatherings each year.
+    if (c.seasonBoundary) FB.buildingSpecialSeason(s, c.newYear, !!(c.game && c.game.observe));
   });
   add('building.dayAI', 160, 'daily', 'both', null, function (s) { FB.buildingSeasons.dayAI(s); });
   add('government.supportDay', 170, 'daily', 'both', function () { return FB.governments.support; }, function (s) { FB.governments.support.day(s); });

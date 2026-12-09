@@ -1,0 +1,16 @@
+{
+  "name": "Special school example",
+  "buildings": {
+    "special_test_school": {
+      "role": "scholarship", "name": "Special Test School", "icon": "L",
+      "desc": "A test school that teaches its holder’s children and takes outside students while it works.",
+      "cost": 110, "upkeep": 2, "maxCounty": 1,
+      "affinity": {
+        "faiths": ["christian"],
+        "rulerBonus": { "prestige": 0.5 },
+        "countyBonus": { "research": 0.5 }
+      },
+      "special": { "kind": "school", "edu": 0.1 }
+    }
+  }
+}
