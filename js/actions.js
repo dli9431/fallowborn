@@ -12741,6 +12741,8 @@ window.FB = window.FB || {};
     }
 
     FB.riseFollowers.fight(state, !!spoils.success, true);
+    // A ruler who shares spoils decides later who gets this money.
+    if (spoils.success) FB.warSpoils.gain(state, spoils.gold + (spoils.ransomGold || 0));
 
     if (spoils.wounded && state.chars && state.chars[p.charId]) {
       const me = state.chars[p.charId];

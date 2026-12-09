@@ -235,7 +235,9 @@
         r.approvals[d.source.realmId] !== r.sourceGeneration) return true;
     /* Every county and the retained foothold was rechecked before the single
        payment boundary. Transfers use ordinary political ownership cleanup. */
+    var purse = s.player.gold;
     if (!FB.treasuryTransfer(s, d.actor.realmId, d.source.realmId, d.tribute)) return false;
+    FB.warSpoils.gain(s, s.player.gold - purse);
     r.totalPaid += d.tribute; r.acceptedTurn = s.turn; r.paidThroughTurn = s.turn;
     d.countyIds.forEach(function (pid) { FB.transferProvince(s, pid, d.actor.realmId); });
     r.ceded = true; r.phase = 'active';
@@ -260,12 +262,14 @@
       finish(s, r, 'interrupted', 'agreement_scope_lost'); return;
     }
     if (s.turn < r.paidThroughTurn + d.intervalDays) return;
+    var purse = s.player.gold;
     if (!FB.treasuryTransfer(s, d.actor.realmId, d.source.realmId, d.tribute)) {
       finish(s, r, 'breached', 'unpaid');
       FB.news(s, FB.msg('news.agreement.unpaid', '📜 The island tribute agreement lapses after an unpaid installment. Current possession remains.', {}));
       return;
     }
     r.paidThroughTurn = s.turn; r.totalPaid += d.tribute;
+    FB.warSpoils.gain(s, s.player.gold - purse);
     FB.news(s, FB.msg('news.agreement.tribute', '💰 {recipient} pays {money:amount} in island tribute to {source}.',
       { recipient:FB.realmNameParam(s, d.actor.realmId), source:FB.realmNameParam(s, d.source.realmId), amount:d.tribute }));
   }

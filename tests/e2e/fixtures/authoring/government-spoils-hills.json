@@ -1,0 +1,15 @@
+{
+  "name": "Hill spoils example",
+  "governmentPowers": {
+    "hill_shared_spoils": {
+      "power": "shared_spoils",
+      "cultures": ["german"],
+      "priority": 5,
+      "numbers": { "custom": "keep_all", "part": 25, "days": 0,
+        "warriors": { "gold": 2, "table": 10, "loyalty": 20, "goodwill": 5 },
+        "great": { "gold": 10, "standing": 20 },
+        "religion": { "gold": 20, "piety": 5 },
+        "anger": 15 }
+    }
+  }
+}

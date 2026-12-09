@@ -117,7 +117,33 @@ Object.assign(FBDATA.governmentPowers, {
       oath:40, disgrace:{ kinslayer:30, craven:20, excommunicated:20 } } }
 });
 
+/* shared_spoils: the ruler decides who gets what war brought in
+   (js/government_warband.js). Only a sovereign ruler does.
+     custom    what happens when the ruler does not decide: to_warriors,
+               to_great_men, to_religion or keep_all
+     part      the percent of the money that a chosen way gives away
+     days      the fewest days gains wait before the custom decides
+     warriors  gold for each warrior (at least table of them) that gives the
+               whole loyalty and goodwill. Less money gives less.
+     great     gold for each direct vassal that gives the whole Standing
+     religion  gold that gives the whole piety
+     anger     loyalty the warriors lose when the ruler keeps everything
+   Early medieval rulers passed plunder and tribute on to their followers, and
+   in 796 Charlemagne gave part of the Avar treasure to the church. Gregory of
+   Tours' story of Clovis held to a division by lot is read with caution. The
+   shares and numbers are game choices. */
+Object.assign(FBDATA.governmentPowers, {
+  early_shared_spoils:{ power:'shared_spoils', governments:['regnum', 'lineage_kingship'],
+    traditions:['west_european', 'celtic'], yearMax:1000,
+    numbers:{ custom:'to_warriors', part:50, days:30,
+      warriors:{ gold:1, table:20, loyalty:15, goodwill:8 },
+      great:{ gold:20, standing:10 },
+      religion:{ gold:50, piety:20 },
+      anger:8 } }
+});
+
 Object.assign(FBDATA.techImpactReviews.features, {
+  sharing_the_spoils:{ mode:'none', rationale:'A king chooses who gets plunder and tribute already won: warriors, great men, religion or the royal purse. The choice rests on custom and loyalty that no discovery grants or ends, and it adds no money.' },
   royal_warbands:{ mode:'none', rationale:'A king wins warriors with feasts, treasure, weapons and land, and loses them by neglect or defeat. No discovery makes a warrior swear or leave. They fight in the household class that the army technologies already shape.' },
   kings_of_a_divided_realm:{ mode:'none', rationale:'Relatives who divided a realm make pacts, guard children, buy out or fight each other. These rest on kinship, gold and arms that no discovery grants or ends, and their wars already use the army technologies.' },
   dividing_the_realm:{ mode:'none', rationale:'Heirs divide a kingdom by the custom of their people. Whether they do is a matter of family law and consent that no discovery grants or ends.' },
