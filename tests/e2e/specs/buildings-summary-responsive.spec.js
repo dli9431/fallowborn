@@ -185,6 +185,9 @@ test('settlement and construction returns retain exact site, scroll and focus af
     if (back === 'cancel') {
       await page.locator('#gm-raise').click();
       await expect(page.locator('#gm-title')).toContainText('Raise a Building in Site 3');
+      // The site's buildable entries open under their General group heading.
+      await expect(page.locator('#gm-body [data-building-group]').first()).toHaveAttribute('data-building-group', 'general');
+      await expect(page.locator('#gm-body [data-building-group="general"] .building-works-group-title')).toContainText('General buildings');
       await page.locator('#gm-cancel').click();
       await expect(page.locator('#gm-title')).toContainText('Site 3');
       await page.evaluate(function (target) {

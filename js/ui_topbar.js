@@ -103,8 +103,27 @@ window.FB = window.FB || {};
   /* the topbar stat breakdown (hover on desktop, tap for the modal): what
      gold/prestige/piety the player's station brings in each season, source
      by source — focus, rents, dues, buildings, household, treasures, upkeep */
+  /* A matching affinity building's personal ruler bonus is paid each season
+     with the household's own piety and prestige; each building is named as
+     its source. Returns a copy, leaving the breakdown itself unchanged. */
+  function withRulerBonusLines(bd, stat) {
+    if (stat !== 'piety' && stat !== 'prestige') return bd;
+    const s = FB.state, extra = [];
+    let sum = 0;
+    for (const row of SH.buildingRulerBonusSources(s)) {
+      const amount = Number(row.bonus[stat]) || 0;
+      const def = FBDATA.buildings[row.id];
+      if (!amount || !def) continue;
+      sum += amount;
+      extra.push({ label:FB.T('{building}: ruler bonus', {
+        building:def.icon + ' ' + FB.dataText(s, s.player.charId, 'building', row.id, def, 'name')
+      }), amount:amount });
+    }
+    return extra.length ? Object.assign({}, bd, { lines:bd.lines.concat(extra), total:bd.total + sum }) : bd;
+  }
+
   function statBreakdownHtml(stat) {
-    const bd = FB.incomeBreakdown(FB.state)[stat];
+    const bd = withRulerBonusLines(FB.incomeBreakdown(FB.state)[stat], stat);
     let h = '';
     function row(label, amount, extra) {
       return '<div class="bd-row' + (extra ? ' ' + extra : '') + '"><span>' + esc(label) + '</span>' +

@@ -1333,11 +1333,13 @@ window.FB = window.FB || {};
      on desktop (never both at once; the CSS hides the ? where the tooltip
      serves). Callers compose the action
      buttons (raise, demolish) rendered inside the card head. */
-  function assetCard(detId, icon, name, fxLine, metaLine, detailsHtml, actionsHtml) {
+  /* extra (optional): attrs, pre-escaped attributes for the card element,
+     and html, pre-escaped facts shown after the effect line. */
+  function assetCard(detId, icon, name, fxLine, metaLine, detailsHtml, actionsHtml, extra) {
     const metaText = typeof metaLine === 'object' && metaLine ? metaLine.text : metaLine;
     const metaTone = typeof metaLine === 'object' && metaLine && metaLine.tone
       ? ' ' + esc(metaLine.tone) : '';
-    return '<div class="asset-owned-row settcard">' +
+    return '<div class="asset-owned-row settcard"' + (extra && extra.attrs || '') + '>' +
       '<div class="settcard-head"><b>' + icon + ' ' + esc(name) + '</b>' +
       '<span class="settcard-actions">' +
       '<button type="button" class="btn small settcard-info"' +
@@ -1349,8 +1351,58 @@ window.FB = window.FB || {};
         ? '<div class="settcard-meta' + metaTone + '">' + esc(metaText) + '</div>' : '') +
       (fxLine
         ? '<div class="adesc settcard-fx">' + esc(fxLine) + '</div>' : '') +
+      (extra && extra.html || '') +
       '<div class="settcard-details hidden" id="' + detId + '">' +
       detailsHtml + '</div></div>';
+  }
+
+  /* Building presentation groups read typed data only: a landmark field
+     makes a landmark, an affinity field a special building, and every other
+     building is general. */
+  const BUILDING_GROUPS = ['general', 'special', 'landmark'];
+  function buildingGroup(def) {
+    return def && def.landmark ? 'landmark' : def && def.affinity ? 'special' : 'general';
+  }
+  function buildingGroupName(group) {
+    return group === 'landmark' ? FB.T('Landmarks')
+      : group === 'special' ? FB.T('Special buildings') : FB.T('General buildings');
+  }
+  /* A county's landmark records, standing and ruined. Anyone may read these
+     public facts without seeing the holder's other works. */
+  function countyLandmarkRecords(s, pid) {
+    return FB.builtIn(s, pid).filter(function (r) {
+      const def = r && FBDATA.buildings[r.id];
+      return !!(def && def.landmark);
+    });
+  }
+  /* Matching affinity buildings whose personal ruler bonus reaches the
+     player's household: one row per building type, read the way the county
+     building index records them for FB.buildingRulerBonuses. */
+  function buildingRulerBonusSources(s) {
+    const out = [], seen = Object.create(null);
+    if (!s || !s.player || !FB.directSettlements || !FB.buildingOperations) return out;
+    const table = FBDATA.buildings || {};
+    let catalogue = false;
+    for (const id in table) {
+      const affinity = table[id] && table[id].affinity;
+      if (affinity && affinity.rulerBonus && Object.keys(affinity.rulerBonus).length) {
+        catalogue = true;
+        break;
+      }
+    }
+    if (!catalogue) return out;
+    for (const site of FB.directSettlements(s)) {
+      for (const r of FB.builtIn(s, site.provinceId)) {
+        if (!r || r.ruined || r.s !== site.settlement || seen[r.id]) continue;
+        if (!table[r.id] || !table[r.id].affinity) continue;
+        const fx = FB.buildingOperations.effects(s, site.provinceId, r, r.id);
+        if (!fx || fx.fort || !fx.rulerBonus || !fx.affinityStatus || !fx.affinityStatus.ruler) continue;
+        if (r.institutionBinding && !FB.buildingInstitutionOperating(s, site.provinceId, r)) continue;
+        seen[r.id] = true;
+        out.push({ id:r.id, provinceId:site.provinceId, bonus:fx.rulerBonus });
+      }
+    }
+    return out;
   }
 
   function bindCardInfoToggles(root) {
@@ -5123,6 +5175,11 @@ window.FB = window.FB || {};
   SH.assetSeasonalMoneyCost = assetSeasonalMoneyCost;
   SH.assetSummaryValue = assetSummaryValue;
   SH.bindCardInfoToggles = bindCardInfoToggles;
+  SH.BUILDING_GROUPS = BUILDING_GROUPS;
+  SH.buildingGroup = buildingGroup;
+  SH.buildingGroupName = buildingGroupName;
+  SH.buildingRulerBonusSources = buildingRulerBonusSources;
+  SH.countyLandmarkRecords = countyLandmarkRecords;
   SH.bookmarkDevelopmentText = bookmarkDevelopmentText;
   SH.characterStandingContext = characterStandingContext;
   SH.childIdentityPreviewText = childIdentityPreviewText;

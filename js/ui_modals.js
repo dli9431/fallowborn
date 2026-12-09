@@ -1338,6 +1338,10 @@ window.FB = window.FB || {};
   const assetSeasonalMoneyCost = SH.assetSeasonalMoneyCost;
   const assetSummaryValue = SH.assetSummaryValue;
   const bindCardInfoToggles = SH.bindCardInfoToggles;
+  const BUILDING_GROUPS = SH.BUILDING_GROUPS;
+  const buildingGroup = SH.buildingGroup;
+  const buildingGroupName = SH.buildingGroupName;
+  const countyLandmarkRecords = SH.countyLandmarkRecords;
   const bookmarkDevelopmentText = SH.bookmarkDevelopmentText;
   const characterStandingContext = SH.characterStandingContext;
   const childIdentityPreviewText = SH.childIdentityPreviewText;
@@ -9719,6 +9723,19 @@ window.FB = window.FB || {};
      Raise repeatedly without leaving the dialog. The Land-tab settlement
      path still passes idx for exact placement. */
   function buildingEffects(d, id) {
+    const fx = buildingValueEffects(d);
+    if (FB.buildingRole(id) === 'food_store') fx.push(FB.T('Unlocks granary choices during famine'));
+    if (d.operationProfile) fx.push(FB.T('Requires a separate funded water-service allocation. An idle facility grants no ongoing benefit.'));
+    if (d.affinity) fx.push(FB.T('Works only while its holder or the county’s residents share a listed culture or faith. A matching holder and a matching county each add their own bonus; with neither it stands idle, with no upkeep.'));
+    if (d.landmark) fx.push(d.affinity
+      ? FB.T('A one-of-a-kind landmark: only one can exist in the world, ruins included. Raising it needs both a matching holder and matching county residents.')
+      : FB.T('A one-of-a-kind landmark: only one can exist in the world, ruins included.'));
+    return fx;
+  }
+
+  /* The ordinary numeric fields of a building, or of an affinity county
+     bonus, as display lines. */
+  function buildingValueEffects(d) {
     const fx = [];
     if (d.tax) fx.push(FB.T(
       '+{money:amount} each season', {
@@ -9744,13 +9761,105 @@ window.FB = window.FB || {};
     if (d.migrationAttraction) fx.push(FB.T('+{amount} migration attraction', {
       amount: d.migrationAttraction
     }));
-    if (FB.buildingRole(id) === 'food_store') fx.push(FB.T('Unlocks granary choices during famine'));
-    if (d.operationProfile) fx.push(FB.T('Requires a separate funded water-service allocation. An idle facility grants no ongoing benefit.'));
-    if (d.affinity) fx.push(FB.T('Works only while its holder or the county’s residents share a listed culture or faith. A matching holder and a matching county each add their own bonus; with neither it stands idle, with no upkeep.'));
-    if (d.landmark) fx.push(d.affinity
-      ? FB.T('A one-of-a-kind landmark: only one can exist in the world, ruins included. Raising it needs both a matching holder and matching county residents.')
-      : FB.T('A one-of-a-kind landmark: only one can exist in the world, ruins included.'));
     return fx;
+  }
+
+  /* ----- ruler and county affinity presentation -----
+     Every line reads FB.buildingAffinityStatus and the building's own data;
+     nothing is saved. */
+  function affinityListNames(s, list, kind) {
+    const names = [];
+    for (const id of list || []) {
+      // A dated id that another start defines never matches here.
+      if (kind === 'culture' ? FB.cultureExists(id, s) : FB.faithExists(id, s)) {
+        names.push(kind === 'culture' ? cultureName(s, id) : religionName(s, id));
+      }
+    }
+    return names.join(', ');
+  }
+
+  function rulerBonusText(bonus) {
+    const b = bonus || {}, parts = [];
+    if (b.piety) parts.push(FB.T('+{amount} piety each season', { amount:b.piety }));
+    if (b.prestige) parts.push(FB.T('+{amount} prestige each season', { amount:b.prestige }));
+    if (b.battle) parts.push(FB.T('+{amount}% battle odds', { amount:Math.round(b.battle * 100) }));
+    if (b.edu) parts.push(FB.T('+{amount}% education success chance', {
+      amount:Math.round(b.edu * 1000) / 10
+    }));
+    if (b.health) parts.push(FB.T('−{amount} percentage points yearly household mortality', {
+      amount:Math.round(b.health * 10000) / 100
+    }));
+    return parts.join(' · ');
+  }
+
+  // What a holder or the county's residents need for the building to work.
+  function affinityWorkAgainText(s, a) {
+    const cultures = a.cultures ? affinityListNames(s, a.cultures, 'culture') : '';
+    const faiths = a.faiths ? affinityListNames(s, a.faiths, 'faith') : '';
+    if (cultures && faiths) {
+      return FB.T('To work again, its holder needs one listed culture or faith, or the county’s main residents need both. Cultures: {cultures}. Faiths: {faiths}.', {
+        cultures:cultures, faiths:faiths
+      });
+    }
+    if (cultures) {
+      return FB.T('To work again, its holder or the county’s main residents need one of these cultures: {cultures}.', {
+        cultures:cultures
+      });
+    }
+    if (faiths) {
+      return FB.T('To work again, its holder or the county’s main residents need one of these faiths: {faiths}.', {
+        faiths:faiths
+      });
+    }
+    return FB.T('None of its listed cultures or faiths exist in this world, so it cannot work here.');
+  }
+
+  function affinityMatchText(code) {
+    if (code === 'both') return FB.T('Matches now: its holder and the county’s residents. Both bonuses apply.');
+    if (code === 'holder') return FB.T('Matches now: its holder only. The ruler bonus applies.');
+    if (code === 'county') return FB.T('Matches now: the county’s residents only. The county bonus applies.');
+    return FB.T('Matches now: neither its holder nor the county’s residents.');
+  }
+
+  /* Visible facts of a special building or landmark: who matches now, what
+     each bonus gives, the listed identities and any idle standing copies.
+     slot is the settlement the match is read at, or null for none. idle
+     lists the names of settlements where a standing copy is idle. */
+  function affinityFactLines(s, pid, slot, id, d, idle) {
+    const a = d && d.affinity;
+    if (!a) return [];
+    const lines = [];
+    if (slot !== null && slot !== undefined) {
+      const status = FB.buildingAffinityStatus(s, pid, slot, id, d);
+      if (status.code !== 'context') {
+        lines.push({ text:affinityMatchText(status.code), tone:status.idle ? 'warn' : 'good' });
+      }
+    }
+    lines.push({ text:FB.T('Ruler bonus: {effects}', {
+      effects:rulerBonusText(a.rulerBonus) || FB.T('None')
+    }) });
+    lines.push({ text:FB.T('County bonus: {effects}', {
+      effects:buildingValueEffects(a.countyBonus || {}).join(' · ') || FB.T('None')
+    }) });
+    const cultures = a.cultures ? affinityListNames(s, a.cultures, 'culture') : '';
+    const faiths = a.faiths ? affinityListNames(s, a.faiths, 'faith') : '';
+    if (cultures) lines.push({ text:FB.T('Listed cultures: {cultures}', { cultures:cultures }) });
+    if (faiths) lines.push({ text:FB.T('Listed faiths: {faiths}', { faiths:faiths }) });
+    if (idle && idle.length) {
+      lines.push({ text:FB.T('Idle in {settlements}: neither its holder nor the county’s residents share a listed culture or faith. It has no effects and no upkeep.', {
+        settlements:idle.join(', ')
+      }), tone:'warn' });
+      lines.push({ text:affinityWorkAgainText(s, a), tone:'warn' });
+    }
+    return lines;
+  }
+
+  function affinityFactsHtml(lines) {
+    if (!lines.length) return '';
+    return '<div class="building-affinity-facts">' + lines.map(function (line) {
+      return '<div class="building-affinity-line' + (line.tone ? ' ' + line.tone : '') + '">' +
+        esc(line.text) + '</div>';
+    }).join('') + '</div>';
   }
 
   function buildingScope(s, pid, idx, id) {
@@ -9781,56 +9890,82 @@ window.FB = window.FB || {};
   }
 
   function buildingUnavailableText(s, pid, id, d) {
+    return buildingBlocker(s, pid, id, d).reason;
+  }
+
+  /* The first unmet construction requirement of a building in this county,
+     in the order the ledger has always shown it, as { code, reason }.
+     skipTech reads every other requirement as if the technology were known,
+     so the ledger can tell a card that lacks only technology. Pure. */
+  function buildingBlocker(s, pid, id, d, skipTech) {
+    function blocked(code, reason) { return { code:code, reason:reason }; }
     const pr = FB.world.byId[pid];
     const applicability = FB.buildingApplicabilityStatus(s, pid, id);
-    if (!applicability.ready) return applicability.reason;
+    if (!applicability.ready) return blocked('applicability', applicability.reason);
     if (d.landmark) {
       const landmark = FB.buildingLandmarkStatus(s, pid, null, id, undefined, d);
-      if (!landmark.ready) return landmark.reason;
+      if (!landmark.ready) return blocked('landmark', landmark.reason);
       if (landmark.slot !== null && !FB.settlementConstructionAuthority(s, pid, landmark.slot).direct) {
-        return FB.T('Requires direct lordship of {settlement}.', {
+        return blocked('landmark', FB.T('Requires direct lordship of {settlement}.', {
           settlement:FB.settlementDisplayName(s, pid, landmark.slot)
-        });
+        }));
       }
     }
     if (d.affinity && !FB.settlementsOf(s, pid).some(function (v, idx) {
       return FB.settlementConstructionAuthority(s, pid, idx).direct &&
         FB.buildingAffinityStatus(s, pid, idx, id, d).constructable;
-    })) return FB.T('Requires a holder or county residents who share a listed culture or faith.');
-    if (d.requiresTech && !FB.techRequirementMet(s, d.requiresTech)) {
-      return techRequirementText(s, d.requiresTech);
+    })) return blocked('affinity', FB.T('Requires a holder or county residents who share a listed culture or faith.'));
+    if (!skipTech && d.requiresTech && !FB.techRequirementMet(s, d.requiresTech)) {
+      return blocked('tech', techRequirementText(s, d.requiresTech));
     }
-    if (d.homeOnly && FB.homeProv(s) !== pid) return FB.T('Only your home county can raise this.');
+    if (d.homeOnly && FB.homeProv(s) !== pid) return blocked('home', FB.T('Only your home county can raise this.'));
     if (d.maxDemesne && FB.buildingCount(s, id, false) >= d.maxDemesne) {
-      return FB.T('Only {count} may stand across your demesne.', { count: d.maxDemesne });
+      return blocked('demesne', FB.T('Only {count} may stand across your demesne.', { count: d.maxDemesne }));
     }
     if (d.maxCounty && FB.buildingCountIn(s, pid, id, false) >= d.maxCounty) {
-      return FB.T('Only {count} may stand in one county.', { count: d.maxCounty });
+      return blocked('county', FB.T('Only {count} may stand in one county.', { count: d.maxCounty }));
     }
     const group = FB.buildingConstructionGroupStatus(s, pid, id);
-    if (!group.ok) return group.reason;
+    if (!group.ok) return blocked('group', group.reason);
     if (d.institutionProfile) {
       const candidates = FB.settlementsOf(s, pid).map(function (v, idx) { return FB.buildingInstitutionStatus(s, pid, idx, id); });
-      if (!candidates.some(function (q) { return q.allowed; })) return candidates.length ? candidates[0].reason : FB.T('An available institution at this exact site is required.');
+      if (!candidates.some(function (q) { return q.allowed; })) return blocked('institution', candidates.length ? candidates[0].reason : FB.T('An available institution at this exact site is required.'));
     }
     if (d.seasonProfile && !FB.settlementsOf(s,pid).some(function (v,idx) {
       return FB.buildingSeasons.constructionReady(s,pid,idx,id,FB.settlementActor(s),d);
-    })) return FB.T('Requires a declared seasonal site, a permitted local season, lawful water or grazing, available care and work, real deliverable inputs, and construction and processing funds.');
+    })) return blocked('season', FB.T('Requires a declared seasonal site, a permitted local season, lawful water or grazing, available care and work, real deliverable inputs, and construction and processing funds.'));
     if (d.operationProfile && !FB.settlementsOf(s,pid).some(function (v,idx) {
       return FB.buildingOperations.constructionReady(s,pid,idx,id,FB.settlementActor(s));
-    })) return FB.T('Requires a declared lawful water route, actual available water, and funded construction, work and upkeep.');
+    })) return blocked('operation', FB.T('Requires a declared lawful water route, actual available water, and funded construction, work and upkeep.'));
     if (d.productionRecipeIds && !FB.settlementsOf(s,pid).some(function (v,idx) {
       return FB.production.industrialConstructionReady(s,pid,idx,id,FB.settlementActor(s));
-    })) return d.maritimeWorkProfileId ? FB.T('Requires an empty declared boat-work site, lawful launching capacity, finite inputs, available work, and private funds for construction, processing and the remaining enterprise invoice.') :
-      FB.T('Requires an empty declared production site, lawful finite inputs, available work and water, a funded buyer, and construction and processing reserves.');
+    })) return blocked('production', d.maritimeWorkProfileId ? FB.T('Requires an empty declared boat-work site, lawful launching capacity, finite inputs, available work, and private funds for construction, processing and the remaining enterprise invoice.') :
+      FB.T('Requires an empty declared production site, lawful finite inputs, available work and water, a funded buyer, and construction and processing reserves.'));
     if (d.devMin && (s.dev[pid] || 1) < d.devMin) {
-      return FB.T('Requires development {development}.', { development: d.devMin });
+      return blocked('development', FB.T('Requires development {development}.', { development: d.devMin }));
     }
-    if (d.coastal && (!pr || !pr.coastal)) return FB.T('Requires a coastal county.');
+    if (d.coastal && (!pr || !pr.coastal)) return blocked('coastal', FB.T('Requires a coastal county.'));
     if (d.terrains && (!pr || d.terrains.indexOf(pr.terrain) < 0)) {
-      return FB.T('The terrain is unsuitable.');
+      return blocked('terrain', FB.T('The terrain is unsuitable.'));
     }
-    return FB.T('Every settlement already has this building or its ruins.');
+    return blocked('full', FB.T('Every settlement already has this building or its ruins.'));
+  }
+
+  /* Where a Building Works card stands: ready (it can be raised now), money
+     (only funds are short), tech (only technology is missing) or locked
+     (any other requirement). The default filter shows all but locked; the
+     ledger marks a locked card with an idle standing copy as idle instead. */
+  function buildingReach(s, pid, id, d, slots, short, blocker, context) {
+    if (slots.length) return short ? 'money' : 'ready';
+    if (blocker.code !== 'tech') return 'locked';
+    if (buildingBlocker(s, pid, id, d, true).code !== 'full') return 'locked';
+    // With every other check clear, a free directly held site must remain.
+    const taken = Object.create(null);
+    for (const r of FB.builtIn(s, pid)) if (r && r.id === id) taken[r.s] = true;
+    for (let idx = 0; idx < context.visibleCount; idx++) {
+      if (!taken[idx] && FB.settlementConstructionAuthority(s, pid, idx).direct) return 'tech';
+    }
+    return 'locked';
   }
 
   function buildingOpenCount(s, pid, demesneContext) {
@@ -9997,6 +10132,90 @@ window.FB = window.FB || {};
     return h + '</select></label>';
   }
 
+  /* Session view state of Building Works, never saved: the ledger filter and
+     the county list's position. Within reach shows what can be raised now or
+     lacks only money or technology; All shows every entry. Each re-render,
+     including Raise, the county picker and every Back path, reapplies it. */
+  const buildingWorksView = { filter:'reachable', whereScroll:0 };
+
+  function buildingWorksToolbarHtml() {
+    return '<div class="large-list-toolbar building-works-toolbar">' +
+      '<div class="large-list-filters building-works-filters" role="group" aria-label="' +
+      esc(FB.T('Show buildings')) + '">' +
+      '<button type="button" class="btn small" data-building-filter="reachable" aria-pressed="' +
+      (buildingWorksView.filter !== 'all') + '">' + esc(FB.T('Within reach')) + '</button>' +
+      '<button type="button" class="btn small" data-building-filter="all" aria-pressed="' +
+      (buildingWorksView.filter === 'all') + '">' + esc(FB.T('All buildings')) + '</button></div>' +
+      '<p class="hint building-works-filter-status" id="gm-building-filter-status" role="status"></p></div>';
+  }
+
+  /* General, special and landmark groups, each with its own heading. A
+     group with no entry in this list is left out. filtered adds the count
+     and the empty note the ledger filter updates. */
+  function buildingGroupSectionsHtml(groups, filtered) {
+    let h = '';
+    for (const group of BUILDING_GROUPS) {
+      const cards = groups[group];
+      if (!cards.length) continue;
+      const headingId = 'bldwork-group-' + group;
+      h += '<section class="building-works-group" data-building-group="' + group +
+        '" aria-labelledby="' + headingId + '"><h4 class="building-works-group-title" id="' + headingId + '">' +
+        esc(buildingGroupName(group)) +
+        (filtered ? ' <span class="building-works-group-count" data-building-group-count></span>' : '') +
+        '</h4><div class="gm-list">' + cards.join('') + '</div>' +
+        (filtered ? '<p class="hint building-works-group-empty" hidden>' + esc(FB.T(
+          'Nothing in this group can be raised now or lacks only money or technology. Choose All buildings to see the locked entries.')) + '</p>' : '') +
+        '</section>';
+    }
+    return h;
+  }
+
+  /* Hide locked cards under the default filter. keepId, the card just acted
+     on, stays visible so its new state or refusal reason can be read. */
+  function applyBuildingWorksFilter(root, keepId) {
+    const all = buildingWorksView.filter === 'all';
+    let shown = 0, locked = 0, total = 0;
+    root.querySelectorAll('[data-building-filter]').forEach(function (button) {
+      button.setAttribute('aria-pressed', (button.dataset.buildingFilter === 'all') === all ? 'true' : 'false');
+    });
+    root.querySelectorAll('[data-building-group]').forEach(function (section) {
+      let groupShown = 0, groupTotal = 0;
+      section.querySelectorAll('[data-building-reach]').forEach(function (card) {
+        const isLocked = card.dataset.buildingReach === 'locked';
+        const show = all || !isLocked || (!!keepId && card.dataset.buildingCard === keepId);
+        card.hidden = !show;
+        groupTotal++;
+        if (show) groupShown++;
+        if (isLocked) locked++;
+      });
+      total += groupTotal;
+      shown += groupShown;
+      const count = section.querySelector('[data-building-group-count]');
+      if (count) count.textContent = FB.T('({shown} of {total} shown)', { shown:groupShown, total:groupTotal });
+      const empty = section.querySelector('.building-works-group-empty');
+      if (empty) empty.hidden = groupShown > 0;
+    });
+    const status = root.querySelector('#gm-building-filter-status');
+    if (status) {
+      status.textContent = all
+        ? FB.T('Showing all {total} buildings, including {locked} locked by other requirements.', { total:total, locked:locked })
+        : FB.T('Showing {shown} that can be raised now, lack only money or technology, or stand idle. {hidden} locked by other requirements are hidden.', {
+          shown:shown, hidden:total - shown
+        });
+    }
+  }
+
+  function bindBuildingWorksFilter(root, keepId) {
+    if (!root || !root.querySelector('[data-building-filter]')) return;
+    root.querySelectorAll('[data-building-filter]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        buildingWorksView.filter = button.dataset.buildingFilter === 'all' ? 'all' : 'reachable';
+        applyBuildingWorksFilter(root, null);
+      });
+    });
+    applyBuildingWorksFilter(root, keepId);
+  }
+
   UI.showBuildings = function (pid, idx, keep) {
     const s = FB.state;
     const worksFunds = FB.treasuryPlayerWorksFunds(s);
@@ -10024,9 +10243,22 @@ window.FB = window.FB || {};
       h += '</div><button class="btn" id="gm-cancel">Not now</button>';
       openModal('Build Where?', h);
       document.querySelectorAll('[data-bprov]').forEach(function (btn) {
-        btn.addEventListener('click', function () { UI.showBuildings(btn.dataset.bprov); });
+        btn.addEventListener('click', function () {
+          // Back from the county ledger returns to this county's button.
+          buildingWorksView.whereScroll = $('gm-body').scrollTop;
+          UI.showBuildings(btn.dataset.bprov);
+        });
       });
       $('gm-cancel').addEventListener('click', UI.closeModal);
+      if (keep && keep.whereFocus) {
+        $('gm-body').scrollTop = buildingWorksView.whereScroll || 0;
+        setTimeout(function () {
+          document.querySelectorAll('[data-bprov]').forEach(function (btn) {
+            if (btn.dataset.bprov === keep.whereFocus && !btn.disabled) btn.focus({ preventScroll:true });
+          });
+          $('gm-body').scrollTop = buildingWorksView.whereScroll || 0;
+        }, 0);
+      }
       return;
     }
     pid = pid || provs[0];
@@ -10044,8 +10276,14 @@ window.FB = window.FB || {};
           'Manual construction remains available here.')) + '</span></label>' +
         '<p class="hint">' + esc(FB.T(
           'Each settlement can hold one of each building. Ruins still occupy that place. Some buildings have a county or realm-wide limit. Each additional copy in a county costs {percent}% more.',
-          { percent: growth })) + '</p>' + buildingProfileRows(s) + institutionalBuildingRows(s, pid) + '<div class="gm-list">';
+          { percent: growth })) + '</p>' + buildingProfileRows(s) + institutionalBuildingRows(s, pid) +
+        buildingWorksToolbarHtml();
       let cardSeq = 0;
+      const groups = { general:[], special:[], landmark:[] };
+      let directSlot = null;
+      for (let at = 0; at < buildingContext.visibleCount && directSlot === null; at++) {
+        if (FB.settlementConstructionAuthority(s, pid, at).direct) directSlot = at;
+      }
       for (const id in FBDATA.buildings) {
         const d = FBDATA.buildings[id];
         if (d.fort) continue;
@@ -10083,6 +10321,7 @@ window.FB = window.FB || {};
           : FB.T('First copy in this county: {money:cost}.', { cost: cost });
         let meta;
         let details;
+        const blocker = slots.length ? null : buildingBlocker(s, pid, id, d);
         if (slots.length) {
           meta = {
             text: costText + '\n' + capacity + '\n' + FB.T('Next in {settlement}.', {
@@ -10102,12 +10341,12 @@ window.FB = window.FB || {};
             esc(dt(s, 'building', id, d, 'desc')) + ' ' + esc(repeat) + '</div>';
         } else {
           meta = {
-            text: costText + '\n' + capacity + '\n' + buildingUnavailableText(s, pid, id, d),
+            text: costText + '\n' + capacity + '\n' + blocker.reason,
             tone: 'unavailable'
           };
           details = assetEffectSummary({
             compact:true,
-            scope:buildingUnavailableText(s, pid, id, d),
+            scope:blocker.reason,
             setupCost:costInfo,
             recurringCost:assetSeasonalMoneyCost(d.upkeep),
             effect:effects,
@@ -10116,14 +10355,29 @@ window.FB = window.FB || {};
           }) + '<div class="hint settdesc">' +
             esc(dt(s, 'building', id, d, 'desc')) + '</div>';
         }
-        h += assetCard('bldwork-details-' + (++cardSeq), d.icon, name,
+        const displayGroup = buildingGroup(d);
+        // Standing copies under the player's direct lordship that stand idle.
+        const idle = [];
+        if (d.affinity) {
+          for (const r of FB.builtIn(s, pid)) {
+            if (!r || r.id !== id || r.ruined || !FB.settlementConstructionAuthority(s, pid, r.s).direct) continue;
+            if (FB.buildingAffinityStatus(s, pid, r.s, id, d).idle && sts[r.s]) idle.push(sts[r.s].name);
+          }
+        }
+        // An idle standing copy keeps its card in the default view.
+        let reach = buildingReach(s, pid, id, d, slots, short, blocker, buildingContext);
+        if (reach === 'locked' && idle.length) reach = 'idle';
+        groups[displayGroup].push(assetCard('bldwork-details-' + (++cardSeq), d.icon, name,
           effects, meta, details,
           '<button type="button" class="btn small primary settcard-raise"' +
           ' data-bquick="' + esc(id) + '"' +
           (slots.length && !short ? '' : ' disabled') + '>' +
-          esc(FB.T('Raise')) + '</button>');
+          esc(FB.T('Raise')) + '</button>', {
+            attrs:' data-building-card="' + esc(id) + '" data-building-reach="' + reach + '"',
+            html:affinityFactsHtml(affinityFactLines(s, pid, slots.length ? slots[0] : directSlot, id, d, idle))
+          }));
       }
-      h += '</div><button class="btn" id="gm-cancel">' +
+      h += buildingGroupSectionsHtml(groups, true) + '<button class="btn" id="gm-cancel">' +
         esc(FB.T(provs.length > 1 ? 'Back' : 'Not now')) + '</button>';
       openModal(FB.T('Building Works in {province}', { province: pr.name }), h, {
         modalClass:'building-works-modal'
@@ -10136,6 +10390,8 @@ window.FB = window.FB || {};
       bindCardInfoToggles($('gm-body'));
       bindInstitutionalBuildingRows(pid, idx, keep);
       bindBuildingProfiles(pid, idx);
+      // The card acted on last stays in view, so a refusal keeps its reason.
+      bindBuildingWorksFilter($('gm-body'), keep && keep.focusId);
       document.querySelectorAll('[data-bquick]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           const scrollTop = $('gm-body').scrollTop;
@@ -10167,7 +10423,7 @@ window.FB = window.FB || {};
         }, 0);
       }
       $('gm-cancel').addEventListener('click', provs.length > 1
-        ? function () { UI.showBuildings(); } : UI.closeModal);
+        ? function () { UI.showBuildings(null, null, { whereFocus:pid }); } : UI.closeModal);
       return;
     }
     const st = sts[idx];
@@ -10184,8 +10440,9 @@ window.FB = window.FB || {};
         return d.icon + ' ' + esc(e.ruined ? FB.T('Ruins of {building}', { building: name }) : name);
       }).join(' · ') + '</p>';
     }
-    h += buildingProfileRows(s) + institutionalBuildingRows(s, pid) + '<div class="gm-list">';
+    h += buildingProfileRows(s) + institutionalBuildingRows(s, pid);
     let cardSeq = 0;
+    const groups = { general:[], special:[], landmark:[] };
     for (const b of FB.buildable(s, pid, idx, buildingContext)) {
       const short = worksFunds < b.cost;
       const copies = FB.buildingCountIn(s, pid, b.id, true);
@@ -10199,7 +10456,7 @@ window.FB = window.FB || {};
       const meta = typeof costInfo === 'object'
         ? costInfo
         : { text: costInfo, tone: short ? 'unaffordable' : 'cost' };
-      h += assetCard('bldwork-site-details-' + (++cardSeq), b.def.icon, name,
+      groups[buildingGroup(b.def)].push(assetCard('bldwork-site-details-' + (++cardSeq), b.def.icon, name,
         effects, meta,
         assetEffectSummary({
           compact:true,
@@ -10213,9 +10470,13 @@ window.FB = window.FB || {};
           esc(dt(s, 'building', b.id, b.def, 'desc')) + ' ' + esc(repeat) + '</div>',
         '<button type="button" class="btn small primary settcard-raise"' +
         ' data-build="' + esc(b.id) + '"' + (short ? ' disabled' : '') + '>' +
-        esc(FB.T('Raise')) + '</button>');
+        esc(FB.T('Raise')) + '</button>', {
+          attrs:' data-building-card="' + esc(b.id) + '"',
+          html:affinityFactsHtml(affinityFactLines(s, pid, idx, b.id, b.def, null))
+        }));
     }
-    h += '</div><button class="btn" id="gm-cancel">' + esc(FB.T('Back')) + '</button>';
+    h += buildingGroupSectionsHtml(groups, false) +
+      '<button class="btn" id="gm-cancel">' + esc(FB.T('Back')) + '</button>';
     openModal(FB.T('Raise a Building in {settlement}', { settlement: st.name }), h, {
       modalClass:'building-works-modal'
     });
@@ -10224,16 +10485,19 @@ window.FB = window.FB || {};
     bindBuildingProfiles(pid, idx);
     document.querySelectorAll('[data-build]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        const focusId = btn.dataset.build;
+        const focusId = btn.dataset.build, scrollTop = $('gm-body').scrollTop;
         if (FB.build(FB.state, pid, idx, btn.dataset.build)) UI.refresh();
-        UI.showBuildings(pid, idx, { focusId: focusId });
+        UI.showBuildings(pid, idx, { focusId: focusId, scrollTop: scrollTop });
       });
     });
     if (keep && keep.focusId) {
+      // A raised building leaves this list, so its position is kept instead.
+      if (keep.scrollTop) $('gm-body').scrollTop = keep.scrollTop;
       setTimeout(function () {
         document.querySelectorAll('[data-build]').forEach(function (same) {
           if (same.dataset.build === keep.focusId) same.focus();
         });
+        if (keep.scrollTop) $('gm-body').scrollTop = keep.scrollTop;
       }, 0);
     }
     $('gm-cancel').addEventListener('click', function () { UI.showSettlement(pid, idx); });
@@ -10720,6 +10984,40 @@ window.FB = window.FB || {};
   function settAssetCard(detId, icon, name, fxLine, detailsHtml, demolishId) {
     return assetCard(detId, icon, name, fxLine, null, detailsHtml,
       demolishId ? demolishCardButton(demolishId, name) : null);
+  }
+
+  /* A standing affinity building's bonuses and identities; an idle one also
+     says what would make it work again. */
+  function standingAffinityFactsHtml(s, pid, idx, id, d, status) {
+    const lines = affinityFactLines(s, pid, null, id, d, null);
+    if (status.idle) lines.push({ text:affinityWorkAgainText(s, d.affinity), tone:'warn' });
+    return affinityFactsHtml(lines);
+  }
+
+  /* Landmarks at a settlement the player does not manage: public facts
+     only, standing or in ruins, never the holder's other works. */
+  function publicLandmarkCardsHtml(s, pid, idx) {
+    const rows = countyLandmarkRecords(s, pid).filter(function (r) { return r.s === idx; });
+    if (!rows.length) return '';
+    let h = '<div class="panelh">' + esc(FB.T('Landmarks')) + '</div>';
+    rows.forEach(function (r, n) {
+      const def = FBDATA.buildings[r.id];
+      const name = dt(s, 'building', r.id, def, 'name');
+      const desc = '<div class="hint settdesc">' + esc(dt(s, 'building', r.id, def, 'desc')) + '</div>';
+      const attrs = ' data-public-landmark="' + esc(r.id) + '"';
+      if (r.ruined) {
+        h += assetCard('settlement-landmark-details-' + n, def.icon,
+          FB.T('Ruins of {building}', { building:name }), FB.T('No current benefit'), null, desc, null, { attrs:attrs });
+        return;
+      }
+      const d = FB.buildingOperations.effects(s, pid, r, r.id);
+      const status = def.affinity ? FB.buildingAffinityStatus(s, pid, idx, r.id, def) : null;
+      h += assetCard('settlement-landmark-details-' + n, def.icon, name,
+        buildingEffects(d, r.id).concat(status ? [status.reason] : []).join(' · '), null, desc, null, {
+          attrs:attrs, html:status ? standingAffinityFactsHtml(s, pid, idx, r.id, def, status) : ''
+        });
+    });
+    return h;
   }
 
   function fortAssetHtml(s, pid, idx, fort, own, detId) {
@@ -11886,10 +12184,10 @@ window.FB = window.FB || {};
           }));
         } else {
           // An affinity building says who matches now, or why it stands idle.
-          const effectText = buildingEffects(d, id).concat(d.affinity
-            ? [FB.buildingAffinityStatus(s, pid, idx, id, d).reason] : []).join(' · ');
-          h += settAssetCard(detId, d.icon, name,
-            effectText,
+          const affinity = d.affinity ? FB.buildingAffinityStatus(s, pid, idx, id, d) : null;
+          const effectText = buildingEffects(d, id).concat(affinity ? [affinity.reason] : []).join(' · ');
+          const facts = affinity ? standingAffinityFactsHtml(s, pid, idx, id, d, affinity) : '';
+          h += assetCard(detId, d.icon, name, effectText, null,
             assetEffectSummary({
               compact:true,
               scope:buildingScope(s, pid, idx, id),
@@ -11899,13 +12197,15 @@ window.FB = window.FB || {};
               expiry:buildingExpiryRule(id)
             }) + '<div class="hint settdesc">' +
               esc(e.buildingProfile ? dt(s,'buildingProfile',e.buildingProfile.id,FBDATA.buildingProfiles[e.buildingProfile.id],'desc') : dt(s, 'building', id, d, 'desc')) + '</div>',
-            id);
+            demolishCardButton(id, name), { attrs:' data-building-card="' + esc(id) + '"', html:facts });
         }
       }
     } else if (managesSettlement) {
       h += '<p class="hint">' + esc(FB.T('No buildings yet in {settlement}.',
         { settlement: st.name })) + '</p>';
     }
+    // Anyone may see a landmark here; the holder's other works stay private.
+    if (!managesSettlement) h += publicLandmarkCardsHtml(s, pid, idx);
     if (managesCounty && !FB.fortAt(s, pid)) {
       const fortStatus = FB.fortProjectStatus(s, pid, idx, 1);
       const firstFort = FB.fortLevelDef(1);
@@ -27000,6 +27300,36 @@ window.FB = window.FB || {};
     return parts.join(' ');
   }
 
+  /* Every building that needs this technology, in the groups Building Works
+     uses, with any other technology each one also needs. */
+  function techBuildingNeedsHtml(s, techId) {
+    const groups = { general:[], special:[], landmark:[] };
+    for (const id of FB.techBuildingIds(techId)) {
+      const def = FBDATA.buildings[id];
+      if (!def || def.fort || !FB.systemContentEnabled(s, def)) continue;
+      const others = (Array.isArray(def.requiresTech) ? def.requiresTech : [def.requiresTech])
+        .filter(function (other) { return other !== techId; });
+      const notes = [];
+      if (def.landmark) {
+        const home = FB.world.byId[def.landmark.county];
+        notes.push(home ? FB.T('Landmark in {province}', { province:home.name }) : FB.T('Its county is not on this map.'));
+      }
+      if (others.length) notes.push(FB.T('Also needs {technologies}', {
+        technologies:others.map(function (other) { return technologyName(s, other); }).join(', ')
+      }));
+      groups[buildingGroup(def)].push('<li class="tech-building-need" data-tech-building="' + esc(id) + '"><span>' +
+        def.icon + ' ' + esc(dt(s, 'building', id, def, 'name')) + '</span>' +
+        (notes.length ? '<span class="adesc">' + esc(notes.join(' · ')) + '</span>' : '') + '</li>');
+    }
+    let h = '';
+    for (const group of BUILDING_GROUPS) {
+      if (!groups[group].length) continue;
+      h += '<div class="tech-building-group" data-tech-building-group="' + group + '"><b>' +
+        esc(buildingGroupName(group)) + '</b><ul class="tech-building-needs">' + groups[group].join('') + '</ul></div>';
+    }
+    return h ? '<div class="panelh">' + esc(FB.T('Buildings that need it')) + '</div>' + h : '';
+  }
+
   function techPrerequisiteButtons(s, def) {
     let h = '';
     const req = Array.isArray(def.req) ? def.req : [];
@@ -27271,7 +27601,7 @@ window.FB = window.FB || {};
         progress:researchNumber(record.progress[id]), cost:researchNumber(cost.total)
       }))) : '') +
       '<div class="panelh">' + esc(FB.T('Prerequisites')) + '</div>' +
-      techPrerequisiteButtons(s, def);
+      techPrerequisiteButtons(s, def) + techBuildingNeedsHtml(s, id);
     if (canChoose && !item.completed && !item.active) {
       h += '<label class="automation-protection"><input type="checkbox" ' +
         'id="tech-auto-protection"' +
