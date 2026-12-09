@@ -138,7 +138,7 @@ FBDATA.buildings_late_antique = {
   },
   caucasian_domed_church:{
     name:'Caucasian Domed Church', icon:'⛪', role:'worship',
-    cost:140, upkeep:2, devMin:5, maxCounty:1,
+    cost:115, upkeep:2, devMin:5, maxCounty:1,
     applicability:{ yearMin:480 },
     affinity:{
       cultures:['armenian','georgian'],
