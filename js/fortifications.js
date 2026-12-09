@@ -368,6 +368,231 @@ window.FB = window.FB || {};
     return { applies:true, ready:true, code:null, reason:'', slot:site, match:def.affinity ? 'both' : null };
   };
 
+  /* ================= OPENING LANDMARKS =================
+     openingLandmarks is an optional bookmark list of landmarks that already
+     stand, or lie in ruins, when a campaign opens: exactly buildingId and a
+     standing or ruined condition. The county comes from the building's own
+     landmark field, and the settlement too when it names one; otherwise the
+     landmark stands in the county's first settlement. The list is separate
+     from openingInfrastructure: inferred capital forts and the existing setup
+     order stay as they are, and a world that declares both may not name the
+     same building in each. Like other bookmark fields it is read from the
+     effective world, so a saved campaign keeps its own world revision. */
+  var OPENING_LANDMARK_LIMIT = 256;
+
+  function plainRecord(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+  function ownKey(o, key) {
+    return !!o && Object.prototype.hasOwnProperty.call(o, key);
+  }
+
+  /* A county's ordered settlement entries as activation resolves them: its
+     own list, otherwise its layout entry while it sits on its geography seed.
+     Reads the definition and catalogue only. */
+  function openingSiteEntries(definition, pr) {
+    if (Array.isArray(pr.settlements)) return pr.settlements;
+    if (pr._legacySettlementPresentation) return [];
+    var geography = FB.geography(FB.bookmarkGeography(definition));
+    if (!geography) return [];
+    var layouts = FBDATA.settlementLayouts || {};
+    var layoutId = definition.settlementLayout !== undefined ? definition.settlementLayout
+      : ownKey(layouts, definition.id) ? definition.id : geography.defaultLayout;
+    var layout = typeof layoutId === 'string' && ownKey(layouts, layoutId) ? layouts[layoutId] : null;
+    var seed = (Array.isArray(geography.provinces) ? geography.provinces : []).filter(function (row) {
+      return row && row.id === pr.id;
+    })[0];
+    if (!layout || !ownKey(layout, pr.id) || !Array.isArray(layout[pr.id]) || !seed ||
+        pr.x !== undefined && pr.x !== seed.x || pr.y !== undefined && pr.y !== seed.y) return [];
+    return layout[pr.id];
+  }
+
+  /* Pure validation of one effective world's list. A named settlement must
+     be one of the county's curated sites, which every opening establishes. */
+  FB.openingLandmarkFaults = function (definition) {
+    var errors = [], declared = definition && definition.openingLandmarks;
+    if (!plainRecord(definition) || declared === undefined) return errors;
+    function fault(detail) { errors.push('openingLandmarks: ' + detail); }
+    if (!Array.isArray(declared) || declared.length > OPENING_LANDMARK_LIMIT) {
+      fault('must be a list of at most ' + OPENING_LANDMARK_LIMIT + ' records.');
+      return errors;
+    }
+    var buildings = FBDATA.buildings || {}, provinces = Object.create(null);
+    var seen = Object.create(null), inherited = Object.create(null), groups = Object.create(null);
+    (Array.isArray(definition.provinces) ? definition.provinces : []).forEach(function (pr) {
+      if (pr && typeof pr.id === 'string') provinces[pr.id] = pr;
+    });
+    function countGroup(countyId, def) {
+      var group = def && def.constructionGroup;
+      if (!plainRecord(group) || typeof countyId !== 'string') return true;
+      var key = JSON.stringify([countyId, group.id]);
+      groups[key] = (groups[key] || 0) + 1;
+      return !(typeof group.maxCounty === 'number' && groups[key] > group.maxCounty);
+    }
+    var inventory = definition.openingInfrastructure;
+    (plainRecord(inventory) && Array.isArray(inventory.placements) ? inventory.placements : [])
+      .forEach(function (placement) {
+        if (!plainRecord(placement) || typeof placement.buildingId !== 'string') return;
+        inherited[placement.buildingId] = true;
+        countGroup(placement.countyId, ownKey(buildings, placement.buildingId) && buildings[placement.buildingId]);
+      });
+    declared.forEach(function (entry, index) {
+      var path = 'entry ' + index + ' ';
+      if (!plainRecord(entry) || Object.keys(entry).some(function (key) {
+        return key !== 'buildingId' && key !== 'condition';
+      }) || typeof entry.buildingId !== 'string' || !entry.buildingId ||
+          ['standing', 'ruined'].indexOf(entry.condition) < 0) {
+        fault(path + 'requires exactly buildingId and a standing or ruined condition.');
+        return;
+      }
+      var def = ownKey(buildings, entry.buildingId) ? buildings[entry.buildingId] : null;
+      var mark = def && def.landmark;
+      if (!def) { fault(path + 'has an unknown buildingId.'); return; }
+      if (!plainRecord(mark) || typeof mark.county !== 'string') {
+        fault(path + 'must name a landmark building.'); return;
+      }
+      if (seen[entry.buildingId]) {
+        fault(path + 'repeats a landmark; only one can exist in the world.'); return;
+      }
+      seen[entry.buildingId] = true;
+      if (inherited[entry.buildingId]) {
+        fault(path + 'names a building that openingInfrastructure already places.'); return;
+      }
+      var pr = provinces[mark.county];
+      if (!pr || pr.wasteland) {
+        fault(path + 'names a landmark whose county is not an inhabited county of this world.'); return;
+      }
+      if (mark.settlement !== undefined) {
+        var entries = openingSiteEntries(definition, pr);
+        var curated = entries.filter(function (site) { return site && !site.fill; }).length;
+        var slot = entries.findIndex(function (site) { return site && site.site === mark.settlement; });
+        if (slot < 0 || slot >= curated || entries[slot].fill) {
+          fault(path + 'names a landmark whose settlement is not a curated site of its county in this world.');
+          return;
+        }
+      }
+      if (!countGroup(mark.county, def)) fault(path + 'exceeds constructionGroup maxCounty in its county.');
+    });
+    return errors;
+  };
+
+  function openingLandmarkPlan(definition) {
+    var out = { explicit:false, placements:[], errors:[] };
+    if (!plainRecord(definition) || definition.openingLandmarks === undefined) return out;
+    out.explicit = true;
+    try { out.errors = FB.openingLandmarkFaults(definition); }
+    catch (error) { out.errors = ['openingLandmarks: ' + error.message]; }
+    if (out.errors.length) return out;
+    out.placements = definition.openingLandmarks.map(function (entry) {
+      var mark = FBDATA.buildings[entry.buildingId].landmark;
+      var row = { countyId:mark.county, buildingId:entry.buildingId, condition:entry.condition };
+      if (mark.settlement !== undefined) row.siteId = mark.settlement;
+      return row;
+    });
+    return out;
+  }
+
+  /* {explicit, placements, errors}. A raw catalogue entry uses its default
+     revision; a resolved world is read as it is. Every fault returns an
+     empty list. Reads no campaign and draws no numbers. */
+  FB.compileOpeningLandmarks = function (definition) {
+    try {
+      var world = definition;
+      if (plainRecord(definition) && definition.revisions !== undefined) {
+        var selected = definition.revision || 'baseline';
+        world = FB.bookmarkRevisions(null, definition).filter(function (row) {
+          return row && row.revision === selected;
+        })[0] || null;
+      }
+      return openingLandmarkPlan(world);
+    } catch (error) {
+      return { explicit:plainRecord(definition) && definition.openingLandmarks !== undefined,
+        placements:[], errors:['openingLandmarks: ' + error.message] };
+    }
+  };
+
+  /* The strict optional saved marker: exactly version 1 and the campaign's
+     bookmark and revision, whose effective world declares the list. */
+  FB.validateOpeningLandmarkState = function (state) {
+    var marker = state && state.openingLandmarkState;
+    if (marker === undefined) return true;
+    var start = state.start, definition = plainRecord(start) && start.id ? FB.campaignBookmark(state) : null;
+    if (!plainRecord(marker) || Object.keys(marker).length !== 3 ||
+        Object.keys(marker).some(function (key) {
+          return ['version', 'bookmarkId', 'revision'].indexOf(key) < 0;
+        }) || marker.version !== 1 ||
+        typeof marker.bookmarkId !== 'string' || !marker.bookmarkId ||
+        typeof marker.revision !== 'string' || !marker.revision || !definition ||
+        marker.bookmarkId !== start.id || marker.revision !== start.revision ||
+        !Array.isArray(definition.openingLandmarks)) {
+      throw new Error(FB.T('Invalid v4 save field at {path}.', { path:'state.openingLandmarkState' }));
+    }
+    return true;
+  };
+
+  /* Fresh boot only, after rulers and settlements exist and before
+     population, market and treasury setup. Adds ordinary building records
+     with devGranted:0: no construction award, price, people or news. The
+     marker stops a second run. Restore only validates the marker, so an
+     older save without it gains nothing. */
+  FB.initializeOpeningLandmarks = function (state) {
+    if (!state) return false;
+    if (state.openingLandmarkState !== undefined) {
+      FB.validateOpeningLandmarkState(state);
+      return false;
+    }
+    var definition = FB.campaignBookmark(state);
+    if (!definition || definition.openingLandmarks === undefined) return false;
+    var plan = openingLandmarkPlan(definition);
+    if (plan.errors.length) throw new Error(plan.errors.join('\n'));
+    function fail() {
+      throw new Error(FB.T('Opening landmarks do not match the fresh world.'));
+    }
+    var world = FB.world;
+    if (state.turn !== 0 || !plainRecord(state.start) || !state.start.revision ||
+        !world || !world.byId || !world.sitesByProv ||
+        (state.buildings !== undefined && !plainRecord(state.buildings)) ||
+        !FB.activeBookmark || FB.activeBookmark.id !== state.start.id ||
+        (FB.activeBookmark.revision || 'baseline') !== state.start.revision ||
+        state.population || state.market || state.treasuryAccounting) fail();
+    var original = state.buildings || {}, staged = Object.assign({}, original);
+    plan.placements.forEach(function (placement) {
+      var pid = placement.countyId, pr = world.byId[pid];
+      var slot = placement.siteId === undefined ? 0 : landmarkSiteSlot(pid, placement.siteId);
+      if (!pr || pr.wasteland || !world.sitesByProv[pid] || slot < 0 ||
+          slot >= FB.settlementVisibleCount(state, pid) ||
+          FB.buildingWorldCount(state, placement.buildingId) > 0) fail();
+      var record = { s:slot, id:placement.buildingId, devGranted:0 };
+      if (placement.condition === 'ruined') record.ruined = true;
+      if (!ownKey(staged, pid)) staged[pid] = [];
+      else if (!Array.isArray(staged[pid])) fail();
+      else if (staged[pid] === original[pid]) staged[pid] = staged[pid].slice();
+      staged[pid].push(record);
+    });
+    // Publish the records and the marker together, after every check.
+    state.buildings = staged;
+    state.openingLandmarkState = { version:1, bookmarkId:state.start.id, revision:state.start.revision };
+    FB.invalidateFortIndex();
+    if (FB.marketWorldDirty) FB.marketWorldDirty();
+    if (FB.invalidatePoliticsState) FB.invalidatePoliticsState();
+    return true;
+  };
+
+  /* Every bookmark and world revision check reviews its own list. A raw
+     catalogue entry with revisions is reviewed once per resolved revision. */
+  var validateBookmarkWithoutLandmarks = FB.validateBookmark;
+  if (typeof validateBookmarkWithoutLandmarks === 'function') {
+    FB.validateBookmark = function (definition, resolvedRevision, storyContext, worldOnly) {
+      var errors = validateBookmarkWithoutLandmarks(definition, resolvedRevision, storyContext, worldOnly);
+      if (!plainRecord(definition) || definition.openingLandmarks === undefined ||
+          definition.revisions !== undefined && !resolvedRevision) return errors;
+      var label = definition.id ? definition.id : '?';
+      return errors.concat(openingLandmarkPlan(definition).errors.map(function (error) {
+        return 'Bookmark ' + label + ': ' + error;
+      }));
+    };
+  }
+
   /* Validation errors for a buildings table (an empty list when valid).
      requireRole: shipped data must declare every role explicitly. */
   FB.validateBuildingData = function (table, requireRole) {

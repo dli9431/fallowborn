@@ -4227,6 +4227,8 @@ FB.CHANGELOG = [
     const commandStart = !!sc.rulerRealmId &&
       !!FB.governments.forRealm(state, sc.rulerRealmId).use.succession.commandLeadership;
     function initializeStartResources() {
+      // Landmarks that already stood join the ordinary ledger before any projection.
+      if (FB.initializeOpeningLandmarks) FB.initializeOpeningLandmarks(state);
       if (FB.ensurePapacyState && FB.systemAvailable(state, 'papacy')) FB.ensurePapacyState(state);
       if (FB.ecclesiasticalGovernment) FB.ecclesiasticalGovernment.initialize(state, FBDATA.realms);
       if (FB.ensurePopulationState) FB.ensurePopulationState(state);
@@ -4655,6 +4657,7 @@ FB.CHANGELOG = [
       FB.initializeOpeningInfrastructure(state);
       if (FB.repairForts) FB.repairForts(state);
     }
+    if (FB.initializeOpeningLandmarks) FB.initializeOpeningLandmarks(state);
     if (FB.ensurePapacyState && FB.systemAvailable(state, 'papacy')) FB.ensurePapacyState(state);
     if (FB.ecclesiasticalGovernment) FB.ecclesiasticalGovernment.initialize(state, FBDATA.realms);
     if (FB.ensurePopulationState) FB.ensurePopulationState(state);

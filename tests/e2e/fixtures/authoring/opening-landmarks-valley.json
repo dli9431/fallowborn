@@ -1,0 +1,89 @@
+{
+  "name": "Valley standing landmarks and inherited works",
+  "buildings": {
+    "lm_valley_bridge": {
+      "role": "civic", "name": "Old Stone Bridge", "icon": "B",
+      "desc": "A test stone bridge at the ford. Only one can stand in the world.",
+      "cost": 650, "upkeep": 5, "tax": 6, "maxCounty": 1,
+      "landmark": {"county": "lm_ford", "settlement": "lm_ford_bridge", "tierMin": 5}
+    },
+    "lm_valley_shrine": {
+      "role": "worship", "name": "Heights Shrine", "icon": "S",
+      "desc": "A test hill shrine. Only one can stand in the world.",
+      "cost": 550, "upkeep": 4, "maxCounty": 1,
+      "landmark": {"county": "lm_heights", "tierMin": 5},
+      "affinity": {
+        "cultures": ["frankish"],
+        "rulerBonus": {"prestige": 2},
+        "countyBonus": {"tax": 3}
+      }
+    },
+    "lm_valley_mill": {
+      "role": "milling", "name": "Valley Mill", "icon": "M",
+      "desc": "A test mill inherited by the valley.", "cost": 30, "upkeep": 1, "tax": 1
+    }
+  },
+  "geographies": {
+    "lm_valley_land": {
+      "bounds": {"lonMin": 0, "lonMax": 6, "latMin": 0, "latMax": 5},
+      "land": [[0.5, 0.5, 5.5, 0.5, 5.5, 4.5, 0.5, 4.5]],
+      "gridWidth": 240, "seas": [], "rivers": [], "defaultLayout": null,
+      "provinces": [
+        {"id": "lm_ford", "x": 1.5, "y": 1.5, "terrain": "farmland"},
+        {"id": "lm_heights", "x": 3.1, "y": 1.5, "terrain": "hills"},
+        {"id": "lm_meadow", "x": 4.7, "y": 1.5, "terrain": "farmland"}
+      ],
+      "sites": {
+        "lm_ford_hall": {"x": 1.4, "y": 1.5},
+        "lm_ford_bridge": {"x": 1.7, "y": 1.5},
+        "lm_heights_hall": {"x": 3.1, "y": 1.5},
+        "lm_meadow_hall": {"x": 4.7, "y": 1.5}
+      }
+    }
+  },
+  "startScenarios": [{
+    "id": "lm_valley_household", "name": "Valley household", "desc": "A fictional household.",
+    "intro": "Your family lives in the valley.", "tier": 1, "profession": "farmer",
+    "gold": 12, "prestige": 0, "piety": 0, "bookmarkIds": ["lm_valley"],
+    "eras": ["early_medieval"], "alwaysUnlocked": true, "startAge": 24,
+    "familyPresets": {"standard": {"name": "Established household", "diff": "age 24"}}
+  }],
+  "bookmarks": {
+    "lm_valley": {
+      "id": "lm_valley", "name": "The Valley", "desc": "A fictional world with landmarks and inherited works.",
+      "date": {"year": 980, "season": 0, "day": 1}, "era": "early_medieval",
+      "geography": "lm_valley_land", "settlementLayout": null,
+      "religiousHeads": {}, "localInstitutions": {}, "stories": [], "starts": ["lm_valley_household"],
+      "scripted": [], "straits": [], "crossingClasses": {},
+      "provinces": [
+        {"id": "lm_ford", "name": "Ford", "realm": "lm_valley_court", "culture": "frankish", "religion": "catholic", "dev": 4,
+          "settlements": [
+            {"site": "lm_ford_hall", "name": "Ford Hall", "kind": "town"},
+            {"site": "lm_ford_bridge", "name": "Bridge End", "kind": "village"}
+          ]},
+        {"id": "lm_heights", "name": "Heights", "realm": "lm_heights_court", "culture": "frankish", "religion": "catholic", "dev": 3,
+          "settlements": [{"site": "lm_heights_hall", "name": "Heights Hall", "kind": "village"}]},
+        {"id": "lm_meadow", "name": "Meadow", "realm": "lm_valley_court", "culture": "frankish", "religion": "catholic", "dev": 2,
+          "settlements": [{"site": "lm_meadow_hall", "name": "Meadow Hall", "kind": "village"}]}
+      ],
+      "realms": [
+        {"id": "lm_valley_court", "name": "Valley court", "capital": "lm_ford", "color": "#5d8a4a", "aggression": 0, "rank": 2, "government": "regnum",
+          "ruler": {"sex": "m", "name": "Gerold Ford", "culture": "frankish", "born": 944, "mar": 6, "trait": "patient"}, "techSeed": {"complete": ["ringworks"]}},
+        {"id": "lm_heights_court", "name": "Heights court", "capital": "lm_heights", "color": "#a0784a", "aggression": 0, "rank": 1, "government": "regnum", "liege": "lm_valley_court",
+          "ruler": {"sex": "m", "name": "Wido Crag", "culture": "frankish", "born": 946, "mar": 5, "trait": "patient"}}
+      ],
+      "duchies": {}, "kingdoms": {}, "empires": {},
+      "openingLandmarks": [
+        {"buildingId": "lm_valley_shrine", "condition": "ruined"},
+        {"buildingId": "lm_valley_bridge", "condition": "standing"}
+      ],
+      "revision": "works", "revisions": {
+        "baseline": {},
+        "works": {"openingInfrastructure": {"version": 1, "placements": [
+          {"countyId": "lm_ford", "siteId": "lm_ford_hall", "buildingId": "walls", "condition": "standing", "level": 1},
+          {"countyId": "lm_meadow", "siteId": "lm_meadow_hall", "buildingId": "lm_valley_mill", "condition": "standing"}
+        ]}}
+      }
+    }
+  }
+}

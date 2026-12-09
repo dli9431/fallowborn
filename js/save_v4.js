@@ -135,6 +135,7 @@
     if (FB.validateWastelandSettlements) FB.validateWastelandSettlements(state);
     if (FB.stories) FB.stories.validateAttachments(state);
     if (FB.validateOpeningInfrastructureState) FB.validateOpeningInfrastructureState(state);
+    if (FB.validateOpeningLandmarkState) FB.validateOpeningLandmarkState(state);
     if (FB.buildingProfiles) FB.buildingProfiles.validate(state);
     if (FB.fortProfiles) FB.fortProfiles.validate(state);
     if (FB.siteResources) FB.siteResources.validate(state);
