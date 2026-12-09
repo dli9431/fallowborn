@@ -1103,7 +1103,8 @@ describeSharedPage('starting-family presets', sharedBoot, function () {
 
   test('a seven-part code started twice serializes identically',
     async function ({ browser, page }, testInfo) {
-      test.skip(!/^chromium-(file|served)$/.test(testInfo.project.name),
+      test.skip(testInfo.project.name !== 'chromium-file' &&
+          testInfo.project.name !== 'chromium-served',
         'The preset determinism canary runs against the two Chromium targets.');
 
       async function fingerprint(targetPage) {
