@@ -1,0 +1,20 @@
+{
+  "name": "Hill warband example",
+  "governmentPowers": {
+    "hill_warband": {
+      "power": "royal_warband",
+      "cultures": ["german"],
+      "numbers": { "base": 4, "perCounty": 2, "most": 60, "war": 50, "upkeep": 0.5, "table": 10,
+        "gifts": {
+          "feast": { "gold": 1, "men": 6, "loyalty": 5, "goodwill": 5, "days": 60 },
+          "treasure": { "gold": 2, "loyalty": 20, "goodwill": 5, "days": 90 },
+          "weapon": { "goodwill": 2, "days": 30 },
+          "land": { "loyalty": 20, "goodwill": 15, "days": 180 }
+        },
+        "giftDays": 180, "insult": 5,
+        "draw": { "goodwill": 5, "men": 1, "share": 10, "recover": 2 },
+        "rival": { "standing": 0, "men": 5 },
+        "oath": 30, "disgrace": { "kinslayer": 50 } }
+    }
+  }
+}

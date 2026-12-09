@@ -32794,12 +32794,14 @@ window.FB = window.FB || {};
     const params = {
       staying:stay.staying, count:stay.count, needed:stay.needed, share:stay.share, loyalty:stay.loyalty,
       grief:signedNumber(stay.grief), skill:signedNumber(stay.skill),
-      age:signedNumber(stay.age), gifts:signedNumber(stay.gifts)
+      age:signedNumber(stay.age), gifts:signedNumber(stay.gifts), disgrace:signedNumber(stay.disgrace)
     };
     return ' ' + (decides
       ? FB.T('Followers who would stay: {staying} of {count}. This rank needs {needed}.', params)
       : FB.T('Followers who would stay: {staying} of {count}.', params)) + ' ' +
-      FB.T('That is {share}%: loyalty {loyalty}, change of head {grief}, skill {skill}, age {age}, gifts {gifts}.', params);
+      (stay.disgrace
+        ? FB.T('That is {share}%: loyalty {loyalty}, change of head {grief}, skill {skill}, age {age}, gifts {gifts}, disgrace {disgrace}.', params)
+        : FB.T('That is {share}%: loyalty {loyalty}, change of head {grief}, skill {skill}, age {age}, gifts {gifts}.', params));
   }
   /* ---------- dividing the realm between heirs (js/government_division.js) ---------- */
   function realmShareText(s, share) {
@@ -32957,6 +32959,92 @@ window.FB = window.FB || {};
       $('division-save').onclick = function () {
         sheet.finish(s === FB.state && FB.realmDivision.setShares(s, choices()).ok, FB.T('Your heirs know their shares.'), back);
       };
+    });
+    if (view) body.scrollTop = view.top;
+    return true;
+  };
+
+  /* A king's warriors and the gifts that keep them (js/government_warband.js).
+     view.list shows the weapons or villages that can be given. */
+  UI.showWarband = function (view, from) {
+    const s = FB.state, W = FB.kingsWarband, band = s ? W.view(s) : null, list = view && view.list;
+    if (!band) {
+      if (view) UI.closeModal();
+      return false;
+    }
+    FB.game.setPaused(true);
+    const F = FB.riseFollowers, B = FBDATA.balance, n = band.terms.king, choices = {};
+    const sheet = divisionDecisions(s, function (place) { UI.showWarband(Object.assign({ list:list }, place)); });
+    const texts = {
+      feast:[FB.T('Hold a feast for your warriors'), FB.T('Guests who like what they see may swear to you too.')],
+      treasure:[FB.T('Share out treasure'), FB.T('Every warrior gets a share.')],
+      weapon:[FB.T('Give a weapon or a treasure from your armory'), FB.T('It leaves your armory for good. A finer thing wins more loyalty.')],
+      land:[FB.T('Give a warrior a village'), FB.T('One warrior leaves your court and holds the village with their heirs. The others see that service is rewarded.')]
+    };
+    function price(q) { return q.gold ? FB.T('Costs {money:cost}', { cost:q.gold }) : FB.T('No gold cost'); }
+    function facts(q, what) {
+      return (what ? kv('Gift', esc(what)) : '') + kv('Price', esc(price(q))) +
+        kv('Loyalty of your warriors', esc(signedNumber(q.loyalty))) +
+        (q.count ? kv('Warriors at your court', esc(signedNumber(q.count))) : '') +
+        kv('Next gift of this kind', esc(FB.T('In {days} days', { days:q.days })));
+    }
+    function result(q) {
+      return price(q) + ' · ' + FB.T('Loyalty {change}', { change:signedNumber(q.loyalty) }) +
+        (q.count ? ' · ' + FB.T('Warriors {change}', { change:signedNumber(q.count) }) : '');
+    }
+    function gift(id, kind, label, what, choice) {
+      const q = W.quote(s, kind, choice);
+      return sheet.card(id, label, q, result(q), texts[kind][1], facts(q, what), function () { return W.give(s, kind, choice).ok; });
+    }
+    let h = '';
+    if (list) {
+      const rows = list === 'weapon' ? W.items(s) : W.sites(s);
+      h = reviewActionsHtml(rows.map(function (row, i) {
+        const name = list === 'weapon' ? FB.itemNameReadOnly(s, row.id) : FB.T('{settlement} in {county}', {
+          settlement:FB.settlementsOf(s, row.provinceId)[row.settlement].name, county:FB.L(FB.world.byId[row.provinceId].name) });
+        return gift(list + '-' + i, list, name, name, row.id);
+      }).join('')) || '<p class="hint">' + esc(W.quote(s, list).blocker) + '</p>';
+    } else {
+      h = reviewFactsCard('', kv('Warriors at your court', esc(FB.T('{used} of {capacity}', { used:band.now.count, capacity:band.terms.cap }))) +
+        '<p class="adesc">' + esc(FB.T('A larger realm can keep more warriors.')) + '</p>' +
+        (band.now.count ? kv('Loyalty of your warriors', esc(FB.T('{loyalty} of 100', { loyalty:band.now.loyalty }))) +
+          kv('Change each season', esc(FB.T('{change} if fed, {unpaid} if not', {
+            change:signedNumber(F.seasonChange(s, true)), unpaid:signedNumber(F.seasonChange(s, false)) }))) +
+          kv('Food and lodging each season', esc(FB.money(F.seasonCost(s)))) +
+          kv('Warriors who go to war with you', esc(String(F.warMen(s)))) +
+          kv('Goodwill from gifts', esc(FB.T('{used} of {capacity}', { used:band.goodwill, capacity:B.followerGiftMost }))) +
+          '<p class="adesc">' + esc(band.giftDue === 0
+            ? FB.T('Your warriors feel insulted. They have waited too long for a gift.')
+            : band.giftDue === null ? '' : FB.T('They expect another gift within {days} days.', { days:band.giftDue })) + '</p>'
+          : '<p class="adesc">' + esc(FB.T('Nobody has sworn to you yet. Hold a feast to win your first warriors.')) + '</p>'),
+      ' data-warband') +
+        (band.rival ? reviewFactsCard(FB.T('A rival in your family'), reviewPeopleHtml(reviewPersonHtml(s.chars[band.rival.charId],
+          FB.T('Rival'), null)) + kv('Warriors who back them', esc(FB.T('{used} of {capacity}', {
+          used:band.rival.count, capacity:band.rival.needed }))) + '<p class="adesc">' + esc(FB.T(
+          'With {needed} warriors, {name} will rise against you. At {loyalty} loyalty or more, these warriors come back to you.', {
+            needed:band.rival.needed, name:s.chars[band.rival.charId].name, loyalty:B.followerStart })) + '</p>', ' data-warband-rival') : '') +
+        reviewActionsHtml(W.gifts.map(function (kind) {
+          if (kind !== 'weapon' && kind !== 'land') return gift(kind, kind, texts[kind][0]);
+          const q = W.quote(s, kind);
+          choices[kind] = true;
+          return reviewActionCardHtml({ id:'warband-' + kind, label:texts[kind][0], disabled:!q.ok, warn:!q.ok,
+            note:q.blocker || FB.T('Choose what to give.'), details:'<p>' + esc(texts[kind][1]) + '</p>' });
+        }).join('')) + '<p class="hint">' + esc(FB.T(
+          'Below {limit} loyalty, warriors leave you. Some may back a relative whose Standing with you is below {standing}. A lost battle costs {defeat} loyalty.', {
+            limit:B.followerLeave, standing:n.rival.standing, defeat:B.followerDefeat })) + ' ' + esc(n.draw.men ? FB.T(
+          'With {goodwill} goodwill and {loyalty} loyalty, you draw warriors from a weaker neighbor who keeps a warband.', {
+            goodwill:n.draw.goodwill, loyalty:B.followerStart }) : '') + ' ' + esc(FB.T(
+          'A new ruler has to win them again. A child or a disgraced heir keeps fewer.')) + '</p>';
+    }
+    openModal(list ? texts[list][0] : FB.T('Your warband'), '<div class="gm-body-text" data-warband-sheet>' + h +
+      '</div><div class="gm-footer"><button type="button" class="btn" id="division-close">' + esc(FB.T('Close')) + '</button></div>',
+    { modalClass:'fullsheet-modal', historyView:true, historyBackRender:from, noFocus:!!(view && view.focus) });
+    const body = sheet.wire(view);
+    FB.paintFaces(body, s);
+    Object.keys(choices).forEach(function (kind) {
+      const button = $('warband-' + kind);
+      if (view && view.focus === button.id) button.focus({ preventScroll:true });
+      button.addEventListener('click', function () { UI.showWarband({ list:kind, top:0 }, sheet.returnTo(button.id)); });
     });
     if (view) body.scrollTop = view.top;
     return true;

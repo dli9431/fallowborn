@@ -721,28 +721,36 @@ window.FB = window.FB || {};
 
   /* ---------- claims ---------- */
 
+  /* Whether a relative is free to take up arms: no office in the church, and no
+     realm outside the player's. */
+  D.mayRise = function (s, c) { return mayShare(s, ME, c); };
+  /* The realm a rebel fights from: the one they rule under the player, or a new
+     one in this land. Only whole pieces of land can follow, and never the
+     capital. null if no land can. */
+  D.rebelRealm = function (s, c, land) {
+    var own = ruled(s, c), counties = [], seat = null;
+    if (own) return s.realms[own].liege === ME ? own : null;
+    units(s, ME).forEach(function (unit) {
+      if (unit.id === s.realms[ME].capital || unit.counties.some(function (pid) { return land.indexOf(pid) < 0; })) return;
+      counties = counties.concat(unit.counties);
+      if (unit.direct) seat = seat || unit.id;
+    });
+    var made = seat && D.seat(s, spec(s, ME, seat, Math.max(1, realmRank(s, ME) - 1), c), c.id, counties);
+    if (!made) return null;
+    inheritRule(s, ME, made.id);
+    var moved = {};
+    counties.forEach(function (pid) { moved[pid] = ME; });
+    landMoved(s, moved, null);
+    return made.id;
+  };
   function rise(s, claim) {
-    var c = s.chars[claim.charId], realm = s.realms[ME], own = ruled(s, c);
+    var c = s.chars[claim.charId], own = ruled(s, c);
     if (own && s.realms[own].liege !== ME || FB.ageOf(c, s.date.year) < ADULT) return false;
     var land = claim.counties.filter(function (pid) { return s.owner[pid] === ME; });
     if (!land.length || sum(land.map(function (pid) { return FB.countyPopularSupport(s, pid); })) / land.length >= claim.support ||
         !FB.chance(claim.chance)) return false;
-    if (!own) {
-      // Only whole pieces of land can follow, and never the capital.
-      var counties = [], seat = null;
-      units(s, ME).forEach(function (unit) {
-        if (unit.id === realm.capital || unit.counties.some(function (pid) { return land.indexOf(pid) < 0; })) return;
-        counties = counties.concat(unit.counties);
-        if (unit.direct) seat = seat || unit.id;
-      });
-      var made = seat && D.seat(s, spec(s, ME, seat, Math.max(1, realmRank(s, ME) - 1), c), c.id, counties);
-      if (!made) return false;
-      inheritRule(s, ME, made.id);
-      var moved = {};
-      counties.forEach(function (pid) { moved[pid] = ME; });
-      landMoved(s, moved, null);
-      own = made.id;
-    }
+    own = D.rebelRealm(s, c, land);
+    if (!own) return false;
     FB.news(s, FB.msg('news.realm.heir_claim', '⚔ {name} claims a share of the realm and rises against you in {county}.',
       { name:c.name, county:countyName(s.realms[own].capital) }));
     return FB.vassalRises(s, own, c.id);

@@ -3,12 +3,16 @@
    people who chose to serve the head of the house and may leave. Nobody owns
    them. The path says how many a house can keep and how many go to war. The
    other numbers are the follower* keys of FBDATA.balance.
+   A king's warband is the same record under a king's terms
+   (js/government_warband.js).
 
    Saved only while the house has followers, or may still win old ones back:
-   player.riseFollowers { count, loyalty, gifts, faith, court, fightTurn, lost }
+   player.riseFollowers { count, loyalty, gifts, faith, court, fightTurn, lost, gifted, rival }
    gifts  goodwill from recent gifts, remembered by the followers
    faith, court  the religion of the head and of the ruler's court, as last seen
-   lost   followers who left a young heir: { charId, count, from, to, asked } */
+   lost   followers who left a young heir: { charId, count, from, to, asked }
+   gifted, rival  only for a king: the day of the last gift, and the relative
+          whom men who left now back: { charId, count } */
 window.FB = window.FB || {};
 
 (function () {
@@ -56,9 +60,11 @@ window.FB = window.FB || {};
     });
   };
 
-  /* A condition of an event, a Deed or a focus. */
+  /* A condition of an event, a Deed or a focus. It asks about a household's
+     followers unless of says a king's warband or any. */
   var CONDITION = { type:'object', minProperties:1, fields:{
-    min:whole(0, MOST), max:whole(0, MOST), loyaltyMin:whole(0, FULL), loyaltyMax:whole(0, FULL)
+    min:whole(0, MOST), max:whole(0, MOST), loyaltyMin:whole(0, FULL), loyaltyMax:whole(0, FULL),
+    of:{ type:'string', enum:['household', 'king', 'any'], optional:'absent' }
   } };
   /* An effect of an event option or a Deed. back settles the one chance to
      win back followers who left a young heir. */
@@ -69,7 +75,7 @@ window.FB = window.FB || {};
   } };
   F.conditionFault = function (value) {
     return FB.schema.valid(value, CONDITION, { data:FBDATA }) ? null
-      : 'must hold whole numbers for min, max, loyaltyMin or loyaltyMax.';
+      : 'must hold whole numbers for min, max, loyaltyMin or loyaltyMax, or household, king or any for of.';
   };
   F.effectFault = function (value) {
     return FB.schema.valid(value, EFFECT, { data:FBDATA }) ? null
@@ -94,9 +100,12 @@ window.FB = window.FB || {};
 
   /* ---------- the record ---------- */
 
-  /* The terms of this person's path, or null. A bound household keeps none. */
+  /* The terms of this person's path, or null. A bound household keeps none. A
+     king's terms come first and carry the power's numbers as king. */
   F.terms = function (state, person) {
     if (!state || !state.player || !state.chars || FB.station.isSerf(state.player, state)) return null;
+    var king = !person || person === head(state) ? FB.kingsWarband.terms(state, 'player') : null;
+    if (king) return king;
     var id = FB.risePaths.idFor(state, person || head(state));
     return id && FBDATA.risePaths[id].followers || null;
   };
@@ -120,23 +129,26 @@ window.FB = window.FB || {};
         !saved && (wanted.loyaltyMin !== undefined || wanted.loyaltyMax !== undefined) ||
         wanted.loyaltyMin !== undefined && now.loyalty < wanted.loyaltyMin ||
         wanted.loyaltyMax !== undefined && now.loyalty > wanted.loyaltyMax) return false;
-    return !!F.terms(state);
+    var terms = F.terms(state);
+    return !!terms && (wanted.of === 'any' || (wanted.of === 'king') === !!terms.king);
   };
 
   function courtOf(state) {
     var id = FB.station.rulerRealm(state);
     return { realm:id || null, faith:id && id !== 'player' ? FB.realmReligionId(state, id) || null : null };
   }
+  function rival(state) { return FB.kingsWarband.rival(state); }
   function ensure(state) {
-    var saved = F.record(state), lost = F.lost(state);
+    var saved = F.record(state), lost = F.lost(state), other = rival(state);
     if (saved) return saved;
     saved = state.player.riseFollowers = { count:0, loyalty:rule('followerStart'), gifts:0,
       faith:head(state).religion, court:courtOf(state) };
     if (lost) saved.lost = lost;
+    if (other) saved.rival = other;
     return saved;
   }
   function tidy(state) {
-    if (!F.record(state) && !F.lost(state)) delete state.player.riseFollowers;
+    if (!F.record(state) && !F.lost(state) && !rival(state)) delete state.player.riseFollowers;
   }
   function leave(state, number) {
     var saved = F.record(state);
@@ -161,6 +173,7 @@ window.FB = window.FB || {};
       saved.count += change.count;
       saved.loyalty += change.loyalty;
       saved.gifts = FB.clamp((Number(saved.gifts) || 0) + (fx.gifts || 0), 0, rule('followerGiftMost'));
+      if (fx.gifts && (F.terms(state) || {}).king) saved.gifted = state.turn;
     }
     if (lost && own(fx, 'back')) {
       delete state.player.riseFollowers.lost;
@@ -192,19 +205,21 @@ window.FB = window.FB || {};
     return grown(state, c) ? FB.clamp(Math.floor((leadSkill(c) - rule('followerLeadSkill')) / 2), -3, 3) : -3;
   };
   F.seasonChange = function (state, paid) {
-    return F.leading(state) - rule('followerDrift') - (paid ? 0 : rule('followerUnpaid'));
+    return F.leading(state) - rule('followerDrift') - (paid ? 0 : rule('followerUnpaid')) - FB.kingsWarband.slight(state);
   };
   F.season = function (state) {
     var p = state.player;
     if (p.riseFollowers === undefined) return;
     askBack(state);
     var saved = F.record(state), terms = F.terms(state), gone;
-    if (!saved) { tidy(state); return; }
+    if (!saved) { FB.kingsWarband.season(state, 0); tidy(state); return; }
     if (!terms) {
       gone = Math.min(saved.count, Math.max(2, Math.ceil(saved.count / 4)));
       leave(state, gone);
       FB.news(state, FB.msg('news.followers.no_place',
         '🛡 Your household no longer keeps sworn followers. Followers who went home: {count}.', { count:gone }));
+      FB.kingsWarband.season(state, 0);
+      tidy(state);
       return;
     }
     if (saved.count > terms.cap) {
@@ -221,11 +236,13 @@ window.FB = window.FB || {};
       '🛡 You could not feed your followers this season. Their loyalty is now {loyalty}.', {
         loyalty:Math.floor(saved.loyalty) }));
     var limit = rule('followerLeave');
-    if (saved.loyalty >= limit) return;
+    if (saved.loyalty >= limit) { FB.kingsWarband.season(state, 0); return; }
     gone = Math.min(saved.count, Math.max(1, Math.ceil(saved.count * (limit - saved.loyalty) / (2 * limit))));
     FB.news(state, FB.msg('news.followers.left',
       '🛡 Their loyalty is low. Followers who left you this season: {count}.', { count:gone }));
-    leave(state, gone);
+    saved.count -= gone;
+    FB.kingsWarband.season(state, gone);
+    tidy(state);
   };
 
   /* ---------- battles and raids ---------- */
@@ -245,6 +262,15 @@ window.FB = window.FB || {};
       '🛡 Your followers remember the defeat. Their loyalty is now {loyalty}.', params));
     else if (change.count) FB.news(state, FB.msg('news.followers.victory',
       '🛡 Word of your victory spreads. New followers: {count}. Their loyalty is now {loyalty}.', params));
+  };
+  /* A king's warriors stand in the middle of the host, so they fall in the same
+     part as the host does. */
+  F.fallen = function (state, before, after) {
+    var terms = F.terms(state), men = terms && terms.king ? F.warMen(state) : 0;
+    var dead = men && before > after ? Math.min(men, Math.round(men * (before - after) / before)) : 0;
+    if (!dead) return;
+    FB.news(state, FB.msg('news.followers.fallen', '🛡 Warriors of your court who fell in the battle: {count}.', { count:dead }));
+    leave(state, dead);
   };
   /* Followers who go to war with the household's own men. */
   F.warMen = function (state) {
@@ -301,15 +327,16 @@ window.FB = window.FB || {};
     return terms && own(terms.stay, rank) ? terms.stay[rank] : rule('followerStay');
   }
   /* How many followers would stay with this heir, and whether that is enough
-     to keep the rank now held. Each part is a share of 100. Pure. */
+     to keep the rank now held. Each part is a share of 100. disgrace counts only
+     for a king's heir. Pure. */
   F.outlook = function (state, heir) {
     var saved = F.record(state), terms = F.terms(state), age = FB.ageOf(heir, state.date.year);
     var out = { count:saved ? saved.count : 0, staying:0, needed:needed(terms, FB.risePaths.heldRank(state)),
       loyalty:saved ? Math.floor(saved.loyalty) : 0, grief:-rule('followerGrief'),
       skill:Math.round(FB.clamp(2 * (leadSkill(heir) - rule('followerLeadSkill')), -20, 30)),
       age:age < 16 ? -30 : age < 21 || age >= 60 ? -10 : 0,
-      gifts:saved ? Math.round(Number(saved.gifts) || 0) : 0, enough:false };
-    out.share = FB.clamp(out.loyalty + out.grief + out.skill + out.age + out.gifts, 0, FULL);
+      gifts:saved ? Math.round(Number(saved.gifts) || 0) : 0, disgrace:0 - FB.kingsWarband.disgrace(terms, heir), enough:false };
+    out.share = FB.clamp(out.loyalty + out.grief + out.skill + out.age + out.gifts + out.disgrace, 0, FULL);
     out.staying = Math.round(out.count * out.share / FULL);
     out.enough = !!terms && out.staying >= out.needed;
     return out;
@@ -317,12 +344,24 @@ window.FB = window.FB || {};
   /* Apply the outlook read before the handover. inherited is the rank result
      of js/rise_paths.js, or null. */
   F.handover = function (state, heir, outlook, inherited) {
-    var p = state.player, saved = F.record(state);
-    if (!saved) { delete p.riseFollowers; return; }
+    var p = state.player, saved = F.record(state), king = (F.terms(state) || {}).king, other = rival(state);
+    // The relative they backed is the new head, so they come home.
+    var home = other && other.charId === heir.id ? other.count : 0;
+    if (!saved && !home) {
+      delete p.riseFollowers;
+      if (other) p.riseFollowers = { count:0, rival:other };
+      return;
+    }
+    saved = saved || { count:0, loyalty:rule('followerStart') };
     var gone = saved.count - outlook.staying;
-    FB.news(state, FB.msg('news.followers.handover', '🛡 Followers who stay with {heir}: {staying} of {count}.', {
+    if (saved.count) FB.news(state, FB.msg('news.followers.handover', '🛡 Followers who stay with {heir}: {staying} of {count}.', {
       heir:FB.fullName(heir), staying:outlook.staying, count:saved.count }));
-    p.riseFollowers = { count:outlook.staying, loyalty:saved.loyalty, gifts:0, faith:heir.religion, court:courtOf(state) };
+    p.riseFollowers = { count:outlook.staying + home, loyalty:king ? Math.min(saved.loyalty, king.oath) : saved.loyalty,
+      gifts:0, faith:heir.religion, court:courtOf(state) };
+    if (king) p.riseFollowers.gifted = state.turn;
+    if (home) FB.news(state, FB.msg('news.followers.backers_home', '🛡 Warriors who backed {heir} and now return to the court: {count}.', {
+      heir:FB.fullName(heir), count:home }));
+    else if (other) p.riseFollowers.rival = other;
     if (gone > 0 && !grown(state, heir)) {
       var lost = p.riseFollowers.lost = { charId:heir.id, count:gone };
       if (inherited && inherited.why === 'followers_leave') {

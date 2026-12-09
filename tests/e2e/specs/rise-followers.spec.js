@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'js/government_warband.js',
   'index.html', 'js/rise_followers.js', 'js/rise_paths.js', 'js/progression.js', 'js/station.js', 'js/main.js',
   'js/events.js', 'js/actions.js', 'js/armies.js', 'js/economy.js', 'js/world.js', 'js/day_phases.js', 'js/market.js',
   'js/mods.js', 'js/schema.js', 'js/save.js', 'js/ui_misc.js', 'js/ui_panels.js', 'js/ui_modals.js',
@@ -195,6 +196,12 @@ test('feasts, guests, gifts, battles and raids win followers up to the limit of 
       out.battles = [battle('win'), battle('win'), battle('loss')];
       s.turn++;
       out.defeat = [battle('loss'), RF.told('defeat')];
+      // Only a king's warriors fall with the host and wait for gifts.
+      RF.band(10, 60);
+      s.turn += 400;
+      FB.recordPlayerBattle(s, { outcome:'win', playerBefore:100, playerAfter:10 });
+      out.household = [RF.now(), RF.told('fallen'), FB.riseFollowers.seasonChange(s, true), 'gifted' in p.riseFollowers,
+        FB.kingsWarband.view(s), ['household', 'king', 'any'].map(function (of) { return FB.riseFollowers.meets(s, { min:1, of:of }); })];
       p.war = null;
 
       // The result of a raid is staged. The raid itself is the shared one.
@@ -230,6 +237,7 @@ test('feasts, guests, gifts, battles and raids win followers up to the limit of 
     expect(result.full).toEqual(['followers 1,followerLoyalty 2', true, [12, 62], -8, false]);
     expect(result.battles).toEqual([[6, 66], [6, 66], [6, 66]]);
     expect(result.defeat).toEqual([[6, 58], 1]);
+    expect(result.household).toEqual([[12, 66], 0, -2, false, null, [true, false, true]]);
     expect(result.raids).toEqual([[7, 66], [4, 52]]);
     expect(result.none).toBe(false);
     expect(result.first).toEqual([2, 56]);
@@ -600,6 +608,7 @@ test('malformed follower data is refused without changing live data', async func
     }, camp:{
       emptyTrigger:function (mod) { mod.events[0].trigger.followers = {}; },
       triggerLoyalty:function (mod) { mod.events[0].trigger.followers.loyaltyMin = 101; },
+      triggerOf:function (mod) { mod.events[0].trigger.followers.of = 'queen'; },
       halfFollower:function (mod) { mod.events[0].options[1].effects.followers.count = 1.5; },
       unknownEffect:function (mod) { mod.events[0].options[0].success.effects.followers = { gold:1 }; },
       textBack:function (mod) { mod.events[0].options[0].failure.effects.followers = { back:'yes' }; },

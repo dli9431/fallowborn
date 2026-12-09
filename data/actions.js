@@ -164,7 +164,7 @@ FBDATA.focuses = [
     handler:'patronize' },
   { id:'lead_followers', label:'🛡 Keep your followers company', order:28,
     desc:'Eat, train and settle quarrels with your sworn followers. Earns no focus income.',
-    contexts:['home'], visibility:{ ageMin:16, followers:{ min:1 } }, handler:'declarative_focus' }
+    contexts:['home'], visibility:{ ageMin:16, followers:{ min:1, of:'any' } }, handler:'declarative_focus' }
 ];
 
 FBDATA.deeds = [

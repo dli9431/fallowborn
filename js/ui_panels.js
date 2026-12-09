@@ -3786,6 +3786,9 @@ window.FB = window.FB || {};
         (FB.realmDivision.brotherKings(s, 'player').length ? '<button type="button" class="actionbtn" id="rank-brother-kings">' +
           esc(FB.T('Rulers of the divided realm')) + '<span class="adesc">' + esc(FB.T(
           'Your family shares an old realm. Make a pact, protect a child or claim a share.')) + '</span></button>' : '') +
+        (FB.kingsWarband.terms(s, 'player') ? '<button type="button" class="actionbtn" id="rank-warband">' +
+          esc(FB.T('Your warband')) + '<span class="adesc">' + esc(FB.T(
+          'Feast your warriors, reward them and see what they think of you.')) + '</span></button>' : '') +
         '<div class="panelh">' + esc(FB.T('Direct demesne')) + '</div>' +
         '<p class="adesc">' + esc(countyNames.length
           ? countyNames.join(' · ')
@@ -3996,6 +3999,10 @@ window.FB = window.FB || {};
     const brotherKings = $('rank-brother-kings');
     if (brotherKings) brotherKings.addEventListener('click', function () {
       UI.showBrotherKings(null, function () { UI.showRankDetails(); });
+    });
+    const rankWarband = $('rank-warband');
+    if (rankWarband) rankWarband.addEventListener('click', function () {
+      UI.showWarband(null, function () { UI.showRankDetails(); });
     });
     $('rank-details-close').addEventListener('click', UI.closeModal);
     /* Building a sheet stays a pure state read. Once the mounted surface has
@@ -4734,11 +4741,16 @@ window.FB = window.FB || {};
     $('btn-family-landmarks').onclick = function () { UI.showLifeHistoryCollection(0, false, null, true); };
   }
 
-  /* Shown only to a household whose rise path keeps followers. */
+  /* Shown only to a household whose rise path keeps followers, or to a king
+     who keeps a warband. */
   function followersSummary(s) {
     const F = FB.riseFollowers, terms = F.terms(s), B = FBDATA.balance;
     if (!terms) return '';
     const now = F.tally(s);
+    if (terms.king) {
+      return kv('Warriors at your court', esc(FB.T('{used} of {capacity}', { used:now.count, capacity:terms.cap }))) +
+        (now.count ? kv('Loyalty of your warriors', esc(FB.T('{loyalty} of 100', { loyalty:now.loyalty }))) : '');
+    }
     let h = kv('Sworn followers', esc(FB.T('{used} of {capacity}', { used:now.count, capacity:terms.cap })));
     if (!now.count) {
       return h + '<div class="hint">' + esc(FB.T(
@@ -5196,6 +5208,10 @@ window.FB = window.FB || {};
       '📋 ' + esc(FB.T('Household Plan…')),
       esc(FB.T(
         'Review education, work, assignments, matches, and equipment for every managed person.')));
+    if (FB.kingsWarband.terms(s, 'player')) {
+      householdSummary += networkActionHtml('kings-men', 'id="network-warband" data-network-action', '🛡 ' + esc(FB.T('Your warband…')),
+        esc(FB.T('Feast your warriors, reward them and see what they think of you.')));
+    }
     if (!FB.station.isLanded(s.player, s) && FB.deeds.fits(s, 'household_service')) {
       const service = FB.householdServiceRecord(s);
       householdSummary += networkActionHtml('service-household',
@@ -6168,6 +6184,7 @@ window.FB = window.FB || {};
 
     const householdPlan = $('network-household-plan');
     if ($('network-service')) $('network-service').onclick = function () { UI.showHouseholdService(); };
+    if ($('network-warband')) $('network-warband').onclick = function () { UI.showWarband(); };
     if (householdPlan) {
       householdPlan.addEventListener('click', UI.showHouseholdPlan);
     }

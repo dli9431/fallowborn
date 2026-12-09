@@ -76,7 +76,49 @@ Object.assign(FBDATA.governmentPowers, {
       heirDays:360, truceDays:720, buyGold:80, buyStrength:1.5, claimYears:10, claimSupport:10 } }
 });
 
+/* royal_warband: the ruler keeps sworn warriors at court
+   (js/government_warband.js). Only a sovereign ruler does.
+     base, perCounty, most  warriors a ruler can keep: base, and more for each
+                  county of the realm, but never more than most (200 or less)
+     war          the percent of that number who can go to war
+     upkeep       gold for each warrior's food each season, at the local price
+     table        a feast or treasure is paid for at least this many people
+     gifts        what each gift does. goodwill is remembered for some years and
+                  helps the next heir. days is the wait before another such gift.
+       feast      gold for each warrior, men who join, loyalty, goodwill, days
+       treasure   gold for each warrior, loyalty, goodwill, days
+       weapon     goodwill, days. The worth of the thing sets the loyalty.
+       land       loyalty, goodwill, days. One warrior leaves to hold a village.
+     giftDays     how long warriors wait for a gift before they feel insulted
+     insult       loyalty they then lose each season
+     draw         a ruler with this much goodwill draws men each season from a
+                  weaker neighbor, up to share percent of what that neighbor can
+                  keep. A neighbor wins back recover men each season.
+     rival        men who leave back a relative whose Standing with the ruler is
+                  below standing. That relative rises once men of them do.
+     oath         the most loyalty warriors give a new ruler
+     disgrace     trait to the percent of warriors it costs an heir
+   Sixth century kings kept military households, and in seventh century England
+   men who had served in one were given land. Ammianus gives the Alamannic king
+   Chnodomar 200 companions in 357. */
+Object.assign(FBDATA.governmentPowers, {
+  early_royal_warband:{ power:'royal_warband', governments:['regnum', 'lineage_kingship'],
+    traditions:['west_european', 'celtic'], yearMax:1000,
+    numbers:{ base:10, perCounty:4, most:200, war:100, upkeep:0.3, table:20,
+      gifts:{
+        feast:{ gold:0.5, men:4, loyalty:10, goodwill:3, days:90 },
+        treasure:{ gold:1, loyalty:15, goodwill:10, days:180 },
+        weapon:{ goodwill:3, days:90 },
+        land:{ loyalty:12, goodwill:10, days:360 }
+      },
+      giftDays:360, insult:8,
+      draw:{ goodwill:10, men:2, share:25, recover:1 },
+      rival:{ standing:20, men:8 },
+      oath:40, disgrace:{ kinslayer:30, craven:20, excommunicated:20 } } }
+});
+
 Object.assign(FBDATA.techImpactReviews.features, {
+  royal_warbands:{ mode:'none', rationale:'A king wins warriors with feasts, treasure, weapons and land, and loses them by neglect or defeat. No discovery makes a warrior swear or leave. They fight in the household class that the army technologies already shape.' },
   kings_of_a_divided_realm:{ mode:'none', rationale:'Relatives who divided a realm make pacts, guard children, buy out or fight each other. These rest on kinship, gold and arms that no discovery grants or ends, and their wars already use the army technologies.' },
   dividing_the_realm:{ mode:'none', rationale:'Heirs divide a kingdom by the custom of their people. Whether they do is a matter of family law and consent that no discovery grants or ends.' },
   government_powers:{ mode:'none', rationale:'The table only says which rulers hold a power, by government, people, religion and year. Those are political and social facts that no discovery grants or ends. Each power records its own decision.' }
