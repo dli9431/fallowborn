@@ -1,0 +1,11 @@
+{
+  "name": "Short leases example",
+  "governmentPowers": {
+    "short_leases_example": {
+      "power": "church_lands", "realms": ["papacy_1204"], "yearMin": 1204, "yearMax": 1240, "priority": 10,
+      "numbers": { "landYield": 40, "stewardFee": 0, "stewardGain": 1, "stewardWage": 20, "farmFee": 400, "farmGain": 10, "farmSupport": 0,
+        "leaseYears": 2, "leaseRent": 150, "leaseFine": 0, "leaseGain": 60 }
+    },
+    "religious_protector": null
+  }
+}

@@ -5,6 +5,7 @@ const { startHistoricalGame } = require('../support/game/historical-start');
 const { seedLocalInstitution } = require('../fixtures/ecclesiastical-principality');
 
 dependsOnRuntime(__filename,[
+  'js/government_church_lands.js','data/government_powers_church.js',
   'index.html','data/ecclesiastical_profiles.js','data/bookmark_1204.js','data/lexicons.js','data/actions.js',
   'data/cultures.js','data/papacy.js','data/technology.js','js/government_ecclesiastical.js',
   'js/ecclesiastical_strategies.js','js/ecclesiastical_validation.js','js/local_office_appointments.js',
@@ -330,6 +331,12 @@ test('institution review is available with retained mobile navigation',
     await expect(page.locator('#gm-body')).toContainText('Canonical incumbent');
     await expect(page.locator('#gm-body')).toContainText('Public treasury');
     await expect(page.locator('#gm-body')).toContainText('Household money');
+    // Someone else's lands can be read but not run.
+    await page.locator('#ecclesiastical-lands').click();
+    await expect(page.locator('[data-church-lands]')).toContainText('Run by');
+    await expect(page.locator('[data-church-lands] [data-deed]')).toHaveCount(0);
+    await page.locator('[data-modal-nav="back"]').click();
+    await expect(page.locator('#ecclesiastical-lands')).toBeFocused();
     await page.locator('#ecclesiastical-person').click();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-ecclesiastical-list]')).toBeVisible();
