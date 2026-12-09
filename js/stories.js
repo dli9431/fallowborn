@@ -582,7 +582,7 @@
      of choices with their effects and conditions; each choice opens a
      reviewed modal, and confirmation rechecks the quote. Back returns to the
      list; Close and the outcome acknowledgment return to the Deeds entry with
-     its scroll position and focus (docs/designs/ui.md). A story that has left
+     its scroll position and focus (docs/designs/ui-standard.md). A story that has left
      its section, or one reviewed through Affairs of the world, returns to the
      Affairs entry instead. */
   if (FB.ui) {
