@@ -3792,6 +3792,9 @@ window.FB = window.FB || {};
         (FB.warSpoils.terms(s) ? '<button type="button" class="actionbtn" id="rank-spoils">' +
           esc(FB.T('Share the spoils')) + '<span class="adesc">' + esc(FB.T(
           'Decide who gets what war brings in, or choose a custom that decides for you.')) + '</span></button>' : '') +
+        (FB.courtTravel.terms(s) ? '<button type="button" class="actionbtn" id="rank-court-travel">' +
+          esc(FB.T('Your travelling court')) + '<span class="adesc">' + esc(FB.T(
+          'Move your court to a county that feeds it, or plan where it stays each year.')) + '</span></button>' : '') +
         '<div class="panelh">' + esc(FB.T('Direct demesne')) + '</div>' +
         '<p class="adesc">' + esc(countyNames.length
           ? countyNames.join(' · ')
@@ -4010,6 +4013,10 @@ window.FB = window.FB || {};
     const rankSpoils = $('rank-spoils');
     if (rankSpoils) rankSpoils.addEventListener('click', function () {
       UI.showSpoils(null, function () { UI.showRankDetails(); });
+    });
+    const rankCourtTravel = $('rank-court-travel');
+    if (rankCourtTravel) rankCourtTravel.addEventListener('click', function () {
+      UI.showTravellingCourt(null, function () { UI.showRankDetails(); });
     });
     $('rank-details-close').addEventListener('click', UI.closeModal);
     /* Building a sheet stays a pure state read. Once the mounted surface has
@@ -8391,6 +8398,8 @@ window.FB = window.FB || {};
         landKv('Popular support', '<span data-county-popular-support="' + esc(pid) + '">' +
           esc(signedNumber(FB.countyPopularSupport(s, pid))) + '</span>') +
         (FB.fiscalSupport && FB.fiscalSupport(s, pid) ? landKv('Fiscal hardship', esc(signedNumber(FB.fiscalSupport(s, pid)))) : '') +
+        (FB.courtTravel.host(s) === pid ? landKv('Your court', '<span data-county-court>' + esc(FB.T(
+          'It stays here. The county feeds it instead of paying tax.')) + '</span>', true) : '') +
         landKv('Tax and levy from support', esc(FB.T('{percent}% of the county base; other modifiers and rebellion also apply.', {
           percent:Math.round(FB.countySupportFactor(s, pid) * 100)
         }))) +

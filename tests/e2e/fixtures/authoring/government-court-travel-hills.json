@@ -1,0 +1,15 @@
+{
+  "name": "Hill court example",
+  "governmentPowers": {
+    "hill_travelling_court": {
+      "power": "travelling_court",
+      "cultures": ["german"],
+      "priority": 5,
+      "numbers": { "reach": { "spring": 2, "summer": 5, "autumn": 2, "winter": 2 },
+        "food": 50, "welcome": 2, "rest": 400, "overstay": 3,
+        "poor": { "price": 2, "people": 20, "food": 100, "support": 1 }, "flight": 40,
+        "matters": { "dispute": { "support": 7, "prestige": 0 }, "official": { "gold": 60, "support": 12 },
+          "payment": { "share": 10, "support": 0 } } }
+    }
+  }
+}

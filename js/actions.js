@@ -3897,6 +3897,11 @@ window.FB = window.FB || {};
     run: function (s) { FB.beginMilitaryCommand(s); } },
 
   { id: 'hold_court',
+    // A travelling court hears the people of the county where it stays.
+    eventContext: function (s) {
+      const host = s.player.travel ? null : FB.courtTravel.host(s);
+      return host ? { locationId:host } : {};
+    },
     show: function (s) {
       return FB.station.isLanded(s.player, s) &&
         !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
@@ -5966,7 +5971,9 @@ window.FB = window.FB || {};
       out.preview = function (state) { return deedRoutinePreview(state,out,routine); };
       out.run = function (state) { return runDeedRoutine(state,routine,handler.routineEventContext); };
     }
-    if (kind === 'action' && FBDATA.deedEvents[def.id]) out.run = function (state) { FB.queueEvent(state, FBDATA.deedEvents[def.id], {}); };
+    if (kind === 'action' && FBDATA.deedEvents[def.id]) out.run = function (state) {
+      FB.queueEvent(state, FBDATA.deedEvents[def.id], handler && handler.eventContext ? handler.eventContext(state) : {});
+    };
     if (kind === 'focus' && FBDATA.focusRoutines[def.id]) {
       const routine = FBDATA.focusRoutines[def.id];
       out.tick = function (state) { tickFocusRoutine(state, def.id, routine); };
@@ -6837,7 +6844,8 @@ window.FB = window.FB || {};
   FB.playerTaxParts = function (state) {
     const B = FBDATA.balance;
     const p = state.player;
-    const fiscal = FB.settlementActorFiscal(state, 'player');
+    const context = {};
+    const fiscal = FB.settlementActorFiscal(state, 'player', context);
     let rents = fiscal.tax;
     if (FB.station.isBaron(p, state) && FB.castellanyOf && FB.castellanyOf(state)) {
       rents += 6 * Math.max(0, 1 + FB.modBonus(state, 'tax', p.provinceId));
@@ -6876,7 +6884,7 @@ window.FB = window.FB || {};
         share:FB.parliamentAid ? FB.parliamentAid(state) : 0.25, recipientId:p.liege, kind:'realm'
       }) : 0;
     const liege = countyLiege - fiscal.duesOut;
-    return {
+    const parts = {
       rents:rents, rentBase:rentBase, rentTraits:rentTraits,
       countyLoss:fiscal.countyLoss, settlementLoss:fiscal.settlementLoss,
       dues:dues, tolls:tolls, taxable:taxable,
@@ -6884,6 +6892,17 @@ window.FB = window.FB || {};
       monopoly:monopoly, papacy:papacy, bishopric:bishopric, abbey:abbey,
       liege:liege, countyLiege:countyLiege, settlementDues:fiscal.duesOut, total:beforeLiege + liege
     };
+    // The county that has the ruler's court feeds it instead of paying tax.
+    // The lines above still count that county, and these two correct them.
+    const host = FB.courtTravel.host(state);
+    if (host) {
+      const visit = FB.courtTravel.exchange(state, host, parts, context);
+      parts.hostId = host;
+      parts.total += visit.food - visit.tax;
+      parts.hostTax = -visit.tax;
+      parts.hostFood = visit.food;
+    }
+    return parts;
   };
 
   FB.playerTax = function (state, parts) {
@@ -7433,6 +7452,11 @@ window.FB = window.FB || {};
         }), source.amount);
       }
       add('gold', FB.T('{Term:vassal} dues'), tax.dues);
+      if (tax.hostId) {
+        const host = { county:FB.L(FB.world.byId[tax.hostId].name) };
+        add('gold', FB.T('Tax {county} does not pay while it feeds your court', host), tax.hostTax);
+        add('gold', FB.T('Food for your court from {county}', host), tax.hostFood);
+      }
       const grossBuildingTax = addBuildings('gold', 'tax');
       add('gold', FB.T('Building income: support and rebellion'), tax.tolls - grossBuildingTax);
       add('gold', FB.T('Tax rounding'), Math.round(tax.total) - tax.total);

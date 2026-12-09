@@ -213,6 +213,7 @@ window.FB = window.FB || {};
   add('play.retainers', 700, 'seasonBoundary', 'play', function () { return FB.retainerSeason; }, function (s) {
     FB.retainerSeason(s);
     FB.riseFollowers.season(s);
+    FB.courtTravel.season(s);
   });
   add('play.enterpriseLabor', 710, 'seasonBoundary', 'play', function () { return FB.enterpriseLaborSeason; }, function (s) { FB.enterpriseLaborSeason(s); });
   add('play.education', 720, 'seasonBoundary', 'play', null, function (s) { FB.educationSeason(s); });

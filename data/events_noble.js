@@ -292,7 +292,7 @@ FBDATA.events.push(
       effects:{ prestige:5, popularOpinion:-5 } }
   ]},
 { id:'royal_progress', title:'The Royal Progress',
-  trigger:{ societalRoles:['crowned'], minAge:16, chance:0.12 }, weight:7, cooldown:16,
+  trigger:{ societalRoles:['crowned'], minAge:16, chance:0.12, custom:'court_stays_home' }, weight:7, cooldown:16,
   text:'Councillors propose a progress through the realm: justice beneath open skies, feasts in loyal towns, and a royal household consuming supplies everywhere it passes.',
   options:[
     { label:'Travel in splendor. ({money:25})', require:{ goldMin:25 },
