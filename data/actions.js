@@ -406,7 +406,10 @@ FBDATA.deeds = [
   { id:'host_followers_kin', label:'🛡 Host your kin', order:107,
     desc:'Give your kin and their friends a place by your fire. Some of them choose to stay and serve you.',
     section:'life', group:'life', flow:'immediate', cooldownDays:360, spendsDay:true,
-    visibility:{ ageMin:16, followers:{ min:0 } }, handler:'declarative_deed' }
+    visibility:{ ageMin:16, followers:{ min:0 } }, handler:'declarative_deed' },
+  { id:'early_kingdom', label:'👑 Your kingdom…', order:108,
+    desc:'See your warband, where your court stays, the shares of your heirs and the brother kings.',
+    section:'realm', group:'realm', flow:'choices', layoutGroup:'ruler', handler:'early_kingdom' }
 ];
 
 /* Ordered daily work operations; resources and Standing are seasonal rates. */

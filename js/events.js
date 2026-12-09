@@ -6058,7 +6058,10 @@ window.FB = window.FB || {};
   function eventContextContains(expected, actual) {
     if (!expected || !actual) return false;
     for (const key in expected) {
-      if (expected[key] !== actual[key]) return false;
+      // A selector can name several people in one nested participants object.
+      if (expected[key] && typeof expected[key] === 'object') {
+        if (!eventContextContains(expected[key], actual[key])) return false;
+      } else if (expected[key] !== actual[key]) return false;
     }
     return true;
   }

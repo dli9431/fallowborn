@@ -4484,6 +4484,9 @@ window.FB = window.FB || {};
     show:function (s) { var rid = s.player.liege || s.holder[s.player.provinceId], r = s.realms[rid];
       return !!(r && r.alive && rid !== 'player' && !r.liege && !FB.governments.forRealm(s,rid).use.succession.delegatedLeadership); },
     run:function (s) { FB.ui.showCivicConstitution(s.player.liege || s.holder[s.player.provinceId]); } },
+  { id:'early_kingdom', opensChoices:true, noConsume:true,
+    show:function (s) { return FB.royalKingdom(s); },
+    run:function () { FB.ui.showKingdom(); } },
   { id:'public_administration', opensChoices:true, noConsume:true,
     show:function (s) { return FB.systemEnabled(s, 'public_offices'); },
     run:function (s) { if (FB.ui && FB.ui.showAdministration) FB.ui.showAdministration(); } },
@@ -9428,6 +9431,7 @@ window.FB = window.FB || {};
     }
     const out = [];
     if (!FB.isPlayerSovereign(state)) return out;
+    if (Object.prototype.hasOwnProperty.call(FB.royalStories, selector)) return FB.royalStories[selector](state);
     if (selector === 'foreign_policy_improve' ||
         selector === 'foreign_policy_provoke') {
       const stance = selector === 'foreign_policy_improve' ? 1 : -1;
