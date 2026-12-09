@@ -1,0 +1,11 @@
+{
+  "name": "Landmark in a county absent from the map",
+  "buildings": {
+    "landmark_test_lost": {
+      "role": "civic", "name": "Landmark Test Lost Hall", "icon": "L",
+      "desc": "A test hall whose county no bundled map declares.",
+      "cost": 500, "upkeep": 5, "tax": 6, "maxCounty": 1,
+      "landmark": { "county": "landmark_test_lost_county", "tierMin": 0 }
+    }
+  }
+}

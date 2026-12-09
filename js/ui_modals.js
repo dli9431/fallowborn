@@ -9747,6 +9747,9 @@ window.FB = window.FB || {};
     if (FB.buildingRole(id) === 'food_store') fx.push(FB.T('Unlocks granary choices during famine'));
     if (d.operationProfile) fx.push(FB.T('Requires a separate funded water-service allocation. An idle facility grants no ongoing benefit.'));
     if (d.affinity) fx.push(FB.T('Works only while its holder or the county’s residents share a listed culture or faith. A matching holder and a matching county each add their own bonus; with neither it stands idle, with no upkeep.'));
+    if (d.landmark) fx.push(d.affinity
+      ? FB.T('A one-of-a-kind landmark: only one can exist in the world, ruins included. Raising it needs both a matching holder and matching county residents.')
+      : FB.T('A one-of-a-kind landmark: only one can exist in the world, ruins included.'));
     return fx;
   }
 
@@ -9781,6 +9784,15 @@ window.FB = window.FB || {};
     const pr = FB.world.byId[pid];
     const applicability = FB.buildingApplicabilityStatus(s, pid, id);
     if (!applicability.ready) return applicability.reason;
+    if (d.landmark) {
+      const landmark = FB.buildingLandmarkStatus(s, pid, null, id, undefined, d);
+      if (!landmark.ready) return landmark.reason;
+      if (landmark.slot !== null && !FB.settlementConstructionAuthority(s, pid, landmark.slot).direct) {
+        return FB.T('Requires direct lordship of {settlement}.', {
+          settlement:FB.settlementDisplayName(s, pid, landmark.slot)
+        });
+      }
+    }
     if (d.affinity && !FB.settlementsOf(s, pid).some(function (v, idx) {
       return FB.settlementConstructionAuthority(s, pid, idx).direct &&
         FB.buildingAffinityStatus(s, pid, idx, id, d).constructable;
@@ -10037,6 +10049,8 @@ window.FB = window.FB || {};
       for (const id in FBDATA.buildings) {
         const d = FBDATA.buildings[id];
         if (d.fort) continue;
+        // A landmark appears only in the one county that can hold it.
+        if (d.landmark && d.landmark.county !== pid) continue;
         const slots = FB.buildingSlots(s, pid, id, buildingContext);
         const standing = FB.buildingCountIn(s, pid, id, false);
         let remaining = slots.length;
@@ -12240,7 +12254,12 @@ window.FB = window.FB || {};
           { building:name }) : FB.T(
           'Demolishing {building} gives no refund. Its ongoing benefits and upkeep will end, and ruins will occupy this settlement until repaired.',
           { building: name });
-        let body = '<div class="gm-body-text"><p>' + esc(consequence) + '</p></div><div class="gm-list">' +
+        // A landmark belongs to one county and exists once in the world.
+        const home = d.landmark && (FB.world.byId[d.landmark.county] || FB.world.byId[pid]);
+        const landmarkNote = home ? '<p>' + esc(FB.T(
+          '{building} is a one-of-a-kind landmark. It cannot simply be rebuilt elsewhere: only {province} can hold it, and only one can exist in the world.',
+          { building:name, province:home.name })) + '</p>' : '';
+        let body = '<div class="gm-body-text"><p>' + esc(consequence) + '</p>' + landmarkNote + '</div><div class="gm-list">' +
           '<button class="actionbtn op-bad" id="gm-demolish-confirm">' +
           esc(FB.T('Demolish {building}', { building: name })) + '</button></div>' +
           '<button class="btn" id="gm-demolish-back">' + esc(FB.T('Keep it')) + '</button>';

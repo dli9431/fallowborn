@@ -233,6 +233,141 @@ window.FB = window.FB || {};
     return errors;
   };
 
+  /* Optional one-of-a-kind landmark: the county that holds it, the
+     settlement site within that county when it is known, and tierMin, the
+     least rank (0 to 7) of whoever pays for it. County and site ids are
+     checked for shape only, so a start whose map lacks them leaves the
+     landmark unavailable there instead of failing validation. */
+  FB.buildingLandmarkFaults = function (landmark, def) {
+    var errors = [], top = (FB.station && FB.station.bandCount || 8) - 1;
+    if (!landmark || typeof landmark !== 'object' || Array.isArray(landmark))
+      return ['landmark must be an object.'];
+    Object.keys(landmark).forEach(function (key) {
+      if (key !== 'county' && key !== 'settlement' && key !== 'tierMin')
+        errors.push('landmark has unknown key ' + key + '.');
+    });
+    if (typeof landmark.county !== 'string' || !/^[a-z0-9][a-z0-9_]{0,79}$/.test(landmark.county))
+      errors.push('landmark.county must be a county id.');
+    if (landmark.settlement !== undefined && (typeof landmark.settlement !== 'string' ||
+        landmark.settlement.length > 80 || !/^[a-z0-9]+(_[a-z0-9]+)*$/.test(landmark.settlement)))
+      errors.push('landmark.settlement must be a settlement site id.');
+    if (typeof landmark.tierMin !== 'number' || !isFinite(landmark.tierMin) ||
+        Math.floor(landmark.tierMin) !== landmark.tierMin || landmark.tierMin < 0 || landmark.tierMin > top)
+      errors.push('landmark.tierMin must be an integer rank from 0 to ' + top + '.');
+    var scope = def && def.applicability;
+    if (scope && Array.isArray(scope.countyIds) && typeof landmark.county === 'string' &&
+        scope.countyIds.indexOf(landmark.county) < 0)
+      errors.push('landmark.county must be one of applicability.countyIds.');
+    /* The annual realm pass raises aiBuildOrder buildings outside the shared
+       realm transaction, which records a landmark's completion. */
+    if (def && def.aiBuildOrder !== undefined)
+      errors.push('landmark cannot declare aiBuildOrder.');
+    return errors;
+  };
+
+  /* Records of one building across the world, standing and ruined alike.
+     Reads saved records only; construction asks only in a landmark's own
+     county, so the walk stays rare. */
+  FB.buildingWorldCount = function (state, id) {
+    var all = state && state.buildings, count = 0;
+    if (!all || typeof all !== 'object') return 0;
+    Object.keys(all).forEach(function (pid) {
+      var rows = all[pid];
+      if (!Array.isArray(rows)) return;
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if ((typeof row === 'string' ? row : row && typeof row === 'object' ? row.id : null) === id) count++;
+      }
+    });
+    return count;
+  };
+
+  /* Whose rank a landmark reads: the player's household, an AI realm's
+     ruling rank, or a private lord's own station. */
+  function landmarkRankSubject(state, actor) {
+    if (!actor || !state.player) return null;
+    if (actor.kind === 'realm' && actor.id === 'player' ||
+        actor.kind === 'character' && actor.id === state.player.charId) return state.player;
+    if (actor.kind === 'realm') {
+      var realm = state.realms && state.realms[actor.id];
+      if (!realm || !realm.alive) return null;
+      var context = FB.station.context(realm, state);
+      return { tier:FB.realmRank.tier(realm, state) || 0, formId:context.formId, era:context.era };
+    }
+    var c = actor.kind === 'character' && state.chars && state.chars[actor.id];
+    return c && !c.dead ? FB.station.subject(c, state) : null;
+  }
+
+  function landmarkSiteSlot(pid, site) {
+    var info = FB.world && FB.world.sitesByProv && FB.world.sitesByProv[pid];
+    var list = info && info.list || [];
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].site === site) return i;
+    return -1;
+  }
+
+  var LANDMARK_MATCH_ORDER = { both:3, holder:2, county:2, idle:1 };
+
+  /* New construction of a landmark only: its own county and site, no other
+     copy anywhere in the world (ruins included), the payer's rank and, with
+     affinity, both a matching holder and matching county residents. slot is
+     a settlement index, or null to ask for the county as a whole. Ordinary
+     authority, technology, development, date and price checks stay with the
+     shared construction gates. Pure: reads state and draws no numbers. */
+  FB.buildingLandmarkStatus = function (state, pid, slot, id, payer, definition) {
+    var def = definition || FBDATA.buildings && FBDATA.buildings[id], mark = def && def.landmark;
+    function blocked(code, reason, match) {
+      return { applies:true, ready:false, code:code, reason:reason, slot:null, match:match || null };
+    }
+    if (!mark) return { applies:false, ready:true, code:null, reason:'', slot:null, match:null };
+    var exact = typeof slot === 'number' && isFinite(slot) && Math.floor(slot) === slot && slot >= 0;
+    if (!state || !state.player || !state.chars || typeof mark !== 'object' ||
+        slot !== null && slot !== undefined && !exact)
+      return blocked('context', FB.T('Construction context is unavailable.'));
+    var home = FB.world && FB.world.byId && FB.world.byId[mark.county];
+    if (!home) return blocked('absent', FB.T('This landmark’s county is not on this map.'));
+    if (pid !== mark.county) return blocked('county', FB.T('Only {province} can hold this landmark.', { province:home.name }));
+    var site = exact ? slot : null;
+    if (mark.settlement !== undefined) {
+      var named = landmarkSiteSlot(pid, mark.settlement);
+      if (named < 0) return blocked('absent', FB.T('This landmark’s settlement is not on this map.'));
+      if (site !== null && site !== named || named >= FB.settlementVisibleCount(state, pid))
+        return blocked('settlement', FB.T('This landmark can only stand in {settlement}.', {
+          settlement:FB.settlementDisplayName(state, pid, named) }));
+      site = named;
+    }
+    if (FB.buildingWorldCount(state, id) > 0)
+      return blocked('copy', FB.T('This landmark already exists, standing or in ruins. Only one can exist in the world.'));
+    var subject = landmarkRankSubject(state, FB.settlementActor(state, payer));
+    if (!subject || !FB.station.reaches(subject, mark.tierMin, state))
+      return blocked('rank', FB.T('Requires {rank} rank or higher.', {
+        rank:state.chars[state.player.charId] ? FB.titleWordFor(state, mark.tierMin) : String(mark.tierMin) }));
+    if (def.affinity) {
+      var slots = [];
+      if (site !== null) slots.push(site);
+      else {
+        var visible = FB.settlementVisibleCount(state, pid);
+        for (var i = 0; i < visible; i++) {
+          if (FB.settlementConstructionAuthority(state, pid, i, payer).direct) slots.push(i);
+        }
+        if (!slots.length) slots.push(0);
+      }
+      var best = null;
+      slots.forEach(function (at) {
+        var match = FB.buildingAffinityStatus(state, pid, at, id, def);
+        if (!best || (LANDMARK_MATCH_ORDER[match.code] || 0) > (LANDMARK_MATCH_ORDER[best.code] || 0)) best = match;
+      });
+      if (!best.ruler || !best.county) {
+        return blocked('affinity', best.code === 'holder'
+          ? FB.T('A landmark needs both matches: its holder shares a listed culture or faith, but the county’s residents do not.')
+          : best.code === 'county'
+            ? FB.T('A landmark needs both matches: the county’s residents share a listed culture or faith, but its holder does not.')
+            : FB.T('A landmark needs both its holder and the county’s residents to share a listed culture or faith.'),
+        best.code);
+      }
+    }
+    return { applies:true, ready:true, code:null, reason:'', slot:site, match:def.affinity ? 'both' : null };
+  };
+
   /* Validation errors for a buildings table (an empty list when valid).
      requireRole: shipped data must declare every role explicitly. */
   FB.validateBuildingData = function (table, requireRole) {
@@ -275,6 +410,12 @@ window.FB = window.FB || {};
       if (def.affinity !== undefined) {
         if (role === 'fortification') errors.push('Building ' + id + ' affinity cannot apply to the fortification.');
         else FB.buildingAffinityFaults(def.affinity).forEach(function (error) {
+          errors.push('Building ' + id + ' ' + error);
+        });
+      }
+      if (def.landmark !== undefined) {
+        if (role === 'fortification') errors.push('Building ' + id + ' landmark cannot apply to the fortification.');
+        else FB.buildingLandmarkFaults(def.landmark, def).forEach(function (error) {
           errors.push('Building ' + id + ' ' + error);
         });
       }

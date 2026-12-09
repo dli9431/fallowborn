@@ -11055,8 +11055,29 @@ window.FB = window.FB || {};
      instead of the bonus shrinking */
   FB.buildCost = function (state, pid, id, realmId, profileId) {
     return buildingCost(state, pid, id, realmId,
-      FB.buildingCountIn(state, pid, id, true), 1, profileId);
+      landmarkCopies(id, FB.buildingCountIn(state, pid, id, true)), 1, profileId);
   };
+
+  // A landmark is one of a kind, so no copy of it raises a repeat price.
+  function landmarkCopies(id, copies) {
+    return FBDATA.buildings[id] && FBDATA.buildings[id].landmark ? 0 : copies;
+  }
+
+  /* The single Chronicle line for a completed landmark: the player's own, or
+     one naming the AI realm or private lord who raised it. */
+  function landmarkCompletedNews(state, pid, idx, id, builder) {
+    const st = FB.settlementsOf ? FB.settlementsOf(state, pid)[idx] : null;
+    const province = FB.world.byId[pid].name;
+    const params = { building:FB.dataParam('building', id), settlement:st ? st.name : province, province:province };
+    if (builder === null) {
+      FB.news(state, FB.msg('news.action.landmark_completed',
+        '🏛 The landmark {building} is completed in {settlement}, {province}.', params));
+      return;
+    }
+    params.builder = builder;
+    FB.news(state, FB.msg('news.world.landmark_completed',
+      '🏛 {builder} completes the landmark {building} in {settlement}, {province}.', params));
+  }
 
   function buildingCost(state, pid, id, realmId, copies, multiplier, profileId) {
     const def = FB.buildingProfiles.definition(id, profileId);
@@ -11081,6 +11102,8 @@ window.FB = window.FB || {};
         Math.floor(idx) !== idx || !FB.settlementConstructionAuthority(state, pid, idx).direct ||
         idx < 0 || idx >= context.visibleCount) return false;
     if (!FB.buildingApplicabilityStatus(state, pid, id).ready) return false;
+    // A landmark's county, site, single copy, rank and both matches.
+    if (def.landmark && !FB.buildingLandmarkStatus(state, pid, idx, id, undefined, def).ready) return false;
     // New construction needs a matching holder or county; repair does not.
     if (def.affinity && !FB.buildingAffinityStatus(state, pid, idx, id, def).constructable) return false;
     if (profileId != null && !FB.buildingProfiles.status(state, pid, idx, id, profileId).ready) return false;
@@ -11108,6 +11131,7 @@ window.FB = window.FB || {};
     if (!sts[idx] || !FB.settlementConstructionAuthority(state, pid, idx, rid).direct) return false;
     const actor = FB.settlementActor(state, rid);
     if (!FB.buildingApplicabilityStatus(state, pid, id, actor).ready) return false;
+    if (def.landmark && !FB.buildingLandmarkStatus(state, pid, idx, id, rid, def).ready) return false;
     if (def.affinity && !FB.buildingAffinityStatus(state, pid, idx, id, def).constructable) return false;
     if (profileId != null && !FB.buildingProfiles.status(state, pid, idx, id, profileId, rid).ready) return false;
     if (!FB.buildingInstitutionStatus(state, pid, idx, id, rid, null, def).allowed) return false;
@@ -11153,6 +11177,7 @@ window.FB = window.FB || {};
     FB.invalidateBuildingIndex(state, pid);
     if (def.dev) record.devGranted = FB.changeCountyDevelopment(state, pid, def.dev, 'building');
     if (FB.reconcileSettlementCommunities) FB.reconcileSettlementCommunities(state, pid);
+    if (def.landmark) landmarkCompletedNews(state, pid, idx, id, FB.fullName(state.chars[cid]));
     return true;
   };
 
@@ -11175,6 +11200,7 @@ window.FB = window.FB || {};
     FB.invalidateBuildingIndex(state, pid);
     if (def.dev) entry.devGranted = FB.changeCountyDevelopment(state, pid, def.dev, 'ai_construction');
     if (FB.reconcileSettlementCommunities) FB.reconcileSettlementCommunities(state, pid);
+    if (def.landmark) landmarkCompletedNews(state, pid, idx, id, FB.realmNameParam(state, rid));
     return true;
   };
 
@@ -11261,6 +11287,10 @@ window.FB = window.FB || {};
     if (def.pop) fx.popularOpinion = def.pop;
     if (def.prestige) fx.prestige = def.prestige;
     FB.applyEffects(state, fx, {});
+    if (def.landmark) {
+      landmarkCompletedNews(state, pid, idx, id, null);
+      return true;
+    }
     const st = FB.settlementsOf ? FB.settlementsOf(state, pid)[idx] : null;
     FB.news(state, FB.msg('news.action.building_raised',
       '🏗 {building} rises in {settlement}, {province}.',
@@ -11303,7 +11333,7 @@ window.FB = window.FB || {};
     }
     const context = FB.buildingContext(state, pid);
     out.cost = buildingCost(state, pid, id, null,
-      Math.max(0, FB.buildingCountIn(state, pid, id, true) - 1), 0.5, ruin.buildingProfile && ruin.buildingProfile.id);
+      landmarkCopies(id, Math.max(0, FB.buildingCountIn(state, pid, id, true) - 1)), 0.5, ruin.buildingProfile && ruin.buildingProfile.id);
     const institutional = FB.buildingInstitutionStatus(state, pid, idx, id, undefined, ruin);
     if (!institutional.allowed) {
       out.reason = institutional.reason;
