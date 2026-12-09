@@ -103,6 +103,8 @@ Presentation
 
 Ecclesiastical government review
 
+The Ecclesiastical government sheet and its review modal call `FB.paintFaces`, so the canonical incumbent and participant portraits are painted. The Religious communities and Religious activities sheets use the shared form row (`SH.formRow`) for their participant and prepaid-use selectors.
+
 The Ecclesiastical government deed shows canonical office, spiritual vacancy, temporal recognition, chapter assent, superior, actual jurisdiction and separate public and household money in shared fact cards. Appointment, resignation, lawful removal, recognition and explicit conversion use cost/blocker action cards and separate confirmation. Return navigation retains scroll, focus and expanded disclosures.
 
 The sheet leads with its deeds. The lands, Peace, sanctuary and pilgrims, and Trouble at home cards come first, each with status notes. The Office and public money card follows (spiritual and temporal status, a This season line for a ruler the player does not play, the public treasury and reserve, and household money). The legal terms (Office and temporal jurisdiction) sit behind one aria-expanded section toggle, collapsed by default, which keeps its state and the scroll position across every modal return path. Each card opens a review sheet. The lands card opens one fact card for each county and one for the protector. Peace, sanctuary and pilgrims shows each measure with its cost, result and first blocker, and an exact-terms confirmation. Trouble at home shows one fact card for each group and, in exile, one for the exile. Every action shows its cost, result and first missing requirement before a separate confirmation, and Back returns focus and scroll to the card. A sheet works on a phone screen.

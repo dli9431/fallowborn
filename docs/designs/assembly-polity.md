@@ -42,6 +42,8 @@ The Local assembly deed opens shared fact, person and action cards. It shows rep
 
 Local assembly reviews
 
+The Outside partner selector uses the shared form row (label above a full-width control, tied by `for` and `assembly-partner`). The sheet, its review and its outcome call `FB.paintFaces` so the delegate and participant portraits are painted.
+
 js/ui_assembly.js uses the shared review fact, person and action cards. It retains partner selection, scroll, focus and disclosure state across review, Back, Escape and completion. Cost, duration, troop commitment and scope appear before confirmation; current mandate and membership are rechecked at commit. A stale review applies no charge or authority. The assembly sheet is separate from the family tree.
 
 Technology review

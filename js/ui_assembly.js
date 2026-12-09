@@ -90,9 +90,9 @@
     }
     var partners = Object.keys(s.realms).filter(function (id) { return id !== rid && s.realms[id].alive && !s.realms[id].liege; }).sort();
     var partner = partners.indexOf(view.partner) >= 0 ? view.partner : partners[0];
-    var select = '<label class="modal-field-label" for="assembly-partner">' + esc(FB.T('Outside partner')) + '</label>' +
-      '<select class="field" id="assembly-partner">' + partners.map(function (id) { return '<option value="' + esc(id) + '"' +
-        (id === partner ? ' selected' : '') + '>' + esc(s.realms[id].name) + '</option>'; }).join('') + '</select>';
+    var select = SH.formRowsHtml(SH.formRow({ id:'assembly-partner', label:FB.T('Outside partner'), short:true,
+      control:'<select class="field" id="assembly-partner">' + partners.map(function (id) { return '<option value="' + esc(id) + '"' +
+        (id === partner ? ' selected' : '') + '>' + esc(s.realms[id].name) + '</option>'; }).join('') + '</select>' }));
     if (delegate && delegate.id === s.player.charId && partner) {
       [{ kind:'tribute', amount:5, label:FB.T('Review tribute') }, { kind:'protection', amount:5, label:FB.T('Review protection') },
         { kind:'service', amount:0, label:FB.T('Review local service') },
@@ -139,6 +139,7 @@
       (history ? SH.reviewFactsCard(FB.T('Collective decisions'), history) : '') + '</div>',
       { modalClass:'fullsheet-modal', titleDetailsHtml:'<p>' + esc(FB.T('Representation weights are simulation choices. Public leadership, military control and household property have independent scopes. The family tree remains your family’s record.')) + '</p>' });
     var body = SH.$('gm-body'), list = body.querySelector('[data-assembly-list]');
+    FB.paintFaces(body, s);
     function position() { return { partner:SH.$('assembly-partner').value, scroll:list.scrollTop, bodyScroll:body.scrollTop,
       focus:document.activeElement && document.activeElement.id, details:Array.from(list.querySelectorAll('.settcard-info[aria-expanded="true"]')).map(function (n) { return n.getAttribute('aria-controls'); }) }; }
     (view.details || []).forEach(function (id) { var node = list.querySelector('[aria-controls="' + id + '"]'); if (node) node.click(); });
@@ -169,6 +170,7 @@
             note:FB.T('The exact mandate, membership, eligibility and costs are checked again.'),
             details:'<p>' + esc(FB.T('A changed review applies no charge, accession or public power.')) + '</p>' })),
           { modalClass:'fullsheet-modal', historyView:true, historyBack:true, historyBackRender:back });
+        FB.paintFaces(SH.$('gm-body'), s);
         SH.$('assembly-confirm').onclick = function () {
           var success = s === FB.state && entry.apply(s, q);
           UI.openModal(success ? FB.T('Decision recorded') : FB.T('Terms changed'),
@@ -176,6 +178,7 @@
               '<p>' + esc(success ? FB.T('The local decision is recorded. Household property remains in force.') :
                 FB.T('Review current terms again. Nothing was spent.')) + '</p>') +
               '<button type="button" class="actionbtn" id="assembly-continue">' + esc(FB.T('Continue')) + '</button>', { replaceView:true });
+          FB.paintFaces(SH.$('gm-body'), s);
           SH.$('assembly-continue').onclick = function () { SH.modalHistoryBack(back); };
           if (SH.markActionsDirty) SH.markActionsDirty();
         };

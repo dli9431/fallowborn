@@ -39,10 +39,10 @@
     });
     var personId = people.indexOf(view.personId) >= 0 ? view.personId : s.player.charId;
     var actor = { kind:'character', id:personId }, entries = [];
-    var h = '<div data-religious-list data-modal-scroll><label>' + esc(FB.T('Household participant')) +
-      '<select class="field" id="religious-person">';
-    people.forEach(function (id) { h += '<option value="' + esc(id) + '"' + (id === personId ? ' selected' : '') + '>' + esc(s.chars[id].name) + '</option>'; });
-    h += '</select></label>';
+    var personOptions = '';
+    people.forEach(function (id) { personOptions += '<option value="' + esc(id) + '"' + (id === personId ? ' selected' : '') + '>' + esc(s.chars[id].name) + '</option>'; });
+    var h = '<div data-religious-list data-modal-scroll>' + SH.formRowsHtml(SH.formRow({ id:'religious-person', label:FB.T('Household participant'),
+      control:'<select class="field" id="religious-person">' + personOptions + '</select>' }));
     function add(iid, label, who, action, terms, details) {
       var q = FB.religiousInstitutionQuote(s, iid, who, action, terms);
       if (!q) return;
@@ -131,6 +131,7 @@
     UI.openModal(FB.T('Religious communities'), h, { modalClass:'fullsheet-modal',
       titleDetailsHtml:'<p>' + esc(FB.T('Membership, spiritual leadership and public authority are separate. Every decision is reviewed before acceptance.')) + '</p>' });
     var list = SH.$('gm-body').querySelector('[data-religious-list]');
+    FB.paintFaces(SH.$('gm-body'), s);
     SH.$('religious-person').onchange = function () { UI.showReligiousInstitutions({ personId:this.value }); };
     (view.expanded || []).forEach(function (id) {
       var detail = SH.$(id), toggle = list.querySelector('[aria-controls="' + id + '"]');
@@ -164,6 +165,7 @@
           SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'religious-confirm', label:FB.T('Confirm decision'),
             disabled:!q.allowed, warn:!q.allowed, note:q.allowed ? FB.T('Qualification, control, consent and funds are checked again.') : reason(q.reason) })),
           { modalClass:'fullsheet-modal', historyView:true, historyBack:true, historyBackRender:back });
+        FB.paintFaces(SH.$('gm-body'), s);
         SH.$('religious-confirm').onclick = function () {
           var success = s === FB.state && FB.religiousInstitutionApply(s, q);
           UI.openModal(success ? FB.T('Decision recorded') : FB.T('Terms changed'), SH.reviewFactsCard('',

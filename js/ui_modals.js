@@ -1113,9 +1113,10 @@ window.FB = window.FB || {};
         kv('Consent', FB.esc(FB.localInstitutionConsent(s, id, subject) ? FB.T('Current agreement') : FB.T('Not recorded')));
       if (kind === 'church') h += UI.localOfficePetitionCard(s,id);
       if (action === 'bargain') {
-        h += '<label>' + FB.esc(FB.T('Proposed terms')) + '<select data-local-terms="' + FB.esc(id) + '">' +
+        h += SH.formRowsHtml(SH.formRow({ id:'local-terms-' + id, label:FB.T('Proposed terms'),
+          control:'<select id="local-terms-' + FB.esc(id) + '" data-local-terms="' + FB.esc(id) + '">' +
           '<option value="charter">' + FB.esc(FB.T('Provision, protect courts and worship')) + '</option>' +
-          '<option value="force">' + FB.esc(FB.T('Demand obedience without guarantees')) + '</option></select></label>';
+          '<option value="force">' + FB.esc(FB.T('Demand obedience without guarantees')) + '</option></select>' }));
       }
       h += reviewActionCardHtml({ data:{ localReview:id, localAction:action },
         detailsId:'local-' + id + '-review', disabled:!q.allowed,

@@ -100,10 +100,10 @@
     view = view || {}; FB.game.setPaused(true);
     var people = FB.religiousActivityPeople(s), cid = people.indexOf(view.personId) >= 0 ? view.personId : s.player.charId;
     var entries = [], fundingTargets = view.fundingTargets || {};
-    var h = '<div data-activity-list data-modal-scroll><label>' + esc(FB.T('Household participant')) +
-      '<select class="field" id="activity-person">';
-    people.forEach(function (id) { h += '<option value="' + esc(id) + '"' + (id === cid ? ' selected' : '') + '>' + esc(s.chars[id].name) + '</option>'; });
-    h += '</select></label>';
+    var personOptions = '';
+    people.forEach(function (id) { personOptions += '<option value="' + esc(id) + '"' + (id === cid ? ' selected' : '') + '>' + esc(s.chars[id].name) + '</option>'; });
+    var h = '<div data-activity-list data-modal-scroll>' + SH.formRowsHtml(SH.formRow({ id:'activity-person', label:FB.T('Household participant'),
+      control:'<select class="field" id="activity-person">' + personOptions + '</select>' }));
     function add(q, label, key) {
       if (!q) return;
       var offer = q.activityId && q.reason === 'service' && FB.religiousActivitySponsorshipQuote(s, q.activityId, cid);
@@ -146,6 +146,7 @@
       historyBack:!!view.returnTo, historyBackRender:view.returnTo,
       titleDetailsHtml:'<p>' + esc(FB.T('Review the participant, destination, payer, time and interruption terms before accepting.')) + '</p>' });
     var list = SH.$('gm-body').querySelector('[data-activity-list]');
+    FB.paintFaces(SH.$('gm-body'), s);
     SH.$('activity-person').onchange = function () { UI.showReligiousActivities({ personId:this.value, returnTo:view.returnTo, fundingTargets:fundingTargets }); };
     (view.expanded || []).forEach(function (id) {
       var detail = SH.$(id), toggle = list.querySelector('[aria-controls="' + id + '"]');
@@ -173,11 +174,12 @@
         var target = fundingTargets[entry.key];
         if (target > f.fundedUses && target <= f.capacity && target !== f.targetUses) chooseTarget(target);
         else target = f.targetUses;
-        picker = '<label>' + esc(FB.T('Choose prepaid-use target')) + '<select class="field" id="activity-funding-target">';
+        var targetOptions = '';
         for (var uses = f.fundedUses + 1; uses <= f.capacity; uses++) {
-          picker += '<option value="' + uses + '"' + (uses === target ? ' selected' : '') + '>' + uses + '</option>';
+          targetOptions += '<option value="' + uses + '"' + (uses === target ? ' selected' : '') + '>' + uses + '</option>';
         }
-        picker += '</select></label>';
+        picker = SH.formRowsHtml(SH.formRow({ id:'activity-funding-target', label:FB.T('Choose prepaid-use target'),
+          control:'<select class="field" id="activity-funding-target">' + targetOptions + '</select>' }));
       }
       function decisionTerms() {
         var q = current && current.quote, blocked = !cancellation && !offer && (!q || !q.allowed);
@@ -192,6 +194,7 @@
       }
       UI.openModal(label, picker + '<div id="activity-decision-terms">' + decisionTerms() + '</div>',
         { modalClass:'fullsheet-modal', historyView:true, historyBack:true, historyBackRender:back });
+      FB.paintFaces(SH.$('gm-body'), s);
       if (offer) SH.$('activity-leave-funding').onclick = function () { SH.modalHistoryBack(back); };
       function bindConfirm() {
         SH.$('activity-confirm').onclick = function () {
@@ -214,6 +217,7 @@
         fundingTargets[entry.key] = Number(this.value);
         chooseTarget(fundingTargets[entry.key]);
         SH.$('activity-decision-terms').innerHTML = decisionTerms();
+        FB.paintFaces(SH.$('activity-decision-terms'), s);
         bindConfirm();
       };
     }
