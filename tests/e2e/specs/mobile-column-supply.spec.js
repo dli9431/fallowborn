@@ -13,7 +13,7 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/governments.js','js/authority.js','js/government_support.js','js/population.js','js/market.js',
   'js/treasury.js','js/logistics.js','js/armies.js','js/federates.js','js/technology.js','js/model.js',
   'js/mods.js','js/world.js','js/bookmark_setup.js','js/starts.js','js/save.js','js/save_v4.js',
-  'js/ui_mobile.js','js/ui_misc.js','js/home_authority.js','js/main.js','js/util.js']);
+  'js/ui_mobile.js','js/ui_misc.js','js/mobile_camps.js','js/home_authority.js','js/main.js','js/util.js']);
 
 async function start(page,info,prefix,input) {
   await openGameWithMods(page,info,input || examples[prefix]);
@@ -267,10 +267,11 @@ for (const width of [1280,390]) {
     await page.evaluate(function () {
       const C=columnSupplyCase,s=FB.state,r=FB.mobile.row(s,C.rid);s.player.charId=r.leaderId;r.food=500;FB.ui.showMobileConfederation(C.rid);
     });
-    const second=await page.locator('#mobile-column option').nth(1).getAttribute('value');
-    await page.locator('#mobile-column').selectOption(second);
+    // The second column's own overview card opens its sheet.
+    const second=await page.evaluate(function () {return FB.mobile.columnSnapshot(FB.state,columnSupplyCase.rid).entries[1].id;});
+    await page.locator('[data-mobile-sheet="column-'+second+'"]').click();
     const load=page.getByRole('button',{name:/^Load selected column from camp\s+Immediate cost:/});
     await load.click();await expect(page.locator('#mobile-confirm')).toBeVisible();
-    await page.keyboard.press('Escape');await expect(page.locator('#mobile-column')).toHaveValue(second);await expect(load).toBeFocused();
+    await page.keyboard.press('Escape');await expect(page.locator('[data-mobile-view="column-'+second+'"]')).toBeVisible();await expect(load).toBeFocused();
   });
 }

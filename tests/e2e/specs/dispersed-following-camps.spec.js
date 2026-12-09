@@ -224,19 +224,27 @@ test('field loss at a remote camp returns only real survivors and food at that a
   expect(result.returned).toBe(result.men);expect(result.food).toBe(result.expectedFood);
 });
 
-test('camp selector and review Back preserve the selected locality and input',async function ({page},info) {
+test('camp cards and review Back preserve the selected locality and input',async function ({page},info) {
   await imported(page,info,'harbor');
   await page.evaluate(function () {FB.ui.showMobileConfederation('harbor_following');});
-  await page.locator('#mobile-camp').selectOption('harbor_far');
+  // Each camp has its own overview card and sheet; the sheet keeps its own entered count.
+  await page.locator('[data-mobile-sheet="camp-harbor_far"]').click();
+  await expect(page.locator('[data-mobile-view="camp-harbor_far"]')).toBeVisible();
   await page.locator('#mobile-count').fill('1');
   await page.locator('#mobile-count').dispatchEvent('change');
-  await page.getByRole('button',{name:/^Work at selected camp\b/}).waitFor();
+  await expect(page.locator('[data-mobile-view="camp-harbor_far"] #mobile-count')).toHaveValue('1');
+  await page.keyboard.press('Escape');
   // The local household may review work at its own camp; changing input remains retained.
-  await page.locator('#mobile-camp').selectOption('harbor_near');
+  await page.locator('[data-mobile-sheet="camp-harbor_near"]').click();
+  await page.locator('#mobile-count').fill('1');
+  await page.locator('#mobile-count').dispatchEvent('change');
   await page.getByRole('button',{name:/^Work at selected camp\b/}).click();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#mobile-camp')).toHaveValue('harbor_near');
+  await expect(page.locator('[data-mobile-view="camp-harbor_near"]')).toBeVisible();
   await expect(page.locator('#mobile-count')).toHaveValue('1');
+  await page.keyboard.press('Escape');
+  await page.locator('[data-mobile-sheet="camp-harbor_far"]').click();
+  await expect(page.locator('[data-mobile-view="camp-harbor_far"] #mobile-count')).toHaveValue('1');
 });
 
 test('AI purchases at each actual camp market through the same once-per-day reviews',async function ({page},info) {

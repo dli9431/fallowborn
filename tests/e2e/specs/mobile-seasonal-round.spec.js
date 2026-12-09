@@ -185,7 +185,10 @@ test('the elected AI uses the same ground quote and food cost and chooses an acc
 
 for (const width of [390,1280]) test('seasonal review keeps costs visible and restores input, disclosure, focus and scroll at width '+width,async function ({page},info) {
   await page.setViewportSize({width:width,height:820});await start(page,info,'glassroad');
+  // Seasonal grounds sit in the shorter Camp and supplies sheet; a shorter viewport keeps it scrolling.
+  await page.setViewportSize({width:width,height:560});
   await page.evaluate(function () {FB.ui.showMobileConfederation(roundCase.rid);});
+  await page.locator('[data-mobile-sheet="subject-supplies"]').click();
   await expect(page.locator('#gm-body')).toContainText('Review this season’s ground');
   const button=page.getByRole('button',{name:/^Review ground: Well grounds/});
   await expect(button).toBeEnabled();
@@ -228,6 +231,7 @@ test('native ground projections stay pure and current',async function ({page},in
       zones:M.profile(s,rid).seasonalRound.grounds.map(function (g) {return g.climateZone;}),valid:M.validate(s)};
   });
   expect(result).toEqual({grounds:2,due:true,pure:true,zones:['northern_temperate','mediterranean'],valid:true});
+  await page.locator('[data-mobile-sheet="subject-supplies"]').click();
   await expect(page.locator('#gm-body')).toContainText('Seasonal round');
 });
 

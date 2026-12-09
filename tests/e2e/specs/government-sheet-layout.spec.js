@@ -8,7 +8,8 @@ dependsOnRuntime(__filename, [
   'data/bookmark_1241_core_starts.js', 'data/mobile_confederations.js',
   'js/ui_misc.js', 'js/ui_mobile.js', 'js/ui_civic.js', 'js/ui_modals.js', 'js/portrait.js',
   'js/government_civic.js', 'js/civic_transactions.js', 'js/civic_validation.js', 'js/civic_conversion.js',
-  'js/mobile_confederations.js', 'js/mobile_command.js', 'js/government_support.js', 'js/main.js'
+  'js/mobile_confederations.js', 'js/mobile_command.js', 'js/mobile_columns.js', 'js/mobile_camps.js',
+  'js/government_support.js', 'js/main.js'
 ]);
 
 test.describe.configure({ mode:'parallel' });
@@ -121,9 +122,11 @@ test('the Batu command sheet lays out its inputs and paints every portrait', asy
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await page.evaluate(function (rid) { FB.ui.showMobileConfederation(rid); }, rid);
+    // The overview paints the commander; the agreement inputs live in the Agreements sheet.
+    await expectPortraits(page, 1);
+    await page.locator('[data-mobile-sheet="subject-agreements"]').click();
     await expect(page.locator('#mobile-county')).toBeAttached();
     await expectLayout(page);
-    await expectPortraits(page, 1);
     // The retained ids and the redraw on a changed field are unchanged.
     for (const id of ['mobile-county', 'mobile-count', 'mobile-price', 'mobile-days']) {
       await expect(page.locator('#' + id)).toHaveCount(1);
@@ -131,6 +134,11 @@ test('the Batu command sheet lays out its inputs and paints every portrait', asy
     await page.locator('#mobile-count').fill('60');
     await page.locator('#mobile-count').dispatchEvent('change');
     await expect(page.locator('#mobile-count')).toHaveValue('60');
+    await expectLayout(page);
+    // A column sheet carries its commander's portrait beside its own inputs.
+    await page.keyboard.press('Escape');
+    await page.locator('[data-mobile-sheet^="column-"]').first().click();
+    await expect(page.locator('[data-mobile-view^="column-"]')).toBeVisible();
     await expectLayout(page);
     await expectPortraits(page, 1);
     const opened = await page.evaluate(function () {

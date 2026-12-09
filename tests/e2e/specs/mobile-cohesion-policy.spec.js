@@ -332,7 +332,10 @@ test('omitting cohesion preserves existing assent checkpoints and single-prefere
 
 test('distribution controls retain favorites, inputs, scroll and focus through Cancel, Escape and outcome return',async function ({page},info) {
   await imported(page,info,true);
+  // Receipts and favorites belong to Members and leadership; a phone viewport keeps that sheet scrolling.
+  await page.setViewportSize({width:390,height:640});
   await page.evaluate(function () {cohesionTest.payment();FB.ui.showMobileConfederation(cohesionTest.rid);});
+  await page.locator('[data-mobile-sheet="subject-members"]').click();
   await page.locator('#mobile-favorites').selectOption(['ridge_following','caravan_following']);
   const share=page.getByRole('button',{name:/^Give receipt 1 to favored members/});
   await expect(share).toBeEnabled();await share.scrollIntoViewIfNeeded();

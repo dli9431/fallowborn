@@ -254,9 +254,13 @@ test('only the real superior can recall a commissioned landed command and nobody
   expect(result).toEqual({denied:true,noReplacement:true,staleDenied:true,recalled:true,noRenewal:true,suspended:true,keptHome:true,valid:true});
 });
 
-test('malformed or cross-bound landed declarations reject without mutating an import candidate',async function ({page},info) {
-  await openGame(page,info);
-  const result=await page.evaluate(function (source) {
+// Detached validation reads the unmodded catalogue; one boot serves every range.
+describeSharedPage('detached landed declaration validation',{boot:openGame},function () {
+for (const range of [[0,5],[5,10],[10,13]]) {
+test('malformed or cross-bound landed declarations reject without mutating an import candidate '+range[0],async function ({page},info) {
+  if (!isSharedPage(page)) await openGame(page,info);
+  const result=await page.evaluate(function (input) {
+    const source=input.source;
     const changes=[function (d,b,x) {x.schema=2;},function (d,b,x) {x.homeGeneration++;},
       function (d,b,x) {x.endTurn=0;},function (d,b,x) {x.endTurn=1441;},function (d,b,x) {x.extra=true;},
       function (d,b,x) {x.actorId='harbor_companion';},function (d,b,x) {x.homeRealmId=d.id;},
@@ -266,15 +270,17 @@ test('malformed or cross-bound landed declarations reject without mutating an im
       function (d,b,x) {d.mobile.origin='harbor_quay';},
       function (d,b,x,all) {delete all.governmentForms.harbor_home_court.homeAuthority;},
       function (d,b,x) {b.opening.actors.harbor_home_ruler.ref.realmId='harbor_commune';}];
-    return changes.map(function (change) {
+    return changes.slice(input.range[0],input.range[1]).map(function (change) {
       const input=JSON.parse(JSON.stringify(source)),b=input.bookmarks.harbor_world,d=b.realms.find(function (d) {return d.mobile;});
       change(d,b,d.mobile.command.landedCommandLink,input);
       const before=JSON.stringify([input,FBDATA,FB.state]),rng=FB.getRngState(),uid=FB.getUidCounter();
       const errors=FB.mods.validate(input);
       return errors.length>0 && before===JSON.stringify([input,FBDATA,FB.state]) && rng===FB.getRngState() && uid===FB.getUidCounter();
     });
-  },harbor);
-  expect(result).toEqual(Array(13).fill(true));
+  },{source:harbor,range:range});
+  expect(result).toEqual(Array(range[1]-range[0]).fill(true));
+});
+}
 });
 
 test('saved links are required and strictly pinned while restore preserves unreconciled suspension and spent funds',async function ({page},info) {
@@ -325,9 +331,12 @@ test('the landed home start replays exactly and presents its finite separate com
     await Promise.all([beginHome(page),beginHome(replay)]);
     const first=await facts(page);
     await page.evaluate(function () {FB.ui.showMobileConfederation('harbor_following');});
+    // The overview shows the treasury and term; the office facts sit under Members and leadership.
+    await expect(page.locator('#genmodal')).toContainText('Public treasury');
+    await expect(page.locator('[data-mobile-overview]')).toContainText('Days left: 90.');
+    await page.locator('[data-mobile-sheet="subject-members"]').click();
     await expect(page.locator('#genmodal')).toContainText('Home office');
     await expect(page.locator('#genmodal')).toContainText('90 days remaining');
-    await expect(page.locator('#genmodal')).toContainText('Public treasury');
     expect(await facts(replay)).toBe(first);
     expect(guard.faults,'replay context faults').toEqual([]);
   } finally { await context.close(); }

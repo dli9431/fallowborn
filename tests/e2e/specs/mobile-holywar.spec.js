@@ -228,15 +228,28 @@ test('mobile vow review preserves form state through Escape and confirms only cu
     s.player.charId=FB.mobile.row(s,t.rid).leaderId;
     FB.ui.showMobileConfederation(t.rid);
   });
+  // The count is entered in the Field host sheet; the vow sits under War and peace.
+  const host=page.locator('[data-mobile-sheet="field-host"]'),war=page.locator('[data-mobile-sheet="subject-war"]');
+  await host.click();
   await page.locator('#mobile-count').fill('27');
   await page.locator('#mobile-count').dispatchEvent('change');
+  await page.keyboard.press('Escape');
+  await war.click();
   await page.getByRole('button',{name:/^Pledge the existing host\b/}).click();
   await expect(page.getByText('This binds the current commander', {exact:false})).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('button',{name:/^Pledge the existing host\b/})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await host.click();
   await expect(page.locator('#mobile-count')).toHaveValue('27');
+  await page.keyboard.press('Escape');
+  await war.click();
   await page.getByRole('button',{name:/^Pledge the existing host\b/}).click();
   await page.locator('#mobile-confirm').click();
   await page.locator('#mobile-continue').click();
+  await expect(page.locator('[data-mobile-view="subject-war"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await host.click();
   await expect(page.locator('#mobile-count')).toHaveValue('27');
   expect(await page.evaluate(function () {return !!vowTest.part(FB.state).mobileVow;})).toBe(true);
 });

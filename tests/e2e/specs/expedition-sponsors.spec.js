@@ -315,6 +315,9 @@ test('sponsorship provenance changes invalidate an already allowed resource revi
 test('the shared command sheet discloses independence and the real external term',async function ({page},info) {
   await start(page,info,'dune');
   await page.evaluate(function () {FB.ui.showMobileConfederation('dune_coalition');});
+  // The overview names the commission and its days left; the full mandate sits under Members and leadership.
+  await expect(page.locator('[data-mobile-overview]')).toContainText('Commission from Glassroad Council. Days left: 270.');
+  await page.locator('[data-mobile-sheet="subject-members"]').click();
   await expect(page.locator('#gm-body')).toContainText('Independent');
   await expect(page.locator('#gm-body')).toContainText('Glassroad Council');
   await expect(page.locator('#gm-body')).toContainText('270 days remaining');

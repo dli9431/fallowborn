@@ -284,6 +284,7 @@ test('supply review retains mobile inputs, disclosure and focus through Escape a
     const s=FB.state,rid='harbor_following';s.player.charId=FB.mobile.row(s,rid).leaderId;
     FB.ui.showMobileConfederation(rid,{'mobile-count':37});
   });
+  await page.locator('[data-mobile-sheet="subject-supplies"]').click();
   const button=page.getByRole('button',{name:/^Replenish supplies/});await expect(button).toBeEnabled();
   const id=await button.getAttribute('id');await page.locator('[aria-controls="'+id+'-details"]').click();
   await button.scrollIntoViewIfNeeded();await button.focus();
