@@ -13145,6 +13145,10 @@ window.FB = window.FB || {};
     }
     const fiscalReason = FB.fiscalEventRestriction && FB.fiscalEventRestriction(state, option, ctx);
     if (fiscalReason) return { visible:true, ready:false, fiscalLocked:true, techLocked:false, requiredTech:[], missingTech:[], reason:fiscalReason };
+    // A building gathering shows only the choices its data lists, and a gold cost must be affordable.
+    if (ev && ev.contextValidator === 'building_gathering_valid' && FB.buildingGatheringOptionStatus) {
+      return FB.buildingGatheringOptionStatus(state, option, ctx);
+    }
     if (option.effects && option.effects.custom === 'military_settlement_grant') {
       const ready = FB.fns.military_settlement_available(state, ctx);
       return { visible:true, ready:ready, techLocked:false, requiredTech:[], missingTech:[],
@@ -13411,6 +13415,7 @@ window.FB = window.FB || {};
           (ev && ['justice_response_valid', 'intrigue_hearing_valid'].indexOf(ev.contextValidator) >= 0 && !optionStatus.ready) ||
           (ev && ['colonus_duty_valid', 'freedom_patron_valid'].indexOf(ev.contextValidator) >= 0 && !optionStatus.ready) ||
           (ev && ['commons_uprising_valid', 'commons_uprising_local_valid'].indexOf(ev.contextValidator) >= 0 && !optionStatus.ready) ||
+          (ev && ev.contextValidator === 'building_gathering_valid' && !optionStatus.ready) ||
           (option.effects &&
             (option.effects.custom === 'freedom_accept_offer' ||
              option.effects.custom === 'rank_elevation_claim' ||

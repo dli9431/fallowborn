@@ -201,6 +201,8 @@
   function dormantOf(d) {
     var dormant = Object.assign({},d);
     EFFECT_FIELDS.forEach(function (k) { dormant[k] = 0; });
+    // A dormant building's special effect (FB.buildingSpecialFaults) is off too.
+    delete dormant.special;
     return dormant;
   }
   /* Only this projection supplies ongoing values for an opted-in record. An

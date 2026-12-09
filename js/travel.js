@@ -1082,6 +1082,21 @@ window.FB = window.FB || {};
     return true;
   }
 
+  /* Counties an active special building opens to a sites journey: a
+     pilgrimage building to travellers of a listed faith (parents count), a
+     school to any student. Idle and ruined buildings open nothing. */
+  function buildingSiteCounties(state, purposeId) {
+    const kind = FB.travelPurposeKind(purposeId);
+    const special = kind === 'pilgrimage' ? 'pilgrimage' : kind === 'study' ? 'school' : null;
+    if (!special || !FB.buildingSpecialSites) return [];
+    const c = me(state);
+    return FB.buildingSpecialSites(state, special).filter(function (row) {
+      return special !== 'pilgrimage' || row.special.faiths.some(function (id) {
+        return FB.faithIsA(c.religion, id, state);
+      });
+    }).map(function (row) { return row.provinceId; });
+  }
+
   function addDestination(state, out, seen, purposeId, pid, realmId, opts,
       search) {
     const p = state.player;
@@ -1276,6 +1291,9 @@ window.FB = window.FB || {};
           addDestination(state, out, seen, purposeId, site.provinceId, null,
             null, search);
         }
+      }
+      for (const pid of buildingSiteCounties(state, purposeId)) {
+        addDestination(state, out, seen, purposeId, pid, null, null, search);
       }
     } else if (def.mode === 'developed') {
       const minDev = def.minDev || 4;

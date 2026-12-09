@@ -1,0 +1,42 @@
+{
+  "name": "Special gathering example",
+  "buildings": {
+    "special_test_feast_hall": {
+      "role": "civic", "name": "Special Test Feast Hall", "icon": "F",
+      "desc": "A test hall whose holder is offered a feast each year while it works.",
+      "cost": 100, "upkeep": 2, "maxCounty": 1,
+      "affinity": {
+        "faiths": ["christian"],
+        "rulerBonus": { "prestige": 0.5 },
+        "countyBonus": { "tax": 2 }
+      },
+      "special": {
+        "kind": "gathering", "form": "feast", "title": "The Winter Feast",
+        "text": "The hall is swept and the long tables are set. Guests from across the county wait to see how generous their host will be.",
+        "choices": [
+          { "label": "Spare nothing for the guests.", "gold": -20, "prestige": 6 },
+          { "label": "Keep the feast modest and give thanks.", "piety": 3 },
+          { "label": "Ask each guest to bring a gift.", "gold": 8, "prestige": -2 }
+        ]
+      }
+    },
+    "special_test_games_field": {
+      "role": "training", "name": "Special Test Games Field", "icon": "G",
+      "desc": "A test field whose holder is offered games each year while it works.",
+      "cost": 80, "upkeep": 1, "maxCounty": 1,
+      "affinity": {
+        "faiths": ["christian"],
+        "rulerBonus": { "prestige": 0.5 },
+        "countyBonus": { "levy": 10 }
+      },
+      "special": {
+        "kind": "gathering", "form": "games", "title": "Summer Games",
+        "text": { "default": "Young men gather on the field to run, wrestle and throw." },
+        "choices": [
+          { "label": "Give the winner a prize.", "gold": -5, "prestige": 2 },
+          { "label": "Let the games run without prizes." }
+        ]
+      }
+    }
+  }
+}

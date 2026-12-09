@@ -7516,6 +7516,14 @@ window.FB = window.FB || {};
         if (def.fx[k]) add(k, dataName('holding', hid, def), def.fx[k]);
       }
     }
+    /* visitors to the household's pilgrimage buildings (paid each season by
+       FB.buildingSpecialSeason); a public crown's treasury keeps a realm's */
+    for (const row of FB.buildingPilgrimIncome(state)) {
+      if (row.publicTreasury) continue;
+      add('gold', FB.T('{building}: pilgrims', {
+        building:dataName('building', row.buildingId, FBDATA.buildings[row.buildingId])
+      }), row.gold);
+    }
     const stock = FB.riseHerds.stock(state).map(function (herd) {
       return { label:FB.T('Herds: {animal}', { animal:FB.riseHerds.name(herd.id) }),
         amount:FB.riseHerds.incomeOf(state, herd.id, herd.count) };
@@ -9833,6 +9841,8 @@ window.FB = window.FB || {};
        household here, where its seasonal piety and prestige and its battle,
        education and health keys are already read. */
     if (Object.prototype.hasOwnProperty.call(FB.buildingRulerBonusKeys, key)) sum += FB.buildingRulerBonuses(state)[key];
+    // An active school building teaches the household's children too.
+    if (key === 'edu') sum += FB.buildingSchoolEducation(state);
     return sum;
   };
 
@@ -10812,6 +10822,8 @@ window.FB = window.FB || {};
       if (def.affinityStatus && def.affinityStatus.ruler && def.rulerBonus) {
         (local.ruler || (local.ruler = Object.create(null)))[id] = def.rulerBonus;
       }
+      // An active building's special effect; a dormant projection has none.
+      if (def.special) (local.special || (local.special = Object.create(null)))[id] = def.special;
       for (const key in def) {
         const amount = def[key];
         if (typeof amount !== 'number' || !amount) continue;
@@ -11027,6 +11039,296 @@ window.FB = window.FB || {};
         }
       }
     }
+  };
+
+  /* ================= special effects of buildings =================
+     A building's optional special field (FB.buildingSpecialFaults) works only
+     while the building stands and is active: the building index lists each
+     settlement's active specials and a dormant projection has none, so idle,
+     ruined and otherwise dormant buildings give nothing. Each building type
+     counts once for its holder, however many copies stand. Without a special
+     of the kind in the catalogue nothing is walked. */
+  const GATHERING_EVENT = 'building_gathering';
+  function specialCatalogue(kind) {
+    const table = FBDATA.buildings || {};
+    for (const id in table) {
+      const special = table[id] && table[id].special;
+      if (special && special.kind === kind) return true;
+    }
+    return false;
+  }
+  function specialRecord(entry, kind) {
+    const def = FBDATA.buildings[typeof entry === 'string' ? entry : entry && entry.id];
+    return !!(def && def.special && def.special.kind === kind && (typeof entry === 'string' || !entry.ruined));
+  }
+
+  /* The active specials of one kind in the actor's own settlements (the
+     player's when actor is omitted), one row per building type. skip(pid)
+     leaves a county out before its copy can count. */
+  FB.buildingSpecials = function (state, actor, kind, skip) {
+    const out = [];
+    if (!state || !state.buildings || !specialCatalogue(kind)) return out;
+    const seen = Object.create(null);
+    for (const site of FB.directSettlements(state, actor)) {
+      if (skip && skip(site.provinceId)) continue;
+      const local = buildingIndexFor(state, site.provinceId).bySettlement[site.settlement];
+      const rows = local && local.special;
+      if (!rows) continue;
+      for (const id of Object.keys(rows).sort()) {
+        if (seen[id] || rows[id].kind !== kind) continue;
+        seen[id] = true;
+        out.push({ buildingId:id, provinceId:site.provinceId, settlement:site.settlement, special:rows[id] });
+      }
+    }
+    return out;
+  };
+
+  /* Every active special of one kind in the world, by county and settlement.
+     Only counties holding a standing copy are indexed. */
+  FB.buildingSpecialSites = function (state, kind) {
+    const out = [];
+    if (!state || !state.buildings || !specialCatalogue(kind)) return out;
+    for (const pid of Object.keys(state.buildings).sort()) {
+      const raw = state.buildings[pid];
+      if (!Array.isArray(raw) || !raw.some(function (r) { return specialRecord(r, kind); })) continue;
+      const bySettlement = buildingIndexFor(state, pid).bySettlement;
+      for (const slot of Object.keys(bySettlement).sort(function (a, b) { return a - b; })) {
+        const rows = bySettlement[slot].special;
+        if (!rows) continue;
+        for (const id of Object.keys(rows).sort()) {
+          if (rows[id].kind === kind) out.push({ buildingId:id, provinceId:pid, settlement:Number(slot), special:rows[id] });
+        }
+      }
+    }
+    return out;
+  };
+
+  /* unit: men of an existing unhired class for the realm's host. The class
+     keeps its own era and technology rules, and a county the realm cannot
+     recruit from adds nobody. Barons raise no host of their own. */
+  FB.buildingSpecialUnits = function (state, realmId) {
+    const rid = realmId || 'player', out = [];
+    const rows = FB.buildingSpecials(state, rid, 'unit', function (pid) {
+      return !!(FB.recruitmentCountyBlocked && FB.recruitmentCountyBlocked(state, rid, pid));
+    });
+    for (const row of rows) {
+      const classId = row.special.unitClass, def = (FBDATA.unitClasses || {})[classId];
+      if (!def || def.hired || !FB.unitClassEraAllowed(state, classId) ||
+          def.requiresTech && !FB.techRequirementMet(state, def.requiresTech, rid)) continue;
+      out.push({ buildingId:row.buildingId, provinceId:row.provinceId, settlement:row.settlement,
+        unitClass:classId, men:row.special.men });
+    }
+    return out;
+  };
+
+  /* school: the household's children gain the active schools' education
+     chance through FB.holdingBonus, at most one school's limit in all. */
+  FB.buildingSchoolEducation = function (state) {
+    let sum = 0;
+    for (const row of FB.buildingSpecials(state, undefined, 'school')) sum += Number(row.special.edu) || 0;
+    return Math.min(FB.BUILDING_SPECIAL_LIMITS.school.edu, sum);
+  };
+
+  /* Who receives a special's gold, prestige and piety at a settlement. The
+     household is one payee whether it holds as a realm or in person. */
+  function specialPayee(state, holder) {
+    if (!holder || !state.player) return null;
+    if (holder.kind === 'realm' && holder.id === 'player' ||
+        holder.kind === 'character' && holder.id === state.player.charId) {
+      return { key:'player', player:true, holder:holder, realm:null, character:null };
+    }
+    const payee = rulerBonusPayee(state, holder);
+    return payee ? { key:payee.key, player:false, holder:holder, realm:payee.realm, character:payee.character } : null;
+  }
+  function creditSpecialGold(state, payee, amount) {
+    if (!(amount > 0)) return 0;
+    if (payee.player) {
+      if (payee.holder.kind === 'realm' && FB.treasurySeparated && FB.treasurySeparated(state, 'player')) {
+        return FB.treasuryCredit(state, 'player', amount) ? amount : 0;
+      }
+      state.player.gold = (Number(state.player.gold) || 0) + amount;
+      return amount;
+    }
+    if (payee.holder.kind === 'realm') return FB.treasuryCredit && FB.treasuryCredit(state, payee.holder.id, amount) ? amount : 0;
+    return FB.creditBaronyAccount && FB.creditBaronyAccount(state, payee.holder.id, amount) ? amount : 0;
+  }
+
+  /* pilgrimage: every living realm of a listed faith sends visitors, and each
+     building type pays its holder goldPerVisitor for each, at most goldCap
+     a season. cache shares one count per faith list within a pass. */
+  FB.buildingPilgrimVisitors = function (state, faiths, cache) {
+    const key = faiths.join(',');
+    if (cache && cache[key] !== undefined) return cache[key];
+    let count = 0;
+    for (const rid of Object.keys(state.realms || {})) {
+      const realm = state.realms[rid];
+      const faith = realm && realm.alive ? FB.realmReligionId(state, rid) : null;
+      if (faith && faiths.some(function (id) { return FB.faithIsA(faith, id, state); })) count++;
+    }
+    if (cache) cache[key] = count;
+    return count;
+  };
+  function pilgrimIncome(state, special, cache) {
+    const visitors = FB.buildingPilgrimVisitors(state, special.faiths, cache);
+    return { visitors:visitors,
+      gold:Math.min(special.goldCap, Math.round(visitors * special.goldPerVisitor * 100) / 100) };
+  }
+  /* What the household's own pilgrimage buildings bring next season, for its
+     breakdowns. A public crown's treasury, not the purse, receives a realm's. */
+  FB.buildingPilgrimIncome = function (state) {
+    const out = [], cache = Object.create(null);
+    for (const row of FB.buildingSpecials(state, undefined, 'pilgrimage')) {
+      const holder = FB.settlementHolder(state, row.provinceId, row.settlement);
+      const income = pilgrimIncome(state, row.special, cache);
+      out.push({ buildingId:row.buildingId, provinceId:row.provinceId, settlement:row.settlement,
+        visitors:income.visitors, gold:income.gold,
+        publicTreasury:!!(holder && holder.kind === 'realm' && FB.treasurySeparated && FB.treasurySeparated(state, 'player')) });
+    }
+    return out;
+  };
+
+  /* gathering: once a year the household is offered the building's own event;
+     an AI ruler or baron takes the first choice that costs no gold. */
+  function gatheringAffordable(state, choice) {
+    return !(choice.gold < 0) || (Number(state.player.gold) || 0) >= -choice.gold;
+  }
+  function gatheringLedger(state) {
+    const ledger = state.player.buildingGatherings;
+    return ledger && typeof ledger === 'object' && !Array.isArray(ledger) ? ledger : null;
+  }
+  // The exact queued offer, still active, still the household's and not yet taken this year.
+  function gatheringContext(state, ctx) {
+    const id = ctx && ctx.gatheringBuildingId;
+    if (!state || !state.player || typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(FBDATA.buildings, id)) return null;
+    const def = FBDATA.buildings[id], special = def && def.special;
+    const pid = ctx.gatheringProvinceId, slot = ctx.gatheringSettlement, ledger = gatheringLedger(state);
+    if (!special || special.kind !== 'gathering' || ctx.gatheringYear !== state.date.year ||
+        ledger && ledger[id] === state.date.year || typeof pid !== 'string' || !FB.world.byId[pid] ||
+        !Number.isSafeInteger(slot) || slot < 0) return null;
+    const local = buildingIndexFor(state, pid).bySettlement[slot];
+    if (!local || !local.special || !local.special[id]) return null;
+    const payee = specialPayee(state, FB.settlementHolder(state, pid, slot));
+    return payee && payee.player ? { buildingId:id, def:def, special:special, provinceId:pid, settlement:slot } : null;
+  }
+  function offerGathering(state, row) {
+    const queued = (state.eventQueue || []).some(function (item) {
+      return item && item.id === GATHERING_EVENT && item.ctx && item.ctx.gatheringBuildingId === row.buildingId &&
+        item.ctx.gatheringYear === state.date.year;
+    });
+    const ledger = gatheringLedger(state);
+    if (queued || ledger && ledger[row.buildingId] === state.date.year) return null;
+    return FB.queueEvent(state, GATHERING_EVENT, { gatheringBuildingId:row.buildingId,
+      gatheringProvinceId:row.provinceId, gatheringSettlement:row.settlement, gatheringYear:state.date.year });
+  }
+  FB.buildingGatheringYear = function (state, observe) {
+    if (!state || !state.buildings || !state.player) return;
+    const offered = Object.create(null);
+    for (const row of FB.buildingSpecialSites(state, 'gathering')) {
+      const payee = specialPayee(state, FB.settlementHolder(state, row.provinceId, row.settlement));
+      if (!payee || offered[payee.key + ':' + row.buildingId]) continue;
+      offered[payee.key + ':' + row.buildingId] = true;
+      if (payee.player) {
+        if (!observe) offerGathering(state, row);
+        continue;
+      }
+      const choice = row.special.choices.filter(function (c) { return !(c.gold < 0); })[0];
+      if (!choice) continue;
+      creditSpecialGold(state, payee, choice.gold || 0);
+      if (choice.piety && payee.character) payee.character.piety = (Number(payee.character.piety) || 0) + choice.piety;
+      if (choice.prestige && payee.realm) {
+        payee.realm.stationPrestige = Math.max(0, (Number(payee.realm.stationPrestige) || 0) + choice.prestige);
+      } else if (choice.prestige && payee.character) {
+        payee.character.prestige = (Number(payee.character.prestige) || 0) + choice.prestige;
+      }
+    }
+  };
+
+  /* Each season: pilgrimage income for every holder, each building type once
+     per payee; on a new year also the gatherings. */
+  FB.buildingSpecialSeason = function (state, newYear, observe) {
+    if (!state || !state.buildings || !state.player) return;
+    const paid = Object.create(null), cache = Object.create(null);
+    for (const row of FB.buildingSpecialSites(state, 'pilgrimage')) {
+      const payee = specialPayee(state, FB.settlementHolder(state, row.provinceId, row.settlement));
+      if (!payee || paid[payee.key + ':' + row.buildingId]) continue;
+      paid[payee.key + ':' + row.buildingId] = true;
+      creditSpecialGold(state, payee, pilgrimIncome(state, row.special, cache).gold);
+    }
+    if (newYear) FB.buildingGatheringYear(state, observe);
+  };
+
+  /* The gathering event (data/events_works_technology.js) renders its title,
+     text and choice labels from the building's own data, and each choice
+     applies that data's gold, prestige and piety to the household once. */
+  FB.buildingGatheringOptionStatus = function (state, option, ctx) {
+    const custom = option && option.effects && option.effects.custom;
+    const match = typeof custom === 'string' && /^building_gathering_([0-2])$/.exec(custom);
+    const g = match ? gatheringContext(state, ctx) : null;
+    const choice = g && g.special.choices[Number(match[1])];
+    if (!choice) return { visible:false, ready:false, techLocked:false, requiredTech:[], missingTech:[] };
+    const ready = gatheringAffordable(state, choice);
+    return { visible:true, ready:ready, techLocked:false, requiredTech:[], missingTech:[],
+      reason:ready ? '' : FB.T('Requires {money:cost}.', { cost:-choice.gold }) };
+  };
+  function gatheringImpacts(gold, prestige, piety, resolved) {
+    const out = [];
+    [['gold', gold], ['prestige', prestige], ['piety', piety]].forEach(function (row) {
+      if (!row[1]) return;
+      const record = { type:row[0], amount:row[1] };
+      if (resolved) record.resolved = true;
+      out.push(record);
+    });
+    return out;
+  }
+  FB.fns = FB.fns || {};
+  FB.eventImpactAdapters = FB.eventImpactAdapters || {};
+  FB.fns.building_gathering_valid = function (state, ctx) { return !!gatheringContext(state, ctx); };
+  [0, 1, 2].forEach(function (index) {
+    const id = 'building_gathering_' + index;
+    FB.fns[id] = function (state, ctx) {
+      const g = gatheringContext(state, ctx), choice = g && g.special.choices[index];
+      if (!choice || !gatheringAffordable(state, choice)) return false;
+      const p = state.player;
+      const ledger = gatheringLedger(state) || (p.buildingGatherings = {});
+      ledger[g.buildingId] = state.date.year;
+      if (choice.gold) p.gold = (Number(p.gold) || 0) + choice.gold;
+      if (choice.prestige) p.prestige = (Number(p.prestige) || 0) + choice.prestige;
+      if (choice.piety) p.piety = (Number(p.piety) || 0) + choice.piety;
+      return true;
+    };
+    FB.eventImpactAdapters[id] = {
+      preview:function (state, ctx) {
+        const g = gatheringContext(state, ctx), choice = g && g.special.choices[index];
+        return choice ? gatheringImpacts(choice.gold || 0, choice.prestige || 0, choice.piety || 0, false) : [];
+      },
+      capture:function (state) {
+        const p = state.player;
+        return { gold:Number(p.gold) || 0, prestige:Number(p.prestige) || 0, piety:Number(p.piety) || 0 };
+      },
+      report:function (state, before) {
+        if (!before) return [];
+        const p = state.player;
+        return gatheringImpacts((Number(p.gold) || 0) - before.gold, (Number(p.prestige) || 0) - before.prestige,
+          (Number(p.piety) || 0) - before.piety, true);
+      }
+    };
+  });
+  const gatheringTextParams = FB.textParams;
+  FB.textParams = function (state, viewer, source, ctx, semantic) {
+    const out = gatheringTextParams(state, viewer, source, ctx, semantic);
+    const id = state && ctx && ctx.gatheringBuildingId;
+    const def = typeof id === 'string' && Object.prototype.hasOwnProperty.call(FBDATA.buildings, id) ? FBDATA.buildings[id] : null;
+    const special = def && def.special;
+    if (!special || special.kind !== 'gathering') return out;
+    function text(path) {
+      return semantic ? { $data:'building', id:id, path:path }
+        : FB.dataText(state, viewer || state.player.charId, 'building', id, def, path, {});
+    }
+    out.gatheringBuilding = text('name');
+    out.gatheringTitle = text('special.title');
+    out.gatheringText = text('special.text');
+    for (let i = 0; i < 3; i++) out['gatheringChoice' + i] = special.choices[i] ? text('special.choices.' + i + '.label') : '';
+    return out;
   };
   FB.buildingDemesneContext = function (state) {
     const provinces = FB.buildingCounties(state), standing = Object.create(null), byProvince = Object.create(null);

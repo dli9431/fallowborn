@@ -250,4 +250,17 @@
       ]
     }
   ]);
+  /* A special building's yearly gathering, queued by FB.buildingGatheringYear
+     in every period. Its title, text and two or three choice labels come from
+     the building's own special field; each choice applies that field's gold,
+     prestige and piety once, and choices the data does not list stay hidden. */
+  FBDATA.events.push({id:'building_gathering', pack:'common', title:'{gatheringTitle}', trigger:{never:true},
+    contextValidator:'building_gathering_valid',
+    text:'{gatheringText}',
+    options:[
+      {label:'{gatheringChoice0}', effects:{custom:'building_gathering_0'}},
+      {label:'{gatheringChoice1}', effects:{custom:'building_gathering_1'}},
+      {label:'{gatheringChoice2}', effects:{custom:'building_gathering_2'}}
+    ]
+  });
 })();
