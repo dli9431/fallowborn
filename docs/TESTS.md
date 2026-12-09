@@ -1958,6 +1958,51 @@ RNG and UID. Scenery rejection moves the independent ruler beginning to a settle
 seat and proves the empty-inventory control valid before rejecting the original
 unavailable inventory site.
 
+Cultural buildings and landmarks
+
+The cultural building specs are parallel and each case builds its own game. The
+framework specs each import real JSON from tests/e2e/fixtures/authoring and check that
+malformed declarations are refused with no catalogue change, no random draw and no uid.
+building-catalogue.spec.js checks every building in the five cultural files against
+the size, technology-review and role rules, plain literal names and descriptions, file
+order, duplicate-id rejection and the older buildings. building-affinity.spec.js covers
+ruler only, county only, both and idle for a player, a baron and an AI realm, the
+construction gates for the player, automation, a baron and an AI realm, once-per-type
+ruler bonuses, the county building index through death, conversion and holder change,
+and save reload. building-landmarks.spec.js covers county, settlement, rank, one-copy,
+affinity and technology refusals with their reasons, the single Chronicle entry,
+unchanged repeat price, in-place repair, and a landmark whose county no map has.
+building-special-effects.spec.js imports one example per special kind and covers unit
+men, pilgrimage destinations and visitor gold, the yearly gathering offer and its
+record, the school cap and a queued gathering across save and reload.
+building-works-groups.spec.js covers grouping, the Within reach filter, the matching
+facts, idle explanations, filter, scroll and focus survival on desktop and phone
+widths, the technology sheet's building list, ruler-bonus breakdown lines and public
+landmark cards. building-ai-choice.spec.js covers the AI, baron and automation
+preference for matching counties, never raising an idle special, the Duke-rank
+landmark step with its 20-year interval, and the annual AI building counters.
+
+Content specs share one shape. buildings-general-craft, buildings-general-civic,
+buildings-roman-germanic, buildings-persia-christian-east, buildings-early-islamic,
+buildings-norse-insular-frankish, buildings-slavic-baltic-steppe,
+buildings-high-medieval-west, buildings-high-medieval-east, landmarks-latin-west,
+landmarks-christian-east and landmarks-islamic-persian-pagan each check, for every
+building in their card, that it is valid with a hard technology review, that one case
+can build it and others cannot (missing technology, low development, wrong site, early
+year, second copy; for landmarks also low rank and wrong county), and that every
+special building and landmark works for its ruler only, county only, both and neither.
+The special specs also check that each listed culture and religion has a building in
+the starts where it matters. opening-landmarks.spec.js imports two independent JSON
+worlds and covers refusals, fresh household and observer placement beside inferred or
+declared forts, the saved marker, and that bundled worlds declare a list only in
+their fresh revision. landmarks-at-start.spec.js compares each of the twelve starts
+with an identical start without its list: only the listed landmark records, the marker
+and landmark-county population, treasury and accounting differ, with the same forts,
+other buildings, random draws and uids, and a 1096 save restores without placing them
+again. building-balance.spec.js checks cost against value for every new building, the
+buildings a typical local ruler can reach in all twelve starts, landmark-county opening
+income and levies, and the annual AI building counters.
+
 Both imported court configurations retain picker/code adoption, two matching
 restores and a cold reload for every constitutional revision. Separate changed
 constitution cases retain exact fingerprint rejection and input/state/storage/

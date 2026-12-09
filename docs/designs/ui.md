@@ -595,6 +595,14 @@ card as an icon button. Authorization lives inside the sheet, so foreign, non-de
 and commoner sheets omit county works entirely, while a valid tier-3+ held settlement
 keeps their information plus construction and demolition.
 
+A county's landmarks, standing or in ruins, are public: the Land panel lists them as links
+to their settlement, and a settlement the player does not manage shows only those landmark
+cards, never the holder's other works. On a managed settlement, a standing affinity building
+shows who matches now, its bonuses and, when idle, what would make it work again. The Building
+Works grouping, reach filter and technology-sheet building list are described in
+docs/designs/development.md (Building Works groups); the piety and prestige breakdowns carry
+a separate ruler-bonus line for each affinity building.
+
 ## Network panel
 
 Network's Alliances & pacts, Governance, and Royal Council use the same action

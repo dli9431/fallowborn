@@ -60,6 +60,16 @@ a visible icon on older Windows emoji fonts.
 - relationship visits use `FB.characterResidence` for one named character and
   therefore do not appear in the generic destination picker.
 
+Sites-mode purposes also read buildings. An active building with a pilgrimage special adds
+its county to the pilgrimage destinations of a traveler whose faith, through its parents,
+is one of the building's listed faiths. An active building with a school special adds its
+county to the study destinations of any student. Idle, ruined and otherwise dormant
+buildings add nothing. The county joins the same list as authored sites, goes through the
+same route, eligibility and history rules, and pilgrimage keeps its once-per-life rule. The
+building's seasonal visitor gold is paid by the building, not by the journey (see
+docs/designs/development.md, Special effects). The two special effects add no saved travel
+field.
+
 Purpose definitions may set `minTier`, `maxTier`, `targeted`, and `repeatable`.
 A definition with neither tier bound retains the historical tier-1–2 range.
 Supplying either bound opts into an explicit range: the omitted lower bound is
