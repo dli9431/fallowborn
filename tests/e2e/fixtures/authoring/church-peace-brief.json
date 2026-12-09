@@ -1,0 +1,11 @@
+{
+  "name": "Brief peace example",
+  "governmentPowers": {
+    "brief_peace_example": {
+      "power": "church_peace", "realms": ["papacy_1204"], "yearMin": 1204, "yearMax": 1240, "priority": 10,
+      "numbers": { "seasons": 1, "fee": 0, "reach": 2, "agreeRegard": -100, "warCauses": ["claims"], "breakSupport": 0, "breakPiety": 0,
+        "breakRegard": 30, "keptPrestige": 0, "aiChance": 0 }
+    },
+    "religious_pilgrims": null
+  }
+}

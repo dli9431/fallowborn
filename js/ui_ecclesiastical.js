@@ -93,6 +93,8 @@
     }
     if (FB.churchLands.view(s,rid)) actions += SH.reviewActionCardHtml({ id:'ecclesiastical-lands',label:FB.T('Lands and protector'),
       note:FB.T('See how each county is run and who defends it.') });
+    if (FB.churchPeace && FB.churchPeace.view(s,rid)) actions += SH.reviewActionCardHtml({ id:'ecclesiastical-peace',label:FB.T('Peace, sanctuary and pilgrims'),
+      note:FB.T('Proclaim a holy peace, shelter or turn away the pursued and look after pilgrims.') });
     UI.openModal(FB.T('Ecclesiastical government'),'<div data-ecclesiastical-list data-modal-scroll>' +
       SH.reviewFactsCard(FB.T('Office and temporal jurisdiction'),people + facts) + SH.reviewActionsHtml(actions) + '</div>',
       { modalClass:'fullsheet-modal',titleDetailsHtml:'<p>' + esc(FB.T('Religious office, temporal control, institutional property and private household property have separate authority. Military obligations still require ordinary troops, supplies and public funds.')) + '</p>' });
@@ -106,6 +108,11 @@
     if (landsCard) landsCard.onclick = function () {
       var pos = position();
       UI.showChurchLands(rid,{ up:function () { UI.showEcclesiasticalGovernment(rid,pos); } });
+    };
+    var peaceCard = SH.$('ecclesiastical-peace');
+    if (peaceCard) peaceCard.onclick = function () {
+      var pos = position();
+      UI.showChurchPeace(rid,{ up:function () { UI.showEcclesiasticalGovernment(rid,pos); } });
     };
     var person = SH.$('ecclesiastical-person');
     if (person) person.onclick = function () {
@@ -269,6 +276,118 @@
             if (SH.markActionsDirty) SH.markActionsDirty();
           };
         });
+      };
+    });
+  };
+
+  /* ---------- peace, sanctuary and pilgrims (js/government_church_peace.js) ---------- */
+
+  function chargeText(kind) {
+    return {
+      assassination:FB.T('Murder'),abduction:FB.T('Abduction'),fabricated_charge:FB.T('A false charge'),sabotage:FB.T('Sabotage'),
+      blackmail:FB.T('Blackmail'),rebellion:FB.T('Rebellion'),industry_violation:FB.T('Breaking the craft laws')
+    }[kind] || FB.T('A crime');
+  }
+  function pursuerText(s,q) {
+    return q.pursuerRealm ? lordName(s,q.pursuerRealm) : FB.T('A feuding lord');
+  }
+  /* What a deed is called, what it brings and what to know about it. */
+  function peaceDeed(s,q) {
+    var t = q.terms,place = q.provinceId && FB.world.byId[q.provinceId].name;
+    var seasons = q.end ? Math.round((q.end - q.turn) / 90) : 0;
+    function care(label,about) {
+      return { label:label,about:about,
+        result:FB.T('About {pilgrims} pilgrims and {money:gold} each season until {year}.',{ pilgrims:q.pilgrims,gold:q.gold,year:yearAt(s,q.end) }) +
+          (q.keep ? ' ' + FB.T('Keeping it costs {money:keep} each season.',{ keep:q.keep }) : '') +
+          (q.standing ? ' ' + FB.T('Standing: +{standing} each season.',{ standing:q.standing }) : '') };
+    }
+    return {
+      peace_proclaim:function () { return { label:FB.T('Proclaim a holy peace'),
+        result:FB.T('{count} counties for {seasons} seasons, until {year}.',{ count:q.counties.length,seasons:seasons,year:yearAt(s,q.end) }),
+        about:FB.T('Your own lands and the neighboring counties whose lords agree are covered. Nobody is stopped. Whoever raids there or makes war for land loses support, piety or standing with the church. A peace that is kept brings you honor.') }; },
+      sanctuary_grant:function () { return { label:FB.T('Shelter {name}',{ name:personName(s,q.accusedId) }),
+        result:FB.T('Support in {place}: +{support}. {name} thinks less of you by {anger}. Piety: +{piety}.',{ place:place,support:q.support,name:pursuerText(s,q),anger:q.anger,piety:q.piety }),
+        about:FB.T('Nobody can arrest them while they stay in your lands, until {year}. The people and the church are glad of it. Whoever pursues them is not.',{ year:yearAt(s,q.until) }) }; },
+      sanctuary_refuse:function () { return { label:FB.T('Turn {name} away',{ name:personName(s,q.accusedId) }),
+        result:FB.T('{name} thinks better of you by {favor}. Support in {place}: -{support}. Piety: -{piety}.',{ name:pursuerText(s,q),favor:q.favor,place:place,support:q.support,piety:q.piety }),
+        about:q.handover ? FB.T('Their pursuer may take them into custody under the ordinary law.') : FB.T('Their pursuer must still find a way to take them under the ordinary law.') }; },
+      care_hostel:function () { return care(FB.T('Open a hostel at {place}',{ place:place }),FB.T('Pilgrims find food and a bed. It needs a guesthouse in the county and its upkeep is paid every season.')); },
+      care_road:function () { return care(FB.T('Make the roads safe near {place}',{ place:place }),FB.T('Guards and repairs bring more pilgrims to the shrine.')); },
+      care_festival:function () { return care(FB.T('Hold a festival at {place}',{ place:place }),FB.T('Crowds come for the feast. The ruler gains standing from it.')); }
+    }[q.deed]();
+  }
+
+  /* view.up draws the sheet this one was opened from. */
+  UI.showChurchPeace = function (rid,view) {
+    var s = FB.state,C = FB.churchPeace,now = C.view(s,rid),c = E.incumbent(s,rid),mine = !!c && c.id === s.player.charId,entries = [];
+    view = view || {};
+    function up() { if (view.up) view.up(); else UI.showEcclesiasticalGovernment(rid); }
+    if (!now) return up();
+    function card(deed,terms) {
+      var q = C.quote(s,rid,deed,terms);
+      if (!mine || !q) return '';
+      var text = peaceDeed(s,q),index = entries.length;
+      entries.push({ label:text.label,about:text.about,q:q,result:text.result });
+      return SH.reviewActionCardHtml({ id:'church-peace-action-' + index,label:text.label,disabled:!q.ok,warn:!q.ok,
+        note:q.ok ? costText(q) + ' ' + text.result : q.blocker,
+        details:'<p>' + esc(text.about) + '</p>',data:{ churchPeaceReview:index,deed:deed } });
+    }
+    var html = SH.reviewFactsCard(FB.T('Public money'),
+      kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Public reserve'),FB.money(E.profile(s,rid).reserve,s)) +
+      kv(FB.T('Household money'),FB.T('Never used here')));
+    if (now.peace) {
+      html += SH.reviewFactsCard(FB.T('Holy peace'),
+        (now.now ? kv(FB.T('In force until'),yearAt(s,now.now.end)) + kv(FB.T('Counties covered'),now.now.counties.length) +
+          kv(FB.T('Times broken'),now.now.breaches) : kv(FB.T('In force until'),FB.T('No peace is proclaimed'))) +
+        kv(FB.T('Peaces kept'),now.kept) + kv(FB.T('Peaces broken'),now.lost)) + SH.reviewActionsHtml(card('peace_proclaim',{}));
+    }
+    if (now.refuge) {
+      var people = now.sheltered.map(function (row) {
+        return kv(personName(s,row.accusedId),FB.T('Sheltered in {place} until {year}',{ place:FB.world.byId[row.county].name,year:yearAt(s,row.until) }));
+      }).join('');
+      html += SH.reviewFactsCard(FB.T('Sanctuary'),people || esc(now.fugitives.length ? FB.T('People pursued by the law have come to your lands.') : FB.T('Nobody asks for sanctuary.')));
+      now.fugitives.forEach(function (f) {
+        html += SH.reviewFactsCard(personName(s,f.accusedId),kv(FB.T('Charge'),chargeText(f.kind)) + kv(FB.T('Pursued by'),pursuerText(s,f)) +
+          kv(FB.T('Lives in'),FB.world.byId[f.county].name)) +
+          SH.reviewActionsHtml(card('sanctuary_grant',{ offenseId:f.offenseId }) + card('sanctuary_refuse',{ offenseId:f.offenseId }));
+      });
+    }
+    if (now.pilgrims) {
+      html += SH.reviewFactsCard(FB.T('Pilgrims'),esc(now.counties.length ? FB.T('Hostels, safe roads and festivals are paid for in places of pilgrimage.') :
+        FB.T('No place of pilgrimage is in your lands.')));
+      now.counties.forEach(function (entry) {
+        var ends = entry.ends;
+        html += SH.reviewFactsCard(FB.world.byId[entry.id].name,
+          kv(FB.T('Hostel'),entry.held.hostel ? yearAt(s,ends.hostel) : FB.T('None')) + kv(FB.T('Safe roads'),entry.held.road ? yearAt(s,ends.road) : FB.T('None')) +
+          kv(FB.T('Festival'),entry.held.festival ? yearAt(s,ends.festival) : FB.T('None')) +
+          (entry.last ? kv(FB.T('Last season'),FB.T('{pilgrims} pilgrims, {money:gold}',{ pilgrims:entry.last.pilgrims,gold:entry.last.gold })) : '')) +
+          SH.reviewActionsHtml(card('care_hostel',{ provinceId:entry.id }) + card('care_road',{ provinceId:entry.id }) + card('care_festival',{ provinceId:entry.id }));
+      });
+    }
+    UI.openModal(FB.T('Peace, sanctuary and pilgrims'),'<div data-church-peace data-modal-scroll>' + html + '</div>',
+      { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:up });
+    var body = SH.$('gm-body'),list = body.querySelector('[data-church-peace]');
+    list.scrollTop = view.scroll || 0; body.scrollTop = view.bodyScroll || 0;
+    if (view.focus && SH.$(view.focus)) SH.$(view.focus).focus({ preventScroll:true });
+    list.querySelectorAll('[data-church-peace-review]').forEach(function (button) {
+      button.onclick = function () {
+        var entry = entries[Number(button.getAttribute('data-church-peace-review'))],q = entry.q;
+        var pos = { up:view.up,scroll:list.scrollTop,bodyScroll:body.scrollTop,focus:button.id };
+        function back() { UI.showChurchPeace(rid,pos); }
+        UI.openModal(entry.label,SH.reviewFactsCard(FB.T('Exact decision terms'),
+          (q.provinceId ? kv(FB.T('County'),FB.world.byId[q.provinceId].name) : '') +
+          kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Household money'),FB.T('Never used here')) +
+          '<p>' + esc(entry.about) + '</p>') +
+          SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'church-peace-confirm',label:FB.T('Confirm decision'),note:costText(q) + ' ' + entry.result })),
+          { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
+        SH.$('church-peace-confirm').onclick = function () {
+          var success = s === FB.state && C.act(s,q);
+          UI.openModal(success ? FB.T('Decision recorded') : FB.T('Terms changed'),SH.reviewFactsCard('',
+            esc(success ? entry.result : FB.T('Review current terms again. Nothing was spent.'))) +
+            '<button class="actionbtn" type="button" id="church-peace-continue">' + esc(FB.T('Continue')) + '</button>',{ replaceView:true });
+          SH.$('church-peace-continue').onclick = function () { SH.modalHistoryBack(back); };
+          if (SH.markActionsDirty) SH.markActionsDirty();
+        };
       };
     });
   };

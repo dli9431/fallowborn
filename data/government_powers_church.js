@@ -65,3 +65,71 @@ Object.assign(FBDATA.techImpactReviews.features, {
   lay_protectors:{ mode:'none', rationale:'A lord or captain defends religious lands for pay or a share of income, and may overreach. This rests on arms, custom and the courts that no discovery grants or ends, and their men already use the army technologies.' },
   church_ruler_openings:{ mode:'none', rationale:'A dated world can open with a religious ruler already recognized by the realm above and already under a lay protector. Both are agreements made before the campaign begins, and no discovery grants or ends them.' }
 });
+
+/* church_peace: a religious ruler proclaims a holy peace (js/government_church_peace.js).
+     seasons        how long it lasts
+     fee            gold from the public treasury for each county it covers
+     reach          the most neighboring counties it can cover
+     agreeRegard    how well a neighbor's lord must think of the ruler for their
+                    county to join
+     warCauses      the kinds of war for a county that break it (the casus type
+                    of the war's objective, or border where it has none)
+     breakSupport   popular support a player who breaks it loses at home
+     breakPiety     piety a player loses, or prestige another ruler loses
+     breakRegard    regard the ruler loses for whoever breaks it
+     keptPrestige   prestige the ruler gains when it ends unbroken
+     aiChance       percent chance each season that a ruler the player does not
+                    play proclaims one when it can pay
+   The Peace of God began in southern France with the councils of Charroux in
+   989 and Le Puy in about 975, and spread through the Latin church. It bound
+   the strong not to attack churches, clergy and the poor, and was kept by oath
+   and by the pressure of the church. It never made land safe from war. */
+Object.assign(FBDATA.governmentPowers, {
+  religious_peace:{ power:'church_peace', governments:['ecclesiastical_principality'], faiths:['catholic'], yearMin:989,
+    numbers:{ seasons:4, fee:5, reach:6, agreeRegard:0, warCauses:['aggression', 'claims', 'fabricated', 'dejure', 'customary', 'border'],
+      breakSupport:5, breakPiety:10, breakRegard:15, keptPrestige:20, aiChance:25 } }
+});
+
+/* church_sanctuary: a religious ruler shelters someone named in an open case
+   of the justice system, or turns them away (js/government_church_peace.js).
+     seasons        how long the shelter lasts
+     grantCost      gold from the public treasury to keep them
+     grantSupport   popular support gained where they shelter
+     grantAnger     regard lost with whoever pursues them
+     grantPiety     piety the player gains
+     refuseFavor    regard gained with whoever pursues them
+     refuseSupport  popular support lost where they lived
+     refusePiety    piety the player loses
+   Churches gave refuge to people who fled a lord or a feud long before the
+   tenth century. Kings and bishops argued over its limits for centuries. */
+Object.assign(FBDATA.governmentPowers, {
+  religious_sanctuary:{ power:'church_sanctuary', governments:['ecclesiastical_principality'], yearMin:800,
+    numbers:{ seasons:8, grantCost:2, grantSupport:3, grantAnger:10, grantPiety:3, refuseFavor:5, refuseSupport:3, refusePiety:3 } }
+});
+
+/* pilgrim_care: a religious ruler looks after pilgrims where the office holds a
+   real place (js/government_church_peace.js). A place is the office's own see
+   or a county with a standing building from sites.
+     sites           buildings that make a county a place of pilgrimage
+     hostelBuilding  the building a hostel needs standing in the county
+     seasons         how long a hostel, safe roads or a festival lasts
+     pilgrims        visitors each season for each place
+     offering        gold each pilgrim leaves in the public treasury
+     hostelFee, roadFee, festivalFee    gold to begin each
+     hostelKeep      gold each season to keep a hostel
+     hostelGain, roadGain, festivalGain percent more pilgrims
+     festivalStanding  prestige each season of a festival
+   Pilgrims to Rome, Santiago, Cologne and many smaller shrines needed
+   hostels and safe roads, and the church and its towns lived partly by
+   their offerings. */
+Object.assign(FBDATA.governmentPowers, {
+  religious_pilgrims:{ power:'pilgrim_care', governments:['ecclesiastical_principality'], yearMin:800,
+    numbers:{ sites:['monastic_house', 'cathedral'], hostelBuilding:'hospice', seasons:4, pilgrims:20, offering:0.5,
+      hostelFee:20, hostelKeep:2, hostelGain:50, roadFee:15, roadGain:30, festivalFee:25, festivalGain:60, festivalStanding:5 } }
+});
+
+Object.assign(FBDATA.techImpactReviews.features, {
+  church_holy_peace:{ mode:'none', rationale:'A holy peace is an oath and a church penalty for those who break it. It forbids nothing and no discovery grants or ends the church’s standing to ask for it.' },
+  church_sanctuary_shelter:{ mode:'none', rationale:'Sheltering or turning away someone pursued under the law is a choice of custom and conscience that no discovery grants or ends. The arrest and the case already use the justice rules.' },
+  pilgrim_hostels_roads:{ mode:'none', rationale:'Hostels, safe roads and festivals for pilgrims rest on buildings and places that already exist. Their buildings keep their own technology rules, and the offerings need no discovery.' }
+});
