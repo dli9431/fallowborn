@@ -1,0 +1,18 @@
+{
+  "name": "Minster landmark example",
+  "buildings": {
+    "landmark_test_minster": {
+      "role": "worship", "name": "Landmark Test Minster", "icon": "M",
+      "desc": "A test minster that only the town of York can hold, and only once in the world.",
+      "cost": 600, "upkeep": 6, "dev": 1, "prestige": 10, "devMin": 6, "maxCounty": 1,
+      "requiresTech": ["lime_mortar", "ribbed_vaulting"],
+      "applicability": { "yearMin": 627 },
+      "landmark": { "county": "york", "settlement": "york", "tierMin": 5 },
+      "affinity": {
+        "faiths": ["christian"],
+        "rulerBonus": { "piety": 3, "prestige": 2 },
+        "countyBonus": { "tax": 8, "piety": 2 }
+      }
+    }
+  }
+}

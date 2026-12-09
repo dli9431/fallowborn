@@ -1,0 +1,12 @@
+{
+  "name": "Tower landmark example",
+  "buildings": {
+    "landmark_test_tower": {
+      "role": "civic", "name": "Landmark Test Tower", "icon": "T",
+      "desc": "A test tower that any settlement of Toledo can hold from 900, for a king or higher.",
+      "cost": 800, "upkeep": 8, "tax": 12, "maxCounty": 1,
+      "applicability": { "yearMin": 900 },
+      "landmark": { "county": "toledo", "tierMin": 6 }
+    }
+  }
+}
