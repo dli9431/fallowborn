@@ -32799,9 +32799,160 @@ window.FB = window.FB || {};
       : FB.T('Followers who would stay: {staying} of {count}.', params)) + ' ' +
       FB.T('That is {share}%: loyalty {loyalty}, change of head {grief}, skill {skill}, age {age}, gifts {gifts}.', params);
   }
+  /* ---------- dividing the realm between heirs (js/government_division.js) ---------- */
+  function realmShareText(s, share) {
+    return FB.T('{counties}, seat at {seat}', { counties:countyCountText(s, share.counties.length),
+      seat:FB.L(FB.world.byId[share.seat].name) });
+  }
+  function realmSharesHtml(s, shares, attrs) {
+    return reviewFactsCard(FB.T('Shares of the realm'), shares.map(function (share) {
+      return rawKv(s.chars[share.charId].name, esc(realmShareText(s, share))) + '<p class="adesc">' +
+        esc(share.counties.map(function (pid) { return FB.L(FB.world.byId[pid].name); }).join(' · ')) + '</p>';
+    }).join(''), attrs);
+  }
+  // What the player's realm becomes when the player continues as this heir.
+  function heirShareText(s, c) {
+    const outlook = FB.realmDivision.outlook(s, c.id);
+    if (!outlook) return '';
+    if (outlook.single) return FB.T('The only heir: the realm stays whole.');
+    return outlook.mine ? FB.T('Share: {share}.', { share:realmShareText(s, outlook.mine) }) : FB.T('The realm stays whole.');
+  }
+  // The shares on the screens where the player picks who to continue as.
+  function heirDivisionHtml(s) {
+    const view = FB.realmDivision.review(s);
+    if (!view || !view.shares) return '';
+    const single = view.singleId && s.chars[view.singleId];
+    return realmSharesHtml(s, view.shares, ' data-heir-division') + '<p class="hint">' + esc(single ? FB.T(
+      '{name} is the only heir and takes everything. If you continue as someone else, the realm is divided.', { name:single.name }) : FB.T(
+      'You keep the share of the heir you continue as. The other heirs rule theirs on their own.')) + ' ' + esc(FB.T(
+      'Your household money, land and goods stay with you. Vassals and buildings go with their land. A war of defense goes with the county fought over, and other wars, debts and offices stay with you.')) + '</p>';
+  }
+
+  /* A ruler's choices about the division. view restores the place a player
+     came back to, and from draws the sheet this one was opened on. */
+  UI.showRealmDivision = function (view, from) {
+    const s = FB.state, review = s && FB.realmDivision.review(s);
+    if (!review) {
+      if (view) UI.closeModal();
+      return false;
+    }
+    FB.game.setPaused(true);
+    const decisions = {}, single = review.singleId && s.chars[review.singleId];
+    function card(id, label, q, note, details, facts, run) {
+      decisions[id] = { label:label, facts:facts, note:details, run:run };
+      return reviewActionCardHtml({ data:{ divisionDecision:id }, detailsId:'division-decision-' + id, label:label,
+        disabled:!q.ok, warn:!q.ok, note:q.blocker || note, details:'<p>' + esc(details) + '</p>' });
+    }
+    function countyList(list) { return list.map(function (pid) { return FB.L(FB.world.byId[pid].name); }).join(' · '); }
+    let cards = '';
+    if (!single && review.shares && review.heirs.length > 1) {
+      const set = FB.realmDivision.quoteShares(s, {});
+      cards += reviewActionCardHtml({ id:'division-set', label:FB.T('Set out the shares'), disabled:!set.ok, warn:!set.ok,
+        note:set.blocker || FB.T('Free. You choose who gets which county.'),
+        details:'<p>' + esc(FB.T('Your choice holds while these heirs live. When an heir is born or dies, the custom applies until you choose again.')) + '</p>' });
+      if (review.set) cards += card('custom', FB.T('Return to the custom'), { ok:true }, FB.T('Free'),
+        FB.T('The realm will be divided as evenly as the land allows.'), kv('Price', esc(FB.T('None'))),
+        function () { FB.realmDivision.clearShares(s); return true; });
+      review.shares.forEach(function (share) {
+        if (share.counties.indexOf(s.realms.player.capital) >= 0) return;
+        const c = s.chars[share.charId], q = FB.realmDivision.quoteKingdom(s, c.id);
+        cards += card('early-' + c.id, FB.T('Let {name} rule now', { name:c.name }), q, realmShareText(s, share),
+          FB.T('{name} rules this share under you from today. You lose the direct tax and levy of its counties. At your death {name} rules it alone.', { name:c.name }),
+          q.ok ? kv('Price', esc(FB.T('The direct tax and levy of {counties}', { counties:countyCountText(s, q.direct.length) }))) +
+            kv('Seat', esc(FB.L(FB.world.byId[q.seat].name))) + kv('Lands', esc(countyList(q.counties))) : '',
+          function () { return FB.realmDivision.giveKingdom(s, c.id).ok; });
+      });
+    }
+    if (single) cards += card('divide', FB.T('Let the heirs share again'), { ok:true }, FB.T('Free. What you paid does not come back.'),
+      FB.T('{name} is no longer your only heir. The realm will be divided between your heirs.', { name:single.name }),
+      kv('Price', esc(FB.T('None'))), function () { FB.realmDivision.clearSingle(s); return true; });
+    if (review.shares) review.heirs.forEach(function (id) {
+      if (id === review.singleId) return;
+      const c = s.chars[id], q = FB.realmDivision.quoteSingle(s, id);
+      const price = FB.T('−{prestige} prestige · −{support} popular support in each county you hold', {
+        prestige:review.numbers.prestige, support:review.numbers.support });
+      cards += card('single-' + id, FB.T('Name {name} the only heir', { name:c.name }), q, price,
+        FB.T('{name} gets the whole realm. The others get a claim for {years} years after your death and may fight for their share when support is low.',
+          { name:c.name, years:review.numbers.claimYears }),
+        q.ok ? kv('Price', esc(price)) + kv('Heirs with a claim', esc(q.passed.map(function (other) { return s.chars[other].name; }).join(' · '))) : '',
+        function () { return FB.realmDivision.nameSingle(s, id).ok; });
+    });
+    const state = single ? FB.T('{name} is your only heir.', { name:single.name }) : review.shares ?
+      review.set ? FB.T('You have set out these shares.') : FB.T('By custom your heirs divide the realm like this.') :
+      review.heirs.length > 1 ? FB.T('The realm is too small to divide. It goes to one heir.') : FB.T('The realm goes whole to one heir.');
+    openModal(FB.T('Your heirs and the realm'), '<div class="gm-body-text" data-realm-division><p>' + esc(state) + '</p>' +
+      (review.shares && !single ? realmSharesHtml(s, review.shares, ' data-division-shares') : '') +
+      (review.claims.length ? reviewFactsCard(FB.T('Claims on your realm'), review.claims.map(function (claim) {
+        return rawKv(s.chars[claim.charId].name, esc(FB.T('until {year}', { year:FB.dateAtTurn(s, claim.until).year })));
+      }).join('') + '<p class="hint">' + esc(FB.T('These heirs were passed over. One may rise when you are at peace and support in the claimed land is low.')) + '</p>',
+      ' data-division-claims') : '') + reviewActionsHtml(cards) +
+      '<p class="hint">' + esc(FB.T('Every share needs at least {n} counties. The first heir gets your capital. Name an heir to change who comes first.', {
+        n:review.numbers.minCounties })) + '</p></div><div class="gm-footer"><button type="button" class="btn" id="division-close">' +
+      esc(FB.T('Close')) + '</button></div>',
+    { modalClass:'fullsheet-modal', historyView:true, historyBackRender:from, noFocus:!!view });
+    const body = $('gm-body');
+    function returnTo(id) {
+      const top = body.scrollTop;
+      return function () { UI.showRealmDivision({ top:top, focus:id }); };
+    }
+    function finish(done, note, back) {
+      markActionsDirty();
+      openModal(done ? FB.T('Decision recorded') : FB.T('Terms changed'), '<p>' + esc(done ? note :
+        FB.T('Review the current terms again. Nothing was spent.')) + '</p>' +
+        reviewActionsHtml(reviewActionCardHtml({ id:'division-continue', label:FB.T('Continue') })),
+      { replaceView:true, modalClass:'fullsheet-modal' });
+      $('division-continue').onclick = function () { modalHistoryBack(back); UI.refresh(); };
+    }
+    body.querySelectorAll('[data-division-decision]').forEach(function (button) {
+      const id = button.dataset.divisionDecision, decision = decisions[id];
+      if (view && view.focus === id) button.focus({ preventScroll:true });
+      button.addEventListener('click', function () {
+        const back = returnTo(id);
+        openModal(decision.label, reviewFactsCard('', decision.facts) + '<p>' + esc(decision.note) + '</p>' +
+          reviewActionsHtml(reviewActionCardHtml({ id:'division-confirm', label:FB.T('Confirm decision') })),
+        { modalClass:'fullsheet-modal', historyView:true, historyBackRender:back });
+        $('division-confirm').onclick = function () { finish(s === FB.state && decision.run(), decision.note, back); };
+      });
+    });
+    const set = $('division-set');
+    if (set && view && view.focus === set.id) set.focus({ preventScroll:true });
+    if (set) set.addEventListener('click', function () {
+      const back = returnTo(set.id);
+      openModal(FB.T('Set out the shares'), '<div class="gm-body-text" data-division-form><p>' + esc(FB.T(
+        'A vassal’s land stays together. Your capital goes to the first heir.')) + '</p>' + review.land.map(function (unit, i) {
+        const name = unit.vassal ? FB.T('{realm} ({counties})', { realm:FB.L(s.realms[unit.vassal].name),
+          counties:countyCountText(s, unit.counties.length) }) : FB.L(FB.world.byId[unit.id].name);
+        return '<div class="governing-identity-fields"><label for="division-land-' + i + '">' + esc(name) + '</label><select class="select" id="division-land-' + i +
+          '" data-division-land="' + esc(unit.id) + '"' + (unit.fixed ? ' disabled' : '') + '>' + review.heirs.map(function (id) {
+          return '<option value="' + esc(id) + '"' + (id === unit.charId ? ' selected' : '') + '>' + esc(s.chars[id].name) + '</option>';
+        }).join('') + '</select></div>';
+      }).join('') + '<p class="warnote" id="division-missing" aria-live="polite"></p></div>' +
+        reviewActionsHtml(reviewActionCardHtml({ id:'division-save', label:FB.T('Confirm these shares'), note:FB.T('Free') })),
+      { modalClass:'fullsheet-modal', historyView:true, historyBackRender:back });
+      const choices = function () {
+        const out = {};
+        $('gm-body').querySelectorAll('[data-division-land]').forEach(function (select) { out[select.dataset.divisionLand] = select.value; });
+        return out;
+      };
+      const check = function () {
+        const q = FB.realmDivision.quoteShares(s, choices());
+        $('division-missing').textContent = q.blocker || '';
+        $('division-save').disabled = !q.ok;
+      };
+      $('gm-body').querySelectorAll('[data-division-land]').forEach(function (select) { select.addEventListener('change', check); });
+      $('division-save').onclick = function () {
+        finish(s === FB.state && FB.realmDivision.setShares(s, choices()).ok, FB.T('Your heirs know their shares.'), back);
+      };
+    });
+    if (view) body.scrollTop = view.top;
+    $('division-close').addEventListener('click', UI.closeModal);
+    return true;
+  };
+
   function heirReviewText(s, row) {
     const rank = row && row.eligible ? heirRankText(s, row.character) : '';
-    return heirEligibilityText(s, row) + (rank ? ' ' + rank : '');
+    const share = row && row.eligible ? heirShareText(s, row.character) : '';
+    return heirEligibilityText(s, row) + (rank ? ' ' + rank : '') + (share ? ' ' + share : '');
   }
 
   /* ---------- name an heir ---------- */
@@ -32907,7 +33058,7 @@ window.FB = window.FB || {};
       kv('New head receives', esc(FB.T('Money in full (no death dues), land, realm, property, enterprises and armory'))) +
       kv('Succession loss', esc(FB.T('Prestige, piety and Popular support, by the ordinary rule'))) +
       kv('Ends', esc(FB.T('Personal offices, guild monopolies, courtship, plots and personal standings'))),
-      ' data-retire-summary');
+      ' data-retire-summary') + heirDivisionHtml(s);
     const reviewById = {};
     for (const row of preview.review) reviewById[row.character.id] = row;
     let heirCards = '';
@@ -33147,7 +33298,7 @@ window.FB = window.FB || {};
     /* noFocus: the choice of an heir must be deliberate — a Space/Enter meant
        for the pause key must not sign the succession for the first heir */
     if (heirs.length) {
-      h += '<p>' + esc(FB.T('But a house is more than one life. Who carries the name onward?')) +
+      h += heirDivisionHtml(s) + '<p>' + esc(FB.T('But a house is more than one life. Who carries the name onward?')) +
         '</p></div><div class="gm-list">';
       for (const c of heirs) {
         const reviewRow = FB.heirReview(s).filter(function (row) {

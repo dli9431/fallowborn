@@ -233,10 +233,9 @@
       if (!FB.designateRoyalHeir(s, rid, plan.primaryId)) return false;
       for (var share of plan.shares) {
         var region = def.regions.filter(function (row) { return row.id === share.region; })[0].grant;
-        var realm = FB.makeVassalRealm(s, { id:region.id, capital:region.capital, rank:region.rank,
-          liege:rid, titleKind:region.titleKind, titleId:region.titleId });
-        FB.assignRealmRulerCharacter(s, realm.id, share.charId);
-        if (!FB.grantRoyalRegion(s, rid, realm.id, share.counties)) return false;
+        var realm = FB.realmDivision.seat(s, { id:region.id, capital:region.capital, rank:region.rank,
+          liege:rid, titleKind:region.titleKind, titleId:region.titleId }, share.charId, share.counties);
+        if (!realm) return false;
         share.realmId = realm.id; share.generation = FB.realmRulerGeneration(s, realm.id); delete share.counties;
       }
       rec.plan = plan; finish(s, rec, 'agreed');
@@ -275,8 +274,8 @@
         var title = def.regions.filter(function (row) { return row.id === part.region; })[0].titleId;
         FB.setRealmTitle(s, s.realms[part.realmId], 'kingdom', title);
       }
-      for (var part of plan.shares) if (s.realms[part.realmId].liege === rid &&
-          !FB.releaseRoyalRegion(s, rid, part.realmId)) return false;
+      if (!FB.realmDivision.release(s, rid, plan.shares.map(function (part) { return part.realmId; })
+        .filter(function (id) { return s.realms[id].liege === rid; }))) return false;
       for (var i = 0; i < plan.shares.length; i++) {
         truce(s, rid, plan.shares[i].realmId, def.truceDays);
         for (var j = i + 1; j < plan.shares.length; j++) truce(s, plan.shares[i].realmId, plan.shares[j].realmId, def.truceDays);
@@ -309,8 +308,7 @@
             s.realms[share.realmId].liege === rid;
         });
         if (!releasable.length) { finish(s, rec, 'interrupted'); return; }
-        if (releasable.some(function (share) { return !FB.royalReleaseQuote(s, rid, share.realmId); })) return;
-        for (var share of releasable) if (!FB.releaseRoyalRegion(s, rid, share.realmId)) return;
+        if (!FB.realmDivision.release(s, rid, releasable.map(function (share) { return share.realmId; }))) return;
         finish(s, rec, 'executed'); notice(s, def, 'executed');
       }
     }

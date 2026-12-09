@@ -1,0 +1,13 @@
+{
+  "name": "Two heirs division example",
+  "governmentPowers": {
+    "two_heirs_share": {
+      "power": "realm_division",
+      "realms": ["east_francia", "carolingian_800"],
+      "governments": ["territorial"],
+      "yearMax": 900,
+      "numbers": { "minCounties": 4, "maxShares": 2, "truceDays": 0, "prestige": 0, "support": 0,
+        "claimYears": 0, "claimChance": 0, "claimSupport": -50 }
+    }
+  }
+}
