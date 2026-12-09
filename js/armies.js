@@ -1145,6 +1145,7 @@ window.FB = window.FB || {};
     if (war.battles.length > 8) war.battles.splice(0, war.battles.length - 8);
     FB.notePlayerWarTroopLosses(state, saved.playerLosses);
     if (saved.outcome === 'loss') war.lastDefeatTurn = saved.turn;
+    if (saved.primaryHostInvolved) FB.riseFollowers.fallen(state, saved.playerBefore, saved.playerAfter);
     FB.riseFollowers.fight(state, saved.outcome !== 'loss');
     return saved;
   };

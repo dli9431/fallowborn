@@ -1,0 +1,23 @@
+{
+  "name": "Hearth guard example",
+  "governmentPowers": {
+    "outer_hearth_guard": {
+      "power": "royal_warband",
+      "realms": ["hill_outer"],
+      "governments": ["regnum"],
+      "yearMax": 1150,
+      "priority": 5,
+      "numbers": { "base": 12, "perCounty": 0.5, "most": 12, "war": 100, "upkeep": 0, "table": 1,
+        "gifts": {
+          "feast": { "gold": 0, "men": 1, "loyalty": 1, "goodwill": 1, "days": 360 },
+          "treasure": { "gold": 5, "loyalty": 30, "goodwill": 20, "days": 360 },
+          "weapon": { "goodwill": 10, "days": 360 },
+          "land": { "loyalty": 0, "goodwill": 1, "days": 3600 }
+        },
+        "giftDays": 720, "insult": 0,
+        "draw": { "goodwill": 0, "men": 0, "share": 0, "recover": 1 },
+        "rival": { "standing": -100, "men": 200 },
+        "oath": 100, "disgrace": {} }
+    }
+  }
+}
