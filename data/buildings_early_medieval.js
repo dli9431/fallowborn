@@ -1,6 +1,8 @@
 /* Early medieval special buildings with ruler and county affinity. Building ids are permanent.
    The early Islamic world: garrison towns, roadside inns, frontier lodges, court textile
-   workshops, water-lifting gardens and slave-soldier barracks. */
+   workshops, water-lifting gardens and slave-soldier barracks. It also holds the Norse,
+   insular and Frankish buildings: halls, assembly places, royal estates, church towers
+   and palaces. */
 window.FBDATA = window.FBDATA || {};
 FBDATA.buildings_early_medieval = {
   garrison_quarter:{
@@ -75,6 +77,109 @@ FBDATA.buildings_early_medieval = {
     },
     special:{ kind:'unit', unitClass:'horsearcher', men:20 },
     desc:'Barracks for purchased and trained soldiers, mostly Turkic horse archers, paid from the ruler’s registers as in Samarra from the ninth century. While it works, its horse archers join the host.'
+  },
+  hof:{
+    role:'worship', name:'Hof', icon:'🏚',
+    cost:80, upkeep:1, devMin:2, maxCounty:1,
+    requiresTech:['cooperage'],
+    applicability:{ yearMin:700, yearMax:1100 },
+    affinity:{
+      cultures:['norse'], faiths:['norse_pagan'],
+      rulerBonus:{ prestige:0.5, piety:0.5 },
+      countyBonus:{ tax:2, piety:1 }
+    },
+    special:{
+      kind:'gathering', form:'feast', title:'Autumn Feast at the Hof',
+      text:'The long hall is cleared for the seasonal feast. Neighbors bring food and drink, and the host is expected to lead the toasts and share the meat.',
+      choices:[
+        { label:'Lead the toasts and feed the whole district.', gold:-25, prestige:5, piety:2 },
+        { label:'Hold a smaller feast for household and kin.', gold:-8, piety:1 },
+        { label:'Ask the guests to bring their own food.', gold:6, prestige:-2 }
+      ]
+    },
+    desc:'A large hall of a chieftain or landowner, used for feasts and for the seasonal gatherings of its district. Written sources and digs such as Hofstaðir in Iceland and Tissø in Denmark show feasting halls with ritual use, though how far one building served as a temple is debated. It works only while the ruler or the county holds to Norse custom.'
+  },
+  thing_site:{
+    role:'civic', name:'Thing Site', icon:'⚖',
+    cost:70, upkeep:1, devMin:2, maxCounty:1,
+    requiresTech:['spear_shield_drill'],
+    applicability:{ yearMin:700 },
+    affinity:{
+      cultures:['norse'],
+      rulerBonus:{ prestige:1 },
+      countyBonus:{ levy:40, tax:2 }
+    },
+    desc:'A fixed meeting ground where free men gathered to settle disputes, hear the law and call out the levy, as at Thingvellir in Iceland and the Gulathing in Norway. The custom lasted well after the old faith faded.'
+  },
+  royal_vill:{
+    role:'civic', name:'Royal Vill', icon:'👑',
+    cost:100, upkeep:2, devMin:3, maxCounty:1,
+    requiresTech:['written_law'],
+    applicability:{ yearMin:600 },
+    affinity:{
+      cultures:['english'],
+      rulerBonus:{ prestige:1 },
+      countyBonus:{ tax:4, levy:20 }
+    },
+    desc:'A king’s estate with a great hall, where the court stayed in turn and the district paid its food rents, as at Yeavering and Cheddar. The surrounding folk owe it their service.'
+  },
+  oenach_ground:{
+    role:'civic', name:'Óenach Ground', icon:'🏇',
+    cost:75, upkeep:1, devMin:2, maxCounty:1,
+    requiresTech:['weights_measures'],
+    applicability:{ yearMin:600 },
+    affinity:{
+      cultures:['gaelic'],
+      rulerBonus:{ prestige:1 },
+      countyBonus:{ tax:3, migrationAttraction:1 }
+    },
+    special:{
+      kind:'gathering', form:'games', title:'The Óenach Games',
+      text:'Families gather at the old assembly ground for horse races, contests, trading and the proclaiming of law. The king is expected to sponsor the games and keep the peace.',
+      choices:[
+        { label:'Give prizes to the winning riders.', gold:-15, prestige:4 },
+        { label:'Keep the peace and let the contests run.', prestige:1 },
+        { label:'Charge for stalls at the fair.', gold:8, prestige:-2 }
+      ]
+    },
+    desc:'A royal assembly ground where kin groups met for fairs, games and the announcing of law, as at Tailtiu in Meath. Irish sources record such gatherings from the early medieval period.'
+  },
+  round_tower:{
+    role:'worship', name:'Round Tower', icon:'🗼',
+    cost:120, upkeep:1, devMin:3, maxCounty:1,
+    requiresTech:['lime_mortar'],
+    applicability:{ yearMin:900, yearMax:1200 },
+    affinity:{
+      cultures:['gaelic'], faiths:['christian'],
+      rulerBonus:{ piety:1, prestige:0.5 },
+      countyBonus:{ piety:2, populationCrisisProtection:0.05 }
+    },
+    desc:'A slender stone bell tower beside an Irish monastery, as at Clonmacnoise and Glendalough. Its bell called the community, and its high door gave clergy and church valuables a place of safety in times of alarm. Most surviving towers date from about the tenth to twelfth century.'
+  },
+  palace_school:{
+    role:'scholarship', name:'Palace School', icon:'📖',
+    cost:140, upkeep:2, devMin:4, maxCounty:1,
+    requiresTech:['classical_grammar'],
+    applicability:{ yearMin:780 },
+    affinity:{
+      cultures:['frankish'],
+      rulerBonus:{ prestige:0.5 },
+      countyBonus:{ research:0.5 }
+    },
+    special:{ kind:'school', edu:0.08 },
+    desc:'Teachers gather at the royal court to train the ruler’s children and promising young clergy, as scholars such as Alcuin did for Charlemagne at Aachen. Historians still debate how formal such a school was.'
+  },
+  pfalz_palace:{
+    role:'civic', name:'Pfalz Palace', icon:'🏰',
+    cost:170, upkeep:3, devMin:5, maxCounty:1,
+    requiresTech:['lime_mortar', 'bureaucratic_offices'],
+    applicability:{ yearMin:790 },
+    affinity:{
+      cultures:['frankish', 'german'],
+      rulerBonus:{ prestige:1.5 },
+      countyBonus:{ tax:5, retinue:15 }
+    },
+    desc:'A royal palace with a great hall and chapel, where the traveling court stayed to hold assemblies and judge cases, as at Aachen, Ingelheim and later Goslar. It is a seat for the court, not a fort.'
   }
 };
 (function () {
@@ -85,7 +190,14 @@ FBDATA.buildings_early_medieval = {
     ribat:[['fortified_camps'], 'Frontier watch, ordinary worship and existing forts remain available without a ribat lodge.'],
     tiraz_workshop:[['horizontal_loom'], 'Household weaving, ordinary workshops and existing markets remain available without a court tiraz workshop.'],
     noria_gardens:[['water_lifting_devices'], 'Rain-fed fields, ditches and hand irrigation remain available without noria gardens.'],
-    ghulam_barracks:[['mounted_archery', 'diwan_administration'], 'Ordinary levies, retinues, horsemen and barracks remain available without a ghulam barracks.']
+    ghulam_barracks:[['mounted_archery', 'diwan_administration'], 'Ordinary levies, retinues, horsemen and barracks remain available without a ghulam barracks.'],
+    hof:[['cooperage'], 'Ordinary halls, feasts and household worship remain available without a hof.'],
+    thing_site:[['spear_shield_drill'], 'Local meetings, ordinary courts and the call to arms remain available without a fixed thing site.'],
+    royal_vill:[['written_law'], 'The court keeps using ordinary estates, food rents and royal progress without a royal vill.'],
+    oenach_ground:[['weights_measures'], 'Fairs, games and local assemblies remain available without a built oenach ground.'],
+    round_tower:[['lime_mortar'], 'Ordinary churches, bells and monastic stores remain available without a round tower.'],
+    palace_school:[['classical_grammar'], 'Private tutors, monastic schools and ordinary education remain available without a palace school.'],
+    pfalz_palace:[['lime_mortar', 'bureaucratic_offices'], 'The court keeps using ordinary halls, estates and traveling government without a pfalz palace.']
   };
   Object.keys(reviews).forEach(function (id) {
     FBDATA.techImpactReviews.features['building_' + id] = {
