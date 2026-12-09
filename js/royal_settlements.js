@@ -218,12 +218,15 @@
       !other.liege || FB.topRealm(s, other.id) === rid;
   };
   /* A grant moves complete direct-subject territories together. A partial
-     duchy or another sovereign's county cannot be silently confiscated. */
+     duchy or another sovereign's county cannot be silently confiscated. Land
+     changes hands only in peace, between the parties of a war that the same
+     settlement ends, or with true where every war goes on (a realm divided at
+     its ruler's death, js/government_division.js). */
   FB.royalRegionQuote = function (s, rid, counties, peaceParties) {
     var realm = s.realms[rid], selected = {}, branches = {};
     if (!realm || !realm.alive || realm.liege ||
         !Array.isArray(counties) || !counties.length) return null;
-    if (FB.isRealmAtWar(s, rid) && (!Array.isArray(peaceParties) ||
+    if (peaceParties !== true && FB.isRealmAtWar(s, rid) && (!Array.isArray(peaceParties) ||
         FB.greatHolyWarCamp && FB.greatHolyWarCamp(s, rid) ||
         !FB.realmWars(s, rid).length || FB.realmWars(s, rid).some(function (war) {
           return peaceParties.indexOf(war.attacker) < 0 || peaceParties.indexOf(war.defender) < 0;
@@ -246,11 +249,11 @@
       if (FB.realmTerritory(s, branch).some(function (pid) { return !selected[pid]; })) return null;
     return { counties:counties.slice(), branches:Object.keys(branches) };
   };
-  FB.grantRoyalRegion = function (s, rid, recipient, counties) {
-    var quote = FB.royalRegionQuote(s, rid, counties), target = s.realms[recipient];
+  FB.grantRoyalRegion = function (s, rid, recipient, counties, warsGoOn) {
+    var quote = FB.royalRegionQuote(s, rid, counties, warsGoOn), target = s.realms[recipient];
     if (!quote || !target || !target.alive || recipient === rid ||
         recipient === 'player' && s.player.liege !== rid ||
-        target.liege && target.liege !== rid || FB.isRealmAtWar(s, recipient)) return false;
+        target.liege && target.liege !== rid || warsGoOn !== true && FB.isRealmAtWar(s, recipient)) return false;
     for (var branch of quote.branches) if (branch !== recipient) s.realms[branch].liege = recipient;
     for (var pid of counties) if (s.holder[pid] === rid) {
       s.holder[pid] = recipient;
@@ -265,7 +268,7 @@
     var target = s.realms[recipient];
     if (!target || !target.alive || target.liege !== rid ||
         recipient === 'player' && s.player.liege !== rid ||
-        [rid,recipient].some(function (party) {
+        peaceParties !== true && [rid,recipient].some(function (party) {
           return FB.isRealmAtWar(s, party) && (!Array.isArray(peaceParties) ||
             FB.realmWars(s, party).some(function (war) {
               return peaceParties.indexOf(war.attacker) < 0 || peaceParties.indexOf(war.defender) < 0;
@@ -275,8 +278,8 @@
     if (!counties.length || counties.some(function (pid) { return s.owner[pid] !== rid; })) return null;
     return { counties:counties.slice() };
   };
-  FB.releaseRoyalRegion = function (s, rid, recipient) {
-    var quote = FB.royalReleaseQuote(s, rid, recipient);
+  FB.releaseRoyalRegion = function (s, rid, recipient, warsGoOn) {
+    var quote = FB.royalReleaseQuote(s, rid, recipient, undefined, warsGoOn);
     if (!quote) return false;
     s.realms[recipient].liege = null;
     var counties = quote.counties;

@@ -6728,6 +6728,7 @@ FB.CHANGELOG = [
     }
     // The path's rule, read while the outgoing head's facts are all in place.
     const inherited = FB.risePaths.inheritance(s, heir);
+    const division = FB.realmDivision.outlook(s, heir.id);
     const followers = FB.riseFollowers.outlook(s, heir);
     /* Capture residents before worker, loadout, and match cleanup sees the heir. */
     if (FB.inheritHousehold) FB.inheritHousehold(s, old, heir.id);
@@ -7026,6 +7027,7 @@ FB.CHANGELOG = [
     p.holdings = inheritedHoldings.slice();
     if (FB.enterpriseList) FB.enterpriseList(s);
     if (FB.repairAlliances) FB.repairAlliances(s);
+    if (division) FB.realmDivision.settle(s, division);
 
     if (FB.invalidateGuildMonopolies) FB.invalidateGuildMonopolies(s);
     if (livingAbdication) {

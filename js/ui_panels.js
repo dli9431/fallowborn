@@ -3780,6 +3780,9 @@ window.FB = window.FB || {};
         (FB.courtChanges.answerCourt(s) ? '<button type="button" class="actionbtn" id="rank-court-answer">' +
           esc(FB.T('Answer your ruler’s court')) + '<span class="adesc">' + esc(FB.T(
           'Your ruler’s court is changing its religion. Follow, stay quiet or resist.')) + '</span></button>' : '') +
+        (FB.realmDivision.custom(s, 'player') ? '<button type="button" class="actionbtn" id="rank-realm-division">' +
+          esc(FB.T('Your heirs and the realm')) + '<span class="adesc">' + esc(FB.T(
+          'Your heirs divide the realm when you die. Set out the shares or name one heir.')) + '</span></button>' : '') +
         '<div class="panelh">' + esc(FB.T('Direct demesne')) + '</div>' +
         '<p class="adesc">' + esc(countyNames.length
           ? countyNames.join(' · ')
@@ -3982,6 +3985,10 @@ window.FB = window.FB || {};
     const courtAnswer = $('rank-court-answer');
     if (courtAnswer) courtAnswer.addEventListener('click', function () {
       UI.showCourtChange(null, function () { UI.showRankDetails(); }, true);
+    });
+    const realmDivision = $('rank-realm-division');
+    if (realmDivision) realmDivision.addEventListener('click', function () {
+      UI.showRealmDivision(null, function () { UI.showRankDetails(); });
     });
     $('rank-details-close').addEventListener('click', UI.closeModal);
     /* Building a sheet stays a pure state read. Once the mounted surface has

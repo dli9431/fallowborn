@@ -1,0 +1,105 @@
+{
+  "name": "Hill heirs division example",
+  "geographies": {
+    "hill_heirs_lands": {
+      "bounds": { "lonMin": 0, "lonMax": 8, "latMin": 0, "latMax": 6 },
+      "land": [[0.5, 0.5, 7.5, 0.5, 7.5, 5.5, 0.5, 5.5]],
+      "gridWidth": 240,
+      "provinces": [
+        { "id": "hill_a1", "x": 1.4, "y": 1.3, "terrain": "farmland" },
+        { "id": "hill_a2", "x": 3.1, "y": 1.3, "terrain": "farmland" },
+        { "id": "hill_a3", "x": 4.8, "y": 1.3, "terrain": "farmland" },
+        { "id": "hill_b1", "x": 1.4, "y": 3.0, "terrain": "farmland" },
+        { "id": "hill_b2", "x": 3.1, "y": 3.0, "terrain": "farmland" },
+        { "id": "hill_b3", "x": 4.8, "y": 3.0, "terrain": "farmland" },
+        { "id": "hill_c1", "x": 1.4, "y": 4.7, "terrain": "farmland" },
+        { "id": "hill_c2", "x": 3.1, "y": 4.7, "terrain": "farmland" },
+        { "id": "hill_c3", "x": 4.8, "y": 4.7, "terrain": "farmland" },
+        { "id": "hill_a4", "x": 6.5, "y": 1.3, "terrain": "farmland" },
+        { "id": "hill_b4", "x": 6.5, "y": 3.0, "terrain": "farmland" },
+        { "id": "hill_c4", "x": 6.5, "y": 4.7, "terrain": "farmland" }
+      ],
+      "seas": [],
+      "rivers": [],
+      "sites": {},
+      "defaultLayout": null
+    }
+  },
+  "bookmarks": {
+    "hill_heirs_world": {
+      "id": "hill_heirs_world",
+      "name": "Hill Heirs",
+      "desc": "A fictional realm division example.",
+      "date": { "year": 1100, "season": 0, "day": 1 },
+      "era": "high_medieval",
+      "geography": "hill_heirs_lands",
+      "settlementLayout": null,
+      "religiousHeads": {},
+      "provinces": [
+        { "id": "hill_a1", "name": "Ash", "realm": "hill_crown", "culture": "german", "religion": "catholic", "dev": 5, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_a2", "name": "Birch", "realm": "hill_crown", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_a3", "name": "Cedar", "realm": "hill_crown", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_b1", "name": "Dale", "realm": "hill_crown", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_b2", "name": "Elm", "realm": "hill_crown", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_b3", "name": "Fern", "realm": "hill_crown", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_c1", "name": "Glen", "realm": "hill_crown", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_c2", "name": "Heath", "realm": "hill_crown", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_c3", "name": "Isle", "realm": "hill_crown", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_a4", "name": "Juniper", "realm": "hill_outer", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_b4", "name": "Knoll", "realm": "hill_small", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] },
+        { "id": "hill_c4", "name": "Lake", "realm": "hill_small", "culture": "german", "religion": "catholic", "dev": 4, "population0": 12000,
+          "communities": [{ "culture": "german", "religion": "catholic", "populationShare0": 10000 }] }
+      ],
+      "realms": [
+        { "id": "hill_crown", "name": "Hill Crown", "capital": "hill_a1", "color": "#458c96", "aggression": 0, "rank": 3,
+          "government": "regnum", "culture": "german", "religion": "catholic",
+          "ruler": { "name": "Odo", "culture": "german", "born": 1048, "mar": 6, "trait": "patient", "sex": "m" },
+          "royalCourt": { "spouseId": null, "members": [
+            { "id": "dita", "name": "Dita", "sex": "f", "born": 1072, "culture": "german", "religion": "catholic", "fatherId": "ruler" },
+            { "id": "aro", "name": "Aro", "sex": "m", "born": 1074, "culture": "german", "religion": "catholic", "fatherId": "ruler" },
+            { "id": "bero", "name": "Bero", "sex": "m", "born": 1080, "culture": "german", "religion": "catholic", "fatherId": "ruler" },
+            { "id": "cuno", "name": "Cuno", "sex": "m", "born": 1095, "culture": "german", "religion": "catholic", "fatherId": "ruler" }
+          ] } },
+        { "id": "hill_small", "name": "Small Court", "capital": "hill_b4", "color": "#aa7944", "aggression": 0, "rank": 3,
+          "government": "regnum", "culture": "german", "religion": "catholic",
+          "ruler": { "name": "Falk", "culture": "german", "born": 1050, "mar": 6, "trait": "patient", "sex": "m" },
+          "royalCourt": { "spouseId": null, "members": [
+            { "id": "gero", "name": "Gero", "sex": "m", "born": 1075, "culture": "german", "religion": "catholic", "fatherId": "ruler" },
+            { "id": "hugo", "name": "Hugo", "sex": "m", "born": 1078, "culture": "german", "religion": "catholic", "fatherId": "ruler" }
+          ] } },
+        { "id": "hill_outer", "name": "Outer Court", "capital": "hill_a4", "color": "#845588", "aggression": 0, "rank": 2,
+          "government": "regnum", "culture": "german", "religion": "catholic",
+          "ruler": { "name": "Sarin", "culture": "german", "born": 1065, "mar": 6, "trait": "patient", "sex": "f" } }
+      ],
+      "duchies": {},
+      "kingdoms": {},
+      "empires": {},
+      "scripted": [],
+      "straits": [],
+      "crossingClasses": {},
+      "localInstitutions": {},
+      "stories": [],
+      "hidden": false
+    }
+  },
+  "governmentPowers": {
+    "hill_heirs_share": {
+      "power": "realm_division",
+      "realms": ["hill_crown", "hill_small"],
+      "governments": ["regnum"],
+      "numbers": { "minCounties": 2, "maxShares": 3, "truceDays": 360, "prestige": 50, "support": 10,
+        "claimYears": 5, "claimChance": 0.5, "claimSupport": 10 }
+    }
+  }
+}

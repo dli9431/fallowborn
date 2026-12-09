@@ -1532,9 +1532,11 @@
       return withPeaceReceipt(state, war, function () { return original.apply(FB, args); });
     };
   });
-  FB.remapWarRealm = function (state, from, to) {
+  /* warId moves one war and leaves the hosts and war laws where they are. */
+  FB.remapWarRealm = function (state, from, to, warId) {
     const adopted = [];
     rows(state).forEach(function (w) {
+      if (warId && w.id !== warId) return;
       const joining = to === 'player' && endpoint(w, from);
       if (w.attacker === from) w.attacker = to;
       if (w.defender === from) w.defender = to;
@@ -1554,8 +1556,8 @@
       if (joining && w.status === 'active') adopted.push(w);
       invalidateWars(state);
     });
-    (state.armies || []).forEach(function (a) { if (a.realm === from) a.realm = to; });
-    if (state.warLaws && state.warLaws[from]) { state.warLaws[to] = state.warLaws[to] || state.warLaws[from]; delete state.warLaws[from]; }
+    if (!warId) (state.armies || []).forEach(function (a) { if (a.realm === from) a.realm = to; });
+    if (!warId && state.warLaws && state.warLaws[from]) { state.warLaws[to] = state.warLaws[to] || state.warLaws[from]; delete state.warLaws[from]; }
     // Adoption makes an existing war a player relationship now. Establish
     // the same idempotent hostility and feedback facts that repair expects,
     // without declaring again, raising a host or waiting for the first load.
