@@ -133,22 +133,27 @@ test('funding review names the private purse and retains inputs, scroll and focu
   await page.setViewportSize({width:390,height:360});
   await page.evaluate(function () {FB.ui.showMobileConfederation('harbor_following');});
   await page.locator('[data-mobile-sheet="subject-contributions"]').click();
-  await page.locator('#mobile-funding').fill('7');
-  await page.locator('#mobile-funding').dispatchEvent('change');
+  await expect(page.locator('[data-mobile-view="subject-contributions"] #mobile-funding')).toHaveCount(0);
   const button=page.getByRole('button',{name:/^Contribute private funds\b/});
-  await button.scrollIntoViewIfNeeded();
-  await button.focus();
+  // The sheet holds no amount field, so its open details and end-of-sheet scroll make the position worth keeping.
+  const id=await button.getAttribute('id');
+  await page.locator('[aria-controls="'+id+'-details"]').click();
+  await page.evaluate(function (id) {
+    ['mobile-list','gm-body'].forEach(function (name) {const node=document.getElementById(name);node.scrollTop=node.scrollHeight;});
+    document.getElementById(id).focus({preventScroll:true});
+  },id);
   const before=await page.evaluate(function () {return {list:document.getElementById('mobile-list').scrollTop,
     body:document.getElementById('gm-body').scrollTop};});
   expect(before.list+before.body).toBeGreaterThan(0);
-  await button.click();
+  await button.press('Enter');
   await expect(page.locator('#gm-body')).toContainText('Your private purse');
+  await page.locator('#mobile-funding').fill('7');
   await page.keyboard.press('Escape');
-  await expect(page.locator('#mobile-funding')).toHaveValue('7');
   expect(await page.evaluate(function () {return {list:document.getElementById('mobile-list').scrollTop,
     body:document.getElementById('gm-body').scrollTop};})).toEqual(before);
   await expect(button).toBeFocused();
-  await button.click();
+  await button.press('Enter');
+  await expect(page.locator('#mobile-funding')).toHaveValue('7');
   const balances=await page.evaluate(function () {FB.state.player.gold++;return [FB.state.player.gold,FB.treasuryAvailable(FB.state,'harbor_following')];});
   await page.locator('#mobile-confirm').click();
   await expect(page.locator('#gm-body')).toContainText('Review the current terms again.');

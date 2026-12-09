@@ -92,6 +92,22 @@ async function closeSheet(page) {
   await expect(page.locator('#genmodal')).toBeHidden();
 }
 
+/* Opens the first openable mobile command review using one of the named
+   forms on the open sheet, opening the unavailable section when it holds it. */
+async function openFormReview(page, rid, forms, sheet) {
+  const id = await page.evaluate(function (input) {
+    const a = FB.ui.mobileCommandModel(input.rid).actions.filter(function (a) {
+      return input.forms.indexOf(a.form) >= 0 && a.openable && !a.omitted && (!input.sheet || a.sheet === input.sheet);
+    }).sort(function (a, b) { return input.forms.indexOf(a.form) - input.forms.indexOf(b.form); })[0];
+    return a ? a.id : null;
+  }, { rid:rid, forms:forms, sheet:sheet || null });
+  expect(id, forms.join(' or ')).toBeTruthy();
+  const button = page.locator('[id="' + id + '"]');
+  if (!(await button.isVisible()) && await page.locator('#mobile-blocked-toggle').count()) await page.locator('#mobile-blocked-toggle').click();
+  await button.click();
+  await expect(page.locator('#mobile-review [data-mobile-fields]')).toBeVisible();
+}
+
 async function startCivic(page, info) {
   await startParityGame(page, info, { bookmark:'1204', code:'CIVIC-1204-farmer-venezia-m-Leo' });
   return page.evaluate(function () {
@@ -122,34 +138,48 @@ test('the Batu command sheet lays out its inputs and paints every portrait', asy
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await page.evaluate(function (rid) { FB.ui.showMobileConfederation(rid); }, rid);
-    // The overview paints the commander; the agreement inputs live in the Agreements sheet.
+    // The overview paints the commander; the Agreements sheet itself asks for nothing.
     await expectPortraits(page, 1);
     await page.locator('[data-mobile-sheet="subject-agreements"]').click();
-    await expect(page.locator('#mobile-county')).toBeAttached();
+    await expect(page.locator('#gm-body .form-row')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    // The first review that asks for an amount lays out its own labelled fields.
+    const counted = await page.evaluate(function (rid) {
+      const a = FB.ui.mobileCommandModel(rid).actions.filter(function (a) {
+        return a.openable && !a.omitted && a.fields.some(function (f) { return f.id === 'mobile-count'; }) &&
+          a.fields.every(function (f) { return ['mobile-commander', 'mobile-favorites'].indexOf(f.id) < 0; });
+      })[0];
+      return a ? { sheet:a.sheet, form:a.form, fields:a.fields.map(function (f) { return f.id; }) } : null;
+    }, rid);
+    expect(counted).toBeTruthy();
+    await page.locator('[data-mobile-sheet="' + counted.sheet + '"]').click();
+    await expect(page.locator('#gm-body .form-row')).toHaveCount(0);
+    await openFormReview(page, rid, [counted.form], counted.sheet);
     await expectLayout(page);
     // The retained ids and the redraw on a changed field are unchanged.
-    for (const id of ['mobile-county', 'mobile-count', 'mobile-price', 'mobile-days']) {
+    for (const id of counted.fields) {
       await expect(page.locator('#' + id)).toHaveCount(1);
     }
     await page.locator('#mobile-count').fill('60');
-    await page.locator('#mobile-count').dispatchEvent('change');
     await expect(page.locator('#mobile-count')).toHaveValue('60');
     await expectLayout(page);
-    // A column sheet carries its commander's portrait beside its own inputs.
+    // A column sheet carries its commander's portrait; its march order asks for the destination.
     await page.keyboard.press('Escape');
-    await page.locator('[data-mobile-sheet^="column-"]').first().click();
-    await expect(page.locator('[data-mobile-view^="column-"]')).toBeVisible();
-    await expectLayout(page);
+    await page.keyboard.press('Escape');
+    const column = await page.evaluate(function (rid) {
+      const a = FB.ui.mobileCommandModel(rid).actions.filter(function (a) {
+        return a.form === 'column-order' && a.openable && !a.omitted;
+      })[0];
+      return a ? a.sheet : null;
+    }, rid);
+    expect(column).toBeTruthy();
+    await page.locator('[data-mobile-sheet="' + column + '"]').click();
+    await expect(page.locator('[data-mobile-view="' + column + '"]')).toBeVisible();
+    await expect(page.locator('#gm-body .form-row')).toHaveCount(0);
     await expectPortraits(page, 1);
-    const opened = await page.evaluate(function () {
-      const button = Array.from(document.querySelectorAll('#gm-body [data-mobile-review]')).find(function (b) {
-        return !b.disabled && b.getAttribute('aria-disabled') !== 'true';
-      });
-      if (!button) return false;
-      button.click();
-      return !!document.getElementById('mobile-confirm');
-    });
-    if (opened) await expectPortraits(page, 0);
+    await openFormReview(page, rid, ['column-order'], column);
+    await expectLayout(page);
+    await expectPortraits(page, 0);
     await closeSheet(page);
   }
 });

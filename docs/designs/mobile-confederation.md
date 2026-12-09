@@ -577,8 +577,9 @@ Mobile coalition review
 Opted-in member cohesion adds support beside each existing member principal,
 scarcity days, leader Standing and the service/departure/vote thresholds.
 Pending receipts offer keep, share by weight and favor selected named members.
-A native multiple selector retains favorites through review, Escape and result
-returns. Action faces disclose public coin and consumed food; the exact review
+The favor review asks for the favored members as checkboxes, starting on the
+profile's number of most supportive members, and keeps the choice through
+Escape and result returns. Action faces disclose public coin and consumed food; the exact review
 shows each recipient's portrait, private coin, household food and resulting
 support. Food allotments explicitly mean immediate consumption. The latest
 settled distribution remains readable without replay. Costs, cancellation,

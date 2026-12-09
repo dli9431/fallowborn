@@ -188,11 +188,31 @@ for (const width of [390,1280]) test('seasonal review keeps costs visible and re
   // Seasonal grounds sit in the shorter Camp and supplies sheet; a shorter viewport keeps it scrolling.
   await page.setViewportSize({width:width,height:560});
   await page.evaluate(function () {FB.ui.showMobileConfederation(roundCase.rid);});
-  await page.locator('[data-mobile-sheet="subject-supplies"]').click();
+  // By keyboard: a resting pointer over an action card would keep that card's hover tooltip over the tested ones.
+  await page.locator('[data-mobile-sheet="subject-supplies"]').focus();await page.keyboard.press('Enter');
   await expect(page.locator('#gm-body')).toContainText('Review this season’s ground');
   const button=page.getByRole('button',{name:/^Review ground: Well grounds/});
   await expect(button).toBeEnabled();
-  await page.locator('#mobile-count').fill('37');await page.locator('#mobile-count').dispatchEvent('change');
+  // The food amount is entered in its own review (Buy food when it opens) and kept for its next opening.
+  const counted=await page.evaluate(function () {
+    const list=FB.ui.mobileCommandModel(roundCase.rid).actions.filter(function (a) {
+      return a.sheet==='subject-supplies' && a.openable && a.fields.some(function (f) {return f.id==='mobile-count';});
+    });
+    const a=list.filter(function (a) {return a.label==='Buy food';})[0] || list[0];
+    return a ? a.id : null;
+  });
+  expect(counted).toBeTruthy();
+  const buy=page.locator('[id="'+counted+'"]');
+  // By keyboard, so the pointer never rests on Buy food and its hover tooltip cannot replace the ground's.
+  async function openBuy() {
+    if (!(await buy.isVisible()) && await page.locator('#mobile-blocked-toggle').count()) {
+      await page.locator('#mobile-blocked-toggle').focus();await page.keyboard.press('Enter');
+    }
+    await buy.focus();await page.keyboard.press('Enter');
+  }
+  await openBuy();
+  await page.locator('#mobile-count').fill('37');
+  await page.keyboard.press('Escape');await expect(buy).toBeFocused();
   const card=button.locator('xpath=ancestor::div[contains(@class,"review-action-card")]');
   const detail=card.locator('.settcard-info');
   if (width<1100) {await detail.click();await expect(detail).toHaveAttribute('aria-expanded','true');}
@@ -206,19 +226,24 @@ for (const width of [390,1280]) test('seasonal review keeps costs visible and re
   await button.click();await expect(page.locator('#gm-body')).toContainText('Travel food surcharge');
   await expect(page.locator('#gm-body')).toContainText('Daily pasture food at present');
   await page.keyboard.press('Escape');await expect(button).toBeFocused();
-  await expect(page.locator('#mobile-count')).toHaveValue('37');
   if (width<1100) await expect(detail).toHaveAttribute('aria-expanded','true');
   else {await expect(page.locator('#tooltip')).toBeVisible();await expect(page.locator('#tooltip')).toContainText('Travel food surcharge');}
   expect(await page.locator('#gm-body').evaluate(function (node) {return node.scrollTop;})).toBeCloseTo(scroll,0);
   expect(await page.evaluate(function () {return roundCase.checkpoint();})).toBe(checkpoint);
   const before=await page.evaluate(function () {return [FB.mobile.row(FB.state,roundCase.rid).food,FB.state.player.gold];});
-  await button.click();await page.locator('#mobile-confirm').click();await page.locator('#mobile-continue').click();
-  await expect(button).toBeFocused();await expect(page.locator('#mobile-count')).toHaveValue('37');
+  // Confirm and Continue by keyboard, so the pointer stays on the reviewed ground rather than on the Buy food card.
+  await button.click();
+  await page.locator('#mobile-confirm').focus();await page.keyboard.press('Enter');
+  await page.locator('#mobile-continue').focus();await page.keyboard.press('Enter');
+  await expect(button).toBeFocused();
   if (width<1100) await expect(detail).toHaveAttribute('aria-expanded','true');
   else {await expect(page.locator('#tooltip')).toBeVisible();await expect(page.locator('#tooltip')).toContainText('Travel food surcharge');}
   expect(await page.locator('#gm-body').evaluate(function (node) {return node.scrollTop;})).toBeCloseTo(scroll,0);
   expect(await page.evaluate(function () {return [FB.mobile.row(FB.state,roundCase.rid).food,FB.state.player.gold];})).toEqual(before);
   await expect(page.locator('#gm-body')).toContainText('Choice recorded this season');
+  // The entered food amount survives both review returns.
+  await openBuy();
+  await expect(page.locator('#mobile-count')).toHaveValue('37');
 });
 
 test('native ground projections stay pure and current',async function ({page},info) {

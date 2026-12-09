@@ -154,8 +154,9 @@ for (const prefix of ['harbor','dune']) {
     await deed(page);
     await choice(page,secondId(prefix)).click();
     await sheet(page,'subject-contributions');
+    await action(page,'Contribute private funds').click();
     await page.locator('#mobile-funding').fill('7');
-    await page.locator('#mobile-funding').dispatchEvent('change');
+    await expect(page.locator('#mobile-confirm')).toBeEnabled();
     const before=await accounts(page,prefix);
     const exact=await treasuries(page);
     expect(exact.separated).toBe(home);
@@ -164,7 +165,6 @@ for (const prefix of ['harbor','dune']) {
       expect(exact.playerPublic).toBeNull();
       expect(before[1]).toBe(before[0]);
     }
-    await action(page,'Contribute private funds').click();
     await expect(page.locator('#gm-body')).toContainText(prefix==='harbor'?'Willow Company':'Copper Caravan');
     await expect(page.locator('#gm-body')).toContainText('Your private purse');
     // Reordering live definitions must never change the captured recipient.
@@ -181,18 +181,22 @@ for (const prefix of ['harbor','dune']) {
     exact.publicAccounts[secondId(prefix)].gold+=7;
     expect(await treasuries(page)).toEqual(exact);
     await page.locator('#mobile-continue').click();
-    await expect(page.locator('#mobile-funding')).toHaveValue('7');
     const contribution=action(page,'Contribute private funds');
+    await expect(contribution).toBeFocused();
     if (home) {
-      // Six private coins remain; public funds cannot finance a repeat gift.
-      await expect(contribution).toBeDisabled();
-      const card=page.locator('#mobile-list .review-action-card').filter({has:page.getByRole('button',{name:'Contribute private funds'})});
-      await expect(card).toHaveAttribute('tabindex','0');
-      await expect(card).toBeFocused();
+      // Six private coins remain; public funds cannot finance a repeat gift of the kept seven.
+      await contribution.press('Enter');
+      await expect(page.locator('#mobile-funding')).toHaveValue('7');
+      await expect(page.locator('#mobile-funding-error')).toContainText('The most you can choose now is');
+      await expect(page.locator('#mobile-confirm')).toBeDisabled();
     } else {
       await expect(contribution).toBeEnabled();
-      await expect(contribution).toBeFocused();
+      await contribution.press('Enter');
+      await expect(page.locator('#mobile-funding')).toHaveValue('7');
+      await expect(page.locator('#mobile-confirm')).toBeEnabled();
     }
+    await page.keyboard.press('Escape');
+    await expect(contribution).toBeFocused();
     await back(page);
     await back(page);
     await choice(page,firstId(prefix)).click();
@@ -210,14 +214,14 @@ for (const prefix of ['harbor','dune']) {
     await deed(page);
     await choice(page,secondId(prefix)).click();
     await sheet(page,'subject-contributions');
+    await action(page,'Grant public funds').click();
     await page.locator('#mobile-public-source').selectOption('player');
     await page.locator('#mobile-funding').fill('3');
-    await page.locator('#mobile-funding').dispatchEvent('change');
+    await expect(page.locator('#mobile-confirm')).toBeEnabled();
     const before=await accounts(page,prefix);
     const exact=await treasuries(page);
     expect(exact.separated).toBe(true);
     expect(exact.playerPublic).not.toBeNull();
-    await action(page,'Grant public funds').click();
     await expect(page.locator('#gm-body')).toContainText('Public treasury of');
     await expect(page.locator('#gm-body')).toContainText(prefix==='harbor'?'Willow Company':'Copper Caravan');
     await page.locator('#mobile-confirm').click();
@@ -369,8 +373,6 @@ for (const route of ['Back','Escape','phone Back','phone Escape','phone footer B
     expect(scroll).toBeGreaterThan(0);
     await choice(page,secondId('harbor')).dispatchEvent('click');
     await sheet(page,'subject-contributions');
-    await page.locator('#mobile-funding').fill('6');
-    await page.locator('#mobile-funding').dispatchEvent('change');
     const funding=action(page,'Contribute private funds');
     const fundingDetails=funding.locator('..').locator('.settcard-info');
     await fundingDetails.dispatchEvent('click');
@@ -378,14 +380,21 @@ for (const route of ['Back','Escape','phone Back','phone Escape','phone footer B
     const bodyScroll=await page.locator('#gm-body').evaluate(function (body) {return body.scrollTop;});
     const listScroll=await page.locator('#mobile-list').evaluate(function (list) {return list.scrollTop;});
     await funding.dispatchEvent('click');
+    await page.locator('#mobile-funding').fill('6');
     if (route.indexOf('Escape')>=0) await page.keyboard.press('Escape');
     else if (route==='phone Back') await page.evaluate(function () {history.back();});
     else await back(page);
-    await expect(page.locator('#mobile-funding')).toHaveValue('6');
     await expect(funding).toBeFocused();
     await expect(fundingDetails).toHaveAttribute('aria-expanded','true');
     expect(await page.locator('#gm-body').evaluate(function (body) {return body.scrollTop;})).toBe(bodyScroll);
     expect(await page.locator('#mobile-list').evaluate(function (list) {return list.scrollTop;})).toBe(listScroll);
+    // The amount entered in the contribution review is kept for that review.
+    await funding.dispatchEvent('click');
+    await expect(page.locator('#mobile-funding')).toHaveValue('6');
+    if (route.indexOf('Escape')>=0) await page.keyboard.press('Escape');
+    else if (route==='phone Back') await page.evaluate(function () {history.back();});
+    else await back(page);
+    await expect(funding).toBeFocused();
     if (route.indexOf('Escape')>=0) await page.keyboard.press('Escape');
     else if (route==='phone Back') await page.evaluate(function () {history.back();});
     else await back(page);

@@ -288,11 +288,7 @@ test('command sheet shows the real mandate and retains inputs through review Bac
   });
   await expect(page.locator('#gm-body')).toContainText('Public treasury');
   await expect(page.locator('#gm-body')).not.toContainText('living member weight');
-  // The recruit count belongs to the Field host sheet; commissions to Members and leadership.
-  await page.locator('[data-mobile-sheet="field-host"]').click();
-  await page.locator('#mobile-count').fill('23');
-  await page.locator('#mobile-count').press('Tab');
-  await page.keyboard.press('Escape');
+  // Commissions belong to Members and leadership; the appointing superior opens them.
   await page.locator('[data-mobile-sheet="subject-members"]').click();
   await expect(page.locator('#gm-body')).not.toContainText('living member weight');
   await expect(page.locator('button[data-mobile-review]').filter({hasText:'Support Sela Vey'})).toHaveCount(0);
@@ -303,6 +299,20 @@ test('command sheet shows the real mandate and retains inputs through review Bac
   await expect(page.locator('button[data-mobile-review]').filter({hasText:'Commission Ravi Sen'})).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-mobile-sheet="subject-members"]')).toBeFocused();
+  // The recruit count belongs to the leader's own recruitment review in the Field host sheet.
+  await page.evaluate(function () {const s=FB.state;s.player.charId=FB.mobile.row(s,'dune_coalition').leaderId;});
   await page.locator('[data-mobile-sheet="field-host"]').click();
+  await expect(page.locator('[data-mobile-view="field-host"] #mobile-count')).toHaveCount(0);
+  const recruit=page.locator('button[data-mobile-review]').filter({hasText:'Recruit fighters'});
+  await recruit.click();
+  await page.locator('#mobile-count').fill('23');
+  await page.locator('#mobile-count').press('Tab');
+  await page.keyboard.press('Escape');
+  await expect(recruit).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-mobile-sheet="subject-members"]').click();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-mobile-sheet="field-host"]').click();
+  await recruit.click();
   await expect(page.locator('#mobile-count')).toHaveValue('23');
 });

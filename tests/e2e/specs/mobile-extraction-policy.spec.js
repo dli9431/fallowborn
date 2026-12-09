@@ -294,23 +294,30 @@ test('player proposals receive NPC member responses and mobile review returns pr
   await page.locator('[data-mobile-sheet="subject-war"]').click();
   const raid=page.getByRole('button',{name:/^Raid the selected county/});
   await expect(raid).toBeEnabled();
-  await page.locator('#mobile-price').fill('3');await page.locator('#mobile-price').dispatchEvent('change');
-  await page.locator('#mobile-days').fill('30');await page.locator('#mobile-days').dispatchEvent('change');
-  await raid.scrollIntoViewIfNeeded();
+  // Centred, so the sheet's sticky footer cannot cover the button and the click itself does not scroll.
+  await raid.evaluate(function (node) {node.scrollIntoView({block:'center'});});
   const position=await page.evaluate(function () {return document.getElementById('gm-body').scrollTop;});
   expect(position).toBeGreaterThan(0);
   const checkpoint=await page.evaluate(function () {return extractionTest.checkpoint();});
   await raid.click();
+  // The raid's review asks only for its county, starting on the approved one.
+  await expect(page.locator('#mobile-price')).toHaveCount(0);
+  await expect(page.locator('#mobile-county')).toHaveValue('dune_well');
   await expect(page.locator('#gm-body')).toContainText('Coin transferred');
   await expect(page.locator('#gm-body')).toContainText('No claim, occupation or settlement');
+  const other=await page.locator('#mobile-county option').evaluateAll(function (options) {
+    return options.map(function (o) {return o.value;}).filter(function (v) {return v!=='dune_well';})[0];
+  });
+  await page.locator('#mobile-county').selectOption(other);
   await page.keyboard.press('Escape');
   await expect(raid).toBeVisible();
-  expect(await page.locator('#mobile-price').inputValue()).toBe('3');
   expect(await page.evaluate(function () {return document.getElementById('gm-body').scrollTop;})).toBeCloseTo(position,0);
   await expect(raid).toBeFocused();
   expect(await page.evaluate(function () {return extractionTest.checkpoint();})).toBe(checkpoint);
-  await raid.click();await page.locator('#mobile-confirm').click();
+  await raid.click();
+  await expect(page.locator('#mobile-county')).toHaveValue(other);
+  await page.locator('#mobile-county').selectOption('dune_well');
+  await page.locator('#mobile-confirm').click();
   await page.locator('#mobile-continue').click();
-  await expect(page.locator('#mobile-price')).toHaveValue('3');
   await expect(raid).toBeDisabled();
 });

@@ -375,14 +375,19 @@ for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
       return FB.mobile.columnSnapshot(FB.state,columnTest.rid).entries.map(function (c) {return c.id;});
     });
     await page.locator('[data-mobile-sheet="column-'+second+'"]').click();
-    await page.locator('#mobile-other-column').selectOption(first);
     await expect(page.locator('[data-mobile-view="column-'+second+'"]')).toBeVisible();
     const label=page.locator('button[data-mobile-review]').filter({hasText:'Reunite into selected column'});
     await expect(label).toBeEnabled();
-    await label.click();await expect(page.locator('#mobile-confirm')).toBeVisible();
+    // The other column is chosen in the reunion's own review and kept for its next opening.
+    await label.click();
+    await page.locator('#mobile-other-column').selectOption(first);
+    await expect(page.locator('#mobile-confirm')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-mobile-view="column-'+second+'"]')).toBeVisible();
+    await expect(label).toBeFocused();
+    await label.click();
     await expect(page.locator('#mobile-other-column')).toHaveValue(first);
+    await page.keyboard.press('Escape');
     await expect(label).toBeFocused();
   });
 }

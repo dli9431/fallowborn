@@ -336,22 +336,31 @@ test('distribution controls retain favorites, inputs, scroll and focus through C
   await page.setViewportSize({width:390,height:640});
   await page.evaluate(function () {cohesionTest.payment();FB.ui.showMobileConfederation(cohesionTest.rid);});
   await page.locator('[data-mobile-sheet="subject-members"]').click();
-  await page.locator('#mobile-favorites').selectOption(['ridge_following','caravan_following']);
   const share=page.getByRole('button',{name:/^Give receipt 1 to favored members/});
   await expect(share).toBeEnabled();await share.scrollIntoViewIfNeeded();
   const position=await page.evaluate(function () {return document.getElementById('gm-body').scrollTop;});
   expect(position).toBeGreaterThan(0);
   const before=await page.evaluate(function () {return cohesionTest.checkpoint();});
   await share.click();
+  // Favored members are chosen in the distribution's own review.
+  const favorites=function () {
+    return page.locator('#mobile-favorites').evaluate(function (n) {
+      return Array.from(n.querySelectorAll('input[type="checkbox"]')).filter(function (box) {return box.checked;}).map(function (box) {return box.value;});
+    });
+  };
+  for (const box of await page.locator('#mobile-favorites input[type="checkbox"]').all()) {
+    await box.setChecked(['ridge_following','caravan_following'].indexOf(await box.getAttribute('value'))>=0);
+  }
   await expect(page.locator('#gm-body')).toContainText('Support after distribution');
   await expect(page.locator('#gm-body')).toContainText('Shared food is consumed');
   await page.keyboard.press('Escape');
   await expect(share).toBeFocused();
-  expect(await page.locator('#mobile-favorites').evaluate(function (n) {return Array.from(n.selectedOptions).map(function (o) {return o.value;});})).toEqual(['ridge_following','caravan_following']);
   expect(await page.evaluate(function () {return document.getElementById('gm-body').scrollTop;})).toBeCloseTo(position,0);
   expect(await page.evaluate(function () {return cohesionTest.checkpoint();})).toBe(before);
-  await share.click();await page.locator('#mobile-confirm').click();await page.locator('#mobile-continue').click();
+  await share.click();
+  expect(await favorites()).toEqual(['ridge_following','caravan_following']);
+  await page.locator('#mobile-confirm').click();await page.locator('#mobile-continue').click();
   await expect(page.locator('#gm-body')).toContainText('Last distribution');
-  await expect(page.locator('#mobile-favorites')).toBeVisible();
+  await expect(page.locator('[data-mobile-view="subject-members"]')).toBeVisible();
   expect(await page.evaluate(function () {return FB.mobile.row(FB.state,cohesionTest.rid).cohesion.receipts.length;})).toBe(0);
 });
