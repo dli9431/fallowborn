@@ -27,7 +27,7 @@ const EXPECT = {
     cultures:['english'], ruler:{ prestige:1 }, county:{ tax:4, levy:20 } },
   oenach_ground:{ role:'civic', cost:75, upkeep:1, yearMin:600, year:867, tech:['weights_measures'],
     cultures:['gaelic'], ruler:{ prestige:1 }, county:{ tax:3, migrationAttraction:1 }, special:'gathering' },
-  round_tower:{ role:'worship', cost:120, upkeep:1, yearMin:900, yearMax:1200, year:1000, tech:['lime_mortar'],
+  round_tower:{ role:'worship', cost:100, upkeep:1, yearMin:900, yearMax:1200, year:1000, tech:['lime_mortar'],
     cultures:['gaelic'], faiths:['christian'], matchFaith:'catholic',
     ruler:{ piety:1, prestige:0.5 }, county:{ piety:2, populationCrisisProtection:0.05 } },
   palace_school:{ role:'scholarship', cost:140, upkeep:2, yearMin:780, year:867, tech:['classical_grammar'],

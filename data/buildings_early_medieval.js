@@ -148,7 +148,7 @@ FBDATA.buildings_early_medieval = {
   },
   round_tower:{
     role:'worship', name:'Round Tower', icon:'🗼',
-    cost:120, upkeep:1, devMin:3, maxCounty:1,
+    cost:100, upkeep:1, devMin:3, maxCounty:1,
     requiresTech:['lime_mortar'],
     applicability:{ yearMin:900, yearMax:1200 },
     affinity:{

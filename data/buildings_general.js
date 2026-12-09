@@ -87,7 +87,7 @@ FBDATA.buildings_general = {
   },
   paved_causeway:{
     name:'Paved Causeway', icon:'🛣', role:'crossing',
-    cost:85, upkeep:1, devMin:4, maxCounty:1, dev:1, migrationAttraction:2, terrains:['marsh','farmland','forest'],
+    cost:50, upkeep:1, devMin:4, maxCounty:1, dev:1, migrationAttraction:2, terrains:['marsh','farmland','forest'],
     requiresTech:'paved_causeways',
     desc:'A raised and drained roadbed of laid stone keeps a busy route open through the wet seasons. Needs marsh, farmland or forest.'
   },
@@ -111,13 +111,13 @@ FBDATA.buildings_general = {
   },
   siege_workshop:{
     name:'Siege Workshop', icon:'🎯', role:'garrison',
-    cost:110, upkeep:2, devMin:5, maxCounty:1, levy:15, retinue:15,
+    cost:90, upkeep:2, devMin:5, maxCounty:1, levy:15, retinue:15,
     requiresTech:'siege_engineering',
     desc:'Carpenters and engineers frame ladders, towers and engines, ready to be carried to the next siege.'
   },
   physic_garden:{
     name:'Physic Garden', icon:'🌿', role:'care',
-    cost:55, upkeep:1, devMin:2, maxCounty:1, populationCrisisProtection:0.06, populationCapacity:0.02,
+    cost:40, upkeep:1, devMin:2, maxCounty:1, populationCrisisProtection:0.10, populationCapacity:0.02,
     requiresTech:'herbals',
     desc:'Walled beds of healing herbs tended by a healer, much like the herb gardens of the old monastic plans.'
   }
