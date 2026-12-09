@@ -1475,7 +1475,7 @@ window.FB = window.FB || {};
       (selected ? ' selected' : '') + (!eligible ? ' unavailable' : '') +
       '"' + attrs + (disabled ? ' disabled' : '') +
       ' aria-pressed="' + (selected ? 'true' : 'false') +
-      ' aria-describedby="' + esc(detailsId) + '">' +
+      '" aria-describedby="' + esc(detailsId) + '">' +
       '<span class="person-assignment-head">' +
       '<span class="person-assignment-choice" aria-hidden="true">' +
       (selected ? '◉' : '○') + '</span>' + art +
@@ -1519,19 +1519,62 @@ window.FB = window.FB || {};
   /* One labelled form row: the label above a full-width control, tied to it by
      for and id. opts: id (the control id), label (already translated), control
      (the control markup carrying that id), hint, error (already translated),
-     short (two short rows may share a line on wide screens). The control stays
-     with its caller; the row owns only placement. */
+     hintSlot and errorSlot (keep an empty hint or error line that a live
+     review fills), short (two short rows may share a line on wide screens).
+     The control stays with its caller; the row owns only placement. */
   function formRow(opts) {
     const id = String(opts.id);
     return '<div class="form-row' + (opts.short ? ' form-row-short' : '') + '" data-form-row="' + esc(id) + '">' +
       '<label class="form-row-label" for="' + esc(id) + '">' + esc(opts.label) + '</label>' +
       opts.control +
-      (opts.hint ? '<span class="form-row-hint" id="' + esc(id) + '-hint">' + esc(opts.hint) + '</span>' : '') +
-      (opts.error ? '<span class="form-row-error" id="' + esc(id) + '-error" role="alert">' + esc(opts.error) + '</span>' : '') +
+      (opts.hint || opts.hintSlot ? '<span class="form-row-hint" id="' + esc(id) + '-hint">' + esc(opts.hint || '') + '</span>' : '') +
+      (opts.error || opts.errorSlot ? '<span class="form-row-error" id="' + esc(id) + '-error" role="alert">' +
+        esc(opts.error || '') + '</span>' : '') +
       '</div>';
   }
   function formRowsHtml(rows) {
     return rows ? '<div class="form-rows">' + rows + '</div>' : '';
+  }
+  /* A whole-number control for a form row: the field between minus and plus
+     buttons of at least 44px. opts: id, value, min and max (null for none),
+     label (already translated, for the buttons' names) and describedBy (the
+     ids of the row's hint and error lines). The buttons step within
+     the limits and then fire input and change on the field, so its owner reacts
+     as to typing; typing stays free, so the owner can show a value outside. */
+  function stepperControl(opts) {
+    const id = String(opts.id);
+    function limit(name, value) {
+      return value === null || value === undefined ? '' : ' ' + name + '="' + esc(value) + '"';
+    }
+    function step(direction, name) {
+      return '<button type="button" class="btn form-row-step" data-step-for="' + esc(id) + '" data-step="' +
+        direction + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + (direction < 0 ? '−' : '+') + '</button>';
+    }
+    return '<div class="form-row-stepper">' + step(-1, FB.T('Decrease {field}', { field:opts.label })) +
+      '<input id="' + esc(id) + '" type="number" inputmode="numeric" step="1"' + limit('min', opts.min) +
+      limit('max', opts.max) + limit('aria-describedby', opts.describedBy || null) + ' value="' + esc(opts.value) + '">' +
+      step(1, FB.T('Increase {field}', { field:opts.label })) + '</div>';
+  }
+  function bindFormSteppers(root) {
+    root.querySelectorAll('.form-row-step').forEach(function (btn) {
+      if (btn._formStepBound) return;
+      btn._formStepBound = true;
+      btn.addEventListener('click', function () {
+        const field = $(btn.getAttribute('data-step-for'));
+        if (!field || field.disabled) return;
+        const direction = Number(btn.getAttribute('data-step'));
+        const min = field.min === '' ? -Infinity : Number(field.min);
+        const max = field.max === '' ? Infinity : Math.max(min, Number(field.max));
+        const typed = field.value.trim() === '' ? NaN : Number(field.value);
+        let next = isFinite(typed) ? Math.round(typed) + direction : (direction > 0 ? min : max);
+        if (!isFinite(next)) next = 0;
+        next = Math.min(max, Math.max(min, next));
+        if (String(next) === field.value) return;
+        field.value = String(next);
+        field.dispatchEvent(new Event('input', { bubbles:true }));
+        field.dispatchEvent(new Event('change', { bubbles:true }));
+      });
+    });
   }
   function reviewActionCardHtml(opts) {
     const detailsId = opts.detailsId || (opts.id ? opts.id + '-details' : '');
@@ -5251,6 +5294,8 @@ window.FB = window.FB || {};
   SH.reviewFactsCard = reviewFactsCard;
   SH.formRow = formRow;
   SH.formRowsHtml = formRowsHtml;
+  SH.stepperControl = stepperControl;
+  SH.bindFormSteppers = bindFormSteppers;
   SH.reviewPersonHtml = reviewPersonHtml;
   SH.reviewPeopleHtml = reviewPeopleHtml;
   SH.reviewActionCardHtml = reviewActionCardHtml;

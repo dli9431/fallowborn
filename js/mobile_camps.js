@@ -196,6 +196,24 @@
   }
   S.registerSource('mobile_camps',{quote:quote,apply:apply});
   M.reviewCamp = function (s,request) {return S.reviewSource(s,'mobile_camps',request);};
+  /* Pure input bounds for one camp's reviews, read like M.termLimits: its own
+     market stock, food, civilians and the paying treasury above any reserve. */
+  var campBounds={
+    settle:function (s,rid,c) {return {count:{min:1,max:c.members.reduce(function (n,m) {return n+sum(m.civilians);},0)}};},
+    trade:function (s,rid,c,t,p) {
+      var market=stock(s,c),buying=t.direction==='buy';
+      if (!market || !Number.isFinite(market.price) || market.price<=0) return {count:{min:1,max:0}};
+      var unit=s.owner[c.countyId]===rid ? 0 : market.price*0.1125,have=buying ? market.stock : c.food;
+      var reserve=buying && p.supplyPolicy ? p.supplyPolicy.cashReserve : 0;
+      var spend=unit>0 ? (FB.treasuryAvailable(s,buying ? rid : s.owner[c.countyId])-reserve)/unit : have;
+      return {count:{min:1,max:Math.max(0,Math.floor(Math.min(have,spend)))}};
+    }
+  };
+  M.campTermLimits = function (s,rid,action,terms) {
+    var t=terms || {},c=camp(s,rid,t.campId),p=M.profile(s,rid);
+    if (!c || !p || !Object.prototype.hasOwnProperty.call(campBounds,action)) return {};
+    return campBounds[action](s,rid,c,t,p);
+  };
   M.campDay = function (s,rid) {
     var r=M.row(s,rid),p=M.profile(s,rid),period=Math.floor(s.turn/90),leader=M.leader(s,rid);
     r.camps.entries.forEach(function (c) {

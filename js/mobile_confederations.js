@@ -244,6 +244,108 @@
       terms ? terms.columnId : row.columns.entries[0].id,action,actor);
     return M.review(s,{realmId:rid,action:action,terms:terms || {provisioning:true},actor:actor || Q.realmReference(rid)});
   };
+  /* Pure reads for the command sheet's reviewed inputs, keyed count, capacity,
+     pledged (fighters promised), price and duration. A limit states only a
+     bound that the matching review enforces itself: every whole number outside
+     it is refused, and one inside can still be refused for another reason. A
+     null maximum is unbounded. Nothing here spends, saves or draws a number. */
+  function bound(min,max) {return {min:min,max:max===null ? null : Math.max(0,Math.floor(max))};}
+  function marketBound(s,payer,have,unit) {return bound(1,unit>0 ? Math.min(have,FB.treasuryAvailable(s,payer)/unit) : have);}
+  // A proposal checks only the shape of its terms; the approved action checks the rest.
+  var proposalBounds = {
+    agreement:function () {return {capacity:bound(0,null),price:bound(0,null),duration:bound(0,null),pledged:bound(0,null)};},
+    settle:function () {return {count:bound(0,null)};},
+    extraction:function () {
+      var f=extractionTerms.demand.fields;
+      return {price:bound(f.price.min,f.price.max),duration:bound(f.duration.min,f.duration.max),pledged:bound(f.levy.min,f.levy.max)};
+    }
+  };
+  var termBounds = {
+    recruit:function (s,rid) {
+      var p=M.profile(s,rid), pools=recruitmentPools(s,rid).reduce(function (n,a) {return n+a.count;},0);
+      return {count:bound(1,p.recruitCost>0 ? Math.min(pools,FB.treasuryAvailable(s,rid)/p.recruitCost) : pools)};
+    },
+    trade:function (s,rid,t) {
+      var at=M.migration(s,rid).at, stock=FB.marketProvisionSnapshot(s,at), buying=t.direction==='buy';
+      if (!stock) return {count:bound(1,0)};
+      return {count:marketBound(s,buying ? rid : s.owner[at],buying ? stock.stock : M.row(s,rid).food,
+        s.owner[at]===rid ? 0 : stock.price*0.1125)};
+    },
+    join:function (s,rid) {
+      var at=M.migration(s,rid).at, low=0, high=1000;
+      while (low<high) {
+        var mid=Math.ceil((low+high)/2);
+        if (FB.populationPoolQuote(s,at,[],mid,-1)) low=mid; else high=mid-1;
+      }
+      return {count:bound(1,low)};
+    },
+    settle:function (s,rid,t) {return t.final ? {} : {count:bound(1,civilians(M.row(s,rid))-1)};},
+    offer:function (s,rid,t) {
+      var army=M.host(s,rid), men=army && army.men || 0, out={price:bound(0,null),duration:bound(1,1440)};
+      if (t.kind==='access') out.capacity=bound(1,(t.countyIds || []).reduce(function (n,pid) {
+        return Math.min(n,capacity(s,pid)-allocated(s,pid));
+      },Number.MAX_SAFE_INTEGER));
+      if (t.kind==='protection') out.pledged=bound(1,men-M.agreements(s,rid).filter(function (a) {
+        return a.kind==='protection' && a.status==='active' && a.endTurn>s.turn;
+      }).reduce(function (n,a) {return n+a.levy;},0));
+      return out;
+    },
+    extract:function (s,rid,t) {
+      var policy=M.profile(s,rid).extractionPolicy, demand=policy && policy.demand, army=M.host(s,rid);
+      if (t.kind!=='demand' || !demand) return {};
+      var out={price:bound(1,demand.maxPayment),duration:bound(1,demand.maxDays)};
+      if (t.agreementKind==='protection') out.pledged=bound(1,army && army.men || 0);
+      return out;
+    },
+    propose:function (s,rid,t) {
+      return Object.prototype.hasOwnProperty.call(proposalBounds,t.operation) ? proposalBounds[t.operation]() : {};
+    }
+  };
+  M.termLimits = function (s,rid,action,terms) {
+    var r=M.row(s,rid);
+    if (!r || !M.migration(s,rid) || !M.profile(s,rid) || !Object.prototype.hasOwnProperty.call(termBounds,action)) return {};
+    return termBounds[action](s,rid,terms || {});
+  };
+  /* The classes this following could train now, in catalogue order, and the
+     era-allowed classes it cannot train because it still lacks their
+     technology, each with that requirement. */
+  M.trainableUnits = function (s,rid) {
+    var out={trainable:[],missing:[]};
+    Object.keys(FBDATA.unitClasses).forEach(function (id) {
+      var def=FBDATA.unitClasses[id];
+      if (def.hired || !FB.unitClassEraAllowed(s,id)) return;
+      if (FB.unitClassUnlocked(s,id,rid)) out.trainable.push(id);
+      else if (def.requiresTech && FB.techRequirementMet && !FB.techRequirementMet(s,def.requiresTech,rid))
+        out.missing.push({unitId:id,requiresTech:copy(def.requiresTech)});
+    });
+    return out;
+  };
+  /* The nearest held counties from an origin, by the given host's ordinary
+     leg days (or by steps without a host), stopping after limit counties that
+     pass the optional accept test. The search visits a bounded number of
+     counties, so a strict test never walks the whole map. It is an estimate
+     for choosing; only the reviewed route decides passage. */
+  M.nearbyCounties = function (s,origin,options) {
+    var o=options || {}, limit=o.limit || 12, army=o.army || null, adj=FB.world.adj || {};
+    var best={}, done={}, queue=[], out=[], visits=Math.max(48,limit*6);
+    if (!FB.world.byId[origin]) return out;
+    best[origin]=0;queue.push(origin);
+    while (queue.length && out.length<limit && visits-->0) {
+      queue.sort(function (a,b) {return best[a]-best[b] || (a<b ? -1 : a>b ? 1 : 0);});
+      var pid=queue.shift();
+      done[pid]=true;
+      if ((pid!==origin || o.includeOrigin) && s.owner[pid] && (!o.accept || o.accept(pid)))
+        out.push({countyId:pid,days:army ? best[pid] : null});
+      Object.keys(adj[pid] || {}).forEach(function (next) {
+        var place=FB.world.byId[next];
+        if (done[next] || !place || place.wasteland) return;
+        var days=best[pid]+(army ? FB.armyLegQuote(s,army,pid,next).totalDays : 1);
+        if (best[next]===undefined) queue.push(next);
+        if (best[next]===undefined || days<best[next]) best[next]=days;
+      });
+    }
+    return out;
+  };
   function deployed(s, rid, mid) {
     return (s.armies || []).filter(function (a) { return a.realm === rid && a.mobileFollowing; })
       .reduce(function (n, a) { return n + (a.mobileRoster || []).filter(function (c) { return c.memberId === mid; }).reduce(function (v, c) { return v + c.count; }, 0); }, 0);

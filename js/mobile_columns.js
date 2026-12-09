@@ -500,6 +500,40 @@
     return M.reviewColumns(s,{realmId:rid,action:action,terms:terms,
       actor:actor || {kind:'character',id:r && r.leaderId}});
   };
+  /* Pure input bounds for the shared column reviews, read like M.termLimits:
+     the recruitment pledge pools and treasury, and the divided class and the
+     minimum each host keeps. They never relax the review itself. */
+  var columnBounds={
+    recruit:function (s,rid,t) {
+      var r=M.row(s,rid),p=M.profile(s,rid),a=armyFor(s,column(s,rid,t.columnId)),least=FBDATA.balance.armyMinMen || 40;
+      var field=(s.armies || []).filter(function (v) {return v.realm===rid && v.mobileFollowing;});
+      var pools=r.members.reduce(function (n,m) {
+        if (!live(s,s.chars[m.principal.id]) || !m.allegiance) return n;
+        var away=field.reduce(function (v,host) {return v+host.mobileRoster.filter(function (x) {return x.memberId===m.id;})
+          .reduce(function (v2,x) {return v2+x.count;},0);},0),available=sum(m.reserve)+sum(m.civilians);
+        return n+Math.min(available,Math.max(0,Math.floor((available+away)*m.pledge)-away));
+      },0);
+      var max=Math.min(pools,100000000,p.recruitCost>0 ? FB.treasuryAvailable(s,rid)/p.recruitCost : pools);
+      return {count:{min:a ? 1 : least,max:Math.max(0,Math.floor(max))}};
+    },
+    split:function (s,rid,t) {
+      var a=armyFor(s,column(s,rid,t.columnId)),least=FBDATA.balance.armyMinMen || 40;
+      return {count:{min:least,max:a ? Math.max(0,Math.min(a.units[t.unitId] || 0,a.men-least)) : 0}};
+    }
+  };
+  M.columnTermLimits=function (s,rid,action,terms) {
+    var r=M.row(s,rid),t=terms || {};
+    if (!r || !r.columns || !column(s,rid,t.columnId) || !Object.prototype.hasOwnProperty.call(columnBounds,action)) return {};
+    return columnBounds[action](s,rid,t);
+  };
+  /* Existing eligible members who could be assigned to this column now. */
+  M.columnCommanderCandidates=function (s,rid,columnId) {
+    var r=M.row(s,rid),c=r && r.columns && column(s,rid,columnId);
+    if (!c) return [];
+    return r.openingBindings.map(function (b) {return b.characterId;}).filter(function (id,index,list) {
+      return list.indexOf(id)===index && id!==c.commanderId && commander(s,rid,id);
+    });
+  };
   M.columnSupplyDay = function (s,rid) {
     var r=M.row(s,rid);
     r.columns.entries.forEach(function (c) {

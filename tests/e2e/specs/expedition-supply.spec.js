@@ -289,8 +289,16 @@ test('supply review retains mobile inputs, disclosure and focus through Escape a
   const id=await button.getAttribute('id');await page.locator('[aria-controls="'+id+'-details"]').click();
   await button.scrollIntoViewIfNeeded();await button.focus();
   await button.press('Enter');await expect(page.locator('#mobile-confirm')).toBeVisible();await page.keyboard.press('Escape');
-  await expect(button).toBeFocused();await expect(page.locator('#mobile-count')).toHaveValue('37');
+  await expect(button).toBeFocused();
   await expect(page.locator('[aria-controls="'+id+'-details"]')).toHaveAttribute('aria-expanded','true');
+  // The count given when the command opened is the food purchase's own amount.
+  const buy=page.getByRole('button',{name:/^Buy food/});
+  async function openBuy() {
+    if (!(await buy.isVisible()) && await page.locator('#mobile-blocked-toggle').count()) await page.locator('#mobile-blocked-toggle').click();
+    await buy.click();
+  }
+  await openBuy();await expect(page.locator('#mobile-count')).toHaveValue('37');await page.keyboard.press('Escape');
+  await expect(buy).toBeFocused();
   await button.click();
   const before=await page.evaluate(function () {FB.mobile.row(FB.state,'harbor_following').food=10000;return JSON.stringify(FB.state);});
   await page.locator('#mobile-confirm').click();await expect(page.getByRole('heading',{name:'Terms changed',exact:true})).toBeVisible();
@@ -299,6 +307,6 @@ test('supply review retains mobile inputs, disclosure and focus through Escape a
   await expect(button).toBeDisabled();
   await expect(page.locator('.review-action-card').filter({has:button})).toBeFocused();
   await expect(page.locator('[aria-controls="'+id+'-details"]')).toHaveAttribute('aria-expanded','true');
-  await expect(page.locator('#mobile-count')).toHaveValue('37');
+  await openBuy();await expect(page.locator('#mobile-count')).toHaveValue('37');
 });
 });

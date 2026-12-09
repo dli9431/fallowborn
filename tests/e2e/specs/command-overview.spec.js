@@ -164,10 +164,16 @@ function installLegacy() {
     }
     function key(e) {return e.fn+'|'+e.action+'|'+canon(JSON.parse(JSON.stringify(e.terms)));}
     const s=FB.state,M=FB.mobile;
+    // Each review starts from the former sheet's default inputs so both lists quote the same terms.
+    const r=M.row(s,rid),profile=M.profile(s,rid),columnList=M.columnSnapshot && M.columnSnapshot(s,rid);
+    const seed={'mobile-county':M.migration(s,rid).at,'mobile-count':50,'mobile-price':profile.accessPrice,
+      'mobile-days':profile.accessDays,'mobile-unit':FB.unitRoleClass('levy_infantry'),'mobile-commander':r.leaderId,
+      'mobile-funding':10,'mobile-public-source':'player','mobile-favorites':[]};
+    if (columnList) seed['mobile-other-column']=columnList.entries[1].id;
     // A first pass settles any lazy read caches before the purity checkpoint.
-    window.commandOverviewLegacy(rid);FB.ui.mobileCommandModel(rid);
+    window.commandOverviewLegacy(rid);FB.ui.mobileCommandModel(rid,seed);
     const before=JSON.stringify(s),rng=FB.getRngState(),uid=FB.getUidCounter();
-    const legacy=window.commandOverviewLegacy(rid),model=FB.ui.mobileCommandModel(rid);
+    const legacy=window.commandOverviewLegacy(rid),model=FB.ui.mobileCommandModel(rid,seed);
     const columns=M.columnSnapshot && M.columnSnapshot(s,rid),camps=M.campSnapshot(s,rid);
     const first=[columns ? 'column-'+columns.entries[0].id : 'field-host'].concat(camps ? ['camp-'+camps[0].id] : []);
     const allowedBefore=legacy.filter(function (e) {return e.allowed;}).map(key);
