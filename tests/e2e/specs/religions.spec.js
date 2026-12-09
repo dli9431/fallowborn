@@ -26,7 +26,8 @@ const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 
 function primaryFileOnly(testInfo) {
-  test.skip(!/^chromium-(file|served)$/.test(testInfo.project.name),
+  test.skip(testInfo.project.name !== 'chromium-file' &&
+      testInfo.project.name !== 'chromium-served',
     'The faith-graph probes run against the two Chromium targets.');
 }
 
