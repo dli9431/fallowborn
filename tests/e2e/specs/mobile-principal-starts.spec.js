@@ -102,7 +102,11 @@ test('native leader picker keeps the existing Qipchaq opening and offers current
   expect(native).toEqual({pure:true,allowed:true,parity:true,stale:true,stalePure:true,restored:true});
   await page.evaluate(function () {FB.ui.showMobileConfederation('qipchaq_following_1204');});
   await expect(page.locator('#gm-body')).toContainText('Coalition leader');
+  // Access proposals sit under Agreements; recruitment under the Field host.
+  await page.locator('[data-mobile-sheet="subject-agreements"]').click();
   await expect(page.getByRole('button',{name:'Propose seasonal access to members',exact:false})).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-mobile-sheet="field-host"]').click();
   await expect(page.getByRole('button',{name:'Recruit fighters',exact:false})).toBeEnabled();
 });
 

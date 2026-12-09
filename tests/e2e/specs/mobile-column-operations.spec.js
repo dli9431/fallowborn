@@ -12,7 +12,7 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/armies.js','js/wars.js','js/treasury.js','js/home_authority.js','js/population.js','js/settlement.js','js/technology.js',
   'js/governments.js','js/government_selection.js','js/government_continuity.js','js/government_support.js',
   'js/bookmark_setup.js','js/mods.js','js/world.js','js/starts.js','js/authority.js','js/model.js',
-  'js/ui_mobile.js','js/ui_misc.js','js/save.js','js/save_v4.js','js/main.js','js/util.js']);
+  'js/ui_mobile.js','js/ui_misc.js','js/mobile_camps.js','js/save.js','js/save_v4.js','js/main.js','js/util.js']);
 
 /* The merge and split case per example, the restore cases, the single-host
    variant and the viewport cases preload the JSON mod on a fresh page. The
@@ -370,16 +370,19 @@ for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
     await page.evaluate(function () {
       const r=FB.mobile.row(FB.state,columnTest.rid);FB.state.player.charId=r.leaderId;FB.ui.showMobileConfederation(columnTest.rid);
     });
-    const second=await page.locator('#mobile-column option').nth(1).getAttribute('value');
-    const first=await page.locator('#mobile-column option').first().getAttribute('value');
-    await page.locator('#mobile-column').selectOption(second);
+    // Each column has its own overview card and sheet; the other-column choice lists only the rest.
+    const [first,second]=await page.evaluate(function () {
+      return FB.mobile.columnSnapshot(FB.state,columnTest.rid).entries.map(function (c) {return c.id;});
+    });
+    await page.locator('[data-mobile-sheet="column-'+second+'"]').click();
     await page.locator('#mobile-other-column').selectOption(first);
-    await expect(page.locator('#mobile-column')).toHaveValue(second);
+    await expect(page.locator('[data-mobile-view="column-'+second+'"]')).toBeVisible();
     const label=page.locator('button[data-mobile-review]').filter({hasText:'Reunite into selected column'});
     await expect(label).toBeEnabled();
     await label.click();await expect(page.locator('#mobile-confirm')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('#mobile-column')).toHaveValue(second);
+    await expect(page.locator('[data-mobile-view="column-'+second+'"]')).toBeVisible();
+    await expect(page.locator('#mobile-other-column')).toHaveValue(first);
     await expect(label).toBeFocused();
   });
 }

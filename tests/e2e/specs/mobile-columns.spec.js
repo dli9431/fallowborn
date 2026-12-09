@@ -14,7 +14,7 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/governments.js','js/government_selection.js','js/government_continuity.js','js/government_support.js',
   'js/bookmark_setup.js','js/bookmark_composition.js','js/world.js','js/mods.js','js/authority.js','js/treasury.js','js/armies.js',
   'js/population.js','js/settlement.js','js/starts.js','js/util.js','js/save.js','js/save_v4.js',
-  'js/ui_mobile.js','js/ui_misc.js','js/main.js','js/model.js','js/station.js','js/technology.js']);
+  'js/ui_mobile.js','js/ui_misc.js','js/mobile_camps.js','js/main.js','js/model.js','js/station.js','js/technology.js']);
 
 async function start(page,info,prefix,input) {
   await openGameWithMods(page,info,input || examples[prefix]);
@@ -308,14 +308,27 @@ test('the shared command sheet distinguishes each column from the civilian camp'
   await start(page,info,'dune');
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(function () {FB.ui.showMobileConfederation('dune_coalition');});
-  await expect(page.locator('#gm-body')).toContainText('Camp food stock');
-  await expect(page.locator('#gm-body')).toContainText('Column 1');
-  await expect(page.locator('#gm-body')).toContainText('Column 2');
+  // One overview card per column, named after its commander, with its own fighters.
+  const columns=page.locator('[data-mobile-overview] [data-mobile-sheet^="column-"]');
+  await expect(columns).toHaveCount(2);
   await expect(page.locator('#gm-body')).toContainText('Sela Vey');
   await expect(page.locator('#gm-body')).toContainText('Ravi Sen');
-  await expect(page.locator('#gm-body')).toContainText('110 fighters');
-  await expect(page.locator('#gm-body')).toContainText('50 fighters');
-  await expect(page.locator('#gm-body')).toContainText('This action is unavailable for a following with separate columns.');
-  const fits=await page.locator('#gm-body').evaluate(function (node) {return node.scrollWidth<=node.clientWidth+1;});
+  await expect(columns.filter({hasText:'Fighters: 110.'})).toHaveCount(1);
+  await expect(columns.filter({hasText:'Fighters: 50.'})).toHaveCount(1);
+  await expect(page.locator('[data-mobile-sheet="field-host"]')).toHaveCount(0);
+  // Single-host orders cannot apply to separate columns, so no sheet lists them.
+  const structural=await page.evaluate(function () {
+    const model=FB.ui.mobileCommandModel('dune_coalition');
+    return {listed:model.actions.filter(function (a) {return !a.omitted && a.reason==='column_operation';}).length,
+      left:model.actions.filter(function (a) {return a.omitted;}).every(function (a) {return a.reason==='column_operation';}),
+      omitted:model.actions.some(function (a) {return a.omitted;})};
+  });
+  expect(structural).toEqual({listed:0,left:true,omitted:true});
+  await expect(page.locator('#gm-body')).not.toContainText('This action is unavailable for a following with separate columns.');
+  let fits=await page.locator('#gm-body').evaluate(function (node) {return node.scrollWidth<=node.clientWidth+1;});
+  expect(fits).toBe(true);
+  await page.locator('[data-mobile-sheet="subject-supplies"]').click();
+  await expect(page.locator('#gm-body')).toContainText('Camp food stock');
+  fits=await page.locator('#gm-body').evaluate(function (node) {return node.scrollWidth<=node.clientWidth+1;});
   expect(fits).toBe(true);
 });

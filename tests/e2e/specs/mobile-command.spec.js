@@ -288,13 +288,21 @@ test('command sheet shows the real mandate and retains inputs through review Bac
   });
   await expect(page.locator('#gm-body')).toContainText('Public treasury');
   await expect(page.locator('#gm-body')).not.toContainText('living member weight');
-  await expect(page.locator('button[data-mobile-review]').filter({hasText:'Support Sela Vey'})).toHaveCount(0);
+  // The recruit count belongs to the Field host sheet; commissions to Members and leadership.
+  await page.locator('[data-mobile-sheet="field-host"]').click();
   await page.locator('#mobile-count').fill('23');
   await page.locator('#mobile-count').press('Tab');
+  await page.keyboard.press('Escape');
+  await page.locator('[data-mobile-sheet="subject-members"]').click();
+  await expect(page.locator('#gm-body')).not.toContainText('living member weight');
+  await expect(page.locator('button[data-mobile-review]').filter({hasText:'Support Sela Vey'})).toHaveCount(0);
   await page.locator('button[data-mobile-review]').filter({hasText:'Commission Ravi Sen'}).click();
   await expect(page.locator('#mobile-confirm')).toBeVisible();
   await expect(page.locator('#gm-body')).toContainText('Immediate cost');
   await page.keyboard.press('Escape');
-  await expect(page.locator('#mobile-count')).toHaveValue('23');
   await expect(page.locator('button[data-mobile-review]').filter({hasText:'Commission Ravi Sen'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-mobile-sheet="subject-members"]')).toBeFocused();
+  await page.locator('[data-mobile-sheet="field-host"]').click();
+  await expect(page.locator('#mobile-count')).toHaveValue('23');
 });

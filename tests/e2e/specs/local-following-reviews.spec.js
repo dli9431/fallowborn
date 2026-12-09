@@ -25,6 +25,12 @@ function choice(page,rid) {return page.locator('[data-mobile-following="'+rid+'"
 function action(page,label) {return page.locator('#mobile-list').getByRole('button',{name:label});}
 function back(page) {return page.locator('.gm-footer').getByRole('button',{name:'Back',exact:true}).click();}
 function close(page) {return page.locator('.gm-footer').getByRole('button',{name:'Close',exact:true}).click();}
+// The command overview opens one sheet per subject; blocked actions sit in a closed section.
+function sheet(page,key) {return page.locator('[data-mobile-sheet="'+key+'"]').dispatchEvent('click');}
+async function showBlocked(page) {
+  const toggle=page.locator('#mobile-blocked-toggle');
+  if (await toggle.count() && await toggle.getAttribute('aria-expanded')!=='true') await toggle.click();
+}
 async function deed(page) {
   const revealed=await page.evaluate(function () {
     const s=FB.state,before=JSON.stringify(s),rng=FB.getRngState(),uid=FB.getUidCounter();
@@ -126,8 +132,14 @@ for (const prefix of ['harbor','dune']) {
       else await choice(page,rid).click();
       const name=await page.evaluate(function (rid) {return FB.state.realms[rid].name;},rid);
       await expect(page.locator('#mobile-list')).toContainText(name);
+      expect(await page.evaluate(function (rid) {
+        return FB.ui.mobileCommandModel(rid).actions.filter(function (a) {return !a.omitted && a.label==='Accept as the outside court';}).length;
+      },rid)).toBe(0);
+      await sheet(page,'field-host');
+      await showBlocked(page);
       await expect(action(page,'Recruit fighters')).toBeDisabled();
       await expect(action(page,'Accept as the outside court')).toHaveCount(0);
+      await back(page);
       await back(page);
     }
     expect(await page.evaluate(function () {return [JSON.stringify(FB.state),FB.getRngState(),FB.getUidCounter()];})).toEqual(before);
@@ -141,6 +153,7 @@ for (const prefix of ['harbor','dune']) {
     if (home) await localAtHome(page,prefix);
     await deed(page);
     await choice(page,secondId(prefix)).click();
+    await sheet(page,'subject-contributions');
     await page.locator('#mobile-funding').fill('7');
     await page.locator('#mobile-funding').dispatchEvent('change');
     const before=await accounts(page,prefix);
@@ -181,7 +194,12 @@ for (const prefix of ['harbor','dune']) {
       await expect(contribution).toBeFocused();
     }
     await back(page);
+    await back(page);
     await choice(page,firstId(prefix)).click();
+    if (await page.locator('[data-mobile-sheet="subject-contributions"]').count()) {
+      await sheet(page,'subject-contributions');
+      await showBlocked(page);
+    }
     await expect(action(page,'Contribute private funds')).toHaveCount(prefix==='harbor'?1:0);
   });
   }
@@ -191,6 +209,7 @@ for (const prefix of ['harbor','dune']) {
     await localAtHome(page,prefix);
     await deed(page);
     await choice(page,secondId(prefix)).click();
+    await sheet(page,'subject-contributions');
     await page.locator('#mobile-public-source').selectOption('player');
     await page.locator('#mobile-funding').fill('3');
     await page.locator('#mobile-funding').dispatchEvent('change');
@@ -231,6 +250,7 @@ for (const prefix of ['harbor','dune']) {
     expect(exact.playerPublic).not.toBeNull();
     await deed(page);
     await choice(page,secondId(prefix)).click();
+    await sheet(page,'subject-agreements');
     await action(page,'Accept as the outside court').click();
     await expect(page.locator('#gm-body')).toContainText(prefix==='harbor'?'Willow Company':'Copper Caravan');
     const offered=await page.evaluate(function (prefix) {
@@ -263,6 +283,8 @@ for (const prefix of ['harbor','dune']) {
     await page.locator('#mobile-continue').click();
     await expect(action(page,'Accept as the outside court')).toHaveCount(0);
     await back(page);
+    await expect(page.locator('[data-mobile-sheet="subject-agreements"]')).toBeFocused();
+    await back(page);
     await expect(choice(page,secondId(prefix))).toBeFocused();
     await close(page);
     await expect(page.locator('[data-action-id="mobile_coalition"]')).toBeFocused();
@@ -276,6 +298,7 @@ for (const change of ['moved','removed','replaced','ended']) {
     await start(page,info,'harbor');
     await deed(page);
     await choice(page,secondId('harbor')).click();
+    await sheet(page,'subject-contributions');
     await action(page,'Contribute private funds').click();
     await page.evaluate(function (change) {
       const s=FB.state,rid='harbor_second_following',table=s.authority.governments;
@@ -289,6 +312,9 @@ for (const change of ['moved','removed','replaced','ended']) {
     await expect(page.locator('#gm-title')).toHaveText('Terms changed');
     expect(await page.evaluate(function () {return JSON.stringify(FB.state);})).toBe(before);
     await page.locator('#mobile-continue').click();
+    if (change!=='replaced') await expect(page.locator('#gm-title')).toHaveText('Following unavailable');
+    // The overview between the sheet and the list is rebuilt too, and refuses a changed target the same way.
+    await back(page);
     if (change!=='replaced') await expect(page.locator('#gm-title')).toHaveText('Following unavailable');
     await back(page);
     await expect(page.locator('#gm-title')).toHaveText('Local followings');
@@ -342,6 +368,7 @@ for (const route of ['Back','Escape','phone Back','phone Escape','phone footer B
     const scroll=await page.locator('#mobile-followings').evaluate(function (list) {list.scrollTop=70;return list.scrollTop;});
     expect(scroll).toBeGreaterThan(0);
     await choice(page,secondId('harbor')).dispatchEvent('click');
+    await sheet(page,'subject-contributions');
     await page.locator('#mobile-funding').fill('6');
     await page.locator('#mobile-funding').dispatchEvent('change');
     const funding=action(page,'Contribute private funds');
@@ -362,11 +389,17 @@ for (const route of ['Back','Escape','phone Back','phone Escape','phone footer B
     if (route.indexOf('Escape')>=0) await page.keyboard.press('Escape');
     else if (route==='phone Back') await page.evaluate(function () {history.back();});
     else await back(page);
+    // The same route first returns to the overview with the subject row focused.
+    await expect(page.locator('[data-mobile-sheet="subject-contributions"]')).toBeFocused();
+    if (route.indexOf('Escape')>=0) await page.keyboard.press('Escape');
+    else if (route==='phone Back') await page.evaluate(function () {history.back();});
+    else await back(page);
     await expect(page.locator('#gm-title')).toHaveText('Local followings');
     await expect(choice(page,secondId('harbor'))).toBeFocused();
     await expect(page.locator('#mobile-followings .settcard-info').first()).toHaveAttribute('aria-expanded','true');
     await expect.poll(function () {return page.locator('#mobile-followings').evaluate(function (list) {return list.scrollTop;});}).toBe(scroll);
     await choice(page,secondId('harbor')).dispatchEvent('click');
+    await sheet(page,'subject-contributions');
     await action(page,'Contribute private funds').click();
     const before=await accounts(page,'harbor');
     await close(page);
@@ -381,11 +414,15 @@ test('a single following stays a root after a recorded gift and rejects its old 
   await start(page,info,'harbor');
   await page.evaluate(function () {FB.mobile.migration(FB.state,'harbor_second_following').at='harbor_ridge';});
   await deed(page);
+  await sheet(page,'subject-contributions');
   await action(page,'Contribute private funds').click();
   await page.evaluate(function () {window.__followingConfirm=document.getElementById('mobile-confirm').onclick;});
   await page.locator('#mobile-confirm').click();
   const after=await accounts(page,'harbor');
   await page.locator('#mobile-continue').click();
+  // Continue returns to the contributions sheet; its overview is still the root.
+  await back(page);
+  await expect(page.locator('[data-mobile-overview]')).toBeVisible();
   await expect(page.locator('.gm-footer').getByRole('button',{name:'Back',exact:true})).toBeDisabled();
   await page.evaluate(function () {window.__followingConfirm();});
   await expect(page.locator('#gm-title')).toHaveText('Terms changed');
@@ -402,6 +439,7 @@ test('a changed outside offer cannot be accepted through the selected stale conf
   })).toBe(true);
   await deed(page);
   await choice(page,secondId('harbor')).click();
+  await sheet(page,'subject-agreements');
   await action(page,'Accept as the outside court').click();
   await expect(page.locator('#gm-body')).toContainText('Willow Company');
   await page.evaluate(function () {FB.mobile.row(FB.state,'harbor_second_following').agreements.slice(-1)[0].price=5;});
@@ -411,6 +449,8 @@ test('a changed outside offer cannot be accepted through the selected stale conf
   expect(await page.evaluate(function () {return JSON.stringify(FB.state);})).toBe(before);
   await page.locator('#mobile-continue').click();
   await expect(action(page,'Accept as the outside court')).toBeFocused();
+  await back(page);
+  await expect(page.locator('[data-mobile-sheet="subject-agreements"]')).toBeFocused();
   await back(page);
   await expect(choice(page,secondId('harbor'))).toBeFocused();
   await close(page);

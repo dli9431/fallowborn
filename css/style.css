@@ -6614,6 +6614,13 @@ div.review-person, .review-static-row {
    the legal terms sit behind one section toggle. */
 [data-ecclesiastical-list] > .review-actions { margin: 0 0 16px; }
 .ecclesiastical-legal { margin: 16px 0 0; }
+/* Mobile command overview: the summary card, then column/host/camp cards, then
+   one row per subject. A sheet ends with its blocked actions behind one toggle. */
+[data-mobile-overview] > .mobile-overview-forces > .review-actions { margin: 0; }
+[data-mobile-overview] > .mobile-overview-subjects { margin: 16px 0 0; }
+[data-mobile-overview] > .mobile-overview-subjects > .review-actions { margin: 0; }
+.mobile-blocked { margin: 16px 0 0; }
+.mobile-none-available { margin: 12px 0 0; }
 /* Shared form row: the label above a full-width control, 8px between rows. */
 .form-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-row); margin: 0 0 var(--ui-space-row); }
 .form-row { display: flex; flex-direction: column; gap: var(--ui-space-small); min-width: 0; }

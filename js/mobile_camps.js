@@ -284,4 +284,37 @@
     });
     return validate(s);
   };
+  /* Read-only food projection for presentation. Each actual stock keeps its
+     own daily ration; a host standing at an undispersed camp draws on the camp
+     every day, so they share one pool. Whole days are floored and a stock with
+     no daily ration has no day count. Nothing is written or drawn. */
+  M.foodOutlook = function (s,rid) {
+    var r=M.row(s,rid),p=M.profile(s,rid),moving=M.migration(s,rid);
+    if (!r || !p || !moving) return null;
+    function days(food,daily) {return daily>0 ? Math.floor(Math.max(0,food)/daily) : null;}
+    var stocks=[],pool=null;
+    if (r.camps) M.campSnapshot(s,rid).forEach(function (c) {
+      stocks.push({campId:c.id,countyId:c.countyId,food:c.food,daily:c.daily});
+    });
+    else {
+      pool={countyId:moving.at,food:r.food,daily:r.members.reduce(function (n,m) {return n+sum(m.civilians)+sum(m.reserve);},0)*p.foodPerPerson};
+      stocks.push(pool);
+    }
+    var hosts=r.columns ? r.columns.entries.map(function (c) {
+      return {columnId:c.id,army:(s.armies || []).filter(function (a) {return a.id===c.hostId && a.realm===rid && a.mobileFollowing;})[0]};
+    }) : [{columnId:null,army:M.host(s,rid)}];
+    hosts.forEach(function (h) {
+      var a=h.army,facts=a && M.hostSupplySnapshot(s,a);
+      if (!a) return;
+      stocks.push({columnId:h.columnId,hostId:a.id,countyId:a.at,food:a.mobileFood || 0,daily:facts ? facts.daily : 0,
+        local:!!pool && a.at===moving.at});
+    });
+    var shared=stocks.filter(function (x) {return x===pool || x.local;});
+    var sharedDays=days(shared.reduce(function (n,x) {return n+x.food;},0),shared.reduce(function (n,x) {return n+x.daily;},0));
+    stocks.forEach(function (x) {x.days=x===pool || x.local ? sharedDays : days(x.food,x.daily);});
+    var food=stocks.reduce(function (n,x) {return n+x.food;},0),daily=stocks.reduce(function (n,x) {return n+x.daily;},0);
+    var first=null;
+    stocks.forEach(function (x) {if (x.days!==null && (!first || x.days<first.days)) first=x;});
+    return {stocks:stocks,food:food,daily:daily,days:days(food,daily),first:first};
+  };
 })();

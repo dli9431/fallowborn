@@ -129,7 +129,10 @@ test('ordinary import rejects malformed funding policy without touching data, ca
 
 test('funding review names the private purse and retains inputs, scroll and focus after Back',async function ({page},info) {
   await startAuthority(page,info,'harbor');
+  // The contributions sheet is short; a phone-sized, short viewport keeps the scroll check meaningful.
+  await page.setViewportSize({width:390,height:360});
   await page.evaluate(function () {FB.ui.showMobileConfederation('harbor_following');});
+  await page.locator('[data-mobile-sheet="subject-contributions"]').click();
   await page.locator('#mobile-funding').fill('7');
   await page.locator('#mobile-funding').dispatchEvent('change');
   const button=page.getByRole('button',{name:/^Contribute private funds\b/});

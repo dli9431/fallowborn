@@ -289,6 +289,9 @@ test('player proposals receive NPC member responses and mobile review returns pr
     if (!r.decision.approvals[r.members[1].id]) throw new Error('NPC assent missing');
     FB.ui.showMobileConfederation(X.rid);
   });
+  // Raids and demands sit under War and peace; a phone viewport keeps that sheet scrolling.
+  await page.setViewportSize({width:390,height:600});
+  await page.locator('[data-mobile-sheet="subject-war"]').click();
   const raid=page.getByRole('button',{name:/^Raid the selected county/});
   await expect(raid).toBeEnabled();
   await page.locator('#mobile-price').fill('3');await page.locator('#mobile-price').dispatchEvent('change');

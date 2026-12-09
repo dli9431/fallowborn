@@ -212,6 +212,8 @@ test('the actual outside ruler can decline through the ordinary deed and stale c
   const realmSection=page.locator('[data-action-section="realm"]');
   if (await realmSection.getAttribute('aria-expanded')!=='true') await realmSection.click();
   await page.locator('[data-action-id="mobile_coalition"]').click();
+  // Outside answers sit in the Agreements sheet of the command overview.
+  await page.locator('[data-mobile-sheet="subject-agreements"]').click();
   await page.locator('#mobile-list').getByRole('button',{name:/^Decline as the outside court/}).click();
   await page.evaluate(function () {FB.mobile.row(FB.state,localAccessCase.rid).agreements[0].price++;});
   const before=await page.evaluate(function () {return JSON.stringify(FB.state);});

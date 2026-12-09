@@ -18,7 +18,7 @@ dependsOnRuntime(__filename,['index.html','data/mobile_confederations.js','data/
   'js/government_civic.js','js/government_support.js','js/authority.js','js/justice.js',
   'js/population.js','js/market.js','js/armies.js','js/treasury.js','js/technology.js',
   'js/travel.js','js/story_household_party.js','js/household_party_travel.js','js/household_party_camp.js',
-  'js/story_household.js','js/stories.js','js/ui_mobile.js','js/ui_misc.js','js/save.js','js/save_v4.js']);
+  'js/story_household.js','js/stories.js','js/ui_mobile.js','js/ui_misc.js','js/mobile_camps.js','js/save.js','js/save_v4.js']);
 
 /* Each example's import case keeps a fresh page and the Mods file import.
    Other fresh-page cases preload their fixture before boot, and runs of the
@@ -347,6 +347,9 @@ test('protective release uses the shared zero-cost review and retains mobile she
     FB.ui.showMobileConfederation('harbor_following');return result;
   });
   expect(reach).toEqual({host:true,single:'harbor_following',count:1,remote:false,unrelated:false,pure:true});
+  // The overview names the available release; the review sits under Members and leadership.
+  await expect(page.locator('[data-mobile-urgent]')).toHaveText('The protective guard can be released.');
+  await page.locator('[data-mobile-sheet="subject-members"]').click();
   const release=page.getByRole('button',{name:/^Review protective release Immediate cost:/});
   await expect(release).toBeEnabled();
   await release.click();
