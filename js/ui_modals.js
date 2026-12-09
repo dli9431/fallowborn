@@ -29506,6 +29506,7 @@ window.FB = window.FB || {};
       already_held:FB.T('Already in custody'), outside:FB.T('Outside your domain'),
       authority:FB.T('Outside your arrest authority'), cooldown:FB.T('The target recently evaded this ruler’s arrest.'),
       truce:FB.T('A truce with the crown forbids this arrest'),
+      under_shelter:FB.T('The accused is sheltered in a sanctuary'),
       case:FB.T('Case no longer available'), custody:FB.T('Requires your custody'),
       review:FB.T('The judgment terms changed. Review them again.'),
       procedure:FB.T('This legal tradition does not permit this procedure'),

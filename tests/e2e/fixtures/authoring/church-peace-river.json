@@ -1,0 +1,123 @@
+{
+  "name": "River peace example",
+  "religions": {
+    "river_rite": {
+      "name": "The River Rite", "parent": "tengri", "availability": {},
+      "properties": { "head": null, "legalTradition": "customary" }
+    }
+  },
+  "geographies": {
+    "river_lands_map": {
+      "bounds": { "lonMin": 0, "lonMax": 6, "latMin": 0, "latMax": 5 },
+      "land": [[0.2, 0.2, 5.8, 0.2, 5.8, 4.8, 0.2, 4.8]],
+      "seas": [], "rivers": [], "gridWidth": 240, "defaultLayout": null,
+      "provinces": [
+        { "id": "river_shrine", "x": 1.2, "y": 3.6, "terrain": "farmland" },
+        { "id": "river_meadow", "x": 3, "y": 3.6, "terrain": "farmland" },
+        { "id": "river_ford", "x": 4.8, "y": 3.6, "terrain": "farmland" },
+        { "id": "river_cloister", "x": 1.2, "y": 1.4, "terrain": "farmland" },
+        { "id": "river_ridge", "x": 3, "y": 1.4, "terrain": "farmland" },
+        { "id": "river_grange", "x": 4.8, "y": 1.4, "terrain": "farmland" }
+      ]
+    }
+  },
+  "settlementSites": {
+    "river_shrine_site": { "x": 1.2, "y": 3.6 },
+    "river_meadow_site": { "x": 3, "y": 3.6 },
+    "river_ford_site": { "x": 4.8, "y": 3.6 },
+    "river_cloister_site": { "x": 1.2, "y": 1.4 },
+    "river_ridge_site": { "x": 3, "y": 1.4 },
+    "river_grange_site": { "x": 4.8, "y": 1.4 }
+  },
+  "settlementLayouts": {
+    "river_lands_layout": {
+      "river_shrine": [{ "site": "river_shrine_site", "name": "Source Shrine", "kind": "town" }],
+      "river_meadow": [{ "site": "river_meadow_site", "name": "Meadow", "kind": "town" }],
+      "river_ford": [{ "site": "river_ford_site", "name": "Long Ford", "kind": "town" }],
+      "river_cloister": [{ "site": "river_cloister_site", "name": "Willow Cloister", "kind": "town" }],
+      "river_ridge": [{ "site": "river_ridge_site", "name": "Ridge", "kind": "town" }],
+      "river_grange": [{ "site": "river_grange_site", "name": "Grange", "kind": "town" }]
+    }
+  },
+  "ecclesiasticalProfiles": {
+    "river_community": {
+      "name": "River community lands", "source": "local_office", "chapter": true, "layRecognition": false,
+      "appointmentCost": 0, "recognitionCost": 0, "reserve": 5, "revenueRate": 1, "levyRate": 0.8,
+      "interim": ["revenue", "peace", "defence", "levy"], "reserved": ["war", "treaty", "grant"], "powers": ["ban", "peace", "revenue"]
+    }
+  },
+  "governmentPowers": {
+    "river_rite_peace": {
+      "power": "church_peace", "faiths": ["river_rite"], "priority": 5,
+      "numbers": { "seasons": 2, "fee": 1, "reach": 3, "agreeRegard": -100, "warCauses": ["border", "claims"], "breakSupport": 2,
+        "breakPiety": 4, "breakRegard": 20, "keptPrestige": 7, "aiChance": 100 }
+    },
+    "river_rite_sanctuary": {
+      "power": "church_sanctuary", "faiths": ["river_rite"], "priority": 5,
+      "numbers": { "seasons": 3, "grantCost": 0, "grantSupport": 4, "grantAnger": 12, "grantPiety": 2, "refuseFavor": 6,
+        "refuseSupport": 2, "refusePiety": 2 }
+    },
+    "river_rite_pilgrims": {
+      "power": "pilgrim_care", "faiths": ["river_rite"], "priority": 5,
+      "numbers": { "sites": ["monastic_house"], "hostelBuilding": "hospice", "seasons": 2, "pilgrims": 10, "offering": 1,
+        "hostelFee": 3, "hostelKeep": 1, "hostelGain": 100, "roadFee": 2, "roadGain": 50, "festivalFee": 4, "festivalGain": 100,
+        "festivalStanding": 3 }
+    }
+  },
+  "startScenarios": [{
+    "id": "river_sister", "name": "Cloister household",
+    "desc": "A household in the lands of a fictional cloister.",
+    "intro": "Your household serves the cloister.", "tier": 1, "profession": "monk",
+    "gold": 23, "prestige": 0, "piety": 15, "startAge": 34,
+    "startCulture": "german", "startReligion": "catholic", "bookmarkIds": ["river_lands_world"],
+    "eras": ["high_medieval"], "alwaysUnlocked": true,
+    "familyPresets": { "standard": { "name": "Local household", "diff": "Age 34" } }
+  }],
+  "bookmarks": {
+    "river_lands_world": {
+      "id": "river_lands_world", "name": "River Lands", "desc": "A fictional shrine, a cloister and the lords beside them.",
+      "date": { "year": 1100, "season": 0, "day": 1 }, "era": "high_medieval", "geography": "river_lands_map",
+      "settlementLayout": "river_lands_layout", "greatHolyWars": false, "religiousHeads": {},
+      "systems": { "enable": ["episcopal_sees"], "disable": [] },
+      "starts": ["river_sister"], "stories": [], "startLocations": { "river_sister": ["river_cloister"] },
+      "provinces": [
+        { "id": "river_shrine", "name": "Source Shrine", "realm": "river_shrine_realm", "culture": "german", "religion": "river_rite", "dev": 4 },
+        { "id": "river_meadow", "name": "Meadow", "realm": "river_shrine_realm", "culture": "german", "religion": "river_rite", "dev": 3 },
+        { "id": "river_ford", "name": "Long Ford", "realm": "river_ford_realm", "culture": "german", "religion": "catholic", "dev": 10 },
+        { "id": "river_cloister", "name": "Willow Cloister", "realm": "river_cloister_realm", "culture": "german", "religion": "catholic", "dev": 4 },
+        { "id": "river_ridge", "name": "Ridge", "realm": "river_ridge_realm", "culture": "german", "religion": "catholic", "dev": 4 },
+        { "id": "river_grange", "name": "Grange", "realm": "river_ford_realm", "culture": "german", "religion": "catholic", "dev": 10 }
+      ],
+      "realms": [
+        { "id": "river_shrine_realm", "name": "The Source Shrine", "capital": "river_shrine", "color": "#458c96", "aggression": 0, "rank": 2,
+          "religion": "river_rite", "government": "ecclesiastical_principality",
+          "ecclesiastical": { "profileId": "river_community", "officeId": "river_keeper_office", "institutionId": "river_keeper_seat" } },
+        { "id": "river_cloister_realm", "name": "Willow Cloister", "capital": "river_cloister", "color": "#6b8f55", "aggression": 0, "rank": 1,
+          "religion": "catholic", "government": "ecclesiastical_principality",
+          "ecclesiastical": { "profileId": "river_community", "officeId": "river_abbess_office", "institutionId": "river_abbess_seat" } },
+        { "id": "river_ford_realm", "name": "Ford Court", "capital": "river_ford", "color": "#aa7944", "aggression": 0, "rank": 2,
+          "religion": "catholic", "government": "regnum",
+          "ruler": { "name": "Otto", "sex": "m", "culture": "german", "born": 1065, "mar": 6, "trait": "patient" } },
+        { "id": "river_ridge_realm", "name": "Ridge Court", "capital": "river_ridge", "color": "#845588", "aggression": 0, "rank": 1,
+          "religion": "catholic", "government": "regnum",
+          "ruler": { "name": "Alda", "sex": "f", "culture": "german", "born": 1065, "mar": 6, "trait": "patient" } }
+      ],
+      "localInstitutions": {
+        "river_keeper_seat": { "city": "Source Shrine", "kind": "see", "provinceId": "river_shrine", "site": "river_shrine_site",
+          "culture": "german", "religion": "river_rite", "officeId": "river_keeper_office", "officeSystem": null, "chapterId": "river_keepers",
+          "officeProfile": { "holderSex": null, "holderRole": "priest", "minAge": 30 },
+          "representative": { "name": "Varin", "born": 1055, "sex": "m", "role": "priest" } },
+        "river_keepers": { "city": "Source Shrine", "kind": "congregation", "provinceId": "river_shrine", "site": "river_shrine_site",
+          "culture": "german", "religion": "river_rite",
+          "representative": { "name": "Ilse", "born": 1060, "sex": "f", "role": "priest" } },
+        "river_abbess_seat": { "city": "Willow Cloister", "kind": "see", "provinceId": "river_cloister", "site": "river_cloister_site",
+          "culture": "german", "religion": "catholic", "officeId": "river_abbess_office", "officeSystem": null, "chapterId": "river_sisters", "vacant": true,
+          "officeProfile": { "holderSex": "f", "holderRole": "monk", "minAge": 30 } },
+        "river_sisters": { "city": "Willow Cloister", "kind": "congregation", "provinceId": "river_cloister", "site": "river_cloister_site",
+          "culture": "german", "religion": "catholic",
+          "representative": { "name": "Marina", "born": 1060, "sex": "f", "role": "monk" } }
+      },
+      "duchies": {}, "kingdoms": {}, "empires": {}, "straits": [], "scripted": []
+    }
+  }
+}
