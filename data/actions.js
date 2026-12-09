@@ -382,7 +382,7 @@ FBDATA.deeds = [
   { id:'mobile_coalition', label:'🐎 Mobile coalition…', order:102, desc:'Review a mobile following, its members, access agreements and conserved people.',
     section:'realm', group:'realm', flow:'choices', handler:'mobile_coalition' },
   { id:'ecclesiastical_government', label:'⛪ Ecclesiastical government…', order:103,
-    desc:'Review the spiritual office, institutional jurisdiction and temporal recognition.',
+    desc:'Lands, peace and the people around a religious ruler, with the legal terms one step away.',
     section:'realm', group:'realm', flow:'choices', handler:'ecclesiastical_government' },
   { id:'civic_government', label:'🏛 Civic government…', order:100,
     desc:'Review public offices, civic qualification, selection, city funds and limited foreign rights.',

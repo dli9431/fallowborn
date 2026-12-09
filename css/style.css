@@ -6584,6 +6584,10 @@ div.review-person, .review-static-row {
 .review-actions + .panelh, .review-fact-card + .panelh { margin-top: 16px; }
 .review-actions .actionbtn canvas { vertical-align: middle; }
 .adesc.review-note-warn { color: var(--ui-warning-color); }
+/* The ecclesiastical sheet leads with its actions. The office card follows and
+   the legal terms sit behind one section toggle. */
+[data-ecclesiastical-list] > .review-actions { margin: 0 0 16px; }
+.ecclesiastical-legal { margin: 16px 0 0; }
 .review-list { margin: 0; padding-left: 20px; }
 .review-list li + li { margin-top: 4px; }
 .review-list-risk { color: var(--ui-warning-color); }

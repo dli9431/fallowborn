@@ -44,7 +44,7 @@ window.FB = window.FB || {};
   var E = FB.ecclesiasticalGovernment, Q = FB.political, P = FB.governmentPowers;
   var LANDS = 'church_lands', GUARD = 'lay_protector', ME = 'player', ADULT = 16, YEAR = 360;
   // The skills that count: running a county, leading men, pleading a case.
-  var STEWARD = 'ste', CAPTAIN = 'mar', JUDGE = 'lrn';
+  var STEWARD = 'ste', CAPTAIN = 'mar', JUDGE = 'lea';
 
   function whole(min, max) { return { type:'integer', min:min, max:max }; }
   function amount(max) { return { type:'number', min:0, max:max }; }
@@ -194,6 +194,8 @@ window.FB = window.FB || {};
   }
 
   L.stewards = function (s, rid) { return numbers(s, rid, LANDS) ? people(s, rid, STEWARD) : []; };
+  /* Neighboring lords who could lease or protect, in id order. */
+  L.lords = function (s, rid) { return numbers(s, rid, LANDS) || numbers(s, rid, GUARD) ? neighbors(s, rid) : []; };
   /* Lords who could lease, the richest first. */
   L.tenants = function (s, rid) {
     return !numbers(s, rid, LANDS) ? [] : neighbors(s, rid).sort(function (a, b) {
@@ -515,6 +517,26 @@ window.FB = window.FB || {};
         pay:dues(s, rid, p, context), share:finite(p.share) ? p.share : null, unpaid:!!p.unpaid,
         quiet:p.quiet > s.turn ? p.quiet : null, held:grip ? grip.county : null, court:!!(grip && grip.rightId),
         serves:serving(s, rid, p, rid) } : null };
+  };
+  /* What events ask: whether a protector serves, the county they hold and the
+     counties under a lease. Reads only the saved record. */
+  L.status = function (s, rid) {
+    var rec = record(s, rid), p = protector(s, rid), grip = held(p);
+    return { guarded:!!p, seized:grip ? grip.county : null,
+      leased:Object.keys(rec && plain(rec.counties) ? rec.counties : {}).filter(function (pid) {
+        var row = land(s, rid, pid);
+        return !!row && !!row.tenant && row.end > s.turn;
+      }).sort() };
+  };
+  /* The protector gives back the county they hold, as an event decides.
+     Returns that county, or null. */
+  L.yieldHeld = function (s, rid) {
+    var p = protector(s, rid), grip = held(p), n = numbers(s, rid, GUARD);
+    if (!grip || !n) return null;
+    yieldCounty(s, rid, p, n);
+    tell(s, rid, FB.msg('news.church_lands.given_back', '{name} gives back {place}.',
+      { name:title(s, p), place:place(grip.county) }));
+    return grip.county;
   };
 
   /* ---------- a new campaign ---------- */

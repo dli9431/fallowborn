@@ -467,13 +467,15 @@ window.FB = window.FB || {};
     }
     delete rec.peace;
   }
-  // Rulers the player does not play proclaim a peace when they can pay for it.
-  function proclaim(s, rid, n) {
+  /* A ruler the player does not play proclaims a peace when they can pay for
+     it, on a seeded roll of their own. True when they do. The church rulers'
+     choices (js/government_church_ai.js) count it as the season's decision. */
+  C.aiProclaim = function (s, rid, n) {
     var q = C.quote(s, rid, 'peace_proclaim', {});
-    if (!q || !q.ok || !n.aiChance) return;
+    if (!q || !q.ok || !n.aiChance) return false;
     var roll = FB.withSeed(['church_peace', s.seed, rid, period(s)].join('|'), function () { return FB.rng() * 100; });
-    if (roll < n.aiChance) C.act(s, q);
-  }
+    return roll < n.aiChance && C.act(s, q);
+  };
 
   C.season = function (s) {
     Object.keys(plain(s.churchPeace) ? s.churchPeace : {}).sort().forEach(function (rid) {
@@ -492,7 +494,7 @@ window.FB = window.FB || {};
     if (s.authority && plain(s.authority.governments)) Object.keys(s.authority.governments).sort().forEach(function (rid) {
       if (rid === ME || rid === local || !E.row(s, rid)) return;
       var n = s.realms[rid] && s.realms[rid].alive && numbers(s, rid, PEACE);
-      if (n) proclaim(s, rid, n);
+      if (n) C.aiProclaim(s, rid, n);
     });
   };
   var authoritySeason = FB.authoritySeason;
