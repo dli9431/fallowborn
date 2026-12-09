@@ -29,6 +29,8 @@
      counties county id to heir id, the shares the ruler set out
      heirId   the one heir who takes everything
      claims   passed over heirs: charId, counties, until, chance, support
+     kingdoms the divided realms their rulers still remember, written by any
+              division where the ruler holds the brother_kings power (below)
    Anything missing or out of date reads as the custom. Reading draws no random
    number and changes nothing. */
 window.FB = window.FB || {};
@@ -44,6 +46,14 @@ window.FB = window.FB || {};
     prestige:whole(0, 5000), support:whole(0, 100),
     claimYears:whole(0, 60), claimSupport:whole(-100, 100),
     claimChance:{ type:'number', min:0, max:1 }
+  } });
+  var KINGS = 'brother_kings', GUARD = 'brother_guardian';
+  FB.governmentPowers.register(KINGS, { numbers:{
+    years:whole(1, 300), gathered:whole(1, 100), reunionPrestige:whole(0, 5000),
+    standing:whole(0, 100), pactStanding:whole(-100, 100), giftGold:whole(0, 10000), warGold:whole(0, 10000),
+    guardPrestige:whole(0, 5000), heirDays:whole(0, 3600), truceDays:whole(0, 7200),
+    buyGold:whole(0, 10000), buyStrength:{ type:'number', min:0, max:100 },
+    claimYears:whole(1, 60), claimSupport:whole(0, 100)
   } });
 
   function plain(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -490,7 +500,7 @@ window.FB = window.FB || {};
      the new kingdoms as { charId, realmId }. */
   function apply(s, rid, shares, holderId, numbers) {
     var crown = s.realms[rid], rank = realmRank(s, rid), capital = crown.capital, done = [], moved = {}, last = null;
-    var held = FB.realmHeldCounties(s, rid).length, wars = FB.realmWars(s, rid).filter(function (war) {
+    var before = memoryOf(s, rid), held = FB.realmHeldCounties(s, rid).length, wars = FB.realmWars(s, rid).filter(function (war) {
       return war.defender === rid && war.target;
     });
     var purse = rid !== ME || FB.treasurySeparated(s, rid) ? FB.treasuryAvailable(s, rid) : 0;
@@ -539,6 +549,7 @@ window.FB = window.FB || {};
       list.slice(i + 1).forEach(function (b) { if (numbers.truceDays) truce(s, a, b, s.turn + numbers.truceDays); });
     });
     landMoved(s, moved, serfBefore);
+    remember(s, rid, made, before);
     return done;
   }
   function tell(s, rid, late, done) {
@@ -554,13 +565,15 @@ window.FB = window.FB || {};
   /* A player ruler's death or handover. js/main.js reads the outlook before
      the heir takes over and settles it here afterwards. */
   D.settle = function (s, outlook) {
-    var late = s.chars[outlook.kingId], numbers = outlook.numbers, left = claims(s);
+    var late = s.chars[outlook.kingId], numbers = outlook.numbers, left = claims(s), old = kingdoms(s);
     if (outlook.passed.length && numbers.claimYears) outlook.passed.forEach(function (share) {
       left.push({ charId:share.charId, counties:share.counties, until:s.turn + numbers.claimYears * YEAR,
         chance:numbers.claimChance, support:numbers.claimSupport });
     });
-    if (left.length) s.realmDivision = { claims:left };
-    else delete s.realmDivision;
+    delete s.realmDivision;
+    if (left.length || old.length) s.realmDivision = {};
+    if (left.length) s.realmDivision.claims = left;
+    if (old.length) s.realmDivision.kingdoms = old;
     var realm = s.realms[ME];
     if (!outlook.shares || !realm || !realm.alive || realm.liege) return [];
     var done = apply(s, ME, outlook.shares, outlook.chosenId, numbers);
@@ -749,6 +762,413 @@ window.FB = window.FB || {};
   FB.worldTick = function (s) {
     var result = worldYear.apply(FB, arguments);
     D.year(s);
+    return result;
+  };
+
+  /* ---------- rulers who share a divided realm ----------
+
+     Where the late ruler held the brother_kings power, the heirs remember the
+     realm they divided. Everything they can do about each other uses the
+     ordinary alliances, truces, vassals and wars. A claim, or a war that a pact
+     partner is fighting, only gives a just cause (D.warRights, js/wars.js).
+
+     Saved for each divided realm in s.realmDivision.kingdoms:
+       name, nameStyle, titleKind, titleId, color   what the old realm was called
+       until   when it is forgotten
+       terms   the power's numbers on the day of the division
+       lines   one for each heir: the counties of the share, and the realms that
+               line rules (a share can be divided again)
+       kings   the last ruler seen in each realm: gen, id
+       open    a realm with a new ruler: until, and done, the realms that have
+               accepted that ruler
+       claims  by, on, until */
+
+  function kingdoms(s) {
+    return plain(s.realmDivision) && Array.isArray(s.realmDivision.kingdoms) ? s.realmDivision.kingdoms : [];
+  }
+  function alive(s, rid) { return !!s.realms[rid] && s.realms[rid].alive; }
+  function rules(s, rid) { return alive(s, rid) && !s.realms[rid].liege; }
+  function unique(list) { return list.filter(function (one, i) { return list.indexOf(one) === i; }); }
+  function members(m) { return unique([].concat.apply([], m.lines.map(function (line) { return line.realms; }))); }
+  function oldLand(m) { return [].concat.apply([], m.lines.map(function (line) { return line.counties; })); }
+  function isKin(m, rid) { return m.lines.some(function (line) { return line.realms.indexOf(rid) >= 0; }); }
+  function owned(s, counties, rid) { return counties.filter(function (pid) { return s.owner[pid] === rid; }).length; }
+  function kingOf(s, rid) {
+    var c = rid === ME ? king(s) : FB.realmRulerCharacterSnapshot(s, rid);
+    return { gen:FB.realmRulerGeneration(s, rid), id:c ? c.id : null };
+  }
+  function ruler(s, rid) {
+    var c = s.chars[kingOf(s, rid).id], court = s.realms[rid].ruler;
+    return { name:c ? c.name : court.name,
+      age:c ? FB.ageOf(c, s.date.year) : court.born === undefined ? court.age : s.date.year - court.born };
+  }
+
+  /* What is remembered of a realm, read before its land is divided. */
+  function memoryOf(s, rid) {
+    var realm = s.realms[rid], m = { color:realm.color };
+    if (realm.nameStyle) m.nameStyle = { kind:realm.nameStyle.kind, place:realm.nameStyle.place };
+    else m.name = realm.name;
+    if (realm.titleKind && realm.titleId) { m.titleKind = realm.titleKind; m.titleId = realm.titleId; }
+    return m;
+  }
+  function remember(s, rid, made, m) {
+    // A share that is divided again stays with the same line of the family.
+    kingdoms(s).forEach(function (older) {
+      if (isKin(older, rid)) made.forEach(function (id) {
+        older.kings[id] = kingOf(s, id);
+        older.open[id] = { until:s.turn + older.terms.heirDays, done:[] };
+      });
+      older.lines.forEach(function (line) {
+        if (line.realms.indexOf(rid) >= 0) line.realms = line.realms.concat(made);
+      });
+      older.claims.filter(function (claim) { return claim.on === rid; }).forEach(function (claim) {
+        made.forEach(function (id) { older.claims.push({ by:claim.by, on:id, until:claim.until }); });
+      });
+    });
+    var power = FB.governmentPowers.get(s, rid, KINGS);
+    if (!power) return;
+    m.until = s.turn + power.numbers.years * YEAR;
+    m.terms = JSON.parse(JSON.stringify(power.numbers));
+    m.kings = {}; m.open = {}; m.claims = [];
+    m.lines = [rid].concat(made).map(function (id) {
+      m.kings[id] = kingOf(s, id);
+      return { counties:FB.realmTerritory(s, id).slice(), realms:[id] };
+    });
+    if (!plain(s.realmDivision)) s.realmDivision = {};
+    s.realmDivision.kingdoms = kingdoms(s).concat([m]);
+  }
+
+  /* The newest divided realm two rulers have to do with. The second may also be
+     a stranger who holds some of its land. */
+  function bond(s, rid, on) {
+    if (rid === on || !rules(s, rid) || !rules(s, on)) return null;
+    return kingdoms(s).filter(function (m) {
+      return m.until > s.turn && isKin(m, rid) && (isKin(m, on) || owned(s, oldLand(m), on) > 0);
+    }).pop() || null;
+  }
+  function pactWith(s, rid) {
+    var pact = FB.allianceSnapshot(s, rid), other = pact && (pact.a === rid ? pact.b : pact.a);
+    var m = other && bond(s, rid, other);
+    return m && isKin(m, other) ? other : null;
+  }
+  function guards(s, rid, on) {
+    var pact = FB.allianceSnapshot(s, rid);
+    return !!pact && pact.source === GUARD && (pact.a === on || pact.b === on) && ruler(s, on).age < ADULT;
+  }
+  /* A new ruler this one has not accepted yet. */
+  function unsettled(s, m, rid, on) {
+    var open = m.open[on];
+    return open && open.until > s.turn && open.done.indexOf(rid) < 0 ? open : null;
+  }
+  function claimOf(s, m, rid, on) {
+    return m.claims.filter(function (claim) { return claim.by === rid && claim.on === on && claim.until > s.turn; })[0] || null;
+  }
+
+  /* The just causes a county gives a realm. */
+  D.warRights = function (s, rid, pid) {
+    var all = kingdoms(s), holder = s.owner[pid], out = [];
+    if (!all.length || !holder || holder === rid) return out;
+    if (all.some(function (m) { return m.until > s.turn && claimOf(s, m, rid, holder) && oldLand(m).indexOf(pid) >= 0; }))
+      out.push({ id:'share:' + holder, basis:'share_claim' });
+    // A partner's war opens only the counties on this realm's own border.
+    var ally = pactWith(s, rid);
+    if (ally && ally !== holder && FB.ordinaryWarBetween(s, ally, holder) &&
+        Object.keys(FB.world.adj[pid] || {}).some(function (near) { return s.owner[near] === rid; }))
+      out.push({ id:'pact:' + ally, basis:'brother_war' });
+    return out;
+  };
+
+  /* ---------- what they can do about each other ---------- */
+
+  function addPrestige(s, rid, n) {
+    if (rid === ME) s.player.prestige += n;
+    else s.realms[rid].prestige = (Number(s.realms[rid].prestige) || 0) + n;
+  }
+  function allyBlocker(s, rid, on) {
+    return FB.allianceSnapshot(s, rid) ? FB.T('Your realm already has one defensive ally.') :
+      FB.allianceSnapshot(s, on) ? FB.T('This realm already has one defensive ally.') :
+      FB.isRealmAtWar(s, rid) || FB.isRealmAtWar(s, on) ? FB.T('Both realms must be at peace.') : '';
+  }
+  /* The county a pact partner can attack in a war this ruler is fighting. The
+     county already fought over comes first. */
+  function commonCause(s, rid, on) {
+    var land = FB.realmTerritory(s, on), wars = FB.realmWars(s, rid), found = null;
+    wars.some(function (war) {
+      var enemy = war.attacker === rid ? war.defender : war.attacker;
+      if (enemy === on || FB.ordinaryWarBetween(s, on, enemy)) return false;
+      return FB.realmTerritory(s, enemy).filter(function (pid) {
+        return land.some(function (mine) { return !!(FB.world.adj[mine] || {})[pid]; });
+      }).sort(function (a, b) { return (b === war.target) - (a === war.target) || (a < b ? -1 : 1); }).some(function (pid) {
+        var right = FB.territorialWarRights(s, on, pid).filter(function (one) { return one.basis === 'brother_war'; })[0];
+        if (!right || FB.sameFaithHeadWarPolicy(s, FB.realmReligionId(s, on), enemy, pid)) return false;
+        var cause = Object.assign({ enemy:enemy }, right), preview = FB.warDeclarationPreview(s, on, [cause]);
+        if (preview.valid && !preview.unlawful) found = { enemy:enemy, cause:cause, preview:preview };
+        return !!found;
+      });
+    });
+    return found;
+  }
+  // A name for a realm that no longer stands for the whole.
+  function localName(s, rid) {
+    var realm = s.realms[rid], kind = ['', 'duchy', 'kingdom'][realmRank(s, rid) - 1], place = countyName(realm.capital);
+    delete realm.titleKind; delete realm.titleId;
+    if (!kind) realm.name = place;
+    else {
+      realm.nameStyle = { kind:kind, place:place };
+      FB.bindRealmName(s, realm);
+    }
+  }
+  /* A ruler gives up the crown and holds the same land as a vassal. Vassals too
+     high to serve a lesser lord answer to the new one directly. */
+  function submit(s, rid, on) {
+    var realm = s.realms[on], land = FB.realmTerritory(s, on).slice(), moved = {}, before = serfHome(s, land);
+    var rank = Math.min(realmRank(s, on), realmRank(s, rid) - 1);
+    FB.realmDirectVassals(s, on).slice().forEach(function (id) { if (realmRank(s, id) >= rank) s.realms[id].liege = rid; });
+    realm.rank = rank; realm.liege = rid;
+    realm.favor = 20;
+    delete realm.feudalContract;
+    land.forEach(function (pid) { moved[pid] = on; s.owner[pid] = rid; });
+    localName(s, on);
+    FB.invalidateRealmCache();
+    landMoved(s, moved, before);
+  }
+
+  /* quote gives null where a deed does not apply, or what it costs and brings
+     and the first thing missing. run says whether it could be done. asks marks
+     a deed the other ruler has to agree to, so it never binds the player. */
+  var deeds = {
+    pact:{ asks:true, quote:function (s, m, rid, on) {
+      var now = FB.rulerRegard(s, on, rid), need = m.terms.pactStanding;
+      if (!isKin(m, on) || pactWith(s, rid) === on) return null;
+      return { gold:m.terms.giftGold, blocker:allyBlocker(s, rid, on) || (now < need ?
+        FB.T('Requires {needed} Standing; currently {current}.', { needed:need, current:Math.round(now) }) : '') };
+    }, run:function (s, m, rid, on) {
+      if (!FB.formAlliance(s, rid, on, KINGS)) return false;
+      FB.news(s, FB.msg('news.realm.brother_pact', '🤝 {a} and {b} make a pact. They will defend each other while both live.',
+        { a:ruler(s, rid).name, b:ruler(s, on).name }));
+      return true;
+    } },
+    war:{ asks:true, quote:function (s, m, rid, on) {
+      if (pactWith(s, rid) !== on || !FB.realmWars(s, rid).length) return null;
+      var busy = FB.isRealmAtWar(s, on), found = busy ? null : commonCause(s, rid, on), name = ruler(s, on).name;
+      return { gold:m.terms.warGold, cause:found && found.cause, preview:found && found.preview,
+        blocker:busy ? FB.T('{name} is already at war.', { name:name }) :
+          found ? '' : FB.T('{name} cannot reach your enemy.', { name:name }) };
+    }, run:function (s, m, rid, on, q) {
+      var enemy = q.cause.enemy, mine = enemy === ME;
+      var war = FB.registerOrdinaryWar(s, mine ? ME : on, { enemy:mine ? on : enemy, defending:mine, target:q.cause.target,
+        legacy:false, casus:q.cause, objectives:[Object.assign({}, q.cause)] });
+      if (!war) return false;
+      FB.recordWarDeclaration(s, war, q.preview);
+      FB.news(s, FB.msg('news.realm.brother_war', '⚔ {name} joins the war of {ally} against {enemy}.',
+        { name:ruler(s, on).name, ally:ruler(s, rid).name, enemy:FB.realmNameParam(s, enemy) }));
+      if (mine) FB.withOrdinaryWar(s, war.id, function () { FB.warFooting(s); FB.announcePlayerDefense(s, war); });
+      return true;
+    } },
+    guard:{ asks:true, quote:function (s, m, rid, on) {
+      var age = ruler(s, on).age;
+      if (!isKin(m, on) || age >= ADULT || guards(s, rid, on)) return null;
+      return { gold:m.terms.giftGold, prestige:m.terms.guardPrestige, until:s.turn + (ADULT - age) * YEAR,
+        blocker:ruler(s, rid).age < ADULT ? FB.T('You must be at least {age} years old.', { age:ADULT }) : allyBlocker(s, rid, on) };
+    }, run:function (s, m, rid, on, q) {
+      if (!FB.formAlliance(s, rid, on, GUARD)) return false;
+      truce(s, rid, on, q.until);
+      m.claims = m.claims.filter(function (claim) { return claim.by !== rid || claim.on !== on; });
+      if (unsettled(s, m, rid, on)) m.open[on].done.push(rid);
+      FB.adjustRulerRegard(s, on, rid, m.terms.standing, 'division:guardian');
+      addPrestige(s, rid, q.prestige);
+      FB.news(s, FB.msg('news.realm.brother_guardian', '🛡 {name} becomes the guardian of the young ruler {ward}.',
+        { name:ruler(s, rid).name, ward:ruler(s, on).name }));
+      return true;
+    } },
+    accept:{ quote:function (s, m, rid, on) {
+      return isKin(m, on) && unsettled(s, m, rid, on) ? { gold:0, days:m.terms.truceDays } : null;
+    }, run:function (s, m, rid, on, q) {
+      m.open[on].done.push(rid);
+      if (q.days) truce(s, rid, on, s.turn + q.days);
+      FB.adjustRulerRegard(s, on, rid, m.terms.standing, 'division:accepted');
+      return true;
+    } },
+    buy:{ asks:true, quote:function (s, m, rid, on) {
+      var name = ruler(s, on).name;
+      if (!isKin(m, on) || !unsettled(s, m, rid, on)) return null;
+      return { gold:m.terms.buyGold * FB.realmTerritory(s, on).length,
+        blocker:realmRank(s, rid) < 2 ? FB.T('Your rank is too low for such a vassal.') :
+          FB.isRealmAtWar(s, rid) || FB.isRealmAtWar(s, on) ? FB.T('Both realms must be at peace.') :
+          FB.allianceSnapshot(s, on) ? FB.T('{name} has an ally and refuses.', { name:name }) :
+          FB.realmStrength(s, rid) < m.terms.buyStrength * FB.realmStrength(s, on) ?
+            FB.T('{name} refuses. You must be at least {n} times as strong.', { name:name, n:m.terms.buyStrength }) : '' };
+    }, run:function (s, m, rid, on) {
+      submit(s, rid, on);
+      FB.news(s, FB.msg('news.realm.brother_bought', '🪙 {name} gives up the crown for gold and becomes a vassal of {lord}.',
+        { name:ruler(s, on).name, lord:ruler(s, rid).name }));
+      return true;
+    } },
+    claim:{ quote:function (s, m, rid, on) {
+      var counties = owned(s, oldLand(m), on);
+      if (!counties || claimOf(s, m, rid, on)) return null;
+      return { gold:0, support:unsettled(s, m, rid, on) ? 0 : m.terms.claimSupport, counties:counties, years:m.terms.claimYears,
+        blocker:guards(s, rid, on) ? FB.T('You are the guardian of {name}.', { name:ruler(s, on).name }) : '' };
+    }, run:function (s, m, rid, on, q) {
+      if (q.support) FB.realmHeldCounties(s, rid).forEach(function (pid) { FB.adjustCountySupport(s, pid, -q.support); });
+      if (FB.areAlliedSnapshot(s, rid, on)) FB.breakAlliance(s, rid, on);
+      FB.adjustRulerRegard(s, on, rid, -m.terms.standing, 'division:claim');
+      m.claims = m.claims.filter(function (claim) { return claim.by !== rid || claim.on !== on; })
+        .concat([{ by:rid, on:on, until:s.turn + q.years * YEAR }]);
+      FB.news(s, FB.msg('news.realm.brother_claim', '📜 {name} claims the share of {other}.',
+        { name:ruler(s, rid).name, other:ruler(s, on).name }));
+      return true;
+    } }
+  };
+  D.brotherDeeds = Object.keys(deeds);
+
+  /* hidden marks a deed that does not apply to these two rulers now. */
+  D.quoteBrother = function (s, deed, rid, on) {
+    var m = bond(s, rid, on), q = m && deeds[deed].quote(s, m, rid, on);
+    if (!q || deeds[deed].asks && on === ME) return Object.assign(blocked(FB.T('This cannot be done now.')), { hidden:true });
+    if (!q.blocker && q.gold > FB.treasuryAvailable(s, rid)) q.blocker = FB.T('Requires {money:cost}.', { cost:q.gold });
+    q.ok = !q.blocker;
+    return q;
+  };
+  D.dealBrother = function (s, deed, rid, on) {
+    var q = D.quoteBrother(s, deed, rid, on);
+    if (!q.ok) return q;
+    if (!deeds[deed].run(s, bond(s, rid, on), rid, on, q)) return blocked(FB.T('This cannot be done now.'));
+    if (q.gold) FB.treasuryTransfer(s, rid, on, q.gold);
+    return q;
+  };
+
+  function gathered(s, m, rid) {
+    return m.lines.filter(function (line) {
+      return owned(s, line.counties, rid) * 100 >= m.terms.gathered * line.counties.length;
+    }).length;
+  }
+  // The old realm as a ruler would name it.
+  function oldRealm(s, m, rid) {
+    var realm = Object.assign({}, s.realms[rid]);
+    delete realm.nameStyle;
+    if (m.nameStyle) { realm.nameStyle = m.nameStyle; FB.bindRealmName(s, realm); }
+    else realm.name = m.name;
+    return realm;
+  }
+  /* The divided realms a ruler remembers, newest first, and the other rulers
+     in each. A ruler is listed once. */
+  D.brotherKings = function (s, rid) {
+    var shown = {};
+    shown[rid] = true;
+    if (!rules(s, rid)) return [];
+    return kingdoms(s).filter(function (m) { return m.until > s.turn && isKin(m, rid); }).reverse().map(function (m) {
+      var land = oldLand(m), holders = land.map(function (pid) { return s.owner[pid]; });
+      return { name:oldRealm(s, m, rid).name, until:m.until, terms:m.terms, shares:m.lines.length, gathered:gathered(s, m, rid),
+        kings:unique(members(m).concat(holders)).filter(function (on) {
+          var fresh = !!on && !shown[on] && rules(s, on);
+          if (fresh) shown[on] = true;
+          return fresh;
+        }).map(function (on) {
+          var claim = claimOf(s, m, rid, on), open = unsettled(s, m, rid, on), who = ruler(s, on);
+          return { realmId:on, name:who.name, age:who.age, kin:isKin(m, on), counties:owned(s, land, on),
+            pact:pactWith(s, rid) === on, guard:guards(s, rid, on), claim:claim ? claim.until : 0, open:open ? open.until : 0 };
+        }) };
+    });
+  };
+
+  /* ---------- the passing of time ---------- */
+
+  /* Sees each new ruler once. heirId is a realm that just passed to its lawful
+     heir, however distant. A realm somebody outside the family was given or
+     took leaves the line. */
+  function newKings(s, heirId) {
+    var told = {};
+    kingdoms(s).forEach(function (m) {
+      members(m).forEach(function (rid) {
+        if (!alive(s, rid)) return;
+        var seen = m.kings[rid], now = kingOf(s, rid);
+        if (seen && seen.gen === now.gen) return;
+        m.kings[rid] = now;
+        if (!seen) return;
+        var late = s.chars[seen.id], heir = s.chars[now.id];
+        if (rid !== heirId && rid !== ME && late && heir && late.dyn !== heir.dyn &&
+            FB.kinshipDegreeSnapshot(s, late, heir) === 'unrelated') {
+          m.lines.forEach(function (line) { line.realms = line.realms.filter(function (id) { return id !== rid; }); });
+          delete m.open[rid];
+          return;
+        }
+        m.open[rid] = { until:s.turn + m.terms.heirDays, done:[] };
+        if (told[rid] || rid === ME || !rules(s, rid) || !rules(s, ME) || !isKin(m, ME)) return;
+        told[rid] = true;
+        FB.news(s, FB.msg('news.realm.brother_heir',
+          '👑 {name} now rules {realm}, a share of your family’s old realm. For {days} days you can accept the new ruler, buy the share or claim it at no cost.',
+          { name:ruler(s, rid).name, realm:FB.realmNameParam(s, rid), days:m.terms.heirDays }));
+      });
+    });
+  }
+  function reunite(s, m, rid) {
+    var realm = s.realms[rid], old = oldRealm(s, m, rid).name;
+    members(m).forEach(function (id) { if (id !== rid && alive(s, id) && s.realms[id].name === old) localName(s, id); });
+    if (m.nameStyle) {
+      realm.nameStyle = { kind:m.nameStyle.kind, place:m.nameStyle.place };
+      FB.bindRealmName(s, realm);
+    } else realm.name = m.name;
+    if (m.titleId) { realm.titleKind = m.titleKind; realm.titleId = m.titleId; }
+    if (m.color) realm.color = m.color;
+    addPrestige(s, rid, m.terms.reunionPrestige);
+    FB.news(s, FB.msg('news.realm.reunited', '👑 {name} holds every share of the divided realm. {realm} is one again.',
+      { name:ruler(s, rid).name, realm:FB.realmNameParam(s, realm) }));
+    if (FB.ui && FB.ui.mapDirty) FB.ui.mapDirty();
+  }
+  /* Once a season: a ruler who has gathered every share reunites the realm. It
+     is forgotten in time, or when only one line of the family still rules. */
+  D.season = function (s) {
+    if (!kingdoms(s).length) return;
+    newKings(s);
+    var left = kingdoms(s).filter(function (m) {
+      if (m.until <= s.turn) return false;
+      var family = members(m), land = oldLand(m);
+      var one = family.filter(function (rid) {
+        return rules(s, rid) && gathered(s, m, rid) === m.lines.length && !land.some(function (pid) {
+          return s.owner[pid] !== rid && family.indexOf(s.owner[pid]) >= 0;
+        });
+      })[0];
+      if (one) reunite(s, m, one);
+      m.claims = m.claims.filter(function (claim) { return claim.until > s.turn && rules(s, claim.by) && rules(s, claim.on); });
+      Object.keys(m.open).forEach(function (rid) { if (m.open[rid].until <= s.turn || !alive(s, rid)) delete m.open[rid]; });
+      return !one && m.lines.some(function (a, i) {
+        return a.realms.some(function (rid) {
+          return alive(s, rid) && m.lines.some(function (b, j) {
+            return i !== j && b.realms.some(function (id) { return id !== rid && alive(s, id); });
+          });
+        });
+      });
+    });
+    if (left.length) s.realmDivision.kingdoms = left;
+    else delete s.realmDivision.kingdoms;
+  };
+
+  var warSeason = FB.playerWarTick;
+  FB.playerWarTick = function (s) {
+    var result = warSeason.apply(FB, arguments);
+    D.season(s);
+    return result;
+  };
+  var succeed = FB.advanceRealmSuccession;
+  FB.advanceRealmSuccession = function (s, rid) {
+    var heir = succeed.apply(FB, arguments);
+    newKings(s, rid);
+    return heir;
+  };
+  /* A realm that becomes the player's, or stops being the player's, keeps its
+     place in the family. */
+  var remap = FB.remapWarRealm;
+  FB.remapWarRealm = function (s, from, to, warId) {
+    var result = remap.apply(FB, arguments);
+    function turn(id) { return id === from ? to : id; }
+    if (!warId) kingdoms(s).forEach(function (m) {
+      if (isKin(m, from) && alive(s, to)) m.kings[to] = kingOf(s, to);
+      delete m.kings[from]; delete m.open[from];
+      m.lines.forEach(function (line) { line.realms = unique(line.realms.map(turn)); });
+      m.claims = m.claims.map(function (claim) { return { by:turn(claim.by), on:turn(claim.on), until:claim.until }; })
+        .filter(function (claim) { return claim.by !== claim.on; });
+    });
     return result;
   };
 })();

@@ -1,0 +1,14 @@
+{
+  "name": "Two heirs brother kings example",
+  "governmentPowers": {
+    "two_brother_kings": {
+      "power": "brother_kings",
+      "realms": ["east_francia"],
+      "governments": ["territorial"],
+      "yearMax": 900,
+      "numbers": { "years": 3, "gathered": 50, "reunionPrestige": 7, "standing": 0, "pactStanding": -100, "giftGold": 0,
+        "warGold": 0, "guardPrestige": 0, "heirDays": 30, "truceDays": 0, "buyGold": 5, "buyStrength": 0.1,
+        "claimYears": 1, "claimSupport": 0 }
+    }
+  }
+}
