@@ -42,7 +42,7 @@ async function start(page,info,revision) {
 test('the fresh world validates every retained revision without changing their opening catalogues or named households',async function ({page},info) {
   await openGame(page,info);
   const facts=await page.evaluate(function (retained) {
-    const bytes=JSON.stringify(FBDATA),rng=FB.getRngState(),uid=FB.getUidCounter(),fresh=FB.bookmark('1241');
+    const bytes=JSON.stringify(FBDATA),rng=FB.getRngState(),uid=FB.getUidCounter(),fresh=FB.bookmark('1241','core_starts_v2');
     const older=retained.map(function (id) {
       const b=FB.bookmark('1241',id);
       return {faults:FB.validateBookmark(b),mobile:b.realms.some(function (r) {return !!r.mobile;}),
@@ -116,7 +116,7 @@ test('the dated combined opening conserves both populations, exact forces, food 
           return v.site===c.siteId && FB.provinceAtGrid(v.x,v.y).id===c.countyId;
         });})},repeat:repeat,valid:M.validate(s)};
   },{command:command,following:following});
-  expect(result).toEqual({revision:'core_starts_v2',opening:'operations_v2',total:8000,civilians:4800,reserves:800,
+  expect(result).toEqual({revision:'church_rulers_v1',opening:'operations_v2',total:8000,civilians:4800,reserves:800,
     positions:['volodymyr','krakow','cluj','gyula'],men:[1200,600,400,200],units:[[900,300],[450,150],[300,100],[150,50]],
     food:[360,180,120,60],campFood:6480,cash:552,commission:{externalAuthorityId:'ogodei_superior_1241',generation:1},
     principals:['Batu','Subutai','Baidar','Qadan','Shiban'],originals:true,lawful:true,noTerritory:true,

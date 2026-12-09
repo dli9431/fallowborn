@@ -42,7 +42,7 @@ test('fresh Frederick world keeps the retained baseline and one imperial person'
         FB.startProvinceAllowed(scenario,fresh,'frankfurt')],
       track:FB.startStoryTracks(scenario,'ravenna')};
   });
-  expect(result).toEqual({revision:'core_starts_v2',valid:[],oldValid:[],unique:['hre_1241'],cap:'frankfurt',born:1194,
+  expect(result).toEqual({revision:'church_rulers_v1',valid:[],oldValid:[],unique:['hre_1241'],cap:'frankfurt',born:1194,
     family:[['isabella',1214,'capua'],['conrad',1228,'frankfurt'],['henry',1238,'capua'],['margaret',1237,'capua']],
     oldFamily:false,oldFirst:'ravenna_head',first:'faenza_camp_1241',separate:true,
     pope:['Gregory IX','papal_temporal_1241'],eligibility:[true,false,false],track:['frederick_agenda_1241']});

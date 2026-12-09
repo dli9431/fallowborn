@@ -97,7 +97,7 @@ test('Batu leads the existing western command without land and keeps it across a
       M.leader(FB.state, id) === FB.state.chars[FB.state.player.charId];
     return facts;
   })).toEqual({ name:'Batu', culture:'mongol_1241', religion:'tengri', source:'mongol_western_command_1241',
-    revision:'core_starts_v2', actor:true, leader:true, commanded:true, publicRealm:true, noLand:true,
+    revision:'church_rulers_v1', actor:true, leader:true, commanded:true, publicRealm:true, noLand:true,
     privateTier:1, privateGold:20, home:'volodymyr', valid:true, restored:true });
 });
 
@@ -166,5 +166,5 @@ test('only the fresh 1241 world offers Batu, and only at the command origin', as
       earlier:['baseline', 'operations_v2'].map(function (id) {
         return FB.bookmark('1241', id).starts.indexOf(sc.id) >= 0;
       }) };
-  })).toEqual({ revision:'core_starts_v2', faults:[], listed:true, origin:true, elsewhere:false, earlier:[false, false] });
+  })).toEqual({ revision:'church_rulers_v1', faults:[], listed:true, origin:true, elsewhere:false, earlier:[false, false] });
 });

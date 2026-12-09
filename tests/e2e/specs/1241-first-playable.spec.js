@@ -98,7 +98,9 @@ test('1241 composes all physical counties in ledger order with unique courts and
       metadata:[b.name,b.date,b.era,b.geography,b.revision,b.openingRevision],
       starts:Object.keys(b.startLocations).every(function (id) {
         const scenario = FBDATA.startScenarios.find(function (row) { return row.id === id; });
-        const places = id === 'frederick_1241' ? [] : scenario && scenario.fixedProvinceId ? [scenario.fixedProvinceId] : inhabited;
+        // Church ruler starts are listed with no county outside their own revision.
+        const hidden = ['frederick_1241','konrad_cologne_1241','judenta_zurich_1241'].indexOf(id) >= 0;
+        const places = hidden ? [] : scenario && scenario.fixedProvinceId ? [scenario.fixedProvinceId] : inhabited;
         return JSON.stringify(b.startLocations[id]) === JSON.stringify(places);
       }),
       headBindings:b.religiousHeads,climates:['torne_district','palmyra_district','siwa_oasis'].map(function (id) {

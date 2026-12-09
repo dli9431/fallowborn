@@ -68,7 +68,7 @@ test('only the fresh revision offers Alexander and preserves all earlier familie
       locations:[FB.startProvinceAllowed(sc,fresh,'rostov'),FB.startProvinceAllowed(sc,fresh,'pereyaslavl'),FB.startProvinceAllowed(sc,fresh,'novgorod')],
       pure:before===JSON.stringify([FBDATA,FB.getRngState(),FB.getUidCounter()])};
   });
-  expect(result).toEqual({revision:'core_starts_v2',valid:[],prior:['baseline','royal_households_v2','frederick_v2'].map(function (id) {
+  expect(result).toEqual({revision:'church_rulers_v1',valid:[],prior:['baseline','royal_households_v2','frederick_v2'].map(function (id) {
     return {id:id,excluded:true,offered:false,head:'rostov_head',valid:[]};
   }),identity:['alexander',1221,'rostov'],household:['alexander','feodosia','alexander_wife'],unchanged:true,
     ravenna:true,oldDetached:true,oldSlots:true,locations:[true,false,false],pure:true});

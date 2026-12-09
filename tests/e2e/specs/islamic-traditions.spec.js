@@ -271,7 +271,7 @@ test('dated fresh rollout selects only accepted worlds and preserves mixed popul
       return {current:current,valid:valid,unchanged:unchanged,noHeldPlacement:noHeldPlacement,early:early,
         pure:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter()};
     },selectedRevisions)).toEqual({current:['wider_v2','world_v2','terrain_v2_governments_v2',
-      freshRevisions['800'],freshRevisions['867'],freshRevisions['1066'],'inhabited_v2'],
+      freshRevisions['800'],freshRevisions['867'],freshRevisions['1066'],'church_rulers_v1'],
       valid:true,unchanged:true,noHeldPlacement:true,early:true,pure:true});
   });
 

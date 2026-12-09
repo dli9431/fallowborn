@@ -103,7 +103,7 @@ test('composed 1096 retains valid revisions and all required local story starts 
       calls:b.stories.filter(function (id) {return FBDATA.storyInstances[id].type==='holy_war';}),
       pure:before===JSON.stringify(FBDATA) && rng===FB.getRngState() && uid===FB.getUidCounter()};
   },starts);
-  expect(result).toEqual({revision:'pilgrim_followings_v1',faults:[],available:starts.map(function () {return true;}),
+  expect(result).toEqual({revision:'church_rulers_v1',faults:[],available:starts.map(function () {return true;}),
     unique:true,calls:['eastern_undertaking_1096'],pure:true});
 });
 
@@ -112,7 +112,7 @@ for (const row of starts) {
     await start(page,info,row);
     const saved=await page.evaluate(function (row) {
       const s=FB.state,b=FB.campaignBookmark(s),a=s.start.storyAttachments;
-      if (s.start.revision!=='pilgrim_followings_v1') throw new Error('Start fell back to a retained world');
+      if (s.start.revision!=='church_rulers_v1') throw new Error('Start fell back to a retained world');
       if (s.player.provinceId!==row[2] || !s.stories[row[1]]) throw new Error('Missing local personal story');
       function ordered(ids) {return FB.stories.list().filter(function (v) {return ids.indexOf(v.id)>=0;}).map(function (v) {return v.id;});}
       if (JSON.stringify(a.world)!==JSON.stringify(ordered(b.stories))) throw new Error('World attachment order changed: '+JSON.stringify(a.world));

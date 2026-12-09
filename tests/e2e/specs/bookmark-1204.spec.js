@@ -138,7 +138,7 @@ for (const scenario of ['serf','farmer','apprentice','monk','soldier','knight','
           storyIds:Object.keys(restored.stories).sort() };
       });
       expect(result.after).toEqual(result.before);
-      expect(result.before.start).toMatchObject({ id:'1204', era:'high_medieval', geography:'europe_regional_2', revision:'inhabited_v2' });
+      expect(result.before.start).toMatchObject({ id:'1204', era:'high_medieval', geography:'europe_regional_2', revision:'church_rulers_v1' });
       expect(result.faults).toEqual([]);
       expect(result.sourceUnchanged).toBe(true);
       expect(result.storyIds).toEqual(WORLD_STORIES.slice().sort());

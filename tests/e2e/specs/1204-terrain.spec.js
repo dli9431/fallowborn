@@ -127,7 +127,7 @@ test('dated districts, communities, rights and sites survive restore',
             !FB.startProvinceAllowed(p,old,p.fixedProvinceId);
         })};
     });
-    expect(result).toEqual({faults:[],technology:[],stamp:'inhabited_v2',geography:'europe_regional_2',
+    expect(result).toEqual({faults:[],technology:[],stamp:'church_rulers_v1',geography:'europe_regional_2',
       date:{year:1204,season:0,day:76},counts:[527,491,36],baseline:[498,477,21],added:14,
       dispositions:true,scenery:21,remnants:true,domains:true,communities:true,institutions:true,
       independent:true,kept:true,pure:true,unchangedLayouts:true,promoted:true,starts:true});
@@ -425,7 +425,7 @@ test('an expanded save restores its own geography after selecting other dates an
     await restoreBookmark(page,source); expect(await facts(page)).toEqual(before);
     expect(await page.evaluate(function () {
       return [FB.state.start.revision,FB.activeGeographyId,FB.mobile.total(FB.state,'qipchaq_following_1204')];
-    })).toEqual(['inhabited_v2','europe_regional_2',1600]);
+    })).toEqual(['church_rulers_v1','europe_regional_2',1600]);
   }
   await page.addScriptTag({path:require('path').join(__dirname,'../support/fixtures/platform-schema-1-reader.js')});
   expect(await page.evaluate(function () {

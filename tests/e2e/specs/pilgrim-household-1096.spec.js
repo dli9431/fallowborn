@@ -402,7 +402,7 @@ test('fresh followings retain local authority, independent zero funds and revisi
           funds:FB.treasuryAvailable(s,id),host:!!FB.mobile.host(s,id),row:!!FB.mobile.row(s,id),
           reserve:t.reserves.reduce(function (n,r) {return n+r.count;},0),person:t.bindings[0].characterId};
       }),original:s.start.storyAttachments.tracks,home:s.player.provinceId};
-  })).toMatchObject({revision:'pilgrim_followings_v1',tracks:7,retained:[ID,'opening_pilgrim_1096'],oldHosts:false,
+  })).toMatchObject({revision:'church_rulers_v1',tracks:7,retained:[ID,'opening_pilgrim_1096'],oldHosts:false,
     rows:[{status:'preparing',provider:'c_cologne',holder:'c_cologne',owner:'hre_1096',funds:0,host:false,row:false,reserve:600},
       {status:'preparing',provider:'c_cologne',holder:'c_cologne',owner:'hre_1096',funds:0,host:false,row:false,reserve:320}],home:'cologne'});
   expect(await page.evaluate(function () {

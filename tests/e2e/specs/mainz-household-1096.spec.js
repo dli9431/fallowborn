@@ -72,7 +72,7 @@ test('the new start is local, has a complete story and preserves all retained wo
       oldOffice:!!old.localInstitutions.mainz_see_1096,oldRefuge:old.stories.indexOf('mainz_refuge_1096')>=0,
       identity:[sc.startCulture,sc.startReligion,sc.tier,sc.profession],tracks:FB.startTracks(sc,'mainz'),
       pure:source===JSON.stringify(FBDATA)&&rng===FB.getRngState()&&uid===FB.getUidCounter()};
-  })).toEqual({errors:[],olderrors:[],revision:'pilgrim_followings_v1',local:true,remote:false,retained:false,
+  })).toEqual({errors:[],olderrors:[],revision:'church_rulers_v1',local:true,remote:false,retained:false,
     oldOffice:false,oldRefuge:false,identity:['ashkenazi','jewish',1,'craftsman'],
     tracks:['mainz_household_track_1096','mainz_party_1096','opening_mainz_1096'],pure:true});
   await start(page,info);

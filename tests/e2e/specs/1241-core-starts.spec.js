@@ -61,7 +61,8 @@ test('all four core starts resolve purely, earlier worlds retain their starts an
   await openGame(page,info);
   expect(await page.evaluate(function (earlier) {
     const bytes=JSON.stringify(FBDATA),rng=FB.getRngState(),uid=FB.getUidCounter();
-    const b=FB.bookmark('1241'),old=FB.bookmark('1241','operations_v2');
+    // The revision these starts created; later revisions build on it.
+    const b=FB.bookmark('1241','core_starts_v2'),old=FB.bookmark('1241','operations_v2');
     const sc=FBDATA.startScenarios.find(function (sc) {return sc.id==='koten_1241';});
     const layout=FBDATA.settlementLayouts[b.settlementLayout].szekesfehervar;
     const original=FBDATA.settlementLayouts[old.settlementLayout].szekesfehervar;
@@ -166,7 +167,7 @@ for (const mode of ['picker','code','direct']) {
         noOffice:!FB.realmRulerCharacterSnapshot(s,ids.following) && !M.commandValid(s,ids.following),
         guarded:r.guardedParty.status,valid:M.validate(s),
         repeat:before===JSON.stringify(s) && rng===FB.getRngState() && uid===FB.getUidCounter()};
-    },{following:following,track:track})).toEqual({revision:'core_starts_v2',name:'Koten',born:1180,age:61,
+    },{following:following,track:track})).toEqual({revision:'church_rulers_v1',name:'Koten',born:1180,age:61,
       identity:['turkic','catholic'],private:[1,'soldier',20],one:1,same:true,family:0,source:following,
       site:'geo_obuda_3054643',physical:'szekesfehervar',phase:'circumstances',actor:true,cash:120,total:2400,
       camps:2,host:240,noLand:true,noOffice:true,guarded:'guarded',valid:true,repeat:true});
