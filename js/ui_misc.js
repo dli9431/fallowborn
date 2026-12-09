@@ -1516,6 +1516,23 @@ window.FB = window.FB || {};
   function reviewPeopleHtml(rows) {
     return rows ? '<div class="review-people">' + rows + '</div>' : '';
   }
+  /* One labelled form row: the label above a full-width control, tied to it by
+     for and id. opts: id (the control id), label (already translated), control
+     (the control markup carrying that id), hint, error (already translated),
+     short (two short rows may share a line on wide screens). The control stays
+     with its caller; the row owns only placement. */
+  function formRow(opts) {
+    const id = String(opts.id);
+    return '<div class="form-row' + (opts.short ? ' form-row-short' : '') + '" data-form-row="' + esc(id) + '">' +
+      '<label class="form-row-label" for="' + esc(id) + '">' + esc(opts.label) + '</label>' +
+      opts.control +
+      (opts.hint ? '<span class="form-row-hint" id="' + esc(id) + '-hint">' + esc(opts.hint) + '</span>' : '') +
+      (opts.error ? '<span class="form-row-error" id="' + esc(id) + '-error" role="alert">' + esc(opts.error) + '</span>' : '') +
+      '</div>';
+  }
+  function formRowsHtml(rows) {
+    return rows ? '<div class="form-rows">' + rows + '</div>' : '';
+  }
   function reviewActionCardHtml(opts) {
     const detailsId = opts.detailsId || (opts.id ? opts.id + '-details' : '');
     const hasDetails = !!(opts.details && detailsId);
@@ -5232,6 +5249,8 @@ window.FB = window.FB || {};
   SH.personAssignmentCard = personAssignmentCard;
   SH.rawKv = rawKv;
   SH.reviewFactsCard = reviewFactsCard;
+  SH.formRow = formRow;
+  SH.formRowsHtml = formRowsHtml;
   SH.reviewPersonHtml = reviewPersonHtml;
   SH.reviewPeopleHtml = reviewPeopleHtml;
   SH.reviewActionCardHtml = reviewActionCardHtml;

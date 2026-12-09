@@ -66,6 +66,10 @@ The institutionalProperty succession capability is shared with ecclesiastical go
 
 Presentation
 
+Civic form layout and portraits
+
+The Civic constitution sheet (proposed constitution and one founding nominee per office) and the Proposal counterpart card of the Civic government sheet use the shared form row (`SH.formRow`): the label above a full-width native selector tied to it by `for` and the existing control id, 8px between rows, and the short selectors sharing a line on wide screens. The constitution sheet, its review, the Civic government sheet and every review modal call `FB.paintFaces`, so each incumbent, nominee and participant portrait is painted.
+
 Civic public reviews
 
 The Civic government deed uses shared full-sheet fact, person and action cards with native counterpart/county selectors and action disclosures. Tenure, eligibility, influence, public treasury/reserve, household funds and concrete proposal consequences remain visible. Confirmation names the exact office, participant, partner, site, duration, receipt share, payment, repayment or campaign. Back, Escape and outcome return retain selection, scroll, focus and expanded disclosures. Review civic constitution uses native profile/founder selectors and a second review of the existing ruler, retained counties, scoped public rights, household plots and enterprises, and each retained household obligation with its current amount and due term.

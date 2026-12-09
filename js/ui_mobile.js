@@ -300,15 +300,16 @@
     var options = Object.keys(s.owner).filter(function (pid) {return !!s.owner[pid];}).sort().map(function (pid) {
       return '<option value="'+esc(pid)+'"'+(destination===pid ? ' selected' : '')+'>'+esc(county(pid))+'</option>';
     }).join('');
-    var controls = '<label>'+esc(FB.T('County'))+'<select id="mobile-county">'+options+'</select></label>'+
-      '<label>'+esc(FB.T('People or food units'))+'<input id="mobile-count" type="number" min="1" max="1000000" step="1" value="'+esc(count)+'"></label>'+
-      '<label>'+esc(FB.T('Agreement price'))+'<input id="mobile-price" type="number" min="0" step="1" value="'+esc(price)+'"></label>'+
-      '<label>'+esc(FB.T('Agreement duration in days'))+'<input id="mobile-days" type="number" min="1" max="1440" step="1" value="'+esc(days)+'"></label>';
+    function field(id,label,control,short) {return SH.formRow({id:id,label:label,control:control,short:short});}
+    var controls = field('mobile-county',FB.T('County'),'<select id="mobile-county">'+options+'</select>')+
+      field('mobile-count',FB.T('People or food units'),'<input id="mobile-count" type="number" min="1" max="1000000" step="1" value="'+esc(count)+'">',true)+
+      field('mobile-price',FB.T('Agreement price'),'<input id="mobile-price" type="number" min="0" step="1" value="'+esc(price)+'">',true)+
+      field('mobile-days',FB.T('Agreement duration in days'),'<input id="mobile-days" type="number" min="1" max="1440" step="1" value="'+esc(days)+'">',true);
     if (camps) {
       var selectedCamp=number('mobile-camp',camps[0].id);
-      controls+='<label>'+esc(FB.T('Civilian camp'))+'<select id="mobile-camp">'+camps.map(function (c,i) {
+      controls+=field('mobile-camp',FB.T('Civilian camp'),'<select id="mobile-camp">'+camps.map(function (c,i) {
         return '<option value="'+esc(c.id)+'"'+(c.id===selectedCamp ? ' selected' : '')+'>'+esc(FB.T('Camp {number}: {place}',{number:i+1,place:county(c.countyId)}))+'</option>';
-      }).join('')+'</select></label>';
+      }).join('')+'</select>');
       add(FB.T('Buy selected camp supplies'),'trade',{campId:selectedCamp,count:count,direction:'buy'},FB.T('Buy only at this camp’s actual local market. The public treasury pays the current owner; other camps and field hosts receive no stock.'),false,true);
       add(FB.T('Sell selected camp supplies'),'trade',{campId:selectedCamp,count:count,direction:'sell'},FB.T('Sell only this camp’s actual stock to its local market. Proceeds enter the one public treasury.'),false,true);
       add(FB.T('Work at selected camp'),'work',{campId:selectedCamp},FB.T('An adult physically present in this county earns 0.2 from the public treasury and consumes one local food unit. Exact-site work requires a separate presence contract.'),false,true);
@@ -319,14 +320,14 @@
       var unit=number('mobile-unit',FB.unitRoleClass('levy_infantry')),candidate=number('mobile-commander',r.leaderId);
       function columnOptions(selected) {return columns.entries.map(function (c,i) {return '<option value="'+esc(c.id)+'"'+
         (c.id===selected ? ' selected' : '')+'>'+esc(FB.T('Column {number}',{number:i+1}))+'</option>';}).join('');}
-      controls+='<label>'+esc(FB.T('Field command'))+'<select id="mobile-column">'+columnOptions(chosen)+'</select></label>'+
-        '<label>'+esc(FB.T('Other column'))+'<select id="mobile-other-column">'+columnOptions(other)+'</select></label>'+
-        '<label>'+esc(FB.T('Unit class'))+'<select id="mobile-unit">'+Object.keys(FBDATA.unitClasses).filter(function (id) {
+      controls+=field('mobile-column',FB.T('Field command'),'<select id="mobile-column">'+columnOptions(chosen)+'</select>',true)+
+        field('mobile-other-column',FB.T('Other column'),'<select id="mobile-other-column">'+columnOptions(other)+'</select>',true)+
+        field('mobile-unit',FB.T('Unit class'),'<select id="mobile-unit">'+Object.keys(FBDATA.unitClasses).filter(function (id) {
           return !FBDATA.unitClasses[id].hired;
-        }).map(function (id) {return '<option value="'+esc(id)+'"'+(id===unit ? ' selected' : '')+'>'+esc(FB.dataText(s,null,'unitClass',id,FBDATA.unitClasses[id],'name',{}))+'</option>';}).join('')+'</select></label>'+
-        '<label>'+esc(FB.T('Member commander'))+'<select id="mobile-commander">'+r.openingBindings.map(function (b) {
+        }).map(function (id) {return '<option value="'+esc(id)+'"'+(id===unit ? ' selected' : '')+'>'+esc(FB.dataText(s,null,'unitClass',id,FBDATA.unitClasses[id],'name',{}))+'</option>';}).join('')+'</select>',true)+
+        field('mobile-commander',FB.T('Member commander'),'<select id="mobile-commander">'+r.openingBindings.map(function (b) {
           var person=s.chars[b.characterId];return '<option value="'+esc(person.id)+'"'+(person.id===candidate ? ' selected' : '')+'>'+esc(person.name)+'</option>';
-        }).join('')+'</select></label>';
+        }).join('')+'</select>',true);
       add(FB.T('Order selected column'),'march',{columnId:chosen,countyId:destination},FB.T('Only this field host follows the ordinary route. Other columns and the civilian camp keep their actual positions.'),true);
       add(FB.T('Move camp with selected column'),'move',{columnId:chosen,countyId:destination},FB.T('The overall commander selects one escort already at camp. The camp follows actual arrivals; every peaceful route county needs access.'),true);
       add(FB.T('Halt selected column'),'stop',{columnId:chosen},FB.T('Halt this host and leave the camp at its last committed location.'),true);
@@ -355,8 +356,8 @@
       }).sort().map(function (source) {
         return '<option value="'+esc(source)+'"'+(source === payer ? ' selected' : '')+'>'+esc(s.realms[source].name)+'</option>';
       }).join('');
-      controls += '<label>'+esc(FB.T('Contribution amount'))+'<input id="mobile-funding" type="number" min="1" max="'+esc(fundingPolicy.maximum)+'" step="1" value="'+esc(amount)+'"></label>'+
-        '<label>'+esc(FB.T('Public paying account'))+'<select id="mobile-public-source"><option value="">'+esc(FB.T('Choose a public account'))+'</option>'+sources+'</select></label>';
+      controls += field('mobile-funding',FB.T('Contribution amount'),'<input id="mobile-funding" type="number" min="1" max="'+esc(fundingPolicy.maximum)+'" step="1" value="'+esc(amount)+'">',true)+
+        field('mobile-public-source',FB.T('Public paying account'),'<select id="mobile-public-source"><option value="">'+esc(FB.T('Choose a public account'))+'</option>'+sources+'</select>',true);
       function funding(label,source) {
         var q = FB.homeAuthority.fundingQuote(s,{source:source,recipientRealmId:rid,amount:amount,characterId:s.player.charId}), i = actions.length;
         actions.push({label:label,review:{review:q},funding:true});
@@ -381,10 +382,10 @@
         kv(FB.T('Leader Standing'),M.cohesionSnapshot(s,rid).standing.toFixed(1))+
         kv(FB.T('Support thresholds'),FB.T('Withhold service at {withhold}; depart at {depart}; rival vote at {rival}',policy.thresholds))+
         '<p>'+esc(FB.T('Victory, defeat, actual receipt shares, scarce rations, seasons without gain and leader Standing change member support. Departure still requires recovered fighters and lawful local settlement.'))+'</p>';
-      controls+='<label>'+esc(FB.T('Favored members (select one or more)'))+'<select id="mobile-favorites" multiple size="3">'+
+      controls+=field('mobile-favorites',FB.T('Favored members (select one or more)'),'<select id="mobile-favorites" multiple size="3">'+
         M.members(s,rid).filter(function (m) {return m.allegiance;}).map(function (m) {
           return '<option value="'+esc(m.id)+'"'+(selected.indexOf(m.id)>=0 ? ' selected' : '')+'>'+esc(s.chars[m.principal.id].name)+'</option>';
-        }).join('')+'</select></label>';
+        }).join('')+'</select>');
       r.cohesion.receipts.forEach(function (receipt,index) {
         var number=index+1, detail=FB.T('Review already received resources. This decision is free to cancel. Sharing spends public coin and consumes camp food once; keeping changes support without moving resources. Unreviewed receipts remain spendable. Review one of the 32 pending receipts before collecting another payment or raid.');
         add(FB.T('Keep receipt {number} in the treasury',{number:number}),'distribute',{receiptId:receipt.id,mode:'keep',memberIds:[]},detail);
@@ -515,9 +516,10 @@
     }
     UI.openModal(r.command ? FB.T('Mobile command') : FB.T('Mobile coalition'),'<div id="mobile-list" data-modal-scroll>'+
       SH.reviewFactsCard(FB.T('Court, host and population'),facts)+SH.reviewFactsCard(FB.T('Members and commitments'),membership)+
-      SH.reviewFactsCard(FB.T('Review inputs'),controls)+SH.reviewActionsHtml(parts)+'</div>',
+      SH.reviewFactsCard(FB.T('Review inputs'),SH.formRowsHtml(controls))+SH.reviewActionsHtml(parts)+'</div>',
       {modalClass:'fullsheet-modal',historyView:true,replaceView:!!view.replace});
     var list = SH.$('mobile-list');
+    FB.paintFaces(SH.$('gm-body'),s);
     (view.details || []).forEach(function (id) {var node=list.querySelector('[aria-controls="'+id+'"]');if(node) node.click();});
     list.scrollTop = view.scroll || 0; SH.$('gm-body').scrollTop=view.bodyScroll || 0;
     var focus=view.focus && SH.$(view.focus);
@@ -541,6 +543,7 @@
             id:'mobile-confirm',label:FB.T('Confirm decision'),note:FB.T('Current people, principals, position, ownership, stock and funds are checked again.'),
             details:'<p>'+esc(FB.T('A stale review spends nothing and transfers no people.'))+'</p>'})),
           {modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back});
+        FB.paintFaces(SH.$('gm-body'),s);
         SH.$('mobile-confirm').onclick=function () {
           var success=currentFollowing(s,rid,r,migration,reviewedAt) && (entry.holy ? FB.commitMobileGreatHolyWar(s,q) :
             entry.funding ? FB.homeAuthority.fund(s,q) : M.commit(s,entry.review));

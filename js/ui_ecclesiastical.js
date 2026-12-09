@@ -148,6 +148,7 @@
       SH.reviewFactsCard(FB.T('Office and temporal jurisdiction'),facts) + '</div></section></div>',
       { modalClass:'fullsheet-modal',titleDetailsHtml:'<p>' + esc(FB.T('Religious office, temporal control, institutional property and private household property have separate authority. Military obligations still require ordinary troops, supplies and public funds.')) + '</p>' });
     var body = SH.$('gm-body'), list = body.querySelector('[data-ecclesiastical-list]'), toggle = SH.$('ecclesiastical-legal-toggle');
+    FB.paintFaces(body,s);
     function position() { return { scroll:list.scrollTop,bodyScroll:body.scrollTop,focus:document.activeElement && document.activeElement.id,
       legal:toggle.getAttribute('aria-expanded') === 'true',
       details:Array.from(list.querySelectorAll('.settcard-info[aria-expanded="true"]')).map(function (n) { return n.getAttribute('aria-controls'); }) }; }
@@ -199,6 +200,7 @@
           SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'ecclesiastical-confirm',label:FB.T('Confirm decision'),
             note:FB.T('Office, consent, control and public funds are checked again.') })),
           { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
+        FB.paintFaces(SH.$('gm-body'),s);
         SH.$('ecclesiastical-confirm').onclick = function () {
           var success = s === FB.state && entry.apply(s,q);
           var heirs = success && q.action === 'resign' && FB.game.officeHandoverHeirs ? FB.game.officeHandoverHeirs(s) : [];

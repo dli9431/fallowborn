@@ -69,16 +69,17 @@
       return !c.dead && scopes.indexOf(cid === s.player.charId ? s.player.provinceId : c.homeProvinceId) >= 0;
     }).sort().slice(0,64);
     var nominees = p.offices.map(function (o,i) { return view.nominees && people.indexOf(view.nominees[i]) >= 0 ? view.nominees[i] : people[i] || null; });
-    function select(id,label,values,current,name) {
-      return '<label for="' + id + '">' + esc(label) + '</label><select class="field" id="' + id + '">' + values.map(function (value) {
+    function select(id,label,values,current,name,short) {
+      return SH.formRow({ id:id,label:label,short:short,control:'<select class="field" id="' + id + '">' + values.map(function (value) {
         return '<option value="' + esc(value) + '"' + (value === current ? ' selected' : '') + '>' + esc(name(value)) + '</option>';
-      }).join('') + '</select>';
+      }).join('') + '</select>' });
     }
-    var html = select('civic-profile',FB.T('Proposed constitution'),profiles,profileId,function (id) {
+    var fields = select('civic-profile',FB.T('Proposed constitution'),profiles,profileId,function (id) {
       return FB.dataText(s,s.player.charId,'civicProfile',id,FBDATA.civicProfiles[id],'name',{});
     });
-    p.offices.forEach(function (o,i) { html += select('civic-founder-' + i,FB.dataText(s,s.player.charId,'civicOffice',profileId + '.' + o.id,o,'name',{}),people,nominees[i],function (cid) { return s.chars[cid].name; }); });
+    p.offices.forEach(function (o,i) { fields += select('civic-founder-' + i,FB.dataText(s,s.player.charId,'civicOffice',profileId + '.' + o.id,o,'name',{}),people,nominees[i],function (cid) { return s.chars[cid].name; },true); });
     var q = V.conversionQuote(s,rid,{ profileId:profileId,incumbents:nominees });
+    var html = SH.formRowsHtml(fields);
     html += SH.reviewFactsCard(FB.T('Current institution'),kv(FB.T('Polity'),s.realms[rid].name) + kv(FB.T('Current ruler'),s.realms[rid].ruler.name) +
       kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Household money'),FB.money(s.player.gold,s)) +
       kv(FB.T('Minimum age'),cp.eligibility.minAge) + kv(FB.T('Required service'),FB.T('{years} years',{ years:cp.eligibility.minServiceYears })) +
@@ -88,6 +89,7 @@
         details:'<p>' + esc(FB.T('Existing public rights, household property, treasury and family records retain their owners. No historical foreign concession is awarded. War, active public commissions and service contracts require settlement first.')) + '</p>' });
     UI.openModal(FB.T('Civic constitution'),'<div data-modal-scroll>' + html + '</div>',{ modalClass:'fullsheet-modal' });
     var body = SH.$('gm-body'); body.scrollTop = view.scroll || 0;
+    FB.paintFaces(body,s);
     if (view.focus && SH.$(view.focus)) SH.$(view.focus).focus({ preventScroll:true });
     function position() { return { profileId:SH.$('civic-profile').value,nominees:p.offices.map(function (o,i) { return SH.$('civic-founder-' + i).value; }),
       scroll:body.scrollTop,focus:document.activeElement && document.activeElement.id }; }
@@ -101,6 +103,7 @@
       q.candidates.forEach(function (candidate) { facts += SH.reviewPeopleHtml(SH.reviewPersonHtml(s.chars[candidate.characterId],FB.T('Founding nominee'),null)); });
       UI.openModal(FB.T('Review constitution'),SH.reviewFactsCard(FB.T('Exact decision terms'),facts) + '<button class="actionbtn" type="button" id="civic-convert">' + esc(FB.T('Confirm constitution')) + '</button>',
         { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
+      FB.paintFaces(SH.$('gm-body'),s);
       SH.$('civic-convert').onclick = function () {
         var success = s === FB.state && V.convert(s,q);
         UI.openModal(success ? FB.T('Constitution adopted') : FB.T('Terms changed'),'<p>' + esc(success ? FB.T('The civic institution now holds public authority. Your household keeps its property.') : FB.T('Review current terms again. Nothing was spent.')) + '</p>' +
@@ -170,12 +173,12 @@
     var foreignCounties = Object.keys(s.holder).filter(function (pid) { return s.holder[pid] === partner && s.owner[pid] === partner; }).sort();
     var county = foreignCounties.indexOf(view.county) >= 0 ? view.county : foreignCounties[0];
     function selector(id,label,values,current,names) {
-      return '<label for="' + id + '">' + esc(label) + '</label><select class="field" id="' + id + '">' + values.map(function (v) {
+      return SH.formRow({ id:id,label:label,short:true,control:'<select class="field" id="' + id + '">' + values.map(function (v) {
         return '<option value="' + esc(v) + '"' + (v === current ? ' selected' : '') + '>' + esc(names(v)) + '</option>';
-      }).join('') + '</select>';
+      }).join('') + '</select>' });
     }
-    var selects = selector('civic-partner',FB.T('Other polity'),peers,partner,function (id) { return s.realms[id].name; }) +
-      selector('civic-county',FB.T('Foreign county'),foreignCounties,county,function (pid) { return FB.world.byId[pid].name; });
+    var selects = SH.formRowsHtml(selector('civic-partner',FB.T('Other polity'),peers,partner,function (id) { return s.realms[id].name; }) +
+      selector('civic-county',FB.T('Foreign county'),foreignCounties,county,function (pid) { return FB.world.byId[pid].name; }));
     var actorId = s.player.charId, publicActor = V.isMagistrate(s,rid,actorId);
     if (publicActor) {
       add(FB.T('Review extraordinary dues'),V.proposalQuote(s,rid,'extraordinary_tax',{ amount:Math.min(5,cp.obligations.maxDues),duration:90 }),V.proposalApply,
@@ -225,6 +228,7 @@
       '<div id="civic-debts" tabindex="-1">' + (debts || (view.debtReview ? SH.reviewFactsCard('',esc(FB.T('No outstanding public pledges'))) : '')) + '</div></div>',
       { modalClass:'fullsheet-modal',titleDetailsHtml:'<p>' + esc(FB.T('Political influence, qualification and proposal numbers are simulation rules. Public office, family property, the city treasury and foreign sovereignty have independent owners.')) + '</p>' });
     var body = SH.$('gm-body'), list = body.querySelector('[data-civic-list]');
+    FB.paintFaces(body,s);
     function position() { return { partner:SH.$('civic-partner').value,county:SH.$('civic-county').value,
       scroll:list.scrollTop,bodyScroll:body.scrollTop,focus:document.activeElement && document.activeElement.id,
       details:Array.from(list.querySelectorAll('.settcard-info[aria-expanded="true"]')).map(function (n) { return n.getAttribute('aria-controls'); }) }; }
@@ -270,6 +274,7 @@
           id:'civic-confirm',label:FB.T('Confirm decision'),note:FB.T('Current office, civic interests, resources and exact terms are checked again.'),
           details:'<p>' + esc(FB.T('A changed review applies no charge or public authority.')) + '</p>' })),
           { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
+        FB.paintFaces(SH.$('gm-body'),s);
         SH.$('civic-confirm').onclick = function () {
           var success = s === FB.state && (!repayment || s.player.charId === actorId && V.localRealm(s) === rid &&
             V.isMagistrate(s,rid,actorId)) && entry.apply(s,q);
