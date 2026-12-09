@@ -113,22 +113,33 @@
     return { realmId:rid,action:action,terms:t,stamp:E.stamp(s,rid),appointment:appointment,source:source,
       cost:cost,allowed:!reason,reason:reason };
   };
+  // The superior's recognition of the sitting ruler.
+  function recordRecognition(s,rid,c) {
+    var row = E.row(s,rid), old = (s.authority.recognitions || []).filter(function (proof) { return proof.id === row.temporalRecognitionId; })[0];
+    if (old) {
+      old.subject = { kind:'character',id:c.id }; old.issuer = FB.political.realmReference(s.realms[rid].liege);
+      old.issuerGeneration = FB.realmRulerGeneration(s,old.issuer.id); old.status = 'active'; old.startTurn = s.turn; old.endTurn = null;
+      return old;
+    }
+    var proof = FB.authorityRecognize(s,{ source:FB.legitimacySourceFor(s,'court',FB.political.realmReference(s.realms[rid].liege)),issuer:FB.political.realmReference(s.realms[rid].liege),
+      subject:{ kind:'character',id:c.id },scope:FB.political.realmReference(rid) });
+    if (proof) row.temporalRecognitionId = proof.id;
+    return proof;
+  }
+  /* A ruler who was already recognized when the campaign opens
+     (churchOpening.recognized). Nothing is asked or paid again. */
+  E.openRecognized = function (s,rid) {
+    var c = E.incumbent(s,rid), p = E.profile(s,rid), liege = s.realms[rid].liege;
+    return !!c && !!p && p.layRecognition && !!s.realms[liege] && s.realms[liege].alive &&
+      (E.recognized(s,rid) || !!recordRecognition(s,rid,c));
+  };
   E.apply = function (s,reviewed) {
     var q = reviewed && E.review(s,reviewed.realmId,reviewed.action,reviewed.terms);
     if (!q || !q.allowed || !same(q,reviewed)) return false;
     var rid = q.realmId, c = E.incumbent(s,rid), success;
     if (q.action === 'recognize') {
       if (!FB.governmentSelection.commitSource(s,q.source)) return false;
-      var row = E.row(s,rid), old = (s.authority.recognitions || []).filter(function (proof) { return proof.id === row.temporalRecognitionId; })[0];
-      if (old) {
-        old.subject = { kind:'character',id:c.id }; old.issuer = FB.political.realmReference(s.realms[rid].liege);
-        old.issuerGeneration = FB.realmRulerGeneration(s,old.issuer.id); old.status = 'active'; old.startTurn = s.turn; old.endTurn = null;
-        success = old;
-      } else {
-        success = FB.authorityRecognize(s,{ source:FB.legitimacySourceFor(s,'court',FB.political.realmReference(s.realms[rid].liege)),issuer:FB.political.realmReference(s.realms[rid].liege),
-          subject:{ kind:'character',id:c.id },scope:FB.political.realmReference(rid) });
-        if (success) row.temporalRecognitionId = success.id;
-      }
+      success = recordRecognition(s,rid,c);
     } else success = E.profile(s,rid).source === 'institution_profile' ?
       FB.religiousInstitutionApply(s,q.appointment) : FB.localOfficeApply(s,q.appointment);
     if (!success) return false;
@@ -176,6 +187,14 @@
     if (p.layRecognition && (!proof || proof.status === 'active') && E.incumbent(s,rid) && E.incumbent(s,rid).id !== s.player.charId && !E.recognized(s,rid))
       E.apply(s,E.review(s,rid,'recognize',{}));
     return true;
+  };
+  /* A ruler who holds land by a local office is called by that office. */
+  var rankTitle = FB.realmRankTitle;
+  FB.realmRankTitle = function (s,realm) {
+    var p = s && realm && E.active(s,realm.id) && E.profile(s,realm.id);
+    if (!p || p.source !== 'local_office') return rankTitle.apply(FB,arguments);
+    if (!FB.localInstitutionMonastic(FB.localInstitutionDefinitions(s)[E.row(s,realm.id).institutionId])) return FB.T('Bishop');
+    return FB.term(s,'abbot',{ realm:realm.id,faith:realm.religion,sex:realm.ruler && realm.ruler.sex || null,capital:true,viewer:null });
   };
   FB.governmentSelection.registerSource('ecclesiastical_temporal',{
     quote:function (s,t) { return E.review(s,t.realmId,t.action,t.terms); },

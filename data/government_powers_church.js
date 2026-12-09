@@ -62,5 +62,6 @@ Object.assign(FBDATA.governmentPowers, {
 
 Object.assign(FBDATA.techImpactReviews.features, {
   religious_land_management:{ mode:'none', rationale:'A religious ruler sends a steward, leases land or farms it directly. These are bargains and ways of running an estate that no discovery grants or ends, and the county income they build on already reflects farming technologies.' },
-  lay_protectors:{ mode:'none', rationale:'A lord or captain defends religious lands for pay or a share of income, and may overreach. This rests on arms, custom and the courts that no discovery grants or ends, and their men already use the army technologies.' }
+  lay_protectors:{ mode:'none', rationale:'A lord or captain defends religious lands for pay or a share of income, and may overreach. This rests on arms, custom and the courts that no discovery grants or ends, and their men already use the army technologies.' },
+  church_ruler_openings:{ mode:'none', rationale:'A dated world can open with a religious ruler already recognized by the realm above and already under a lay protector. Both are agreements made before the campaign begins, and no discovery grants or ends them.' }
 });
