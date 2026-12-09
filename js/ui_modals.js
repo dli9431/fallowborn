@@ -9414,6 +9414,8 @@ window.FB = window.FB || {};
     }
 
     h += '</div><div class="gm-footer">' +
+      (report.success && FB.warSpoils.terms(s) && FB.warSpoils.pot(s)
+        ? '<button type="button" class="btn" id="gm-raid-spoils">' + esc(FB.T('Share the spoils')) + '</button>' : '') +
       '<button class="btn primary" id="gm-raid-close">' + esc(FB.T('Close')) + '</button>' +
       '</div>';
 
@@ -9426,6 +9428,13 @@ window.FB = window.FB || {};
     openModal(modalTitle, h, {
       historyView:false
     });
+
+    const spoilsBtn = $('gm-raid-spoils');
+    if (spoilsBtn) {
+      spoilsBtn.addEventListener('click', function () {
+        UI.showSpoils(null, function () { UI.showRaidResolution(report, returnContext); });
+      });
+    }
 
     const closeBtn = $('gm-raid-close');
     if (closeBtn) {
@@ -33029,7 +33038,9 @@ window.FB = window.FB || {};
           choices[kind] = true;
           return reviewActionCardHtml({ id:'warband-' + kind, label:texts[kind][0], disabled:!q.ok, warn:!q.ok,
             note:q.blocker || FB.T('Choose what to give.'), details:'<p>' + esc(texts[kind][1]) + '</p>' });
-        }).join('')) + '<p class="hint">' + esc(FB.T(
+        }).join('') + (FB.warSpoils.terms(s) ? reviewActionCardHtml({ id:'warband-spoils', label:FB.T('Share the spoils'),
+          note:FB.warSpoils.pot(s) ? FB.T('Spoils wait to be shared.') : FB.T('Choose your custom for what war brings in.') }) : '')) +
+        '<p class="hint">' + esc(FB.T(
           'Below {limit} loyalty, warriors leave you. Some may back a relative whose Standing with you is below {standing}. A lost battle costs {defeat} loyalty.', {
             limit:B.followerLeave, standing:n.rival.standing, defeat:B.followerDefeat })) + ' ' + esc(n.draw.men ? FB.T(
           'With {goodwill} goodwill and {loyalty} loyalty, you draw warriors from a weaker neighbor who keeps a warband.', {
@@ -33046,6 +33057,80 @@ window.FB = window.FB || {};
       if (view && view.focus === button.id) button.focus({ preventScroll:true });
       button.addEventListener('click', function () { UI.showWarband({ list:kind, top:0 }, sheet.returnTo(button.id)); });
     });
+    const spoils = $('warband-spoils');
+    if (spoils) {
+      if (view && view.focus === spoils.id) spoils.focus({ preventScroll:true });
+      spoils.addEventListener('click', function () {
+        const top = body.scrollTop;
+        UI.showSpoils(null, function () { UI.showWarband({ top:top, focus:'warband-spoils' }, from); });
+      });
+    }
+    if (view) body.scrollTop = view.top;
+    return true;
+  };
+
+  /* Who gets what war brought in (js/government_warband.js). */
+  UI.showSpoils = function (view, from) {
+    const s = FB.state, S = FB.warSpoils;
+    if (!s || !S.terms(s)) {
+      if (view) UI.closeModal();
+      return false;
+    }
+    FB.game.setPaused(true);
+    const n = S.terms(s), pot = S.pot(s), custom = S.custom(s);
+    const sheet = divisionDecisions(s, function (place) { UI.showSpoils(place, from); });
+    const texts = {
+      to_warriors:[FB.T('Share with your warriors'), FB.T('Warriors expect a part of what they help to win.')],
+      to_great_men:[FB.T('Share with your great men'), FB.T('The lords who hold land under you remember a generous ruler.')],
+      to_religion:[FB.T('Give to your religion'), FB.T('A gift for holy places and the people who serve them.')],
+      keep_all:[FB.T('Keep it all'), FB.T('Everything stays with you. Your warriors do not like that.')]
+    };
+    function names(refs) {
+      return refs.map(function (ref) { return FB.itemNameReadOnly(s, ref); }).filter(Boolean).join(' · ');
+    }
+    function effect(q) {
+      const out = [q.coin ? FB.T('Gives {money:gold}', { gold:q.coin }) : FB.T('No gold given')];
+      if (q.way === 'to_great_men') out.push(FB.T('Standing {change} with each great man', { change:signedNumber(q.standing) }));
+      else if (q.way === 'to_religion') out.push(FB.T('Piety {change}', { change:signedNumber(q.piety) }));
+      else out.push(FB.T('Warrior loyalty {change}', { change:signedNumber(q.loyalty) }));
+      if (q.way !== 'to_warriors' && q.way !== 'keep_all' && q.loyalty) {
+        out.push(FB.T('Warrior loyalty {change}', { change:signedNumber(q.loyalty) }));
+      }
+      return out.join(' · ');
+    }
+    function facts(q) {
+      return kv('Gold you give', esc(FB.money(q.coin))) +
+        kv('Gold from the spoils that you keep', esc(FB.money(q.gain - q.coin))) +
+        (q.items.length ? kv('Things you give', esc(names(q.items.map(function (item) { return item.id; })))) : '') +
+        (q.way === 'to_great_men' ? kv('Great men who share it', esc(String(q.great))) +
+          kv('Standing with each of them', esc(signedNumber(q.standing))) : '') +
+        (q.way === 'to_religion' ? kv('Piety', esc(signedNumber(q.piety))) : '') +
+        (q.way === 'to_warriors' || q.loyalty ? kv('Loyalty of your warriors', esc(signedNumber(q.loyalty))) : '') +
+        (q.goodwill ? kv('Goodwill from gifts', esc(signedNumber(q.goodwill))) : '');
+    }
+    const cards = pot ? S.ways.map(function (way) {
+      const q = S.quote(s, way);
+      return sheet.card(way, texts[way][0], q, q.ok ? effect(q) : '', texts[way][1], q.ok ? facts(q) : '',
+        function () { return S.decide(s, way).ok; });
+    }).join('') : '';
+    const customs = S.ways.map(function (way) {
+      const q = way === custom ? { ok:false, blocker:FB.T('This is your custom now.') } : { ok:true };
+      return sheet.card('custom-' + way, FB.T('Make this your custom: {way}', { way:texts[way][0] }), q, FB.T('Free'),
+        FB.T('When you do not decide, your custom does. It shares {part}% of the gold and keeps every thing.', { part:n.part }),
+        kv('Price', esc(FB.T('None'))) + kv('Your new custom', esc(texts[way][0])),
+        function () { return S.setCustom(s, way); });
+    }).join('');
+    openModal(FB.T('Share the spoils'), '<div class="gm-body-text" data-spoils-sheet>' +
+      reviewFactsCard('', (pot ? kv('Gold won', esc(FB.money(pot.gold))) +
+        (names(pot.items) ? kv('Things won', esc(names(pot.items))) : '') : '<p class="adesc">' + esc(FB.T('You have no spoils to share.')) + '</p>') +
+        kv('Your custom', esc(texts[custom][0])) +
+        '<p class="adesc">' + esc(FB.T(
+          'The gold is already in your purse. If you wait {days} days or more, your custom decides at the end of a season.', {
+            days:n.days })) + '</p>', ' data-spoils') +
+      (cards ? reviewActionsHtml(cards) : '') + '<h3>' + esc(FB.T('Your custom')) + '</h3>' + reviewActionsHtml(customs) +
+      '</div><div class="gm-footer"><button type="button" class="btn" id="division-close">' + esc(FB.T('Close')) + '</button></div>',
+    { modalClass:'fullsheet-modal', historyView:true, historyBackRender:from, noFocus:!!(view && view.focus) });
+    const body = sheet.wire(view);
     if (view) body.scrollTop = view.top;
     return true;
   };

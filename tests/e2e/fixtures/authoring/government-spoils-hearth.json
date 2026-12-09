@@ -1,0 +1,14 @@
+{
+  "name": "Hearth spoils example",
+  "governmentPowers": {
+    "early_shared_spoils": {
+      "power": "shared_spoils",
+      "cultures": ["frankish"],
+      "numbers": { "custom": "to_religion", "part": 100, "days": 90,
+        "warriors": { "gold": 5, "table": 5, "loyalty": 10, "goodwill": 20 },
+        "great": { "gold": 100, "standing": 5 },
+        "religion": { "gold": 400, "piety": 40 },
+        "anger": 2 }
+    }
+  }
+}

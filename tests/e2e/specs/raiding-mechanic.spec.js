@@ -27,6 +27,8 @@ dependsOnRuntime(__filename, [
   'data/units.js',
   'data/cultures.js',
   'data/markets.js'
+  , 'js/government_warband.js'
+  , 'data/government_powers.js'
 ]);
 
 const { test, expect } = require('../support/fixture');
@@ -798,6 +800,43 @@ test('captive resolution options function correctly for bonding and ransoming',
     expect(result.ransomReportExtra).toBeGreaterThan(0);
     expect(result.ransomReportExtra).toBe(Math.round(result.ransomedCaptives * 0.25));
     expect(result.ransomGoldPaid).toBe(result.ransomReportExtra);
+  });
+
+test('a raid’s coin stays in the purse and joins the spoils only of a ruler who shares them',
+  async function ({ page }) {
+    const targetPid = await prepareRaidTarget(page, 'london');
+    const result = await page.evaluate(function (targetPid) {
+      const s = FB.state, p = s.player, P = FB.governmentPowers;
+      const numbers = JSON.parse(JSON.stringify(FBDATA.governmentPowers.early_shared_spoils.numbers));
+      const others = {};
+      Object.keys(FBDATA.governmentPowers).forEach(function (id) {
+        if (FBDATA.governmentPowers[id].power !== 'shared_spoils') others[id] = FBDATA.governmentPowers[id];
+      });
+      function raid() {
+        p.raidCooldownUntil = 0;
+        if (s.armyDown) delete s.armyDown.player;
+        if (s.armyDownSurvival) delete s.armyDownSurvival.player;
+        const before = p.gold;
+        const report = FB.executeRaid(s, targetPid, 'sack', p.charId, 'ransom');
+        return { success:report.success, taken:report.gold + report.ransomGold, purse:p.gold - before,
+          pot:p.spoils ? p.spoils.gold : null };
+      }
+      FBDATA.governmentPowers = others;
+      P.invalidate();
+      const plain = raid();
+      FBDATA.governmentPowers = Object.assign({ raid_spoils_row:{ power:'shared_spoils', faiths:['norse_pagan'],
+        numbers:numbers } }, others);
+      P.invalidate();
+      return { plain:plain, shared:raid() };
+    }, targetPid);
+
+    expect(result.plain.success).toBe(true);
+    expect(result.plain.taken).toBeGreaterThan(0);
+    expect(result.plain.purse).toBe(result.plain.taken);
+    expect(result.plain.pot).toBe(null);
+    expect(result.shared.success).toBe(true);
+    expect(result.shared.purse).toBe(result.shared.taken);
+    expect(result.shared.pot).toBe(result.shared.taken);
   });
 
 test('raiding expedition modal uses header details and offers sorting, last target, and summary preferences',

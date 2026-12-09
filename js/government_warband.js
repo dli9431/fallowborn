@@ -303,3 +303,202 @@ window.FB = window.FB || {};
       rival:other && s.chars[other.charId] ? { charId:other.charId, count:other.count, needed:n.rival.men } : null };
   };
 })();
+
+/* Sharing the spoils.
+
+   A sovereign ruler with the shared_spoils power (data/government_powers.js)
+   decides who gets what war really brought in: the plunder of a raid, a tribute
+   or reparations paid into the ruler's own purse, or a thing taken on a
+   battlefield. As for everybody else, the money is already in the purse and the
+   thing in the armory. Sharing only moves them, so no share is ever worth more
+   than what was gained. Money that goes to a separate public treasury is not
+   part of the spoils.
+
+   The ruler never has to answer at once. Gains wait together until the ruler
+   decides. At the end of a season after that, the ruler's custom decides: it
+   shares money and keeps every thing.
+
+   Saved on the player, only once needed:
+     spoils        { gold, items, turn } not yet shared. turn is the first gain.
+     spoilsCustom  the way chosen as the ruler's custom
+   Reading draws no random number and changes nothing. */
+(function () {
+  'use strict';
+  var S = FB.warSpoils = {}, W = FB.kingsWarband, F = FB.riseFollowers;
+  var POWER = 'shared_spoils', ME = 'player', ADULT = 16;
+  var WAYS = S.ways = ['to_warriors', 'to_great_men', 'to_religion', 'keep_all'];
+
+  function whole(min, max) { return { type:'integer', min:min, max:max }; }
+  function part(fields) { return { type:'object', fields:fields }; }
+  FB.governmentPowers.register(POWER, { numbers:{
+    custom:{ type:'string', enum:WAYS }, part:whole(1, 100), days:whole(0, 360),
+    warriors:part({ gold:{ type:'number', min:0.01, max:100 }, table:whole(1, 200), loyalty:whole(0, 100), goodwill:whole(0, 100) }),
+    great:part({ gold:whole(1, 10000), standing:whole(0, 100) }),
+    religion:part({ gold:whole(1, 10000), piety:whole(0, 1000) }),
+    anger:whole(0, 100)
+  } });
+
+  function plain(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function blocked(text) { return { ok:false, blocker:text }; }
+
+  /* The power's numbers for the player, or null. Only a sovereign ruler. */
+  S.terms = function (s) {
+    var realm = s && s.realms && s.realms[ME];
+    if (!realm || !realm.alive || realm.liege || s.player.liege) return null;
+    var power = FB.governmentPowers.get(s, ME, POWER);
+    return power ? power.numbers : null;
+  };
+  /* Gains not yet shared, or null. */
+  S.pot = function (s) {
+    var row = s && s.player && s.player.spoils;
+    return plain(row) && Number.isFinite(row.gold) && row.gold >= 0 && Array.isArray(row.items) &&
+      Number.isFinite(row.turn) ? row : null;
+  };
+  S.custom = function (s) {
+    var n = S.terms(s);
+    if (!n) return null;
+    return WAYS.indexOf(s.player.spoilsCustom) >= 0 ? s.player.spoilsCustom : n.custom;
+  };
+  S.setCustom = function (s, way) {
+    if (!S.terms(s) || WAYS.indexOf(way) < 0) return false;
+    s.player.spoilsCustom = way;
+    return true;
+  };
+
+  /* ---------- what war brings in ---------- */
+
+  function hold(s, gold, item) {
+    var n = S.terms(s);
+    if (!n) return;
+    var pot = S.pot(s);
+    if (!pot) {
+      pot = s.player.spoils = { gold:0, items:[], turn:s.turn };
+      FB.news(s, FB.msg('news.spoils.waiting',
+        '⚖ War has brought you spoils. You may share them. After {days} days, your custom decides at the end of a season.', {
+          days:n.days }));
+    }
+    pot.gold += gold;
+    if (item) pot.items.push(item);
+  }
+  /* Money war has just put in the ruler's purse. */
+  S.gain = function (s, amount) { if (amount > 0) hold(s, amount, null); };
+
+  // A tribute, a payment for peace, or what is paid when the prize slips away.
+  function counted(run) {
+    return function (s) {
+      var before = s.player.gold, out = run.apply(this, arguments);
+      S.gain(s, s.player.gold - before);
+      return out;
+    };
+  }
+  FB.fns.war_accept_tribute = counted(FB.fns.war_accept_tribute);
+  FB.warCapture = counted(FB.warCapture);
+  FB.proposeWarPeace = counted(FB.proposeWarPeace);
+  // A thing found among the spoils of a won battle.
+  var loot = FB.lootItem;
+  FB.lootItem = function (s, rarity, source) {
+    var ref = loot.apply(this, arguments);
+    if (ref && source === 'spoils') hold(s, 0, ref);
+    return ref;
+  };
+
+  /* ---------- the choice ---------- */
+
+  function warriors(s) { return W.terms(s, ME) ? F.tally(s).count : 0; }
+  function portion(full, value, need) { return Math.round(full * Math.min(1, value / need)); }
+  /* What one way would do now. things says whether things taken go along. */
+  function plan(s, n, way, things) {
+    var pot = S.pot(s) || { gold:0, items:[] }, band = warriors(s), great = FB.playerVassals(s);
+    var q = { way:way, gain:pot.gold, coin:0, items:[], loyalty:0, goodwill:0, standing:0, great:great.length, piety:0, fx:null };
+    var nobody = way === 'to_warriors' && !band || way === 'to_great_men' && !great.length;
+    if (way !== 'keep_all' && !nobody) {
+      q.coin = Math.max(0, Math.min(Math.ceil(pot.gold * n.part / 100), Math.floor(pot.gold), Math.floor(s.player.gold)));
+      if (things) q.items = W.items(s).filter(function (item) { return pot.items.indexOf(item.id) >= 0; });
+    }
+    var worth = q.items.reduce(function (sum, item) { return sum + item.loyalty; }, 0);
+    var given = q.coin > 0 || q.items.length > 0;
+    q.kept = way === 'keep_all' || !given && pot.gold >= 1;
+    if (q.kept) {
+      if (band) q.fx = { loyalty:-n.anger };
+    } else if (!given) {
+      return q;
+    } else if (way === 'to_warriors') {
+      var need = n.warriors.gold * Math.max(n.warriors.table, band);
+      q.goodwill = portion(n.warriors.goodwill, q.coin, need) + q.items.length * W.terms(s, ME).king.gifts.weapon.goodwill;
+      q.fx = { loyalty:portion(n.warriors.loyalty, q.coin, need) + worth, gifts:q.goodwill };
+    } else if (way === 'to_great_men') {
+      q.standing = portion(n.great.standing, q.coin, n.great.gold * great.length) +
+        (worth ? Math.max(1, Math.round(worth / great.length)) : 0);
+    } else q.piety = portion(n.religion.piety, q.coin, n.religion.gold) + worth;
+    if (q.fx) q.loyalty = Math.round(F.change(s, q.fx).loyalty);
+    return q;
+  }
+
+  /* What a way costs and brings, and the first thing missing. */
+  S.quote = function (s, way) {
+    var n = s && S.terms(s);
+    if (!n || WAYS.indexOf(way) < 0) return blocked(FB.T('Your rule has no custom of sharing spoils.'));
+    if (!S.pot(s)) return blocked(FB.T('You have no spoils to share.'));
+    var q = plan(s, n, way, true), p = s.player;
+    q.blocker = FB.ageOf(s.chars[p.charId], s.date.year) < ADULT ? FB.T('You must be at least {age} years old.', { age:ADULT }) :
+      p.flags && p.flags.in_prison ? FB.T('You must be at your court.') :
+      way === 'to_warriors' && !warriors(s) ? FB.T('No warriors serve at your court.') :
+      way === 'to_great_men' && !q.great ? FB.T('No great man holds land under you.') :
+      way !== 'keep_all' && !q.coin && !q.items.length ? FB.T('Nothing is left of the spoils to give.') : '';
+    q.ok = !q.blocker;
+    return q;
+  };
+
+  function settle(s, q) {
+    var p = s.player;
+    delete p.spoils;
+    q.items.forEach(function (item) {
+      var name = FB.itemParam(s, item.id, true);
+      if (FB.destroyItem(s, item.id)) FB.news(s, FB.msg('news.spoils.thing', '🎒 You give away {item} with the spoils.', { item:name }));
+    });
+    p.gold -= q.coin;
+    if (q.fx) F.apply(s, q.fx);
+    if (q.kept) {
+      FB.news(s, q.fx ? FB.msg('news.spoils.kept_angry',
+        '💰 You keep all the spoils. Your warriors are angry. Their loyalty is now {loyalty}.', { loyalty:F.tally(s).loyalty })
+        : FB.msg('news.spoils.kept', '💰 You keep all the spoils.', {}));
+    } else if (!q.coin && !q.items.length) {
+      return;
+    } else if (q.way === 'to_warriors') {
+      FB.news(s, FB.msg('news.spoils.warriors', '🛡 Your warriors get {money:gold} of the spoils. Their loyalty is now {loyalty}.', {
+        gold:q.coin, loyalty:F.tally(s).loyalty }));
+    } else if (q.way === 'to_great_men') {
+      FB.playerVassals(s).forEach(function (rid) {
+        var account = FB.treasuryCounterparty(s, rid);
+        if (account && q.coin) FB.treasuryTransfer(s, null, account, q.coin / q.great, true);
+        FB.adjustStanding(s, FB.political.realmReference(rid), q.standing, POWER);
+      });
+      FB.news(s, FB.msg('news.spoils.great',
+        '👑 Your great men get {money:gold} of the spoils. Standing with each of them rises by {standing}.', {
+          gold:q.coin, standing:q.standing }));
+    } else {
+      p.piety += q.piety;
+      FB.news(s, FB.msg('news.spoils.religion', '🕯 You give {money:gold} of the spoils to your religion. Piety gained: {piety}.', {
+        gold:q.coin, piety:q.piety }));
+    }
+  }
+  S.decide = function (s, way) {
+    var q = S.quote(s, way);
+    if (q.ok) settle(s, q);
+    return q;
+  };
+
+  /* The season step: gains that waited long enough follow the ruler's custom.
+     A ruler who no longer shares spoils simply keeps them. */
+  S.season = function (s) {
+    if (s.player.spoils === undefined) return;
+    var n = S.terms(s), pot = S.pot(s);
+    if (!n || !pot) delete s.player.spoils;
+    else if (s.turn - pot.turn >= n.days) settle(s, plan(s, n, S.custom(s), false));
+  };
+  var season = F.season;
+  F.season = function (s) {
+    S.season(s);
+    return season.apply(this, arguments);
+  };
+})();

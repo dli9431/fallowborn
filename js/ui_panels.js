@@ -3789,6 +3789,9 @@ window.FB = window.FB || {};
         (FB.kingsWarband.terms(s, 'player') ? '<button type="button" class="actionbtn" id="rank-warband">' +
           esc(FB.T('Your warband')) + '<span class="adesc">' + esc(FB.T(
           'Feast your warriors, reward them and see what they think of you.')) + '</span></button>' : '') +
+        (FB.warSpoils.terms(s) ? '<button type="button" class="actionbtn" id="rank-spoils">' +
+          esc(FB.T('Share the spoils')) + '<span class="adesc">' + esc(FB.T(
+          'Decide who gets what war brings in, or choose a custom that decides for you.')) + '</span></button>' : '') +
         '<div class="panelh">' + esc(FB.T('Direct demesne')) + '</div>' +
         '<p class="adesc">' + esc(countyNames.length
           ? countyNames.join(' · ')
@@ -4003,6 +4006,10 @@ window.FB = window.FB || {};
     const rankWarband = $('rank-warband');
     if (rankWarband) rankWarband.addEventListener('click', function () {
       UI.showWarband(null, function () { UI.showRankDetails(); });
+    });
+    const rankSpoils = $('rank-spoils');
+    if (rankSpoils) rankSpoils.addEventListener('click', function () {
+      UI.showSpoils(null, function () { UI.showRankDetails(); });
     });
     $('rank-details-close').addEventListener('click', UI.closeModal);
     /* Building a sheet stays a pure state read. Once the mounted surface has
