@@ -509,3 +509,83 @@ Every decision has an unconditional refusal. No choice transfers public food,
 money, people, land, access, pledges or service obligations. Binding proposals,
 outside acceptance and settlement remain separate canonical Mobile coalition
 reviews in Deeds. This is content using existing flags, skill checks and moments.
+
+Presentation
+
+Mobile leadership story decisions
+
+Transaction agendas and optional goals use the existing story cards, review,
+confirmation and retained Back/Escape/Close behavior. Each choice explains whether
+it proposes terms, commits the source action, defers, stays or observes an actual
+receipt. Reviews show the immediate public cost, food surcharge and route days,
+raid forecast or actual receipt shares as applicable. Settlement also names its
+physical county, exact current people and remaining mobile population. Proposals and departures
+remain visibly pending. Goals direct players to their own member assent and the
+separate outside response on Mobile coalition; they promise neither another
+member’s decision nor an outside payment. Keep the following moving leaves
+settlement pending; Set this program aside closes the optional agenda without a
+settlement outcome.
+The campaign card belongs to the actual current coalition leader, with ordinary
+member-consent blockers and its institutional realm identity. No new modal,
+stylesheet, navigation stack or device/distribution inference is introduced.
+
+Seasonal mobile ground reviews
+
+The Mobile coalition sheet discloses whether this calendar season still needs a
+ground review. Named ground actions show effective travel days, immediate camp
+food surcharge and current daily pasture yield on the action face. Confirmation
+retains those costs, current shared grazing capacity, seasonal suitability and
+actual neighboring counties/courts. It explains ordinary ongoing rations,
+physical host arrival and the absence of an animal inventory. Missing permission
+exposes separate member proposal and outside access-offer actions with exact
+capacity, recruitment, price and term; refusal grants no passage or payment.
+Stay and Cancel remain costless. Ground actions reuse the existing fact/action
+cards, keyboard and phone targets, Details and modal history; inputs, focus,
+disclosures and scroll survive Back, Escape and outcome Continue in both explicit
+distribution paths. A stale review spends no food, money or time.
+
+Personal expedition reviews
+
+The shared story sheet exposes individual role requests, host consent state, finite term, named-person capacity and actual location. Reviews state that participation is unpaid and grants no troops, equipment, command, vow or family carriage. Leave ends only admission; the return road has its own visible private cost and travel time. Refusal and leaving remain available without a payment. Stale quotes change nothing. The existing story sheet supplies Back, Escape, Close, retained scroll and originating-card focus.
+
+Mobile provisioning
+
+Mobile provisioning adds ration coverage, camp target, host carrying days and the public cash reserve to the existing facts card for opted-in profiles. Replenish supplies and Replace pledged fighters show the current computed count, exact public cost and blockers through the ordinary action and confirmation cards. A remote host retains its separate inventory. The same modal history preserves inputs, scroll, disclosure and originating focus on Back, Escape and outcome Continue; a stale confirmation charges nothing.
+
+Coalition extraction and member beginnings
+
+Opted-in coalition extraction uses the existing Mobile coalition sheet. Declared
+demand, local raid and paid-service actions retain proposal, personal assent and
+confirmation as separate decisions. Confirmation shows the actual outside payer,
+raid threat and no-war refusal rule, or exact raid coin/food and fighter losses,
+or initial/seasonal pay and service duration. The last raid remains visible in
+the following's facts. Paying rulers may accept or refuse offered service and
+demands. Cancel, Back, Escape and outcome Continue preserve the selected county,
+numeric inputs, Details, scroll and originating focus. Unsupported profiles omit
+these actions; current resource, locality and approval blockers remain visible.
+
+Coalition member beginnings use the ordinary date and scenario picker and fixed
+identity summary. The summary discloses that private money and the public treasury
+remain separate and that member selection, rather than household inheritance,
+controls leadership. An unbound principal is labeled as the existing member until
+the seeded person is selected at creation. The existing Mobile coalition Deed
+shows the real leader, member voices, camp/host, public stock and canonical reviews.
+Its existing cancellation, Back, Escape and retained view behavior applies.
+
+Mobile coalition review
+
+Opted-in member cohesion adds support beside each existing member principal,
+scarcity days, leader Standing and the service/departure/vote thresholds.
+Pending receipts offer keep, share by weight and favor selected named members.
+A native multiple selector retains favorites through review, Escape and result
+returns. Action faces disclose public coin and consumed food; the exact review
+shows each recipient's portrait, private coin, household food and resulting
+support. Food allotments explicitly mean immediate consumption. The latest
+settled distribution remains readable without replay. Costs, cancellation,
+stock/leadership blockers and existing modal view preservation apply.
+
+The Mobile coalition Deed uses shared governance fact cards, person cards, action cards and modal history. It labels the court/civilian camp, separate field host, civilian following, resting fighters, local inhabitants, ownership, treasury and both camp and carried food. Proposal, member assent, outside acceptance and execution are distinct actions. Immediate costs and the first concrete blocker remain visible. Review and result sheets preserve inputs, body/list scroll, expanded shared disclosures and the originating focus through Back, Escape and Continue. A stale confirmation spends nothing and transfers no people.
+
+Selecting local followings
+
+The Mobile coalition deed opens a named Local followings list when more than one following is eligible. One eligible following still opens its source sheet directly. The list uses the existing local-camp or member-principal rule and shared action cards; each source sheet and confirmation names its exact following. Funding retains separate private and public payers, and outside acceptance remains the actual ruler’s independent decision. A stale list row or confirmation cannot substitute another target, transfer money or acquire remote access. Back, Escape, browser Back, outcome Continue and Close preserve the selected following, controls, Details, originating focus and list scroll. Refreshed modal parents recover their own Back renderer and browser layer identity, allowing a second Back to reach the retained selector instead of replaying the confirmation’s return route.

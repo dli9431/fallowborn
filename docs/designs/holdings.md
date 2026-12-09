@@ -547,13 +547,13 @@ The next annual pass rebuilds the snapshot, so staffing, death, upgrades and rel
 are observed. Profiling exposes this cost as enterprise upgrade snapshot rather than
 charging repeated enterprise scans to each county's capacity and attraction.
 
-Enterprise staffing preview offers **Staff local** beside Apply plan.
+Enterprise staffing preview offers **Staff all local** beside Apply staffing plan.
 It shows the worker count and total wages due now and each season, and requires
 enough gold for the entire batch. It fills whole vacant positions through the existing
 local-hire API, keeping existing assignments and leaving half positions open.
 Changed quotes require another review. This is a shortcut for existing ungated local
 hiring, with no new technology requirement or day cost. The preview remembers its
-scroll position across redraws and closing/reopening in the same
+scroll position across redraws, management visits, and closing/reopening in the same
 loaded game; loading another state resets this transient position.
 
 The Network Household section body forms one bordered card below the section
@@ -630,3 +630,94 @@ Optional production exchange retains original stamped physical assets and actual
 Owned maritime work on enterprise invoices
 
 The optional maintained boat-work review can reserve actual owned paid production output and substitute its conservative value for at most ten percent of a specific ordinary fishing-enterprise purchase or next upgrade. acquireEnterprise and upgradeEnterprise remain the payment, technology, physical-site, level and staffing owners. Full-price investment remains available and existing enterprises acquire no automatic contribution. Completion can leave an enterprise idle until ordinary staffing is met. Public facilities cannot subsidize a private household invoice without a real transfer; this owner offers no such transfer. Original identity, current launching permission, finite term, cancellation and matching-save boundaries are in docs/designs/maritime-work.md. maintained_maritime_work has technology mode none; advanced enterprise stages retain their existing requirements.
+
+## Presentation
+
+Buy a plot of land opens the existing Buy Freehold Land sheet at every free rank,
+including rulers, regardless of funds or settlement capacity. Exact affordability
+and complete holdings belong to its existing focusable purchase rows and Details;
+opening the deed spends no day or money. Serfs still need freedom before the deed
+appears. The underlying purchase keeps the same local price, settlement cap and
+family-property rules at every eligible rank.
+
+The enterprise catalogue shows every known enterprise for the selected settlement rather
+than hiding geography-, development-, ownership-, technology-, or money-blocked choices.
+Purchasable rows come first. Every row keeps its Ready, Can buy—will be idle, or
+Unavailable state plus setup cost and base seasonal yield on the face; its description,
+primary explanation, affected place, effect, cost, and inheritance terms use the shared tooltip or
+touch disclosure. An unavailable row remains a native,
+keyboard- and touch-activatable button whose action is to open a compact requirements
+sheet; it never attempts a purchase. That sheet lists every simultaneous blocker with
+current and required values, links to missing technology when the player's role can inspect
+it, and returns to the exact live catalogue view. A ready row still buys directly, while a
+no-worker warning remains non-blocking and states that the property will produce nothing
+until staffed. Where new enterprises are offered, the Work sheet exposes each household
+settlement's catalogue entry, including when every enterprise there is unavailable. Otherwise
+one line says that the household opens no new ones.
+
+The owned-enterprise manager keeps
+only section titles, worker states, and action labels on its permanent face. Its description,
+active/idle explanation, affected place and stakes summary, upgrade tier and terms, staffing guidance,
+lock behavior, local-hire wage, and removal consequences use the shared desktop tooltip or
+compact `?` disclosure. Open positions offer both eligible household workers and **Hire a
+local worker**; paid workers have an explicit dismissal control. Each enterprise with assignments
+has a saved **Lock this staff to this enterprise** checkbox; locked pairings are marked in both this sheet and Household
+Plan. Whenever an owned enterprise is idle, **Staff all idle enterprises…** opens a
+no-day review of the maximum-yield result across all unlocked assignments. The modal's
+scope explanation uses title details, while current/proposed totals and pairings remain on
+the face. Each row's counts, yields, kept/changed state, eligibility, lock-contention,
+higher-yield-allocation reason, and local-hire terms use the shared desktop tooltip or
+touch disclosure. An idle row can open its exact enterprise manager to assign household
+workers, with Back returning to the refreshed preview, or hire a qualified local directly.
+Hiring pays the first wage immediately, assigns the worker through the owning enterprise
+API, and replaces the current preview with a freshly derived plan.
+Owned enterprise rows and management sheets consume `FB.enterpriseStaffingStatus`: their
+compact text and detail view therefore agree on remote residence, missing vocation,
+missing guild rank, and reassignment availability. A management sheet with no candidate
+shows an explicit empty state and the next useful step instead of an unexplained blank
+list.
+The enterprise and retainer managers also expose a person-level **Keep out of automatic
+staffing** reservation. Reserved workers are visibly marked in candidate cards; an assigned
+one stays where they are in the batch review, while an idle one is omitted.
+Apply is enabled only for a changed plan, revalidates stale reviews, and never spends
+time or money. Back remains available in the sticky footer; applying from Household Plan
+returns to its refreshed overview. When none is idle, the entry point is replaced by an
+all-staffed hint.
+
+The **Better the household…** deed remains available at every station and opens the full-screen-capable Household
+standards & property sheet. It shows active standards upkeep, reliable seasonal net, and
+the projected purse after one season in a compact three-cell summary before listing five
+general standards, relevant profession outfits, and permanent holdings as separate
+catalogue sections. Each section's explanatory copy lives on its title through the shared
+desktop hover/focus tooltip and compact `?` disclosure instead of occupying permanent ledger
+space. The catalogue follows Technology's dense scan rhythm: one row shows
+the icon, name, level/status, current or next effect, next setup price, and current upkeep.
+Owned property uses the same compact row treatment and a distinct completed state. Each
+standard remains a native button and opens the complete asset/effect detail view. Upgrade
+confirmation states setup cost, complete new upkeep, benefit, seasonal net, and projected
+purse; a negative projection warns without disabling an otherwise affordable purchase.
+Reduction applies one level at a time after engine revalidation, with its detail view
+naming the lost level and no-refund/re-purchase rule. `UI.showHoldings` remains an alias to this sheet for older
+deeds and mods. Landed households retain a title-scaled floor for general standards:
+Barons cannot reduce below level 1, Counts below level 2, and Dukes or greater rulers
+below level 3. Those standards keep their effects and upkeep at landed rank, and any
+title-floor upkeep that remains after reducible levels lapse is compulsory.
+Profession-specific work outfits have no title floor and remain active for eligible workers.
+
+Maintained transport and outfits are explicitly described as expenses rather than
+productive or combat property. The permanent section keeps Pack Mule, Fine Tools, Good
+Mail, Warhorse, and other existing assets under their old one-time ownership rules.
+The sheet uses ordinary keyboard-focusable action buttons, nested same-document history, a sticky
+footer, and the `fullsheet-modal` narrow/mobile layout.
+
+Household-standard adjustments are tighter
+still: the target level and effect lead, cost and upkeep follow, and one
+**Next season** line pairs projected purse with projected net. Invariant
+succession and scope rules do not repeat on every plus/minus tooltip. Callers
+supply live values from their own APIs; the shared renderer escapes them and
+preserves the affordability cue without creating a common asset record or
+mutation path.
+
+Its full sheet separates Living standards, Ruler establishments, and Work outfits. Ruler
+rows remain visible before Baron rank so the exact rank and technology path is legible;
+owned entries show as dormant when landed authority is lost.

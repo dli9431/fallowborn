@@ -83,3 +83,17 @@ Optional saved mobile.openingCampaigns is immutable provenance, not current war 
 Technology impact mobile_opening_campaigns is none. An existing political conflict over already eligible forces has no credible discovery requirement. Ordinary unit, equipment, authority, travel and future operation gates remain binding. The ordinary no-opening-campaign path remains available.
 
 mobile-opening-campaigns-harbor.json and mobile-opening-campaigns-dune.json are complete independent ordinary JSON imports. Harbor binds independently located columns to two original sovereign opponents; Dune binds one field column while another remains at camp, using real hosted access for the intervening county. They vary retained versus external command, reserve partitions and finite intent windows. mobile-opening-campaigns.spec.js covers the real import path, detached and live rejection, conservation, exact assignments, repeated initialization, stale operations, peace, terminal intent, divergent matching saves and omission compatibility.
+
+Presentation
+
+Column supply reviews
+
+The shared mobile-command sheet shows a food target and daily ration demand for each column alongside camp stock and the one public cash reserve. The retained Field command selector targets Buy selected column supplies, Load selected column from camp and Return selected column food to camp. These actions show the actual county, quantity, immediate cost and first blocker through the existing action cards and confirmation sheet. Remote purchases require a halted host at its own accessible market; camp transfers require actual reunion. Replace pledged fighters names the chosen column and class from the one command-wide target. Back, Escape, Close and outcome Continue preserve selected column, list position, Details and originating focus through the existing modal history. Literal FB.T strings route the new chrome without saved rendered text or catalogue generation.
+
+Mobile column ownership presentation
+
+The shared mobile-command sheet shows each opted-in numbered column's actual commander, field position, fighters, carried food and current authority alongside the separate camp and its stock. Retired hosts remain identified as retired. One-host actions retain their visible disabled review with the column-specific blocker. The existing controls, modal history, Details, scroll and focus behavior remain shared. Column decisions use the shared reviewed controls described under Reviewed column controls.
+
+Reviewed column controls
+
+The existing mobile command sheet adds retained selectors for the source column, other declared slot, ordinary unit class and existing member commander. Shared action cards expose field march, one camp escort, halt, explicit assignment, split, merge, demuster, recruitment and an ordinary campaign review. Details and confirmation identify the selected columns, actual county, class, person, count and exact public cost. Unavailable actions retain their current authority, resource, locality or commitment blocker. All controls reuse the shared modal history, Details, keyboard focus, scroll, Back, Escape and confirmation patterns at narrow and wide widths. A field order leaves the camp behind; the camp escort description states that only actual arrivals carry civilians.

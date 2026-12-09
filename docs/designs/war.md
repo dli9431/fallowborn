@@ -1864,10 +1864,11 @@ A county that cannot begin a valid campaign does not clear the existing selectio
 
 Campaign and war-law sheets use shared label/value rows and quiet section dividers.
 Opponent, objective status, victory condition, upkeep, peace costs, current laws,
-and actionable proclamation costs/Standing changes stay visible. A ruler eligibility
-blocker appears once above the laws; unavailable ruler controls are omitted in this
-read-only view. Law alternatives and campaign background use shared desktop
-hover/focus tooltips and compact question-mark disclosures. Proclamation retains
+and actionable proclamation costs/Standing changes stay visible. Read-only laws show the current law and its meaning once, without ruler-only
+helpers, hidden alternatives, or tooltips. Eligible rulers see named full-width
+proclamation actions and their effects; each action discloses its cost and Standing
+change through the shared hover/focus tooltip and compact Details control.
+Campaign background uses the same disclosure pattern. Proclamation retains
 scroll and expanded disclosures and focuses the changed law section. Nested Back
 restores the prior sheet and its disclosures.
 
@@ -2402,3 +2403,278 @@ Optional mobile.openingCampaigns composes bounded existing conflicts with the or
 
 assignCampaignHosts keeps valid explicit war references. Its ordinary fallback consults columnCampaignCandidates for opted-in columns, excluding their original opening campaigns from automatic reassignment. Other later wars, including defensive campaigns, retain the ordinary fallback. Ended wars can be pruned by the normal history bound; the mobile opening marker records provenance without resurrecting them. Full bounds and the authoring/save contract are in docs/designs/mobile-columns.md.
 AI declaration and frontier preference tuning now reads the shared AI decision policies documented in docs/designs/ai-decisions.md. Government prohibition, truces, rights, support/revolt checks and ordinary declaration/settlement transactions remain authoritative. Explicit neutral target policies retain their prior order; the strategic default intentionally changes prospective targets without an extra ranking draw. Policy changes affect future campaigns only. This is preference tuning with no new technology-gated capability.
+
+## Presentation
+
+Wartime cards stack fact labels above values with content-sized flex children;
+the shared horizontal `.kv` bases must not become vertical row heights.
+
+Automation's Host orders section includes **Buy supplies automatically** and a
+labeled native **Supply reserve target** range (25–100%, default 75%). Its output
+updates during keyboard or pointer input; committed changes persist with the other
+automation preferences without rebuilding the modal or losing focus/scroll. The
+44px slider and controls wrap on compact screens. Available-coin spending and the
+automatic enemy-requisition risk remain visible; stock limits, fort protection and
+neutral-county rules use the existing Details tooltip/compact disclosure. Turning
+off purchases does not disable requisition or reset the reserve target. Manual host
+orders remain authoritative. Host cards keep a live provisioning/shortage line;
+county markets report actual withdrawals and market dues without blocking play.
+
+County siege readouts use current per-objective occupation progress, including other
+active campaigns besides the first. Completed objectives show Occupied — awaiting
+peace until a counter-siege begins; progress, shortages, and contested status count
+only eligible hosts for that campaign. Legacy wars retain their older progress fields.
+Multi-objective readouts in Land, Deeds and the campaign sheet keep the occupied
+count, every target's occupation status, and the simultaneous-occupation victory
+condition visible. Completed occupations omit the seasonal siege countdown;
+an active counter-siege restores it. Defensive campaigns name the attacking realm
+whose occupation of all targets must be prevented.
+
+Holy-war combatant overviews open from county details, ruler war cards, and the
+campaign panel. They show the target, caller, attacking leader, and complete opposing
+rosters in two bordered boxes. Compact heraldry-and-name buttons expose current
+campaign troops, host counts, service roles, and contribution points through shared
+hover/focus tooltips anchored beside the name on desktop, flipping left when needed
+and clamping to the viewport. Action tooltips can opt into this control-relative
+placement with `data-tooltip-anchor="control"`. Activating a name opens its details with Back navigation for
+touch and keyboard users. Desktop rosters use multiple columns to fit the campaign
+on one screen; target, leadership, phase, and side totals stay visible. The two sides
+stack on narrow screens with 44px touch targets. Shared modal history preserves the
+originating sheet and scroll position on Back; Close dismisses the modal chain.
+
+Large rosters use four columns per side on wide desktops so forty combatants per side fit above the shared navigation footer at 1366 by 768. Smaller desktops retain three or two columns; narrow screens keep stacked sides and touch targets.
+
+One 44px sort button applies to both rosters: A↓ for A–Z, 9↓ for descending
+campaign troop totals across each realm's hosts. Its accessible label names the
+current order and next action. Ties use realm name then id; leaders follow the same
+order. Sorting reorders existing entries, preserving focus, scroll, and detail links.
+The mode is session-only and survives returning from combatant details.
+Each side's compact activity links show current battle counties and siege progress
+or stalled sieges. Activating a county closes the modal and selects and centers it
+on the map. Links support keyboard focus and 44px touch targets.
+Ruler cards for holy-war participants omit the expanded Current wars opponent list.
+Their faith-named campaign card shows the target and both coalitions as a named realm
+plus the remaining realm count and combined field troops, followed immediately by
+View all combatants. Separate ordinary-war goal cards and truce notices remain visible.
+The Land tab uses this same compact campaign card for participating realms, holy-war
+host locations, and target counties. It replaces the expanded opponent notice and
+the separate campaign button; only the card's View all combatants button remains.
+
+Counties with multiple hosts show the combined troop count and composition, then
+an explicitly labeled individual-host picker. The chosen host retains its own
+orders, supply, and battle-quality tooltip; switching preserves panel scroll and
+picker focus. Its prompt is inside the dropdown with an accessible name.
+A compact button beside the picker toggles A–Z and largest-first order, with an
+icon for the current mode and a localized accessible label naming the next action.
+Sort changes retain the inspected host, panel scroll, and button focus. The mode
+is session-only; equal counts sort by realm name, then stable host id.
+Inspection is transient and separate from map command selection, including foreign
+hosts; it resets when the county, life, or inspected host changes/disappears.
+Unit combat and upkeep display values round to three decimal places.
+
+War choices distinguish immediate carried provisions, combat-effectiveness modifiers,
+troop losses, and movement orders. Essential capped effects remain visible in previews
+and receipts; explanations must not substitute internal ledger terminology for effects.
+Failed movement leaves the selected host available for another order and names a
+pinning fort when applicable. A valid repeated order does not restart travel.
+
+War peace previews show the current affordable tribute, capped at 25 after accrued
+bills. Acceptance rechecks funds. The option explains that an empty enemy treasury
+allows peace without silver; the outcome reports the actual transferred amount.
+
+The conquest picker follows the compact-card rule: objective, cause, force comparison,
+fort requirement, and blockers stay visible, while ruler, realm, support, reach, and
+full consequence prose use the shared card tooltip. Its War Justification confirmation
+uses compact key/value rows for the selected reason’s exact costs or rewards and a
+modal-header tooltip for the supporting political and mechanical explanation.
+
+The conquest picker previews the current household's normal-muster logistics before
+the player declares. Selecting the player's raised host in the Land panel shows the
+current live logistics total beside its composition; ordinary war-status text repeats
+the component breakdown and total. These surfaces read `FB.playerMusterUpkeepParts` and
+`FB.playerHostUpkeepParts`, so great levies, reinforcements, casualties, mercenary
+companies, disbanding, and re-raising stay in agreement with the seasonal gold ledger.
+The Declare War deed checks only cheap active-war locks; it does not derive causes while
+Deeds renders or refreshes. Opening the conquest picker lazily creates its session-state
+catalogue over unique enemy objectives from `FB.warCauses(state, true, true)`. An empty
+catalogue explains that no conquest is currently available. The global catalogue keeps
+blocked targets with
+their pact, alliance, or diplomatic reason; entry from a ruler sheet resets the catalogue
+filters, scopes rows to that ruler's realm, and omits blocked targets. Search covers
+objective, enemy realm, ruler, and enemy territory. Cause, adjacency, relative-rank, and
+diplomatic filters compose; a cause filter matches any valid justification attached to
+the target. Deterministic sorts offer the recommended available-rights-first order plus
+realm, territory, rank, and defensive strength.
+
+The conquest catalogue places the raid-style 🗺 **Select on Map** action first, a native
+collapsed-by-default **Filters & sorting** disclosure second, and the target list last. Map selection
+switches to an overlay containing only immediately declarable objectives. Candidate counties
+receive visible map pips; tapping one gives the floating card a deliberately minimal summary
+of county and realm, enemy army size, and war type. The card can return to the list or continue
+to the ordinary **War Justification** review, which remains the only declaration boundary.
+Closing or backing out clears the targeting overlay without writing state or consuming RNG.
+On narrow and touch layouts, the title's guide and details controls share one aligned action
+row, target details buttons reserve only the card heading instead of narrowing every fact line,
+and the sticky footer paints above all scrolling target controls.
+
+Every target opens the compact **War Justification** confirmation before declaration.
+One reason is summarized directly; overlapping valid reasons use the same styled select
+control as the conquest filters and update the visible consequence summary. The final
+button records the chosen cause only after rebuilding and revalidating its live target,
+right, and diplomatic gates. Ruler interaction cards expose this flow through one
+**Declare war…** action, never one action per county or claim.
+The selected-host Land panel and Deeds war summary also show the bounded battle record,
+recent streak, live composition, campaign losses by class, and recent non-battle
+effects. Every effect is labeled as changing abstract strength, live troops, or both;
+the accompanying explanation keeps supply, thin ranks, and discipline from implying
+unrecorded casualties.
+
+A county with no recognized right is instead labeled **War of Aggression**, never as a
+claim. Its war-picker row contrasts the political and victory consequences with lawful
+causes. Selecting it opens a dedicated confirmation naming the target and siege
+objective, exact immediate prestige/Popular support/Standing costs, recent-war escalation,
+continuing vassal breakaway pressure, the full Conquered Without Right duration/effects,
+and the most likely commons, bloc, vassal, and foreign opposition. The final button
+revalidates the cause; cancel and browser/modal Back return without mutation or RNG use.
+An aggressive attack on the active Papacy combines both sets of warnings and accepts
+both consequences through that one explicit final action.
+
+Overland movement and sea-crossing speed use distinct effect labels, and a transport-tier
+technology states its concrete men-per-crossing-cycle capacity. A manual host order uses
+the same weighted route assigned to the army to report destination ETA, water-crossing
+count, and the limiting crossing's capacity and cycles. Pointer and keyboard orders share
+that path. When a moving host is selected, Land reports the immediate leg and remaining
+days as either marching or preparing a crossing; the marker remains on the departure
+county. During an ordinary player war, marching hosts belonging to the recorded enemy
+realm expose red route lines and destination arrows on the map; every unrelated AI route
+remains hidden. These long feedback lines wrap naturally in narrow layouts and add no
+fixed-width controls.
+
+### Great holy-war presentation
+
+The existing Call holy war picker also lists eligible regional causes, their
+protector court and objective count. The campaign sheet repeats the cause and its
+settlement boundary. A targeted player court's Answer the holy war opens religious
+demands before or during a campaign: both living principals have ordinary character
+cards, and the payment's public or combined dynastic source/payee, affected counties,
+support loss and permanent court commitment appear before Submit. Resistance discloses its zero
+immediate cost and exposure to war. Close is costless; a later defending-vow
+review remains available after an earlier refusal where voluntary service is
+eligible. Regional vows omit sacred custody when no sacred objective exists.
+Submission and resistance show a settled acknowledgement with Continue. Existing modal keyboard, focus, history
+and compact controls apply. Cause-specific settlement uses the unchanged council.
+The transaction requests the ordinary interface refresh immediately, so Close or
+Escape from its acknowledgement shows the committed funds and deeds too.
+
+An active call adds a compact Deeds summary and a focusable campaign action. The
+full-sheet campaign dialog names caller, military leader, schedule, camp strengths,
+resolve, both participant lists, every frozen objective and occupation/siege state,
+and the protagonist's vow progress, desire, occupation evidence, contribution, share,
+and projected weighted claim. A player religious head gets a target picker. Joining is
+a keyboard/mobile-safe sequence for four/eight/twelve seasons, desire, exact
+duchy/county where needed, optional eligible beneficiary, and final review. Renewal and
+withdrawal state the inherited choice or exact fulfilled/broken-vow costs.
+
+An attacker victory opens one non-dismissable full-sheet council. It shows the current
+asset, ordered claimant weights, all six basis scores, exact press/object odds and term
+cost, two-point standing, blessing and next-claim-boost state, prior awards, and every
+available move. `bless` redraws the same asset without resolving it; other moves advance
+to the next asset. The last step shows the complete settlement summary. A personal,
+beneficiary-free territorial grant adds its existing final accept/decline decision and
+explains founding, relocation, attachment, or crown union. Time stays paused whenever
+the player is seated, claiming, or deciding that grant; observe and AI-only cases
+resolve automatically.
+
+The map draws target rings, temporary occupation color, and siege arcs underneath
+field hosts. The Land panel repeats the selected objective's occupation and progress,
+so the information remains accessible without relying on canvas color. All dialogs
+use ordinary action buttons, number-key ordering, focus management, Escape/history
+rules, and the existing mobile bottom-sheet layout.
+
+Fortified holy-war objectives additionally name the fort, total occupation-day target,
+minimum besieger strength, and seasonal attrition. Ordinary war summaries give the
+snapshotted step count and exact shortage, while map-order feedback distinguishes a host
+that will stop at a strongpoint from one whose weighted route bypasses it.
+
+### Numeric and Decimal Formatting Standards
+
+- *Whole Numbers by Default*: Never display raw floating-point decimals to players. All general gameplay quantities — including troops, hosts, levies, population counts, opinion, standing, prestige, piety, development scores, distances, and percentages — must be rounded to whole integers (`Math.round`, `Math.floor`, or `Math.ceil`).
+- *Strict Decimal Limits for Finances*: Decimals are restricted strictly to financial, coinage, and economic interfaces where sub-unit fractions are required for comprehension (such as fine interest rates, per-season coin rates, or investment dividends). In these exceptional cases, values must be strictly capped and formatted to at most **2 decimal places** (`.toFixed(2)` or `Math.round(n * 100) / 100`).
+- *Realm Host Capacity Formatting*: Every Realm host or Realm muster display reads
+  `FB.realmHostAvailability`, so the Land panel and ruler sheets cannot present different
+  armies for the same realm. It shows current available forces versus maximum capacity
+  (`~{current}/{max} men`) while rearming and simplifies to `~{max} men` when fully
+  available. Player values use the real `FB.playerLevy` composition against the
+  `FB.playerMaxLevy` full-population baseline; AI values use the same `FB.aiBaseHost`
+  calculation that raises their field army. The selected county separately labels its
+  development/population-derived number **County levy (gross)** because that local levy
+  is not itself the sovereign's deployable host. A non-sovereign landed player, including
+  a baron with no county in hand, receives a prominent **Your available force** Realm row
+  from the same projection rather than having to open a declaration flow.
+
+### War events
+
+War events initially focus their container (preserving the name-input exception) and guard every input modality for 350 ms after event/confirmation transitions. Canceling peace stays in the unresolved blocking event. Held activation keys and pointer input begun before a transition cannot select its next action. Deeds and Land retain compact siege, recruitment and starvation nodes for live refresh without rebuilding focused controls or disclosures.
+
+### Concurrent campaign navigation
+
+Deeds lists the player's ordinary campaigns with opponent and occupied-objective
+counts. Each opens an exact campaign sheet with its stakes, peace terms and native
+host-assignment controls. The list also exposes War laws & permissions. The existing
+conquest list places a native claim checkbox beside targets that can be combined. Checking
+a claim highlights compatible additions with a gold border. Labels under the
+checkboxes read **Multi** only when the county belongs to a currently valid
+connected package of at least two lawful claims against one defender. Other targets
+have no checkbox or Single label and use the full row width;
+incompatible and single-objective causes cannot be checked. Selected
+counties share one package between the existing list and Select on Map views.
+On the map, clicking or tapping a county toggles it directly: multiple compatible
+claims stay highlighted, and clicking a selected county removes its highlight.
+Available additions use small markers connected by dashed gold lines when their
+counties are adjacent lawful objectives in the same available package; lines never
+join different defenders or unclaimed targets. There is no map checkbox. An empty selection
+disables review.
+The existing War Justification sheet reviews every selected objective, with no
+separate package modal. List filters, scroll, disclosures, checkbox/basis selections,
+and return focus survive map and review navigation. Unlawful declaration
+requires an explicit confirmation showing the Standing cost, 90-day demand and
+enforcement risk. Law proclamations replace the current modal view while retaining
+scroll; they must not add duplicate Back entries. Holy-war display terminology is
+Holy war, without changing semantic save IDs.
+
+The Claims filter offers All targets, Multiple claims, and Single targets.
+Multiple claims first sorts by available connected package size, largest first,
+then the existing stable realm/territory order. Filtering and sorting retain checks.
+
+Peace terms are primary outcome content, visible without opening Details. Show actual tribute and prestige changes, transferred land, imposed allegiance/station, truce expiry, and any campaign ended by enforcement. Zero land transfer is explicit; supplementary battle statistics remain in Details.
+
+### County muster plans
+
+Muster plan opens from Campaigns, campaign details, the muster deed, or war
+justification review. Native county troop inputs, percentage presets, and an
+assembly selector choose one rally host or separate county hosts. In-place cost
+updates retain input focus. County estimates and the total show the current-market
+bill; details explain allocation, food uncertainty and each host's minimum size.
+Ordinary muster has no immediate support loss. Forced-supply consequences appear in the cost tooltip and touch disclosure. Existing-host dismissal displays returned men
+and the rearm delay before its explicit button.
+
+Edits save automatically, including county sliders, numeric inputs, assembly and rally changes.
+Back, Close, Escape and mobile Back retain those choices; opening alone creates
+no plan. The single full-width Muster action revalidates and raises the force.
+Neither opening nor editing consumes a day; confirmed muster or dismissal spends
+one day. Shared card tooltip/touch disclosures
+hold explanations; the inputs, amounts, costs and action blockers stay visible.
+
+### Delegated host control (476 Phase 2)
+
+A live host commission or federate service agreement uses the existing
+player-controlled banner crest, visible route and selection ring for the exact
+host under the protagonist's command. Other banners of the same realm keep
+their normal owner presentation. Command loss clears selection through the
+existing selected-host resolver, and AI orders resume only after the shared
+Ban query denies player control. The map still identifies the host's owning
+realm for supply, casualties and diplomacy.
+
+### Customary war claims
+
+Customary war claims use the existing target list, exact-justification review, supporting Details and retained list state. The selected right includes its legal basis and exact right id; declaring after its revocation fails the existing revalidation. Multiple rights to one county remain separate choices.

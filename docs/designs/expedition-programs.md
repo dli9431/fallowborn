@@ -149,3 +149,21 @@ Independent full-world Mods imports and owner-run coverage are in danube-corrido
 Optional programs on live mobile courts
 
 A mobile court with no matching bookmark realm declaration has no expedition program specification. Its otherwise valid ordinary mobile record remains eligible for strict validation without a program marker. Injecting any saved program without an authored specification still rejects; missing declarations never authorize intent or reconstruct a program.
+
+Presentation
+
+Expedition intent reviews
+
+The shared story card/sheet exposes finite preparation/active/paused/closed intent, original commander, actual canonical step status/cursor and current public operation cost. Preparing choices reuse the existing local provider, consent, grant, contribution and formation details. Step, wait/refuse/stop and pause/resume reviews disclose their actual scope and independent vows/service. Current authority, resources, passage, windows and the remaining daily action stay visible through the shared blocker flow. Back, Escape, Close, Continue, scroll and originating focus remain on the existing story route at phone and desktop sizes. No new controls or styling system is introduced.
+
+Finite outside access decisions
+
+Original local_access requests retain the existing mobile agreement facts and Accept as the outside court action. Decline as the outside court uses the same reviewed action and confirmation path, names the original request, charges nothing and grants no passage. Only the actual original outside ruler can confirm either choice. Shared Back, Escape, Close, scroll, disclosure and originating focus stay on the existing target-specific sheet; a player commander cannot confirm for another court. Program source reviews disclose the requested counties, per-request payment, capacity, finite term and original outside ruler, with truthful pending/active/ended permission. They distinguish consent from offering and retain the separate private/public funding reviews. No new picker or navigation route is introduced by this adapter.
+
+Outside passage willingness
+
+The optional localPassagePolicies declaration changes only the NPC's choice of canonical outside response. Existing source sheets retain pending/active/ended status, county scope, finite price/capacity/term and original outside ruler. A declared willingness is not acceptance or a guaranteed road. Actual outside players retain both reviewed choices and the existing confirmation, Back, Escape, focus and scroll behavior, independently of the NPC response policy. No new screen, navigation route or automatic player confirmation is added.
+
+Grouped corridor decisions
+
+The existing mobile source sheet enumerates each county receipt and its original outside ruler, finite payment, capacity, duration and pending/active/ended status. Storage envelopes never appear as consenting courts or blanket permission. Accept and Decline confirmations resolve the exact canonical receipt id and display its complete county terms and original outside person. Existing program story reviews disclose the requested counties and separate per-county costs. One current response consumes the shared daily action budget. Actual outside players retain deliberate decisions and the existing keyboard, phone, Back, Escape, Close, disclosure, list-position and focus behavior. No additional navigation flow is introduced.

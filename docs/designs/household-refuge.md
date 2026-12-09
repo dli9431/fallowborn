@@ -39,3 +39,9 @@ The shared story card and review sheet expose exact people, current places, the 
 Mainz dated composition
 
 The fresh mainz_household_v1 revision of 1096 composes the existing contract with a named Ruthard at a disclosed residence locality and a separate generated civil custodian. Eight person-places, a fifteen-day reply period, thirty-day term and zero service charge are explicit simulation choices. A request does not establish physical presence. Refusal, missed offers, loss of office or civil permission, unavailable relatives and term expiry preserve actual people and residence. No hostile actor is declared, so historical May context cannot challenge a term or invent an assault. docs/research/mainz-household-1096.md records evidence and limits. Baseline worlds retain the earlier institutional table and have no new required shelter record.
+
+Presentation
+
+Temporary shelter reviews
+
+The shared story sheet presents exact consenting entrants and caregivers, separately named institutional and civil authorities, used/total protective places, acceptance deadline, finite protection term and the actual prepaid public charge. Review makes the whole named agreement's closure scope and the absence of household fees clear. Requested, offered, challenged and expired protection remain distinct from physical presence. Blocked entry stays visible with its authority/consent/access/capacity/funding blocker. Existing story person links, Back, Cancel, Escape, Close, scroll and originating focus remain on the shared modal flow. Ordinary party sheets retain their own priced departure, recovery, return and settlement controls; shelter entry supplies none of those permissions. All chrome uses FB.T and no rendered prose is saved.

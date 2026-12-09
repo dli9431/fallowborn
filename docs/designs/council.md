@@ -345,3 +345,25 @@ Explicit local mediation and fresh offices
 A legacy church institution may declare jurisdictionIds to limit mediation to at most sixteen unique counties including its on-map seat. Missing jurisdictionIds preserves existing legacy behavior; profile institutions retain their required explicit jurisdiction. Worship review reads the non-repairing county modifier snapshot so a proposal cannot repair saved modifiers. This adds no religious jurisdiction, title or discovery gate. The Ctesiphon catholicos in the 493 world_v2 opening declares only its seat county.
 
 Fresh-only offices are visible to the canonical office registry only after their local institution exists. Explicit fresh initialization can seed their opening incumbent; restore and seasonal repair cannot add their missing office, vacancy or representative. Existing incumbents, explicit null vacancies and canonical office ids remain authoritative. Council support remains scoped support without resident conversion or doctrinal change.
+
+## Presentation
+
+### Royal laws & policy
+
+Royal laws & policy uses dedicated policy cards with ongoing effects, immediate
+changes, scope, protected terms, cost, and blockers visible. Policy descriptions
+and background rules use the shared disclosures. Proclaiming retains list scroll
+and focuses the updated policy card after the modal's deferred initial focus.
+A pending restoration does nothing if the policy view has been replaced or closed.
+
+### Council manager
+
+Royal Council seat and candidate heraldry use the shared ruler-card tooltip on desktop
+hover. Occupied heraldry also supports keyboard focus and opens that ruler's full sheet
+when activated; candidate heraldry remains part of its assignment action. The preview is
+placed outside the modal's left edge to keep the seat actions clear. Mobile Back restores
+the originating occupied heraldry and its exact Council scroll position. The manager keeps
+its reservation roster collapsed behind a reserved/eligible count until explicitly opened;
+the expanded roster is bounded and multi-column rather than pushing every office below the
+fold. Occupied ruler identity uses the ordinary readable text role, and its four actions use
+an equal two-column grid (one column below 420 px) instead of inline content-sized buttons.

@@ -447,3 +447,41 @@ A successful realm-wide faith conversion updates an existing declared eliteFaith
 
 rulerFaithTargets is a validated whole-list JSON root shared by ruler conversion, annual conversion AI and the church-council menu. It resolves newly imported faith ids in the candidate catalogue and retains all existing authority, cost and eligibility checks.
 AI ruler profession scoring now reads typed religious preference weights while its chance, minimum resident share and threshold reuse the existing realm-scoped balance keys. Canonical confession, doctrine, office, authority, cost and reviewed conversion transactions remain the owners of eligibility and mutation. Default score arithmetic and prospective choice order are retained. No new conversion route or technology gate is introduced.
+
+## Presentation
+
+Identity workflows explain their scope at the choice and confirmation: personal or
+household adoption joins an existing tradition, doctrine reform creates or reshapes a
+branch, and settlement projects gradually change local populations. Official realm faith
+is labeled separately from population conversion. Campaign identity sheets link personal
+return to the parent through the ordinary conversion preview and show local adoption with
+territorial benefit availability next to the home-settlement project action. The general
+culture picker lists a generated culture only after it dominates three counties; explicit
+parent returns and territorial project pickers retain their independent scope.
+
+Conversion reviews retain their picker through shared modal history. Back, Escape and browser Back restore its scope, search, scroll and focus; changing scope replaces the picker without adding a return step. Close exits the flow, and returning to a parent identity retains its originating identity-details context.
+
+Settlement culture-assimilation and faith-conversion pickers apply this rule without a
+third review screen. The target step shows identity and current local share. The policy
+step shows the selected target plus each policy's immediate Start/Switch action, annual
+pace, and resistance; its description, scaled county effects, replacement behavior, and
+annual timing live in the standard hover/focus tooltip or compact `?` disclosure. Choosing
+an enabled policy starts or replaces the local project immediately. County-wide projects
+retain their separate consequence review and confirmation because their scope is broader.
+Their settlement-sheet status cards use the same split: axis, target, policy, pace or
+paused state, and resistance stay visible; policy description, last annual result, scaled
+county effects, scope, and timing move into the shared details surface. Since the sheet
+already names the settlement, its buttons read simply Start, Change, or Stop project.
+
+The selected Land county is the canonical community surface. Its unchanged county
+population, carrying-capacity, and annual-change rows are followed by independently
+aggregated Culture and Faith cards; counts sum to the population row, percentages are
+whole-number projections, and the saved dominant identity is first. Compact layouts keep
+the two largest groups visible and place the remainder in native, focusable disclosure.
+The annual movement line distinguishes faith conversion, cultural assimilation, and net
+migration. Active faith and culture projects name their target and policy, show current
+direction, last annual transfer, resistance, and material effects, but promise no finish
+date. Start/change/stop controls appear only for a living count-or-higher direct holder.
+Their final review repeats the county, estimated current rate, resistance, zero immediate
+piety/prestige/Standing/relationship charge, and any Popular support, unrest, tax, levy,
+market, or migration-pressure consequences before it revalidates the order.

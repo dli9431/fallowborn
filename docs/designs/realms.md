@@ -1768,7 +1768,7 @@ Brother kings. Heirs who divide a realm remember it (the brother_kings power). T
 
 Early kings the player does not play make at most one choice a season (king_choices, js/government_powers_ai.js): they share spoils, buy or claim a share, deal with brother kings, let a grown heir rule early, give to the warband or move the court, at the player's prices and with a treasury reserve kept. Other kings leave the shares of a divided realm alone for `shareYears`, and then buy or claim one only when `shareStrength` times as strong as its ruler. See ai-decisions.md.
 
-data/government_powers_kings.js gives some early peoples their own numbers for the shared royal powers, at priority 1. Franks use the shared numbers with division and brother kings, and the realm of Clovis has the division customs before 511. Burgundians keep their own division and take the Gothic warband and treasure numbers. Goths keep treasure and a fixed court. Lombard kings keep fewer warriors and their dukes expect most of the spoils. Anglo-Saxon kings win warriors with feasts and are fed by the counties they visit. Technology impact: none (early_kingdom_customs). The Your kingdom Deed gathers the warband, the court, the shares and the brother kings in one screen (ui.md).
+data/government_powers_kings.js gives some early peoples their own numbers for the shared royal powers, at priority 1. Franks use the shared numbers with division and brother kings, and the realm of Clovis has the division customs before 511. Burgundians keep their own division and take the Gothic warband and treasure numbers. Goths keep treasure and a fixed court. Lombard kings keep fewer warriors and their dukes expect most of the spoils. Anglo-Saxon kings win warriors with feasts and are fed by the counties they visit. Technology impact: none (early_kingdom_customs). The Your kingdom Deed gathers the warband, the court, the shares and the brother kings in one screen (see Presentation below).
 
 Personal vassal campaigns occupy the vassal and its named enemy, independently of the liege. Concurrent unrelated liege wars survive repair and have separate hostility/notices. Household exposure to an inherited realm war remains distinct from personal participation. Technology impact is none (`personal_vassal_campaigns`); no autonomous AI vassal conquest generation is introduced.
 
@@ -1969,3 +1969,264 @@ The inhabited_v2 opening preserves the Khwarazmian court and Muhammad II while a
 Pure generated-holder provenance
 
 The feudal_vassals openingHolders(definition,realmId,generated) projection optionally fills a caller-owned generated map with each generated realm's id, capital and exact liege. The returned county-holder map and live buildVassals rules are unchanged. Counties still use the existing richest-first ordering and capital-duchy exception; generated forms still use the campaign default rather than the parent form. Preparation uses this pure metadata to validate original subordinate jurisdiction without seeding a court or changing sovereignty. openingRulerCharacterId(definition) returns the deterministic original authored or generated opening ruler character id, without materializing anyone. Original optional preparation provenance is a court-compaction retention root, preserving navigable historical people after death. This adds no holder policy, succession mechanism or technology gate.
+
+## Presentation
+
+County and duchy grant reviews label their tax and levy amounts as base service before the recipient's domain limits and delegated settlements. Governance shows the actual contribution after those adjustments; the base preview does not create a ruler or consume RNG before confirmation.
+
+### County progression reviews
+
+The road-to-Count list offers named higher-ruler county grants and challenges in
+counties where the player holds a barony. No available grant explains protected
+seats, last counties and vassal ownership. Grant review names its selected county,
+grantor, cost and chance. Challenge review shows incumbent, defending side,
+authorization, justification, political costs, victory recognition and defeat
+terms before declaration. Supporting rules use shared header Details.
+
+Recognition is a visible Deed for disputed vassal counties. Its review separates
+cost on acceptance from refusal, explains the cooldown, and states that rival
+claims survive. Campaign details retain the declared justification and victory
+terms. Shared modal history preserves the originating list on Back. Explicit
+settlement revocation/restoration use separate reviews and retained sheet history.
+All new controls use shared cards/buttons, localization and keyboard/mobile flow.
+
+### Rise paths and court changes
+
+**Your climb** in Rank & Realm lists a household's four ranks and where it stands, every
+route to the next one with each condition, closed routes with their reason, what the heir
+would keep and who decides what. Followers, herds and a patron appear only when present.
+Its child sheets return to the same list position and button on Back, Escape and browser
+Back. No rank is left without a route or a stated reason. The recognition sheet and the
+next step hint show every route, its cost and the first thing missing.
+
+Households on a [rise path](realms.md#rise-paths) see its rank names in hints, toasts,
+tips, deeds, reviews and saved news. Conversion and permanent-move reviews list what
+would change in the next step before the player confirms; households without a path see
+those lines too when the change would alter their next step. Heir, retirement, death and
+wedding screens state the rank each heir of a rank 0 to 3 house would take and why.
+
+Sworn followers appear in the People panel with their number against the path's limit.
+The home county's Land tab shows **Family herds** with counts, income, limit and loss
+rules and a **Buy or sell animals** sheet. On a path with its own ways to freedom, the
+station sheet shows each route with the first thing missing, pays a saved contract and
+shows the patron.
+
+A changing court appears on ruler sheets and in the climb view. A ruling player opens a
+sheet from realm details to see the steps and to review the price of hurrying or slowing
+the present step. A landed vassal opens **Court change** in Rank & Realm to follow, stay
+quiet or resist, with each result shown before choosing.
+
+On a bound start, character creation names the path's first rank (**You begin as**). A
+start for someone brought from elsewhere reads **You were brought to** instead of
+Birthplace and offers only its listed peoples.
+
+### Settlement charters
+
+Grant Land shows a separate Reserve toggle beside both county and settlement
+rows. Toggling either preserves the scrolling body's position and focus on that
+toggle. Settlement rows use the same protected-choice layout as counties.
+Grant excess counties / settlements opens a review naming every transfer, its
+current net seasonal income, retained protections and any unresolved excess.
+It grants down to the limits, not every unreserved holding. Lowest current net
+income is prioritized; newer holding order breaks ties. Apply revalidates the
+review, and Back restores the Grant Land position. Shared fiscal projections are
+computed only when these lists/reviews are opened or explicitly updated.
+
+Grant Land includes a settlement section alongside counties and duchies. Settlement
+choices name their county and reuse the searchable recipient picker and grant review.
+Settlement buttons use the shared action-row description for local building count
+(excluding strategic forts) and current net local income per season. The character
+settlement picker uses the same summary. Projections share one context per list render.
+Back restores Grant Land scroll and focus; after granting, the list refreshes to
+remove the transferred site. County seats and other holders' settlements are omitted.
+The Grant Land parent is retained through recipient selection and review; a grant
+updates its detached rows and remaining income summaries without adding a history
+entry. Footer and browser Back restore that parent rather than another recipient list.
+
+Ordinary manor recognition discloses the inherited-Freeholder generation
+requirement. Both barony petitions and new Gentry charters require a later
+generation to inherit Gentry standing; blocked reviews explain the requirement
+without hiding their actions. Family path hints and the Guide use the same rules.
+
+Deeds and the barony review expose both existing-settlement petitions and founding.
+The charter review keeps upfront construction, completion prestige/piety, duration,
+site/county, capacity and hereditary building rights visible. An active charter is
+also accessible from Ongoing commitments. Blockers remain visible beside the action;
+shared header Details explains inheritance, occupation and conserved population.
+Cancellation has a separate review naming the non-refundable amount. Shared modal
+history retains the project view on Back, and funding replaces its spent quote.
+Controls use shared cards/buttons and localizable text for keyboard and mobile.
+
+Settlement grant reviews reuse the shared modal history and keyboard buttons.
+Grant Land, character pickers and settlement sheets include personally held
+baronies under another count. The review names the actual count and shows dues
+going to that count; county ownership and forts stay with that count.
+The searchable recipient list uses shared person cards with Stewardship and
+capacity disclosures. The review replaces its intermediate recipient or settlement
+picker in modal history. Back, including browser Back on mobile, returns directly
+to the originating Grant Land, settlement sheet or character sheet, both before
+and after confirmation. The origin retains scroll and focus; returning to the
+settlement refreshes ownership while retaining its scroll position. The essential
+review shows the named settlement/count, local works, gross/upkeep/dues/net or
+transferred income/upkeep/dues, capacity and hereditary construction rights.
+Calculation details use the shared header tooltip and touch disclosure. Petition
+reviews also show costs and acceptance chance. Stale terms require a fresh review.
+County government distinguishes direct holdings from named baronies and shows
+aggregate tax and troop contributions. Settlement sheets name both holder and
+supervising count; the county seat has no Grant settlement control.
+The county settlement list uses full-width rows with the holding label below the
+settlement name. Both wrap inside the panel at desktop and mobile widths; each
+row remains one keyboard-accessible button with a minimum 44px touch target.
+
+### Notable folk
+
+The Land tab's **Notable folk** list stays local: it shows the county holder and then
+each liege through the sovereign, without duplicates. Every entry is a native focusable
+row with the reigning character's procedural portrait and opens that ruler's character
+sheet. Each row states realm, political relationship, age, Martial, and the
+player-relative Standing. The portrait occupies a stable left column; the identity text
+uses the full right column and Standing sits beneath it, so narrow side panels never
+compress names and relationships into a sliver. When the player holds the selected
+county, a separate compact **Your vassals** block shows direct-vassal count, aggregate
+seasonal tax and levy, and the three largest exact levy contributors with their shares.
+Its **+{count} more** control expands the complete direct-vassal list in place and can
+collapse it back to the leading three; **View all vassals** opens Governance directly to
+the complete management ledger. This
+prevents a king's or emperor's county context from becoming an unbounded wall of ruler
+cards; foreign browsing does not pretend to expose another ruler's obligation ledger.
+Generated local characters appear only as a defensive fallback when no political ruler
+can be resolved.
+
+### Capital and home
+
+For a count or higher, Land distinguishes **home**, **capital**, and
+**capital and home**. If a granted county is already the capital while the
+household still lives at its earlier barony, it shows **Move household here…**.
+The confirmation explains that the capital stays in place and the household
+joins it, with the ordinary costs and capital-relocation lifetime choice.
+Every other directly held demesne county outside the home shows **Move capital here…**;
+the native button remains visible but disabled with the exact prestige, journey, campaign, or
+lifetime-limit reason. Its focus-managed confirmation names both seats, the prestige,
+popular-opinion and direct-vassal Standing changes, every affected vassal, the
+once-per-ruler rule, unchanged county-bound property, and any province-scoped incoming
+monopoly that will end. Confirming applies without advancing the day; cancel returns
+focus to the unchanged Land button. The ordinary generic-modal bottom sheet supplies
+keyboard numbering, scrolling, safe-area spacing, and minimum touch targets on narrow
+layouts.
+
+### Governance sheet
+
+Rank & Realm exposes one no-day-cost **Governance…** entry for every territorial
+baron-or-greater player and every appointed Castellan. Its desktop-wide and mobile
+full-sheet layout is the
+authoritative political presentation: Position, Domain, Liege & Obligations (or
+Independence), Vassals, Political Blocs, the rank-appropriate Institution, and grouped Political
+Actions. `FB.governanceSummary` supplies locale-neutral ids and exact numeric values;
+the UI localizes complete phrases and delegates every enabled or disabled action to
+`FB.instantStatus` and `FB.runInstant`. County buttons open a compact Governance county
+summary with an explicit **Open in Land** route; its visible and browser Back actions restore
+the exact originating section. Realm buttons, political actions, gifts, levy favors, and
+focused Estates/Council views likewise preserve their Governance section after cancellation
+or completion. The section strip is a keyboard-navigable tab list that exposes one consistent
+content surface at a time; on narrow layouts it scrolls horizontally, aligns the selected
+tab to a clean leading edge, and never leaves a clipped label at that edge. Mobile fact rows
+reserve stable label and value columns, use the full sheet width, and wrap each side within
+its own column. The content viewport and exit footer remain fixed while only the active
+section scrolls. Direct vassals use a compact aligned ledger on desktop and
+two-column stat cards on narrow screens. The section begins with direct-vassal, aggregate
+levy, and seasonal-tax totals; its session-only native selector sorts the full roster by
+levy (the default), tax, Standing, rank, or name. Each row retains ruler portrait,
+territory, obligations, office, and management controls while showing its exact levy and
+share of all direct-vassal levies on the permanent face. Controls are native buttons,
+digits select section tabs and letter shortcuts apply only to section actions.
+Roster controls receive no shortcuts, and no layout hides blocked reasons.
+This is a presentation-only projection of existing
+authoritative obligation values, so it requires no technology-impact entry. The legacy Estates and Royal Council
+deed ids remain callable compatibility aliases but are omitted from the ordinary Deeds
+list.
+
+Duke, King, and Emperor claim launchers appear in both the Deeds action group and the
+Governance Domain section whenever the current rung can seek a higher dignity. These outer
+buttons stay enabled and use short review copy; neither surface calculates the territorial
+scan or cumulative price while rendering. The shared **Rank elevation** sheet performs that
+work on request. Its permanent face shows current → new status, cumulative
+gold/prestige/piety cost, benefit, approval chance for a liege petition, and the first exact
+blocker. The manor review also lists all of its conditions with a met or not met mark in
+words and color. Its confirmation remains focusable with `aria-disabled` when blocked, while the
+shared heading tooltip/compact `?` disclosure explains revalidation, timing, and refusal
+consequences and the adjacent Guide control opens ranks and roles. Opening, cancelling, or
+activating a blocked confirmation changes nothing; a confirmed attempt alone spends the day.
+Territorial progress still says that its threshold qualifies the household to claim rather
+than promising an automatic promotion.
+
+The Domain section groups held count, realm territory, and the direct tax/levy multiplier
+as three summary facts, then gives every directly held county one bounded row. County name,
+development, capital/home markers, and the **Reserve from grants** and **No autobuild**
+controls remain visible because they drive immediate decisions. Their automation semantics
+use the shared desktop hover/focus tooltip or compact-layout `?` disclosure; interactive
+controls never move into hover-only content. The rows and summary collapse to one column
+without horizontal overflow on narrow or short layouts.
+
+Choosing a county or duchy to grant opens a recipient sheet and then a non-mutating terms
+sheet. It keeps service charter and tenure as separate controls and shows the selected
+grant's exact projected gold per season, soldiers, initial Standing, extraordinary-tax
+eligibility, and breakaway effect before confirmation. Customary, Scutage, Host Duty, and Liberties
+therefore remain legible choices without requiring the player to infer results from
+percentages. A direct-vassal row repeats the saved charter and tenure; the player's own
+row separately reports any appointed tenure and the Estates' current aid and scutage.
+When over the domain cap it also offers a review-first cleanup proposal that keeps the
+capital and household home, omits reserved counties, prefers whole duchies, shows the exact
+grants and land tax/levy estimate, and revalidates before applying. Vassal rows expose the
+equivalent reservation from automatic Council appointment.
+
+Manual **Grant Land** is a three-step modal: first choose a single county or complete held
+duchy, then choose a generated loyal vassal or an eligible adult relative, and finally set
+the service charter and tenure. Family rows name
+the character, relationship, and age and expose the complete grant sentence as their
+accessible label. The recipient sheet gives family its own heading; when nobody qualifies,
+an explicit empty state explains that the protagonist's spouse and relatives who already
+rule elsewhere cannot receive a separate fief. Social station and an unexercised royal
+claim do not hide otherwise eligible kin. Visible and browser Back from the recipient step
+restore the unchanged land picker; Back from the terms step restores the recipient picker;
+canceling still returns
+through the original Governance Domain context.
+The generated option preserves the same path used by Domain Cleanup, while a family choice
+is revalidated before mutation and returns to Governance after a successful grant.
+Charter and tenure are labeled native-button groups whose current choices expose
+`aria-pressed` and the standard selected action styling. Confirm stays in the body above
+the Back/Close `.gm-footer`; only Confirm may mutate the grant. A technology-locked charter remains in
+the group with its exact missing innovation. Tier-3+ players may use that locked row as a
+technology-detail link; confirmation rechecks the same requirement.
+
+The Town Council motion and Castellan petition dialogs likewise keep their substantive,
+number-keyed choices in a scrolling `.gm-list` and **Back/Close** in the sticky footer. Because
+choosing a motion or appointment tenure immediately rolls the result and spends the day,
+both sheets initially focus the dialog container instead of preselecting the first action.
+
+Political Blocs consumes `FB.politicalSummary` directly. Each card face keeps
+its archetype, leader, influence, and current posture. Member-ruler links, interests,
+motion reasons, locked or pledged detail, and natural uncertainty use the shared tooltip
+or touch disclosure; pledged totals and the strict-majority threshold remain above the
+cards as decision-critical sheet context. Network consumes that same summary
+in compact rows and routes the row or section action back to Governance's
+Political Blocs tab; it does not keep a second faction projection.
+
+### Trade & Guild monopolies
+
+Trade & Guild begins with explicit incoming and outgoing monopoly slots. Active rows name
+the profession, issuer or abstract recipient, optional household advocate, grantor tier,
+enterprise strength, tax effect, scope, and exact days remaining; empty slots say None.
+The panel states the +50% overlap cap and the financial-only charters' existing
+renewal/revocation boundary. Linked operating-law charters instead show the county,
+actual paid consideration, suspension and remaining term, with a retained review
+entry for exemptions and revocation by the competent original ruler.
+
+### Optional title hierarchy presentation
+
+Map filter level labels resolve through the campaign lexicon on every render, including English. An absent level keeps its filter visible and disabled, with No title hierarchy as the status. Existing keyboard focus, Escape dismissal and map-filter navigation remain in charge. County Land details and progression hints explain customary rights when there is no district chain, instead of promising an unavailable de jure promotion.
+
+Settlement council and summary award labels distinguish county, ducal and royal crowns using the active title vocabulary.
+
+### Early kingdom screens
+
+The Your kingdom Deed opens one screen for a ruler with an early-king power or brother kings. It has four parts: warband, court, shares of the realm and brother kings. The cards under each part open the existing action sheets where the ruler acts, and Back returns to the same place and focus. A custom the ruler's people does not have is stated in one line without a card, and the Deed is hidden from rulers with none of the powers. Rank & Realm also opens Share the spoils, the warband sheet and the travelling court sheet, which show the cost, the result and the first thing missing before the player confirms. The county panel shows when the court is staying there. Your heirs and the realm shows the shares, any claims and the ruler's choices, each with its price and the first thing missing, and the death and retirement screens show the same shares before the player picks an heir. The brother kings sheet in the rank details offers pacts, wars, guarding, accepting or buying off a new ruler, and claims. No screen adds an approval step that does not change something.

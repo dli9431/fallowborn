@@ -29,3 +29,9 @@ The existing settlement sheet offers Site resources only at an assigned site. Th
 Groundwater suitability
 
 The optional boolean groundwater flag is allowed only on an actual source:true water flow. It distinguishes an explicitly authored aquifer intake from an ordinary river or catchment without creating capacity, storage or rights. An operation may require this flag and gradient through sourceRequirements. No bundled source receives it automatically.
+
+Presentation
+
+Site resource reviews
+
+An assigned settlement offers Review site resources. Shared Governance fact cards show each resource's unit, capacity, available/reserved/used quantities, actual stored water and renewal rule. Native labeled amount inputs and the existing reviewed action cards lead to separate explicit confirmations for reservation, release, use and connected-store transfer. Every review shows the amount, no payment and the exact allocation consequence; use creates no goods or operating benefit. Unavailable actions retain their current permission, identity, capacity or destination blocker. No unrelated settlement gains an empty resource control. The ordinary nested modal history retains amount selections, scroll, settlement disclosures and originating focus through Back, Escape, Close and confirmation. No new navigation framework or styles are introduced.

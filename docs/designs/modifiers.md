@@ -287,3 +287,16 @@ county-modifier list. It follows current direct ownership. Stage changes advance
 the existing modifier revision and the military county signature includes the
 contribution. Emergency extraction uses the ordinary fixed-duration
 `fiscal_extraction` county modifier and existing refresh/expiry behavior.
+
+## Presentation
+
+Governance's Institution section also repeats every active modifier record from the
+player's directly held counties. These are the same native-button chips as Land—not a
+second inventory—and open the same accessible detail sheet with semantic source,
+remaining days, exact effects, upkeep, expiry, and transfer behavior. Event choices
+that grant or remove a modifier show exact adverse terms and qualitative favorable terms
+before the choice; the receipt shows the resolved record exactly. Icons and color never
+carry a consequence alone. County transfer automatically removes
+the record from Governance while Land continues to show it on the selected county.
+
+County-modifier outcome and Chronicle chips contain one short fact apiece, sized for a single line in ordinary narrow cards. Wrap whole chips between rows; do not turn one pill into a paragraph or truncate numerical effects. Separate the name, county, duration, upkeep when nonzero, transfer persistence, and individual effects.

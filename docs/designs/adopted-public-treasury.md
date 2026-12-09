@@ -19,3 +19,9 @@ Optional start.publicTreasury retains schema:1, originalRealmId, realmId and ret
 Detached save validation runs before treasury repair. Active provenance requires exactly one matching canonical account and finite signed cash, nonnegative accrued military costs and valid accounting clocks. Missing, erased, duplicated, forged or mismatched active accounts reject. Retired provenance cannot expose spendable cash. Unopted starts forbid the optional record and retain their previous save meanings. Restore pays nothing, changes no alias, and grants no consent, host, wages or opening reserve.
 
 This identity and accounting capability has technology impact none. Existing unit, market, building, travel, home-authority and government gates still apply. The shared realm sheet displays public available cash; the household forecast excludes the public landed cash flow. Imported declarations contain no executable fiscal strategy. Runtime conversion into a new preserved account, authorable opening money and automatic ruler allowances are unsupported.
+
+Presentation
+
+Separate adopted dynastic cash
+
+For an opted-in ordinary dynastic ruler, Coin and Credit shows the actual available public treasury separately from the household purse and explains which costs each pays. Existing realm cards reuse the canonical public account snapshot. Household income and private credit forecasts omit public landed receipts, government and military expenses and public fiscal assignments. Building and fort affordability uses the actual public works funds after reserves; existing home-authority gates remain. The option introduces no new navigation or executable presentation callback. Ordinary unified and elective/delegated presentations retain their existing behavior.

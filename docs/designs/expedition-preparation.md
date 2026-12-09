@@ -118,3 +118,21 @@ The provider snapshot keeps its original character, generation and optional appo
 This repairs compatibility within the existing expedition_preparation_sources and expedition_later_formation technology decisions, both none. Eligibility, home authority, command continuity, public/private accounts, actual resources, finite stock, unit gates, original authority and strict saved validation remain with their existing owners. No new authoring field, saved schema, technology capability, UI operation, runtime script or distribution behavior is introduced.
 
 A contested vacancy can retain its original dead ruler member at the same generation until an accession resolves. Matching preparation validation accepts that exact retained dead character and member pair when the living-incumbent snapshot is absent. Original declaration, actor, jurisdiction and generation proofs remain required; substituting another provider still rejects. This read neither chooses a successor nor repairs the preparation. The release regression covers death, repeated matching restore, rejection purity, retained account balance, original bindings, RNG and uid.
+
+Presentation
+
+Local formation contributions
+
+The existing preparation story sheet offers Contribute private formation funds to an opted-in local household as well as its original commander. The action Details disclose the per-review cap, actual shortfall, private payer, lack of command/consent and retained gift on closure. Confirmation shows the exact private amount separately from training and provision needs before applying a fresh canonical quote. Public grants remain separately labelled and need independent grant authority. Original provider and commander person rows, visible blockers, Back, Escape, Close, list scroll and originating-card focus use the existing shared story flow; no new modal or navigation state is introduced.
+
+Expedition preparation reviews
+
+The shared Deeds story sheet names the original commander and local provider with the existing portrait rows, shows finite preparation status/deadline, reserved external people, actual public command funds and formation food. Separate local consent, public grant and private contribution choices explain their actual source and retained money on closure. Formation review discloses current public training/provision costs and exact total; wait/refuse/stop remain available without payment or departure. Expired and interrupted outcomes stay explicit. Existing Back, Escape, Close, scroll and originating-card focus behavior remains shared. No new modal route is introduced.
+
+Subordinate formation review
+
+The existing preparation card and shared review sheet explain that the direct holder authorizes local formation under the original sovereign, with consent separate from public funds. Original superior portrait rows retain the actual named people and explain their relationship without implying local consent. A current-authority blocker names direct holding, sovereign relationship and the exact living local authority or civil deputy. Existing cost, gift, consent and formation choices and shared Back, Escape, Close, focus and scroll behavior remain. No new navigation, sovereign spending option or private/public balance mirror is introduced.
+
+Preparation ration purchase review
+
+The existing story sheet identifies a target of 1-14 current ration days and its dependence on current conditions and ordinary carriage. Funding and formation reviews show total provisions, camp and field quantities, exact public training/provision costs and the separate private gift amount where applicable. Unavailable stock, price or carriage produces a blocker before funding. Formed status displays the historical bought quantity. The existing Back, Escape, focus and scroll restoration paths remain authoritative; no new screen, subtitle, delivery guarantee or separate account is introduced.

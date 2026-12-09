@@ -748,3 +748,22 @@ The 476 and 493 worlds retain brahmanical_476 and their existing Lower Indus hou
 800, 867, 1066 and 1204 each retain their existing identities and access declarations. No Hindu community, court, temple or journey is added at any of those dates. Earlier service does not extend the 711 availability window, and a later date alone does not establish continuity or disappearance. The 1204 Jain institution-only identity remains available for authoring but supplies no placed institution or usable service. These are separate content holds, not claims of religious absence.
 
 Crossing into 712 stops unfinished 711 observance without consuming prepaid supplies, awarding a milestone, deleting membership or converting residents. Dedicated property remains conserved. Early generated Hindu descendants, household doctrine, kin and an existing voluntary conversion project restore unchanged after another world is activated. This acceptance pass adds no capability, technology gate or runtime migration.
+
+## Presentation
+
+The Self sheet's faith block names the live religious head, the number of days its office
+has been vacant, or the branch's lack of a centralized office, and states excommunication
+separately from the trait chip. Faith names on Self and Land are focusable links to a
+details sheet with an in-world origin account, founder/date/place, lineage,
+directional parent relations, authority, and every religious doctrine.
+The sheet's **Reform religious doctrines...** action opens data-driven choices with
+cost, total divergence, and the resulting parent relationship before confirmation.
+That sheet keeps general conversion character-centered: **Convert your faith…** opens the
+existing personal/household/realm picker. A campaign branch followed by a landed player also
+shows the exact percentage following it in the home settlement and offers **Spread to your
+home settlement...**. This explicit shortcut opens the existing local policy step with the
+branch and settlement already identified; it never starts a project by itself.
+
+### Religious office review facts
+
+Religious head claim, restoration and absolution reviews use the effective localized office title, resolved seat and referenced prices. Papal absolution shows the actual rank-scaled offering from the eligibility quote. These sheets retain the shared facts, decision cards, Details controls and modal return behavior; opening or cancelling a review never spends resources or transfers an office. Conversion group labels come from effective conversionCategory data.

@@ -465,3 +465,35 @@ A camp_return or explicit survivor_return prices ordinary current provisions/tra
 Personal visit to Novgorod, 1241
 
 The alexander_visit_1241 purpose is an ordinary non-targeted sites-mode expedition visit to the existing Novgorod county. It is available in high_medieval during 1241 to eligible free tier-1/2 travelers at the ordinary five-gold base price; the canonical route quote determines the full price and duration. The recall graph offers it only during its live reply window, while ordinary travel remains available independently. Beginning a journey pays once from the private purse; an existing journey retains its ordinary terms across the purpose's year boundary. Its separate arrival acknowledgment starts the ordinary visit without money, office, troops or family carriage. The permanent household home and public authorities remain independent. This adds destination content to the existing journey capability, with no new technology dependency, transaction or saved field.
+
+## Presentation
+
+The **Take to the road…** deed opens a purpose dialog filtered by the traveler’s
+rank, then a map picker
+with marked valid destinations and a synchronized, focusable destination list.
+Map taps and list buttons select the same county and preview the settled-only
+route; the final confirmation states county legs, days each way, and exact cost.
+List selection updates its pressed state, summary, and Continue eligibility before scheduling
+the map work after that paint. Travel uses `FB.map.selectProvince`, which draws cached crisp and
+smooth outlines inside the selected county's bounds without allocating the ordinary world-sized
+realm-focus raster. The route and destination marker retain their existing map presentation.
+It also states the 90-day destination stay and whether this character’s one lifetime
+permanent move remains available. Freeholders and gentry see every ordinary
+purpose; barons and higher see pilgrimage and study, while relationship travel
+begins from a named character sheet. Ruler reviews describe guest residence and
+never expose permanent-settlement controls.
+The Trade Venture purpose and Coin & Credit’s **Form your own venture…** action share
+that picker. Their setup chooses 10/20/50 gold, lists only reachable development-4+
+markets, and previews stake, transport-adjusted route overhead, road time, exact
+dispatch date, and cautious/bold loss risk before any payment. Dispatch controls remain
+available during the personal travel cooldown; the accompanied option displays its
+ordinary travel/cooldown rejection in place.
+The picker pauses time, supports the normal map keyboard navigation, number keys,
+Tab, Enter, and Escape, and becomes a bottom sheet on narrow screens. During a
+journey the map keeps the gold household flag at home, draws a separate traveler
+compass and remaining route, and the Deeds panel replaces focuses/actions with
+current journey status and **Turn back toward home**. At the destination the status
+also counts days into the visit, guest residence, or local stay. Return unlocks
+after 90 days; for freeholders and gentry, a year and four work stories unlock
+**Settle here permanently…**, whose confirmation names the destination,
+preserved property/culture/faith, and the once-per-character-life limit.

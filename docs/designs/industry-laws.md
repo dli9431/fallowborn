@@ -477,3 +477,65 @@ custody, property, treasury and distribution restrictions remain authoritative.
 Event observations and review entry
 
 The shared approved-law writer publishes law_enacted and law_repealed once, retaining the original law, definition, issuer and county ids. Registered industry_operation event reviews use the same ordinary business quote and commit for payment, pause, resume or close. The first matching owned enterprise, or exact context enterpriseUid, is quoted before confirmation. Original public payees, private charges, permission gates, stale rejection and retained ownership are unchanged. Browsing and cancellation grant no permit; Automation uses the same quote or its declared refusal. See events.md for routing and the none technology decision.
+
+## Presentation
+
+Operating-law reviews use the local council motion list and the enterprise
+manager's retained modal history. Proposal sheets disclose the affected county
+and business, fee and term, beneficiaries, existing-business transition, seeded
+chance and session/day commitment. Business sheets disclose the original payee,
+payment and expiry, lawful status and free pause/closure choices. Cancellation
+spends nothing. Payment replaces the current review and Back refreshes the
+manager while restoring its retained scroll and focus. Existing worker wages
+remain explicitly disclosed when production pauses.
+
+Business operating-law sheets also disclose the exact fine, whether a judgment
+closes the affected operation, and the unsupported stronger sanctions. Reviews
+distinguish a zero-fine closure from a bounded suspension,
+show its duration before commitment and its exclusive deadline after judgment.
+Proposal and hearing sheets label residence, career-guild and local-office
+beneficiaries through their existing localized display owners. These disclosures
+reuse the same retained modal history, cancellation focus and manager returns.
+Deliberate unauthorized operation has a separate confirmation and costless
+Cancel return.
+Temporary-exemption petitions disclose chance, term, zero money cost and the
+spent request on refusal; repeal petitions expose the existing hearing where
+applicable, without promising the petitioner a seat. Complaint rows retain the
+original operator's character card, actual-output evidence, decision, paid fine,
+remaining personal balance and closure. Answering requests the canonical arrest
+demand and hearing; it does not sentence. Hearing prose and judgment reviews
+disclose closure, original public payee and unpaid balance. All business review
+returns preserve the parent manager, focus and scroll.
+
+Work & Wealth includes **Petition for a guild monopoly** only for a Craft or Trade
+guildmaster; its locked description exposes the exact missing technology, guild standing,
+Standing with the grantor, grantor, cooldown, or occupied-slot condition. Rank & Realm includes
+**Grant a guild monopoly…** for every baron and greater ruler. Its keyboard-focusable
+profession picker previews Craft and Trade with the current
+tier-scaled fee, tax, enterprise, duration, and Popular support terms, then repeats all effects
+in a confirmation sheet before spending the day. While Guild Charters is missing, its
+technology-detail control stays inside the deed's shared desktop hover/focus tooltip or
+compact-layout `?` disclosure instead of occupying a separate Deeds row.
+
+Guild monopoly entry sheets offer enforceable operating terms alongside the
+existing financial-only charter. A retained list leads to the existing local
+guildmaster's portrait and personal funds, then a fact-card review of county,
+business, restriction, exact one-off consideration and public payee, license fee,
+term, transition, exemptions and court consequences. Named existing business
+exemptions use labeled native checkboxes. Guild membership and qualifying-household
+criteria remain explicit. The first blocker stays visible beside confirmation.
+Browsing and Cancel spend nothing; issuance spends one day. Revocation has its
+own free confirmation, discloses no refund and retains the original payment.
+Back, Escape and mobile Back retain list position and focus. Affected owners use
+the existing career and business-manager paths for admission, compliance,
+petitions, pause/change of trade and deliberate unauthorized operation.
+
+Operating-law hearing sheets are shared by the town and Estates entry points.
+They disclose county, public payee, business, exemptions, transition, costs,
+hearing deadline, electorate, weights, positions, quorum and passage rule before
+proposal. Named current principals have portrait rows; unnamed county benches
+explicitly disclose bounded representation. Only the player's eligible bench
+offers support, oppose and abstain. Settlement retains the completed tally and
+decision without replay; withdrawal explains the spent annual hearing. Retained
+modal history refreshes the parent list while restoring scroll and focus through
+Back, Escape and mobile Back. The Deeds record entry remains after lost office.

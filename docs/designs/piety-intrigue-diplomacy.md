@@ -352,3 +352,57 @@ Papal and religious authoring
 
 papacyRules declares tactic kinds and costs, cardinal-order allocation and shortlist roles, investiture kinds and institution gates, and default selections. UI and AI resolve those same effective records. religiousOfficeRanks maps each vocation's contested office and candidate ranks without assuming a particular faith path or rank index. Appointments still use canonical office transactions; automatic religious advancement cannot buy a contested office.
 AI intrigue, alliance/cultivation and court preference consumers now use the typed AI decision policies documented in docs/designs/ai-decisions.md. Scheme target eligibility, legal consequences, consent, real payments and bounded workload ceilings retain their existing owners. Existing agencyRules and traitMechanics are reused rather than replaced by a second planner. No new technology-gated activity is introduced.
+
+## Presentation
+
+The Foreign Policy deed opens a keyboard-focusable neighboring-court list and then
+Improve/Neutral/Provoke controls; both use the standard keyboard-focusable, mobile
+bottom-sheet modal. Foreign province panels link their sovereign to the ruler sheet, and
+both views show Standing and the current direction.
+
+Semantic plot targets use the same identity-card convention. Realm targets show arms,
+ruler, Standing, pact/alliance status, and current foreign-policy direction; character
+targets show a portrait and role context. The picker submits the full canonical target
+context rather than a display label or list index, so a saved plot continues to point at
+the same realm, character, institution, or contract after reload.
+The discovery modal repeats that target label and reuses the same character or realm card
+when one exists, making the endangered relationship explicit before the player abandons,
+contains, or rushes the scheme.
+
+Every living AI ruler sheet exposes **Cultivate relationship…** and **Offer a gift…**.
+Cultivation materializes that ruler only when chosen and opens the ordinary capital-visit
+review; once materialized, the ruler identity card and **Open full character sheet**
+action expose applicable friendship, rivalry, courtship, marriage, and spouse actions.
+The unified ruler-character sheet suppresses the ordinary character travel duplicate and
+shows the ruler-specific cultivation route exactly once.
+Both sheets route gifts back through the
+ruler picker, so its cash choice uses the rank price, exact armory influence,
+Standing, and the ruler-generation cooldown rather than the ordinary five-gold path.
+Foreign-sovereign choices preview courier time and later show outbound/return ETA. The
+Royal Council opens this same picker for seated vassals. Its Back/Close behavior uses
+generic-modal history, and all choices are native buttons, retaining number-key selection,
+Tab/Enter/Space, and mobile bottom-sheet navigation.
+
+**Hostile intrigue remains in Deeds.** Begin a Plot opens the ordinary plot list; a
+hostile choice then uses exact target, method, optional accomplice, and review sheets.
+The target sheet groups named people by rulers/officeholders, household, and other realm
+residents, groups sabotage counties by own realm/foreign border, and supplies a live
+search over names, station, county, and realm. Every named target and accomplice keeps an
+identity card. Method and review sheets disclose exact success, estimated duration,
+up-front cost, annual exposure, acceptance, and refusal-leak chances before mutation.
+
+The Ongoing Commitments card and Intrigue Affairs deed expose the active scheme, exact
+target/method progress, captive, player captivity, and leverage actions without adding a
+tab. Eligible character sheets add **Plot against…**, including kin, spouses, and minors;
+the route still applies the authoritative target gates. All sheets use generic-modal
+focus, keyboard action ordering, nested history Back, minimum touch targets, and mobile
+bottom-sheet behavior. UI strings use `FB.T` or localized data fields, while saved
+contexts keep ids and numbers only.
+
+**Alliances & pacts...** under Network / Realm is also the envoy overview. It lists
+neighboring sovereigns and active commitments, with exact blocked reasons and links
+to each court's marriage search. Marriage cards distinguish designated succession,
+future negotiation benefits, and the existing personal royal-marriage alliance rule.
+New display text routes through `FB.T`; catalogs remain integration-owned.
+
+Qualification success disclosures retain prestige and other non-money rewards but omit the examination fee chip; the examination action already quotes the payment.

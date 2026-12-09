@@ -217,3 +217,11 @@ validation-count coverage lives in religious-office-tables.spec.js.
 Committed event observation
 
 The institution owner prepares fallible changes on a detached copy and publishes office_appointed, office_lost and recognition-band changes only after its successful live-ledger adoption. Discarded staging queues never become live notifications. Failed or repeated reviews, read projections and restore publish nothing. The same rule covers eligibility-driven vacancy following a membership change. Event subscriptions remain pure, availability-gated observers; see events.md and MODDING.md.
+
+Presentation
+
+The Bishoprics and mediation deed appears only when the protagonist's current religion has an enabled episcopal office in the campaign. Its sheet lists only institutions of that exact religion, including vacant sees and same-faith congregations. Related denominations, the court's official faith and local residents' faith do not broaden the list. Both Deeds layouts and direct sheet openings use the same current-faith selection; changing personal religion updates availability and the next list opening.
+
+Religious communities review
+
+The Religious communities deed selects a managed household participant, then shows declared local or off-map communities, primary faith, membership, canonical leadership, access, scope and recorded recognition. Shared action cards disclose current/minimum age, permitted sex, skills, required existing work, affiliation, residence and marriage promises, plus cost and actionable blockers. Separate confirmation names payer, exact decision, cost and assent. Back, Escape and Continue retain participant, expanded disclosures, list/body scroll and semantic action focus. Stale acceptance spends nothing. Headless and leaderless communities share the same i18n-routed review.

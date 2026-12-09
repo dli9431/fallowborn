@@ -67,3 +67,13 @@ The pure quote stages water and exact material references, displays named quanti
 Declared river intakes
 
 siteResourceAssignments.suitability optionally accepts river, a boolean describing the actual bound source. True requires source:true on a water flow and is forbidden on storage or access capacity. buildingOperationProfiles.sourceRequirements.originSuitability accepts river, with at most five unique supported flags. A river-dependent policy can require this actual source property alongside gradient and connected stores; an arbitrary catchment or terrain name cannot satisfy it. Missing fields preserve existing policies and structural fingerprints. No river source, right, water or historical installation is inferred.
+
+Presentation
+
+Water service reviews
+
+Actual bound settlement assets expose Review water service. Shared Governance fact cards and action cards show current receipt-derived benefits or the first blocker, actual water units, paid work/upkeep and finite funded term. Store reviews state that storage grants no operating benefit. A separate confirmation rechecks all source revisions, asset identity, demand competition, authority and payer cash before charging once. Back, Escape and return after success or stale confirmation preserve list scroll and originating focus. Returning to the settlement also restores its disclosures and scroll. Native full-width controls use the existing keyboard/mobile modal history. Prospective construction labels explain their separate water-service requirement; existing-asset summaries use the live projection. All chrome uses literal FB.T, with no saved rendered status or new display namespace.
+
+Water-service input review
+
+The existing Water service confirmation includes every declared material quantity and localized production good name alongside exact water, work/upkeep payment and funded end day. The first blocker names unavailable local owned stock. It uses the same confirmation, keyboard controls, stale-review handling, Back, Escape, disclosure and originating-focus restoration. An unheated alternative remains visible through the ordinary construction profile picker when its own assignment is eligible. No new modal route or saved prose is introduced.

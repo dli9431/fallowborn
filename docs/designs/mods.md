@@ -502,3 +502,13 @@ storyInstances, eventChances, authorityOffices, legitimacySources and customaryB
 The retained prospective-import baseline copies public authoring inputs and faith/geography defaults, excluding generated language and music catalogues from serialization. Whole-stack validation remains necessary for same-name replacement and dependent imports. The local-only transient FB.mods.timing report exposes snapshot and stack-validation cost; no unmeasured performance acceptance is implied. Playable miniature worlds and large focused subsystem fixtures are separately named in docs/MODDING.md.
 
 The AI decision examples are complete multi-family imports with explicit government forms and unmasked form selectors. War accepts parameter choices only; detached validation rejects unsafe research horizon combinations before live publication. The integration suite covers both example imports, matching restore and same-name changed-content rejection. Exact field/consumer ownership and acceptance commands are in docs/research/ai-decision-acceptance.md.
+
+## Presentation
+
+The only mod-authored action route is Phase 4E's generic `resource_choice` sheet. It renders
+one to 12 native choice buttons with exact cost/effect chips and disabled reasons, opens
+without focusing a substantive choice, and keeps Back/Close in the normalized footer. Opening
+and closing are state-free. Compact-layout Back closes the same generic-modal layer and
+restores the originating deed control; selecting an enabled choice closes the sheet before
+the engine rechecks and commits it. Mods cannot select a modal implementation or inject
+markup, callbacks, footer controls, or nested routes.

@@ -2838,3 +2838,13 @@ The following saved owners distinguish renewable history from permanent facts. P
 | AI policy reports and candidates | Unchanged: transient 512-policy/2048-candidate/128-trait evaluation bounds; no saved report ledger. |
 
 Finite counters remain unchanged: safe-integer transaction ids/revisions, and large type-specific revision bounds, exceed the possible work in their finite original program or character lifetime. No retention pass allocates a replacement identity, replays a payment or changes a saved definition fingerprint.
+
+## Presentation
+
+The ordinary game save may be captured while the death screen is waiting for a successor.
+Continue rebuilds that screen after load from the final legend and current eligible-family review,
+before any resume guidance or marriage prompt can replace it. A living successor keeps the
+campaign open; no successor rebuilds the line-ended screen instead. If that page session has not
+yet registered the saved death message's English source, the screen derives a localized plain
+cause from its semantic name/year/age parameters and omits an unresolved quip instead of exposing
+an internal message key.

@@ -37,3 +37,22 @@ data/buildings_circuit_profiles.js adds urban_circuit on walls, material masonry
 The level-2 project uses the current canonical cost 220 before market pricing, upkeep 4, three seasons, annual AI work 120, garrison 80, siege delay 2, defense 0.10 and completion prestige 25. The level-1 enabling project also pays its own canonical price, duration and award. These are game values, not an archaeological classification. One physical walls record persists across the two projects. Repairs cost the ordinary half invoice, preserve the supported ruined level and original profile, bypass new-construction dates and knowledge, and award no prestige. Funded projects complete through the existing boundary hook after expiry or conquest without a second charge. No keep bonus, second fort, population, materials or historical placement is installed.
 
 masonry_circuit_construction is hard with masonry_circuits for these optional new works. Ordinary fort progression, timber defenses and inherited repairs remain available. Material identity and retained property keep the existing none decision. The reverse technology consumer is the actual construction profile, with no invented building unlock. The independent masonry-circuit-river.json imports the bundled masonry choice in a late-antique fictional estuary with inherited level-2 ruins. masonry-circuit-upland.json imports a later timber choice in another fictional geography, with a 750-850 window and distinct level-one Fortified Camps and level-two Lime Mortar requirements. Both use the same canonical transactions and strict profile/project saves. Historical circuit-to-level and condition assignments remain outside this catalogue.
+
+Presentation
+
+A fort adds a shape-coded shield badge with one to four internal marks over its existing
+settlement emblem; construction adds a crossed corner. Neither meaning depends on color,
+and the badge does not change cached site art. For a county's tier-3+ player holder, the
+settlement sheet shows current and target fort tier, project dates, upfront/no-refund terms,
+upkeep, local defense, garrison and field burden, movement control, siege minimum/attrition,
+and the next sequential tier. Those owned sheets provide keyboard-focusable, mobile-size
+project and demolition controls; commoner and foreign sheets omit county building and
+fortification information. A locked tier stays visible to the holder and its action opens
+the exact technology detail.
+The next tier, current quote, duration and requirements stay on the fort card face
+with its action at every viewport size. Each construction/upgrade action carries
+its exact county and settlement; inline and tooltip handlers cannot both dispatch
+the same click. Other settlements in the directly held county expose a named link
+to the fort's actual site, including ruins, with Back retaining the originating
+sheet. Fort reviews name the settlement and county. Back and Escape preserve the site, scroll, expanded Details
+and action focus; technology Back retains the same origin.

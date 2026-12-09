@@ -116,3 +116,18 @@ Regional foundations use the historicalAmbitions JSON root with complete-record 
 Optional opening goals
 
 Opening-profile goals are personal scenario objectives exposed through the shared story surface. Their capped work counters, savings thresholds, observed public decisions and fixed named-person links belong to opening_profile records. They do not alter the regional foundation catalogue, its AI, relevance, title recognition or rewards, or managed-family ambitions. Technology impact is none for the separate opening_goals and opening_contacts capabilities; underlying transactions keep their existing gates.
+
+## Presentation
+
+### Historical ambitions
+
+The Count-or-higher Historical ambitions deed opens a paused card list. Relevant
+but unmet foundations remain visible with current/required counts, essential
+blockers, exact recognition costs, title changes, and timed rewards beside the
+disabled action. Completion opens one settled success sheet. Continue, Escape,
+and mobile Back restore list scroll and focus to the completed card. Closing the
+list returns to Deeds through the shared modal navigation. Full eligibility is
+evaluated only on opening/refresh and activation; no background readiness badge
+is maintained. Descriptions and satisfied prerequisite checks use shared card
+disclosures; county progress and unmet requirements remain visible. Title details
+explain deadline and bonus-scope rules. Expanded disclosures survive completion.

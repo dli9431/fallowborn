@@ -40,6 +40,10 @@ Presentation
 
 The Local assembly deed opens shared fact, person and action cards. It shows represented influence, eligibility, reserved decisions, public reserve, costs, duration, scope and refusal reasons. Confirmation checks the captured review again. Modal history retains the outside partner, focus, disclosure state and scroll through Back, Escape and completion. The normal family tree remains a family record. All display strings use the localization layer; membership, mandate and decision ids remain untranslated.
 
+Local assembly reviews
+
+js/ui_assembly.js uses the shared review fact, person and action cards. It retains partner selection, scroll, focus and disclosure state across review, Back, Escape and completion. Cost, duration, troop commitment and scope appear before confirmation; current mandate and membership are rechecked at commit. A stale review applies no charge or authority. The assembly sheet is separate from the family tree.
+
 Technology review
 
 assembly_delegation is none: local representation, nomination, replacement and justified recall are baseline political relationships. assembly_reserved_consent is none: assent, refusal, outside agreements and reviewed government settlement depend on current rights, costs and commitments, not research. assembly_local_obligations is none: bounded local dues, arbitration and defensive service support ordinary community life. Optional future capabilities need their own review rather than adding a research gate to these basic institutions.

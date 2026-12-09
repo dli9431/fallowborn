@@ -425,7 +425,7 @@ in the ledger.
 Related: [markets.md](markets.md) for local commodities and tangible-price boundaries,
 [time.md](time.md) for tick order, [state-and-saves.md](state-and-saves.md)
 for persistence, [holdings.md](holdings.md) for pledged property, and
-[ui.md](ui.md) for the Finance sheet.
+[ui-standard.md](ui-standard.md) for the shared presentation rules; the Finance sheet itself is under Presentation below.
 
 County modifier upkeep is another disclosed recurring cost. It is charged only for
 directly held counties and enters seasonal settlement, `FB.reliableGoldIncome`, and
@@ -676,3 +676,77 @@ Optional production exchange uses current canonical market prices and the existi
 Split public purchases
 
 FB.treasuryPurchase(state,payer,recipient,spent,payment) validates two distinct existing public accounts, finite nonnegative costs, the complete available-funds requirement and the seller's finite balance. It debits spent+payment from the payer once and credits payment to the seller. Accrued military bills remain unavailable. No tolerance permits a real shortfall, and rejected purchases change neither account. This is the atomic accounting owner for expedition training plus finite food purchases; existing ordinary transfers retain their strict affordability checks.
+
+## Presentation
+
+Venture and return-cargo stake pickers expose a larger treasury-scaled amount alongside
+standard stakes. The explanation identifies the current percentage, whole-coin rounding,
+extra fees and market stock limits. A changed treasury invalidating a reviewed stake
+requires returning to the stake picker; it never silently increases the charged amount.
+
+AI ruler cards show one read-only Available treasury line beneath realm muster.
+Both lines use a contextual icon and bold accent-colored amounts, with normal-weight labels.
+It reports cash after accrued military bills, floored at zero. The full account
+ledger, settlement history and recovery policy are not displayed on ruler sheets.
+Coin & Credit includes the last season's producer gains, requisition losses and net
+adjustment. Essential numbers remain visible; reserve/settlement explanations use
+the shared Details hover/focus and compact question-mark disclosure. Both use
+existing label/value rows, money formatting and modal Back/Close behavior, with no
+new navigation or daily UI work. Reads do not settle, initialize or pay accounts.
+Network > Trade & Guild > Finance remains available to serfs with saved army-trade
+settlement history. Opening that history does not unlock restricted finance actions.
+
+The Deeds panel offers **Attend auction…** only when a
+town/city market can present one valid bounded lot. At title-owning station its description
+keeps the exact Notarial Contracts lock for county-title lots visible without disabling
+the rest of the auction. The auction sheet shows the exact current call and round, keeps
+unaffordable bids visibly disabled,
+and offers a deliberate leave control; countered bids replace the same modal view.
+Opening and closing it uses the generic modal's normal activating-control restoration.
+
+The gold topbar renders an actual negative balance in the warning tone. Its resource
+breakdown explains that future income first clears this cash shortfall and that it is
+not a signed loan. Coin & Credit repeats that explanation before formal obligations,
+including for a serf whose shortfall is the only reason the sheet is relevant. Amounts
+stay signed through `FB.money`; voluntary unaffordable actions remain disabled by their
+ordinary price checks.
+
+The no-day-cost **Coin & Credit** deed opens a full-screen-capable Finance sheet. It is
+listed for every free station; a serf sees it only once the sheet holds
+something actionable for that station — obligations on the book, or collateral
+that secures an actual pledge offer (`FB.financeUiRelevant`) — and the Network
+panel's **Finance…** shortcut follows the same rule. Active
+obligations are ordered by deadline before metrics so the urgent contract remains first on
+a narrow phone. The sheet shows purse, price index, last movement and purse adjustment,
+reliable net income, credit capacity and defaults, exact loan faces/current values/dates,
+pledges, and investment maturities. A revenue default at commoner station keeps a
+direct full-balance settlement action and shows the exact days until its writ becomes
+eligible; the signing confirmation discloses that unresolved default may expose
+holdings, land, and station. The writ event defines distraint as court-authorized
+property seizure and lists the live debt, named holdings, plot count, and
+station-specific final consequence. Passive partnerships are labeled as backing another
+merchant. A separate self-founded venture section shows its destination, strategy, stake,
+separately paid overhead, and exact resolution date, and opens the shared stake/market
+setup. Borrowing, investment, debasement, and recoinage use a
+final confirmation whose first action receives focus; every term and default consequence is
+visible above the buttons. The money source sheet also carries a non-recurring **Coin and
+prices this year** line.
+
+Finance lists government administration and official court expenses separately, with
+the distinction from private household costs behind the shared Details control. Its
+field-expense card separates current seasonal projections from non-food payments made.
+AI ruler treasury Details show recurring settlement components and reserves; seasonal
+net explicitly excludes daily purchases and transfers. All amounts use money helpers.
+The landed public-distribution preview shows exact payment choices, affected counties,
++5 support for one year, and a 360-day cooldown. Larger payments explicitly provide the
+same benefit. Back, Escape and mobile/browser Back restore Finance scroll, disclosures
+and trigger focus; successful payment refreshes funds/cooldown and focuses the government
+card when its trigger becomes disabled. Payment always revalidates live eligibility.
+
+Fiscal condition appears in Finance and government/privilege reviews. It names the
+support and political contributions, next review, recovery progress and continuing
+restrictions. Sales and five-year compositions require explicit review; automation
+cannot choose either. Back restores parent list position and focus on desktop and
+mobile. County support identifies fiscal hardship; the gold breakdown points to
+Coin & Credit. The sale review labels normal county-base estimates rather than
+presenting them as exact after-tax household income.

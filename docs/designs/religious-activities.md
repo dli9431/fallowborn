@@ -99,3 +99,9 @@ Dated communal activity scopes
 Jewish household worship and study additionally accept the explicit Jewish/Samaritan review revisions for all seven dates. This makes ordinary household participation available to retained Jewish identities, without declaring a new congregation or a local majority in every county. Early Babylonian lessons and Sardis care/giving additionally accept their own dated review revisions; the Alexandria lesson additionally accepts the 1204 review revision. Existing compatibility selectors remain available.
 
 Samaritan review selectors cover only 476, 493, 711, 800 and 1204; Karaite selectors cover only 1066 and 1204. Distinct identities, community presence, lay membership and household observance stay separate. No new journey or calendar declaration is added: Gerizim/Jerusalem route permissions, priestly rites, legal arbitration and specialist authorization remain held. Legacy unwrapped travel remains unchanged. New frozen commitments and voluntary Sardis property use the existing save contract without repair-time seeding. Dated participation retains technology impact none.
+
+Presentation
+
+District religious activity review
+
+Local activity Details and confirmation use the existing fact rows to show actual destination, permitted districts and required worship protection alongside payer, cost, time, completion benefit and interruption. Disabled reviews retain the same scope disclosure. Back and Escape retain the household participant, disclosure state, list/body scroll and originating action focus. Activity names use structured data and all new row labels use localization.

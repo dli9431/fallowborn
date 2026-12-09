@@ -683,3 +683,16 @@ inhabited_v2 selects europe_regional_2 with fourteen independently dated new inh
 Sarakhs and Nur promote existing physical fill-site locations into their own bounded districts only in the expanded revision. Sarakhs retains its site id; Nur shares the former coordinates through a new presentation id so its period label has a separate localization owner. Expanded Merv and Bukhara remove those presentations, including the duplicate Sarahs presentation, to avoid placing the same town in two counties. Other original layout slots remain unchanged; baseline slots are untouched. New synthetic site heads denote regional habitation rather than exact excavated buildings. Qara Khitai has a nonterritorial diplomatic anchor and no additional resident county.
 
 period_1204_inhabited_terrain has technology impact none. Baseline habitation, local authority, subordinate courts and ordinary travel require no new discovery. Existing production, equipment, supply and movement requirements remain active.
+
+## Presentation
+
+Period presentation uses the existing map markers, crest canvases and purse displays. The map's fixed-size art cache includes style data; retained topbar and player-host crests include the era's emblem style. House identity, names, shape-coded settlement kinds, hit targets and keyboard/mobile flows stay the same. Purse accessible labels use the resolved localized currency label and the normal long money formatter. The title shell always retains the game's own heraldic crest.
+
+County details and Governance's direct-county rows show Popular support beside its
+tax/levy multiplier. This is the support contribution, not the final tax or levy:
+other modifiers and rebellion are explained in the existing Details disclosure.
+Support belongs to the named county; it is not a realm-wide capital stat.
+Multi-rank recognition sheets itemize each crossed rank from the same price arrays
+used for payment. Emperor is identified as the highest rank, including faith-specific
+titles. Court cultivation describes its fixed prestige, Standing recipient, and
+training chance. No new navigation or top-bar statistic is introduced.

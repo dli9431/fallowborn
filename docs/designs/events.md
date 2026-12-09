@@ -1536,3 +1536,110 @@ Friendship thresholds and lowborn participant selection ask the named social-sta
 Native tenure selector references
 
 Runtime validation of the native tenure catalogue recognizes date ids in the sealed source manifest while the live data root belongs to its accepted selected or complete publication. A deliberately withheld date remains a reference identity, not a selectable or initialized world. This exemption applies only to native bookmark selectors. Explicit catalogue validation and detached JSON candidates must resolve their own references; unknown dates and duplicate selectors still reject. Tenure formation, saved records and matching against the actual campaign remain unchanged.
+
+## Presentation
+
+### Go into town
+
+Go into town retains its settlement list while showing the selected village,
+town or city's activity choices in a generic history view. Back, Escape and
+mobile browser Back restore the same list, scroll and settlement control.
+Close cancels the whole outing and clears its provisional cooldown. Browsing
+destinations spends no day and grants no tutorial credit; choosing an activity
+commits one outing day and the exact event option. Existing choice labels and
+consequence disclosures remain localized through the event data renderer.
+
+### Station & home and freedom
+
+For unlanded tier 0 players, `UI.showRankDetails` presents the household's active
+customary tenure (`FB.tenureView`) within the **Station & home** modal. Every culture and
+faith uses the same compact hierarchy: station, linked permanent home, current lord, and
+one sentence explaining that customary service arrives through relevant events. The sheet
+deliberately omits the internal tenure archetype, controller and steward, work description,
+duty calendar, conditional burdens, customary-right ledger, and Old Custom cast. Those
+details remain authoritative in saved state and appear only when a focus or event makes
+them relevant to a player decision.
+
+Rank & Realm exposes this sheet through the read-only **Review station & freedom** action.
+The Freedom section shows the current household purchase price without its calculation,
+plus purchase and petition/review controls. This is the only freedom Deed; neither
+route has a separate launcher in the Deeds list. A disabled petition gets a short actionable reason rather
+than a numeric Standing threshold. A current offer retains only its price, service, expiry,
+acceptance blocker, or active-service completion date; current gold, affordability rows,
+family-share arithmetic, issuer metadata, and tenure revision are omitted. The stable
+containers are `data-serf-tenure`, `data-serf-freedom-routes`, and `data-serf-offer`;
+Family landmarks retains `data-family-freedom`. Linked home and lord controls use normal
+modal history, focus, Escape, and Back behavior. At 320 CSS pixels rows wrap and
+coarse-pointer controls retain the shared 44-pixel minimum.
+
+A fresh serf introduction points to station and freedom in Rank & Realm without replacing scenario prose or obeying the
+optional hint toggle. First steps retains exactly its three universal requirements and adds only a
+linked station-and-freedom note. After that track, a serf life gets one per-save tenure coachmark
+before the optional **Desperate measures…** picker and family lessons; opening the sheet acknowledges it.
+Visible first duties and favorable offers
+teach their live saved terms, while Automation does not mark unseen teaching as seen. Every
+scheduled-duty event uses the same description disclosure: desktop hover/focus and the compact
+`?` control expose its terms, while the complete description wraps beside that control instead of
+being height-clipped on mobile. Routine date
+changes use a transient semantic signature and never announce a daily countdown.
+
+The authority-review event uses the same generic modal, participant cards, realm card,
+number-key choices, nested Back route, and Escape dismissal. It identifies the permanent
+home, exact retained former/current local people and political authority, consolidated
+causes, and one affected duty or right from saved semantic context. At 390 CSS pixels the cards and proposal text
+wrap within the scroll sheet; no color-only meaning or new political roster is introduced.
+Accepted amendments remain visible when their scheduled event next requires a decision;
+**Station & home** does not duplicate the resulting duty ledger.
+
+The same modal contains a concise **Freedom** section. It shows the direct price,
+exact saved offer price/service/expiry and acceptance lock, or paid final-service
+completion. Its stable selectors are
+`data-freedom-routes`, `data-freedom-offer`, `data-freedom-offer-price`,
+`data-freedom-offer-service`, `data-freedom-offer-expiry`, and
+`data-freedom-service-progress`. The petition button opens a standard scrollable modal:
+creating terms changes only the saved offer, Back returns to the explanation, and Close,
+Escape, or Not now leaves terms unchanged. Native controls retain keyboard activation and
+44-pixel touch height at a 390-CSS-pixel viewport.
+Before creating an offer, eligible already-known stewards and priests appear in stable
+role order as optional advocates with portraits. Each preview says only whether support
+improves the terms. Terms and purchase screens show the exact price and commitment,
+without family-share arithmetic or Standing calculations. The saved offer shows its
+supporter's portrait and identity. Freedom acknowledgements use one concise release
+sentence, actual consequences, and portraits; full messages remain in the Chronicle.
+
+### Event participants
+
+Events render every living bound participant named by their selected prose or explicit
+card list exactly once. A compact participant strip keeps portrait, identity, story role,
+and Standing visible; the standard character summary uses the shared desktop tooltip or
+compact `?` disclosure. The strip itself is a native **Open character sheet** button.
+The standard sheet's visible/browser Back returns to the still-open event, restores its
+scroll position, and focuses the originating participant control. Participant ids remain
+simulation context rather than separate browser-history state.
+
+### Choice details
+
+The Choice control retains only its label and authored flavor description; mechanical
+consequence chips do not repeat beneath that text. On pointer/focus desktop the full
+Guaranteed / If successful / If failed breakdown uses the shared accessible tooltip,
+positioned beside the choice and clamped within the viewport, and there is no separate
+Details button. Touch, tablet-width, and short layouts never depend on hover: a
+question-mark control with an accessible Details label toggles that breakdown inline and
+remains at least 44 pixels high. The event surface is an `aria-modal` dialog labelled by
+its title and description, and expanded details remain inside the modal's scroll area.
+Declarative resource-choice modals use the same presentation: the face keeps the choice
+label and a plain immediate-cost or unavailable line, while authored explanation and the
+full cost/effect breakdown live in the shared tooltip or touch disclosure rather than a
+second row of visible consequence chips.
+
+Authored showWhenTechLocked choices stay in their original order with an exact requirement. They are disabled for dependent households and act only as technology-detail links for free households. Autoresolve excludes them until the technology is complete.
+
+### Freedom sheets
+
+Freedom sheets align each portrait beside its name. Optional relatives use one checkbox,
+portrait, and stacked name/price row. Blocked social access shows the missing station
+inline and links an existing, reachable local intermediary with a portrait. No person
+is generated by opening this guidance. Read-only event Details controls remain usable
+during the brief input guard; committing and acknowledging choices stay guarded.
+
+Outcome sheets do not suppress or remove result toasts. Freedom uses one sentence describing the new station and opportunities; exact consequences remain in the Details disclosure.

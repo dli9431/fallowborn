@@ -67,3 +67,9 @@ The elective_crown_nomination review includes optional living-incumbent admissio
 Owner review
 
 tests/e2e/specs/elective-monarchy.spec.js covers independent policies, cross-house accession, pure review, public account identity, private property, duplicate and stale applications, rival assent, designation, AI refusal and budget, malformed and legacy saves and narrow/wide navigation. Historical procedure acceptance, real mobile appearance, distribution packaging, one-season household and crown play and longer natural succession remain owner review tasks. The 711 delegates and procedure are explicitly approximate; see docs/research/711-elective-monarchy.md.
+
+Presentation
+
+Elective crown review
+
+The gold breakdown and household income forecast show personal receipts and costs for an elective incumbent. Crown tax, administration and field logistics belong to the separate public account shown in the elective review; they are excluded from household net income and credit capacity. Vacancy administration and defense labels follow the selected procedure.

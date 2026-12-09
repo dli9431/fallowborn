@@ -460,3 +460,101 @@ Declared trait mechanics
 The traitMechanics catalogue supplies the supported literacy, prayer, social, intrigue, justice, religious and AI-policy effects documented in docs/MODDING.md. Consumers read the same effective rules for player previews and AI actors, with no historical trait-id branches. Existing numerical defaults and prerequisite checks are retained. Grouped alternative motives use their maximum contribution; independent yield/support channels use their documented sums. Legacy saved-trait migration and trait-award identities remain separate compatibility concerns. This conversion introduces no technology dependency, saved ledger or additional RNG draw.
 
 Intrigue law selection no longer matches culture or realm names against a historical regular expression. authoringDefaults.intrigueLaw explicitly supplies realm/culture mappings and the missing-law fallback, after nondefault faith law. Baseline Byzantine realm ids and Greek culture remain data declarations. General justice continues to use its existing government, elite and personal-law precedence.
+
+## Presentation
+
+### Justice and prisoners
+
+Justice roster Details buttons sit within the card boundary to the right of the text
+on compact/touch layouts. They remain separate from the character button, with
+44px targets and space reserved beside the text, rather than adding an outer row.
+
+Sentence results appear only in a separate Sentence carried out modal. It shows
+the prisoner, actual effects and Details, then returns to the roster via Continue
+or Back. No result block appears on roster or custody screens. Arrest success
+continues straight to sentencing without an intervening result screen.
+Failed arrests show both a toast and a top-of-roster status card with the
+target's portrait/name and retry date. This transient notice survives search,
+sorting, and review returns; a new justice action or fresh opening clears it.
+
+The flow is roster, arrest review, sentencing after capture, Review judgment,
+Sentence carried out, then roster. Selecting a sentence does not apply it.
+Existing prisoners link directly to sentencing from a first Imprisoned group,
+with portrait, name, title, crime, and release date. This group remains first in
+either rank order. Search and the justified-arrest filter still apply.
+Sentence choices use tooltips and touch Details; Review judgment shows immediate
+terms before its named action applies them. Sentence carried out has Continue. A separate sentencing result reports actual effects. A short input guard prevents
+rapid consecutive actions, and settled navigation cannot reopen a spent action.
+
+Justice support previews distinguish penalties from approval: Popular support
+loss gives the amount per directly governed county, while justified zero-cost
+actions say No loss — justified action. Credited penalties say No additional loss.
+Omit zero-change county ledgers; outcomes label actual Popular support changes
+or explicitly state no loss. Never imply that justification grants support.
+
+Prisoner sheets group Held by (with the captor portrait), custody deadline,
+offense/evidence, and sentence-name buttons in one Custody card. Sentence buttons
+open Review judgment; their judgment, support, consequence, money, and deadline rows
+belong in hover/focus tooltips and touch Details, with only blockers beneath
+the buttons. Separate Review buttons and duplicate headings are
+omitted. Unsentenced custody explains its 90-day expiry and release unless a
+sentence is imposed. Sentenced prisoners show Sentence ends instead.
+
+Arrest sheets place offense/evidence inside the Arrest card. Its popular-support
+row explains No loss — justified arrest instead of showing two unexplained zeroes.
+Unjust-arrest rows explicitly label support loss if caught or if the attempt fails,
+with the amount per directly governed county.
+
+Governance's Political actions section opens Justice and prisoners. Character
+interaction sheets expose Attempt arrest or Punish, with jurisdiction and
+custody blockers explained in the review. Searchable lists put the ruler's
+characters in a compact four-column desktop card grid, reducing the column count
+on narrow screens. Portraits sit beside title, name, standing, and family relationship
+when applicable; held characters also show custody. The whole card opens review,
+without a repeated Review label. Eight-pixel padding/gaps and content-sized cards
+keep the roster dense. The default order
+uses separate labeled tier grids: Family and royalty, Dukes, Counts, Barons,
+Gentry, Freeholders, and Serfs. Each group begins on a fresh row; empty groups
+are hidden. Hover/focus tooltips and a separate touch Details control expose
+the character card and offense evidence. Roster tooltips place the
+offense/evidence line above the character card.
+Noble house members group by their recorded living realm's rank and display
+House of the realm; only actual rulers display its ruling title. Unaffiliated
+station-3 nobles share Barons and other nobles. A–Z sorts within groups. Justified
+arrest filters to targets with a proven cause who can currently be arrested,
+combines with search, and retains rank grouping. The default sort
+is highest current title first; a separate native selector offers lowest title
+first and A–Z. Rank ties use name then stable identity. Search, sort, scroll,
+and focus are retained on return. Confirmation
+shows identity, evidence, proportionate/unjust status, actual money, release
+date or exile destination, arrest odds and resistance risk, and support cost per
+county. A disclosure itemizes counties and clamped before/after values.
+
+Sentences open a separate result with actual receipts and expandable Details; Continue returns to the roster. Return paths revalidate the character without repeating the
+action. Native inputs, buttons, cards, modal history, and compact touch sizes use
+the shared styles. Player arrest/hearing events always require a response even
+under Resolve everything. Sentence names and descriptions use the structured
+`justiceSentence` catalog; saved outcomes use message descriptors.
+
+Justice uses standard bottom sheets and compact identity/status cards. Sentence
+choices show a sentence-name button and first blocker; judgment, support
+and consequence details use the card tooltip/disclosure. Confirmations keep
+costs, consequences, money, deadlines and destinations visible before applying
+any sentence. Rules and sentence explanations use
+the shared header tooltip and card hover/focus tooltip with a separate touch `?`.
+Unavailable cards remain focusable. Back restores open disclosures as well as
+search, focus and scroll. Confirmations name the action, and results show actual
+effect totals before the expandable county ledger.
+Action buttons sit beside visible terms; receipts need no acknowledgment screen.
+Trait and ailment inspection retains the original Justice sheet for Back.
+Execution results return to the Justice list, never to
+the dead prisoner's action sheet. Arrest receipts combine attempt and capture
+charges per county and count each affected county once.
+Justice terms also show the standing cost to vassals and the liege, with an
+Affected rulers disclosure listing clamped before/after values. Outcomes group
+standing losses into a compact range and keep individual rulers in Details.
+Affected counties lists only the sentencing ruler's directly governed holdings;
+vassal counties remain within arrest jurisdiction but do not take local support
+losses for their liege's punishments.
+
+Mixed-court sentence reviews also display the selected advisory legal tradition when an assessor is declared.

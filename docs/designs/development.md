@@ -622,3 +622,70 @@ AI weighted building retries exclude zero-weight candidates rather than prioriti
 Trait and aim investment preferences
 
 Annual building and fort planners share the ruler_investment role/benefit projection described in docs/designs/ai-decisions.md. ordinary_investment retains the neutral aiBuildOrder and fort county priorities. Preferences rank actual eligible values without granting construction rights, production or stock. Building invoices retain treasury reserves and annual limits; forts retain their separate finite fortWorks ledger and once-per-year project guard. Both exclude directly held player counties. Matching restoration preserves existing paid assets and projects without replay. This changes prospective preferences only and introduces no technology eligibility or save-format change.
+
+## Presentation
+
+### Construction applicability presentation
+
+Building Works shows the pure construction-applicability projection's first current blocker on an unavailable building card, alongside its existing price, capacity and disabled Raise control. Calendar, campaign era, target county, resident culture and paying sovereign context are read again on activation before any charge. Fort reviews use the same applicability reason for a new project. Existing settlement and county identity, card Details, keyboard order, scroll, Back and dismissal remain on the shared modal paths. This adds no navigation route or saved display text.
+
+### Construction group reviews
+
+Building ledger cards show shared county occupancy including ruins and the remaining number allowed by both group and existing per-id limits. Unavailable cards and Details use the same localized construction-group reason as the purchase gate. Grouped demolition reviews explain removal, no refund, freed capacity and the effect on record-derived repeat prices. Existing grouped ruins offer both ordinary repair and deliberate demolition. The existing settlement, ledger, disclosure and modal navigation controls retain their shared behavior.
+
+### Settlement building summaries
+
+The Deeds household Buildings card uses full-width settlement buttons with wrapping names, localized asset names and explicit standing and ruined counts. Empty settlements have a localized No buildings summary; unavailable catalogue entries do not appear as assets. Each target is at least 44 CSS pixels high with visible keyboard focus. A matrix appears only after its intrinsic localized widths, counts, gaps, borders and padding fit the measured card container. Resizing that container reuses the same buttons, with window resize as a fallback where ResizeObserver is absent. No horizontal scroller is required. Redraws retain each surviving county/site button so ordinary settlement, construction, rename and detail navigation can restore focus and the Deeds scroll position through Back, Cancel, Escape and browser Back. This changes presentation only, with no technology decision.
+
+Settlement construction follows the named settlement holder; strategic fort controls
+follow the county holder. Settlement sheets show gross local seasonal income,
+building upkeep, dues to the count, and net local income with consistent money
+formatting. The Land panel and income/military breakdowns distinguish county and
+settlement capacity penalties. Supporting building effect scopes remain in the
+existing tooltip/touch disclosure; national technology names both capacity benefits.
+
+Settlement sheets show **People here** from the same character ids. A current settlement
+offers its residents; a remote settlement shows only already-known residents and never
+generates a cast. When no residents qualify for display, the sheet omits
+the entire **People here** section. Local character sheets include their exact settlement
+and a household strip, use the existing full-sheet history/Back behavior, and require no
+new art or custom input controls.
+
+The building deed's county ledger stays open after **Raise**, so repeated construction
+does not traverse province and settlement dialogs for every work. Its building cards
+remain keyboard-focusable without positional hints, show the exact live price, and explicitly warn that
+repeat copies in one county become 50% dearer each time. A sticky native county selector stays
+in reach above the scrolling ledger, including on narrow touch layouts, and switches directly
+among all held counties. On compact layouts each card's details and Raise controls share one
+aligned 48px action row. Exact settlement placement and permanent demolition remain available
+from the Land-tab settlement view. Every settlement name there links to that settlement's
+sheet and centers the map on its parent county. Province settlement lists wrap between
+places, never inside a settlement name, so each link stays readable.
+
+Ruined settlement assets expose a Repair action with the current gold quote and first blocker visible. Its review names the settlement, restoration timing and post-repair upkeep, and explains that construction rewards are not repeated. Confirm rechecks the exact reviewed price, current funds, authority and standing-copy limits; changed terms redraw the review without spending. Back and Escape restore the originating settlement's scroll, expanded Details and action focus.
+
+The Build deed, building ledger and ordinary settlement construction controls
+require direct settlement ownership. A baron can develop their own settlements;
+residence alone gives no construction authority. Strategic forts remain controlled
+by the count. Unauthorized ledgers retain the current screen and show a localized
+explanation.
+
+Settlement charter reviews keep total upfront cost, time, concise benefit, dues,
+holding-limit penalty and current blocker visible. Secondary rules use the shared
+heading hover/focus tooltip and touch Details disclosure. The county ruler opens
+the character sheet through retained modal history. County capacity remains x/8;
+development blockers state both the established count and currently unlocked count.
+New projects save `costsPaid:true` after charging gold, prestige and piety together;
+completion neither checks nor charges those resources again. Missing flags preserve
+legacy completion charges. Cancellation refunds none of the paid resources.
+
+Charter review uses row-specific hover/focus tooltips and touch Details: County
+capacity contains development limits and the non-refundable-payment notice;
+Your holdings after founding contains its excess-holding penalty. The bottom-right
+Fund charter action exposes Settlement, Pay now, Construction time and Benefit in
+its own tooltip/disclosure, rather than repeating those rows in the review card.
+The disabled action retains a focusable details wrapper. Other blockers stay inline.
+
+Charter action details include settlement, payment, duration and benefit. Capacity
+and holding-limit explanations belong to their own row tooltips. This supersedes
+the earlier bottom-right compact charter button placement.
