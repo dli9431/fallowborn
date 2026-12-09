@@ -1,0 +1,79 @@
+{
+  "name": "Harbour standing landmarks",
+  "buildings": {
+    "lm_harbour_light": {
+      "role": "civic", "name": "Harbour Light", "icon": "L",
+      "desc": "A test light on the harbour mole. Only one can stand in the world.",
+      "cost": 700, "upkeep": 6, "tax": 8, "dev": 2, "prestige": 10, "maxCounty": 1,
+      "landmark": {"county": "lm_port", "settlement": "lm_port_mole", "tierMin": 5}
+    },
+    "lm_harbour_abbey": {
+      "role": "worship", "name": "Cliff Abbey", "icon": "A",
+      "desc": "A test abbey above the cliffs. Only one can stand in the world.",
+      "cost": 600, "upkeep": 5, "dev": 1, "maxCounty": 1,
+      "landmark": {"county": "lm_cliff", "tierMin": 5},
+      "affinity": {
+        "faiths": ["christian"],
+        "rulerBonus": {"piety": 2},
+        "countyBonus": {"piety": 2, "tax": 4}
+      }
+    }
+  },
+  "geographies": {
+    "lm_harbour_land": {
+      "bounds": {"lonMin": 0, "lonMax": 6, "latMin": 0, "latMax": 5},
+      "land": [[0.5, 0.5, 5.5, 0.5, 5.5, 4.5, 0.5, 4.5]],
+      "gridWidth": 240, "seas": [], "rivers": [], "defaultLayout": "lm_harbour_layout",
+      "provinces": [
+        {"id": "lm_port", "x": 1.5, "y": 2, "terrain": "farmland"},
+        {"id": "lm_cliff", "x": 3.1, "y": 2, "terrain": "hills"},
+        {"id": "lm_reach", "x": 4.7, "y": 2, "terrain": "farmland"}
+      ],
+      "sites": {
+        "lm_port_hall": {"x": 1.4, "y": 2},
+        "lm_port_mole": {"x": 1.7, "y": 2},
+        "lm_cliff_hall": {"x": 3.1, "y": 2},
+        "lm_reach_hall": {"x": 4.7, "y": 2}
+      }
+    }
+  },
+  "settlementLayouts": {
+    "lm_harbour_layout": {
+      "lm_port": [
+        {"site": "lm_port_hall", "name": "Port Hall", "kind": "town"},
+        {"site": "lm_port_mole", "name": "Port Mole", "kind": "village"}
+      ],
+      "lm_cliff": [{"site": "lm_cliff_hall", "name": "Cliff Hall", "kind": "village"}],
+      "lm_reach": [{"site": "lm_reach_hall", "name": "Reach Hall", "kind": "village"}]
+    }
+  },
+  "startScenarios": [{
+    "id": "lm_harbour_household", "name": "Harbour household", "desc": "A fictional household.",
+    "intro": "Your family lives along the harbour coast.", "tier": 1, "profession": "farmer",
+    "gold": 12, "prestige": 0, "piety": 0, "bookmarkIds": ["lm_harbour"],
+    "eras": ["early_medieval"], "alwaysUnlocked": true, "startAge": 24,
+    "familyPresets": {"standard": {"name": "Established household", "diff": "age 24"}}
+  }],
+  "bookmarks": {
+    "lm_harbour": {
+      "id": "lm_harbour", "name": "The Harbour", "desc": "A fictional world with landmarks already standing.",
+      "date": {"year": 900, "season": 0, "day": 1}, "era": "early_medieval",
+      "geography": "lm_harbour_land", "religiousHeads": {}, "localInstitutions": {},
+      "stories": [], "starts": ["lm_harbour_household"], "scripted": [], "straits": [], "crossingClasses": {},
+      "provinces": [
+        {"id": "lm_port", "name": "Port", "realm": "lm_harbour_court", "culture": "frankish", "religion": "catholic", "dev": 4},
+        {"id": "lm_cliff", "name": "Cliff", "realm": "lm_harbour_court", "culture": "frankish", "religion": "catholic", "dev": 3},
+        {"id": "lm_reach", "name": "Reach", "realm": "lm_harbour_court", "culture": "frankish", "religion": "catholic", "dev": 2}
+      ],
+      "realms": [
+        {"id": "lm_harbour_court", "name": "Harbour court", "capital": "lm_port", "color": "#3f7f96", "aggression": 0, "rank": 2, "government": "regnum",
+          "ruler": {"sex": "m", "name": "Berno Wake", "culture": "frankish", "born": 866, "mar": 6, "trait": "patient"}, "techSeed": {"complete": ["ringworks"]}}
+      ],
+      "duchies": {}, "kingdoms": {}, "empires": {},
+      "openingLandmarks": [
+        {"buildingId": "lm_harbour_light", "condition": "standing"},
+        {"buildingId": "lm_harbour_abbey", "condition": "ruined"}
+      ]
+    }
+  }
+}
