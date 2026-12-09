@@ -12,28 +12,29 @@ dependsOnFixtureGuard(__filename);
 // sha256 follows property order, so it also changes when a state field is created
 // in a new place; sortedSha256 does not, which tells the two apart in a failure.
 // Saved titles store their word and its source, so new rank names change the hashes.
+// The 867 opening places its standing landmarks, so a change to that list changes them too.
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:2013589264, uid:1574,
-      refreshes:2, autosaves:0, stateBytes:1983579, sha256:'0606df8b9d013d501fd354d42659dce351a3d858be327ebf1c76a8602ac3f2da',
-      sortedSha256:'84d152cf13373ad1356276a015f7b4e17e09b7c029c0db6f1c562f37649b8027' },
-    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:421720933, uid:1645,
-      refreshes:4, autosaves:1, stateBytes:2137612, sha256:'b9b1ae43725c04b9fe6334d1eafab45e83abaa4025b425cdb66ed8d136d84bdb',
-      sortedSha256:'e42ac855e74062671cd62e48ee7469750dc9cced5402c1d8b7b4359ab2047f89' },
-    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:705046803, uid:1690,
-      refreshes:6, autosaves:2, stateBytes:2552818, sha256:'9954c542750b9a5b8d7721f2c4b02f3ace1539869d3c390d17b08dbc914af7c5',
-      sortedSha256:'239fa665177037f7bb147ff8d24a173af6b79a79ff68875a54def59507de7e10' }
+      refreshes:2, autosaves:0, stateBytes:1984753, sha256:'0f5b9646b6c172d64d75e06b68b7a9a93c63ed64609c1babb4b943e015ee383a',
+      sortedSha256:'016ed4a691e12e79ba2be0aa4ff6f5ea134498e548110ad09ea6b104e565f2b4' },
+    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:421720933, uid:1644,
+      refreshes:4, autosaves:1, stateBytes:2138704, sha256:'cf2805ad9fefaa96ab0b9cd10ffb38294faa66a35564f993fcf5d72eddf57c25',
+      sortedSha256:'b986b7e819ed39a908687212230b99078855fdb1f5ad722037fcf8115c6a5fdf' },
+    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:705046803, uid:1689,
+      refreshes:6, autosaves:2, stateBytes:2553552, sha256:'958120128b04d270e5698dbbc53a04c37e12bd6196bf75cf1dbcabfea2b255ed',
+      sortedSha256:'4f9accea7da3ac2265867f4d5aee9748ca60d618a5dfb9bbeee52926c19eb465' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:1765797802, uid:3124,
-      refreshes:1, autosaves:0, stateBytes:1936220, sha256:'9b004596fb0e740d53b930efda92bd87a4bfddf365e15d0f3a85e9247a1ddd2b',
-      sortedSha256:'071fc93dc933ffe139f3c8e7d757d8a4924e7775792462ac35032fc8192aa505' },
+      refreshes:1, autosaves:0, stateBytes:1937418, sha256:'66c29bb85cc81c3278c99e223a7f900203de82ae4cf8dcfcdd8e9927d14d8381',
+      sortedSha256:'715ff3a148a3495b2e827f6c458f0405330bdfa6c4c0420941341482a9cd86e0' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:3084919333, uid:3191,
-      refreshes:2, autosaves:0, stateBytes:2085651, sha256:'2d09769c0b4f2a85b407faf8294d9a777a2f5d2da80915f6fd52dd6aa8ce6762',
-      sortedSha256:'5948e10257626be4e386a2868d8de323aa9a86715c617ca0ee2ea293ddd98a62' },
-    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:3958868576, uid:3241,
-      refreshes:3, autosaves:0, stateBytes:2532351, sha256:'daf8fd5c1cf0584a0cb0ed19ecfe0232254d657500ca9cecb146c92dd1cf4f0f',
-      sortedSha256:'bd5fb0a1bf1b8c37709847a3b7d9be8499777d023a96931e32d76e05b0f2d841' }
+      refreshes:2, autosaves:0, stateBytes:2087251, sha256:'6169693863060d80a5ca88c0e11932d00f77ba7838462b29a7f4c24f08450ea1',
+      sortedSha256:'d706e5cf742df604b1327b482e3114c86510fec2b5c4f572f006cdc0e248b4d0' },
+    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:3958868576, uid:3240,
+      refreshes:3, autosaves:0, stateBytes:2533169, sha256:'1d438ba9c7d34eeb5ff11d40a636d2c39251c421c723bb72269967034c83d2a6',
+      sortedSha256:'f69f52094a5f7a60cb735a82901a64255e15f2a8b9f8f0ac9bb7c4574df241b5' }
   ]
 };
 
