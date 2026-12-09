@@ -1,0 +1,19 @@
+{
+  "name": "Brief unrest example",
+  "governmentPowers": {
+    "brief_factions_example": {
+      "power": "church_factions", "realms": ["papacy_1204"], "yearMin": 1204, "yearMax": 1240, "priority": 10,
+      "numbers": {
+        "chapterAsks": [], "townAsks": ["dues"], "noblesAsks": ["say"],
+        "calm": 70, "recover": 10, "askBelow": 50, "askChance": 100, "quiet": 4, "bargainQuiet": 2, "ignoreLoss": 12,
+        "grantGain": 25, "bargainGain": 12, "playGain": 12, "refuseLoss": 20, "playLoss": 15, "floor": 45,
+        "officeCost": 15, "charterCost": 40, "playCost": 5, "bargainShare": 50, "duesCut": 10, "duesSeasons": 4,
+        "charterSupport": 10, "sayPrestige": 0,
+        "withholdBelow": 40, "withholdShare": 25, "gatesBelow": 25, "gatesShare": 25, "gateSupport": 3,
+        "revoltBelow": 15, "revoltSeasons": 1, "exileSeasons": 4, "exileShare": 40, "exilePrestige": 20,
+        "dealCost": 20, "allyRegard": 0, "allyFee": 30, "forceCost": 40, "forceBase": 25, "forceMight": 5, "forceMax": 75,
+        "forceDelay": 4, "forceSupport": 5, "dealMood": 50, "allyMood": 40, "forceMood": 30, "timeMood": 45
+      }
+    }
+  }
+}

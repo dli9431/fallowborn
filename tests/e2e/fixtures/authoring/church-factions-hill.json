@@ -1,0 +1,121 @@
+{
+  "name": "Hill unrest example",
+  "religions": {
+    "hill_rite": {
+      "name": "The Hill Rite", "parent": "tengri", "availability": {},
+      "properties": { "head": null, "legalTradition": "customary" }
+    }
+  },
+  "geographies": {
+    "hill_lands_map": {
+      "bounds": { "lonMin": 0, "lonMax": 6, "latMin": 0, "latMax": 5 },
+      "land": [[0.2, 0.2, 5.8, 0.2, 5.8, 4.8, 0.2, 4.8]],
+      "seas": [], "rivers": [], "gridWidth": 240, "defaultLayout": null,
+      "provinces": [
+        { "id": "hill_shrine", "x": 1.2, "y": 3.6, "terrain": "farmland" },
+        { "id": "hill_meadow", "x": 3, "y": 3.6, "terrain": "farmland" },
+        { "id": "hill_ford", "x": 4.8, "y": 3.6, "terrain": "farmland" },
+        { "id": "hill_cloister", "x": 1.2, "y": 1.4, "terrain": "farmland" },
+        { "id": "hill_ridge", "x": 3, "y": 1.4, "terrain": "farmland" },
+        { "id": "hill_grange", "x": 4.8, "y": 1.4, "terrain": "farmland" }
+      ]
+    }
+  },
+  "settlementSites": {
+    "hill_shrine_site": { "x": 1.2, "y": 3.6 },
+    "hill_meadow_site": { "x": 3, "y": 3.6 },
+    "hill_ford_site": { "x": 4.8, "y": 3.6 },
+    "hill_cloister_site": { "x": 1.2, "y": 1.4 },
+    "hill_ridge_site": { "x": 3, "y": 1.4 },
+    "hill_grange_site": { "x": 4.8, "y": 1.4 }
+  },
+  "settlementLayouts": {
+    "hill_lands_layout": {
+      "hill_shrine": [{ "site": "hill_shrine_site", "name": "Spring Shrine", "kind": "town" }],
+      "hill_meadow": [{ "site": "hill_meadow_site", "name": "Meadow", "kind": "town" }],
+      "hill_ford": [{ "site": "hill_ford_site", "name": "Long Ford", "kind": "town" }],
+      "hill_cloister": [{ "site": "hill_cloister_site", "name": "Willow Cloister", "kind": "town" }],
+      "hill_ridge": [{ "site": "hill_ridge_site", "name": "Ridge", "kind": "town" }],
+      "hill_grange": [{ "site": "hill_grange_site", "name": "Grange", "kind": "town" }]
+    }
+  },
+  "ecclesiasticalProfiles": {
+    "hill_community": {
+      "name": "Hill community lands", "source": "local_office", "chapter": true, "layRecognition": false,
+      "appointmentCost": 0, "recognitionCost": 0, "reserve": 5, "revenueRate": 1, "levyRate": 0.8,
+      "interim": ["revenue", "peace", "defence", "levy"], "reserved": ["war", "treaty", "grant"], "powers": ["ban", "peace", "revenue"]
+    }
+  },
+  "governmentPowers": {
+    "hill_rite_factions": {
+      "power": "church_factions", "faiths": ["hill_rite"], "priority": 5,
+      "numbers": {
+        "chapterAsks": ["say"], "townAsks": ["charter"], "noblesAsks": ["office", "dues"],
+        "calm": 60, "recover": 5, "askBelow": 40, "askChance": 100, "quiet": 2, "bargainQuiet": 1, "ignoreLoss": 20,
+        "grantGain": 30, "bargainGain": 10, "playGain": 10, "refuseLoss": 30, "playLoss": 10, "floor": 30,
+        "officeCost": 4, "charterCost": 6, "playCost": 1, "bargainShare": 50, "duesCut": 30, "duesSeasons": 3,
+        "charterSupport": 8, "sayPrestige": 5,
+        "withholdBelow": 35, "withholdShare": 20, "gatesBelow": 25, "gatesShare": 20, "gateSupport": 2,
+        "revoltBelow": 10, "revoltSeasons": 1, "exileSeasons": 4, "exileShare": 30, "exilePrestige": 5,
+        "dealCost": 3, "allyRegard": 0, "allyFee": 5, "forceCost": 5, "forceBase": 40, "forceMight": 10, "forceMax": 80,
+        "forceDelay": 2, "forceSupport": 3, "dealMood": 40, "allyMood": 35, "forceMood": 25, "timeMood": 30
+      }
+    }
+  },
+  "startScenarios": [{
+    "id": "hill_sister", "name": "Cloister household",
+    "desc": "A household in the lands of a fictional cloister.",
+    "intro": "Your household serves the cloister.", "tier": 1, "profession": "monk",
+    "gold": 23, "prestige": 0, "piety": 15, "startAge": 34,
+    "startCulture": "german", "startReligion": "catholic", "bookmarkIds": ["hill_lands_world"],
+    "eras": ["high_medieval"], "alwaysUnlocked": true,
+    "familyPresets": { "standard": { "name": "Local household", "diff": "Age 34" } }
+  }],
+  "bookmarks": {
+    "hill_lands_world": {
+      "id": "hill_lands_world", "name": "Hill Lands", "desc": "A fictional shrine, a cloister and the lords beside them.",
+      "date": { "year": 1100, "season": 0, "day": 1 }, "era": "high_medieval", "geography": "hill_lands_map",
+      "settlementLayout": "hill_lands_layout", "greatHolyWars": false, "religiousHeads": {},
+      "systems": { "enable": ["episcopal_sees"], "disable": [] },
+      "starts": ["hill_sister"], "stories": [], "startLocations": { "hill_sister": ["hill_cloister"] },
+      "provinces": [
+        { "id": "hill_shrine", "name": "Spring Shrine", "realm": "hill_shrine_realm", "culture": "german", "religion": "hill_rite", "dev": 4 },
+        { "id": "hill_meadow", "name": "Meadow", "realm": "hill_shrine_realm", "culture": "german", "religion": "hill_rite", "dev": 3 },
+        { "id": "hill_ford", "name": "Long Ford", "realm": "hill_ford_realm", "culture": "german", "religion": "catholic", "dev": 10 },
+        { "id": "hill_cloister", "name": "Willow Cloister", "realm": "hill_cloister_realm", "culture": "german", "religion": "catholic", "dev": 4 },
+        { "id": "hill_ridge", "name": "Ridge", "realm": "hill_ridge_realm", "culture": "german", "religion": "catholic", "dev": 4 },
+        { "id": "hill_grange", "name": "Grange", "realm": "hill_ford_realm", "culture": "german", "religion": "catholic", "dev": 10 }
+      ],
+      "realms": [
+        { "id": "hill_shrine_realm", "name": "The Spring Shrine", "capital": "hill_shrine", "color": "#458c96", "aggression": 0, "rank": 2,
+          "religion": "hill_rite", "government": "ecclesiastical_principality",
+          "ecclesiastical": { "profileId": "hill_community", "officeId": "hill_keeper_office", "institutionId": "hill_keeper_seat" } },
+        { "id": "hill_cloister_realm", "name": "Willow Cloister", "capital": "hill_cloister", "color": "#6b8f55", "aggression": 0, "rank": 1,
+          "religion": "catholic", "government": "ecclesiastical_principality",
+          "ecclesiastical": { "profileId": "hill_community", "officeId": "hill_abbess_office", "institutionId": "hill_abbess_seat" } },
+        { "id": "hill_ford_realm", "name": "Ford Court", "capital": "hill_ford", "color": "#aa7944", "aggression": 0, "rank": 2,
+          "religion": "catholic", "government": "regnum",
+          "ruler": { "name": "Otto", "sex": "m", "culture": "german", "born": 1065, "mar": 6, "trait": "patient" } },
+        { "id": "hill_ridge_realm", "name": "Ridge Court", "capital": "hill_ridge", "color": "#845588", "aggression": 0, "rank": 1,
+          "religion": "catholic", "government": "regnum",
+          "ruler": { "name": "Alda", "sex": "f", "culture": "german", "born": 1065, "mar": 6, "trait": "patient" } }
+      ],
+      "localInstitutions": {
+        "hill_keeper_seat": { "city": "Spring Shrine", "kind": "see", "provinceId": "hill_shrine", "site": "hill_shrine_site",
+          "culture": "german", "religion": "hill_rite", "officeId": "hill_keeper_office", "officeSystem": null, "chapterId": "hill_keepers",
+          "officeProfile": { "holderSex": null, "holderRole": "priest", "minAge": 30 },
+          "representative": { "name": "Varin", "born": 1055, "sex": "m", "role": "priest" } },
+        "hill_keepers": { "city": "Spring Shrine", "kind": "congregation", "provinceId": "hill_shrine", "site": "hill_shrine_site",
+          "culture": "german", "religion": "hill_rite",
+          "representative": { "name": "Ilse", "born": 1060, "sex": "f", "role": "priest" } },
+        "hill_abbess_seat": { "city": "Willow Cloister", "kind": "see", "provinceId": "hill_cloister", "site": "hill_cloister_site",
+          "culture": "german", "religion": "catholic", "officeId": "hill_abbess_office", "officeSystem": null, "chapterId": "hill_sisters", "vacant": true,
+          "officeProfile": { "holderSex": "f", "holderRole": "monk", "minAge": 30 } },
+        "hill_sisters": { "city": "Willow Cloister", "kind": "congregation", "provinceId": "hill_cloister", "site": "hill_cloister_site",
+          "culture": "german", "religion": "catholic",
+          "representative": { "name": "Marina", "born": 1060, "sex": "f", "role": "monk" } }
+      },
+      "duchies": {}, "kingdoms": {}, "empires": {}, "straits": [], "scripted": []
+    }
+  }
+}

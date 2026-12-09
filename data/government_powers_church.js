@@ -133,3 +133,73 @@ Object.assign(FBDATA.techImpactReviews.features, {
   church_sanctuary_shelter:{ mode:'none', rationale:'Sheltering or turning away someone pursued under the law is a choice of custom and conscience that no discovery grants or ends. The arrest and the case already use the justice rules.' },
   pilgrim_hostels_roads:{ mode:'none', rationale:'Hostels, safe roads and festivals for pilgrims rest on buildings and places that already exist. Their buildings keep their own technology rules, and the offerings need no discovery.' }
 });
+
+/* church_factions: the people around a religious ruler press for things
+   (js/government_church_factions.js). Three groups: the chapter or convent,
+   the townspeople of the see and the local noble families. Each has a mood from
+   0 to 100. A group asks for an office, lower dues, a town charter or a say in
+   who comes next. The ruler grants, bargains, refuses or plays one group
+   against another. A group that is ignored grows angry: it withholds money,
+   shuts the gates and at last drives the ruler out for a time. The office
+   stays with the ruler in exile, who returns by a deal, an ally or force.
+   Money is counted as what the office's lands would bring the public treasury
+   in a season at full output, and never more than the treasury holds.
+     chapterAsks, townAsks, noblesAsks   what each group may ask: office, dues,
+                    charter or say
+     calm           where a content group's mood rests, and where it starts
+     recover        mood a group regains each season it has no open demand
+     askBelow       a group below this asks more often
+     askChance      percent each season that a group with nothing open asks,
+                    plus one for every point its mood is below askBelow
+     quiet          seasons a group stays quiet after a grant or a refusal
+     bargainQuiet   seasons it stays quiet after a bargain
+     ignoreLoss     mood lost each season a demand is left open
+     grantGain, bargainGain, playGain   mood gained by each answer
+     refuseLoss, playLoss    mood lost by a refusal, or by the group played against
+     floor          the least mood of a group that has a say, or of a town with a charter
+     officeCost, charterCost, playCost    gold from the public treasury
+     bargainShare   percent of the cost, and of lower dues, a bargain gives
+     duesCut        percent of the income given up while dues are lower
+     duesSeasons    how long lower dues last
+     charterSupport popular support gained where the charter is given
+     sayPrestige    prestige given up for a say
+     withholdBelow  a group below this withholds money
+     withholdShare  percent of the income each such group withholds
+     gatesBelow     a town below this shuts its gates
+     gatesShare     percent more of the income lost while they are shut
+     gateSupport    popular support lost each season the gates stay shut
+     revoltBelow, revoltSeasons    a group below this for this many seasons drives the ruler out
+     exileSeasons   how long the ruler stays out at most
+     exileShare     percent of the income lost each season of exile
+     exilePrestige  prestige lost when driven out
+     dealCost       gold to return by a deal, with the demand of the group that drove them out
+     allyRegard     the least regard an ally must have for the ruler
+     allyFee        gold paid to an ally who restores the ruler
+     forceCost      gold for the men who retake the see
+     forceBase      percent chance of success without a protector
+     forceMight     percent more for each 100 men the lay protector has
+     forceMax       the highest chance
+     forceDelay     seasons added to the exile when it fails
+     forceSupport   popular support lost where the see is retaken
+     dealMood, allyMood, forceMood, timeMood   mood of every group on return by
+                    each way, and when the time ends
+   Townspeople rose against their bishops at Cologne in 1074 and in other
+   cities soon after, and Roman crowds and noble families drove popes out of the
+   city many times in the eleventh and twelfth centuries. Chapters and cathedral
+   clergy gained a voice in choosing bishops in the same age. The numbers are
+   game values. */
+Object.assign(FBDATA.governmentPowers, {
+  religious_factions:{ power:'church_factions', governments:['ecclesiastical_principality'], yearMin:1070,
+    numbers:{ chapterAsks:['office', 'say'], townAsks:['dues', 'charter'], noblesAsks:['office', 'dues', 'say'],
+      calm:70, recover:10, askBelow:50, askChance:3, quiet:8, bargainQuiet:3, ignoreLoss:12,
+      grantGain:25, bargainGain:12, refuseLoss:20, playGain:12, playLoss:15, floor:45,
+      officeCost:15, charterCost:40, playCost:5, bargainShare:50, duesCut:20, duesSeasons:8, charterSupport:10, sayPrestige:15,
+      withholdBelow:40, withholdShare:25, gatesBelow:25, gatesShare:25, gateSupport:3, revoltBelow:15, revoltSeasons:2,
+      exileSeasons:8, exileShare:40, exilePrestige:20, dealCost:20, allyRegard:0, allyFee:30,
+      forceCost:40, forceBase:25, forceMight:5, forceMax:75, forceDelay:4, forceSupport:5,
+      dealMood:50, allyMood:40, forceMood:30, timeMood:45 } }
+});
+
+Object.assign(FBDATA.techImpactReviews.features, {
+  church_unrest_exile:{ mode:'none', rationale:'A chapter, a town and local families press a religious ruler, who may grant, bargain, refuse or be driven out and return. This rests on custom, money and force that no discovery grants or ends, and any men use the army technologies.' }
+});
