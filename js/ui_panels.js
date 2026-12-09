@@ -12,6 +12,7 @@ window.FB = window.FB || {};
   const actionLabel = SH.actionLabel;
   const allianceText = SH.allianceText;
   const countyCountText = SH.countyCountText;
+  const countyLandmarkRecords = SH.countyLandmarkRecords;
   const countyProjectPolicyEffectText = SH.countyProjectPolicyEffectText;
   const cultureName = SH.cultureName;
   const dt = SH.dt;
@@ -8451,6 +8452,23 @@ window.FB = window.FB || {};
             return '<button type="button" class="linklike settlink" data-sett="' + si + '" title="' +
               esc(FB.T('See the buildings of {settlement}', { settlement: st.name })) + '"><span class="settlink-name">' + label + '</span><span class="adesc">' + esc(holderName) + '</span></button>';
           }).join('') + '</div></div>';
+        /* Landmarks are public: anyone can see one standing or ruined here,
+           and open its settlement, without the holder's other works. */
+        const landmarks = countyLandmarkRecords(s, pid).filter(function (r) { return !!setts[r.s]; });
+        if (landmarks.length) {
+          h += '<div class="settblock land-landmarks"><span>' + esc(FB.T('Landmarks')) + '</span>' +
+            '<div class="settlist">' + landmarks.map(function (r) {
+              const def = FBDATA.buildings[r.id];
+              const name = dt(s, 'building', r.id, def, 'name');
+              const place = setts[r.s].name;
+              return '<button type="button" class="linklike settlink" data-sett="' + r.s +
+                '" data-land-landmark="' + esc(r.id) + '" title="' +
+                esc(FB.T('See {building} in {settlement}', { building:name, settlement:place })) +
+                '"><span class="settlink-name">' + def.icon + ' ' + esc(name) + '</span><span class="adesc">' +
+                esc(r.ruined ? FB.T('In ruins in {settlement}', { settlement:place })
+                  : FB.T('Standing in {settlement}', { settlement:place })) + '</span></button>';
+            }).join('') + '</div></div>';
+        }
         if (own) {
           h += '<div class="hint">' + esc(FB.T('Open a settlement to see its holder, income and construction rights.')) + '</div>';
         }

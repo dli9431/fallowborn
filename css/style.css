@@ -6221,7 +6221,7 @@ select, input:not([type]), input[type="text"], input[type="search"], input[type=
 #tab-prov .land-kv .linklike { text-align: left; }
 .panelh, .land-section-title, .governance-subhead,
 .household-catalogue-section h4, .household-catalogue-section h5, .tech-domain-group > h4,
-.gm-body-text h4, .chronicle-head-generation {
+.gm-body-text h4, .chronicle-head-generation, .building-works-group-title {
   color: var(--ui-accent-color); font-size: 16px; font-weight: bold;
   line-height: 1.4; letter-spacing: normal; text-transform: none;
   margin: var(--ui-space-section) 0 var(--ui-space-row);
@@ -6519,6 +6519,32 @@ select, input:not([type]), input[type="text"], input[type="search"], input[type=
 .building-works-modal .settcard-meta { white-space: pre-line; color: var(--helper-text-color); }
 .building-works-modal .settcard-meta.unaffordable { color: var(--ui-danger-color); }
 .building-works-modal .settcard-fx { color: var(--main-text-color); }
+/* Building Works groups (general, special, landmarks) and the ledger filter. */
+.building-works-toolbar { flex-direction: column; align-items: stretch; }
+.building-works-filters { flex: 0 0 auto; }
+.building-works-filters .btn { min-height: 44px; }
+.building-works-filter-status { margin: 0; color: var(--helper-text-color); }
+.building-works-group { min-width: 0; margin: 0 0 var(--ui-space-section); }
+.building-works-group > .building-works-group-title { margin-top: 0; }
+.building-works-group-count {
+  color: var(--helper-text-color); font-size: var(--ui-label-size); font-weight: normal;
+}
+.building-works-group-empty { margin: 0; }
+.building-works-modal .settcard[hidden] { display: none !important; }
+/* Ruler and county affinity facts on building cards. */
+.building-affinity-facts {
+  display: grid; gap: var(--ui-space-small); margin-top: 7px; min-width: 0;
+  color: var(--main-text-color); font-size: var(--ui-label-size); line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.building-affinity-line.good { color: var(--ui-positive-color); }
+.building-affinity-line.warn { color: var(--ui-warning-color); }
+/* Technology sheet: every building that needs the technology. */
+.tech-building-group { margin: 0 0 var(--ui-space-row); }
+.tech-building-group > b { color: var(--main-text-color); }
+.tech-building-needs { margin: var(--ui-space-small) 0 0; padding-left: 18px; }
+.tech-building-need { margin: 2px 0; overflow-wrap: anywhere; }
+.tech-building-need .adesc { display: block; }
 
 .modal-action-terms .kv,
 #tooltip .modal-action-terms .kv {

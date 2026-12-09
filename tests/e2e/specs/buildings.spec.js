@@ -790,6 +790,17 @@ test('building ledger shows remaining copies, shared limits and occupied ruins',
     return FB.T('{money:amount}', { amount:FB.buildCost(FB.state, FB.state.player.provinceId, 'ruin_test') });
   });
   await expect(card('ruin_test').locator('.settcard-meta')).toContainText(blockedCost);
+  // The default filter hides the full building, keeps the card just raised
+  // in view with its new limit, and All shows every locked entry again.
+  await expect(card('ruin_test')).toHaveAttribute('data-building-reach', 'locked');
+  await expect(card('ruin_test')).toBeHidden();
+  await expect(card('shared_test')).toBeVisible();
+  await expect(card('capacity_test')).toHaveAttribute('data-building-reach', 'ready');
+  await expect(card('capacity_test')).toBeVisible();
+  await page.locator('[data-building-filter="all"]').click();
+  await expect(page.locator('[data-building-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(card('ruin_test')).toBeVisible();
+  await expect(card('shared_test')).toBeVisible();
 
 });
 

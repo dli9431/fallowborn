@@ -536,6 +536,18 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* Every building that lists a technology among its requirements, in
+     catalogue order, landmarks and special buildings included. Pure: it
+     reads data only. */
+  FB.techBuildingIds = function (id) {
+    var table = FBDATA.buildings || {}, out = [];
+    Object.keys(table).forEach(function (buildingId) {
+      var def = table[buildingId];
+      if (def && asList(def.requiresTech).indexOf(id) >= 0) out.push(buildingId);
+    });
+    return out;
+  };
+
   FB.techRequirementStatus = function (state, requirement, realmId) {
     var list = asList(requirement);
     var missing = [];
