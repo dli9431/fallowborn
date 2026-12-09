@@ -1,0 +1,87 @@
+{
+  "name": "Hill priory example",
+  "geographies": {
+    "hill_priory_map": {
+      "bounds": { "lonMin": 0, "lonMax": 6, "latMin": 0, "latMax": 5 },
+      "land": [[0.2, 0.2, 5.8, 0.2, 5.8, 4.8, 0.2, 4.8]],
+      "seas": [], "rivers": [], "gridWidth": 240, "defaultLayout": null,
+      "provinces": [
+        { "id": "hill_priory", "x": 1.2, "y": 2.5, "terrain": "farmland" },
+        { "id": "hill_ward", "x": 3, "y": 2.5, "terrain": "farmland" },
+        { "id": "hill_crown", "x": 4.8, "y": 2.5, "terrain": "farmland" }
+      ]
+    }
+  },
+  "settlementSites": {
+    "hill_priory_site": { "x": 1.2, "y": 2.5 },
+    "hill_ward_site": { "x": 3, "y": 2.5 },
+    "hill_crown_site": { "x": 4.8, "y": 2.5 }
+  },
+  "settlementLayouts": {
+    "hill_priory_layout": {
+      "hill_priory": [{ "site": "hill_priory_site", "name": "Hill Priory", "kind": "town" }],
+      "hill_ward": [{ "site": "hill_ward_site", "name": "Ward", "kind": "town" }],
+      "hill_crown": [{ "site": "hill_crown_site", "name": "Crown Hill", "kind": "town" }]
+    }
+  },
+  "ecclesiasticalProfiles": {
+    "hill_priory_lordship": {
+      "name": "Hill priory lands", "source": "local_office", "chapter": true, "layRecognition": true,
+      "appointmentCost": 0, "recognitionCost": 0, "reserve": 5, "revenueRate": 1, "levyRate": 1,
+      "interim": ["revenue", "peace", "defence", "levy"], "reserved": ["war", "treaty", "grant"],
+      "powers": ["ban", "peace", "revenue"]
+    }
+  },
+  "startScenarios": [{
+    "id": "hill_farmer", "name": "Hill household", "desc": "A farming household below a fictional priory.",
+    "intro": "Your household farms the hill.", "tier": 1, "profession": "farmer", "gold": 12, "prestige": 0, "piety": 0,
+    "startAge": 25, "startCulture": "german", "startReligion": "catholic", "bookmarkIds": ["hill_priory_world"],
+    "eras": ["high_medieval"], "alwaysUnlocked": true,
+    "familyPresets": { "standard": { "name": "Local household", "diff": "Age 25" } }
+  }],
+  "bookmarks": {
+    "hill_priory_world": {
+      "id": "hill_priory_world", "name": "Hill Priory", "desc": "A fictional priory under a king, with a lord beside it.",
+      "date": { "year": 1150, "season": 0, "day": 1 }, "era": "high_medieval", "geography": "hill_priory_map",
+      "settlementLayout": "hill_priory_layout", "greatHolyWars": false, "religiousHeads": {},
+      "systems": { "enable": [], "disable": [] }, "starts": ["hill_farmer"], "stories": [],
+      "startLocations": { "hill_farmer": ["hill_crown"] },
+      "provinces": [
+        { "id": "hill_priory", "name": "Hill Priory", "realm": "hill_priory_realm", "culture": "german", "religion": "catholic", "dev": 5 },
+        { "id": "hill_ward", "name": "Ward", "realm": "hill_ward_realm", "culture": "german", "religion": "catholic", "dev": 6 },
+        { "id": "hill_crown", "name": "Crown Hill", "realm": "hill_crown_realm", "culture": "german", "religion": "catholic", "dev": 10 }
+      ],
+      "realms": [
+        {
+          "id": "hill_crown_realm", "name": "Crown Hill", "capital": "hill_crown", "color": "#aa7944", "aggression": 0, "rank": 3,
+          "religion": "catholic", "government": "territorial",
+          "ruler": { "name": "Otto", "sex": "m", "culture": "german", "born": 1115, "mar": 6, "trait": "patient" }
+        },
+        {
+          "id": "hill_ward_realm", "name": "Ward", "capital": "hill_ward", "color": "#845588", "aggression": 0, "rank": 1,
+          "religion": "catholic", "government": "territorial", "liege": "hill_crown_realm",
+          "ruler": { "name": "Alda", "sex": "f", "culture": "german", "born": 1115, "mar": 6, "trait": "patient" }
+        },
+        {
+          "id": "hill_priory_realm", "name": "Hill Priory", "capital": "hill_priory", "color": "#458c96", "aggression": 0, "rank": 1,
+          "religion": "catholic", "government": "ecclesiastical_principality", "liege": "hill_crown_realm",
+          "ecclesiastical": { "profileId": "hill_priory_lordship", "officeId": "hill_prior_office", "institutionId": "hill_prior_seat" },
+          "churchOpening": { "recognized": true, "protector": "hill_ward" }
+        }
+      ],
+      "localInstitutions": {
+        "hill_prior_seat": {
+          "city": "Hill Priory", "kind": "see", "provinceId": "hill_priory", "site": "hill_priory_site", "culture": "german",
+          "religion": "catholic", "officeId": "hill_prior_office", "officeSystem": null, "chapterId": "hill_monks",
+          "officeProfile": { "holderSex": "m", "holderRole": "monk", "minAge": 30 },
+          "representative": { "name": "Wido", "born": 1105 }
+        },
+        "hill_monks": {
+          "city": "Hill Priory", "kind": "congregation", "provinceId": "hill_priory", "site": "hill_priory_site",
+          "culture": "german", "religion": "catholic"
+        }
+      },
+      "duchies": {}, "kingdoms": {}, "empires": {}, "straits": [], "scripted": []
+    }
+  }
+}

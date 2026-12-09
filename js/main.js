@@ -4458,6 +4458,7 @@ FB.CHANGELOG = [
     state.seasonMark.gold = state.player.gold;
     // A new campaign is fresh: fresh-only institutions join its opening roster.
     if (FB.ensureLocalInstitutions) FB.ensureLocalInstitutions(state, null, { fresh:true });
+    if (FB.churchLands) FB.churchLands.open(state, FBDATA.realms);
     if (FB.ensureInstitutions) FB.ensureInstitutions(state, { silent:true });
     // Adoption and opening stories establish the final vassal roster. Give
     // fresh campaigns the same canonical local records as matching restores.
@@ -4660,6 +4661,7 @@ FB.CHANGELOG = [
     // A watcher has no scenario, so only the bookmark's world stories attach.
     if (FB.stories) FB.stories.start(state, { sealAttachments:true });
     if (FB.ensureLocalInstitutions) FB.ensureLocalInstitutions(state, null, { fresh:true });
+    if (FB.churchLands) FB.churchLands.open(state, FBDATA.realms);
     if (FB.tournaments) FB.tournaments.ensure(state);
     if (FB.production) FB.production.initialize(state);
     G.observe = true;

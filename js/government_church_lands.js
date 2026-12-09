@@ -27,7 +27,8 @@
    need the chapter's assent where there is one. In a vacancy what was granted
    goes on and nothing new is granted.
 
-   Saved in s.churchLands[realmId], only once a ruler uses it:
+   Saved in s.churchLands[realmId], only once a ruler uses it or opens with a
+   protector:
      paid       the last season settled
      counties   county id to one of { steward }, { tenant, rent, end } or
                 { farmed }, each with last, what it changed last season
@@ -265,6 +266,11 @@ window.FB = window.FB || {};
     var c = p.captain && s.chars[p.captain];
     return p.lord ? s.realms[p.lord] ? FB.L(s.realms[p.lord].name) : p.lord : c ? FB.fullName(c) : FB.T('The captain');
   }
+  function wage(men, n) { return round(men * n.menPay / 100); }
+  // The share of the income that pays that wage.
+  function shareFor(s, rid, men, n) {
+    return Math.max(1, Math.ceil(100 * wage(men, n) / Math.max(0.1, allIncome(s, rid, {}))));
+  }
   function dues(s, rid, p, context) {
     return finite(p.share) ? part(allIncome(s, rid, context || {}), p.share) : p.pay;
   }
@@ -378,9 +384,8 @@ window.FB = window.FB || {};
       if (p && p.lord === who.lord && p.captain === who.captain) return null;
       q.men = strength(s, rid, who, n);
       q.risk = risk(s, rid, q.men, t.share, n);
-      var wage = round(q.men * n.menPay / 100), total = allIncome(s, rid, {});
-      if (t.share) q.share = Math.max(1, Math.ceil(100 * wage / Math.max(0.1, total)));
-      else q.pay = q.cost = wage;
+      if (t.share) q.share = shareFor(s, rid, q.men, n);
+      else q.pay = q.cost = wage(q.men, n);
       return !q.men || (t.lord ? neighbors(s, rid).indexOf(t.lord) < 0 : !suits(s, rid, CAPTAIN)(s.chars[t.captain])) ?
         FB.T('{name} cannot serve now.', { name:name(s, who) }) :
         q.share > n.shareMax ? FB.T('{name} would want {share}% of the income. The most you can promise is {most}%.', {
@@ -510,6 +515,48 @@ window.FB = window.FB || {};
         pay:dues(s, rid, p, context), share:finite(p.share) ? p.share : null, unpaid:!!p.unpaid,
         quiet:p.quiet > s.turn ? p.quiet : null, held:grip ? grip.county : null, court:!!(grip && grip.rightId),
         serves:serving(s, rid, p, rid) } : null };
+  };
+
+  /* ---------- a new campaign ---------- */
+
+  /* A realm bound to a religious office may say how its ruler stands when a
+     campaign opens:
+       churchOpening:{ recognized:true, protector:'<county id>' }
+     recognized  the realm above already recognizes the sitting ruler
+     protector   whoever holds that neighboring county protects these lands for
+                 a share of their income, and seizes nothing for quietYears
+     Either may be left out. A lord who cannot serve is passed over. */
+  L.openingFaults = function (d, formId, bookmark) {
+    var o = d.churchOpening, errors = [];
+    if (o === undefined) return errors;
+    var form = FBDATA.governmentForms[formId], rule = form && FB.governments.strategy('succession', form.succession);
+    var profile = d.ecclesiastical && FBDATA.ecclesiasticalProfiles[d.ecclesiastical.profileId];
+    if (!rule || !rule.officeBound || !profile) return ['churchOpening requires a realm bound to a religious office'];
+    if (!plain(o) || Object.keys(o).length !== (o.recognized !== undefined) + (o.protector !== undefined))
+      return ['churchOpening takes only recognized and protector'];
+    if (o.recognized !== undefined && (typeof o.recognized !== 'boolean' || o.recognized && !profile.layRecognition))
+      errors.push('churchOpening.recognized must be true or false, and true only where a superior recognizes the ruler');
+    if (o.protector !== undefined && !(bookmark && bookmark.provinces || []).some(function (p) {
+      return p && p.id === o.protector && !p.wasteland && p.realm !== d.id;
+    })) errors.push('churchOpening.protector must name a county another realm holds');
+    return errors;
+  };
+  var definitionFaults = E.definitionFaults;
+  E.definitionFaults = function (d, formId, bookmark) {
+    return definitionFaults.apply(E, arguments).concat(L.openingFaults(d, formId, bookmark));
+  };
+
+  /* Once, when a new campaign's rulers and treasuries are in place. */
+  L.open = function (s, definitions) {
+    definitions.forEach(function (d) {
+      var o = d.churchOpening, rid = d.id;
+      if (!o || !s.realms[rid] || !s.realms[rid].alive || !E.active(s, rid) || !E.row(s, rid)) return;
+      if (o.recognized) E.openRecognized(s, rid);
+      var n = o.protector && !protector(s, rid) && numbers(s, rid, GUARD), lord = s.holder[o.protector];
+      var men = n && neighbors(s, rid).indexOf(lord) >= 0 ? strength(s, rid, { lord:lord }, n) : 0;
+      if (men) begin(s, rid).protector = { lord:lord, men:men, since:s.turn,
+        share:Math.min(n.shareMax, shareFor(s, rid, men, n)), quiet:s.turn + n.quietYears * YEAR };
+    });
   };
 
   /* ---------- once a season ---------- */

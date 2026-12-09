@@ -3068,9 +3068,28 @@ window.FB = window.FB || {};
     if (def && def.officeId && def.officeSystem !== undefined)
       return def.officeSystem === null || FB.systemEnabled(s, def.officeSystem, {faith:def.religion,realm:null});
     // The institution belongs to its own county, wherever the player lives.
-    return !!(def && FB.systemEnabled(s, church(def) ? 'episcopal_sees' : 'civic_institutions',
-      def.provinceId ? { province:def.provinceId } : undefined));
+    if (def && FB.systemEnabled(s, church(def) ? 'episcopal_sees' : 'civic_institutions',
+      def.provinceId ? { province:def.provinceId } : undefined)) return true;
+    // An office that sets its own system brings its chapter with it.
+    var office = def && served(s, def);
+    return !!office && office.officeSystem !== undefined && enabled(s, office);
   }
+  /* The office a congregation serves as its chapter, or null. Callers may pass
+     a copy of the definition. */
+  function served(s, def) {
+    if (def.kind !== 'congregation' || def.officeId || def.profileId) return null;
+    var defs = FB.localInstitutionDefinitions(s), id = Object.keys(defs).filter(function (key) {
+      var chapter = defs[key].officeId && defs[defs[key].chapterId];
+      return !!chapter && chapter.provinceId === def.provinceId && chapter.site === def.site && chapter.city === def.city &&
+        chapter.religion === def.religion && chapter.culture === def.culture;
+    })[0];
+    return id ? defs[id] : null;
+  }
+  // An abbey's head is one of its own monks or nuns.
+  var MONASTIC = 'monk';
+  FB.localInstitutionMonastic = function (def) {
+    return !!def && !!def.officeProfile && def.officeProfile.holderRole === MONASTIC;
+  };
   FB.localInstitutionEnabled = enabled;
   function row(s, id) { return s.localInstitutions && s.localInstitutions[id]; }
   function person(id) { return { kind:'character', id:id }; }
@@ -3114,12 +3133,14 @@ window.FB = window.FB || {};
   function makeRepresentative(s, def, initial) {
     var profile = initial && def.representative || {};
     var name = profile.name || initial && def.historicalName;
-    var sex = profile.sex || 'm';
+    // Someone who holds an office, or speaks for its chapter, can hold it.
+    var office = def.officeId ? def : served(s, def), fit = office && office.officeProfile || {};
+    var sex = profile.sex || fit.holderSex || 'm';
     var c = FB.makeCharacter(s, { name:name || FB.randomName(def.culture, sex, null, s),
       sex:sex, culture:def.culture, religion:def.religion,
       born:profile.born === undefined ? s.date.year - 48 : profile.born,
       station:profile.station === undefined ? church(def) ? 3 : 2 : profile.station,
-      role:profile.role || (def.kind === 'congregation' ? 'monk' : church(def) ? 'priest' : 'notable'), quality:2, traitsN:1,
+      role:profile.role || fit.holderRole || (def.kind === 'congregation' ? MONASTIC : church(def) ? 'priest' : 'notable'), quality:2, traitsN:1,
       traits:profile.traits && profile.traits.slice() });
     if (profile.skills) Object.keys(profile.skills).forEach(function (skill) { c.skills[skill] = profile.skills[skill]; });
     c.homeProvinceId = def.provinceId;
@@ -3214,6 +3235,7 @@ window.FB = window.FB || {};
     if (def.kind === 'senate') return FB.T('Senate of {city}', { city:def.city });
     if (def.kind === 'patriarchate') return FB.T('Patriarchate of {city}', { city:def.city });
     if (def.kind === 'congregation') return FB.T('Congregation of {city}', { city:def.city });
+    if (FB.localInstitutionMonastic(def)) return FB.T('Abbey of {city}', { city:def.city });
     if (church(def)) return FB.T('See of {city}', { city:def.city });
     return FB.T('Council of {city}', { city:def.city });
   };
@@ -3341,6 +3363,14 @@ window.FB = window.FB || {};
     }).map(function (right) { return right.id; });
     return live.length ? live : null;
   };
+  /* A religious ruler agrees with their own office and chapter each year. That
+     is news only to the people of those lands. */
+  function ownOffice(s, id, subject) {
+    var E = FB.ecclesiasticalGovernment, bound = E && FB.political.isRealmReference(subject) &&
+      E.active(s, subject.id) && E.row(s, subject.id);
+    var office = bound && FB.localInstitutionDefinitions(s)[bound.institutionId];
+    return !!office && (id === bound.institutionId || id === office.chapterId) && E.localRealm(s) !== subject.id;
+  }
   FB.localInstitutionApply = function (s, reviewed) {
     if (!reviewed || !reviewed.subject) return false;
     var fresh = FB.localInstitutionQuote(s, reviewed.institutionId, reviewed.subject, reviewed.action, reviewed.terms);
@@ -3379,7 +3409,7 @@ window.FB = window.FB || {};
       } else if (!passed && def.provinceId && fresh.subject.kind === 'realm' && fresh.subject.id === f.owner) {
         FB.addModifier(s, 'institutional_resistance', def.provinceId);
       }
-      FB.news(s, FB.msg('news.institution.bargain',
+      if (!ownOffice(s, id, fresh.subject)) FB.news(s, FB.msg('news.institution.bargain',
         { forms:{ select:'value', param:'result', cases:{
           ratified:'📜 {city} records the promised terms of an institutional bargain.',
           other:'🏛 {city} refuses the proposed institutional bargain.' } } },
