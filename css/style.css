@@ -6181,7 +6181,7 @@ select, input:not([type]), input[type="text"], input[type="search"], input[type=
 .autorow.freedom-relative-row .adesc { margin: 3px 0 0; }
 [data-social-access-route] p { margin: 0 0 8px; }
 
-/* Shared presentation contract (docs/designs/ui.md). Component rules above own
+/* Shared presentation contract (docs/designs/ui-standard.md). Component rules above own
    geometry; these role groups keep every surface on the same visual scale. */
 .land-kv > span, .war-card .land-kv > span,
 .interaction-context-row > span, .enterprise-staffing-detail-pair > span,

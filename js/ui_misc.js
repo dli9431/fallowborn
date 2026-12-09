@@ -1,7 +1,7 @@
 /* Fallowborn — UI: shared helpers, screens, toasts, modal engine, boot wiring */
 /* Split from the former ui.js — shared infrastructure. Load order:
    ui_misc.js → ui_panels.js → ui_topbar.js → ui_modals.js. Cross-file
-   internals travel on UI._shared (SH); see docs/designs/ui.md. */
+   internals travel on UI._shared (SH); see docs/designs/ui-standard.md. */
 /* Contents: name/format helpers · standing text · large-list surfaces ·
    interaction cards · mobile back navigation · screens · toasts (tap one to
    dismiss it) · map politics hookup · generic modal engine · boot-time wiring */

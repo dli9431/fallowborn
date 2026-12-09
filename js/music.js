@@ -469,18 +469,6 @@ window.FB = window.FB || {};
       lifecycleRecoveryPending = true;
       recordPlaybackEvent('pagehide', activeAudio >= 0 ? audio[activeAudio] : null);
     });
-    const nowPlaying = document.getElementById('music-now-playing');
-    if (nowPlaying) {
-      nowPlaying.addEventListener('click', function () {
-        if (FB.ui && FB.ui.showMusicTrack) FB.ui.showMusicTrack();
-      });
-    }
-    const playbackToggle = document.getElementById('music-now-playing-toggle');
-    if (playbackToggle) {
-      playbackToggle.addEventListener('click', function () {
-        M.togglePlayback();
-      });
-    }
     const titleToggle = document.getElementById('btn-title-music');
     if (titleToggle) {
       titleToggle.addEventListener('click', function () {
