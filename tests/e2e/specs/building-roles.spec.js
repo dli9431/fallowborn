@@ -11,6 +11,11 @@ dependsOnRuntime(__filename, [
   'data/buildings_baths_headworks.js', 'data/buildings_early_worship.js',
   'data/buildings_early_industry.js', 'data/buildings_boathouses.js',
   'data/buildings_fish_drying.js', 'data/buildings_seasonal_pasture.js',
+  'data/buildings_general.js',
+  'data/buildings_late_antique.js',
+  'data/buildings_early_medieval.js',
+  'data/buildings_high_medieval.js',
+  'data/buildings_landmarks.js',
   'data/events_noble.js'
 ]);
 
@@ -58,13 +63,19 @@ test('AI construction order and settlement draw match their authored sets',
     await openGame(page, testInfo);
     const result = await page.evaluate(function () {
       const table = FBDATA.buildings;
+      /* Cultural building files add buildings later; this pin covers the older catalogue only. */
+      const older = Object.keys(table).filter(function (id) {
+        return ['general','late_antique','early_medieval','high_medieval','landmarks'].every(function (n) {
+          return !Object.prototype.hasOwnProperty.call(FBDATA['buildings_' + n] || {}, id);
+        });
+      });
       return {
-        order:Object.keys(table).filter(function (id) {
+        order:older.filter(function (id) {
           return typeof table[id].aiBuildOrder === 'number';
         }).sort(function (a, b) {
           return table[a].aiBuildOrder - table[b].aiBuildOrder;
         }),
-        draw:Object.keys(table).filter(function (id) {
+        draw:older.filter(function (id) {
           return table[id].settlementDraw === true;
         }).sort()
       };

@@ -408,6 +408,29 @@ class SupplementalCatalogueExtractionTests(unittest.TestCase):
                 self.assertNotIn(i18n_catalog.source_key('Never execute the composer'), inventory.entries)
         self.assertEqual(self.extract(files, 'tech').meta['tech.soundings.desc.default']['glossary'], ['depth'])
 
+    def test_cultural_building_files_read_empty_and_populated_tables(self):
+        files = {
+            'buildings_general.js': "FBDATA.buildings_general = {};\n",
+            'buildings_late_antique.js': (
+                "FBDATA.buildings_late_antique = {late_card:{name:'Late card',"
+                "desc:'A late antique card',cost:60}};\n"
+            ),
+            'buildings_early_medieval.js': "FBDATA.buildings_early_medieval = {};\n",
+            'buildings_high_medieval.js': (
+                "FBDATA.buildings_high_medieval = {high_card:{name:{default:'High card',"
+                "muslim:'High court card'},desc:'A high medieval card',cost:90}};\n"
+            ),
+            'buildings_landmarks.js': "FBDATA.buildings_landmarks = {};\n",
+        }
+        inventory = self.extract(files, 'building')
+        self.assertEqual(inventory.entries['building.late_card.name.default'], {'text': 'Late card'})
+        self.assertEqual(inventory.meta['building.late_card.name.default']['location'],
+                         'data/buildings_late_antique.js')
+        self.assertEqual(inventory.entries['building.high_card.name.muslim'], {'text': 'High court card'})
+        self.assertEqual(inventory.meta['building.high_card.desc.default']['location'],
+                         'data/buildings_high_medieval.js')
+        self.assertEqual(inventory.entries['building.hall.name.default'], {'text': 'Old hall'})
+
     def test_complete_corrections_keep_keys_and_explicit_compatible_variants(self):
         files = {
             'technology_revision.js': (

@@ -134,7 +134,14 @@ test('the full catalogue has one source per correction and an unchanged retained
       if (JSON.stringify(base.tech[id].req) !== JSON.stringify(tech[id].req)) req[id] = tech[id].req;
       if (JSON.stringify(base.tech[id].reqAny) !== JSON.stringify(tech[id].reqAny)) reqAny[id] = tech[id].reqAny;
     });
-    return {base:base,tech:tech,buildings:FBDATA.buildings,profiles:FBDATA.buildingProfiles,
+    /* Cultural building files may add buildings later; this spec pins the older catalogue only. */
+    const olderBuildings = {};
+    Object.keys(FBDATA.buildings).forEach(function (id) {
+      if (['general','late_antique','early_medieval','high_medieval','landmarks'].every(function (n) {
+        return !Object.prototype.hasOwnProperty.call(FBDATA['buildings_' + n] || {},id);
+      })) olderBuildings[id] = FBDATA.buildings[id];
+    });
+    return {base:base,tech:tech,buildings:olderBuildings,profiles:FBDATA.buildingProfiles,
       counts:counts,owners:owners,buildingOwners:buildingOwners,buildingChanges:buildingChanges,
       stale:stale,untouched:untouched,scalar:scalar,req:req,reqAny:reqAny,
       caps:FBDATA.techCaps,grants:FBDATA.capabilities,forts:FBDATA.fortLevels,

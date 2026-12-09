@@ -60,7 +60,11 @@ test('catalogue corrections retain costs and effects with explicit paper transmi
     });
     return { retained:retained, errors:FB.validateTechnologyData(true),
       buildings:FB.validateBuildingData(FBDATA.buildings,true),
-      techCount:Object.keys(FBDATA.tech).length, buildingCount:Object.keys(FBDATA.buildings).length,
+      techCount:Object.keys(FBDATA.tech).length, buildingCount:Object.keys(FBDATA.buildings).filter(function (id) {
+        return ['general','late_antique','early_medieval','high_medieval','landmarks'].every(function (n) {
+          return !Object.prototype.hasOwnProperty.call(FBDATA['buildings_' + n] || {}, id);
+        });
+      }).length,
       scriptoria:FBDATA.tech.scriptoria.unlocks, paper:FBDATA.tech.paper_scholarship.unlocks,
       reqs:['universities','legal_studies','scholastic_method','canon_law_collections'].map(function (id) {
         return FBDATA.tech[id].req;
