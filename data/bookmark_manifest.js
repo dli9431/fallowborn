@@ -247,7 +247,8 @@ if (FB.bookmarkSources && FB.bookmarkSources.manifest) FB.bookmarkSources.manife
       ['data/bookmark_451_composition.js',['451']]
     ]},
     {after:'data/starts_slave_soldier.js', files:[
-      ['data/bookmark_church_rulers.js',['1096','1204','1241']]
+      ['data/bookmark_church_rulers.js',['1096','1204','1241']],
+      ['data/starts_church_rulers.js',['1204','1241']]
     ]}
   ]
 });

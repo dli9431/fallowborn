@@ -170,6 +170,23 @@
     });
     G.invalidate();
   };
+  /* The player's own death does not pass through killChar. A local office the
+     person held falls vacant here exactly as at any holder's death, so the
+     office's own rules can fill it. Returns the realms left vacant. */
+  E.holderDied = function (s,c) {
+    var out = [];
+    if (!c || !s.religiousHeads) return out;
+    Object.keys(s.authority && s.authority.governments || {}).forEach(function (rid) {
+      var r = E.row(s,rid), p = r && E.profile(s,rid);
+      if (!p || p.source !== 'local_office' || s.religiousHeads[r.officeId] !== c.id) return;
+      s.religiousHeads[r.officeId] = null;
+      s.religiousHeadVacancies = s.religiousHeadVacancies || {};
+      s.religiousHeadVacancies[r.officeId] = { turn:s.turn || 0,formerHolder:c.id };
+      FB.religiousOfficeMoment(s,r.officeId,c.id,'office_lost');
+      E.sync(s,rid); out.push(rid);
+    });
+    return out;
+  };
   E.tick = function (s,rid) {
     if (!E.active(s,rid) || !E.row(s,rid) || !s.realms[rid].alive) return false;
     E.sync(s,rid);

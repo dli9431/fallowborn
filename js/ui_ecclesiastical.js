@@ -147,6 +147,8 @@
           { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
         SH.$('ecclesiastical-confirm').onclick = function () {
           var success = s === FB.state && entry.apply(s,q);
+          var heirs = success && q.action === 'resign' && FB.game.officeHandoverHeirs ? FB.game.officeHandoverHeirs(s) : [];
+          if (heirs.length) { showOfficeHandover(s,heirs,back); return; }
           UI.openModal(success ? FB.T('Decision recorded') : FB.T('Terms changed'),SH.reviewFactsCard('',
             esc(success ? FB.T('The institutional decision is recorded.') : FB.T('Review current terms again. Nothing was spent.'))) +
             '<button class="actionbtn" type="button" id="ecclesiastical-continue">' + esc(FB.T('Continue')) + '</button>',{ replaceView:true });
@@ -156,6 +158,28 @@
       };
     });
   };
+
+  /* After resigning a church office the campaign opened with, the player may
+     go on at once as a relative, as at the holder's death. Staying keeps the
+     former holder as head of the house. */
+  function showOfficeHandover(s,heirs,back) {
+    var me = s.chars[s.player.charId], cards = heirs.map(function (c) {
+      return SH.reviewActionCardHtml({ id:'office-handover-' + c.id,label:FB.T('Continue as {name}',{ name:FB.fullName(c) }),
+        note:FB.T('Age {age}',{ age:FB.ageOf(c,s.date.year) }),data:{ officeHeir:c.id } });
+    }).join('') + SH.reviewActionCardHtml({ id:'office-handover-stay',label:FB.T('Stay as head of the house'),
+      note:FB.T('Keep playing as {name}.',{ name:FB.fullName(me) }) });
+    UI.openModal(FB.T('Hand over the house'),SH.reviewFactsCard(FB.T('Decision recorded'),
+      esc(FB.T('You no longer hold the office. Its own rules choose the next holder, and its lands stay with it. A relative can take over the house now, with the family’s own money and land.'))) +
+      SH.reviewActionsHtml(cards),{ replaceView:true,modalClass:'fullsheet-modal' });
+    SH.$('office-handover-stay').onclick = function () { SH.modalHistoryBack(back); };
+    heirs.forEach(function (c) {
+      SH.$('office-handover-' + c.id).onclick = function () {
+        UI.closeModal();
+        if (s === FB.state && FB.game.officeHandover(c.id) !== false) UI.refresh();
+      };
+    });
+    if (SH.markActionsDirty) SH.markActionsDirty();
+  }
 
   /* ---------- lands and protector (js/government_church_lands.js) ---------- */
 

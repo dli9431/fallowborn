@@ -1530,6 +1530,17 @@ window.FB = window.FB || {};
     if (FB.invalidateRealmCache) FB.invalidateRealmCache();
   }
 
+  /* A campaign that opens with the player as the sitting pope of a papal
+     realm that is not inherited records the office as an election would.
+     Only the office record and its flags change; nothing is created. */
+  FB.papacyOpenPlayerOffice = function (state) {
+    var papacy = savedPapacy(state), me = playerChar(state);
+    var roman = papacy && papacy.obediences[papacy.romanObedience];
+    if (!roman || !me || roman.claimantId !== me.id || state.player.papalOffice) return false;
+    enterPlayerPapalOffice(state, roman);
+    return !!state.player.papalOffice;
+  };
+
   function installPope(state, election, charId, name) {
     var papacy = FB.ensurePapacy(state);
     if (!papacy) return false;

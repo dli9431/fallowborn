@@ -100,3 +100,47 @@ Biography*; and Diana Greenway, *Fasti Ecclesiae Anglicanae 1066-1300* 2.
   as his recognized vassals, because they held their lands from the Empire.
 - Archbishops carry the short title Bishop.
 - No deed, speech or private motive is invented for any of these people.
+
+## Playing a church ruler
+
+Three starts let the player hold one of these offices (`data/starts_church_rulers.js`):
+
+| Start | Date | Office | Ruler |
+| --- | --- | --- | --- |
+| `innocent_1204` | 1204 | Pope, at Rome | Innocent III, pope 1198 to 1216 |
+| `konrad_cologne_1241` | 1241 | Archbishop of Köln | Konrad of Hochstaden, archbishop 1238 to 1261 |
+| `judenta_zurich_1241` | 1241 | Abbess of the Fraumünster, Zürich | Judenta of Hagenbuch, abbess about 1229 to 1254 |
+
+The office is not inherited. When the ruler dies, or resigns a local office, the
+player goes on as one of the ruler's brothers, sisters, nephews or nieces. The office
+goes to its own successor: the cardinals elect a pope, and the chapter or the nuns
+fill the see or the abbey. A relative in church service who lives at the see or abbey
+can be chosen, but is never certain to be. The lands of the office stay with it. The
+family keeps its own money, two plots of land and the rank of gentry.
+
+The opening texts state only what the sources below support:
+
+- Innocent III was elected in 1198, and the crusaders took Constantinople in April
+  1204. Rome's noble families were often at odds with him and with each other.
+  Sources: Ferdinand Gregorovius, *History of the City of Rome in the Middle Ages*,
+  volume 5; John C. Moore, *Pope Innocent III (1160/61-1216): To Root Up and to Plant*
+  (Brill, 2003).
+- Konrad of Hochstaden became archbishop in 1238. He sided with the pope against
+  Frederick II, and the city of Köln went over to the emperor in 1240. Sources: Hermann
+  Cardauns in the *Allgemeine Deutsche Biographie* (1882), and the *Neue Deutsche
+  Biographie* entry at [Deutsche Biographie](https://www.deutsche-biographie.de/sfz70409.html),
+  which draws on the work of Manfred Groten.
+- Judenta of Hagenbuch is first named as abbess in 1229, was counted as a princess of
+  the Empire in 1234 and died in 1254. Her family belonged to the Thurgau nobility.
+  Source: Andrea Weibel in the *Historisches Lexikon der Schweiz* (article 012664),
+  based on *Helvetia Sacra* III/1.
+
+Approximations in these starts:
+
+- The relatives are not named and are not historical people. Their number, ages,
+  marriages and children are game choices. Innocent III's brother and Konrad's nephew
+  Dietrich were real people, but nothing they did is played out.
+- Innocent III's family name is given as Conti, after the counts of Segni.
+- The family's rank, money and land are a rough measure of a noble family that lived
+  near the office, not recorded holdings.
+- A pope cannot resign in the game. The archbishop and the abbess can.

@@ -420,7 +420,8 @@
       var actorId = FB.startCommandActorId(bookmark, realm, formId);
       return actorId ? bookmark.opening.actors[actorId] : null;
     }
-    if (!form.use.succession.delegatedLeadership) return realm.ruler || null;
+    // A church office is held by a named person: the realm's authored ruler.
+    if (!form.use.succession.delegatedLeadership || form.use.succession.officeBound) return realm.ruler || null;
     var province = (bookmark.provinces || []).find(function (p) { return p.id === realm.capital; });
     var seed = realm.representative;
     return realm.constituency && seed && province ? {
@@ -604,6 +605,145 @@
       return (stories || FB.stories).isStoryline(id);
     });
   };
+  /* A start whose ruler holds a church office that is not inherited. The
+     office keeps its own succession, and the household is the holder's own
+     family. Pure: reads the start declaration and its government only. */
+  FB.startOfficeBound = function (scenario) {
+    return !!(scenario && typeof scenario.rulerRealmId === 'string' && scenario.rulerRealmId &&
+      typeof scenario.governmentForm === 'string' && own(FBDATA.governmentForms, scenario.governmentForm) &&
+      !FB.governments.problems(scenario.governmentForm).length &&
+      FB.governments.resolve(scenario.governmentForm).use.succession.officeBound);
+  };
+  /* officeFamily: the family of an office holder, who play on when the office
+     passes by its own rules.
+       tier       0 to 3, below the start's rank: the rank the family keeps
+       house      the family name, 1 to 40 characters
+       relatives  1 to 6 brothers and sisters of the holder:
+         sex       m or f
+         age       16 to 90 at the opening
+         married   true or false; a married relative has a spouse
+         role      a church career (one whose role is clergy or cloister)
+                   open to the person's sex: in church service, unmarried
+         children  up to 6 of { sex, age, role }, for a married relative
+                   only, each at least 16 years younger than the parent
+     Returns '' or the first fault. Pure. */
+  FB.startOfficeFamilyFault = function (scenario) {
+    var f = scenario && scenario.officeFamily;
+    function only(o, keys) {
+      return plain(o) && Object.keys(o).every(function (key) { return keys.indexOf(key) >= 0; });
+    }
+    function churchRole(o) {
+      var career = typeof o.role === 'string' && own(FBDATA.careers, o.role) ? FBDATA.careers[o.role] : null;
+      return !!career && FB.professionHasRole(o.role, ['clergy','cloister']) && !(career.maleOnly && o.sex === 'f') && o.age >= 16;
+    }
+    function person(o, min) {
+      return (o.sex === 'm' || o.sex === 'f') && Number.isInteger(o.age) && o.age >= min && o.age <= 90 &&
+        (o.role === undefined || churchRole(o));
+    }
+    if (!only(f, ['tier','house','relatives'])) return 'must be an object with only tier, house and relatives.';
+    if (!FB.startOfficeBound(scenario)) return 'needs a ruler whose office is not inherited.';
+    if (!Number.isInteger(f.tier) || f.tier < 0 || f.tier > 3 || !(f.tier < scenario.tier))
+      return 'tier must be 0 to 3 and below the start’s own rank.';
+    if (typeof f.house !== 'string' || !f.house.trim() || f.house.length > 40) return 'house must be a name of 1 to 40 characters.';
+    if (!Array.isArray(f.relatives) || !f.relatives.length || f.relatives.length > 6) return 'relatives must list 1 to 6 people.';
+    for (var i = 0; i < f.relatives.length; i++) {
+      var r = f.relatives[i], at = 'relatives.' + i + ' ';
+      if (!only(r, ['sex','age','married','role','children']) || !person(r, 16))
+        return at + 'needs sex m or f, an age of 16 to 90 and, as any role, a church career open to that sex.';
+      if (r.married !== undefined && typeof r.married !== 'boolean') return at + 'married must be true or false.';
+      if (r.married && r.role !== undefined) return at + 'cannot be married and in church service.';
+      if (r.children === undefined) continue;
+      if (!Array.isArray(r.children) || r.children.length > 6) return at + 'children must list up to 6 people.';
+      if (r.children.length && !r.married) return at + 'has children only when married.';
+      for (var j = 0; j < r.children.length; j++) {
+        var c = r.children[j];
+        if (!only(c, ['sex','age','role']) || !person(c, 0) || c.age > r.age - 16)
+          return at + 'children.' + j + ' needs sex m or f and an age at least 16 below the parent’s.';
+      }
+    }
+    return '';
+  };
+  /* The sitting holder of the start's office. Resources are initialized
+     first, so the office ledger already names this person. */
+  FB.prepareStartingOfficeHolder = function (s, scenario) {
+    var E = FB.ecclesiasticalGovernment, rid = scenario && scenario.rulerRealmId;
+    if (!s || s.turn !== 0 || !s.player || s.player.charId !== null || !FB.startOfficeBound(scenario) ||
+        scenario.officeFamily !== undefined && FB.startOfficeFamilyFault(scenario) || !E || !E.row(s, rid)) return null;
+    var c = E.incumbent(s, rid);
+    return c && !c.dead && c.name === scenario.characterName && c.sex === scenario.sex ? c : null;
+  };
+  /* The holder's brothers and sisters, their spouses and children, all at the
+     start county. Parents are recorded and already dead, so the holder's own
+     kin come first among the heirs. Seeded draws only. */
+  FB.prepareStartingOfficeFamily = function (s, scenario, me) {
+    var f = scenario && scenario.officeFamily;
+    if (f === undefined) return true;
+    if (!me || FB.startOfficeFamilyFault(scenario)) return false;
+    var year = s.date.year, home = scenario.fixedProvinceId, place = FB.world.byId[home];
+    var station = FB.station.socialClass({ tier:f.tier }, s);
+    function make(opts) {
+      var c = FB.makeCharacter(s, Object.assign({ culture:me.culture, religion:me.religion, station:station, traitsN:1 }, opts));
+      c.health = 8; c.homeProvinceId = home;
+      return c;
+    }
+    me.dyn = f.house; me.byname = '';
+    var births = f.relatives.map(function (r) { return year - r.age; }).concat([me.born]);
+    var last = Math.max.apply(null, births), first = Math.min.apply(null, births);
+    var dad = me.fatherId && s.chars[me.fatherId], mom = me.motherId && s.chars[me.motherId];
+    if (!dad || !mom) {
+      dad = make({ sex:'m', born:first - FB.ri(22, 36), role:'parent', dyn:f.house, quality:1 });
+      mom = make({ sex:'f', born:first - FB.ri(18, 30), role:'parent' });
+      dad.dead = mom.dead = true;
+      dad.died = Math.max(last, year - FB.ri(1, 15)); mom.died = Math.max(last, year - FB.ri(1, 15));
+      dad.spouseId = mom.id; mom.spouseId = dad.id;
+      FB.sealMarriageLineage(s, dad, mom, 'paternal');
+      me.fatherId = dad.id; me.motherId = mom.id;
+      dad.childrenIds.push(me.id); mom.childrenIds.push(me.id);
+    }
+    f.relatives.forEach(function (r) {
+      var sib = make({ sex:r.sex, born:year - r.age, dyn:f.house, role:r.role || 'sibling',
+        fatherId:dad.id, motherId:mom.id, quality:1 });
+      dad.childrenIds.push(sib.id); mom.childrenIds.push(sib.id);
+      if (!r.married) return;
+      var eldest = Math.max.apply(null, (r.children || []).map(function (c) { return c.age; }).concat([0]));
+      var spouse = make({ sex:r.sex === 'm' ? 'f' : 'm', born:Math.min(sib.born + FB.ri(-4, 4), year - eldest - 16) });
+      spouse.dyn = FB.dynastyName(me.culture, spouse.name, place ? place.name : '', spouse.sex, s);
+      sib.spouseId = spouse.id; spouse.spouseId = sib.id;
+      FB.sealMarriageLineage(s, sib, spouse, FB.preferredMarriageLineage(s, sib, spouse));
+      (r.children || []).forEach(function (c) {
+        var child = make({ sex:c.sex, born:year - c.age, role:c.role || null,
+          dyn:FB.childDynastySource(s, sib, spouse, true).dyn,
+          fatherId:sib.sex === 'm' ? sib.id : spouse.id, motherId:sib.sex === 'm' ? spouse.id : sib.id });
+        sib.childrenIds.push(child.id); spouse.childrenIds.push(child.id);
+      });
+    });
+    return true;
+  };
+  /* The rank an heir of an office holder's family takes: the family's own
+     rank, while the house holds no realm or land of its own above it. null
+     for every other campaign. Pure. */
+  FB.startOfficeFamilyTier = function (s) {
+    var scenario = s && s.player && FB.campaignStart(s), f = scenario && scenario.officeFamily, p = s && s.player;
+    if (!f || !FB.startOfficeBound(scenario) || FB.startOfficeFamilyFault(scenario) ||
+        s.realms.player && s.realms.player.alive || (p.provs || []).length ||
+        FB.directSettlements && FB.directSettlements(s).length || !(p.tier > f.tier)) return null;
+    return f.tier;
+  };
+  /* Whether this person holds, or held until now, the start's church office.
+     Read after a death or resignation too, before the office is filled. */
+  FB.startOfficeHolder = function (s, cid) {
+    var scenario = s && s.start && FB.campaignStart(s), E = FB.ecclesiasticalGovernment;
+    var rid = scenario && scenario.rulerRealmId, c = s && s.chars[cid];
+    if (!c || !E || !FB.startOfficeBound(scenario) || !E.row(s, rid)) return null;
+    var row = E.row(s, rid), incumbent = E.incumbent(s, rid), heads = s.religiousHeads || {};
+    var vacancy = s.religiousHeadVacancies && s.religiousHeadVacancies[row.officeId];
+    var papal = E.profile(s, rid).source === 'papal_election';
+    // A pope's record outlives the claim; a local holder leaves a vacancy.
+    var held = !!incumbent && incumbent.id === cid || (papal ?
+      c.papalRealmId === rid && c.papalOffice === 'pope' && !!c.dead :
+      heads[row.officeId] === cid || heads[row.officeId] === null && !!vacancy && vacancy.formerHolder === cid);
+    return held ? rid : null;
+  };
   /* The answer follows the campaign's start stamp and catalogue definitions.
      Neither changes inside one simulated day, where stories ask it repeatedly. */
   var delegatedRead = null;
@@ -613,9 +753,11 @@
         old.scenarioId === start.scenarioId && old.id === start.id && old.revision === start.revision &&
         old.data === FBDATA) return old.value;
     var scenario = FB.campaignStart(s);
+    // A church office is held, not inherited, so its realm is never adopted.
     var value = !!(scenario && scenario.rulerRealmId && !FB.governments.problems(scenario.governmentForm).length &&
       (FB.governments.resolve(scenario.governmentForm).use.succession.delegatedLeadership ||
-       FB.governments.resolve(scenario.governmentForm).use.succession.commandLeadership));
+       FB.governments.resolve(scenario.governmentForm).use.succession.commandLeadership ||
+       FB.startOfficeBound(scenario)));
     delegatedRead = day && start ? {day:day, state:s, start:start, scenarioId:start.scenarioId, id:start.id,
       revision:start.revision, data:FBDATA, value:value} : null;
     return value;
@@ -675,11 +817,14 @@
     s.start.rulerRealmId = id;
     s.start.scenarioId = scenario.id;
     s.start.onboarding = scenario.onboarding;
-    if (FB.governments.forRealm(s,id).use.succession.commandLeadership ||
+    var officeBound = FB.startOfficeBound(scenario);
+    if (FB.governments.forRealm(s,id).use.succession.commandLeadership || officeBound ||
         FB.governments.support && FB.governments.support.isDelegated(s, id)) {
       // Public jurisdiction, serial ids and treasury stay with the institution.
       // The already selected delegate begins an ordinary private household.
-      p.provs = []; p.liege = id; p.gold = scenario.gold; me.role = null;
+      // A church office holder keeps the church role the office requires.
+      p.provs = []; p.liege = id; p.gold = scenario.gold;
+      if (!officeBound) me.role = null;
       s.politics = null;
       if (FB.invalidatePoliticsState) FB.invalidatePoliticsState();
       FB.rebuildRulerIndex(s); FB.invalidateRealmCache();
