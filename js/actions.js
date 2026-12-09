@@ -10591,14 +10591,20 @@ window.FB = window.FB || {};
   };
 
 
-  /* ---- automation (the ⚙ Automation dialog): one purchase per season ---- */
+  /* ---- automation (the ⚙ Automation dialog): one purchase per season ----
+     The cheapest choice. As for AI builders, a special building that only
+     its holder matches is bought only when no other choice is affordable;
+     FB.canBuildAt already refuses one that would be idle. A landmark stays
+     the player's own decision. */
   FB.autoBuild = function (state) {
-    let best = null, bestPid = null, bestIdx = 0;
+    // The cheapest choice of each rank: [ordinary or county-matched, holder-only].
+    const best = [null, null];
     const steadyGold = FB.reliableGoldIncome(state);
     const demesneContext = FB.buildingDemesneContext(state);
     for (const pid of demesneContext.provinces) {
       if (FB.isProtected(state, 'autoBuildCounty', pid)) continue;
       const context = FB.buildingContext(state, pid, demesneContext);
+      let county = null;
       for (let idx = 0; idx < context.visibleCount; idx++) {
         const options = FB.buildable(state, pid, idx, context);
         for (const id in FBDATA.buildings) for (const profileId of FB.buildingProfiles.ids(id)) {
@@ -10606,14 +10612,19 @@ window.FB = window.FB || {};
             def:FB.buildingProfiles.definition(id,profileId),cost:FB.buildCost(state,pid,id,undefined,profileId)});
         }
         for (const b of options) {
+          if (b.def.landmark) continue;
           if (b.def.upkeep && steadyGold < b.def.upkeep) continue;
-          if (!best || b.cost < best.cost) { best = b; bestPid = pid; bestIdx = idx; }
+          const affinity = FBDATA.buildings[b.id] && FBDATA.buildings[b.id].affinity;
+          const rank = affinity && !affinityCountyFits(state, affinity,
+            county || (county = countyAffinityIdentity(state, pid))) ? 1 : 0;
+          if (!best[rank] || b.cost < best[rank].b.cost) best[rank] = { b:b, pid:pid, idx:idx };
         }
       }
     }
     // keep a prudent reserve so upkeep and events never find an empty chest
-    if (!best || state.player.gold < best.cost + 25) return false;
-    return FB.build(state, bestPid, bestIdx, best.id, best.profileId);
+    const pick = best.find(function (q) { return q && state.player.gold >= q.b.cost + 25; });
+    if (!pick) return false;
+    return FB.build(state, pick.pid, pick.idx, pick.b.id, pick.b.profileId);
   };
 
   /* ================= demesne buildings =================
@@ -11200,8 +11211,257 @@ window.FB = window.FB || {};
     FB.invalidateBuildingIndex(state, pid);
     if (def.dev) entry.devGranted = FB.changeCountyDevelopment(state, pid, def.dev, 'ai_construction');
     if (FB.reconcileSettlementCommunities) FB.reconcileSettlementCommunities(state, pid);
-    if (def.landmark) landmarkCompletedNews(state, pid, idx, id, FB.realmNameParam(state, rid));
+    if (def.landmark) {
+      // The year spaces the realm's next landmark (aiLandmarksYear below).
+      state.realms[rid].landmarkYear = state.date.year;
+      landmarkCompletedNews(state, pid, idx, id, FB.realmNameParam(state, rid));
+    }
     return true;
+  };
+
+  /* ================= AI construction that fits =================
+     A special building (one with affinity) works only while its holder or
+     the county's main residents match. AI realms, barons and the player's
+     automation raise one only where FB.aiCanBuildAt or FB.canBuildAt finds
+     a match, so none of them builds an idle one. Where only the holder
+     matches, the building idles under a successor of another culture and
+     faith, so that choice ranks after every other candidate; the order among
+     the rest is unchanged. These helpers read the identities that
+     FB.buildingAffinityStatus reads and draw no numbers; the shared gates
+     stay the authority. Engine code names no building, culture or faith. */
+  // The order of a special building that declares no aiBuildOrder, as the baron builder's default.
+  const AI_AFFINITY_BUILD_ORDER = 100;
+  // An AI realm raises a landmark from Duke (station tier 5) upward, once in this many years.
+  const AI_LANDMARK_TIER = 5;
+  const AI_LANDMARK_YEARS = 20;
+
+  function affinityListed(state, list, id, isA) {
+    return !!id && Array.isArray(list) && list.some(function (v) { return isA(id, v, state); });
+  }
+  // The county matches only when its main residents fit every listed kind.
+  function affinityCountyFits(state, affinity, county) {
+    return (!affinity.cultures || affinityListed(state, affinity.cultures, county.culture, FB.cultureIsA)) &&
+      (!affinity.faiths || affinityListed(state, affinity.faiths, county.faith, FB.faithIsA));
+  }
+  // A holder matches on any listed culture or faith.
+  function affinityHolderFits(state, affinity, who) {
+    return !!who && (affinityListed(state, affinity.cultures, who.culture, FB.cultureIsA) ||
+      affinityListed(state, affinity.faiths, who.faith, FB.faithIsA));
+  }
+  function countyAffinityIdentity(state, pid) {
+    return { culture:FB.countyCulture(state, pid) || null, faith:FB.countyReligion(state, pid) || null };
+  }
+  // An AI realm's own settlements are held by its living ruler, or else by its recorded identity.
+  function realmAffinityIdentity(state, rid) {
+    const realm = state.realms && state.realms[rid], c = FB.realmRulerCharacterSnapshot(state, rid);
+    if (c && !c.dead) return { culture:c.culture || null, faith:c.religion || null };
+    return realm ? { culture:realm.ruler && realm.ruler.culture || realm.culture || null,
+      faith:FB.realmReligionId(state, rid) || null } : null;
+  }
+
+  /* Stable: special buildings whose county does not fit move behind every
+     other candidate. The baron builder's entries name their county. */
+  function holderOnlyLast(state, pid, entries) {
+    const identities = Object.create(null);
+    let first = null, later = null;
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i], def = FBDATA.buildings[entry.id], affinity = def && def.affinity;
+      let fits = true;
+      if (affinity) {
+        const county = entry.pid || pid;
+        fits = affinityCountyFits(state, affinity,
+          identities[county] || (identities[county] = countyAffinityIdentity(state, county)));
+      }
+      if (!fits && !later) { first = entries.slice(0, i); later = []; }
+      if (later) (fits ? first : later).push(entry);
+    }
+    return later ? first.concat(later) : entries;
+  }
+
+  // The annual realm pass in progress, so its shared candidate list is narrowed once per realm.
+  let realmPass = null;
+
+  /* Special buildings without an aiBuildOrder, and each living AI realm's
+     held counties. Construction during the pass dirties the holdings cache,
+     so, as the ordinary pass does, holdings are read before any purchase. */
+  function aiRealmPass(state) {
+    const pass = { state:state, source:null, special:false, unordered:[],
+      held:Object.create(null), realms:Object.create(null) };
+    for (const id of Object.keys(FBDATA.buildings).sort()) {
+      const def = FBDATA.buildings[id], order = def.aiBuildOrder;
+      if (!def.affinity || def.landmark || def.fort) continue;
+      pass.special = true;
+      if (!(typeof order === 'number' && isFinite(order))) pass.unordered.push(id);
+    }
+    if (pass.special) {
+      for (const rid of Object.keys(state.realms)) {
+        const realm = state.realms[rid];
+        if (rid !== 'player' && realm && realm.alive) pass.held[rid] = FB.realmHeldCounties(state, rid).slice();
+      }
+    }
+    return pass;
+  }
+
+  function realmPassOrder(a, b) {
+    return a.order-b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) ||
+      (String(a.profileId) < String(b.profileId) ? -1 : String(a.profileId) > String(b.profileId) ? 1 : 0);
+  }
+
+  /* Once per realm and pass, before any county or site is checked: a
+     special building stays a candidate only when its dates and technology
+     allow it and the ruler or one of the realm's held counties could match.
+     One without an aiBuildOrder joins at AI_AFFINITY_BUILD_ORDER. Without
+     special buildings the shared list is returned unchanged. */
+  function realmPassCandidates(state, rid, source) {
+    if (realmPass.realms[rid]) return realmPass.realms[rid];
+    const who = realmAffinityIdentity(state, rid), counties = [], seen = Object.create(null);
+    const year = state.date && state.date.year, holderFits = Object.create(null);
+    function fits(id) {
+      const def = FBDATA.buildings[id], scope = def.applicability;
+      if (!FB.buildingProfiles.ids(id).length) {
+        if (scope && typeof year === 'number' && (scope.yearMin !== undefined && year < scope.yearMin ||
+            scope.yearMax !== undefined && year > scope.yearMax)) return false;
+        if (def.requiresTech && !FB.techRequirementMet(state, def.requiresTech, rid)) return false;
+      }
+      if (holderFits[id] === undefined) holderFits[id] = affinityHolderFits(state, def.affinity, who);
+      if (holderFits[id]) return true;
+      if (!counties.length) {
+        for (const pid of realmPass.held[rid] || []) {
+          const county = countyAffinityIdentity(state, pid), key = county.culture + '|' + county.faith;
+          if (!seen[key]) { seen[key] = true; counties.push(county); }
+        }
+      }
+      return counties.some(function (county) { return affinityCountyFits(state, def.affinity, county); });
+    }
+    const list = [];
+    let changed = false, kept = 0, skipped = 0;
+    for (const entry of source) {
+      const def = FBDATA.buildings[entry.id];
+      if (def && def.affinity) {
+        if (!fits(entry.id)) { changed = true; skipped++; continue; }
+        kept++;
+      }
+      list.push(entry);
+    }
+    for (const id of realmPass.unordered) {
+      if (!fits(id)) { skipped++; continue; }
+      list.push({ id:id, order:AI_AFFINITY_BUILD_ORDER, profileId:null });
+      changed = true; kept++;
+    }
+    if (changed) list.sort(realmPassOrder);
+    const timing = FB.game && FB.game._fastForwardTiming;
+    if (timing && kept) timing.count('World annual: AI special building candidates', kept);
+    if (timing && skipped) timing.count('World annual: AI special buildings skipped by realm', skipped);
+    return (realmPass.realms[rid] = { list:changed ? list : source, who:who, holderFits:holderFits, special:kept > 0 });
+  }
+
+  // Per county: a special building stays only when the ruler or this county matches.
+  function countyPassCandidates(state, pid, realm) {
+    if (!realm.special) return realm.list;
+    const county = countyAffinityIdentity(state, pid);
+    let list = null;
+    for (let i = 0; i < realm.list.length; i++) {
+      const entry = realm.list[i], affinity = FBDATA.buildings[entry.id].affinity;
+      const keep = !affinity || realm.holderFits[entry.id] || affinityCountyFits(state, affinity, county);
+      if (!keep && !list) list = realm.list.slice(0, i);
+      else if (keep && list) list.push(entry);
+    }
+    return list || realm.list;
+  }
+
+  /* The shared building ranking (the annual realm pass and the baron
+     builder's investment preference) keeps its policy order and then puts
+     holder-only special buildings last. Inside the annual realm pass, its
+     candidate list is first narrowed by realm and county. */
+  const rankBuildingPriorities = FB.aiDecisions.buildingPriorities;
+  FB.aiDecisions.buildingPriorities = function (state, realmId, pid, entries) {
+    if (realmPass && realmPass.special && realmPass.state === state && realmId !== 'player') {
+      if (!realmPass.source) realmPass.source = entries;
+      if (entries === realmPass.source)
+        entries = countyPassCandidates(state, pid, realmPassCandidates(state, realmId, entries));
+    }
+    return holderOnlyLast(state, pid, rankBuildingPriorities.call(this, state, realmId, pid, entries));
+  };
+
+  function realmLandmarkReady(state, rid, year) {
+    const realm = state.realms[rid];
+    if (!realm || !realm.alive) return false;
+    if (typeof realm.landmarkYear === 'number' && year - realm.landmarkYear < AI_LANDMARK_YEARS) return false;
+    const context = FB.station.context(realm, state);
+    return FB.station.reaches({ tier:FB.realmRank.tier(realm, state) || 0, formId:context.formId,
+      era:context.era }, AI_LANDMARK_TIER, state);
+  }
+
+  // As the ordinary pass: a hostile host in the county or a holy-war occupation.
+  function countyContested(state, pid) {
+    const holder = (state.holder && state.holder[pid]) || state.owner[pid];
+    const controller = !holder ? null : holder === 'player' ? 'player' :
+      (FB.topRealm ? FB.topRealm(state, holder) : holder);
+    if (controller && FB.armiesHostile) {
+      for (const army of state.armies || []) {
+        if (army.at === pid && FB.armiesHostile(state, army, { realm:controller })) return true;
+      }
+    }
+    const war = state.greatHolyWar, occupation = war && war.occupations && war.occupations[pid];
+    return !!(occupation && (occupation.progress || occupation.occupied));
+  }
+
+  /* After the ordinary pass, a wealthy AI realm of Duke rank or higher may
+     raise one landmark it qualifies for, at most once in AI_LANDMARK_YEARS.
+     The holder realm is checked before any site, and the price must leave
+     its normal reserves and the landmark's reserved upkeep untouched, with
+     recurring receipts that carry the upkeep. Purchase goes through
+     FB.buildRealm, which records the year and the Chronicle line. */
+  function aiLandmarksYear(state, annualBudget) {
+    if (!state || !state.realms || !state.date || !state.treasuryAccounting ||
+        state.treasuryAccounting.mode !== 'active') return false;
+    const ids = Object.keys(FBDATA.buildings).filter(function (id) {
+      return FBDATA.buildings[id].landmark && !FBDATA.buildings[id].fort;
+    }).sort();
+    if (!ids.length) return false;
+    const year = state.date.year, decided = Object.create(null);
+    let snapshot = annualBudget && annualBudget.snapshot || undefined, reserves = null, bought = false;
+    for (const id of ids) {
+      const def = FBDATA.buildings[id], pid = def.landmark.county, pr = FB.world.byId[pid];
+      if (!pr || pr.wasteland) continue;
+      const rid = FB.settlementCountyHolder(state, pid);
+      if (!rid || rid === 'player' || decided[rid]) continue;
+      if (!realmLandmarkReady(state, rid, year)) { decided[rid] = true; continue; }
+      if (FB.playerDirectlyHoldsCounty(state, pid) || countyContested(state, pid) ||
+          FB.buildingWorldCount(state, id)) continue;
+      const cost = FB.buildCost(state, pid, id, rid), upkeep = def.upkeep || 0;
+      const net = FB.treasuryCivilianNet(state, rid);
+      if (net === null || net < upkeep || cost > FB.treasuryAvailable(state, rid)) continue;
+      reserves = reserves || FB.treasuryConstructionReserves(state, snapshot);
+      if (!reserves || reserves[rid] === undefined) continue;
+      const reserve = reserves[rid] + upkeep * FB.balanceFor(state, rid, 'realmReserveSeasons');
+      if (cost + reserve > FB.treasuryAvailable(state, rid)) continue;
+      const sites = FB.settlementsOf(state, pid);
+      for (let slot = 0; slot < sites.length; slot++) {
+        if (!FB.aiCanBuildAt(state, rid, pid, slot, id)) continue;
+        if (FB.buildRealm(state, rid, pid, slot, id, reserve)) {
+          decided[rid] = bought = true;
+          snapshot = undefined; reserves = null;
+          const timing = FB.game && FB.game._fastForwardTiming;
+          if (timing) timing.count('World annual: AI landmarks raised');
+        }
+        break;
+      }
+    }
+    return bought;
+  }
+
+  /* The annual AI building pass (js/world.js) runs with the realm and
+     county narrowing above, then offers landmarks. */
+  const ordinaryAiBuildingsYear = FB.aiBuildingsYear;
+  FB.aiBuildingsYear = function (state, annualBudget) {
+    const outer = realmPass;
+    realmPass = state && state.realms && state.dev ? aiRealmPass(state) : null;
+    let result;
+    try { result = ordinaryAiBuildingsYear.apply(this, arguments); }
+    finally { realmPass = outer; }
+    if (aiLandmarksYear(state, annualBudget) && annualBudget) annualBudget.snapshot = null;
+    return result;
   };
 
   /* what one settlement can still raise: one of each building per
