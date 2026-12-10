@@ -16,7 +16,17 @@ FBDATA.datedActions = FBDATA.datedActions || {};
 FBDATA.datedActions['493'] = {
   focuses:[],
   deeds:[],
-  focusVariants:{},
+  /* A Frankish king of 476 and 493 rules on the move: he travels the round of
+     royal estates, lives on what each renders and judges as he goes. Label
+     and description only: what Govern the demesne pays is unchanged. */
+  focusVariants:{
+    govern:[
+      { id:'royal_round_493', selector:{ bookmarksAny:['451', '476', '493'], cultureAncestorsAny:['frankish'],
+          rolesAny:['landed_ruler'] },
+        label:'👑 Ride the round of royal estates',
+        desc:'Move from one royal estate to the next, live on what each renders, hear disputes and keep your warriors close. (+revenue, +standing)' }
+    ]
+  },
   deedVariants:{},
   focusRoutines:{},
   deedRoutines:{},
