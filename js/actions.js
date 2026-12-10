@@ -6218,6 +6218,158 @@ window.FB = window.FB || {};
   /* ---- Block: noble, ruler, church and situational operations ---- */
 
   /* ---- Block: command operations for leaders of a following ---- */
+  /* Command operations work on the following the player heads, through the
+     module that owns each value. Each declares a pure applies(state). A
+     routine is offered only while at least one of its steps applies; a step
+     whose kind has no applies test, such as training, always does. Custody
+     or a lapsed commission keeps the headship but suspends command, so no
+     command step applies then. Each preview says whether its effect applies
+     and, if not, why. */
+  const COMMAND_COUNCIL_DAYS = 30;
+  function commandState(state) {
+    const M = FB.mobile, rid = M && M.headedFollowing ? M.headedFollowing(state) : null;
+    const leader = rid ? M.leader(state, rid) : null;
+    return { rid:rid, commanding:!!leader && leader.id === state.player.charId };
+  }
+  function commandFollowing(state) {
+    const command = commandState(state);
+    return command.commanding ? command.rid : null;
+  }
+  // The living person who issued the commanded following's commission, or null.
+  function commandSuperior(state) {
+    const rid = commandFollowing(state);
+    const issuer = rid ? FB.mobile.commandIssuer(state, rid) : null;
+    const c = issuer && issuer.characterId ? state.chars[issuer.characterId] : null;
+    return c && !c.dead && c.id !== state.player.charId ? c : null;
+  }
+  // Columns of the commanded following whose captain has a loyalty value.
+  function commandCaptainColumns(state) {
+    const rid = commandFollowing(state), r = rid ? FB.mobile.row(state, rid) : null;
+    if (!r || !r.columns || !FB.mobile.captainLoyalty) return [];
+    return r.columns.entries.filter(function (c) {
+      return !!FB.mobile.captainLoyalty(state, rid, c.id);
+    }).map(function (c) { return c.id; });
+  }
+  function commandCouncil(state) {
+    const rid = commandFollowing(state);
+    return rid ? FB.mobile.councilSupportMembers(state, rid) : null;
+  }
+  function commandAmount(d, at, v) { v.number(d.amount, -100, 100, at + '.amount'); }
+  function commandPercent(fraction) { return Math.round(fraction * 1000) / 10; }
+  focusOperation('hostReadiness', {
+    fields:[],
+    validate:function () {},
+    applies:function (state) {
+      const rid = commandFollowing(state);
+      return !!rid && FB.followingHostReadiness(state, rid).hosts > 0;
+    },
+    tick:function (state) {
+      const rid = commandFollowing(state);
+      if (rid) FB.steadyFollowingHosts(state, rid);
+    },
+    preview:function (state, step, preview) {
+      const command = commandState(state);
+      const read = command.commanding ? FB.followingHostReadiness(state, command.rid) : null;
+      if (command.rid && !command.commanding) {
+        preview.notes.push(FB.T('Host readiness does not apply while your command is suspended.'));
+      } else if (!read || !read.hosts) {
+        preview.notes.push(FB.T('Host readiness does not apply: you have no host to lead.'));
+      } else if (!read.wars) {
+        preview.notes.push(FB.T('Host readiness: builds only while your following is at war, up to +{max}% battle power after {days} days.', {
+          max:commandPercent(read.fullBonus), days:read.fullDays }));
+      } else {
+        preview.notes.push(FB.T('Host readiness: each day at war adds to your hosts’ next field battle, up to +{max}% battle power after {days} days. Now: +{now}%.', {
+          max:commandPercent(read.fullBonus), days:read.fullDays, now:commandPercent(read.bonus) }));
+      }
+    }
+  });
+  focusOperation('memberSupport', {
+    fields:['amount'],
+    validate:commandAmount,
+    applies:function (state) {
+      const members = commandCouncil(state);
+      return !!members && members.length > 0;
+    },
+    tick:function (state, id, step) {
+      const rid = commandFollowing(state);
+      if (rid) FB.mobile.changeMemberSupport(state, rid, step.amount / D);
+    },
+    preview:function (state, step, preview) {
+      const command = commandState(state), members = commandCouncil(state);
+      if (command.rid && !command.commanding) {
+        preview.notes.push(FB.T('Member support does not apply while your command is suspended.'));
+      } else if (!members) {
+        preview.notes.push(FB.T('Member support does not apply: your following does not track it.'));
+      } else if (!members.length) {
+        preview.notes.push(FB.T('Member support does not apply: no member besides your captains can sit in council.'));
+      } else {
+        preview.notes.push(FB.T('Support of your following’s members: {amount} per season', { amount:step.amount }));
+      }
+    }
+  });
+  focusOperation('superiorStanding', {
+    fields:['amount'],
+    validate:commandAmount,
+    applies:function (state) { return !!commandSuperior(state); },
+    tick:function (state, id, step) {
+      const c = commandSuperior(state);
+      if (c) FB.adjustStanding(state, { kind:'character', id:c.id }, step.amount / D, 'focus:' + id);
+    },
+    preview:function (state, step, preview) {
+      const command = commandState(state), c = commandSuperior(state);
+      const commission = command.rid ? FB.mobile.commandSnapshot(state, command.rid) : null;
+      if (command.rid && !command.commanding) {
+        preview.notes.push(FB.T('Standing with your superior does not apply while your command is suspended.'));
+      } else if (c) {
+        preview.notes.push(FB.T('Standing with {name}, who issued your commission: {amount} per season', {
+          name:c.name, amount:step.amount }));
+      } else if (commission && commission.authority) {
+        preview.notes.push(FB.T('Standing with your superior does not apply: your commission does not come from a person on the map.'));
+      } else {
+        preview.notes.push(FB.T('Standing with a superior does not apply: no one commissioned your following.'));
+      }
+    }
+  });
+  focusOperation('captainLoyalty', {
+    fields:['amount'],
+    validate:commandAmount,
+    applies:function (state) { return commandCaptainColumns(state).length > 0; },
+    // A council meets on the last day of every 30 turns, so a season holds three.
+    tick:function (state, id, step) {
+      if ((state.turn + 1) % COMMAND_COUNCIL_DAYS) return;
+      const rid = commandFollowing(state);
+      for (const columnId of commandCaptainColumns(state)) {
+        FB.mobile.changeCaptainLoyalty(state, rid, columnId, step.amount * COMMAND_COUNCIL_DAYS / D, 'command_focus');
+      }
+    },
+    preview:function (state, step, preview) {
+      const command = commandState(state);
+      if (command.rid && !command.commanding) {
+        preview.notes.push(FB.T('Captains’ loyalty does not apply while your command is suspended.'));
+      } else if (!commandCaptainColumns(state).length) {
+        preview.notes.push(FB.T('Captains’ loyalty does not apply: no captain commands a column of your following.'));
+      } else {
+        preview.notes.push(FB.T('Loyalty of each of your captains: {amount} per season, raised at a council every {days} days', {
+          amount:step.amount, days:COMMAND_COUNCIL_DAYS }));
+      }
+    }
+  });
+
+  /* Whether a routine applies to the player now: a step without an applies
+     test always does; otherwise any step whose test passes. Pure. */
+  function routineApplies(state, steps) {
+    for (const step of steps) {
+      const operation = FOCUS_OPERATIONS[step.kind];
+      if (!operation || !operation.applies) return true;
+    }
+    for (const step of steps) if (FOCUS_OPERATIONS[step.kind].applies(state)) return true;
+    return false;
+  }
+  function routineHasApplies(steps) {
+    return !!steps && steps.some(function (step) {
+      return actionOwn(FOCUS_OPERATIONS, step.kind) && !!FOCUS_OPERATIONS[step.kind].applies;
+    });
+  }
 
   FB.validateFocusRoutines = function (table, definitions, refs) {
     const errors = [], skills = ['dip','mar','ste','int','lea']; refs = refs || FBDATA;
@@ -6538,6 +6690,16 @@ window.FB = window.FB || {};
       out.preview = function (state) { return focusRoutinePreview(state, def, work(state).routine); };
       // The routine the player runs now: the resolved variant's, or the focus's own.
       out.resolveRoutine = function (state) { return work(state).routine; };
+      /* A focus whose work cannot apply to the player is not offered. Only
+         routines with an applies test (command operations) are checked. */
+      if (routineHasApplies(baseWork.routine) || (resolutions || []).some(function (resolved) {
+        return routineHasApplies(resolved.routine);
+      })) {
+        const routineShow = out.show;
+        out.show = function (state) {
+          return !!routineShow(state) && routineApplies(state, work(state).routine);
+        };
+      }
     }
     if (resolutions) {
       /* Wording, symbol and scene follow the resolved variant. */

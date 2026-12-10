@@ -1,0 +1,32 @@
+{
+  "name": "Dune command focuses",
+  "focuses": [
+    {
+      "id": "dune_send_reports",
+      "label": "📨 Send riders to the authorizer",
+      "desc": "Send riders with word of the march to the one who issued your commission, and keep your hosts ready while they are gone.",
+      "order": 2201,
+      "handler": "declarative_focus",
+      "contexts": ["home"],
+      "visibility": { "rolesAny": ["following_leader"] }
+    },
+    {
+      "id": "dune_hear_households",
+      "label": "🔥 Hear the households at the fire",
+      "desc": "Sit at the fire with the heads of the households and hear their complaints.",
+      "order": 2202,
+      "handler": "declarative_focus",
+      "contexts": ["home"],
+      "visibility": { "rolesAny": ["following_leader"] }
+    }
+  ],
+  "focusRoutines": {
+    "dune_send_reports": [
+      { "kind": "superiorStanding", "amount": 8 },
+      { "kind": "hostReadiness" }
+    ],
+    "dune_hear_households": [
+      { "kind": "memberSupport", "amount": 5 }
+    ]
+  }
+}
