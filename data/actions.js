@@ -106,42 +106,72 @@ FBDATA.countyCommunityPolicies = {
 };
 
 FBDATA.focuses = [
+  /* Commoner and career focuses. A focus waits for the age of 16 unless it
+     sets childhood, and is offered at home unless contexts also names afield,
+     the soldier's day in disguise. visibility decides the rest. */
   { id:'study', label:'📖 Study', order:0,
-    desc:'Learn from whoever will teach you.', handler:'study' },
+    desc:'Learn from whoever will teach you.', childhood:true,
+    visibility:{ ageMax:15 }, handler:'study' },
   { id:'play', label:'🪁 Play', order:1,
-    desc:'Childhood is short. Spend it well.', handler:'play' },
+    desc:'Childhood is short. Spend it well.', childhood:true,
+    visibility:{ ageMax:15 }, handler:'play' },
+  /* Rest and devotion for commoners. Gentry, landed rulers, clergy and church
+     office holders, and leaders of a following keep their own versions below. */
   { id:'rest', label:'🛌 Rest and mend', order:2,
-    desc:'Recover strength, slowly.', handler:'rest' },
+    desc:'Recover strength, slowly.', contexts:['home', 'afield'],
+    visibility:{ landlessLeader:false,
+      rolesNone:['church_office', 'landed_ruler', 'unlanded_gentry', 'secular_clergy', 'cloistered'] },
+    handler:'rest' },
   { id:'pray', label:'🙏 Keep the faith', order:3,
-    desc:'Daily devotions. (+piety)', handler:'pray' },
+    desc:'Daily devotions. (+piety)', contexts:['home', 'afield'],
+    visibility:{ landlessLeader:false,
+      rolesNone:['church_office', 'landed_ruler', 'unlanded_gentry', 'secular_clergy', 'cloistered'] },
+    handler:'pray' },
   { id:'toil', label:'🌾 Work the fields', order:4,
-    desc:'Earn harvest income from fieldwork. This focus does not train skills.', vocational:'farmer', shortcutFamily:'farmer-work', handler:'toil' },
+    desc:'Earn harvest income from fieldwork. This focus does not train skills.', vocational:'farmer', shortcutFamily:'farmer-work',
+    visibility:{ anyOf:[{ station:'isSerf' }, { householdServiceActive:true }] }, duesNote:true, handler:'toil' },
   { id:'militia', label:'🛡 Practice with the levy', order:5,
-    desc:'Practice fighting with the local levy. Can improve Martial over time; earns no focus income.', handler:'militia' },
+    desc:'Practice fighting with the local levy. Can improve Martial over time; earns no focus income.',
+    visibility:{ notStation:'isGentle', careerRolesNone:['cloister'], sex:'m', qualifiedRolesNone:['arms'] },
+    duesNote:true, handler:'militia' },
   { id:'work_land', label:'🌾 Work your land', order:6,
-    desc:'Your own soil, your own sweat.', vocational:'farmer', shortcutFamily:'farmer-work', handler:'work_land' },
+    desc:'Your own soil, your own sweat.', vocational:'farmer', shortcutFamily:'farmer-work',
+    visibility:{ station:'isFreeholder', careerRoles:['labor'] }, handler:'work_land' },
   { id:'market', label:'⚖ Haggle at market', order:7,
-    desc:'Turn surplus into silver. (stewardship pays)', vocational:'merchant', handler:'market' },
+    desc:'Turn surplus into silver. (stewardship pays)', vocational:'merchant',
+    visibility:{ station:'isFreeholder' }, handler:'market' },
   { id:'keep_house', label:'🧶 Manage the household', order:8,
-    desc:'Manage stores and household work to earn coin. Higher Stewardship increases income. Can improve Stewardship or Diplomacy over time.', handler:'keep_house' },
+    desc:'Manage stores and household work to earn coin. Higher Stewardship increases income. Can improve Stewardship or Diplomacy over time.',
+    visibility:{ sex:'f', notStation:'isLanded' }, duesNote:true, handler:'keep_house' },
   { id:'craft_work', label:'🔨 Work the bench', order:9,
-    desc:'Steady hands, steady coin.', vocational:'craftsman', handler:'craft_work' },
+    desc:'Steady hands, steady coin.', vocational:'craftsman',
+    visibility:{ careerRoles:['craft'], notStation:'isLanded' }, handler:'craft_work' },
   { id:'trade_run', label:'🐫 Run trade ventures', order:10,
-    vocational:'merchant', handler:'trade_run' },
+    desc:'Buy low here, sell high there.', vocational:'merchant',
+    visibility:{ careerRoles:['trading'], notStation:'isLanded' }, handler:'trade_run' },
+  /* actionPolicies.keep_records.professions also limits Keep records to those
+     careers, worked past apprenticeship. */
   { id:'keep_records', label:'📜 Keep records', order:11,
-    desc:'Draft accounts, instruments, and judgments. (Learning and Stewardship pay)', vocational:'administration', handler:'keep_records' },
+    desc:'Draft accounts, instruments, and judgments. (Learning and Stewardship pay)', vocational:'administration',
+    visibility:{ notStation:'isLanded' }, handler:'keep_records' },
   { id:'practice_physic', label:'🌿 Practice physic', order:12,
-    desc:'Diagnose, prescribe, and tend the sick. (Learning pays; qualified care protects the household)', vocational:'physician', handler:'practice_physic' },
+    desc:'Diagnose, prescribe, and tend the sick. (Learning pays; qualified care protects the household)', vocational:'physician',
+    visibility:{ notStation:'isLanded', qualifiedCareers:['physician'] }, handler:'practice_physic' },
   { id:'scholarly_work', label:'📚 Study and write', order:13,
-    desc:'Copy, argue, observe, and write for patrons. (adds national research)', vocational:'scholar', handler:'scholarly_work' },
+    desc:'Copy, argue, observe, and write for patrons. (adds national research)', vocational:'scholar',
+    visibility:{ notStation:'isLanded', qualifiedCareers:['scholar'] }, handler:'scholarly_work' },
   { id:'drill', label:'⚔ Drill at arms', order:14,
-    desc:'The sergeant’s stick teaches quickly.', vocational:'soldier', handler:'drill' },
+    desc:'The sergeant’s stick teaches quickly.', vocational:'soldier', contexts:['home', 'afield'],
+    visibility:{ anyOf:[{ afield:true }, { notStation:'isLanded', qualifiedRoles:['arms'], sex:'m' }] }, handler:'drill' },
   { id:'stand_guard', label:'🏰 Stand garrison duty', order:15,
-    desc:'Dull, cold, and paid.', vocational:'soldier', handler:'stand_guard' },
+    desc:'Dull, cold, and paid.', vocational:'soldier',
+    visibility:{ notStation:'isLanded', qualifiedRoles:['arms'], sex:'m' }, handler:'stand_guard' },
   { id:'copy_books', label:'✒ Copy manuscripts', order:16,
-    desc:'Letters, slowly mastered. (+learning, +piety)', vocational:['monk', 'priest'], handler:'copy_books' },
+    desc:'Letters, slowly mastered. (+learning, +piety)', vocational:['monk', 'priest'],
+    visibility:{ anyOf:[{ abbeyHead:true }, { notStation:'isLanded', careerRoles:['cloister', 'clergy'] }] }, handler:'copy_books' },
   { id:'serve_church', label:'🕯 Serve the faithful', order:17,
-    desc:'Alms, sermons, and burials.', vocational:['monk', 'priest'], handler:'serve_church' },
+    desc:'Alms, sermons, and burials.', vocational:['monk', 'priest'],
+    visibility:{ anyOf:[{ abbeyHead:true }, { notStation:'isLanded', careerRoles:['cloister', 'clergy'] }] }, handler:'serve_church' },
   /* Noble, ruler, church and situational focuses. visibility decides who is
      offered each one; a description in braces reads the values its routine
      names (docs/MODDING.md, Built-in focus visibility and descriptions). */
@@ -190,7 +220,61 @@ FBDATA.focuses = [
     visibility:{ ageMin:16, station:'isLanded' }, handler:'patronize' },
   { id:'lead_followers', label:'🛡 Keep your followers company', order:28,
     desc:'Eat, train and settle quarrels with your sworn followers. Earns no focus income.',
-    contexts:['home'], visibility:{ ageMin:16, followers:{ min:1, of:'any' } }, handler:'declarative_focus' }
+    contexts:['home'], visibility:{ ageMin:16, followers:{ min:1, of:'any' } }, handler:'declarative_focus' },
+  /* Devotion and rest by role, in place of Keep the faith and Rest and mend.
+     The audiences do not overlap: a leader of a following without land, then
+     a church office or a clerical life outside rule, then a landed ruler,
+     then gentle rank without land. Everyone else keeps the commoner's. */
+  { id:'ruler_devotion', handler:'declarative_focus', label:'👑 Keep the court’s devotions', order:29,
+    desc:'Endow prayers at the {term:temple} and keep the great feasts in state. The head of your faith or your local bishop takes note. (+piety, +prestige, +Standing)',
+    contexts:['home', 'afield'], art:'prayer',
+    visibility:{ rolesAny:['landed_ruler'], rolesNone:['church_office'] } },
+  { id:'ruler_hunt', handler:'declarative_focus', label:'🦅 Hunt with the court', order:30,
+    desc:'Ride out with hawks and hounds, and the court rides with you. (+health, +prestige, +Martial over time)',
+    contexts:['home', 'afield'], art:'woodland',
+    visibility:{ rolesAny:['landed_ruler'], rolesNone:['church_office'] } },
+  { id:'gentry_devotion', handler:'declarative_focus', label:'🕯 Lead the household’s prayers', order:31,
+    desc:'Keep your household at prayer and stand beside your lord at the {term:temple}. (+piety, +Standing with your lord or patron)',
+    contexts:['home', 'afield'], art:'prayer',
+    visibility:{ landlessLeader:false, rolesAny:['unlanded_gentry'],
+      rolesNone:['church_office', 'landed_ruler', 'secular_clergy', 'cloistered'] } },
+  { id:'gentry_hunt', handler:'declarative_focus', label:'🦌 Ride to the hunt', order:32,
+    desc:'Spend the day in the saddle after deer and boar. (+health, +prestige, +Martial over time)',
+    contexts:['home', 'afield'], art:'woodland',
+    visibility:{ landlessLeader:false, rolesAny:['unlanded_gentry'],
+      rolesNone:['church_office', 'landed_ruler', 'secular_clergy', 'cloistered'] } },
+  { id:'clergy_devotion', handler:'declarative_focus', label:'📿 Keep the hours of prayer', order:33,
+    desc:'Pray the appointed hours and study the holy texts. (+piety, +Learning over time, +Standing with your local bishop)',
+    contexts:['home', 'afield'], art:'prayer',
+    visibility:{ landlessLeader:false, anyOf:[{ rolesAny:['church_office'] },
+      { rolesAny:['secular_clergy', 'cloistered'], rolesNone:['landed_ruler'] }] } },
+  { id:'clergy_retreat', handler:'declarative_focus', label:'🌿 Withdraw in retreat', order:34,
+    desc:'Step back from your duties for quiet, prayer and rest. (+health, +piety)',
+    contexts:['home', 'afield'], art:'rest',
+    visibility:{ landlessLeader:false, anyOf:[{ rolesAny:['church_office'] },
+      { rolesAny:['secular_clergy', 'cloistered'], rolesNone:['landed_ruler'] }] } },
+  { id:'leader_devotion', handler:'declarative_focus', label:'🔥 Lead the camp’s rites', order:35,
+    desc:'Lead prayers to {term:deity} before the gathered camp, so all can see whose favor its leader keeps. (+piety, +prestige)',
+    contexts:['home', 'afield'], art:'prayer',
+    visibility:{ landlessLeader:true } },
+  { id:'camp_rest', handler:'declarative_focus', label:'🏕 Rest in camp', order:36,
+    desc:'Let the camp rest, mend its gear and share food with your people. (+health, +member support where your following keeps it)',
+    contexts:['home', 'afield'], art:'rest',
+    visibility:{ landlessLeader:true } },
+  /* Command focuses for leaders of a following. Their work is a command
+     routine below; each preview says which of its effects apply. */
+  { id:'ride_columns', label:'🐎 Ride among the columns and camps', order:2101,
+    desc:'Ride from host to host to see to horses, scouts and discipline. While your following is at war, each day steadies its hosts for their next field battle, as leading the host does. (+Martial over time)',
+    contexts:['home'], visibility:{ rolesAny:['following_leader'] }, handler:'declarative_focus',
+    variants:[{ id:'command_scene', selector:{ rolesAny:['following_leader'] }, art:'command' }] },
+  { id:'hold_council', label:'⛺ Hold council with the commanders', order:2102,
+    desc:'Sit with your commanders and the heads of the households. Where they apply, this raises the support of your following’s members, your Standing with the person who issued your commission and the loyalty of your captains. (+Diplomacy over time)',
+    contexts:['home'], visibility:{ rolesAny:['following_leader'] }, handler:'declarative_focus',
+    variants:[{ id:'council_scene', selector:{ rolesAny:['following_leader'] }, art:'hall' }] },
+  { id:'hunt_with_guard', label:'🏹 Hunt and train with the guard', order:2103,
+    desc:'Hunt, ride and shoot with the men of your guard. (+Martial over time, a little prestige)',
+    contexts:['home'], visibility:{ rolesAny:['following_leader'] }, handler:'declarative_focus',
+    variants:[{ id:'hunt_scene', selector:{ rolesAny:['following_leader'] }, art:'training' }] }
 ];
 
 FBDATA.deeds = [
@@ -859,6 +943,24 @@ FBDATA.focusRoutines = {
       "skill": "lea"
     }
   ],
+  /* Household service work while an appointment is active, otherwise the
+     serf's harvest with its injury risk (numbers in actionPolicies.toil). */
+  "toil": [
+    {
+      "kind": "householdService"
+    },
+    {
+      "kind": "serfHarvest",
+      "balanceRange": "serfWage",
+      "policy": "toil"
+    }
+  ],
+  "trade_run": [
+    {
+      "kind": "stockTrading",
+      "policy": "trade_run"
+    }
+  ],
 
   /* Noble, ruler, church and situational focuses. */
   lead_followers:[{ kind:'followers', amount:6 }, { kind:'training', chance:0.3, skills:['mar', 'dip'] }],
@@ -1016,9 +1118,67 @@ FBDATA.focusRoutines = {
     discoveryCap:0.3, discoveryBase:0.12, exposureFactor:0.06, skill:'int' }],
 
   /* Command focuses for leaders of a following. */
+  ride_columns:[{ kind:'hostReadiness' }, { kind:'training', chance:0.4, skill:'mar' }],
+  hold_council:[{ kind:'memberSupport', amount:6 }, { kind:'superiorStanding', amount:4 },
+    { kind:'captainLoyalty', amount:6 }, { kind:'training', chance:0.5, skill:'dip' }],
+  hunt_with_guard:[{ kind:'resource', resource:'prestige', base:2 }, { kind:'training', chance:0.6, skill:'mar' }],
 
   /* Devotion and rest focuses by role. */
+  "ruler_devotion": [
+    { "kind": "resource", "resource": "piety", "base": 4, "terms": [{ "kind": "trait", "id": "prayerPiety" }] },
+    { "kind": "resource", "resource": "prestige", "base": 1 },
+    { "kind": "standing", "role": "faithHeadOrBishop", "create": false, "amount": 2 }
+  ],
+  "ruler_hunt": [
+    { "kind": "health", "amount": 0.012 },
+    { "kind": "resource", "resource": "prestige", "base": 1 },
+    { "kind": "training", "chance": 0.15, "skill": "mar" }
+  ],
+  "gentry_devotion": [
+    { "kind": "resource", "resource": "piety", "base": 3, "terms": [{ "kind": "trait", "id": "prayerPiety" }] },
+    { "kind": "standing", "role": "liegeOrLord", "create": false, "amount": 2 }
+  ],
+  "gentry_hunt": [
+    { "kind": "health", "amount": 0.012 },
+    { "kind": "resource", "resource": "prestige", "base": 0.5 },
+    { "kind": "training", "chance": 0.15, "skill": "mar" }
+  ],
+  "clergy_devotion": [
+    { "kind": "resource", "resource": "piety", "base": 5, "terms": [{ "kind": "trait", "id": "prayerPiety" }] },
+    { "kind": "training", "chance": 0.3, "skill": "lea" },
+    { "kind": "standing", "role": "localBishop", "create": false, "amount": 1 }
+  ],
+  "clergy_retreat": [
+    { "kind": "health", "amount": 0.014 },
+    { "kind": "resource", "resource": "piety", "base": 1 }
+  ],
+  "leader_devotion": [
+    { "kind": "resource", "resource": "piety", "base": 3, "terms": [{ "kind": "trait", "id": "prayerPiety" }] },
+    { "kind": "resource", "resource": "prestige", "base": 1 }
+  ],
+  "camp_rest": [
+    { "kind": "health", "amount": 0.014 },
+    { "kind": "memberSupport", "amount": 1 }
+  ],
 };
+
+/* Ordered focus successors, one block per kind of focus. When a role change
+   hides the saved focus, the first record that lists it in from and whose
+   focus is offered takes its place, before the focus held before a war and
+   the default focus (FB.validateFocus). */
+FBDATA.focusSuccessors = [
+  /* Devotion and rest by role. */
+  { id:'devotion_of_rule', from:['pray', 'gentry_devotion', 'clergy_devotion', 'leader_devotion'], focus:'ruler_devotion' },
+  { id:'devotion_of_gentry', from:['pray', 'ruler_devotion', 'clergy_devotion', 'leader_devotion'], focus:'gentry_devotion' },
+  { id:'devotion_of_clergy', from:['pray', 'ruler_devotion', 'gentry_devotion', 'leader_devotion'], focus:'clergy_devotion' },
+  { id:'devotion_of_camp', from:['pray', 'ruler_devotion', 'gentry_devotion', 'clergy_devotion'], focus:'leader_devotion' },
+  { id:'devotion_of_commoner', from:['ruler_devotion', 'gentry_devotion', 'clergy_devotion', 'leader_devotion'], focus:'pray' },
+  { id:'rest_of_rule', from:['rest', 'gentry_hunt', 'clergy_retreat', 'camp_rest'], focus:'ruler_hunt' },
+  { id:'rest_of_gentry', from:['rest', 'ruler_hunt', 'clergy_retreat', 'camp_rest'], focus:'gentry_hunt' },
+  { id:'rest_of_clergy', from:['rest', 'ruler_hunt', 'gentry_hunt', 'camp_rest'], focus:'clergy_retreat' },
+  { id:'rest_of_camp', from:['rest', 'ruler_hunt', 'gentry_hunt', 'clergy_retreat'], focus:'camp_rest' },
+  { id:'rest_of_commoner', from:['ruler_hunt', 'gentry_hunt', 'clergy_retreat', 'camp_rest'], focus:'rest' },
+];
 
 FBDATA.deedEvents = {
   "seek_blessing": "seek_blessing",
@@ -1082,8 +1242,9 @@ FBDATA.deedRoutines = {
   /* Government and sheet deeds. */
 };
 
-/* Ordered default focus records, one block per kind of household. Nothing
-   reads this list yet: FB.defaultFocus in js/actions.js still chooses. */
+/* Ordered default focus records, one block per kind of household. The first
+   record whose conditions pass names the wanted focus; when that focus is not
+   offered, the fallback_focus rule chooses instead. */
 FBDATA.focusDefaults = [
   /* Command focuses for leaders of a following. */
 
@@ -1092,6 +1253,30 @@ FBDATA.focusDefaults = [
   /* Devotion and rest by role. */
 
   /* Commoner, career, noble and church defaults. */
+  { id:'childhood_study', focus:'study', conditions:{ ageMax:15 } },
+  { id:'afield_drill', focus:'drill', conditions:{ afield:true } },
+  { id:'appointed_service', focus:'toil', conditions:{ householdServiceReady:true } },
+  { id:'abbey_house', focus:'serve_church', conditions:{ abbeyOnly:true } },
+  { id:'see_only', focus:'shepherd_diocese', conditions:{ bishopricOnly:true } },
+  { id:'landed_rule', focus:'govern', conditions:{ station:'isLanded' } },
+  { id:'gentry_manor', focus:'manage_manor', conditions:{ station:'isGentry' } },
+  { id:'cloister_copying', focus:'copy_books', conditions:{ careerRoles:['cloister'] } },
+  { id:'clergy_service', focus:'serve_church', conditions:{ careerRoles:['clergy'] } },
+  { id:'levy_practice', focus:'militia', conditions:{ careerRoles:['arms'], levyService:true } },
+  { id:'records_career', focus:'keep_records', conditions:{ professions:['administration'] } },
+  { id:'physic_career', focus:'practice_physic', conditions:{ professions:['physician'] } },
+  { id:'scholar_career', focus:'scholarly_work', conditions:{ professions:['scholar'] } },
+  { id:'bound_fieldwork', focus:'toil', conditions:{ primaryCareerRoles:['labor'], station:'isSerf' } },
+  { id:'free_fieldwork', focus:'work_land', conditions:{ primaryCareerRoles:['labor'] } },
+  { id:'craft_bench', focus:'craft_work', conditions:{ primaryCareerRoles:['craft'] } },
+  { id:'trade_ventures', focus:'trade_run', conditions:{ primaryCareerRoles:['trading'] } },
+  /* Martial training is men's work; women keep the court or the household. */
+  { id:'gentle_arms_lady', focus:'courtly_graces', conditions:{ primaryCareerRoles:['arms'], sex:'f', station:'isGentle' } },
+  { id:'arms_household', focus:'keep_house', conditions:{ primaryCareerRoles:['arms'], sex:'f' } },
+  { id:'arms_drill', focus:'drill', conditions:{ primaryCareerRoles:['arms'] } },
+  { id:'gentle_noble_lady', focus:'courtly_graces', conditions:{ primaryCareerRoles:['noble'], sex:'f', station:'isGentle' } },
+  { id:'noble_household', focus:'keep_house', conditions:{ primaryCareerRoles:['noble'], sex:'f' } },
+  { id:'noble_training', focus:'train_arms', conditions:{ primaryCareerRoles:['noble'] } },
 ];
 
 /* Policy values for canonical stateful work and social transactions. */

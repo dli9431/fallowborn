@@ -1430,13 +1430,15 @@ separate declarative contracts below.
 }
 ```
 
-A focus override accepts id plus label, desc, order, visibility, eligibility and optional system requirements. A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. Both accept variants (see Focus and deed variants below). See Deeds section registry below for placement and availability.
+A focus override accepts id plus label, desc, order, eligibility and optional system requirements. A built-in focus override also accepts visibility, contexts, childhood and duesNote (see Built-in focus visibility below). A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. Both accept variants (see Focus and deed variants below). See Deeds section registry below for placement and availability.
 
 - `label` and `desc` are localized display sources. They replace even a built-in
   state-dependent label or description. Their stable owners remain
   `focus.<id>.label`, `focus.<id>.desc`, `action.<id>.label`, and
   `action.<id>.desc`; a translation catalogue whose source hash no longer matches
-  falls back to the mod's English.
+  falls back to the mod's English. A shared focus operation that supplies its own
+  text while it applies still shows it: household service, a serf's tenure work and
+  the low-stock line of stock trading (see Shared daily focus routines).
 order is a unique nonnegative integer within each action catalogue. Built-in actions remain bounded by the effective catalogue length minus one, so moving a built-in action into another occupied position requires moving that action too. Imported declarative actions may use spaced integer values through 100000; every effective order must remain unique.
 
 A deed group is a legacy alias for a registered primary Deeds section; the shipped theme groups remain work, life, faith, realm and war. See Deeds section registry below.
@@ -1472,9 +1474,13 @@ and at least one of these fields:
 | qualifiedCareers | non-empty array of effective career ids; the player must work one of them, chosen and past apprenticeship |
 | qualifiedRoles, qualifiedRolesNone | non-empty arrays of career roles; the career the player works past apprenticeship must have one of them, or none |
 | householdServiceActive | boolean; true while the player holds an active household service appointment |
+| householdServiceReady | boolean; true while that appointment can be worked today |
+| levyService | boolean; true while the player serves a temporary levy and keeps a civilian career to return to |
+| primaryCareerRoles | non-empty array of career roles; the primary role of the player's career must be one of them |
 | holdsBishopric | boolean; true while the player holds a see |
 | abbeyHead | boolean; true while the player heads an abbey |
 | churchOfficeOnly | boolean; true while a see or an abbey is the player's only holding |
+| abbeyOnly, bishopricOnly | boolean; true while an abbey, or a see, is the player's only holding |
 | papalOffice | boolean; true while the player holds a papal office |
 | underExcommunication | boolean; true while the player is excommunicated |
 | episcopalClaimParty | boolean; true while the player is the bishop, possessor or judge of a current civil rent claim of a see |
@@ -1552,7 +1558,7 @@ its own visibility and eligibility checks, they always run as protected invarian
 can narrow availability, but cannot expose an action without the rival, realm, journey,
 office, resources, or other context its implementation expects.
 
-Built-in focus visibility and descriptions. A built-in focus may declare visibility, the same fields without a reason; the focus is offered only while it passes. An override replaces the whole visibility record. A focus whose handler keeps no show function is offered by its visibility alone, so an override can widen it as well as narrow it. These built-in focuses keep no protected guard, because their routine operations run safely in any situation: manage_manor and serve_lord (station isGentry), courtly_graces (ageMin 16, sex f, station isGentle), train_arms (ageMin 16, sex m, station isGentle, and anyOf station isLanded or qualifiedRolesNone arms), lead_host (anyOf atWar, holyWarHost, militaryCommand or liegeHost), scheming (ageMin 16, activePlot), shepherd_diocese and administer_temporalities (holdsBishopric), govern (station isLanded, churchOfficeOnly false) and patronize (ageMin 16, station isLanded). Every other built-in focus still runs its own show as a protected guard, and a visibility record on it can only narrow the list.
+Built-in focus visibility and descriptions. A built-in focus may declare visibility, the same fields without a reason; the focus is offered only while it passes. An override replaces the whole visibility record. No built-in focus keeps a handler show function, so each is offered by its visibility alone and an override can widen it as well as narrow it (Built-in focus visibility below covers the commoner and career focuses). The noble, ruler, church and situational focuses keep no protected guard either, because their routine operations run safely in any situation. They ship with: manage_manor and serve_lord (station isGentry), courtly_graces (ageMin 16, sex f, station isGentle), train_arms (ageMin 16, sex m, station isGentle, and anyOf station isLanded or qualifiedRolesNone arms), lead_host (anyOf atWar, holyWarHost, militaryCommand or liegeHost), scheming (ageMin 16, activePlot), shepherd_diocese and administer_temporalities (holdsBishopric), govern (station isLanded, churchOfficeOnly false) and patronize (ageMin 16, station isLanded).
 
 A focus or deed desc may be a string or a forms selector record, {"forms":{"select":"value","param":<name>,"cases":{...}}}, whose cases are nonempty strings and include other (at most 16 cases). The selector reads a named value of the text's context; a focus description gets the values its routine names (Noble, ruler, church and situational operations, Description values), read from a variant's routine when a variant with its own routine applies, and a missing value selects other.
 
@@ -1686,6 +1692,49 @@ buy_county and declare_independence ship their former Standing and prestige chec
 eligibility with liegeStandingMin 20 and prestigeMin 200. Every other blocked reason of
 these deeds (cooldowns, balance thresholds shared with their sheets, resources their
 transactions spend, truces and engine statuses) stays a protected check in the engine.
+
+#### Built-in focus visibility
+
+A built-in focus may declare the same four presentation fields a new declarative focus
+uses. A mod override may set or replace each of them.
+
+| Field | Accepted value |
+|---|---|
+| visibility | condition record without reason; the focus is hidden while it fails |
+| contexts | one or both of home and afield, unique; omitted means home only. While the player serves disguised in the ranks only focuses that list afield are offered |
+| childhood | boolean; true offers the focus before the age of 16. Every other focus waits for adulthood |
+| duesNote | boolean; true adds to the description of a serf the reminder that choosing another focus does not cancel what the household owes its lord |
+
+Any focus record, built-in or declarative, may also set `art`, one of the Play button
+scenes listed under Focus and deed variants below. A matching variant's art still takes
+precedence; with neither, the focus keeps its built-in scene.
+
+The ordinary and career focuses keep their audiences in visibility. Study and play ship
+with childhood true and ageMax 15. Rest and pray list both contexts and are the commoner
+versions: they ship with `landlessLeader: false` and `rolesNone` naming church_office,
+landed_ruler, unlanded_gentry, secular_clergy and cloistered. Each of those audiences has
+its own declarative devotion and rest instead (see Devotion and rest by role below); drill lists both and
+ships `anyOf: [{ afield: true }, { notStation: "isLanded", qualifiedRoles: ["arms"], sex: "m" }]`.
+Work the land ships `station: "isFreeholder", careerRoles: ["labor"]`, Market
+`station: "isFreeholder"`, Toil `anyOf: [{ station: "isSerf" }, { householdServiceActive: true }]`.
+Craft, trade, records, physic, scholarship, guard duty, copying and church service ship
+with `notStation: "isLanded"` and the career they serve; copying and church service are
+also open to an abbey head through anyOf. Toil, militia and keep_house ship with duesNote true.
+data/actions.js holds every shipped record. An override replaces the whole visibility record, so a mod moves one
+of these focuses to its own role with `{ "id": "market", "visibility": { "rolesAny": ["river_elder"] } }`.
+
+A focus is offered only while the player is not traveling, the age and context rules
+above pass and visibility passes. The noble, ruler, church and situational focuses keep
+their audiences in visibility as well (see Built-in focus visibility and descriptions
+above). The following are protected guards in engine code. Data can narrow availability
+past them but cannot widen it:
+
+- Keep records is also limited to a career, chosen and past apprenticeship, among the
+  professions in `actionPolicies.keep_records`.
+- While a household service appointment is active but suspended, Toil cannot be chosen
+  and shows the suspension reason.
+- Household service credits a working day only under the Toil focus. A focus moved to a
+  new role or built from the householdService operation does not earn service progress.
 
 For baseline actions, the private `handler`, deed `flow`, `noConsume`, picker and
 confirmation behavior, cooldown timing callbacks, tutorial behavior, and every executable
@@ -1929,8 +1978,9 @@ picker was open returns to ordinary play.
 }
 ```
 
-`fallbackScore` is a fixed integer from 1 through 1,000,000. The ordinary built-in focus
-for the player's role is always tried first. Only when that preferred focus is unavailable
+`fallbackScore` is a fixed integer from 1 through 1,000,000. The focus named by the first
+passing `focusDefaults` record (see Focus defaults below) is always tried first. Only when
+that preferred focus is unavailable
 does the engine consider eligible `fallback_focus` definitions, choosing the highest fixed
 score, then lowest action order, then lexical id. If none qualify, the ordinary built-in
 fallback remains. Visibility, context, technology, and eligibility are the side-effect-free
@@ -1978,6 +2028,101 @@ characters. `conditions` uses the action condition fields above without `reason`
 an existing role replaces it in place; a new id is added at the end. The list holds at most
 64 roles. A malformed role, an unknown reference or a reference to a later role rejects the
 whole mod before any catalogue changes.
+
+### Focus defaults
+
+`focusDefaults` is an ordered list that chooses the focus a household takes up when it
+needs a new one, such as at the start of a life or when the current focus is no longer
+offered. The first record
+whose conditions pass names the wanted focus. If that focus is offered it is chosen;
+otherwise the `fallback_focus` rule above applies, then the first offered built-in focus.
+A wanted focus that is hidden does not let a later record apply.
+
+```json
+{
+  "name": "River elders",
+  "focusDefaults": [
+    { "id": "free_fieldwork", "focus": "river_tending",
+      "conditions": { "primaryCareerRoles": ["labor"], "rolesAny": ["river_elder"] } },
+    { "id": "elder_market", "focus": "market", "conditions": { "rolesAny": ["river_elder"] } }
+  ]
+}
+```
+
+Each record has `id`, `focus` and optional `conditions`. The id is a lowercase id of at
+most 64 characters, unique in the list. `focus` names an effective focus, including one
+the same mod adds. `conditions` uses the action condition fields above without `reason`;
+a record without conditions always applies. A record whose id names an existing record
+replaces it in place, and a new id is added at the end, after every shipped record. To
+take precedence over a shipped default, replace that record by id. The list holds at
+most 128 records. A malformed record or an unknown focus rejects the whole mod before any
+catalogue changes.
+
+The shipped records, in order, give study to a child, drill while serving afield, Toil
+while a household service appointment can be worked, church service or the diocese to a
+household whose only holding is an abbey or a see, rule to a landed ruler and the manor
+to gentry. Then come copying and church service for cloister and clergy careers, militia
+during levy service, and the records, physic or scholarship focus of those careers. Last
+come the work of the career's primary role: Toil for a bound labourer and the land for a
+free one, craft, trade, then drill or arms training for arms and noble careers, with
+courtly graces for a gentlewoman and the household for other women. Selection reads
+conditions only; it draws no randomness and changes no state.
+
+### Focus successors
+
+`focusSuccessors` is an ordered list that moves a focus the player can no longer take to
+the version of it that their present role offers, such as a saved pray for a household
+that has since risen into the gentry. When the current focus is not offered, focus
+validation tries, in order: a successor of the current focus, the focus held before the
+war or service if it is still offered, a successor of that focus, and then Focus
+defaults above. The first record whose `from` names the focus, whose conditions pass and
+whose `focus` is offered is taken; a record whose focus is hidden lets later records
+apply. The move happens when a save loads, before each day's focus work and after any
+change of station, office or service that validates the focus.
+
+```json
+{
+  "name": "Hall service successors",
+  "focusSuccessors": [
+    { "id": "market_to_hall", "from": ["market"], "focus": "serve_lord",
+      "conditions": { "sex": "m" } }
+  ]
+}
+```
+
+Each record has `id`, `from`, `focus` and optional `conditions`. The id is a lowercase id
+of at most 64 characters, unique in the list. `from` lists one to 16 distinct effective
+focus ids and must not name the record's own `focus`; `focus` names an effective focus,
+including one the same mod adds. `conditions` uses the action condition fields above
+without `reason`; a record without conditions applies to everyone. A record whose id
+names an existing record replaces it in place, and a new id is added at the end, after
+every shipped record. The list holds at most 128 records. A malformed record, an unknown
+focus in `focus` or `from`, or a record naming its own focus rejects the whole mod before
+any catalogue changes. Resolution reads conditions only; it draws no randomness and
+writes only the chosen focus.
+
+The shipped records, in order, are devotion_of_rule, devotion_of_gentry,
+devotion_of_clergy, devotion_of_camp and devotion_of_commoner, then rest_of_rule,
+rest_of_gentry, rest_of_clergy, rest_of_camp and rest_of_commoner. Each moves pray, rest
+or another role's version to the version of its target role, so a role change in either
+direction keeps the player at devotion or at rest.
+
+### Devotion and rest by role
+
+Pray and rest are the commoner versions. Eight shipped declarative focuses, each with its
+own `focusRoutines` record, take their place for the other roles; their visibility
+records are mutually exclusive, so each player sees exactly one devotion and one rest.
+
+| Audience (visibility) | Devotion | Rest |
+|---|---|---|
+| `rolesAny: [landed_ruler]`, `rolesNone: [church_office]` | ruler_devotion: piety 4 plus the prayer trait channel, prestige 1, Standing 2 with faithHeadOrBishop | ruler_hunt: health 0.012 a day, prestige 1, Martial training 0.15 |
+| `landlessLeader: false`, `rolesAny: [unlanded_gentry]`, no church office, landed rule, clergy or cloister role | gentry_devotion: piety 3 plus the trait channel, Standing 2 with liegeOrLord | gentry_hunt: health 0.012, prestige 0.5, Martial training 0.15 |
+| `landlessLeader: false` and a church office, or secular_clergy or cloistered without landed rule | clergy_devotion: piety 5 plus the trait channel, Learning training 0.3, Standing 1 with localBishop | clergy_retreat: health 0.014, piety 1 |
+| `landlessLeader: true` | leader_devotion: piety 3 plus the trait channel, prestige 1 | camp_rest: health 0.014, memberSupport 1 |
+
+Every Standing step uses `create: false`. The leader's devotion names the faith's own
+deity through a faith text term, and the ruler's and gentry devotions its temple. A mod replaces any of these records whole, or
+moves a successor elsewhere by replacing it by id.
 
 ### Focus and deed variants
 
@@ -2031,7 +2176,10 @@ cooldown; a changed cost still blocks a deed the player cannot pay for.
 The preview, the daily tick, the deed's run, the Deeds panel, the Play button scene and
 shortcut labels all read the resolved variant, so a variant's preview always matches what
 it pays. A variant's `desc` should name its own numbers where the base text names the
-base numbers.
+base numbers. While a routine operation supplies its own wording, such as active
+household service or a tenure's own work text (see Commoner and career work operations
+below), that wording comes before the variant's label and desc; the operation's guard
+and its exclusive step follow the variant's routine when the variant replaces it.
 
 A mod names the built-in record by id and lists only its own variants. A new variant id
 is appended after the record's earlier variants, including those the shipped catalogue and
@@ -8330,6 +8478,15 @@ Supported operations are resource, health, training, trait, standing and countyS
 
 Each operation kind is a named entry in the engine's focus operation registry, which declares its parameter fields (every step also carries kind), a pure validator of their types and bounds, and its gain, daily work and preview. A step whose kind is not registered, or that carries a field its kind does not declare, is rejected. FB.focusRoutineOperationKinds() lists the registered kinds. New kinds are trusted engine code added in the registry's labelled block for their area; data selects and configures them but cannot define one.
 
+Command operations work on the following the player heads and commands. hostReadiness takes no parameters; memberSupport, superiorStanding and captainLoyalty each take a seasonal amount from -100 to 100.
+
+- hostReadiness gives the following's hosts the field benefit Lead the host gives the player's realm hosts. While the following has a host, each day adds a led day to each of its ordinary wars; up to 90 led days give its hosts a tenth more battle power, and the next field battle they fight in that war spends them.
+- memberSupport changes the support of the following's available members, other than the player and its captains, and applies only where the profile declares cohesionPolicy. A captain's support is his loyalty and changes only through captainLoyalty.
+- superiorStanding changes Standing with the living person who issued a commanded following's commission. A commission from an external authority, or a following without a superior, gets none.
+- captainLoyalty changes each captain's loyalty through FB.mobile.changeCaptainLoyalty with the cause command_focus: a third of the seasonal amount at a council on the last day of every 30 turns.
+
+Custody or a lapsed commission keeps the headship but suspends every command operation. Each command kind declares a pure applies test. A focus routine whose steps all have one is offered only while at least one of them applies; a step of another kind, such as training, always applies. The preview names each command effect that applies, or says why it does not. The built-in ride_columns, hold_council and hunt_with_guard focuses for role following_leader use these kinds. command-focus-dune.json (a commanded following with a living superior) and command-focus-glassroad.json (a following that tracks member support) are imported examples; each adds a member-support council focus that is offered only to the second.
+
 The imported harbor_practice and dune_practice examples show different income formulas, recovery and training using the same consumer. Existing constant-only declarative focuses remain valid. Every action still uses its ordinary action UI, eligibility and daily scheduler.
 
 Papal catalogue roles
@@ -8358,7 +8515,29 @@ traitMechanics also supports researchWeights, mapping warfare, agriculture, craf
 
 Shared focus operations and event deeds
 
-focusRoutines additionally supports a literal range instead of base or balanceRange, capped skill terms (cap is zero to 10000), specialization terms for the matching focusGold, focusPrestige or focusResearch channel, and gold income terms with id tax or bishopric and factor zero to one. research steps use the same bounded arithmetic through the canonical research account. Standing roles include liege, liegeOrLord and administration; optional specialization:focusStanding adds the current career effect. Preview and tick share these reads. The existing Toil and trade-profit algorithms retain their own canonical state and guards.
+focusRoutines additionally supports a literal range instead of base or balanceRange, capped skill terms (cap is zero to 10000), specialization terms for the matching focusGold, focusPrestige or focusResearch channel, and gold income terms with id tax or bishopric and factor zero to one. research steps use the same bounded arithmetic through the canonical research account. Standing roles include liege, liegeOrLord and administration; optional specialization:focusStanding adds the current career effect. faithHead names the living character who heads the player's faith, or the realm that does, and never the player or the player's own realm. localBishop names the living holder of a bishop's office kept by a local institution in the player's province who shares the player's faith. faithHeadOrBishop tries the head first and then the bishop. With nobody in the role the step does nothing; these roles never create a person. The camp rest uses the command memberSupport operation described above, so it moves the same council members and says when it does not apply. Preview and tick share these reads. Toil and trade profit run through the commoner work operations below; military command, plots and research patronage run through the noble, ruler, church and situational operations after them.
+
+Commoner and career work operations
+
+Three trusted work algorithms are registered operation kinds. Toil ships as householdService followed by serfHarvest; the trading focus ships as stockTrading.
+
+- householdService takes no parameters. While the household holds an active service appointment it does the day's work alone: the role's wage, training, patron Standing and duty credit through the household service system, which credits only a household whose current focus is Toil. It also supplies the appointment's focus label and description. While the appointment is suspended it is a protected guard: the focus cannot be chosen and shows the suspension reason.
+- serfHarvest draws a daily wage from exactly one of range (a literal low and high pair) or balanceRange (a numeric balance pair), scaled by the provisions market and local conflict, then rolls injuryChance (a seasonal chance from zero to one) for a loss of injuryHealth (zero to 10) with a news line. For a serf whose tenure names its own work, it supplies the tenure's work label and description.
+- stockTrading adds an expected seasonal profit of successBase plus Stewardship × skillChance, times profitBase plus Stewardship ÷ profitSkillDivisor, minus the remaining chance times loss. It multiplies that by poorStockFactor while the household's coin is below stockThreshold, never pays less than minimum, and rolls Stewardship training at trainingChance. Below the stock threshold it supplies the low-stock description.
+
+serfHarvest and stockTrading take their numbers from policy, which names an actionPolicies record with the same bounds as the shipped toil and trade_run policies, or carry them inline; a step may not do both. Shipped Toil and trade keep their numbers in actionPolicies.toil and actionPolicies.trade_run, so existing policy overrides still apply. An operation that does the day's work alone also stops the gain, preview, guard and text of later steps while it applies, and its focus earns no vocational multiplier. Text an operation supplies replaces the focus record's own label or description, and a resolved variant's, only while it applies. A variant whose routine replaces the focus's own runs that routine's operations, guards and text instead.
+
+```json
+{
+  "focuses": [{ "id": "tend_river_meadow", "handler": "declarative_focus",
+    "label": "Tend the river meadow", "desc": "Cut hay on the common meadow.",
+    "order": 90, "contexts": ["home"] }],
+  "focusRoutines": {
+    "tend_river_meadow": [{ "kind": "serfHarvest", "range": [2, 6],
+      "injuryChance": 0.05, "injuryHealth": 1 }]
+  }
+}
+```
 
 Noble, ruler, church and situational operations
 

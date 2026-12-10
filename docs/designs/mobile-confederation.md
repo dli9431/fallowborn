@@ -138,6 +138,16 @@ including its existing household-relative and faith-adjusted meaning; this is
 not a new universal reputation. Missing leadership contributes no Standing
 change. A skipped seasonal boundary applies once, without simulating past days.
 
+Council support. FB.mobile.changeMemberSupport(s, rid, amount) moves the support
+of the members a leader can sit in council with: available principals other
+than the player and other than any column captain, whose support is his loyalty
+and changes only through changeCaptainLoyalty (docs/designs/mobile-columns.md).
+It clamps each member to [0,100], records no receipt or gain turn and returns
+null where the profile has no cohesionPolicy. FB.mobile.councilSupportMembers is
+its pure read. The player's Hold council with the commanders focus calls it each
+day while the player's command is effective (docs/designs/mobile-command.md,
+Command focuses).
+
 Raids, accepted incoming agreement payments, initial service pay and seasonal
 service pay register receipts only after their canonical resource transfer.
 Opening stocks, purchases, pasture, private contributions and public funding

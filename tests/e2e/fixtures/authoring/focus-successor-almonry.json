@@ -1,0 +1,19 @@
+{
+  "name": "Almonry rounds",
+  "focuses": [
+    {
+      "id": "almonry_rounds",
+      "handler": "declarative_focus",
+      "label": "Make the almonry rounds",
+      "desc": "Carry the household’s alms to the poor of the parish.",
+      "order": 9501,
+      "contexts": ["home"],
+      "art": "faithful",
+      "visibility": { "rolesAny": ["unlanded_gentry"] },
+      "seasonal": { "piety": 2 }
+    }
+  ],
+  "focusSuccessors": [
+    { "id": "devotion_of_gentry", "from": ["pray", "ruler_devotion"], "focus": "almonry_rounds" }
+  ]
+}

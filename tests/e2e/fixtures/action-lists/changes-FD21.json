@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "card": "FD21",
+  "lists": {
+    "start:1241:batu_1241": {
+      "focuses": {
+        "ride_columns": { "label": "🐎 Ride among the columns and camps", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": ["Host readiness: each day at war adds to your hosts’ next field battle, up to +10% battle power after 90 days. Now: +0%."],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.003333333, "seasonChance": 0.259552921, "skill": "mar" }] } },
+        "hold_council": { "label": "⛺ Hold council with the commanders", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [
+            "Member support does not apply: your following does not track it.",
+            "Standing with your superior does not apply: your commission does not come from a person on the map.",
+            "Loyalty of each of your captains: 6 per season, raised at a council every 30 days"
+          ],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.004166667, "seasonChance": 0.313248951, "skill": "dip" }] } },
+        "hunt_with_guard": { "label": "🏹 Hunt and train with the guard", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [],
+          "seasonal": [{ "amount": 2, "reward": true, "type": "prestige" }],
+          "training": [{ "dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar" }] } }
+      }
+    },
+    "role:following_leader": {
+      "focuses": {
+        "ride_columns": { "label": "🐎 Ride among the columns and camps", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": ["Host readiness: each day at war adds to your hosts’ next field battle, up to +10% battle power after 90 days. Now: +0%."],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.003333333, "seasonChance": 0.259552921, "skill": "mar" }] } },
+        "hold_council": { "label": "⛺ Hold council with the commanders", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [
+            "Member support does not apply: your following does not track it.",
+            "Standing with your superior does not apply: your commission does not come from a person on the map.",
+            "Loyalty of each of your captains: 6 per season, raised at a council every 30 days"
+          ],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.004166667, "seasonChance": 0.313248951, "skill": "dip" }] } },
+        "hunt_with_guard": { "label": "🏹 Hunt and train with the guard", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [],
+          "seasonal": [{ "amount": 2, "reward": true, "type": "prestige" }],
+          "training": [{ "dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar" }] } }
+      }
+    },
+    "start:1241:koten_1241": {
+      "focuses": {
+        "ride_columns": { "label": "🐎 Ride among the columns and camps", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": ["Host readiness does not apply while your command is suspended."],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.003333333, "seasonChance": 0.259552921, "skill": "mar" }] } },
+        "hold_council": { "label": "⛺ Hold council with the commanders", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [
+            "Member support does not apply while your command is suspended.",
+            "Standing with your superior does not apply while your command is suspended.",
+            "Captains’ loyalty does not apply while your command is suspended."
+          ],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.004166667, "seasonChance": 0.313248951, "skill": "dip" }] } },
+        "hunt_with_guard": { "label": "🏹 Hunt and train with the guard", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [],
+          "seasonal": [{ "amount": 2, "reward": true, "type": "prestige" }],
+          "training": [{ "dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar" }] } }
+      }
+    },
+    "start:451:attila_451": {
+      "focuses": {
+        "ride_columns": { "label": "🐎 Ride among the columns and camps", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": ["Host readiness: builds only while your following is at war, up to +10% battle power after 90 days."],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.003333333, "seasonChance": 0.259552921, "skill": "mar" }] } },
+        "hold_council": { "label": "⛺ Hold council with the commanders", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [
+            "Support of your following’s members: 6 per season",
+            "Standing with a superior does not apply: no one commissioned your following.",
+            "Captains’ loyalty does not apply: no captain commands a column of your following."
+          ],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.004166667, "seasonChance": 0.313248951, "skill": "dip" }] } },
+        "hunt_with_guard": { "label": "🏹 Hunt and train with the guard", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [],
+          "seasonal": [{ "amount": 2, "reward": true, "type": "prestige" }],
+          "training": [{ "dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar" }] } }
+      }
+    },
+    "start:476:oghur_leader_476": {
+      "focuses": {
+        "ride_columns": { "label": "🐎 Ride among the columns and camps", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": ["Host readiness: builds only while your following is at war, up to +10% battle power after 90 days."],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.003333333, "seasonChance": 0.259552921, "skill": "mar" }] } },
+        "hold_council": { "label": "⛺ Hold council with the commanders", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [
+            "Support of your following’s members: 6 per season",
+            "Standing with a superior does not apply: no one commissioned your following.",
+            "Captains’ loyalty does not apply: no captain commands a column of your following."
+          ],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.004166667, "seasonChance": 0.313248951, "skill": "dip" }] } },
+        "hunt_with_guard": { "label": "🏹 Hunt and train with the guard", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [],
+          "seasonal": [{ "amount": 2, "reward": true, "type": "prestige" }],
+          "training": [{ "dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar" }] } }
+      }
+    },
+    "start:476:pontic_leader_476": {
+      "focuses": {
+        "ride_columns": { "label": "🐎 Ride among the columns and camps", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": ["Host readiness: builds only while your following is at war, up to +10% battle power after 90 days."],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.003333333, "seasonChance": 0.259552921, "skill": "mar" }] } },
+        "hold_council": { "label": "⛺ Hold council with the commanders", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [
+            "Support of your following’s members: 6 per season",
+            "Standing with a superior does not apply: no one commissioned your following.",
+            "Captains’ loyalty does not apply: no captain commands a column of your following."
+          ],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.004166667, "seasonChance": 0.313248951, "skill": "dip" }] } },
+        "hunt_with_guard": { "label": "🏹 Hunt and train with the guard", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [],
+          "seasonal": [{ "amount": 2, "reward": true, "type": "prestige" }],
+          "training": [{ "dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar" }] } }
+      }
+    },
+    "start:476:saragur_leader_476": {
+      "focuses": {
+        "ride_columns": { "label": "🐎 Ride among the columns and camps", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": ["Host readiness: builds only while your following is at war, up to +10% battle power after 90 days."],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.003333333, "seasonChance": 0.259552921, "skill": "mar" }] } },
+        "hold_council": { "label": "⛺ Hold council with the commanders", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [
+            "Support of your following’s members: 6 per season",
+            "Standing with a superior does not apply: no one commissioned your following.",
+            "Captains’ loyalty does not apply: no captain commands a column of your following."
+          ],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.004166667, "seasonChance": 0.313248951, "skill": "dip" }] } },
+        "hunt_with_guard": { "label": "🏹 Hunt and train with the guard", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [],
+          "seasonal": [{ "amount": 2, "reward": true, "type": "prestige" }],
+          "training": [{ "dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar" }] } }
+      }
+    },
+    "start:1204:qipchaq_leader_1204": {
+      "focuses": {
+        "ride_columns": { "label": "🐎 Ride among the columns and camps", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": ["Host readiness: builds only while your following is at war, up to +10% battle power after 90 days."],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.003333333, "seasonChance": 0.259552921, "skill": "mar" }] } },
+        "hold_council": { "label": "⛺ Hold council with the commanders", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [
+            "Support of your following’s members: 6 per season",
+            "Standing with a superior does not apply: no one commissioned your following.",
+            "Captains’ loyalty does not apply: no captain commands a column of your following."
+          ],
+          "seasonal": [],
+          "training": [{ "dailyChance": 0.004166667, "seasonChance": 0.313248951, "skill": "dip" }] } },
+        "hunt_with_guard": { "label": "🏹 Hunt and train with the guard", "can": true, "reason": "", "preview": {
+          "daily": [],
+          "notes": [],
+          "seasonal": [{ "amount": 2, "reward": true, "type": "prestige" }],
+          "training": [{ "dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar" }] } }
+      }
+    }
+  }
+}

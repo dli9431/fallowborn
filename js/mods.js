@@ -34,6 +34,8 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('herdKinds');
   authoringRoots.push('herdPerils');
   authoringRoots.push('actionRoles');
+  authoringRoots.push('focusDefaults');
+  authoringRoots.push('focusSuccessors');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
   let installedCatalogues = null;
@@ -773,6 +775,8 @@ window.FBMODS = window.FBMODS || [];
     rulerFaithTargets:true, federateServiceStarts:true, federateMigrations:true,
     actionPolicies:true, deedRoutines:true,
     actionRoles:true,
+    focusDefaults:true,
+    focusSuccessors:true,
     rankPrestigeYearly:true,
     historicalAmbitions:true, federateContractTerms:true,
     name:true, bookmarks:true, defaultBookmark:true, eras:true, wardrobes:true,
@@ -947,8 +951,9 @@ window.FBMODS = window.FBMODS || [];
     if (additions === undefined) return out;
     if (!Array.isArray(additions)) fail(kind, 'must be an array.');
     const baselineAllowed = kind === 'focuses'
-      ? { id:true, label:true, desc:true, order:true, visibility:true, eligibility:true,
-          system:true, systems:true, variants:true }
+      ? { id:true, label:true, desc:true, order:true, eligibility:true,
+          system:true, systems:true, variants:true,
+          visibility:true, contexts:true, childhood:true, duesNote:true, art:true }
       : { id:true, label:true, desc:true, order:true, group:true, layoutGroup:true,
           section:true, actionTypeSection:true, availableWhileTraveling:true,
           cooldownDays:true, requiresTech:true, visibility:true, eligibility:true,
@@ -965,7 +970,8 @@ window.FBMODS = window.FBMODS || [];
       id:true, handler:true, label:true, desc:true, order:true, contexts:true,
       vocational:true, requiresTech:true, visibility:true, eligibility:true,
       seasonal:true, dailyEffects:true, skillChances:true,
-      capability:true, fallbackScore:true, system:true, systems:true, variants:true
+      capability:true, fallbackScore:true, system:true, systems:true, variants:true,
+      childhood:true, duesNote:true, art:true
     };
     const indexes = {};
     const supplied = {};
@@ -1046,7 +1052,7 @@ window.FBMODS = window.FBMODS || [];
   }
 
   function prepareActionCatalogs(mod) {
-    if (!own(mod, 'focuses') && !own(mod, 'deeds') && !own(mod, 'deedSections') && !own(mod, 'focusRoutines') && !own(mod, 'deedEvents') && !own(mod, 'deedRoutines') && !own(mod, 'actionPolicies')) return null;
+    if (!own(mod, 'focuses') && !own(mod, 'deeds') && !own(mod, 'deedSections') && !own(mod, 'focusRoutines') && !own(mod, 'deedEvents') && !own(mod, 'deedRoutines') && !own(mod, 'actionPolicies') && !own(mod, 'focusDefaults') && !own(mod, 'focusSuccessors')) return null;
     if (!FB.validateActionData || !FB.installActionData) {
       fail('actions', 'cannot be configured before the action engine loads.');
     }
@@ -1071,6 +1077,8 @@ window.FBMODS = window.FBMODS || [];
       deedSections:sections,
       actionPolicies:FBDATA.actionPolicies, focusRoutines:FBDATA.focusRoutines, deedEvents:FBDATA.deedEvents, deedRoutines:FBDATA.deedRoutines,
       actionRoles:FBDATA.actionRoles,
+      focusDefaults:FBDATA.focusDefaults,
+      focusSuccessors:FBDATA.focusSuccessors,
       tech:combinedTable(FBDATA.tech, mod.tech, 'tech'),
       careers:combinedTable(FBDATA.careers, mod.careers, 'careers'),
       traits:combinedTable(FBDATA.traits, mod.traits, 'traits'),
@@ -3060,6 +3068,8 @@ window.FBMODS = window.FBMODS || [];
     });
     var lists = ['historicalAmbitions','freedomTerms','startScenarios','familyPresets','quickStarts','events','travelSites','provinces','realms'];
     lists.push('actionRoles');
+    lists.push('focusDefaults');
+    lists.push('focusSuccessors');
     Object.keys(mod).forEach(function (key) {
       if (['name','bookmarks','lexicons','balance','techCaps','forts','tournaments','tournamentRules','intrigue','papacy','papacyRules','abbeys','currency',
           'bounds','land','seas','rivers','straits','scripted','defaultBookmark'].indexOf(key) >= 0) return;
@@ -3747,6 +3757,8 @@ window.FBMODS = window.FBMODS || [];
     if (mod.deedEvents) mergeTable(FBDATA.deedEvents, mod.deedEvents);
     if (mod.focusRoutines) mergeTable(FBDATA.focusRoutines, mod.focusRoutines);
     if (mod.actionRoles) { mergeById(FBDATA.actionRoles, mod.actionRoles, 'id'); FB.actionRoles.invalidate(); }
+    if (mod.focusDefaults) mergeById(FBDATA.focusDefaults, mod.focusDefaults, 'id');
+    if (mod.focusSuccessors) mergeById(FBDATA.focusSuccessors, mod.focusSuccessors, 'id');
     if (prepared.actions) {
       FB.installActionData(prepared.actions.focuses, prepared.actions.deeds, prepared.actions.sections);
     }
