@@ -2933,14 +2933,20 @@ window.FB = window.FB || {};
 
   const DEED_HANDLERS = [
 
+  /* Work and life deeds. Who is offered each one is its data visibility and
+     eligibility (data/actions.js). A show function here is only a protected
+     guard: the state the deed's own transaction or sheet cannot run without.
+     Data decides who is offered them but never shows one past its guard. The
+     guards are listed in docs/MODDING.md (Protected deed guards). */
   { id: 'poach', opensChoices:true, noConsume:true, deferCooldown:true,
     requiresAdult:true,
-    show: function (s) { return FB.station.isSerf(s.player, s); },
     run: function () {
       if (FB.ui && FB.ui.showSerfHostileDeeds) {
         FB.ui.showSerfHostileDeeds();
       }
     } },
+  /* Its chance, branches, Standing, rival heat and news are the deedRoutines
+     record. Guard: a rival exists. */
   { id: 'scheme_rival', requiresAdult:true, automatableRecurring:true,
     desc: function (s) {
       const r = FB.getRole(s, 'rival');
@@ -2948,25 +2954,7 @@ window.FB = window.FB || {};
         ? FB.T('Undermine {name} by fair means or foul.', { name: r.name })
         : FB.T('Undermine your rival by fair means or foul.');
     },
-    show: function (s) { return !!FB.getRole(s, 'rival'); },
-    run: function (s) {
-      const r = FB.getRole(s, 'rival');
-      const policy = FBDATA.actionPolicies.scheme_rival;
-      // a rival who trusts you never sees the knife coming
-      if (FB.chance(socialDeedChance(s, 'scheme_rival'))) {
-        FB.applyEffects(s, { prestige: policy.successPrestige, skills: { int: FB.chance(policy.trainingChance) ? 1 : 0 } });
-        FB.adjustStanding(s, { kind:'character', id:r.id }, policy.successStanding,
-          'deed:scheme_rival');
-        FB.changeRivalHeat(s, policy.successHeat);
-        FB.news(s, FB.msg('news.action.scheme_rival_success',
-          'Your quiet work costs {name} dearly.', { name: r.name }));
-      } else {
-        FB.applyEffects(s, { prestige: policy.failurePrestige });
-        FB.changeRivalHeat(s, policy.failureHeat);
-        FB.news(s, FB.msg('news.action.scheme_rival_failure',
-          'The scheme unravels, and fingers point at you.', {}));
-      }
-    } },
+    show: function (s) { return !!FB.getRole(s, 'rival'); } },
   { id: 'seek_match', opensChoices:true, requiresAdult:true,
     cd: FB.marriageProspectRefreshDays(), noConsume: true,
     cooldownDays: function () {
@@ -3011,6 +2999,8 @@ window.FB = window.FB || {};
           current:spouses, limit:limit
         });
     },
+    /* Guard: marriage law allows another spouse, no courtship is under way
+       and no clerical celibacy binds the player. */
     show: function (s) {
       const m = me(s);
       const clergyCelibate = FB.religiousCelibate && FB.religiousCelibate(s, m);
@@ -3025,6 +3015,7 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'propose', opensChoices:true, noConsume:true, deferCooldown:true,
+    /* Guard: a courted suitor is ready to hear a proposal. */
     show: function (s) { return suitorReady(s) && FB.canPropose(s); },
     run: function (s) {
       const p = s.player, m = s.chars[p.charId];
@@ -3056,8 +3047,6 @@ window.FB = window.FB || {};
     } },
 
   { id: 'go_to_town', opensChoices:true, noConsume: true, requiresAdult:true,
-    show: function () { return true; },
-    can: function (s) { return FB.settlementsOf(s, s.player.provinceId).length ? true : 'Only wilderness here.'; },
     run: function (s) { if (FB.ui && FB.ui.showSettlements) FB.ui.showSettlements(); } },
   { id: 'attend_auction', opensChoices:true, noConsume:true, requiresAdult:true,
     desc: function (s) {
@@ -3108,7 +3097,6 @@ window.FB = window.FB || {};
     } },
   { id:'games_calendar', opensChoices:true, noConsume:true,
     desc:function () { return FB.T('Browse funded games, admission, purses and travel dates.'); },
-    show:function () { return true; }, can:function () { return true; },
     run:function () { FB.ui.showGames(); } },
   { id:'host_games', opensChoices:true, noConsume:true, requiresAdult:true,
     desc:function () { return FB.T('Fund a seven-day gathering at a settlement you directly own.'); },
@@ -3117,9 +3105,8 @@ window.FB = window.FB || {};
     run:function () { FB.ui.showHostGames(); } },
   { id: 'take_road', opensChoices:true, noConsume: true, requiresAdult:true,
     desc: function () { return FB.T('Choose a purpose and travel county by county over game time.'); },
-    show: function (s) {
-      return !s.player.travel && FB.station.isFree(s.player, s);
-    },
+    /* Guard: no journey is under way. */
+    show: function (s) { return !s.player.travel; },
     can: function (s) {
       return FB.travelAnyPurposeEligible
         ? FB.travelAnyPurposeEligible(s) : FB.T('The roads are not ready.');
@@ -3147,6 +3134,7 @@ window.FB = window.FB || {};
               : FB.T('Return along the saved route after the required stay. You may remain and keep finding local work as long as you like.')))
           : FB.T('Abandon the journey and retrace the road. Nothing is refunded.'));
     },
+    /* Guard: a journey is under way. */
     show: function (s) { return !!s.player.travel; },
     can: function (s) {
       return FB.travelReturnEligible
@@ -3177,6 +3165,7 @@ window.FB = window.FB || {};
       }
       return FB.T('Purchase local commodities in this market to transport and sell in your home county on the road back.');
     },
+    /* Guard: a trade journey has reached its market. */
     show: function (s) {
       const t = s.player.travel;
       return !!(t && t.phase === 'arrived' && FB.travelPurposeKind(t.purpose) === 'trade');
@@ -3201,6 +3190,7 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Reconsider abdication and residence in the wedding county before this journey ends.');
     },
+    /* Guard: the journey carries a residence decision after a marriage. */
     show: function (s) {
       return !!(s.player.travel && s.player.travel.marriageResidence);
     },
@@ -3218,10 +3208,10 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Move the household here. Each character may make this permanent move only once in their lifetime.');
     },
+    /* Guard: an ordinary journey has arrived and the lifetime move is unused. */
     show: function (s) {
       return !!(s.player.travel && s.player.travel.phase === 'arrived' &&
         FB.travelPurposeKind(s.player.travel.purpose) !== 'frontier' &&
-        FB.station.isFreeUnlanded(s.player, s) &&
         !s.player.travelSettlement);
     },
     can: function (s) {
@@ -3239,10 +3229,10 @@ window.FB = window.FB || {};
         gateway: status ? status.gatewayName : ''
       });
     },
+    /* Guard: a frontier withdrawal has arrived and the lifetime move is unused. */
     show: function (s) {
       return !!(s.player.travel && FB.travelPurposeKind(s.player.travel.purpose) === 'frontier' &&
         s.player.travel.phase === 'arrived' &&
-        FB.station.isFreeUnlanded(s.player, s) &&
         !s.player.travelSettlement);
     },
     can: function (s) {
@@ -3478,7 +3468,6 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Take up the language and customs of another people — yourself alone, or your whole household. Prestige pays the price, and your neighbors will mark the change.');
     },
-    show: function () { return true; },
     can: function (s) { return conversionProbe(s, 'culture'); },
     statusReadyTurn: function (s) {
       return conversionReadyTurn(s, 'culture');
@@ -3590,19 +3579,18 @@ window.FB = window.FB || {};
     desc:function (s) { return FB.T('Bread and coin for the poor at the {temple} gate. ({money:amount})', {temple:FB.templeWord(me(s).religion),amount:FBDATA.deedRoutines.give_alms.costs && FBDATA.deedRoutines.give_alms.costs.gold || 0}); },
     show: function () { return true; } },
   { id: 'begin_plot', opensChoices:true, noConsume: true, requiresAdult:true,
-    show: function (s) { return !s.player.plot &&
-      !s.player.flags.in_prison && !(FB.intrigueCaptivityOf &&
-        FB.intrigueCaptivityOf(s, s.player.charId)); },
+    /* Guard: no plot is already under way. */
+    show: function (s) { return !s.player.plot; },
     run: function (s) { if (FB.ui && FB.ui.showPlots) FB.ui.showPlots(); } },
   { id: 'intrigue_assets', opensChoices:true, noConsume: true,
+    /* Guard: a hostile scheme, captive or leverage exists to review. */
     show: function (s) { return !!(FB.intrigueAssetsAvailable &&
       FB.intrigueAssetsAvailable(s)); },
     run: function () {
       if (FB.ui && FB.ui.showIntrigueAssets) FB.ui.showIntrigueAssets();
     } },
   /* Its chance, branches, training and news are the deedRoutines record. */
-  { id: 'mediate', automatableRecurring:true, requiresAdult:true,
-    show: function (s) { return !FB.station.isLanded(s.player, s); } },
+  { id: 'mediate', automatableRecurring:true, requiresAdult:true },
   { id: 'swear_friend', requiresAdult:true,
     desc: function (s) {
       const f = FB.getRole(s, 'friend', false);
@@ -3610,12 +3598,8 @@ window.FB = window.FB || {};
         ? FB.T('Bind {name} to your house by oath — for life.', { name: f.name })
         : FB.T('Bind your friend to your house by oath — for life.');
     },
-    show: function (s) {
-      const f = FB.getRole(s, 'friend', false);
-      return !!f &&
-        FB.standingOf(s, { kind:'character', id:f.id }) >= 40 &&
-        !s.player.flags.sworn_friend;
-    } },
+    /* Guard: a friend exists to swear the oath with. */
+    show: function (s) { return !!FB.getRole(s, 'friend', false); } },
   { id: 'send_envoy', opensChoices:true, noConsume: true,
     show: function (s) { return FB.station.rulesRealm(s.player, s) && FB.isPlayerSovereign(s); },
     can: function (s) {
@@ -3628,13 +3612,14 @@ window.FB = window.FB || {};
     run: function () { if (FB.ui && FB.ui.showForeignPolicy) FB.ui.showForeignPolicy(); } },
 
   { id: 'better_household', opensChoices:true, noConsume: true,
-    show: function () { return true; },
     inUse: function (s) {
       const standards = s.player.householdStandards || {};
       return !!FB.householdShortfallFirst(s) || Object.keys(standards).some(function (id) {
         return standards[id] > 0;
       });
     },
+    /* Guard: a child keeps only what the household already maintains, and
+       the sheet needs a standard or property left to offer. */
     can: function (s) {
       if (!adult(s)) {
         if (FB.householdShortfallFirst(s)) return true;
@@ -3658,6 +3643,9 @@ window.FB = window.FB || {};
         ? 'Manage household occupations, apprenticeships, workers, and family businesses.'
         : 'Choose occupations, arrange apprenticeships, staff shops, and grow family businesses.';
     },
+    /* Guard: someone can work: an adult player, another household member or
+       an enterprise. Data visibility also decides who may found enterprises
+       (FB.enterprisesOffered), so this stays apart from it. */
     show: function (s) {
       return adult(s) || FB.householdMembers(s).length > 1 ||
         FB.enterpriseList(s).length > 0;
@@ -3682,10 +3670,8 @@ window.FB = window.FB || {};
           enterprise:Math.round(status.terms.enterpriseBonus * 100)
         });
     },
-    show: function (s) {
-      return !!FB.guildMonopolyCareer(s) &&
-        !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
-    },
+    /* Guard: the player is guildmaster of a trade a monopoly can cover. */
+    show: function (s) { return !!FB.guildMonopolyCareer(s); },
     can: function (s) {
       if (s.player.guildMonopolies && s.player.guildMonopolies.incoming && s.player.guildMonopolies.incoming.lawId) return true;
       if (FB.industryLaws.grantList(s).length) return true;
@@ -3725,6 +3711,8 @@ window.FB = window.FB || {};
       const r = FB.householdServiceRecord(s);
       return r && r.status !== 'ended' ? FB.T('Review household service…') : FB.T('Offer household service…');
     },
+    /* Guard: an unlanded household serves; an unfinished appointment does
+       not keep the sheet open to a landed one. */
     show:function (s) { return !FB.station.isLanded(s.player, s); },
     inUse:function (s) {
       const r = FB.householdServiceRecord(s);
@@ -4420,6 +4408,9 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Prices, reliable income, loans, pledged property, and trade ventures.');
     },
+    /* Guard: the finance ledger has something to show (free status, debt,
+       loans, loan offers or army supply sales); its read prepares the
+       economy record, so it stays with the finance owner. */
     show: function (s) { return FB.financeUiRelevant(s); },
     run: function () { if (FB.ui && FB.ui.showFinance) FB.ui.showFinance(); } },
   { id: 'debase_coinage', opensChoices:true, noConsume: true,
@@ -5024,6 +5015,17 @@ window.FB = window.FB || {};
       const action = deedById[id];
       return FB.deeds.suits(state, id) || !!action && !!action.inUse && action.inUse(state);
     },
+    /* The protected guards a built-in deed keeps in the engine: a visibility
+       guard hides it, an availability guard blocks it with its own reason.
+       docs/MODDING.md lists them. Pure. */
+    guards:function (id) {
+      const action = deedById[id];
+      const handler = action && !action.declarative && DEED_HANDLER_BY_ID[action.handler];
+      const out = [];
+      if (handler && typeof handler.show === 'function') out.push('visibility');
+      if (handler && typeof handler.can === 'function') out.push('availability');
+      return out;
+    },
     commitmentActions:function (name) {
       return FB.instants.filter(function (action) { return action.commitment === name; });
     }
@@ -5325,7 +5327,9 @@ window.FB = window.FB || {};
           validateDeclarativeFocus(def, references, errors);
         }
       } else {
-        if (typeof handler.show !== 'function' || typeof handler.run !== 'function' && !(references.deedEvents || FBDATA.deedEvents)[def.id] && !(references.deedRoutines || FBDATA.deedRoutines)[def.id]) {
+        /* A deed handler's show is an optional protected guard; who is
+           offered the deed is its data visibility. */
+        if (handler.show !== undefined && typeof handler.show !== 'function' || typeof handler.run !== 'function' && !(references.deedEvents || FBDATA.deedEvents)[def.id] && !(references.deedRoutines || FBDATA.deedRoutines)[def.id]) {
           errors.push(kind + '.' + def.id + ' handler is incomplete.');
         }
         const sections = references.deedSections || FBDATA.deedSections;
@@ -5647,21 +5651,6 @@ window.FB = window.FB || {};
     }
   }
 
-  function socialDeedChance(state, id) {
-    const policy = FBDATA.actionPolicies[id], rival = id === 'scheme_rival' ? FB.getRole(state,'rival',false) : null;
-    return FB.clamp(policy.successBase + FB.skillOf(me(state),'int') * policy.skillChance +
-      (rival ? FB.standingOf(state,{kind:'character',id:rival.id}) / policy.standingDivisor : 0),0,1);
-  }
-  function socialDeedPreview(state, id) {
-    const policy = FBDATA.actionPolicies[id], notes = [
-      FB.T('Success chance: {chance}%', {chance:Math.round(socialDeedChance(state,id) * 1000) / 10}),
-      FB.T('Prestige on success: {success}; on failure: {failure}.', {success:policy.successPrestige,failure:policy.failurePrestige}),
-      FB.T('Training on success: {chance}%.', {chance:policy.trainingChance * 100})
-    ];
-    notes.push(FB.T('Rival Standing on success: {amount}.',{amount:policy.successStanding}));
-    notes.push(FB.T('Rival heat on success: {success}; on failure: {failure}.',{success:policy.successHeat,failure:policy.failureHeat}));
-    return {notes:notes, chance:socialDeedChance(state,id)};
-  }
   function statefulFocusPreview(state, action) {
     const id = action.id, policy = FBDATA.actionPolicies[id], steps = [];
     const skill = id === 'trade_run' ? 'ste' : id === 'lead_host' ? 'mar' : 'int';
@@ -5690,8 +5679,7 @@ window.FB = window.FB || {};
       toil:{ injuryChance:[0,1], injuryHealth:[0,10] },
       trade_run:{ successBase:[0,1], skillChance:[0,.1], profitBase:[0,100], profitSkillDivisor:[1,100], loss:[0,100], stockThreshold:[0,10000], poorStockFactor:[0,1], minimum:[0,100], trainingChance:[0,1] },
       lead_host:{ standing:[-100,100], trainingChance:[0,1] },
-      scheming:{ powerBase:[0,100], powerSkillDivisor:[1,100], trainingChance:[0,1], discoveryCap:[0,1], discoveryBase:[0,1], exposureFactor:[0,1] },
-      scheme_rival:{ successBase:[0,1], skillChance:[0,.1], standingDivisor:[100,10000], trainingChance:[0,1], successPrestige:[-100,100], successStanding:[-100,100], successHeat:[0,100], failureHeat:[0,100], failurePrestige:[-100,100] }
+      scheming:{ powerBase:[0,100], powerSkillDivisor:[1,100], trainingChance:[0,1], discoveryCap:[0,1], discoveryBase:[0,1], exposureFactor:[0,1] }
     }, errors = [];
     if (!table || typeof table !== 'object' || Array.isArray(table)) return ['actionPolicies must be a policy table.'];
     for (const id of Object.keys(table)) {
@@ -5728,6 +5716,8 @@ window.FB = window.FB || {};
      roll, so a chance routine keeps the draw order of the deed it replaced. */
   const DEED_ROUTINE_SKILLS = ['dip','mar','ste','int','lea'];
   const DEED_ROUTINE_ROLES = ['friend','rival','priest','lord'];
+  // The people a routine or a roleStanding condition may name by role.
+  FB.deedRoutineRoles = function () { return DEED_ROUTINE_ROLES.slice(); };
   FB.validateDeedRoutines = function (table, definitions, refs) {
     refs = refs || FBDATA;
     const errors = [], deeds = {}, messages = {};
@@ -5749,7 +5739,11 @@ window.FB = window.FB || {};
     }
     function message(m, path) {
       if (!object(m) || typeof m.key !== 'string' || !/^news\.action\.[a-z][a-z0-9_]*$/.test(m.key) || messages[m.key] || typeof m.text !== 'string' || !m.text || m.text.length > 2000) errors.push(path + ' needs unique action news and bounded text.');
-      else { fields(m,['key','text'],path); messages[m.key] = true; }
+      else {
+        fields(m,['key','text','role'],path);
+        if (m.role !== undefined && DEED_ROUTINE_ROLES.indexOf(m.role) < 0) errors.push(path + '.role is unsupported.');
+        messages[m.key] = true;
+      }
     }
     function chance(c, path) {
       if (!object(c)) { errors.push(path + ' must be a record.'); return; }
@@ -5758,6 +5752,15 @@ window.FB = window.FB || {};
       if (c.terms !== undefined && (!Array.isArray(c.terms) || c.terms.length > 4)) { errors.push(path + '.terms needs at most four modifiers.'); return; }
       (c.terms || []).forEach(function (term, i) {
         const at = path + '.terms[' + i + ']';
+        // Standing with a person in a role, divided by divisor.
+        if (object(term) && term.kind === 'standing') {
+          const parameters = Object.assign({}, term);
+          delete parameters.kind;
+          fields(parameters,['role','divisor'],at);
+          if (DEED_ROUTINE_ROLES.indexOf(term.role) < 0) errors.push(at + '.role is unsupported.');
+          number(term.divisor,100,10000,at + '.divisor');
+          return;
+        }
         if (!object(term) || term.kind !== 'skill') { errors.push(at + ' needs a skill modifier.'); return; }
         fields(term,['kind','id','perPoint'],at);
         if (DEED_ROUTINE_SKILLS.indexOf(term.id) < 0) errors.push(at + ' names an unknown skill.');
@@ -5766,8 +5769,9 @@ window.FB = window.FB || {};
     }
     function branch(b, path) {
       if (!object(b) || !Object.keys(b).length) { errors.push(path + ' needs a branch record.'); return; }
-      fields(b,['effects','training','standing','queueEvent','message'],path);
+      fields(b,['effects','training','standing','rivalHeat','queueEvent','message'],path);
       if (b.effects !== undefined) effects(b.effects,path + '.effects');
+      if (b.rivalHeat !== undefined) number(b.rivalHeat,-100,100,path + '.rivalHeat');
       if (b.training !== undefined) {
         if (!object(b.training)) errors.push(path + '.training must be a record.');
         else {
@@ -5891,14 +5895,27 @@ window.FB = window.FB || {};
     if (routine.income) effects.gold = (effects.gold || 0) + Math.max(routine.income.minimum, Math.round(FB.playerTax(state) * routine.income.factor));
     return effects;
   }
+  /* Terms add in declared order. A standing term reads the person in its role
+     without creating one; nobody in the role adds nothing. */
   function deedRoutineChance(state, routine) {
     let chance = routine.chance.base;
-    for (const term of routine.chance.terms || []) chance += FB.skillOf(me(state), term.id) * term.perPoint;
+    for (const term of routine.chance.terms || []) {
+      if (term.kind === 'standing') {
+        const person = FB.getRole(state, term.role, false);
+        chance += person ? FB.standingOf(state, { kind:'character', id:person.id }) / term.divisor : 0;
+      } else chance += FB.skillOf(me(state), term.id) * term.perPoint;
+    }
     return FB.clamp(chance, 0, 1);
+  }
+  // A message naming a role's person passes that person's name as {name}.
+  function deedRoutineMessage(state, message) {
+    const person = message.role ? FB.getRole(state, message.role, false) : null;
+    return FB.message(message.key, message.role ? { name:person ? person.name : '' } : {});
   }
   function deedRoutineImpacts(state, def, branch) {
     const rows = branch.effects ? FB.previewEventOption(state,{id:def.id},{effects:branch.effects},{}).sections.reduce(function (all,section) { return all.concat(section.impacts); },[]) : [];
     if (branch.standing && branch.standing.amount) rows.push({ type:'standing', amount:branch.standing.amount, reward:branch.standing.amount > 0, targetKind:'role', role:branch.standing.role });
+    if (branch.rivalHeat) rows.push({ type:'rivalHeat', amount:branch.rivalHeat, reward:false });
     if (branch.queueEvent) rows.push({ type:'queue', eventId:branch.queueEvent });
     return rows;
   }
@@ -5930,8 +5947,9 @@ window.FB = window.FB || {};
       const target = routineStandingTarget(state,branch.standing);
       if (target) FB.adjustStanding(state,target,branch.standing.amount,'deed:' + id);
     }
+    if (branch.rivalHeat !== undefined) FB.changeRivalHeat(state,branch.rivalHeat);
     if (branch.queueEvent) FB.queueEvent(state,branch.queueEvent,eventContext ? eventContext(state,routine) : {});
-    if (branch.message) FB.news(state,FB.message(branch.message.key,{}));
+    if (branch.message) FB.news(state,deedRoutineMessage(state,branch.message));
   }
   function runDeedRoutine(state, id, routine, eventContext) {
     if (!declarativeCostStatus(state,routine).ready) return false;
@@ -5942,7 +5960,7 @@ window.FB = window.FB || {};
     }
     if (routine.effects) FB.applyEffects(state,deedRoutineEffects(state,routine));
     if (routine.queueEvent) FB.queueEvent(state,routine.queueEvent,eventContext ? eventContext(state,routine) : {});
-    if (routine.message) FB.news(state,FB.message(routine.message.key,{}));
+    if (routine.message) FB.news(state,deedRoutineMessage(state,routine.message));
     return true;
   }
 
@@ -6230,6 +6248,8 @@ window.FB = window.FB || {};
       }
     }
     if (def.cooldownDays !== undefined) out.cd = def.cooldownDays;
+    // A deed without a protected guard is offered wherever its data allows.
+    if (kind === 'action' && typeof out.show !== 'function') out.show = function () { return true; };
     if (def.desc !== undefined) {
       out.desc = function (state) {
         return FB.dataText(state, state && state.player && state.player.charId,
@@ -6321,7 +6341,6 @@ window.FB = window.FB || {};
       out.show = function (state) { return !!fittingShow(state) && FB.deeds.fits(state, def.id); };
     }
     if (kind === 'focus' && FBDATA.actionPolicies[def.id]) out.preview = function (state) { return statefulFocusPreview(state,out); };
-    if (kind === 'action' && def.id === 'scheme_rival') out.preview = function (state) { return socialDeedPreview(state,def.id); };
     if (kind === 'action' && FBDATA.deedRoutines[def.id]) {
       const originalCan = out.can;
       out.can = function (state) { const guarded = originalCan ? originalCan(state) : true; if (guarded !== true) return guarded; const cost = declarativeCostStatus(state,work(state).deedRoutine); return cost.ready ? true : cost.reason; };
