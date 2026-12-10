@@ -381,10 +381,13 @@ player's start, year, culture, faith, era and home government form for actions, 
 the household's own question for tenure archetype selectors, which match their
 shared fields through the same code. `FB.actionRoles(state)` returns the player's
 overlapping roles from `FBDATA.actionRoles` (characters.md, Action roles) and
-`rolesAny`/`rolesNone` read them. The commoner and career focuses below decide their
-lists through these fields. No shipped focus or deed reads a role yet; outside those
-focuses, the work and life deeds and the government and sheet deeds below, every
-built-in `show` and `can` still decides its own list. Reading a
+`rolesAny`/`rolesNone` read them. The commoner and career focuses and the noble,
+ruler, church and situational focuses below decide their lists through these fields,
+so no built-in focus keeps a `show` of its own; the commoner devotion and rest and
+the role versions of devotion and rest read roles. Outside the work and life deeds,
+the government and sheet deeds and the realm and war deeds below, which read these
+fields through their data visibility, every built-in deed `show` and `can` still
+decides its own list. Reading a
 condition never draws RNG, allocates ids or changes the campaign; the role answer is
 kept for the day unless rank, holdings, trade, liege or live rules change, and a mod
 that changes the role table clears it.
@@ -454,6 +457,34 @@ returns to the version of the new role. Successor resolution and previews are pu
 the routines keep the ordinary daily tick, and no automation chooses these focuses.
 Technology impact is none (`role_devotion_and_rest`): no discovery opens or closes
 prayer, a hunt, a retreat or rest in camp.
+
+Noble, ruler, church and situational focuses are data. Manage the manor, Attend the
+lord's hall, Cultivate the court, Train at arms, Lead the host, Advance the plot,
+Shepherd the diocese, Administer the temporalities, Govern the demesne, Patronize
+scholars and Keep your followers company have no engine show, tick, gain or
+description function and no protected guard. Each record's `visibility` states who
+is offered it with the shared condition fields: gentry rank for the manor and the
+lord's hall; an adult gentle woman for the court; an adult gentle man who holds land
+or does not work an arms career for Train at arms; the player's own war, a great holy
+war host, a ruler's contingent or riding with a liege at war for Lead the host; an
+adult with a running plot for Advance the plot; a see for the two diocesan focuses;
+land beyond a church office alone for Govern; adult land holders for Patronize. Their
+daily work is their `focusRoutines` record. Three operation kinds in the registry's
+noble, ruler, church and situational block keep trusted algorithms in the engine:
+`fieldCommand` (a day in the player's own war counts toward the next field battle; a
+great holy war host has no patron; otherwise the commissioning ruler's or the liege's
+Standing rises; then the training roll), `plotProgress` (the player's plot gains power,
+may be discovered and springs its event, through the intrigue engine for a hostile
+plot, with the training roll after the power gain only on the days the plot works) and
+`researchPatronage` (research step arithmetic into the national account, banked while
+no technology is under way). Lists, yields, Standing, research, plot progress and the
+order of every draw are unchanged. A description in braces reads named values from the
+focus's routine, or the resolved variant's routine (below): its seasonal gains, the first standing step's amount and recipient,
+and what each operation describes (the kind of command and the rank a field victory may
+win, the plot's power and need, the nation's current technology). Former
+`actionPolicies.lead_host` and `actionPolicies.scheming` records in older mods are
+copied onto the operation's step at import. Technology impact is none: availability
+and work did not change.
 
 Government and sheet deeds. Governance, the Estates, the Royal Council, councils and
 senates, offices and legitimacy, local kingship, the elective crown, public
@@ -1138,7 +1169,7 @@ Command focuses. A player who heads a following (role following_leader) is offer
 
 Realm and war deeds as data. Who is offered each built-in realm and war deed (other than the government and sheet deeds) is its data visibility in data/actions.js, written in the shared condition vocabulary; the handler keeps no show function, only a named protected guard where its sheet or transaction needs some context to run at all (a realm, a liege, a castellany, a host, a claim, a campaign, empty land). `FB.deeds.guards(id)` reports these guards, and an operation's guard and blocked reason, as it does the work and life guards. A replacement visibility may widen such a deed only as far as that guard. An open auction or a settlement founding keeps its deed listed as a kept commitment. Buy out a weak neighbor and Declare independence read their Standing 20 and prestige 200 checks from data eligibility, whose reason names the declared and current values; cooldowns, balance thresholds shared with their sheets, spent resources, truces and engine statuses stay protected checks. Hire a mercenary company, Demand extraordinary taxes, the Castellan renewal and resignation, Take a field command, De-muster the host and Abandon fabricated claim run from deed routines that name a registered engine operation (a labelled-block registry beside the focus operations); each operation carries its guard and blocked reason, rechecked before costs are paid, so outcomes and draw order are those of the former handlers. Reading visibility, guards and operation checks draws no randomness and changes nothing. Technology impact is none: the lists, reasons and outcomes are unchanged.
 
-Stateful toil, trading, command and plotting retain their canonical owners. Bounded actionPolicies supplies their injury, return, training, standing and plot-pressure tuning; focus details use those same values.
+Stateful toil and trading retain their canonical owners. Bounded actionPolicies supplies their injury, return and training tuning; focus details use those same values. Field command and plot progress are routine operations whose steps carry their Standing, training and plot-pressure numbers.
 
 Seasonal physical boundaries
 
@@ -1149,6 +1180,8 @@ After the canonical date advances, optional buildingSeasons first records once-o
 A focus or deed variant shows in place of the base record everywhere the record appears: the Daily Focus and deed buttons, their ? details and previews, the Play button label and scene, and shortcut labels in Settings and the keyboard help. A variant symbol replaces the label's leading symbol. The Deeds panel keeps its sections, order, shortcut hints, open Details and scroll position when a variant changes, because the change is only a new resolved label on the next refresh.
 
 Cultivate the court names the actual Standing recipient and displays its fixed seasonal prestige and Standing rewards alongside Diplomacy training. The amounts come from the declared focus routine. Previewing the focus uses a non-creating role lookup and cannot create a patron, spend RNG or repair inventory.
+
+The descriptions of Cultivate the court, Lead the host, Advance the plot and Patronize scholars are data text in their focus records. Lead the host, Advance the plot and Patronize scholars choose their sentence with a forms selector on a value their routine describes (command, plot, patronage); the wording is unchanged except that Advance the plot now reads "Weaving: {power}/{needed}. Patience, whispers, ink." without an em dash. Their seasonal previews keep the same training, patron Standing, plot power, discovery risk and research lines, now drawn from the routine step.
 
 A command focus's ? details carry one line per command effect, saying what it does now (host readiness with its current battle bonus, the seasonal member support, Standing with the named superior, captains' loyalty and its council interval) or why it does not apply: suspended command, no host, no war, no member support, no commission from a person, or no captain. The Play button shows the command scene for riding the columns, the hall for council and the training ground for the hunt.
 

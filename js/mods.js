@@ -484,9 +484,11 @@ window.FBMODS = window.FBMODS || [];
         window.FBDATA = sameDefinition(mod,normalized) ? prepared.data : prepareRequirements(normalized).data;
         mod = normalized;
         authoringRoots.forEach(function (key) { if (own(mod,key)) roots[key] = true; });
-        // A former policy record now sets its deed routine, so the routine is authored.
-        if (own(mod,'actionPolicies') && FB.legacyActionPolicyRoutines &&
-            FB.legacyActionPolicyRoutines(mod.actionPolicies,FBDATA.deedRoutines)) roots.deedRoutines = true;
+        // A former policy record now sets its deed or focus routine, so the routine is authored.
+        var legacyPolicies = own(mod,'actionPolicies') && FB.legacyActionPolicyRoutines ?
+          FB.legacyActionPolicyRoutines(mod.actionPolicies,FBDATA.deedRoutines,FBDATA.focusRoutines) : null;
+        if (legacyPolicies && Object.keys(legacyPolicies.deedRoutines).length) roots.deedRoutines = true;
+        if (legacyPolicies && Object.keys(legacyPolicies.focusRoutines).length) roots.focusRoutines = true;
       });
       return {all:catalogueDefinitions(FBDATA,null),effective:catalogueDefinitions(FBDATA,roots)};
     } finally {
@@ -3075,14 +3077,18 @@ window.FBMODS = window.FBMODS || [];
       else if (own(PUBLIC_KEYS, key) && plainObject(mod[key])) staged[key] = combinedTable(live[key], mod[key], key);
     });
     if (own(mod, 'freedomRoutes')) staged.freedomRoutes = FB.riseFreedom.combineRoutes(live.freedomRoutes, mod.freedomRoutes);
-    // A former actionPolicies record of a routine-run deed sets that routine.
-    var legacyRoutines = FB.legacyActionPolicyRoutines ? FB.legacyActionPolicyRoutines(staged.actionPolicies, staged.deedRoutines) : null;
+    // A former actionPolicies record of a routine-run deed or focus sets that routine.
+    var legacyRoutines = FB.legacyActionPolicyRoutines ? FB.legacyActionPolicyRoutines(staged.actionPolicies, staged.deedRoutines, staged.focusRoutines) : null;
     if (legacyRoutines) {
       Object.keys(legacyRoutines.deedRoutines).forEach(function (id) {
         if (own(mod, 'deedRoutines') && own(mod.deedRoutines, id)) fail('actionPolicies.' + id, 'cannot be set together with deedRoutines.' + id + '; set the routine.');
       });
+      Object.keys(legacyRoutines.focusRoutines).forEach(function (id) {
+        if (own(mod, 'focusRoutines') && own(mod.focusRoutines, id)) fail('actionPolicies.' + id, 'cannot be set together with focusRoutines.' + id + '; set the routine.');
+      });
       staged.actionPolicies = legacyRoutines.actionPolicies;
       staged.deedRoutines = combinedTable(staged.deedRoutines, legacyRoutines.deedRoutines, 'deedRoutines');
+      staged.focusRoutines = combinedTable(staged.focusRoutines, legacyRoutines.focusRoutines, 'focusRoutines');
     }
     // A null government power row removes the row it names.
     Object.keys(mod.governmentPowers || {}).forEach(function (id) {
@@ -3739,11 +3745,12 @@ window.FBMODS = window.FBMODS || [];
     if (mod.tenureArchetypes || mod.tenureDuties || mod.tenureRights) FB.invalidateEventIndex();
     if (mod.actionPolicies) {
       mergeTable(FBDATA.actionPolicies,mod.actionPolicies);
-      // Former policy records of routine-run deeds move onto their routines.
-      const legacyRoutines = FB.legacyActionPolicyRoutines(FBDATA.actionPolicies,FBDATA.deedRoutines);
+      // Former policy records of routine-run deeds and focuses move onto their routines.
+      const legacyRoutines = FB.legacyActionPolicyRoutines(FBDATA.actionPolicies,FBDATA.deedRoutines,FBDATA.focusRoutines);
       if (legacyRoutines) {
-        Object.keys(legacyRoutines.deedRoutines).forEach(function (id) { delete FBDATA.actionPolicies[id]; });
+        Object.keys(legacyRoutines.deedRoutines).concat(Object.keys(legacyRoutines.focusRoutines)).forEach(function (id) { delete FBDATA.actionPolicies[id]; });
         mergeTable(FBDATA.deedRoutines,legacyRoutines.deedRoutines);
+        mergeTable(FBDATA.focusRoutines,legacyRoutines.focusRoutines);
       }
     }
     if (mod.deedRoutines) { mergeTable(FBDATA.deedRoutines,mod.deedRoutines); FB.registerDeedRoutineMessages(); }
