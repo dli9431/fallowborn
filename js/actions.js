@@ -4196,6 +4196,15 @@ window.FB = window.FB || {};
     tick:function () {}
   };
   FOCUS_HANDLER_BY_ID.declarative_focus = DECLARATIVE_FOCUS_HANDLER;
+  /* The private parts (show, tick and the like) a built-in focus's handler
+     keeps beside its id, sorted; null for an unknown id. Pure; for review and
+     tests, like FB.deeds.handlerParts. */
+  FB.focusHandlerParts = function (id) {
+    if (id === 'declarative_focus' || !actionOwn(FOCUS_HANDLER_BY_ID, id)) return null;
+    return Object.keys(FOCUS_HANDLER_BY_ID[id]).filter(function (key) {
+      return key !== 'id';
+    }).sort();
+  };
   const DECLARATIVE_DEED_HANDLER = {
     id:'declarative_deed',
     show:function () { return false; },
