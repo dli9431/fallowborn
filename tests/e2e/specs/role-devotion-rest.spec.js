@@ -229,13 +229,13 @@ test('Batu leads the camp’s rites and rests in camp; his command keeps no memb
       const read = new Function('return (' + input.facts + ')();');
       const s = FB.state, rid = FB.mobile.headedFollowing(s);
       const before = JSON.stringify(s);
-      return { focuses:read(), headed:!!rid, shifted:FB.mobile.shiftMemberSupport(s, rid, 1),
+      return { focuses:read(), headed:!!rid, shifted:FB.mobile.changeMemberSupport(s, rid, 1),
         unchanged:before === JSON.stringify(s),
         notes:FB.focuses.find(function (f) { return f.id === 'camp_rest'; }).preview(s).notes };
     }, { facts:focusFacts.toString() });
     expectRole(result.focuses, 'leader');
-    expect(result).toMatchObject({ headed:true, shifted:false, unchanged:true,
-      notes:['Support of your following’s members, where it keeps member support: 1 per season'] });
+    expect(result).toMatchObject({ headed:true, shifted:null, unchanged:true,
+      notes:['Member support does not apply: your following does not track it.'] });
   });
 
 test('Attila rests in camp and his coalition’s members gain support',
@@ -251,20 +251,23 @@ test('Attila rests in camp and his coalition’s members gain support',
         row.members.forEach(function (m) { out[m.id] = { support:m.support, player:m.principal.id === state.player.charId }; });
         return out;
       }
-      const before = supports(s);
+      const before = supports(s), council = FB.mobile.councilSupportMembers(s, rid) || [];
       const ran = tick('camp_rest');
       const after = supports(ran.copy);
       const changes = Object.keys(before).map(function (id) {
-        return { player:before[id].player, change:after[id].support - before[id].support, start:before[id].support };
+        return { player:before[id].player, council:council.indexOf(id) >= 0,
+          change:after[id].support - before[id].support, start:before[id].support };
       });
       return { focuses:read(), headed:!!rid, changes:changes,
         health:ran.after.health - ran.before.health, startHealth:ran.before.health };
     }, { facts:focusFacts.toString(), tick:tickCopy.toString() });
     expectRole(result.focuses, 'leader');
     expect(result.headed).toBe(true);
-    const others = result.changes.filter(function (row) { return !row.player; });
-    expect(others.length).toBeGreaterThan(0);
-    others.forEach(function (row) {
+    // The shared command step moves the members who can sit in council: not the player or a captain.
+    const council = result.changes.filter(function (row) { return row.council; });
+    expect(council.length).toBeGreaterThan(0);
+    council.forEach(function (row) {
+      expect(row.player).toBe(false);
       expect(row.change).toBeCloseTo(Math.min(100, row.start + 1 / 90) - row.start, 12);
     });
     result.changes.filter(function (row) { return row.player; }).forEach(function (row) {

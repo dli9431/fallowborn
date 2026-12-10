@@ -441,7 +441,8 @@ exclusive audiences:
   and withdraw in retreat (health and a little piety).
 - A leader of a following without land leads the camp's rites before the faith's own
   deity (piety and a little prestige) and rests in camp (health, and member support
-  where the following keeps it).
+  where the following keeps it, through the same memberSupport step as Hold council
+  with the commanders, so captains and the player are left out).
 
 The Standing steps never create a person and do nothing when nobody holds the role.
 `FBDATA.focusSuccessors` lists, for each role's version, the focuses it replaces.

@@ -6258,22 +6258,6 @@ window.FB = window.FB || {};
 
   /* ---- Block: noble, ruler, church and situational operations ---- */
 
-  /* Member support: a seasonal amount of goodwill toward the members of the
-     following the player heads, spread over the days of the season. It
-     applies only where the following keeps member support (a cohesion
-     policy); elsewhere the step does nothing. */
-  focusOperation('memberSupport', {
-    fields:['amount'],
-    validate:function (d, at, v) { v.number(d.amount, -10, 10, at + '.amount'); },
-    tick:function (state, id, step) {
-      const rid = FB.mobile && FB.mobile.headedFollowing ? FB.mobile.headedFollowing(state) : null;
-      if (rid && FB.mobile.shiftMemberSupport) FB.mobile.shiftMemberSupport(state, rid, step.amount / D);
-    },
-    preview:function (state, step, preview) {
-      preview.notes.push(FB.T('Support of your following’s members, where it keeps member support: {amount} per season', { amount:step.amount }));
-    }
-  });
-
   /* ---- Block: command operations for leaders of a following ---- */
   /* Command operations work on the following the player heads, through the
      module that owns each value. Each declares a pure applies(state). A
