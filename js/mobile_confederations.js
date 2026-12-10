@@ -1254,6 +1254,10 @@
       personality:'cautious', generation:FB.realmRulerGeneration(s, rid) + 1 };
     var migration = M.migration(s, rid);
     if (migration && !(M.separatePartyMember && M.separatePartyMember(s,rid,cid)) && migration.courtIds.indexOf(cid) < 0) migration.courtIds.push(cid);
+    /* The player's heir who takes over the following of a rank held without
+       land keeps that rank for life (FB.station.personalRank). */
+    var held = s.player && s.player.landlessRank;
+    if (held && held.realmId === rid && cid === s.player.charId) held.charId = cid;
     G.invalidate(); FB.invalidateRealmCache();
     if (formerId !== cid) FB.publishEventMoment(s,'coalition_leader_selected',{
       realmId:rid,characterId:cid,formerCharacterId:formerId || null});

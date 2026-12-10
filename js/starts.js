@@ -663,6 +663,51 @@
     }
     return '';
   };
+  /* landlessRank: a rank a known person holds without land, such as a khan
+     of a following or a court office, kept for life (FB.station.personalRank).
+       tier   3 to 7, above the start's own rank
+       title  optional display title of 1 to 40 characters; without it the
+              rank word of the person's culture and faith is used
+     Only for a fixed person (existingPerson, originalPrincipal,
+     mobilePrincipal, or the leader of a command that holds no land) whose
+     start rank holds no land. Returns '' or the first fault. Pure. */
+  FB.startLandlessRankFault = function (scenario) {
+    var f = scenario && scenario.landlessRank;
+    if (!plain(f) || Object.keys(f).some(function (key) { return key !== 'tier' && key !== 'title'; }))
+      return 'must be an object with only tier and title.';
+    var command = typeof scenario.rulerRealmId === 'string' && typeof scenario.governmentForm === 'string' &&
+      own(FBDATA.governmentForms, scenario.governmentForm) && !FB.governments.problems(scenario.governmentForm).length &&
+      !!FB.governments.resolve(scenario.governmentForm).use.succession.commandLeadership;
+    if (!command && !own(scenario, 'existingPerson') && !own(scenario, 'originalPrincipal') && !own(scenario, 'mobilePrincipal'))
+      return 'needs a fixed person: existingPerson, originalPrincipal, mobilePrincipal or a command leader.';
+    if (!Number.isInteger(scenario.tier) || !FB.station.isFreeUnlanded(scenario.tier, null))
+      return 'needs a start that begins without land.';
+    if ([3,4,5,6,7].indexOf(f.tier) < 0 || !(f.tier > scenario.tier))
+      return 'tier must be 3 to 7 and above the start’s own rank.';
+    if (f.title !== undefined && (typeof f.title !== 'string' || !f.title.trim() || f.title.length > 40))
+      return 'title must be 1 to 40 characters.';
+    return '';
+  };
+  /* The rank title a start card shows: the authored title, else the rank
+     word of the start's culture and faith. '' without a valid rank. Pure. */
+  FB.startLandlessRankTitle = function (scenario) {
+    if (!scenario || scenario.landlessRank === undefined || FB.startLandlessRankFault(scenario)) return '';
+    var f = scenario.landlessRank;
+    if (f.title !== undefined) return FB.dataText(null, null, 'scenario', scenario.id, scenario, 'landlessRank.title', {});
+    return FB.lexicon.renderRank(FB.lexicon.rank(null, f.tier, { faith:scenario.startReligion,
+      culture:scenario.startCulture, sex:scenario.sex === 'f' ? 'f' : 'm', viewer:null }));
+  };
+  /* The saved rank: { version:1, tier, charId, realmId }. Absent in saves
+     from before the field and in starts without it. The saved record is the
+     person's rank; a later change to the start's data does not alter it. */
+  FB.validateLandlessRank = function (s) {
+    if (!s || !s.player || !own(s.player, 'landlessRank')) return;
+    var r = s.player.landlessRank;
+    if (!plain(r) || Object.keys(r).sort().join(',') !== 'charId,realmId,tier,version' || r.version !== 1 ||
+        [3,4,5,6,7].indexOf(r.tier) < 0 || typeof r.charId !== 'string' || !r.charId ||
+        r.realmId !== null && (typeof r.realmId !== 'string' || !r.realmId || r.realmId.length > 160))
+      throw new Error(FB.T('Invalid v4 save field at {path}.', { path:'state.player.landlessRank' }));
+  };
   /* The sitting holder of the start's office. Resources are initialized
      first, so the office ledger already names this person. */
   FB.prepareStartingOfficeHolder = function (s, scenario) {

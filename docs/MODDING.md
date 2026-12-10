@@ -1316,6 +1316,27 @@ office falls vacant and fills by its own rules, and the player goes on as a rela
 the declared tier. data/starts_church_rulers.js and
 tests/e2e/fixtures/church-ruler-starts-mod.json are examples.
 
+Optional `landlessRank` is a rank a known person holds without land, such as the khan of a
+following or a court office. It has `tier` (3 to 7, above the start's own `tier`) and
+optionally `title` (a display title of 1 to 40 characters, keyed
+`scenario.<id>.landlessRank.title.default`; without it the rank word of the person's
+culture and faith in the era's ordinary government is used). Only a fixed person may hold
+it: a start with `existingPerson`, `originalPrincipal` or `mobilePrincipal`, or a
+`rulerRealmId` start whose government form has `use.succession.commandLeadership`, and
+only when the start's own `tier` holds no land. `FB.startLandlessRankFault` is pure, and
+js/mods.js refuses a fault at `startScenarios.<id>.landlessRank` before anything changes.
+The start's `tier`, profession, purse and household costs are unchanged. The rank sets the
+person's title on the start card and in play, their social standing, marriage matches and
+checks, and how courts receive them, while it is above the landed rank. It grants no land,
+vassals, council, taxes, levies, justice or assembly seat, never lapses and is kept for
+life, also after the person loses the following. Ordinary rules decide any land the person
+wins; the rank stays until the landed rank reaches it. An heir who takes over the
+following the person headed at the start keeps the rank; any other heir is landless
+gentry. New campaigns save it as `state.player.landlessRank`
+`{version:1, tier, charId, realmId}`, where `realmId` is that following or `null`; saves
+without it load as before. data/starts_1241.js, data/starts_alexander_1241.js and
+data/starts_451.js are examples.
+
 The seven baseline scenario ids cannot be removed or renamed, and replacements must
 retain their original tiers because old-life progression repair derives the starting
 station from the saved start code. Other fields may be replaced. Same-mod career,

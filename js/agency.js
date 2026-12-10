@@ -770,7 +770,8 @@ window.FB = window.FB || {};
         Math.max(FB.playerStation(state), FB.stationOf(target)), state);
       chance = 0.30 + FB.rulerRegard(state, rid, 'player') / 400 +
         Number(state.player.prestige || 0) / 600 +
-        Number(state.player.tier || 0) * 0.05 +
+        // A rank held without land counts for the person (FB.station.personalTier).
+        Number(FB.station.personalTier(state) || 0) * 0.05 +
         (me ? FB.skillOf(me, 'dip') * 0.01 : 0) +
         FB.skillOf(target, 'dip') * 0.005;
       if (stationGap > 0) {
@@ -959,7 +960,7 @@ window.FB = window.FB || {};
         var score = relevance.score +
           FB.standingOf(state, { kind:'realm', id:rid }) +
           Math.min(30, Number(state.player.prestige || 0) / 5) +
-          state.player.tier * 6 + FB.stationOf(target) * 8 +
+          FB.station.personalTier(state) * 6 + FB.stationOf(target) * 8 +
           FB.skillOf(target, 'dip') * 2;
         score += FB.rulerAimPolicy(rulerAim).marriageScore;
         if (terms.subjectPays && terms.amount > state.player.gold) score -= 35;

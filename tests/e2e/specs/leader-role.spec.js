@@ -9,7 +9,8 @@ dependsOnRuntime(__filename, ['index.html', 'css/style.css', 'data/starts.js', '
   'data/bookmark_1241_operations.js', 'data/mobile_confederations.js', 'data/actions.js',
   'js/main.js', 'js/model.js', 'js/station.js', 'js/rise_paths.js', 'js/governments.js', 'js/messages.js',
   'js/i18n.js', 'js/mobile_confederations.js', 'js/mobile_command.js', 'js/actions.js', 'js/save.js',
-  'js/save_v4.js', 'js/ui_misc.js', 'js/ui_mobile.js', 'js/ui_panels.js', 'js/ui_topbar.js', 'js/ui_modals.js']);
+  'js/save_v4.js', 'js/ui_misc.js', 'js/ui_mobile.js', 'js/ui_panels.js', 'js/ui_topbar.js', 'js/ui_modals.js',
+  'js/starts.js']);
 
 /* The head of a following without land is shown by that role. The household
    keeps its private rank, trade and purse, and the climb returns once the
@@ -30,8 +31,13 @@ async function openDate(page, info, date) {
   await expect(page.locator('#newgame:not(.hidden)')).toBeVisible();
 }
 
-// Begins a fixed-identity start after checking the role in its summary.
+// Begins a fixed-identity start after checking the role in its summary. The
+// start's rank held without land is removed first, so these cases keep the
+// head of a following who has no such rank (landless-rank.spec.js covers it).
 async function beginFromCard(page, id, role) {
+  await page.evaluate(function (sid) {
+    delete FBDATA.startScenarios.find(function (sc) { return sc.id === sid; }).landlessRank;
+  }, id);
   await page.locator('#scenariolist [data-scenario="' + id + '"]').click();
   await expect(page.locator('#chargen:not(.hidden)')).toBeVisible();
   await expect(page.locator('#cg-fixed [data-start-role]')).toHaveText(role);

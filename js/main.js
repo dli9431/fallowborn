@@ -3553,13 +3553,17 @@ FB.CHANGELOG = [
       const heading = '<h3>' + (locked ? '🔒 ' : '') +
         FB.esc(FB.dataText(null, null, 'scenario', sc.id, sc, 'name', {})) + '</h3>';
       const ruler = sc.rulerRealmId ? historicalStartFacts(sc, bookmark) : null;
+      // A rank the start's person holds without land (FB.startLandlessRankTitle).
+      const rankTitle = FB.startLandlessRankTitle(sc);
+      const rankLine = rankTitle ? FB.T('Rank: {rank}', { rank:rankTitle }) : '';
       if (ruler) el.classList.add('historical-card');
       el.innerHTML = (ruler
         ? '<span class="historical-head"><canvas class="historical-portrait" aria-hidden="true"></canvas>' +
           '<span class="historical-id">' + heading + ruler.facts.map(function (line) {
             return '<span class="historical-fact">' + FB.esc(line) + '</span>';
-          }).join('') + '</span></span>'
-        : heading) + '<p>' +
+          }).join('') + (rankLine ? '<span class="historical-fact" data-start-rank>' + FB.esc(rankLine) + '</span>' : '') +
+          '</span></span>'
+        : heading + (rankLine ? '<p class="scenario-rank" data-start-rank>' + FB.esc(rankLine) + '</p>' : '')) + '<p>' +
         FB.esc(FB.dataText(null, null, 'scenario', sc.id, sc, 'desc', {})) +
         '</p>' + (places
           ? '<p class="scenario-story">' + FB.esc(FB.T('Story start: begins in {places}.', { places:places })) + '</p>'
@@ -3857,17 +3861,20 @@ FB.CHANGELOG = [
     $('cg-sex-row').classList.toggle('hidden', !!fixedIdentity);
     const fixedBox = $('cg-fixed');
     fixedBox.classList.toggle('hidden', !fixedIdentity);
+    /* A rank the person holds without land comes first; a following they
+       head is the line under it, never a trade. */
+    const startRank = fixedIdentity ? FB.startLandlessRankTitle(G.pending.scenario) : '';
     fixedBox.innerHTML = fixedIdentity
       ? '<div class="pick-location-title">' + FB.esc($('cg-name').value) + '</div>' +
-        '<div class="pick-location-meta">' + FB.esc(FB.T(sex === 'f' ? 'Woman' : 'Man')) + '</div>'
+        '<div class="pick-location-meta">' + FB.esc(FB.T(sex === 'f' ? 'Woman' : 'Man')) + '</div>' +
+        (startRank ? '<div class="pick-location-meta" data-start-rank>' + FB.esc(startRank) + '</div>' : '')
       : '';
-    if (G.pending.scenario.mobilePrincipal) fixedBox.innerHTML +=
-      '<div class="hint">' + FB.esc(FB.T('Your private purse stays separate from the coalition treasury. Leadership requires the members’ current selection; it does not pass automatically to your heir.')) + '</div>';
-    /* A start whose person heads a following names that role, not a trade. */
     const startRole = fixedIdentity && FB.mobile && FB.activeBookmark
       ? FB.mobile.startRole(G.pending.scenario, FB.activeBookmark) : null;
     if (startRole) fixedBox.innerHTML += '<div class="pick-location-meta" data-start-role="' +
       FB.esc(startRole.kind) + '">' + FB.esc(FB.mobile.roleText(startRole)) + '</div>';
+    if (G.pending.scenario.mobilePrincipal) fixedBox.innerHTML +=
+      '<div class="hint">' + FB.esc(FB.T('Your private purse stays separate from the coalition treasury. Leadership requires the members’ current selection; it does not pass automatically to your heir.')) + '</div>';
     if (G.pending.scenario.originalPrincipal) fixedBox.innerHTML +=
       '<div class="hint">' + FB.esc(FB.T('Protective guard keeps command and personal travel unavailable. Release requires the hosting authority.')) + '</div>';
     /* Culture and faith are chosen as one authored county community. The
@@ -4503,6 +4510,13 @@ FB.CHANGELOG = [
       G.uiPrefs.onboardingStarted = true;
       G.saveUiPrefs();
       state.player.flags.tutorial = 1; // offered once per browser profile
+    }
+    /* A rank this known person holds without land, kept for life. It names
+       the following the person heads, if any, so an heir who takes it over
+       keeps the rank (FB.station.personalRank). */
+    if (sc.landlessRank !== undefined && !FB.startLandlessRankFault(sc)) {
+      state.player.landlessRank = { version:1, tier:sc.landlessRank.tier, charId:state.player.charId,
+        realmId:FB.mobile && FB.mobile.headedFollowing ? FB.mobile.headedFollowing(state) || null : null };
     }
     state.peakTitleData = FB.playerStatusTitleSnapshot
       ? FB.playerStatusTitleSnapshot(state) : FB.titleSnapshot(state);
@@ -6461,6 +6475,14 @@ FB.CHANGELOG = [
       ? (FB.isUnfreeCharacter(s, heir)
         ? 0 : FB.clamp(FB.stationOf(heir), 0, 1)) : held;
   }
+  /* The heir of a rank held without land (FB.station.personalRank) is at
+     least landless gentry. The rank itself is the holder's own; an heir who
+     takes over the following it names has it again. */
+  function personalHeirTier(s, personal, tier) {
+    if (!personal || FB.station.isLanded(tier, s)) return tier;
+    const gentry = FB.station.tierFor('isGentry', s.player, s);
+    return gentry === null ? tier : Math.max(tier, gentry);
+  }
 
   /* What a household of rank 0 to 3 passes to this heir, at death or at a
      living handover: the rank held (from), the rank the heir takes (tier) and
@@ -6481,6 +6503,14 @@ FB.CHANGELOG = [
       return { why:'own_title' };
     }
     const inherited = FB.risePaths.inheritance(s, heir);
+    /* A rank held without land is the holder's own (FB.station.personalRank):
+       from is that rank, tier what the heir takes at least as landless gentry. */
+    const personal = FB.station.personalRank(s);
+    if (personal) {
+      return { from:personal.tier, tier:personalHeirTier(s, personal,
+        inherited ? inherited.tier : ordinaryHeirTier(s, heir, FB.risePaths.heldRank(s))),
+      why:personal.realmId ? 'personal_following' : 'personal_rank', realmId:personal.realmId };
+    }
     if (inherited) return inherited;
     const from = FB.risePaths.heldRank(s), tier = ordinaryHeirTier(s, heir, from);
     let why = 'government_ends';
@@ -6789,6 +6819,8 @@ FB.CHANGELOG = [
       .some(function (child) { return child && child.id === heir.id; });
     const outgoingTier = p.tier;
     const heldRank = FB.risePaths.heldRank(s);
+    // A rank the outgoing head held without land, read before the pointer moves.
+    const personalRank = FB.station.personalRank(s);
     if (FB.governmentSelection && FB.governmentSelection.releasePlayerCourt)
       FB.governmentSelection.releasePlayerCourt(s, old, livingAbdication);
     /* Permanent holdings belong to the dynasty, not the outgoing
@@ -6801,7 +6833,8 @@ FB.CHANGELOG = [
     let inheritedHoldings = (papalCustody &&
       Array.isArray(papalCustody.holdings)
       ? papalCustody.holdings : FB.holdingList(s)).slice();
-    const successionTier = inherited ? inherited.tier : ordinaryHeirTier(s, heir, heldRank);
+    const successionTier = personalHeirTier(s, personalRank,
+      inherited ? inherited.tier : ordinaryHeirTier(s, heir, heldRank));
     const tutorialCarry = FB.tutorialActive(s) ? {} : null;
     if (tutorialCarry) {
       for (const key in p.flags) {
@@ -6872,6 +6905,8 @@ FB.CHANGELOG = [
     FB.removeTrait(heir, 'excommunicated'); // the sentence was personal to the dead ruler
     FB.learnMaternalCustoms(s);
     p.charId = heir.id;
+    // A rank without a following ends with its holder (FB.station.personalRank).
+    if (p.landlessRank && !p.landlessRank.realmId) delete p.landlessRank;
     delete p.householdService; // appointments are personal; heirs may seek their own
     if (FB.lifeHistoryPlayed) FB.lifeHistoryPlayed(s, heir);
     if (FB.settlementLordshipsPlayerSuccession) {

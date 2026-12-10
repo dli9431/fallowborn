@@ -1,0 +1,20 @@
+{
+  "description": "Koten, Batu and Alexander hold a rank of their own without land (landlessRank). The Yaroslav entry carries the Yaroslav and Batu start texts, taken over from STORYUX-C20.",
+  "changes": [
+    {
+      "file": "data/starts_1241.js",
+      "before": "    startCulture:'turkic', startReligion:'catholic', startAge:61,\n",
+      "after": "    startCulture:'turkic', startReligion:'catholic', startAge:61,\n    landlessRank:{ tier:6, title:'Khan' },\n"
+    },
+    {
+      "file": "data/starts_1241.js",
+      "before": "    name:'Yaroslav at Vladimir', desc:'Govern the Vladimir principality after the earlier invasion. Consider recovery, northern relationships and your family’s separate positions.',\n    tier:6, profession:'noble', gold:120, prestige:150, piety:10,\n    familyPresets:{ standard:{ name:'The princely family', diff:'about age 50 · existing named family', desc:'Keep one Feodosia, Alexander and Andrei. Alexander’s wife is identified by her attested parentage. Supporting ages and county homes are approximate; no Novgorod office is granted.' } },\n    tracks:['yaroslav_agenda_1241','opening_yaroslav_1241'], onboarding:'ruler',\n    intro:'You are Yaroslav Vsevolodovich at Vladimir-on-the-Klyazma, within the broad Suzdal county. Your family retains its own people and homes. Novgorod is a separate court; later recognition and tribute are not opening obligations. Review current resources and choose your priorities through the court agenda in Deeds.' }\n];\n",
+      "after": "    name:'Yaroslav at Vladimir', desc:'Rule Vladimir as grand prince three years after the Mongols burned it, while Novgorod weighs whether to take back your son Alexander.',\n    tier:6, profession:'noble', gold:120, prestige:150, piety:10,\n    familyPresets:{ standard:{ name:'The princely family', diff:'about age 50 · grand prince', desc:'Your wife Feodosia and your sons Alexander and Andrei. Alexander’s wife is a daughter of Bryachislav of Polotsk.' } },\n    tracks:['yaroslav_agenda_1241','opening_yaroslav_1241'], onboarding:'ruler',\n    intro:'You are Yaroslav Vsevolodovich, grand prince at Vladimir-on-the-Klyazma. The Mongol sack of 1238 still marks your lands, and your son Alexander has left Novgorod after quarrelling with the city. Check your treasury and lands in Rank & Realm. Open your court agenda in Deeds.' },\n  /* The command's bound leader begins a private household; the command keeps\n     its own public account, columns and commission from Ogodei. */\n  { id:'batu_1241', bookmarkIds:['1241'], alwaysUnlocked:true,\n    rulerRealmId:'mongol_western_command_1241', governmentForm:'expedition_command', fixedProvinceId:'volodymyr',\n    characterName:'Batu', sex:'m', startCulture:'mongol_1241', startReligion:'tengri',\n    name:'Batu and the western command',\n    desc:'Lead the Mongol western command from Volodymyr, with columns already deep in Poland and Hungary.',\n    tier:1, profession:'soldier', gold:20, prestige:20, piety:0,\n    landlessRank:{ tier:6, title:'Khan' },\n    familyPresets:{ standard:{ name:'Batu in the field', diff:'about age 36 · western command', desc:'You lead alone. Your wives and sons do not begin at your side.' } },\n    onboarding:'ruler',\n    intro:'You are Batu, grandson of Genghis Khan, leading the western command under Ogodei’s commission. Your columns stand at Volodymyr, Krakow, Cluj and Gyula, each with its own food and fighters, and your own purse is kept apart from the command’s account. Every land you take must be won in the field. Open Mobile coalition in Deeds to review your commanders and supplies.' }\n];\n"
+    },
+    {
+      "file": "data/starts_alexander_1241.js",
+      "before": "    tier:2, profession:'soldier', gold:25, prestige:10, piety:0,\n",
+      "after": "    tier:2, profession:'soldier', gold:25, prestige:10, piety:0,\n    landlessRank:{ tier:5, title:'Prince' },\n"
+    }
+  ]
+}

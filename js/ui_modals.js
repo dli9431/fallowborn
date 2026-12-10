@@ -13145,7 +13145,8 @@ window.FB = window.FB || {};
 
   UI.showMatchChoices = function () {
     if (!FB.state || UI.eventsBusy()) return;
-    const ruler = FB.station.mayArrangeDynasticMarriage(FB.state.player, FB.state);
+    // A rank held without land counts for marriage (FB.station.personalSubject).
+    const ruler = FB.station.mayArrangeDynasticMarriage(FB.station.personalSubject(FB.state), FB.state);
     openModal(FB.T('Seek a match'),
       '<div class="gm-list"><button class="btn actionbtn" id="match-local">' +
       esc(FB.T('Seek a match')) + '</button><p class="hint">' +
@@ -13159,7 +13160,9 @@ window.FB = window.FB || {};
       FB.runInstant(FB.state, 'seek_match', { localMatch:true });
     };
     if ($('match-dynastic')) $('match-dynastic').onclick = function () {
-      if (FB.state && FB.station.mayArrangeDynasticMarriage(FB.state.player, FB.state)) UI.showMarriageFinder(null, null);
+      if (FB.state && FB.station.mayArrangeDynasticMarriage(FB.station.personalSubject(FB.state), FB.state)) {
+        UI.showMarriageFinder(null, null);
+      }
     };
     $('gm-cancel').onclick = function () { modalHistoryBack(UI.closeModal); };
   };
@@ -33194,8 +33197,14 @@ window.FB = window.FB || {};
       return FB.T('{name} keeps their own office or realm and receives the family’s land and money.', { name:heir.name }) +
         heirFollowersText(s, heir, false) + herds;
     }
-    const held = FB.titleWordFor(s, outlook.from);
+    const personal = outlook.why === 'personal_rank' || outlook.why === 'personal_following';
+    const held = personal ? FB.householdTitle(s) : FB.titleWordFor(s, outlook.from);
+    const following = outlook.realmId && s.realms[outlook.realmId];
     const reasons = {
+      personal_rank:FB.T('{rank} is the holder’s own rank and ends with them. The heir is landless gentry.', { rank:held }),
+      personal_following:FB.T('{rank} is the holder’s own rank. An heir who takes over {realm} keeps it. Any other heir is landless gentry.', {
+        rank:held, realm:following ? FB.L(following.name) : FB.T('the following')
+      }),
       rank_passes:FB.T('This rank passes to the heir.'),
       family_settlement:FB.T('The family’s settlement keeps this rank in the family.'),
       rank_ends:FB.T('The rank of {rank} ends with its holder.', { rank:held }),

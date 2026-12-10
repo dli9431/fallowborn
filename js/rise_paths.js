@@ -450,10 +450,13 @@ window.FB = window.FB || {};
 
   /* Whether the screens offer that climb. A player without land who heads a
      following rises by winning or being granted land instead, so the climb is
-     shown again only once they no longer head it. Presentation only: events
-     and rules keep reading climbing. */
+     shown again only once they no longer head it. A person with a rank of
+     their own held without land never climbs the household ranks, also
+     after losing the following. Presentation only: events and rules keep
+     reading climbing. */
   P.climbShown = function (state) {
-    return P.climbing(state) && !(FB.mobile && FB.mobile.leaderRole && FB.mobile.leaderRole(state));
+    return P.climbing(state) && !(FB.mobile && FB.mobile.leaderRole && FB.mobile.leaderRole(state)) &&
+      !FB.station.personalRank(state);
   };
 
   function check(id, met, text) { return { id:id, met:!!met, text:text }; }

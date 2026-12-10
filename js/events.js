@@ -5124,7 +5124,7 @@ window.FB = window.FB || {};
     const p = state.player, me = state.chars[p.charId], f = p.flags;
     const s = FB.getRole(state, 'suitor', false);
     let c = 0.3 + characterStanding(state, s) / 180 +
-      p.prestige / 600 + p.tier * 0.05;
+      p.prestige / 600 + FB.station.personalTier(state) * 0.05;
     const gap = s ? FB.socialStation.gap(s, FB.playerStation(state), state) : 0;
     if (gap > 0) c -= gap * FBDATA.balance.proposalStationPenalty; // marrying up is hard
     else c += Math.min(0.1, -gap * 0.05); // marrying down is easy

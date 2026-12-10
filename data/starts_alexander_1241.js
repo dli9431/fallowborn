@@ -11,6 +11,7 @@ FBDATA.startScenarios_alexander_1241 = [
     existingPerson:{ realmId:'vladimir_1241', memberId:'alexander',
       householdMemberIds:['alexander','feodosia','alexander_wife'] },
     tier:2, profession:'soldier', gold:25, prestige:10, piety:0,
+    landlessRank:{ tier:5, title:'Prince' },
     familyPresets:{ standard:{ name:'The princely household', diff:'age 20 · married',
       desc:'Your mother Feodosia and your wife, a daughter of Bryachislav of Polotsk, are with you at Pereslavl.' } },
     tracks:['alexander_household_1241','opening_alexander_1241'],
