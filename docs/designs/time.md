@@ -406,6 +406,28 @@ town keeps its disabled reason, "Only wilderness here.", as data eligibility tex
 deeds are shown with the same disabled reasons, in the same order, for every start and
 role. Technology impact is none: availability only moved from code to data.
 
+Period, culture and role variants. A focus or deed record may list `variants`, each
+with an id, a selector over the dated context fields plus `rolesAny`/`rolesNone`,
+and replacement wording, symbol, Play button scene and, where the record's work is
+data, numbers: a focus routine, a declarative focus's seasonal, daily and training
+values, a declarative or routine deed's costs and effects, or the event a deed
+opens or queues. The catalogue builds each variant's merged work once and validates
+it like an authored record. Every read resolves the first variant whose selector the
+player meets, otherwise the base record: the projected focus's preview, gain and
+tick, the deed's availability cost, preview and run, `FB.focusLabel`,
+`FB.focusDescription`, the deed label and details, the Play button scene and the
+shortcut labels, so a preview always matches what the day pays. Resolution reads the
+campaign only (`FB.actionVariant(state, kind, id)`), draws no RNG and is never saved;
+saved focus ids, cooldown keys and `focusBack` keep naming the record, and a record
+without variants takes the same path as before. Records whose work still runs in the
+engine accept wording, symbol and scene variants until their work becomes data.
+Dated authoring lives in `data/actions_<date>.js` (one `FBDATA.datedActions` table
+per bookmark date, merged once in load order before the first catalogue) with the
+events those records queue in `data/events_actions_<date>.js`; all twelve ship empty.
+Mods append variants by id, replace their own and cannot replace a shipped one
+(MODDING.md, Focus and deed variants). Technology impact is none: variants change how
+existing work is described and priced, not who may do it.
+
 Phase 4C adds new mod deeds only through the fixed `declarative_deed` adapter. They are
 manual-only, cannot open or defer UI, and derive their visible timing from a required
 `spendsDay` boolean. One pure status record supplies visibility, the disabled reason, fixed
@@ -1036,6 +1058,8 @@ Seasonal physical boundaries
 After the canonical date advances, optional buildingSeasons first records once-only term interruptions and stock expiry against existing resource/production owners, before other daily consumers. A separate bounded due-period/local-season AI dispatch reuses the same useful funded water-service transactions; it performs no production shift or population update. Player and observer dates share this checkpoint. Pure projections already hide expired stock and benefits, and restore never runs either checkpoint. See docs/designs/building-seasons.md.
 
 ## Presentation
+
+A focus or deed variant shows in place of the base record everywhere the record appears: the Daily Focus and deed buttons, their ? details and previews, the Play button label and scene, and shortcut labels in Settings and the keyboard help. A variant symbol replaces the label's leading symbol. The Deeds panel keeps its sections, order, shortcut hints, open Details and scroll position when a variant changes, because the change is only a new resolved label on the next refresh.
 
 Cultivate the court names the actual Standing recipient and displays its fixed seasonal prestige and Standing rewards alongside Diplomacy training. The amounts come from the declared focus routine. Previewing the focus uses a non-creating role lookup and cannot create a patron, spend RNG or repair inventory.
 

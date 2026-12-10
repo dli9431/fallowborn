@@ -1430,7 +1430,7 @@ separate declarative contracts below.
 }
 ```
 
-A focus override accepts id plus label, desc, order, eligibility and optional system requirements. A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. See Deeds section registry below for placement and availability.
+A focus override accepts id plus label, desc, order, eligibility and optional system requirements. A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. Both accept variants (see Focus and deed variants below). See Deeds section registry below for placement and availability.
 
 - `label` and `desc` are localized display sources. They replace even a built-in
   state-dependent label or description. Their stable owners remain
@@ -1848,6 +1848,77 @@ characters. `conditions` uses the action condition fields above without `reason`
 an existing role replaces it in place; a new id is added at the end. The list holds at most
 64 roles. A malformed role, an unknown reference or a reference to a later role rejects the
 whole mod before any catalogue changes.
+
+### Focus and deed variants
+
+A focus or deed may list `variants`: the same work worded, pictured or priced for a
+period, culture or role. Each time the game reads the record it takes the first variant,
+in declared order, whose `selector` the player meets, and uses that variant's fields in
+place of the base record's. With no variant matching, the base record applies. A variant
+is chosen live and never saved: saves, cooldowns, the focus held before a war and
+shortcut bindings keep naming the focus or deed id.
+
+```json
+{
+  "name": "Harvest psalter",
+  "focuses": [
+    { "id": "pray", "variants": [
+      { "id": "psalter_1066", "selector": { "bookmarksAny": ["1066"] },
+        "label": "📿 Sing the psalter", "desc": "Join the brothers for the hours.",
+        "art": "faithful",
+        "routine": [ { "kind": "resource", "resource": "piety", "base": 9 } ] }
+    ] }
+  ],
+  "deeds": [
+    { "id": "give_alms", "variants": [
+      { "id": "gate_dole_1066", "selector": { "bookmarksAny": ["1066"] },
+        "label": "🍞 Keep the gate dole", "costs": { "gold": 5 } }
+    ] }
+  ]
+}
+```
+
+| Variant field | Applies to | Meaning |
+|---|---|---|
+| id | both | lowercase id of at most 64 characters, unique within the record |
+| selector | both | required; one or more of bookmarksAny, erasAny, yearMin, yearMax, culturesAny, cultureAncestorsAny, faithsAny, faithAncestorsAny, faithLawsAny, governmentFormsAny, systemsAll, rolesAny and rolesNone, with the meanings of the action condition fields above |
+| label, desc | both | display text in place of the base text; stable owners `focus.<id>.variants.<variant>.label` and `action.<id>.variants.<variant>.label` (and `.desc`) |
+| icon | both | one symbol without letters or spaces that replaces the leading symbol of the label; give a variant label without its own symbol when you set one |
+| art | focus | the Play button scene for the focus: boats, caravan, carrying, command, court, crafting, diocese, faithful, fieldwork, govern, guard, hall, herding, household, intrigue, irrigation, manor, market, patronage, physic, play, prayer, rest, service, studying, temporalities, training, tutoring, woodland or writing |
+| routine | focus | a complete list of focus routine operations in place of the focus's own, for a focus whose daily work is a `focusRoutines` record |
+| seasonal, dailyEffects, skillChances | focus | in place of a declarative focus's own, for a declarative focus without a routine |
+| costs, effects | deed | in place of the deed's own, for a declarative deed or a deed with a `deedRoutines` record; a chance routine accepts only costs |
+| event | deed | the event a `deedEvents` deed opens, or the queued event of a declarative deed or simple deed routine, in place of the deed's own |
+
+A variant changes at least one field. Numbers change only where the record's work is
+data: a focus whose daily work still runs in the engine, or a deed with its own engine
+transaction, accepts label, desc, icon and art variants but rejects routine, costs,
+effects and event. The merged record must pass the same checks as an authored one; a
+declarative deed still declares exactly one of effects or an event. A variant cannot change
+who is offered the focus or deed, its visibility or eligibility, its order, section or
+cooldown; a changed cost still blocks a deed the player cannot pay for.
+
+The preview, the daily tick, the deed's run, the Deeds panel, the Play button scene and
+shortcut labels all read the resolved variant, so a variant's preview always matches what
+it pays. A variant's `desc` should name its own numbers where the base text names the
+base numbers.
+
+A mod names the built-in record by id and lists only its own variants. A new variant id
+is appended after the record's earlier variants, including those the shipped catalogue and
+earlier mods declare; repeating the id of a variant an earlier mod added replaces that
+variant in place. A shipped variant cannot be replaced, and a mod may not repeat a variant
+id in one record. A declarative record a mod replaces keeps the variants appended to it.
+A malformed variant, an unknown selector reference or work the record cannot vary rejects
+the whole mod before any catalogue changes. A record holds at most 64 variants.
+
+The shipped catalogue keeps its dated authoring in `data/actions_<date>.js`, one
+`FBDATA.datedActions` table per bookmark date (451, 476, 493, 568, 634, 711, 800, 867,
+1066, 1096, 1204 and 1241), and the events those records queue in
+`data/events_actions_<date>.js`. Each table may hold `focuses` and `deeds` (complete
+declarative records), `focusVariants` and `deedVariants` (variant lists keyed by the
+record they extend), and `focusRoutines`, `deedRoutines` and `deedEvents` for the records
+it adds. The tables merge once, in load order, before the first catalogue; they may add
+but not replace a routine or event record. Mods use `focuses` and `deeds` instead.
 
 ## Religious progression paths
 
@@ -7533,6 +7604,44 @@ characterId, gold, food and resulting support. Its totals must exactly match
 retention or the allocated receipt (coin allows only floating-point tolerance).
 Historical recipients remain character references. The existing mobile/save
 schemas and exact JSON fingerprints do not change.
+
+Optional `captainPolicy` sets the numbers for column captains' loyalty (a captain
+commands an active column and is neither the overall leader nor the player). It
+has `schema:1`; every other field is optional and keeps its default when omitted:
+
+- `initial`: [0,100], default 60, the value a captain starts from.
+- `receipt`: [0,100], default 3, per credited receipt; `victory`: [0,100],
+  default 6, and `defeat`: [-100,0], default -8, for the captain's own host in a
+  field battle.
+- `hunger:{days,loyalty}`: integer days 1-30 (default 3) and loyalty [-100,0]
+  (default -6), applied at a season boundary when carried food covers fewer days.
+- `idle:{seasons,loyalty}`: integer seasons 1-40 (default 2) and loyalty
+  [-100,0] (default -4), applied at each season boundary after that many seasons
+  without a gain.
+- `refusal`: [-100,0], default -10, when a relief request is refused.
+- `bands:{strained,lowest}`: [0,100] with lowest no greater than strained,
+  default 40 and 20. Each band starts below its number.
+- `readiness`: [0,0.9], default 0.1, the battle strength a strained or
+  lowest-band captain's host loses.
+- `waitDays`: integer 1-1440, default 90, before an unanswered request makes
+  departure due.
+- `goodwill` and `recallStanding`: [-100,0], defaults -5 and -10, the Standing a
+  leading player loses with the captain on relief or with the superior on recall.
+
+Where `cohesionPolicy` is present, member support is the loyalty and its own
+fields move it; captainPolicy then supplies the bands, readiness, refusal and
+wait. `mobile.captainLoyalty(state,realmId,columnId)` is a pure read and
+`mobile.changeCaptainLoyalty(state,realmId,columnId,amount,cause)` the one change
+function; cause is a lowercase id. `mobile.reviewColumns` adds `relieve` and
+`request_recall`, each with exactly `{columnId,candidateId}`,
+`{columnId,otherColumnId}` or `{columnId,intoCamp:true}`, and `refuse_relief`
+with `{columnId}`. Only the current overall leader may answer an open request.
+Recall needs a living character superior who issued the commission. The saved
+optional `loyalty` object on a column entry holds value and gainTurn (absent
+with member support), up to six reasons `{cause,turn,amount}`, optional
+`request:{turn,refusedTurn?}` and optional `blocked:{turn,reason}`; a retired
+entry whose captain departed holds only `departed`. Omission keeps older saves
+valid. See docs/designs/mobile-columns.md, Captains' loyalty.
 
 Optional `extractionPolicy` has exactly `schema:1` and at least one of:
 
