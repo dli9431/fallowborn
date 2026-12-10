@@ -99,7 +99,7 @@ test('the shipped role table validates and the routine blocks keep every record'
       'market', 'militia', 'patronize', 'play', 'practice_physic', 'pray', 'rest', 'scholarly_work',
       'serve_church', 'serve_lord', 'shepherd_diocese', 'stand_guard', 'study', 'train_arms', 'work_land']);
     expect(result.deedRoutines).toEqual(['convene_synod', 'feast_followers', 'gift_followers', 'give_alms',
-      'host_followers_kin', 'squeeze_taxes', 'swear_friend']);
+      'host_followers_kin', 'mediate', 'squeeze_taxes', 'swear_friend']);
     expect(result.noRoleOutsideCampaign).toEqual([]);
   });
 
