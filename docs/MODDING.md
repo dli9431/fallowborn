@@ -1430,7 +1430,7 @@ separate declarative contracts below.
 }
 ```
 
-A focus override accepts id plus label, desc, order, eligibility and optional system requirements. A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. See Deeds section registry below for placement and availability.
+A focus override accepts id plus label, desc, order, visibility, eligibility and optional system requirements. A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. See Deeds section registry below for placement and availability.
 
 - `label` and `desc` are localized display sources. They replace even a built-in
   state-dependent label or description. Their stable owners remain
@@ -1520,10 +1520,24 @@ by convention; use a distinctive lowercase prefix and arrange for another suppor
 piece of content to set them.
 
 Static focus eligibility hides the focus when it fails. Static deed eligibility leaves
-an otherwise visible deed disabled and displays `reason`. The built-in handler's own
-visibility and eligibility checks always run as protected invariant guards. Data rules
+an otherwise visible deed disabled and displays `reason`. Where a built-in handler keeps
+its own visibility and eligibility checks, they always run as protected invariant guards
+(see Built-in focus visibility and descriptions below for the focuses that keep none). Data rules
 can narrow availability, but cannot expose an action without the rival, realm, journey,
 office, resources, or other context its implementation expects.
+
+Built-in focus visibility and descriptions. A built-in focus may declare visibility, the same fields without a reason; the focus is offered only while it passes. An override replaces the whole visibility record. A focus whose handler keeps no show function is offered by its visibility alone, so an override can widen it as well as narrow it. These built-in focuses keep no protected guard, because their routine operations run safely in any situation: manage_manor and serve_lord (station isGentry), courtly_graces (ageMin 16, sex f, station isGentle), train_arms (ageMin 16, sex m, station isGentle, and anyOf station isLanded or qualifiedRolesNone arms), lead_host (anyOf atWar, holyWarHost, militaryCommand or liegeHost), scheming (ageMin 16, activePlot), shepherd_diocese and administer_temporalities (holdsBishopric), govern (station isLanded, churchOfficeOnly false) and patronize (ageMin 16, station isLanded). Every other built-in focus still runs its own show as a protected guard, and a visibility record on it can only narrow the list.
+
+A focus or deed desc may be a string or a forms selector record, {"forms":{"select":"value","param":<name>,"cases":{...}}}, whose cases are nonempty strings and include other (at most 16 cases). The selector reads a named value of the text's context; a focus description gets the values its routine names (Noble, ruler, church and situational operations, Description values), and a missing value selects other.
+
+```json
+{
+  "name": "Marcher lords",
+  "focuses": [
+    { "id": "govern", "visibility": { "station": "isLanded", "churchOfficeOnly": false, "yearMin": 1000 } }
+  ]
+}
+```
 
 A built-in deed may also declare visibility. It takes the same fields without a reason and hides the deed when it fails. Better the household, Work, training & enterprises and Offer household service stay listed while the household still has maintained standards, an enterprise or an unfinished appointment to manage. These three ship with landlessLeader false. Work and service also ship with courtFigure false, and work with notStation rulesRealm. The work deed's visibility also decides whether the work sheet and auctions offer new enterprises, even to a household that already owns one. An override replaces the whole visibility record.
 
@@ -8089,7 +8103,21 @@ traitMechanics also supports researchWeights, mapping warfare, agriculture, craf
 
 Shared focus operations and event deeds
 
-focusRoutines additionally supports a literal range instead of base or balanceRange, capped skill terms (cap is zero to 10000), specialization terms for the matching focusGold, focusPrestige or focusResearch channel, and gold income terms with id tax or bishopric and factor zero to one. research steps use the same bounded arithmetic through the canonical research account. Standing roles include liege, liegeOrLord and administration; optional specialization:focusStanding adds the current career effect. Preview and tick share these reads. The existing Toil, trade-profit, military-command and intrigue algorithms retain their own canonical state and guards.
+focusRoutines additionally supports a literal range instead of base or balanceRange, capped skill terms (cap is zero to 10000), specialization terms for the matching focusGold, focusPrestige or focusResearch channel, and gold income terms with id tax or bishopric and factor zero to one. research steps use the same bounded arithmetic through the canonical research account. Standing roles include liege, liegeOrLord and administration; optional specialization:focusStanding adds the current career effect. Preview and tick share these reads. The existing Toil and trade-profit algorithms retain their own canonical state and guards.
+
+Noble, ruler, church and situational operations
+
+Three operation kinds run trusted algorithms that other modules own. Any focus, built-in or a new declarative_focus, may use them.
+
+| Kind | Fields | Daily work |
+|---|---|---|
+| fieldCommand | standing (-100 to 100, a seasonal amount), trainingChance (0-1), skill (dip, mar, ste, int or lea) | In the player's own war, each day counts toward the next field battle. With a great holy war host there is no patron. Otherwise the ruler who commissioned the player's contingent, or the liege, gains the Standing. Then the training roll. It never creates a command or fights a battle. |
+| plotProgress | powerBase (0-100), powerSkillDivisor (1-100), trainingChance, discoveryCap, discoveryBase and exposureFactor (0-1, discoveryBase no greater than discoveryCap), skill | The player's running plot gains powerBase plus skill divided by powerSkillDivisor per season, then the training roll; unless it has already sprung, it may be discovered (discoveryBase plus exposure times exposureFactor, capped) or, with enough power, queue its resolution event. A hostile plot runs through the intrigue engine and then rolls training. A plot whose record is gone or whose target is no longer valid ends, with no training roll. Without a plot it does nothing. Target, hostility, discovery and resolution belong to the plot engine. |
+| researchPatronage | the research step's fields: base, balanceRange or range, and terms | The research step's arithmetic, paid into the national research account, banked while no technology is under way. |
+
+The previews show the same lines as before: the training chance, patron Standing per season outside the player's own war and a holy war host, plot power and discovery risk per season for a plot that is not hostile, and research per season. Built-in lead_host uses fieldCommand (standing 4, trainingChance 0.5, skill mar); scheming uses plotProgress (powerBase 2, powerSkillDivisor 3, trainingChance 0.25, discoveryCap 0.3, discoveryBase 0.12, exposureFactor 0.06, skill int); patronize uses researchPatronage. Replace a focus's numbers by supplying its complete focusRoutines record.
+
+Description values. A focus description may name values its routine supplies: the routine's seasonal gains as gold, prestige and piety; standing and recipient from its first standing step (the seasonal amount and the person or realm who receives it, found without creating anyone); command from fieldCommand (ownWar, holyWar, rankedContingent with rank, the rank a field victory may win on a rise path, or baronyContingent; absent while riding with the liege's host); plot from plotProgress (inMotion, with power and needed; absent without a plot); patronage from researchPatronage (nationalProject, with technology naming the nation's current technology; absent while research is banked). A description chooses among sentences with a forms selector on one of these values: {"forms":{"select":"value","param":"command","cases":{"ownWar":"…","other":"…"}}}. Reading the values draws no random number and changes nothing.
 
 deedEvents maps existing simple event-dispatch deeds to effective event ids, retaining each deed's availability, cooldown and day cost. It cannot replace a deed that owns a transaction. New deeds use the existing declarative_deed event capability. The six base bindings are seek_blessing, hold_court, visit_diocese, ecclesiastical_court, extraordinary_tithe and hold_feast. Entries replace by id and validation resolves same-import events before storage.
 
@@ -8144,7 +8172,9 @@ rulerConversionTargets is an object keyed by permanent id. Imported rows add to 
 
 Stateful action policy
 
-actionPolicies configures five registered transactions as complete records by policy id. toil declares injuryChance (0-1) and injuryHealth (0-10), with household service and tenure harvest still owned by their canonical transactions. trade_run declares successBase (0-1), skillChance (0-0.1), profitBase, loss and minimum (0-100), profitSkillDivisor (1-100), stockThreshold (0-10000), poorStockFactor and trainingChance (0-1). lead_host declares standing (-100 to 100) and trainingChance (0-1); it never creates a command or advances a battle. scheming declares powerBase (0-100), powerSkillDivisor (1-100), trainingChance, discoveryCap, discoveryBase and exposureFactor (0-1), with discoveryBase no greater than the cap. Plot target, hostility, discovery and resolution still belong to the plot engine.
+actionPolicies configures three registered transactions as complete records by policy id. toil declares injuryChance (0-1) and injuryHealth (0-10), with household service and tenure harvest still owned by their canonical transactions. trade_run declares successBase (0-1), skillChance (0-0.1), profitBase, loss and minimum (0-100), profitSkillDivisor (1-100), stockThreshold (0-10000), poorStockFactor and trainingChance (0-1).
+
+lead_host and scheming are no longer registered transactions: their numbers live on the fieldCommand and plotProgress steps of focusRoutines.lead_host and focusRoutines.scheming (Noble, ruler, church and situational operations). A mod that still sets actionPolicies.lead_host (standing, trainingChance) or actionPolicies.scheming (powerBase, powerSkillDivisor, trainingChance, discoveryCap, discoveryBase, exposureFactor) has each supplied value copied onto the same-named field of that step at import; the policy record is removed and the routine is validated with the operation's own bounds, so the former limits still apply. A record may supply any of those fields. A field the step does not take is rejected, and a mod cannot set both actionPolicies and focusRoutines for the same id.
 
 scheme_rival declares successBase (0-1), skillChance (0-0.1), standingDivisor (100-10000), trainingChance (0-1), successPrestige, failurePrestige and successStanding (-100 to 100), and successHeat/failureHeat (0-100). mediate is no longer a registered transaction: its numbers live in deedRoutines.mediate, and a mod that still sets actionPolicies.mediate (successBase, skillChance, trainingChance, successPrestige, successOpinion or failurePrestige) has those values copied onto the routine through its policyFields, as described under Bounded deed transactions. The existing social transactions preserve their draw order and consequence owners. Shared details show actual chance and consequences; stateful focus details use current policy yields and training. Unknown policy ids/fields, missing fields and out-of-range values reject before publication.
 

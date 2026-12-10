@@ -1,0 +1,40 @@
+{
+  "name": "Academy patrons",
+  "focuses": [
+    {
+      "id": "patronize",
+      "visibility": { "ageMin": 25, "station": "isLanded" }
+    },
+    {
+      "id": "endow_academy",
+      "handler": "declarative_focus",
+      "label": "Endow an academy",
+      "desc": {
+        "forms": {
+          "select": "value",
+          "param": "patronage",
+          "cases": {
+            "nationalProject": "Pay masters to teach; their pupils hurry {technology} along. (-gold, +research)",
+            "other": "Pay masters to teach; their work is banked until the nation begins a technology. (-gold)"
+          }
+        }
+      },
+      "order": 9202,
+      "contexts": ["home"],
+      "visibility": { "ageMin": 16, "station": "isLanded" }
+    }
+  ],
+  "focusRoutines": {
+    "endow_academy": [
+      {
+        "kind": "researchPatronage",
+        "base": 4,
+        "terms": [{ "kind": "skill", "id": "lea", "divisor": 5, "cap": 2 }]
+      },
+      { "kind": "resource", "resource": "gold", "base": -5 }
+    ]
+  },
+  "actionPolicies": {
+    "lead_host": { "standing": 9 }
+  }
+}

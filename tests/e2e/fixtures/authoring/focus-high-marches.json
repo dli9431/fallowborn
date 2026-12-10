@@ -1,0 +1,38 @@
+{
+  "name": "Marcher command",
+  "focuses": [
+    {
+      "id": "govern",
+      "visibility": { "station": "isLanded", "churchOfficeOnly": false, "sovereign": true }
+    },
+    {
+      "id": "ride_the_marches",
+      "handler": "declarative_focus",
+      "label": "Ride the marches",
+      "desc": {
+        "forms": {
+          "select": "value",
+          "param": "command",
+          "cases": {
+            "ownWar": "Ride the border ahead of your own host. (steadies the host for the next field battle)",
+            "other": "Ride the border for the ruler you serve. (+patron Standing, +Learning over time)"
+          }
+        }
+      },
+      "order": 9201,
+      "contexts": ["home"],
+      "visibility": {
+        "ageMin": 16,
+        "anyOf": [{ "atWar": true }, { "liegeHost": true }, { "militaryCommand": true }]
+      }
+    }
+  ],
+  "focusRoutines": {
+    "ride_the_marches": [
+      { "kind": "fieldCommand", "standing": 7, "trainingChance": 0.4, "skill": "lea" }
+    ]
+  },
+  "actionPolicies": {
+    "scheming": { "powerBase": 5 }
+  }
+}

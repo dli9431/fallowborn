@@ -142,26 +142,52 @@ FBDATA.focuses = [
     desc:'Letters, slowly mastered. (+learning, +piety)', vocational:['monk', 'priest'], handler:'copy_books' },
   { id:'serve_church', label:'🕯 Serve the faithful', order:17,
     desc:'Alms, sermons, and burials.', vocational:['monk', 'priest'], handler:'serve_church' },
+  /* Noble, ruler, church and situational focuses. visibility decides who is
+     offered each one; a description in braces reads the values its routine
+     names (docs/MODDING.md, Built-in focus visibility and descriptions). */
   { id:'manage_manor', label:'🏡 Manage the manor', order:18,
-    desc:'Rents, reeves, and repairs.', vocational:'noble', handler:'manage_manor' },
+    desc:'Rents, reeves, and repairs.', vocational:'noble',
+    visibility:{ station:'isGentry' }, handler:'manage_manor' },
   { id:'serve_lord', label:'🤝 Attend the lord’s hall', order:19,
-    desc:'Be seen, be useful, be remembered.', vocational:'noble', handler:'serve_lord' },
+    desc:'Be seen, be useful, be remembered.', vocational:'noble',
+    visibility:{ station:'isGentry' }, handler:'serve_lord' },
+  /* The chatelaine's road: noblewomen command through the household and the
+     court, not the drill yard. Standing and polish instead of swordplay. */
   { id:'courtly_graces', label:'🕊 Cultivate the court', order:20,
-    vocational:'noble', handler:'courtly_graces' },
+    desc:'+{prestige} prestige and +{standing} Standing with {recipient} per season, with a chance to train Diplomacy.',
+    vocational:'noble', visibility:{ ageMin:16, sex:'f', station:'isGentle' }, handler:'courtly_graces' },
   { id:'train_arms', label:'⚔ Train at arms', order:21,
-    desc:'A blade kept sharp.', handler:'train_arms' },
+    desc:'A blade kept sharp.',
+    visibility:{ ageMin:16, sex:'m', station:'isGentle',
+      anyOf:[{ station:'isLanded' }, { qualifiedRolesNone:['arms'] }] }, handler:'train_arms' },
   { id:'lead_host', label:'🚩 Lead the host', order:22,
+    desc:{ forms:{ select:'value', param:'command', cases:{
+      ownWar:'Command your men in the field. (steadies the host for the next field battle)',
+      holyWar:'Command your host in the holy war. (+martial over time)',
+      rankedContingent:'Lead your ruler’s contingent. A field victory may win the rank of {rank}. (+Martial, +ruler Standing)',
+      baronyContingent:'Lead your ruler’s contingent. A field victory may win a barony. (+Martial, +ruler Standing)',
+      other:'Serve in your {term:liege}’s host. (+{term:liege} Standing)' } } },
+    visibility:{ anyOf:[{ atWar:true }, { holyWarHost:true }, { militaryCommand:true }, { liegeHost:true }] },
     handler:'lead_host' },
   { id:'scheming', label:'🕸 Advance the plot', order:23,
-    handler:'scheming' },
+    desc:{ forms:{ select:'value', param:'plot', cases:{
+      inMotion:'Weaving: {power}/{needed}. Patience, whispers, ink.',
+      other:'No plot in motion.' } } },
+    visibility:{ ageMin:16, activePlot:true }, handler:'scheming' },
   { id:'shepherd_diocese', label:'🕯 Shepherd the diocese', order:24,
-    desc:'Visit, teach, correct, and reconcile. (+piety, +Popular support, +Learning over time)', handler:'shepherd_diocese' },
+    desc:'Visit, teach, correct, and reconcile. (+piety, +Popular support, +Learning over time)',
+    visibility:{ holdsBishopric:true }, handler:'shepherd_diocese' },
   { id:'administer_temporalities', label:'🔑 Administer the temporalities', order:25,
-    desc:'Oversee episcopal rents, officers, and obligations. (+income, +liege Standing, +Stewardship over time)', handler:'administer_temporalities' },
+    desc:'Oversee episcopal rents, officers, and obligations. (+income, +liege Standing, +Stewardship over time)',
+    visibility:{ holdsBishopric:true }, handler:'administer_temporalities' },
   { id:'govern', label:'🏛 Govern the demesne', order:26,
-    desc:'Ledgers, judgments, and roads. (+revenue, +standing)', handler:'govern' },
+    desc:'Ledgers, judgments, and roads. (+revenue, +standing)',
+    visibility:{ station:'isLanded', churchOfficeOnly:false }, handler:'govern' },
   { id:'patronize', label:'📜 Patronize scholars', order:27,
-    handler:'patronize' },
+    desc:{ forms:{ select:'value', param:'patronage', cases:{
+      nationalProject:'Fund learned people; their work aids the national project {technology}.',
+      other:'Fund learned people; their work is banked until the nation begins a technology.' } } },
+    visibility:{ ageMin:16, station:'isLanded' }, handler:'patronize' },
   { id:'lead_followers', label:'🛡 Keep your followers company', order:28,
     desc:'Eat, train and settle quarrels with your sworn followers. Earns no focus income.',
     contexts:['home'], visibility:{ ageMin:16, followers:{ min:1, of:'any' } }, handler:'declarative_focus' }
@@ -849,7 +875,7 @@ FBDATA.focusRoutines = {
   ],
   "patronize": [
     {
-      "kind": "research",
+      "kind": "researchPatronage",
       "base": 2,
       "terms": [
         {
@@ -872,6 +898,11 @@ FBDATA.focusRoutines = {
       "skill": "lea"
     }
   ],
+  /* The host the player leads, then Martial training. */
+  lead_host:[{ kind:'fieldCommand', standing:4, trainingChance:0.5, skill:'mar' }],
+  /* The player's plot, with Intrigue for its power and training. */
+  scheming:[{ kind:'plotProgress', powerBase:2, powerSkillDivisor:3, trainingChance:0.25,
+    discoveryCap:0.3, discoveryBase:0.12, exposureFactor:0.06, skill:'int' }],
 
   /* Command focuses for leaders of a following. */
 
@@ -950,18 +981,6 @@ FBDATA.actionPolicies = {
     "poorStockFactor": 0.3,
     "minimum": 0.5,
     "trainingChance": 0.4
-  },
-  "lead_host": {
-    "standing": 4,
-    "trainingChance": 0.5
-  },
-  "scheming": {
-    "powerBase": 2,
-    "powerSkillDivisor": 3,
-    "trainingChance": 0.25,
-    "discoveryCap": 0.3,
-    "discoveryBase": 0.12,
-    "exposureFactor": 0.06
   },
   "scheme_rival": {
     "successBase": 0.35,

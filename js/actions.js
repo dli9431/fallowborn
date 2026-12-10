@@ -293,147 +293,21 @@ window.FB = window.FB || {};
         FB.professionHasRole(s.player.profession, ['cloister', 'clergy']));
     } },
 
-  { id: 'manage_manor',
-    show: function (s) { return FB.station.isGentry(s.player, s); } },
-  { id: 'serve_lord',
-    show: function (s) { return FB.station.isGentry(s.player, s); } },
-  /* the chatelaine's road: noblewomen command through the household and the
-     court, not the drill yard — Standing and polish instead of swordplay */
-  { id: 'courtly_graces',
-    desc: function (s) {
-      const steps = FBDATA.focusRoutines.courtly_graces;
-      const standing = steps.find(function (step) { return step.kind === 'standing'; });
-      const target = standing && routineStandingTarget(s, Object.assign({},standing,{create:false}));
-      const recipient = target && (target.kind === 'realm' ? s.realms[target.id] : s.chars[target.id]);
-      return FB.T('+{prestige} prestige and +{standing} Standing with {recipient} per season, with a chance to train Diplomacy.', {
-        prestige:routineGain(s,steps).prestige || 0,
-        standing:standing ? routineStandingAmount(s,standing) : 0,
-        recipient:recipient ? recipient.name : FB.T('your lord or patron')
-      });
-    },
-    show: function (s) { return female(s) && adult(s) && FB.station.isGentle(s.player, s); } },
-  { id: 'train_arms',
-    show: function (s) {
-      return FB.station.isGentle(s.player, s) && adult(s) && !female(s) &&
-        !(!FB.station.isLanded(s.player, s) && qualifiedRole(s, 'arms'));
-    } },
-  { id: 'lead_host',
-    desc: function (s) {
-      return s.player.war ? 'Command your men in the field. (steadies the host for the next field battle)'
-        : (FB.playerGreatHolyWarHostActive && FB.playerGreatHolyWarHostActive(s))
-          ? 'Command your host in the holy war. (+martial over time)'
-        : (FB.activeMilitaryCommand && FB.activeMilitaryCommand(s))
-          ? (FB.risePaths.names(s)
-            ? FB.T('Lead your ruler’s contingent. A field victory may win the rank of {rank}. (+Martial, +ruler Standing)', {
-              rank:FB.risePaths.names(s)[3] })
-            : 'Lead your ruler’s contingent. A field victory may win a barony. (+Martial, +ruler Standing)')
-        : FB.T('Serve in your {term:liege}’s host. (+{term:liege} Standing)');
-    },
-    show: function (s) {
-      return !!s.player.war ||
-        !!(FB.playerGreatHolyWarHostActive && FB.playerGreatHolyWarHostActive(s)) ||
-        !!(FB.activeMilitaryCommand && FB.activeMilitaryCommand(s)) ||
-        !!(s.player.flags.with_liege_host && s.player.liege && FB.isRealmAtWar(s, s.player.liege));
-    },
-    tick: function (s) {
-      if (s.player.war) s.player.war.led = (s.player.war.led || 0) + 1;
-      else if (!(FB.playerGreatHolyWarHostActive &&
-          FB.playerGreatHolyWarHostActive(s))) {
-        const command = FB.activeMilitaryCommand && FB.activeMilitaryCommand(s);
-        const patronId = command ? command.patronRealmId : s.player.liege;
-        FB.adjustStanding(s, FB.political.realmReference(patronId), FBDATA.actionPolicies.lead_host.standing / D,
-          'focus:lead_host');
-      }
-      if (skillDch(FBDATA.actionPolicies.lead_host.trainingChance)) skillUp(s, 'mar');
-    } },
-  { id: 'scheming',
-    desc: function (s) {
-      const pl = s.player.plot;
-      if (!pl) return 'No plot in motion.';
-      const def = FBDATA.plots[pl.id];
-      return FB.T('Weaving: {power}/{needed} — patience, whispers, ink.', {
-        power: Math.floor(pl.power), needed: def ? def.need : '?'
-      });
-    },
-    show: function (s) { return !!s.player.plot && adult(s); },
-    tick: function (s) {
-      const pl = s.player.plot;
-      if (!pl) return;
-      const def = FBDATA.plots[pl.id];
-      if (!def) { s.player.plot = null; return; }
-      if (def.hostile && FB.intrigueTickPlayerPlot) {
-        FB.intrigueTickPlayerPlot(s);
-        if (skillDch(FBDATA.actionPolicies.scheming.trainingChance)) skillUp(s, 'int');
-        return;
-      }
-      if (def.target && !FB.plotTargetValid(s, def, pl.context)) {
-        const lost = FB.plotContextLabel(s, def, pl.context);
-        if (def.target === 'border_county_without_dejure') {
-          FB.news(s, FB.msg('news.action.plot_target_lost',
-            '🕸 The plot ends: {province} is no longer a valid target.',
-            {
-              province:lost || FB.messageParam(
-                FB.message('fx.param.the_county', {})
-              )
-            }));
-        } else {
-          FB.news(s, FB.msg('news.action.plot_semantic_target_lost',
-            '🕸 The plot ends: {target} is no longer a valid target.',
-            {
-              target:lost || FB.messageParam(FB.msg(
-                'fx.param.the_intended_target', 'the intended target', {}
-              ))
-            }));
-        }
-        FB.fns.plot_end(s);
-        return;
-      }
-      const policy = FBDATA.actionPolicies.scheming;
-      pl.power += (policy.powerBase + FB.skillOf(me(s), 'int') / policy.powerSkillDivisor) / D;
-      if (skillDch(FBDATA.actionPolicies.scheming.trainingChance)) skillUp(s, 'int');
-      if (pl.sprung) return;
-      if (dch(Math.min(policy.discoveryCap, policy.discoveryBase + (pl.exposure || 0) * policy.exposureFactor))) {
-        pl.sprung = 1;
-        const discoveredCtx = {};
-        for (const key in (pl.context || {})) discoveredCtx[key] = pl.context[key];
-        discoveredCtx.plotId = pl.id;
-        FB.queueEvent(s, 'plot_discovered', discoveredCtx);
-        return;
-      }
-      if (pl.power >= def.need) {
-        pl.sprung = 1;
-        const resolutionCtx = {};
-        for (const key in (pl.context || {})) resolutionCtx[key] = pl.context[key];
-        resolutionCtx.plotId = pl.id;
-        FB.queueEvent(s, def.event, resolutionCtx);
-      }
-    } },
+  /* Noble, ruler, church and situational focuses. Who is offered each one,
+     its description and its daily work are data: the visibility and desc of
+     its FBDATA.focuses record and its FBDATA.focusRoutines operations. None
+     keeps a protected guard. */
+  { id: 'manage_manor' },
+  { id: 'serve_lord' },
+  { id: 'courtly_graces' },
+  { id: 'train_arms' },
+  { id: 'lead_host' },
+  { id: 'scheming' },
 
-  { id: 'shepherd_diocese',
-    show: function (s) {
-      return !!(FB.hasBishopric && FB.hasBishopric(s, me(s)));
-    } },
-  { id: 'administer_temporalities',
-    show: function (s) {
-      return !!(FB.hasBishopric && FB.hasBishopric(s, me(s)));
-    } },
-  { id: 'govern',
-    show: function (s) {
-      return FB.station.isLanded(s.player, s) &&
-        !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
-    } },
-  { id: 'patronize',
-    desc: function (s) {
-      const record = FB.realmTechRecord(s);
-      const activeId = record.active && record.active[0];
-      const active = activeId && FBDATA.tech[activeId];
-      return active
-        ? FB.T('Fund learned people; their work aids the national project {technology}.', {
-          technology:FB.dataText(s, s.player.charId, 'tech', activeId, active, 'name', {})
-        })
-        : FB.T('Fund learned people; their work is banked until the nation begins a technology.');
-    },
-    show: function (s) { return FB.station.isLanded(s.player, s) && adult(s); } },
+  { id: 'shepherd_diocese' },
+  { id: 'administer_temporalities' },
+  { id: 'govern' },
+  { id: 'patronize' },
   ];
 
   /* ================= CONVERSION (faith & culture) =================
@@ -4561,6 +4435,26 @@ window.FB = window.FB || {};
     return Object.prototype.hasOwnProperty.call(value, key);
   }
 
+  /* A display text: a non-empty string, or a forms selector record
+     {forms:{select, param, cases}} whose cases are non-empty strings and
+     include other. The selector reads a named value of the text's context. */
+  function actionDisplayTextValid(value) {
+    if (typeof value === 'string') return !!value.trim();
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        Object.keys(value).length !== 1) return false;
+    const forms = value.forms;
+    if (!forms || typeof forms !== 'object' || Array.isArray(forms) ||
+        Object.keys(forms).sort().join() !== 'cases,param,select' ||
+        (forms.select !== 'value' && forms.select !== 'plural') ||
+        typeof forms.param !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(forms.param) ||
+        !forms.cases || typeof forms.cases !== 'object' || Array.isArray(forms.cases) ||
+        Object.keys(forms.cases).length > 16) return false;
+    const cases = Object.keys(forms.cases);
+    return typeof forms.cases.other === 'string' && cases.every(function (key) {
+      return typeof forms.cases[key] === 'string' && !!forms.cases[key].trim();
+    });
+  }
+
   /* Condition records share one vocabulary with action roles and context
      selectors (js/action_conditions.js). */
   function validateActionConditions(value, path, references, errors,
@@ -4984,7 +4878,7 @@ window.FB = window.FB || {};
     const allowedFlows = { immediate:1, no_day:1, choices:1 };
     const baselineFields = kind === 'focus'
       ? { id:1, label:1, desc:1, order:1, vocational:1,
-          shortcutFamily:1, eligibility:1, handler:1 }
+          shortcutFamily:1, visibility:1, eligibility:1, handler:1 }
       : { id:1, label:1, desc:1, order:1, group:1, flow:1, layoutGroup:1,
           cooldownDays:1, requiresTech:1, visibility:1, eligibility:1, handler:1,
           section:1, actionTypeSection:1, availableWhileTraveling:1, commitment:1 };
@@ -5045,9 +4939,8 @@ window.FB = window.FB || {};
       if (typeof def.label !== 'string' || !def.label.trim()) {
         errors.push(kind + '.' + def.id + ' must have a label.');
       }
-      if (def.desc !== undefined &&
-          (typeof def.desc !== 'string' || !def.desc.trim())) {
-        errors.push(kind + '.' + def.id + ' description must be a non-empty string.');
+      if (def.desc !== undefined && !actionDisplayTextValid(def.desc)) {
+        errors.push(kind + '.' + def.id + ' description must be a non-empty string or a forms selector.');
       }
       const expectedDeclarativeHandler = kind === 'focus'
         ? 'declarative_focus' : 'declarative_deed';
@@ -5061,8 +4954,12 @@ window.FB = window.FB || {};
       }
       const handler = handlers[def.handler];
       if (kind === 'focus') {
-        if (typeof handler.show !== 'function' || typeof handler.tick !== 'function' && !(references.focusRoutines || FBDATA.focusRoutines)[def.id]) {
+        if (typeof handler.show !== 'function' && !def.visibility || typeof handler.tick !== 'function' && !(references.focusRoutines || FBDATA.focusRoutines)[def.id]) {
           errors.push(kind + '.' + def.id + ' handler is incomplete.');
+        }
+        if (!declarativeFocus && def.visibility !== undefined) {
+          validateActionConditions(def.visibility,
+            kind + '.' + def.id + '.visibility', references, errors, false);
         }
         const vocations = Array.isArray(def.vocational)
           ? def.vocational : [def.vocational];
@@ -5436,22 +5333,13 @@ window.FB = window.FB || {};
   }
   function statefulFocusPreview(state, action) {
     const id = action.id, policy = FBDATA.actionPolicies[id], steps = [];
-    const skill = id === 'trade_run' ? 'ste' : id === 'lead_host' ? 'mar' : 'int';
+    const skill = id === 'trade_run' ? 'ste' : 'int';
     if (policy.trainingChance !== undefined) steps.push({kind:'training',chance:policy.trainingChance,skill:skill});
     const preview = focusRoutinePreview(state,action,steps), gain = action.gain ? action.gain(state) : {};
     for (const resource of Object.keys(gain)) preview.seasonal.push({type:resource,amount:gain[resource] * vocationalMultiplier(state,action),reward:true});
     if (id === 'toil') {
       const service = FB.householdServiceRecord(state);
       if (!service || service.status !== 'active') preview.notes.push(FB.T('Each season, injury risk: {chance}%; health lost per injury: {health}.', {chance:Math.round((1 - Math.pow(1 - policy.injuryChance / D,D)) * 1000) / 10,health:policy.injuryHealth}));
-    }
-    if (id === 'lead_host' && !state.player.war && !(FB.playerGreatHolyWarHostActive && FB.playerGreatHolyWarHostActive(state))) preview.notes.push(FB.T('Patron Standing per season: {amount}.',{amount:policy.standing}));
-    if (id === 'scheming') {
-      const plot = state.player.plot, def = plot && FBDATA.plots[plot.id];
-      if (def && !def.hostile) {
-        preview.notes.push(FB.T('Plot power per season: {amount}.',{amount:policy.powerBase + FB.skillOf(me(state),'int') / policy.powerSkillDivisor}));
-        const chance = Math.min(policy.discoveryCap,policy.discoveryBase + (plot.exposure || 0) * policy.exposureFactor);
-        preview.notes.push(FB.T('Discovery risk per season: {chance}%.',{chance:Math.round((1 - Math.pow(1 - chance / D,D)) * 1000) / 10}));
-      }
     }
     return preview;
   }
@@ -5461,14 +5349,13 @@ window.FB = window.FB || {};
       keep_records:{},
       toil:{ injuryChance:[0,1], injuryHealth:[0,10] },
       trade_run:{ successBase:[0,1], skillChance:[0,.1], profitBase:[0,100], profitSkillDivisor:[1,100], loss:[0,100], stockThreshold:[0,10000], poorStockFactor:[0,1], minimum:[0,100], trainingChance:[0,1] },
-      lead_host:{ standing:[-100,100], trainingChance:[0,1] },
-      scheming:{ powerBase:[0,100], powerSkillDivisor:[1,100], trainingChance:[0,1], discoveryCap:[0,1], discoveryBase:[0,1], exposureFactor:[0,1] },
       scheme_rival:{ successBase:[0,1], skillChance:[0,.1], standingDivisor:[100,10000], trainingChance:[0,1], successPrestige:[-100,100], successStanding:[-100,100], successHeat:[0,100], failureHeat:[0,100], failurePrestige:[-100,100] }
     }, errors = [];
     if (!table || typeof table !== 'object' || Array.isArray(table)) return ['actionPolicies must be a policy table.'];
     for (const id of Object.keys(table)) {
       if (Object.prototype.hasOwnProperty.call(schemas,id)) continue;
       if (deedRoutinePolicyFields((refs && refs.deedRoutines || FBDATA.deedRoutines)[id])) errors.push.apply(errors, legacyRoutinePolicyFaults(id, table[id], (refs && refs.deedRoutines || FBDATA.deedRoutines)[id]));
+      else if (focusPolicyStep((refs && refs.focusRoutines || FBDATA.focusRoutines)[id]) >= 0) errors.push.apply(errors, legacyFocusPolicyFaults(id, table[id], (refs && refs.focusRoutines || FBDATA.focusRoutines)[id]));
       else errors.push('actionPolicies.' + id + ' is not a registered transaction.');
     }
     for (const id of Object.keys(schemas)) {
@@ -5489,7 +5376,6 @@ window.FB = window.FB || {};
         const value = policy[key], bounds = schema[key];
         if (typeof value !== 'number' || !Number.isFinite(value) || value < bounds[0] || value > bounds[1]) errors.push(at + '.' + key + ' is outside its numeric bounds.');
       }
-      if (id === 'scheming' && policy.discoveryBase > policy.discoveryCap) errors.push(at + '.discoveryBase exceeds its cap.');
     }
     return errors;
   };
@@ -5636,14 +5522,49 @@ window.FB = window.FB || {};
     }
     return faults;
   }
-  /* Pure. Returns the policies left in actionPolicies and the routines that
-     take the mapped values, or null when no policy maps onto a routine. A
-     faulty legacy policy stays in actionPolicies so its validator reports it. */
-  FB.legacyActionPolicyRoutines = function (policies, routines) {
-    const remaining = {}, mapped = {};
+  /* Former actionPolicies records of converted focuses. A focus routine may
+     hold one step whose operation declares policyFields; a legacy policy of
+     the focus's id copies each of those fields onto the same-named step
+     field. The step's operation validator then checks the copied numbers. */
+  function focusPolicyStep(routine) {
+    if (!Array.isArray(routine)) return -1;
+    let found = -1;
+    for (let i = 0; i < routine.length; i++) {
+      const step = routine[i];
+      const operation = step && typeof step.kind === 'string' && actionOwn(FOCUS_OPERATIONS, step.kind) ? FOCUS_OPERATIONS[step.kind] : null;
+      if (!operation || !operation.policyFields) continue;
+      if (found >= 0) return -1;
+      found = i;
+    }
+    return found;
+  }
+  function legacyFocusPolicyFaults(id, policy, routine) {
+    const at = 'actionPolicies.' + id, index = focusPolicyStep(routine), faults = [];
+    if (!policy || typeof policy !== 'object' || Array.isArray(policy) || !Object.keys(policy).length) return [at + ' needs a policy record.'];
+    const fields = FOCUS_OPERATIONS[routine[index].kind].policyFields;
+    for (const key of Object.keys(policy)) {
+      if (fields.indexOf(key) < 0) faults.push(at + '.' + key + ' is unsupported.');
+      else if (typeof policy[key] !== 'number' || !Number.isFinite(policy[key])) faults.push(at + '.' + key + ' is outside its numeric bounds.');
+    }
+    return faults;
+  }
+  /* Pure. Returns the policies left in actionPolicies and the deed and focus
+     routines that take the mapped values, or null when no policy maps onto a
+     routine. A faulty legacy policy stays in actionPolicies so its validator
+     reports it. */
+  FB.legacyActionPolicyRoutines = function (policies, routines, focusRoutines) {
+    const remaining = {}, mapped = {}, focusMapped = {};
     let any = false;
     for (const id of Object.keys(policies || {})) {
       const routine = routines && routines[id], policy = policies[id];
+      const focusRoutine = focusRoutines && actionOwn(focusRoutines, id) ? focusRoutines[id] : null;
+      if (!deedRoutinePolicyFields(routine) && focusPolicyStep(focusRoutine) >= 0 && !legacyFocusPolicyFaults(id, policy, focusRoutine).length) {
+        const next = JSON.parse(JSON.stringify(focusRoutine)), step = next[focusPolicyStep(next)];
+        for (const key of Object.keys(policy)) step[key] = policy[key];
+        focusMapped[id] = next;
+        any = true;
+        continue;
+      }
       if (!deedRoutinePolicyFields(routine) || legacyRoutinePolicyFaults(id, policy, routine).length) { remaining[id] = policy; continue; }
       const next = JSON.parse(JSON.stringify(routine));
       for (const key of Object.keys(policy)) {
@@ -5655,7 +5576,7 @@ window.FB = window.FB || {};
       mapped[id] = next;
       any = true;
     }
-    return any ? { actionPolicies:remaining, deedRoutines:mapped } : null;
+    return any ? { actionPolicies:remaining, deedRoutines:mapped, focusRoutines:focusMapped } : null;
   };
 
   function deedRoutineEffects(state, routine) {
@@ -5865,6 +5786,175 @@ window.FB = window.FB || {};
   /* ---- Block: commoner and career work operations ---- */
 
   /* ---- Block: noble, ruler, church and situational operations ---- */
+  /* Description values. An operation's optional describe part adds named
+     values a focus description may show (see focusRoutineDescValues). The
+     shared standing operation names the first standing step's seasonal
+     amount and its recipient, read without creating anyone. */
+  FOCUS_OPERATIONS.standing.describe = function (state, step, values) {
+    if (values.standing !== undefined) return;
+    values.standing = routineStandingAmount(state, step);
+    const target = routineStandingTarget(state, Object.assign({}, step, { create:false }));
+    const recipient = target && (target.kind === 'realm' ? state.realms[target.id] : state.chars[target.id]);
+    values.recipient = recipient ? recipient.name : FB.T('your lord or patron');
+  };
+  /* A training part inside an operation previews like a training step. */
+  function operationTrainingPreview(state, chance, skill, preview) {
+    FOCUS_OPERATIONS.training.preview(state, { chance:chance, skill:skill }, preview);
+  }
+  function validateOperationSkill(d, at, v) {
+    if (v.skills.indexOf(d.skill) < 0) v.errors.push(at + '.skill names an unknown skill.');
+  }
+  function holyWarHostActive(state) {
+    return !!(FB.playerGreatHolyWarHostActive && FB.playerGreatHolyWarHostActive(state));
+  }
+
+  /* Field command: the player leads a host. In the player's own war each day
+     counts toward the next field battle; a great holy war host has no patron;
+     otherwise the ruler who commissioned the contingent, or the liege whose
+     host the player rides with, gains standing. The training roll follows the
+     command work. policyFields names the fields a former actionPolicies
+     record of the focus's id still sets. */
+  focusOperation('fieldCommand', {
+    fields:['standing','trainingChance','skill'],
+    policyFields:['standing','trainingChance'],
+    validate:function (d, at, v) {
+      v.number(d.standing, -100, 100, at + '.standing');
+      v.number(d.trainingChance, 0, 1, at + '.trainingChance');
+      validateOperationSkill(d, at, v);
+    },
+    tick:function (state, id, step) {
+      if (state.player.war) state.player.war.led = (state.player.war.led || 0) + 1;
+      else if (!holyWarHostActive(state)) {
+        const command = FB.activeMilitaryCommand && FB.activeMilitaryCommand(state);
+        const patronId = command ? command.patronRealmId : state.player.liege;
+        FB.adjustStanding(state, FB.political.realmReference(patronId), step.standing / D, 'focus:' + id);
+      }
+      if (skillDch(step.trainingChance)) skillUp(state, step.skill);
+    },
+    preview:function (state, step, preview) {
+      operationTrainingPreview(state, step.trainingChance, step.skill, preview);
+      if (!state.player.war && !holyWarHostActive(state)) preview.notes.push(FB.T('Patron Standing per season: {amount}.', { amount:step.standing }));
+    },
+    /* command: ownWar, holyWar, rankedContingent (a rise path names the
+       rank a field victory may win, as rank) or baronyContingent; none
+       while the player rides with the liege's host. */
+    describe:function (state, step, values) {
+      if (state.player.war) values.command = 'ownWar';
+      else if (holyWarHostActive(state)) values.command = 'holyWar';
+      else if (FB.activeMilitaryCommand && FB.activeMilitaryCommand(state)) {
+        const names = FB.risePaths.names(state);
+        values.command = names ? 'rankedContingent' : 'baronyContingent';
+        if (names) values.rank = names[3];
+      }
+    }
+  });
+
+  /* Plot progress: the player's plot gains power from the skill, may be
+     discovered, and springs its resolution event once it has the power it
+     needs. A hostile plot runs through the intrigue engine. A missing plot
+     record ends the plot; a plot whose target is no longer valid ends with
+     news. The training roll comes after the power gain, and only on the days
+     the plot works, as before. */
+  focusOperation('plotProgress', {
+    fields:['powerBase','powerSkillDivisor','trainingChance','discoveryCap','discoveryBase','exposureFactor','skill'],
+    policyFields:['powerBase','powerSkillDivisor','trainingChance','discoveryCap','discoveryBase','exposureFactor'],
+    validate:function (d, at, v) {
+      v.number(d.powerBase, 0, 100, at + '.powerBase');
+      v.number(d.powerSkillDivisor, 1, 100, at + '.powerSkillDivisor');
+      for (const key of ['trainingChance','discoveryCap','discoveryBase','exposureFactor']) v.number(d[key], 0, 1, at + '.' + key);
+      if (d.discoveryBase > d.discoveryCap) v.errors.push(at + '.discoveryBase exceeds its cap.');
+      validateOperationSkill(d, at, v);
+    },
+    tick:function (state, id, step) {
+      const pl = state.player.plot;
+      if (!pl) return;
+      const def = FBDATA.plots[pl.id];
+      if (!def) { state.player.plot = null; return; }
+      if (def.hostile && FB.intrigueTickPlayerPlot) {
+        FB.intrigueTickPlayerPlot(state);
+        if (skillDch(step.trainingChance)) skillUp(state, step.skill);
+        return;
+      }
+      if (def.target && !FB.plotTargetValid(state, def, pl.context)) {
+        const lost = FB.plotContextLabel(state, def, pl.context);
+        if (def.target === 'border_county_without_dejure') {
+          FB.news(state, FB.msg('news.action.plot_target_lost',
+            '🕸 The plot ends: {province} is no longer a valid target.',
+            {
+              province:lost || FB.messageParam(
+                FB.message('fx.param.the_county', {})
+              )
+            }));
+        } else {
+          FB.news(state, FB.msg('news.action.plot_semantic_target_lost',
+            '🕸 The plot ends: {target} is no longer a valid target.',
+            {
+              target:lost || FB.messageParam(FB.msg(
+                'fx.param.the_intended_target', 'the intended target', {}
+              ))
+            }));
+        }
+        FB.fns.plot_end(state);
+        return;
+      }
+      pl.power += (step.powerBase + FB.skillOf(me(state), step.skill) / step.powerSkillDivisor) / D;
+      if (skillDch(step.trainingChance)) skillUp(state, step.skill);
+      if (pl.sprung) return;
+      if (dch(Math.min(step.discoveryCap, step.discoveryBase + (pl.exposure || 0) * step.exposureFactor))) {
+        pl.sprung = 1;
+        const discoveredCtx = {};
+        for (const key in (pl.context || {})) discoveredCtx[key] = pl.context[key];
+        discoveredCtx.plotId = pl.id;
+        FB.queueEvent(state, 'plot_discovered', discoveredCtx);
+        return;
+      }
+      if (pl.power >= def.need) {
+        pl.sprung = 1;
+        const resolutionCtx = {};
+        for (const key in (pl.context || {})) resolutionCtx[key] = pl.context[key];
+        resolutionCtx.plotId = pl.id;
+        FB.queueEvent(state, def.event, resolutionCtx);
+      }
+    },
+    preview:function (state, step, preview) {
+      operationTrainingPreview(state, step.trainingChance, step.skill, preview);
+      const plot = state.player.plot, def = plot && FBDATA.plots[plot.id];
+      if (!def || def.hostile) return;
+      preview.notes.push(FB.T('Plot power per season: {amount}.', { amount:step.powerBase + FB.skillOf(me(state), step.skill) / step.powerSkillDivisor }));
+      const chance = Math.min(step.discoveryCap, step.discoveryBase + (plot.exposure || 0) * step.exposureFactor);
+      preview.notes.push(FB.T('Discovery risk per season: {chance}%.', { chance:Math.round((1 - Math.pow(1 - chance / D, D)) * 1000) / 10 }));
+    },
+    /* plot: inMotion while a plot runs, with power and needed (the plot's
+       power and need); none without one. */
+    describe:function (state, step, values) {
+      const pl = state.player.plot;
+      if (!pl) return;
+      const def = FBDATA.plots[pl.id];
+      values.plot = 'inMotion';
+      values.power = Math.floor(pl.power);
+      values.needed = def ? def.need : '?';
+    }
+  });
+
+  /* Research patronage: learned people funded by the household add to the
+     nation's research, banked while no technology is under way. The yield
+     uses the research step's arithmetic. */
+  focusOperation('researchPatronage', {
+    fields:FOCUS_OPERATIONS.research.fields.slice(),
+    validate:function (d, at, v) { validateYieldStep(Object.assign({}, d, { kind:'research' }), at, v); },
+    tick:FOCUS_OPERATIONS.research.tick,
+    preview:FOCUS_OPERATIONS.research.preview,
+    /* patronage: nationalProject while the nation researches a technology,
+       named as technology; none while the work is banked. */
+    describe:function (state, step, values) {
+      const record = FB.realmTechRecord(state);
+      const activeId = record.active && record.active[0];
+      const active = activeId && FBDATA.tech[activeId];
+      if (!active) return;
+      values.patronage = 'nationalProject';
+      values.technology = FB.dataText(state, state.player.charId, 'tech', activeId, active, 'name', {});
+    }
+  });
 
   /* ---- Block: command operations for leaders of a following ---- */
 
@@ -5911,6 +6001,17 @@ window.FB = window.FB || {};
     }
     return gain;
   }
+  /* The named values a focus description may show: the routine's seasonal
+     gains by resource (gold, prestige, piety), then the values its operations
+     describe, in step order. Pure; no randomness. */
+  function focusRoutineDescValues(state, steps) {
+    const values = routineGain(state, steps);
+    for (const step of steps) {
+      const operation = FOCUS_OPERATIONS[step.kind];
+      if (operation && operation.describe) operation.describe(state, step, values);
+    }
+    return values;
+  }
   function tickFocusRoutine(state, id, steps) {
     for (const step of steps) {
       const operation = FOCUS_OPERATIONS[step.kind];
@@ -5953,8 +6054,14 @@ window.FB = window.FB || {};
     if (def.desc !== undefined) {
       out.desc = function (state) {
         return FB.dataText(state, state && state.player && state.player.charId,
-          kind, def.id, def, 'desc', {});
+          kind, def.id, def, 'desc',
+          out.descValues && state && state.player ? out.descValues(state) : {});
       };
+    }
+    /* A built-in action without a show of its own is offered by its data
+       visibility (a built-in focus; every deed handler keeps a show). */
+    if (typeof out.show !== 'function' && def.visibility) {
+      out.show = function (state) { return actionEligibilityMet(state, def.visibility); };
     }
     if (typeof handler.uiLabel === 'function' &&
         def.label !== coreLabels[def.id]) delete out.uiLabel;
@@ -6094,6 +6201,26 @@ window.FB = window.FB || {};
     return out;
   }
 
+  /* Focus parts read from data. A built-in focus whose handler keeps a show
+     as a protected guard is offered only while its visibility record also
+     passes. A description that names values ({prestige} and the like) or
+     selects its text by one reads them from the focus's routine
+     (focusRoutineDescValues). */
+  function projectFocusData(def, handler, out) {
+    if (def.visibility && def.handler !== 'declarative_focus' &&
+        typeof handler.show === 'function') {
+      const guarded = out.show;
+      out.show = function (state) {
+        return !!guarded(state) && actionEligibilityMet(state, def.visibility);
+      };
+    }
+    const routine = FBDATA.focusRoutines[def.id];
+    if (def.desc !== undefined && routine &&
+        (typeof def.desc !== 'string' || /\{[A-Za-z]/.test(def.desc))) {
+      out.descValues = function (state) { return focusRoutineDescValues(state, routine); };
+    }
+  }
+
   function buildActionCatalogs(focusDefinitions, deedDefinitions, references) {
     validatedFreedomTerms = null;
     freedomTerms();
@@ -6112,6 +6239,7 @@ window.FB = window.FB || {};
     for (const def of orderedFocusDefinitions) {
       const projected = projectActionDefinition(def,
         FOCUS_HANDLER_BY_ID[def.handler], 'focus', FOCUS_CORE_LABELS);
+      projectFocusData(def, FOCUS_HANDLER_BY_ID[def.handler], projected);
       focuses.push(projected);
       nextFocusById[projected.id] = projected;
     }
