@@ -173,6 +173,22 @@ Patron Standing belongs to the candidate being reviewed. Player recognition reta
 
 Technology impact: period_station_recognition is none. Standing, office, acclamation and ordinary county investiture are political and social relationships. No research gate is attached to baseline recovery or the climb. The civic career expansion retains period_476_civic_career as none. Baseline tenant work is separately reviewed as period_tenant_work, also none; it conveys no colonate tenure. Regression coverage is in tests/e2e/specs/476-ladder-careers.spec.js.
 
+### A rank held without land
+
+A known person may hold a rank of their own without land: a start's `landlessRank` (docs/MODDING.md), saved on the player as `landlessRank {version:1, tier, charId, realmId}`. Batu and Koten hold rank 6 as Khan, Attila rank 6 as King, Aetius rank 5 as Patrician (an office) and Alexander rank 5 as Prince. Their numeric start `tier`, profession and purse are unchanged.
+
+FB.station.personalRank is the one pure read. It answers while the saved holder is the player, or while the player heads the following the record names, and while that rank's order is above the player's landed rank; otherwise null. The rank reads the era's ordinary ladder under the campaign's default government, never the overlay of a command or following, so a command's local service rules do not lower it. FB.station.personalSubject and FB.station.personalTier give that subject for:
+
+- the title on the top bar, Self, the character sheet and Station & home (FB.titleSnapshot), in the person's culture and faith words, or the start's display title;
+- social standing (FB.playerStation), and through it marriage prospects, proposal gaps, rank access to courts and generated peers;
+- proposal chance and royal-match scoring, which weigh the rank.
+
+Every power keeps reading the player's landed rank: land, vassals, council, taxes, levies, justice, an assembly or Estates seat and household costs. A person with this rank has no realm until they win land. The rank never lapses; the hollow crown reads only the landed rank. Land the person wins is decided by ordinary rules, and the rank stays the title until the landed rank reaches it. The household climb, its next rank, the station deeds and the rank-elevation deed are not offered while the rank applies, and it applies for life, also after the person loses the following.
+
+At succession the rank stays the holder's own. An heir is at least landless gentry. An heir who takes over the following the record names has the rank again and keeps it for life; any other heir does not. A record without a following ends with its holder.
+
+Technology impact: none. A rank held by a known person is a personal and political dignity; no discovery grants or blocks it, and it opens no gated capability.
+
 ## Rise paths
 
 A rise path (`FBDATA.risePaths`, data/rise_*.js, js/rise_paths.js) describes how the

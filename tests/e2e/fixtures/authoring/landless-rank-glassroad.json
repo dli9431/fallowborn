@@ -1,0 +1,29 @@
+{
+  "name": "Landless rank: Glassroad leader",
+  "startScenarios": [
+    {
+      "id": "dune_leader_start",
+      "alwaysUnlocked": true,
+      "bookmarkIds": ["dune_world"],
+      "name": "Glassroad leader",
+      "desc": "Begin as the existing principal with a separate private purse. Public leadership remains with member selection.",
+      "mobilePrincipal": { "realmId": "dune_coalition", "memberId": "well_following" },
+      "fixedProvinceId": "dune_well",
+      "characterName": "Sela Vey",
+      "sex": "f",
+      "startCulture": "dune_folk",
+      "startReligion": "dune_belief",
+      "startAge": 32,
+      "tier": 1,
+      "landlessRank": { "tier": 6, "title": "High Chief" },
+      "profession": "farmer",
+      "gold": 23,
+      "prestige": 5,
+      "piety": 0,
+      "familyPresets": { "standard": { "name": "Existing principal", "diff": "No generated family" } },
+      "tracks": ["dune_principal_household", "opening_dune_leader_start"],
+      "trackLocations": { "dune_principal_household": ["dune_well"], "opening_dune_leader_start": ["dune_well"] },
+      "intro": "You are {name}, a principal in the existing following. Use Mobile coalition in Deeds for current reviews."
+    }
+  ]
+}

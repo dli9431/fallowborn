@@ -2965,10 +2965,12 @@ window.FB = window.FB || {};
     return !!(FB.isReigningRealmRuler &&
       FB.isReigningRealmRuler(state, c));
   };
+  /* Social standing, also for marriage and courts. A rank held without land
+     counts here while it applies (FB.station.personalSubject). */
   FB.playerStation = function (state) {
     if ((FB.playerCardinal && FB.playerCardinal(state)) ||
         (FB.playerPope && FB.playerPope(state))) return 4;
-    return FB.station.socialClass(state.player, state);
+    return FB.station.socialClass(FB.station.personalSubject(state), state);
   };
 
   /* Authoritative NPC residence. Household members and paid retainers remain
@@ -3798,6 +3800,7 @@ window.FB = window.FB || {};
     const headed = FB.religionsHeadedBy(state, 'player');
     if (headed.length) return FB.religiousHeadTitle(state, headed[0]);
     if (FB.castellanyOf && FB.castellanyOf(state)) return FB.T('Castellan');
+    if (FB.station.personalRank(state)) return FB.renderTitleSnapshot(FB.titleSnapshot(state));
     let t = FB.titleWordFor(state, p.tier);
     if (FB.playerAbbeyOnly && FB.playerAbbeyOnly(state)) return FB.abbeyTitle(FB.abbeyOf(state));
     if (!FB.station.isGentle(p, state) && p.profession && !FB.professionHasRole(p.profession, 'labor')) {
@@ -3833,8 +3836,10 @@ window.FB = window.FB || {};
 
   /* the player's landed style: "Count of Anjou", "Duke of Normandy",
      "King of England" — falls back to the bare rank when unlanded. A player
-     without land who heads a following is shown by that role instead. */
+     without land who heads a following is shown by that role instead. A rank
+     held without land names the person first; the screens add the role. */
   FB.styledTitle = function (state) {
+    if (FB.station.personalRank(state)) return FB.householdTitle(state);
     const role = FB.mobile && FB.mobile.leaderRole ? FB.mobile.leaderRole(state) : null;
     return role ? FB.mobile.roleText(role) : FB.householdTitle(state);
   };
@@ -3879,6 +3884,8 @@ window.FB = window.FB || {};
       snap.place = castleCounty ? castleCounty.name : castellany.provinceId;
       return snap;
     }
+    const personal = personalRankSnapshot(state, me, group);
+    if (personal) return personal;
     if (!FB.station.isGentle(p, state) && p.profession && !FB.professionHasRole(p.profession, 'labor')) {
       const role = faithRoleRecord(state, me.religion, p.profession, me.sex);
       const workRole = FB.professionRole(p.profession);
@@ -3931,6 +3938,25 @@ window.FB = window.FB || {};
     }
     return snap;
   };
+  /* The title of a rank held without land (FB.station.personalRank): the
+     start's authored title, such as an office, or the rank word of the
+     person's own culture and faith in the era's ordinary government, never
+     the command's or following's words. No place: the rank holds no land.
+     null while no such rank applies. */
+  function personalRankSnapshot(state, me, group) {
+    const personal = FB.station.personalRank(state);
+    if (!personal) return null;
+    const rank = rankTitleRecord(state, me.religion, me.sex, personal.tier, {
+      viewer:me, realm:{ formId:FB.station.personalSubject(state).formId } });
+    const snap = rankSnapshotFields({ group:group, religion:me.religion }, rank);
+    const scenario = FB.campaignStart ? FB.campaignStart(state) : null;
+    const rule = scenario && scenario.landlessRank;
+    if (rule && typeof rule.title === 'string' && rule.title) {
+      snap.scenarioTitle = scenario.id;
+      snap.scenarioWord = rule.title;
+    }
+    return snap;
+  }
   FB.rankTitleSnapshot = function (state, tier, place) {
     const current = FB.titleSnapshot(state);
     const rank = rankTitleRecord(state, current.religion,
@@ -4027,7 +4053,8 @@ window.FB = window.FB || {};
     const c = state.chars[p.charId];
     if (!c) return null;
     const snap = FB.titleSnapshot(state);
-    if (!FB.station.isLanded(p, state) || snap.place || snap.headReligion) return snap;
+    if (!FB.station.isLanded(p, state) || snap.place || snap.headReligion ||
+        FB.station.personalRank(state)) return snap;
     let place = '';
     if (!FB.station.isDucal(p, state)) {
       const pid = FB.station.isCount(p, state) && p.provs && p.provs.length
@@ -4089,7 +4116,11 @@ window.FB = window.FB || {};
       grand_qadi: 'Grand Qadi', abbot: 'Abbot', abbess: 'Abbess', qadi: 'Qadi',
       castellan:'Castellan'
     };
-    const title = !snapshot.special && snapshot.institutionRoleProfile && snapshot.institutionRoleWord
+    /* A start's own title for a rank held without land keeps its scenario owner. */
+    const title = snapshot.scenarioTitle && snapshot.scenarioWord
+      ? FB.renderKey('scenario.' + snapshot.scenarioTitle + '.landlessRank.title.default',
+        { text:snapshot.scenarioWord }, {})
+      : !snapshot.special && snapshot.institutionRoleProfile && snapshot.institutionRoleWord
       ? FB.renderKey('religiousInstitutionProfile.' + snapshot.institutionRoleProfile + '.roles.' +
         snapshot.institutionRoleId + '.name.default', { text:snapshot.institutionRoleWord }, {})
       : snapshot.faithRolePath && snapshot.faithRoleWord

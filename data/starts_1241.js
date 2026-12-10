@@ -16,6 +16,7 @@ FBDATA.startScenarios_1241 = [
     originalPrincipal:{ realmId:'koten_following_1241', actorId:'koten_1241' },
     fixedProvinceId:'szekesfehervar', characterName:'Koten', sex:'m',
     startCulture:'turkic', startReligion:'catholic', startAge:61,
+    landlessRank:{ tier:6, title:'Khan' },
     name:'Koten under Guard',
     desc:'Begin as Koten, khan of the Cumans, held under guard at Obuda while your people are scattered across Hungary and the Mongols close in.',
     tier:1, profession:'soldier', gold:20, prestige:5, piety:0,
@@ -46,6 +47,7 @@ FBDATA.startScenarios_1241 = [
     name:'Batu and the western command',
     desc:'Lead the Mongol western command from Volodymyr, with columns already deep in Poland and Hungary.',
     tier:1, profession:'soldier', gold:20, prestige:20, piety:0,
+    landlessRank:{ tier:6, title:'Khan' },
     familyPresets:{ standard:{ name:'Batu in the field', diff:'about age 36 · western command', desc:'You lead alone. Your wives and sons do not begin at your side.' } },
     onboarding:'ruler',
     intro:'You are Batu, grandson of Genghis Khan, leading the western command under Ogodei’s commission. Your columns stand at Volodymyr, Krakow, Cluj and Gyula, each with its own food and fighters, and your own purse is kept apart from the command’s account. Every land you take must be won in the field. Open Mobile coalition in Deeds to review your commanders and supplies.' }

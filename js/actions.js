@@ -3765,9 +3765,10 @@ window.FB = window.FB || {};
       return FB.risePaths.step(s) ? FB.T('Review the next rank, every way to reach it and what is still needed.') :
         FB.T('Review civic means, completed service and live mandates for the next station.');
     },
-    /* A landless head of a following rises by winning or being granted land. */
+    /* A landless head of a following, or a person with a rank of their own
+       held without land, rises by winning or being granted land. */
     show:function (s) { return FB.risePaths.offersRecognition(s) && FB.station.next(s.player, s) !== null &&
-      !(FB.mobile && FB.mobile.leaderRole(s)); },
+      !(FB.mobile && FB.mobile.leaderRole(s)) && !FB.station.personalRank(s); },
     run:function () { FB.ui.showRankElevation('standing'); } },
   { id: 'declare_manor', opensChoices:true, noConsume:true,
     uiLabel:pathLabel(function () { return '🏡 ' + FB.T('Have your land recognized'); }),
@@ -3776,7 +3777,9 @@ window.FB = window.FB || {};
       return names ? FB.T('Review recognition from {from} to {to}.', { from:names[1], to:names[2] })
         : FB.T('Review recognition from Freeholder to Gentry.');
     },
-    show: function (s) { return FB.station.isFreeholder(s.player, s) && !FB.standingProgression(s); },
+    // A rank held without land is above every household step.
+    show: function (s) { return FB.station.isFreeholder(s.player, s) && !FB.standingProgression(s) &&
+      !FB.station.personalRank(s); },
     run: function () {
       if (FB.ui && FB.ui.showRankElevation) {
         FB.ui.showRankElevation('manor');
@@ -3794,7 +3797,8 @@ window.FB = window.FB || {};
       return names ? FB.T('Review a petition to rise from {from} to {to}.', { from:names[2], to:names[3] })
         : FB.T('Review a petition from Gentry to {Term:baron}.');
     },
-    show: function (s) { return FB.station.isGentry(s.player, s) && !FB.standingProgression(s); },
+    show: function (s) { return FB.station.isGentry(s.player, s) && !FB.standingProgression(s) &&
+      !FB.station.personalRank(s); },
     run: function () {
       if (FB.ui && FB.ui.showRankElevation) {
         FB.ui.showRankElevation('barony');

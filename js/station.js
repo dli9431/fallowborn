@@ -146,6 +146,41 @@ window.FB = window.FB || {};
     return null;
   };
   S.rulerRealm = function (s) { return homeRealm(s, s.player); };
+  /* A rank a known person holds without land: a start's landlessRank, saved
+     on the player as player.landlessRank { version, tier, charId, realmId }.
+     It is that person's for life. An heir has it only once they take over the
+     following it names (realmId). It counts while the landed rank is below
+     it, and gives no land, council, vassals, taxes, levies, justice or seat.
+     Returns { tier, realmId } or null. Pure. */
+  S.personalRank = function (s) {
+    s = stateOf(s);
+    var p = s && s.player, r = p && p.landlessRank;
+    if (!object(r) || !Number.isInteger(r.tier) || !s.chars || !own(s.chars, p.charId)) return null;
+    if (r.charId !== p.charId && !(typeof r.realmId === 'string' && FB.mobile && FB.mobile.headedFollowing &&
+        FB.mobile.headedFollowing(s) === r.realmId)) return null;
+    var subject = personalAt(r.tier, s);
+    return band(subject, 'order', s) > band(p, 'order', s)
+      ? { tier:r.tier, realmId:typeof r.realmId === 'string' ? r.realmId : null } : null;
+  };
+  /* The rank belongs to the person, not to the command or following, so it
+     reads the era's ordinary ladder without that government's overlay. */
+  function personalAt(tier, s) {
+    var form = FB.political && FB.political.defaultGovernmentForm
+      ? FB.political.defaultGovernmentForm(s || {}) : s && s.start && s.start.defaultGovernment || null;
+    return { tier:tier, formId:form, era:S.context(s.player, s).era };
+  }
+  /* The person's own standing for social class, marriage and courts: the
+     rank held without land while it applies, otherwise the player's rank.
+     Powers over land, councils and vassals keep reading the player. Pure. */
+  S.personalSubject = function (s) {
+    s = stateOf(s);
+    var r = s && S.personalRank(s);
+    return r ? personalAt(r.tier, s) : s && s.player;
+  };
+  /* The numeric rank of the same subject, for formulas that weigh it. */
+  S.personalTier = function (s) {
+    return tierOf(S.personalSubject(s));
+  };
   S.context = function (o, s) {
     s = stateOf(s);
     return { formId:formOf(o, s), era:object(o) && o.era ||

@@ -1523,12 +1523,18 @@ window.FBMODS = window.FBMODS || [];
         fixedProvinceId:true, startAge:true, startCulture:true,
         startReligion:true, revisionIdentities:true, familyPresets:true, tracks:true, trackLocations:true, hidden:true,
         rulerRealmId:true, existingPerson:true, originalPrincipal:true, mobilePrincipal:true, governmentForm:true, characterName:true, onboarding:true, requirements:true,
-        system:true, systems:true, birthplaces:true, broughtFrom:true, pathIntros:true, officeFamily:true
+        system:true, systems:true, birthplaces:true, broughtFrom:true, pathIntros:true, officeFamily:true,
+        landlessRank:true
       }, path);
       // The family of a ruler whose church office is not inherited.
       if (own(scenario, 'officeFamily')) {
         const fault = FB.startOfficeFamilyFault(scenario);
         if (fault) fail(path + '.officeFamily', fault);
+      }
+      // A rank a fixed landless person holds without land.
+      if (own(scenario, 'landlessRank')) {
+        const fault = FB.startLandlessRankFault(scenario);
+        if (fault) fail(path + '.landlessRank', fault);
       }
       if (!/^[a-z][a-z0-9_]*$/.test(scenario.id || '')) {
         fail(path + '.id', 'must be a lowercase start-code id.');

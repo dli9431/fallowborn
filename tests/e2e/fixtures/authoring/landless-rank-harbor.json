@@ -1,0 +1,32 @@
+{
+  "name": "Landless rank: harbor guarded principal",
+  "startScenarios": [
+    {
+      "id": "harbor_guarded_principal",
+      "name": "The guarded original principal",
+      "desc": "One existing person under a separate protective guard.",
+      "intro": "Your private review grants no command or release.",
+      "tier": 1,
+      "landlessRank": { "tier": 3 },
+      "profession": "farmer",
+      "gold": 29,
+      "prestige": 5,
+      "piety": 0,
+      "startCulture": "harbor_folk",
+      "startReligion": "harbor_belief",
+      "bookmarkIds": ["harbor_world"],
+      "eras": ["early_medieval"],
+      "fixedProvinceId": "harbor_ridge",
+      "characterName": "Lena Reed",
+      "sex": "f",
+      "startAge": 43,
+      "originalPrincipal": { "realmId": "harbor_following", "actorId": "harbor_leader" },
+      "tracks": ["harbor_guarded_track"],
+      "trackLocations": { "harbor_guarded_track": ["harbor_ridge"] },
+      "alwaysUnlocked": true,
+      "familyPresets": {
+        "standard": { "name": "Existing personal party", "desc": "Keep the original people. No unknown family is generated." }
+      }
+    }
+  ]
+}

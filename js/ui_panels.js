@@ -2369,10 +2369,11 @@ window.FB = window.FB || {};
       esc(held + (next ? ' ' + next : '')) + '</div>' + (next ? '' : nextStepText(s));
   }
 
-  /* A landless head of a following has no household climb to show; Station
-     & home names their way up instead. */
+  /* A landless head of a following, or a person with a rank of their own
+     held without land, has no household climb to show; Station & home names
+     their way up instead. */
   function nextStepHint(s) {
-    if (FB.mobile && FB.mobile.leaderRole(s)) return '';
+    if (FB.mobile && FB.mobile.leaderRole(s) || FB.station.personalRank(s)) return '';
     return riseStepHint(s) || landlessHint(s) || nextStepText(s);
   }
   function nextStepText(s) {
@@ -3010,19 +3011,44 @@ window.FB = window.FB || {};
       })) + '">' + esc(rank) + '</button>';
   }
 
+  /* A rank held without land names the person; a following they head is
+     the second line under it. */
+  function personalRoleRow(s, personal, role) {
+    if (!personal || !role) return '';
+    return kv('Role', '<span data-leader-role-line="' + esc(role.kind) + '">' +
+      esc(FB.mobile.roleText(role)) + '</span>');
+  }
+
   /* A landless head of a following: the household's own rank and purse stay
-     separate, and the way up is land, reached through the command sheet. */
+     separate, and the way up is land, reached through the command sheet.
+     A rank held without land is the person's own, for life, with no powers. */
   function leaderRoleHtml(s, role) {
-    if (!role) return '';
-    const commander = role.kind === 'commander';
-    const open = FB.mobile.localRealms(s).indexOf(role.realmId) >= 0 && UI.showMobileConfederation;
-    return '<div class="progressnote" data-leader-household="' + esc(role.kind) + '">' +
-      esc(FB.T(commander
-        ? 'Your household’s own rank is {rank}. That rank and your household purse are separate from the command you lead.'
-        : 'Your household’s own rank is {rank}. That rank and your household purse are separate from the people you lead.', {
-        rank:FB.householdTitle(s)
-      })) + '</div>' +
-      '<div class="progressnote" data-leader-rise>' + esc(FB.T(
+    const personal = FB.station.personalRank(s);
+    if (!role && !personal) return '';
+    const commander = role && role.kind === 'commander';
+    const open = role && FB.mobile.localRealms(s).indexOf(role.realmId) >= 0 && UI.showMobileConfederation;
+    let h = '';
+    if (personal) {
+      h += personalRoleRow(s, personal, role) +
+        '<div class="progressnote" data-personal-rank-note>' + esc(FB.T(
+          '{rank} is your own rank for life. It brings no land, council, vassals, taxes or levies.', {
+            rank:FB.householdTitle(s)
+          })) + '</div>';
+      if (role) {
+        h += '<div class="progressnote" data-leader-household="' + esc(role.kind) + '">' +
+          esc(FB.T(commander
+            ? 'Your household purse is separate from the command you lead.'
+            : 'Your household purse is separate from the people you lead.')) + '</div>';
+      }
+    } else {
+      h += '<div class="progressnote" data-leader-household="' + esc(role.kind) + '">' +
+        esc(FB.T(commander
+          ? 'Your household’s own rank is {rank}. That rank and your household purse are separate from the command you lead.'
+          : 'Your household’s own rank is {rank}. That rank and your household purse are separate from the people you lead.', {
+          rank:FB.householdTitle(s)
+        })) + '</div>';
+    }
+    return h + '<div class="progressnote" data-leader-rise>' + esc(FB.T(
         'You rise by winning land or being granted it, not through the household ranks.')) +
       (open ? ' <button type="button" class="panel-inline-link" id="rank-leader-command" data-leader-realm="' +
         esc(role.realmId) + '">' + esc(FB.T('Open {realm}', { realm:FB.L(role.name) })) + '</button>' : '') +
@@ -4133,6 +4159,7 @@ window.FB = window.FB || {};
     const betrothalStatus = FB.betrothalBreakStatus
       ? FB.betrothalBreakStatus(s, me) : null;
     const leaderRole = FB.mobile ? FB.mobile.leaderRole(s) : null;
+    const personalRank = FB.station.personalRank(s);
     const houseRow = me.dyn
       ? '<div class="kv dynasty-house-row"><span>' + esc(FB.T('House')) +
         '</span><span class="dynasty-house-value"><b>' + esc(me.dyn) +
@@ -4157,6 +4184,7 @@ window.FB = window.FB || {};
       panelh('Traits') + traitChips(s, me, true) +
       '<div class="self-details-divider" aria-hidden="true"></div>' +
       kv('Rank', rankDetailsLink(s)) +
+      personalRoleRow(s, personalRank, leaderRole) +
       papalOfficeHtml(s, me) +
       selfLiveValueRow('age', 'Age', FB.ageOf(me, s.date.year)) +
       kv('Culture', cultureDetailsLink(s, me.culture, 'self-culture-details')) +
@@ -4183,9 +4211,11 @@ window.FB = window.FB || {};
       panelh('Dynasty') +
       houseRow +
       kv('Generation', (s.generation || 1));
-    /* A landless head of a following is shown by that role, not by the trade. */
-    const livelihood = livelihoodNote(s, me, true, !!leaderRole);
-    if (livelihood || !leaderRole) h += panelh('Livelihood') + livelihood;
+    /* A landless head of a following is shown by that role, and a person with
+       a rank of their own held without land by that rank, not by the trade. */
+    const noTrade = !!leaderRole || !!personalRank;
+    const livelihood = livelihoodNote(s, me, true, noTrade);
+    if (livelihood || !noTrade) h += panelh('Livelihood') + livelihood;
     const service = FB.householdServiceRecord(s);
     if (service && service.status !== 'ended') h += '<button type="button" class="actionbtn" id="self-service">' +
       esc(FB.T('Work — {office}', {office:FB.householdServiceName(s, service.roleId)})) +
@@ -4555,6 +4585,8 @@ window.FB = window.FB || {};
     const rel = FB.religionOf(c.religion, s), cul = FB.cultureOf(c.culture);
     const house = c.dyn ? FB.crestTag(c.dyn, 18, 21) : ''; // a house bears arms
     const playerRole = c.id === s.player.charId && FB.mobile ? FB.mobile.leaderRole(s) : null;
+    /* A rank held without land is shown first; a headed following follows. */
+    const personalTitle = c.id === s.player.charId && FB.station.personalRank(s) ? FB.styledTitle(s) : '';
     let sk = '';
     for (const k of FB.SKILLS) {
       const value = FB.skillSnapshot
@@ -4659,11 +4691,14 @@ window.FB = window.FB || {};
         sex: FB.T(c.sex === 'f' ? 'Woman' : 'Man'),
         age: FB.ageOf(c, s.date.year)
       })) +
-      (playerRole ? ' · <span data-leader-role="' + esc(playerRole.kind) + '">' +
+      (personalTitle ? ' · <span data-personal-rank>' + esc(personalTitle) + '</span>' :
+        playerRole ? ' · <span data-leader-role="' + esc(playerRole.kind) + '">' +
         esc(FB.mobile.roleText(playerRole)) + '</span>' :
         c.station !== undefined && c.station !== null ? ' · ' + esc(FB.characterStationName(s, c)) : '') +
       ' · ' + esc(cultureName(s, c.culture)) + ' · ' + rel.icon + ' ' +
       esc(religionName(s, c.religion)) + '</div>' +
+      (personalTitle && playerRole ? '<div class="ccmeta" data-leader-role="' + esc(playerRole.kind) + '">' +
+        esc(FB.mobile.roleText(playerRole)) + '</div>' : '') +
       homeLineHtml(s, c) +
       royalLineHtml(s, c) +
       papalOfficeHtml(s, c) +

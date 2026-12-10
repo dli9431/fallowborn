@@ -74,6 +74,15 @@ liege, or go independent with a notice (`news.world.vassal_loosed`) when the
 player bows to no one. Below tier 5 there is no lapse: a count's rank *is*
 his county, and losing that has its own paths (war, attainder, downfall).
 
+A rank a known person holds without land (`player.landlessRank`, read by
+`FB.station.personalRank`; see `docs/designs/realms.md`, *A rank held without
+land*) never lapses. The hollow crown reads only the landed rank, so a khan
+or prince who rules nothing keeps the style however long the campaign runs,
+and no warning event is queued for it. The rank is kept for life, also after
+the person loses the following. At succession an heir who takes over the
+following the record names has the rank again; any other heir is landless
+gentry, and a rank without a following ends with its holder.
+
 AI crowns get the complementary rule: not a timed lapse, but **recognition**
 — an AI king keeps the royal style while he holds any county in his de jure
 kingdom (rival kings may coexist), and the world restyles his house at its
