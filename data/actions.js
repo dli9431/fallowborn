@@ -414,7 +414,7 @@ FBDATA.deeds = [
 
 /* Ordered daily work operations; resources and Standing are seasonal rates. */
 FBDATA.focusRoutines = {
-  lead_followers:[{ kind:'followers', amount:6 }, { kind:'training', chance:0.3, skills:['mar', 'dip'] }],
+  /* Commoner and career focuses. */
   "study": [
     {
       "kind": "training",
@@ -585,61 +585,6 @@ FBDATA.focusRoutines = {
       "amount": 2
     }
   ],
-  "manage_manor": [
-    {
-      "kind": "resource",
-      "resource": "gold",
-      "balanceRange": "manorIncome",
-      "terms": [
-        {
-          "kind": "skill",
-          "id": "ste",
-          "divisor": 4
-        }
-      ]
-    }
-  ],
-  "serve_lord": [
-    {
-      "kind": "standing",
-      "role": "lord",
-      "create": true,
-      "amount": 6
-    },
-    {
-      "kind": "resource",
-      "resource": "prestige",
-      "base": 2
-    },
-    {
-      "kind": "training",
-      "chance": 0.3,
-      "skill": "dip"
-    }
-  ],
-  "train_arms": [
-    {
-      "kind": "training",
-      "chance": 0.6,
-      "skill": "mar"
-    }
-  ],
-  "shepherd_diocese": [
-    {
-      "kind": "resource",
-      "resource": "piety",
-      "base": 4
-    },
-    {
-      "kind": "countySupport",
-      "amount": 2
-    },
-    {
-      "kind": "training",
-      "chance": 0.35,
-      "skill": "lea"
-    }
-  ],
   "craft_work": [
     {
       "kind": "resource",
@@ -777,6 +722,64 @@ FBDATA.focusRoutines = {
       "skill": "lea"
     }
   ],
+
+  /* Noble, ruler, church and situational focuses. */
+  lead_followers:[{ kind:'followers', amount:6 }, { kind:'training', chance:0.3, skills:['mar', 'dip'] }],
+  "manage_manor": [
+    {
+      "kind": "resource",
+      "resource": "gold",
+      "balanceRange": "manorIncome",
+      "terms": [
+        {
+          "kind": "skill",
+          "id": "ste",
+          "divisor": 4
+        }
+      ]
+    }
+  ],
+  "serve_lord": [
+    {
+      "kind": "standing",
+      "role": "lord",
+      "create": true,
+      "amount": 6
+    },
+    {
+      "kind": "resource",
+      "resource": "prestige",
+      "base": 2
+    },
+    {
+      "kind": "training",
+      "chance": 0.3,
+      "skill": "dip"
+    }
+  ],
+  "train_arms": [
+    {
+      "kind": "training",
+      "chance": 0.6,
+      "skill": "mar"
+    }
+  ],
+  "shepherd_diocese": [
+    {
+      "kind": "resource",
+      "resource": "piety",
+      "base": 4
+    },
+    {
+      "kind": "countySupport",
+      "amount": 2
+    },
+    {
+      "kind": "training",
+      "chance": 0.35,
+      "skill": "lea"
+    }
+  ],
   "courtly_graces": [
     {
       "kind": "standing",
@@ -868,7 +871,11 @@ FBDATA.focusRoutines = {
       "chance": 0.3,
       "skill": "lea"
     }
-  ]
+  ],
+
+  /* Command focuses for leaders of a following. */
+
+  /* Devotion and rest focuses by role. */
 };
 
 FBDATA.deedEvents = {
@@ -882,19 +889,38 @@ FBDATA.deedEvents = {
 
 /* Small transactions share the existing effect and event interpreter. */
 FBDATA.deedRoutines = {
-  give_alms:{ costs:{gold:10}, effects:{piety:8,popularOpinion:3},
-    message:{key:'news.action.alms',text:'🕯 Gave alms to the poor.'} },
+  /* Work and life deeds. */
   swear_friend:{ effects:{setFlag:'sworn_friend',prestige:4,opinion:{role:'friend',amt:20}},
     message:{key:'news.action.brotherhood',text:'Swore an oath of brotherhood.'} },
-  squeeze_taxes:{ income:{kind:'tax',factor:0.8,minimum:4}, effects:{popularOpinion:-6} },
-  convene_synod:{ costs:{gold:10}, queueEvent:'bishop_synod' },
   feast_followers:{ costs:{gold:10}, effects:{followers:{count:1,loyalty:10}},
     message:{key:'news.action.feast_followers',text:'🛡 You feasted your followers.'} },
   gift_followers:{ costs:{gold:20}, effects:{followers:{loyalty:12,gifts:10}},
     message:{key:'news.action.gift_followers',text:'🛡 You gave gifts to your followers.'} },
   host_followers_kin:{ costs:{gold:8}, effects:{followers:{count:3,loyalty:2}},
-    message:{key:'news.action.host_followers_kin',text:'🛡 Your kin and their friends stayed as your guests.'} }
+    message:{key:'news.action.host_followers_kin',text:'🛡 Your kin and their friends stayed as your guests.'} },
+
+  /* Faith and church deeds. */
+  give_alms:{ costs:{gold:10}, effects:{piety:8,popularOpinion:3},
+    message:{key:'news.action.alms',text:'🕯 Gave alms to the poor.'} },
+  convene_synod:{ costs:{gold:10}, queueEvent:'bishop_synod' },
+
+  /* Realm and war deeds. */
+  squeeze_taxes:{ income:{kind:'tax',factor:0.8,minimum:4}, effects:{popularOpinion:-6} },
+
+  /* Government and sheet deeds. */
 };
+
+/* Ordered default focus records, one block per kind of household. Nothing
+   reads this list yet: FB.defaultFocus in js/actions.js still chooses. */
+FBDATA.focusDefaults = [
+  /* Command focuses for leaders of a following. */
+
+  /* Leaders and landless court figures. */
+
+  /* Devotion and rest by role. */
+
+  /* Commoner, career, noble and church defaults. */
+];
 
 /* Policy values for canonical stateful work and social transactions. */
 FBDATA.actionPolicies = {

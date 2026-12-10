@@ -42,12 +42,10 @@ window.FB = window.FB || {};
     }
     return relevant ? FB.householdWorkMultiplier(state, profession) : 1;
   }
-  // disguised in the ranks: any live chapter of the Sweet Polly Oliver chain
-  // (events_peasant.js) means she is afield with the army, not at home — her
-  // focus options become a soldier's, not a housewife's or a market-day's
+  // disguised in the ranks (js/action_conditions.js): her focus options become
+  // a soldier's, not a housewife's or a market-day's
   function afield(state) {
-    const f = state.player.flags;
-    return !!(f.polly_1 || f.polly_2 || f.polly_3 || f.polly_4 || f.polly_reunion);
+    return FB.actionConditions.afield(state);
   }
   function suitorReady(state) {
     return !!(state.player.flags.courting && FB.getRole(state, 'suitor'));
@@ -79,8 +77,7 @@ window.FB = window.FB || {};
   }
   function workingCareer(state) {
     const career = activeCareer(state);
-    return career && career.chosen &&
-      career.rank !== 'apprentice' && career.rank !== 'unassigned' ? career : null;
+    return FB.actionConditions.careerWorking(career) ? career : null;
   }
   function qualifiedCareer(state, profession) {
     const career = workingCareer(state);
@@ -4575,112 +4572,11 @@ window.FB = window.FB || {};
     return Object.prototype.hasOwnProperty.call(value, key);
   }
 
-  function validateActionIdList(value, path, known, errors, flags) {
-    if (!Array.isArray(value) || !value.length || value.length > 64) {
-      errors.push(path + ' must be an array of 1 to 64 ids.');
-      return;
-    }
-    const seen = {};
-    for (let i = 0; i < value.length; i++) {
-      const id = value[i];
-      if (typeof id !== 'string' || !id ||
-          (flags && !/^[a-z][a-z0-9_]*$/.test(id))) {
-        errors.push(path + '[' + i + '] has an invalid id.');
-      } else if (actionOwn(seen, id)) {
-        errors.push(path + ' must not repeat ' + id + '.');
-      } else if (known && !actionOwn(known, id)) {
-        errors.push(path + ' references unknown id ' + id + '.');
-      }
-      seen[id] = 1;
-    }
-  }
-
+  /* Condition records share one vocabulary with action roles and context
+     selectors (js/action_conditions.js). */
   function validateActionConditions(value, path, references, errors,
       requireReason) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      errors.push(path + ' must be an object.');
-      return;
-    }
-    const allowed = {
-      reason:1, ageMin:1, ageMax:1, tierMin:1, tierMax:1, station:1, notStation:1, sex:1,
-      professions:1, careerRoles:1, traitsAll:1, traitsAny:1, traitsNone:1,
-      faiths:1, cultures:1, flagsAll:1, flagsAny:1, flagsNone:1,
-      atWar:1, independent:1, traveling:1, landlessLeader:1, courtFigure:1, followers:1
-    };
-    for (const key of ['station','notStation']) {
-      if (value[key] !== undefined &&
-          (typeof value[key] !== 'string' || FB.station.meanings.indexOf(value[key]) < 0)) {
-        errors.push(path + '.' + key + ' must name a station permission.');
-      }
-    }
-    let restrictions = 0;
-    for (const key in value) {
-      if (!actionOwn(value, key)) continue;
-      if (!actionOwn(allowed, key)) errors.push(path + '.' + key + ' is not recognized.');
-      else if (key !== 'reason') restrictions++;
-    }
-    if (requireReason &&
-        (typeof value.reason !== 'string' || !value.reason.trim())) {
-      errors.push(path + '.reason must be a non-empty string.');
-    } else if (!requireReason && value.reason !== undefined) {
-      errors.push(path + '.reason is not recognized.');
-    }
-    if (!restrictions) errors.push(path + ' must declare at least one restriction.');
-    for (const key of ['ageMin','ageMax']) {
-      if (value[key] !== undefined &&
-          (typeof value[key] !== 'number' || Math.floor(value[key]) !== value[key] ||
-            value[key] < 0 || value[key] > 120)) {
-        errors.push(path + '.' + key + ' must be an integer from 0 to 120.');
-      }
-    }
-    for (const key of ['tierMin','tierMax']) {
-      if (value[key] !== undefined &&
-          (typeof value[key] !== 'number' || Math.floor(value[key]) !== value[key] ||
-            value[key] < 0 || value[key] > 7)) {
-        errors.push(path + '.' + key + ' must be an integer from 0 to 7.');
-      }
-    }
-    if (typeof value.ageMin === 'number' && typeof value.ageMax === 'number' &&
-        value.ageMin > value.ageMax) {
-      errors.push(path + ' ageMin must not exceed ageMax.');
-    }
-    if (typeof value.tierMin === 'number' && typeof value.tierMax === 'number' &&
-        value.tierMin > value.tierMax) {
-      errors.push(path + ' tierMin must not exceed tierMax.');
-    }
-    if (value.sex !== undefined && value.sex !== 'm' && value.sex !== 'f') {
-      errors.push(path + '.sex must be m or f.');
-    }
-    for (const key of ['atWar','independent','traveling','landlessLeader','courtFigure']) {
-      if (value[key] !== undefined && typeof value[key] !== 'boolean') {
-        errors.push(path + '.' + key + ' must be boolean.');
-      }
-    }
-    if (value.followers !== undefined) {
-      const fault = FB.riseFollowers.conditionFault(value.followers);
-      if (fault) errors.push(path + '.followers ' + fault);
-    }
-    const lists = {
-      professions:references.careers,
-      careerRoles:FB.CAREER_ROLES,
-      traitsAll:references.traits,
-      traitsAny:references.traits,
-      traitsNone:references.traits,
-      faiths:references.religions,
-      cultures:references.cultures
-    };
-    for (const key in lists) {
-      if (value[key] !== undefined) {
-        validateActionIdList(value[key], path + '.' + key,
-          lists[key], errors, false);
-      }
-    }
-    for (const key of ['flagsAll','flagsAny','flagsNone']) {
-      if (value[key] !== undefined) {
-        validateActionIdList(value[key], path + '.' + key,
-          null, errors, true);
-      }
-    }
+    FB.actionConditions.validate(value, path, references, errors, requireReason);
   }
 
   function validateActionTechRequirements(value, path, known, errors) {
@@ -5293,58 +5189,12 @@ window.FB = window.FB || {};
       validateActionRecords(focusDefinitions || FBDATA.focuses,
         FOCUS_HANDLER_BY_ID, FOCUS_BASELINE_IDS, 'focus', refs),
       validateActionRecords(deedDefinitions || FBDATA.deeds,
-        DEED_HANDLER_BY_ID, DEED_BASELINE_IDS, 'deed', refs));
+        DEED_HANDLER_BY_ID, DEED_BASELINE_IDS, 'deed', refs),
+      FB.actionConditions.roleFaults(refs.actionRoles || FBDATA.actionRoles, refs));
   };
 
   function actionEligibilityMet(state, eligibility) {
-    if (!eligibility) return true;
-    const character = state.chars[state.player.charId];
-    const age = FB.ageOf(character, state.date.year);
-    const traits = character.traits || [];
-    const flags = state.player.flags || {};
-    if (eligibility.ageMin !== undefined && age < eligibility.ageMin) return false;
-    if (eligibility.ageMax !== undefined && age > eligibility.ageMax) return false;
-    if (eligibility.station && !FB.station.has(state.player, eligibility.station, state)) return false;
-    if (eligibility.notStation && FB.station.has(state.player, eligibility.notStation, state)) return false;
-    if (!FB.station.reaches(state.player, eligibility.tierMin, state)) return false;
-    if (FB.station.exceeds(state.player, eligibility.tierMax, state)) return false;
-    if (eligibility.sex && character.sex !== eligibility.sex) return false;
-    if (eligibility.professions &&
-        eligibility.professions.indexOf(state.player.profession) < 0) return false;
-    if (eligibility.careerRoles &&
-        !FB.professionHasRole(state.player.profession, eligibility.careerRoles)) return false;
-    if (eligibility.traitsAll && !eligibility.traitsAll.every(function (id) {
-      return traits.indexOf(id) >= 0;
-    })) return false;
-    if (eligibility.traitsAny && !eligibility.traitsAny.some(function (id) {
-      return traits.indexOf(id) >= 0;
-    })) return false;
-    if (eligibility.traitsNone && eligibility.traitsNone.some(function (id) {
-      return traits.indexOf(id) >= 0;
-    })) return false;
-    if (eligibility.faiths && eligibility.faiths.indexOf(character.religion) < 0) return false;
-    if (eligibility.cultures && eligibility.cultures.indexOf(character.culture) < 0) return false;
-    if (eligibility.flagsAll && !eligibility.flagsAll.every(function (id) {
-      return actionOwn(flags, id) && !!flags[id];
-    })) return false;
-    if (eligibility.flagsAny && !eligibility.flagsAny.some(function (id) {
-      return actionOwn(flags, id) && !!flags[id];
-    })) return false;
-    if (eligibility.flagsNone && eligibility.flagsNone.some(function (id) {
-      return actionOwn(flags, id) && !!flags[id];
-    })) return false;
-    if (eligibility.atWar !== undefined &&
-        (!!state.player.war) !== eligibility.atWar) return false;
-    if (eligibility.independent !== undefined &&
-        (!state.player.liege) !== eligibility.independent) return false;
-    if (eligibility.traveling !== undefined &&
-        (!!state.player.travel) !== eligibility.traveling) return false;
-    if (eligibility.landlessLeader !== undefined &&
-        FB.mobile.landlessLeader(state) !== eligibility.landlessLeader) return false;
-    if (eligibility.courtFigure !== undefined &&
-        FB.startingCourtFigure(state) !== eligibility.courtFigure) return false;
-    if (eligibility.followers && !FB.riseFollowers.meets(state, eligibility.followers)) return false;
-    return true;
+    return FB.actionConditions.met(state, eligibility);
   }
 
   function actionEligibilityReason(state, kind, def) {

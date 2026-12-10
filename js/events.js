@@ -6947,15 +6947,6 @@ window.FB = window.FB || {};
       !!FB.systems.estateTenureDefinition(arch.systems || []);
   }
 
-  /* The household's date. Only the question itself supplies one, so a question
-     without a year or a known start fits no dated archetype. */
-  function tenureYear(context) {
-    if (Number.isInteger(context.year)) return context.year;
-    const bookmarkId = context.bookmarkId || context.bookmark;
-    const bookmark = bookmarkId ? FB.bookmark(bookmarkId) : null;
-    return bookmark && bookmark.date ? bookmark.date.year : null;
-  }
-
   /* The people of the home county: the live ones in a campaign, the opening
      map before one. Null means the question named no known county. */
   function tenureHomePeople(state, context) {
@@ -7004,17 +6995,13 @@ window.FB = window.FB || {};
     return failed;
   }
 
+  /* The dated, cultural and legal fields are the shared context selector
+     (js/action_conditions.js); only the home and place fields are tenure's.
+     A question supplies its own date, so one without a year or a known start
+     fits no dated archetype. */
   function selectorFieldFailures(state, context, sel) {
-    const failed = [];
-    if (sel.yearMin !== undefined || sel.yearMax !== undefined) {
-      const year = tenureYear(context);
-      if (sel.yearMin !== undefined && !(year !== null && year >= sel.yearMin)) failed.push('yearMin');
-      if (sel.yearMax !== undefined && !(year !== null && year <= sel.yearMax)) failed.push('yearMax');
-    }
-    if (sel.cultureAncestorsAny && !descendsFromAny(sel.cultureAncestorsAny,
-      context.culture, FB.cultureIsA, state)) failed.push('cultureAncestorsAny');
-    if (sel.faithLawsAny && sel.faithLawsAny.indexOf(
-      FB.faithValue(state, context.faith, 'legalTradition').value) < 0) failed.push('faithLawsAny');
+    const failed = FB.actionConditions.contextFailures(state, context, sel,
+      ['yearMin','yearMax','cultureAncestorsAny','faithLawsAny']);
     if (sel.homeCultureAncestorsAny || sel.homeFaithAncestorsAny) {
       const home = tenureHomePeople(state, context) || {};
       if (sel.homeCultureAncestorsAny && !descendsFromAny(sel.homeCultureAncestorsAny,
@@ -7024,13 +7011,8 @@ window.FB = window.FB || {};
     }
     if (sel.formedByAny && sel.formedByAny.indexOf(context.formedBy) < 0) failed.push('formedByAny');
     if (sel.risePathsAny && sel.risePathsAny.indexOf(context.risePath) < 0) failed.push('risePathsAny');
-    const bookmarkId = context.bookmarkId || context.bookmark;
-    if (sel.bookmarksAny && sel.bookmarksAny.indexOf(bookmarkId) < 0) {
-      failed.push('bookmarksAny');
-    }
-    if (sel.culturesAny && sel.culturesAny.indexOf(context.culture) < 0) {
-      failed.push('culturesAny');
-    }
+    failed.push.apply(failed, FB.actionConditions.contextFailures(state, context, sel,
+      ['bookmarksAny','culturesAny']));
     if (sel.faithAncestor) {
       const matchesFaith = context.faith && state && FB.faithIsA
         ? FB.faithIsA(context.faith, sel.faithAncestor, state)

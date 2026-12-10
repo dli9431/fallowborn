@@ -1,0 +1,33 @@
+{
+  "name": "Village notables",
+  "actionRoles": [
+    {
+      "id": "local_notable",
+      "conditions": {
+        "rolesAny": ["free_commoner"],
+        "qualifiedRoles": ["labor"],
+        "erasAny": ["high_medieval"]
+      }
+    }
+  ],
+  "deeds": [
+    {
+      "id": "hold_village_moot",
+      "handler": "declarative_deed",
+      "label": "Hold the village moot",
+      "desc": "Call the neighbors together to settle the season’s field shares.",
+      "order": 9102,
+      "group": "life",
+      "cooldownDays": 30,
+      "spendsDay": false,
+      "visibility": {
+        "rolesAny": ["local_notable"],
+        "yearMin": 1000,
+        "yearMax": 1200,
+        "anyOf": [{ "governmentFormsAny": ["territorial"] }, { "headsFollowing": "none" }]
+      },
+      "costs": { "gold": 1 },
+      "effects": { "prestige": 2 }
+    }
+  ]
+}

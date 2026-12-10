@@ -1,0 +1,26 @@
+{
+  "name": "River elders",
+  "actionRoles": [
+    {
+      "id": "river_elder",
+      "conditions": {
+        "ageMin": 40,
+        "rolesAny": ["free_commoner"],
+        "bookmarksAny": ["1066"],
+        "yearMin": 1000
+      }
+    }
+  ],
+  "focuses": [
+    {
+      "id": "keep_river_counsel",
+      "handler": "declarative_focus",
+      "label": "Keep the river counsel",
+      "desc": "Sit with the other elders by the ford and settle small quarrels.",
+      "order": 9101,
+      "contexts": ["home"],
+      "visibility": { "rolesAny": ["river_elder"] },
+      "seasonal": { "prestige": 1 }
+    }
+  ]
+}
