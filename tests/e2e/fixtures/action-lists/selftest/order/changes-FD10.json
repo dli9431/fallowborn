@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "card": "FD10",
+  "lists": {
+    "start:1241:batu_1241": { "defaultFocus": "selftest_fd10" }
+  }
+}

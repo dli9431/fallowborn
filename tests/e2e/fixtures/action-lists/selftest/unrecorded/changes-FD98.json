@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "card": "FD98",
+  "lists": {
+    "start:1241:no_such_start": { "defaultFocus": "rest" }
+  }
+}
