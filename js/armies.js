@@ -3639,6 +3639,13 @@ window.FB = window.FB || {};
     return { hosts:rid ? followingHosts(state, rid).length : 0, wars:wars.length, days:days,
       bonus:days / LED_FULL_DAYS * LED_BONUS, fullDays:LED_FULL_DAYS, fullBonus:LED_BONUS };
   };
+  /* Whether a following has a host for its head to lead: a host while the
+     following is at war, or a host in the field, one sent to a war. Pure. */
+  FB.followingInField = function (state, rid) {
+    const hosts = rid ? followingHosts(state, rid) : [];
+    return hosts.length > 0 && (followingWars(state, rid).length > 0 ||
+      hosts.some(function (a) { return !!a.warId; }));
+  };
   /* One day of leading a following's hosts: a led day on each of its wars,
      while it has a host. Lead the host's own counter is never touched. */
   FB.steadyFollowingHosts = function (state, rid) {

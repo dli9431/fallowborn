@@ -1558,7 +1558,7 @@ its own visibility and eligibility checks, they always run as protected invarian
 can narrow availability, but cannot expose an action without the rival, realm, journey,
 office, resources, or other context its implementation expects.
 
-Built-in focus visibility and descriptions. A built-in focus may declare visibility, the same fields without a reason; the focus is offered only while it passes. An override replaces the whole visibility record. No built-in focus keeps a handler show function, so each is offered by its visibility alone and an override can widen it as well as narrow it (Built-in focus visibility below covers the commoner and career focuses). `FB.focusHandlerParts(id)` lists the private parts a built-in focus's handler keeps beside its id; it is empty for every shipped focus. The noble, ruler, church and situational focuses keep no protected guard either, because their routine operations run safely in any situation. They ship with: manage_manor and serve_lord (station isGentry), courtly_graces (ageMin 16, sex f, station isGentle), train_arms (ageMin 16, sex m, station isGentle, and anyOf station isLanded or qualifiedRolesNone arms), lead_host (anyOf atWar, holyWarHost, militaryCommand or liegeHost), scheming (ageMin 16, activePlot), shepherd_diocese and administer_temporalities (holdsBishopric), govern (station isLanded, churchOfficeOnly false) and patronize (ageMin 16, station isLanded).
+Built-in focus visibility and descriptions. A built-in focus may declare visibility, the same fields without a reason; the focus is offered only while it passes. An override replaces the whole visibility record. No built-in focus keeps a handler show function, so each is offered by its visibility alone and an override can widen it as well as narrow it (Built-in focus visibility below covers the commoner and career focuses). `FB.focusHandlerParts(id)` lists the private parts a built-in focus's handler keeps beside its id; it is empty for every shipped focus. The noble, ruler, church and situational focuses keep no protected guard either, because their routine operations run safely in any situation. They ship with: manage_manor (station isGentry), serve_lord (anyOf station isGentry, or rolesAny landless_rank_holder with rolesNone following_leader), courtly_graces (ageMin 16, and anyOf sex f with station isGentle, or the same landless rank part), train_arms (ageMin 16, sex m, and anyOf stationsAll isGentle and isLanded, station isGentle with qualifiedRolesNone arms, or the same landless rank part), lead_host (anyOf atWar, holyWarHost, militaryCommand, liegeHost or rolesAny following_leader; its fieldCommand step also applies only while there is a host to lead, see Noble, ruler, church and situational operations), lead_followers (ageMin 16, followers min 1 of any, rolesNone following_leader), scheming (ageMin 16, activePlot), shepherd_diocese and administer_temporalities (holdsBishopric), govern (station isLanded, churchOfficeOnly false) and patronize (ageMin 16, station isLanded).
 
 A focus or deed desc may be a string or a forms selector record, {"forms":{"select":"value","param":<name>,"cases":{...}}}, whose cases are nonempty strings and include other (at most 16 cases). The selector reads a named value of the text's context; a focus description gets the values its routine names (Noble, ruler, church and situational operations, Description values), read from a variant's routine when a variant with its own routine applies, and a missing value selects other.
 
@@ -1720,6 +1720,14 @@ Work the land ships `station: "isFreeholder", careerRoles: ["labor"]`, Market
 Craft, trade, records, physic, scholarship, guard duty, copying and church service ship
 with `notStation: "isLanded"` and the career they serve; copying and church service are
 also open to an abbey head through anyOf. Toil, militia and keep_house ship with duesNote true.
+The commoner work focuses (work the land, market, Toil, militia, craft, trade, drill and
+guard duty) also ship with `rolesNone: ["following_leader", "landless_rank_holder"]`, so a
+leader of a following and a holder of a rank without land never see them; drill carries it
+beside its anyOf, so it holds afield too. A leader who loses the following, and has no rank
+without land, gets them back with the role. A mod moves one back by replacing its
+visibility: `leader-lists-dune-market.json` returns market to the fictional dune
+commander by naming only landless_rank_holder, and `leader-lists-glassroad-fields.json`
+returns Work the land to a coalition leader through `anyOf` with `headsFollowing: "coalition"`.
 data/actions.js holds every shipped record. An override replaces the whole visibility record, so a mod moves one
 of these focuses to its own role with `{ "id": "market", "visibility": { "rolesAny": ["river_elder"] } }`.
 
@@ -1995,7 +2003,7 @@ provide score callbacks, or request any unregistered picker, delayed action, or 
 holds every role whose conditions pass, so roles overlap. A role has no display text and
 changes nothing by itself; focus, deed and section conditions read it through `rolesAny`
 and `rolesNone`. The answer is read at most once a day, and again when the player's rank,
-holdings, trade or liege changes.
+holdings, trade or liege, the rank they hold without land or the following they head changes.
 
 | Shipped role | Held while |
 |---|---|
@@ -2058,7 +2066,11 @@ take precedence over a shipped default, replace that record by id. The list hold
 most 128 records. A malformed record or an unknown focus rejects the whole mod before any
 catalogue changes.
 
-The shipped records, in order, give study to a child, drill while serving afield, Toil
+The shipped records begin with two for leaders and landless court figures: an adult leader
+of a following (`following_command`) rides among the columns, and an adult who holds a rank
+without land below gentle rank (`court_rank_service`) attends the lord's hall; gentry keep
+the manor below. `leader-lists-glassroad-fields.json` replaces `following_command` by id so
+a coalition leader takes up Work the land. The remaining shipped records, in order, give study to a child, drill while serving afield, Toil
 while a household service appointment can be worked, church service or the diocese to a
 household whose only holding is an abbey or a see, rule to a landed ruler and the manor
 to gentry. Then come copying and church service for cloister and clergy careers, militia
@@ -8545,13 +8557,13 @@ Three operation kinds run trusted algorithms that other modules own. Any focus, 
 
 | Kind | Fields | Daily work |
 |---|---|---|
-| fieldCommand | standing (-100 to 100, a seasonal amount), trainingChance (0-1), skill (dip, mar, ste, int or lea) | In the player's own war, each day counts toward the next field battle. With a great holy war host there is no patron. Otherwise the ruler who commissioned the player's contingent, or the liege, gains the Standing. Then the training roll. It never creates a command or fights a battle. |
+| fieldCommand | standing (-100 to 100, a seasonal amount), trainingChance (0-1), skill (dip, mar, ste, int or lea) | In the player's own war, each day counts toward the next field battle. With a great holy war host there is no patron. Otherwise the ruler who commissioned the player's contingent, or the liege, gains the Standing. Without any of those, the head of a following who commands it steadies its hosts as hostReadiness does, while the following is at war with a host or has a host in the field (a host sent to a war, FB.followingInField). Then the training roll. It never creates a command or fights a battle. Its applies test is a protected guard: a routine with this step is offered only while the player has one of these hosts to lead. |
 | plotProgress | powerBase (0-100), powerSkillDivisor (1-100), trainingChance, discoveryCap, discoveryBase and exposureFactor (0-1, discoveryBase no greater than discoveryCap), skill | The player's running plot gains powerBase plus skill divided by powerSkillDivisor per season, then the training roll; unless it has already sprung, it may be discovered (discoveryBase plus exposure times exposureFactor, capped) or, with enough power, queue its resolution event. A hostile plot runs through the intrigue engine and then rolls training. A plot whose record is gone or whose target is no longer valid ends, with no training roll. Without a plot it does nothing. Target, hostility, discovery and resolution belong to the plot engine. |
 | researchPatronage | the research step's fields: base, balanceRange or range, and terms | The research step's arithmetic, paid into the national research account, banked while no technology is under way. |
 
-The previews show the same lines as before: the training chance, patron Standing per season outside the player's own war and a holy war host, plot power and discovery risk per season for a plot that is not hostile, and research per season. Built-in lead_host uses fieldCommand (standing 4, trainingChance 0.5, skill mar); scheming uses plotProgress (powerBase 2, powerSkillDivisor 3, trainingChance 0.25, discoveryCap 0.3, discoveryBase 0.12, exposureFactor 0.06, skill int); patronize uses researchPatronage. Replace a focus's numbers by supplying its complete focusRoutines record.
+The previews show the same lines as before: the training chance, patron Standing per season outside the player's own war and a holy war host (for a following's head, the host readiness line of hostReadiness instead), plot power and discovery risk per season for a plot that is not hostile, and research per season. Built-in lead_host uses fieldCommand (standing 4, trainingChance 0.5, skill mar); scheming uses plotProgress (powerBase 2, powerSkillDivisor 3, trainingChance 0.25, discoveryCap 0.3, discoveryBase 0.12, exposureFactor 0.06, skill int); patronize uses researchPatronage. Replace a focus's numbers by supplying its complete focusRoutines record.
 
-Description values. A focus description may name values its routine supplies: the routine's seasonal gains as gold, prestige and piety; standing and recipient from its first standing step (the seasonal amount and the person or realm who receives it, found without creating anyone); command from fieldCommand (ownWar, holyWar, rankedContingent with rank, the rank a field victory may win on a rise path, or baronyContingent; absent while riding with the liege's host); plot from plotProgress (inMotion, with power and needed; absent without a plot); patronage from researchPatronage (nationalProject, with technology naming the nation's current technology; absent while research is banked). A description chooses among sentences with a forms selector on one of these values: {"forms":{"select":"value","param":"command","cases":{"ownWar":"…","other":"…"}}}. Reading the values draws no random number and changes nothing.
+Description values. A focus description may name values its routine supplies: the routine's seasonal gains as gold, prestige and piety; standing and recipient from its first standing step (the seasonal amount and the person or realm who receives it, found without creating anyone); command from fieldCommand (ownWar, also while leading a following's hosts, holyWar, rankedContingent with rank, the rank a field victory may win on a rise path, or baronyContingent; absent while riding with the liege's host); plot from plotProgress (inMotion, with power and needed; absent without a plot); patronage from researchPatronage (nationalProject, with technology naming the nation's current technology; absent while research is banked). A description chooses among sentences with a forms selector on one of these values: {"forms":{"select":"value","param":"command","cases":{"ownWar":"…","other":"…"}}}. Reading the values draws no random number and changes nothing.
 
 deedEvents maps existing simple event-dispatch deeds to effective event ids, retaining each deed's availability, cooldown and day cost. It cannot replace a deed that owns a transaction. New deeds use the existing declarative_deed event capability. The six base bindings are seek_blessing, hold_court, visit_diocese, ecclesiastical_court, extraordinary_tithe and hold_feast. Entries replace by id and validation resolves same-import events before storage.
 
