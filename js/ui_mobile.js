@@ -11,7 +11,7 @@
   /* Values a caller may pass when opening the command, by field. Each seeds
      every action that uses that field until the player changes it there. */
   var SEEDS = ['mobile-county','mobile-count','mobile-price','mobile-days','mobile-other-column','mobile-unit',
-    'mobile-commander','mobile-funding','mobile-public-source','mobile-favorites'];
+    'mobile-commander','mobile-funding','mobile-public-source','mobile-favorites','mobile-relief'];
   /* A destination list starts with this many nearest counties; a search
      lists at most this many matches. */
   var NEAREST = 12, SEARCHED = 30;
@@ -49,9 +49,40 @@
       policy:FB.T('The profile does not permit these operation terms.'),
       cooldown:FB.T('This host must finish the interval after its last raid.'),
       ground:FB.T('Select a declared neighboring seasonal ground.'),
-      guard:FB.T('Release requires the original available hosting ruler, unchanged lawful local authority and presence with the original party.')
+      guard:FB.T('Release requires the original available hosting ruler, unchanged lawful local authority and presence with the original party.'),
+      captain_request:FB.T('A captain’s relief request must be answered first.'),
+      relief_request:FB.T('No relief request is open for this answer.'),
+      no_superior:FB.T('Only a living superior who issued the commission can recall a captain.'),
+      deployed:FB.T('The captain’s host must be halted at camp outside any war, with none of the captain’s fighters in other hosts.')
     };
     return messages[id] || FB.T('Review the current terms again.');
+  }
+  /* A captain's loyalty: the band names, its causes and the rules behind them. */
+  function bandName(band) {
+    return band==='lowest' ? FB.T('Breaking point') : band==='strained' ? FB.T('Strained') : FB.T('Steady');
+  }
+  function loyaltyNumber(v) {return String(Math.round(v*10)/10);}
+  function loyaltyCause(id) {
+    var names={shared_receipt:FB.T('Shared receipt'),victory:FB.T('Victory'),defeat:FB.T('Defeat'),hunger:FB.T('Hunger'),
+      idleness:FB.T('Long idleness'),refused_request:FB.T('Refused relief request')};
+    return Object.prototype.hasOwnProperty.call(names,id) ? names[id] : FB.T('Other cause');
+  }
+  function loyaltyRequestText(s,read) {
+    if (read.request.refused) return FB.T('Refused; the captain leaves once the departure review allows it.');
+    if (read.departureDue) return FB.T('Unanswered; the captain leaves once the departure review allows it.');
+    return FB.T('Open; days left to answer: {days}',{days:Math.max(0,read.request.dueTurn-s.turn)});
+  }
+  function loyaltyDetails(s,read) {
+    var p=read.policy;
+    var rules=FB.T('Shared receipts and victories raise a captain’s loyalty; defeats, hunger, long idleness and a refused relief request lower it. Below {strained} the host fights at {percent}% less strength. Below {lowest} the captain asks at the next season to be relieved; if refused, or unanswered after {days} days, the captain leaves with the column through the ordinary departure review.',
+      {strained:p.bands.strained,lowest:p.bands.lowest,percent:Math.round(p.readiness*100),days:p.waitDays});
+    if (read.source==='member') rules+=' '+FB.T('This following tracks member support, so the captain’s member support is the loyalty.');
+    var rows=read.reasons.slice().reverse().map(function (x) {
+      return kv(loyaltyCause(x.cause),FB.T('{amount}, {days} days ago',{amount:(x.amount>0 ? '+' : '')+loyaltyNumber(x.amount),days:s.turn-x.turn}));
+    }).join('');
+    var pressures=(read.pressures.hungry ? kv(FB.T('Hunger'),FB.T('Carried food is below {days} days of rations',{days:p.hunger.days})) : '')+
+      (read.source==='column' ? kv(FB.T('Seasons without gain'),FB.T('{count} of {limit}',{count:read.pressures.idleSeasons,limit:read.pressures.idleLimit})) : '');
+    return '<p>'+esc(rules)+'</p>'+(rows || pressures ? SH.reviewFactsCard(FB.T('Recent causes'),rows+pressures) : '');
   }
   function county(pid) { return FB.world.byId[pid] && FB.world.byId[pid].name || pid; }
   function realmName(s,id) { return s.realms[id] ? s.realms[id].name : FB.T('Unknown court'); }
@@ -105,6 +136,7 @@
     if (t.columnId) text+=kv(FB.T('Field command'),columnName(t.columnId));
     if (t.campId && row && row.camps) text+=kv(FB.T('Civilian camp'),campLabels(s,rid)[t.campId] || FB.T('Unavailable camp'));
     if (t.otherColumnId) text+=kv(FB.T('Other column'),columnName(t.otherColumnId));
+    if (t.intoCamp) text+=kv(FB.T('Relief'),FB.T('Return the column to camp'));
     if (t.unitId && FBDATA.unitClasses[t.unitId]) text+=kv(FB.T('Unit class'),unitName(s,t.unitId));
     if (t.causes) text+=kv(FB.T('Campaign objective'),t.causes.map(function (c) {return county(c.target);}).join(', '));
     if (t.fundingKind) text += kv(FB.T('Paying account'),t.fundingKind === 'private' ? FB.T('Your private purse') :
@@ -371,7 +403,8 @@
     var supply=M.supplySnapshot(s,rid), outlook=M.foodOutlook ? M.foodOutlook(s,rid) : null;
     var model={r:r,migration:migration,profile:profile,leader:leader,host:host,columns:columns,camps:camps,command:command,
       external:external,supply:supply,outlook:outlook,columnLabels:columnLabels(s,rid),campLabels:campLabels(s,rid),
-      actions:[],facts:{},cards:{},details:{},urgent:null};
+      actions:[],facts:{},cards:{},details:{},urgent:null,loyalty:{}};
+    if (columns && M.captainLoyalty) columns.entries.forEach(function (c) {model.loyalty[c.id]=M.captainLoyalty(s,rid,c.id);});
     var trained=null;
     function trainable() {return trained || (trained=M.trainableUnits(s,rid));}
     /* The terms of the pending member decision on this operation (any, when
@@ -434,7 +467,8 @@
       if (columnReview) permission=action==='assign' || action==='stop' ? 'march' :
         action==='merge' ? 'demuster' : action==='split' ? 'recruit' : permission;
       if (action==='round') permission='move';
-      if (r.command && !transition && command.operations.indexOf(permission)<0) return;
+      // Answering a captain's relief request is not a declared command operation.
+      if (r.command && !transition && !opts.relief && command.operations.indexOf(permission)<0) return;
       var commanded=r.command && !campReview && opts.commandLabel;
       if (commanded) details=FB.T('The commander acts within the declared mandate. Ordinary local rights, outside consent, existing service, conserved people, supplies and public funds are checked again.');
       var entry={label:label,action:action,details:details,distinct:opts.distinct,form:opts.form || null,confirm:opts.confirm || null,
@@ -554,6 +588,44 @@
       function order(formName) {
         return form(key,formName,[countyField(s,FB.T('Destination'),{origin:origin,army:c.host,order:true})],
           function (v) {return {columnId:chosen,countyId:v['mobile-county']};},{access:'mobile-county'});
+      }
+      /* A captain's pending relief request: grant it through the ordinary
+         reassignment, reunion or camp review, ask the commissioning superior
+         to recall the captain through the same review, or refuse it. */
+      var loyal=model.loyalty[chosen];
+      if (loyal && loyal.request) {
+        var captain=s.chars[loyal.commanderId].name;
+        var reliefChoices=M.captainReliefOptions(s,rid,chosen).map(function (t) {
+          return t.candidateId ? {value:'assign:'+t.candidateId,label:FB.T('Give the column to {name}',{name:s.chars[t.candidateId].name}),terms:t} :
+            t.otherColumnId ? {value:'merge:'+t.otherColumnId,label:FB.T('Reunite into {other}',{other:model.columnLabels[t.otherColumnId]}),terms:t} :
+            {value:'intoCamp',label:FB.T('Return the column to camp'),terms:t};
+        });
+        var reliefChoice=function (v) {return reliefChoices.filter(function (o) {return o.value===v;})[0] || reliefChoices[0];};
+        // The first choice the review allows now, else the first listed.
+        var reliefDefault=(reliefChoices.filter(function (o) {
+          return M.reviewColumns(s,{realmId:rid,action:'relieve',terms:o.terms,actor:actor}).review.allowed;
+        })[0] || reliefChoices[0]).value;
+        var reliefForm=function (formName) {
+          return form(key,formName,[{id:'mobile-relief',choice:true,label:FB.T('Relief'),fallback:reliefDefault,
+            name:function (v) {return reliefChoice(v).label;},
+            options:function () {return reliefChoices.map(function (o) {return {value:o.value,label:o.label};});},
+            normalize:function (v) {return reliefChoice(v).value;}}],
+            function (v) {return reliefChoice(v['mobile-relief']).terms;},
+            {commitment:'mobile-relief',principal:'mobile-relief',capacity:'mobile-relief'},
+            {commitment:FB.T('This choice needs halted hosts together, or at camp, outside war and service. Choose another.')});
+        };
+        add(key,FB.T('Grant {name}’s relief',{name:captain}),'relieve',null,
+          FB.T('Relieve this captain through the ordinary review: give the column to an eligible member, reunite it into another halted host, or return it to camp. The captain stays in the following without a command. Granting costs the captain’s goodwill.'),
+          {column:true,relief:true,form:reliefForm('column-relief'),
+            confirm:function () {return FB.T('Relieve {name} of {column}',{name:captain,column:name});}});
+        var superior=command && command.superior && command.superior.characterId && s.chars[command.superior.characterId];
+        if (superior) add(key,FB.T('Ask {superior} to recall {name}',{superior:superior.name,name:captain}),'request_recall',null,
+          FB.T('The superior who issued the commission recalls this captain through the same review. The cost falls on Standing with the superior instead of the captain’s goodwill.'),
+          {column:true,relief:true,form:reliefForm('column-recall'),
+            confirm:function () {return FB.T('Ask {superior} to recall {name}',{superior:superior.name,name:captain});}});
+        if (!loyal.request.refused) add(key,FB.T('Refuse {name}’s request',{name:captain}),'refuse_relief',{columnId:chosen},
+          FB.T('The captain keeps the column and loyalty falls further. A refused captain still at breaking point leaves with the column through the ordinary departure review.'),
+          {column:true,relief:true,confirm:function () {return FB.T('Refuse {name}’s request',{name:captain});}});
       }
       add(key,FB.T('Order selected column'),'march',null,FB.T('Only this field host follows the ordinary route. Other columns and the civilian camp keep their actual positions.'),
         {column:true,form:order('column-order'),travel:true,confirm:function (v,t) {return FB.T('Send {name} to {place}',{name:name,place:county(t.countyId)});}});
@@ -922,13 +994,21 @@
   }
   /* The single most urgent problem, in a fixed order: an ended commission, an
      allowed guard release (which ends a guard's suspension), a suspended
-     command, the food stock that runs out first, a pending member decision,
+     command, a captain's due or blocked departure, then a captain's pending
+     relief request, the food stock that runs out first, a pending member decision,
      the seasonal round, receipts and a holy war call. */
   function urgentLine(s,rid,model) {
     var command=model.command, first=model.outlook && model.outlook.first;
     if (command && model.external && !command.superior) return FB.T('The commission from {authority} has ended.',{authority:command.authority.name});
     if (model.guardAllowed) return FB.T('The protective guard can be released.');
     if (command && !command.effective) return FB.T('Command is suspended. Public operations need a current mandate.');
+    var asking=Object.keys(model.loyalty).map(function (id) {return model.loyalty[id];}).filter(function (v) {return v && v.request;});
+    var leaving=asking.filter(function (v) {return v.departureDue;})[0];
+    if (leaving) return leaving.blocked ?
+      FB.T('{name}’s departure is blocked; {column} is suspended.',{name:s.chars[leaving.commanderId].name,column:model.columnLabels[leaving.columnId]}) :
+      FB.T('{name} is about to leave with {column}.',{name:s.chars[leaving.commanderId].name,column:model.columnLabels[leaving.columnId]});
+    if (asking.length) return FB.T('{name} asks to be relieved of {column}. Days left to answer: {days}.',
+      {name:s.chars[asking[0].commanderId].name,column:model.columnLabels[asking[0].columnId],days:Math.max(0,asking[0].request.dueTurn-s.turn)});
     if (first && first.days<URGENT_FOOD_DAYS) {
       var name=first.columnId ? model.columnLabels[first.columnId] : first.campId ? model.campLabels[first.campId] :
         first.hostId ? FB.T('The field host') : FB.T('The camp');
@@ -962,6 +1042,10 @@
           {price:accessTerms.price,capacity:accessTerms.capacity,days:accessTerms.duration}) :
         FB.T('Immediate cost: {money:cost}. Review before committing.',{cost:q.cost || 0}) : reason(q.reason);
       if (!q.allowed && q.round) note+=' '+FB.T('Travel: {days} days; food surcharge: {food}.',{days:q.round.days,food:q.round.food});
+      // A relief answer costs Standing or the captain's loyalty, never coin.
+      if (q.allowed && q.standing) note=FB.T('Standing with {name}: {amount}. Review before committing.',
+        {name:s.chars[q.standing.characterId].name,amount:q.standing.amount});
+      else if (q.allowed && q.loyalty!==undefined) note=FB.T('Captain’s loyalty: {amount}. Review before committing.',{amount:q.loyalty});
       details='<p>'+esc(e.details)+'</p>'+termsHtml(s,q.terms,rid)+routeHtml(s,q)+roundHtml(s,q)+extractionHtml(s,q);
     }
     // A refusal that another value of the action's own field could change still opens its review.
@@ -1081,11 +1165,15 @@
       return days===null ? FB.T('Fighters: {men}.',{men:men}) : FB.T('Fighters: {men}. Days of food: {days}.',{men:men,days:days});
     }
     var forces='';
-    function card(key,label,note) {
-      forces+=SH.reviewActionCardHtml({id:'mobile-sheet-'+key.replace(/[^A-Za-z0-9_-]/g,'-'),label:label,note:note,data:{mobileSheet:key}});
+    function card(key,label,note,details) {
+      forces+=SH.reviewActionCardHtml({id:'mobile-sheet-'+key.replace(/[^A-Za-z0-9_-]/g,'-'),label:label,note:note,details:details,data:{mobileSheet:key}});
     }
     if (columns) columns.entries.forEach(function (c) {
-      card('column-'+c.id,model.columnLabels[c.id],c.host ? strength(c.host.men,stockFor(function (x) {return x.columnId===c.id;}),!c.effective) : FB.T('Retired'));
+      var note=c.host ? strength(c.host.men,stockFor(function (x) {return x.columnId===c.id;}),!c.effective) : FB.T('Retired');
+      var read=model.loyalty[c.id];
+      if (read) note+=' '+FB.T('Loyalty: {value}, {band}.',{value:loyaltyNumber(read.value),band:bandName(read.band)})+
+        (read.request ? ' '+FB.T('Relief requested.') : '');
+      card('column-'+c.id,model.columnLabels[c.id],note,read ? loyaltyDetails(s,read) : undefined);
     });
     else card(HOST,host ? FB.T('Field host, {place}',{place:county(host.at)}) : FB.T('Field host'),
       host ? strength(host.men,stockFor(function (x) {return x.hostId===host.id;}),false) : FB.T('No deployed host; the court survives'));
@@ -1197,11 +1285,17 @@
     if (key.indexOf('column-')===0) {
       var c=columns.entries.filter(function (v) {return 'column-'+v.id===key;})[0], commander=s.chars[c.commanderId];
       var entry=supply && supply.entries && supply.entries.filter(function (e) {return e.columnId===c.id;})[0];
+      var read=model.loyalty[c.id];
+      var loyalty=read ? kv(FB.T('Captain’s loyalty'),FB.T('{value}, {band}',{value:loyaltyNumber(read.value),band:bandName(read.band)}))+
+        (read.readiness ? kv(FB.T('Readiness penalty'),FB.T('{percent}% less battle strength',{percent:Math.round(read.readiness*100)})) : '')+
+        (read.request ? kv(FB.T('Relief request'),loyaltyRequestText(s,read)) : '')+
+        (read.blocked ? kv(FB.T('Departure blocked'),reason(read.blocked.reason)) : '') : '';
       return {facts:(commander ? SH.reviewPeopleHtml(SH.reviewPersonHtml(commander,FB.T('Column commander'),'mobile-column-commander')) : '')+
         (c.host ? kv(FB.T('Field position'),county(c.host.at))+kv(FB.T('Fighters'),c.host.men)+
           kv(FB.T('Carried food'),Math.floor(c.host.mobileFood))+daysRow(FB.T('Days of food'),stockFor(function (x) {return x.columnId===c.id;}))+
-          kv(FB.T('Column command'),c.effective ? FB.T('Active') : FB.T('Suspended')) : kv(FB.T('Column command'),FB.T('Retired')))+
-        (entry ? kv(FB.T('Column food target'),Math.ceil(entry.target))+kv(FB.T('Column daily rations'),entry.daily.toFixed(2)) : ''),commander:commander};
+          kv(FB.T('Column command'),c.effective ? FB.T('Active') : FB.T('Suspended')) : kv(FB.T('Column command'),FB.T('Retired')))+loyalty+
+        (entry ? kv(FB.T('Column food target'),Math.ceil(entry.target))+kv(FB.T('Column daily rations'),entry.daily.toFixed(2)) : ''),commander:commander,
+        details:read ? loyaltyDetails(s,read) : ''};
     }
     if (key.indexOf('camp-')===0) {
       var camp=camps.filter(function (v) {return 'camp-'+v.id===key;})[0];

@@ -1430,7 +1430,7 @@ separate declarative contracts below.
 }
 ```
 
-A focus override accepts id plus label, desc, order, eligibility and optional system requirements. A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. See Deeds section registry below for placement and availability.
+A focus override accepts id plus label, desc, order, eligibility and optional system requirements. A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. Both accept variants (see Focus and deed variants below). See Deeds section registry below for placement and availability.
 
 - `label` and `desc` are localized display sources. They replace even a built-in
   state-dependent label or description. Their stable owners remain
@@ -1486,7 +1486,10 @@ and at least one of these fields:
 | headsFollowing | any, commanded, coalition or none: the player heads a following; heads one under a superior's commission; leads one in their own right; or heads none. Holding land does not change the answer |
 | landlessRankMin, landlessRankMax | integer 0–7; the rank the player holds without land while it is above the player's own rank, otherwise 0; the minimum cannot exceed the maximum |
 | standingProgression | boolean; true while the player's rank advances through Standing |
+| roleStanding | object with role (friend, rival, priest or lord) and an integer min, max or both from -100 to 100; the player's Standing with the person in that role must lie within them. Nobody in the role fails, and reading it never creates the person. min cannot exceed max |
 | afield | boolean; true while the player serves disguised in the ranks |
+| settlementsHere | boolean; true while the county the player lives in has a settlement to visit |
+| heldCaptive | boolean; true while the player is held captive in an intrigue |
 | governanceEligible | boolean; true while the player is a landed ruler with a governance review |
 | estatesSeat | boolean; true while the player sits in the liege's Estates and the estates system is enabled |
 | cityInstitutions | boolean; true while a city council or senate is present where the player stands |
@@ -1541,6 +1544,38 @@ office, resources, or other context its implementation expects.
 A built-in deed may also declare visibility. It takes the same fields without a reason and hides the deed when it fails.
 
 The government and sheet deeds (governance, the_estates, royal_council, city_dealings, offices_legitimacy, local_kingship, elective_crown, public_administration, provincial_continuity, mobile_coalition, ecclesiastical_government, civic_government, civic_constitution, community_assembly and early_kingdom) keep their sheets in the engine, but their label, description, section and visibility are data, read through the government fields above, a station or their systems. offices_legitimacy and public_administration show wherever their systems are enabled. An override may narrow or replace their visibility. Protected guards still apply: ecclesiastical_government shows only where a court exists to review (the liege, the county holder or a local ecclesiastical government), offices_legitimacy opens its sheet only while roman_offices is enabled, and each sheet opens only for the realm, following or institution it reviews and otherwise does nothing. Better the household, Work, training & enterprises and Offer household service stay listed while the household still has maintained standards, an enterprise or an unfinished appointment to manage. These three ship with landlessLeader false. Work and service also ship with courtFigure false, and work with notStation rulesRealm. The work deed's visibility also decides whether the work sheet and auctions offer new enterprises, even to a household that already owns one. An override replaces the whole visibility record.
+
+The other work and life deeds ship their offering rules the same way. `poach` takes station isSerf. `take_road` takes station isFree, and `travel_settle_here` and `frontier_settle_here` take station isFreeUnlanded. `begin_plot` takes flagsNone in_prison with heldCaptive false. `mediate` takes notStation isLanded. `swear_friend` takes roleStanding for the friend with min 40 and flagsNone sworn_friend. `petition_monopoly` takes churchOfficeOnly false. `go_to_town` ships eligibility settlementsHere true with the reason "Only wilderness here.", so the deed stays listed but disabled in a county without a settlement. Replacing one of these records replaces the whole rule: a mod that gives `mediate` its own visibility drops the shipped landed test unless it repeats it.
+
+#### Protected deed guards
+
+A built-in deed keeps a handler check only where its own transaction, sheet or picker
+cannot run without some state. These checks run before any data rule and an override
+cannot relax them. `FB.deeds.guards(id)` lists which a deed keeps: `visibility`,
+`availability` or both. The work and life guards are:
+
+- `scheme_rival`: a rival exists.
+- `seek_match`: marriage law allows another spouse, no courtship is under way and no clerical celibacy binds the player.
+- `propose`: a courted suitor is ready to hear a proposal.
+- `take_road`: no journey is under way; its availability check asks whether any journey purpose is open.
+- `travel_turn_back`, `travel_return_cargo`, `travel_marriage_residence`, `travel_settle_here` and `frontier_settle_here`: the matching journey is under way, has arrived or carries that decision, and the lifetime move is unused; each also keeps its journey availability check.
+- `adopt_culture`: availability only, the culture conversion probe that opens its confirmation.
+- `begin_plot`: no plot is already under way.
+- `intrigue_assets`: a hostile scheme, captive or leverage exists to review.
+- `swear_friend`: a friend exists to swear the oath with.
+- `better_household`: availability only; a child keeps only what the household already maintains.
+- `livelihoods`: an adult player, another household member or an enterprise can work.
+- `petition_monopoly`: the player is guildmaster of a trade a monopoly can cover, plus the petition availability check.
+- `household_service`: an unlanded household serves.
+- `coin_credit`: the finance ledger has something to show.
+
+`poach`, `go_to_town`, `games_calendar`, `mediate` and the follower deeds keep no handler
+guard; their data records decide who is offered them.
+
+Of the government and sheet deeds, only `ecclesiastical_government` keeps a visibility
+guard: a court exists to review (the liege, the county holder or a local ecclesiastical
+government). The others keep no handler guard; their sheets open only for the realm,
+following or institution they review.
 
 For baseline actions, the private `handler`, deed `flow`, `noConsume`, picker and
 confirmation behavior, cooldown timing callbacks, tutorial behavior, and every executable
@@ -1833,6 +1868,77 @@ characters. `conditions` uses the action condition fields above without `reason`
 an existing role replaces it in place; a new id is added at the end. The list holds at most
 64 roles. A malformed role, an unknown reference or a reference to a later role rejects the
 whole mod before any catalogue changes.
+
+### Focus and deed variants
+
+A focus or deed may list `variants`: the same work worded, pictured or priced for a
+period, culture or role. Each time the game reads the record it takes the first variant,
+in declared order, whose `selector` the player meets, and uses that variant's fields in
+place of the base record's. With no variant matching, the base record applies. A variant
+is chosen live and never saved: saves, cooldowns, the focus held before a war and
+shortcut bindings keep naming the focus or deed id.
+
+```json
+{
+  "name": "Harvest psalter",
+  "focuses": [
+    { "id": "pray", "variants": [
+      { "id": "psalter_1066", "selector": { "bookmarksAny": ["1066"] },
+        "label": "📿 Sing the psalter", "desc": "Join the brothers for the hours.",
+        "art": "faithful",
+        "routine": [ { "kind": "resource", "resource": "piety", "base": 9 } ] }
+    ] }
+  ],
+  "deeds": [
+    { "id": "give_alms", "variants": [
+      { "id": "gate_dole_1066", "selector": { "bookmarksAny": ["1066"] },
+        "label": "🍞 Keep the gate dole", "costs": { "gold": 5 } }
+    ] }
+  ]
+}
+```
+
+| Variant field | Applies to | Meaning |
+|---|---|---|
+| id | both | lowercase id of at most 64 characters, unique within the record |
+| selector | both | required; one or more of bookmarksAny, erasAny, yearMin, yearMax, culturesAny, cultureAncestorsAny, faithsAny, faithAncestorsAny, faithLawsAny, governmentFormsAny, systemsAll, rolesAny and rolesNone, with the meanings of the action condition fields above |
+| label, desc | both | display text in place of the base text; stable owners `focus.<id>.variants.<variant>.label` and `action.<id>.variants.<variant>.label` (and `.desc`) |
+| icon | both | one symbol without letters or spaces that replaces the leading symbol of the label; give a variant label without its own symbol when you set one |
+| art | focus | the Play button scene for the focus: boats, caravan, carrying, command, court, crafting, diocese, faithful, fieldwork, govern, guard, hall, herding, household, intrigue, irrigation, manor, market, patronage, physic, play, prayer, rest, service, studying, temporalities, training, tutoring, woodland or writing |
+| routine | focus | a complete list of focus routine operations in place of the focus's own, for a focus whose daily work is a `focusRoutines` record |
+| seasonal, dailyEffects, skillChances | focus | in place of a declarative focus's own, for a declarative focus without a routine |
+| costs, effects | deed | in place of the deed's own, for a declarative deed or a deed with a `deedRoutines` record; a chance routine accepts only costs |
+| event | deed | the event a `deedEvents` deed opens, or the queued event of a declarative deed or simple deed routine, in place of the deed's own |
+
+A variant changes at least one field. Numbers change only where the record's work is
+data: a focus whose daily work still runs in the engine, or a deed with its own engine
+transaction, accepts label, desc, icon and art variants but rejects routine, costs,
+effects and event. The merged record must pass the same checks as an authored one; a
+declarative deed still declares exactly one of effects or an event. A variant cannot change
+who is offered the focus or deed, its visibility or eligibility, its order, section or
+cooldown; a changed cost still blocks a deed the player cannot pay for.
+
+The preview, the daily tick, the deed's run, the Deeds panel, the Play button scene and
+shortcut labels all read the resolved variant, so a variant's preview always matches what
+it pays. A variant's `desc` should name its own numbers where the base text names the
+base numbers.
+
+A mod names the built-in record by id and lists only its own variants. A new variant id
+is appended after the record's earlier variants, including those the shipped catalogue and
+earlier mods declare; repeating the id of a variant an earlier mod added replaces that
+variant in place. A shipped variant cannot be replaced, and a mod may not repeat a variant
+id in one record. A declarative record a mod replaces keeps the variants appended to it.
+A malformed variant, an unknown selector reference or work the record cannot vary rejects
+the whole mod before any catalogue changes. A record holds at most 64 variants.
+
+The shipped catalogue keeps its dated authoring in `data/actions_<date>.js`, one
+`FBDATA.datedActions` table per bookmark date (451, 476, 493, 568, 634, 711, 800, 867,
+1066, 1096, 1204 and 1241), and the events those records queue in
+`data/events_actions_<date>.js`. Each table may hold `focuses` and `deeds` (complete
+declarative records), `focusVariants` and `deedVariants` (variant lists keyed by the
+record they extend), and `focusRoutines`, `deedRoutines` and `deedEvents` for the records
+it adds. The tables merge once, in load order, before the first catalogue; they may add
+but not replace a routine or event record. Mods use `focuses` and `deeds` instead.
 
 ## Religious progression paths
 
@@ -7519,6 +7625,44 @@ retention or the allocated receipt (coin allows only floating-point tolerance).
 Historical recipients remain character references. The existing mobile/save
 schemas and exact JSON fingerprints do not change.
 
+Optional `captainPolicy` sets the numbers for column captains' loyalty (a captain
+commands an active column and is neither the overall leader nor the player). It
+has `schema:1`; every other field is optional and keeps its default when omitted:
+
+- `initial`: [0,100], default 60, the value a captain starts from.
+- `receipt`: [0,100], default 3, per credited receipt; `victory`: [0,100],
+  default 6, and `defeat`: [-100,0], default -8, for the captain's own host in a
+  field battle.
+- `hunger:{days,loyalty}`: integer days 1-30 (default 3) and loyalty [-100,0]
+  (default -6), applied at a season boundary when carried food covers fewer days.
+- `idle:{seasons,loyalty}`: integer seasons 1-40 (default 2) and loyalty
+  [-100,0] (default -4), applied at each season boundary after that many seasons
+  without a gain.
+- `refusal`: [-100,0], default -10, when a relief request is refused.
+- `bands:{strained,lowest}`: [0,100] with lowest no greater than strained,
+  default 40 and 20. Each band starts below its number.
+- `readiness`: [0,0.9], default 0.1, the battle strength a strained or
+  lowest-band captain's host loses.
+- `waitDays`: integer 1-1440, default 90, before an unanswered request makes
+  departure due.
+- `goodwill` and `recallStanding`: [-100,0], defaults -5 and -10, the Standing a
+  leading player loses with the captain on relief or with the superior on recall.
+
+Where `cohesionPolicy` is present, member support is the loyalty and its own
+fields move it; captainPolicy then supplies the bands, readiness, refusal and
+wait. `mobile.captainLoyalty(state,realmId,columnId)` is a pure read and
+`mobile.changeCaptainLoyalty(state,realmId,columnId,amount,cause)` the one change
+function; cause is a lowercase id. `mobile.reviewColumns` adds `relieve` and
+`request_recall`, each with exactly `{columnId,candidateId}`,
+`{columnId,otherColumnId}` or `{columnId,intoCamp:true}`, and `refuse_relief`
+with `{columnId}`. Only the current overall leader may answer an open request.
+Recall needs a living character superior who issued the commission. The saved
+optional `loyalty` object on a column entry holds value and gainTurn (absent
+with member support), up to six reasons `{cause,turn,amount}`, optional
+`request:{turn,refusedTurn?}` and optional `blocked:{turn,reason}`; a retired
+entry whose captain departed holds only `departed`. Omission keeps older saves
+valid. See docs/designs/mobile-columns.md, Captains' loyalty.
+
 Optional `extractionPolicy` has exactly `schema:1` and at least one of:
 
 - `demand:{kinds,maxPayment,maxDays}`: kinds is 1-2 unique values from tribute
@@ -8140,13 +8284,13 @@ Collective demand gates receive the candidate demand definition. Commons, taxati
 
 Bounded deed transactions
 
-deedRoutines maps action ids to complete bounded transactions (at most 128). The converted built-in actions give_alms, swear_friend, squeeze_taxes, convene_synod and mediate retain their existing eligibility handlers. A new declarative_deed may instead provide its transaction in this root, omitting costs, effects, queueEvent, choices and capability from the deed definition. Ordinary visibility, eligibility, cooldown and day-spending fields still apply.
+deedRoutines maps action ids to complete bounded transactions (at most 128). The converted built-in actions give_alms, squeeze_taxes and convene_synod retain their existing eligibility handlers. The converted work and life deeds swear_friend, mediate and scheme_rival keep only the protected guards listed under Focus and deed overrides; their offering rules are data visibility and eligibility. A new declarative_deed may instead provide its transaction in this root, omitting costs, effects, queueEvent, choices and capability from the deed definition. Ordinary visibility, eligibility, cooldown and day-spending fields still apply.
 
 A routine contains optional resource costs, exactly one effects record or known queueEvent, optional tax income and optional message. Effects permit gold, prestige, piety and popularOpinion from -10000 to 10000, a stable setFlag and opinion with a friend/rival/priest/lord role and amt from -100 to 100. They use the existing event effect interpreter and preview. Tax income declares kind tax, factor 0-2 and minimum 0-10000; it adds max(minimum, rounded current tax times factor) gold. Costs use the existing bounded resource-cost schema and are rechecked before payment. A message has a unique news.action.<id> key and nonempty English text up to 2000 characters; registration occurs at publication. No custom callback, arbitrary state write or executable operation is accepted. This root cannot replace a bespoke canonical transaction handler.
 
-Chance routines. A routine may instead declare chance, success and failure, and then has no top-level effects, queueEvent, income or message. chance has base (0-1) and up to four terms; a term is kind skill with a skill id (dip, mar, ste, int or lea) and perPoint (-0.1 to 0.1), adding the actor's current skill times perPoint. The total is clamped to 0-1. success and failure are nonempty branch records with optional effects (the effect vocabulary above), training, standing, queueEvent and message. training declares a skill id and chance (0-1). standing declares a friend, rival, priest or lord role, boolean create and amount (-100 to 100); it changes Standing with that person by exactly the amount, unlike opinion, which applies the personal regard multipliers. Message keys stay unique across every record and branch. Costs are paid first; then one draw decides success, then the chosen branch draws its training roll before its effects apply. A missed training roll still applies a zero skill change. Standing, the queued event and the news follow in that order. The Deeds details show the success chance, each branch's consequences and its training chance; previews draw nothing and create nobody. The built-in mediate deed runs from such a routine with the same outcomes and draw order as its former handler.
+Chance routines. A routine may instead declare chance, success and failure, and then has no top-level effects, queueEvent, income or message. chance has base (0-1) and up to four terms, added in declared order. A term is kind skill with a skill id (dip, mar, ste, int or lea) and perPoint (-0.1 to 0.1), adding the actor's current skill times perPoint, or kind standing with a friend, rival, priest or lord role and divisor (100-10000), adding the player's Standing with that person divided by divisor. A standing term never creates the person; with nobody in the role it adds nothing. The total is clamped to 0-1. success and failure are nonempty branch records with optional effects (the effect vocabulary above), training, standing, rivalHeat, queueEvent and message. training declares a skill id and chance (0-1). standing declares a friend, rival, priest or lord role, boolean create and amount (-100 to 100); it changes Standing with that person by exactly the amount, unlike opinion, which applies the personal regard multipliers. rivalHeat (-100 to 100) changes the heat of the player's rivalry the way an event's rivalHeat effect does. A message may also name a role; its text then receives that person's name as {name}, empty when nobody holds the role. Message keys stay unique across every record and branch. Costs are paid first; then one draw decides success, then the chosen branch draws its training roll before its effects apply. A missed training roll still applies a zero skill change. Standing, rivalry heat, the queued event and the news follow in that order. The Deeds details show the success chance, each branch's consequences, rivalry heat included, and its training chance; previews draw nothing and create nobody. The built-in mediate and scheme_rival deeds run from such routines with the same outcomes and draw order as their former handlers.
 
-policyFields lets a routine keep a former actionPolicies record working. It maps up to sixteen policy field names to numeric paths in the routine, such as chance.base or success.effects.prestige; every path must name a number already in the record. mediate declares successBase, skillChance, trainingChance, successPrestige, successOpinion and failurePrestige this way. When a mod sets actionPolicies for such an id, import copies each supplied value onto the routine path, removes the policy record and validates the resulting routine with its ordinary bounds. A supplied field the routine does not map is rejected, and a mod cannot set both actionPolicies and deedRoutines for the same id.
+policyFields lets a routine keep a former actionPolicies record working. It maps up to sixteen policy field names to numeric paths in the routine, such as chance.base or success.effects.prestige; every path must name a number already in the record. mediate declares successBase, skillChance, trainingChance, successPrestige, successOpinion and failurePrestige this way. scheme_rival declares successBase, skillChance, standingDivisor, trainingChance, successPrestige, successStanding, successHeat, failureHeat and failurePrestige. When a mod sets actionPolicies for such an id, import copies each supplied value onto the routine path, removes the policy record and validates the resulting routine with its ordinary bounds. A supplied field the routine does not map is rejected, and a mod cannot set both actionPolicies and deedRoutines for the same id.
 
 
 Opening service, migration and ruler faith targets
@@ -8159,9 +8303,9 @@ rulerConversionTargets is an object keyed by permanent id. Imported rows add to 
 
 Stateful action policy
 
-actionPolicies configures five registered transactions as complete records by policy id. toil declares injuryChance (0-1) and injuryHealth (0-10), with household service and tenure harvest still owned by their canonical transactions. trade_run declares successBase (0-1), skillChance (0-0.1), profitBase, loss and minimum (0-100), profitSkillDivisor (1-100), stockThreshold (0-10000), poorStockFactor and trainingChance (0-1). lead_host declares standing (-100 to 100) and trainingChance (0-1); it never creates a command or advances a battle. scheming declares powerBase (0-100), powerSkillDivisor (1-100), trainingChance, discoveryCap, discoveryBase and exposureFactor (0-1), with discoveryBase no greater than the cap. Plot target, hostility, discovery and resolution still belong to the plot engine.
+actionPolicies configures four registered transactions as complete records by policy id. toil declares injuryChance (0-1) and injuryHealth (0-10), with household service and tenure harvest still owned by their canonical transactions. trade_run declares successBase (0-1), skillChance (0-0.1), profitBase, loss and minimum (0-100), profitSkillDivisor (1-100), stockThreshold (0-10000), poorStockFactor and trainingChance (0-1). lead_host declares standing (-100 to 100) and trainingChance (0-1); it never creates a command or advances a battle. scheming declares powerBase (0-100), powerSkillDivisor (1-100), trainingChance, discoveryCap, discoveryBase and exposureFactor (0-1), with discoveryBase no greater than the cap. Plot target, hostility, discovery and resolution still belong to the plot engine.
 
-scheme_rival declares successBase (0-1), skillChance (0-0.1), standingDivisor (100-10000), trainingChance (0-1), successPrestige, failurePrestige and successStanding (-100 to 100), and successHeat/failureHeat (0-100). mediate is no longer a registered transaction: its numbers live in deedRoutines.mediate, and a mod that still sets actionPolicies.mediate (successBase, skillChance, trainingChance, successPrestige, successOpinion or failurePrestige) has those values copied onto the routine through its policyFields, as described under Bounded deed transactions. The existing social transactions preserve their draw order and consequence owners. Shared details show actual chance and consequences; stateful focus details use current policy yields and training. Unknown policy ids/fields, missing fields and out-of-range values reject before publication.
+mediate and scheme_rival are no longer registered transactions: their numbers live in deedRoutines.mediate and deedRoutines.scheme_rival. A mod that still sets actionPolicies.mediate (successBase, skillChance, trainingChance, successPrestige, successOpinion or failurePrestige) or actionPolicies.scheme_rival (successBase, skillChance, standingDivisor, trainingChance, successPrestige, failurePrestige, successStanding, successHeat or failureHeat) has those values copied onto the routine through its policyFields, as described under Bounded deed transactions, and the routine's own bounds then apply. The existing social transactions preserve their draw order and consequence owners. Shared details show actual chance and consequences; stateful focus details use current policy yields and training. Unknown policy ids/fields, missing fields and out-of-range values reject before publication.
 
 Institution validation
 
