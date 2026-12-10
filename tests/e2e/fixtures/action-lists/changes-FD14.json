@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "card": "FD14",
+  "lists": {
+    "start:711:apprentice": {
+      "focuses": {
+        "militia": {"can": true, "label": "🛡 Train for the fyrd", "preview": {"daily": [], "notes": [], "seasonal": [], "training": [{"dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar"}]}, "reason": ""}
+      }
+    },
+    "start:711:baron": {
+      "focuses": {
+        "govern": {"can": true, "label": "🏛 Hold the moot", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0.3, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}, "reason": ""}
+      }
+    },
+    "start:711:crossing_soldier_711": {
+      "deeds": {
+        "give_alms": {"can": true, "label": "🤲 Give sadaqa", "reason": "", "section": "faith", "typeSection": "deeds"}
+      },
+      "focuses": {
+        "drill": {"can": true, "label": "⚔ Drill with the jund", "preview": {"daily": [], "notes": [], "seasonal": [{"amount": 1.5, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.005833333, "seasonChance": 0.409353294, "skill": "mar"}]}, "reason": ""},
+        "market": {"can": true, "label": "⚖ Trade in the suq", "preview": {"daily": [], "notes": [], "seasonal": [{"amount": 1, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002916667, "seasonChance": 0.231168584, "skill": "ste"}]}, "reason": ""},
+        "stand_guard": {"can": true, "label": "🏰 Keep the frontier watch", "preview": {"daily": [], "notes": ["Standing with your lord or patron: 2 per season"], "seasonal": [{"amount": 2, "reward": true, "type": "gold"}], "training": []}, "reason": ""}
+      }
+    },
+    "start:711:farmer": {
+      "focuses": {
+        "militia": {"can": true, "label": "🛡 Train for the fyrd", "preview": {"daily": [], "notes": [], "seasonal": [], "training": [{"dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar"}]}, "reason": ""},
+        "work_land": {"can": true, "label": "🌾 Work your hide", "preview": {"daily": [], "notes": [], "seasonal": [{"amount": 3.5, "reward": true, "type": "gold"}], "training": []}, "reason": ""}
+      }
+    },
+    "start:711:monk": {
+      "focuses": {
+        "copy_books": {"can": true, "label": "✒ Copy and illuminate gospels", "preview": {"daily": [], "notes": ["Lettered: 45.2% chance per season"], "seasonal": [{"amount": 2, "reward": true, "type": "piety"}], "training": [{"dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "lea"}]}, "reason": ""}
+      }
+    },
+    "start:711:roderic_711": {
+      "focuses": {
+        "govern": {"can": true, "label": "🏛 Judge by the Book of Judgments", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}, "reason": ""}
+      }
+    },
+    "start:711:tariq_711": {
+      "deeds": {
+        "give_alms": {"can": true, "label": "🤲 Give sadaqa", "reason": "", "section": "faith", "typeSection": "deeds"}
+      },
+      "focuses": {
+        "govern": {"can": true, "label": "🏛 Keep the diwan’s rolls", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0.9, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}, "reason": ""},
+        "patronize": {"can": true, "label": "📜 Support reciters and scholars", "preview": {"daily": [], "notes": ["Research: 2.9 per season"], "seasonal": [{"amount": -2, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.0025, "seasonChance": 0.201708707, "skill": "lea"}]}, "reason": ""},
+        "ruler_devotion": {"can": true, "label": "🕌 Lead the Friday prayer", "preview": {"daily": [], "notes": ["Standing with the head of your faith or your local bishop: 2 per season"], "seasonal": [{"amount": 4, "reward": true, "type": "piety"}, {"amount": 1, "reward": true, "type": "prestige"}], "training": []}, "reason": ""}
+      }
+    },
+    "start:711:toledo_household_711": {
+      "focuses": {
+        "craft_work": {"can": true, "label": "🔨 Work for church and court", "preview": {"daily": [], "notes": [], "seasonal": [{"amount": 3.5, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.0025, "seasonChance": 0.201708707, "skill": "ste"}]}, "reason": ""},
+        "militia": {"can": true, "label": "🛡 Answer the call to the host", "preview": {"daily": [], "notes": [], "seasonal": [], "training": [{"dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar"}]}, "reason": ""}
+      }
+    },
+    "start:800:aachen_household_800": {
+      "deeds": {
+        "oath_of_fidelity": {"can": true, "label": "🤝 Swear the oath of fidelity", "reason": "", "section": "realm", "typeSection": "deeds"}
+      },
+      "focuses": {
+        "militia": {"can": true, "label": "🛡 Ready yourself for the host", "preview": {"daily": [], "notes": [], "seasonal": [], "training": [{"dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar"}]}, "reason": ""},
+        "work_land": {"can": true, "label": "🌾 Work your mansus", "preview": {"daily": [], "notes": [], "seasonal": [{"amount": 3.5, "reward": true, "type": "gold"}], "training": []}, "reason": ""}
+      }
+    },
+    "start:800:apprentice": {
+      "focuses": {
+        "militia": {"can": true, "label": "🛡 Train for the fyrd", "preview": {"daily": [], "notes": [], "seasonal": [], "training": [{"dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar"}]}, "reason": ""}
+      }
+    },
+    "start:800:baghdad_copyist_800": {
+      "deeds": {
+        "give_alms": {"can": true, "label": "🤲 Give sadaqa", "reason": "", "section": "faith", "typeSection": "deeds"}
+      },
+      "defaultFocus": "copy_commissions",
+      "focuses": {
+        "copy_commissions": {"can": true, "label": "✒ Copy for the booksellers", "preview": {"daily": [], "notes": [], "seasonal": [{"amount": 1.833333333, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002916667, "seasonChance": 0.231168584, "skill": "lea"}]}, "reason": ""},
+        "market": {"can": true, "label": "⚖ Trade in the suq", "preview": {"daily": [], "notes": [], "seasonal": [{"amount": 1, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002916667, "seasonChance": 0.231168584, "skill": "ste"}]}, "reason": ""},
+        "militia": {"can": true, "label": "🛡 Train with the frontier volunteers", "preview": {"daily": [], "notes": [], "seasonal": [], "training": [{"dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar"}]}, "reason": ""}
+      }
+    },
+    "start:800:baron": {
+      "focuses": {
+        "govern": {"can": true, "label": "🏛 Hold the moot", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0.15, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}, "reason": ""}
+      }
+    },
+    "start:800:charlemagne_800": {
+      "focuses": {
+        "govern": {"can": true, "label": "🏛 Hold court by the capitularies", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 6, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}, "reason": ""},
+        "patronize": {"can": true, "label": "📜 Endow schools and scholars", "preview": {"daily": [], "notes": ["Research: 2.6 per season"], "seasonal": [{"amount": -2, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.0025, "seasonChance": 0.201708707, "skill": "lea"}]}, "reason": ""}
+      }
+    },
+    "start:800:farmer": {
+      "focuses": {
+        "militia": {"can": true, "label": "🛡 Train for the fyrd", "preview": {"daily": [], "notes": [], "seasonal": [], "training": [{"dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "mar"}]}, "reason": ""},
+        "work_land": {"can": true, "label": "🌾 Work your hide", "preview": {"daily": [], "notes": [], "seasonal": [{"amount": 3.5, "reward": true, "type": "gold"}], "training": []}, "reason": ""}
+      }
+    },
+    "start:800:harun_800": {
+      "deeds": {
+        "give_alms": {"can": true, "label": "🤲 Give sadaqa", "reason": "", "section": "faith", "typeSection": "deeds"}
+      },
+      "focuses": {
+        "govern": {"can": true, "label": "🏛 Govern through the diwans", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0.6, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}, "reason": ""},
+        "patronize": {"can": true, "label": "📜 Fund translators and scholars", "preview": {"daily": [], "notes": ["Research: 2.9 per season"], "seasonal": [{"amount": -2, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.0025, "seasonChance": 0.201708707, "skill": "lea"}]}, "reason": ""},
+        "ruler_devotion": {"can": true, "label": "🕌 Lead the Friday prayer", "preview": {"daily": [], "notes": ["Standing with the head of your faith or your local bishop: 2 per season"], "seasonal": [{"amount": 4, "reward": true, "type": "piety"}, {"amount": 1, "reward": true, "type": "prestige"}], "training": []}, "reason": ""}
+      }
+    },
+    "start:800:irene_800": {
+      "focuses": {
+        "courtly_graces": {"can": true, "label": "🕊 Keep the palace ceremonial", "preview": {"daily": [], "notes": ["Standing with your lord or patron: 4 per season"], "seasonal": [{"amount": 2, "reward": true, "type": "prestige"}], "training": [{"dailyChance": 0.004166667, "seasonChance": 0.313248951, "skill": "dip"}]}, "reason": ""},
+        "govern": {"can": true, "label": "🏛 Keep the registers and hear petitions", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0.15, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}, "reason": ""}
+      }
+    },
+    "start:800:louis_800": {
+      "focuses": {
+        "govern": {"can": true, "label": "🏛 Hold court by the capitularies", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 1.8, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}, "reason": ""},
+        "patronize": {"can": true, "label": "📜 Endow schools and scholars", "preview": {"daily": [], "notes": ["Research: 2.5 per season"], "seasonal": [{"amount": -2, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.0025, "seasonChance": 0.201708707, "skill": "lea"}]}, "reason": ""}
+      }
+    },
+    "start:800:monk": {
+      "focuses": {
+        "copy_books": {"can": true, "label": "✒ Copy and illuminate gospels", "preview": {"daily": [], "notes": ["Lettered: 45.2% chance per season"], "seasonal": [{"amount": 2, "reward": true, "type": "piety"}], "training": [{"dailyChance": 0.005, "seasonChance": 0.363091174, "skill": "lea"}]}, "reason": ""}
+      }
+    }
+  }
+}
