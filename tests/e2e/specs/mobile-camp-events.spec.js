@@ -11,7 +11,8 @@ dependsOnRuntime(__filename,['data/events_public_life.js','data/events_household
   'data/bookmark_1096_western_expeditions.js','data/bookmark_1204_terrain.js',
   'data/bookmark_1241_operations.js','data/expeditions_1096.js','js/events.js',
   'js/mobile_confederations.js','js/mobile_command.js','js/story_expedition_preparation.js',
-  'js/story_expedition_program.js','js/governments.js','js/starts.js','js/systems.js','js/model.js']);
+  'js/story_expedition_program.js','js/governments.js','js/starts.js','js/systems.js','js/model.js',
+  'js/main.js','js/fortifications.js','data/bookmark_sources.js','js/bookmark_setup.js']);
 
 test.describe.configure({mode:'parallel'});
 
@@ -21,7 +22,12 @@ const LATER=NAMES.map(function (name) {return 'later_camp_'+name;});
 function of(prefix,names) {return names.map(function (name) {return prefix+'_camp_'+name;});}
 const LEADER=['pasture_quarrel','welcome_thin','trampled_crop'];
 const PONTIC='CAMP-476-pontic_leader_476-cherson-m-Savac-standard-0-turkic.tengri';
-const QIPCHAQ='CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri';
+// A following's leader has no fixed name: the seeded stream of the current
+// 1204 world names him, so this canonical code changes with that world.
+const QIPCHAQ='CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Aaron-standard-0-turkic.tengri';
+// A start code without its name part. Only the first part seeds the stream,
+// and a leader without a fixed name takes the name his following gives him.
+function unnamed(code) {const parts=code.split('-');parts[5]='';return parts.join('-');}
 
 // Events whose period, systems, trigger and participants pass now.
 function eligible(ids) {
@@ -62,8 +68,9 @@ for (const row of [
     return r.bookmark===row.bookmark && row.own.indexOf(r.eventId)>=0;
   });
   expect(rows.map(function (r) {return r.eventId;}).sort()).toEqual(row.own.slice().sort());
-  // The rows name the same canonical start that was just begun.
-  expect(rows.map(function (r) {return r.code;})).toEqual(rows.map(function () {return row.code;}));
+  // The rows name the same start that was just begun; the begun code itself,
+  // name included, is the canonical one (startHistoricalGame checks the seed).
+  expect(rows.map(function (r) {return unnamed(r.code);})).toEqual(rows.map(function () {return unnamed(row.code);}));
   expect(await page.evaluate(judge,rows)).toEqual({wrong:[],pure:true});
   expect(await page.evaluate(function (ids) {
     return ids.filter(function (id) {return FB.eventPeriodEnabled(FB.state,FB.eventById(id));});
@@ -102,6 +109,12 @@ for (const row of [
 ]) test(row.name+' is offered the camp decisions that fit',async function ({page},info) {
   await startHistoricalGame(page,info,row.journey);
   await page.evaluate(function () {FB.game.setPaused(true);});
+  // The leader's date opens with its landmarks; Old St Peter's stands at both.
+  expect(await page.evaluate(function () {
+    const s=FB.state,m=s.openingLandmarkState;
+    return {marker:!!m && m.version===1 && m.bookmarkId===s.start.id && m.revision===s.start.revision,
+      peters:FB.buildingWorldCount(s,'old_st_peters')};
+  })).toEqual({marker:true,peters:1});
   expect(await page.evaluate(eligible,LATE.concat(LATER))).toEqual(row.open);
 });
 

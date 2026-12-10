@@ -4252,9 +4252,23 @@ FB.CHANGELOG = [
 
     const commandStart = !!sc.rulerRealmId &&
       !!FB.governments.forRealm(state, sc.rulerRealmId).use.succession.commandLeadership;
-    function initializeStartResources() {
+    /* The inherited opening world: declared works, then the landmarks that
+       already stood. Both refuse a world that already has people, a market
+       or treasury accounts, so each start places them once, before the
+       first step that seeds settlement communities. */
+    let openingWorldPlaced = false;
+    function placeOpeningWorld() {
+      if (openingWorldPlaced) return;
+      openingWorldPlaced = true;
+      if (explicitInfrastructure) {
+        FB.initializeOpeningInfrastructure(state);
+        if (FB.repairForts) FB.repairForts(state);
+      }
       // Landmarks that already stood join the ordinary ledger before any projection.
       if (FB.initializeOpeningLandmarks) FB.initializeOpeningLandmarks(state);
+    }
+    function initializeStartResources() {
+      placeOpeningWorld();
       if (FB.ensurePapacyState && FB.systemAvailable(state, 'papacy')) FB.ensurePapacyState(state);
       if (FB.ecclesiasticalGovernment) FB.ecclesiasticalGovernment.initialize(state, FBDATA.realms);
       if (FB.ensurePopulationState) FB.ensurePopulationState(state);
@@ -4266,13 +4280,13 @@ FB.CHANGELOG = [
     /* A church office holder is the office's own incumbent, so the office
        and its institutions exist before the player becomes that person. */
     const officeStart = !!sc.rulerRealmId && FB.startOfficeBound(sc);
+    /* A mobile principal, an original principal and a command protagonist
+       are prepared from the bookmark opening's actors, which seeds its
+       settlement communities, so their opening world is placed first. */
+    if (sc.mobilePrincipal || sc.originalPrincipal || commandStart && !sc.existingPerson) placeOpeningWorld();
     if (sc.mobilePrincipal || officeStart) {
       if (sc.mobilePrincipal && !FB.prepareStartingMobileActors(state, sc))
         throw new Error(FB.T('Starting household has no matching authored person.'));
-      if (explicitInfrastructure) {
-        FB.initializeOpeningInfrastructure(state);
-        if (FB.repairForts) FB.repairForts(state);
-      }
       initializeStartResources();
       if (sc.mobilePrincipal && FB.mobileInitializeAuthored) FB.mobileInitializeAuthored(state, FBDATA.realms);
     }
@@ -4434,14 +4448,11 @@ FB.CHANGELOG = [
     } // ordinary generated household
     if (officeStart && !FB.prepareStartingOfficeFamily(state, sc, me))
       throw new Error(FB.T('Starting church office has no matching holder.'));
-    if (explicitInfrastructure && !sc.mobilePrincipal && !officeStart) {
-      if (sc.rulerRealmId && !commandStart) {
-        if (!FB.prepareStartingLandedHome(state,sc) && FB.stories) FB.stories.start(state, {});
-        if (!FB.adoptStartingRealm(state, sc, { deferSetup:true }))
-          throw new Error('Starting ruler could not adopt the authored realm.');
-      }
-      FB.initializeOpeningInfrastructure(state);
-      if (FB.repairForts) FB.repairForts(state);
+    // An authored ruler adopts the realm first; its works follow in placeOpeningWorld.
+    if (explicitInfrastructure && !sc.mobilePrincipal && !officeStart && sc.rulerRealmId && !commandStart) {
+      if (!FB.prepareStartingLandedHome(state,sc) && FB.stories) FB.stories.start(state, {});
+      if (!FB.adoptStartingRealm(state, sc, { deferSetup:true }))
+        throw new Error('Starting ruler could not adopt the authored realm.');
     }
     if (!sc.mobilePrincipal && !officeStart) initializeStartResources();
     if (sc.originalPrincipal) {
