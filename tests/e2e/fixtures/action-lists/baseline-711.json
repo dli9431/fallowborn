@@ -1,0 +1,3242 @@
+{
+ "lists": {
+  "start:711:apprentice": {
+   "deeds": {
+    "abbeys": {
+     "can": true,
+     "label": "⛪ Abbeys and patronage…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "adopt_culture": {
+     "can": false,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "Encounter followers of maternal marriage before adopting this culture.",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 80 piety; currently 0.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "declare_manor": {
+     "can": true,
+     "label": "🏡 Have your land recognized",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "give_alms": {
+     "can": true,
+     "label": "🕯 Give alms",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "household_service": {
+     "can": true,
+     "label": "Offer household service…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "livelihoods": {
+     "can": true,
+     "label": "🧰 Work, training & enterprises…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "mediate": {
+     "can": true,
+     "label": "🤝 Mediate a quarrel",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_match": {
+     "can": true,
+     "label": "💍 Seek a match…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "seek_station": {
+     "can": true,
+     "label": "🏛 Seek station recognition",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "craft_work",
+   "focuses": {
+    "craft_work": {
+     "can": true,
+     "label": "🔨 Work the bench",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 3.5,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.0025,
+        "seasonChance": 0.201708707,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "market": {
+     "can": true,
+     "label": "⚖ Haggle at market",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 1,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.002916667,
+        "seasonChance": 0.231168584,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "militia": {
+     "can": true,
+     "label": "🛡 Practice with the levy",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [],
+      "training": [
+       {
+        "dailyChance": 0.005,
+        "seasonChance": 0.363091174,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "london",
+    "role": "start, tier 1 craftsman",
+    "scenario": "apprentice"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:baron": {
+   "deeds": {
+    "abbeys": {
+     "can": true,
+     "label": "⛪ Abbeys and patronage…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "adopt_culture": {
+     "can": true,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "build": {
+     "can": true,
+     "label": "🏗 Raise a building…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 80 piety; currently 0.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "county_challenge": {
+     "can": true,
+     "label": "⚔ Challenge a count",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "declare_independence": {
+     "can": false,
+     "label": "⚑ Declare independence…",
+     "reason": "You need at least 200 prestige to rally men to your banner (now 150).",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "declare_war": {
+     "can": true,
+     "label": "⚔ Declare war…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "give_alms": {
+     "can": true,
+     "label": "🕯 Give alms",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "governance": {
+     "can": true,
+     "label": "🏛 Governance…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "grant_monopoly": {
+     "can": false,
+     "label": "📜 Grant a guild monopoly…",
+     "reason": "A required national technology has not been completed.",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "hold_court": {
+     "can": true,
+     "label": "⚖ Hold court",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "deeds"
+    },
+    "hold_feast": {
+     "can": true,
+     "label": "🍗 Hold a feast",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "livelihoods": {
+     "can": true,
+     "label": "🧰 Work, training & enterprises…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "papacy": {
+     "can": true,
+     "label": "⛪ Papacy & College…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "pay_homage": {
+     "can": true,
+     "label": "🙇 Pay homage…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "petition_liege": {
+     "can": true,
+     "label": "👑 Petition the liege for title",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_match": {
+     "can": true,
+     "label": "💍 Seek a match…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "squeeze_taxes": {
+     "can": true,
+     "label": "💰 Squeeze the taxes",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "deeds"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "govern",
+   "focuses": {
+    "govern": {
+     "can": true,
+     "label": "🏛 Govern the demesne",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "County support: 3 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 0.3,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.002083333,
+        "seasonChance": 0.171133011,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "patronize": {
+     "can": true,
+     "label": "📜 Patronize scholars",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Research: 2.4 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": -2,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.0025,
+        "seasonChance": 0.201708707,
+        "skill": "lea"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    },
+    "train_arms": {
+     "can": true,
+     "label": "⚔ Train at arms",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [],
+      "training": [
+       {
+        "dailyChance": 0.005,
+        "seasonChance": 0.363091174,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "london",
+    "role": "start, tier 3 noble",
+    "scenario": "baron"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:crossing_soldier_711": {
+   "deeds": {
+    "adopt_culture": {
+     "can": false,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "Encounter followers of maternal marriage before adopting this culture.",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 60 piety; currently 0.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "feast_followers": {
+     "can": true,
+     "label": "🛡 Feast your followers",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "give_alms": {
+     "can": true,
+     "label": "🕯 Give alms",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "host_followers_kin": {
+     "can": true,
+     "label": "🛡 Host your kin",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "household_service": {
+     "can": true,
+     "label": "Offer household service…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "livelihoods": {
+     "can": true,
+     "label": "🧰 Work, training & enterprises…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "mediate": {
+     "can": true,
+     "label": "🤝 Mediate a quarrel",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_match": {
+     "can": true,
+     "label": "💍 Seek a match…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "seek_station": {
+     "can": true,
+     "label": "🏛 Seek station recognition",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "drill",
+   "focuses": {
+    "drill": {
+     "can": true,
+     "label": "⚔ Drill at arms",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 1,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.005833333,
+        "seasonChance": 0.409353294,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "market": {
+     "can": true,
+     "label": "⚖ Haggle at market",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 1,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.002916667,
+        "seasonChance": 0.231168584,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    },
+    "stand_guard": {
+     "can": true,
+     "label": "🏰 Stand garrison duty",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your lord or patron: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 2,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "tangier",
+    "role": "start, tier 1 soldier",
+    "scenario": "crossing_soldier_711"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:farmer": {
+   "deeds": {
+    "abbeys": {
+     "can": true,
+     "label": "⛪ Abbeys and patronage…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "adopt_culture": {
+     "can": false,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "Encounter followers of maternal marriage before adopting this culture.",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 80 piety; currently 0.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "declare_manor": {
+     "can": true,
+     "label": "🏡 Have your land recognized",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "give_alms": {
+     "can": true,
+     "label": "🕯 Give alms",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "household_service": {
+     "can": true,
+     "label": "Offer household service…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "livelihoods": {
+     "can": true,
+     "label": "🧰 Work, training & enterprises…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "mediate": {
+     "can": true,
+     "label": "🤝 Mediate a quarrel",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_match": {
+     "can": true,
+     "label": "💍 Seek a match…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "seek_station": {
+     "can": true,
+     "label": "🏛 Seek station recognition",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "work_land",
+   "focuses": {
+    "market": {
+     "can": true,
+     "label": "⚖ Haggle at market",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 1,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.002916667,
+        "seasonChance": 0.231168584,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "militia": {
+     "can": true,
+     "label": "🛡 Practice with the levy",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [],
+      "training": [
+       {
+        "dailyChance": 0.005,
+        "seasonChance": 0.363091174,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    },
+    "work_land": {
+     "can": true,
+     "label": "🌾 Work your land",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 3.5,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "london",
+    "role": "start, tier 1 farmer",
+    "scenario": "farmer"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:knight": {
+   "deeds": {
+    "abbeys": {
+     "can": true,
+     "label": "⛪ Abbeys and patronage…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "adopt_culture": {
+     "can": false,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "Encounter followers of maternal marriage before adopting this culture.",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 80 piety; currently 0.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "found_settlement": {
+     "can": true,
+     "label": "🏘 Found a settlement",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "give_alms": {
+     "can": true,
+     "label": "🕯 Give alms",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "household_service": {
+     "can": true,
+     "label": "Offer household service…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "livelihoods": {
+     "can": true,
+     "label": "🧰 Work, training & enterprises…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "mediate": {
+     "can": true,
+     "label": "🤝 Mediate a quarrel",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "petition_barony": {
+     "can": true,
+     "label": "📜 Ask your lord for a settlement",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_castellany": {
+     "can": false,
+     "label": "🏰 Seek appointment as Castellan…",
+     "reason": "Requires 200 prestige; currently 60.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_match": {
+     "can": true,
+     "label": "💍 Seek a match…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "seek_station": {
+     "can": true,
+     "label": "🏛 Seek station recognition",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "manage_manor",
+   "focuses": {
+    "manage_manor": {
+     "can": true,
+     "label": "🏡 Manage the manor",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 7.5,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    },
+    "serve_lord": {
+     "can": true,
+     "label": "🤝 Attend the lord’s hall",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your lord or patron: 6 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 2,
+        "reward": true,
+        "type": "prestige"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.0025,
+        "seasonChance": 0.201708707,
+        "skill": "dip"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "train_arms": {
+     "can": true,
+     "label": "⚔ Train at arms",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [],
+      "training": [
+       {
+        "dailyChance": 0.005,
+        "seasonChance": 0.363091174,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "london",
+    "role": "start, tier 2 noble",
+    "scenario": "knight"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:monk": {
+   "deeds": {
+    "abbeys": {
+     "can": true,
+     "label": "⛪ Abbeys and patronage…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "adopt_culture": {
+     "can": false,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "Encounter followers of maternal marriage before adopting this culture.",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 80 piety; currently 25.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "declare_manor": {
+     "can": true,
+     "label": "🏡 Have your land recognized",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "give_alms": {
+     "can": false,
+     "label": "🕯 Give alms",
+     "reason": "Requires 10 gold.",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "household_service": {
+     "can": true,
+     "label": "Offer household service…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "livelihoods": {
+     "can": true,
+     "label": "🧰 Work, training & enterprises…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "mediate": {
+     "can": true,
+     "label": "🤝 Mediate a quarrel",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "papacy": {
+     "can": true,
+     "label": "⛪ Papacy & College…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_station": {
+     "can": true,
+     "label": "🏛 Seek station recognition",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "copy_books",
+   "focuses": {
+    "copy_books": {
+     "can": true,
+     "label": "✒ Copy manuscripts",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Lettered: 45.2% chance per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 2,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.005,
+        "seasonChance": 0.363091174,
+        "skill": "lea"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "market": {
+     "can": true,
+     "label": "⚖ Haggle at market",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 1,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.002916667,
+        "seasonChance": 0.231168584,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    },
+    "serve_church": {
+     "can": true,
+     "label": "🕯 Serve the faithful",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "County support: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 4,
+        "reward": true,
+        "type": "piety"
+       },
+       {
+        "amount": 2,
+        "reward": true,
+        "type": "prestige"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "london",
+    "role": "start, tier 1 monk",
+    "scenario": "monk"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:roderic_711": {
+   "deeds": {
+    "abbeys": {
+     "can": true,
+     "label": "⛪ Abbeys and patronage…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "adopt_culture": {
+     "can": true,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "build": {
+     "can": true,
+     "label": "🏗 Raise a building…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "claim_higher_title": {
+     "can": true,
+     "label": "👑 Claim a higher dignity",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 80 piety; currently 15.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "debase_coinage": {
+     "can": false,
+     "label": "💰 Debase the coinage…",
+     "reason": "The last debasement is still remembered. Five years must pass.",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "declare_war": {
+     "can": true,
+     "label": "⚔ Declare war…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "elective_crown": {
+     "can": true,
+     "label": "👑 Elective crown…",
+     "reason": "",
+     "section": "elective_crown",
+     "typeSection": "elective_crown"
+    },
+    "foreign_policy": {
+     "can": true,
+     "label": "🕊 Foreign policy…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "found_settlement": {
+     "can": true,
+     "label": "🏘 Found a settlement",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "give_alms": {
+     "can": true,
+     "label": "🕯 Give alms",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "governance": {
+     "can": true,
+     "label": "🏛 Governance…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "grant_land": {
+     "can": true,
+     "label": "🎁 Grant land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "grant_monopoly": {
+     "can": false,
+     "label": "📜 Grant a guild monopoly…",
+     "reason": "A required national technology has not been completed.",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "historical_ambitions": {
+     "can": true,
+     "label": "📜 Historical ambitions…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "hold_court": {
+     "can": true,
+     "label": "⚖ Hold court",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "deeds"
+    },
+    "hold_feast": {
+     "can": true,
+     "label": "🍗 Hold a feast",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "papacy": {
+     "can": true,
+     "label": "⛪ Papacy & College…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "send_envoy": {
+     "can": true,
+     "label": "🕊 Send an envoy…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "squeeze_taxes": {
+     "can": true,
+     "label": "💰 Squeeze the taxes",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "deeds"
+    },
+    "swear_fealty": {
+     "can": true,
+     "label": "🤝 Swear fealty…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "govern",
+   "focuses": {
+    "govern": {
+     "can": true,
+     "label": "🏛 Govern the demesne",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "County support: 3 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 0,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.002083333,
+        "seasonChance": 0.171133011,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "patronize": {
+     "can": true,
+     "label": "📜 Patronize scholars",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Research: 2.5 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": -2,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.0025,
+        "seasonChance": 0.201708707,
+        "skill": "lea"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    },
+    "train_arms": {
+     "can": true,
+     "label": "⚔ Train at arms",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [],
+      "training": [
+       {
+        "dailyChance": 0.005,
+        "seasonChance": 0.363091174,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "toledo",
+    "role": "start, tier 6 noble",
+    "scenario": "roderic_711"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:serf": {
+   "deeds": {
+    "abbeys": {
+     "can": true,
+     "label": "⛪ Abbeys and patronage…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "adopt_culture": {
+     "can": false,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "Encounter followers of maternal marriage before adopting this culture.",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 80 piety; currently 0.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "give_alms": {
+     "can": false,
+     "label": "🕯 Give alms",
+     "reason": "Requires 10 gold.",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "household_service": {
+     "can": true,
+     "label": "Offer household service…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "livelihoods": {
+     "can": true,
+     "label": "🧰 Work, training & enterprises…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "mediate": {
+     "can": true,
+     "label": "🤝 Mediate a quarrel",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "poach": {
+     "can": true,
+     "label": "🗡 Desperate measures…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "review_serf_tenure": {
+     "can": true,
+     "label": "📜 Review station & freedom",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_match": {
+     "can": true,
+     "label": "💍 Seek a match…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "toil",
+   "focuses": {
+    "militia": {
+     "can": true,
+     "label": "🛡 Practice with the levy",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [],
+      "training": [
+       {
+        "dailyChance": 0.005,
+        "seasonChance": 0.363091174,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    },
+    "toil": {
+     "can": true,
+     "label": "Work the fields",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Each season, injury risk: 9.5%; health lost per injury: 1."
+      ],
+      "seasonal": [
+       {
+        "amount": 2,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "london",
+    "role": "start, tier 0 farmer",
+    "scenario": "serf"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:soldier": {
+   "deeds": {
+    "abbeys": {
+     "can": true,
+     "label": "⛪ Abbeys and patronage…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "adopt_culture": {
+     "can": false,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "Encounter followers of maternal marriage before adopting this culture.",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 80 piety; currently 0.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "declare_manor": {
+     "can": true,
+     "label": "🏡 Have your land recognized",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "give_alms": {
+     "can": true,
+     "label": "🕯 Give alms",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "household_service": {
+     "can": true,
+     "label": "Offer household service…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "livelihoods": {
+     "can": true,
+     "label": "🧰 Work, training & enterprises…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "mediate": {
+     "can": true,
+     "label": "🤝 Mediate a quarrel",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_match": {
+     "can": true,
+     "label": "💍 Seek a match…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "seek_station": {
+     "can": true,
+     "label": "🏛 Seek station recognition",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "drill",
+   "focuses": {
+    "drill": {
+     "can": true,
+     "label": "⚔ Drill at arms",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 1,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.005833333,
+        "seasonChance": 0.409353294,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "market": {
+     "can": true,
+     "label": "⚖ Haggle at market",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 1,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.002916667,
+        "seasonChance": 0.231168584,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    },
+    "stand_guard": {
+     "can": true,
+     "label": "🏰 Stand garrison duty",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your lord or patron: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 2,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "london",
+    "role": "start, tier 1 soldier",
+    "scenario": "soldier"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:tariq_711": {
+   "deeds": {
+    "adopt_culture": {
+     "can": false,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "Encounter followers of maternal marriage before adopting this culture.",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "appeal_lord": {
+     "can": true,
+     "label": "⚖ Appeal over your liege’s head…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "build": {
+     "can": true,
+     "label": "🏗 Raise a building…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "buy_county": {
+     "can": false,
+     "label": "💰 Buy out a weak neighbor…",
+     "reason": "Your liege must at least tolerate you (Standing 20+, now 0).",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "claim_higher_title": {
+     "can": true,
+     "label": "👑 Claim a higher dignity",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 60 piety; currently 10.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "declare_independence": {
+     "can": false,
+     "label": "⚑ Declare independence…",
+     "reason": "You need at least 200 prestige to rally men to your banner (now 80).",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "declare_war": {
+     "can": true,
+     "label": "⚔ Declare war…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "feast_followers": {
+     "can": true,
+     "label": "🛡 Feast your followers",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "found_settlement": {
+     "can": true,
+     "label": "🏘 Found a settlement",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "give_alms": {
+     "can": true,
+     "label": "🕯 Give alms",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "governance": {
+     "can": true,
+     "label": "🏛 Governance…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "grant_land": {
+     "can": true,
+     "label": "🎁 Grant land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "grant_monopoly": {
+     "can": false,
+     "label": "📜 Grant a guild monopoly…",
+     "reason": "A required national technology has not been completed.",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "historical_ambitions": {
+     "can": true,
+     "label": "📜 Historical ambitions…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "hold_court": {
+     "can": true,
+     "label": "⚖ Hold court",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "deeds"
+    },
+    "hold_feast": {
+     "can": true,
+     "label": "🍗 Hold a feast",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "host_followers_kin": {
+     "can": true,
+     "label": "🛡 Host your kin",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "pay_homage": {
+     "can": true,
+     "label": "🙇 Pay homage…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "petition_county": {
+     "can": false,
+     "label": "🤝 Petition for a neighbor’s fief…",
+     "reason": "Your Standing with your liege must be 55 or more (now 0).",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "petition_liege": {
+     "can": false,
+     "label": "👑 Petition the liege for title",
+     "reason": "Your Standing with your liege must be 65 or more (now 0).",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "raid_expedition": {
+     "can": true,
+     "label": "⚔ Launch a raid…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "deeds"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_match": {
+     "can": true,
+     "label": "💍 Seek an additional spouse…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "squeeze_taxes": {
+     "can": true,
+     "label": "💰 Squeeze the taxes",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "deeds"
+    },
+    "swear_fealty": {
+     "can": true,
+     "label": "🤝 Swear fealty…",
+     "reason": "",
+     "section": "war",
+     "typeSection": "ruler"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "govern",
+   "focuses": {
+    "govern": {
+     "can": true,
+     "label": "🏛 Govern the demesne",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "County support: 3 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 0.9,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.002083333,
+        "seasonChance": 0.171133011,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "patronize": {
+     "can": true,
+     "label": "📜 Patronize scholars",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Research: 2.9 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": -2,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.0025,
+        "seasonChance": 0.201708707,
+        "skill": "lea"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    },
+    "train_arms": {
+     "can": true,
+     "label": "⚔ Train at arms",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [],
+      "training": [
+       {
+        "dailyChance": 0.005,
+        "seasonChance": 0.363091174,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "tangier",
+    "role": "start, tier 5 noble",
+    "scenario": "tariq_711"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  },
+  "start:711:toledo_household_711": {
+   "deeds": {
+    "abbeys": {
+     "can": true,
+     "label": "⛪ Abbeys and patronage…",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "ruler"
+    },
+    "adopt_culture": {
+     "can": false,
+     "label": "🌍 Adopt a new culture…",
+     "reason": "Encounter followers of maternal marriage before adopting this culture.",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "adopt_tech": {
+     "can": true,
+     "label": "💡 Technology…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "ruler"
+    },
+    "attend_auction": {
+     "can": true,
+     "label": "⚖ Attend auction…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "begin_plot": {
+     "can": true,
+     "label": "🕸 Begin a plot…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "better_household": {
+     "can": true,
+     "label": "🏠 Better the household…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "buy_land": {
+     "can": true,
+     "label": "🌾 Buy a plot of land…",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "city_dealings": {
+     "can": true,
+     "label": "🏛 Councils and senates…",
+     "reason": "",
+     "section": "cities",
+     "typeSection": "cities"
+    },
+    "coin_credit": {
+     "can": true,
+     "label": "💰 Coin & Credit…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "convert_faith": {
+     "can": false,
+     "label": "✝ Convert faith…",
+     "reason": "Requires 80 piety; currently 0.",
+     "section": "faith",
+     "typeSection": "personal"
+    },
+    "elective_crown": {
+     "can": true,
+     "label": "👑 Elective crown…",
+     "reason": "",
+     "section": "elective_crown",
+     "typeSection": "elective_crown"
+    },
+    "give_alms": {
+     "can": true,
+     "label": "🕯 Give alms",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "go_to_town": {
+     "can": true,
+     "label": "🏘 Go into town…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "household_service": {
+     "can": true,
+     "label": "Offer household service…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "livelihoods": {
+     "can": true,
+     "label": "🧰 Work, training & enterprises…",
+     "reason": "",
+     "section": "work",
+     "typeSection": "personal"
+    },
+    "mediate": {
+     "can": true,
+     "label": "🤝 Mediate a quarrel",
+     "reason": "",
+     "section": "life",
+     "typeSection": "deeds"
+    },
+    "retire": {
+     "can": false,
+     "label": "👴 Hand over the house…",
+     "reason": "Retirement waits until age 50.",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "seek_blessing": {
+     "can": true,
+     "label": "🕊 Seek a blessing",
+     "reason": "",
+     "section": "faith",
+     "typeSection": "deeds"
+    },
+    "seek_match": {
+     "can": true,
+     "label": "💍 Seek a match…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    },
+    "seek_station": {
+     "can": true,
+     "label": "🏛 Seek station recognition",
+     "reason": "",
+     "section": "realm",
+     "typeSection": "personal"
+    },
+    "take_road": {
+     "can": true,
+     "label": "🧭 Take to the road…",
+     "reason": "",
+     "section": "life",
+     "typeSection": "personal"
+    }
+   },
+   "defaultFocus": "craft_work",
+   "focuses": {
+    "craft_work": {
+     "can": true,
+     "label": "🔨 Work the bench",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 3.5,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.0025,
+        "seasonChance": 0.201708707,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "market": {
+     "can": true,
+     "label": "⚖ Haggle at market",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [
+       {
+        "amount": 1,
+        "reward": true,
+        "type": "gold"
+       }
+      ],
+      "training": [
+       {
+        "dailyChance": 0.002916667,
+        "seasonChance": 0.231168584,
+        "skill": "ste"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "militia": {
+     "can": true,
+     "label": "🛡 Practice with the levy",
+     "preview": {
+      "daily": [],
+      "notes": [],
+      "seasonal": [],
+      "training": [
+       {
+        "dailyChance": 0.005,
+        "seasonChance": 0.363091174,
+        "skill": "mar"
+       }
+      ]
+     },
+     "reason": ""
+    },
+    "pray": {
+     "can": true,
+     "label": "🙏 Keep the faith",
+     "preview": {
+      "daily": [],
+      "notes": [
+       "Standing with your local priest: 2 per season"
+      ],
+      "seasonal": [
+       {
+        "amount": 3,
+        "reward": true,
+        "type": "piety"
+       }
+      ],
+      "training": []
+     },
+     "reason": ""
+    },
+    "rest": {
+     "can": true,
+     "label": "🛌 Rest and mend",
+     "preview": {
+      "daily": [
+       {
+        "amount": 0.014,
+        "type": "health"
+       }
+      ],
+      "notes": [],
+      "seasonal": [],
+      "training": []
+     },
+     "reason": ""
+    }
+   },
+   "meta": {
+    "bookmark": "711",
+    "county": "toledo",
+    "role": "start, tier 1 craftsman",
+    "scenario": "toledo_household_711"
+   },
+   "sections": [
+    "tutorial",
+    "commitments",
+    "campaigns",
+    "household_summary",
+    "next_steps",
+    "focus",
+    "work",
+    "life",
+    "faith",
+    "cities",
+    "church_dealings",
+    "elective_crown",
+    "local_kingship",
+    "realm",
+    "war"
+   ]
+  }
+ },
+ "schema": 1
+}
