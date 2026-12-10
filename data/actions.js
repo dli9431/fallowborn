@@ -893,7 +893,20 @@ FBDATA.deedRoutines = {
   gift_followers:{ costs:{gold:20}, effects:{followers:{loyalty:12,gifts:10}},
     message:{key:'news.action.gift_followers',text:'🛡 You gave gifts to your followers.'} },
   host_followers_kin:{ costs:{gold:8}, effects:{followers:{count:3,loyalty:2}},
-    message:{key:'news.action.host_followers_kin',text:'🛡 Your kin and their friends stayed as your guests.'} }
+    message:{key:'news.action.host_followers_kin',text:'🛡 Your kin and their friends stayed as your guests.'} },
+
+  /* Chance deeds: a success roll with a skill term, then the branch's training
+     roll, effects, Standing, event and news. policyFields keeps the former
+     actionPolicies fields of the same id working for older mods. */
+  mediate:{
+    chance:{ base:0.4, terms:[{kind:'skill',id:'dip',perPoint:0.03}] },
+    success:{ effects:{prestige:3,popularOpinion:3}, training:{skill:'dip',chance:0.6},
+      message:{key:'news.action.mediate_success',text:'🤝 Your judgment mends a feud; both houses owe you thanks.'} },
+    failure:{ effects:{prestige:-2},
+      message:{key:'news.action.mediate_failure',text:'🤝 Both sides leave angrier — at each other, and at you.'} },
+    policyFields:{ successBase:'chance.base', skillChance:'chance.terms.0.perPoint', trainingChance:'success.training.chance',
+      successPrestige:'success.effects.prestige', successOpinion:'success.effects.popularOpinion', failurePrestige:'failure.effects.prestige' }
+  }
 };
 
 /* Policy values for canonical stateful work and social transactions. */
@@ -935,13 +948,5 @@ FBDATA.actionPolicies = {
     "successHeat": 10,
     "failureHeat": 14,
     "failurePrestige": -4
-  },
-  "mediate": {
-    "successBase": 0.4,
-    "skillChance": 0.03,
-    "trainingChance": 0.6,
-    "successPrestige": 3,
-    "successOpinion": 3,
-    "failurePrestige": -2
   }
 };
