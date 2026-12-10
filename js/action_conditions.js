@@ -338,6 +338,59 @@ window.FB = window.FB || {};
   /* Situation. */
   flag('afield', C.afield);
 
+  /* Government and institutions. Each field asks the module that owns a
+     government or institution whether it has a review for the player where
+     the player now stands. Reads only; a missing module answers no. */
+  function seatRealm(state) {
+    const p = state.player;
+    return p.liege || state.holder && state.holder[p.provinceId];
+  }
+  function selectionProfile(state) {
+    const S = FB.governmentSelection, rid = S && S.localRealm(state);
+    return rid ? S.profile(state, rid) : null;
+  }
+  flag('governanceEligible', function (state) {
+    return FB.governanceEligible && FB.governanceEligible(state);
+  });
+  flag('estatesSeat', function (state) { return FB.parliamentActive && FB.parliamentActive(state); });
+  flag('cityInstitutions', function (state) {
+    return FB.localInstitutionList && FB.localInstitutionList(state, 'city').length > 0;
+  });
+  flag('localKingship', function (state) {
+    const profile = selectionProfile(state);
+    return !!profile && !profile.procedure;
+  });
+  flag('electiveSelection', function (state) {
+    const profile = selectionProfile(state);
+    return !!profile && !!profile.procedure;
+  });
+  flag('electiveConversion', function (state) {
+    return FB.electiveCrown && !FB.electiveCrown(state, 'player') &&
+      FB.electiveConversionTargets(state, 'player').length > 0;
+  });
+  flag('communityAssembly', function (state) {
+    const support = FB.governments && FB.governments.support, rid = seatRealm(state);
+    return support && support.isDelegated(state, rid) && support.row(state, rid);
+  });
+  flag('localFollowing', function (state) { return FB.mobile && FB.mobile.localRealm(state); });
+  flag('ecclesiasticalGovernment', function (state) {
+    const E = FB.ecclesiasticalGovernment;
+    return E && (E.localRealm(state) ||
+      E.conversionBindings && E.conversionBindings(state, seatRealm(state)).length);
+  });
+  flag('civicGovernment', function (state) {
+    return FB.civicGovernment && FB.civicGovernment.localRealm(state);
+  });
+  flag('civicConstitution', function (state) {
+    const V = FB.civicGovernment, rid = seatRealm(state);
+    return V && V.conversionApplies && V.conversionApplies(state, rid) &&
+      V.conversionProposer(state, rid).allowed;
+  });
+  flag('royalKingdom', function (state) { return FB.royalKingdom && FB.royalKingdom(state); });
+  flag('provincialContinuity', function (state) {
+    return FB.aristocracy && FB.aristocracy.continuityRealm(state);
+  });
+
   /* The player's dated context: the shared selector vocabulary. */
   const CONTEXT_KNOWN = {
     bookmarksAny:bookmarkIds,

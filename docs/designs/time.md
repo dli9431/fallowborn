@@ -379,8 +379,7 @@ player's start, year, culture, faith, era and home government form for actions, 
 the household's own question for tenure archetype selectors, which match their
 shared fields through the same code. `FB.actionRoles(state)` returns the player's
 overlapping roles from `FBDATA.actionRoles` (characters.md, Action roles) and
-`rolesAny`/`rolesNone` read them. No shipped focus or deed reads a role or a new
-field yet; every built-in `show` and `can` still decides its own list. Reading a
+`rolesAny`/`rolesNone` read them. No shipped focus or deed reads a role yet. Reading a
 condition never draws RNG, allocates ids or changes the campaign; the role answer is
 kept for the day unless rank, holdings, trade, liege or live rules change, and a mod
 that changes the role table clears it.
@@ -391,6 +390,25 @@ work and life, faith and church, and realm and war deeds) with further labelled
 blocks still empty, and `FBDATA.focusDefaults` holds empty labelled blocks in
 default order. `FB.defaultFocus` still chooses the default focus. Technology impact
 is none: the vocabulary and roles change no current list or eligibility.
+
+Government and sheet deeds. Governance, the Estates, the Royal Council, councils and
+senates, offices and legitimacy, local kingship, the elective crown, public
+administration, provincial continuity, the mobile coalition, ecclesiastical and civic
+government, the civic constitution, the local assembly and the early kingdom keep
+their sheets and run functions in the engine. Their label, description, section and
+visibility are data. Visibility reads government condition fields, each a pure read of
+the module that owns the government or institution (`governanceEligible`,
+`estatesSeat`, `cityInstitutions`, `localKingship`, `electiveSelection`,
+`electiveConversion`, `communityAssembly`, `localFollowing`,
+`ecclesiasticalGovernment`, `civicGovernment`, `civicConstitution`, `royalKingdom`,
+`provincialContinuity`), a station (`isRoyal` for the council; `rulesRealm` with an
+elective conversion) or, for offices and public administration, the deed's systems
+alone. A handler without `show` is shown wherever its data allows. A handler may keep
+one named protected `guard` instead, which data can never widen: the ecclesiastical
+government deed needs an existing court to review. The deeds shown, their blocked
+reasons, order and sections are unchanged, and the lists match the recorded baseline.
+Technology impact is none: availability moved into data without changing who sees a
+deed.
 
 Phase 4C adds new mod deeds only through the fixed `declarative_deed` adapter. They are
 manual-only, cannot open or defer UI, and derive their visible timing from a required
