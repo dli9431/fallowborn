@@ -659,8 +659,10 @@ test('an imported mod varies the community work and appends to a shipped record,
       const errors = FB.mods.validate(JSON.parse(JSON.stringify(replace)));
       let applied = 'accepted';
       try { FB.mods.apply(JSON.parse(JSON.stringify(replace))); } catch (error) { applied = error.message; }
+      const prayIds = pray.variants.map(function (row) { return row.id; });
       return {
-        prayOrder:pray.variants.map(function (row) { return row.id; }).slice(-2),
+        prayOrder:prayIds,
+        shippedFirst:prayIds.slice(0, -1).every(function (id) { return FB.builtinActionVariant('focuses', 'pray', id); }),
         prayVariant:FB.actionVariant(s, 'focus', 'pray').id,
         work:{ variant:FB.actionVariant(s, 'focus', 'community_work_634').id, label:FB.focusLabel(s, 'community_work_634'),
           seasonal:seasonal, notes:work.preview.notes },
@@ -669,7 +671,10 @@ test('an imported mod varies the community work and appends to a shipped record,
         builtin:FB.builtinActionVariant('focuses', 'pray', 'night_prayer')
       };
     });
-    expect(result.prayOrder).toEqual(['community_prayer_634', 'night_prayer']);
+    // Other dates ship their own prayer variants; the import comes after every shipped one.
+    expect(result.prayOrder[result.prayOrder.length - 1]).toBe('night_prayer');
+    expect(result.prayOrder.indexOf('community_prayer_634')).toBeGreaterThanOrEqual(0);
+    expect(result.shippedFirst).toBe(true);
     // The shipped variant is declared first, so it still applies.
     expect(result.prayVariant).toBe('community_prayer_634');
     expect(result.work).toEqual({ variant:'well_diggers', label:'⛏ Dig the wells', seasonal:{ piety:3 },
