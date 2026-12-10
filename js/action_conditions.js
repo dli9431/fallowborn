@@ -173,6 +173,12 @@ window.FB = window.FB || {};
     return rank ? rank.tier : 0;
   }
 
+  /* Standing with the player's liege; none without a liege. */
+  function liegeStanding(state) {
+    const liege = state.player.liege;
+    return liege ? FB.standingOf(state, FB.political.realmReference(liege)) : 0;
+  }
+
   function contextOf(state, scope) {
     if (!scope.context) scope.context = C.playerContext(state);
     return scope.context;
@@ -333,6 +339,10 @@ window.FB = window.FB || {};
     const p = state.player;
     return p.flags && p.flags.with_liege_host && p.liege && FB.isRealmAtWar(state, p.liege);
   });
+  flag('restorationRight', function (state) {
+    const character = state.chars[state.player.charId];
+    return character && character.restorationRight;
+  });
 
   /* Followings, ranks held without land and standing. */
   const HEADS = { any:1, commanded:1, coalition:1, none:1 };
@@ -353,6 +363,20 @@ window.FB = window.FB || {};
     return landlessRankTier(state) <= max;
   });
   flag('standingProgression', function (state) { return FB.standingProgression(state); });
+  flag('riseRewardByStanding', function (state) {
+    return state.player.riseReward && FB.standingProgression(state);
+  });
+  flag('landlessCountyRoute', function (state) {
+    return FB.landlessCountyRoute && FB.landlessCountyRoute(state);
+  });
+  /* Measured fields. An eligibility reason may name the declared value and
+     the player's current value (C.reasonValues). */
+  field('liegeStandingMin', checkInteger(-100, 100), function (state, min) {
+    return liegeStanding(state) >= min;
+  });
+  field('prestigeMin', checkInteger(0, 100000), function (state, min) {
+    return (Number(state.player.prestige) || 0) >= min;
+  });
   /* Standing with the person in one of the player's roles (the deed routine
      roles), read without creating anyone. Nobody in the role fails. */
   field('roleStanding', function (value, path, refs, errors) {
@@ -668,6 +692,28 @@ window.FB = window.FB || {};
   /* Whether the player meets a validated condition record. Pure. */
   C.met = function (state, conditions) {
     return !conditions || conditionsMet(state, conditions, { context:null, roles:null });
+  };
+
+  /* Named values an eligibility reason may show. For each measured field the
+     record declares at its top level: the declared value under the field's
+     own name and the player's current value under the value name. Pure. */
+  const MEASURED = {
+    liegeStandingMin:{ name:'liegeStanding', read:function (state) {
+      return Math.round(liegeStanding(state));
+    } },
+    prestigeMin:{ name:'prestige', read:function (state) {
+      return Math.round(Number(state.player.prestige) || 0);
+    } }
+  };
+  C.reasonValues = function (state, conditions) {
+    const out = {};
+    for (const name in MEASURED) {
+      if (own(MEASURED, name) && conditions && conditions[name] !== undefined) {
+        out[name] = conditions[name];
+        out[MEASURED[name].name] = MEASURED[name].read(state);
+      }
+    }
+    return out;
   };
 
   /* ---- Action roles -------------------------------------------------------
