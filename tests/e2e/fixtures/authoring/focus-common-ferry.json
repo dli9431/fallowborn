@@ -1,0 +1,40 @@
+{
+  "name": "Ferry crossings",
+  "actionRoles": [
+    {
+      "id": "ferry_reeve",
+      "conditions": { "careerRoles": ["civic"], "notStation": "isLanded" }
+    }
+  ],
+  "focuses": [
+    { "id": "trade_run", "visibility": { "rolesAny": ["ferry_reeve"] } },
+    {
+      "id": "keep_ferry_tolls",
+      "handler": "declarative_focus",
+      "label": "Keep the ferry tolls",
+      "desc": "Collect the crossing fees and trade at the landing.",
+      "order": 9301,
+      "contexts": ["home"],
+      "visibility": { "rolesAny": ["ferry_reeve"] }
+    }
+  ],
+  "focusRoutines": {
+    "keep_ferry_tolls": [
+      {
+        "kind": "stockTrading",
+        "successBase": 0.7,
+        "skillChance": 0.01,
+        "profitBase": 5,
+        "profitSkillDivisor": 4,
+        "loss": 2,
+        "stockThreshold": 10,
+        "poorStockFactor": 0.5,
+        "minimum": 1,
+        "trainingChance": 0.4
+      }
+    ]
+  },
+  "focusDefaults": [
+    { "id": "ferry_landing", "focus": "keep_ferry_tolls", "conditions": { "rolesAny": ["ferry_reeve"] } }
+  ]
+}

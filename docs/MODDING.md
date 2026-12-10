@@ -1430,13 +1430,15 @@ separate declarative contracts below.
 }
 ```
 
-A focus override accepts id plus label, desc, order, eligibility and optional system requirements. A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. Both accept variants (see Focus and deed variants below). See Deeds section registry below for placement and availability.
+A focus override accepts id plus label, desc, order, eligibility and optional system requirements. A built-in focus override also accepts visibility, contexts, childhood and duesNote (see Built-in focus visibility below). A deed override also accepts group, layoutGroup, section, actionTypeSection, availableWhileTraveling, cooldownDays, requiresTech and visibility. Both accept variants (see Focus and deed variants below). See Deeds section registry below for placement and availability.
 
 - `label` and `desc` are localized display sources. They replace even a built-in
   state-dependent label or description. Their stable owners remain
   `focus.<id>.label`, `focus.<id>.desc`, `action.<id>.label`, and
   `action.<id>.desc`; a translation catalogue whose source hash no longer matches
-  falls back to the mod's English.
+  falls back to the mod's English. A shared focus operation that supplies its own
+  text while it applies still shows it: household service, a serf's tenure work and
+  the low-stock line of stock trading (see Shared daily focus routines).
 order is a unique nonnegative integer within each action catalogue. Built-in actions remain bounded by the effective catalogue length minus one, so moving a built-in action into another occupied position requires moving that action too. Imported declarative actions may use spaced integer values through 100000; every effective order must remain unique.
 
 A deed group is a legacy alias for a registered primary Deeds section; the shipped theme groups remain work, life, faith, realm and war. See Deeds section registry below.
@@ -1472,11 +1474,19 @@ and at least one of these fields:
 | qualifiedCareers | non-empty array of effective career ids; the player must work one of them, chosen and past apprenticeship |
 | qualifiedRoles, qualifiedRolesNone | non-empty arrays of career roles; the career the player works past apprenticeship must have one of them, or none |
 | householdServiceActive | boolean; true while the player holds an active household service appointment |
+| householdServiceReady | boolean; true while that appointment can be worked today |
+| levyService | boolean; true while the player serves a temporary levy and keeps a civilian career to return to |
+| primaryCareerRoles | non-empty array of career roles; the primary role of the player's career must be one of them |
 | holdsBishopric | boolean; true while the player holds a see |
 | abbeyHead | boolean; true while the player heads an abbey |
 | churchOfficeOnly | boolean; true while a see or an abbey is the player's only holding |
+| abbeyOnly, bishopricOnly | boolean; true while an abbey, or a see, is the player's only holding |
 | papalOffice | boolean; true while the player holds a papal office |
 | underExcommunication | boolean; true while the player is excommunicated |
+| episcopalClaimParty | boolean; true while the player is the bishop, possessor or judge of a current civil rent claim of a see |
+| religiousCaseParty | boolean; true while the player has a named ecclesiastical case to review or may hold that court as its bishop |
+| synodalFeeAgenda | boolean; true while the player's local synod may enact or repeal a settlement fee |
+| faithSystemsAll | non-empty array of system ids; the player's own faith must keep every one, whatever the realm's form |
 | sovereign | boolean; true while the player's own realm lives and has no liege |
 | vassalsMin | integer 1–1000; the least number of the player's direct vassals |
 | activePlot | boolean; true while the player runs a plot |
@@ -1488,6 +1498,11 @@ and at least one of these fields:
 | standingProgression | boolean; true while the player's rank advances through Standing |
 | roleStanding | object with role (friend, rival, priest or lord) and an integer min, max or both from -100 to 100; the player's Standing with the person in that role must lie within them. Nobody in the role fails, and reading it never creates the person. min cannot exceed max |
 | afield | boolean; true while the player serves disguised in the ranks |
+| restorationRight | boolean; true while the player's character holds a right to restore a lost realm |
+| riseRewardByStanding | boolean; true while the player holds a rise-path reward and the rank advances through Standing |
+| landlessCountyRoute | boolean; true while the player's rise path, held without land, leads next to a county |
+| liegeStandingMin | integer -100–100; the least Standing with the player's liege (none without a liege counts as 0) |
+| prestigeMin | integer 0–100000; the least prestige the player holds |
 | settlementsHere | boolean; true while the county the player lives in has a settlement to visit |
 | heldCaptive | boolean; true while the player is held captive in an intrigue |
 | governanceEligible | boolean; true while the player is a landed ruler with a governance review |
@@ -1503,6 +1518,7 @@ and at least one of these fields:
 | civicConstitution | boolean; true while that court could adopt a civic constitution and the player may propose it |
 | royalKingdom | boolean; true while the player's realm keeps an early kingdom's warband, spoils, court travel or division among heirs |
 | provincialContinuity | boolean; true while a nearby court keeps surviving hereditary rights without an aristocratic profile |
+| goldMin | integer 1–1000000; the least gold the player must hold |
 | rolesAny, rolesNone | non-empty arrays of action role ids; the player must hold one of them, or none (see Action roles below) |
 | anyOf | array of 1–8 condition records without reason or anyOf; at least one of them must pass |
 
@@ -1541,18 +1557,31 @@ visibility and eligibility checks always run as protected invariant guards. Data
 can narrow availability, but cannot expose an action without the rival, realm, journey,
 office, resources, or other context its implementation expects.
 
+The measured fields liegeStandingMin and prestigeMin give an eligibility `reason` two
+named values each: the declared value under the field's own name and the player's
+current value, rounded, under `liegeStanding` or `prestige`. For example
+`"reason": "Your {term:liege} must at least tolerate you (Standing {liegeStandingMin}+, now {liegeStanding}).", "liegeStandingMin": 20`.
+Only fields at the top of the eligibility record supply values.
+
 A built-in deed may also declare visibility. It takes the same fields without a reason and hides the deed when it fails.
 
 The government and sheet deeds (governance, the_estates, royal_council, city_dealings, offices_legitimacy, local_kingship, elective_crown, public_administration, provincial_continuity, mobile_coalition, ecclesiastical_government, civic_government, civic_constitution, community_assembly and early_kingdom) keep their sheets in the engine, but their label, description, section and visibility are data, read through the government fields above, a station or their systems. offices_legitimacy and public_administration show wherever their systems are enabled. An override may narrow or replace their visibility. Protected guards still apply: ecclesiastical_government shows only where a court exists to review (the liege, the county holder or a local ecclesiastical government), offices_legitimacy opens its sheet only while roman_offices is enabled, and each sheet opens only for the realm, following or institution it reviews and otherwise does nothing. Better the household, Work, training & enterprises and Offer household service stay listed while the household still has maintained standards, an enterprise or an unfinished appointment to manage. These three ship with landlessLeader false. Work and service also ship with courtFigure false, and work with notStation rulesRealm. The work deed's visibility also decides whether the work sheet and auctions offer new enterprises, even to a household that already owns one. An override replaces the whole visibility record.
 
 The other work and life deeds ship their offering rules the same way. `poach` takes station isSerf. `take_road` takes station isFree, and `travel_settle_here` and `frontier_settle_here` take station isFreeUnlanded. `begin_plot` takes flagsNone in_prison with heldCaptive false. `mediate` takes notStation isLanded. `swear_friend` takes roleStanding for the friend with min 40 and flagsNone sworn_friend. `petition_monopoly` takes churchOfficeOnly false. `go_to_town` ships eligibility settlementsHere true with the reason "Only wilderness here.", so the deed stays listed but disabled in a county without a settlement. Replacing one of these records replaces the whole rule: a mod that gives `mediate` its own visibility drops the shipped landed test unless it repeats it.
 
+Faith and church deeds ship their availability as data. Seek a blessing has eligibility underExcommunication false. Hold a feast has visibility station isLanded and eligibility goldMin 5. Seek absolution has visibility underExcommunication true. Papacy & College has faithSystemsAll papacy with anyOf station isLanded, careerRoles cloister or clergy, holdsBishopric or papalOffice. Restore the Papacy has faithSystemsAll papacy and sovereign, and Claim the Caliphate has station isRoyal. The Bishopric and Visit the diocese have anyOf episcopalClaimParty or holdsBishopric, and Hold ecclesiastical court adds religiousCaseParty to that anyOf. Convene a synod has anyOf holdsBishopric or synodalFeeAgenda, Levy an extraordinary tithe has holdsBishopric, Abbeys and patronage has ageMin 16 with systemsAll abbeys and papacy, and Convene a church council has station rulesRealm. Seek a blessing, Convert faith and Give alms have no visibility record. An override replaces the whole visibility or eligibility record. A Seek a blessing eligibility that should still refuse the excommunicated keeps underExcommunication false.
+
+Faith and church deeds without a handler guard (listed below) have no other visibility check, so an override may offer them more widely as well as more narrowly. The sheets and events they open read the household as it is; a mod that offers them to a household without a see should supply events that suit it.
+
 #### Protected deed guards
 
 A built-in deed keeps a handler check only where its own transaction, sheet or picker
 cannot run without some state. These checks run before any data rule and an override
 cannot relax them. `FB.deeds.guards(id)` lists which a deed keeps: `visibility`,
-`availability` or both. The work and life guards are:
+`availability` or both. A visibility guard is a handler show or guard, or the guard of the
+engine operation its routine names; an availability guard is a handler can or that
+operation's blocked reason. The realm and war guards are listed under Realm and war deeds
+below. The work and life guards are:
 
 - `scheme_rival`: a rival exists.
 - `seek_match`: marriage law allows another spouse, no courtship is under way and no clerical celibacy binds the player.
@@ -1572,10 +1601,118 @@ cannot relax them. `FB.deeds.guards(id)` lists which a deed keeps: `visibility`,
 `poach`, `go_to_town`, `games_calendar`, `mediate` and the follower deeds keep no handler
 guard; their data records decide who is offered them.
 
+The faith and church guards are:
+
+- `seek_absolution`: the player's faith offers absolution, through its head's rules or the papacy, plus the absolving authority's own terms as its availability check.
+- `restore_papacy`: the head office of the player's faith is vacant, plus the restoration's seat and county availability check.
+- `claim_caliphate`: that office is contested, and it is vacant or open to a succession war, plus the claim's office, war and demesne availability check.
+- `call_great_holy_war`, `join_great_holy_war`, `renew_great_holy_war_vow` and `withdraw_great_holy_war`: the campaign, the player's office or the player's pledge.
+- `church_dealings`: a see or congregation of the player's own faith.
+- `religious_activities`: someone in the household who may take part.
+- `religious_membership`: an institution the player belongs to or leads.
+- `convert_faith`: availability only, the conversion probe.
+- `convene_synod`: availability only, one gathering per synodal interval.
+
+`seek_blessing`, `papacy`, `give_alms`, `bishopric`, `abbeys`, `visit_diocese`,
+`ecclesiastical_court`, `extraordinary_tithe`, `hold_feast` and `church_council` keep no
+handler guard; their data records decide who is offered them.
+
 Of the government and sheet deeds, only `ecclesiastical_government` keeps a visibility
 guard: a court exists to review (the liege, the county holder or a local ecclesiastical
 government). The others keep no handler guard; their sheets open only for the realm,
 following or institution they review.
+
+#### Realm and war deeds
+
+The built-in deeds whose section is realm or war, apart from the government and sheet
+deeds, have no private visibility check. Their shipped `visibility` decides who is offered
+them, and each keeps at most one named protected guard: the context its sheet or
+transaction needs to run at all. An override's visibility may therefore widen such a deed,
+but never past its guard. A deed that keeps an open commitment (an auction under way, a
+settlement founding) stays listed while it lasts, whatever its visibility says.
+`FB.deeds.offered(state, id)` answers whether visibility, kept commitments and guards admit
+the player, before institution and section availability; `FB.deeds.handlerParts(id)` lists
+which private parts a built-in deed keeps.
+
+| Deed | Shipped visibility | Protected guard |
+|---|---|---|
+| attend_auction | not imprisoned (an open auction keeps it) | none |
+| host_games | isLanded | holds land |
+| retire | none | none |
+| review_serf_tenure | isSerf | an active serf tenure that is not a colonate |
+| review_colonate | none | a colonate tenure |
+| buy_land | isFree | the rise path counts plots, not herds |
+| declare_manor | isFreeholder, not standingProgression, landlessRankMax 0 | none |
+| found_settlement | gentry not advancing by Standing, or rulesRealm (a founding under way keeps it) | none |
+| petition_barony | isGentry, not standingProgression, landlessRankMax 0 | none |
+| bring_council_motion | none | a council seat or a town operating-law hearing |
+| review_industry_hearings | none | a saved or folded operating-law hearing |
+| seek_castellany | none | the castle appointment is open to the player |
+| renew_castellany, resign_castellany, seek_field_command | none | the routine operation's guard (below) |
+| hold_court, squeeze_taxes, grant_monopoly | isLanded, not churchOfficeOnly | holds land |
+| build | none | a county with room to build |
+| adopt_tech | isFree | none |
+| county_challenge | isBaron | a settlement held directly |
+| county_recognition | rulesRealm, not independent | a liege and a disputed county the player holds |
+| petition_liege | landlessCountyRoute, or a landed baron or vassal below the crown, not churchOfficeOnly and not riseRewardByStanding | none |
+| claim_higher_title | rulesRealm, not isImperial, not standingProgression | rules a realm |
+| petition_county, buy_county | rulesRealm, not independent | rules a realm under a liege |
+| settle_waste | rulesRealm | empty land borders the demesne |
+| muster_host | atWar or holyWarHost | the same |
+| demuster_host, hire_mercs, demand_taxes, abandon_claim | see deedRoutines operations | the routine operation's guard |
+| declare_war | not churchOfficeOnly, isLanded or restorationRight | land or a right to restore |
+| raid_expedition | none | a raiding tradition and an eligible raider |
+| declare_independence, pay_homage | isLanded, not independent (independence: not churchOfficeOnly; homage: not atWar) | holds land under a liege |
+| appeal_lord | rulesRealm, not independent, not atWar | a lord above the liege |
+| swear_fealty | holdsCounty, not atWar | counties held |
+| grant_land | none | a living realm with a county or settlement site to spare |
+| revoke_county | vassalsMin 1, not atWar | a vassal |
+| debase_coinage | isRoyal, independent | a crown |
+| historical_ambitions | rulesRealm | rules a realm |
+| seek_station | landlessRankMax 0; isLanded or headsFollowing none | a next rank reached by Standing recognition |
+| great_holy_war_status | none | a great holy war under way |
+| great_holy_war_settlement | none | its settlement council awaits the player |
+| send_envoy, foreign_policy | rulesRealm, sovereign | rules a realm |
+
+buy_county and declare_independence ship their former Standing and prestige checks as
+eligibility with liegeStandingMin 20 and prestigeMin 200. Every other blocked reason of
+these deeds (cooldowns, balance thresholds shared with their sheets, resources their
+transactions spend, truces and engine statuses) stays a protected check in the engine.
+
+#### Built-in focus visibility
+
+A built-in focus may declare the same four presentation fields a new declarative focus
+uses. A mod override may set or replace each of them.
+
+| Field | Accepted value |
+|---|---|
+| visibility | condition record without reason; the focus is hidden while it fails |
+| contexts | one or both of home and afield, unique; omitted means home only. While the player serves disguised in the ranks only focuses that list afield are offered |
+| childhood | boolean; true offers the focus before the age of 16. Every other focus waits for adulthood |
+| duesNote | boolean; true adds to the description of a serf the reminder that choosing another focus does not cancel what the household owes its lord |
+
+The ordinary and career focuses keep their audiences in visibility. Study and play ship
+with childhood true and ageMax 15. Rest and pray list both contexts; drill lists both and
+ships `anyOf: [{ afield: true }, { notStation: "isLanded", qualifiedRoles: ["arms"], sex: "m" }]`.
+Work the land ships `station: "isFreeholder", careerRoles: ["labor"]`, Market
+`station: "isFreeholder"`, Toil `anyOf: [{ station: "isSerf" }, { householdServiceActive: true }]`.
+Craft, trade, records, physic, scholarship, guard duty, copying and church service ship
+with `notStation: "isLanded"` and the career they serve; copying and church service are
+also open to an abbey head through anyOf. Toil, militia and keep_house ship with duesNote true.
+data/actions.js holds every shipped record. An override replaces the whole visibility record, so a mod moves one
+of these focuses to its own role with `{ "id": "market", "visibility": { "rolesAny": ["river_elder"] } }`.
+
+A focus is offered only while the player is not traveling, the age and context rules
+above pass, visibility passes and any remaining handler visibility passes. Every other
+built-in focus still has its handler visibility. That handler check and the following are
+protected guards in engine code. Data can narrow availability past them but cannot widen it:
+
+- Keep records is also limited to a career, chosen and past apprenticeship, among the
+  professions in `actionPolicies.keep_records`.
+- While a household service appointment is active but suspended, Toil cannot be chosen
+  and shows the suspension reason.
+- Household service credits a working day only under the Toil focus. A focus moved to a
+  new role or built from the householdService operation does not earn service progress.
 
 For baseline actions, the private `handler`, deed `flow`, `noConsume`, picker and
 confirmation behavior, cooldown timing callbacks, tutorial behavior, and every executable
@@ -1819,8 +1956,9 @@ picker was open returns to ordinary play.
 }
 ```
 
-`fallbackScore` is a fixed integer from 1 through 1,000,000. The ordinary built-in focus
-for the player's role is always tried first. Only when that preferred focus is unavailable
+`fallbackScore` is a fixed integer from 1 through 1,000,000. The focus named by the first
+passing `focusDefaults` record (see Focus defaults below) is always tried first. Only when
+that preferred focus is unavailable
 does the engine consider eligible `fallback_focus` definitions, choosing the highest fixed
 score, then lowest action order, then lexical id. If none qualify, the ordinary built-in
 fallback remains. Visibility, context, technology, and eligibility are the side-effect-free
@@ -1869,6 +2007,45 @@ an existing role replaces it in place; a new id is added at the end. The list ho
 64 roles. A malformed role, an unknown reference or a reference to a later role rejects the
 whole mod before any catalogue changes.
 
+### Focus defaults
+
+`focusDefaults` is an ordered list that chooses the focus a household takes up when it
+needs a new one, such as at the start of a life or when the current focus is no longer
+offered. The first record
+whose conditions pass names the wanted focus. If that focus is offered it is chosen;
+otherwise the `fallback_focus` rule above applies, then the first offered built-in focus.
+A wanted focus that is hidden does not let a later record apply.
+
+```json
+{
+  "name": "River elders",
+  "focusDefaults": [
+    { "id": "free_fieldwork", "focus": "river_tending",
+      "conditions": { "primaryCareerRoles": ["labor"], "rolesAny": ["river_elder"] } },
+    { "id": "elder_market", "focus": "market", "conditions": { "rolesAny": ["river_elder"] } }
+  ]
+}
+```
+
+Each record has `id`, `focus` and optional `conditions`. The id is a lowercase id of at
+most 64 characters, unique in the list. `focus` names an effective focus, including one
+the same mod adds. `conditions` uses the action condition fields above without `reason`;
+a record without conditions always applies. A record whose id names an existing record
+replaces it in place, and a new id is added at the end, after every shipped record. To
+take precedence over a shipped default, replace that record by id. The list holds at
+most 128 records. A malformed record or an unknown focus rejects the whole mod before any
+catalogue changes.
+
+The shipped records, in order, give study to a child, drill while serving afield, Toil
+while a household service appointment can be worked, church service or the diocese to a
+household whose only holding is an abbey or a see, rule to a landed ruler and the manor
+to gentry. Then come copying and church service for cloister and clergy careers, militia
+during levy service, and the records, physic or scholarship focus of those careers. Last
+come the work of the career's primary role: Toil for a bound labourer and the land for a
+free one, craft, trade, then drill or arms training for arms and noble careers, with
+courtly graces for a gentlewoman and the household for other women. Selection reads
+conditions only; it draws no randomness and changes no state.
+
 ### Focus and deed variants
 
 A focus or deed may list `variants`: the same work worded, pictured or priced for a
@@ -1907,7 +2084,7 @@ shortcut bindings keep naming the focus or deed id.
 | art | focus | the Play button scene for the focus: boats, caravan, carrying, command, court, crafting, diocese, faithful, fieldwork, govern, guard, hall, herding, household, intrigue, irrigation, manor, market, patronage, physic, play, prayer, rest, service, studying, temporalities, training, tutoring, woodland or writing |
 | routine | focus | a complete list of focus routine operations in place of the focus's own, for a focus whose daily work is a `focusRoutines` record |
 | seasonal, dailyEffects, skillChances | focus | in place of a declarative focus's own, for a declarative focus without a routine |
-| costs, effects | deed | in place of the deed's own, for a declarative deed or a deed with a `deedRoutines` record; a chance routine accepts only costs |
+| costs, effects | deed | in place of the deed's own, for a declarative deed or a deed with a `deedRoutines` record; a chance routine, or one that names an operation, accepts only costs |
 | event | deed | the event a `deedEvents` deed opens, or the queued event of a declarative deed or simple deed routine, in place of the deed's own |
 
 A variant changes at least one field. Numbers change only where the record's work is
@@ -1921,7 +2098,10 @@ cooldown; a changed cost still blocks a deed the player cannot pay for.
 The preview, the daily tick, the deed's run, the Deeds panel, the Play button scene and
 shortcut labels all read the resolved variant, so a variant's preview always matches what
 it pays. A variant's `desc` should name its own numbers where the base text names the
-base numbers.
+base numbers. While a routine operation supplies its own wording, such as active
+household service or a tenure's own work text (see Commoner and career work operations
+below), that wording comes before the variant's label and desc; the operation's guard
+and its exclusive step follow the variant's routine when the variant replaces it.
 
 A mod names the built-in record by id and lists only its own variants. A new variant id
 is appended after the record's earlier variants, including those the shipped catalogue and
@@ -8257,7 +8437,29 @@ traitMechanics also supports researchWeights, mapping warfare, agriculture, craf
 
 Shared focus operations and event deeds
 
-focusRoutines additionally supports a literal range instead of base or balanceRange, capped skill terms (cap is zero to 10000), specialization terms for the matching focusGold, focusPrestige or focusResearch channel, and gold income terms with id tax or bishopric and factor zero to one. research steps use the same bounded arithmetic through the canonical research account. Standing roles include liege, liegeOrLord and administration; optional specialization:focusStanding adds the current career effect. Preview and tick share these reads. The existing Toil, trade-profit, military-command and intrigue algorithms retain their own canonical state and guards.
+focusRoutines additionally supports a literal range instead of base or balanceRange, capped skill terms (cap is zero to 10000), specialization terms for the matching focusGold, focusPrestige or focusResearch channel, and gold income terms with id tax or bishopric and factor zero to one. research steps use the same bounded arithmetic through the canonical research account. Standing roles include liege, liegeOrLord and administration; optional specialization:focusStanding adds the current career effect. Preview and tick share these reads. The military-command and intrigue algorithms retain their own canonical state and guards; Toil and trade profit run through the commoner work operations below.
+
+Commoner and career work operations
+
+Three trusted work algorithms are registered operation kinds. Toil ships as householdService followed by serfHarvest; the trading focus ships as stockTrading.
+
+- householdService takes no parameters. While the household holds an active service appointment it does the day's work alone: the role's wage, training, patron Standing and duty credit through the household service system, which credits only a household whose current focus is Toil. It also supplies the appointment's focus label and description. While the appointment is suspended it is a protected guard: the focus cannot be chosen and shows the suspension reason.
+- serfHarvest draws a daily wage from exactly one of range (a literal low and high pair) or balanceRange (a numeric balance pair), scaled by the provisions market and local conflict, then rolls injuryChance (a seasonal chance from zero to one) for a loss of injuryHealth (zero to 10) with a news line. For a serf whose tenure names its own work, it supplies the tenure's work label and description.
+- stockTrading adds an expected seasonal profit of successBase plus Stewardship × skillChance, times profitBase plus Stewardship ÷ profitSkillDivisor, minus the remaining chance times loss. It multiplies that by poorStockFactor while the household's coin is below stockThreshold, never pays less than minimum, and rolls Stewardship training at trainingChance. Below the stock threshold it supplies the low-stock description.
+
+serfHarvest and stockTrading take their numbers from policy, which names an actionPolicies record with the same bounds as the shipped toil and trade_run policies, or carry them inline; a step may not do both. Shipped Toil and trade keep their numbers in actionPolicies.toil and actionPolicies.trade_run, so existing policy overrides still apply. An operation that does the day's work alone also stops the gain, preview, guard and text of later steps while it applies, and its focus earns no vocational multiplier. Text an operation supplies replaces the focus record's own label or description, and a resolved variant's, only while it applies. A variant whose routine replaces the focus's own runs that routine's operations, guards and text instead.
+
+```json
+{
+  "focuses": [{ "id": "tend_river_meadow", "handler": "declarative_focus",
+    "label": "Tend the river meadow", "desc": "Cut hay on the common meadow.",
+    "order": 90, "contexts": ["home"] }],
+  "focusRoutines": {
+    "tend_river_meadow": [{ "kind": "serfHarvest", "range": [2, 6],
+      "injuryChance": 0.05, "injuryHealth": 1 }]
+  }
+}
+```
 
 deedEvents maps existing simple event-dispatch deeds to effective event ids, retaining each deed's availability, cooldown and day cost. It cannot replace a deed that owns a transaction. New deeds use the existing declarative_deed event capability. The six base bindings are seek_blessing, hold_court, visit_diocese, ecclesiastical_court, extraordinary_tithe and hold_feast. Entries replace by id and validation resolves same-import events before storage.
 
@@ -8293,9 +8495,23 @@ Collective demand gates receive the candidate demand definition. Commons, taxati
 
 Bounded deed transactions
 
-deedRoutines maps action ids to complete bounded transactions (at most 128). The converted built-in actions give_alms, squeeze_taxes and convene_synod retain their existing eligibility handlers. The converted work and life deeds swear_friend, mediate and scheme_rival keep only the protected guards listed under Focus and deed overrides; their offering rules are data visibility and eligibility. A new declarative_deed may instead provide its transaction in this root, omitting costs, effects, queueEvent, choices and capability from the deed definition. Ordinary visibility, eligibility, cooldown and day-spending fields still apply.
+deedRoutines maps action ids to complete bounded transactions (at most 128). The converted built-in actions give_alms, squeeze_taxes and convene_synod retain their existing eligibility handlers. The converted work and life deeds swear_friend, mediate and scheme_rival keep only the protected guards listed under Focus and deed overrides; their offering rules are data visibility and eligibility. The realm and war routines below keep their protected checks on their operations. A new declarative_deed may instead provide its transaction in this root, omitting costs, effects, queueEvent, choices and capability from the deed definition. Ordinary visibility, eligibility, cooldown and day-spending fields still apply.
 
-A routine contains optional resource costs, exactly one effects record or known queueEvent, optional tax income and optional message. Effects permit gold, prestige, piety and popularOpinion from -10000 to 10000, a stable setFlag and opinion with a friend/rival/priest/lord role and amt from -100 to 100. They use the existing event effect interpreter and preview. Tax income declares kind tax, factor 0-2 and minimum 0-10000; it adds max(minimum, rounded current tax times factor) gold. Costs use the existing bounded resource-cost schema and are rechecked before payment. A message has a unique news.action.<id> key and nonempty English text up to 2000 characters; registration occurs at publication. No custom callback, arbitrary state write or executable operation is accepted. This root cannot replace a bespoke canonical transaction handler.
+A routine contains optional resource costs, exactly one effects record, known queueEvent or named operation, optional tax income and optional message. Effects permit gold, prestige, piety and popularOpinion from -10000 to 10000, a stable setFlag and opinion with a friend/rival/priest/lord role and amt from -100 to 100. They use the existing event effect interpreter and preview. Tax income declares kind tax, factor 0-2 and minimum 0-10000; it adds max(minimum, rounded current tax times factor) gold. Costs use the existing bounded resource-cost schema and are rechecked before payment. A message has a unique news.action.<id> key and nonempty English text up to 2000 characters; registration occurs at publication. No custom callback or arbitrary state write is accepted; an operation may only name a registered engine transaction. This root cannot replace a bespoke canonical transaction handler.
+
+Routine operations. `operation` names one trusted engine transaction from the deed operation registry (`FB.deedRoutineOperationKinds()`). Each kind carries a protected guard, which also hides any deed that runs it while the guard fails, and may carry a protected blocked reason; both are checked again before costs are paid, and neither draws randomness. Costs are paid, then the operation runs, then the optional message. A new declarative_deed may run an operation with its own costs, visibility, eligibility and cooldown. The registered kinds are:
+
+| Operation | Guard | Blocked reason | Transaction |
+|---|---|---|---|
+| mercenary_company | the player's own war | a fiscal restriction | a mercenary company joins the war |
+| extraordinary_taxes | at least one vassal | a fiscal restriction, then a council that withholds consent | the existing extraordinary tax on eligible vassals |
+| castellan_renewal | a fixed-term Castellan appointment inside its renewal window | the renewal status | the seeded renewal petition |
+| castellan_resignation | a Castellan appointment | none | the appointment ends by resignation |
+| contingent_command | a ruler's contingent the player may take and does not yet lead | the command status | the player takes the contingent |
+| host_demobilization | the player's own war and field host, not a great holy war host | none | the host is sent home |
+| claim_renunciation | a fabricated claim | none | the claim is renounced |
+
+The built-in hire_mercs (15 gold), demand_taxes, renew_castellany, resign_castellany, seek_field_command, demuster_host and abandon_claim run from such routines with the outcomes and draw order of their former handlers. Hiring a company shows its gold cost in the Deeds details, and a short purse now reads with the shared cost wording.
 
 Chance routines. A routine may instead declare chance, success and failure, and then has no top-level effects, queueEvent, income or message. chance has base (0-1) and up to four terms, added in declared order. A term is kind skill with a skill id (dip, mar, ste, int or lea) and perPoint (-0.1 to 0.1), adding the actor's current skill times perPoint, or kind standing with a friend, rival, priest or lord role and divisor (100-10000), adding the player's Standing with that person divided by divisor. A standing term never creates the person; with nobody in the role it adds nothing. The total is clamped to 0-1. success and failure are nonempty branch records with optional effects (the effect vocabulary above), training, standing, rivalHeat, queueEvent and message. training declares a skill id and chance (0-1). standing declares a friend, rival, priest or lord role, boolean create and amount (-100 to 100); it changes Standing with that person by exactly the amount, unlike opinion, which applies the personal regard multipliers. rivalHeat (-100 to 100) changes the heat of the player's rivalry the way an event's rivalHeat effect does. A message may also name a role; its text then receives that person's name as {name}, empty when nobody holds the role. Message keys stay unique across every record and branch. Costs are paid first; then one draw decides success, then the chosen branch draws its training roll before its effects apply. A missed training roll still applies a zero skill change. Standing, rivalry heat, the queued event and the news follow in that order. The Deeds details show the success chance, each branch's consequences, rivalry heat included, and its training chance; previews draw nothing and create nobody. The built-in mediate and scheme_rival deeds run from such routines with the same outcomes and draw order as their former handlers.
 

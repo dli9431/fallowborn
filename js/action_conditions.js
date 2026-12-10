@@ -173,6 +173,12 @@ window.FB = window.FB || {};
     return rank ? rank.tier : 0;
   }
 
+  /* Standing with the player's liege; none without a liege. */
+  function liegeStanding(state) {
+    const liege = state.player.liege;
+    return liege ? FB.standingOf(state, FB.political.realmReference(liege)) : 0;
+  }
+
   function contextOf(state, scope) {
     if (!scope.context) scope.context = C.playerContext(state);
     return scope.context;
@@ -284,6 +290,16 @@ window.FB = window.FB || {};
     return !(profession && FB.professionHasRole(profession, list));
   });
   flag('householdServiceActive', serviceActive);
+  /* An active appointment the household can work today. */
+  flag('householdServiceReady', function (state) {
+    return FB.householdServiceStatus && FB.householdServiceStatus(state).workReady;
+  });
+  /* Temporary levy service, which keeps the civilian career to return to. */
+  flag('levyService', function (state) { return state.player.professionBack; });
+  /* The primary role of the household's trade, not every role it also has. */
+  field('primaryCareerRoles', checkList(function () { return FB.CAREER_ROLES; }), function (state, list) {
+    return list.indexOf(FB.professionRole(state.player.profession)) >= 0;
+  });
 
   /* Church offices. */
   flag('holdsBishopric', function (state) {
@@ -297,6 +313,30 @@ window.FB = window.FB || {};
     return FB.papalOfficeOf && FB.papalOfficeOf(state, state.player.charId);
   });
   flag('underExcommunication', function (state) { return FB.playerExcommunicated(state); });
+  /* An abbey, or a see, is the player's only holding. */
+  flag('abbeyOnly', function (state) { return FB.playerAbbeyOnly && FB.playerAbbeyOnly(state); });
+  flag('bishopricOnly', function (state) {
+    return FB.playerBishopricOnly && FB.playerBishopricOnly(state);
+  });
+  /* Party to a current civil rent claim of a see: its bishop, possessor or judge. */
+  flag('episcopalClaimParty', function (state) {
+    return FB.episcopalClaims && FB.episcopalClaims.list(state, state.player.charId).length > 0;
+  });
+  /* A named ecclesiastical case to review, or a court the player may hold as its bishop. */
+  flag('religiousCaseParty', function (state) {
+    return FB.religiousCases && FB.religiousCases.entry(state);
+  });
+  /* A synodal settlement fee the player's local synod may enact or repeal. */
+  flag('synodalFeeAgenda', function (state) {
+    return FB.religiousCases && FB.religiousCases.synodalFeeAgenda(state);
+  });
+  /* Systems the player's own faith keeps, whatever the realm's form. */
+  field('faithSystemsAll', checkList(tableIds('systems')), function (state, list) {
+    const character = state.chars[state.player.charId];
+    return !!character && list.every(function (id) {
+      return FB.faithHasSystem(character.religion, id, state);
+    });
+  });
 
   /* Realm, war and command. atWar remains the player's own war. */
   flag('sovereign', function (state) { return FB.isPlayerSovereign(state); });
@@ -313,6 +353,10 @@ window.FB = window.FB || {};
   flag('liegeHost', function (state) {
     const p = state.player;
     return p.flags && p.flags.with_liege_host && p.liege && FB.isRealmAtWar(state, p.liege);
+  });
+  flag('restorationRight', function (state) {
+    const character = state.chars[state.player.charId];
+    return character && character.restorationRight;
   });
 
   /* Followings, ranks held without land and standing. */
@@ -334,6 +378,20 @@ window.FB = window.FB || {};
     return landlessRankTier(state) <= max;
   });
   flag('standingProgression', function (state) { return FB.standingProgression(state); });
+  flag('riseRewardByStanding', function (state) {
+    return state.player.riseReward && FB.standingProgression(state);
+  });
+  flag('landlessCountyRoute', function (state) {
+    return FB.landlessCountyRoute && FB.landlessCountyRoute(state);
+  });
+  /* Measured fields. An eligibility reason may name the declared value and
+     the player's current value (C.reasonValues). */
+  field('liegeStandingMin', checkInteger(-100, 100), function (state, min) {
+    return liegeStanding(state) >= min;
+  });
+  field('prestigeMin', checkInteger(0, 100000), function (state, min) {
+    return (Number(state.player.prestige) || 0) >= min;
+  });
   /* Standing with the person in one of the player's roles (the deed routine
      roles), read without creating anyone. Nobody in the role fails. */
   field('roleStanding', function (value, path, refs, errors) {
@@ -426,6 +484,11 @@ window.FB = window.FB || {};
   flag('royalKingdom', function (state) { return FB.royalKingdom && FB.royalKingdom(state); });
   flag('provincialContinuity', function (state) {
     return FB.aristocracy && FB.aristocracy.continuityRealm(state);
+  });
+
+  /* Treasury. */
+  field('goldMin', checkInteger(1, 1000000), function (state, min) {
+    return state.player.gold >= min;
   });
 
   /* The player's dated context: the shared selector vocabulary. */
@@ -644,6 +707,28 @@ window.FB = window.FB || {};
   /* Whether the player meets a validated condition record. Pure. */
   C.met = function (state, conditions) {
     return !conditions || conditionsMet(state, conditions, { context:null, roles:null });
+  };
+
+  /* Named values an eligibility reason may show. For each measured field the
+     record declares at its top level: the declared value under the field's
+     own name and the player's current value under the value name. Pure. */
+  const MEASURED = {
+    liegeStandingMin:{ name:'liegeStanding', read:function (state) {
+      return Math.round(liegeStanding(state));
+    } },
+    prestigeMin:{ name:'prestige', read:function (state) {
+      return Math.round(Number(state.player.prestige) || 0);
+    } }
+  };
+  C.reasonValues = function (state, conditions) {
+    const out = {};
+    for (const name in MEASURED) {
+      if (own(MEASURED, name) && conditions && conditions[name] !== undefined) {
+        out[name] = conditions[name];
+        out[MEASURED[name].name] = MEASURED[name].read(state);
+      }
+    }
+    return out;
   };
 
   /* ---- Action roles -------------------------------------------------------
