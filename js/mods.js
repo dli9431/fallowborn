@@ -1524,8 +1524,16 @@ window.FBMODS = window.FBMODS || [];
         startReligion:true, revisionIdentities:true, familyPresets:true, tracks:true, trackLocations:true, hidden:true,
         rulerRealmId:true, existingPerson:true, originalPrincipal:true, mobilePrincipal:true, governmentForm:true, characterName:true, onboarding:true, requirements:true,
         system:true, systems:true, birthplaces:true, broughtFrom:true, pathIntros:true, officeFamily:true,
-        landlessRank:true
+        landlessRank:true, bornHere:true
       }, path);
+      // A known person born at the start's own place; never claimed by default.
+      if (own(scenario, 'bornHere')) {
+        if (scenario.bornHere !== true) fail(path + '.bornHere', 'must be true when present.');
+        else if (!scenario.rulerRealmId && !scenario.existingPerson && !scenario.originalPrincipal &&
+          !scenario.mobilePrincipal) {
+          fail(path + '.bornHere', 'needs a fixed identity (rulerRealmId, existingPerson, originalPrincipal or mobilePrincipal).');
+        }
+      }
       // The family of a ruler whose church office is not inherited.
       if (own(scenario, 'officeFamily')) {
         const fault = FB.startOfficeFamilyFault(scenario);

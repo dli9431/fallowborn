@@ -3199,6 +3199,19 @@ FB.CHANGELOG = [
     FB.ui.showScreen('bookmarks', back ? setupRestore('bookmarks') : undefined);
   }
 
+  /* The setup line naming where a start begins. A chosen birthplace, or a
+     known person's own (bornHere:true), reads as Birthplace; a ruler, or a
+     mobile principal who leads the opening coalition, rules from it; any
+     other known person only starts there. */
+  FB.startPlaceText = function (scenario, bookmark, place) {
+    const sc = scenario || {}, p = { place:place };
+    if (sc.broughtFrom) return FB.T('You were brought to: {place}', p);
+    const fixed = sc.rulerRealmId || sc.existingPerson || sc.originalPrincipal || sc.mobilePrincipal;
+    if (!fixed || sc.bornHere === true) return FB.T('Birthplace: {place}', p);
+    const leads = sc.mobilePrincipal && FB.mobile && bookmark && FB.mobile.startRole(sc, bookmark);
+    return sc.rulerRealmId || leads ? FB.T('Ruling from: {place}', p) : FB.T('Starting in: {place}', p);
+  };
+
   FB.quickStartOf = function (id) {
     return (FBDATA.quickStarts || []).filter(function (definition) { return definition.id === id; })[0] || null;
   };
@@ -3887,16 +3900,14 @@ FB.CHANGELOG = [
       pr, G.pending.culture, G.pending.religion);
     G.pending.culture = currentCommunity.culture;
     G.pending.religion = currentCommunity.religion;
-    /* Fixed-place starts skip the map, so every start names its birthplace. */
+    /* Fixed-place starts skip the map, so every start names its place;
+       FB.startPlaceText decides whether that place is a birthplace. */
     const birthSite = FB.settlementsOf(null, pr.id)[G.pending.settlementIdx || 0];
     const provinceName = FB.L(pr.name);
-    const startPlace = {
-      place:birthSite && birthSite.name && birthSite.name !== provinceName
+    $('cg-place').textContent = FB.startPlaceText(G.pending.scenario, FB.activeBookmark,
+      birthSite && birthSite.name && birthSite.name !== provinceName
         ? FB.T('{settlement}, {province}', { settlement:birthSite.name, province:provinceName })
-        : provinceName
-    };
-    $('cg-place').textContent = G.pending.scenario.broughtFrom ? FB.T('You were brought to: {place}', startPlace)
-      : FB.T('Birthplace: {place}', startPlace);
+        : provinceName);
     const communityBox = $('cg-community');
     /* the community choice only exists when the county actually holds more
        than one — a single-community county has nothing to ask */

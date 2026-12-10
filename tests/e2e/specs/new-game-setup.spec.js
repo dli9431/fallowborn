@@ -10,7 +10,15 @@ dependsOnRuntime(__filename, [
   'data/mobile_confederations.js', 'data/bookmark_711.js', 'data/bookmark_800.js',
   'data/bookmark_1204.js', 'data/bookmark_1204_terrain.js',
   'js/main.js', 'js/ui_misc.js', 'js/portrait.js', 'js/starts.js', 'js/station.js', 'js/world.js',
-  'js/mapview.js', 'js/bookmark_sources.js', 'js/save.js'
+  'js/mapview.js', 'js/bookmark_sources.js', 'js/save.js',
+  'js/mods.js', 'js/mobile_confederations.js',
+  'data/starts_451.js', 'data/starts_1241.js', 'data/starts_alexander_1241.js',
+  'data/starts_634_rulers.js', 'data/starts_antioch_1096.js', 'data/starts_church_rulers.js',
+  'data/starts_claimants_1066.js', 'data/starts_clovis_493.js', 'data/starts_courts_800.js',
+  'data/starts_eastern_rulers_1096.js', 'data/starts_frederick_1241.js', 'data/starts_laskaris_1204.js',
+  'data/starts_rulers_568.js', 'data/starts_rulers_568_east.js', 'data/starts_rulers_711.js',
+  'data/starts_rulers_800.js', 'data/starts_silesia_1241.js', 'data/starts_tuscany_1096.js',
+  'data/starts_valencia_1096.js', 'data/starts_western_rulers_1096.js', 'data/starts_york_wessex_867.js'
 ]);
 
 /* The ordinary new-game path: starting date, beginning, birthplace and
@@ -293,7 +301,7 @@ test('an existing court reads as a fixed identity and a Constantinople household
     await expect(page.locator('#cg-sex-row')).toBeHidden();
     await expect(page.locator('#cg-fixed .pick-location-title')).toHaveText('Muhammad II');
     await expect(page.locator('#cg-fixed .pick-location-meta')).toHaveText('Man');
-    await expect(page.locator('#cg-place')).toHaveText('Birthplace: Gurganj');
+    await expect(page.locator('#cg-place')).toHaveText('Ruling from: Gurganj');
     await expect(page.locator('#cg-family')).toContainText('The court at Gurganj — age 35 · Khwarazmshah');
     await expect(page.locator('#btn-cg-start')).toBeFocused();
 
@@ -312,6 +320,109 @@ test('an existing court reads as a fixed identity and a Constantinople household
         culture:me.culture, religion:me.religion, tier:s.player.tier };
     })).toMatchObject({ bookmark:'1204', county:'constantinople', culture:'greek', religion:'orthodox', tier:1 });
   });
+
+/* A known person's start names a birthplace only when the start declares
+   bornHere:true; otherwise a ruler rules from the place and anyone else
+   starts there. */
+test('every bundled historical start claims a birthplace only with bornHere, and mods must declare it truthfully',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await expect.poll(function () {
+      return page.evaluate(function () { return !!FB.game.contentReady; });
+    }, { timeout:40 * 1000 }).toBe(true);
+    const result = await page.evaluate(function () {
+      const before = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
+      const all = FBDATA.startScenarios;
+      const fixed = all.filter(function (sc) {
+        return sc.rulerRealmId || sc.existingPerson || sc.originalPrincipal || sc.mobilePrincipal;
+      });
+      const labels = ['Birthplace: Here', 'Ruling from: Here', 'Starting in: Here'];
+      const wrong = fixed.filter(function (sc) {
+        const text = FB.startPlaceText(sc, null, 'Here');
+        return labels.indexOf(text) < 0 || (text === labels[0]) !== (sc.bornHere === true) ||
+          (!!sc.rulerRealmId && sc.bornHere !== true && text !== labels[1]);
+      }).map(function (sc) { return sc.id; });
+      function copy(id) {
+        return JSON.parse(JSON.stringify(all.find(function (sc) { return sc.id === id; })));
+      }
+      function faults(sc) {
+        return FB.mods.validate({ name:'Birthplace review', startScenarios:[sc] }).join(' | ');
+      }
+      const born = copy('batu_1241'), denied = copy('batu_1241'), ordinary = copy('hungarian_village_household_1241');
+      born.bornHere = true;
+      denied.bornHere = false;
+      const claimed = copy('hungarian_village_household_1241');
+      claimed.bornHere = true;
+      const out = {
+        fixed:fixed.length >= 45,
+        named:['muhammad_1204', 'batu_1241', 'koten_1241', 'alexander_1241', 'attila_451', 'aetius_451']
+          .filter(function (id) { return !fixed.some(function (sc) { return sc.id === id; }); }),
+        wrong:wrong,
+        batu:FB.startPlaceText(copy('batu_1241'), null, 'Volodymyr'),
+        koten:FB.startPlaceText(copy('koten_1241'), null, 'Here'),
+        aetius:FB.startPlaceText(copy('aetius_451'), null, 'Here'),
+        alexander:FB.startPlaceText(copy('alexander_1241'), null, 'Here'),
+        bornText:FB.startPlaceText(born, null, 'Volodymyr'),
+        ordinaryText:FB.startPlaceText(ordinary, null, 'Here'),
+        bornValid:faults(born),
+        denied:faults(denied),
+        claimed:faults(claimed)
+      };
+      out.pure = before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter();
+      return out;
+    });
+    expect(result).toMatchObject({ fixed:true, named:[], wrong:[], batu:'Ruling from: Volodymyr',
+      koten:'Starting in: Here', aetius:'Starting in: Here', alexander:'Starting in: Here',
+      bornText:'Birthplace: Volodymyr', ordinaryText:'Birthplace: Here', bornValid:'', pure:true });
+    expect(result.denied).toContain('startScenarios.batu_1241.bornHere must be true when present.');
+    expect(result.claimed).toContain('startScenarios.hungarian_village_household_1241.bornHere needs a fixed identity');
+  });
+
+/* Opens each start's character screen and reads its place line. Back from a
+   fixed start may pass through its one-county birthplace map first. */
+async function expectStartPlaces(page, rows) {
+  for (const row of rows) {
+    await page.locator('#scenariolist [data-scenario="' + row.id + '"]').click();
+    await expect(page.locator('#chargen:not(.hidden)')).toBeVisible();
+    await expect(page.locator('#cg-place'), row.id).toHaveText(row.place);
+    await page.locator('#btn-cg-back').click();
+    await expect(page.locator('#pickprov:not(.hidden), #newgame:not(.hidden)').first()).toBeVisible();
+    if (await page.locator('#pickprov:not(.hidden)').isVisible()) await page.locator('#btn-pick-back').click();
+    await expect(page.locator('#newgame:not(.hidden)')).toBeVisible();
+  }
+}
+
+test('1241 rulers rule from their place, unseated figures start there, and a household is still born there',
+  async function ({ page }, testInfo) {
+    await useReleasedStartRules(page);
+    await openGame(page, testInfo);
+    await newGame(page);
+    await chooseDate(page, '1241');
+    await expectStartPlaces(page, [
+      { id:'batu_1241', place:/^Ruling from: (.+, )?Volodymyr$/ },
+      { id:'bela_1241', place:/^Ruling from: \S/ },
+      { id:'koten_1241', place:/^Starting in: \S/ },
+      { id:'alexander_1241', place:/^Starting in: \S/ }
+    ]);
+    await page.locator('#scenariolist [data-scenario="hungarian_village_household_1241"]').click();
+    await expect(page.locator('#pickprov:not(.hidden), #chargen:not(.hidden)').first()).toBeVisible();
+    if (await page.locator('#pickprov:not(.hidden)').isVisible()) await page.locator('#btn-pick-random').click();
+    await expect(page.locator('#chargen:not(.hidden)')).toBeVisible();
+    await expect(page.locator('#cg-place')).toHaveText(/^Birthplace: \S/);
+  });
+
+test('Attila leads the coalition from his place and Aetius only starts at his', async function ({ page }, testInfo) {
+  // 451 is a hidden date; a review session lists it, as landless-rank.spec.js does.
+  await useReviewStartRules(page);
+  await openGame(page, testInfo);
+  await page.evaluate(function () { FBDATA.bookmarks['451'].hidden = false; });
+  await newGame(page);
+  await chooseDate(page, '451');
+  await expectStartPlaces(page, [
+    { id:'attila_451', place:/^Ruling from: \S/ },
+    { id:'aetius_451', place:/^Starting in: \S/ }
+  ]);
+});
 
 test('a preconfigured review session opens hidden and earned beginnings', async function ({ page }, testInfo) {
   await useReviewStartRules(page);

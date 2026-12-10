@@ -228,8 +228,11 @@ stable bookmark or scenario id after the list rebuilds. A screen opened without 
 focuses its first shown, editable field or enabled button. The starting-date and beginning lists
 reserve bottom padding for the title music controls, so their Back row always scrolls clear of the
 corner the controls occupy; the birthplace and character screens still hide those controls on
-phone-sized screens. Character creation names the birthplace on every start, which matters for
-existing-ruler starts that skip the map. An existing court or office start fixes who the player is,
+phone-sized screens. Character creation names the start's place on every start, which matters for
+fixed starts that skip the map. A chosen birthplace reads **Birthplace**. A known person's place
+reads **Birthplace** only when the start declares `bornHere`; otherwise a ruler, or a mobile
+principal who leads the opening coalition, reads **Ruling from**, and any other known person
+(a guarded principal or an existing courtier) reads **Starting in**. An existing court or office start fixes who the player is,
 so its name and sex appear as a summary card instead of read-only controls, and focus starts on
 Begin Your Story. Hosted telemetry emits a distinct viewed event for
 starting date, the optional seed dialog, beginning, birthplace, and character creation. Each

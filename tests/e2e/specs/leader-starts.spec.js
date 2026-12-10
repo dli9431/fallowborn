@@ -40,6 +40,8 @@ async function beginFromCard(page, id, name) {
   await expect(page.locator('#cg-name')).toHaveValue(name);
   await expect(page.locator('#cg-name')).toHaveAttribute('readonly', '');
   await expect(page.locator('input[name=cg-family]')).toHaveCount(1);
+  // Each leader here rules from the place; none declares it a birthplace.
+  await expect(page.locator('#cg-place')).toHaveText(/^Ruling from: \S/);
   await page.getByRole('button', { name:'Begin Your Story', exact:true }).click();
   await page.getByRole('button', { name:'Begin', exact:true }).click();
   await page.evaluate(function () { FB.game.setPaused(true); });
@@ -78,6 +80,8 @@ test('a Baldwin code naming another county is rejected', async function ({ page 
   await page.locator('#ng-seed').fill('LEADER-1204-baldwin_1204-constantinople-m-Baldwin_of_Flanders');
   await page.locator('#ng-seed').press('Enter');
   await expect(page.locator('#cg-name')).toHaveValue('Baldwin of Flanders');
+  // Baldwin was born at Valenciennes, so a code keeps him ruling from Constantinople.
+  await expect(page.locator('#cg-place')).toHaveText(/^Ruling from: (.+, )?Constantinople$/);
 });
 
 test('Batu leads the existing western command without land and keeps it across a save', async function ({ page }, info) {
