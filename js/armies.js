@@ -3608,6 +3608,60 @@ window.FB = window.FB || {};
     return goal ? goal.pid : null;
   };
 
+  /* Lead the host's field benefit. Each day a commander leads a host in an
+     ordinary war adds to that war's led days; up to 90 of them give the host
+     a tenth more battle power, and the next battle spends them. The player's
+     realm hosts gain it from Lead the host (war_win/war_loss spend it). The
+     hosts of a following the player heads gain it from a command focus, on
+     the following's own wars, and their next field battle spends it. */
+  const LED_FULL_DAYS = 90, LED_BONUS = 0.1;
+  function ledBattleFactor(war) {
+    return 1 + Math.min(LED_FULL_DAYS, war.led || 0) / LED_FULL_DAYS * LED_BONUS;
+  }
+  function headedFollowing(state) {
+    return FB.mobile && FB.mobile.headedFollowing ? FB.mobile.headedFollowing(state) : null;
+  }
+  // The following's own active wars; the player's realm keeps Lead the host.
+  function followingWars(state, rid) {
+    return rid && rid !== 'player' && state.wars ? FB.realmWars(state, rid) : [];
+  }
+  function followingHosts(state, rid) {
+    return (state.armies || []).filter(function (a) {
+      return a.realm === rid && a.mobileFollowing && a.men > 0;
+    });
+  }
+  /* Pure read of a following's host readiness: its hosts, its wars, the
+     most days led in any of them and the battle power that gives. */
+  FB.followingHostReadiness = function (state, rid) {
+    const wars = followingWars(state, rid);
+    let days = 0;
+    for (const w of wars) days = Math.max(days, Math.min(LED_FULL_DAYS, w.led || 0));
+    return { hosts:rid ? followingHosts(state, rid).length : 0, wars:wars.length, days:days,
+      bonus:days / LED_FULL_DAYS * LED_BONUS, fullDays:LED_FULL_DAYS, fullBonus:LED_BONUS };
+  };
+  /* One day of leading a following's hosts: a led day on each of its wars,
+     while it has a host. Lead the host's own counter is never touched. */
+  FB.steadyFollowingHosts = function (state, rid) {
+    if (!followingHosts(state, rid).length) return 0;
+    const wars = followingWars(state, rid);
+    for (const w of wars) w.led = (w.led || 0) + 1;
+    return wars.length;
+  };
+  function followingReadinessFactor(state, army) {
+    if (!army.mobileFollowing || !army.warId) return 1;
+    const war = FB.ordinaryWarById(state, army.warId);
+    return war && war.led && headedFollowing(state) === army.realm ? ledBattleFactor(war) : 1;
+  }
+  // A field battle spends the readiness of the headed following's wars it fought in.
+  function spendFollowingReadiness(state, hosts) {
+    const rid = headedFollowing(state);
+    if (!rid) return;
+    for (const h of hosts) {
+      const war = h.realm === rid && h.mobileFollowing && h.warId && FB.ordinaryWarById(state, h.warId);
+      if (war && war.led) war.led = 0;
+    }
+  }
+
   /* role: 'defense' for the camp holding the ground, 'attack' otherwise
      (the default for neutral previews such as the automation odds check) */
   function battlePower(state, army, pid, role) {
@@ -3648,7 +3702,7 @@ window.FB = window.FB || {};
       const war = FB.ordinaryWarById(state, army.warId);
       if (war) {
         pw *= war.strength || 1;
-        pw *= 1 + Math.min(90, war.led || 0) / 90 * 0.1;
+        pw *= ledBattleFactor(war);
         if (war.rested) pw *= 1.05;
       }
       if (army.warId === 'holy' && FB.campaignHostModBonus) {
@@ -3665,6 +3719,7 @@ window.FB = window.FB || {};
       pw *= 1 + (FB.techBonus ? FB.techBonus(state, 'battle', army.realm) : 0) +
         // The ruler's personal bonus from matching affinity buildings it holds.
         (r && r.alive && FB.buildingRulerBonuses ? FB.buildingRulerBonuses(state, army.realm).battle : 0);
+      pw *= followingReadinessFactor(state, army);
     }
     if (pid && FB.fortBattleBonus) {
       pw *= 1 + FB.fortBattleBonus(state, pid, army);
@@ -3940,6 +3995,7 @@ window.FB = window.FB || {};
     if (FB.mobile) {
       FB.mobile.cohesionBattle(state,winnerSide,true);
       FB.mobile.cohesionBattle(state,loserSide,false);
+      spendFollowingReadiness(state, winnerSide.concat(loserSide));
     }
     const winnerLosses = spreadLosses(state, winnerSide, winnerLoss);
     for (const h of winnerSide) if (h.men < 1) h.men = 1;

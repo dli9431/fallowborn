@@ -1,0 +1,31 @@
+{
+  "name": "Glassroad command focuses",
+  "focuses": [
+    {
+      "id": "glassroad_share_water",
+      "label": "💧 Share out the water",
+      "desc": "Walk the camp at dusk and see that every household gets its share of the water.",
+      "order": 2301,
+      "handler": "declarative_focus",
+      "contexts": ["home"],
+      "visibility": { "rolesAny": ["following_leader"] }
+    },
+    {
+      "id": "glassroad_petition_patron",
+      "label": "✉ Write to your patron",
+      "desc": "Write to the one who issued your commission and ask for patience.",
+      "order": 2302,
+      "handler": "declarative_focus",
+      "contexts": ["home"],
+      "visibility": { "rolesAny": ["following_leader"] }
+    }
+  ],
+  "focusRoutines": {
+    "glassroad_share_water": [
+      { "kind": "memberSupport", "amount": 9 }
+    ],
+    "glassroad_petition_patron": [
+      { "kind": "superiorStanding", "amount": 3 }
+    ]
+  }
+}

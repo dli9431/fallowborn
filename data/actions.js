@@ -234,7 +234,21 @@ FBDATA.focuses = [
   { id:'camp_rest', handler:'declarative_focus', label:'🏕 Rest in camp', order:36,
     desc:'Let the camp rest, mend its gear and share food with your people. (+health, +member support where your following keeps it)',
     contexts:['home', 'afield'], art:'rest',
-    visibility:{ landlessLeader:true } }
+    visibility:{ landlessLeader:true } },
+  /* Command focuses for leaders of a following. Their work is a command
+     routine below; each preview says which of its effects apply. */
+  { id:'ride_columns', label:'🐎 Ride among the columns and camps', order:2101,
+    desc:'Ride from host to host to see to horses, scouts and discipline. While your following is at war, each day steadies its hosts for their next field battle, as leading the host does. (+Martial over time)',
+    contexts:['home'], visibility:{ rolesAny:['following_leader'] }, handler:'declarative_focus',
+    variants:[{ id:'command_scene', selector:{ rolesAny:['following_leader'] }, art:'command' }] },
+  { id:'hold_council', label:'⛺ Hold council with the commanders', order:2102,
+    desc:'Sit with your commanders and the heads of the households. Where they apply, this raises the support of your following’s members, your Standing with the person who issued your commission and the loyalty of your captains. (+Diplomacy over time)',
+    contexts:['home'], visibility:{ rolesAny:['following_leader'] }, handler:'declarative_focus',
+    variants:[{ id:'council_scene', selector:{ rolesAny:['following_leader'] }, art:'hall' }] },
+  { id:'hunt_with_guard', label:'🏹 Hunt and train with the guard', order:2103,
+    desc:'Hunt, ride and shoot with the men of your guard. (+Martial over time, a little prestige)',
+    contexts:['home'], visibility:{ rolesAny:['following_leader'] }, handler:'declarative_focus',
+    variants:[{ id:'hunt_scene', selector:{ rolesAny:['following_leader'] }, art:'training' }] }
 ];
 
 FBDATA.deeds = [
@@ -1073,6 +1087,10 @@ FBDATA.focusRoutines = {
   ],
 
   /* Command focuses for leaders of a following. */
+  ride_columns:[{ kind:'hostReadiness' }, { kind:'training', chance:0.4, skill:'mar' }],
+  hold_council:[{ kind:'memberSupport', amount:6 }, { kind:'superiorStanding', amount:4 },
+    { kind:'captainLoyalty', amount:6 }, { kind:'training', chance:0.5, skill:'dip' }],
+  hunt_with_guard:[{ kind:'resource', resource:'prestige', base:2 }, { kind:'training', chance:0.6, skill:'mar' }],
 
   /* Devotion and rest focuses by role. */
   "ruler_devotion": [

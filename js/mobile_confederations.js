@@ -577,6 +577,34 @@
     r.revision++;
     return true;
   };
+  /* Council support. Another owner, such as a leader's command focus, may
+     move the support of the members a leader can sit with: available
+     principals other than the player. Captains are left out, because their
+     support is their loyalty and changes only through changeCaptainLoyalty
+     (js/mobile_columns.js). Null where the following tracks no support. */
+  function councilMembers(s,rid) {
+    var r=M.row(s,rid), p=M.profile(s,rid);
+    if (!r || !p || !p.cohesionPolicy || !r.cohesion || r.status!=='active') return null;
+    var captains=r.columns && M.captainLoyalty ? r.columns.entries.map(function (c) {
+      var read=M.captainLoyalty(s,rid,c.id);
+      return read ? read.memberId : null;
+    }) : [];
+    return r.members.filter(function (m) {
+      return m.principal.id!==s.player.charId && captains.indexOf(m.id)<0 && availablePerson(s,s.chars[m.principal.id]);
+    });
+  }
+  M.councilSupportMembers = function (s,rid) {
+    var list=councilMembers(s,rid);
+    return list ? list.map(function (m) {return m.id;}) : null;
+  };
+  M.changeMemberSupport = function (s,rid,amount) {
+    var list=councilMembers(s,rid);
+    if (!list || !Number.isFinite(amount)) return null;
+    amount=FB.clamp(amount,-100,100);
+    list.forEach(function (m) {shiftSupport(m,amount);});
+    if (list.length && amount) M.row(s,rid).revision++;
+    return list.length;
+  };
   M.memberResponses = function (s,rid) {
     var r=M.row(s,rid), p=M.profile(s,rid), policy=p && p.cohesionPolicy, moving=M.migration(s,rid);
     if (!r || !policy || !moving || r.status!=='active') return;
