@@ -3600,20 +3600,9 @@ window.FB = window.FB || {};
     run: function () {
       if (FB.ui && FB.ui.showIntrigueAssets) FB.ui.showIntrigueAssets();
     } },
+  /* Its chance, branches, training and news are the deedRoutines record. */
   { id: 'mediate', automatableRecurring:true, requiresAdult:true,
-    show: function (s) { return !FB.station.isLanded(s.player, s); },
-    run: function (s) {
-      const policy = FBDATA.actionPolicies.mediate;
-      if (FB.chance(socialDeedChance(s, 'mediate'))) {
-        FB.applyEffects(s, { prestige: policy.successPrestige, popularOpinion: policy.successOpinion, skills: { dip: FB.chance(policy.trainingChance) ? 1 : 0 } });
-        FB.news(s, FB.msg('news.action.mediate_success',
-          '🤝 Your judgment mends a feud; both houses owe you thanks.', {}));
-      } else {
-        FB.applyEffects(s, { prestige: policy.failurePrestige });
-        FB.news(s, FB.msg('news.action.mediate_failure',
-          '🤝 Both sides leave angrier — at each other, and at you.', {}));
-      }
-    } },
+    show: function (s) { return !FB.station.isLanded(s.player, s); } },
   { id: 'swear_friend', requiresAdult:true,
     desc: function (s) {
       const f = FB.getRole(s, 'friend', false);
@@ -5432,7 +5421,7 @@ window.FB = window.FB || {};
 
   function socialDeedChance(state, id) {
     const policy = FBDATA.actionPolicies[id], rival = id === 'scheme_rival' ? FB.getRole(state,'rival',false) : null;
-    return FB.clamp(policy.successBase + FB.skillOf(me(state),id === 'mediate' ? 'dip' : 'int') * policy.skillChance +
+    return FB.clamp(policy.successBase + FB.skillOf(me(state),'int') * policy.skillChance +
       (rival ? FB.standingOf(state,{kind:'character',id:rival.id}) / policy.standingDivisor : 0),0,1);
   }
   function socialDeedPreview(state, id) {
@@ -5441,11 +5430,8 @@ window.FB = window.FB || {};
       FB.T('Prestige on success: {success}; on failure: {failure}.', {success:policy.successPrestige,failure:policy.failurePrestige}),
       FB.T('Training on success: {chance}%.', {chance:policy.trainingChance * 100})
     ];
-    if (id === 'mediate') notes.push(FB.T('Popular opinion on success: {amount}.',{amount:policy.successOpinion}));
-    else {
-      notes.push(FB.T('Rival Standing on success: {amount}.',{amount:policy.successStanding}));
-      notes.push(FB.T('Rival heat on success: {success}; on failure: {failure}.',{success:policy.successHeat,failure:policy.failureHeat}));
-    }
+    notes.push(FB.T('Rival Standing on success: {amount}.',{amount:policy.successStanding}));
+    notes.push(FB.T('Rival heat on success: {success}; on failure: {failure}.',{success:policy.successHeat,failure:policy.failureHeat}));
     return {notes:notes, chance:socialDeedChance(state,id)};
   }
   function statefulFocusPreview(state, action) {
@@ -5477,11 +5463,14 @@ window.FB = window.FB || {};
       trade_run:{ successBase:[0,1], skillChance:[0,.1], profitBase:[0,100], profitSkillDivisor:[1,100], loss:[0,100], stockThreshold:[0,10000], poorStockFactor:[0,1], minimum:[0,100], trainingChance:[0,1] },
       lead_host:{ standing:[-100,100], trainingChance:[0,1] },
       scheming:{ powerBase:[0,100], powerSkillDivisor:[1,100], trainingChance:[0,1], discoveryCap:[0,1], discoveryBase:[0,1], exposureFactor:[0,1] },
-      scheme_rival:{ successBase:[0,1], skillChance:[0,.1], standingDivisor:[100,10000], trainingChance:[0,1], successPrestige:[-100,100], successStanding:[-100,100], successHeat:[0,100], failureHeat:[0,100], failurePrestige:[-100,100] },
-      mediate:{ successBase:[0,1], skillChance:[0,.1], trainingChance:[0,1], successPrestige:[-100,100], successOpinion:[-100,100], failurePrestige:[-100,100] }
+      scheme_rival:{ successBase:[0,1], skillChance:[0,.1], standingDivisor:[100,10000], trainingChance:[0,1], successPrestige:[-100,100], successStanding:[-100,100], successHeat:[0,100], failureHeat:[0,100], failurePrestige:[-100,100] }
     }, errors = [];
     if (!table || typeof table !== 'object' || Array.isArray(table)) return ['actionPolicies must be a policy table.'];
-    for (const id of Object.keys(table)) if (!Object.prototype.hasOwnProperty.call(schemas,id)) errors.push('actionPolicies.' + id + ' is not a registered transaction.');
+    for (const id of Object.keys(table)) {
+      if (Object.prototype.hasOwnProperty.call(schemas,id)) continue;
+      if (deedRoutinePolicyFields((refs && refs.deedRoutines || FBDATA.deedRoutines)[id])) errors.push.apply(errors, legacyRoutinePolicyFaults(id, table[id], (refs && refs.deedRoutines || FBDATA.deedRoutines)[id]));
+      else errors.push('actionPolicies.' + id + ' is not a registered transaction.');
+    }
     for (const id of Object.keys(schemas)) {
       const policy = table[id], schema = schemas[id], at = 'actionPolicies.' + id;
       if (id === 'keep_records') {
@@ -5505,64 +5494,224 @@ window.FB = window.FB || {};
     return errors;
   };
 
+  /* Deed routines. A routine is either one fixed transaction (effects or
+     queueEvent) or a chance with success and failure branches. Costs are paid
+     first, then the success roll is drawn, then the chosen branch's training
+     roll, so a chance routine keeps the draw order of the deed it replaced. */
+  const DEED_ROUTINE_SKILLS = ['dip','mar','ste','int','lea'];
+  const DEED_ROUTINE_ROLES = ['friend','rival','priest','lord'];
   FB.validateDeedRoutines = function (table, definitions, refs) {
     refs = refs || FBDATA;
     const errors = [], deeds = {}, messages = {};
     function object(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
     function fields(v, allowed, path) { for (const key of Object.keys(v)) if (allowed.indexOf(key) < 0) errors.push(path + '.' + key + ' is unsupported.'); }
     function number(n, low, high, path) { if (typeof n !== 'number' || !Number.isFinite(n) || n < low || n > high) errors.push(path + ' is out of bounds.'); }
+    function effects(v, path) {
+      if (!object(v)) { errors.push(path + ' must be a record.'); return; }
+      fields(v,['gold','piety','prestige','popularOpinion','setFlag','opinion','followers'],path);
+      if (v.followers !== undefined && FB.riseFollowers.effectFault(v.followers))
+        errors.push(path + '.followers ' + FB.riseFollowers.effectFault(v.followers));
+      for (const key of ['gold','piety','prestige','popularOpinion']) if (v[key] !== undefined) number(v[key],-10000,10000,path + '.' + key);
+      if (v.setFlag !== undefined && (typeof v.setFlag !== 'string' || !/^[a-z][a-z0-9_]*$/.test(v.setFlag))) errors.push(path + '.setFlag needs a stable flag.');
+      if (v.opinion !== undefined) {
+        const opinion = v.opinion;
+        if (!object(opinion)) errors.push(path + '.opinion must be a record.');
+        else { fields(opinion,['role','amt'],path + '.opinion'); if (DEED_ROUTINE_ROLES.indexOf(opinion.role) < 0) errors.push(path + '.opinion.role is unsupported.'); number(opinion.amt,-100,100,path + '.opinion.amt'); }
+      }
+    }
+    function message(m, path) {
+      if (!object(m) || typeof m.key !== 'string' || !/^news\.action\.[a-z][a-z0-9_]*$/.test(m.key) || messages[m.key] || typeof m.text !== 'string' || !m.text || m.text.length > 2000) errors.push(path + ' needs unique action news and bounded text.');
+      else { fields(m,['key','text'],path); messages[m.key] = true; }
+    }
+    function chance(c, path) {
+      if (!object(c)) { errors.push(path + ' must be a record.'); return; }
+      fields(c,['base','terms'],path);
+      number(c.base,0,1,path + '.base');
+      if (c.terms !== undefined && (!Array.isArray(c.terms) || c.terms.length > 4)) { errors.push(path + '.terms needs at most four modifiers.'); return; }
+      (c.terms || []).forEach(function (term, i) {
+        const at = path + '.terms[' + i + ']';
+        if (!object(term) || term.kind !== 'skill') { errors.push(at + ' needs a skill modifier.'); return; }
+        fields(term,['kind','id','perPoint'],at);
+        if (DEED_ROUTINE_SKILLS.indexOf(term.id) < 0) errors.push(at + ' names an unknown skill.');
+        number(term.perPoint,-0.1,0.1,at + '.perPoint');
+      });
+    }
+    function branch(b, path) {
+      if (!object(b) || !Object.keys(b).length) { errors.push(path + ' needs a branch record.'); return; }
+      fields(b,['effects','training','standing','queueEvent','message'],path);
+      if (b.effects !== undefined) effects(b.effects,path + '.effects');
+      if (b.training !== undefined) {
+        if (!object(b.training)) errors.push(path + '.training must be a record.');
+        else {
+          fields(b.training,['skill','chance'],path + '.training');
+          if (DEED_ROUTINE_SKILLS.indexOf(b.training.skill) < 0) errors.push(path + '.training.skill is unknown.');
+          number(b.training.chance,0,1,path + '.training.chance');
+        }
+      }
+      if (b.standing !== undefined) {
+        const standing = b.standing;
+        if (!object(standing)) errors.push(path + '.standing must be a record.');
+        else {
+          fields(standing,['role','create','amount'],path + '.standing');
+          if (DEED_ROUTINE_ROLES.indexOf(standing.role) < 0 || typeof standing.create !== 'boolean') errors.push(path + '.standing needs a supported role and boolean create.');
+          number(standing.amount,-100,100,path + '.standing.amount');
+        }
+      }
+      if (b.queueEvent !== undefined && !actionEventKnown(refs.events,b.queueEvent)) errors.push(path + '.queueEvent is unknown.');
+      if (b.message !== undefined) message(b.message,path + '.message');
+    }
     for (const d of definitions) deeds[d.id] = d;
     if (!object(table) || Object.keys(table).length > 128) return ['deedRoutines needs at most 128 records.'];
     for (const id of Object.keys(table)) {
       const d = table[id], def = deeds[id], handler = def && DEED_HANDLER_BY_ID[def.handler], path = 'deedRoutines.' + id;
       if (!def || !handler || def.handler !== 'declarative_deed' && typeof handler.run === 'function' || (refs.deedEvents || FBDATA.deedEvents)[id]) errors.push(path + ' needs an action with shared transaction dispatch.');
       if (!object(d)) { errors.push(path + ' must be a record.'); continue; }
-      fields(d, ['costs','effects','queueEvent','income','message'], path);
+      fields(d, ['costs','effects','queueEvent','income','message','chance','success','failure','policyFields'], path);
       if (d.costs !== undefined) validateDeclarativeResourceMap(d.costs,path + '.costs',errors,true);
-      if (!!d.effects === !!d.queueEvent) errors.push(path + ' needs exactly one effects record or queueEvent.');
-      if (d.queueEvent !== undefined && !actionEventKnown(refs.events,d.queueEvent)) errors.push(path + '.queueEvent is unknown.');
-      if (d.effects !== undefined) {
-        if (!object(d.effects)) errors.push(path + '.effects must be a record.');
-        else {
-          fields(d.effects,['gold','piety','prestige','popularOpinion','setFlag','opinion','followers'],path + '.effects');
-          if (d.effects.followers !== undefined && FB.riseFollowers.effectFault(d.effects.followers))
-            errors.push(path + '.effects.followers ' + FB.riseFollowers.effectFault(d.effects.followers));
-          for (const key of ['gold','piety','prestige','popularOpinion']) if (d.effects[key] !== undefined) number(d.effects[key],-10000,10000,path + '.effects.' + key);
-          if (d.effects.setFlag !== undefined && (typeof d.effects.setFlag !== 'string' || !/^[a-z][a-z0-9_]*$/.test(d.effects.setFlag))) errors.push(path + '.effects.setFlag needs a stable flag.');
-          if (d.effects.opinion !== undefined) {
-            const opinion = d.effects.opinion;
-            if (!object(opinion)) errors.push(path + '.effects.opinion must be a record.');
-            else { fields(opinion,['role','amt'],path + '.effects.opinion'); if (['friend','rival','priest','lord'].indexOf(opinion.role) < 0) errors.push(path + '.effects.opinion.role is unsupported.'); number(opinion.amt,-100,100,path + '.effects.opinion.amt'); }
-          }
+      if (d.chance !== undefined || d.success !== undefined || d.failure !== undefined) {
+        if (d.effects !== undefined || d.queueEvent !== undefined || d.income !== undefined || d.message !== undefined) errors.push(path + ' keeps its effects, events and news on its success and failure branches.');
+        chance(d.chance,path + '.chance');
+        branch(d.success,path + '.success');
+        branch(d.failure,path + '.failure');
+      } else {
+        if (!!d.effects === !!d.queueEvent) errors.push(path + ' needs exactly one effects record or queueEvent.');
+        if (d.queueEvent !== undefined && !actionEventKnown(refs.events,d.queueEvent)) errors.push(path + '.queueEvent is unknown.');
+        if (d.effects !== undefined) effects(d.effects,path + '.effects');
+        if (d.income !== undefined) {
+          if (!object(d.income) || !d.effects) errors.push(path + '.income requires effects and a tax calculation.');
+          else { fields(d.income,['kind','factor','minimum'],path + '.income'); if (d.income.kind !== 'tax') errors.push(path + '.income.kind is unknown.'); number(d.income.factor,0,2,path + '.income.factor'); number(d.income.minimum,0,10000,path + '.income.minimum'); }
         }
+        if (d.message !== undefined) message(d.message,path + '.message');
       }
-      if (d.income !== undefined) {
-        if (!object(d.income) || !d.effects) errors.push(path + '.income requires effects and a tax calculation.');
-        else { fields(d.income,['kind','factor','minimum'],path + '.income'); if (d.income.kind !== 'tax') errors.push(path + '.income.kind is unknown.'); number(d.income.factor,0,2,path + '.income.factor'); number(d.income.minimum,0,10000,path + '.income.minimum'); }
-      }
-      if (d.message !== undefined) {
-        if (!object(d.message) || typeof d.message.key !== 'string' || !/^news\.action\.[a-z][a-z0-9_]*$/.test(d.message.key) || messages[d.message.key] || typeof d.message.text !== 'string' || !d.message.text || d.message.text.length > 2000) errors.push(path + '.message needs unique action news and bounded text.');
-        else { fields(d.message,['key','text'],path + '.message'); messages[d.message.key] = true; }
-      }
+      if (d.policyFields !== undefined) errors.push.apply(errors, deedRoutinePolicyFieldFaults(d, path + '.policyFields'));
     }
     return errors;
   };
   FB.registerDeedRoutineMessages = function () {
-    Object.keys(FBDATA.deedRoutines).forEach(function (id) { const m = FBDATA.deedRoutines[id].message; if (m) FB.registerMessage(m.key,{text:m.text}); });
+    Object.keys(FBDATA.deedRoutines).forEach(function (id) {
+      const routine = FBDATA.deedRoutines[id];
+      [routine, routine.success, routine.failure].forEach(function (part) {
+        const m = part && part.message;
+        if (m) FB.registerMessage(m.key,{text:m.text});
+      });
+    });
   };
+
+  /* Former actionPolicies records. A routine may name, in policyFields, the
+     policy fields that used to set its numbers, each mapped to a numeric path
+     in the routine. A mod that still sets the old policy has its values copied
+     onto the routine when it is imported; the routine validator then checks
+     the copied numbers against the routine's own bounds. */
+  function deedRoutinePolicyFields(routine) {
+    const fields = routine && typeof routine === 'object' && !Array.isArray(routine) ? routine.policyFields : null;
+    return fields && typeof fields === 'object' && !Array.isArray(fields) ? fields : null;
+  }
+  function routinePolicyPath(path) {
+    return typeof path === 'string' && /^[A-Za-z]+(\.[A-Za-z0-9]+){0,5}$/.test(path) ? path.split('.') : null;
+  }
+  function routinePolicyValue(routine, path) {
+    const parts = routinePolicyPath(path);
+    if (!parts || parts[0] === 'policyFields') return undefined;
+    let value = routine;
+    for (const part of parts) {
+      if (!value || typeof value !== 'object' || !Object.prototype.hasOwnProperty.call(value, part)) return undefined;
+      value = value[part];
+    }
+    return value;
+  }
+  function deedRoutinePolicyFieldFaults(routine, path) {
+    const fields = deedRoutinePolicyFields(routine), faults = [];
+    if (!fields || !Object.keys(fields).length || Object.keys(fields).length > 16) return [path + ' needs one to sixteen field paths.'];
+    for (const key of Object.keys(fields)) {
+      if (!/^[a-z][A-Za-z0-9]*$/.test(key) || typeof routinePolicyValue(routine, fields[key]) !== 'number') faults.push(path + '.' + key + ' needs a numeric routine path.');
+    }
+    return faults;
+  }
+  function legacyRoutinePolicyFaults(id, policy, routine) {
+    const at = 'actionPolicies.' + id, fields = deedRoutinePolicyFields(routine), faults = [];
+    if (!policy || typeof policy !== 'object' || Array.isArray(policy) || !Object.keys(policy).length) return [at + ' needs a policy record.'];
+    for (const key of Object.keys(policy)) {
+      if (!Object.prototype.hasOwnProperty.call(fields, key) || typeof routinePolicyValue(routine, fields[key]) !== 'number') faults.push(at + '.' + key + ' is unsupported.');
+      else if (typeof policy[key] !== 'number' || !Number.isFinite(policy[key])) faults.push(at + '.' + key + ' is outside its numeric bounds.');
+    }
+    return faults;
+  }
+  /* Pure. Returns the policies left in actionPolicies and the routines that
+     take the mapped values, or null when no policy maps onto a routine. A
+     faulty legacy policy stays in actionPolicies so its validator reports it. */
+  FB.legacyActionPolicyRoutines = function (policies, routines) {
+    const remaining = {}, mapped = {};
+    let any = false;
+    for (const id of Object.keys(policies || {})) {
+      const routine = routines && routines[id], policy = policies[id];
+      if (!deedRoutinePolicyFields(routine) || legacyRoutinePolicyFaults(id, policy, routine).length) { remaining[id] = policy; continue; }
+      const next = JSON.parse(JSON.stringify(routine));
+      for (const key of Object.keys(policy)) {
+        const parts = routinePolicyPath(next.policyFields[key]);
+        let target = next;
+        for (let i = 0; i < parts.length - 1; i++) target = target[parts[i]];
+        target[parts[parts.length - 1]] = policy[key];
+      }
+      mapped[id] = next;
+      any = true;
+    }
+    return any ? { actionPolicies:remaining, deedRoutines:mapped } : null;
+  };
+
   function deedRoutineEffects(state, routine) {
     const effects = Object.assign({}, routine.effects);
     if (routine.income) effects.gold = (effects.gold || 0) + Math.max(routine.income.minimum, Math.round(FB.playerTax(state) * routine.income.factor));
     return effects;
   }
+  function deedRoutineChance(state, routine) {
+    let chance = routine.chance.base;
+    for (const term of routine.chance.terms || []) chance += FB.skillOf(me(state), term.id) * term.perPoint;
+    return FB.clamp(chance, 0, 1);
+  }
+  function deedRoutineImpacts(state, def, branch) {
+    const rows = branch.effects ? FB.previewEventOption(state,{id:def.id},{effects:branch.effects},{}).sections.reduce(function (all,section) { return all.concat(section.impacts); },[]) : [];
+    if (branch.standing && branch.standing.amount) rows.push({ type:'standing', amount:branch.standing.amount, reward:branch.standing.amount > 0, targetKind:'role', role:branch.standing.role });
+    if (branch.queueEvent) rows.push({ type:'queue', eventId:branch.queueEvent });
+    return rows;
+  }
   function deedRoutinePreview(state, def, routine) {
+    if (routine.chance) {
+      const out = declarativeDeedPreview(state,{costs:routine.costs},!def.noConsume), chance = deedRoutineChance(state,routine);
+      out.chance = chance;
+      out.notes = [FB.T('Success chance: {chance}%', {chance:Math.round(chance * 1000) / 10})];
+      for (const row of deedRoutineImpacts(state,def,routine.success)) out.notes.push(FB.T('On success: {effect}', {effect:FB.eventImpactText(state,row,'resolved')}));
+      if (routine.success.training) out.notes.push(FB.T('Training on success: {chance}%.', {chance:routine.success.training.chance * 100}));
+      for (const row of deedRoutineImpacts(state,def,routine.failure)) out.notes.push(FB.T('On failure: {effect}', {effect:FB.eventImpactText(state,row,'resolved')}));
+      if (routine.failure.training) out.notes.push(FB.T('Training on failure: {chance}%.', {chance:routine.failure.training.chance * 100}));
+      return out;
+    }
     const out = declarativeDeedPreview(state,{costs:routine.costs,queueEvent:routine.queueEvent},!def.noConsume);
     if (routine.effects) out.effects = FB.previewEventOption(state,{id:def.id},{effects:deedRoutineEffects(state,routine)},{}).sections.reduce(function (rows,section) { return rows.concat(section.impacts); },[]);
     return out;
   }
-  function runDeedRoutine(state, routine, eventContext) {
+  /* The training roll is drawn before the effects apply, and a missed roll
+     still applies a zero skill change, as the converted deeds always did. */
+  function runDeedRoutineBranch(state, id, routine, branch, eventContext) {
+    const effects = Object.assign({}, branch.effects);
+    if (branch.training) {
+      effects.skills = {};
+      effects.skills[branch.training.skill] = FB.chance(branch.training.chance) ? 1 : 0;
+    }
+    if (Object.keys(effects).length) FB.applyEffects(state,effects);
+    if (branch.standing && branch.standing.amount) {
+      const target = routineStandingTarget(state,branch.standing);
+      if (target) FB.adjustStanding(state,target,branch.standing.amount,'deed:' + id);
+    }
+    if (branch.queueEvent) FB.queueEvent(state,branch.queueEvent,eventContext ? eventContext(state,routine) : {});
+    if (branch.message) FB.news(state,FB.message(branch.message.key,{}));
+  }
+  function runDeedRoutine(state, id, routine, eventContext) {
     if (!declarativeCostStatus(state,routine).ready) return false;
     for (const resource of Object.keys(routine.costs || {})) state.player[resource] -= routine.costs[resource];
+    if (routine.chance) {
+      runDeedRoutineBranch(state,id,routine,FB.chance(deedRoutineChance(state,routine)) ? routine.success : routine.failure,eventContext);
+      return true;
+    }
     if (routine.effects) FB.applyEffects(state,deedRoutineEffects(state,routine));
     if (routine.queueEvent) FB.queueEvent(state,routine.queueEvent,eventContext ? eventContext(state,routine) : {});
     if (routine.message) FB.news(state,FB.message(routine.message.key,{}));
@@ -5582,11 +5731,149 @@ window.FB = window.FB || {};
     return errors;
   };
 
+  /* Focus routine operations. Each named kind declares its parameter fields
+     (every step also has kind) and a pure validator of their types and
+     bounds, and takes part in the shared routine through
+     optional parts: gain (pure seasonal yield), tick (the daily work, the only
+     part that may draw randomness, in declared step order) and preview
+     (pure). A routine step names its kind; unknown kinds are rejected.
+
+     The registry is laid out in labelled blocks, one per owning area. A new
+     kind is added only inside the block for its area, so separate changes
+     never edit the same lines. Validators receive a shared helper record:
+     errors, refs, skills and the object, fields and number checks. */
+  const FOCUS_OPERATIONS = {};
+  function focusOperation(kind, spec) { FOCUS_OPERATIONS[kind] = spec; }
+  FB.focusRoutineOperationKinds = function () { return Object.keys(FOCUS_OPERATIONS); };
+
+  /* ---- Block: shared work operations ---- */
+  function validateYieldStep(d, at, v) {
+    if (d.kind === 'resource' && DECLARATIVE_RESOURCES.indexOf(d.resource) < 0) v.errors.push(at + '.resource is unknown.');
+    if (d.balanceRange !== undefined || d.range !== undefined) {
+      const range = d.range || (v.refs.balance || FBDATA.balance)[d.balanceRange];
+      if (d.base !== undefined || d.balanceRange !== undefined && d.range !== undefined || !Array.isArray(range) || range.length !== 2 || range[0] > range[1] || range.some(function (n) { return !Number.isFinite(n) || Math.abs(n) > 100000; })) v.errors.push(at + '.balanceRange needs a bounded numeric pair instead of base.');
+    } else v.number(d.base, -100000, 100000, at + '.base');
+    if (d.terms !== undefined && (!Array.isArray(d.terms) || d.terms.length > 8)) v.errors.push(at + '.terms needs at most eight modifiers.');
+    else for (const term of d.terms || []) {
+      if (!v.object(term)) { v.errors.push(at + ' has an invalid modifier.'); continue; }
+      if (term.kind === 'skill') {
+        v.fields(term, ['kind','id','divisor','cap'], at + '.terms');
+        if (term.cap !== undefined) v.number(term.cap, 0, 10000, at + '.cap');
+        if (v.skills.indexOf(term.id) < 0) v.errors.push(at + ' names an unknown skill.');
+        v.number(term.divisor, 1, 10000, at + '.divisor');
+      } else if (term.kind === 'flag') {
+        v.fields(term, ['kind','id','amount'], at + '.terms');
+        if (typeof term.id !== 'string' || !/^[a-z][a-z0-9_]*$/.test(term.id)) v.errors.push(at + ' has an invalid flag.');
+        v.number(term.amount, -100000, 100000, at + '.amount');
+      } else if (term.kind === 'trait') {
+        v.fields(term, ['kind','id'], at + '.terms');
+        if (term.id !== 'prayerPiety' || d.resource !== 'piety') v.errors.push(at + ' has an unsupported trait yield channel.');
+      } else if (term.kind === 'specialization') {
+        v.fields(term, ['kind','id'], at + '.terms');
+        const channel = d.kind === 'research' ? 'focusResearch' : d.resource === 'gold' ? 'focusGold' : d.resource === 'prestige' ? 'focusPrestige' : null;
+        if (term.id !== channel) v.errors.push(at + ' has an incompatible specialization channel.');
+      } else if (term.kind === 'income') {
+        v.fields(term, ['kind','id','factor'], at + '.terms');
+        if (d.resource !== 'gold' || ['tax','bishopric'].indexOf(term.id) < 0) v.errors.push(at + ' names an unsupported income source.');
+        v.number(term.factor, 0, 1, at + '.factor');
+      } else v.errors.push(at + ' has an unknown modifier kind.');
+    }
+  }
+  focusOperation('resource', {
+    fields:['resource','base','balanceRange','range','terms'],
+    validate:validateYieldStep,
+    gain:function (state, step, gain) { gain[step.resource] = (gain[step.resource] || 0) + routineResource(state, step, false); },
+    tick:function (state, id, step) { state.player[step.resource] += routineResource(state, step, true) / D; }
+  });
+  focusOperation('research', {
+    fields:['base','balanceRange','range','terms'],
+    validate:validateYieldStep,
+    tick:function (state, id, step) { FB.addResearch(state, routineResource(state, step, true) / D); },
+    preview:function (state, step, preview) { preview.notes.push(FB.T('Research: {amount} per season', { amount:routineResource(state,step,false) })); }
+  });
+  focusOperation('health', {
+    fields:['amount'],
+    validate:function (d, at, v) { v.number(d.amount, -.1, .1, at + '.amount'); },
+    tick:function (state, id, step) { me(state).health = FB.clamp(me(state).health + step.amount, 0, 10); },
+    preview:function (state, step, preview) { preview.daily.push({ type:'health', amount:FB.clamp(me(state).health + step.amount, 0, 10) - me(state).health }); }
+  });
+  focusOperation('countySupport', {
+    fields:['amount'],
+    validate:function (d, at, v) { v.number(d.amount, -100, 100, at + '.amount'); },
+    tick:function (state, id, step) { FB.setCountySupport(state, state.player.provinceId, FB.clamp(FB.countySupportBase(state, state.player.provinceId) + step.amount / D, -100, 100)); },
+    preview:function (state, step, preview) { preview.notes.push(FB.T('County support: {amount} per season', { amount:step.amount })); }
+  });
+  focusOperation('followers', {
+    fields:['amount'],
+    validate:function (d, at, v) { v.number(d.amount, -100, 100, at + '.amount'); },
+    tick:function (state, id, step) { FB.riseFollowers.company(state, step.amount); },
+    preview:function (state, step, preview) { preview.notes.push(FB.T('Loyalty of your followers: {amount} per season', { amount:step.amount })); }
+  });
+  focusOperation('standing', {
+    fields:['role','create','amount','specialization'],
+    validate:function (d, at, v) {
+      if (d.specialization !== undefined && d.specialization !== 'focusStanding') v.errors.push(at + '.specialization is unknown.');
+      if (['lord','priest','liege','liegeOrLord','administration'].indexOf(d.role) < 0 || typeof d.create !== 'boolean') v.errors.push(at + ' needs a supported role and boolean create.');
+      v.number(d.amount, -100, 100, at + '.amount');
+    },
+    tick:function (state, id, step) {
+      const amount = routineStandingAmount(state, step);
+      if (!amount) return;
+      const target = routineStandingTarget(state, step);
+      if (target) FB.adjustStanding(state, target, amount / D, 'focus:' + id);
+    },
+    preview:function (state, step, preview) {
+      preview.notes.push(FB.T('Standing with {role}: {amount} per season', {
+        role:step.role === 'priest' ? FB.T('your local priest') : FB.T('your lord or patron'), amount:routineStandingAmount(state, step)
+      }));
+    }
+  });
+  focusOperation('trait', {
+    fields:['id','chance'],
+    validate:function (d, at, v) {
+      if (!actionOwn(v.refs.traits, d.id)) v.errors.push(at + ' names an unknown trait.');
+      v.number(d.chance, 0, 1, at + '.chance');
+    },
+    tick:function (state, id, step) { if (dch(step.chance)) FB.addTrait(me(state), step.id); },
+    preview:function (state, step, preview) {
+      preview.notes.push(FB.T('{trait}: {chance}% chance per season', {
+        trait:FB.dataText(state, state.player.charId, 'trait', step.id, FBDATA.traits[step.id], 'name', {}),
+        chance:Math.round((1 - Math.pow(1 - step.chance / D, D)) * 1000) / 10
+      }));
+    }
+  });
+  focusOperation('training', {
+    fields:['chance','skill','skills','sexSkills'],
+    validate:function (d, at, v) {
+      v.number(d.chance, 0, 1, at + '.chance');
+      if ([d.skill,d.skills,d.sexSkills].filter(function (value) { return value !== undefined; }).length !== 1) v.errors.push(at + ' needs exactly one skill selector.');
+      const selected = d.skill ? [d.skill] : d.skills || (v.object(d.sexSkills) ? [d.sexSkills.f,d.sexSkills.m] : []);
+      if (!Array.isArray(selected) || !selected.length || selected.length > 5 || selected.some(function (k) { return v.skills.indexOf(k) < 0; })) v.errors.push(at + ' needs known training skills.');
+      if (d.sexSkills && v.object(d.sexSkills)) v.fields(d.sexSkills, ['f','m'], at + '.sexSkills');
+    },
+    tick:function (state, id, step) {
+      if (skillDch(step.chance)) skillUp(state, step.skills ? FB.pick(step.skills) : step.sexSkills ? step.sexSkills[me(state).sex] : step.skill);
+    },
+    preview:function (state, step, preview) {
+      const selected = step.skills || [step.sexSkills ? step.sexSkills[me(state).sex] : step.skill];
+      const rate = FBDATA.balance.focusSkillGainRate === undefined ? 1 : FBDATA.balance.focusSkillGainRate;
+      const daily = FB.clamp(step.chance * rate / D, 0, 1) / selected.length;
+      for (const skill of selected) preview.training.push({ skill:skill, dailyChance:daily, seasonChance:1 - Math.pow(1 - daily, D) });
+    }
+  });
+
+  /* ---- Block: commoner and career work operations ---- */
+
+  /* ---- Block: noble, ruler, church and situational operations ---- */
+
+  /* ---- Block: command operations for leaders of a following ---- */
+
   FB.validateFocusRoutines = function (table, definitions, refs) {
     const errors = [], skills = ['dip','mar','ste','int','lea']; refs = refs || FBDATA;
     function object(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
     function fields(o, names, path) { for (const k of Object.keys(o)) if (names.indexOf(k) < 0) errors.push(path + '.' + k + ' is unsupported.'); }
     function number(v, min, max, path) { if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) errors.push(path + ' is outside its numeric bounds.'); }
+    const checks = { errors:errors, refs:refs, skills:skills, object:object, fields:fields, number:number };
     if (!object(table) || Object.keys(table).length > 128) return ['focusRoutines must have at most 128 records.'];
     const focuses = {}; for (const d of definitions) focuses[d.id] = d;
     for (const id of Object.keys(table)) {
@@ -5596,57 +5883,10 @@ window.FB = window.FB || {};
       for (let i = 0; i < steps.length; i++) {
         const d = steps[i], at = path + '[' + i + ']';
         if (!object(d)) { errors.push(at + ' must be an operation record.'); continue; }
-        if (d.kind === 'resource' || d.kind === 'research') {
-          fields(d, d.kind === 'resource' ? ['kind','resource','base','balanceRange','range','terms'] : ['kind','base','balanceRange','range','terms'], at);
-          if (d.kind === 'resource' && DECLARATIVE_RESOURCES.indexOf(d.resource) < 0) errors.push(at + '.resource is unknown.');
-          if (d.balanceRange !== undefined || d.range !== undefined) {
-            const range = d.range || (refs.balance || FBDATA.balance)[d.balanceRange];
-            if (d.base !== undefined || d.balanceRange !== undefined && d.range !== undefined || !Array.isArray(range) || range.length !== 2 || range[0] > range[1] || range.some(function (n) { return !Number.isFinite(n) || Math.abs(n) > 100000; })) errors.push(at + '.balanceRange needs a bounded numeric pair instead of base.');
-          } else number(d.base, -100000, 100000, at + '.base');
-          if (d.terms !== undefined && (!Array.isArray(d.terms) || d.terms.length > 8)) errors.push(at + '.terms needs at most eight modifiers.');
-          else for (const term of d.terms || []) {
-            if (!object(term)) { errors.push(at + ' has an invalid modifier.'); continue; }
-            if (term.kind === 'skill') {
-              fields(term, ['kind','id','divisor','cap'], at + '.terms');
-              if (term.cap !== undefined) number(term.cap, 0, 10000, at + '.cap');
-              if (skills.indexOf(term.id) < 0) errors.push(at + ' names an unknown skill.');
-              number(term.divisor, 1, 10000, at + '.divisor');
-            } else if (term.kind === 'flag') {
-              fields(term, ['kind','id','amount'], at + '.terms');
-              if (typeof term.id !== 'string' || !/^[a-z][a-z0-9_]*$/.test(term.id)) errors.push(at + ' has an invalid flag.');
-              number(term.amount, -100000, 100000, at + '.amount');
-            } else if (term.kind === 'trait') {
-              fields(term, ['kind','id'], at + '.terms');
-              if (term.id !== 'prayerPiety' || d.resource !== 'piety') errors.push(at + ' has an unsupported trait yield channel.');
-            } else if (term.kind === 'specialization') {
-              fields(term, ['kind','id'], at + '.terms');
-              const channel = d.kind === 'research' ? 'focusResearch' : d.resource === 'gold' ? 'focusGold' : d.resource === 'prestige' ? 'focusPrestige' : null;
-              if (term.id !== channel) errors.push(at + ' has an incompatible specialization channel.');
-            } else if (term.kind === 'income') {
-              fields(term, ['kind','id','factor'], at + '.terms');
-              if (d.resource !== 'gold' || ['tax','bishopric'].indexOf(term.id) < 0) errors.push(at + ' names an unsupported income source.');
-              number(term.factor, 0, 1, at + '.factor');
-            } else errors.push(at + ' has an unknown modifier kind.');
-          }
-        } else if (d.kind === 'health' || d.kind === 'countySupport' || d.kind === 'followers') {
-          fields(d, ['kind','amount'], at); number(d.amount, d.kind === 'health' ? -.1 : -100, d.kind === 'health' ? .1 : 100, at + '.amount');
-        } else if (d.kind === 'standing') {
-          fields(d, ['kind','role','create','amount','specialization'], at);
-          if (d.specialization !== undefined && d.specialization !== 'focusStanding') errors.push(at + '.specialization is unknown.');
-          if (['lord','priest','liege','liegeOrLord','administration'].indexOf(d.role) < 0 || typeof d.create !== 'boolean') errors.push(at + ' needs a supported role and boolean create.');
-          number(d.amount, -100, 100, at + '.amount');
-        } else if (d.kind === 'trait') {
-          fields(d, ['kind','id','chance'], at);
-          if (!actionOwn(refs.traits, d.id)) errors.push(at + ' names an unknown trait.');
-          number(d.chance, 0, 1, at + '.chance');
-        } else if (d.kind === 'training') {
-          fields(d, ['kind','chance','skill','skills','sexSkills'], at);
-          number(d.chance, 0, 1, at + '.chance');
-          if ([d.skill,d.skills,d.sexSkills].filter(function (v) { return v !== undefined; }).length !== 1) errors.push(at + ' needs exactly one skill selector.');
-          const selected = d.skill ? [d.skill] : d.skills || (object(d.sexSkills) ? [d.sexSkills.f,d.sexSkills.m] : []);
-          if (!Array.isArray(selected) || !selected.length || selected.length > 5 || selected.some(function (k) { return skills.indexOf(k) < 0; })) errors.push(at + ' needs known training skills.');
-          if (d.sexSkills && object(d.sexSkills)) fields(d.sexSkills, ['f','m'], at + '.sexSkills');
-        } else errors.push(at + '.kind is unknown.');
+        const operation = typeof d.kind === 'string' && actionOwn(FOCUS_OPERATIONS, d.kind) ? FOCUS_OPERATIONS[d.kind] : null;
+        if (!operation) { errors.push(at + '.kind is unknown.'); continue; }
+        fields(d, ['kind'].concat(operation.fields), at);
+        operation.validate(d, at, checks);
       }
     }
     return errors;
@@ -5665,25 +5905,16 @@ window.FB = window.FB || {};
   }
   function routineGain(state, steps) {
     const gain = {};
-    for (const step of steps) if (step.kind === 'resource') gain[step.resource] = (gain[step.resource] || 0) + routineResource(state, step, false);
+    for (const step of steps) {
+      const operation = FOCUS_OPERATIONS[step.kind];
+      if (operation && operation.gain) operation.gain(state, step, gain);
+    }
     return gain;
   }
   function tickFocusRoutine(state, id, steps) {
     for (const step of steps) {
-      if (step.kind === 'resource') state.player[step.resource] += routineResource(state, step, true) / D;
-      else if (step.kind === 'research') FB.addResearch(state, routineResource(state, step, true) / D);
-      else if (step.kind === 'health') me(state).health = FB.clamp(me(state).health + step.amount, 0, 10);
-      else if (step.kind === 'training') {
-        if (skillDch(step.chance)) skillUp(state, step.skills ? FB.pick(step.skills) : step.sexSkills ? step.sexSkills[me(state).sex] : step.skill);
-      } else if (step.kind === 'trait') { if (dch(step.chance)) FB.addTrait(me(state), step.id); }
-      else if (step.kind === 'countySupport') FB.setCountySupport(state, state.player.provinceId, FB.clamp(FB.countySupportBase(state, state.player.provinceId) + step.amount / D, -100, 100));
-      else if (step.kind === 'followers') FB.riseFollowers.company(state, step.amount);
-      else if (step.kind === 'standing') {
-        const amount = routineStandingAmount(state, step);
-        if (!amount) continue;
-        const target = routineStandingTarget(state, step);
-        if (target) FB.adjustStanding(state, target, amount / D, 'focus:' + id);
-      }
+      const operation = FOCUS_OPERATIONS[step.kind];
+      if (operation && operation.tick) operation.tick(state, id, step);
     }
   }
   function routineStandingAmount(state, step) {
@@ -5700,23 +5931,8 @@ window.FB = window.FB || {};
     const gain = routineGain(state, steps);
     for (const key of Object.keys(gain)) preview.seasonal.push({ type:key, amount:gain[key] * mult, reward:true });
     for (const step of steps) {
-      if (step.kind === 'standing') preview.notes.push(FB.T('Standing with {role}: {amount} per season', {
-        role:step.role === 'priest' ? FB.T('your local priest') : FB.T('your lord or patron'), amount:routineStandingAmount(state, step)
-      }));
-      if (step.kind === 'research') preview.notes.push(FB.T('Research: {amount} per season', { amount:routineResource(state,step,false) }));
-      if (step.kind === 'countySupport') preview.notes.push(FB.T('County support: {amount} per season', { amount:step.amount }));
-      if (step.kind === 'followers') preview.notes.push(FB.T('Loyalty of your followers: {amount} per season', { amount:step.amount }));
-      if (step.kind === 'trait') preview.notes.push(FB.T('{trait}: {chance}% chance per season', {
-        trait:FB.dataText(state, state.player.charId, 'trait', step.id, FBDATA.traits[step.id], 'name', {}),
-        chance:Math.round((1 - Math.pow(1 - step.chance / D, D)) * 1000) / 10
-      }));
-      if (step.kind === 'health') preview.daily.push({ type:'health', amount:FB.clamp(me(state).health + step.amount, 0, 10) - me(state).health });
-      if (step.kind === 'training') {
-        const selected = step.skills || [step.sexSkills ? step.sexSkills[me(state).sex] : step.skill];
-        const rate = FBDATA.balance.focusSkillGainRate === undefined ? 1 : FBDATA.balance.focusSkillGainRate;
-        const daily = FB.clamp(step.chance * rate / D, 0, 1) / selected.length;
-        for (const skill of selected) preview.training.push({ skill:skill, dailyChance:daily, seasonChance:1 - Math.pow(1 - daily, D) });
-      }
+      const operation = FOCUS_OPERATIONS[step.kind];
+      if (operation && operation.preview) operation.preview(state, step, preview, def);
     }
     return preview;
   }
@@ -5824,12 +6040,12 @@ window.FB = window.FB || {};
       out.show = function (state) { return !!fittingShow(state) && FB.deeds.fits(state, def.id); };
     }
     if (kind === 'focus' && FBDATA.actionPolicies[def.id]) out.preview = function (state) { return statefulFocusPreview(state,out); };
-    if (kind === 'action' && (def.id === 'mediate' || def.id === 'scheme_rival')) out.preview = function (state) { return socialDeedPreview(state,def.id); };
+    if (kind === 'action' && def.id === 'scheme_rival') out.preview = function (state) { return socialDeedPreview(state,def.id); };
     if (kind === 'action' && FBDATA.deedRoutines[def.id]) {
       const routine = FBDATA.deedRoutines[def.id], originalCan = out.can;
       out.can = function (state) { const guarded = originalCan ? originalCan(state) : true; if (guarded !== true) return guarded; const cost = declarativeCostStatus(state,routine); return cost.ready ? true : cost.reason; };
       out.preview = function (state) { return deedRoutinePreview(state,out,routine); };
-      out.run = function (state) { return runDeedRoutine(state,routine,handler.routineEventContext); };
+      out.run = function (state) { return runDeedRoutine(state,def.id,routine,handler.routineEventContext); };
     }
     if (kind === 'action' && FBDATA.deedEvents[def.id]) out.run = function (state) {
       FB.queueEvent(state, FBDATA.deedEvents[def.id], handler && handler.eventContext ? handler.eventContext(state) : {});

@@ -1,0 +1,44 @@
+{
+  "name": "Harbor arbitration",
+  "deeds": [
+    {
+      "id": "harbor_arbitrate",
+      "handler": "declarative_deed",
+      "label": "Arbitrate a mooring claim",
+      "desc": "Two boat owners want the same berth. Hear them both and decide.",
+      "order": 211,
+      "group": "life",
+      "cooldownDays": 30,
+      "spendsDay": false,
+      "visibility": { "ageMin": 16 }
+    }
+  ],
+  "deedRoutines": {
+    "harbor_arbitrate": {
+      "costs": { "gold": 2 },
+      "chance": { "base": 0.5, "terms": [{ "kind": "skill", "id": "ste", "perPoint": 0.02 }] },
+      "success": {
+        "effects": { "gold": 6, "prestige": 2 },
+        "training": { "skill": "ste", "chance": 1 },
+        "standing": { "role": "priest", "create": true, "amount": 3 },
+        "message": { "key": "news.action.harbor_arbitrate_won", "text": "⚓ Both owners accept your ruling on the berth." }
+      },
+      "failure": {
+        "effects": { "prestige": -1 },
+        "message": { "key": "news.action.harbor_arbitrate_lost", "text": "⚓ Neither owner accepts your ruling." }
+      }
+    },
+    "mediate": {
+      "chance": { "base": 0.9, "terms": [{ "kind": "skill", "id": "dip", "perPoint": 0.01 }] },
+      "success": {
+        "effects": { "prestige": 7, "popularOpinion": 1 },
+        "training": { "skill": "dip", "chance": 0.2 },
+        "message": { "key": "news.action.mediate_success", "text": "🤝 Your judgment mends a feud; both houses owe you thanks." }
+      },
+      "failure": {
+        "effects": { "prestige": -5 },
+        "message": { "key": "news.action.mediate_failure", "text": "🤝 Both sides leave angrier — at each other, and at you." }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "card": "altered",
+  "lists": {
+    "start:1241:batu_1241": {
+      "focuses": { "rest": null },
+      "deeds": {
+        "selftest_deed": { "label": "A deed only this test expects", "section": "life", "typeSection": "life", "can": true, "reason": "" }
+      }
+    }
+  }
+}

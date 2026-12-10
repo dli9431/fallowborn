@@ -482,6 +482,9 @@ window.FBMODS = window.FBMODS || [];
         window.FBDATA = sameDefinition(mod,normalized) ? prepared.data : prepareRequirements(normalized).data;
         mod = normalized;
         authoringRoots.forEach(function (key) { if (own(mod,key)) roots[key] = true; });
+        // A former policy record now sets its deed routine, so the routine is authored.
+        if (own(mod,'actionPolicies') && FB.legacyActionPolicyRoutines &&
+            FB.legacyActionPolicyRoutines(mod.actionPolicies,FBDATA.deedRoutines)) roots.deedRoutines = true;
       });
       return {all:catalogueDefinitions(FBDATA,null),effective:catalogueDefinitions(FBDATA,roots)};
     } finally {
@@ -3028,6 +3031,15 @@ window.FBMODS = window.FBMODS || [];
       else if (own(PUBLIC_KEYS, key) && plainObject(mod[key])) staged[key] = combinedTable(live[key], mod[key], key);
     });
     if (own(mod, 'freedomRoutes')) staged.freedomRoutes = FB.riseFreedom.combineRoutes(live.freedomRoutes, mod.freedomRoutes);
+    // A former actionPolicies record of a routine-run deed sets that routine.
+    var legacyRoutines = FB.legacyActionPolicyRoutines ? FB.legacyActionPolicyRoutines(staged.actionPolicies, staged.deedRoutines) : null;
+    if (legacyRoutines) {
+      Object.keys(legacyRoutines.deedRoutines).forEach(function (id) {
+        if (own(mod, 'deedRoutines') && own(mod.deedRoutines, id)) fail('actionPolicies.' + id, 'cannot be set together with deedRoutines.' + id + '; set the routine.');
+      });
+      staged.actionPolicies = legacyRoutines.actionPolicies;
+      staged.deedRoutines = combinedTable(staged.deedRoutines, legacyRoutines.deedRoutines, 'deedRoutines');
+    }
     // A null government power row removes the row it names.
     Object.keys(mod.governmentPowers || {}).forEach(function (id) {
       if (mod.governmentPowers[id] !== null) return;
@@ -3681,7 +3693,15 @@ window.FBMODS = window.FBMODS || [];
     if (mod.freedomTerms) mergeById(FBDATA.freedomTerms, mod.freedomTerms, 'id');
     if (mod.freedomTerms || mod.freedomBargaining) FB.invalidateFreedomTerms();
     if (mod.tenureArchetypes || mod.tenureDuties || mod.tenureRights) FB.invalidateEventIndex();
-    if (mod.actionPolicies) mergeTable(FBDATA.actionPolicies,mod.actionPolicies);
+    if (mod.actionPolicies) {
+      mergeTable(FBDATA.actionPolicies,mod.actionPolicies);
+      // Former policy records of routine-run deeds move onto their routines.
+      const legacyRoutines = FB.legacyActionPolicyRoutines(FBDATA.actionPolicies,FBDATA.deedRoutines);
+      if (legacyRoutines) {
+        Object.keys(legacyRoutines.deedRoutines).forEach(function (id) { delete FBDATA.actionPolicies[id]; });
+        mergeTable(FBDATA.deedRoutines,legacyRoutines.deedRoutines);
+      }
+    }
     if (mod.deedRoutines) { mergeTable(FBDATA.deedRoutines,mod.deedRoutines); FB.registerDeedRoutineMessages(); }
     if (mod.deedEvents) mergeTable(FBDATA.deedEvents, mod.deedEvents);
     if (mod.focusRoutines) mergeTable(FBDATA.focusRoutines, mod.focusRoutines);

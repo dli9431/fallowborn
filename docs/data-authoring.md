@@ -490,7 +490,7 @@ The public travelRules, travelDefaults, parliamentAgendas and agencyRules contra
 
 The JSON surface also includes tenure catalogues, freedom bargaining/bands, regional foundations, federate contract templates and annual rank prestige. Their candidate validators use effective references without publishing messages or invalidating live tenure/freedom caches. Publication owns those changes; saved commitments retain their existing semantic identities and exact mod checks.
 
-Stateful work and social deeds expose bounded actionPolicies alongside shared focusRoutines/deedRoutines. Council, privilege and collective-demand schemas validate references and supported operations. Religious and court recognition consumers resolve declared mandate roles while preserving saved source identities.
+Stateful work and social deeds expose bounded actionPolicies alongside shared focusRoutines/deedRoutines. Chance deeds use deedRoutines chance, success and failure records; deed-routine-harbor.json adds a cost-bearing chance deed with exact Standing and training and replaces mediate's routine, while deed-routine-dune.json adds a chance deed that queues its own event on failure and changes mediate through the former actionPolicies.mediate keys, which the routine's policyFields map onto it. Focus routine steps select registered operation kinds with typed, validated parameters. Council, privilege and collective-demand schemas validate references and supported operations. Religious and court recognition consumers resolve declared mandate roles while preserving saved source identities.
 
 Independent world examples
 

@@ -1009,6 +1009,10 @@ The traitMechanics catalogue supplies the supported literacy, prayer, social, in
 
 Simple alms, oath, extra-tax and synod transactions now read deedRoutines, using canonical event effects, current cost checks and shared previews. New declarative deeds may use the same bounded transaction shape. Eligibility, cooldowns and elapsed-day accounting remain owned by the action engine. Bespoke institution, property, travel and office transactions retain their dedicated handlers.
 
+Chance deeds. A deed routine may roll for success: a base chance plus skill terms, then a success or failure branch, each with its own effects, training roll, exact Standing change, queued event and news. Mediate a quarrel runs this way. Its draws keep the order of the former handler: costs, the success roll, then the branch's training roll before its effects, so seeded campaigns resolve it identically. Old mods that set actionPolicies.mediate still work; their values are copied onto the routine at import through the routine's policyFields. The Deeds details show the success chance, each branch's consequences and the training chance.
+
+Focus routine steps are named operation kinds in a registry, each with typed parameters, a pure validator, a seasonal gain, the daily work and a preview. The registry is laid out in labelled blocks by area, so later work on commoner, ruler and command focuses adds its own kinds without touching shared lines. Running a routine dispatches each step to its kind in declared order, which keeps every draw where it was.
+
 Stateful toil, trading, command and plotting retain their canonical owners. Bounded actionPolicies supplies their injury, return, training, standing and plot-pressure tuning; focus details use those same values.
 
 Seasonal physical boundaries
@@ -1018,6 +1022,8 @@ After the canonical date advances, optional buildingSeasons first records once-o
 ## Presentation
 
 Cultivate the court names the actual Standing recipient and displays its fixed seasonal prestige and Standing rewards alongside Diplomacy training. The amounts come from the declared focus routine. Previewing the focus uses a non-creating role lookup and cannot create a patron, spend RNG or repair inventory.
+
+A chance deed's ? details list its cost, then the success chance, one On success line per consequence (each resolved with the shared impact text, naming the Standing recipient without creating one) and the training chance, then the On failure lines. The lines come from the deed's routine, so an imported routine changes them too.
 
 Recurring deed readiness is an opt-in Settings control. The ready deed button
 itself is restyled (brighter border, warm fill, soft glow) and carries an inline
