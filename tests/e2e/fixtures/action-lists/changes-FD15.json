@@ -1,0 +1,545 @@
+{
+  "schema": 1,
+  "card": "FD15",
+  "lists": {
+    "start:1066:baron": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🛡 Train for the shield wall",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:1066:guard_recruit_1066": {
+      "focuses": {
+        "pray": {
+          "can": true,
+          "label": "🔥 Honor Tengri and the ancestors",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local priest: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:1066:harald_1066": {
+      "focuses": {
+        "govern": {
+          "can": true,
+          "label": "🏛 Preside at the thing",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "County support: 3 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 2.1,
+                "reward": true,
+                "type": "gold"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.002083333,
+                "seasonChance": 0.171133011,
+                "skill": "ste"
+              }
+            ]
+          },
+          "reason": ""
+        },
+        "patronize": {
+          "can": true,
+          "label": "📜 Reward skalds and learned men",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Research: 2.5 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": -2,
+                "reward": true,
+                "type": "gold"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          },
+          "reason": ""
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the hird",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        },
+        "train_arms": {
+          "can": true,
+          "label": "🪓 Train with axe and shield",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      },
+      "deeds": {
+        "raise_runestone": {
+          "label": "🪨 Raise a runestone",
+          "section": "life",
+          "typeSection": "deeds",
+          "can": true,
+          "reason": ""
+        }
+      }
+    },
+    "start:1066:harold_1066": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🛡 Train for the shield wall",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:1066:knight": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🛡 Train for the shield wall",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:1066:monk": {
+      "focuses": {
+        "market": {
+          "can": true,
+          "label": "⚖ Sell the house’s surplus",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 2.333333333,
+                "reward": true,
+                "type": "gold"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.002916667,
+                "seasonChance": 0.231168584,
+                "skill": "ste"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:1066:thegn_household_1066": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🛡 Train for the shield wall",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:1066:william_1066": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🐎 Train with horse and lance",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:867:aethelred_wessex_867": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🛡 Train for the shield wall",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:867:baron": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🛡 Train for the shield wall",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:867:guard_recruit_867": {
+      "focuses": {
+        "pray": {
+          "can": true,
+          "label": "🔥 Honor the old gods",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local priest: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:867:halfdan_york_867": {
+      "focuses": {
+        "govern": {
+          "can": true,
+          "label": "🏛 Preside at the thing",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "County support: 3 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 1.95,
+                "reward": true,
+                "type": "gold"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.002083333,
+                "seasonChance": 0.171133011,
+                "skill": "ste"
+              }
+            ]
+          },
+          "reason": ""
+        },
+        "patronize": {
+          "can": true,
+          "label": "📜 Reward skalds and learned men",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Research: 3.1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": -2,
+                "reward": true,
+                "type": "gold"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          },
+          "reason": ""
+        },
+        "ruler_devotion": {
+          "can": true,
+          "label": "🔥 Lead the blót",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 2,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          },
+          "reason": ""
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with your sworn men",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        },
+        "train_arms": {
+          "can": true,
+          "label": "🪓 Train with axe and shield",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:867:knight": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🛡 Train for the shield wall",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "start:867:monk": {
+      "focuses": {
+        "market": {
+          "can": true,
+          "label": "⚖ Sell the house’s surplus",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1.666666667,
+                "reward": true,
+                "type": "gold"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.002916667,
+                "seasonChance": 0.231168584,
+                "skill": "ste"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "role:gentry": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🛡 Train for the shield wall",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    },
+    "role:king": {
+      "focuses": {
+        "train_arms": {
+          "can": true,
+          "label": "🛡 Train for the shield wall",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [],
+            "training": [
+              {
+                "dailyChance": 0.005,
+                "seasonChance": 0.363091174,
+                "skill": "mar"
+              }
+            ]
+          },
+          "reason": ""
+        }
+      }
+    }
+  }
+}
