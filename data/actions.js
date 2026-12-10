@@ -106,42 +106,64 @@ FBDATA.countyCommunityPolicies = {
 };
 
 FBDATA.focuses = [
+  /* Commoner and career focuses. A focus waits for the age of 16 unless it
+     sets childhood, and is offered at home unless contexts also names afield,
+     the soldier's day in disguise. visibility decides the rest. */
   { id:'study', label:'📖 Study', order:0,
-    desc:'Learn from whoever will teach you.', handler:'study' },
+    desc:'Learn from whoever will teach you.', childhood:true,
+    visibility:{ ageMax:15 }, handler:'study' },
   { id:'play', label:'🪁 Play', order:1,
-    desc:'Childhood is short. Spend it well.', handler:'play' },
+    desc:'Childhood is short. Spend it well.', childhood:true,
+    visibility:{ ageMax:15 }, handler:'play' },
   { id:'rest', label:'🛌 Rest and mend', order:2,
-    desc:'Recover strength, slowly.', handler:'rest' },
+    desc:'Recover strength, slowly.', contexts:['home', 'afield'], handler:'rest' },
   { id:'pray', label:'🙏 Keep the faith', order:3,
-    desc:'Daily devotions. (+piety)', handler:'pray' },
+    desc:'Daily devotions. (+piety)', contexts:['home', 'afield'], handler:'pray' },
   { id:'toil', label:'🌾 Work the fields', order:4,
-    desc:'Earn harvest income from fieldwork. This focus does not train skills.', vocational:'farmer', shortcutFamily:'farmer-work', handler:'toil' },
+    desc:'Earn harvest income from fieldwork. This focus does not train skills.', vocational:'farmer', shortcutFamily:'farmer-work',
+    visibility:{ anyOf:[{ station:'isSerf' }, { householdServiceActive:true }] }, duesNote:true, handler:'toil' },
   { id:'militia', label:'🛡 Practice with the levy', order:5,
-    desc:'Practice fighting with the local levy. Can improve Martial over time; earns no focus income.', handler:'militia' },
+    desc:'Practice fighting with the local levy. Can improve Martial over time; earns no focus income.',
+    visibility:{ notStation:'isGentle', careerRolesNone:['cloister'], sex:'m', qualifiedRolesNone:['arms'] },
+    duesNote:true, handler:'militia' },
   { id:'work_land', label:'🌾 Work your land', order:6,
-    desc:'Your own soil, your own sweat.', vocational:'farmer', shortcutFamily:'farmer-work', handler:'work_land' },
+    desc:'Your own soil, your own sweat.', vocational:'farmer', shortcutFamily:'farmer-work',
+    visibility:{ station:'isFreeholder', careerRoles:['labor'] }, handler:'work_land' },
   { id:'market', label:'⚖ Haggle at market', order:7,
-    desc:'Turn surplus into silver. (stewardship pays)', vocational:'merchant', handler:'market' },
+    desc:'Turn surplus into silver. (stewardship pays)', vocational:'merchant',
+    visibility:{ station:'isFreeholder' }, handler:'market' },
   { id:'keep_house', label:'🧶 Manage the household', order:8,
-    desc:'Manage stores and household work to earn coin. Higher Stewardship increases income. Can improve Stewardship or Diplomacy over time.', handler:'keep_house' },
+    desc:'Manage stores and household work to earn coin. Higher Stewardship increases income. Can improve Stewardship or Diplomacy over time.',
+    visibility:{ sex:'f', notStation:'isLanded' }, duesNote:true, handler:'keep_house' },
   { id:'craft_work', label:'🔨 Work the bench', order:9,
-    desc:'Steady hands, steady coin.', vocational:'craftsman', handler:'craft_work' },
+    desc:'Steady hands, steady coin.', vocational:'craftsman',
+    visibility:{ careerRoles:['craft'], notStation:'isLanded' }, handler:'craft_work' },
   { id:'trade_run', label:'🐫 Run trade ventures', order:10,
-    vocational:'merchant', handler:'trade_run' },
+    desc:'Buy low here, sell high there.', vocational:'merchant',
+    visibility:{ careerRoles:['trading'], notStation:'isLanded' }, handler:'trade_run' },
+  /* actionPolicies.keep_records.professions also limits Keep records to those
+     careers, worked past apprenticeship. */
   { id:'keep_records', label:'📜 Keep records', order:11,
-    desc:'Draft accounts, instruments, and judgments. (Learning and Stewardship pay)', vocational:'administration', handler:'keep_records' },
+    desc:'Draft accounts, instruments, and judgments. (Learning and Stewardship pay)', vocational:'administration',
+    visibility:{ notStation:'isLanded' }, handler:'keep_records' },
   { id:'practice_physic', label:'🌿 Practice physic', order:12,
-    desc:'Diagnose, prescribe, and tend the sick. (Learning pays; qualified care protects the household)', vocational:'physician', handler:'practice_physic' },
+    desc:'Diagnose, prescribe, and tend the sick. (Learning pays; qualified care protects the household)', vocational:'physician',
+    visibility:{ notStation:'isLanded', qualifiedCareers:['physician'] }, handler:'practice_physic' },
   { id:'scholarly_work', label:'📚 Study and write', order:13,
-    desc:'Copy, argue, observe, and write for patrons. (adds national research)', vocational:'scholar', handler:'scholarly_work' },
+    desc:'Copy, argue, observe, and write for patrons. (adds national research)', vocational:'scholar',
+    visibility:{ notStation:'isLanded', qualifiedCareers:['scholar'] }, handler:'scholarly_work' },
   { id:'drill', label:'⚔ Drill at arms', order:14,
-    desc:'The sergeant’s stick teaches quickly.', vocational:'soldier', handler:'drill' },
+    desc:'The sergeant’s stick teaches quickly.', vocational:'soldier', contexts:['home', 'afield'],
+    visibility:{ anyOf:[{ afield:true }, { notStation:'isLanded', qualifiedRoles:['arms'], sex:'m' }] }, handler:'drill' },
   { id:'stand_guard', label:'🏰 Stand garrison duty', order:15,
-    desc:'Dull, cold, and paid.', vocational:'soldier', handler:'stand_guard' },
+    desc:'Dull, cold, and paid.', vocational:'soldier',
+    visibility:{ notStation:'isLanded', qualifiedRoles:['arms'], sex:'m' }, handler:'stand_guard' },
   { id:'copy_books', label:'✒ Copy manuscripts', order:16,
-    desc:'Letters, slowly mastered. (+learning, +piety)', vocational:['monk', 'priest'], handler:'copy_books' },
+    desc:'Letters, slowly mastered. (+learning, +piety)', vocational:['monk', 'priest'],
+    visibility:{ anyOf:[{ abbeyHead:true }, { notStation:'isLanded', careerRoles:['cloister', 'clergy'] }] }, handler:'copy_books' },
   { id:'serve_church', label:'🕯 Serve the faithful', order:17,
-    desc:'Alms, sermons, and burials.', vocational:['monk', 'priest'], handler:'serve_church' },
+    desc:'Alms, sermons, and burials.', vocational:['monk', 'priest'],
+    visibility:{ anyOf:[{ abbeyHead:true }, { notStation:'isLanded', careerRoles:['cloister', 'clergy'] }] }, handler:'serve_church' },
   { id:'manage_manor', label:'🏡 Manage the manor', order:18,
     desc:'Rents, reeves, and repairs.', vocational:'noble', handler:'manage_manor' },
   { id:'serve_lord', label:'🤝 Attend the lord’s hall', order:19,
@@ -833,6 +855,24 @@ FBDATA.focusRoutines = {
       "skill": "lea"
     }
   ],
+  /* Household service work while an appointment is active, otherwise the
+     serf's harvest with its injury risk (numbers in actionPolicies.toil). */
+  "toil": [
+    {
+      "kind": "householdService"
+    },
+    {
+      "kind": "serfHarvest",
+      "balanceRange": "serfWage",
+      "policy": "toil"
+    }
+  ],
+  "trade_run": [
+    {
+      "kind": "stockTrading",
+      "policy": "trade_run"
+    }
+  ],
 
   /* Noble, ruler, church and situational focuses. */
   lead_followers:[{ kind:'followers', amount:6 }, { kind:'training', chance:0.3, skills:['mar', 'dip'] }],
@@ -1051,8 +1091,9 @@ FBDATA.deedRoutines = {
   /* Government and sheet deeds. */
 };
 
-/* Ordered default focus records, one block per kind of household. Nothing
-   reads this list yet: FB.defaultFocus in js/actions.js still chooses. */
+/* Ordered default focus records, one block per kind of household. The first
+   record whose conditions pass names the wanted focus; when that focus is not
+   offered, the fallback_focus rule chooses instead. */
 FBDATA.focusDefaults = [
   /* Command focuses for leaders of a following. */
 
@@ -1061,6 +1102,30 @@ FBDATA.focusDefaults = [
   /* Devotion and rest by role. */
 
   /* Commoner, career, noble and church defaults. */
+  { id:'childhood_study', focus:'study', conditions:{ ageMax:15 } },
+  { id:'afield_drill', focus:'drill', conditions:{ afield:true } },
+  { id:'appointed_service', focus:'toil', conditions:{ householdServiceReady:true } },
+  { id:'abbey_house', focus:'serve_church', conditions:{ abbeyOnly:true } },
+  { id:'see_only', focus:'shepherd_diocese', conditions:{ bishopricOnly:true } },
+  { id:'landed_rule', focus:'govern', conditions:{ station:'isLanded' } },
+  { id:'gentry_manor', focus:'manage_manor', conditions:{ station:'isGentry' } },
+  { id:'cloister_copying', focus:'copy_books', conditions:{ careerRoles:['cloister'] } },
+  { id:'clergy_service', focus:'serve_church', conditions:{ careerRoles:['clergy'] } },
+  { id:'levy_practice', focus:'militia', conditions:{ careerRoles:['arms'], levyService:true } },
+  { id:'records_career', focus:'keep_records', conditions:{ professions:['administration'] } },
+  { id:'physic_career', focus:'practice_physic', conditions:{ professions:['physician'] } },
+  { id:'scholar_career', focus:'scholarly_work', conditions:{ professions:['scholar'] } },
+  { id:'bound_fieldwork', focus:'toil', conditions:{ primaryCareerRoles:['labor'], station:'isSerf' } },
+  { id:'free_fieldwork', focus:'work_land', conditions:{ primaryCareerRoles:['labor'] } },
+  { id:'craft_bench', focus:'craft_work', conditions:{ primaryCareerRoles:['craft'] } },
+  { id:'trade_ventures', focus:'trade_run', conditions:{ primaryCareerRoles:['trading'] } },
+  /* Martial training is men's work; women keep the court or the household. */
+  { id:'gentle_arms_lady', focus:'courtly_graces', conditions:{ primaryCareerRoles:['arms'], sex:'f', station:'isGentle' } },
+  { id:'arms_household', focus:'keep_house', conditions:{ primaryCareerRoles:['arms'], sex:'f' } },
+  { id:'arms_drill', focus:'drill', conditions:{ primaryCareerRoles:['arms'] } },
+  { id:'gentle_noble_lady', focus:'courtly_graces', conditions:{ primaryCareerRoles:['noble'], sex:'f', station:'isGentle' } },
+  { id:'noble_household', focus:'keep_house', conditions:{ primaryCareerRoles:['noble'], sex:'f' } },
+  { id:'noble_training', focus:'train_arms', conditions:{ primaryCareerRoles:['noble'] } },
 ];
 
 /* Policy values for canonical stateful work and social transactions. */

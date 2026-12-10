@@ -366,8 +366,10 @@ Static conditions share one pure vocabulary in js/action_conditions.js
 (`FB.actionConditions`): focus and deed visibility and eligibility, deeds-section
 availability and action roles validate and match through the same registered fields.
 Besides the original station, age, career, trait, faith, culture and flag fields it
-covers several station permissions at once, careers worked past apprenticeship,
-household service, a see, an abbey, a church office held alone, papal office,
+covers several station permissions at once, careers worked past apprenticeship, a
+career's primary role, temporary levy service, household service and an appointment
+ready to work, a see, an abbey, a church office (or specifically an abbey or a see)
+held alone, papal office,
 excommunication, sovereignty, a least number of vassals, a running plot, a ruler's
 contingent, a great holy war host, riding with a liege at war, heading a following
 (`any`, `commanded`, `coalition` or `none`), a rank held without land, Standing
@@ -379,9 +381,10 @@ player's start, year, culture, faith, era and home government form for actions, 
 the household's own question for tenure archetype selectors, which match their
 shared fields through the same code. `FB.actionRoles(state)` returns the player's
 overlapping roles from `FBDATA.actionRoles` (characters.md, Action roles) and
-`rolesAny`/`rolesNone` read them. No shipped focus or deed reads a role yet; outside
-the work and life deeds and the government and sheet deeds below, every built-in
-`show` and `can` still decides its own list. Reading a
+`rolesAny`/`rolesNone` read them. The commoner and career focuses below decide their
+lists through these fields. No shipped focus or deed reads a role yet; outside those
+focuses, the work and life deeds and the government and sheet deeds below, every
+built-in `show` and `can` still decides its own list. Reading a
 condition never draws RNG, allocates ids or changes the campaign; the role answer is
 kept for the day unless rank, holdings, trade, liege or live rules change, and a mod
 that changes the role table clears it.
@@ -389,9 +392,39 @@ that changes the role table clears it.
 The routine tables in data/actions.js are laid out in labelled blocks by kind of
 action (commoner and career focuses; noble, ruler, church and situational focuses;
 work and life, faith and church, and realm and war deeds) with further labelled
-blocks still empty, and `FBDATA.focusDefaults` holds empty labelled blocks in
-default order. `FB.defaultFocus` still chooses the default focus. Technology impact
-is none: the vocabulary and roles change no current list or eligibility.
+blocks still empty, and `FBDATA.focusDefaults` holds labelled blocks in default
+order. Technology impact is none: the vocabulary and roles change no current list or
+eligibility.
+
+The commoner and career focuses (study, play, rest, pray, toil, militia, work_land,
+market, keep_house, craft_work, trade_run, keep_records, practice_physic,
+scholarly_work, drill, stand_guard, copy_books and serve_church) have no `show`,
+`tick`, `gain` or `desc` callback. Each data record declares its audience in
+`visibility`, `contexts` (home and/or afield; home when omitted), `childhood` (offered
+before 16) and `duesNote` (the serf's dues reminder), and its work in
+`focusRoutines`. The serf's harvest with its injury roll, household service work and
+trading profit are the `serfHarvest`, `householdService` and `stockTrading`
+operations in the commoner block of the focus operation registry. They read their
+numbers from `actionPolicies.toil` and `actionPolicies.trade_run`, and draw
+randomness in the former order: the harvest wage, then the injury chance; trading pays
+its expected profit and draws only its Stewardship training roll. While an active appointment does the
+day's work, `householdService` stops the rest of the Toil routine, its gain, preview
+and guard, and the vocational multiplier. Protected guards remain in engine code:
+`keep_records` also reads `actionPolicies.keep_records.professions`, a suspended
+appointment blocks Toil with its reason, and the household service phase credits work
+only under Toil. A built-in focus override may replace these visibility records but
+cannot widen past the guards.
+
+`FB.defaultFocus` takes the focus named by the first `FBDATA.focusDefaults` record
+whose conditions pass. The shipped records reproduce the former chain in order:
+childhood study, drill afield, Toil for a workable service appointment, the abbey or
+see held alone, rule for the landed, the manor for gentry, cloister and clergy work,
+militia during levy service, the learned careers' own focuses, then the primary
+career role's work, with courtly graces for a gentlewoman and the household for
+other women in place of martial training. If the wanted focus is not offered, the
+`fallback_focus` rule and then the first offered built-in focus apply as before.
+Technology impact is none: the records reproduce the former lists, defaults, yields,
+training and injury rolls exactly and gate nothing new.
 
 Government and sheet deeds. Governance, the Estates, the Royal Council, councils and
 senates, offices and legitimacy, local kingship, the elective crown, public
@@ -492,13 +525,13 @@ Focus-based skill training applies the shared
 focus outcomes and non-focus skill gains are unaffected. Martial *training* foci (`militia`, `drill`,
 `stand_guard`, `train_arms`) are male-only; women instead get `keep_house` (tier ≤ 2,
 household thrift into coin) and `courtly_graces` (tier ≥ 2, Standing with the liege and courtly polish), and
-`FB.defaultFocus` maps female characters to them. Generic and vocational arms work are
+the shipped `FBDATA.focusDefaults` records map female characters to them. Generic and vocational arms work are
 mutually exclusive: temporary levy service retains `militia`; an active Soldiering career
 at tiers 1–2 substitutes `drill` and `stand_guard`; and at landed tier 3+ the former career
 becomes biography and `train_arms` returns. The one exception: while a woman is *afield*
 in the *Sweet Polly Oliver* disguise chain (`afield()` in actions.js — any `polly_*` flag set),
-`listFocuses`/`defaultFocus` pare her whole menu down to a soldier's day — `drill`, `rest`,
-`pray` — so `drill` trains her martial like any recruit; see [events.md](events.md). War *leadership* foci and deeds
+`listFocuses` offers only focuses whose `contexts` include afield — `drill`, `rest`,
+`pray` — and the `afield_drill` default picks `drill`, so it trains her martial like any recruit; see [events.md](events.md). War *leadership* foci and deeds
 (`lead_host`, `muster_host`, `hire_mercs`, `declare_war`) are deliberately NOT gated —
 see [characters.md](characters.md) for the chatelaine model. Season boundaries apply upkeep/taxes, run the
 player war tick, and pre-roll 1–2 random event "slot days" (`state.slotDays`); new years run
@@ -1085,6 +1118,8 @@ After the canonical date advances, optional buildingSeasons first records once-o
 A focus or deed variant shows in place of the base record everywhere the record appears: the Daily Focus and deed buttons, their ? details and previews, the Play button label and scene, and shortcut labels in Settings and the keyboard help. A variant symbol replaces the label's leading symbol. The Deeds panel keeps its sections, order, shortcut hints, open Details and scroll position when a variant changes, because the change is only a new resolved label on the next refresh.
 
 Cultivate the court names the actual Standing recipient and displays its fixed seasonal prestige and Standing rewards alongside Diplomacy training. The amounts come from the declared focus routine. Previewing the focus uses a non-creating role lookup and cannot create a patron, spend RNG or repair inventory.
+
+The commoner and career focuses look as they did before they moved to data. Labels and descriptions come from their data records (or a resolved variant) through the shared localized text, except where a work operation supplies its own while it applies, which comes first: Toil shows the household service appointment's label and pay description while an appointment is active, and a serf's tenure work label and description with Earns harvest income; does not train skills. Below the stock threshold the trading focus reads Little stock, little profit — but a start. A serf's Toil, militia and keep-house descriptions end with the reminder that dues remain. A suspended appointment leaves Toil disabled with the suspension reason as its first blocker. The preview lists the seasonal income, Toil's injury risk and the trading focus's Stewardship training from the same routine the day runs.
 
 Hire a mercenary company's ? details now show its 15 gold cost from its routine, and a short purse reads Requires 15 gold, the wording other routine deeds use. Other converted realm and war deeds keep their former details.
 
