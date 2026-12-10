@@ -7575,6 +7575,44 @@ retention or the allocated receipt (coin allows only floating-point tolerance).
 Historical recipients remain character references. The existing mobile/save
 schemas and exact JSON fingerprints do not change.
 
+Optional `captainPolicy` sets the numbers for column captains' loyalty (a captain
+commands an active column and is neither the overall leader nor the player). It
+has `schema:1`; every other field is optional and keeps its default when omitted:
+
+- `initial`: [0,100], default 60, the value a captain starts from.
+- `receipt`: [0,100], default 3, per credited receipt; `victory`: [0,100],
+  default 6, and `defeat`: [-100,0], default -8, for the captain's own host in a
+  field battle.
+- `hunger:{days,loyalty}`: integer days 1-30 (default 3) and loyalty [-100,0]
+  (default -6), applied at a season boundary when carried food covers fewer days.
+- `idle:{seasons,loyalty}`: integer seasons 1-40 (default 2) and loyalty
+  [-100,0] (default -4), applied at each season boundary after that many seasons
+  without a gain.
+- `refusal`: [-100,0], default -10, when a relief request is refused.
+- `bands:{strained,lowest}`: [0,100] with lowest no greater than strained,
+  default 40 and 20. Each band starts below its number.
+- `readiness`: [0,0.9], default 0.1, the battle strength a strained or
+  lowest-band captain's host loses.
+- `waitDays`: integer 1-1440, default 90, before an unanswered request makes
+  departure due.
+- `goodwill` and `recallStanding`: [-100,0], defaults -5 and -10, the Standing a
+  leading player loses with the captain on relief or with the superior on recall.
+
+Where `cohesionPolicy` is present, member support is the loyalty and its own
+fields move it; captainPolicy then supplies the bands, readiness, refusal and
+wait. `mobile.captainLoyalty(state,realmId,columnId)` is a pure read and
+`mobile.changeCaptainLoyalty(state,realmId,columnId,amount,cause)` the one change
+function; cause is a lowercase id. `mobile.reviewColumns` adds `relieve` and
+`request_recall`, each with exactly `{columnId,candidateId}`,
+`{columnId,otherColumnId}` or `{columnId,intoCamp:true}`, and `refuse_relief`
+with `{columnId}`. Only the current overall leader may answer an open request.
+Recall needs a living character superior who issued the commission. The saved
+optional `loyalty` object on a column entry holds value and gainTurn (absent
+with member support), up to six reasons `{cause,turn,amount}`, optional
+`request:{turn,refusedTurn?}` and optional `blocked:{turn,reason}`; a retired
+entry whose captain departed holds only `departed`. Omission keeps older saves
+valid. See docs/designs/mobile-columns.md, Captains' loyalty.
+
 Optional `extractionPolicy` has exactly `schema:1` and at least one of:
 
 - `demand:{kinds,maxPayment,maxDays}`: kinds is 1-2 unique values from tribute
