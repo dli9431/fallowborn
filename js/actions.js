@@ -4541,6 +4541,62 @@ window.FB = window.FB || {};
     run:function () { return false; }
   };
   DEED_HANDLER_BY_ID.declarative_deed = DECLARATIVE_DEED_HANDLER;
+
+  /* Per-date action files (data/actions_<date>.js) each declare one
+     FBDATA.datedActions table. They merge once, in load order, before the
+     first catalogue: added records and routines join the shared tables, and
+     variants append to the record they name, after its earlier variants. An
+     empty table changes nothing. The catalogue validator then checks the
+     merged records like any other. */
+  const DATED_ACTION_FIELDS = { focuses:1, deeds:1, focusVariants:1, deedVariants:1,
+    focusRoutines:1, deedRoutines:1, deedEvents:1 };
+  function mergeDatedActions() {
+    const dated = FBDATA.datedActions;
+    if (dated === undefined) return;
+    function fault(message) { throw new Error('Invalid dated actions: ' + message); }
+    function plain(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+    if (!plain(dated)) fault('FBDATA.datedActions must be an object keyed by date.');
+    Object.keys(dated).forEach(function (date) {
+      const table = dated[date], path = 'datedActions.' + date;
+      if (!plain(table)) fault(path + ' must be an object.');
+      Object.keys(table).forEach(function (key) {
+        if (!Object.prototype.hasOwnProperty.call(DATED_ACTION_FIELDS, key)) fault(path + '.' + key + ' is not recognized.');
+      });
+      function addRecords(list, into, at) {
+        if (list === undefined) return;
+        if (!Array.isArray(list)) fault(at + ' must be an array.');
+        list.forEach(function (record) { into.push(record); });
+      }
+      function addRows(rows, into, at) {
+        if (rows === undefined) return;
+        if (!plain(rows)) fault(at + ' must be an object keyed by id.');
+        Object.keys(rows).forEach(function (id) {
+          if (Object.prototype.hasOwnProperty.call(into, id)) fault(at + ' must not replace ' + id + '.');
+          into[id] = rows[id];
+        });
+      }
+      function addVariants(byId, records, at) {
+        if (byId === undefined) return;
+        if (!plain(byId)) fault(at + ' must be an object keyed by id.');
+        Object.keys(byId).forEach(function (id) {
+          const record = records.find(function (row) { return row && row.id === id; });
+          if (!record) fault(at + ' names unknown id ' + id + '.');
+          if (!Array.isArray(byId[id])) fault(at + '.' + id + ' must be an array.');
+          if (!byId[id].length) return;
+          record.variants = (Array.isArray(record.variants) ? record.variants : []).concat(byId[id]);
+        });
+      }
+      addRecords(table.focuses, FBDATA.focuses, path + '.focuses');
+      addRecords(table.deeds, FBDATA.deeds, path + '.deeds');
+      addRows(table.focusRoutines, FBDATA.focusRoutines, path + '.focusRoutines');
+      addRows(table.deedRoutines, FBDATA.deedRoutines, path + '.deedRoutines');
+      addRows(table.deedEvents, FBDATA.deedEvents, path + '.deedEvents');
+      addVariants(table.focusVariants, FBDATA.focuses, path + '.focusVariants');
+      addVariants(table.deedVariants, FBDATA.deeds, path + '.deedVariants');
+    });
+  }
+  mergeDatedActions();
+
   const FOCUS_CORE_LABELS = {};
   const DEED_CORE_LABELS = {};
   for (const definition of FBDATA.focuses) {
@@ -4977,6 +5033,174 @@ window.FB = window.FB || {};
      One already owned keeps the work sheet open but adds no others. */
   FB.enterprisesOffered = function (state) { return FB.deeds.suits(state, 'livelihoods'); };
 
+  /* ---- Variants ----------------------------------------------------------
+     A focus or deed may list variants: the same work worded, pictured or
+     priced for a period, culture or role. The first variant whose selector
+     the player meets replaces the base record's fields; none matching keeps
+     the base. Variants are chosen live and never saved: ids, cooldowns and
+     focusBack keep naming the record. Numbers vary only where the record's
+     work is data: a focus routine, a declarative focus or deed, a deed
+     routine or a deed event. */
+  const VARIANT_SELECTOR_FIELDS = FB.actionConditions.contextFields().concat(
+    FB.actionConditions.fields().filter(function (name) { return /^roles/.test(name); }));
+  const VARIANT_FIELDS = {
+    focus:{ id:1, selector:1, label:1, desc:1, icon:1, art:1,
+      routine:1, seasonal:1, dailyEffects:1, skillChances:1 },
+    deed:{ id:1, selector:1, label:1, desc:1, icon:1, costs:1, effects:1, event:1 }
+  };
+  const VARIANT_KEYS = { id:1, selector:1 };
+  /* Whether a catalogue kind names focuses (deeds are deed or action). */
+  function focusKind(kind) {
+    return actionOwn(VARIANT_FIELDS, kind) && VARIANT_FIELDS[kind] === VARIANT_FIELDS.focus;
+  }
+  function variantPlain(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+
+  /* The merged work one variant gives a record, or a fault. Pure. */
+  function variantWork(def, isFocus, variant, references) {
+    const out = { def:def, routine:null, deedRoutine:null, event:null, faults:[] };
+    const focusRoutines = references.focusRoutines || FBDATA.focusRoutines;
+    const deedRoutines = references.deedRoutines || FBDATA.deedRoutines;
+    const deedEvents = references.deedEvents || FBDATA.deedEvents;
+    if (isFocus) {
+      const routine = actionOwn(focusRoutines, def.id) ? focusRoutines[def.id] : null;
+      if (routine) out.routine = variant.routine !== undefined ? variant.routine : routine;
+      else if (variant.routine !== undefined) out.faults.push('.routine needs a focus whose daily work is a data routine.');
+      const numbers = {};
+      if (variant.seasonal !== undefined) numbers.seasonal = variant.seasonal;
+      if (variant.dailyEffects !== undefined) numbers.dailyEffects = variant.dailyEffects;
+      if (variant.skillChances !== undefined) numbers.skillChances = variant.skillChances;
+      if (Object.keys(numbers).length) {
+        if (def.handler !== 'declarative_focus' || routine) {
+          out.faults.push('.' + Object.keys(numbers)[0] + ' needs a declarative focus without a routine.');
+        } else {
+          out.def = Object.assign({}, def, numbers);
+        }
+      }
+      return out;
+    }
+    const routine = actionOwn(deedRoutines, def.id) ? deedRoutines[def.id] : null;
+    const event = actionOwn(deedEvents, def.id) ? deedEvents[def.id] : null;
+    const declarative = def.handler === 'declarative_deed' && !routine &&
+      def.capability !== 'resource_choice';
+    const changes = {};
+    if (variant.costs !== undefined) changes.costs = variant.costs;
+    if (variant.effects !== undefined) changes.effects = variant.effects;
+    if (event) out.event = variant.event !== undefined ? variant.event : event;
+    else if (variant.event !== undefined) changes.queueEvent = variant.event;
+    if (routine) {
+      out.deedRoutine = routine;
+      if (Object.keys(changes).length) {
+        if (routine.chance && changes.effects !== undefined) {
+          out.faults.push('.effects of a chance deed live on its success and failure branches.');
+        } else if (routine.chance && changes.queueEvent !== undefined) {
+          out.faults.push('.event of a chance deed lives on its success and failure branches.');
+        } else {
+          out.deedRoutine = Object.assign({}, routine, changes);
+          if (changes.effects !== undefined && routine.queueEvent !== undefined &&
+              changes.queueEvent === undefined) delete out.deedRoutine.queueEvent;
+          if (changes.queueEvent !== undefined && routine.effects !== undefined &&
+              changes.effects === undefined) delete out.deedRoutine.effects;
+        }
+      }
+    } else if (Object.keys(changes).length) {
+      if (!declarative) {
+        out.faults.push(' costs, effects and event need a deed whose transaction or event is data.');
+      } else {
+        out.def = Object.assign({}, def, changes);
+        if (changes.effects !== undefined && def.queueEvent !== undefined &&
+            changes.queueEvent === undefined) delete out.def.queueEvent;
+        if (changes.queueEvent !== undefined && def.effects !== undefined &&
+            changes.effects === undefined) delete out.def.effects;
+      }
+    }
+    return out;
+  }
+
+  /* Pure checks of one record's variants against the staged catalogues. */
+  function validateActionVariants(def, kind, references, errors) {
+    if (def.variants === undefined) return;
+    const path = kind + '.' + def.id + '.variants';
+    if (!Array.isArray(def.variants) || !def.variants.length || def.variants.length > 64) {
+      errors.push(path + ' must be an array of 1 to 64 variants.');
+      return;
+    }
+    const allowed = VARIANT_FIELDS[kind], seen = {};
+    def.variants.forEach(function (variant, i) {
+      const at = path + '[' + i + ']';
+      if (!variantPlain(variant)) { errors.push(at + ' must be an object.'); return; }
+      let changes = 0;
+      for (const key in variant) {
+        if (!actionOwn(variant, key)) continue;
+        if (!actionOwn(allowed, key)) errors.push(at + '.' + key + ' is not recognized.');
+        else if (!actionOwn(VARIANT_KEYS, key)) changes++;
+      }
+      if (typeof variant.id !== 'string' || variant.id.length > 64 ||
+          !/^[a-z][a-z0-9_]*$/.test(variant.id) || actionOwn(Object.prototype, variant.id)) {
+        errors.push(at + ' must have a lowercase id.');
+      } else if (actionOwn(seen, variant.id)) {
+        errors.push(path + ' must not repeat variant ' + variant.id + '.');
+      } else seen[variant.id] = 1;
+      if (!changes) errors.push(at + ' must change at least one field.');
+      if (!variantPlain(variant.selector)) {
+        errors.push(at + '.selector must be an object.');
+      } else {
+        for (const key in variant.selector) {
+          if (actionOwn(variant.selector, key) && VARIANT_SELECTOR_FIELDS.indexOf(key) < 0) {
+            errors.push(at + '.selector.' + key + ' is not a context or role selector field.');
+          }
+        }
+        FB.actionConditions.validate(variant.selector, at + '.selector', references, errors, false);
+      }
+      function text(value, at2, limit) {
+        if (value !== undefined && (typeof value !== 'string' || !value.trim() || value.length > limit)) {
+          errors.push(at2 + ' must be a non-empty string of at most ' + limit + ' characters.');
+        }
+      }
+      text(variant.label, at + '.label', 120);
+      text(variant.desc, at + '.desc', 2000);
+      if (variant.icon !== undefined && (typeof variant.icon !== 'string' ||
+          !/^[^\sA-Za-z0-9]{1,8}$/.test(variant.icon))) {
+        errors.push(at + '.icon must be one symbol without letters or spaces.');
+      }
+      /* Scenes are the Play button's own (js/ui_topbar.js); before the
+         interface loads only their spelling is checked. */
+      const scenes = FB.focusArtScenes ? FB.focusArtScenes() : null;
+      if (variant.art !== undefined && (typeof variant.art !== 'string' ||
+          !/^[a-z][a-z_]*$/.test(variant.art) || scenes && scenes.indexOf(variant.art) < 0)) {
+        errors.push(at + '.art must name a daily focus scene.');
+      }
+      const isFocus = focusKind(kind);
+      const work = variantWork(def, isFocus, variant, references);
+      work.faults.forEach(function (fault) { errors.push(at + fault); });
+      if (work.faults.length) return;
+      if (isFocus && variant.routine !== undefined) {
+        const table = {};
+        table[def.id] = variant.routine;
+        FB.validateFocusRoutines(table, [def], references).forEach(function (fault) {
+          errors.push(at + '.routine' + fault.slice(('focusRoutines.' + def.id).length));
+        });
+      } else if (isFocus && work.def !== def) {
+        const faults = [];
+        validateDeclarativeFocus(work.def, references, faults);
+        faults.forEach(function (fault) { errors.push(at + ': ' + fault); });
+      }
+      if (!isFocus && work.deedRoutine && (variant.costs !== undefined ||
+          variant.effects !== undefined || variant.event !== undefined)) {
+        const table = {};
+        table[def.id] = work.deedRoutine;
+        FB.validateDeedRoutines(table, [def], references).forEach(function (fault) {
+          errors.push(at + fault.slice(('deedRoutines.' + def.id).length));
+        });
+      } else if (!isFocus && work.def !== def) {
+        validateDeclarativeTransaction(work.def, at, references, errors);
+      }
+      if (!isFocus && work.event && variant.event !== undefined &&
+          (typeof variant.event !== 'string' || !actionEventKnown(references.events, variant.event))) {
+        errors.push(at + '.event references unknown event ' + variant.event + '.');
+      }
+    });
+  }
+
   function validateActionRecords(records, handlers, baselineIds, kind, references) {
     const errors = [];
     const seen = {};
@@ -4984,21 +5208,23 @@ window.FB = window.FB || {};
     const allowedFlows = { immediate:1, no_day:1, choices:1 };
     const baselineFields = kind === 'focus'
       ? { id:1, label:1, desc:1, order:1, vocational:1,
-          shortcutFamily:1, eligibility:1, handler:1 }
+          shortcutFamily:1, eligibility:1, handler:1, variants:1 }
       : { id:1, label:1, desc:1, order:1, group:1, flow:1, layoutGroup:1,
           cooldownDays:1, requiresTech:1, visibility:1, eligibility:1, handler:1,
-          section:1, actionTypeSection:1, availableWhileTraveling:1, commitment:1 };
+          section:1, actionTypeSection:1, availableWhileTraveling:1, commitment:1,
+          variants:1 };
     const declarativeDeedFields = {
       id:1, label:1, desc:1, order:1, group:1, flow:1, layoutGroup:1,
       cooldownDays:1, requiresTech:1, visibility:1, eligibility:1,
       costs:1, effects:1, queueEvent:1, spendsDay:1, handler:1,
-      capability:1, choices:1, section:1, actionTypeSection:1, availableWhileTraveling:1
+      capability:1, choices:1, section:1, actionTypeSection:1, availableWhileTraveling:1,
+      variants:1
     };
     const declarativeFocusFields = {
       id:1, label:1, desc:1, order:1, handler:1, contexts:1,
       vocational:1, requiresTech:1, visibility:1, eligibility:1,
       seasonal:1, dailyEffects:1, skillChances:1,
-      capability:1, fallbackScore:1
+      capability:1, fallbackScore:1, variants:1
     };
     if (!Array.isArray(records)) return [kind + ' catalogue must be an array.'];
     for (let i = 0; i < records.length; i++) {
@@ -5156,6 +5382,7 @@ window.FB = window.FB || {};
         validateActionConditions(def.eligibility,
           kind + '.' + def.id + '.eligibility', references, errors, true);
       }
+      validateActionVariants(def, kind, references, errors);
       if (def.desc === undefined && typeof handler.desc !== 'function') {
         errors.push(kind + '.' + def.id + ' must have a description source.');
       }
@@ -5341,7 +5568,8 @@ window.FB = window.FB || {};
     return out;
   };
 
-  function runDeclarativeDeed(state, def, options) {
+  /* transaction is the resolved variant's record, or def itself. */
+  function runDeclarativeDeed(state, def, options, transaction) {
     const status = FB.instantStatus(state, def.id);
     if (!status.shown || !status.can || !status.action ||
         status.action.definition !== def) return false;
@@ -5361,7 +5589,7 @@ window.FB = window.FB || {};
       applyDeclarativeTransaction(state, choiceStatus.choice);
       return true;
     }
-    applyDeclarativeTransaction(state, def);
+    applyDeclarativeTransaction(state, transaction || def);
     return true;
   }
 
@@ -5937,7 +6165,59 @@ window.FB = window.FB || {};
     return preview;
   }
 
+  /* The variant resolutions of one record, in declared order, each with the
+     merged work it gives. Built once per catalogue; null without variants. */
+  function variantResolutions(def, kind) {
+    if (!Array.isArray(def.variants) || !def.variants.length) return null;
+    const isFocus = focusKind(kind);
+    return def.variants.map(function (variant) {
+      const work = variantWork(def, isFocus, variant, FBDATA);
+      return { variant:variant, def:work.def, routine:work.routine,
+        deedRoutine:work.deedRoutine, event:work.event };
+    });
+  }
+
+  /* The first resolution whose selector the player meets, or null. Pure. */
+  function pickVariant(state, resolutions) {
+    if (!resolutions || !state || !state.player || !state.chars ||
+        !state.chars[state.player.charId]) return null;
+    for (const resolution of resolutions) {
+      if (FB.actionConditions.met(state, resolution.variant.selector)) return resolution;
+    }
+    return null;
+  }
+
+  function variantText(state, kind, def, variant, field) {
+    return FB.dataText(state, state && state.player && state.player.charId,
+      kind, def.id + '.variants.' + variant.id, variant, field, {});
+  }
+
+  /* The base label's leading symbol, read from its English source. */
+  function leadingIcon(label) {
+    const first = typeof label === 'string' ? label.split(' ')[0] : '';
+    return first && first.length < label.length && !/[A-Za-z0-9]/.test(first) ? first : '';
+  }
+
+  /* A variant's label: its own text or the base text, with its own symbol
+     in place of the base symbol. */
+  function variantLabel(state, kind, def, variant, baseText) {
+    let text = variant.label !== undefined ? variantText(state, kind, def, variant, 'label') : baseText;
+    if (variant.icon === undefined) return text;
+    const icon = leadingIcon(def.label);
+    if (variant.label === undefined && icon && text.indexOf(icon + ' ') === 0) {
+      text = text.slice(icon.length + 1);
+    }
+    return variant.icon + ' ' + text;
+  }
+
   function projectActionDefinition(def, handler, kind, coreLabels) {
+    const resolutions = variantResolutions(def, kind), isFocus = focusKind(kind);
+    /* The resolved work for this player: a variant's, or the base record's. */
+    const baseWork = { variant:null, def:def,
+      routine:isFocus ? FBDATA.focusRoutines[def.id] || null : null,
+      deedRoutine:isFocus ? null : FBDATA.deedRoutines[def.id] || null,
+      event:isFocus ? null : FBDATA.deedEvents[def.id] || null };
+    function work(state) { return pickVariant(state, resolutions) || baseWork; }
     const out = {};
     for (const key in def) {
       if (!Object.prototype.hasOwnProperty.call(def, key) ||
@@ -5975,20 +6255,21 @@ window.FB = window.FB || {};
         return (!def.eligibility || actionEligibilityMet(state, def.eligibility))
           ? true : actionEligibilityReason(state, kind, def);
       };
-      if (def.seasonal) {
-        out.gain = function () {
+      if (def.seasonal || resolutions) {
+        out.gain = function (state) {
+          const seasonal = work(state).def.seasonal || {};
           const gain = {};
           for (const key of DECLARATIVE_RESOURCES) {
-            if (def.seasonal[key]) gain[key] = def.seasonal[key];
+            if (seasonal[key]) gain[key] = seasonal[key];
           }
-          return gain;
+          return def.seasonal || Object.keys(gain).length ? gain : null;
         };
       }
       out.preview = function (state) {
-        return declarativeFocusPreview(state, def);
+        return declarativeFocusPreview(state, work(state).def);
       };
       out.tick = function (state) {
-        tickDeclarativeFocus(state, def);
+        tickDeclarativeFocus(state, work(state).def);
       };
     } else if (def.handler === 'declarative_deed') {
       out.definition = def;
@@ -6010,16 +6291,16 @@ window.FB = window.FB || {};
         if (def.eligibility && !actionEligibilityMet(state, def.eligibility)) {
           return actionEligibilityReason(state, kind, def);
         }
-        const cost = declarativeCostStatus(state, def);
+        const cost = declarativeCostStatus(state, work(state).def);
         return cost.ready ? true : cost.reason;
       };
       out.preview = function (state) {
         return def.capability === 'resource_choice'
           ? { choices:def.choices.length, spendsDay:def.spendsDay }
-          : declarativeDeedPreview(state, def);
+          : declarativeDeedPreview(state, work(state).def);
       };
       out.run = function (state, options) {
-        return runDeclarativeDeed(state, def, options);
+        return runDeclarativeDeed(state, def, options, work(state).def);
       };
     } else if (def.eligibility && kind === 'focus') {
       const handlerShow = out.show;
@@ -6042,19 +6323,46 @@ window.FB = window.FB || {};
     if (kind === 'focus' && FBDATA.actionPolicies[def.id]) out.preview = function (state) { return statefulFocusPreview(state,out); };
     if (kind === 'action' && def.id === 'scheme_rival') out.preview = function (state) { return socialDeedPreview(state,def.id); };
     if (kind === 'action' && FBDATA.deedRoutines[def.id]) {
-      const routine = FBDATA.deedRoutines[def.id], originalCan = out.can;
-      out.can = function (state) { const guarded = originalCan ? originalCan(state) : true; if (guarded !== true) return guarded; const cost = declarativeCostStatus(state,routine); return cost.ready ? true : cost.reason; };
-      out.preview = function (state) { return deedRoutinePreview(state,out,routine); };
-      out.run = function (state) { return runDeedRoutine(state,def.id,routine,handler.routineEventContext); };
+      const originalCan = out.can;
+      out.can = function (state) { const guarded = originalCan ? originalCan(state) : true; if (guarded !== true) return guarded; const cost = declarativeCostStatus(state,work(state).deedRoutine); return cost.ready ? true : cost.reason; };
+      out.preview = function (state) { return deedRoutinePreview(state,out,work(state).deedRoutine); };
+      out.run = function (state) { return runDeedRoutine(state,def.id,work(state).deedRoutine,handler.routineEventContext); };
     }
     if (kind === 'action' && FBDATA.deedEvents[def.id]) out.run = function (state) {
-      FB.queueEvent(state, FBDATA.deedEvents[def.id], handler && handler.eventContext ? handler.eventContext(state) : {});
+      const resolved = pickVariant(state, resolutions);
+      FB.queueEvent(state, resolved ? resolved.event : FBDATA.deedEvents[def.id], handler && handler.eventContext ? handler.eventContext(state) : {});
     };
     if (kind === 'focus' && FBDATA.focusRoutines[def.id]) {
-      const routine = FBDATA.focusRoutines[def.id];
-      out.tick = function (state) { tickFocusRoutine(state, def.id, routine); };
-      out.gain = function (state) { return routineGain(state, routine); };
-      out.preview = function (state) { return focusRoutinePreview(state, def, routine); };
+      out.tick = function (state) { tickFocusRoutine(state, def.id, work(state).routine); };
+      out.gain = function (state) { return routineGain(state, work(state).routine); };
+      out.preview = function (state) { return focusRoutinePreview(state, def, work(state).routine); };
+    }
+    if (resolutions) {
+      /* Wording, symbol and scene follow the resolved variant. */
+      out.resolveVariant = function (state) {
+        const resolved = pickVariant(state, resolutions);
+        return resolved ? resolved.variant : null;
+      };
+      const baseDesc = out.desc;
+      out.desc = function (state) {
+        const variant = out.resolveVariant(state);
+        if (variant && variant.desc !== undefined) return variantText(state, kind, def, variant, 'desc');
+        return typeof baseDesc === 'function' ? baseDesc.call(this, state) : baseDesc;
+      };
+      /* The label a resolved variant gives in place of the base text. */
+      out.resolveLabel = function (state, baseText) {
+        const variant = out.resolveVariant(state);
+        return variant ? variantLabel(state, kind, def, variant, baseText) : baseText;
+      };
+      if (!isFocus) {
+        const baseLabel = out.uiLabel;
+        out.uiLabel = function (state) {
+          const base = typeof baseLabel === 'function' ? baseLabel.call(this, state)
+            : FB.dataText(state, state && state.player && state.player.charId, kind, def.id, def, 'label', {});
+          const variant = out.resolveVariant(state);
+          return variant ? variantLabel(state, kind, def, variant, base) : base;
+        };
+      }
     }
     if (def.system || def.systems) {
       const systemShow = out.show, systemCan = out.can, systemRun = out.run, systemTick = out.tick;
@@ -6156,6 +6464,43 @@ window.FB = window.FB || {};
 
   FB.rebuildActionCatalogs();
 
+  /* Variant ids the shipped catalogue declares, by kind and record. A mod
+     appends variants and may replace its own, never a shipped one. */
+  function shippedVariantIds(records) {
+    const out = {};
+    records.forEach(function (def) {
+      if (!Array.isArray(def.variants)) return;
+      const ids = out[def.id] = {};
+      def.variants.forEach(function (variant) { ids[variant.id] = 1; });
+    });
+    return out;
+  }
+  const BUILTIN_VARIANT_IDS = { focuses:shippedVariantIds(FBDATA.focuses), deeds:shippedVariantIds(FBDATA.deeds) };
+  /* Whether a shipped record declares this variant id; catalogue is the
+     mod key, focuses or deeds. */
+  FB.builtinActionVariant = function (catalogue, id, variantId) {
+    const kind = catalogue;
+    const ids = actionOwn(BUILTIN_VARIANT_IDS, kind) && actionOwn(BUILTIN_VARIANT_IDS[kind], id)
+      ? BUILTIN_VARIANT_IDS[kind][id] : null;
+    return !!ids && actionOwn(ids, variantId);
+  };
+
+  /* The variant record the player's focus or deed resolves to now, or null
+     for the base record. kind is focus or deed. Pure. */
+  FB.actionVariant = function (state, kind, id) {
+    const catalogue = { focus:focusById, deed:deedById };
+    const byId = actionOwn(catalogue, kind) ? catalogue[kind] : null;
+    const action = byId && actionOwn(byId, id) ? byId[id] : null;
+    return action && action.resolveVariant ? action.resolveVariant(state) : null;
+  };
+
+  /* The Play button scene a focus variant names, or ''. */
+  FB.focusVariantArt = function (state, id) {
+    const focus = actionOwn(focusById, id) ? focusById[id] : null;
+    const variant = focus && focus.resolveVariant ? focus.resolveVariant(state) : null;
+    return variant && variant.art || '';
+  };
+
   function focusDefinitionRecord(focus) {
     if (typeof focus === 'string') return focusById[focus] || null;
     return focus && focus.id ? focus : null;
@@ -6181,8 +6526,10 @@ window.FB = window.FB || {};
     const contextual = contextualTenureFocusText(state, focus,
       'workLabel', 'workLabelKey');
     if (contextual) return contextual;
-    return FB.dataText(state, state && state.player && state.player.charId,
+    const base = FB.dataText(state, state && state.player && state.player.charId,
       'focus', focus.id, focus, 'label', {});
+    const projected = actionOwn(focusById, focus.id) ? focusById[focus.id] : null;
+    return projected && projected.resolveLabel ? projected.resolveLabel(state, base) : base;
   };
 
   FB.focusDescription = function (state, focus) {
@@ -6194,7 +6541,9 @@ window.FB = window.FB || {};
       {pay:FBDATA.householdServiceRoles[service.roleId].wage});
     const contextual = contextualTenureFocusText(state, focus,
       'workDescription', 'workDescriptionKey');
-    let desc = contextual || (typeof focus.desc === 'function' ? focus.desc(state) :
+    const projected = focusById[focus.id] && focusById[focus.id].resolveVariant
+      ? focusById[focus.id] : focus;
+    let desc = contextual || (typeof projected.desc === 'function' ? projected.desc(state) :
       FB.dataText(state, state && state.player && state.player.charId,
         'focus', focus.id, focus, 'desc', {}));
     if (contextual) desc += ' ' + FB.T('Earns harvest income; does not train skills.');

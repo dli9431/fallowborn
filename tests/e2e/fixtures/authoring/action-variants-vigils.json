@@ -1,0 +1,22 @@
+{
+  "name": "Frankish vigils",
+  "focuses": [
+    {
+      "id": "pray",
+      "variants": [
+        {
+          "id": "frankish_vigil",
+          "selector": { "culturesAny": ["frankish"] },
+          "icon": "🕯",
+          "label": "Keep the night vigil",
+          "desc": "Watch through the night before the feast. (+6 piety a season)",
+          "art": "faithful",
+          "routine": [
+            { "kind": "resource", "resource": "piety", "base": 6 },
+            { "kind": "standing", "role": "priest", "create": false, "amount": 4 }
+          ]
+        }
+      ]
+    }
+  ]
+}
