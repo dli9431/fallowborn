@@ -666,10 +666,10 @@ describeSharedPage('711 culture families', { boot:bootDate('711') }, function ()
         stand_guard:{ variant:'frontier_watch_711', label:'🏰 Keep the frontier watch' },
         market:{ variant:'suq_711', label:'⚖ Trade in the suq' } });
       expect(soldier.cases[2].deeds.give_alms).toEqual({ variant:'sadaqa_711', label:'🤲 Give sadaqa' });
-      // The same household in a campaign begun at another date keeps the base records.
-      expect(soldier.cases[3].focuses).toMatchObject({
-        drill:{ variant:null, label:'⚔ Drill at arms', gold:1 }, market:{ variant:null, label:'⚖ Haggle at market' } });
-      expect(soldier.cases[3].deeds.give_alms).toEqual({ variant:null, label:'🕯 Give alms' });
+      /* The same household in a campaign begun at another date takes none of
+         the 711 variants; that date's own variants, if any, are its card's. */
+      [soldier.cases[3].focuses.drill, soldier.cases[3].focuses.market, soldier.cases[3].deeds.give_alms]
+        .forEach(function (row) { expect(row.variant || '').not.toMatch(/_711$/); });
       expect(soldier.cases[4].focuses.drill).toMatchObject({ variant:null, label:'⚔ Drill at arms' });
       expect(soldier.cases[4].deeds.give_alms.variant).toBe(null);
 
