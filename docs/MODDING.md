@@ -1487,6 +1487,11 @@ and at least one of these fields:
 | landlessRankMin, landlessRankMax | integer 0–7; the rank the player holds without land while it is above the player's own rank, otherwise 0; the minimum cannot exceed the maximum |
 | standingProgression | boolean; true while the player's rank advances through Standing |
 | afield | boolean; true while the player serves disguised in the ranks |
+| restorationRight | boolean; true while the player's character holds a right to restore a lost realm |
+| riseRewardByStanding | boolean; true while the player holds a rise-path reward and the rank advances through Standing |
+| landlessCountyRoute | boolean; true while the player's rise path, held without land, leads next to a county |
+| liegeStandingMin | integer -100–100; the least Standing with the player's liege (none without a liege counts as 0) |
+| prestigeMin | integer 0–100000; the least prestige the player holds |
 | rolesAny, rolesNone | non-empty arrays of action role ids; the player must hold one of them, or none (see Action roles below) |
 | anyOf | array of 1–8 condition records without reason or anyOf; at least one of them must pass |
 
@@ -1525,7 +1530,70 @@ visibility and eligibility checks always run as protected invariant guards. Data
 can narrow availability, but cannot expose an action without the rival, realm, journey,
 office, resources, or other context its implementation expects.
 
+The measured fields liegeStandingMin and prestigeMin give an eligibility `reason` two
+named values each: the declared value under the field's own name and the player's
+current value, rounded, under `liegeStanding` or `prestige`. For example
+`"reason": "Your {term:liege} must at least tolerate you (Standing {liegeStandingMin}+, now {liegeStanding}).", "liegeStandingMin": 20`.
+Only fields at the top of the eligibility record supply values.
+
 A built-in deed may also declare visibility. It takes the same fields without a reason and hides the deed when it fails. Better the household, Work, training & enterprises and Offer household service stay listed while the household still has maintained standards, an enterprise or an unfinished appointment to manage. These three ship with landlessLeader false. Work and service also ship with courtFigure false, and work with notStation rulesRealm. The work deed's visibility also decides whether the work sheet and auctions offer new enterprises, even to a household that already owns one. An override replaces the whole visibility record.
+
+#### Realm and war deeds
+
+The built-in deeds whose section is realm or war, apart from the government and sheet
+deeds, have no private visibility check. Their shipped `visibility` decides who is offered
+them, and each keeps at most one named protected guard: the context its sheet or
+transaction needs to run at all. An override's visibility may therefore widen such a deed,
+but never past its guard. A deed that keeps an open commitment (an auction under way, a
+settlement founding) stays listed while it lasts, whatever its visibility says.
+`FB.deeds.offered(state, id)` answers whether visibility, kept commitments and guards admit
+the player, before institution and section availability; `FB.deeds.handlerParts(id)` lists
+which private parts a built-in deed keeps.
+
+| Deed | Shipped visibility | Protected guard |
+|---|---|---|
+| attend_auction | not imprisoned (an open auction keeps it) | none |
+| host_games | isLanded | holds land |
+| retire | none | none |
+| review_serf_tenure | isSerf | an active serf tenure that is not a colonate |
+| review_colonate | none | a colonate tenure |
+| buy_land | isFree | the rise path counts plots, not herds |
+| declare_manor | isFreeholder, not standingProgression, landlessRankMax 0 | none |
+| found_settlement | gentry not advancing by Standing, or rulesRealm (a founding under way keeps it) | none |
+| petition_barony | isGentry, not standingProgression, landlessRankMax 0 | none |
+| bring_council_motion | none | a council seat or a town operating-law hearing |
+| review_industry_hearings | none | a saved or folded operating-law hearing |
+| seek_castellany | none | the castle appointment is open to the player |
+| renew_castellany, resign_castellany, seek_field_command | none | the routine operation's guard (below) |
+| hold_court, squeeze_taxes, grant_monopoly | isLanded, not churchOfficeOnly | holds land |
+| build | none | a county with room to build |
+| adopt_tech | isFree | none |
+| county_challenge | isBaron | a settlement held directly |
+| county_recognition | rulesRealm, not independent | a liege and a disputed county the player holds |
+| petition_liege | landlessCountyRoute, or a landed baron or vassal below the crown, not churchOfficeOnly and not riseRewardByStanding | none |
+| claim_higher_title | rulesRealm, not isImperial, not standingProgression | rules a realm |
+| petition_county, buy_county | rulesRealm, not independent | rules a realm under a liege |
+| settle_waste | rulesRealm | empty land borders the demesne |
+| muster_host | atWar or holyWarHost | the same |
+| demuster_host, hire_mercs, demand_taxes, abandon_claim | see deedRoutines operations | the routine operation's guard |
+| declare_war | not churchOfficeOnly, isLanded or restorationRight | land or a right to restore |
+| raid_expedition | none | a raiding tradition and an eligible raider |
+| declare_independence, pay_homage | isLanded, not independent (independence: not churchOfficeOnly; homage: not atWar) | holds land under a liege |
+| appeal_lord | rulesRealm, not independent, not atWar | a lord above the liege |
+| swear_fealty | holdsCounty, not atWar | counties held |
+| grant_land | none | a living realm with a county or settlement site to spare |
+| revoke_county | vassalsMin 1, not atWar | a vassal |
+| debase_coinage | isRoyal, independent | a crown |
+| historical_ambitions | rulesRealm | rules a realm |
+| seek_station | landlessRankMax 0; isLanded or headsFollowing none | a next rank reached by Standing recognition |
+| great_holy_war_status | none | a great holy war under way |
+| great_holy_war_settlement | none | its settlement council awaits the player |
+| send_envoy, foreign_policy | rulesRealm, sovereign | rules a realm |
+
+buy_county and declare_independence ship their former Standing and prestige checks as
+eligibility with liegeStandingMin 20 and prestigeMin 200. Every other blocked reason of
+these deeds (cooldowns, balance thresholds shared with their sheets, resources their
+transactions spend, truces and engine statuses) stays a protected check in the engine.
 
 For baseline actions, the private `handler`, deed `flow`, `noConsume`, picker and
 confirmation behavior, cooldown timing callbacks, tutorial behavior, and every executable
@@ -8125,9 +8193,23 @@ Collective demand gates receive the candidate demand definition. Commons, taxati
 
 Bounded deed transactions
 
-deedRoutines maps action ids to complete bounded transactions (at most 128). The converted built-in actions give_alms, swear_friend, squeeze_taxes, convene_synod and mediate retain their existing eligibility handlers. A new declarative_deed may instead provide its transaction in this root, omitting costs, effects, queueEvent, choices and capability from the deed definition. Ordinary visibility, eligibility, cooldown and day-spending fields still apply.
+deedRoutines maps action ids to complete bounded transactions (at most 128). The converted built-in actions give_alms, swear_friend, squeeze_taxes, convene_synod and mediate retain their existing eligibility handlers; the realm and war routines below keep their protected checks on their operations. A new declarative_deed may instead provide its transaction in this root, omitting costs, effects, queueEvent, choices and capability from the deed definition. Ordinary visibility, eligibility, cooldown and day-spending fields still apply.
 
-A routine contains optional resource costs, exactly one effects record or known queueEvent, optional tax income and optional message. Effects permit gold, prestige, piety and popularOpinion from -10000 to 10000, a stable setFlag and opinion with a friend/rival/priest/lord role and amt from -100 to 100. They use the existing event effect interpreter and preview. Tax income declares kind tax, factor 0-2 and minimum 0-10000; it adds max(minimum, rounded current tax times factor) gold. Costs use the existing bounded resource-cost schema and are rechecked before payment. A message has a unique news.action.<id> key and nonempty English text up to 2000 characters; registration occurs at publication. No custom callback, arbitrary state write or executable operation is accepted. This root cannot replace a bespoke canonical transaction handler.
+A routine contains optional resource costs, exactly one effects record, known queueEvent or named operation, optional tax income and optional message. Effects permit gold, prestige, piety and popularOpinion from -10000 to 10000, a stable setFlag and opinion with a friend/rival/priest/lord role and amt from -100 to 100. They use the existing event effect interpreter and preview. Tax income declares kind tax, factor 0-2 and minimum 0-10000; it adds max(minimum, rounded current tax times factor) gold. Costs use the existing bounded resource-cost schema and are rechecked before payment. A message has a unique news.action.<id> key and nonempty English text up to 2000 characters; registration occurs at publication. No custom callback or arbitrary state write is accepted; an operation may only name a registered engine transaction. This root cannot replace a bespoke canonical transaction handler.
+
+Routine operations. `operation` names one trusted engine transaction from the deed operation registry (`FB.deedRoutineOperationKinds()`). Each kind carries a protected guard, which also hides any deed that runs it while the guard fails, and may carry a protected blocked reason; both are checked again before costs are paid, and neither draws randomness. Costs are paid, then the operation runs, then the optional message. A new declarative_deed may run an operation with its own costs, visibility, eligibility and cooldown. The registered kinds are:
+
+| Operation | Guard | Blocked reason | Transaction |
+|---|---|---|---|
+| mercenary_company | the player's own war | a fiscal restriction | a mercenary company joins the war |
+| extraordinary_taxes | at least one vassal | a fiscal restriction, then a council that withholds consent | the existing extraordinary tax on eligible vassals |
+| castellan_renewal | a fixed-term Castellan appointment inside its renewal window | the renewal status | the seeded renewal petition |
+| castellan_resignation | a Castellan appointment | none | the appointment ends by resignation |
+| contingent_command | a ruler's contingent the player may take and does not yet lead | the command status | the player takes the contingent |
+| host_demobilization | the player's own war and field host, not a great holy war host | none | the host is sent home |
+| claim_renunciation | a fabricated claim | none | the claim is renounced |
+
+The built-in hire_mercs (15 gold), demand_taxes, renew_castellany, resign_castellany, seek_field_command, demuster_host and abandon_claim run from such routines with the outcomes and draw order of their former handlers. Hiring a company shows its gold cost in the Deeds details, and a short purse now reads with the shared cost wording.
 
 Chance routines. A routine may instead declare chance, success and failure, and then has no top-level effects, queueEvent, income or message. chance has base (0-1) and up to four terms; a term is kind skill with a skill id (dip, mar, ste, int or lea) and perPoint (-0.1 to 0.1), adding the actor's current skill times perPoint. The total is clamped to 0-1. success and failure are nonempty branch records with optional effects (the effect vocabulary above), training, standing, queueEvent and message. training declares a skill id and chance (0-1). standing declares a friend, rival, priest or lord role, boolean create and amount (-100 to 100); it changes Standing with that person by exactly the amount, unlike opinion, which applies the personal regard multipliers. Message keys stay unique across every record and branch. Costs are paid first; then one draw decides success, then the chosen branch draws its training roll before its effects apply. A missed training roll still applies a zero skill change. Standing, the queued event and the news follow in that order. The Deeds details show the success chance, each branch's consequences and its training chance; previews draw nothing and create nobody. The built-in mediate deed runs from such a routine with the same outcomes and draw order as its former handler.
 

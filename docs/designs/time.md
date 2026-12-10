@@ -1013,6 +1013,8 @@ Chance deeds. A deed routine may roll for success: a base chance plus skill term
 
 Focus routine steps are named operation kinds in a registry, each with typed parameters, a pure validator, a seasonal gain, the daily work and a preview. The registry is laid out in labelled blocks by area, so later work on commoner, ruler and command focuses adds its own kinds without touching shared lines. Running a routine dispatches each step to its kind in declared order, which keeps every draw where it was.
 
+Realm and war deeds as data. Who is offered each built-in realm and war deed (other than the government and sheet deeds) is its data visibility in data/actions.js, written in the shared condition vocabulary; the handler keeps no show function, only a named protected guard where its sheet or transaction needs some context to run at all (a realm, a liege, a castellany, a host, a claim, a campaign, empty land). A replacement visibility may widen such a deed only as far as that guard. An open auction or a settlement founding keeps its deed listed as a kept commitment. Buy out a weak neighbor and Declare independence read their Standing 20 and prestige 200 checks from data eligibility, whose reason names the declared and current values; cooldowns, balance thresholds shared with their sheets, spent resources, truces and engine statuses stay protected checks. Hire a mercenary company, Demand extraordinary taxes, the Castellan renewal and resignation, Take a field command, De-muster the host and Abandon fabricated claim run from deed routines that name a registered engine operation (a labelled-block registry beside the focus operations); each operation carries its guard and blocked reason, rechecked before costs are paid, so outcomes and draw order are those of the former handlers. Reading visibility, guards and operation checks draws no randomness and changes nothing. Technology impact is none: the lists, reasons and outcomes are unchanged.
+
 Stateful toil, trading, command and plotting retain their canonical owners. Bounded actionPolicies supplies their injury, return, training, standing and plot-pressure tuning; focus details use those same values.
 
 Seasonal physical boundaries
@@ -1022,6 +1024,8 @@ After the canonical date advances, optional buildingSeasons first records once-o
 ## Presentation
 
 Cultivate the court names the actual Standing recipient and displays its fixed seasonal prestige and Standing rewards alongside Diplomacy training. The amounts come from the declared focus routine. Previewing the focus uses a non-creating role lookup and cannot create a patron, spend RNG or repair inventory.
+
+Hire a mercenary company's ? details now show its 15 gold cost from its routine, and a short purse reads Requires 15 gold, the wording other routine deeds use. Other converted realm and war deeds keep their former details.
 
 A chance deed's ? details list its cost, then the success chance, one On success line per consequence (each resolved with the shared impact text, naming the Standing recipient without creating one) and the training chance, then the On failure lines. The lines come from the deed's routine, so an imported routine changes them too.
 
