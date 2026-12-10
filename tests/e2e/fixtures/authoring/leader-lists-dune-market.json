@@ -1,0 +1,9 @@
+{
+  "name": "Dune caravan markets",
+  "focuses": [
+    {
+      "id": "market",
+      "visibility": { "station": "isFreeholder", "rolesNone": ["landless_rank_holder"] }
+    }
+  ]
+}

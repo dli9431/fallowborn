@@ -129,26 +129,31 @@ FBDATA.focuses = [
     handler:'pray' },
   { id:'toil', label:'🌾 Work the fields', order:4,
     desc:'Earn harvest income from fieldwork. This focus does not train skills.', vocational:'farmer', shortcutFamily:'farmer-work',
-    visibility:{ anyOf:[{ station:'isSerf' }, { householdServiceActive:true }] }, duesNote:true, handler:'toil' },
+    visibility:{ anyOf:[{ station:'isSerf' }, { householdServiceActive:true }],
+      rolesNone:['following_leader', 'landless_rank_holder'] }, duesNote:true, handler:'toil' },
   { id:'militia', label:'🛡 Practice with the levy', order:5,
     desc:'Practice fighting with the local levy. Can improve Martial over time; earns no focus income.',
-    visibility:{ notStation:'isGentle', careerRolesNone:['cloister'], sex:'m', qualifiedRolesNone:['arms'] },
+    visibility:{ notStation:'isGentle', careerRolesNone:['cloister'], sex:'m', qualifiedRolesNone:['arms'],
+      rolesNone:['following_leader', 'landless_rank_holder'] },
     duesNote:true, handler:'militia' },
   { id:'work_land', label:'🌾 Work your land', order:6,
     desc:'Your own soil, your own sweat.', vocational:'farmer', shortcutFamily:'farmer-work',
-    visibility:{ station:'isFreeholder', careerRoles:['labor'] }, handler:'work_land' },
+    visibility:{ station:'isFreeholder', careerRoles:['labor'], rolesNone:['following_leader', 'landless_rank_holder'] },
+    handler:'work_land' },
   { id:'market', label:'⚖ Haggle at market', order:7,
     desc:'Turn surplus into silver. (stewardship pays)', vocational:'merchant',
-    visibility:{ station:'isFreeholder' }, handler:'market' },
+    visibility:{ station:'isFreeholder', rolesNone:['following_leader', 'landless_rank_holder'] }, handler:'market' },
   { id:'keep_house', label:'🧶 Manage the household', order:8,
     desc:'Manage stores and household work to earn coin. Higher Stewardship increases income. Can improve Stewardship or Diplomacy over time.',
     visibility:{ sex:'f', notStation:'isLanded' }, duesNote:true, handler:'keep_house' },
   { id:'craft_work', label:'🔨 Work the bench', order:9,
     desc:'Steady hands, steady coin.', vocational:'craftsman',
-    visibility:{ careerRoles:['craft'], notStation:'isLanded' }, handler:'craft_work' },
+    visibility:{ careerRoles:['craft'], notStation:'isLanded', rolesNone:['following_leader', 'landless_rank_holder'] },
+    handler:'craft_work' },
   { id:'trade_run', label:'🐫 Run trade ventures', order:10,
     desc:'Buy low here, sell high there.', vocational:'merchant',
-    visibility:{ careerRoles:['trading'], notStation:'isLanded' }, handler:'trade_run' },
+    visibility:{ careerRoles:['trading'], notStation:'isLanded', rolesNone:['following_leader', 'landless_rank_holder'] },
+    handler:'trade_run' },
   /* actionPolicies.keep_records.professions also limits Keep records to those
      careers, worked past apprenticeship. */
   { id:'keep_records', label:'📜 Keep records', order:11,
@@ -162,10 +167,12 @@ FBDATA.focuses = [
     visibility:{ notStation:'isLanded', qualifiedCareers:['scholar'] }, handler:'scholarly_work' },
   { id:'drill', label:'⚔ Drill at arms', order:14,
     desc:'The sergeant’s stick teaches quickly.', vocational:'soldier', contexts:['home', 'afield'],
-    visibility:{ anyOf:[{ afield:true }, { notStation:'isLanded', qualifiedRoles:['arms'], sex:'m' }] }, handler:'drill' },
+    visibility:{ anyOf:[{ afield:true }, { notStation:'isLanded', qualifiedRoles:['arms'], sex:'m' }],
+      rolesNone:['following_leader', 'landless_rank_holder'] }, handler:'drill' },
   { id:'stand_guard', label:'🏰 Stand garrison duty', order:15,
     desc:'Dull, cold, and paid.', vocational:'soldier',
-    visibility:{ notStation:'isLanded', qualifiedRoles:['arms'], sex:'m' }, handler:'stand_guard' },
+    visibility:{ notStation:'isLanded', qualifiedRoles:['arms'], sex:'m', rolesNone:['following_leader', 'landless_rank_holder'] },
+    handler:'stand_guard' },
   { id:'copy_books', label:'✒ Copy manuscripts', order:16,
     desc:'Letters, slowly mastered. (+learning, +piety)', vocational:['monk', 'priest'],
     visibility:{ anyOf:[{ abbeyHead:true }, { notStation:'isLanded', careerRoles:['cloister', 'clergy'] }] }, handler:'copy_books' },
@@ -180,16 +187,19 @@ FBDATA.focuses = [
     visibility:{ station:'isGentry' }, handler:'manage_manor' },
   { id:'serve_lord', label:'🤝 Attend the lord’s hall', order:19,
     desc:'Be seen, be useful, be remembered.', vocational:'noble',
-    visibility:{ station:'isGentry' }, handler:'serve_lord' },
+    visibility:{ anyOf:[{ station:'isGentry' },
+      { rolesAny:['landless_rank_holder'], rolesNone:['following_leader'] }] }, handler:'serve_lord' },
   /* The chatelaine's road: noblewomen command through the household and the
      court, not the drill yard. Standing and polish instead of swordplay. */
   { id:'courtly_graces', label:'🕊 Cultivate the court', order:20,
     desc:'+{prestige} prestige and +{standing} Standing with {recipient} per season, with a chance to train Diplomacy.',
-    vocational:'noble', visibility:{ ageMin:16, sex:'f', station:'isGentle' }, handler:'courtly_graces' },
+    vocational:'noble', visibility:{ ageMin:16, anyOf:[{ sex:'f', station:'isGentle' },
+      { rolesAny:['landless_rank_holder'], rolesNone:['following_leader'] }] }, handler:'courtly_graces' },
   { id:'train_arms', label:'⚔ Train at arms', order:21,
     desc:'A blade kept sharp.',
-    visibility:{ ageMin:16, sex:'m', station:'isGentle',
-      anyOf:[{ station:'isLanded' }, { qualifiedRolesNone:['arms'] }] }, handler:'train_arms' },
+    visibility:{ ageMin:16, sex:'m', anyOf:[{ stationsAll:['isGentle', 'isLanded'] },
+      { station:'isGentle', qualifiedRolesNone:['arms'] },
+      { rolesAny:['landless_rank_holder'], rolesNone:['following_leader'] }] }, handler:'train_arms' },
   { id:'lead_host', label:'🚩 Lead the host', order:22,
     desc:{ forms:{ select:'value', param:'command', cases:{
       ownWar:'Command your men in the field. (steadies the host for the next field battle)',
@@ -197,7 +207,8 @@ FBDATA.focuses = [
       rankedContingent:'Lead your ruler’s contingent. A field victory may win the rank of {rank}. (+Martial, +ruler Standing)',
       baronyContingent:'Lead your ruler’s contingent. A field victory may win a barony. (+Martial, +ruler Standing)',
       other:'Serve in your {term:liege}’s host. (+{term:liege} Standing)' } } },
-    visibility:{ anyOf:[{ atWar:true }, { holyWarHost:true }, { militaryCommand:true }, { liegeHost:true }] },
+    visibility:{ anyOf:[{ atWar:true }, { holyWarHost:true }, { militaryCommand:true }, { liegeHost:true },
+      { rolesAny:['following_leader'] }] },
     handler:'lead_host' },
   { id:'scheming', label:'🕸 Advance the plot', order:23,
     desc:{ forms:{ select:'value', param:'plot', cases:{
@@ -220,7 +231,8 @@ FBDATA.focuses = [
     visibility:{ ageMin:16, station:'isLanded' }, handler:'patronize' },
   { id:'lead_followers', label:'🛡 Keep your followers company', order:28,
     desc:'Eat, train and settle quarrels with your sworn followers. Earns no focus income.',
-    contexts:['home'], visibility:{ ageMin:16, followers:{ min:1, of:'any' } }, handler:'declarative_focus' },
+    contexts:['home'], visibility:{ ageMin:16, followers:{ min:1, of:'any' }, rolesNone:['following_leader'] },
+    handler:'declarative_focus' },
   /* Devotion and rest by role, in place of Keep the faith and Rest and mend.
      The audiences do not overlap: a leader of a following without land, then
      a church office or a clerical life outside rule, then a landed ruler,
@@ -1248,7 +1260,12 @@ FBDATA.deedRoutines = {
 FBDATA.focusDefaults = [
   /* Command focuses for leaders of a following. */
 
-  /* Leaders and landless court figures. */
+  /* Leaders and landless court figures. A leader of a following rides among
+     the columns; a rank held without land and below gentry attends the
+     lord's hall. Gentry keep the manor below. */
+  { id:'following_command', focus:'ride_columns', conditions:{ ageMin:16, rolesAny:['following_leader'] } },
+  { id:'court_rank_service', focus:'serve_lord',
+    conditions:{ ageMin:16, rolesAny:['landless_rank_holder'], notStation:'isGentle' } },
 
   /* Devotion and rest by role. */
 

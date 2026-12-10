@@ -1,0 +1,19 @@
+{
+  "name": "Glassroad oasis gardens",
+  "focuses": [
+    {
+      "id": "work_land",
+      "visibility": {
+        "station": "isFreeholder",
+        "careerRoles": ["labor"],
+        "anyOf": [
+          { "rolesNone": ["following_leader", "landless_rank_holder"] },
+          { "headsFollowing": "coalition" }
+        ]
+      }
+    }
+  ],
+  "focusDefaults": [
+    { "id": "following_command", "focus": "work_land", "conditions": { "ageMin": 16, "headsFollowing": "coalition" } }
+  ]
+}

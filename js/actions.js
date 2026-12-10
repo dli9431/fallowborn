@@ -6195,12 +6195,27 @@ window.FB = window.FB || {};
     return !!(FB.playerGreatHolyWarHostActive && FB.playerGreatHolyWarHostActive(state));
   }
 
+  /* The hosts a player may lead: the player's own war, a great holy war host,
+     a ruler's contingent or a liege's host at war. */
+  const FIELD_COMMAND_HOSTS = { anyOf:[{ atWar:true }, { holyWarHost:true }, { militaryCommand:true },
+    { liegeHost:true }] };
+  /* Without any of those, the following the player heads and commands while
+     it has a host to lead (FB.followingInField), or null. Pure. */
+  function fieldCommandFollowing(state) {
+    if (FB.actionConditions.met(state, FIELD_COMMAND_HOSTS)) return null;
+    const rid = commandFollowing(state);
+    return rid && FB.followingInField && FB.followingInField(state, rid) ? rid : null;
+  }
+
   /* Field command: the player leads a host. In the player's own war each day
      counts toward the next field battle; a great holy war host has no patron;
      otherwise the ruler who commissioned the contingent, or the liege whose
-     host the player rides with, gains standing. The training roll follows the
-     command work. policyFields names the fields a former actionPolicies
-     record of the focus's id still sets. */
+     host the player rides with, gains standing. Without any of those, the
+     head of a following at war or with a host in the field steadies its hosts
+     as Ride among the columns does (FB.steadyFollowingHosts). The training
+     roll follows the command work. It applies only while the player has one
+     of these hosts to lead. policyFields names the fields a former
+     actionPolicies record of the focus's id still sets. */
   focusOperation('fieldCommand', {
     fields:['standing','trainingChance','skill'],
     policyFields:['standing','trainingChance'],
@@ -6209,24 +6224,45 @@ window.FB = window.FB || {};
       v.number(d.trainingChance, 0, 1, at + '.trainingChance');
       validateOperationSkill(d, at, v);
     },
+    applies:function (state) {
+      return FB.actionConditions.met(state, FIELD_COMMAND_HOSTS) || !!fieldCommandFollowing(state);
+    },
     tick:function (state, id, step) {
       if (state.player.war) state.player.war.led = (state.player.war.led || 0) + 1;
       else if (!holyWarHostActive(state)) {
-        const command = FB.activeMilitaryCommand && FB.activeMilitaryCommand(state);
-        const patronId = command ? command.patronRealmId : state.player.liege;
-        FB.adjustStanding(state, FB.political.realmReference(patronId), step.standing / D, 'focus:' + id);
+        const following = fieldCommandFollowing(state);
+        if (following) FB.steadyFollowingHosts(state, following);
+        else {
+          const command = FB.activeMilitaryCommand && FB.activeMilitaryCommand(state);
+          const patronId = command ? command.patronRealmId : state.player.liege;
+          FB.adjustStanding(state, FB.political.realmReference(patronId), step.standing / D, 'focus:' + id);
+        }
       }
       if (skillDch(step.trainingChance)) skillUp(state, step.skill);
     },
     preview:function (state, step, preview) {
       operationTrainingPreview(state, step.trainingChance, step.skill, preview);
-      if (!state.player.war && !holyWarHostActive(state)) preview.notes.push(FB.T('Patron Standing per season: {amount}.', { amount:step.standing }));
+      if (state.player.war || holyWarHostActive(state)) return;
+      const following = fieldCommandFollowing(state);
+      if (!following) {
+        preview.notes.push(FB.T('Patron Standing per season: {amount}.', { amount:step.standing }));
+        return;
+      }
+      const read = FB.followingHostReadiness(state, following);
+      if (read.wars) {
+        preview.notes.push(FB.T('Host readiness: each day at war adds to your hosts’ next field battle, up to +{max}% battle power after {days} days. Now: +{now}%.', {
+          max:commandPercent(read.fullBonus), days:read.fullDays, now:commandPercent(read.bonus) }));
+      } else {
+        preview.notes.push(FB.T('Host readiness: builds only while your following is at war, up to +{max}% battle power after {days} days.', {
+          max:commandPercent(read.fullBonus), days:read.fullDays }));
+      }
     },
-    /* command: ownWar, holyWar, rankedContingent (a rise path names the
-       rank a field victory may win, as rank) or baronyContingent; none
-       while the player rides with the liege's host. */
+    /* command: ownWar (also for a following's host), holyWar,
+       rankedContingent (a rise path names the rank a field victory may win,
+       as rank) or baronyContingent; none while the player rides with the
+       liege's host. */
     describe:function (state, step, values) {
-      if (state.player.war) values.command = 'ownWar';
+      if (state.player.war || fieldCommandFollowing(state)) values.command = 'ownWar';
       else if (holyWarHostActive(state)) values.command = 'holyWar';
       else if (FB.activeMilitaryCommand && FB.activeMilitaryCommand(state)) {
         const names = FB.risePaths.names(state);
@@ -15147,6 +15183,35 @@ window.FB = window.FB || {};
     state.player.focus = id;
     if (FB.ui && FB.ui.refresh) FB.ui.refresh();
   };
+
+  /* The role set (FB.actionRoles) is read once per day. It is read again
+     within the day when the rank the player holds without land or the
+     following they head changes, so a start that grants the rank after its
+     first focus, or a leader who loses the following, sees the new role's
+     lists at once. Reading the key changes nothing. */
+  (function () {
+    const dailyRoles = FB.actionRoles;
+    if (!dailyRoles) return;
+    let seen = null;
+    function headshipKey(state) {
+      if (!state || !state.player || !state.chars) return '';
+      const rank = FB.station && FB.station.personalRank ? FB.station.personalRank(state) : null;
+      const rid = FB.mobile && FB.mobile.headedFollowing ? FB.mobile.headedFollowing(state) : null;
+      return (rank ? rank.tier : 0) + '|' + (rid || '');
+    }
+    FB.actionRoles = function (state) {
+      const key = headshipKey(state);
+      if (!seen || seen.state !== state || seen.key !== key) {
+        dailyRoles.invalidate();
+        seen = { state:state, key:key };
+      }
+      return dailyRoles(state);
+    };
+    FB.actionRoles.invalidate = function () {
+      seen = null;
+      dailyRoles.invalidate();
+    };
+  })();
 
   /* The first FBDATA.focusDefaults record whose conditions pass names the
      wanted focus. Only that one is tried: when it is not offered, the
