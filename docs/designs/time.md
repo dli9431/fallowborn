@@ -379,8 +379,9 @@ player's start, year, culture, faith, era and home government form for actions, 
 the household's own question for tenure archetype selectors, which match their
 shared fields through the same code. `FB.actionRoles(state)` returns the player's
 overlapping roles from `FBDATA.actionRoles` (characters.md, Action roles) and
-`rolesAny`/`rolesNone` read them. No shipped focus or deed reads a role or a new
-field yet; every built-in `show` and `can` still decides its own list. Reading a
+`rolesAny`/`rolesNone` read them. No shipped focus or deed reads a role yet; outside
+the work and life deeds below, every built-in `show` and `can` still decides its own
+list. Reading a
 condition never draws RNG, allocates ids or changes the campaign; the role answer is
 kept for the day unless rank, holdings, trade, liege or live rules change, and a mod
 that changes the role table clears it.
@@ -391,6 +392,19 @@ work and life, faith and church, and realm and war deeds) with further labelled
 blocks still empty, and `FBDATA.focusDefaults` holds empty labelled blocks in
 default order. `FB.defaultFocus` still chooses the default focus. Technology impact
 is none: the vocabulary and roles change no current list or eligibility.
+
+Work and life deeds offer from data. Every deed in the work and life section, the
+travel and follower deeds included, takes who is offered it from its data visibility
+and eligibility records. A handler `show` or `can` remains only as a protected guard,
+the state the deed's own transaction, sheet or picker cannot run without (a rival to
+scheme against, a journey under way, a plot not yet begun); docs/MODDING.md lists them
+under Protected deed guards and `FB.deeds.guards(id)` reports them. Data can narrow a
+guarded deed but never shows it past its guard. Three condition fields serve these
+records: `roleStanding` (Standing with the friend, rival, priest or lord within a
+range, false with nobody in the role), `settlementsHere` and `heldCaptive`. Go into
+town keeps its disabled reason, "Only wilderness here.", as data eligibility text. The same
+deeds are shown with the same disabled reasons, in the same order, for every start and
+role. Technology impact is none: availability only moved from code to data.
 
 Phase 4C adds new mod deeds only through the fixed `declarative_deed` adapter. They are
 manual-only, cannot open or defer UI, and derive their visible timing from a required
@@ -1011,6 +1025,8 @@ Simple alms, oath, extra-tax and synod transactions now read deedRoutines, using
 
 Chance deeds. A deed routine may roll for success: a base chance plus skill terms, then a success or failure branch, each with its own effects, training roll, exact Standing change, queued event and news. Mediate a quarrel runs this way. Its draws keep the order of the former handler: costs, the success roll, then the branch's training roll before its effects, so seeded campaigns resolve it identically. Old mods that set actionPolicies.mediate still work; their values are copied onto the routine at import through the routine's policyFields. The Deeds details show the success chance, each branch's consequences and the training chance.
 
+Scheme against a rival runs the same way. Its chance adds a Standing term: the player's Standing with the rival divided by the routine's divisor. A branch may also change rivalry heat, after Standing and before the news, and a message may name the rival as {name}. The success roll, training roll, prestige, Standing, heat and news keep the former handler's order and values, and actionPolicies.scheme_rival maps onto the routine through its policyFields.
+
 Focus routine steps are named operation kinds in a registry, each with typed parameters, a pure validator, a seasonal gain, the daily work and a preview. The registry is laid out in labelled blocks by area, so later work on commoner, ruler and command focuses adds its own kinds without touching shared lines. Running a routine dispatches each step to its kind in declared order, which keeps every draw where it was.
 
 Stateful toil, trading, command and plotting retain their canonical owners. Bounded actionPolicies supplies their injury, return, training, standing and plot-pressure tuning; focus details use those same values.
@@ -1023,7 +1039,7 @@ After the canonical date advances, optional buildingSeasons first records once-o
 
 Cultivate the court names the actual Standing recipient and displays its fixed seasonal prestige and Standing rewards alongside Diplomacy training. The amounts come from the declared focus routine. Previewing the focus uses a non-creating role lookup and cannot create a patron, spend RNG or repair inventory.
 
-A chance deed's ? details list its cost, then the success chance, one On success line per consequence (each resolved with the shared impact text, naming the Standing recipient without creating one) and the training chance, then the On failure lines. The lines come from the deed's routine, so an imported routine changes them too.
+A chance deed's ? details list its cost, then the success chance, one On success line per consequence (each resolved with the shared impact text, naming the Standing recipient without creating one) and the training chance, then the On failure lines. The lines come from the deed's routine, so an imported routine changes them too. A branch that changes rivalry heat, as Scheme against a rival does, adds a Rivalry heat line.
 
 Recurring deed readiness is an opt-in Settings control. The ready deed button
 itself is restyled (brighter border, warm fill, soft glow) and carries an inline

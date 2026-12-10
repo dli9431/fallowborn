@@ -334,9 +334,46 @@ window.FB = window.FB || {};
     return landlessRankTier(state) <= max;
   });
   flag('standingProgression', function (state) { return FB.standingProgression(state); });
+  /* Standing with the person in one of the player's roles (the deed routine
+     roles), read without creating anyone. Nobody in the role fails. */
+  field('roleStanding', function (value, path, refs, errors) {
+    const roles = FB.deedRoutineRoles ? FB.deedRoutineRoles() : [];
+    if (!plain(value) || roles.indexOf(value.role) < 0 ||
+        value.min === undefined && value.max === undefined ||
+        Object.keys(value).some(function (key) { return key !== 'role' && key !== 'min' && key !== 'max'; })) {
+      errors.push(path + ' must name a role (' + roles.join(', ') + ') with min, max or both.');
+      return;
+    }
+    ['min', 'max'].forEach(function (key) {
+      if (value[key] !== undefined && !integer(value[key], -100, 100)) {
+        errors.push(path + '.' + key + ' must be an integer from -100 to 100.');
+      }
+    });
+    if (integer(value.min, -100, 100) && integer(value.max, -100, 100) && value.min > value.max) {
+      errors.push(path + '.min must not exceed max.');
+    }
+  }, function (state, value) {
+    const person = FB.getRole(state, value.role, false);
+    if (!person) return false;
+    const standing = FB.standingOf(state, { kind:'character', id:person.id });
+    return (value.min === undefined || standing >= value.min) &&
+      (value.max === undefined || standing <= value.max);
+  });
 
   /* Situation. */
   flag('afield', C.afield);
+  // The county the player lives in has a settlement to visit.
+  flag('settlementsHere', function (state) {
+    return FB.settlementsOf(state, state.player.provinceId).length > 0;
+  });
+  /* Held captive in an intrigue. A campaign whose intrigue record has not
+     been prepared holds nobody; this read never prepares it. */
+  flag('heldCaptive', function (state) {
+    const intrigue = state.intrigue;
+    return !!(intrigue && Array.isArray(intrigue.captives) && Array.isArray(intrigue.aiSchemes) &&
+      Array.isArray(intrigue.leverage) && FB.intrigueCaptivityOf &&
+      FB.intrigueCaptivityOf(state, state.player.charId));
+  });
 
   /* The player's dated context: the shared selector vocabulary. */
   const CONTEXT_KNOWN = {
