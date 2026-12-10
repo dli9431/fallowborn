@@ -273,16 +273,32 @@ test('the 451 start cards name Attila King and Aetius Patrician, and Attila’s 
     return { titles:titles, pure:before === JSON.stringify(FBDATA) };
   })).toEqual({ titles:['King', 'Patrician', ''], pure:true });
 
-  /* Attila's summary names the rank with the coalition under it. Beginning
-     his game is left out: a mobile principal's start seeds settlement
-     communities before the date's opening landmarks are placed, and the
-     landmark check refuses that world. The same rank on the screens of a
-     head of a following is proved for Batu and Koten. */
+  /* Attila's summary names the rank with the coalition under it. The next
+     case begins his game. */
   await page.locator('#scenariolist [data-scenario="attila_451"]').click();
   await expect(page.locator('#chargen:not(.hidden)')).toBeVisible();
   await expect(page.locator('#cg-fixed [data-start-rank]')).toHaveText('King');
   await expect(page.locator('#cg-fixed [data-start-role="leader"]')).toHaveText('Leader of Hunnic Coalition');
   expect(await page.locator('#cg-fixed').textContent()).not.toMatch(TRADE);
+});
+
+test('Attila begins as King and leader of the coalition', async function ({ page }, info) {
+  await useReviewStartRules(page);
+  await openGame(page, info);
+  await page.evaluate(function () { FBDATA.bookmarks['451'].hidden = false; FB.startProgression.noteTier(3); });
+  const full = page.locator('#btn-choose-beginning');
+  if (await full.isVisible()) await full.click();
+  else await page.getByRole('button', { name:'New Game', exact:true }).click();
+  await page.locator('#bookmarklist [data-bookmark="451"]').click();
+  await expect(page.locator('#newgame:not(.hidden)')).toBeVisible();
+  await beginFromCard(page, 'attila_451', 'King', 'Leader of Hunnic Coalition');
+  const facts = await page.evaluate(rankFacts);
+  expect(facts).toEqual({ rank:{ tier:6, realmId:'hunnic_coalition_451' },
+    saved:{ version:1, tier:6, charId:facts.charId, realmId:'hunnic_coalition_451' }, title:'King', styled:'King',
+    peak:'King', kept:[1, 'farmer'], station:4, higher:true, powers:NO_POWERS, climb:false,
+    deeds:[false, false, false], dynastic:true, headed:'hunnic_coalition_451', charId:facts.charId, pure:true });
+  expect(await page.evaluate(purseFacts)).toEqual({ same:true, lasts:true });
+  await expectRank(page, 'King', 'Leader of Hunnic Coalition');
 });
 
 test('Aetius begins as Patrician, an office held without land', async function ({ page }, info) {

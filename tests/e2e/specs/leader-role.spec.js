@@ -229,8 +229,7 @@ test('Koten under guard is shown as the leader of his following', async function
   expect(news[0]).toContain('The chronicle of Koten begins in');
 });
 
-// Beginning the 451 campaign is left out: its fresh world currently fails an
-// unrelated landmark check, so the summary and the pure reads are proved here.
+// The summary and the pure reads; the next case begins his game.
 test('Attila’s start summary names him leader of the coalition', async function ({ page }, info) {
   await useReviewStartRules(page);
   await openGame(page, info);
@@ -258,4 +257,27 @@ test('Attila’s start summary names him leader of the coalition', async functio
   expect(await page.evaluate(function () {
     return FB.renderMessage(FB.message('news.life.chronicle_begins_named', { name:'Ada', province:'Sirmium', year:451 }));
   })).toBe('📖 The chronicle of Ada begins in Sirmium, 451 AD.');
+});
+
+test('Attila is shown as the leader of the coalition in his begun game', async function ({ page }, info) {
+  await useReviewStartRules(page);
+  await openGame(page, info);
+  await page.evaluate(function () { FBDATA.bookmarks['451'].hidden = false; FB.startProgression.noteTier(3); });
+  const full = page.locator('#btn-choose-beginning');
+  if (await full.isVisible()) await full.click();
+  else await page.getByRole('button', { name:'New Game', exact:true }).click();
+  await page.locator('#bookmarklist [data-bookmark="451"]').click();
+  await expect(page.locator('#newgame:not(.hidden)')).toBeVisible();
+  await beginFromCard(page, 'attila_451', 'Leader of Hunnic Coalition');
+  const facts = await page.evaluate(function () {
+    const s = FB.state, before = JSON.stringify(s), rng = FB.getRngState();
+    const out = { start:s.start.scenarioId, role:FB.mobile.leaderRole(s), headed:FB.mobile.headedFollowing(s),
+      shown:FB.risePaths.climbShown(s), kept:[s.player.tier, s.player.profession] };
+    out.pure = before === JSON.stringify(s) && rng === FB.getRngState();
+    return out;
+  });
+  expect(facts).toEqual({ start:'attila_451', role:{ realmId:'hunnic_coalition_451', kind:'leader', name:'Hunnic Coalition' },
+    headed:'hunnic_coalition_451', shown:false, kept:[1, 'farmer'], pure:true });
+  const news = await expectLeader(page, 'Leader of Hunnic Coalition');
+  expect(news[0]).toContain('The chronicle of Attila begins in');
 });
