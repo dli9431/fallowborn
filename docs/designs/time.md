@@ -380,8 +380,9 @@ the household's own question for tenure archetype selectors, which match their
 shared fields through the same code. `FB.actionRoles(state)` returns the player's
 overlapping roles from `FBDATA.actionRoles` (characters.md, Action roles) and
 `rolesAny`/`rolesNone` read them. No shipped focus or deed reads a role yet. The
-noble, ruler, church and situational focuses, the work and life deeds and the
-government and sheet deeds read these fields through their data visibility (below);
+noble, ruler, church and situational focuses, the work and life deeds, the
+government and sheet deeds and the realm and war deeds read these fields through
+their data visibility (below);
 every other built-in `show` and `can` still decides its own list. Reading a
 condition never draws RNG, allocates ids or changes the campaign; the role answer is
 kept for the day unless rank, holdings, trade, liege or live rules change, and a mod
@@ -1099,6 +1100,8 @@ Scheme against a rival runs the same way. Its chance adds a Standing term: the p
 
 Focus routine steps are named operation kinds in a registry, each with typed parameters, a pure validator, a seasonal gain, the daily work and a preview. The registry is laid out in labelled blocks by area, so later work on commoner, ruler and command focuses adds its own kinds without touching shared lines. Running a routine dispatches each step to its kind in declared order, which keeps every draw where it was.
 
+Realm and war deeds as data. Who is offered each built-in realm and war deed (other than the government and sheet deeds) is its data visibility in data/actions.js, written in the shared condition vocabulary; the handler keeps no show function, only a named protected guard where its sheet or transaction needs some context to run at all (a realm, a liege, a castellany, a host, a claim, a campaign, empty land). `FB.deeds.guards(id)` reports these guards, and an operation's guard and blocked reason, as it does the work and life guards. A replacement visibility may widen such a deed only as far as that guard. An open auction or a settlement founding keeps its deed listed as a kept commitment. Buy out a weak neighbor and Declare independence read their Standing 20 and prestige 200 checks from data eligibility, whose reason names the declared and current values; cooldowns, balance thresholds shared with their sheets, spent resources, truces and engine statuses stay protected checks. Hire a mercenary company, Demand extraordinary taxes, the Castellan renewal and resignation, Take a field command, De-muster the host and Abandon fabricated claim run from deed routines that name a registered engine operation (a labelled-block registry beside the focus operations); each operation carries its guard and blocked reason, rechecked before costs are paid, so outcomes and draw order are those of the former handlers. Reading visibility, guards and operation checks draws no randomness and changes nothing. Technology impact is none: the lists, reasons and outcomes are unchanged.
+
 Stateful toil and trading retain their canonical owners. Bounded actionPolicies supplies their injury, return and training tuning; focus details use those same values. Field command and plot progress are routine operations whose steps carry their Standing, training and plot-pressure numbers.
 
 Seasonal physical boundaries
@@ -1112,6 +1115,8 @@ A focus or deed variant shows in place of the base record everywhere the record 
 Cultivate the court names the actual Standing recipient and displays its fixed seasonal prestige and Standing rewards alongside Diplomacy training. The amounts come from the declared focus routine. Previewing the focus uses a non-creating role lookup and cannot create a patron, spend RNG or repair inventory.
 
 The descriptions of Cultivate the court, Lead the host, Advance the plot and Patronize scholars are data text in their focus records. Lead the host, Advance the plot and Patronize scholars choose their sentence with a forms selector on a value their routine describes (command, plot, patronage); the wording is unchanged except that Advance the plot now reads "Weaving: {power}/{needed}. Patience, whispers, ink." without an em dash. Their seasonal previews keep the same training, patron Standing, plot power, discovery risk and research lines, now drawn from the routine step.
+
+Hire a mercenary company's ? details now show its 15 gold cost from its routine, and a short purse reads Requires 15 gold, the wording other routine deeds use. Other converted realm and war deeds keep their former details.
 
 A chance deed's ? details list its cost, then the success chance, one On success line per consequence (each resolved with the shared impact text, naming the Standing recipient without creating one) and the training chance, then the On failure lines. The lines come from the deed's routine, so an imported routine changes them too. A branch that changes rivalry heat, as Scheme against a rival does, adds a Rivalry heat line.
 
