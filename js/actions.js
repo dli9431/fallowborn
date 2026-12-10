@@ -5038,7 +5038,7 @@ window.FB = window.FB || {};
     const baselineFields = kind === 'focus'
       ? { id:1, label:1, desc:1, order:1, vocational:1,
           shortcutFamily:1, eligibility:1, handler:1, variants:1,
-          visibility:1, contexts:1, childhood:1, duesNote:1 }
+          visibility:1, contexts:1, childhood:1, duesNote:1, art:1 }
       : { id:1, label:1, desc:1, order:1, group:1, flow:1, layoutGroup:1,
           cooldownDays:1, requiresTech:1, visibility:1, eligibility:1, handler:1,
           section:1, actionTypeSection:1, availableWhileTraveling:1, commitment:1,
@@ -5054,7 +5054,7 @@ window.FB = window.FB || {};
       id:1, label:1, desc:1, order:1, handler:1, contexts:1,
       vocational:1, requiresTech:1, visibility:1, eligibility:1,
       seasonal:1, dailyEffects:1, skillChances:1,
-      capability:1, fallbackScore:1, variants:1, childhood:1, duesNote:1
+      capability:1, fallbackScore:1, variants:1, childhood:1, duesNote:1, art:1
     };
     if (!Array.isArray(records)) return [kind + ' catalogue must be an array.'];
     for (let i = 0; i < records.length; i++) {
@@ -5125,6 +5125,12 @@ window.FB = window.FB || {};
           if (def[key] !== undefined && typeof def[key] !== 'boolean') {
             errors.push(kind + '.' + def.id + '.' + key + ' must be boolean.');
           }
+        }
+        // The Play button scene, checked like a variant's.
+        const scenes = FB.focusArtScenes ? FB.focusArtScenes() : null;
+        if (def.art !== undefined && (typeof def.art !== 'string' ||
+            !/^[a-z][a-z_]*$/.test(def.art) || scenes && scenes.indexOf(def.art) < 0)) {
+          errors.push(kind + '.' + def.id + '.art must name a daily focus scene.');
         }
         if (!declarativeFocus) {
           if (def.contexts !== undefined) validateFocusContexts(def, errors);
@@ -5256,6 +5262,8 @@ window.FB = window.FB || {};
         DEED_HANDLER_BY_ID, DEED_BASELINE_IDS, 'deed', refs),
       FB.actionConditions.roleFaults(refs.actionRoles || FBDATA.actionRoles, refs),
       FB.validateFocusDefaults(refs.focusDefaults || FBDATA.focusDefaults,
+        focusDefinitions || FBDATA.focuses, refs),
+      FB.validateFocusSuccessors(refs.focusSuccessors || FBDATA.focusSuccessors || [],
         focusDefinitions || FBDATA.focuses, refs));
   };
 
@@ -5278,6 +5286,39 @@ window.FB = window.FB || {};
     table.forEach(function (row, i) {
       const at = 'focusDefaults[' + i + ']';
       if (!actionOwn(known, row.focus)) errors.push(at + '.focus names no focus.');
+      if (row.conditions !== undefined) {
+        validateActionConditions(row.conditions, at + '.conditions', refs, errors, false);
+      }
+    });
+    return errors;
+  };
+
+  /* Ordered focus successor records: { id, from, focus, conditions }. When
+     the saved focus is no longer offered, the first record that lists it in
+     from, whose conditions pass and whose focus is offered names its
+     replacement (FB.validateFocus). */
+  const FOCUS_SUCCESSOR_TABLE = {
+    type:'array', maxItems:128, uniqueBy:['id'],
+    items:{ type:'object', fields:{
+      id:{ type:'string', maxLength:64, pattern:'^[a-z][a-z0-9_]*$' },
+      from:{ type:'array', minItems:1, maxItems:16, unique:true, items:{ type:'string', maxLength:64 } },
+      focus:{ type:'string', maxLength:64 },
+      conditions:{ type:'object', optional:true }
+    } }
+  };
+  FB.validateFocusSuccessors = function (table, definitions, references) {
+    const refs = references || FBDATA;
+    const errors = FB.schema.faults(table, FOCUS_SUCCESSOR_TABLE, 'focusSuccessors');
+    if (errors.length) return errors;
+    const known = {};
+    for (const def of definitions || []) if (def && typeof def.id === 'string') known[def.id] = 1;
+    table.forEach(function (row, i) {
+      const at = 'focusSuccessors[' + i + ']';
+      if (!actionOwn(known, row.focus)) errors.push(at + '.focus names no focus.');
+      row.from.forEach(function (id, j) {
+        if (!actionOwn(known, id)) errors.push(at + '.from[' + j + '] names no focus.');
+      });
+      if (row.from.indexOf(row.focus) >= 0) errors.push(at + '.from must not name its own focus.');
       if (row.conditions !== undefined) {
         validateActionConditions(row.conditions, at + '.conditions', refs, errors, false);
       }
@@ -6009,7 +6050,7 @@ window.FB = window.FB || {};
     fields:['role','create','amount','specialization'],
     validate:function (d, at, v) {
       if (d.specialization !== undefined && d.specialization !== 'focusStanding') v.errors.push(at + '.specialization is unknown.');
-      if (['lord','priest','liege','liegeOrLord','administration'].indexOf(d.role) < 0 || typeof d.create !== 'boolean') v.errors.push(at + ' needs a supported role and boolean create.');
+      if (['lord','priest','liege','liegeOrLord','administration','faithHead','localBishop','faithHeadOrBishop'].indexOf(d.role) < 0 || typeof d.create !== 'boolean') v.errors.push(at + ' needs a supported role and boolean create.');
       v.number(d.amount, -100, 100, at + '.amount');
     },
     tick:function (state, id, step) {
@@ -6020,7 +6061,7 @@ window.FB = window.FB || {};
     },
     preview:function (state, step, preview) {
       preview.notes.push(FB.T('Standing with {role}: {amount} per season', {
-        role:step.role === 'priest' ? FB.T('your local priest') : FB.T('your lord or patron'), amount:routineStandingAmount(state, step)
+        role:routineStandingRoleText(step.role), amount:routineStandingAmount(state, step)
       }));
     }
   });
@@ -6216,6 +6257,22 @@ window.FB = window.FB || {};
   });
 
   /* ---- Block: noble, ruler, church and situational operations ---- */
+
+  /* Member support: a seasonal amount of goodwill toward the members of the
+     following the player heads, spread over the days of the season. It
+     applies only where the following keeps member support (a cohesion
+     policy); elsewhere the step does nothing. */
+  focusOperation('memberSupport', {
+    fields:['amount'],
+    validate:function (d, at, v) { v.number(d.amount, -10, 10, at + '.amount'); },
+    tick:function (state, id, step) {
+      const rid = FB.mobile && FB.mobile.headedFollowing ? FB.mobile.headedFollowing(state) : null;
+      if (rid && FB.mobile.shiftMemberSupport) FB.mobile.shiftMemberSupport(state, rid, step.amount / D);
+    },
+    preview:function (state, step, preview) {
+      preview.notes.push(FB.T('Support of your following’s members, where it keeps member support: {amount} per season', { amount:step.amount }));
+    }
+  });
 
   /* ---- Block: command operations for leaders of a following ---- */
   /* Command operations work on the following the player heads, through the
@@ -6459,7 +6516,45 @@ window.FB = window.FB || {};
   function routineStandingAmount(state, step) {
     return step.amount + (step.specialization ? Number(specializationFx(state)[step.specialization]) || 0 : 0);
   }
+  function routineStandingRoleText(role) {
+    if (role === 'priest') return FB.T('your local priest');
+    if (role === 'faithHead') return FB.T('the head of your faith');
+    if (role === 'localBishop') return FB.T('your local bishop');
+    if (role === 'faithHeadOrBishop') return FB.T('the head of your faith or your local bishop');
+    return FB.T('your lord or patron');
+  }
+  /* The living head of the player's faith: a realm holding the office or a
+     person. Nobody when the office is vacant, the faith has none or the
+     player holds it. Reads only; nobody is created. */
+  function faithHeadStandingTarget(state) {
+    const me = state.chars[state.player.charId];
+    const head = me && FB.religiousHeadSnapshot ? FB.religiousHeadSnapshot(state, me.religion) : null;
+    if (!head || head.id === state.player.charId) return null;
+    if (state.realms && state.realms[head.id] === head) {
+      return state.realms.player === head ? null : FB.political.realmReference(head.id);
+    }
+    return head.dead ? null : { kind:'character', id:head.id };
+  }
+  /* The living holder of a church office seated in the player's county who
+     shares the player's faith, other than the player. Reads only. */
+  function localBishopStandingTarget(state) {
+    const me = state.chars[state.player.charId];
+    const defs = me && FB.localInstitutionDefinitions ? FB.localInstitutionDefinitions(state) : {};
+    for (const id of Object.keys(defs || {})) {
+      const def = defs[id];
+      if (!def || def.provinceId !== state.player.provinceId || !def.officeId) continue;
+      const holder = FB.religiousOfficeSnapshot ? FB.religiousOfficeSnapshot(state, def.officeId) : null;
+      if (holder && state.chars[holder.id] === holder && !holder.dead && holder.id !== me.id &&
+          holder.religion === me.religion) {
+        return { kind:'character', id:holder.id };
+      }
+    }
+    return null;
+  }
   function routineStandingTarget(state, step) {
+    if (step.role === 'faithHead') return faithHeadStandingTarget(state);
+    if (step.role === 'localBishop') return localBishopStandingTarget(state);
+    if (step.role === 'faithHeadOrBishop') return faithHeadStandingTarget(state) || localBishopStandingTarget(state);
     if (step.role === 'administration') return administrationStandingTarget(state);
     if (step.role === 'liege' || step.role === 'liegeOrLord' && state.player.liege) return state.player.liege ? FB.political.realmReference(state.player.liege) : null;
     const c = FB.getRole(state, step.role === 'liegeOrLord' ? 'lord' : step.role, step.create);
@@ -6893,7 +6988,8 @@ window.FB = window.FB || {};
   FB.focusVariantArt = function (state, id) {
     const focus = actionOwn(focusById, id) ? focusById[id] : null;
     const variant = focus && focus.resolveVariant ? focus.resolveVariant(state) : null;
-    return variant && variant.art || '';
+    // A focus record may name its own scene; a resolved variant's comes first.
+    return variant && variant.art || focus && typeof focus.art === 'string' && focus.art || '';
   };
 
   function focusDefinitionRecord(focus) {
@@ -15006,14 +15102,32 @@ window.FB = window.FB || {};
     }
     const shown = FB.listFocuses(state);
     for (const f of shown) if (f.id === cur) return;
-    // a war footing ends: return to the focus held before the war, if it still fits
     const back = state.player.focusBack;
     state.player.focusBack = null;
+    // a role change hides the focus: its named successor takes its place
+    const successor = focusSuccessor(state, cur, shown);
+    if (successor) { state.player.focus = successor; return; }
+    // a war footing ends: return to the focus held before the war, if it still
+    // fits, or to that focus's successor
     if (back) {
       for (const f of shown) if (f.id === back) { state.player.focus = back; return; }
+      const backSuccessor = focusSuccessor(state, back, shown);
+      if (backSuccessor) { state.player.focus = backSuccessor; return; }
     }
     state.player.focus = FB.defaultFocus(state);
   };
+
+  /* The focus named by the first FBDATA.focusSuccessors record that lists id
+     in from, whose conditions pass and whose focus is offered, or null. Pure. */
+  function focusSuccessor(state, id, shown) {
+    if (!id) return null;
+    for (const record of FBDATA.focusSuccessors || []) {
+      if (record.from.indexOf(id) < 0) continue;
+      if (record.conditions && !actionEligibilityMet(state, record.conditions)) continue;
+      for (const f of shown) if (f.id === record.focus) return record.focus;
+    }
+    return null;
+  }
 
   FB.tickFocus = function (state) {
     if (state.player.travel) return;

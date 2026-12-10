@@ -426,6 +426,34 @@ other women in place of martial training. If the wanted focus is not offered, th
 Technology impact is none: the records reproduce the former lists, defaults, yields,
 training and injury rolls exactly and gate nothing new.
 
+Devotion and rest by role. Keep the faith (`pray`) and Rest and mend (`rest`) are the
+commoner versions and stay unchanged for commoners. Each other role keeps its own
+devotion and rest as a declarative focus with its own routine, offered to mutually
+exclusive audiences:
+
+- A landed ruler keeps the court's devotions (piety, a little prestige and Standing
+  with the head of the faith, or else the local bishop) and hunts with the court
+  (health, a little prestige and a small Martial chance).
+- Gentry without land lead the household's prayers (piety and Standing with their lord
+  or patron) and ride to the hunt (health, less prestige and the same Martial chance).
+- A church officeholder, or clergy and cloistered people who do not rule, keep the
+  hours of prayer (more piety, a Learning chance and Standing with the local bishop)
+  and withdraw in retreat (health and a little piety).
+- A leader of a following without land leads the camp's rites before the faith's own
+  deity (piety and a little prestige) and rests in camp (health, and member support
+  where the following keeps it).
+
+The Standing steps never create a person and do nothing when nobody holds the role.
+`FBDATA.focusSuccessors` lists, for each role's version, the focuses it replaces.
+When the current focus is not offered, `FB.validateFocus` takes the first successor
+whose conditions pass and whose focus is offered, then tries the focus held before
+service and its successor, and only then `FB.defaultFocus`. So a save that held pray
+as gentry loads into the household's prayers, and a ruler who loses the last holding
+returns to the version of the new role. Successor resolution and previews are pure;
+the routines keep the ordinary daily tick, and no automation chooses these focuses.
+Technology impact is none (`role_devotion_and_rest`): no discovery opens or closes
+prayer, a hunt, a retreat or rest in camp.
+
 Government and sheet deeds. Governance, the Estates, the Royal Council, councils and
 senates, offices and legitimacy, local kingship, the elective crown, public
 administration, provincial continuity, the mobile coalition, ecclesiastical and civic
@@ -1124,6 +1152,8 @@ Cultivate the court names the actual Standing recipient and displays its fixed s
 A command focus's ? details carry one line per command effect, saying what it does now (host readiness with its current battle bonus, the seasonal member support, Standing with the named superior, captains' loyalty and its council interval) or why it does not apply: suspended command, no host, no war, no member support, no commission from a person, or no captain. The Play button shows the command scene for riding the columns, the hall for council and the training ground for the hunt.
 
 The commoner and career focuses look as they did before they moved to data. Labels and descriptions come from their data records (or a resolved variant) through the shared localized text, except where a work operation supplies its own while it applies, which comes first: Toil shows the household service appointment's label and pay description while an appointment is active, and a serf's tenure work label and description with Earns harvest income; does not train skills. Below the stock threshold the trading focus reads Little stock, little profit — but a start. A serf's Toil, militia and keep-house descriptions end with the reminder that dues remain. A suspended appointment leaves Toil disabled with the suspension reason as its first blocker. The preview lists the seasonal income, Toil's injury risk and the trading focus's Stewardship training from the same routine the day runs.
+
+The role versions of devotion and rest appear in the Daily Focus list in place of Keep the faith and Rest and mend, after the other shipped focuses, as the ordinary focus buttons with their routine previews in the ? details: seasonal piety or prestige, daily health, training chances, and a note naming the Standing recipient by role (the head of your faith or your local bishop, your lord or patron, your local bishop) or the support of a following's members. Their own record art sets the Play button scene: prayer for each devotion, woodland for the two hunts and rest for the retreat and the camp. When a saved or current focus moves to its role's version, the Daily Focus list and Play button show the new focus on the next refresh; nothing else in the view changes.
 
 Hire a mercenary company's ? details now show its 15 gold cost from its routine, and a short purse reads Requires 15 gold, the wording other routine deeds use. Other converted realm and war deeds keep their former details.
 

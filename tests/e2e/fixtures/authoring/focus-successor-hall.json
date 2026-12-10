@@ -1,0 +1,11 @@
+{
+  "name": "Hall service successors",
+  "focusSuccessors": [
+    {
+      "id": "market_to_hall",
+      "from": ["market"],
+      "focus": "serve_lord",
+      "conditions": { "sex": "m" }
+    }
+  ]
+}

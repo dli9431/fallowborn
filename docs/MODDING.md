@@ -1691,8 +1691,15 @@ uses. A mod override may set or replace each of them.
 | childhood | boolean; true offers the focus before the age of 16. Every other focus waits for adulthood |
 | duesNote | boolean; true adds to the description of a serf the reminder that choosing another focus does not cancel what the household owes its lord |
 
+Any focus record, built-in or declarative, may also set `art`, one of the Play button
+scenes listed under Focus and deed variants below. A matching variant's art still takes
+precedence; with neither, the focus keeps its built-in scene.
+
 The ordinary and career focuses keep their audiences in visibility. Study and play ship
-with childhood true and ageMax 15. Rest and pray list both contexts; drill lists both and
+with childhood true and ageMax 15. Rest and pray list both contexts and are the commoner
+versions: they ship with `landlessLeader: false` and `rolesNone` naming church_office,
+landed_ruler, unlanded_gentry, secular_clergy and cloistered. Each of those audiences has
+its own declarative devotion and rest instead (see Devotion and rest by role below); drill lists both and
 ships `anyOf: [{ afield: true }, { notStation: "isLanded", qualifiedRoles: ["arms"], sex: "m" }]`.
 Work the land ships `station: "isFreeholder", careerRoles: ["labor"]`, Market
 `station: "isFreeholder"`, Toil `anyOf: [{ station: "isSerf" }, { householdServiceActive: true }]`.
@@ -2045,6 +2052,62 @@ come the work of the career's primary role: Toil for a bound labourer and the la
 free one, craft, trade, then drill or arms training for arms and noble careers, with
 courtly graces for a gentlewoman and the household for other women. Selection reads
 conditions only; it draws no randomness and changes no state.
+
+### Focus successors
+
+`focusSuccessors` is an ordered list that moves a focus the player can no longer take to
+the version of it that their present role offers, such as a saved pray for a household
+that has since risen into the gentry. When the current focus is not offered, focus
+validation tries, in order: a successor of the current focus, the focus held before the
+war or service if it is still offered, a successor of that focus, and then Focus
+defaults above. The first record whose `from` names the focus, whose conditions pass and
+whose `focus` is offered is taken; a record whose focus is hidden lets later records
+apply. The move happens when a save loads, before each day's focus work and after any
+change of station, office or service that validates the focus.
+
+```json
+{
+  "name": "Hall service successors",
+  "focusSuccessors": [
+    { "id": "market_to_hall", "from": ["market"], "focus": "serve_lord",
+      "conditions": { "sex": "m" } }
+  ]
+}
+```
+
+Each record has `id`, `from`, `focus` and optional `conditions`. The id is a lowercase id
+of at most 64 characters, unique in the list. `from` lists one to 16 distinct effective
+focus ids and must not name the record's own `focus`; `focus` names an effective focus,
+including one the same mod adds. `conditions` uses the action condition fields above
+without `reason`; a record without conditions applies to everyone. A record whose id
+names an existing record replaces it in place, and a new id is added at the end, after
+every shipped record. The list holds at most 128 records. A malformed record, an unknown
+focus in `focus` or `from`, or a record naming its own focus rejects the whole mod before
+any catalogue changes. Resolution reads conditions only; it draws no randomness and
+writes only the chosen focus.
+
+The shipped records, in order, are devotion_of_rule, devotion_of_gentry,
+devotion_of_clergy, devotion_of_camp and devotion_of_commoner, then rest_of_rule,
+rest_of_gentry, rest_of_clergy, rest_of_camp and rest_of_commoner. Each moves pray, rest
+or another role's version to the version of its target role, so a role change in either
+direction keeps the player at devotion or at rest.
+
+### Devotion and rest by role
+
+Pray and rest are the commoner versions. Eight shipped declarative focuses, each with its
+own `focusRoutines` record, take their place for the other roles; their visibility
+records are mutually exclusive, so each player sees exactly one devotion and one rest.
+
+| Audience (visibility) | Devotion | Rest |
+|---|---|---|
+| `rolesAny: [landed_ruler]`, `rolesNone: [church_office]` | ruler_devotion: piety 4 plus the prayer trait channel, prestige 1, Standing 2 with faithHeadOrBishop | ruler_hunt: health 0.012 a day, prestige 1, Martial training 0.15 |
+| `landlessLeader: false`, `rolesAny: [unlanded_gentry]`, no church office, landed rule, clergy or cloister role | gentry_devotion: piety 3 plus the trait channel, Standing 2 with liegeOrLord | gentry_hunt: health 0.012, prestige 0.5, Martial training 0.15 |
+| `landlessLeader: false` and a church office, or secular_clergy or cloistered without landed rule | clergy_devotion: piety 5 plus the trait channel, Learning training 0.3, Standing 1 with localBishop | clergy_retreat: health 0.014, piety 1 |
+| `landlessLeader: true` | leader_devotion: piety 3 plus the trait channel, prestige 1 | camp_rest: health 0.014, memberSupport 1 |
+
+Every Standing step uses `create: false`. The leader's devotion names the faith's own
+deity through a faith text term, and the ruler's and gentry devotions its temple. A mod replaces any of these records whole, or
+moves a successor elsewhere by replacing it by id.
 
 ### Focus and deed variants
 
@@ -8437,7 +8500,7 @@ traitMechanics also supports researchWeights, mapping warfare, agriculture, craf
 
 Shared focus operations and event deeds
 
-focusRoutines additionally supports a literal range instead of base or balanceRange, capped skill terms (cap is zero to 10000), specialization terms for the matching focusGold, focusPrestige or focusResearch channel, and gold income terms with id tax or bishopric and factor zero to one. research steps use the same bounded arithmetic through the canonical research account. Standing roles include liege, liegeOrLord and administration; optional specialization:focusStanding adds the current career effect. Preview and tick share these reads. The military-command and intrigue algorithms retain their own canonical state and guards; Toil and trade profit run through the commoner work operations below.
+focusRoutines additionally supports a literal range instead of base or balanceRange, capped skill terms (cap is zero to 10000), specialization terms for the matching focusGold, focusPrestige or focusResearch channel, and gold income terms with id tax or bishopric and factor zero to one. research steps use the same bounded arithmetic through the canonical research account. Standing roles include liege, liegeOrLord and administration; optional specialization:focusStanding adds the current career effect. faithHead names the living character who heads the player's faith, or the realm that does, and never the player or the player's own realm. localBishop names the living holder of a bishop's office kept by a local institution in the player's province who shares the player's faith. faithHeadOrBishop tries the head first and then the bishop. With nobody in the role the step does nothing; these roles never create a person. memberSupport declares a seasonal amount from -10 to 10 and adds it in daily portions to the support of every member, other than the player, of the following the player heads, when that following is active and keeps member support; otherwise it does nothing. Preview and tick share these reads. The military-command and intrigue algorithms retain their own canonical state and guards; Toil and trade profit run through the commoner work operations below.
 
 Commoner and career work operations
 
