@@ -47,6 +47,10 @@ Person pickers: tutors, workers, retainers, officers and similar assignments use
 
 Standing: counterpart sheets use the shared Standing presentation (clamped signed value, the Hostile, Guarded, Neutral, Favorable or Warm band, the shared colors). A ruler resolves through the realm target so every surface shows the same value. Interaction cards start with Standing and commitments rather than repeating identity.
 
+Form rows: SH.formRow(opts) renders one labelled field: an already translated label above a full-width control, tied to it by for and id, with optional hint and error lines below it. SH.formRowsHtml(rows) wraps a form's rows; a short row may share a line with another short row on wide screens and stacks on narrow ones. Every form field (selects, searches, terms, numbers) uses these rows instead of its own label, grid or spacing markup. The caller keeps its native control; the row owns only placement. A live form keeps empty hint and error slots (hintSlot, errorSlot) and fills them in place so the layout does not jump, and the control's aria-describedby names those lines.
+
+Number steppers: a whole-number field uses SH.stepperControl(opts) as its form row's control: the native number field between minus and plus buttons of at least 44px, named from the row's label, bound after rendering with SH.bindFormSteppers(root). Do not build separate increment buttons or a custom spinner. The buttons step within min and max, then fire input and change on the field so its owner reacts as to typing. Typing stays free, so the owner validates the value and reports a problem in the row's error line.
+
 Large lists: SH.largeListSurfaceHtml, SH.initLargeListSurface and SH.largeListRowAttrs.
 
 Story cards and sheets: UI.showStorySheet and the Deeds story card (see stories.md) for any story-driven decision.

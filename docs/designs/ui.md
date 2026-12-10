@@ -12,7 +12,7 @@ after the initial title paint:
 
 | File | Contents |
 | --- | --- |
-| `js/ui_misc.js` | Shared name/format/standing helpers, large-list surfaces, the shared form row (`SH.formRow`: label above a full-width control, with optional hint and error lines that a live form can fill in place), the whole-number stepper (`SH.stepperControl`, minus and plus buttons of at least 44px around the field, bound by `SH.bindFormSteppers`), interaction cards, mobile back navigation, screens, toasts, hint coachmarks, the generic modal engine, boot wiring. Loads first and owns `FB.ui._shared`, the internal namespace the other three bind at load. |
+| `js/ui_misc.js` | Shared name/format/standing helpers, large-list surfaces, the shared form row (`SH.formRow`) and whole-number stepper (`SH.stepperControl`; rules in ui-standard.md), interaction cards, mobile back navigation, screens, toasts, hint coachmarks, the generic modal engine, boot wiring. Loads first and owns `FB.ui._shared`, the internal namespace the other three bind at load. |
 | `js/ui_panels.js` | The retained panels — Deeds, Self, Kin, Network, Land, Chronicle — plus tabs, drawers, and the family tree. |
 | `js/ui_topbar.js` | Top bar refresh: stats and per-season breakdowns, portrait, date, pause/skip controls. |
 | `js/ui_modals.js` | Deferred by the title boot, then loaded before `FB.game.bootReady`; owns the event modal, autoresolve, and every dialog sheet: pickers, coin & credit, household, technology, character sheets, death, menu, settings, save/load, the Guide. |
