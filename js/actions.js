@@ -31,8 +31,8 @@ window.FB = window.FB || {};
     };
   }
   function vocationalMultiplier(state, focus) {
-    const service = FB.householdServiceRecord && FB.householdServiceRecord(state);
-    if (focus && focus.id === 'toil' && service && service.status === 'active') return 1;
+    // Work done by an exclusive operation, such as household service, keeps its own rate.
+    if (focus && focusRoutineExclusive(state, FBDATA.focusRoutines[focus.id])) return 1;
     if (!focus || !focus.vocational || !FB.householdWorkMultiplier) return 1;
     const profession = state.player.profession;
     const vocations = Array.isArray(focus.vocational) ? focus.vocational : [focus.vocational];
@@ -78,10 +78,6 @@ window.FB = window.FB || {};
   function workingCareer(state) {
     const career = activeCareer(state);
     return FB.actionConditions.careerWorking(career) ? career : null;
-  }
-  function qualifiedCareer(state, profession) {
-    const career = workingCareer(state);
-    return !!(career && career.profession === profession);
   }
   function qualifiedRole(state, role) {
     const career = workingCareer(state);
@@ -179,119 +175,32 @@ window.FB = window.FB || {};
      ranges at their midpoint) — a changed tick wants its gain changed too. */
   const FOCUS_HANDLERS = [
 
-  { id: 'study',
-    show: function (s) { return !adult(s); } },
-  { id: 'play',
-    show: function (s) { return !adult(s); } },
+  /* Commoner and career focuses: who sees each one is the data record's
+     childhood, contexts and visibility, and its daily work is its routine in
+     FBDATA.focusRoutines. Only the stable id binding stays here. */
+  { id: 'study' },
+  { id: 'play' },
 
-  { id: 'rest',
-    show: adult },
-  { id: 'pray',
-    show: adult },
-  { id: 'toil',
-    show: function (s) {
-      const service = FB.householdServiceRecord(s);
-      return adult(s) && (FB.station.isSerf(s.player, s) || service && service.status === 'active');
-    },
-    can: function (s) {
-      const service = FB.householdServiceRecord(s);
-      if (!service || service.status !== 'active') return true;
-      const status = FB.householdServiceStatus(s);
-      return status.record && status.record.status === 'active' && !status.workReady
-        ? status.reason || FB.T('This appointment is suspended.') : true;
-    },
-    tick: function (s) {
-      const service = FB.householdServiceRecord(s);
-      if (service && service.status === 'active') { FB.tickHouseholdService(s); return; }
-      const base = FB.rf(FBDATA.balance.serfWage[0], FBDATA.balance.serfWage[1]);
-      s.player.gold += FB.serfHarvestQuote(s, base).gold / D;
-      if (dch(FBDATA.actionPolicies.toil.injuryChance)) {
-        me(s).health = Math.max(0, me(s).health - FBDATA.actionPolicies.toil.injuryHealth);
-        FB.news(s, FB.msg('news.action.labor_hurts', 'The labor grinds you down.', {}));
-      }
-    },
-    gain: function (s) {
-      const service = FB.householdServiceRecord(s);
-      if (service && service.status === 'active') return {gold:FBDATA.householdServiceRoles[service.roleId].wage};
-      return { gold: FB.serfHarvestQuote(s).gold };
-    } },
-  { id: 'militia',
-    show: function (s) {
-      return !FB.station.isGentle(s.player, s) && adult(s) &&
-        !FB.professionHasRole(s.player.profession, 'cloister') && !female(s) &&
-        !qualifiedRole(s, 'arms');
-    } },
+  { id: 'rest' },
+  { id: 'pray' },
+  { id: 'toil' },
+  { id: 'militia' },
 
-  { id: 'work_land',
-    show: function (s) {
-      return FB.station.isFreeholder(s.player, s) && FB.professionHasRole(s.player.profession, 'labor');
-    } },
-  { id: 'market',
-    show: function (s) { return FB.station.isFreeholder(s.player, s) && adult(s); } },
-  { id: 'keep_house',
-    show: function (s) { return female(s) && adult(s) && !FB.station.isLanded(s.player, s); } },
+  { id: 'work_land' },
+  { id: 'market' },
+  { id: 'keep_house' },
 
-  { id: 'craft_work',
-    show: function (s) {
-      return FB.professionHasRole(s.player.profession, 'craft') && !FB.station.isLanded(s.player, s);
-    } },
-  { id: 'trade_run',
-    desc: function (s) { return s.player.gold < FBDATA.actionPolicies.trade_run.stockThreshold ? 'Little stock, little profit — but a start.' : 'Buy low here, sell high there.'; },
-    show: function (s) {
-      return FB.professionHasRole(s.player.profession, 'trading') && !FB.station.isLanded(s.player, s);
-    },
-    tick: function (s) {
-      const ste = FB.skillOf(me(s), 'ste');
-      const policy = FBDATA.actionPolicies.trade_run;
-      const c = policy.successBase + ste * policy.skillChance;
-      let g = c * (policy.profitBase + ste / policy.profitSkillDivisor) - (1 - c) * policy.loss; // expected seasonal profit
-      if (s.player.gold < policy.stockThreshold) g *= policy.poorStockFactor;
-      s.player.gold += (Math.max(policy.minimum, g) + craftTradeFocusGold(s)) / D;
-      if (skillDch(policy.trainingChance)) skillUp(s, 'ste');
-    },
-    gain: function (s) {
-      const ste = FB.skillOf(me(s), 'ste');
-      const policy = FBDATA.actionPolicies.trade_run;
-      const c = policy.successBase + ste * policy.skillChance;
-      let g = c * (policy.profitBase + ste / policy.profitSkillDivisor) - (1 - c) * policy.loss;
-      if (s.player.gold < policy.stockThreshold) g *= policy.poorStockFactor;
-      return { gold:Math.max(policy.minimum, g) + craftTradeFocusGold(s) };
-    } },
+  { id: 'craft_work' },
+  { id: 'trade_run' },
 
-  { id: 'keep_records',
-    show: function (s) {
-      const career = workingCareer(s);
-      return !FB.station.isLanded(s.player, s) && !!career &&
-        FBDATA.actionPolicies.keep_records.professions.indexOf(career.profession) >= 0;
-    } },
-  { id: 'practice_physic',
-    show: function (s) {
-      return !FB.station.isLanded(s.player, s) && qualifiedCareer(s, 'physician');
-    } },
-  { id: 'scholarly_work',
-    show: function (s) {
-      return !FB.station.isLanded(s.player, s) && qualifiedCareer(s, 'scholar');
-    } },
-  { id: 'drill',
-    show: function (s) {
-      return afield(s) ||
-        (!FB.station.isLanded(s.player, s) && qualifiedRole(s, 'arms') && !female(s));
-    } },
-  { id: 'stand_guard',
-    show: function (s) {
-      return !FB.station.isLanded(s.player, s) && qualifiedRole(s, 'arms') && !female(s);
-    } },
+  { id: 'keep_records' },
+  { id: 'practice_physic' },
+  { id: 'scholarly_work' },
+  { id: 'drill' },
+  { id: 'stand_guard' },
 
-  { id: 'copy_books',
-    show: function (s) {
-      return !!(FB.abbeyOf && FB.abbeyOf(s)) || (!FB.station.isLanded(s.player, s) &&
-        FB.professionHasRole(s.player.profession, ['cloister', 'clergy']));
-    } },
-  { id: 'serve_church',
-    show: function (s) {
-      return !!(FB.abbeyOf && FB.abbeyOf(s)) || (!FB.station.isLanded(s.player, s) &&
-        FB.professionHasRole(s.player.profession, ['cloister', 'clergy']));
-    } },
+  { id: 'copy_books' },
+  { id: 'serve_church' },
 
   { id: 'manage_manor',
     show: function (s) { return FB.station.isGentry(s.player, s); } },
@@ -4754,10 +4663,9 @@ window.FB = window.FB || {};
     }
   }
 
-  function validateDeclarativeFocus(def, references, errors) {
-    if (def.desc === undefined) {
-      errors.push('focus.' + def.id + ' must have a description source.');
-    }
+  /* Where a focus is offered: at home and/or afield. A built-in focus without
+     contexts is offered at home; a declarative focus must declare them. */
+  function validateFocusContexts(def, errors) {
     if (!Array.isArray(def.contexts) || !def.contexts.length ||
         def.contexts.length > 2) {
       errors.push('focus.' + def.id +
@@ -4773,6 +4681,13 @@ window.FB = window.FB || {};
         seenContexts[context] = 1;
       }
     }
+  }
+
+  function validateDeclarativeFocus(def, references, errors) {
+    if (def.desc === undefined) {
+      errors.push('focus.' + def.id + ' must have a description source.');
+    }
+    validateFocusContexts(def, errors);
     if (def.visibility !== undefined) {
       validateActionConditions(def.visibility,
         'focus.' + def.id + '.visibility', references, errors, false);
@@ -4984,7 +4899,8 @@ window.FB = window.FB || {};
     const allowedFlows = { immediate:1, no_day:1, choices:1 };
     const baselineFields = kind === 'focus'
       ? { id:1, label:1, desc:1, order:1, vocational:1,
-          shortcutFamily:1, eligibility:1, handler:1 }
+          shortcutFamily:1, eligibility:1, handler:1,
+          visibility:1, contexts:1, childhood:1, duesNote:1 }
       : { id:1, label:1, desc:1, order:1, group:1, flow:1, layoutGroup:1,
           cooldownDays:1, requiresTech:1, visibility:1, eligibility:1, handler:1,
           section:1, actionTypeSection:1, availableWhileTraveling:1, commitment:1 };
@@ -4998,7 +4914,7 @@ window.FB = window.FB || {};
       id:1, label:1, desc:1, order:1, handler:1, contexts:1,
       vocational:1, requiresTech:1, visibility:1, eligibility:1,
       seasonal:1, dailyEffects:1, skillChances:1,
-      capability:1, fallbackScore:1
+      capability:1, fallbackScore:1, childhood:1, duesNote:1
     };
     if (!Array.isArray(records)) return [kind + ' catalogue must be an array.'];
     for (let i = 0; i < records.length; i++) {
@@ -5061,8 +4977,21 @@ window.FB = window.FB || {};
       }
       const handler = handlers[def.handler];
       if (kind === 'focus') {
-        if (typeof handler.show !== 'function' || typeof handler.tick !== 'function' && !(references.focusRoutines || FBDATA.focusRoutines)[def.id]) {
+        // A built-in focus without a show guard is offered by its data alone.
+        if (typeof handler.tick !== 'function' && !(references.focusRoutines || FBDATA.focusRoutines)[def.id]) {
           errors.push(kind + '.' + def.id + ' handler is incomplete.');
+        }
+        for (const key of ['childhood', 'duesNote']) {
+          if (def[key] !== undefined && typeof def[key] !== 'boolean') {
+            errors.push(kind + '.' + def.id + '.' + key + ' must be boolean.');
+          }
+        }
+        if (!declarativeFocus) {
+          if (def.contexts !== undefined) validateFocusContexts(def, errors);
+          if (def.visibility !== undefined) {
+            validateActionConditions(def.visibility,
+              kind + '.' + def.id + '.visibility', references, errors, false);
+          }
         }
         const vocations = Array.isArray(def.vocational)
           ? def.vocational : [def.vocational];
@@ -5179,7 +5108,35 @@ window.FB = window.FB || {};
         FOCUS_HANDLER_BY_ID, FOCUS_BASELINE_IDS, 'focus', refs),
       validateActionRecords(deedDefinitions || FBDATA.deeds,
         DEED_HANDLER_BY_ID, DEED_BASELINE_IDS, 'deed', refs),
-      FB.actionConditions.roleFaults(refs.actionRoles || FBDATA.actionRoles, refs));
+      FB.actionConditions.roleFaults(refs.actionRoles || FBDATA.actionRoles, refs),
+      FB.validateFocusDefaults(refs.focusDefaults || FBDATA.focusDefaults,
+        focusDefinitions || FBDATA.focuses, refs));
+  };
+
+  /* Ordered default focus records: { id, focus, conditions }. Conditions are
+     optional and use the action condition vocabulary without a reason. */
+  const FOCUS_DEFAULT_TABLE = {
+    type:'array', maxItems:128, uniqueBy:['id'],
+    items:{ type:'object', fields:{
+      id:{ type:'string', maxLength:64, pattern:'^[a-z][a-z0-9_]*$' },
+      focus:{ type:'string', maxLength:64 },
+      conditions:{ type:'object', optional:true }
+    } }
+  };
+  FB.validateFocusDefaults = function (table, definitions, references) {
+    const refs = references || FBDATA;
+    const errors = FB.schema.faults(table, FOCUS_DEFAULT_TABLE, 'focusDefaults');
+    if (errors.length) return errors;
+    const known = {};
+    for (const def of definitions || []) if (def && typeof def.id === 'string') known[def.id] = 1;
+    table.forEach(function (row, i) {
+      const at = 'focusDefaults[' + i + ']';
+      if (!actionOwn(known, row.focus)) errors.push(at + '.focus names no focus.');
+      if (row.conditions !== undefined) {
+        validateActionConditions(row.conditions, at + '.conditions', refs, errors, false);
+      }
+    });
+    return errors;
   };
 
   function actionEligibilityMet(state, eligibility) {
@@ -5436,14 +5393,10 @@ window.FB = window.FB || {};
   }
   function statefulFocusPreview(state, action) {
     const id = action.id, policy = FBDATA.actionPolicies[id], steps = [];
-    const skill = id === 'trade_run' ? 'ste' : id === 'lead_host' ? 'mar' : 'int';
+    const skill = id === 'lead_host' ? 'mar' : 'int';
     if (policy.trainingChance !== undefined) steps.push({kind:'training',chance:policy.trainingChance,skill:skill});
     const preview = focusRoutinePreview(state,action,steps), gain = action.gain ? action.gain(state) : {};
     for (const resource of Object.keys(gain)) preview.seasonal.push({type:resource,amount:gain[resource] * vocationalMultiplier(state,action),reward:true});
-    if (id === 'toil') {
-      const service = FB.householdServiceRecord(state);
-      if (!service || service.status !== 'active') preview.notes.push(FB.T('Each season, injury risk: {chance}%; health lost per injury: {health}.', {chance:Math.round((1 - Math.pow(1 - policy.injuryChance / D,D)) * 1000) / 10,health:policy.injuryHealth}));
-    }
     if (id === 'lead_host' && !state.player.war && !(FB.playerGreatHolyWarHostActive && FB.playerGreatHolyWarHostActive(state))) preview.notes.push(FB.T('Patron Standing per season: {amount}.',{amount:policy.standing}));
     if (id === 'scheming') {
       const plot = state.player.plot, def = plot && FBDATA.plots[plot.id];
@@ -5862,7 +5815,162 @@ window.FB = window.FB || {};
     }
   });
 
-  /* ---- Block: commoner and career work operations ---- */
+  /* ---- Block: commoner and career work operations ----
+     Trusted work algorithms for ordinary households. Besides gain, tick and
+     preview an operation may declare exclusive (while true, this step does the
+     day's work alone and later steps are skipped), guard (a reason the focus
+     cannot be chosen now, a protected guard), and label or desc (text that
+     replaces the focus record's own while it applies). */
+
+  /* A step takes its numbers from a named actionPolicies record (policy) or
+     carries them itself, never both. */
+  function routinePolicyNumbers(step) {
+    return step.policy !== undefined ? FBDATA.actionPolicies[step.policy] : step;
+  }
+  function validatePolicyNumbers(d, at, v, bounds) {
+    const policies = v.refs.actionPolicies || FBDATA.actionPolicies;
+    let source = d, path = at;
+    if (d.policy !== undefined) {
+      source = typeof d.policy === 'string' && actionOwn(policies, d.policy) ? policies[d.policy] : null;
+      path = at + '.policy';
+      if (!v.object(source)) { v.errors.push(at + '.policy names no action policy.'); return; }
+      for (const key of Object.keys(bounds)) {
+        if (d[key] !== undefined) v.errors.push(at + '.' + key + ' cannot be set beside a policy.');
+      }
+    }
+    for (const key of Object.keys(bounds)) v.number(source[key], bounds[key][0], bounds[key][1], path + '.' + key);
+  }
+  function routineRange(step) {
+    return step.range !== undefined ? step.range : FBDATA.balance[step.balanceRange];
+  }
+  function validateRoutineRange(d, at, v) {
+    const balance = v.refs.balance || FBDATA.balance;
+    const range = d.range !== undefined ? d.range
+      : typeof d.balanceRange === 'string' && actionOwn(balance, d.balanceRange) ? balance[d.balanceRange] : null;
+    if ((d.range === undefined) === (d.balanceRange === undefined) || !Array.isArray(range) ||
+        range.length !== 2 || range.some(function (n) { return !Number.isFinite(n) || Math.abs(n) > 100000; }) ||
+        range[0] > range[1]) {
+      v.errors.push(at + ' needs exactly one of range or balanceRange naming a low and high number.');
+    }
+  }
+
+  /* Household service: while an appointment is active its work replaces the
+     rest of the routine. The household service system credits that work only
+     under the Toil focus it appoints; the suspension reason is a protected guard. */
+  function householdServiceWorking(state) {
+    const service = state && state.player && FB.householdServiceRecord &&
+      FB.householdServiceRecord(state);
+    return !!(service && service.status === 'active');
+  }
+  focusOperation('householdService', {
+    fields:[],
+    validate:function () {},
+    exclusive:householdServiceWorking,
+    guard:function (state) {
+      if (!householdServiceWorking(state)) return '';
+      const status = FB.householdServiceStatus(state);
+      return status.record && status.record.status === 'active' && !status.workReady
+        ? status.reason || FB.T('This appointment is suspended.') : '';
+    },
+    gain:function (state, step, gain) {
+      if (!householdServiceWorking(state)) return;
+      const service = FB.householdServiceRecord(state);
+      gain.gold = (gain.gold || 0) + FBDATA.householdServiceRoles[service.roleId].wage;
+    },
+    tick:function (state) { if (householdServiceWorking(state)) FB.tickHouseholdService(state); },
+    label:function (state) {
+      return householdServiceWorking(state) ? FB.householdServiceFocusLabel(state) : '';
+    },
+    desc:function (state) {
+      if (!householdServiceWorking(state)) return '';
+      const service = FB.householdServiceRecord(state);
+      return FB.T(
+        'Earn {money:pay} per 90 working days. Every 90 working days brings training, patron Standing and credit for one ordinary labor duty due within 180 days. Other dues remain. Rest and other focuses keep the appointment but earn no service pay or progress.',
+        {pay:FBDATA.householdServiceRoles[service.roleId].wage});
+    }
+  });
+
+  /* A serf's harvest: a wage drawn from the range, scaled by the provisions
+     market and local conflict (FB.serfHarvestQuote), then the injury roll. A
+     serf under a tenure with its own work text shows that label and description. */
+  const SERF_HARVEST_NUMBERS = { injuryChance:[0, 1], injuryHealth:[0, 10] };
+  function tenureWorkText(state, field, keyField) {
+    if (!state || !state.player || !FB.station.isSerf(state.player, state) ||
+        !FB.activeSerfTenure) return '';
+    const tenure = FB.activeSerfTenure(state);
+    const arch = tenure && FBDATA.tenureArchetypes &&
+      FBDATA.tenureArchetypes[tenure.archetypeId];
+    if (!arch || !arch[keyField] || !FB.tenureText) return '';
+    return FB.tenureText(state, state.player.charId, 'tenureArchetype',
+      tenure.archetypeId, arch, field, keyField);
+  }
+  focusOperation('serfHarvest', {
+    fields:['range','balanceRange','policy'].concat(Object.keys(SERF_HARVEST_NUMBERS)),
+    validate:function (d, at, v) {
+      validateRoutineRange(d, at, v);
+      validatePolicyNumbers(d, at, v, SERF_HARVEST_NUMBERS);
+    },
+    gain:function (state, step, gain) {
+      const range = routineRange(step);
+      gain.gold = (gain.gold || 0) + FB.serfHarvestQuote(state, (range[0] + range[1]) / 2).gold;
+    },
+    tick:function (state, id, step) {
+      const range = routineRange(step), numbers = routinePolicyNumbers(step);
+      const base = FB.rf(range[0], range[1]);
+      state.player.gold += FB.serfHarvestQuote(state, base).gold / D;
+      if (dch(numbers.injuryChance)) {
+        me(state).health = Math.max(0, me(state).health - numbers.injuryHealth);
+        FB.news(state, FB.msg('news.action.labor_hurts', 'The labor grinds you down.', {}));
+      }
+    },
+    preview:function (state, step, preview) {
+      const numbers = routinePolicyNumbers(step);
+      preview.notes.push(FB.T('Each season, injury risk: {chance}%; health lost per injury: {health}.', {
+        chance:Math.round((1 - Math.pow(1 - numbers.injuryChance / D, D)) * 1000) / 10,
+        health:numbers.injuryHealth
+      }));
+    },
+    label:function (state) { return tenureWorkText(state, 'workLabel', 'workLabelKey'); },
+    desc:function (state) {
+      const text = tenureWorkText(state, 'workDescription', 'workDescriptionKey');
+      return text ? text + ' ' + FB.T('Earns harvest income; does not train skills.') : '';
+    }
+  });
+
+  /* Stock trading: an expected seasonal profit from Stewardship, cut while
+     the household's coin is below the stock threshold, and Stewardship training. */
+  const STOCK_TRADING_NUMBERS = {
+    successBase:[0, 1], skillChance:[0, .1], profitBase:[0, 100], profitSkillDivisor:[1, 100],
+    loss:[0, 100], stockThreshold:[0, 10000], poorStockFactor:[0, 1], minimum:[0, 100],
+    trainingChance:[0, 1]
+  };
+  function stockTradingGold(state, numbers) {
+    const ste = FB.skillOf(me(state), 'ste');
+    const c = numbers.successBase + ste * numbers.skillChance;
+    let g = c * (numbers.profitBase + ste / numbers.profitSkillDivisor) - (1 - c) * numbers.loss; // expected seasonal profit
+    if (state.player.gold < numbers.stockThreshold) g *= numbers.poorStockFactor;
+    return Math.max(numbers.minimum, g) + craftTradeFocusGold(state);
+  }
+  focusOperation('stockTrading', {
+    fields:['policy'].concat(Object.keys(STOCK_TRADING_NUMBERS)),
+    validate:function (d, at, v) { validatePolicyNumbers(d, at, v, STOCK_TRADING_NUMBERS); },
+    gain:function (state, step, gain) {
+      gain.gold = (gain.gold || 0) + stockTradingGold(state, routinePolicyNumbers(step));
+    },
+    tick:function (state, id, step) {
+      const numbers = routinePolicyNumbers(step);
+      state.player.gold += stockTradingGold(state, numbers) / D;
+      if (skillDch(numbers.trainingChance)) skillUp(state, 'ste');
+    },
+    preview:function (state, step, preview) {
+      FOCUS_OPERATIONS.training.preview(state,
+        { chance:routinePolicyNumbers(step).trainingChance, skill:'ste' }, preview);
+    },
+    desc:function (state, step) {
+      return state.player.gold < routinePolicyNumbers(step).stockThreshold
+        ? FB.T('Little stock, little profit — but a start.') : '';
+    }
+  });
 
   /* ---- Block: noble, ruler, church and situational operations ---- */
 
@@ -5903,19 +6011,55 @@ window.FB = window.FB || {};
     }
     return amount;
   }
+  /* An active exclusive step does the day's work alone: the steps after it
+     add no gain, work, preview, guard or text. */
+  function routineStepExclusive(state, step) {
+    const operation = FOCUS_OPERATIONS[step.kind];
+    return !!(operation && operation.exclusive && operation.exclusive(state, step));
+  }
+  function focusRoutineExclusive(state, steps) {
+    for (const step of steps || []) if (routineStepExclusive(state, step)) return true;
+    return false;
+  }
   function routineGain(state, steps) {
     const gain = {};
     for (const step of steps) {
       const operation = FOCUS_OPERATIONS[step.kind];
       if (operation && operation.gain) operation.gain(state, step, gain);
+      if (routineStepExclusive(state, step)) break;
     }
     return gain;
   }
   function tickFocusRoutine(state, id, steps) {
     for (const step of steps) {
       const operation = FOCUS_OPERATIONS[step.kind];
+      const exclusive = routineStepExclusive(state, step);
       if (operation && operation.tick) operation.tick(state, id, step);
+      if (exclusive) break;
     }
+  }
+  /* The first reason an operation's protected guard gives, or ''. */
+  function focusRoutineGuard(state, steps) {
+    for (const step of steps) {
+      const operation = FOCUS_OPERATIONS[step.kind];
+      const reason = operation && operation.guard ? operation.guard(state, step) : '';
+      if (reason) return reason;
+      if (routineStepExclusive(state, step)) break;
+    }
+    return '';
+  }
+  /* The first label or desc an operation supplies for its focus, and whether
+     an active exclusive step supplied it; null when none applies. */
+  function focusRoutineText(state, steps, part) {
+    if (!state || !state.player || !steps) return null;
+    for (const step of steps) {
+      const operation = FOCUS_OPERATIONS[step.kind];
+      const text = operation && operation[part] ? operation[part](state, step) : '';
+      const exclusive = routineStepExclusive(state, step);
+      if (text) return { text:text, exclusive:exclusive };
+      if (exclusive) break;
+    }
+    return null;
   }
   function routineStandingAmount(state, step) {
     return step.amount + (step.specialization ? Number(specializationFx(state)[step.specialization]) || 0 : 0);
@@ -5933,6 +6077,7 @@ window.FB = window.FB || {};
     for (const step of steps) {
       const operation = FOCUS_OPERATIONS[step.kind];
       if (operation && operation.preview) operation.preview(state, step, preview, def);
+      if (routineStepExclusive(state, step)) break;
     }
     return preview;
   }
@@ -5958,6 +6103,21 @@ window.FB = window.FB || {};
     }
     if (typeof handler.uiLabel === 'function' &&
         def.label !== coreLabels[def.id]) delete out.uiLabel;
+    const builtInFocus = kind === 'focus' && def.handler !== 'declarative_focus';
+    if (builtInFocus) {
+      /* A built-in focus is offered by its data visibility and, where its
+         actionPolicies record lists professions, only to a career worked past
+         apprenticeship among them. A handler show that remains is a protected
+         guard: data narrows it but cannot widen it. */
+      const guardShow = out.show;
+      out.show = function (state) {
+        if (guardShow && !guardShow(state)) return false;
+        if (def.visibility && !actionEligibilityMet(state, def.visibility)) return false;
+        const policy = actionOwn(FBDATA.actionPolicies, def.id) ? FBDATA.actionPolicies[def.id] : null;
+        return !(policy && policy.professions) ||
+          actionEligibilityMet(state, { qualifiedCareers:policy.professions });
+      };
+    }
     if (def.handler === 'declarative_focus') {
       out.definition = def;
       out.declarative = true;
@@ -6021,7 +6181,7 @@ window.FB = window.FB || {};
       out.run = function (state, options) {
         return runDeclarativeDeed(state, def, options);
       };
-    } else if (def.eligibility && kind === 'focus') {
+    } else if (def.eligibility && builtInFocus) {
       const handlerShow = out.show;
       out.show = function (state) {
         return !!handlerShow(state) && actionEligibilityMet(state, def.eligibility);
@@ -6055,6 +6215,27 @@ window.FB = window.FB || {};
       out.tick = function (state) { tickFocusRoutine(state, def.id, routine); };
       out.gain = function (state) { return routineGain(state, routine); };
       out.preview = function (state) { return focusRoutinePreview(state, def, routine); };
+      const routineHas = function (part) {
+        return routine.some(function (step) {
+          const operation = FOCUS_OPERATIONS[step.kind];
+          return !!(operation && part(operation));
+        });
+      };
+      if (routineHas(function (operation) { return operation.guard; })) {
+        const guardedCan = out.can;
+        out.can = function (state) {
+          const reason = focusRoutineGuard(state, routine);
+          if (reason) return reason;
+          return guardedCan ? guardedCan(state) : true;
+        };
+      }
+      if (routineHas(function (operation) { return operation.desc; })) {
+        const recordDesc = out.desc;
+        out.desc = function (state) {
+          const text = focusRoutineText(state, routine, 'desc');
+          return text ? text.text : recordDesc(state);
+        };
+      }
     }
     if (def.system || def.systems) {
       const systemShow = out.show, systemCan = out.can, systemRun = out.run, systemTick = out.tick;
@@ -6161,26 +6342,13 @@ window.FB = window.FB || {};
     return focus && focus.id ? focus : null;
   }
 
-  function contextualTenureFocusText(state, focus, field, keyField) {
-    focus = focusDefinitionRecord(focus);
-    if (!state || !state.player || !FB.station.isSerf(state.player, state) ||
-        !focus || focus.id !== 'toil' || !FB.activeSerfTenure) return '';
-    const tenure = FB.activeSerfTenure(state);
-    const arch = tenure && FBDATA.tenureArchetypes &&
-      FBDATA.tenureArchetypes[tenure.archetypeId];
-    if (!arch || !arch[keyField] || !FB.tenureText) return '';
-    return FB.tenureText(state, state.player.charId, 'tenureArchetype',
-      tenure.archetypeId, arch, field, keyField);
-  }
-
+  /* A focus's routine operations may supply its label and description while
+     they apply (household service, a tenure's own work text). */
   FB.focusLabel = function (state, focus) {
     focus = focusDefinitionRecord(focus);
     if (!focus) return '';
-    const service = FB.householdServiceRecord(state);
-    if (focus.id === 'toil' && service && service.status === 'active') return FB.householdServiceFocusLabel(state);
-    const contextual = contextualTenureFocusText(state, focus,
-      'workLabel', 'workLabelKey');
-    if (contextual) return contextual;
+    const routine = focusRoutineText(state, FBDATA.focusRoutines[focus.id], 'label');
+    if (routine) return routine.text;
     return FB.dataText(state, state && state.player && state.player.charId,
       'focus', focus.id, focus, 'label', {});
   };
@@ -6188,18 +6356,13 @@ window.FB = window.FB || {};
   FB.focusDescription = function (state, focus) {
     focus = focusDefinitionRecord(focus);
     if (!focus) return '';
-    const service = FB.householdServiceRecord(state);
-    if (focus.id === 'toil' && service && service.status === 'active') return FB.T(
-      'Earn {money:pay} per 90 working days. Every 90 working days brings training, patron Standing and credit for one ordinary labor duty due within 180 days. Other dues remain. Rest and other focuses keep the appointment but earn no service pay or progress.',
-      {pay:FBDATA.householdServiceRoles[service.roleId].wage});
-    const contextual = contextualTenureFocusText(state, focus,
-      'workDescription', 'workDescriptionKey');
-    let desc = contextual || (typeof focus.desc === 'function' ? focus.desc(state) :
+    const routine = focusRoutineText(state, FBDATA.focusRoutines[focus.id], 'desc');
+    if (routine && routine.exclusive) return routine.text;
+    let desc = routine ? routine.text : (typeof focus.desc === 'function' ? focus.desc(state) :
       FB.dataText(state, state && state.player && state.player.charId,
         'focus', focus.id, focus, 'desc', {}));
-    if (contextual) desc += ' ' + FB.T('Earns harvest income; does not train skills.');
-    if (state && FB.station.isSerf(state.player, state) &&
-        ['toil', 'militia', 'keep_house'].indexOf(focus.id) >= 0) {
+    // duesNote: a bound household still owes its lord whatever focus it keeps.
+    if (state && focus.duesNote && FB.station.isSerf(state.player, state)) {
       desc += ' ' + FB.T('Choosing another daily focus does not cancel the work or payments you owe your lord.');
     }
     return desc;
@@ -13992,17 +14155,18 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* Afield, disguised in the ranks, only focuses whose contexts name afield
+     are offered; at home those naming home. A built-in focus without
+     contexts is offered at home. */
+  const HOME_CONTEXT = ['home'];
   function focusContextPermits(state, focus) {
-    if (!afield(state)) return true;
-    const whitelist = { drill:1, rest:1, pray:1 };
-    return !!whitelist[focus.id] ||
-      (!!focus.declarative && !!focus.supportsAfield);
+    return (focus.contexts || HOME_CONTEXT).indexOf(afield(state) ? 'afield' : 'home') >= 0;
   }
 
   function focusStatusForAction(state, focus, options) {
-    const childhoodFocus = focus.id === 'study' || focus.id === 'play';
+    // Only a childhood focus is offered before the age of 16.
     const shown = !state.player.travel &&
-      (adult(state) || childhoodFocus) && !!focus.show(state) &&
+      (adult(state) || !!focus.childhood) && !!focus.show(state) &&
       focusContextPermits(state, focus);
     let can = shown;
     let reason = '';
@@ -14211,35 +14375,18 @@ window.FB = window.FB || {};
     if (FB.ui && FB.ui.refresh) FB.ui.refresh();
   };
 
+  /* The first FBDATA.focusDefaults record whose conditions pass names the
+     wanted focus. Only that one is tried: when it is not offered, the
+     fallback_focus rule below chooses. Reading the records is pure. */
+  function wantedDefaultFocus(state) {
+    for (const record of FBDATA.focusDefaults || []) {
+      if (!record.conditions || actionEligibilityMet(state, record.conditions)) return record.focus;
+    }
+    return null;
+  }
+
   FB.defaultFocus = function (state) {
-    const p = state.player;
-    let want;
-    if (!adult(state)) want = 'study';
-    else if (afield(state)) want = 'drill'; // disguised in the ranks — train at arms
-    else if (FB.householdServiceStatus(state).workReady) want = 'toil';
-    else if (FB.playerAbbeyOnly && FB.playerAbbeyOnly(state)) want = 'serve_church';
-    else if (FB.playerBishopricOnly && FB.playerBishopricOnly(state)) {
-      want = 'shepherd_diocese';
-    }
-    else if (FB.station.isLanded(p, state)) want = 'govern';
-    else if (FB.station.isGentry(p, state)) want = 'manage_manor';
-    else if (FB.professionHasRole(p.profession, 'cloister')) want = 'copy_books';
-    else if (FB.professionHasRole(p.profession, 'clergy')) want = 'serve_church';
-    else if (FB.professionHasRole(p.profession, 'arms') && p.professionBack) want = 'militia';
-    else {
-      /* Each learned career has its own focus; other careers work by role. */
-      want = ({ administration:'keep_records', physician:'practice_physic',
-        scholar:'scholarly_work' })[p.profession] ||
-        ({ labor: FB.station.isSerf(p, state) ? 'toil' : 'work_land', craft: 'craft_work',
-          trading: 'trade_run', arms: 'drill', noble: 'train_arms'
-        })[FB.professionRole(p.profession)];
-      /* martial training is gated male: women are steered to the household or
-         the court instead of drill/train_arms (validateFocus self-heals saves
-         where a female heir still holds a now-hidden martial focus) */
-      if (female(state) && (want === 'drill' || want === 'train_arms')) {
-        want = FB.station.isGentle(p, state) ? 'courtly_graces' : 'keep_house';
-      }
-    }
+    const want = wantedDefaultFocus(state);
     const shown = FB.listFocuses(state);
     for (const f of shown) if (f.id === want) return want;
     let fallback = null;

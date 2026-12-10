@@ -1,0 +1,35 @@
+{
+  "name": "Meadow commons",
+  "actionRoles": [
+    {
+      "id": "meadow_warden",
+      "conditions": { "ageMin": 30, "rolesAny": ["free_commoner"], "careerRoles": ["labor"] }
+    }
+  ],
+  "focuses": [
+    { "id": "market", "visibility": { "rolesAny": ["meadow_warden"] } },
+    {
+      "id": "mow_common_meadow",
+      "handler": "declarative_focus",
+      "label": "Mow the common meadow",
+      "desc": "Cut the village hay for a share of the crop.",
+      "order": 9201,
+      "contexts": ["home"],
+      "duesNote": true,
+      "visibility": { "careerRoles": ["labor"] }
+    }
+  ],
+  "focusRoutines": {
+    "mow_common_meadow": [
+      { "kind": "serfHarvest", "range": [4, 8], "injuryChance": 0.3, "injuryHealth": 2 },
+      { "kind": "training", "chance": 0.2, "skill": "ste" }
+    ]
+  },
+  "focusDefaults": [
+    {
+      "id": "free_fieldwork",
+      "focus": "mow_common_meadow",
+      "conditions": { "primaryCareerRoles": ["labor"] }
+    }
+  ]
+}
