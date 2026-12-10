@@ -1,9 +1,9 @@
 {
-  "total": 5342,
+  "total": 5337,
   "categories": {
     "builtin_content_binding": 148,
     "builtin_event": 223,
-    "builtin_handler": 702,
+    "builtin_handler": 699,
     "builtin_strategy": 1,
     "effect_ledger": 95,
     "legacy_default": 53,
@@ -11,7 +11,7 @@
     "protocol_enum": 2016,
     "saved_identity": 54,
     "schema_token_collision": 1465,
-    "system_capability": 281,
+    "system_capability": 279,
     "technology_capability": 20,
     "trait_mechanic": 213
   }
