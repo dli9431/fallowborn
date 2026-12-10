@@ -126,6 +126,8 @@ Host readiness is recorded on the war record's existing led counter, which Lead 
 
 A focus is offered only where one of its effects can apply: a routine made only of command steps is hidden while none applies, so a support-only council focus is not listed for a following without cohesionPolicy. Training and resource steps always apply, so the three built-in focuses stay listed for every head. Commission, account, column order, cohesion and permission rules are unchanged; the focuses add no operation and no saved state beyond the values they change. Command operations are typed focusRoutines kinds (docs/MODDING.md, Shared daily focus routines), so a JSON mod can add a command focus to a fictional following.
 
+A head of a following sees no commoner work focus, and an adult head rides among the columns by default (docs/designs/time.md, Leaders and landless court figures). Without land the head also keeps the camp's devotion and rest in camp, whose rest reuses the same memberSupport step and so leaves out the player and the captains (docs/designs/time.md, Devotion and rest by role). Each captain's loyalty, its bands and readiness penalty, relief and recall requests and departure with the column belong to docs/designs/mobile-columns.md (Captains' loyalty); Hold council with the commanders only feeds it through `FB.mobile.changeCaptainLoyalty`.
+
 command_focus_readiness, command_focus_council and command_focus_guard are none: riding the camps, sitting in council and hunting need no discovery, and the existing unit, equipment and travel gates remain authoritative.
 
 Presentation

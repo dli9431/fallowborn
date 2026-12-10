@@ -343,11 +343,12 @@ pre-selection phase then runs `FB.reconcileSerfStory` and
 officer bridge or due neighbor reckoning is queued, and stale participant state is cleared,
 before ordinary queue validation or random selection.
 
-The 28 baseline focus records and 92 baseline deed records keep their non-executable
-metadata in `data/actions.js`. `js/actions.js` owns private handler registries and validates
+The baseline focus and deed records keep their metadata, audiences and routine work in
+`data/actions.js`. `js/actions.js` owns the handler registries, which keep only ids,
+protected guards and the transactions and sheets that stay in the engine, and validates
 and projects those records into the compatible `FB.focuses` / `FB.instants` shapes. Every
-baseline id, order, and handler binding is protected. Catalogue orders are contiguous
-from zero; removing a baseline record requires renumbering the remaining entries.
+baseline id, order, and handler binding is protected. Catalogue orders are unique; the
+baseline orders run from zero, with the command focuses placed after them.
 Late antique city, church, council, office and station deeds follow the existing
 baseline records with unique orders. Static institutional descriptions belong to
 the data catalogue so validation and both disclosure layouts share their source.
@@ -358,9 +359,10 @@ remain handler capabilities. `FB.rebuildActionCatalogs` replaces both projection
 id indexes atomically, so even a same-length catalogue replacement cannot retain a stale
 focus or deed. Phase 4B accepts partial runtime-mod overrides for baseline ids:
 presentation, order, deed group, alternate-layout group, fixed cooldown, technology requirements, and bounded
-static eligibility. Static rules compose with the private handler guard and therefore
-can only narrow an action's availability. Handler callbacks, UI flow, day consumption,
-dynamic cooldowns, and every baseline id remain protected.
+static eligibility, and a replacement visibility record. Data rules compose with the
+handler's named protected guards: an override can narrow an action, or widen it by
+replacing its shipped visibility, but never past those guards. Handler callbacks, UI
+flow, day consumption, dynamic cooldowns, and every baseline id remain protected.
 
 Static conditions share one pure vocabulary in js/action_conditions.js
 (`FB.actionConditions`): focus and deed visibility and eligibility, deeds-section
@@ -383,20 +385,22 @@ shared fields through the same code. `FB.actionRoles(state)` returns the player'
 overlapping roles from `FBDATA.actionRoles` (characters.md, Action roles) and
 `rolesAny`/`rolesNone` read them. The commoner and career focuses and the noble,
 ruler, church and situational focuses below decide their lists through these fields,
-so no built-in focus keeps a `show` of its own; the commoner devotion and rest and
-the role versions of devotion and rest read roles. Outside the work and life deeds,
-the government and sheet deeds and the realm and war deeds below, which read these
-fields through their data visibility, every built-in deed `show` and `can` still
-decides its own list. Reading a
-condition never draws RNG, allocates ids or changes the campaign; the role answer is
-kept for the day unless rank, holdings, trade, liege or live rules change, and a mod
-that changes the role table clears it.
+so no built-in focus keeps a `show` of its own; the commoner devotion and rest, the
+role versions of devotion and rest, the command focuses and the commoner work focuses
+read roles. Every built-in deed (work and life, faith and church, realm and war, and
+the government and sheet deeds, below) likewise takes who is offered it from its data
+visibility and eligibility; a handler keeps a check only as a named protected guard
+(docs/MODDING.md, Protected deed guards), which data can narrow but never widen.
+Reading a condition never draws RNG, allocates ids or changes the campaign; the role
+answer is kept for the day unless rank, holdings, trade, liege, live rules, the rank
+held without land or the headed following change, and a mod that changes the role
+table clears it.
 
 The routine tables in data/actions.js are laid out in labelled blocks by kind of
 action (commoner and career focuses; noble, ruler, church and situational focuses;
-work and life, faith and church, and realm and war deeds) with further labelled
-blocks still empty, and `FBDATA.focusDefaults` holds labelled blocks in default
-order. Technology impact is none: the vocabulary and roles change no current list or
+devotion and rest by role; command focuses; work and life, faith and church, and realm
+and war deeds), and `FBDATA.focusDefaults` holds labelled blocks in default order.
+Technology impact is none: the vocabulary and roles change no current list or
 eligibility.
 
 The commoner and career focuses (study, play, rest, pray, toil, militia, work_land,
@@ -419,8 +423,11 @@ only under Toil. A built-in focus override may replace these visibility records 
 cannot widen past the guards.
 
 `FB.defaultFocus` takes the focus named by the first `FBDATA.focusDefaults` record
-whose conditions pass. The shipped records reproduce the former chain in order:
-childhood study, drill afield, Toil for a workable service appointment, the abbey or
+whose conditions pass. Two records come first: an adult leader of a following rides
+among the columns, and an adult holding a rank without land below gentle rank attends
+the lord's hall (Leaders and landless court figures below). The remaining shipped
+records reproduce the former chain in order: childhood study, drill afield, Toil for
+a workable service appointment, the abbey or
 see held alone, rule for the landed, the manor for gentry, cloister and clergy work,
 militia during levy service, the learned careers' own focuses, then the primary
 career role's work, with courtly graces for a gentlewoman and the household for
@@ -462,18 +469,23 @@ Noble, ruler, church and situational focuses are data. Manage the manor, Attend 
 lord's hall, Cultivate the court, Train at arms, Lead the host, Advance the plot,
 Shepherd the diocese, Administer the temporalities, Govern the demesne, Patronize
 scholars and Keep your followers company have no engine show, tick, gain or
-description function and no protected guard. Each record's `visibility` states who
+description function and no handler guard. Each record's `visibility` states who
 is offered it with the shared condition fields: gentry rank for the manor and the
 lord's hall; an adult gentle woman for the court; an adult gentle man who holds land
-or does not work an arms career for Train at arms; the player's own war, a great holy
-war host, a ruler's contingent or riding with a liege at war for Lead the host; an
-adult with a running plot for Advance the plot; a see for the two diocesan focuses;
-land beyond a church office alone for Govern; adult land holders for Patronize. Their
-daily work is their `focusRoutines` record. Three operation kinds in the registry's
+or does not work an arms career for Train at arms (the lord's hall, the court and Train
+at arms also open to a rank held without land, below); the player's own war, a great
+holy war host, a ruler's contingent, riding with a liege at war or heading a following
+for Lead the host; an adult with a running plot for Advance the plot; a see for the two
+diocesan focuses; land beyond a church office alone for Govern; adult land holders for
+Patronize; adults with sworn followers who head no following for Keep your followers
+company. Their daily work is their `focusRoutines` record. The only engine check left
+is the applies test of the `fieldCommand` step: Lead the host is offered only while the
+player has a host to lead. Three operation kinds in the registry's
 noble, ruler, church and situational block keep trusted algorithms in the engine:
 `fieldCommand` (a day in the player's own war counts toward the next field battle; a
 great holy war host has no patron; otherwise the commissioning ruler's or the liege's
-Standing rises; then the training roll), `plotProgress` (the player's plot gains power,
+Standing rises, or, for the head of a following with none of those, the following's
+hosts are steadied as `hostReadiness` does; then the training roll), `plotProgress` (the player's plot gains power,
 may be discovered and springs its event, through the intrigue engine for a hostile
 plot, with the training roll after the power gain only on the days the plot works) and
 `researchPatronage` (research step arithmetic into the national account, banked while
@@ -535,7 +547,7 @@ without variants takes the same path as before. Records whose work still runs in
 engine accept wording, symbol and scene variants until their work becomes data.
 Dated authoring lives in `data/actions_<date>.js` (one `FBDATA.datedActions` table
 per bookmark date, merged once in load order before the first catalogue) with the
-events those records queue in `data/events_actions_<date>.js`; all twelve ship empty.
+events those records queue in `data/events_actions_<date>.js`.
 Mods append variants by id, replace their own and cannot replace a shipped one
 (MODDING.md, Focus and deed variants). Technology impact is none: variants change how
 existing work is described and priced, not who may do it.
@@ -554,8 +566,9 @@ seasonal resource yield, daily health change, or seeded seasonal skill-training 
 One pure status projection owns visibility, disabled eligibility and technology reasons,
 and the exact preview; the daily tick consumes those same authored values. Resource yields
 are divided across 90 days, health clamps daily, and skill chances use the saved RNG in
-fixed `dip`, `mar`, `ste`, `int`, `lea` order. New focuses are manual-only and excluded
-from deterministic default selection. Removing an active definition falls back to the
+fixed `dip`, `mar`, `ste`, `int`, `lea` order. New focuses are manual-only: no automation
+chooses them, and default selection takes one only when a `FBDATA.focusDefaults` record
+names it or it opts into `fallback_focus`. Removing an active definition falls back to the
 ordinary built-in default without consuming RNG or clearing unrelated action state.
 
 Phase 4E exposes two individually registered capabilities without opening the handler
@@ -1147,7 +1160,7 @@ Optional institution hooks consult the system resolver before daily, seasonal an
 
 Deeds sections and travel presentation
 
-The Deeds registry in data/actions.js assigns each deed a primary section and optional alternate layout placement. js/actions.js validates section references and system availability along with action metadata, then replaces the effective section catalogue and action projections together. Section availability composes with the private show guard. Travelling-list membership is declared with availableWhileTraveling rather than a second engine list of deed ids; travel commitments resolve their entry controls from action metadata. This refactor preserves day consumption, cooldowns, seeded execution, save fields and technology eligibility.
+The Deeds registry in data/actions.js assigns each deed a primary section and optional alternate layout placement. js/actions.js validates section references and system availability along with action metadata, then replaces the effective section catalogue and action projections together. Section availability composes with the deed's data visibility and any protected guard its handler keeps. Travelling-list membership is declared with availableWhileTraveling rather than a second engine list of deed ids; travel commitments resolve their entry controls from action metadata. This refactor preserves day consumption, cooldowns, seeded execution, save fields and technology eligibility.
 
 
 Declared trait mechanics
@@ -1155,7 +1168,7 @@ Declared trait mechanics
 The traitMechanics catalogue supplies the supported literacy, prayer, social, intrigue, justice, religious and AI-policy effects documented in docs/MODDING.md. Consumers read the same effective rules for player previews and AI actors, with no historical trait-id branches. Existing numerical defaults and prerequisite checks are retained. Grouped alternative motives use their maximum contribution; independent yield/support channels use their documented sums. Legacy saved-trait migration and trait-award identities remain separate compatibility concerns. This conversion introduces no technology dependency, saved ledger or additional RNG draw.
 
 
-Simple alms, oath, extra-tax and synod transactions now read deedRoutines, using canonical event effects, current cost checks and shared previews. New declarative deeds may use the same bounded transaction shape. Eligibility, cooldowns and elapsed-day accounting remain owned by the action engine. Bespoke institution, property, travel and office transactions retain their dedicated handlers.
+Simple alms, oath, extra-tax and synod transactions now read deedRoutines, using canonical event effects, current cost checks and shared previews. New declarative deeds may use the same bounded transaction shape. Who is offered them is data visibility and eligibility (below); cooldowns and elapsed-day accounting remain owned by the action engine. Bespoke institution, property, travel and office transactions retain their dedicated handlers.
 
 Chance deeds. A deed routine may roll for success: a base chance plus skill terms, then a success or failure branch, each with its own effects, training roll, exact Standing change, queued event and news. Mediate a quarrel runs this way. Its draws keep the order of the former handler: costs, the success roll, then the branch's training roll before its effects, so seeded campaigns resolve it identically. Old mods that set actionPolicies.mediate still work; their values are copied onto the routine at import through the routine's policyFields. The Deeds details show the success chance, each branch's consequences and the training chance.
 
@@ -1165,13 +1178,13 @@ Faith and church deeds. Every deed in the faith and church dealings sections tak
 
 Focus routine steps are named operation kinds in a registry, each with typed parameters, a pure validator, a seasonal gain, the daily work and a preview. The registry is laid out in labelled blocks by area, so later work on commoner, ruler and command focuses adds its own kinds without touching shared lines. Running a routine dispatches each step to its kind in declared order, which keeps every draw where it was.
 
-Command focuses. A player who heads a following (role following_leader) is offered Ride among the columns and camps, Hold council with the commanders and Hunt and train with the guard. Their command operations work through the module that owns each value: host readiness through the battle owner, member support through cohesion, Standing through the shared Standing owner and captains' loyalty through its one change function. Each command kind has a pure applies test, and a routine whose steps all have one is offered only while one of them applies; training and resource steps always apply, so the three built-in focuses stay listed. Custody or a lapsed commission keeps the headship but suspends every command effect; the built-in focuses stay listed and say so. No command operation draws RNG. docs/designs/mobile-command.md describes the effects.
+Command focuses. A player who heads a following (role following_leader) is offered Ride among the columns and camps, Hold council with the commanders and Hunt and train with the guard. Their command operations work through the module that owns each value: host readiness through the battle owner, member support through cohesion, Standing through the shared Standing owner and captains' loyalty through its one change function. Each command kind has a pure applies test, and a routine whose steps all have one is offered only while one of them applies; training and resource steps always apply, so the three built-in focuses stay listed. Custody or a lapsed commission keeps the headship but suspends every command effect; the built-in focuses stay listed and say so. No command operation draws RNG. docs/designs/mobile-command.md describes the effects, and docs/designs/mobile-columns.md (Captains' loyalty) the loyalty value, bands, relief requests and departures the council's loyalty step feeds.
 
 Leaders and landless court figures. A leader of a following (following_leader) and a holder of a rank without land (landless_rank_holder) see no commoner work: Work your land, Haggle at market, Work the fields, Practice with the levy, Work the bench, Run trade ventures, Drill at arms and Stand garrison duty carry `rolesNone` for both roles. Manage the household, Keep records, Practice physic and Study and write are not commoner work and keep their audiences. A leader keeps the command focuses and the camp's devotion and rest, and is offered Lead the host while the following they command is at war with a host or has a host in the field (a host sent to a war), without the gentry rank and territorial patron a contingent needs; leading it steadies the following's hosts for their next field battle on its own wars, the same led days Ride among the columns adds, and trains Martial. Custody or a lapsed commission leaves no host to lead. A holder of a rank without land who heads no following (Aetius, Alexander, or a leader whose following is gone) gets the court list instead: Attend the lord's hall, Train at arms for men and Cultivate the court. Manage the manor stays with gentry rank, the game's manor-holding rank, so Alexander keeps it and Aetius does not. There is no separate office focus: an office such as Aetius's warrant works through its own deeds and story, and a records career keeps Keep records. Keep your followers company is hidden for a leader of a following, because Hold council and Hunt and train with the guard already do its work for a following; it stays for sworn rise-path followers otherwise. A leader who loses the following gets the ordinary list for their rank back: the court list with a rank held without land, the commoner list without one. The defaults follow: a leader rides among the columns, a rank held without land below gentle rank attends the lord's hall, and gentry keep the manor. The role set is read again within the day when the rank held without land or the headed following changes. Technology impact is none: the lists narrow and Lead the host reaches a following's hosts through the same readiness the command focuses already have (command_focus_readiness, none).
 
 Realm and war deeds as data. Who is offered each built-in realm and war deed (other than the government and sheet deeds) is its data visibility in data/actions.js, written in the shared condition vocabulary; the handler keeps no show function, only a named protected guard where its sheet or transaction needs some context to run at all (a realm, a liege, a castellany, a host, a claim, a campaign, empty land). `FB.deeds.guards(id)` reports these guards, and an operation's guard and blocked reason, as it does the work and life guards. A replacement visibility may widen such a deed only as far as that guard. An open auction or a settlement founding keeps its deed listed as a kept commitment. Buy out a weak neighbor and Declare independence read their Standing 20 and prestige 200 checks from data eligibility, whose reason names the declared and current values; cooldowns, balance thresholds shared with their sheets, spent resources, truces and engine statuses stay protected checks. Hire a mercenary company, Demand extraordinary taxes, the Castellan renewal and resignation, Take a field command, De-muster the host and Abandon fabricated claim run from deed routines that name a registered engine operation (a labelled-block registry beside the focus operations); each operation carries its guard and blocked reason, rechecked before costs are paid, so outcomes and draw order are those of the former handlers. Reading visibility, guards and operation checks draws no randomness and changes nothing. Technology impact is none: the lists, reasons and outcomes are unchanged.
 
-Stateful toil and trading retain their canonical owners. Bounded actionPolicies supplies their injury, return and training tuning; focus details use those same values. Field command and plot progress are routine operations whose steps carry their Standing, training and plot-pressure numbers.
+Stateful toil and trading retain their canonical owners. Bounded actionPolicies supplies their injury, return and training tuning, and the careers Keep records is limited to; focus details use those same values. Former policy records for mediate, scheme_rival, lead_host and scheming are mapped onto their routines at import. Field command and plot progress are routine operations whose steps carry their Standing, training and plot-pressure numbers.
 
 Seasonal physical boundaries
 

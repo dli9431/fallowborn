@@ -1390,10 +1390,12 @@ draw six-part start code.
 
 ## Focus and deed overrides
 
-Runtime mods may customize the 28 built-in daily focuses and 79 built-in deeds through
-partial records under `focuses` and `deeds`. Baseline records cannot be removed or
-renamed, and their executable behavior cannot be replaced. New focuses and deeds use the
-separate declarative contracts below.
+Runtime mods may customize the built-in daily focuses and deeds through partial records
+under `focuses` and `deeds`. Baseline records cannot be removed or renamed, and their
+executable behavior cannot be replaced. Who is offered a built-in focus or deed is data
+(its `visibility` and `eligibility`), read through the shared condition fields below and
+the action roles; the engine keeps only the named protected guards listed in this section.
+New focuses and deeds use the separate declarative contracts below.
 
 ```json
 {
@@ -1552,13 +1554,15 @@ by convention; use a distinctive lowercase prefix and arrange for another suppor
 piece of content to set them.
 
 Static focus eligibility hides the focus when it fails. Static deed eligibility leaves
-an otherwise visible deed disabled and displays `reason`. Where a built-in handler keeps
-its own visibility and eligibility checks, they always run as protected invariant guards
-(see Built-in focus visibility and descriptions below for the focuses that keep none). Data rules
-can narrow availability, but cannot expose an action without the rival, realm, journey,
-office, resources, or other context its implementation expects.
+an otherwise visible deed disabled and displays `reason`. A built-in handler keeps a
+visibility or availability check only as a named protected guard: the context its
+transaction, sheet, picker or routine operation cannot run without (Protected deed guards,
+Realm and war deeds and Built-in focus visibility below list them). Guards always run. An
+override that replaces a shipped visibility record may widen an action as well as narrow
+it, but only as far as its guards allow, so data cannot expose an action without the
+rival, realm, journey, office, resources, or other context its implementation expects.
 
-Built-in focus visibility and descriptions. A built-in focus may declare visibility, the same fields without a reason; the focus is offered only while it passes. An override replaces the whole visibility record. No built-in focus keeps a handler show function, so each is offered by its visibility alone and an override can widen it as well as narrow it (Built-in focus visibility below covers the commoner and career focuses). `FB.focusHandlerParts(id)` lists the private parts a built-in focus's handler keeps beside its id; it is empty for every shipped focus. The noble, ruler, church and situational focuses keep no protected guard either, because their routine operations run safely in any situation. They ship with: manage_manor (station isGentry), serve_lord (anyOf station isGentry, or rolesAny landless_rank_holder with rolesNone following_leader), courtly_graces (ageMin 16, and anyOf sex f with station isGentle, or the same landless rank part), train_arms (ageMin 16, sex m, and anyOf stationsAll isGentle and isLanded, station isGentle with qualifiedRolesNone arms, or the same landless rank part), lead_host (anyOf atWar, holyWarHost, militaryCommand, liegeHost or rolesAny following_leader; its fieldCommand step also applies only while there is a host to lead, see Noble, ruler, church and situational operations), lead_followers (ageMin 16, followers min 1 of any, rolesNone following_leader), scheming (ageMin 16, activePlot), shepherd_diocese and administer_temporalities (holdsBishopric), govern (station isLanded, churchOfficeOnly false) and patronize (ageMin 16, station isLanded).
+Built-in focus visibility and descriptions. A built-in focus may declare visibility, the same fields without a reason; the focus is offered only while it passes. An override replaces the whole visibility record. No built-in focus keeps a handler show function, so each is offered by its visibility alone and an override can widen it as well as narrow it (Built-in focus visibility below covers the commoner and career focuses). `FB.focusHandlerParts(id)` lists the private parts a built-in focus's handler keeps beside its id; it is empty for every shipped focus. The noble, ruler, church and situational focuses keep no handler guard either. The one engine check left on a focus is the applies test of a routine operation: a routine made only of steps with such a test, as Lead the host's fieldCommand step is, is offered only while one of them applies (Noble, ruler, church and situational operations; Shared daily focus routines for the command operations). They ship with: manage_manor (station isGentry), serve_lord (anyOf station isGentry, or rolesAny landless_rank_holder with rolesNone following_leader), courtly_graces (ageMin 16, and anyOf sex f with station isGentle, or the same landless rank part), train_arms (ageMin 16, sex m, and anyOf stationsAll isGentle and isLanded, station isGentle with qualifiedRolesNone arms, or the same landless rank part), lead_host (anyOf atWar, holyWarHost, militaryCommand, liegeHost or rolesAny following_leader; its fieldCommand step also applies only while there is a host to lead, see Noble, ruler, church and situational operations), lead_followers (ageMin 16, followers min 1 of any, rolesNone following_leader), scheming (ageMin 16, activePlot), shepherd_diocese and administer_temporalities (holdsBishopric), govern (station isLanded, churchOfficeOnly false) and patronize (ageMin 16, station isLanded).
 
 A focus or deed desc may be a string or a forms selector record, {"forms":{"select":"value","param":<name>,"cases":{...}}}, whose cases are nonempty strings and include other (at most 16 cases). The selector reads a named value of the text's context; a focus description gets the values its routine names (Noble, ruler, church and situational operations, Description values), read from a variant's routine when a variant with its own routine applies, and a missing value selects other.
 
@@ -1592,8 +1596,8 @@ Faith and church deeds without a handler guard (listed below) have no other visi
 A built-in deed keeps a handler check only where its own transaction, sheet or picker
 cannot run without some state. These checks run before any data rule and an override
 cannot relax them. `FB.deeds.guards(id)` lists which a deed keeps: `visibility`,
-`availability` or both. A visibility guard is a handler show or guard, or the guard of the
-engine operation its routine names; an availability guard is a handler can or that
+`availability` or both. A visibility guard is the handler's own protected visibility
+check, or the guard of the engine operation its routine names; an availability guard is a handler can or that
 operation's blocked reason. The realm and war guards are listed under Realm and war deeds
 below. The work and life guards are:
 
@@ -1778,7 +1782,7 @@ built-in deed.
       "handler": "declarative_deed",
       "label": "Endow the wayfarers",
       "desc": "Set coin aside for travelers and pilgrims.",
-      "order": 80,
+      "order": 1000,
       "group": "faith",
       "layoutGroup": "personal",
       "cooldownDays": 90,
@@ -1797,7 +1801,7 @@ built-in deed.
       "handler": "declarative_deed",
       "label": "Seek a charter audience",
       "desc": "Pay the clerks to arrange a hearing.",
-      "order": 81,
+      "order": 1001,
       "group": "realm",
       "cooldownDays": 30,
       "spendsDay": true,
@@ -1854,7 +1858,7 @@ built-in focus.
       "handler": "declarative_focus",
       "label": "Keep the charter books",
       "desc": "Work through the estate's accounts and correspondence.",
-      "order": 28,
+      "order": 1000,
       "contexts": ["home"],
       "vocational": "administration",
       "requiresTech": "authenticated_seals",
@@ -1899,10 +1903,11 @@ diminishing-return skill gain.
 `visibility` has no `reason` and hides a focus when it fails. `eligibility` requires its
 localized `reason` and leaves the focus visible but disabled, as does a missing technology.
 These checks and every preview are pure and make no RNG draws. New definitions are
-`manualOnly`: the deterministic default-focus selection ignores them, and no automation
-chooses them.
+`manualOnly`: no automation chooses them, and the deterministic default-focus selection
+takes one only when a `focusDefaults` record names it (Focus defaults below) or it opts
+into `fallback_focus`.
 
-An imported declarative focus uses a unique integer order from 0 to 100000. A later replacement must restate the complete record. Mods cannot supply callbacks, shortcut families, custom handlers or specialized UI and automation capabilities. If the active definition disappears, focus validation chooses the ordinary built-in default without clearing unrelated cooldown or focus-back data. The save remains v:4 with platformSchema 2; the exact active-mod fingerprint protects campaigns using authored focuses.
+An imported declarative focus uses a unique integer order from 0 to 100000. A later replacement must restate the complete record. Mods cannot supply callbacks, shortcut families, custom handlers or specialized UI and automation capabilities. If the active definition disappears, focus validation chooses the ordinary default (Focus defaults below) without clearing unrelated cooldown or focus-back data. The save remains v:4 with platformSchema 2; the exact active-mod fingerprint protects campaigns using authored focuses.
 
 ### Reviewed action capabilities
 
@@ -1918,13 +1923,20 @@ whole mod before either action catalogue changes.
 
 ```json
 {
+  "events": [{
+    "id": "charter_audience",
+    "title": "The charter audience",
+    "text": "The petitioners assemble.",
+    "trigger": { "never": true },
+    "options": [{ "label": "Hear them", "effects": {} }]
+  }],
   "deeds": [{
     "id": "choose_charter_grant",
     "handler": "declarative_deed",
     "capability": "resource_choice",
     "label": "Choose a charter grant",
     "desc": "Select one grant to confirm.",
-    "order": 79,
+    "order": 1002,
     "group": "realm",
     "cooldownDays": 90,
     "spendsDay": true,
@@ -1979,7 +1991,7 @@ picker was open returns to ordinary play.
     "fallbackScore": 100,
     "label": "Keep the charter books",
     "desc": "Take up the records when ordinary work is unavailable.",
-    "order": 28,
+    "order": 1000,
     "contexts": ["home"],
     "seasonal": { "gold": 3 }
   }]
@@ -1993,8 +2005,8 @@ does the engine consider eligible `fallback_focus` definitions, choosing the hig
 score, then lowest action order, then lexical id. If none qualify, the ordinary built-in
 fallback remains. Visibility, context, technology, and eligibility are the side-effect-free
 eligibility projection; the score is authored data, so selection makes no RNG draws and
-cannot call mod code. Declarative focuses without this capability remain `manualOnly` and
-ignored by defaults. Mods still cannot automate deeds, replace general focus selection,
+cannot call mod code. Declarative focuses without this capability take no part in this
+fallback; only a `focusDefaults` record that names one can make it the default. Mods still cannot automate deeds, replace general focus selection,
 provide score callbacks, or request any unregistered picker, delayed action, or UI route.
 
 ### Action roles
@@ -2049,13 +2061,25 @@ A wanted focus that is hidden does not let a later record apply.
 ```json
 {
   "name": "River elders",
+  "actionRoles": [
+    { "id": "river_elder", "conditions": { "ageMin": 40, "rolesAny": ["free_commoner"] } }
+  ],
+  "focuses": [
+    { "id": "river_tending", "handler": "declarative_focus",
+      "label": "Tend the river banks", "desc": "Keep the weirs and ditches clear.",
+      "order": 1010, "contexts": ["home"],
+      "visibility": { "rolesAny": ["river_elder"] }, "seasonal": { "gold": 4 } }
+  ],
   "focusDefaults": [
-    { "id": "free_fieldwork", "focus": "river_tending",
-      "conditions": { "primaryCareerRoles": ["labor"], "rolesAny": ["river_elder"] } },
-    { "id": "elder_market", "focus": "market", "conditions": { "rolesAny": ["river_elder"] } }
+    { "id": "free_fieldwork", "focus": "work_land",
+      "conditions": { "primaryCareerRoles": ["labor"], "rolesNone": ["river_elder"] } },
+    { "id": "elder_tending", "focus": "river_tending", "conditions": { "rolesAny": ["river_elder"] } }
   ]
 }
 ```
+
+The example replaces the shipped `free_fieldwork` record by id so that a river elder
+skips it, and appends `elder_tending` after every shipped record for the elders.
 
 Each record has `id`, `focus` and optional `conditions`. The id is a lowercase id of at
 most 64 characters, unique in the list. `focus` names an effective focus, including one
@@ -8484,9 +8508,9 @@ An older tournament programme override of headline still projects that first con
 
 Shared daily focus routines
 
-focusRoutines maps a focus id to one to eight ordered work operations. It accepts at most 128 records. These operations replace the repeated work implementation of the converted built-in focuses and can supply the work of a new declarative_focus. Other transaction-owning focus handlers cannot be replaced through this root. Existing visibility, eligibility, technology, vocation and interruption checks remain in force. Routines merge by complete record and participate in the effective fingerprint when authored.
+focusRoutines maps a focus id to one to eight ordered work operations. It accepts at most 128 records. Every built-in focus does its daily work, gain and preview through its focusRoutines record (no built-in focus handler keeps a tick, gain or description of its own), and the same operations can supply the work of a new declarative_focus. Existing visibility, eligibility, technology, vocation and interruption checks remain in force. Routines merge by complete record and participate in the effective fingerprint when authored.
 
-Supported operations are resource, health, training, trait, standing and countySupport. resource names gold, prestige or piety, with base or a numeric balanceRange pair and optional ordered terms. Terms may add a skill divided by a positive divisor, a flag-conditioned amount, or the prayerPiety trait channel for piety. health is a daily change from -0.1 to 0.1. training declares a seasonal chance from zero to one and exactly one of skill, skills (a uniformly chosen pool) or sexSkills (f and m). trait declares an existing trait id and seasonal chance. standing declares lord or priest, boolean create and a seasonal amount. countySupport declares a seasonal amount. Only training multiplies the existing focusSkillGainRate. Ordered random draws and shared skill/Standing/support operations preserve the built-in sequence; pure gain and preview reads never draw randomness.
+The registry has labelled blocks by area: the shared operations described here (resource, research, health, countySupport, followers, standing, trait and training), the commoner and career work operations, the noble, ruler, church and situational operations, and the command operations, each described below. resource names gold, prestige or piety, with base or a numeric balanceRange pair and optional ordered terms. Terms may add a skill divided by a positive divisor, a flag-conditioned amount, or the prayerPiety trait channel for piety. health is a daily change from -0.1 to 0.1. training declares a seasonal chance from zero to one and exactly one of skill, skills (a uniformly chosen pool) or sexSkills (f and m). trait declares an existing trait id and seasonal chance. standing declares a role (lord or priest, or another role listed under Shared focus operations and event deeds), boolean create and a seasonal amount. countySupport declares a seasonal amount. followers declares amount (-100 to 100), the seasonal loyalty change of sworn rise-path followers. research uses the resource arithmetic and is described under Shared focus operations and event deeds. Only training multiplies the existing focusSkillGainRate. Ordered random draws and shared skill/Standing/support operations preserve the built-in sequence; pure gain and preview reads never draw randomness.
 
 Each operation kind is a named entry in the engine's focus operation registry, which declares its parameter fields (every step also carries kind), a pure validator of their types and bounds, and its gain, daily work and preview. A step whose kind is not registered, or that carries a field its kind does not declare, is rejected. FB.focusRoutineOperationKinds() lists the registered kinds. New kinds are trusted engine code added in the registry's labelled block for their area; data selects and configures them but cannot define one.
 
@@ -8599,7 +8623,7 @@ Collective demand gates receive the candidate demand definition. Commons, taxati
 
 Bounded deed transactions
 
-deedRoutines maps action ids to complete bounded transactions (at most 128). The converted built-in actions give_alms, squeeze_taxes and convene_synod retain their existing eligibility handlers. The converted work and life deeds swear_friend, mediate and scheme_rival keep only the protected guards listed under Focus and deed overrides; their offering rules are data visibility and eligibility. The realm and war routines below keep their protected checks on their operations. A new declarative_deed may instead provide its transaction in this root, omitting costs, effects, queueEvent, choices and capability from the deed definition. Ordinary visibility, eligibility, cooldown and day-spending fields still apply.
+deedRoutines maps action ids to complete bounded transactions (at most 128). The shipped routine deeds are scheme_rival, swear_friend, mediate, the three follower deeds (feast_followers, gift_followers and host_followers_kin), give_alms, convene_synod, squeeze_taxes and the realm and war deeds that name an operation below. Who is offered each is its data visibility and eligibility; its handler keeps only the protected guards listed under Focus and deed overrides (Protected deed guards, Realm and war deeds), and a routine that names an operation carries that operation's guard and blocked reason. A new declarative_deed may instead provide its transaction in this root, omitting costs, effects, queueEvent, choices and capability from the deed definition. Ordinary visibility, eligibility, cooldown and day-spending fields still apply.
 
 A routine contains optional resource costs, exactly one effects record, known queueEvent or named operation, optional tax income and optional message. Effects permit gold, prestige, piety and popularOpinion from -10000 to 10000, a stable setFlag and opinion with a friend/rival/priest/lord role and amt from -100 to 100. They use the existing event effect interpreter and preview. Tax income declares kind tax, factor 0-2 and minimum 0-10000; it adds max(minimum, rounded current tax times factor) gold. Costs use the existing bounded resource-cost schema and are rechecked before payment. A message has a unique news.action.<id> key and nonempty English text up to 2000 characters; registration occurs at publication. No custom callback or arbitrary state write is accepted; an operation may only name a registered engine transaction. This root cannot replace a bespoke canonical transaction handler.
 
@@ -8632,7 +8656,7 @@ rulerConversionTargets is an object keyed by permanent id. Imported rows add to 
 
 Stateful action policy
 
-actionPolicies configures two registered transactions as complete records by policy id. toil declares injuryChance (0-1) and injuryHealth (0-10), with household service and tenure harvest still owned by their canonical transactions. trade_run declares successBase (0-1), skillChance (0-0.1), profitBase, loss and minimum (0-100), profitSkillDivisor (1-100), stockThreshold (0-10000), poorStockFactor and trainingChance (0-1).
+actionPolicies configures three registered records by policy id. keep_records declares professions, one to 16 distinct effective career ids that must include administration; it is the protected guard that limits Keep records to those careers (Built-in focus visibility). toil declares injuryChance (0-1) and injuryHealth (0-10), with household service and tenure harvest still owned by their canonical transactions. trade_run declares successBase (0-1), skillChance (0-0.1), profitBase, loss and minimum (0-100), profitSkillDivisor (1-100), stockThreshold (0-10000), poorStockFactor and trainingChance (0-1).
 
 lead_host and scheming are no longer registered transactions: their numbers live on the fieldCommand and plotProgress steps of focusRoutines.lead_host and focusRoutines.scheming (Noble, ruler, church and situational operations). A mod that still sets actionPolicies.lead_host (standing, trainingChance) or actionPolicies.scheming (powerBase, powerSkillDivisor, trainingChance, discoveryCap, discoveryBase, exposureFactor) has each supplied value copied onto the same-named field of that step at import; the policy record is removed and the routine is validated with the operation's own bounds, so the former limits still apply. A record may supply any of those fields. A field the step does not take is rejected, and a mod cannot set both actionPolicies and focusRoutines for the same id.
 
