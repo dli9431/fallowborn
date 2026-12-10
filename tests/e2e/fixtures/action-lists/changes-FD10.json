@@ -1,0 +1,4531 @@
+{
+  "schema": 1,
+  "card": "FD10",
+  "lists": {
+    "role:abbey_member": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 7,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "role:bishop": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "role:count": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "role:following_leader": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "leader_devotion": {
+          "can": true,
+          "label": "🔥 Lead the camp’s rites",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "camp_rest": {
+          "can": true,
+          "label": "🏕 Rest in camp",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [
+              "Support of your following’s members, where it keeps member support: 1 per season"
+            ],
+            "seasonal": [],
+            "training": []
+          }
+        }
+      }
+    },
+    "role:gentry": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "role:king": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1066:baron": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1066:harald_1066": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1066:harold_1066": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1066:knight": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1066:monk": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1066:thegn_household_1066": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1066:william_1066": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:alexios_1096": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:baron": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:bohemond_1096": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:godfrey_1096": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:kilij_arslan_1096": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:knight": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:matilda_1096": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:monk": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1096:raymond_1096": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:rodrigo_diaz_1096": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1096:yaghi_siyan_1096": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1204:baldwin_1204": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1204:baron": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1204:innocent_1204": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1204:knight": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1204:laskaris_1204": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1204:monk": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1204:muhammad_1204": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1204:qipchaq_leader_1204": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "leader_devotion": {
+          "can": true,
+          "label": "🔥 Lead the camp’s rites",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "camp_rest": {
+          "can": true,
+          "label": "🏕 Rest in camp",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [
+              "Support of your following’s members, where it keeps member support: 1 per season"
+            ],
+            "seasonal": [],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1241:alexander_1241": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1241:baron": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1241:batu_1241": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "leader_devotion": {
+          "can": true,
+          "label": "🔥 Lead the camp’s rites",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "camp_rest": {
+          "can": true,
+          "label": "🏕 Rest in camp",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [
+              "Support of your following’s members, where it keeps member support: 1 per season"
+            ],
+            "seasonal": [],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1241:bela_1241": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1241:frederick_1241": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1241:henry_pious_1241": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1241:judenta_zurich_1241": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 7,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1241:knight": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:1241:konrad_cologne_1241": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1241:koten_1241": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "leader_devotion": {
+          "can": true,
+          "label": "🔥 Lead the camp’s rites",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "camp_rest": {
+          "can": true,
+          "label": "🏕 Rest in camp",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [
+              "Support of your following’s members, where it keeps member support: 1 per season"
+            ],
+            "seasonal": [],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1241:monk": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:1241:yaroslav_1241": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:451:attila_451": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "leader_devotion": {
+          "can": true,
+          "label": "🔥 Lead the camp’s rites",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "camp_rest": {
+          "can": true,
+          "label": "🏕 Rest in camp",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [
+              "Support of your following’s members, where it keeps member support: 1 per season"
+            ],
+            "seasonal": [],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:451:gallic_curialis_451": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:476:cleric_476": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:476:curialis_476": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:476:nepos_476": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:476:odoacer_476": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:476:oghur_leader_476": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "leader_devotion": {
+          "can": true,
+          "label": "🔥 Lead the camp’s rites",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "camp_rest": {
+          "can": true,
+          "label": "🏕 Rest in camp",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [
+              "Support of your following’s members, where it keeps member support: 1 per season"
+            ],
+            "seasonal": [],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:476:peroz_sasanian_476": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:476:pontic_leader_476": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "leader_devotion": {
+          "can": true,
+          "label": "🔥 Lead the camp’s rites",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "camp_rest": {
+          "can": true,
+          "label": "🏕 Rest in camp",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [
+              "Support of your following’s members, where it keeps member support: 1 per season"
+            ],
+            "seasonal": [],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:476:saragur_leader_476": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "leader_devotion": {
+          "can": true,
+          "label": "🔥 Lead the camp’s rites",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "camp_rest": {
+          "can": true,
+          "label": "🏕 Rest in camp",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [
+              "Support of your following’s members, where it keeps member support: 1 per season"
+            ],
+            "seasonal": [],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:476:syagrius_476": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:493:cleric_493": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:493:clovis_493": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:493:curialis_493": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:568:chilperic_568": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:568:guntram_568": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:568:justin_568": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:568:khosrow_568": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:568:sigebert_568": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:634:heraclius_634": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:634:umar_634": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:711:baron": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:711:knight": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:711:monk": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:711:roderic_711": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:711:tariq_711": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:800:baron": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:800:charlemagne_800": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:800:harun_800": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:800:irene_800": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:800:knight": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:800:louis_800": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:800:monk": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    },
+    "start:867:aethelred_wessex_867": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:867:baron": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:867:halfdan_york_867": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "ruler_devotion": {
+          "can": true,
+          "label": "👑 Keep the court’s devotions",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with the head of your faith or your local bishop: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 4,
+                "reward": true,
+                "type": "piety"
+              },
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": []
+          }
+        },
+        "ruler_hunt": {
+          "can": true,
+          "label": "🦅 Hunt with the court",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:867:knight": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "gentry_devotion": {
+          "can": true,
+          "label": "🕯 Lead the household’s prayers",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your lord or patron: 2 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 3,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        },
+        "gentry_hunt": {
+          "can": true,
+          "label": "🦌 Ride to the hunt",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.012,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 0.5,
+                "reward": true,
+                "type": "prestige"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.00125,
+                "seasonChance": 0.106465534,
+                "skill": "mar"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "start:867:monk": {
+      "focuses": {
+        "pray": null,
+        "rest": null,
+        "clergy_devotion": {
+          "can": true,
+          "label": "📿 Keep the hours of prayer",
+          "reason": "",
+          "preview": {
+            "daily": [],
+            "notes": [
+              "Standing with your local bishop: 1 per season"
+            ],
+            "seasonal": [
+              {
+                "amount": 5,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": [
+              {
+                "dailyChance": 0.0025,
+                "seasonChance": 0.201708707,
+                "skill": "lea"
+              }
+            ]
+          }
+        },
+        "clergy_retreat": {
+          "can": true,
+          "label": "🌿 Withdraw in retreat",
+          "reason": "",
+          "preview": {
+            "daily": [
+              {
+                "amount": 0.014,
+                "type": "health"
+              }
+            ],
+            "notes": [],
+            "seasonal": [
+              {
+                "amount": 1,
+                "reward": true,
+                "type": "piety"
+              }
+            ],
+            "training": []
+          }
+        }
+      }
+    }
+  }
+}

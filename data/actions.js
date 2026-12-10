@@ -115,10 +115,18 @@ FBDATA.focuses = [
   { id:'play', label:'🪁 Play', order:1,
     desc:'Childhood is short. Spend it well.', childhood:true,
     visibility:{ ageMax:15 }, handler:'play' },
+  /* Rest and devotion for commoners. Gentry, landed rulers, clergy and church
+     office holders, and leaders of a following keep their own versions below. */
   { id:'rest', label:'🛌 Rest and mend', order:2,
-    desc:'Recover strength, slowly.', contexts:['home', 'afield'], handler:'rest' },
+    desc:'Recover strength, slowly.', contexts:['home', 'afield'],
+    visibility:{ landlessLeader:false,
+      rolesNone:['church_office', 'landed_ruler', 'unlanded_gentry', 'secular_clergy', 'cloistered'] },
+    handler:'rest' },
   { id:'pray', label:'🙏 Keep the faith', order:3,
-    desc:'Daily devotions. (+piety)', contexts:['home', 'afield'], handler:'pray' },
+    desc:'Daily devotions. (+piety)', contexts:['home', 'afield'],
+    visibility:{ landlessLeader:false,
+      rolesNone:['church_office', 'landed_ruler', 'unlanded_gentry', 'secular_clergy', 'cloistered'] },
+    handler:'pray' },
   { id:'toil', label:'🌾 Work the fields', order:4,
     desc:'Earn harvest income from fieldwork. This focus does not train skills.', vocational:'farmer', shortcutFamily:'farmer-work',
     visibility:{ anyOf:[{ station:'isSerf' }, { householdServiceActive:true }] }, duesNote:true, handler:'toil' },
@@ -186,7 +194,47 @@ FBDATA.focuses = [
     handler:'patronize' },
   { id:'lead_followers', label:'🛡 Keep your followers company', order:28,
     desc:'Eat, train and settle quarrels with your sworn followers. Earns no focus income.',
-    contexts:['home'], visibility:{ ageMin:16, followers:{ min:1, of:'any' } }, handler:'declarative_focus' }
+    contexts:['home'], visibility:{ ageMin:16, followers:{ min:1, of:'any' } }, handler:'declarative_focus' },
+  /* Devotion and rest by role, in place of Keep the faith and Rest and mend.
+     The audiences do not overlap: a leader of a following without land, then
+     a church office or a clerical life outside rule, then a landed ruler,
+     then gentle rank without land. Everyone else keeps the commoner's. */
+  { id:'ruler_devotion', handler:'declarative_focus', label:'👑 Keep the court’s devotions', order:29,
+    desc:'Endow prayers at the {term:temple} and keep the great feasts in state. The head of your faith or your local bishop takes note. (+piety, +prestige, +Standing)',
+    contexts:['home', 'afield'], art:'prayer',
+    visibility:{ rolesAny:['landed_ruler'], rolesNone:['church_office'] } },
+  { id:'ruler_hunt', handler:'declarative_focus', label:'🦅 Hunt with the court', order:30,
+    desc:'Ride out with hawks and hounds, and the court rides with you. (+health, +prestige, +Martial over time)',
+    contexts:['home', 'afield'], art:'woodland',
+    visibility:{ rolesAny:['landed_ruler'], rolesNone:['church_office'] } },
+  { id:'gentry_devotion', handler:'declarative_focus', label:'🕯 Lead the household’s prayers', order:31,
+    desc:'Keep your household at prayer and stand beside your lord at the {term:temple}. (+piety, +Standing with your lord or patron)',
+    contexts:['home', 'afield'], art:'prayer',
+    visibility:{ landlessLeader:false, rolesAny:['unlanded_gentry'],
+      rolesNone:['church_office', 'landed_ruler', 'secular_clergy', 'cloistered'] } },
+  { id:'gentry_hunt', handler:'declarative_focus', label:'🦌 Ride to the hunt', order:32,
+    desc:'Spend the day in the saddle after deer and boar. (+health, +prestige, +Martial over time)',
+    contexts:['home', 'afield'], art:'woodland',
+    visibility:{ landlessLeader:false, rolesAny:['unlanded_gentry'],
+      rolesNone:['church_office', 'landed_ruler', 'secular_clergy', 'cloistered'] } },
+  { id:'clergy_devotion', handler:'declarative_focus', label:'📿 Keep the hours of prayer', order:33,
+    desc:'Pray the appointed hours and study the holy texts. (+piety, +Learning over time, +Standing with your local bishop)',
+    contexts:['home', 'afield'], art:'prayer',
+    visibility:{ landlessLeader:false, anyOf:[{ rolesAny:['church_office'] },
+      { rolesAny:['secular_clergy', 'cloistered'], rolesNone:['landed_ruler'] }] } },
+  { id:'clergy_retreat', handler:'declarative_focus', label:'🌿 Withdraw in retreat', order:34,
+    desc:'Step back from your duties for quiet, prayer and rest. (+health, +piety)',
+    contexts:['home', 'afield'], art:'rest',
+    visibility:{ landlessLeader:false, anyOf:[{ rolesAny:['church_office'] },
+      { rolesAny:['secular_clergy', 'cloistered'], rolesNone:['landed_ruler'] }] } },
+  { id:'leader_devotion', handler:'declarative_focus', label:'🔥 Lead the camp’s rites', order:35,
+    desc:'Lead prayers to {term:deity} before the gathered camp, so all can see whose favor its leader keeps. (+piety, +prestige)',
+    contexts:['home', 'afield'], art:'prayer',
+    visibility:{ landlessLeader:true } },
+  { id:'camp_rest', handler:'declarative_focus', label:'🏕 Rest in camp', order:36,
+    desc:'Let the camp rest, mend its gear and share food with your people. (+health, +member support where your following keeps it)',
+    contexts:['home', 'afield'], art:'rest',
+    visibility:{ landlessLeader:true } }
 ];
 
 FBDATA.deeds = [
@@ -1027,7 +1075,61 @@ FBDATA.focusRoutines = {
   /* Command focuses for leaders of a following. */
 
   /* Devotion and rest focuses by role. */
+  "ruler_devotion": [
+    { "kind": "resource", "resource": "piety", "base": 4, "terms": [{ "kind": "trait", "id": "prayerPiety" }] },
+    { "kind": "resource", "resource": "prestige", "base": 1 },
+    { "kind": "standing", "role": "faithHeadOrBishop", "create": false, "amount": 2 }
+  ],
+  "ruler_hunt": [
+    { "kind": "health", "amount": 0.012 },
+    { "kind": "resource", "resource": "prestige", "base": 1 },
+    { "kind": "training", "chance": 0.15, "skill": "mar" }
+  ],
+  "gentry_devotion": [
+    { "kind": "resource", "resource": "piety", "base": 3, "terms": [{ "kind": "trait", "id": "prayerPiety" }] },
+    { "kind": "standing", "role": "liegeOrLord", "create": false, "amount": 2 }
+  ],
+  "gentry_hunt": [
+    { "kind": "health", "amount": 0.012 },
+    { "kind": "resource", "resource": "prestige", "base": 0.5 },
+    { "kind": "training", "chance": 0.15, "skill": "mar" }
+  ],
+  "clergy_devotion": [
+    { "kind": "resource", "resource": "piety", "base": 5, "terms": [{ "kind": "trait", "id": "prayerPiety" }] },
+    { "kind": "training", "chance": 0.3, "skill": "lea" },
+    { "kind": "standing", "role": "localBishop", "create": false, "amount": 1 }
+  ],
+  "clergy_retreat": [
+    { "kind": "health", "amount": 0.014 },
+    { "kind": "resource", "resource": "piety", "base": 1 }
+  ],
+  "leader_devotion": [
+    { "kind": "resource", "resource": "piety", "base": 3, "terms": [{ "kind": "trait", "id": "prayerPiety" }] },
+    { "kind": "resource", "resource": "prestige", "base": 1 }
+  ],
+  "camp_rest": [
+    { "kind": "health", "amount": 0.014 },
+    { "kind": "memberSupport", "amount": 1 }
+  ],
 };
+
+/* Ordered focus successors, one block per kind of focus. When a role change
+   hides the saved focus, the first record that lists it in from and whose
+   focus is offered takes its place, before the focus held before a war and
+   the default focus (FB.validateFocus). */
+FBDATA.focusSuccessors = [
+  /* Devotion and rest by role. */
+  { id:'devotion_of_rule', from:['pray', 'gentry_devotion', 'clergy_devotion', 'leader_devotion'], focus:'ruler_devotion' },
+  { id:'devotion_of_gentry', from:['pray', 'ruler_devotion', 'clergy_devotion', 'leader_devotion'], focus:'gentry_devotion' },
+  { id:'devotion_of_clergy', from:['pray', 'ruler_devotion', 'gentry_devotion', 'leader_devotion'], focus:'clergy_devotion' },
+  { id:'devotion_of_camp', from:['pray', 'ruler_devotion', 'gentry_devotion', 'clergy_devotion'], focus:'leader_devotion' },
+  { id:'devotion_of_commoner', from:['ruler_devotion', 'gentry_devotion', 'clergy_devotion', 'leader_devotion'], focus:'pray' },
+  { id:'rest_of_rule', from:['rest', 'gentry_hunt', 'clergy_retreat', 'camp_rest'], focus:'ruler_hunt' },
+  { id:'rest_of_gentry', from:['rest', 'ruler_hunt', 'clergy_retreat', 'camp_rest'], focus:'gentry_hunt' },
+  { id:'rest_of_clergy', from:['rest', 'ruler_hunt', 'gentry_hunt', 'camp_rest'], focus:'clergy_retreat' },
+  { id:'rest_of_camp', from:['rest', 'ruler_hunt', 'gentry_hunt', 'clergy_retreat'], focus:'camp_rest' },
+  { id:'rest_of_commoner', from:['ruler_hunt', 'gentry_hunt', 'clergy_retreat', 'camp_rest'], focus:'rest' },
+];
 
 FBDATA.deedEvents = {
   "seek_blessing": "seek_blessing",
