@@ -33,6 +33,7 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('governmentPowers');
   authoringRoots.push('herdKinds');
   authoringRoots.push('herdPerils');
+  authoringRoots.push('actionRoles');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
   let installedCatalogues = null;
@@ -769,6 +770,7 @@ window.FBMODS = window.FBMODS || [];
   const PUBLIC_KEYS = {
     rulerFaithTargets:true, federateServiceStarts:true, federateMigrations:true,
     actionPolicies:true, deedRoutines:true,
+    actionRoles:true,
     rankPrestigeYearly:true,
     historicalAmbitions:true, federateContractTerms:true,
     name:true, bookmarks:true, defaultBookmark:true, eras:true, wardrobes:true,
@@ -1032,6 +1034,7 @@ window.FBMODS = window.FBMODS || [];
     const references = {
       deedSections:sections,
       actionPolicies:FBDATA.actionPolicies, focusRoutines:FBDATA.focusRoutines, deedEvents:FBDATA.deedEvents, deedRoutines:FBDATA.deedRoutines,
+      actionRoles:FBDATA.actionRoles,
       tech:combinedTable(FBDATA.tech, mod.tech, 'tech'),
       careers:combinedTable(FBDATA.careers, mod.careers, 'careers'),
       traits:combinedTable(FBDATA.traits, mod.traits, 'traits'),
@@ -2930,6 +2933,9 @@ window.FBMODS = window.FBMODS || [];
       const errors = FB.systems.validateLayer(mod.bookmarks[id].systems, 'bookmarks.' + id);
       if (errors.length) fail('bookmarks.' + id, errors.join(' '));
     }
+    // Roles read the staged catalogue, including this mod's own careers and faiths.
+    const roleFaults = FB.actionConditions.roleFaults(FBDATA.actionRoles, FBDATA);
+    if (roleFaults.length) fail('actionRoles', roleFaults.join(' '));
     const actions = prepareActionCatalogs(mod);
     // Placement names the effective deeds sections, including this mod's own.
     const placementFaults = FB.stories.validatePlacements(FBDATA.storyPlacements,
@@ -3017,6 +3023,7 @@ window.FBMODS = window.FBMODS || [];
       if (own(mod, key) && !plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
     });
     var lists = ['historicalAmbitions','freedomTerms','startScenarios','familyPresets','quickStarts','events','travelSites','provinces','realms'];
+    lists.push('actionRoles');
     Object.keys(mod).forEach(function (key) {
       if (['name','bookmarks','lexicons','balance','techCaps','forts','tournaments','tournamentRules','intrigue','papacy','papacyRules','abbeys','currency',
           'bounds','land','seas','rivers','straits','scripted','defaultBookmark'].indexOf(key) >= 0) return;
@@ -3698,6 +3705,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.deedRoutines) { mergeTable(FBDATA.deedRoutines,mod.deedRoutines); FB.registerDeedRoutineMessages(); }
     if (mod.deedEvents) mergeTable(FBDATA.deedEvents, mod.deedEvents);
     if (mod.focusRoutines) mergeTable(FBDATA.focusRoutines, mod.focusRoutines);
+    if (mod.actionRoles) { mergeById(FBDATA.actionRoles, mod.actionRoles, 'id'); FB.actionRoles.invalidate(); }
     if (prepared.actions) {
       FB.installActionData(prepared.actions.focuses, prepared.actions.deeds, prepared.actions.sections);
     }

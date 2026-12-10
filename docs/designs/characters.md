@@ -1644,6 +1644,12 @@ Separate original personal parties
 
 A following's optional guardedParty retains original direct opening actors without creating kin or a second household roster. Guarded personal location precedes the mobile court capital; after reviewed release, existing residence and actual personal journeys own each person's position. Ordinary custody/exile remains independent and can supersede the protective location. The original people and provider remain referenced for matching restore, including after death. A moving civilian camp never carries the personal party. See docs/designs/mobile-guard.md for the shared restriction and finite authority contract.
 
+## Action roles
+
+`FBDATA.actionRoles` (data/action_roles.js) describes the player's place in society as overlapping data roles; `FB.actionRoles(state)` returns the ids the player holds, in table order. A role is only an id and a condition record in the shared action condition vocabulary (js/action_conditions.js; time.md, Daily time, focuses, and deeds); a role may read roles listed before it. The shipped roles are underage (15 or younger), bound (a serf), free_commoner (a free commoner), local_notable (a free commoner working a craft, trade, learned or civic career past apprenticeship), unlanded_gentry (gentry without land), landed_ruler (land beyond a see or an abbey alone), church_office (a see, an abbey headship or a papal office), secular_clergy (a clergy career), cloistered (a monastic career or an abbey headship), following_leader (heading a following, in one's own right or under a commission), court_figure (a member of a historical court's opening household without land) and landless_rank_holder (a rank held without land above the player's own). For example, Batu and Koten in 1241 hold free_commoner, following_leader and landless_rank_holder; Aetius in 451 holds free_commoner, court_figure and landless_rank_holder; a serf in 867 holds bound; a count holds landed_ruler.
+
+Roles are read-only and carry no display text; reading them draws no RNG and changes nothing. The answer is kept for the day unless the player's rank, holdings, trade, liege or live rules change, and a mod that changes the table clears it. No focus, deed or default reads a role yet. Mods add or replace roles through the actionRoles JSON root (docs/MODDING.md, Action roles). Technology impact is none: roles name existing social facts and gate nothing.
+
 ## Presentation
 
 Service household opens from the commoner Deed, Network, the active appointment

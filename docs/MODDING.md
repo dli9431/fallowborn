@@ -1467,11 +1467,55 @@ and at least one of these fields:
 | station, notStation | one station permission from FB.station.meanings, such as rulesRealm, that the player must have or must not have |
 | landlessLeader | boolean; true for a player without land who heads a mobile following or is one of its principals |
 | courtFigure | boolean; true while the player is the existingPerson of the start or a member of that person's declared household |
+| stationsAll, stationsNone | non-empty arrays of station permissions; the player must have every one, or none |
+| careerRolesNone | non-empty array of career roles; the player's career must have none of them |
+| qualifiedCareers | non-empty array of effective career ids; the player must work one of them, chosen and past apprenticeship |
+| qualifiedRoles, qualifiedRolesNone | non-empty arrays of career roles; the career the player works past apprenticeship must have one of them, or none |
+| householdServiceActive | boolean; true while the player holds an active household service appointment |
+| holdsBishopric | boolean; true while the player holds a see |
+| abbeyHead | boolean; true while the player heads an abbey |
+| churchOfficeOnly | boolean; true while a see or an abbey is the player's only holding |
+| papalOffice | boolean; true while the player holds a papal office |
+| underExcommunication | boolean; true while the player is excommunicated |
+| sovereign | boolean; true while the player's own realm lives and has no liege |
+| vassalsMin | integer 1–1000; the least number of the player's direct vassals |
+| activePlot | boolean; true while the player runs a plot |
+| militaryCommand | boolean; true while the player leads a ruler's contingent in that ruler's war |
+| holyWarHost | boolean; true while the player's host serves in an active great holy war |
+| liegeHost | boolean; true while the player rides with the liege's host and the liege is at war |
+| headsFollowing | any, commanded, coalition or none: the player heads a following; heads one under a superior's commission; leads one in their own right; or heads none. Holding land does not change the answer |
+| landlessRankMin, landlessRankMax | integer 0–7; the rank the player holds without land while it is above the player's own rank, otherwise 0; the minimum cannot exceed the maximum |
+| standingProgression | boolean; true while the player's rank advances through Standing |
+| afield | boolean; true while the player serves disguised in the ranks |
+| rolesAny, rolesNone | non-empty arrays of action role ids; the player must hold one of them, or none (see Action roles below) |
+| anyOf | array of 1–8 condition records without reason or anyOf; at least one of them must pass |
+
+`atWar` reads the player's own war; `liegeHost` and `militaryCommand` read a war the
+player serves in.
+
+The shared context selector fields also apply. In an action condition they read the
+player's context: the saved start, the campaign year, the player's culture and faith, the
+era and the home realm's government form.
+
+| Field | Accepted value |
+|---|---|
+| bookmarksAny | non-empty array of start date ids, including dates that load on demand |
+| erasAny | non-empty array of era ids |
+| yearMin, yearMax | integer 1–3000; the minimum cannot exceed the maximum |
+| culturesAny, faithsAny | non-empty arrays of effective culture or religion ids; the player's own must be listed |
+| cultureAncestorsAny, faithAncestorsAny | non-empty arrays of effective culture or religion ids; the player's own must be one of them or descend from one |
+| faithLawsAny | non-empty array of legal tradition ids; the player's faith must follow one |
+| governmentFormsAny | non-empty array of government form ids; the home realm's form must be listed |
+| systemsAll | non-empty array of system ids; every one must be enabled for the player |
+
+Tenure archetype selectors use the same matcher for bookmarksAny, yearMin, yearMax,
+culturesAny, cultureAncestorsAny and faithLawsAny, with the household's own question as
+the context.
 
 All supplied fields must pass together. `traitsAll` and `flagsAll` require every
 listed id, `traitsAny` and `flagsAny` require at least one, and `traitsNone` and
-`flagsNone` require none. Career, trait, faith, culture, and technology references may
-name definitions supplied by the same mod. Flag ids are deliberately namespaced only
+`flagsNone` require none. Career, trait, faith, culture, technology, and action role
+references may name definitions supplied by the same mod. Flag ids are deliberately namespaced only
 by convention; use a distinctive lowercase prefix and arrange for another supported
 piece of content to set them.
 
@@ -1734,6 +1778,46 @@ eligibility projection; the score is authored data, so selection makes no RNG dr
 cannot call mod code. Declarative focuses without this capability remain `manualOnly` and
 ignored by defaults. Mods still cannot automate deeds, replace general focus selection,
 provide score callbacks, or request any unregistered picker, delayed action, or UI route.
+
+### Action roles
+
+`actionRoles` is an ordered list of the places a player can hold in society. The player
+holds every role whose conditions pass, so roles overlap. A role has no display text and
+changes nothing by itself; focus, deed and section conditions read it through `rolesAny`
+and `rolesNone`. The answer is read at most once a day, and again when the player's rank,
+holdings, trade or liege changes.
+
+| Shipped role | Held while |
+|---|---|
+| underage | the player is 15 or younger |
+| bound | the player is a serf |
+| free_commoner | the player is a free commoner |
+| local_notable | the player is a free commoner who works a craft, trade, learned or civic career past apprenticeship |
+| unlanded_gentry | the player is gentry without land |
+| landed_ruler | the player holds land beyond a see or an abbey alone |
+| church_office | the player holds a see, heads an abbey or holds a papal office |
+| secular_clergy | the player's career is a clergy career |
+| cloistered | the player's career is a monastic career, or the player heads an abbey |
+| following_leader | the player heads a following, in their own right or under a commission |
+| court_figure | the player opened the campaign in a historical court's household and holds no land |
+| landless_rank_holder | the player holds a rank without land above their own rank |
+
+```json
+{
+  "name": "River elders",
+  "actionRoles": [
+    { "id": "river_elder", "conditions": { "ageMin": 40, "rolesAny": ["free_commoner"],
+      "bookmarksAny": ["1066"], "yearMin": 1000 } }
+  ]
+}
+```
+
+Each record has exactly `id` and `conditions`. The id is a lowercase id of at most 64
+characters. `conditions` uses the action condition fields above without `reason`, and its
+`rolesAny` and `rolesNone` may name only roles listed before it. A record whose id names
+an existing role replaces it in place; a new id is added at the end. The list holds at most
+64 roles. A malformed role, an unknown reference or a reference to a later role rejects the
+whole mod before any catalogue changes.
 
 ## Religious progression paths
 
@@ -8020,7 +8104,7 @@ tenureArchetypes, tenureDuties and tenureRights accept complete records merged b
 
 Selectors retain the documented bookmark, culture, faith ancestry, tradition, province, terrain, coastal, settlement and development conditions. Array selectors contain up to 512 unique known values. Province selectors (`provinceIdsAny`) require `bookmarksAny`, `yearMin` or `yearMax`. A scheduled duty declares a known duty id, intervalTurns 1-7200 and a known event or context slot. Dates contain season, day 1-90 and cycle 0-20. A context slot has up to sixteen terrain/settlement cases, each naming an event, plus a fallback event. Due dates can live on the duty or on every case and fallbackFirstDue. Rights may be an id or a rightId with terrainAny. Existing transitionTerms retain their canonical commutation and additional-service contract; authoring never grants property or frees a household by changing its label.
 
-Optional selector fields are `yearMin` and `yearMax` (whole years 1 to 3000); `cultureAncestorsAny`; `faithLawsAny` (legal tradition ids); `homeCultureAncestorsAny` and `homeFaithAncestorsAny` (the county's main people); `formedByAny` (`new_game`, `legacy_repair`, `debt_bondage`, `commendation`, `forced_settlement`, `rank_change`); `risePathsAny` (a nonempty list of rise path ids); and `anyOf` (1 to 8 plain selectors, one of which must fit). An archetype may set `underLord: true`, so the county's lord is the master even under an estate system. An archetype or event may declare `placeNeeds: {church: true, lord: true, terrainAny: [...]}` with at least one need; a due whose place lacks it is left out. A bound household's record gains `dueReview` when first needed; the archetype is chosen again in a new year after its culture, faith, home or county holder changes.
+Optional selector fields are `yearMin` and `yearMax` (whole years 1 to 3000); `cultureAncestorsAny`; `faithLawsAny` (legal tradition ids); `homeCultureAncestorsAny` and `homeFaithAncestorsAny` (the county's main people); `formedByAny` (`new_game`, `legacy_repair`, `debt_bondage`, `commendation`, `forced_settlement`, `rank_change`); `risePathsAny` (a nonempty list of rise path ids); and `anyOf` (1 to 8 plain selectors, one of which must fit). `bookmarksAny`, `yearMin`, `yearMax`, `culturesAny`, `cultureAncestorsAny` and `faithLawsAny` are matched by the shared context selector that action conditions also use (Focus and deed overrides); tenure validates them as before. An archetype may set `underLord: true`, so the county's lord is the master even under an estate system. An archetype or event may declare `placeNeeds: {church: true, lord: true, terrainAny: [...]}` with at least one need; a due whose place lacks it is left out. A bound household's record gains `dueReview` when first needed; the archetype is chosen again in a new year after its culture, faith, home or county holder changes.
 
 freedomTerms replaces or appends complete stable-id bands in order, up to 32 effective records. Each has minStanding, optional maxStanding (default 100), positive priceFactor at most 10 and serviceDays 0-360. Bands must cover petitionMinStanding through 100 without overlaps or gaps and include both immediate and service-bearing terms. freedomBargaining merges scalar petitionMinStanding, offerDays, petitionCooldownDays and finalServiceDays. The cooldown is at least offerDays and at most 7200; service-bearing bands match finalServiceDays. Effective definitions are validated before storage. Existing offers retain their frozen price, coverage, authority and service terms; changed mod fingerprints prevent silent reuse under different definitions.
 

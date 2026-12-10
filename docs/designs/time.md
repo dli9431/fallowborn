@@ -362,6 +362,36 @@ static eligibility. Static rules compose with the private handler guard and ther
 can only narrow an action's availability. Handler callbacks, UI flow, day consumption,
 dynamic cooldowns, and every baseline id remain protected.
 
+Static conditions share one pure vocabulary in js/action_conditions.js
+(`FB.actionConditions`): focus and deed visibility and eligibility, deeds-section
+availability and action roles validate and match through the same registered fields.
+Besides the original station, age, career, trait, faith, culture and flag fields it
+covers several station permissions at once, careers worked past apprenticeship,
+household service, a see, an abbey, a church office held alone, papal office,
+excommunication, sovereignty, a least number of vassals, a running plot, a ruler's
+contingent, a great holy war host, riding with a liege at war, heading a following
+(`any`, `commanded`, `coalition` or `none`), a rank held without land, Standing
+progression, serving afield, and `anyOf` alternatives. The player's own war stays
+`atWar`. The dated context fields (`bookmarksAny`, `erasAny`, `yearMin`, `yearMax`,
+`culturesAny`, `cultureAncestorsAny`, `faithsAny`, `faithAncestorsAny`,
+`faithLawsAny`, `governmentFormsAny`, `systemsAll`) read a context record: the
+player's start, year, culture, faith, era and home government form for actions, and
+the household's own question for tenure archetype selectors, which match their
+shared fields through the same code. `FB.actionRoles(state)` returns the player's
+overlapping roles from `FBDATA.actionRoles` (characters.md, Action roles) and
+`rolesAny`/`rolesNone` read them. No shipped focus or deed reads a role or a new
+field yet; every built-in `show` and `can` still decides its own list. Reading a
+condition never draws RNG, allocates ids or changes the campaign; the role answer is
+kept for the day unless rank, holdings, trade, liege or live rules change, and a mod
+that changes the role table clears it.
+
+The routine tables in data/actions.js are laid out in labelled blocks by kind of
+action (commoner and career focuses; noble, ruler, church and situational focuses;
+work and life, faith and church, and realm and war deeds) with further labelled
+blocks still empty, and `FBDATA.focusDefaults` holds empty labelled blocks in
+default order. `FB.defaultFocus` still chooses the default focus. Technology impact
+is none: the vocabulary and roles change no current list or eligibility.
+
 Phase 4C adds new mod deeds only through the fixed `declarative_deed` adapter. They are
 manual-only, cannot open or defer UI, and derive their visible timing from a required
 `spendsDay` boolean. One pure status record supplies visibility, the disabled reason, fixed

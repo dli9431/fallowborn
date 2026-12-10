@@ -2216,6 +2216,11 @@
     var rid = M.headedFollowing(s);
     return rid ? roleOf(openingDefinition(s,rid),rid,s.realms[rid].name) : null;
   };
+  /* The same role whether or not the player also holds land, or null. Pure. */
+  M.headedRole = function (s) {
+    var rid = s && s.player && s.chars && s.chars[s.player.charId] ? M.headedFollowing(s) : null;
+    return rid ? roleOf(openingDefinition(s,rid),rid,s.realms[rid].name) : null;
+  };
   /* The same role for a start before its campaign exists, from the bookmark's
      authored opening: the start's person takes the opening leadership. */
   M.startRole = function (sc,bookmark) {
