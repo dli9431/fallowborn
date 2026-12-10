@@ -917,30 +917,55 @@ window.FBMODS = window.FBMODS || [];
     return out;
   }
 
+  /* A record's variants after a mod's own: a new variant id appends after the
+     record's earlier variants, and an id an earlier mod added is replaced in
+     place. Shipped variant ids stay as authored. The catalogue validator
+     checks the merged list. */
+  function mergeActionVariants(existing, additions, kind, path) {
+    if (!Array.isArray(additions)) fail(path + '.variants', 'must be an array.');
+    const out = existing && Array.isArray(existing.variants)
+      ? existing.variants.map(function (variant) { return JSON.parse(JSON.stringify(variant)); }) : [];
+    const supplied = {};
+    additions.forEach(function (variant, i) {
+      const at = path + '.variants[' + i + ']';
+      if (!plainObject(variant) || typeof variant.id !== 'string') fail(at, 'must be a variant record with an id.');
+      if (own(supplied, variant.id)) fail(path + '.variants', 'must not repeat ' + variant.id + '.');
+      supplied[variant.id] = true;
+      if (existing && FB.builtinActionVariant && FB.builtinActionVariant(kind, existing.id, variant.id)) {
+        fail(at + '.id', 'cannot replace the built-in variant ' + variant.id + '.');
+      }
+      const copy = JSON.parse(JSON.stringify(variant));
+      const index = out.findIndex(function (row) { return row && row.id === variant.id; });
+      if (index >= 0) out[index] = copy;
+      else out.push(copy);
+    });
+    return out;
+  }
+
   function actionOverrides(base, additions, kind) {
     const out = (base || []).map(cloneActionDefinition);
     if (additions === undefined) return out;
     if (!Array.isArray(additions)) fail(kind, 'must be an array.');
     const baselineAllowed = kind === 'focuses'
       ? { id:true, label:true, desc:true, order:true, visibility:true, eligibility:true,
-          system:true, systems:true }
+          system:true, systems:true, variants:true }
       : { id:true, label:true, desc:true, order:true, group:true, layoutGroup:true,
           section:true, actionTypeSection:true, availableWhileTraveling:true,
           cooldownDays:true, requiresTech:true, visibility:true, eligibility:true,
-          system:true, systems:true };
+          system:true, systems:true, variants:true };
     const declarativeDeedAllowed = {
       id:true, handler:true, label:true, desc:true, order:true, group:true,
       layoutGroup:true,
       section:true, actionTypeSection:true, availableWhileTraveling:true,
       cooldownDays:true, spendsDay:true, requiresTech:true, visibility:true,
       eligibility:true, costs:true, effects:true, queueEvent:true,
-      capability:true, choices:true, system:true, systems:true
+      capability:true, choices:true, system:true, systems:true, variants:true
     };
     const declarativeFocusAllowed = {
       id:true, handler:true, label:true, desc:true, order:true, contexts:true,
       vocational:true, requiresTech:true, visibility:true, eligibility:true,
       seasonal:true, dailyEffects:true, skillChances:true,
-      capability:true, fallbackScore:true, system:true, systems:true
+      capability:true, fallbackScore:true, system:true, systems:true, variants:true
     };
     const indexes = {};
     const supplied = {};
@@ -977,8 +1002,17 @@ window.FBMODS = window.FBMODS || [];
          depend on load order and hide the effective transaction from review. */
       const next = declarative ? { id:override.id } :
         cloneActionDefinition(existing);
-      for (const key in override) {
-        if (!own(override, key) || key === 'id') continue;
+      // A replaced record keeps the variants already appended to it.
+      const authored = Object.assign({}, override);
+      delete authored.variants;
+      if (existing || override.variants !== undefined) {
+        const variants = mergeActionVariants(existing,
+          override.variants !== undefined ? override.variants : [], kind, path);
+        if (variants.length) next.variants = variants;
+        else delete next.variants;
+      }
+      for (const key in authored) {
+        if (!own(authored, key) || key === 'id') continue;
         if (key === 'choices' && Array.isArray(override[key])) {
           const wrappedChoices = {};
           wrappedChoices.choices = override[key];
