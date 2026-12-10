@@ -1,0 +1,33 @@
+{
+  "name": "Harvest psalter",
+  "focuses": [
+    {
+      "id": "pray",
+      "variants": [
+        {
+          "id": "psalter_1066",
+          "selector": { "bookmarksAny": ["1066"] },
+          "label": "📿 Sing the psalter",
+          "desc": "Join the brothers for the hours of the day. (+9 piety a season)",
+          "routine": [
+            { "kind": "resource", "resource": "piety", "base": 9 }
+          ]
+        }
+      ]
+    }
+  ],
+  "deeds": [
+    {
+      "id": "give_alms",
+      "variants": [
+        {
+          "id": "gate_dole_1066",
+          "selector": { "bookmarksAny": ["1066"] },
+          "label": "🍞 Keep the gate dole",
+          "desc": "Hand out bread at the gate on feast days. (5 gold)",
+          "costs": { "gold": 5 }
+        }
+      ]
+    }
+  ]
+}

@@ -204,6 +204,16 @@ window.FB = window.FB || {};
     woodland_dependence:'woodland', pagan_household_service:'service',
     dependent_farming:'fieldwork', bound_house_service:serviceFocusArtKinds.helper
   };
+  /* Every scene the Play button draws, for validating focus variant scenes. */
+  FB.focusArtScenes = function () {
+    const out = [];
+    [focusArtKinds, serviceFocusArtKinds, tenureFocusArtKinds].forEach(function (table) {
+      Object.keys(table).forEach(function (key) {
+        if (out.indexOf(table[key]) < 0) out.push(table[key]);
+      });
+    });
+    return out.sort();
+  };
   let endTurnLabel = null, endTurnHtml = '', focusArt = null, focusArtFitKey = '';
   function endTurnParts() {
     const btn = $('btn-endturn');
@@ -231,7 +241,9 @@ window.FB = window.FB || {};
     if (!s || !s.player || s.player.dead || s.player.travel ||
         (game && (game.observe || game.pickMode))) return '';
     const id = s.player.focus;
-    let kind = '';
+    // A period or culture variant of the focus may name its own scene.
+    let kind = FB.focusVariantArt ? FB.focusVariantArt(s, id) : '';
+    if (kind) return FB.focusStatus && !FB.focusStatus(s, id).can ? '' : kind;
     if (id !== 'toil') {
       kind = Object.prototype.hasOwnProperty.call(focusArtKinds, id) ? focusArtKinds[id] : '';
     } else {
