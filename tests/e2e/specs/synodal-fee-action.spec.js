@@ -14,6 +14,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 test.describe.configure({ mode:'parallel' });
 
 dependsOnRuntime(__filename, [
+  'js/action_conditions.js',
   'data/actions.js','data/events_paths.js','data/lexicons.js','data/cultures.js','js/lexicon.js','js/i18n.js','data/religious_cases.js','data/bookmark_1204.js',
   'js/actions.js','js/events.js','js/schema.js','js/religious_cases.js','js/episcopal_claims.js',
   'js/government_ecclesiastical.js','js/papacy.js','js/economy.js','js/justice.js','js/treasury.js',
@@ -100,6 +101,12 @@ test('a synod opened from Deeds lowers the local quote and matching reload prese
       see:s.realms.papacy_1204.name,compensation:FB.money(15,s) };
   });
   expect(before.offer).toMatchObject({ fee:2,amount:15,by:before.bishop });
+  // A pope holds no see; the synod deed's data visibility offers it through the fee agenda.
+  expect(await page.evaluate(function () {
+    const s = FB.state, C = FB.actionConditions;
+    return { see:C.met(s,{ holdsBishopric:true }),agenda:C.met(s,{ synodalFeeAgenda:true }),
+      suits:FB.deeds.suits(s,'convene_synod'),shown:FB.instantStatus(s,'convene_synod').shown };
+  })).toEqual({ see:false,agenda:true,suits:true,shown:true });
   await convene(page);
   const facts = page.locator('#ev-text');
   await expect(facts).toContainText('Jurisdiction: ' + before.rome + ', ' + before.see);

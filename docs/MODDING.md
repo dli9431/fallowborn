@@ -1477,6 +1477,10 @@ and at least one of these fields:
 | churchOfficeOnly | boolean; true while a see or an abbey is the player's only holding |
 | papalOffice | boolean; true while the player holds a papal office |
 | underExcommunication | boolean; true while the player is excommunicated |
+| episcopalClaimParty | boolean; true while the player is the bishop, possessor or judge of a current civil rent claim of a see |
+| religiousCaseParty | boolean; true while the player has a named ecclesiastical case to review or may hold that court as its bishop |
+| synodalFeeAgenda | boolean; true while the player's local synod may enact or repeal a settlement fee |
+| faithSystemsAll | non-empty array of system ids; the player's own faith must keep every one, whatever the realm's form |
 | sovereign | boolean; true while the player's own realm lives and has no liege |
 | vassalsMin | integer 1–1000; the least number of the player's direct vassals |
 | activePlot | boolean; true while the player runs a plot |
@@ -1508,6 +1512,7 @@ and at least one of these fields:
 | civicConstitution | boolean; true while that court could adopt a civic constitution and the player may propose it |
 | royalKingdom | boolean; true while the player's realm keeps an early kingdom's warband, spoils, court travel or division among heirs |
 | provincialContinuity | boolean; true while a nearby court keeps surviving hereditary rights without an aristocratic profile |
+| goldMin | integer 1–1000000; the least gold the player must hold |
 | rolesAny, rolesNone | non-empty arrays of action role ids; the player must hold one of them, or none (see Action roles below) |
 | anyOf | array of 1–8 condition records without reason or anyOf; at least one of them must pass |
 
@@ -1558,6 +1563,10 @@ The government and sheet deeds (governance, the_estates, royal_council, city_dea
 
 The other work and life deeds ship their offering rules the same way. `poach` takes station isSerf. `take_road` takes station isFree, and `travel_settle_here` and `frontier_settle_here` take station isFreeUnlanded. `begin_plot` takes flagsNone in_prison with heldCaptive false. `mediate` takes notStation isLanded. `swear_friend` takes roleStanding for the friend with min 40 and flagsNone sworn_friend. `petition_monopoly` takes churchOfficeOnly false. `go_to_town` ships eligibility settlementsHere true with the reason "Only wilderness here.", so the deed stays listed but disabled in a county without a settlement. Replacing one of these records replaces the whole rule: a mod that gives `mediate` its own visibility drops the shipped landed test unless it repeats it.
 
+Faith and church deeds ship their availability as data. Seek a blessing has eligibility underExcommunication false. Hold a feast has visibility station isLanded and eligibility goldMin 5. Seek absolution has visibility underExcommunication true. Papacy & College has faithSystemsAll papacy with anyOf station isLanded, careerRoles cloister or clergy, holdsBishopric or papalOffice. Restore the Papacy has faithSystemsAll papacy and sovereign, and Claim the Caliphate has station isRoyal. The Bishopric and Visit the diocese have anyOf episcopalClaimParty or holdsBishopric, and Hold ecclesiastical court adds religiousCaseParty to that anyOf. Convene a synod has anyOf holdsBishopric or synodalFeeAgenda, Levy an extraordinary tithe has holdsBishopric, Abbeys and patronage has ageMin 16 with systemsAll abbeys and papacy, and Convene a church council has station rulesRealm. Seek a blessing, Convert faith and Give alms have no visibility record. An override replaces the whole visibility or eligibility record. A Seek a blessing eligibility that should still refuse the excommunicated keeps underExcommunication false.
+
+Faith and church deeds without a handler guard (listed below) have no other visibility check, so an override may offer them more widely as well as more narrowly. The sheets and events they open read the household as it is; a mod that offers them to a household without a see should supply events that suit it.
+
 #### Protected deed guards
 
 A built-in deed keeps a handler check only where its own transaction, sheet or picker
@@ -1585,6 +1594,22 @@ below. The work and life guards are:
 
 `poach`, `go_to_town`, `games_calendar`, `mediate` and the follower deeds keep no handler
 guard; their data records decide who is offered them.
+
+The faith and church guards are:
+
+- `seek_absolution`: the player's faith offers absolution, through its head's rules or the papacy, plus the absolving authority's own terms as its availability check.
+- `restore_papacy`: the head office of the player's faith is vacant, plus the restoration's seat and county availability check.
+- `claim_caliphate`: that office is contested, and it is vacant or open to a succession war, plus the claim's office, war and demesne availability check.
+- `call_great_holy_war`, `join_great_holy_war`, `renew_great_holy_war_vow` and `withdraw_great_holy_war`: the campaign, the player's office or the player's pledge.
+- `church_dealings`: a see or congregation of the player's own faith.
+- `religious_activities`: someone in the household who may take part.
+- `religious_membership`: an institution the player belongs to or leads.
+- `convert_faith`: availability only, the conversion probe.
+- `convene_synod`: availability only, one gathering per synodal interval.
+
+`seek_blessing`, `papacy`, `give_alms`, `bishopric`, `abbeys`, `visit_diocese`,
+`ecclesiastical_court`, `extraordinary_tithe`, `hold_feast` and `church_council` keep no
+handler guard; their data records decide who is offered them.
 
 Of the government and sheet deeds, only `ecclesiastical_government` keeps a visibility
 guard: a court exists to review (the liege, the county holder or a local ecclesiastical

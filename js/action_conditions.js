@@ -303,6 +303,25 @@ window.FB = window.FB || {};
     return FB.papalOfficeOf && FB.papalOfficeOf(state, state.player.charId);
   });
   flag('underExcommunication', function (state) { return FB.playerExcommunicated(state); });
+  /* Party to a current civil rent claim of a see: its bishop, possessor or judge. */
+  flag('episcopalClaimParty', function (state) {
+    return FB.episcopalClaims && FB.episcopalClaims.list(state, state.player.charId).length > 0;
+  });
+  /* A named ecclesiastical case to review, or a court the player may hold as its bishop. */
+  flag('religiousCaseParty', function (state) {
+    return FB.religiousCases && FB.religiousCases.entry(state);
+  });
+  /* A synodal settlement fee the player's local synod may enact or repeal. */
+  flag('synodalFeeAgenda', function (state) {
+    return FB.religiousCases && FB.religiousCases.synodalFeeAgenda(state);
+  });
+  /* Systems the player's own faith keeps, whatever the realm's form. */
+  field('faithSystemsAll', checkList(tableIds('systems')), function (state, list) {
+    const character = state.chars[state.player.charId];
+    return !!character && list.every(function (id) {
+      return FB.faithHasSystem(character.religion, id, state);
+    });
+  });
 
   /* Realm, war and command. atWar remains the player's own war. */
   flag('sovereign', function (state) { return FB.isPlayerSovereign(state); });
@@ -450,6 +469,11 @@ window.FB = window.FB || {};
   flag('royalKingdom', function (state) { return FB.royalKingdom && FB.royalKingdom(state); });
   flag('provincialContinuity', function (state) {
     return FB.aristocracy && FB.aristocracy.continuityRealm(state);
+  });
+
+  /* Treasury. */
+  field('goldMin', checkInteger(1, 1000000), function (state, min) {
+    return state.player.gold >= min;
   });
 
   /* The player's dated context: the shared selector vocabulary. */
