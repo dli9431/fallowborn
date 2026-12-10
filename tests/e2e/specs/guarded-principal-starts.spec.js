@@ -102,6 +102,8 @@ for (const prefix of ['harbor', 'dune']) {
     await expect(page.locator('#cg-community')).toBeHidden();
     await expect(page.locator('#cg-name')).toHaveValue(examples[prefix].startScenarios[0].characterName);
     if (prefix === 'dune') await expect(page.locator('#cg-place')).toContainText('Well Court');
+    // A guarded person rules nothing and claims no birthplace without bornHere.
+    await expect(page.locator('#cg-place')).toHaveText(/^Starting in: \S/);
     await page.getByRole('button', {name:'Begin Your Story', exact:true}).click();
     await page.getByRole('button', {name:'Begin', exact:true}).click();
     const result = await page.evaluate(function (prefix) {
@@ -290,6 +292,19 @@ for (const prefix of ['harbor', 'dune']) {
     expect(result).toEqual({compact:true, guarded:true, rejected:Array(15).fill(true), released:true, phase:'done'});
   });
 }
+
+// A JSON start may declare that its known person was born at the start's place.
+test('an imported guarded start declaring bornHere names its place as the birthplace', async function ({page}, info) {
+  const mod = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/guarded-principal-harbor.json'), 'utf8'));
+  mod.startScenarios[0].bornHere = true;
+  await openGameWithMods(page, info, JSON.stringify(mod));
+  await choose(page);
+  await page.locator('#btn-bm-seed').click();
+  await page.locator('#ng-seed').fill(code('harbor'));
+  await page.locator('#ng-seed').press('Enter');
+  await expect(page.locator('#chargen:not(.hidden)')).toBeVisible();
+  await expect(page.locator('#cg-place')).toHaveText(/^Birthplace: \S/);
+});
 
 test('expiry and replaced hosting authority preserve original identity without release or replacement', async function ({page}, info) {
   await imported(page,info,'harbor'); await begin(page,'harbor');

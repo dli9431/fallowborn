@@ -1337,6 +1337,16 @@ gentry. New campaigns save it as `state.player.landlessRank`
 without it load as before. data/starts_1241.js, data/starts_alexander_1241.js and
 data/starts_451.js are examples.
 
+Optional `bornHere: true` says that a known person was born at the start's own place.
+Only `true` is valid, and only on a start with `rulerRealmId`, `existingPerson`,
+`originalPrincipal` or `mobilePrincipal`; js/mods.js refuses anything else at
+`startScenarios.<id>.bornHere`. Character creation then reads **Birthplace: {place}**.
+Without it a known person never claims a birthplace there: a `rulerRealmId` start, or a
+`mobilePrincipal` who leads the opening coalition, reads **Ruling from: {place}**, and any
+other known person reads **Starting in: {place}**. Starts without a known person read
+**Birthplace**, or **You were brought to** with `broughtFrom`. The field changes only that line, never the county, settlement, start
+code or save. Set it only when the person's attested birthplace is the place the line shows.
+
 The seven baseline scenario ids cannot be removed or renamed, and replacements must
 retain their original tiers because old-life progression repair derives the starting
 station from the saved start code. Other fields may be replaced. Same-mod career,

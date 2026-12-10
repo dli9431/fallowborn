@@ -397,7 +397,11 @@ instead of fields. The cities are Baghdad and Cordoba (867); Rayy, Ghazni and Fu
 Ghazni (1204); and Fustat, Damascus, Aleppo and Mosul (1241). Baghdad stands for Samarra,
 which the 867 map does not have. A start with `broughtFrom` is for somebody brought alone
 from elsewhere: character creation shows **You were brought to** instead of Birthplace and
-offers only the listed peoples. The [guard paths](realms.md#slave-soldiers) take over from
+offers only the listed peoples. A historical figure's fixed county is where the game begins,
+not a claimed birthplace: character creation shows **Ruling from** for a ruler or the leader of
+the opening coalition and **Starting in** for any other known person, unless the start
+declares `bornHere` (docs/MODDING.md). No bundled start declares it, because no figure's
+reliably attested birthplace is the place its start shows. The [guard paths](realms.md#slave-soldiers) take over from
 the first day.
 
 Bookmark platform and authoring
