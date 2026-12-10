@@ -199,6 +199,9 @@ test('the Civic constitution sheet and its review lay out their inputs and paint
       const c = FB.makeCharacter(s, { name:'Existing resident ' + founders.length, sex:'f', born:1174, culture:FB.world.byId[cap].culture, religion:'catholic', station:1, quality:1, traitsN:1 });
       c.homeProvinceId = cap; c.skills.dip = 10; FB.careerOf(s, c).experience = 5; founders.push(c.id);
     }
+    // Only the court's ruler or one of its officeholders may propose a constitution.
+    if (!FB.authorityAppoint(s, { officeId:'civic_delegate', institutionId:oldId, appointer:{ kind:'realm', id:oldId },
+      holder:{ kind:'character', id:s.player.charId }, scope:{ kind:'county', id:cap } })) throw new Error('Proposer office fixture unavailable');
     return { oldId:oldId, profileId:'civic_service_city', founders:founders, venice:rid };
   }, rid);
   for (const size of SIZES) {

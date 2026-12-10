@@ -4487,8 +4487,9 @@ window.FB = window.FB || {};
     show:function (s) { return !!(FB.civicGovernment && FB.civicGovernment.localRealm(s)); },
     run:function (s) { if (FB.ui && FB.ui.showCivicGovernment) FB.ui.showCivicGovernment(FB.civicGovernment.localRealm(s)); } },
   { id:'civic_constitution', opensChoices:true, noConsume:true,
-    show:function (s) { var rid = s.player.liege || s.holder[s.player.provinceId], r = s.realms[rid];
-      return !!(r && r.alive && rid !== 'player' && !r.liege && !FB.governments.forRealm(s,rid).use.succession.delegatedLeadership); },
+    // Shown only where the court could adopt one and the player may propose it.
+    show:function (s) { var V = FB.civicGovernment, rid = s.player.liege || s.holder[s.player.provinceId];
+      return !!(V && V.conversionApplies && V.conversionApplies(s,rid) && V.conversionProposer(s,rid).allowed); },
     run:function (s) { FB.ui.showCivicConstitution(s.player.liege || s.holder[s.player.provinceId]); } },
   { id:'early_kingdom', opensChoices:true, noConsume:true,
     show:function (s) { return FB.royalKingdom(s); },
