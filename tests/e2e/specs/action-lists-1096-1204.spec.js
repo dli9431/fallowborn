@@ -624,7 +624,11 @@ test('a JSON mod appends its own variant after the shipped 1096 variants of Gove
         desc:FB.focusDescription(s, 'govern'), devotion:lists.focuses.ruler_devotion.label };
     }, liveLists.toString());
     expect(result.culture).toBe('frankish');
-    expect(result.ids).toEqual(SHIPPED.focuses.govern.concat(['lotharingian_chancery']));
+    // Other dates ship their own Govern variants; the import comes after every shipped one, ours in order.
+    expect(result.ids[result.ids.length - 1]).toBe('lotharingian_chancery');
+    expect(result.ids.filter(function (id) {
+      return SHIPPED.focuses.govern.indexOf(id) >= 0 || id === 'lotharingian_chancery';
+    })).toEqual(SHIPPED.focuses.govern.concat(['lotharingian_chancery']));
     expect(result.variant).toBe('lotharingian_chancery');
     expect(result.govern.label).toBe('📜 Seal charters in the chancery');
     expect(result.desc).toBe('Have your chaplains draw up and seal charters for your vassals and churches. (+revenue, +standing)');
