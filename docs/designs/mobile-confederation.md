@@ -409,6 +409,10 @@ Leaders and commoner deeds
 
 The head and the principals of an active following keep a modest private station, but they lead people rather than work for a neighbor. While such a player holds no land, Deeds leaves out Better the household, Work, training & enterprises and Offer household service, together with the Self, Network, character and Household Plan buttons that open work or service and the Making a living lessons. FB.mobile.landlessLeader reads the position, so a guarded leader or a lapsed commission does not bring the deeds back; leaving or settling the following does. A maintained standard, an owned enterprise or an unfinished appointment keeps its own deed listed. The rule is the landlessLeader visibility condition in data/actions.js. Technology impact is none: it changes which existing deeds are offered, not a capability.
 
+Leaders shown as leaders
+
+FB.mobile.headedFollowing is the narrower read beside landlessLeader and shares its checks: it returns the active following whose head the player is, not one the player merely belongs to as a principal. Custody or an ended commission keeps the headship; losing it, settling or the end of the following ends it. FB.mobile.leaderRole adds that the player holds no land and returns the realm, its name and the role kind: commander when the authored command has a superior who commissioned it (the Western Mongol command), leader otherwise (a coalition, or Koten’s following). FB.mobile.startRole gives the same role before a campaign exists, from the bookmark's authored opening, and FB.mobile.roleText renders "Commander of {realm}" or "Leader of {realm}". All four are pure and save nothing. Tier, profession, purse, marriage rules, upkeep, saved titles and the title snapshot used for chronicles and parity are unchanged; other principals, hired soldiers and ordinary households keep their climb. The screens that use the role are described in docs/designs/mobile-command.md under Presentation.
+
 Composed command policies
 
 Already hosted openings

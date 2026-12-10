@@ -4973,7 +4973,7 @@ window.FB = window.FB || {};
     const reviewedContext = FB.rankElevationContext(s, status);
     const names = FB.risePaths.names(s);
     const actionId = rankElevationActionId(route);
-    const currentTitle = FB.styledTitle(s);
+    const currentTitle = FB.householdTitle(s);
     const nextTitle = status.titleData
       ? FB.renderTitleSnapshot(status.titleData)
       : FB.T('Higher dignity');
@@ -5176,7 +5176,7 @@ window.FB = window.FB || {};
      button a player came back to. */
   UI.showClimb = function (view) {
     const s = FB.state;
-    if (!s || !s.player || !FB.risePaths.climbing(s)) {
+    if (!s || !s.player || !FB.risePaths.climbShown(s)) {
       if (view) UI.closeModal();
       return false;
     }

@@ -3765,7 +3765,9 @@ window.FB = window.FB || {};
       return FB.risePaths.step(s) ? FB.T('Review the next rank, every way to reach it and what is still needed.') :
         FB.T('Review civic means, completed service and live mandates for the next station.');
     },
-    show:function (s) { return FB.risePaths.offersRecognition(s) && FB.station.next(s.player, s) !== null; },
+    /* A landless head of a following rises by winning or being granted land. */
+    show:function (s) { return FB.risePaths.offersRecognition(s) && FB.station.next(s.player, s) !== null &&
+      !(FB.mobile && FB.mobile.leaderRole(s)); },
     run:function () { FB.ui.showRankElevation('standing'); } },
   { id: 'declare_manor', opensChoices:true, noConsume:true,
     uiLabel:pathLabel(function () { return '🏡 ' + FB.T('Have your land recognized'); }),

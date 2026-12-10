@@ -3863,6 +3863,11 @@ FB.CHANGELOG = [
       : '';
     if (G.pending.scenario.mobilePrincipal) fixedBox.innerHTML +=
       '<div class="hint">' + FB.esc(FB.T('Your private purse stays separate from the coalition treasury. Leadership requires the members’ current selection; it does not pass automatically to your heir.')) + '</div>';
+    /* A start whose person heads a following names that role, not a trade. */
+    const startRole = fixedIdentity && FB.mobile && FB.activeBookmark
+      ? FB.mobile.startRole(G.pending.scenario, FB.activeBookmark) : null;
+    if (startRole) fixedBox.innerHTML += '<div class="pick-location-meta" data-start-role="' +
+      FB.esc(startRole.kind) + '">' + FB.esc(FB.mobile.roleText(startRole)) + '</div>';
     if (G.pending.scenario.originalPrincipal) fixedBox.innerHTML +=
       '<div class="hint">' + FB.esc(FB.T('Protective guard keeps command and personal travel unavailable. Release requires the hosting authority.')) + '</div>';
     /* Culture and faith are chosen as one authored county community. The
@@ -4082,6 +4087,9 @@ FB.CHANGELOG = [
       '<div class="gm-body-text"><p>' + FB.esc(faults.join('\n')) + '</p></div>');
     return false;
   }
+
+  /* Registered at load so a restored chronicle reads before any new start. */
+  FB.msg('news.life.chronicle_begins_named', '📖 The chronicle of {name} begins in {province}, {year} AD.');
 
   G.start = function () {
     if (!G.campaignReady(FB.activeBookmarkId)) return false;
@@ -4507,9 +4515,12 @@ FB.CHANGELOG = [
     FB.ui.showGame();
     FB.map.centerOn(provId, 2.0);
     FB.ui.refresh();
-    FB.news(state, FB.msg('news.life.chronicle_begins',
+    /* A person without a family name gets its own whole sentence. */
+    FB.news(state, me.dyn ? FB.msg('news.life.chronicle_begins',
       '📖 The chronicle of {dynasty} begins in {province}, {year} AD.',
-      { dynasty: me.dyn, province: pr.name, year: state.date.year }));
+      { dynasty: me.dyn, province: pr.name, year: state.date.year }) :
+      FB.message('news.life.chronicle_begins_named',
+        { name: me.name, province: pr.name, year: state.date.year }));
     const intro = FB.faithValue(state, religionId, 'intro').value || { path:'intro_other' };
     let introPath = 'intro';
     if (intro.path && sc[intro.path]) introPath = intro.path;

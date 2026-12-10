@@ -3832,8 +3832,15 @@ window.FB = window.FB || {};
   };
 
   /* the player's landed style: "Count of Anjou", "Duke of Normandy",
-     "King of England" — falls back to the bare rank when unlanded */
+     "King of England" — falls back to the bare rank when unlanded. A player
+     without land who heads a following is shown by that role instead. */
   FB.styledTitle = function (state) {
+    const role = FB.mobile && FB.mobile.leaderRole ? FB.mobile.leaderRole(state) : null;
+    return role ? FB.mobile.roleText(role) : FB.householdTitle(state);
+  };
+  /* The household's own rank, even while a leader's public role is shown.
+     Saved titles keep using titleSnapshot. */
+  FB.householdTitle = function (state) {
     return FB.renderTitleSnapshot(FB.titleSnapshot(state));
   };
 
