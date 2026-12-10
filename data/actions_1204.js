@@ -10,14 +10,127 @@
      deedEvents           routines and event dispatch for the records added here.
    A variant's selector decides where it applies; the file only groups the
    authoring. Events these records queue go in data/events_actions_1204.js.
-   See docs/MODDING.md (Focus and deed variants). */
+   See docs/MODDING.md (Focus and deed variants).
+
+   1204: Constantinople has fallen to the crusaders, and Greek courts rebuild
+   in exile. Every variant here names the 1204 bookmark, so no other date's
+   lists change. The culture families are the Latin West and its new eastern
+   lords, the Byzantine successor courts, the Ayyubid, Khwarazmian and other
+   Islamic lands and their Turkic guards, the Qipchaq of the steppe, Armenian
+   lords, Italian trading cities and the Jewish communities. Each variant keeps
+   the work and the numbers of the record it varies; only the wording differs.
+   The merchants’ council focus (data/actions_1096.js) is offered at both dates. */
 window.FBDATA = window.FBDATA || {};
 FBDATA.datedActions = FBDATA.datedActions || {};
 FBDATA.datedActions['1204'] = {
   focuses:[],
   deeds:[],
-  focusVariants:{},
-  deedVariants:{},
+  focusVariants:{
+    /* Byzantine and Islamic rule. */
+    govern:[
+      { id:'offices_in_exile_1204', selector:{ bookmarksAny:['1204'], culturesAny:['greek'] },
+        label:'📜 Keep the old offices of state',
+        desc:'Keep the ledgers, judges and officials of the Roman way at work for your court, though the capital has fallen. (+revenue, +standing)' },
+      { id:'diwan_1204', selector:{ bookmarksAny:['1204'], faithAncestorsAny:['muslim'] },
+        label:'📜 Sit in the diwan',
+        desc:'Hear petitions, your vizier’s accounts and the emirs who hold your land grants. (+revenue, +standing)' }
+    ],
+    ruler_devotion:[
+      { id:'armenian_monasteries_1204', selector:{ bookmarksAny:['1204'], culturesAny:['armenian'] },
+        label:'⛪ Endow the monasteries’ prayers',
+        desc:'Endow prayers and feasts at the great monasteries of your lands and keep the holy days in state. The head of your faith or your local bishop takes note. (+piety, +prestige, +Standing)' },
+      { id:'imperial_liturgy_1204', selector:{ bookmarksAny:['1204'], faithAncestorsAny:['orthodox'] },
+        label:'☦ Stand in state at the liturgy',
+        desc:'Process with the court on the great feasts and stand in state at the liturgy in the {term:temple}. The head of your faith or your local bishop takes note. (+piety, +prestige, +Standing)' },
+      { id:'friday_prayer_1204', selector:{ bookmarksAny:['1204'], faithAncestorsAny:['muslim'] },
+        label:'🕌 Ride to the Friday prayer',
+        desc:'Ride in state to the Friday prayer at the {term:temple} and endow its preachers and readers. The head of your faith takes note. (+piety, +prestige, +Standing)' }
+    ],
+    ruler_hunt:[
+      { id:'archontes_hunt_1204', selector:{ bookmarksAny:['1204'], culturesAny:['greek'] },
+        label:'🦅 Hunt with the archontes',
+        desc:'Ride out with hawks and hounds beside the great men of the court. (+health, +prestige, +Martial over time)' },
+      { id:'steppe_hunt_1204', selector:{ bookmarksAny:['1204'], culturesAny:['turkic'] },
+        label:'🏹 Hunt with bow and falcon',
+        desc:'Ride out with your guard, bows and falcons, and keep the skills of the steppe sharp. (+health, +prestige, +Martial over time)' }
+    ],
+    gentry_devotion:[
+      { id:'icon_prayers_1204', selector:{ bookmarksAny:['1204'], faithAncestorsAny:['orthodox'] },
+        label:'☦ Lead prayers before the icons',
+        desc:'Keep your household at prayer before its icons and stand beside your lord at the {term:temple}. (+piety, +Standing with your lord or patron)' }
+    ],
+    /* Prelates who hold lands, the pope among them, keep castellans and garrisons. */
+    train_arms:[
+      { id:'church_castles_1204', selector:{ bookmarksAny:['1204'], rolesAny:['church_office'], faithAncestorsAny:['catholic'] },
+        label:'🏰 Inspect the Church’s castles',
+        desc:'Ride out to the castellans and garrisons who hold the Church’s lands, and see that they keep faith with you. (+Martial over time)' }
+    ],
+    /* A Qipchaq camp honors its ancestors at their carved stones. */
+    leader_devotion:[
+      { id:'ancestor_stones_1204', selector:{ bookmarksAny:['1204'], culturesAny:['turkic'], faithsAny:['tengri'] },
+        label:'🗿 Honor the ancestors’ stones',
+        desc:'Lead offerings to {term:deity} and at the carved stones of the ancestors before the gathered camp, so all can see whose favor its leader keeps. (+piety, +prestige)' }
+    ],
+    camp_rest:[
+      { id:'pasture_camp_1204', selector:{ bookmarksAny:['1204'], culturesAny:['turkic'] },
+        label:'🐑 Rest at the pasture camp',
+        desc:'Let the herds graze, mend gear and share food with your people at camp. (+health, +member support where your following keeps it)' }
+    ],
+    /* Commoners. */
+    rest:[
+      { id:'sabbath_rest_1204', selector:{ bookmarksAny:['1204'], faithAncestorsAny:['jewish'] },
+        label:'🕯 Keep the Sabbath’s rest',
+        desc:'Rest from work on the Sabbath and the festivals, and let your strength slowly return.' }
+    ],
+    market:[
+      { id:'cellarer_1204', selector:{ bookmarksAny:['1204'], rolesAny:['cloistered'] },
+        label:'🧺 Sell the house’s surplus',
+        desc:'Take your community’s wool, wine and wax to market for the cellarer. (stewardship pays)' },
+      { id:'suq_1204', selector:{ bookmarksAny:['1204'], faithAncestorsAny:['muslim'] },
+        label:'⚖ Bargain in the suq',
+        desc:'Turn surplus into silver under the eye of the market inspector. (stewardship pays)' }
+    ],
+    work_land:[
+      { id:'watered_fields_1204', selector:{ bookmarksAny:['1204'], culturesAny:['arabic', 'berber', 'coptic', 'syriac'] },
+        label:'🌾 Water and work your fields',
+        desc:'Clear the channels, water your fields and gardens and bring in the harvest. Your own soil, your own sweat.' }
+    ],
+    craft_work:[
+      { id:'guild_rules_1204', selector:{ bookmarksAny:['1204'], culturesAny:['greek'] },
+        label:'🔨 Work by the guild’s old rules',
+        desc:'Ply your craft by your guild’s old rules and sell to whoever still has coin. Steady hands, steady coin.' },
+      { id:'guild_statutes_1204', selector:{ bookmarksAny:['1204'], culturesAny:['italian'] },
+        label:'🔨 Work under the guild’s statutes',
+        desc:'Ply your craft under the statutes and consuls of your guild. Steady hands, steady coin.' }
+    ],
+    trade_run:[
+      { id:'sea_ventures_1204', selector:{ bookmarksAny:['1204'], culturesAny:['italian'] },
+        label:'⛵ Send goods by sea',
+        desc:'Stake goods and coin with partners sailing for distant ports. Buy low here, sell high there.' }
+    ],
+    /* Turkic guards bought for a ruler’s household. */
+    drill:[
+      { id:'bow_and_horse_1204', selector:{ bookmarksAny:['1204'], culturesAny:['turkic'] },
+        label:'🏹 Train with bow and horse',
+        desc:'The masters of the barracks drill you in mounted archery, the lance and the sword.' }
+    ],
+    stand_guard:[
+      { id:'citadel_watch_1204', selector:{ bookmarksAny:['1204'], culturesAny:['turkic'] },
+        label:'🏰 Keep watch at the citadel',
+        desc:'Guard the gates and the palace for your master. Dull, cold, and paid.' }
+    ]
+  },
+  deedVariants:{
+    join_great_holy_war:[
+      { id:'take_cross_1204', selector:{ bookmarksAny:['1204'], faithAncestorsAny:['catholic'] },
+        label:'✝ Take the cross…' }
+    ],
+    hold_court:[
+      { id:'grievances_1204', selector:{ bookmarksAny:['1204'], faithAncestorsAny:['muslim'] },
+        label:'⚖ Sit for the court of grievances',
+        desc:'Hear complaints against your officials and the powerful, and right the wrongs done in your name.' }
+    ]
+  },
   focusRoutines:{},
   deedRoutines:{},
   deedEvents:{}

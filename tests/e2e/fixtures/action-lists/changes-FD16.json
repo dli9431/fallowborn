@@ -1,0 +1,166 @@
+{ "schema": 1, "card": "FD16", "lists": {
+  "role:count": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:alexios_1096": {
+    "focuses": {
+      "govern": {"can":true,"label":"📜 Hear the logothetes’ reports","preview":{"daily":[],"notes":["County support: 3 per season"],"seasonal":[{"amount":0,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002083333,"seasonChance":0.171133011,"skill":"ste"}]},"reason":""},
+      "ruler_devotion": {"can":true,"label":"☦ Stand in state at the liturgy","preview":{"daily":[],"notes":["Standing with the head of your faith or your local bishop: 2 per season"],"seasonal":[{"amount":4,"reward":true,"type":"piety"},{"amount":1,"reward":true,"type":"prestige"}],"training":[]},"reason":""},
+      "ruler_hunt": {"can":true,"label":"🦅 Hunt with the archontes","preview":{"daily":[{"amount":0.012,"type":"health"}],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"prestige"}],"training":[{"dailyChance":0.00125,"seasonChance":0.106465534,"skill":"mar"}]},"reason":""}
+    }
+  },
+  "start:1096:apprentice": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:baron": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:bohemond_1096": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:farmer": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:godfrey_1096": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:guard_recruit_1096": {
+    "focuses": {
+      "drill": {"can":true,"label":"🏹 Train with bow and horse","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.005833333,"seasonChance":0.409353294,"skill":"mar"}]},"reason":""},
+      "stand_guard": {"can":true,"label":"🏰 Keep watch at the citadel","preview":{"daily":[],"notes":["Standing with your lord or patron: 2 per season"],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:1096:kilij_arslan_1096": {
+    "focuses": {
+      "govern": {"can":true,"label":"📜 Sit in the diwan","preview":{"daily":[],"notes":["County support: 3 per season"],"seasonal":[{"amount":2.85,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002083333,"seasonChance":0.171133011,"skill":"ste"}]},"reason":""},
+      "ruler_devotion": {"can":true,"label":"🕌 Ride to the Friday prayer","preview":{"daily":[],"notes":["Standing with the head of your faith or your local bishop: 2 per season"],"seasonal":[{"amount":4,"reward":true,"type":"piety"},{"amount":1,"reward":true,"type":"prestige"}],"training":[]},"reason":""},
+      "ruler_hunt": {"can":true,"label":"🏹 Hunt with bow and falcon","preview":{"daily":[{"amount":0.012,"type":"health"}],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"prestige"}],"training":[{"dailyChance":0.00125,"seasonChance":0.106465534,"skill":"mar"}]},"reason":""}
+    },
+    "deeds": {
+      "hold_court": {"can":true,"label":"⚖ Sit for the court of grievances","reason":"","section":"realm","typeSection":"deeds"}
+    }
+  },
+  "start:1096:knight": {
+    "focuses": {
+      "gentry_devotion": {"can":true,"label":"✝ Weigh the vow of the cross","preview":{"daily":[],"notes":["Standing with your lord or patron: 2 per season"],"seasonal":[{"amount":3,"reward":true,"type":"piety"}],"training":[]},"reason":""}
+    },
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:mainz_jewish_household_1096": {
+    "focuses": {
+      "rest": {"can":true,"label":"🕯 Keep the Sabbath’s rest","preview":{"daily":[{"amount":0.014,"type":"health"}],"notes":[],"seasonal":[],"training":[]},"reason":""}
+    }
+  },
+  "start:1096:matilda_1096": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:monk": {
+    "focuses": {
+      "market": {"can":true,"label":"🧺 Sell the house’s surplus","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    },
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:pilgrim_household_1096": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:raymond_1096": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:rodrigo_diaz_1096": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:soldier": {
+    "deeds": {
+      "join_great_holy_war": {"can":true,"label":"✝ Take the cross…","reason":"","section":"faith","typeSection":"ruler"}
+    }
+  },
+  "start:1096:yaghi_siyan_1096": {
+    "focuses": {
+      "govern": {"can":true,"label":"📜 Sit in the diwan","preview":{"daily":[],"notes":["County support: 3 per season"],"seasonal":[{"amount":1.8,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002083333,"seasonChance":0.171133011,"skill":"ste"}]},"reason":""},
+      "ruler_devotion": {"can":true,"label":"🕌 Ride to the Friday prayer","preview":{"daily":[],"notes":["Standing with the head of your faith or your local bishop: 2 per season"],"seasonal":[{"amount":4,"reward":true,"type":"piety"},{"amount":1,"reward":true,"type":"prestige"}],"training":[]},"reason":""},
+      "ruler_hunt": {"can":true,"label":"🏹 Hunt with bow and falcon","preview":{"daily":[{"amount":0.012,"type":"health"}],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"prestige"}],"training":[{"dailyChance":0.00125,"seasonChance":0.106465534,"skill":"mar"}]},"reason":""}
+    },
+    "deeds": {
+      "hold_court": {"can":true,"label":"⚖ Sit for the court of grievances","reason":"","section":"realm","typeSection":"deeds"}
+    }
+  },
+  "start:1204:constantinople_household_1204": {
+    "focuses": {
+      "craft_work": {"can":true,"label":"🔨 Work by the guild’s old rules","preview":{"daily":[],"notes":[],"seasonal":[{"amount":3.5,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1204:constantinople_merchant_household_1204": {
+    "focuses": {
+      "merchant_council": {"can":true,"label":"⚖ Sit on the merchants’ council","preview":{"daily":[],"notes":["County support: 1 per season"],"seasonal":[{"amount":2,"reward":true,"type":"prestige"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"dip"}]},"reason":""},
+      "trade_run": {"can":true,"label":"⛵ Send goods by sea","preview":{"daily":[],"notes":[],"seasonal":[{"amount":4.9375,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.003333333,"seasonChance":0.259552921,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1204:guard_recruit_1204": {
+    "focuses": {
+      "drill": {"can":true,"label":"🏹 Train with bow and horse","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.005833333,"seasonChance":0.409353294,"skill":"mar"}]},"reason":""},
+      "stand_guard": {"can":true,"label":"🏰 Keep watch at the citadel","preview":{"daily":[],"notes":["Standing with your lord or patron: 2 per season"],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:1204:innocent_1204": {
+    "focuses": {
+      "train_arms": {"can":true,"label":"🏰 Inspect the Church’s castles","preview":{"daily":[],"notes":[],"seasonal":[],"training":[{"dailyChance":0.005,"seasonChance":0.363091174,"skill":"mar"}]},"reason":""}
+    }
+  },
+  "start:1204:laskaris_1204": {
+    "focuses": {
+      "govern": {"can":true,"label":"📜 Keep the old offices of state","preview":{"daily":[],"notes":["County support: 3 per season"],"seasonal":[{"amount":2.85,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002083333,"seasonChance":0.171133011,"skill":"ste"}]},"reason":""},
+      "ruler_devotion": {"can":true,"label":"☦ Stand in state at the liturgy","preview":{"daily":[],"notes":["Standing with the head of your faith or your local bishop: 2 per season"],"seasonal":[{"amount":4,"reward":true,"type":"piety"},{"amount":1,"reward":true,"type":"prestige"}],"training":[]},"reason":""},
+      "ruler_hunt": {"can":true,"label":"🦅 Hunt with the archontes","preview":{"daily":[{"amount":0.012,"type":"health"}],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"prestige"}],"training":[{"dailyChance":0.00125,"seasonChance":0.106465534,"skill":"mar"}]},"reason":""}
+    }
+  },
+  "start:1204:monk": {
+    "focuses": {
+      "market": {"can":true,"label":"🧺 Sell the house’s surplus","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1204:muhammad_1204": {
+    "focuses": {
+      "govern": {"can":true,"label":"📜 Sit in the diwan","preview":{"daily":[],"notes":["County support: 3 per season"],"seasonal":[{"amount":0,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002083333,"seasonChance":0.171133011,"skill":"ste"}]},"reason":""},
+      "ruler_devotion": {"can":true,"label":"🕌 Ride to the Friday prayer","preview":{"daily":[],"notes":["Standing with the head of your faith or your local bishop: 2 per season"],"seasonal":[{"amount":4,"reward":true,"type":"piety"},{"amount":1,"reward":true,"type":"prestige"}],"training":[]},"reason":""}
+    },
+    "deeds": {
+      "hold_court": {"can":true,"label":"⚖ Sit for the court of grievances","reason":"","section":"realm","typeSection":"deeds"}
+    }
+  },
+  "start:1204:qipchaq_leader_1204": {
+    "focuses": {
+      "camp_rest": {"can":true,"label":"🐑 Rest at the pasture camp","preview":{"daily":[{"amount":0.014,"type":"health"}],"notes":["Support of your following’s members: 1 per season"],"seasonal":[],"training":[]},"reason":""},
+      "leader_devotion": {"can":true,"label":"🗿 Honor the ancestors’ stones","preview":{"daily":[],"notes":[],"seasonal":[{"amount":3,"reward":true,"type":"piety"},{"amount":1,"reward":true,"type":"prestige"}],"training":[]},"reason":""}
+    }
+  },
+  "start:1204:siwa_delegate_1204": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Bargain in the suq","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""},
+      "work_land": {"can":true,"label":"🌾 Water and work your fields","preview":{"daily":[],"notes":[],"seasonal":[{"amount":3.5,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  }
+} }
