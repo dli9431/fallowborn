@@ -567,16 +567,6 @@
       r.revision++;
     });
   };
-  /* The head's own goodwill, such as a rest in camp: every member but the
-     player moves by amount. Only a following that keeps member support (a
-     cohesion policy) and is active changes; returns whether it did. */
-  M.shiftMemberSupport = function (s,rid,amount) {
-    var r=M.row(s,rid), p=r && M.profile(s,rid);
-    if (!r || !p || !p.cohesionPolicy || !r.cohesion || r.status!=='active' || !Number.isFinite(amount) || !amount) return false;
-    r.members.forEach(function (m) {if (m.principal.id!==s.player.charId) shiftSupport(m,amount);});
-    r.revision++;
-    return true;
-  };
   /* Council support. Another owner, such as a leader's command focus, may
      move the support of the members a leader can sit with: available
      principals other than the player. Captains are left out, because their
