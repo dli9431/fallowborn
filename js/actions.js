@@ -3275,11 +3275,6 @@ window.FB = window.FB || {};
     desc: function (s) {
       return FB.T('Bring your piety to the {temple} and ask for grace.',
         { temple: FB.templeWord(me(s).religion) });
-    },
-    show: function () { return true; },
-    can: function (s) {
-      return FB.playerExcommunicated && FB.playerExcommunicated(s)
-        ? FB.T('The excommunicated may not seek a blessing.') : true;
     } },
   { id: 'seek_absolution', opensChoices:true, noConsume: true, requiresAdult:true,
     desc: function (s) {
@@ -3297,12 +3292,14 @@ window.FB = window.FB || {};
         standing:FB.religiousHeadRuleBalance(s, FB.playerHeadFaith(s), 'head.absolution.opinion', 'religiousHeadAbsolutionOpinion', 20)
       });
     },
+    /* Protected guard: the player's faith must offer absolution, through a
+       head's absolution rules or the papacy. */
     show: function (s) {
       const c = me(s);
       const rules = c && FB.faithValue(s, c.religion, 'head.absolution').value;
-      return c && rules !== null && (rules || FB.faithValue(s, c.religion, 'systems.papacy').value) &&
-        FB.playerExcommunicated && FB.playerExcommunicated(s);
+      return c && rules !== null && (rules || FB.faithValue(s, c.religion, 'systems.papacy').value);
     },
+    /* Protected guard: the absolving authority's own terms. */
     can: function (s) {
       if (FB.faithHasSystem(FB.playerHeadFaith(s), 'papacy', s) && FB.papalAbsolutionStatus) {
         const status = FB.papalAbsolutionStatus(s, s.player.charId);
@@ -3330,18 +3327,6 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Review the Pope, College, authority, investiture, sanctions, elections, and any rival obedience.');
     },
-    show: function (s) {
-      const c = me(s);
-      return c && FB.faithHasSystem(c.religion, 'papacy', s) &&
-        !!FB.ensurePapacy &&
-        // Only roles that actually deal with the Church: landed rulers
-        // (investiture, sanctions), the ordained (monks/priests), and
-        // office-holding clergy (bishops, cardinals, popes).
-        (FB.station.isLanded(s.player, s) ||
-          FB.professionHasRole(s.player.profession, ['cloister', 'clergy']) ||
-          !!(FB.hasBishopric && FB.hasBishopric(s, c)) ||
-          !!(FB.papalOfficeOf && FB.papalOfficeOf(s, c)));
-    },
     run: function () {
       if (FB.ui && FB.ui.showPapacy) FB.ui.showPapacy();
     } },
@@ -3355,11 +3340,11 @@ window.FB = window.FB || {};
         prestige:FB.religiousHeadBalance('religiousHeadRestorePrestige', 150)
       });
     },
+    /* Protected guard: the head office of the player's faith must be vacant. */
     show: function (s) {
-      return FB.faithHasSystem(me(s).religion, 'papacy', s) &&
-        FB.isPlayerSovereign(s) &&
-        !!FB.religiousHeadVacancy(s, FB.playerHeadFaith(s));
+      return !!FB.religiousHeadVacancy(s, FB.playerHeadFaith(s));
     },
+    /* Protected guard: the restoration's seat and county requirements. */
     can: function (s) {
       const seat = FB.religiousHeadSeat(s, FB.playerHeadFaith(s));
       if (!FB.isPlayerSovereign(s)) return FB.T('Only a sovereign may restore this office.');
@@ -3397,11 +3382,13 @@ window.FB = window.FB || {};
         piety:FB.religiousHeadRuleBalance(s, FB.playerHeadFaith(s), 'head.claim.piety', 'religiousHeadClaimPiety', 300)
       });
     },
+    /* Protected guard: the head office of the player's faith must be open to
+       contest, and either vacant or held by a realm a succession war can reach. */
     show: function (s) {
       return !!(FB.religiousHeads.forFaith(s, me(s).religion) || {}).contest &&
-        FB.station.isRoyal(s.player, s) &&
         (!!FB.religiousHeadVacancy(s, FB.playerHeadFaith(s)) || !!FB.caliphateWarCause(s));
     },
+    /* Protected guard: the claim's own office, war and demesne requirements. */
     can: function (s) {
       if (!FB.isPlayerSovereign(s)) return FB.T('Only an independent {term:king} or {term:emperor} may claim this office.');
       if (!(FB.religiousHeadHolderEligible &&
@@ -3464,7 +3451,7 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Turn to another faith — privately, with your household, or across your whole realm. Piety and prestige pay the price, and the old faithful will not forgive it.');
     },
-    show: function () { return true; },
+    /* Protected guard: the conversion transaction's own probe. */
     can: function (s) { return conversionProbe(s, 'faith'); },
     statusReadyTurn: function (s) {
       return conversionReadyTurn(s, 'faith');
@@ -3492,6 +3479,8 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Summon sovereigns of the faith to a 180-day gathering for an eligible sacred or regional cause.');
     },
+    /* Protected guard: no campaign under way, and the player is a pope or the
+       head of a faith whose head may call one. */
     show: function (s) {
       if (s.greatHolyWar || !FB.greatHolyWarsEnabled(s)) return false;
       if (FB.playerPope && FB.playerPope(s)) return true;
@@ -3515,6 +3504,8 @@ window.FB = window.FB || {};
       if (FB.holyWarCausePlayerOptions(s).length) return FB.T('Answer the religious demands: fund submission and accept its support cost, or resist and face a possible campaign.');
       return FB.T('Take the campaign vow before the gathering ends. Freeholders and greater ranks may serve.');
     },
+    /* Protected guard: a religious demand to answer, or a gathering in
+       preparation the player has not pledged to, with a camp to join. */
     show: function (s) {
       const campaign = s.greatHolyWar;
       const pledge = s.player.greatHolyWar;
@@ -3541,6 +3532,7 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Keep your dynasty’s contribution and territorial eligibility under its new leader.');
     },
+    /* Protected guard: an inherited pledge awaiting renewal. */
     show: function (s) {
       const pledge = s.player.greatHolyWar;
       return !!(s.greatHolyWar && pledge && pledge.renewalRequired);
@@ -3564,6 +3556,7 @@ window.FB = window.FB || {};
           piety:cost.piety, prestige:cost.prestige
         });
     },
+    /* Protected guard: a live pledge to the current campaign. */
     show: function (s) {
       const campaign = s.greatHolyWar, pledge = s.player.greatHolyWar;
       return !!(campaign && pledge && pledge.campaignId === campaign.id &&
@@ -3587,8 +3580,7 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'give_alms', automatableRecurring:true, requiresAdult:true,
-    desc:function (s) { return FB.T('Bread and coin for the poor at the {temple} gate. ({money:amount})', {temple:FB.templeWord(me(s).religion),amount:FBDATA.deedRoutines.give_alms.costs && FBDATA.deedRoutines.give_alms.costs.gold || 0}); },
-    show: function () { return true; } },
+    desc:function (s) { return FB.T('Bread and coin for the poor at the {temple} gate. ({money:amount})', {temple:FB.templeWord(me(s).religion),amount:FBDATA.deedRoutines.give_alms.costs && FBDATA.deedRoutines.give_alms.costs.gold || 0}); } },
   { id: 'begin_plot', opensChoices:true, noConsume: true, requiresAdult:true,
     show: function (s) { return !s.player.plot &&
       !s.player.flags.in_prison && !(FB.intrigueCaptivityOf &&
@@ -3946,27 +3938,15 @@ window.FB = window.FB || {};
     },
     run: function (s) { if (FB.ui && FB.ui.showBuildings) FB.ui.showBuildings(); } },
   { id: 'bishopric', opensChoices:true, noConsume: true,
-    show: function (s) {
-      return !!(FB.episcopalClaims && FB.episcopalClaims.entry(s,'bishopric') || FB.hasBishopric && FB.hasBishopric(s, me(s)));
-    },
     run: function () {
       if (FB.ui && FB.ui.showBishopric) FB.ui.showBishopric();
     } },
   { id:'abbeys', opensChoices:true, noConsume:true,
-    show:function (s) { return !!(FB.abbeyAccess && FB.abbeyAccess(s)); },
     run:function () { if (FB.ui && FB.ui.showAbbeys) FB.ui.showAbbeys(); } },
-  { id: 'visit_diocese', opensChoices:true,
-    show: function (s) {
-      return !!(FB.episcopalClaims && FB.episcopalClaims.entry(s,'visit_diocese') || FB.hasBishopric && FB.hasBishopric(s, me(s)));
-    } },
-  { id: 'ecclesiastical_court', opensChoices:true,
-    show: function (s) {
-      return !!(FB.religiousCases && FB.religiousCases.entry(s) || FB.episcopalClaims && FB.episcopalClaims.entry(s,'ecclesiastical_court') || FB.hasBishopric && FB.hasBishopric(s, me(s)));
-    } },
+  { id: 'visit_diocese', opensChoices:true },
+  { id: 'ecclesiastical_court', opensChoices:true },
   { id: 'convene_synod',
-    show: function (s) {
-      return !!(FB.bishopricSnapshot(s, me(s)) || FB.religiousCases.synodalFeeAgenda(s));
-    },
+    /* Protected guard: one gathering per synodal interval, a dynamic readiness. */
     statusReadyTurn: synodalDeedReadyTurn,
     can: function (s) {
       const ready = synodalDeedReadyTurn(s);
@@ -3975,10 +3955,7 @@ window.FB = window.FB || {};
     routineEventContext: function (s, routine) {
       return synodalRoutine(routine) ? FB.religiousCases.synodalGathering(s, routine.costs) : {};
     } },
-  { id: 'extraordinary_tithe',
-    show: function (s) {
-      return !!(FB.hasBishopric && FB.hasBishopric(s, me(s)));
-    } },
+  { id: 'extraordinary_tithe' },
   { id: 'adopt_tech', opensChoices:true, noConsume: true,
     desc: function (s) {
       const rid = FB.techRealmId(s);
@@ -4000,9 +3977,7 @@ window.FB = window.FB || {};
       return FB.faithValue(s, me(s).religion, 'feastDescription').value
         ? FB.faithDataText(s, s.player.charId, me(s).religion, 'feastDescription', {})
         : FB.T('Meat, mead, and politics.');
-    },
-    show: function (s) { return FB.station.isLanded(s.player, s); },
-    can: function (s) { return s.player.gold >= 5 ? true : 'Too poor to feast anyone.'; } },
+    } },
   { id:'county_challenge', opensChoices:true, noConsume:true, deferCooldown:true,
     desc:function () { return FB.T('Review a county challenge and the superior’s position.'); },
     show:function (s) { return FB.landedBaron(s); },
@@ -4487,9 +4462,11 @@ window.FB = window.FB || {};
     show:function (s) { return !!(FB.aristocracy && FB.aristocracy.continuityRealm(s)); },
     run:function () { if (FB.ui && FB.ui.showProvincialContinuity) FB.ui.showProvincialContinuity(); } },
   { id:'church_dealings', opensChoices:true, noConsume:true,
+    /* Protected guard: a see or congregation of the player's own faith to deal with. */
     show:function (s) { return !!FB.playerChurchInstitutions && FB.playerChurchInstitutions(s).length > 0; },
     run:function () { if (FB.ui && FB.ui.showLocalInstitutions) FB.ui.showLocalInstitutions('church'); } },
   { id:'religious_activities', opensChoices:true, noConsume:true,
+    /* Protected guard: someone in the household who may take part. */
     show:function (s) {
       // The player is always the first candidate. Avoid enumerating every
       // possible household member when that first candidate already qualifies.
@@ -4499,10 +4476,10 @@ window.FB = window.FB || {};
     },
     run:function () { FB.ui.showReligiousActivities(); } },
   { id:'religious_membership', opensChoices:true, noConsume:true,
+    /* Protected guard: a religious institution the player belongs to or leads. */
     show:function (s) { return FB.hasPlayerReligiousInstitution(s); },
     run:function () { FB.ui.showReligiousInstitutions(); } },
   { id:'church_council', opensChoices:true, noConsume:true, requiresAdult:true,
-    show:function (s) { return FB.station.rulesRealm(s.player, s); },
     run:function () { if (FB.ui && FB.ui.showChurchCouncils) FB.ui.showChurchCouncils(); } },
   { id: 'royal_council', opensChoices:true, noConsume: true,
     compatibilityAlias:true,
@@ -5099,7 +5076,9 @@ window.FB = window.FB || {};
           validateDeclarativeFocus(def, references, errors);
         }
       } else {
-        if (typeof handler.show !== 'function' || typeof handler.run !== 'function' && !(references.deedEvents || FBDATA.deedEvents)[def.id] && !(references.deedRoutines || FBDATA.deedRoutines)[def.id]) {
+        /* A deed handler keeps show only as a protected guard; without one,
+           its data visibility alone decides who is offered it. */
+        if (handler.show !== undefined && typeof handler.show !== 'function' || typeof handler.run !== 'function' && !(references.deedEvents || FBDATA.deedEvents)[def.id] && !(references.deedRoutines || FBDATA.deedRoutines)[def.id]) {
           errors.push(kind + '.' + def.id + ' handler is incomplete.');
         }
         const sections = references.deedSections || FBDATA.deedSections;
@@ -5949,6 +5928,9 @@ window.FB = window.FB || {};
         out[key] = handler[key];
       }
     }
+    if (kind === 'action' && typeof out.show !== 'function') {
+      out.show = function () { return true; };
+    }
     if (def.cooldownDays !== undefined) out.cd = def.cooldownDays;
     if (def.desc !== undefined) {
       out.desc = function (state) {
@@ -6036,8 +6018,10 @@ window.FB = window.FB || {};
       };
     }
     if (kind === 'action' && def.visibility && !out.declarative) {
+      /* Data decides who is offered the deed; a protected guard then
+         confirms its transaction can run, and is only asked for them. */
       const fittingShow = out.show;
-      out.show = function (state) { return !!fittingShow(state) && FB.deeds.fits(state, def.id); };
+      out.show = function (state) { return FB.deeds.fits(state, def.id) && !!fittingShow(state); };
     }
     if (kind === 'focus' && FBDATA.actionPolicies[def.id]) out.preview = function (state) { return statefulFocusPreview(state,out); };
     if (kind === 'action' && def.id === 'scheme_rival') out.preview = function (state) { return socialDeedPreview(state,def.id); };

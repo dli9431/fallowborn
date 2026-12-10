@@ -1477,6 +1477,10 @@ and at least one of these fields:
 | churchOfficeOnly | boolean; true while a see or an abbey is the player's only holding |
 | papalOffice | boolean; true while the player holds a papal office |
 | underExcommunication | boolean; true while the player is excommunicated |
+| episcopalClaimParty | boolean; true while the player is the bishop, possessor or judge of a current civil rent claim of a see |
+| religiousCaseParty | boolean; true while the player has a named ecclesiastical case to review or may hold that court as its bishop |
+| synodalFeeAgenda | boolean; true while the player's local synod may enact or repeal a settlement fee |
+| faithSystemsAll | non-empty array of system ids; the player's own faith must keep every one, whatever the realm's form |
 | sovereign | boolean; true while the player's own realm lives and has no liege |
 | vassalsMin | integer 1–1000; the least number of the player's direct vassals |
 | activePlot | boolean; true while the player runs a plot |
@@ -1487,6 +1491,7 @@ and at least one of these fields:
 | landlessRankMin, landlessRankMax | integer 0–7; the rank the player holds without land while it is above the player's own rank, otherwise 0; the minimum cannot exceed the maximum |
 | standingProgression | boolean; true while the player's rank advances through Standing |
 | afield | boolean; true while the player serves disguised in the ranks |
+| goldMin | integer 1–1000000; the least gold the player must hold |
 | rolesAny, rolesNone | non-empty arrays of action role ids; the player must hold one of them, or none (see Action roles below) |
 | anyOf | array of 1–8 condition records without reason or anyOf; at least one of them must pass |
 
@@ -1526,6 +1531,20 @@ can narrow availability, but cannot expose an action without the rival, realm, j
 office, resources, or other context its implementation expects.
 
 A built-in deed may also declare visibility. It takes the same fields without a reason and hides the deed when it fails. Better the household, Work, training & enterprises and Offer household service stay listed while the household still has maintained standards, an enterprise or an unfinished appointment to manage. These three ship with landlessLeader false. Work and service also ship with courtFigure false, and work with notStation rulesRealm. The work deed's visibility also decides whether the work sheet and auctions offer new enterprises, even to a household that already owns one. An override replaces the whole visibility record.
+
+Faith and church deeds ship their availability as data. Seek a blessing has eligibility underExcommunication false. Hold a feast has visibility station isLanded and eligibility goldMin 5. Seek absolution has visibility underExcommunication true. Papacy & College has faithSystemsAll papacy with anyOf station isLanded, careerRoles cloister or clergy, holdsBishopric or papalOffice. Restore the Papacy has faithSystemsAll papacy and sovereign, and Claim the Caliphate has station isRoyal. The Bishopric and Visit the diocese have anyOf episcopalClaimParty or holdsBishopric, and Hold ecclesiastical court adds religiousCaseParty to that anyOf. Convene a synod has anyOf holdsBishopric or synodalFeeAgenda, Levy an extraordinary tithe has holdsBishopric, Abbeys and patronage has ageMin 16 with systemsAll abbeys and papacy, and Convene a church council has station rulesRealm. Seek a blessing, Convert faith and Give alms have no visibility record. An override replaces the whole visibility or eligibility record. A Seek a blessing eligibility that should still refuse the excommunicated keeps underExcommunication false.
+
+Data is read before any protected guard. These deeds have no other visibility check, so an override may offer them more widely as well as more narrowly. The sheets and events they open read the household as it is; a mod that offers them to a household without a see should supply events that suit it. These protected guards stay in the engine, and data cannot widen past them:
+
+- Seek absolution: the player's faith offers absolution, through its head's rules or the papacy.
+- Restore the Papacy: the head office of the player's faith is vacant.
+- Claim the Caliphate: that office is contested, and it is vacant or open to a succession war.
+- Call, Join, Renew and Withdraw from a great holy war: the campaign, the player's office or the player's pledge.
+- Church dealings: a see or congregation of the player's own faith.
+- Religious activities: someone in the household who may take part.
+- Religious membership: an institution the player belongs to or leads.
+
+Convert faith keeps its conversion probe, and Convene a synod keeps one gathering per synodal interval. Restore the Papacy and Claim the Caliphate keep their seat, war and demesne requirements. All of these appear as blocked reasons.
 
 For baseline actions, the private `handler`, deed `flow`, `noConsume`, picker and
 confirmation behavior, cooldown timing callbacks, tutorial behavior, and every executable
