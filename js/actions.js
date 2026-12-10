@@ -2931,6 +2931,19 @@ window.FB = window.FB || {};
     return receipt;
   };
 
+  /* Protected deed guards. A handler without show names in guard only what
+     its sheet or transaction needs to run at all; the deed's data visibility
+     decides who among those players is offered it, and a mod's visibility can
+     widen it no further. docs/MODDING.md lists every guard. Pure. */
+  function holdsLandGuard(s) { return FB.station.isLanded(s.player, s); }
+  function rulesRealmGuard(s) { return FB.station.rulesRealm(s.player, s); }
+  function liegeLandGuard(s) { return FB.station.isLanded(s.player, s) && !!s.player.liege; }
+  function liegeRealmGuard(s) { return FB.station.rulesRealm(s.player, s) && !!s.player.liege; }
+  function vassalsGuard(s) { return FB.playerVassals(s).length > 0; }
+  function townHearings(s) {
+    return !!(s.industryLaws && (s.industryLaws.votes || []).some(function (v) { return v.consumer === 'town'; }));
+  }
+
   const DEED_HANDLERS = [
 
   /* Work and life deeds. Who is offered each one is its data visibility and
@@ -3062,10 +3075,8 @@ window.FB = window.FB || {};
       }
       return description;
     },
-    show: function (s) {
-      return !!(FB.auctionOf && FB.auctionOf(s)) ||
-        !(s.player.flags && s.player.flags.in_prison);
-    },
+    // An open auction keeps its deed listed, even from prison.
+    inUse: function (s) { return !!(FB.auctionOf && FB.auctionOf(s)); },
     can: function (s) {
       if (FB.auctionOf && FB.auctionOf(s)) return true;
       const remaining = FB.auctionCooldownRemaining &&
@@ -3100,7 +3111,7 @@ window.FB = window.FB || {};
     run:function () { FB.ui.showGames(); } },
   { id:'host_games', opensChoices:true, noConsume:true, requiresAdult:true,
     desc:function () { return FB.T('Fund a seven-day gathering at a settlement you directly own.'); },
-    show:function (s) { return FB.station.isLanded(s.player, s); },
+    guard:holdsLandGuard,
     can:function (s) { var q = FB.tournaments.eligibility(s,s.player.charId); return q.ok || q.reason; },
     run:function () { FB.ui.showHostGames(); } },
   { id: 'take_road', opensChoices:true, noConsume: true, requiresAdult:true,
@@ -3249,7 +3260,6 @@ window.FB = window.FB || {};
         name: FB.fullName(me(s))
       });
     },
-    show: function () { return true; },
     can: function (s) {
       if (!FB.game || !FB.game.retirePreview) {
         return FB.T('Retirement is not possible.');
@@ -3314,7 +3324,7 @@ window.FB = window.FB || {};
       if (FB.ui && FB.ui.showAbsolution) FB.ui.showAbsolution();
     } },
   { id:'historical_ambitions', opensChoices:true, noConsume:true,
-    show:function (s) { return FB.station.rulesRealm(s.player, s); },
+    guard:rulesRealmGuard,
     run:function () { if (FB.ui && FB.ui.showHistoricalAmbitions) FB.ui.showHistoricalAmbitions(); } },
   { id: 'papacy', opensChoices:true, noConsume: true, requiresAdult:true,
     desc: function () {
@@ -3522,7 +3532,7 @@ window.FB = window.FB || {};
         ? FB.T('Review the camps, target, and time remaining before the banners march.')
         : FB.T('Review coalition strength, resolve, occupations, vows, contribution, and claim standing.');
     },
-    show: function (s) { return !!s.greatHolyWar; },
+    guard: function (s) { return !!s.greatHolyWar; },
     run: function () {
       if (FB.ui && FB.ui.showGreatHolyWarPanel) FB.ui.showGreatHolyWarPanel();
     } },
@@ -3566,7 +3576,7 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Take your seat in the settlement council or decide a final territorial grant.');
     },
-    show: function (s) {
+    guard: function (s) {
       return !!(FB.greatHolyWarSettlementNeedsPlayer &&
         FB.greatHolyWarSettlementNeedsPlayer(s));
     },
@@ -3601,14 +3611,14 @@ window.FB = window.FB || {};
     /* Guard: a friend exists to swear the oath with. */
     show: function (s) { return !!FB.getRole(s, 'friend', false); } },
   { id: 'send_envoy', opensChoices:true, noConsume: true,
-    show: function (s) { return FB.station.rulesRealm(s.player, s) && FB.isPlayerSovereign(s); },
+    guard: rulesRealmGuard,
     can: function (s) {
       return s.player.gold >= 10 ? true :
         FB.T('An envoy without {money:10} in gifts insults his host.');
     },
     run: function (s) { if (FB.ui && FB.ui.showEnvoys) FB.ui.showEnvoys(); } },
   { id: 'foreign_policy', opensChoices:true, noConsume: true,
-    show: function (s) { return FB.station.rulesRealm(s.player, s) && FB.isPlayerSovereign(s); },
+    guard: rulesRealmGuard,
     run: function () { if (FB.ui && FB.ui.showForeignPolicy) FB.ui.showForeignPolicy(); } },
 
   { id: 'better_household', opensChoices:true, noConsume: true,
@@ -3689,9 +3699,9 @@ window.FB = window.FB || {};
       return FB.T(
         'Review your station, home, current lord, and lawful routes to freedom.');
     },
-    show:function (s) {
-      return FB.station.isSerf(s.player, s) && !!(FB.activeSerfTenure &&
-        FB.activeSerfTenure(s)) && !FB.colonateTenure(s);
+    // A colonus reviews the registered estate instead.
+    guard:function (s) {
+      return !!(FB.activeSerfTenure && FB.activeSerfTenure(s)) && !FB.colonateTenure(s);
     },
     run:function () {
       if (FB.ui && FB.ui.showRankDetails) FB.ui.showRankDetails();
@@ -3701,7 +3711,7 @@ window.FB = window.FB || {};
     desc:function () {
       return FB.T('Review your registered estate, possessor, obligations and routes to release.');
     },
-    show:function (s) { return !!FB.colonateTenure(s); },
+    guard:function (s) { return !!FB.colonateTenure(s); },
     run:function () {
       if (FB.ui && FB.ui.showRankDetails) FB.ui.showRankDetails();
     } },
@@ -3727,8 +3737,8 @@ window.FB = window.FB || {};
       return FB.T('{money:gold} per plot. Land held together in one settlement is more productive.',
         { gold: FB.landPlotCost(s) });
     },
-    show: function (s) { return canBuyFreeholdLand(s); },
-    can: function () { return true; },
+    // A household whose rise path counts herds instead of plots buys no plots.
+    guard: function (s) { return !FB.riseHerds.replacesPlots(s); },
     run: function () {
       if (FB.ui && FB.ui.showLandMarket) FB.ui.showLandMarket();
     } },
@@ -3739,10 +3749,10 @@ window.FB = window.FB || {};
       return FB.risePaths.step(s) ? FB.T('Review the next rank, every way to reach it and what is still needed.') :
         FB.T('Review civic means, completed service and live mandates for the next station.');
     },
-    /* A landless head of a following, or a person with a rank of their own
-       held without land, rises by winning or being granted land. */
-    show:function (s) { return FB.risePaths.offersRecognition(s) && FB.station.next(s.player, s) !== null &&
-      !(FB.mobile && FB.mobile.leaderRole(s)) && !FB.station.personalRank(s); },
+    /* The sheet needs a next rank reached by Standing recognition. Data keeps
+       out a landless head of a following, or a person with a rank of their
+       own held without land: they rise by winning or being granted land. */
+    guard:function (s) { return FB.risePaths.offersRecognition(s) && FB.station.next(s.player, s) !== null; },
     run:function () { FB.ui.showRankElevation('standing'); } },
   { id: 'declare_manor', opensChoices:true, noConsume:true,
     uiLabel:pathLabel(function () { return '🏡 ' + FB.T('Have your land recognized'); }),
@@ -3751,9 +3761,6 @@ window.FB = window.FB || {};
       return names ? FB.T('Review recognition from {from} to {to}.', { from:names[1], to:names[2] })
         : FB.T('Review recognition from Freeholder to Gentry.');
     },
-    // A rank held without land is above every household step.
-    show: function (s) { return FB.station.isFreeholder(s.player, s) && !FB.standingProgression(s) &&
-      !FB.station.personalRank(s); },
     run: function () {
       if (FB.ui && FB.ui.showRankElevation) {
         FB.ui.showRankElevation('manor');
@@ -3761,7 +3768,8 @@ window.FB = window.FB || {};
     } },
   { id:'found_settlement', opensChoices:true, noConsume:true, deferCooldown:true,
     desc:function () { return FB.T('Fund a hereditary settlement, or review your charter.'); },
-    show:function (s) { return (FB.station.isGentry(s.player, s) && !FB.standingProgression(s)) || FB.station.rulesRealm(s.player, s) || !!FB.activeSettlementFounding(s); },
+    // A founding under way keeps its charter in reach.
+    inUse:function (s) { return !!FB.activeSettlementFounding(s); },
     run:function () { FB.ui.showSettlementFounding(); } },
   { id: 'petition_barony', opensChoices:true, noConsume:true,
     deferCooldown:true,
@@ -3771,8 +3779,6 @@ window.FB = window.FB || {};
       return names ? FB.T('Review a petition to rise from {from} to {to}.', { from:names[2], to:names[3] })
         : FB.T('Review a petition from Gentry to {Term:baron}.');
     },
-    show: function (s) { return FB.station.isGentry(s.player, s) && !FB.standingProgression(s) &&
-      !FB.station.personalRank(s); },
     run: function () {
       if (FB.ui && FB.ui.showRankElevation) {
         FB.ui.showRankElevation('barony');
@@ -3782,7 +3788,7 @@ window.FB = window.FB || {};
   { id:'review_industry_hearings', opensChoices:true, noConsume:true,
     desc:function () { return FB.T('Inspect saved operating-law hearings, change an eligible ballot or settle an interrupted hearing.'); },
     // Folded history keeps the review reachable after every retained hearing has been summarized.
-    show:function (s) { return !!(s.industryLaws && s.industryLaws.votes && s.industryLaws.votes.length) ||
+    guard:function (s) { return !!(s.industryLaws && s.industryLaws.votes && s.industryLaws.votes.length) ||
       !!(FB.industryLaws && FB.industryLaws.hasHistory(s)); },
     run:function () { if (FB.ui && FB.ui.showIndustryHearings) FB.ui.showIndustryHearings(); }
   },
@@ -3797,8 +3803,8 @@ window.FB = window.FB || {};
           chance:Math.round(status.chance * 100)
         }) : status.reason;
     },
-    show: function (s) { return !!FB.localCouncilOf(s) || !!(s.industryLaws &&
-      (s.industryLaws.votes || []).some(function (v) { return v.consumer === 'town'; })); },
+    // A council seat or a town operating-law hearing to review.
+    guard: function (s) { return !!FB.localCouncilOf(s) || townHearings(s); },
     can: function (s) {
       if (s.industryLaws && (s.industryLaws.votes || []).some(function (v) { return v.consumer === 'town'; })) return true;
       const status = FB.localCouncilMotionStatus(s);
@@ -3824,7 +3830,7 @@ window.FB = window.FB || {};
           county:status.provinceName
         }) : FB.T('Seek delegated command of the local castle.');
     },
-    show: function (s) { return FB.castellanAppointmentStatus(s, 'term').visible; },
+    guard: function (s) { return FB.castellanAppointmentStatus(s, 'term').visible; },
     can: function (s) {
       const status = FB.castellanAppointmentStatus(s, 'term');
       return status.ready ? true : status.reason;
@@ -3840,18 +3846,11 @@ window.FB = window.FB || {};
         ? FB.T('Ask for another ten years. Current chance: {chance}%.', {
           chance:Math.round(status.chance * 100)
         }) : status.reason;
-    },
-    show: function (s) { return FB.castellanRenewalStatus(s).visible; },
-    can: function (s) {
-      const status = FB.castellanRenewalStatus(s);
-      return status.ready ? true : status.reason;
-    },
-    run: function (s) { FB.renewCastellany(s); } },
-
+    } },
+  /* The castellan petitions and the field command run from their deed
+     routines' operations, which hold their protected guards. */
   { id: 'resign_castellany',
-    desc: function () { return FB.T('Lay down the castle keys and return the household to the gentry.'); },
-    show: function (s) { return !!FB.castellanyOf(s); },
-    run: function (s) { FB.endCastellany(s, 'resignation'); } },
+    desc: function () { return FB.T('Lay down the castle keys and return the household to the gentry.'); } },
 
   { id: 'seek_field_command',
     desc: function (s) {
@@ -3865,16 +3864,7 @@ window.FB = window.FB || {};
         : FB.T('Lead a contingent for {ruler}. Win a real field battle before the host disperses and earn a barony in your own lifetime.', {
           ruler:ruler
         });
-    },
-    show: function (s) {
-      const status = FB.militaryCommandStatus(s);
-      return status.visible && !status.active;
-    },
-    can: function (s) {
-      const status = FB.militaryCommandStatus(s);
-      return status.ready ? true : status.reason;
-    },
-    run: function (s) { FB.beginMilitaryCommand(s); } },
+    } },
 
   { id: 'hold_court',
     // A travelling court hears the people of the county where it stays.
@@ -3882,15 +3872,9 @@ window.FB = window.FB || {};
       const host = s.player.travel ? null : FB.courtTravel.host(s);
       return host ? { locationId:host } : {};
     },
-    show: function (s) {
-      return FB.station.isLanded(s.player, s) &&
-        !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
-    } },
+    guard: holdsLandGuard },
   { id: 'squeeze_taxes', automatableRecurring:true,
-    show: function (s) {
-      return FB.station.isLanded(s.player, s) &&
-        !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
-    } },
+    guard: holdsLandGuard },
   { id: 'grant_monopoly', opensChoices:true, noConsume: true,
     desc: function (s) {
       if (s.player.guildMonopolies && s.player.guildMonopolies.outgoing && s.player.guildMonopolies.outgoing.lawId)
@@ -3909,10 +3893,7 @@ window.FB = window.FB || {};
             ? '+' + status.terms.popularOpinion : status.terms.popularOpinion
         });
     },
-    show: function (s) {
-      return FB.station.isLanded(s.player, s) &&
-        !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
-    },
+    guard: holdsLandGuard,
     can: function (s) {
       if (s.player.guildMonopolies && s.player.guildMonopolies.outgoing && s.player.guildMonopolies.outgoing.lawId) return true;
       if (FB.industryLaws.grantList(s).length) return true;
@@ -3927,7 +3908,7 @@ window.FB = window.FB || {};
       return s.player.flags.mason_visit ? 'The master mason waits — a quarter off your next work.'
         : 'Mills, walls, markets — stone outlasts silver.';
     },
-    show: function (s) { return FB.buildingCounties(s).length > 0; },
+    guard: function (s) { return FB.buildingCounties(s).length > 0; },
     can: function (s) {
       for (const pid of FB.buildingCounties(s)) if (FB.anyBuildable(s, pid)) return true;
       return 'Nothing more can be raised in your lands.';
@@ -3980,8 +3961,8 @@ window.FB = window.FB || {};
       });
     },
     /* Freeholders and gentry read the catalogue; sovereigns direct national
-       research and landed vassals advocate projects at court. */
-    show: function (s) { return FB.techUiRelevant(s); },
+       research and landed vassals advocate projects at court. Data offers it
+       to free people (FB.techUiRelevant). */
     run: function (s) { if (FB.ui && FB.ui.showTech) FB.ui.showTech(); } },
   { id: 'hold_feast',
     desc: function (s) {
@@ -3993,11 +3974,13 @@ window.FB = window.FB || {};
     can: function (s) { return s.player.gold >= 5 ? true : 'Too poor to feast anyone.'; } },
   { id:'county_challenge', opensChoices:true, noConsume:true, deferCooldown:true,
     desc:function () { return FB.T('Review a county challenge and the superior’s position.'); },
-    show:function (s) { return FB.landedBaron(s); },
+    // A challenge is mounted from a settlement held directly (FB.landedBaron).
+    guard:function (s) { return FB.directSettlements(s).length > 0; },
     run:function () { FB.ui.showCountyProgression(); } },
   { id:'county_recognition', opensChoices:true, noConsume:true, deferCooldown:true,
     desc:function () { return FB.T('Ask your superior to recognize a disputed county.'); },
-    show:function (s) { return FB.station.rulesRealm(s.player, s) && !!s.player.liege && Object.keys(s.settlementLordships.disputedCounties || {}).some(function (pid) { return FB.settlementCountyHolder(s, pid) === 'player'; }); },
+    // A superior to ask and a disputed county the player holds.
+    guard:function (s) { return liegeRealmGuard(s) && Object.keys(s.settlementLordships.disputedCounties || {}).some(function (pid) { return FB.settlementCountyHolder(s, pid) === 'player'; }); },
     run:function () { FB.ui.showCountyProgression(); } },
   { id: 'petition_liege', opensChoices:true, noConsume:true,
     deferCooldown:true,
@@ -4014,14 +3997,9 @@ window.FB = window.FB || {};
       }
       return FB.T('Ask for greater lands and higher style.');
     },
-    show: function (s) {
-      if (FB.landlessCountyRoute(s)) return true;
-      // A settlement lord on a path may live where a county needs recognition.
-      if (s.player.riseReward && FB.station.usesStanding(s.player, s)) return false;
-      return FB.station.isLanded(s.player, s) && !FB.station.isRoyal(s.player, s) &&
-        (FB.station.isBaron(s.player, s) || !!s.player.liege) &&
-        !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
-    },
+    /* Data offers it on a landless county route, or to a landed lord below
+       the crown who is a baron or has a liege; a settlement lord on a path
+       may live where a county needs recognition instead. */
     can: function (s) {
       if (FB.station.isBaron(s.player, s) || FB.landlessCountyRoute(s)) return true;
       const B = FBDATA.balance, days = FB.countyPetitionDays();
@@ -4066,9 +4044,7 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Review the next supported noble dignity.');
     },
-    show: function (s) {
-      return FB.station.rulesRealm(s.player, s) && !FB.station.isImperial(s.player, s) && !FB.standingProgression(s);
-    },
+    guard: rulesRealmGuard,
     run: function () {
       if (FB.ui && FB.ui.showRankElevation) {
         FB.ui.showRankElevation('higher');
@@ -4079,7 +4055,7 @@ window.FB = window.FB || {};
       return FB.T('Ask the {term:liege} to strip a disgraced neighbor and invest you with his county. Service in the {term:liege}’s wars: {service}.',
         { service: s.player.warService || 0 });
     },
-    show: function (s) { return FB.station.rulesRealm(s.player, s) && !!s.player.liege; },
+    guard: liegeRealmGuard,
     can: function (s) {
       const B = FBDATA.balance;
       const standing = FB.standingOf(s, {
@@ -4109,24 +4085,15 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'buy_county', opensChoices:true, noConsume: true,
-    show: function (s) { return FB.station.rulesRealm(s.player, s) && !!s.player.liege; },
-    can: function (s) {
-      const standing = FB.standingOf(s, {
-        kind:'realm', id:s.player.liege
-      });
-      if (standing < 20) {
-        return FB.T('Your {term:liege} must at least tolerate you (Standing 20+, now {current}).',
-          { current: Math.round(standing) });
-      }
-      return true;
-    },
+    guard: liegeRealmGuard,
     run: function (s, options) {
       if (FB.ui && FB.ui.showBuyCounty) {
         FB.ui.showBuyCounty(options && options.returnContext);
       }
     } },
   { id: 'settle_waste', opensChoices:true, noConsume: true,
-    show: function (s) {
+    // Empty land must border the demesne.
+    guard: function (s) {
       return FB.station.rulesRealm(s.player, s) && FB.wastelandCandidates(s).length > 0;
     },
     can: function (s) {
@@ -4150,7 +4117,8 @@ window.FB = window.FB || {};
     desc: function (s) {
       return FB.T('Choose county troop amounts, gather at your rally point or raise separate hosts, and review field costs before mustering.');
     },
-    show: function (s) {
+    // A war of the player's own or a great holy war host to muster for.
+    guard: function (s) {
       return !!s.player.war || !!(FB.playerGreatHolyWarHostActive &&
         FB.playerGreatHolyWarHostActive(s));
     },
@@ -4200,14 +4168,9 @@ window.FB = window.FB || {};
       }
       return FB.T('Send the host home where it stands. On foreign soil the host scatters — no men return to the rolls, and the next muster must wait {days} days.',
         { days: days });
-    },
-    show: function (s) {
-      if (!s.player.war) return false;
-      // a holy war host is vow-bound — withdrawal runs its own path
-      if (FB.playerGreatHolyWarHostActive && FB.playerGreatHolyWarHostActive(s)) return false;
-      return !!(FB.playerHost && FB.playerHost(s));
-    },
-    run: function (s) { if (FB.demusterPlayerHost) FB.demusterPlayerHost(s); } },
+    } },
+  /* De-mustering and hiring a company run from their deed routines'
+     operations, which hold their protected guards. */
   { id: 'hire_mercs', automatableRecurring:true,
     desc: function (s) {
       const w = s.player.war;
@@ -4231,27 +4194,12 @@ window.FB = window.FB || {};
           ? 4 : FBDATA.balance.hostLogisticsMercenaryCompany
       }),
       { state: s, viewer: s.player.charId });
-    },
-    show: function (s) { return !!s.player.war; },
-    can: function (s) {
-      if (FB.fiscalRestriction && FB.fiscalRestriction(s)) return FB.fiscalRestriction(s);
-      return s.player.gold >= 15 ? true : FB.T('Costs {money:15}.');
-    },
-    run: function (s) {
-      if (FB.fiscalRestriction && FB.fiscalRestriction(s)) return;
-      const w = s.player.war;
-      if (!w || s.player.gold < 15) return;
-      s.player.gold -= 15;
-      FB.fns.war_mercs(s);
     } },
   { id: 'declare_war', opensChoices:true, noConsume: true,
-    show: function (s) {
+    // War needs land to fight from or a right to restore.
+    guard: function (s) {
       const me = s.chars[s.player.charId];
-      return !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s)) &&
-        (FB.station.isLanded(s.player, s) || !!(me && me.restorationRight));
-    },
-    can: function (s) {
-      return true;
+      return FB.station.isLanded(s.player, s) || !!(me && me.restorationRight);
     },
     run: function (s, options) {
       if (FB.ui && FB.ui.showWarTargets) {
@@ -4262,7 +4210,8 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Cross border or sea to plunder foreign wealth, livestock, goods, and thralls without a formal war.');
     },
-    show: function (s) {
+    // Raid origins exist only for a household with a raiding tradition.
+    guard: function (s) {
       return FB.canOrganizeRaid ? FB.canOrganizeRaid(s) :
         (FB.canRaid ? FB.canRaid(s) : false);
     },
@@ -4298,9 +4247,7 @@ window.FB = window.FB || {};
       const pr = claim && FB.world.byId[claim.pid];
       return pr ? FB.T('Renounce your claim to {province}.',
         { province: pr.name }) : FB.T('Renounce the claim.');
-    },
-    show: function (s) { return !!FB.fabricatedClaimOf(s); },
-    run: function (s) { FB.abandonFabricatedClaim(s); } },
+    } },
   { id: 'declare_independence', opensChoices:true, noConsume: true,
     desc: function (s) {
       const lg = s.realms[s.player.liege];
@@ -4308,17 +4255,13 @@ window.FB = window.FB || {};
         ? FB.T('Renounce {liege} and raise your own banner — it means war.', { liege: lg.name })
         : FB.T('Renounce your {term:liege} and raise your own banner — it means war.');
     },
-    show: function (s) {
-      return FB.station.isLanded(s.player, s) && !!s.player.liege &&
-        !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
-    },
+    guard: liegeLandGuard,
+    // A truce or a war with the sovereign; data then asks for prestige.
     can: function (s) {
       const sovereign = FB.topRealm(s, s.player.liege);
       if (FB.truceExpiry(s, 'player', sovereign)) return FB.truceText(s, 'player', sovereign);
       if (sovereign && FB.ordinaryWarBetween(s, 'player', sovereign)) return activeWarReason(s, sovereign);
-      return s.player.prestige >= 200 ? true
-        : FB.T('You need at least 200 prestige to rally men to your banner (now {current}).',
-          { current: Math.round(s.player.prestige) });
+      return true;
     },
     run: function (s, options) {
       if (FB.ui && FB.ui.showIndependence) {
@@ -4326,16 +4269,16 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'pay_homage', opensChoices:true, noConsume: true,
-    show: function (s) { return FB.station.isLanded(s.player, s) && !!s.player.liege && !s.player.war; },
+    guard: liegeLandGuard,
     run: function (s, options) {
       if (FB.ui && FB.ui.showHomage) {
         FB.ui.showHomage(options && options.returnContext);
       }
     } },
   { id: 'appeal_lord', opensChoices:true, noConsume: true,
-    show: function (s) {
-      return FB.station.rulesRealm(s.player, s) && !!s.player.liege && !s.player.war &&
-        FB.liegeChain(s, s.player.liege).length >= 2;
+    // A higher lord above the liege to appeal to.
+    guard: function (s) {
+      return liegeRealmGuard(s) && FB.liegeChain(s, s.player.liege).length >= 2;
     },
     run: function (s, options) {
       if (FB.ui && FB.ui.showAppeal) {
@@ -4343,14 +4286,16 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'swear_fealty', opensChoices:true, noConsume: true,
-    show: function (s) { return FB.station.holdsCounty(s.player, s) && s.player.provs && s.player.provs.length && !s.player.war; },
+    // Counties to offer with the sword.
+    guard: function (s) { return FB.station.holdsCounty(s.player, s) && !!(s.player.provs && s.player.provs.length); },
     run: function (s, options) {
       if (FB.ui && FB.ui.showFealty) {
         FB.ui.showFealty(options && options.returnContext);
       }
     } },
   { id: 'grant_land', opensChoices:true, noConsume: true,
-    show: function (s) {
+    // A living realm with a county or a settlement site it can spare.
+    guard: function (s) {
       if (!s.realms.player || !s.realms.player.alive) return false;
       return (s.player.provs && s.player.provs.length >= 2) ||
         FB.playerSettlementGrantSites(s).length > 0;
@@ -4361,19 +4306,9 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'demand_taxes', automatableRecurring:true,
-    desc: function (s) { return FB.T('Demand extraordinary taxes from eligible {term:vassal.other}. Their Standing falls by 15. During a fiscal crisis, their directly held counties also lose 10 Popular support for one year; repeated extraction refreshes this penalty.'); },
-    show: function (s) { return FB.playerVassals(s).length >= 1; },
-    can: function (s) {
-      if (FB.fiscalRestriction && FB.fiscalRestriction(s)) return FB.fiscalRestriction(s);
-      if (FB.councilNeedsConsent && FB.councilNeedsConsent(s)) {
-        return FB.T('Your council will not suffer it — {term:crown_authority} is too weak ({authority}/100). Win their support, or let the crown’s rights mend with time.',
-          { authority: Math.round(FB.effectiveCrownAuthority(s)) });
-      }
-      return true;
-    },
-    run: function (s) { FB.demandTaxes(s); } },
+    desc: function (s) { return FB.T('Demand extraordinary taxes from eligible {term:vassal.other}. Their Standing falls by 15. During a fiscal crisis, their directly held counties also lose 10 Popular support for one year; repeated extraction refreshes this penalty.'); } },
   { id: 'revoke_county', opensChoices:true, noConsume: true,
-    show: function (s) { return FB.playerVassals(s).length >= 1 && !s.player.war; },
+    guard: vassalsGuard,
     can: function (s) {
       if (FB.fiscalRestriction && FB.fiscalRestriction(s)) return FB.fiscalRestriction(s);
       if (FB.councilNeedsConsent && FB.councilNeedsConsent(s)) {
@@ -4404,7 +4339,8 @@ window.FB = window.FB || {};
     show: function (s) { return FB.financeUiRelevant(s); },
     run: function () { if (FB.ui && FB.ui.showFinance) FB.ui.showFinance(); } },
   { id: 'debase_coinage', opensChoices:true, noConsume: true,
-    show: function (s) { return FB.station.isRoyal(s.player, s) && !s.player.liege; },
+    // A crown's own mint to debase.
+    guard: function (s) { return FB.station.isRoyal(s.player, s); },
     can: function (s) {
       return FB.financeCanDebase(s) ? true :
         'The last debasement is still remembered. Five years must pass.';
@@ -4989,17 +4925,40 @@ window.FB = window.FB || {};
       const action = deedById[id];
       return FB.deeds.suits(state, id) || !!action && !!action.inUse && action.inUse(state);
     },
+    /* Whether the deed's own visibility admits the player: data visibility,
+       a commitment it keeps and its protected guards, before institution and
+       section availability. Pure. */
+    offered:function (state, id) {
+      const action = deedById[id];
+      return !!action && !!action.offered && !!action.offered(state);
+    },
+    /* Which private parts a built-in deed's handler keeps, and the routine
+       operation it runs, if any. Pure; for review and tests. */
+    handlerParts:function (id) {
+      const def = (FBDATA.deeds || []).find(function (row) { return row.id === id; });
+      const handler = def && DEED_HANDLER_BY_ID[def.handler];
+      if (!handler || def.handler === 'declarative_deed') return null;
+      const routine = FBDATA.deedRoutines[id];
+      return { show:typeof handler.show === 'function', guard:typeof handler.guard === 'function',
+        can:typeof handler.can === 'function', run:typeof handler.run === 'function',
+        inUse:typeof handler.inUse === 'function', event:!!FBDATA.deedEvents[id],
+        operation:routine && routine.operation || null };
+    },
     /* The protected guards a built-in deed keeps in the engine: a visibility
-       guard hides it, an availability guard blocks it with its own reason.
-       docs/MODDING.md lists them. Pure. */
+       guard (a handler show or guard, or its routine operation's guard) hides
+       it, an availability guard (a handler can or its operation's can) blocks
+       it with its own reason. docs/MODDING.md lists them. Pure. */
     guards:function (id) {
       const action = deedById[id];
       const handler = action && !action.declarative && DEED_HANDLER_BY_ID[action.handler];
+      const routine = handler && FBDATA.deedRoutines[id];
+      const operation = routine && routine.operation ? DEED_OPERATIONS[routine.operation] : null;
       const out = [];
-      if (handler && (typeof handler.show === 'function' || typeof handler.guard === 'function')) {
+      if (handler && (typeof handler.show === 'function' || typeof handler.guard === 'function' ||
+          operation && operation.guard)) {
         out.push('visibility');
       }
-      if (handler && typeof handler.can === 'function') out.push('availability');
+      if (handler && (typeof handler.can === 'function' || operation && operation.can)) out.push('availability');
       return out;
     },
     commitmentActions:function (name) {
@@ -5303,9 +5262,9 @@ window.FB = window.FB || {};
           validateDeclarativeFocus(def, references, errors);
         }
       } else {
-        /* A deed handler's show, or a named guard in its place, is an
-           optional protected guard; who is offered the deed is its data
-           visibility. */
+        /* Who is offered a deed is its data visibility. A handler keeps at
+           most one optional protected visibility guard: a show function, or a
+           named guard in its place that data visibility cannot widen past. */
         if (handler.show !== undefined && typeof handler.show !== 'function' ||
             handler.guard !== undefined && (typeof handler.guard !== 'function' || handler.show !== undefined) ||
             typeof handler.run !== 'function' && !(references.deedEvents || FBDATA.deedEvents)[def.id] && !(references.deedRoutines || FBDATA.deedRoutines)[def.id]) {
@@ -5396,9 +5355,10 @@ window.FB = window.FB || {};
     return FB.actionConditions.met(state, eligibility);
   }
 
+  // The reason may name the declared and current values of measured fields.
   function actionEligibilityReason(state, kind, def) {
     return FB.dataText(state, state.player.charId, kind, def.id, def,
-      'eligibility.reason', {});
+      'eligibility.reason', FB.actionConditions.reasonValues(state, def.eligibility));
   }
 
   const DECLARATIVE_RESOURCES = ['gold','prestige','piety'];
@@ -5689,10 +5649,86 @@ window.FB = window.FB || {};
     return errors;
   };
 
-  /* Deed routines. A routine is either one fixed transaction (effects or
-     queueEvent) or a chance with success and failure branches. Costs are paid
-     first, then the success roll is drawn, then the chosen branch's training
-     roll, so a chance routine keeps the draw order of the deed it replaced. */
+  /* Deed routine operations. A routine may name one trusted engine
+     transaction instead of effects or an event. Each kind declares an
+     optional protected guard (whether the transaction can run at all; a deed
+     whose guard fails is not listed), an optional protected can (true or the
+     blocked reason) and its run. Guards and can draw nothing and change
+     nothing. The registry is laid out in labelled blocks by kind of deed, so
+     separate changes add kinds without editing the same lines. */
+  const DEED_OPERATIONS = {};
+  function deedOperation(kind, spec) { DEED_OPERATIONS[kind] = spec; }
+  FB.deedRoutineOperationKinds = function () { return Object.keys(DEED_OPERATIONS); };
+
+  /* ---- Block: work and life operations ---- */
+
+  /* ---- Block: faith and church operations ---- */
+
+  /* ---- Block: realm and war operations ---- */
+  function fiscalCan(s) {
+    return FB.fiscalRestriction && FB.fiscalRestriction(s) ? FB.fiscalRestriction(s) : true;
+  }
+  deedOperation('mercenary_company', {
+    guard:function (s) { return !!s.player.war; },
+    can:fiscalCan,
+    run:function (s) { FB.fns.war_mercs(s); }
+  });
+  deedOperation('extraordinary_taxes', {
+    guard:vassalsGuard,
+    can:function (s) {
+      const fiscal = fiscalCan(s);
+      if (fiscal !== true) return fiscal;
+      if (FB.councilNeedsConsent && FB.councilNeedsConsent(s)) {
+        return FB.T('Your council will not suffer it — {term:crown_authority} is too weak ({authority}/100). Win their support, or let the crown’s rights mend with time.',
+          { authority: Math.round(FB.effectiveCrownAuthority(s)) });
+      }
+      return true;
+    },
+    run:function (s) { FB.demandTaxes(s); }
+  });
+  deedOperation('castellan_renewal', {
+    guard:function (s) { return FB.castellanRenewalStatus(s).visible; },
+    can:function (s) {
+      const status = FB.castellanRenewalStatus(s);
+      return status.ready ? true : status.reason;
+    },
+    run:function (s) { FB.renewCastellany(s); }
+  });
+  deedOperation('castellan_resignation', {
+    guard:function (s) { return !!FB.castellanyOf(s); },
+    run:function (s) { FB.endCastellany(s, 'resignation'); }
+  });
+  deedOperation('contingent_command', {
+    guard:function (s) {
+      const status = FB.militaryCommandStatus(s);
+      return status.visible && !status.active;
+    },
+    can:function (s) {
+      const status = FB.militaryCommandStatus(s);
+      return status.ready ? true : status.reason;
+    },
+    run:function (s) { FB.beginMilitaryCommand(s); }
+  });
+  // A holy war host is vow-bound; withdrawal runs its own path.
+  deedOperation('host_demobilization', {
+    guard:function (s) {
+      return !!s.player.war && !(FB.playerGreatHolyWarHostActive && FB.playerGreatHolyWarHostActive(s)) &&
+        !!(FB.playerHost && FB.playerHost(s));
+    },
+    run:function (s) { if (FB.demusterPlayerHost) FB.demusterPlayerHost(s); }
+  });
+  deedOperation('claim_renunciation', {
+    guard:function (s) { return !!FB.fabricatedClaimOf(s); },
+    run:function (s) { FB.abandonFabricatedClaim(s); }
+  });
+
+  /* ---- Block: government and sheet operations ---- */
+
+  /* Deed routines. A routine is either one fixed transaction (effects,
+     queueEvent or a named operation) or a chance with success and failure
+     branches. Costs are paid first, then the success roll is drawn, then the
+     chosen branch's training roll, so a chance routine keeps the draw order
+     of the deed it replaced. */
   const DEED_ROUTINE_SKILLS = ['dip','mar','ste','int','lea'];
   const DEED_ROUTINE_ROLES = ['friend','rival','priest','lord'];
   // The people a routine or a roleStanding condition may name by role.
@@ -5777,15 +5813,16 @@ window.FB = window.FB || {};
       const d = table[id], def = deeds[id], handler = def && DEED_HANDLER_BY_ID[def.handler], path = 'deedRoutines.' + id;
       if (!def || !handler || def.handler !== 'declarative_deed' && typeof handler.run === 'function' || (refs.deedEvents || FBDATA.deedEvents)[id]) errors.push(path + ' needs an action with shared transaction dispatch.');
       if (!object(d)) { errors.push(path + ' must be a record.'); continue; }
-      fields(d, ['costs','effects','queueEvent','income','message','chance','success','failure','policyFields'], path);
+      fields(d, ['costs','effects','queueEvent','operation','income','message','chance','success','failure','policyFields'], path);
       if (d.costs !== undefined) validateDeclarativeResourceMap(d.costs,path + '.costs',errors,true);
+      if (d.operation !== undefined && (typeof d.operation !== 'string' || !Object.prototype.hasOwnProperty.call(DEED_OPERATIONS, d.operation))) errors.push(path + '.operation is unknown.');
       if (d.chance !== undefined || d.success !== undefined || d.failure !== undefined) {
-        if (d.effects !== undefined || d.queueEvent !== undefined || d.income !== undefined || d.message !== undefined) errors.push(path + ' keeps its effects, events and news on its success and failure branches.');
+        if (d.effects !== undefined || d.queueEvent !== undefined || d.operation !== undefined || d.income !== undefined || d.message !== undefined) errors.push(path + ' keeps its effects, events and news on its success and failure branches.');
         chance(d.chance,path + '.chance');
         branch(d.success,path + '.success');
         branch(d.failure,path + '.failure');
       } else {
-        if (!!d.effects === !!d.queueEvent) errors.push(path + ' needs exactly one effects record or queueEvent.');
+        if ([d.effects, d.queueEvent, d.operation].filter(Boolean).length !== 1) errors.push(path + ' needs exactly one effects record, queueEvent or operation.');
         if (d.queueEvent !== undefined && !actionEventKnown(refs.events,d.queueEvent)) errors.push(path + '.queueEvent is unknown.');
         if (d.effects !== undefined) effects(d.effects,path + '.effects');
         if (d.income !== undefined) {
@@ -5931,12 +5968,16 @@ window.FB = window.FB || {};
     if (branch.message) FB.news(state,deedRoutineMessage(state,branch.message));
   }
   function runDeedRoutine(state, id, routine, eventContext) {
+    // An operation's guard and can are checked again before anything is paid.
+    const operation = routine.operation ? DEED_OPERATIONS[routine.operation] : null;
+    if (operation && (operation.guard && !operation.guard(state) || operation.can && operation.can(state) !== true)) return false;
     if (!declarativeCostStatus(state,routine).ready) return false;
     for (const resource of Object.keys(routine.costs || {})) state.player[resource] -= routine.costs[resource];
     if (routine.chance) {
       runDeedRoutineBranch(state,id,routine,FB.chance(deedRoutineChance(state,routine)) ? routine.success : routine.failure,eventContext);
       return true;
     }
+    if (operation) operation.run(state);
     if (routine.effects) FB.applyEffects(state,deedRoutineEffects(state,routine));
     if (routine.queueEvent) FB.queueEvent(state,routine.queueEvent,eventContext ? eventContext(state,routine) : {});
     if (routine.message) FB.news(state,deedRoutineMessage(state,routine.message));
@@ -6321,14 +6362,31 @@ window.FB = window.FB || {};
           ? true : actionEligibilityReason(state, kind, def);
       };
     }
-    if (kind === 'action' && def.visibility && !out.declarative) {
+    if (kind === 'action' && !out.declarative && typeof handler.show !== 'function') {
+      /* Data visibility (or a commitment the deed keeps) decides who is
+         offered it, within the handler's protected guard. */
+      const guard = handler.guard;
+      out.show = function (state) {
+        return (!def.visibility || FB.deeds.fits(state, def.id)) && (!guard || !!guard(state));
+      };
+    } else if (kind === 'action' && def.visibility && !out.declarative) {
       const fittingShow = out.show;
       out.show = function (state) { return !!fittingShow(state) && FB.deeds.fits(state, def.id); };
     }
     if (kind === 'focus' && FBDATA.actionPolicies[def.id]) out.preview = function (state) { return statefulFocusPreview(state,out); };
     if (kind === 'action' && FBDATA.deedRoutines[def.id]) {
-      const originalCan = out.can;
-      out.can = function (state) { const guarded = originalCan ? originalCan(state) : true; if (guarded !== true) return guarded; const cost = declarativeCostStatus(state,work(state).deedRoutine); return cost.ready ? true : cost.reason; };
+      const routine = FBDATA.deedRoutines[def.id], originalCan = out.can;
+      // A variant changes costs, effects or the event, never the operation.
+      const operation = routine.operation ? DEED_OPERATIONS[routine.operation] : null;
+      if (operation && operation.guard) {
+        const routineShow = out.show;
+        out.show = function (state) { return !!routineShow(state) && !!operation.guard(state); };
+      }
+      out.can = function (state) {
+        const guarded = originalCan ? originalCan(state) : true; if (guarded !== true) return guarded;
+        const ready = operation && operation.can ? operation.can(state) : true; if (ready !== true) return ready;
+        const cost = declarativeCostStatus(state,work(state).deedRoutine); return cost.ready ? true : cost.reason;
+      };
       out.preview = function (state) { return deedRoutinePreview(state,out,work(state).deedRoutine); };
       out.run = function (state) { return runDeedRoutine(state,def.id,work(state).deedRoutine,handler.routineEventContext); };
     }
@@ -6368,6 +6426,8 @@ window.FB = window.FB || {};
         };
       }
     }
+    // The deed's own visibility, before institution and section availability.
+    if (kind === 'action') out.offered = out.show;
     if (def.system || def.systems) {
       const systemShow = out.show, systemCan = out.can, systemRun = out.run, systemTick = out.tick;
       out.show = function (state) {
