@@ -20,7 +20,8 @@
       source_assigned:FB.T('These receipts are already assigned.'), commitment_limit:FB.T('An existing commitment must end first.'),
       installment_amount:FB.T('An installment must be at least {minimum} and leave a balance.',{ minimum:debtMoney(FB.state,V.minimumInstallment) }),
       existing_dues:FB.T('Current extraordinary dues remain in force.'), inactive_institution:FB.T('This institution is no longer governing.'),
-      existing_obligations:FB.T('Resolve existing war, public appointments or service contracts before changing this constitution.')
+      existing_obligations:FB.T('Resolve existing war, public appointments or service contracts before changing this constitution.'),
+      proposer:FB.T('Only the court’s ruler or one of its officeholders may propose a constitution.')
     };
     return labels[id] || FB.T('Review the current terms again.');
   }
@@ -39,21 +40,25 @@
       kv(FB.T('Due date'),days > 0 ? FB.T('In {days} days',{ days:days }) :
         days < 0 ? FB.T('Overdue by {days} days',{ days:-days }) : FB.T('Due today'));
   }
-  function conversionPropertyFacts(s,rid,captured) {
+  /* Retained property rows. The constitution sheet passes omitZero, which
+     leaves out the rows that are zero; the review keeps every row. */
+  function conversionPropertyFacts(s,rid,captured,omitZero) {
     var household = captured ? captured.household : s.player, economy = captured ? captured.finance : s.economy;
     var authority = captured ? captured.authority : s.authority, turn = captured ? captured.turn : s.turn;
     var scopes = captured ? captured.electorate.scopes : FB.realmHeldCounties(s,rid);
     var loans = economy ? FB.financeActiveLoans(s,economy) : [];
-    var html = kv(FB.T('Public counties retained'),scopes.map(function (pid) { return FB.world.byId[pid].name; }).join(', ')) +
-      kv(FB.T('Household land plots retained'),(household.landPlots || []).length) +
-      kv(FB.T('Household enterprises retained'),(household.enterprises || []).length) +
-      kv(FB.T('Household debt retained'),FB.money(loans.reduce(function (n,loan) { return n + FB.financeDueNow(s,loan,economy); },0),s));
+    var due = loans.reduce(function (n,loan) { return n + FB.financeDueNow(s,loan,economy); },0);
+    function row(label,amount,value) { return omitZero && !amount ? '' : kv(label,value === undefined ? amount : value); }
+    var html = row(FB.T('Public counties retained'),scopes.length,scopes.map(function (pid) { return FB.world.byId[pid].name; }).join(', ')) +
+      row(FB.T('Household land plots retained'),(household.landPlots || []).length) +
+      row(FB.T('Household enterprises retained'),(household.enterprises || []).length) +
+      row(FB.T('Household debt retained'),due,FB.money(due,s));
     loans.forEach(function (loan) { html += kv(FB.T('Household obligation {id}',{ id:loan.id }),
       FB.T('{money:amount}; due in {days} days',{ amount:FB.financeDueNow(s,loan,economy),days:Math.max(0,loan.dueTurn - turn) })); });
     var rights = (authority && authority.rights || []).filter(function (right) {
       return right.status === 'active' && (right.issuer && right.issuer.id === rid || right.beneficiary && right.beneficiary.id === rid);
     });
-    html += kv(FB.T('Public rights retained'),rights.length);
+    html += row(FB.T('Public rights retained'),rights.length);
     rights.slice(0,12).forEach(function (right) {
       var power = { ban:FB.T('Military command'),peace:FB.T('Public jurisdiction'),revenue:FB.T('Public receipts'),consent:FB.T('Reserved consent') }[right.power] || FB.T('Public authority');
       var scope = right.scope && (FB.world.byId[right.scope.id] || s.realms[right.scope.id]);
@@ -61,47 +66,214 @@
     });
     return html;
   }
+  function rendered(s,message) { return FB.renderMessage(message,{ state:s,viewer:s.player.charId }); }
+  function yearsText(s,years) {
+    return rendered(s,FB.msg('fx.ui.civic_years',{ forms:{ select:'plural',param:'years',cases:{
+      one:'{years} year',other:'{years} years' } } },{ years:years }));
+  }
+  function termText(s,def) {
+    if (def.termDays === null) return FB.T('For life');
+    if (def.termDays % 360 === 0) return yearsText(s,def.termDays / 360);
+    return rendered(s,FB.msg('fx.ui.civic_days',{ forms:{ select:'plural',param:'days',cases:{
+      one:'{days} day',other:'{days} days' } } },{ days:def.termDays }));
+  }
+  function skillsText(cp,values) {
+    return Object.keys(cp.eligibility.skills).map(function (k,i) {
+      return FB.T('{skill}: {value}',{ skill:FB.skillName(k),value:values ? values[i][1] : cp.eligibility.skills[k] });
+    }).join(', ');
+  }
+  /* What would qualify a person for the offices of a constitution, in whole
+     sentences: residence, age, skill, free status, service and sex. */
+  function qualifyText(s,p,cp,scopes) {
+    var e = cp.eligibility, skills = Object.keys(e.skills).length;
+    var params = { places:scopes.map(function (pid) { return FB.world.byId[pid].name; }).join(', '),age:e.minAge,skills:skillsText(cp) };
+    var text = e.free ? skills ? FB.T('A free resident of {places} aged {age} or more with {skills} would qualify.',params) :
+      FB.T('A free resident of {places} aged {age} or more would qualify.',params) :
+      skills ? FB.T('A resident of {places} aged {age} or more with {skills} would qualify.',params) :
+        FB.T('A resident of {places} aged {age} or more would qualify.',params);
+    if (e.minServiceYears > 0) text += ' ' + rendered(s,FB.msg('fx.ui.civic_service_needed',{ forms:{ select:'plural',param:'years',cases:{
+      one:'They also need {years} year of public service.',other:'They also need {years} years of public service.' } } },{ years:e.minServiceYears }));
+    if (p.eligibility.sex === 'm') text += ' ' + FB.T('Only men may hold these offices.');
+    else if (p.eligibility.sex === 'f') text += ' ' + FB.T('Only women may hold these offices.');
+    return text;
+  }
+  function appointmentRow(s,id) {
+    return ((s.authority && s.authority.appointments) || []).filter(function (a) { return a.id === id; })[0] || null;
+  }
+  function proposerText(s,who) {
+    var keep = FB.castellanyOf && FB.castellanyOf(s), row = who.appointments.length && appointmentRow(s,who.appointments[0]);
+    if (who.rules) return FB.T('You, as the court’s ruler');
+    if (row) return FB.T('You, as {office}',{ office:FB.officeText(s,row.officeId,'name') });
+    if (who.castellany && keep) return FB.T('You, as castellan of {county}',{ county:FB.world.byId[keep.provinceId].name });
+    return reason('proposer');
+  }
+  function endingText(s,ids) {
+    return ids.map(function (id) { var row = appointmentRow(s,id); return row ? FB.officeText(s,row.officeId,'name') : ''; })
+      .filter(Boolean).join(', ');
+  }
+  function realmName(s,id) { return s.realms[id] ? s.realms[id].name : FB.T('Another polity'); }
+  /* The first condition that keeps the constitution from review, named. */
+  function firstBlocker(s,rid,q,ob,nominees,officeLabel,offices) {
+    if (!V.conversionApplies(s,rid)) return reason('outside_scope');
+    var empty = nominees.indexOf(null);
+    if (empty >= 0) return FB.T('No qualified person can serve as {office}.',{ office:officeLabel(offices[empty]) });
+    if (!q) return reason(null);
+    if (q.reason === 'existing_obligations') {
+      if (ob.atWar) return ob.enemies.length ? FB.T('End the war with {realm} first.',{ realm:realmName(s,ob.enemies[0]) }) : FB.T('End the current war first.');
+      var a = ob.appointments[0], holder = a && a.holder.kind === 'character' && s.chars[a.holder.id];
+      if (a) return holder ? FB.T('The appointment of {person} as {office} must end first.',{ person:FB.fullName(holder),office:FB.officeText(s,a.officeId,'name') }) :
+        FB.T('The public appointment as {office} must end first.',{ office:FB.officeText(s,a.officeId,'name') });
+      var c = ob.contracts[0];
+      if (c) return FB.T('The service contract with {realm} must end first.',{ realm:realmName(s,c.patronRealmId === rid ? c.federateRealmId : c.patronRealmId) });
+    }
+    var unfit = q.candidates.filter(function (x) { return !x.eligibility.allowed; })[0];
+    if (q.reason === 'qualification' && unfit) return FB.T('{person} cannot serve: {reason}',{ person:FB.fullName(s.chars[unfit.characterId]),reason:reason(unfit.eligibility.reason) });
+    var unsupported = q.candidates.filter(function (x) { return !x.support.allowed; })[0];
+    if (q.reason === 'withheld' && unsupported) return FB.T('The founding interests withhold assent from {person}.',{ person:FB.fullName(s.chars[unsupported.characterId]) });
+    return reason(q.reason);
+  }
+  /* The constitution sheet reads as a decision: what changes and who keeps
+     what, what must end first, the constitution with its offices, terms and
+     deciding interests, one row per office with its chosen person, then the
+     review with the first missing condition beside it. */
   UI.showCivicConstitution = function (rid,view) {
-    var s = FB.state; view = view || {};
+    var s = FB.state, realm = s.realms[rid]; view = view || {};
+    if (!realm) return;
     var profiles = Object.keys(FBDATA.civicProfiles), profileId = profiles.indexOf(view.profileId) >= 0 ? view.profileId : profiles[profiles.length - 1];
     var p = FBDATA.civicProfiles[profileId], cp = FBDATA.constituencyProfiles[p.constituency], scopes = FB.realmHeldCounties(s,rid);
-    var people = Object.keys(s.chars).filter(function (cid) { var c = s.chars[cid];
-      return !c.dead && scopes.indexOf(cid === s.player.charId ? s.player.provinceId : c.homeProvinceId) >= 0;
-    }).sort().slice(0,64);
-    var nominees = p.offices.map(function (o,i) { return view.nominees && people.indexOf(view.nominees[i]) >= 0 ? view.nominees[i] : people[i] || null; });
-    function select(id,label,values,current,name,short) {
-      return SH.formRow({ id:id,label:label,short:short,control:'<select class="field" id="' + id + '">' + values.map(function (value) {
-        return '<option value="' + esc(value) + '"' + (value === current ? ' selected' : '') + '>' + esc(name(value)) + '</option>';
-      }).join('') + '</select>' });
-    }
-    var fields = select('civic-profile',FB.T('Proposed constitution'),profiles,profileId,function (id) {
-      return FB.dataText(s,s.player.charId,'civicProfile',id,FBDATA.civicProfiles[id],'name',{});
+    var people = V.conversionPeople(s,rid,profileId), byId = {}, used = {};
+    people.forEach(function (x) { byId[x.id] = x; });
+    var qualified = people.filter(function (x) { return x.allowed; });
+    var nominees = p.offices.map(function (o,i) {
+      var cid = view.nominees && view.nominees[i];
+      if (!cid || !byId[cid] || used[cid]) return null;
+      used[cid] = true; return cid;
+    }).map(function (cid) {
+      if (cid) return cid;
+      var next = qualified.filter(function (x) { return !used[x.id]; })[0];
+      if (!next) return null;
+      used[next.id] = true; return next.id;
     });
-    p.offices.forEach(function (o,i) { fields += select('civic-founder-' + i,FB.dataText(s,s.player.charId,'civicOffice',profileId + '.' + o.id,o,'name',{}),people,nominees[i],function (cid) { return s.chars[cid].name; },true); });
     var q = V.conversionQuote(s,rid,{ profileId:profileId,incumbents:nominees });
-    var html = SH.formRowsHtml(fields);
-    html += SH.reviewFactsCard(FB.T('Current institution'),kv(FB.T('Polity'),s.realms[rid].name) + kv(FB.T('Current ruler'),s.realms[rid].ruler.name) +
-      kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Household money'),FB.money(s.player.gold,s)) +
-      kv(FB.T('Minimum age'),cp.eligibility.minAge) + kv(FB.T('Required service'),FB.T('{years} years',{ years:cp.eligibility.minServiceYears })) +
-      conversionPropertyFacts(s,rid)) +
-      SH.reviewActionCardHtml({ id:'civic-conversion-review',label:FB.T('Review constitution'),disabled:!q || !q.allowed,
-        note:q && q.allowed ? FB.T('No charge; current rule and unanimous founding assent are reviewed.') : reason(q && q.reason),
-        details:'<p>' + esc(FB.T('Existing public rights, household property, treasury and family records retain their owners. No historical foreign concession is awarded. War, active public commissions and service contracts require settlement first.')) + '</p>' });
+    var ob = V.conversionObligations(s,rid), who = V.conversionProposer(s,rid), links = [];
+    function officeLabel(o) { return FB.dataText(s,s.player.charId,'civicOffice',profileId + '.' + o.id,o,'name',{}); }
+    function personRow(c,role,id) { links.push([id,c.id]); return SH.reviewPeopleHtml(SH.reviewPersonHtml(c,role,id)); }
+    var head = FB.realmRulerCharacterSnapshot(s,rid), headPerson = head && s.chars[head.id] && !s.chars[head.id].dead ? s.chars[head.id] : null;
+    var html = '<p class="civic-constitution-lead" data-civic-lead>' + esc(FB.T('{realm} would be governed by elected magistrates instead of its present ruler, {ruler}. The polity keeps its counties, treasury and public rights, and every household keeps its own property.',
+      { realm:realm.name,ruler:headPerson ? FB.fullName(headPerson) : realm.ruler.name })) + '</p>';
+    var ending = endingText(s,ob.ending);
+    html += SH.reviewFactsCard(null,(headPerson ? personRow(headPerson,FB.T('Present ruler'),'civic-ruler') : '') +
+      kv(FB.T('Proposed by'),proposerText(s,who)) + (who.allowed && ending ? kv(FB.T('Ends on adoption'),ending) : ''),' data-civic-proposer');
+    var duties = '';
+    if (ob.atWar) duties += ob.enemies.length ? ob.enemies.map(function (id) { return kv(FB.T('War'),FB.T('War with {realm}',{ realm:realmName(s,id) })); }).join('') :
+      kv(FB.T('War'),FB.T('A war is under way'));
+    ob.appointments.forEach(function (a,i) {
+      var office = FB.officeText(s,a.officeId,'name'), c = a.holder.kind === 'character' && s.chars[a.holder.id];
+      duties += c ? personRow(c,FB.T('Appointed by this court as {office}',{ office:office }),'civic-holder-' + i) : kv(FB.T('Public appointment'),office);
+    });
+    ob.contracts.forEach(function (a) { duties += kv(FB.T('Service contract'),realmName(s,a.patronRealmId === rid ? a.federateRealmId : a.patronRealmId)); });
+    if (duties) html += SH.reviewFactsCard(FB.T('Must end first'),duties,' data-civic-obligations');
+    html += SH.formRowsHtml(SH.formRow({ id:'civic-profile',label:FB.T('Proposed constitution'),control:'<select class="field" id="civic-profile">' + profiles.map(function (id) {
+      return '<option value="' + esc(id) + '"' + (id === profileId ? ' selected' : '') + '>' + esc(FB.dataText(s,s.player.charId,'civicProfile',id,FBDATA.civicProfiles[id],'name',{})) + '</option>';
+    }).join('') + '</select>' }));
+    var terms = '';
+    p.offices.forEach(function (o) { terms += kv(officeLabel(o),termText(s,o)); });
+    terms += kv(FB.T('Who decides'),cp.members.map(function (m) { return FB.dataText(s,s.player.charId,'constituencyMember',p.constituency + '.' + m.id,m,'name',{}); }).join(', ')) +
+      kv(FB.T('Founding assent'),p.consent.conversion >= 1 ? FB.T('Every represented interest must agree') :
+        FB.T('Interests holding {share}% of the influence must agree',{ share:Math.round(p.consent.conversion * 100) })) +
+      kv(FB.T('Executive policy'),{ chief:FB.T('Chief magistrate'),majority:FB.T('Majority of magistrates'),unanimous:FB.T('All magistrates') }[p.executive]) +
+      kv(FB.T('Who may serve'),qualifyText(s,p,cp,scopes));
+    html += SH.reviewFactsCard(FB.T('Offices and terms'),terms,' data-civic-terms');
+    var countNote = rendered(s,FB.msg('fx.ui.civic_qualified_count',{ forms:{ select:'plural',param:'count',cases:{
+      one:'{count} qualified person lives here.',other:'{count} qualified people live here.' } } },{ count:qualified.length }));
+    p.offices.forEach(function (o,i) {
+      var x = nominees[i] && byId[nominees[i]], c = x && s.chars[x.id], face = '';
+      if (c) {
+        var role = !x.allowed ? FB.T('Age {age}. Cannot serve: {reason}',{ age:x.age,reason:reason(x.reason) }) :
+          FB.T('Age {age}; {skills}',{ age:x.age,skills:skillsText(cp,x.skills) });
+        face = personRow(c,role,'civic-person-' + i);
+      } else {
+        face = '<p class="civic-office-empty" data-civic-office-empty="' + i + '">' + esc((qualified.length ? FB.T('No other qualified person lives here.') :
+          FB.T('No qualified person lives here.')) + ' ' + qualifyText(s,p,cp,scopes)) + '</p>';
+      }
+      html += SH.reviewFactsCard(officeLabel(o),face + SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'civic-founder-' + i,
+        label:FB.T('Choose the {office}',{ office:officeLabel(o) }),note:countNote,data:{ civicChoose:i } })),' data-civic-office="' + i + '"');
+    });
+    var allowed = !!(q && q.allowed);
+    html += SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'civic-conversion-review',label:FB.T('Review constitution'),disabled:!allowed,warn:!allowed,
+      note:allowed ? FB.T('No charge; current rule and unanimous founding assent are reviewed.') : firstBlocker(s,rid,q,ob,nominees,officeLabel,p.offices),
+      details:'<p>' + esc(FB.T('Existing public rights, household property, treasury and family records retain their owners. No historical foreign concession is awarded. War, active public commissions and service contracts require settlement first.')) + '</p>' +
+        kv(FB.T('Polity'),realm.name) + kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) + kv(FB.T('Household money'),FB.money(s.player.gold,s)) +
+        conversionPropertyFacts(s,rid,null,true) }));
     UI.openModal(FB.T('Civic constitution'),'<div data-modal-scroll>' + html + '</div>',{ modalClass:'fullsheet-modal' });
-    var body = SH.$('gm-body'); body.scrollTop = view.scroll || 0;
+    var body = SH.$('gm-body');
+    (view.details || []).forEach(function (id) { var n = body.querySelector('[aria-controls="' + id + '"]'); if (n) n.click(); });
+    body.scrollTop = view.scroll || 0;
     FB.paintFaces(body,s);
     if (view.focus && SH.$(view.focus)) SH.$(view.focus).focus({ preventScroll:true });
-    function position() { return { profileId:SH.$('civic-profile').value,nominees:p.offices.map(function (o,i) { return SH.$('civic-founder-' + i).value; }),
-      scroll:body.scrollTop,focus:document.activeElement && document.activeElement.id }; }
+    links.forEach(function (link) { var button = SH.$(link[0]); if (button) button.onclick = function () { UI.showCharModal(link[1]); }; });
+    function position() { return { profileId:SH.$('civic-profile').value,nominees:nominees.slice(),
+      scroll:body.scrollTop,focus:document.activeElement && document.activeElement.id,
+      details:Array.from(body.querySelectorAll('.settcard-info[aria-expanded="true"]')).map(function (n) { return n.getAttribute('aria-controls'); }) }; }
     SH.$('civic-profile').onchange = function () { var pos = position(); delete pos.nominees; UI.showCivicConstitution(rid,pos); };
-    p.offices.forEach(function (o,i) { SH.$('civic-founder-' + i).onchange = function () { UI.showCivicConstitution(rid,position()); }; });
+    p.offices.forEach(function (o,i) { SH.$('civic-founder-' + i).onclick = function () { openPicker(i); }; });
+    /* The person list for one office, built from the shared assignment
+       cards: the qualified first, then everyone else with the reason, and a
+       person chosen for another office marked and not selectable. */
+    function openPicker(i) {
+      var pos = position(), o = p.offices[i], limit = 40, shown = people.slice(0,limit), taken = {};
+      function back() { UI.showCivicConstitution(rid,pos); }
+      if (nominees[i] && shown.indexOf(byId[nominees[i]]) < 0) shown.push(byId[nominees[i]]);
+      nominees.forEach(function (cid,j) { if (cid && j !== i) taken[cid] = j; });
+      function card(x) {
+        var c = s.chars[x.id], other = taken[x.id] !== undefined, chosen = nominees[i] === x.id, skills = skillsText(cp,x.skills);
+        var state = other ? FB.T('Chosen as {office}',{ office:officeLabel(p.offices[taken[x.id]]) }) : !x.allowed ? reason(x.reason) :
+          chosen ? FB.T('Chosen. Age {age}; {skills}',{ age:x.age,skills:skills }) : FB.T('Age {age}; {skills}',{ age:x.age,skills:skills });
+        if (x.head) state = FB.T('Present ruler. {state}',{ state:state });
+        return UI.personAssignmentCard({ person:c,name:FB.fullName(c),selected:chosen,eligible:x.allowed && !other,eligibility:state,faceState:state,
+          id:'civic-candidate-' + i + '-' + String(x.id).replace(/[^A-Za-z0-9_-]/g,'-'),data:{ civicCandidate:x.id,civicTaken:other ? 1 : 0 },
+          rows:[{ label:'Age',value:x.age },{ label:'Skills',value:skills },
+            { label:'Founding assent',value:x.support ? FB.T('The founding interests would assent') : FB.T('The founding interests would withhold assent') }] });
+      }
+      var fit = shown.filter(function (x) { return x.allowed; }), unfit = shown.filter(function (x) { return !x.allowed; });
+      var count = !people.length ? FB.T('No one lives in these counties.') : shown.length < people.length ?
+        rendered(s,FB.msg('fx.ui.civic_people_cut',{ forms:{ select:'plural',param:'count',cases:{
+          one:'Showing {shown} of {count} person. The best qualified come first.',other:'Showing {shown} of {count} people. The best qualified come first.' } } },{ shown:shown.length,count:people.length })) :
+        rendered(s,FB.msg('fx.ui.civic_people_all',{ forms:{ select:'plural',param:'count',cases:{
+          one:'The one person of this court is listed.',other:'All {count} people of this court are listed.' } } },{ count:people.length }));
+      var list = '<p class="civic-picker-count" data-civic-picker-count>' + esc(count) + '</p>' +
+        (fit.length ? SH.reviewFactsCard(FB.T('Qualified'),'<div class="gm-list">' + fit.map(card).join('') + '</div>',' data-civic-qualified') :
+          '<p class="civic-office-empty" data-civic-picker-empty>' + esc(FB.T('No qualified person lives here.') + ' ' + qualifyText(s,p,cp,scopes)) + '</p>') +
+        (unfit.length ? SH.reviewFactsCard(FB.T('Not qualified'),'<div class="gm-list">' + unfit.map(card).join('') + '</div>',' data-civic-unqualified') : '');
+      UI.openModal(FB.T('Choose the {office}',{ office:officeLabel(o) }),'<div data-modal-scroll data-civic-picker="' + i + '">' + list + '</div>',
+        { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
+      var root = SH.$('gm-body');
+      FB.paintFaces(root,s);
+      root.querySelectorAll('[data-civic-candidate]').forEach(function (button) {
+        if (button.disabled) return;
+        button.onclick = function () {
+          pos.nominees = nominees.slice(); pos.nominees[i] = button.getAttribute('data-civic-candidate'); pos.focus = 'civic-founder-' + i;
+          SH.modalHistoryBack(back);
+        };
+      });
+      var start = root.querySelector('.person-assignment-card.selected:not([disabled])') || root.querySelector('.person-assignment-card:not([disabled])');
+      if (start) start.focus({ preventScroll:true });
+    }
     SH.$('civic-conversion-review').onclick = function () {
       var pos = position(); function back() { UI.showCivicConstitution(rid,pos); }
-      var facts = kv(FB.T('Current ruler'),q.stamp.realm.ruler.name) + kv(FB.T('Public treasury'),FB.money(q.stamp.realm.treasury ? q.stamp.realm.treasury.gold : 0,s)) +
+      var ends = endingText(s,q.ending);
+      var facts = kv(FB.T('Current ruler'),q.stamp.realm.ruler.name) + kv(FB.T('Proposed by'),proposerText(s,q.proposer)) +
+        (ends ? kv(FB.T('Ends on adoption'),ends) : '') +
+        kv(FB.T('Public treasury'),FB.money(q.stamp.realm.treasury ? q.stamp.realm.treasury.gold : 0,s)) +
         kv(FB.T('Household money'),FB.money(q.stamp.household.gold,s)) + conversionPropertyFacts(s,rid,q.stamp) +
         kv(FB.T('Foreign concessions'),FB.T('No opening concession is created'));
-      q.candidates.forEach(function (candidate) { facts += SH.reviewPeopleHtml(SH.reviewPersonHtml(s.chars[candidate.characterId],FB.T('Founding nominee'),null)); });
-      UI.openModal(FB.T('Review constitution'),SH.reviewFactsCard(FB.T('Exact decision terms'),facts) + '<button class="actionbtn" type="button" id="civic-convert">' + esc(FB.T('Confirm constitution')) + '</button>',
+      q.candidates.forEach(function (candidate,i) {
+        var c = s.chars[candidate.characterId];
+        facts += SH.reviewPeopleHtml(SH.reviewPersonHtml(c,FB.T('{office}; age {age}',{ office:officeLabel(p.offices[i]),age:s.date.year - c.born }),null));
+      });
+      UI.openModal(FB.T('Review constitution'),SH.reviewFactsCard(FB.T('Exact decision terms'),facts) +
+        SH.reviewActionsHtml(SH.reviewActionCardHtml({ id:'civic-convert',label:FB.T('Confirm constitution'),
+          note:ends ? FB.T('No charge. Your appointment as {office} ends when the constitution is adopted.',{ office:ends }) : FB.T('No charge; the terms are checked again.') })),
         { modalClass:'fullsheet-modal',historyView:true,historyBack:true,historyBackRender:back });
       FB.paintFaces(SH.$('gm-body'),s);
       SH.$('civic-convert').onclick = function () {
@@ -131,7 +303,7 @@
     function add(label,q,apply,details) { actions += actionCard(label,q,apply,details); }
     var facts = kv(FB.T('Institution'),s.realms[rid].name) + kv(FB.T('Constitution'),FB.dataText(s,s.player.charId,'civicProfile',r.profileId,p,'name',{})) + kv(FB.T('Public treasury'),FB.money(FB.treasuryAvailable(s,rid),s)) +
       kv(FB.T('Household money'),FB.money(s.player.gold,s)) + kv(FB.T('Public reserve'),FB.money(cp.obligations.reserve,s)) +
-      kv(FB.T('Minimum age'),cp.eligibility.minAge) + kv(FB.T('Required service'),FB.T('{years} years',{ years:cp.eligibility.minServiceYears })) +
+      kv(FB.T('Minimum age'),cp.eligibility.minAge) + kv(FB.T('Required service'),yearsText(s,cp.eligibility.minServiceYears)) +
       kv(FB.T('Required skills'),Object.keys(cp.eligibility.skills).map(function (k) { return FB.T('{skill}: {value}',{ skill:FB.skillName(k),value:cp.eligibility.skills[k] }); }).join(', ')) +
       kv(FB.T('Office qualification'),{ m:FB.T('Male candidates'),f:FB.T('Female candidates'),any:FB.T('All candidates') }[p.eligibility.sex]) +
       kv(FB.T('Civic membership'),p.eligibility.membership ? r.citizens.indexOf(s.player.charId) >= 0 ? FB.T('Admitted') : FB.T('Separate admission required') : FB.T('Residence and qualification')) +

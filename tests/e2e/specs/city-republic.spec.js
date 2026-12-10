@@ -320,6 +320,9 @@ test('explicit conversion reviews existing people and preserves old family, publ
       const c = FB.makeCharacter(s,{ name:'Existing resident ' + founders.length,sex:'f',born:1174,culture:FB.world.byId[cap].culture,religion:'catholic',station:1,quality:1,traitsN:1 });
       c.homeProvinceId = cap; c.skills.dip = 10; FB.careerOf(s,c).experience = 5; founders.push(c.id);
     }
+    // Only the court's ruler or one of its officeholders may propose a constitution.
+    if (!FB.authorityAppoint(s,{ officeId:'civic_delegate',institutionId:oldId,appointer:{ kind:'realm',id:oldId },
+      holder:{ kind:'character',id:s.player.charId },scope:{ kind:'county',id:cap } })) throw new Error('Proposer office fixture unavailable');
     // This pre-existing obligation exercises preservation rather than the
     // unrelated eligibility and research rules for issuing a new loan.
     const economy = FB.ensureEconomy(s),loan = { id:economy.nextId++,kind:'merchant',lender:'merchant_house',
