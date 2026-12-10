@@ -4323,21 +4323,11 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'governance', opensChoices:true, noConsume: true,
-    desc: function () {
-      return FB.T('Your political position, domain, obligations, {term:vassal.other}, institution, and currently available realm actions.');
-    },
-    show: function (s) {
-      return FB.governanceEligible && FB.governanceEligible(s);
-    },
     run: function () {
       if (FB.ui && FB.ui.showGovernance) FB.ui.showGovernance();
     } },
   { id: 'the_estates', opensChoices:true, noConsume: true,
     compatibilityAlias:true,
-    desc: function () {
-      return FB.T('The assembled lords of the realm — your voice among them, and the terms of your service: the {term:liege}’s aid, and silver in place of spears.');
-    },
-    show: function (s) { return FB.parliamentActive && FB.parliamentActive(s); },
     run: function (s) { if (FB.ui && FB.ui.showParliament) FB.ui.showParliament(); } },
   { id: 'coin_credit', opensChoices:true, noConsume: true, requiresAdult:true,
     desc: function () {
@@ -4368,50 +4358,35 @@ window.FB = window.FB || {};
       }
     } },
   { id:'city_dealings', opensChoices:true, noConsume:true,
-    show:function (s) { return !!FB.localInstitutionList && FB.localInstitutionList(s, 'city').length > 0; },
     run:function () { if (FB.ui && FB.ui.showLocalInstitutions) FB.ui.showLocalInstitutions('city'); } },
   { id:'offices_legitimacy', opensChoices:true, noConsume:true,
-    show:function (s) { return FB.systemEnabled(s, 'roman_offices'); },
     run:function (s) { if (FB.systemEnabled(s, 'roman_offices') && FB.ui && FB.ui.showOffices) FB.ui.showOffices(); } },
   { id:'local_kingship', opensChoices:true, noConsume:true,
-    show:function (s) { var rid = FB.governmentSelection && FB.governmentSelection.localRealm(s); return !!rid && !FB.governmentSelection.profile(s, rid).procedure; },
     run:function () { if (FB.ui && FB.ui.showLocalKingship) FB.ui.showLocalKingship(); } },
   { id:'elective_crown', opensChoices:true, noConsume:true,
-    show:function (s) { var rid = FB.governmentSelection && FB.governmentSelection.localRealm(s);
-      return !!rid && !!FB.governmentSelection.profile(s, rid).procedure || FB.electiveCrown &&
-        FB.station.rulesRealm(s.player,s) && !FB.electiveCrown(s,'player') && FB.electiveConversionTargets(s,'player').length > 0; },
     run:function (s) { if (!FB.ui) return;
       if (FB.governmentSelection.localRealm(s)) FB.ui.showLocalKingship();
       else if (FB.ui.showElectiveConversion) FB.ui.showElectiveConversion(); } },
 
   { id:'community_assembly', opensChoices:true, noConsume:true,
-    show:function (s) { var rid = s.player.liege || s.holder && s.holder[s.player.provinceId];
-      return !!(FB.governments.support && FB.governments.support.isDelegated(s,rid) && FB.governments.support.row(s,rid)); },
     run:function (s) { if (FB.ui && FB.ui.showCommunityAssembly) FB.ui.showCommunityAssembly(
       s.player.liege || s.holder && s.holder[s.player.provinceId]); } },
   { id:'mobile_coalition', opensChoices:true, noConsume:true,
-    show:function (s) { return !!(FB.mobile && FB.mobile.localRealm(s)); },
     run:function (s) { if (FB.ui && FB.ui.showMobileFollowings) FB.ui.showMobileFollowings(); } },
   { id:'ecclesiastical_government', opensChoices:true, noConsume:true,
-    show:function (s) { var E = FB.ecclesiasticalGovernment,rid = s.player.liege || s.holder[s.player.provinceId];
-      return !!(E && (E.localRealm(s) || E.conversionBindings && E.conversionBindings(s,rid).length)); },
+    // Protected guard: the sheet reviews an existing court, never a missing one.
+    guard:function (s) { var rid = s.player.liege || s.holder[s.player.provinceId];
+      return !!(rid && s.realms[rid] || FB.ecclesiasticalGovernment && FB.ecclesiasticalGovernment.localRealm(s)); },
     run:function (s) { FB.ui.showEcclesiasticalGovernment(FB.ecclesiasticalGovernment.localRealm(s) || s.player.liege || s.holder[s.player.provinceId]); } },
   { id:'civic_government', opensChoices:true, noConsume:true,
-    show:function (s) { return !!(FB.civicGovernment && FB.civicGovernment.localRealm(s)); },
     run:function (s) { if (FB.ui && FB.ui.showCivicGovernment) FB.ui.showCivicGovernment(FB.civicGovernment.localRealm(s)); } },
   { id:'civic_constitution', opensChoices:true, noConsume:true,
-    // Shown only where the court could adopt one and the player may propose it.
-    show:function (s) { var V = FB.civicGovernment, rid = s.player.liege || s.holder[s.player.provinceId];
-      return !!(V && V.conversionApplies && V.conversionApplies(s,rid) && V.conversionProposer(s,rid).allowed); },
     run:function (s) { FB.ui.showCivicConstitution(s.player.liege || s.holder[s.player.provinceId]); } },
   { id:'early_kingdom', opensChoices:true, noConsume:true,
-    show:function (s) { return FB.royalKingdom(s); },
     run:function () { FB.ui.showKingdom(); } },
   { id:'public_administration', opensChoices:true, noConsume:true,
-    show:function (s) { return FB.systemEnabled(s, 'public_offices'); },
     run:function (s) { if (FB.ui && FB.ui.showAdministration) FB.ui.showAdministration(); } },
   { id:'provincial_continuity', opensChoices:true, noConsume:true,
-    show:function (s) { return !!(FB.aristocracy && FB.aristocracy.continuityRealm(s)); },
     run:function () { if (FB.ui && FB.ui.showProvincialContinuity) FB.ui.showProvincialContinuity(); } },
   { id:'church_dealings', opensChoices:true, noConsume:true,
     show:function (s) { return !!FB.playerChurchInstitutions && FB.playerChurchInstitutions(s).length > 0; },
@@ -4433,7 +4408,6 @@ window.FB = window.FB || {};
     run:function () { if (FB.ui && FB.ui.showChurchCouncils) FB.ui.showChurchCouncils(); } },
   { id: 'royal_council', opensChoices:true, noConsume: true,
     compatibilityAlias:true,
-    show: function (s) { return FB.station.isRoyal(s.player, s); },
     run: function (s) { if (FB.ui && FB.ui.showCouncil) FB.ui.showCouncil(); } }
   ];
 
@@ -4981,7 +4955,9 @@ window.FB = window.FB || {};
       const operation = routine && routine.operation ? DEED_OPERATIONS[routine.operation] : null;
       const out = [];
       if (handler && (typeof handler.show === 'function' || typeof handler.guard === 'function' ||
-          operation && operation.guard)) out.push('visibility');
+          operation && operation.guard)) {
+        out.push('visibility');
+      }
       if (handler && (typeof handler.can === 'function' || operation && operation.can)) out.push('availability');
       return out;
     },
@@ -5288,9 +5264,9 @@ window.FB = window.FB || {};
       } else {
         /* Who is offered a deed is its data visibility. A handler keeps at
            most one optional protected visibility guard: a show function, or a
-           guard that data visibility cannot widen past. */
-        if (handler.show !== undefined && (typeof handler.show !== 'function' || handler.guard !== undefined) ||
-            handler.guard !== undefined && typeof handler.guard !== 'function' ||
+           named guard in its place that data visibility cannot widen past. */
+        if (handler.show !== undefined && typeof handler.show !== 'function' ||
+            handler.guard !== undefined && (typeof handler.guard !== 'function' || handler.show !== undefined) ||
             typeof handler.run !== 'function' && !(references.deedEvents || FBDATA.deedEvents)[def.id] && !(references.deedRoutines || FBDATA.deedRoutines)[def.id]) {
           errors.push(kind + '.' + def.id + ' handler is incomplete.');
         }
@@ -6292,8 +6268,14 @@ window.FB = window.FB || {};
       }
     }
     if (def.cooldownDays !== undefined) out.cd = def.cooldownDays;
-    // A deed without a protected guard is offered wherever its data allows.
-    if (kind === 'action' && typeof out.show !== 'function') out.show = function () { return true; };
+    /* A deed without a protected guard is offered wherever its data allows.
+       A protected guard (a handler show, or a named guard in its place) stays
+       in the engine: data may narrow the deed but never widen it past what its
+       sheet or transaction needs. */
+    if (kind === 'action' && typeof out.show !== 'function') {
+      const guard = handler.guard;
+      out.show = guard ? function (state) { return !!guard(state); } : function () { return true; };
+    }
     if (def.desc !== undefined) {
       out.desc = function (state) {
         return FB.dataText(state, state && state.player && state.player.charId,
