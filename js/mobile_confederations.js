@@ -977,14 +977,18 @@
     if (r.camps && ['recruit','demuster','move','join','leave','settle','work','trade','land','contract','replace_member'].indexOf(action)>=0) {
       q.reason='camp_operation';return q;
     }
-    if (r.columns && ['recruit','demuster','move','march','leave','replace_member','war','service','land','contract'].indexOf(action)>=0) {
+    /* A column captain whose relief request was refused or left unanswered
+       leaves with his column through this same departure review. It is not a
+       command operation, so a command without leave still reviews it. */
+    var captainLeave=action==='leave' && r.columns && M.captainDeparture ? M.captainDeparture(s,rid,t) : null;
+    if (r.columns && !captainLeave && ['recruit','demuster','move','march','leave','replace_member','war','service','land','contract'].indexOf(action)>=0) {
       q.reason='column_operation';return q;
     }
     if (r.columns && action==='settle' && ((t.final && r.columns.entries.some(function (c) {return c.status==='active';})) ||
         (s.armies || []).some(function (a) {return a.realm===rid && a.mobileCourt && (a.moveLeft>0 || (a.path || []).length); }))) {
       q.reason='commitment';return q;
     }
-    if (r.command && !M.commandPermits(s,rid,action==='decline' ? 'accept' : action==='distribute' ? 'trade' : action==='round' ? 'move' : action)) {q.reason='command';return q;}
+    if (r.command && !captainLeave && !M.commandPermits(s,rid,action==='decline' ? 'accept' : action==='distribute' ? 'trade' : action==='round' ? 'move' : action)) {q.reason='command';return q;}
     if (t.provisioning) {
       var supply=M.supplySnapshot(s,rid), expected=supply && (action==='trade' ? supply.purchase : supply.replacement);
       if (!expected || !expected.count || Object.keys(expected).some(function (k) {return t[k]!==expected[k];})) {
@@ -1166,13 +1170,17 @@
           FB.isReigningRealmRuler(s,replacement) || FB.skillSnapshot(s,replacement,'dip')<3 ||
           r.members.some(function (a) { return a.principal.id === replacement.id; })) return no('principal');
     } else if (action === 'leave') {
-      if (!am || !m || am.id !== m.id || deployed(s, rid, m.id) || committed(s, rid) ||
+      if (!am || !m || am.id !== m.id || (captainLeave ? captainLeave.deployed : deployed(s, rid, m.id)) || committed(s, rid) ||
           !safe(s, rid, t.countyId) || t.countyId !== moving.at) return no('commitment');
       var pool = copy(m.civilians); add(pool, m.reserve);
+      var campPeople = sum(pool);
+      // The captain's column leaves with him: its fighters join the same conserved transfer.
+      if (captainLeave) add(pool, captainLeave.roster);
       q.transfer = sum(pool) ? FB.populationPoolQuote(s, t.countyId, pool, sum(pool), 1) : null;
       if (sum(pool) && !q.transfer) return no('population');
       if (!FB.marketProvisionSnapshot(s,t.countyId)) return no('food');
-      q.foodTransfer = M.total(s,rid) ? r.food*sum(pool)/M.total(s,rid) : r.members.length===1 ? r.food : 0;
+      q.foodTransfer = M.total(s,rid) ? r.food*campPeople/M.total(s,rid) : r.members.length===1 ? r.food : 0;
+      if (captainLeave) q.column = {columnId:captainLeave.columnId,hostId:captainLeave.hostId,men:captainLeave.men,food:captainLeave.food};
     } else if (action === 'land') {
       if (!leader || !army || !army.men || moving.sponsorship || moving.choice || army.at!==moving.at || army.moveLeft>0 || t.countyId!==moving.at ||
           s.owner[t.countyId]!==moving.patronRealmId || s.holder[t.countyId]!==moving.patronRealmId ||
@@ -1417,8 +1425,14 @@
       r.decision = null; if (r.selection) r.selection.votes = {};
     } else if (q.action === 'leave') {
       var leaving = copy(m.civilians); add(leaving, m.reserve);
+      var departing = q.column && (s.armies || []).filter(function (a) { return a.id === q.column.hostId; })[0];
+      if (q.column && !departing) return false;
+      if (departing) add(leaving, departing.mobileRoster);
       if (!depart(s, rid, m, leaving, q.transfer)) return false;
-      FB.marketDeliverStock(s,t.countyId,'provisions',q.foodTransfer); r.food-=q.foodTransfer;
+      // The column's carried food goes to the same market as the camp share; its host retires empty.
+      var delivered = q.foodTransfer + (departing ? departing.mobileFood || 0 : 0);
+      if (departing) M.captainDeparted(s, rid, q.column.columnId, departing);
+      FB.marketDeliverStock(s,t.countyId,'provisions',delivered); r.food-=q.foodTransfer;
     } else if (q.action === 'land') {
       var target=moving.target;moving.target=t.countyId;
       if (!FB.federateRequest(s,moving.id,'land')) {moving.target=target;return false;}
@@ -2290,6 +2304,17 @@
     thresholds:{type:'object',fields:{depart:{type:'number',min:0,max:100},withhold:{type:'number',min:0,max:100},
       rival:{type:'number',min:0,max:100}},test:function (t) {return t.depart<=t.withhold && t.withhold<=t.rival;}},
     distribution:{type:'object',fields:{mode:{enum:['keep','weight','favor']},favorites:{type:'integer',min:1,max:24}}}}};
+  /* Captains' loyalty (js/mobile_columns.js). Every field is optional; an
+     omitted field keeps the engine default. */
+  var captainPolicySpec={type:'object',fields:{schema:{value:1},initial:{optional:'absent',type:'number',min:0,max:100},
+    receipt:{optional:'absent',type:'number',min:0,max:100},victory:{optional:'absent',type:'number',min:0,max:100},
+    defeat:{optional:'absent',type:'number',min:-100,max:0},refusal:{optional:'absent',type:'number',min:-100,max:0},
+    hunger:{optional:'absent',type:'object',fields:{days:{type:'integer',min:1,max:30},loyalty:{type:'number',min:-100,max:0}}},
+    idle:{optional:'absent',type:'object',fields:{seasons:{type:'integer',min:1,max:40},loyalty:{type:'number',min:-100,max:0}}},
+    bands:{optional:'absent',type:'object',fields:{strained:{type:'number',min:0,max:100},lowest:{type:'number',min:0,max:100}},
+      test:function (b) {return b.lowest<=b.strained;}},
+    readiness:{optional:'absent',type:'number',min:0,max:0.9},waitDays:{optional:'absent',type:'integer',min:1,max:1440},
+    goodwill:{optional:'absent',type:'number',min:-100,max:0},recallStanding:{optional:'absent',type:'number',min:-100,max:0}}};
   function validateCohesion(s,rid,p) {
     var r=M.row(s,rid), c=r.cohesion;
     function fail() {throw new Error(FB.T('Invalid mobile cohesion or distribution in this save.'));}
@@ -2365,7 +2390,7 @@
     Object.keys(profiles).forEach(function (id) {
       var p = profiles[id], seen = [];
       if (!keys(p,['minAge','threshold','maxMembers','maxAgreements','recruitShare','recruitCost','foodPerPerson','pasturePerPerson',
-          'accessDays','accessPrice','starvationShare','defeatShare','settlementForm','regions','members','supplyPolicy','extractionPolicy','cohesionPolicy','seasonalRound']) ||
+          'accessDays','accessPrice','starvationShare','defeatShare','settlementForm','regions','members','supplyPolicy','extractionPolicy','cohesionPolicy','seasonalRound','captainPolicy']) ||
           !whole(p.minAge) || p.minAge < 16 || p.minAge > 80 || !Number.isFinite(p.threshold) || p.threshold <= 0.5 || p.threshold > 1 ||
           !whole(p.maxMembers) || !p.maxMembers || p.maxMembers > 24 || !whole(p.maxAgreements) || !p.maxAgreements || p.maxAgreements > 12 ||
           !boundedNumber(p.recruitShare,0.5) || !boundedNumber(p.recruitCost,100) || !boundedNumber(p.foodPerPerson,1) || !p.foodPerPerson ||
@@ -2380,6 +2405,8 @@
           }) || p.supplyPolicy!==undefined && !supplyPolicyValid(p.supplyPolicy,units)) errors.push(FB.T('Invalid mobile profile {id}.',{id:id}));
       if (p && p.cohesionPolicy!==undefined) errors=errors.concat(FB.schema.faults(p.cohesionPolicy,cohesionPolicySpec,
         'mobileProfiles.'+id+'.cohesionPolicy'));
+      if (p && p.captainPolicy!==undefined) errors=errors.concat(FB.schema.faults(p.captainPolicy,captainPolicySpec,
+        'mobileProfiles.'+id+'.captainPolicy'));
       if (p && p.seasonalRound!==undefined) errors=errors.concat(FB.schema.faults(p.seasonalRound,roundSpec,
         'mobileProfiles.'+id+'.seasonalRound',{data:climateData || FBDATA}));
       if (p && p.extractionPolicy!==undefined) errors=errors.concat(FB.schema.faults(p.extractionPolicy,extractionPolicySpec,

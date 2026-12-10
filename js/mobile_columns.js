@@ -131,7 +131,9 @@
       var host=(s.armies || []).filter(function (a) {return a.id===c.hostId && a.realm===rid && a.mobileFollowing;})[0];
       return {id:c.id,hostId:c.hostId,commanderId:c.commanderId,status:c.status,
         effective:!!host && c.status==='active' && M.commandValid(s,rid) && live(s,s.chars[c.commanderId]) &&
-          r.members.some(function (m) {return m.allegiance && m.principal.id===c.commanderId;}),
+          r.members.some(function (m) {return m.allegiance && m.principal.id===c.commanderId;}) &&
+          // A captain whose departure review is blocked keeps the column with its authority suspended.
+          !(c.loyalty && c.loyalty.blocked),
         host:host ? copy(host) : null};
     })};
   };
@@ -325,7 +327,8 @@
       set.entries.forEach(function (c,i) {
         var expected=spec.entries[i], binding=r.openingBindings.filter(function (b) {return b && b.memberId===expected.commanderMemberId;})[0];
         var located=own(expected,'openingLocation');
-        if (!keys(c,['id','hostId','commanderId','status'].concat(located ? ['openingLocation'] : [])) ||
+        if (!keys(c,['id','hostId','commanderId','status'].concat(located ? ['openingLocation'] : [],own(c,'loyalty') ? ['loyalty'] : [])) ||
+            !loyaltyValid(s,rid,c) ||
             located && (!openingLocationValid(c.openingLocation,FB.campaignBookmark(s)) ||
               c.openingLocation.countyId!==expected.openingLocation.countyId ||
               own(c.openingLocation,'siteId')!==own(expected.openingLocation,'siteId') ||
@@ -333,7 +336,9 @@
             c.id!==expected.id || c.hostId!==hostId(rid,expected.id,i) ||
             !binding || !s.chars[c.commanderId] ||
             (set.schema===1 ? c.commanderId!==binding.characterId : !r.openingBindings.some(function (b) {
-              return b.characterId===c.commanderId && r.members.some(function (m) {return m.principal.id===c.commanderId;});
+              // A captain who left with his column remains its retired commander.
+              return b.characterId===c.commanderId && (c.status==='retired' && c.loyalty && c.loyalty.departed!==undefined ||
+                r.members.some(function (m) {return m.principal.id===c.commanderId;}));
             })) ||
             ['active','retired'].indexOf(c.status)<0 || hosts[c.hostId]) fail();
         hosts[c.hostId]=true;
@@ -534,6 +539,200 @@
       return list.indexOf(id)===index && id!==c.commanderId && commander(s,rid,id);
     });
   };
+  /* Captains' loyalty. A captain commands an active column host and is
+     neither the overall leader nor the player. His loyalty is saved
+     additively on the column entry and created when first needed. Where the
+     following tracks member support, that support is his loyalty and the
+     entry saves only its reasons and request. */
+  var CAPTAIN={initial:60,receipt:3,victory:6,defeat:-8,refusal:-10,hunger:{days:3,loyalty:-6},
+    idle:{seasons:2,loyalty:-4},bands:{strained:40,lowest:20},readiness:0.1,waitDays:90,goodwill:-5,recallStanding:-10};
+  var CAUSE=/^[a-z][a-z0-9_]{0,39}$/;
+  M.captainPolicy=function (s,rid) {
+    var p=M.profile(s,rid),d=p && p.captainPolicy || {},out={};
+    Object.keys(CAPTAIN).forEach(function (k) {out[k]=own(d,k) ? d[k] : CAPTAIN[k];});
+    return copy(out);
+  };
+  function cohesive(s,rid) {var p=M.profile(s,rid);return !!(p && p.cohesionPolicy && M.row(s,rid).cohesion);}
+  function captainMember(s,rid,c) {
+    return M.row(s,rid).members.filter(function (m) {return m.principal.id===c.commanderId;})[0] || null;
+  }
+  function captained(s,rid,c) {
+    var r=M.row(s,rid);
+    return !!(r && r.columns && r.status==='active' && c && c.status==='active' && armyFor(s,c) &&
+      c.commanderId!==r.leaderId && c.commanderId!==s.player.charId && captainMember(s,rid,c) && live(s,s.chars[c.commanderId]));
+  }
+  function pending(s,rid,c) {return !!(c && c.loyalty && c.loyalty.request && captained(s,rid,c));}
+  function loyaltyValid(s,rid,c) {
+    if (!own(c,'loyalty')) return true;
+    var v=c.loyalty;
+    if (own(v,'departed')) return keys(v,['departed']) && whole(v.departed) && v.departed<=s.turn && c.status==='retired';
+    var valued=own(v,'value');
+    if (!keys(v,(valued ? ['value','gainTurn','reasons'] : ['reasons']).concat(own(v,'request') ? ['request'] : [],
+        own(v,'blocked') ? ['blocked'] : [])) ||
+        valued && (!Number.isFinite(v.value) || v.value<0 || v.value>100 || !whole(v.gainTurn) || v.gainTurn>s.turn) ||
+        !Array.isArray(v.reasons) || v.reasons.length>6 || v.reasons.some(function (x) {
+          return !keys(x,['cause','turn','amount']) || typeof x.cause!=='string' || !CAUSE.test(x.cause) ||
+            !whole(x.turn) || x.turn>s.turn || !Number.isFinite(x.amount) || Math.abs(x.amount)>100;
+        })) return false;
+    var q=v.request,b=v.blocked;
+    if (q!==undefined && (!keys(q,['turn'].concat(own(q,'refusedTurn') ? ['refusedTurn'] : [])) || !whole(q.turn) || q.turn>s.turn ||
+        own(q,'refusedTurn') && (!whole(q.refusedTurn) || q.refusedTurn<q.turn || q.refusedTurn>s.turn))) return false;
+    return b===undefined || !!q && keys(b,['turn','reason']) && whole(b.turn) && b.turn<=s.turn &&
+      typeof b.reason==='string' && CAUSE.test(b.reason);
+  }
+  function bandOf(value,bands) {return value<bands.lowest ? 'lowest' : value<bands.strained ? 'strained' : 'steady';}
+  /* The one pure read. It never creates the record: an untouched captain
+     reads his declared starting value. */
+  M.captainLoyalty=function (s,rid,columnId) {
+    var c=column(s,rid,columnId);
+    if (!captained(s,rid,c)) return null;
+    var policy=M.captainPolicy(s,rid),v=c.loyalty && !own(c.loyalty,'departed') ? c.loyalty : {},m=captainMember(s,rid,c);
+    var shared=cohesive(s,rid),value=shared ? m.support : own(v,'value') ? v.value : policy.initial,band=bandOf(value,policy.bands);
+    var a=armyFor(s,c),daily=M.hostSupplySnapshot(s,a).daily,gain=shared ? m.lastGainTurn : own(v,'gainTurn') ? v.gainTurn : s.turn;
+    var request=v.request ? {turn:v.request.turn,refused:own(v.request,'refusedTurn'),
+      dueTurn:own(v.request,'refusedTurn') ? v.request.refusedTurn : v.request.turn+policy.waitDays} : null;
+    return {columnId:c.id,commanderId:c.commanderId,memberId:m.id,value:value,source:shared ? 'member' : 'column',
+      band:band,bands:copy(policy.bands),readiness:band==='steady' ? 0 : policy.readiness,reasons:copy(v.reasons || []),
+      pressures:{hungry:!shared && daily>0 && a.mobileFood<daily*policy.hunger.days,
+        idleSeasons:shared ? 0 : Math.floor((s.turn-gain)/90),idleLimit:policy.idle.seasons},
+      request:request,departureDue:!!request && band==='lowest' && s.turn>=request.dueTurn,
+      blocked:v.blocked ? copy(v.blocked) : null,policy:policy};
+  };
+  function ensure(s,rid,c) {
+    if (!c.loyalty || own(c.loyalty,'departed')) c.loyalty={reasons:[]};
+    if (!cohesive(s,rid) && !own(c.loyalty,'value')) {
+      c.loyalty.value=M.captainPolicy(s,rid).initial;c.loyalty.gainTurn=s.turn;
+    }
+    return c.loyalty;
+  }
+  function note(v,cause,amount,turn) {
+    v.reasons.push({cause:cause,turn:turn,amount:amount});
+    if (v.reasons.length>6) v.reasons.splice(0,v.reasons.length-6);
+  }
+  function recovered(s,rid,c) {
+    var v=c.loyalty,read=M.captainLoyalty(s,rid,c.id);
+    if (v && read && read.band!=='lowest' && (v.request || v.blocked)) {delete v.request;delete v.blocked;}
+  }
+  /* The one change function. Any owner, such as a council focus, may call it
+     with its own cause id; the value stays within 0..100. */
+  M.changeCaptainLoyalty=function (s,rid,columnId,amount,cause) {
+    var c=column(s,rid,columnId);
+    if (!captained(s,rid,c) || !Number.isFinite(amount) || typeof cause!=='string' || !CAUSE.test(cause)) return null;
+    var v=ensure(s,rid,c),m=captainMember(s,rid,c),value;
+    amount=FB.clamp(amount,-100,100);
+    if (cohesive(s,rid)) value=m.support=FB.clamp(m.support+amount,0,100);
+    else {
+      value=v.value=FB.clamp(v.value+amount,0,100);
+      if (amount>0) v.gainTurn=s.turn;
+    }
+    if (amount) note(v,cause,amount,s.turn);
+    recovered(s,rid,c);
+    M.row(s,rid).revision++;
+    return value;
+  };
+  /* The captain's own column and member pool leave together through the
+     ordinary departure review once a request is due. */
+  M.captainDeparture=function (s,rid,t) {
+    var r=M.row(s,rid),m=r && r.columns && t && r.members.filter(function (v) {return v.id===t.memberId;})[0];
+    var c=m && r.columns.entries.filter(function (v) {
+      var read=v.commanderId===m.principal.id && M.captainLoyalty(s,rid,v.id);
+      return read && read.departureDue;
+    })[0];
+    if (!c) return null;
+    var a=armyFor(s,c);
+    return {columnId:c.id,hostId:a.id,men:a.men,food:a.mobileFood,roster:copy(a.mobileRoster),deployed:!!departureBlock(s,rid,c,m,true)};
+  };
+  M.captainDeparted=function (s,rid,columnId,army) {
+    var c=column(s,rid,columnId);
+    army.mobileRoster=[];army.units={};army.men=0;army.mobileFood=0;
+    FB.disbandArmy(s,army);
+    c.status='retired';c.loyalty={departed:s.turn};
+  };
+  /* Cheap checks first: deployed fighters, external commitments and lawful
+     access at camp. Population and market gates belong to the review. */
+  function departureBlock(s,rid,c,m,fieldOnly) {
+    var a=armyFor(s,c),moving=M.migration(s,rid);
+    if ((s.armies || []).some(function (h) {
+      return h!==a && h.realm===rid && h.mobileFollowing && (h.mobileRoster || []).some(function (x) {return x.memberId===m.id;});
+    }) || !halted(a) || a.at!==moving.at || a.warId && FB.ordinaryWarById(s,a.warId)) return 'deployed';
+    if (fieldOnly) return null;
+    if (committed(s,rid)) return 'commitment';
+    return M.provisioningAccess(s,rid,moving.at) ? null : 'access';
+  }
+  function captainDepart(s,rid,c) {
+    var r=M.row(s,rid),m=captainMember(s,rid,c),v=c.loyalty,reason=departureBlock(s,rid,c,m);
+    if (!reason) {
+      var reviewed=M.review(s,{realmId:rid,action:'leave',terms:{memberId:m.id,countyId:M.migration(s,rid).at},
+        actor:{kind:'character',id:c.commanderId}});
+      if (M.commit(s,reviewed)) return true;
+      reason=reviewed && reviewed.review && reviewed.review.reason || 'operation';
+    }
+    if (!v.blocked || v.blocked.reason!==reason) {v.blocked={turn:v.blocked ? v.blocked.turn : s.turn,reason:reason};r.revision++;}
+    return false;
+  }
+  /* Relief choices in order: an eligible member without a column, another
+     host, the camp, then a member who already commands another column. */
+  M.captainReliefOptions=function (s,rid,columnId) {
+    var r=M.row(s,rid),c=column(s,rid,columnId);
+    if (!c) return [];
+    var busy=r.columns.entries.filter(function (v) {return v.status==='active';}).map(function (v) {return v.commanderId;});
+    var candidates=M.columnCommanderCandidates(s,rid,c.id);
+    var out=candidates.filter(function (id) {return busy.indexOf(id)<0;}).map(function (id) {return {columnId:c.id,candidateId:id};});
+    r.columns.entries.forEach(function (v) {if (v!==c && v.status==='active') out.push({columnId:c.id,otherColumnId:v.id});});
+    out.push({columnId:c.id,intoCamp:true});
+    candidates.forEach(function (id) {if (busy.indexOf(id)>=0) out.push({columnId:c.id,candidateId:id});});
+    return out;
+  };
+  function captainAI(s,rid,c) {
+    var leader=M.leader(s,rid);
+    if (!leader || leader.id===s.player.charId) return false;
+    return M.captainReliefOptions(s,rid,c.id).some(function (terms) {
+      return M.commit(s,M.reviewColumns(s,{realmId:rid,action:'relieve',terms:terms,actor:{kind:'character',id:leader.id}}));
+    });
+  }
+  function captainSeason(s,rid,c) {
+    var r=M.row(s,rid),read=M.captainLoyalty(s,rid,c.id),policy=read.policy;
+    // Member support already carries hunger and idleness where it is tracked.
+    if (read.source==='column') {
+      if (!c.loyalty || own(c.loyalty,'departed')) {ensure(s,rid,c);r.revision++;}
+      if (read.pressures.hungry) M.changeCaptainLoyalty(s,rid,c.id,policy.hunger.loyalty,'hunger');
+      if (read.pressures.idleSeasons>=policy.idle.seasons) M.changeCaptainLoyalty(s,rid,c.id,policy.idle.loyalty,'idleness');
+      read=M.captainLoyalty(s,rid,c.id);
+    }
+    if (read.band!=='lowest' || c.loyalty && c.loyalty.request) return;
+    ensure(s,rid,c).request={turn:s.turn};r.revision++;
+    if (r.members.some(function (m) {return m.principal.id===s.player.charId;}))
+      FB.news(s,FB.msg('news.mobile.captain_request','{name} asks to be relieved of a column command in {realm}.',
+        {name:s.chars[c.commanderId].name,realm:FB.realmNameParam(s,rid)}));
+  }
+  /* Once a day, before the following's own day: seasonal causes and
+     requests, then due departures and AI answers. */
+  function captainDay(s,rid) {
+    var r=M.row(s,rid),season=s.turn>0 && s.turn%90===0;
+    r.columns.entries.slice().forEach(function (c) {
+      if (r.status!=='active') return;
+      if (!captained(s,rid,c)) {
+        if (c.loyalty && (c.loyalty.request || c.loyalty.blocked)) {delete c.loyalty.request;delete c.loyalty.blocked;r.revision++;}
+        return;
+      }
+      if (c.loyalty && (c.loyalty.request || c.loyalty.blocked)) {
+        var before=JSON.stringify(c.loyalty);recovered(s,rid,c);
+        if (JSON.stringify(c.loyalty)!==before) r.revision++;
+      }
+      if (season) captainSeason(s,rid,c);
+      var read=M.captainLoyalty(s,rid,c.id);
+      if (!read || !read.request) return;
+      // AI leaders review open requests every tenth day after they are made.
+      if (read.departureDue) captainDepart(s,rid,c);
+      else if (!read.request.refused && s.turn>read.request.turn && s.turn%10===0) captainAI(s,rid,c);
+    });
+  }
+  M.columnReadiness=function (s,army) {
+    var r=army && army.mobileFollowing && M.row(s,army.realm);
+    var c=r && r.columns && r.columns.entries.filter(function (v) {return v.status==='active' && v.hostId===army.id;})[0];
+    var read=c && M.captainLoyalty(s,army.realm,c.id);
+    return read ? read.readiness : 0;
+  };
   M.columnSupplyDay = function (s,rid) {
     var r=M.row(s,rid);
     r.columns.entries.forEach(function (c) {
@@ -551,25 +750,62 @@
       FB.treasuryAvailable(s,rid),M.profile(s,rid),definition(s,rid),
       provisioning ? r.columns.entries.map(function (c) {var a=armyFor(s,c);return a && FB.marketProvisionSnapshot(s,a.at);}) : null]);
   }
-  function quote(s,request) {
+  /* Relief answers a captain's pending request. Granting runs the ordinary
+     reassignment, reunion or camp review; a recall is the same transaction
+     asked of the superior who issued the commission. */
+  function reliefQuote(s,request,q) {
+    var rid=request.realmId,r=M.row(s,rid),t=request.terms,action=request.action,c=column(s,rid,t.columnId);
+    var leader=M.leader(s,rid),read=c && M.captainLoyalty(s,rid,c.id),policy=M.captainPolicy(s,rid);
+    function no(reason) {q.reason=reason;return q;}
+    if (!leader || leader.id!==request.actor.id) return no('command');
+    if (!read || !read.request) return no('relief_request');
+    q.signature=signature(s,rid,false);
+    if (action==='refuse_relief') {
+      if (read.request.refused) return no('relief_request');
+      q.loyalty=policy.refusal;q.allowed=true;q.reason=null;return q;
+    }
+    if (own(t,'intoCamp') && t.intoCamp!==true) return no('operation');
+    var issuer=r.command && M.commandIssuer(s,rid),superior=issuer && issuer.characterId;
+    if (action==='request_recall' && !(superior && live(s,s.chars[superior]))) return no('no_superior');
+    var inner=own(t,'candidateId') ? {action:'assign',terms:{columnId:c.id,candidateId:t.candidateId}} :
+      own(t,'otherColumnId') ? {action:'merge',terms:{columnId:t.otherColumnId,otherColumnId:c.id}} :
+      {action:'demuster',terms:{columnId:c.id}};
+    var sub=quote(s,{realmId:rid,action:inner.action,terms:inner.terms,actor:copy(request.actor)},
+      action==='request_recall' ? 'recall' : 'relieve');
+    if (!sub.allowed) return no(sub.reason);
+    q.relief=sub;
+    if (leader.id===s.player.charId) q.standing=action==='relieve' ? {characterId:c.commanderId,amount:policy.goodwill} :
+      {characterId:superior,amount:policy.recallStanding};
+    q.allowed=true;q.reason=null;return q;
+  }
+  function quote(s,request,mode) {
     var rid=request.realmId,r=M.row(s,rid),t=request.terms,action=request.action,actor=request.actor;
     var q={allowed:false,reason:'column_operation',realmId:rid,action:action,terms:copy(t || {}),cost:0,signature:null};
     var fields={march:['columnId','countyId'],move:['columnId','countyId'],stop:['columnId'],
       split:['columnId','otherColumnId','unitId','count'],merge:['columnId','otherColumnId'],
       recruit:['columnId','unitId','count'],demuster:['columnId'],assign:['columnId','candidateId'],war:['columnId','causes'],
-      trade:['columnId','count','provisioning'],load:['columnId','count','provisioning'],unload:['columnId','count','provisioning']};
-    var allowedFields=own(fields,action) ? fields[action].slice() : null;
+      trade:['columnId','count','provisioning'],load:['columnId','count','provisioning'],unload:['columnId','count','provisioning'],
+      refuse_relief:['columnId']};
+    var relief=action==='relieve' || action==='request_recall';
+    var allowedFields=relief ? ['columnId'].concat(own(t,'candidateId') ? ['candidateId'] : own(t,'otherColumnId') ? ['otherColumnId'] : ['intoCamp']) :
+      own(fields,action) ? fields[action].slice() : null;
     if (action==='recruit' && t && t.provisioning===true) allowedFields.push('provisioning');
     if (!keys(request,['realmId','action','terms','actor']) || !r || !r.columns || r.status!=='active' ||
         !allowedFields || !keys(t,allowedFields) || !keys(actor,['kind','id']) || actor.kind!=='character') return q;
+    if (relief || action==='refuse_relief') return reliefQuote(s,request,q);
     if (r.camps && ['move','recruit','demuster','load','unload','trade'].indexOf(action)>=0) {q.reason='camp_operation';return q;}
     var c=column(s,rid,t.columnId),a=armyFor(s,c),other=column(s,rid,t.otherColumnId),b=armyFor(s,other);
     var leader=M.leader(s,rid),overall=!!leader && leader.id===actor.id,p=M.profile(s,rid),moving=M.migration(s,rid);
     var permission=action==='load' || action==='unload' ? 'trade' : action==='assign' || action==='stop' ? 'march' : action==='merge' ? 'demuster' : action==='split' ? 'recruit' : action;
     function no(reason) {q.reason=reason;return q;}
-    if (!c || !moving || moving.endTurn<=s.turn || !M.commandPermits(s,rid,permission) ||
+    // A recall is the superior's own transaction, outside the following's operations.
+    if (!c || !moving || moving.endTurn<=s.turn || mode!=='recall' && !M.commandPermits(s,rid,permission) ||
         (['march','stop','trade','load','unload'].indexOf(action)>=0 ? !M.columnAuthority(s,rid,c.id,actor) : !overall)) return no('command');
     if (action!=='assign' && !commander(s,rid,c.commanderId)) return no('principal');
+    /* A suspended column takes no ordinary order, and a captain with a
+       pending request is replaced or folded only through relief. */
+    if (!mode && c.loyalty && c.loyalty.blocked && captained(s,rid,c)) return no('command');
+    if (!mode && ['assign','merge','demuster'].indexOf(action)>=0 && (pending(s,rid,c) || pending(s,rid,other))) return no('captain_request');
     if (t.provisioning) {
       var supply=M.columnSupplyPlan(s,rid),entry=supply && supply.entries.filter(function (e) {return e.columnId===c.id;})[0];
       var expected=action==='recruit' ? supply && supply.replacement : entry && entry[action];
@@ -653,12 +889,15 @@
   var warPermit=null;
   M.columnWarAllowed=function (s,rid,war) {return !!warPermit && warPermit.state===s && warPermit.realmId===rid && warPermit.war===war;};
   FB.governmentSelection.registerSource('mobile_columns',{
-    quote:quote,
+    quote:function (s,request) {return quote(s,request);},
     apply:function (s,request,reviewed) {
       var q=quote(s,request);if (!q.allowed || JSON.stringify(q)!==JSON.stringify(reviewed)) return false;
+      // Relief applies its reviewed reassignment, reunion or camp return unchanged.
+      var outer=q;if (q.relief) q=q.relief;
       var rid=request.realmId,r=M.row(s,rid),t=q.terms,c=column(s,rid,t.columnId),a=armyFor(s,c);
       var other=column(s,rid,t.otherColumnId),b=armyFor(s,other),moving=M.migration(s,rid);
-      if (q.action==='assign') {c.commanderId=t.candidateId;r.columns.schema=2;if (a) stop(a);}
+      // A new commander starts from the declared loyalty when first needed.
+      if (q.action==='assign') {c.commanderId=t.candidateId;r.columns.schema=2;delete c.loyalty;if (a) stop(a);}
       else if (q.action==='march' || q.action==='move') {
         var oldMode=a.mobileCourt;a.mobileCourt=q.action==='move';
         if (!order(s,a,t.countyId)) {a.mobileCourt=oldMode;return false;}
@@ -697,6 +936,14 @@
         try {created=FB.registerOrdinaryWar(s,rid,war);} finally {warPermit=null;}
         if (!created) return false;a.warId=created.id;
       }
+      if (outer.action==='refuse_relief') {
+        c.loyalty.request.refusedTurn=s.turn;
+        M.changeCaptainLoyalty(s,rid,c.id,outer.loyalty,'refused_request');
+      } else if (outer.relief) {
+        // The relieved captain stays in the following without a command.
+        delete column(s,rid,outer.terms.columnId).loyalty;
+        if (outer.standing) FB.adjustStanding(s,{kind:'character',id:outer.standing.characterId},outer.standing.amount,'mobile_columns');
+      }
       r.revision++;FB.governments.invalidate();if (FB.ui && FB.ui.mapDirty) FB.ui.mapDirty();return true;
     }
   });
@@ -708,9 +955,12 @@
     Object.keys(s.authority && s.authority.governments || {}).forEach(function (rid) {
       var r=M.row(s,rid),moving=r && M.migration(s,rid);
       if (!r || !r.columns || r.status!=='active') return;
+      if (r.lastDay!==s.turn && M.active(s,rid)) captainDay(s,rid);
+      if (r.status!=='active') return;
       r.columns.entries.forEach(function (c) {
         var a=armyFor(s,c);if (!a) return;
-        if (!commander(s,rid,c.commanderId) || !moving || moving.endTurn<=s.turn ||
+        // A suspended column holds where it stands until its block clears.
+        if (!commander(s,rid,c.commanderId) || !moving || moving.endTurn<=s.turn || c.loyalty && c.loyalty.blocked ||
             !M.commandPermits(s,rid,a.mobileCourt ? 'move' : 'march') ||
             (a.path || []).some(function (pid) {return !M.passage(s,rid,pid,a.mobileCourt);})) stop(a);
       });
@@ -718,4 +968,35 @@
     return day(s);
   };
   FB.mobileDay=M.day;
+  /* Shared receipts, victories and defeats move each captain's loyalty. Where
+     member support is tracked it has already moved; the column keeps the reason. */
+  var battle=M.cohesionBattle;
+  M.cohesionBattle=function (s,hosts,won) {
+    battle(s,hosts,won);
+    (hosts || []).forEach(function (a) {
+      var rid=a && a.mobileFollowing && a.realm,r=rid && M.row(s,rid);
+      var c=r && r.columns && r.columns.entries.filter(function (v) {return v.status==='active' && v.hostId===a.id;})[0];
+      if (!c || !captained(s,rid,c)) return;
+      var cohesion=cohesive(s,rid) && M.profile(s,rid).cohesionPolicy,policy=M.captainPolicy(s,rid),cause=won ? 'victory' : 'defeat';
+      if (!cohesion) {M.changeCaptainLoyalty(s,rid,c.id,won ? policy.victory : policy.defeat,cause);return;}
+      var amount=won ? cohesion.victory : cohesion.defeat;
+      if (amount) {note(ensure(s,rid,c),cause,amount,s.turn);recovered(s,rid,c);r.revision++;}
+    });
+  };
+  var receipt=M.recordReceipt;
+  M.recordReceipt=function (s,rid,source,sourceId,gold,food) {
+    var result=receipt(s,rid,source,sourceId,gold,food),r=M.row(s,rid);
+    if (r && r.columns && r.status==='active' && (gold || food) && !cohesive(s,rid)) {
+      var amount=M.captainPolicy(s,rid).receipt;
+      r.columns.entries.forEach(function (c) {if (captained(s,rid,c)) M.changeCaptainLoyalty(s,rid,c.id,amount,'shared_receipt');});
+    }
+    return result;
+  };
+  /* A strained or lowest-band captain's host fights below its readiness. The
+     per-host battle term carries it, so every battle reads the same value. */
+  var fortBonus=FB.fortBattleBonus;
+  FB.fortBattleBonus=function (state,pid,army) {
+    var bonus=fortBonus(state,pid,army);
+    return army && army.mobileFollowing ? bonus-M.columnReadiness(state,army) : bonus;
+  };
 })();
