@@ -223,11 +223,13 @@ test('owned focuses keep no handler show, tick or description and are offered fr
       delete table[id];
       return Object.assign({}, FBDATA, { focusRoutines:table });
     }
-    // The validator names a focus incomplete only when its handler has no part of its own.
+    /* The handler keeps no part beside its id, so the routine supplies the
+       tick and the record the description: without either the validator
+       rejects the focus. */
     const handlers = {};
     for (const id of owned) {
       handlers[id] = {
-        show:FB.validateActionData(without(id, 'visibility'), FBDATA.deeds).indexOf('focus.' + id + ' handler is incomplete.') < 0,
+        parts:FB.focusHandlerParts(id),
         tick:FB.validateActionData(FBDATA.focuses, FBDATA.deeds, routinesWithout(id)).indexOf('focus.' + id + ' handler is incomplete.') < 0,
         desc:FB.validateActionData(without(id, 'desc'), FBDATA.deeds).indexOf('focus.' + id + ' must have a description source.') < 0
       };
@@ -320,7 +322,7 @@ test('owned focuses keep no handler show, tick or description and are offered fr
     return { handlers:handlers, data:data, mismatches:mismatches, checked:checked, pure:pure,
       shown:Object.keys(shown).sort(), hidden:Object.keys(hidden).sort() };
   }, OWNED);
-  for (const id of OWNED) expect(result.handlers[id], id).toEqual({ show:false, tick:false, desc:false });
+  for (const id of OWNED) expect(result.handlers[id], id).toEqual({ parts:[], tick:false, desc:false });
   expect(result.data).toEqual({ valid:[], visibility:[], kinds:['fieldCommand', 'plotProgress', 'researchPatronage'],
     policies:[], registry:['fieldCommand', 'plotProgress', 'researchPatronage'] });
   expect(result.pure).toEqual([true, true, true]);
