@@ -32,7 +32,7 @@ window.FB = window.FB || {};
   }
   function vocationalMultiplier(state, focus) {
     // Work done by an exclusive operation, such as household service, keeps its own rate.
-    if (focus && focusRoutineExclusive(state, FBDATA.focusRoutines[focus.id])) return 1;
+    if (focus && focusRoutineExclusive(state, resolvedFocusRoutine(state, focus))) return 1;
     if (!focus || !focus.vocational || !FB.householdWorkMultiplier) return 1;
     const profession = state.player.profession;
     const vocations = Array.isArray(focus.vocational) ? focus.vocational : [focus.vocational];
@@ -2842,14 +2842,20 @@ window.FB = window.FB || {};
 
   const DEED_HANDLERS = [
 
+  /* Work and life deeds. Who is offered each one is its data visibility and
+     eligibility (data/actions.js). A show function here is only a protected
+     guard: the state the deed's own transaction or sheet cannot run without.
+     Data decides who is offered them but never shows one past its guard. The
+     guards are listed in docs/MODDING.md (Protected deed guards). */
   { id: 'poach', opensChoices:true, noConsume:true, deferCooldown:true,
     requiresAdult:true,
-    show: function (s) { return FB.station.isSerf(s.player, s); },
     run: function () {
       if (FB.ui && FB.ui.showSerfHostileDeeds) {
         FB.ui.showSerfHostileDeeds();
       }
     } },
+  /* Its chance, branches, Standing, rival heat and news are the deedRoutines
+     record. Guard: a rival exists. */
   { id: 'scheme_rival', requiresAdult:true, automatableRecurring:true,
     desc: function (s) {
       const r = FB.getRole(s, 'rival');
@@ -2857,25 +2863,7 @@ window.FB = window.FB || {};
         ? FB.T('Undermine {name} by fair means or foul.', { name: r.name })
         : FB.T('Undermine your rival by fair means or foul.');
     },
-    show: function (s) { return !!FB.getRole(s, 'rival'); },
-    run: function (s) {
-      const r = FB.getRole(s, 'rival');
-      const policy = FBDATA.actionPolicies.scheme_rival;
-      // a rival who trusts you never sees the knife coming
-      if (FB.chance(socialDeedChance(s, 'scheme_rival'))) {
-        FB.applyEffects(s, { prestige: policy.successPrestige, skills: { int: FB.chance(policy.trainingChance) ? 1 : 0 } });
-        FB.adjustStanding(s, { kind:'character', id:r.id }, policy.successStanding,
-          'deed:scheme_rival');
-        FB.changeRivalHeat(s, policy.successHeat);
-        FB.news(s, FB.msg('news.action.scheme_rival_success',
-          'Your quiet work costs {name} dearly.', { name: r.name }));
-      } else {
-        FB.applyEffects(s, { prestige: policy.failurePrestige });
-        FB.changeRivalHeat(s, policy.failureHeat);
-        FB.news(s, FB.msg('news.action.scheme_rival_failure',
-          'The scheme unravels, and fingers point at you.', {}));
-      }
-    } },
+    show: function (s) { return !!FB.getRole(s, 'rival'); } },
   { id: 'seek_match', opensChoices:true, requiresAdult:true,
     cd: FB.marriageProspectRefreshDays(), noConsume: true,
     cooldownDays: function () {
@@ -2920,6 +2908,8 @@ window.FB = window.FB || {};
           current:spouses, limit:limit
         });
     },
+    /* Guard: marriage law allows another spouse, no courtship is under way
+       and no clerical celibacy binds the player. */
     show: function (s) {
       const m = me(s);
       const clergyCelibate = FB.religiousCelibate && FB.religiousCelibate(s, m);
@@ -2934,6 +2924,7 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'propose', opensChoices:true, noConsume:true, deferCooldown:true,
+    /* Guard: a courted suitor is ready to hear a proposal. */
     show: function (s) { return suitorReady(s) && FB.canPropose(s); },
     run: function (s) {
       const p = s.player, m = s.chars[p.charId];
@@ -2965,8 +2956,6 @@ window.FB = window.FB || {};
     } },
 
   { id: 'go_to_town', opensChoices:true, noConsume: true, requiresAdult:true,
-    show: function () { return true; },
-    can: function (s) { return FB.settlementsOf(s, s.player.provinceId).length ? true : 'Only wilderness here.'; },
     run: function (s) { if (FB.ui && FB.ui.showSettlements) FB.ui.showSettlements(); } },
   { id: 'attend_auction', opensChoices:true, noConsume:true, requiresAdult:true,
     desc: function (s) {
@@ -3017,7 +3006,6 @@ window.FB = window.FB || {};
     } },
   { id:'games_calendar', opensChoices:true, noConsume:true,
     desc:function () { return FB.T('Browse funded games, admission, purses and travel dates.'); },
-    show:function () { return true; }, can:function () { return true; },
     run:function () { FB.ui.showGames(); } },
   { id:'host_games', opensChoices:true, noConsume:true, requiresAdult:true,
     desc:function () { return FB.T('Fund a seven-day gathering at a settlement you directly own.'); },
@@ -3026,9 +3014,8 @@ window.FB = window.FB || {};
     run:function () { FB.ui.showHostGames(); } },
   { id: 'take_road', opensChoices:true, noConsume: true, requiresAdult:true,
     desc: function () { return FB.T('Choose a purpose and travel county by county over game time.'); },
-    show: function (s) {
-      return !s.player.travel && FB.station.isFree(s.player, s);
-    },
+    /* Guard: no journey is under way. */
+    show: function (s) { return !s.player.travel; },
     can: function (s) {
       return FB.travelAnyPurposeEligible
         ? FB.travelAnyPurposeEligible(s) : FB.T('The roads are not ready.');
@@ -3056,6 +3043,7 @@ window.FB = window.FB || {};
               : FB.T('Return along the saved route after the required stay. You may remain and keep finding local work as long as you like.')))
           : FB.T('Abandon the journey and retrace the road. Nothing is refunded.'));
     },
+    /* Guard: a journey is under way. */
     show: function (s) { return !!s.player.travel; },
     can: function (s) {
       return FB.travelReturnEligible
@@ -3086,6 +3074,7 @@ window.FB = window.FB || {};
       }
       return FB.T('Purchase local commodities in this market to transport and sell in your home county on the road back.');
     },
+    /* Guard: a trade journey has reached its market. */
     show: function (s) {
       const t = s.player.travel;
       return !!(t && t.phase === 'arrived' && FB.travelPurposeKind(t.purpose) === 'trade');
@@ -3110,6 +3099,7 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Reconsider abdication and residence in the wedding county before this journey ends.');
     },
+    /* Guard: the journey carries a residence decision after a marriage. */
     show: function (s) {
       return !!(s.player.travel && s.player.travel.marriageResidence);
     },
@@ -3127,10 +3117,10 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Move the household here. Each character may make this permanent move only once in their lifetime.');
     },
+    /* Guard: an ordinary journey has arrived and the lifetime move is unused. */
     show: function (s) {
       return !!(s.player.travel && s.player.travel.phase === 'arrived' &&
         FB.travelPurposeKind(s.player.travel.purpose) !== 'frontier' &&
-        FB.station.isFreeUnlanded(s.player, s) &&
         !s.player.travelSettlement);
     },
     can: function (s) {
@@ -3148,10 +3138,10 @@ window.FB = window.FB || {};
         gateway: status ? status.gatewayName : ''
       });
     },
+    /* Guard: a frontier withdrawal has arrived and the lifetime move is unused. */
     show: function (s) {
       return !!(s.player.travel && FB.travelPurposeKind(s.player.travel.purpose) === 'frontier' &&
         s.player.travel.phase === 'arrived' &&
-        FB.station.isFreeUnlanded(s.player, s) &&
         !s.player.travelSettlement);
     },
     can: function (s) {
@@ -3387,7 +3377,6 @@ window.FB = window.FB || {};
     desc: function () {
       return FB.T('Take up the language and customs of another people — yourself alone, or your whole household. Prestige pays the price, and your neighbors will mark the change.');
     },
-    show: function () { return true; },
     can: function (s) { return conversionProbe(s, 'culture'); },
     statusReadyTurn: function (s) {
       return conversionReadyTurn(s, 'culture');
@@ -3499,19 +3488,18 @@ window.FB = window.FB || {};
     desc:function (s) { return FB.T('Bread and coin for the poor at the {temple} gate. ({money:amount})', {temple:FB.templeWord(me(s).religion),amount:FBDATA.deedRoutines.give_alms.costs && FBDATA.deedRoutines.give_alms.costs.gold || 0}); },
     show: function () { return true; } },
   { id: 'begin_plot', opensChoices:true, noConsume: true, requiresAdult:true,
-    show: function (s) { return !s.player.plot &&
-      !s.player.flags.in_prison && !(FB.intrigueCaptivityOf &&
-        FB.intrigueCaptivityOf(s, s.player.charId)); },
+    /* Guard: no plot is already under way. */
+    show: function (s) { return !s.player.plot; },
     run: function (s) { if (FB.ui && FB.ui.showPlots) FB.ui.showPlots(); } },
   { id: 'intrigue_assets', opensChoices:true, noConsume: true,
+    /* Guard: a hostile scheme, captive or leverage exists to review. */
     show: function (s) { return !!(FB.intrigueAssetsAvailable &&
       FB.intrigueAssetsAvailable(s)); },
     run: function () {
       if (FB.ui && FB.ui.showIntrigueAssets) FB.ui.showIntrigueAssets();
     } },
   /* Its chance, branches, training and news are the deedRoutines record. */
-  { id: 'mediate', automatableRecurring:true, requiresAdult:true,
-    show: function (s) { return !FB.station.isLanded(s.player, s); } },
+  { id: 'mediate', automatableRecurring:true, requiresAdult:true },
   { id: 'swear_friend', requiresAdult:true,
     desc: function (s) {
       const f = FB.getRole(s, 'friend', false);
@@ -3519,12 +3507,8 @@ window.FB = window.FB || {};
         ? FB.T('Bind {name} to your house by oath — for life.', { name: f.name })
         : FB.T('Bind your friend to your house by oath — for life.');
     },
-    show: function (s) {
-      const f = FB.getRole(s, 'friend', false);
-      return !!f &&
-        FB.standingOf(s, { kind:'character', id:f.id }) >= 40 &&
-        !s.player.flags.sworn_friend;
-    } },
+    /* Guard: a friend exists to swear the oath with. */
+    show: function (s) { return !!FB.getRole(s, 'friend', false); } },
   { id: 'send_envoy', opensChoices:true, noConsume: true,
     show: function (s) { return FB.station.rulesRealm(s.player, s) && FB.isPlayerSovereign(s); },
     can: function (s) {
@@ -3537,13 +3521,14 @@ window.FB = window.FB || {};
     run: function () { if (FB.ui && FB.ui.showForeignPolicy) FB.ui.showForeignPolicy(); } },
 
   { id: 'better_household', opensChoices:true, noConsume: true,
-    show: function () { return true; },
     inUse: function (s) {
       const standards = s.player.householdStandards || {};
       return !!FB.householdShortfallFirst(s) || Object.keys(standards).some(function (id) {
         return standards[id] > 0;
       });
     },
+    /* Guard: a child keeps only what the household already maintains, and
+       the sheet needs a standard or property left to offer. */
     can: function (s) {
       if (!adult(s)) {
         if (FB.householdShortfallFirst(s)) return true;
@@ -3567,6 +3552,9 @@ window.FB = window.FB || {};
         ? 'Manage household occupations, apprenticeships, workers, and family businesses.'
         : 'Choose occupations, arrange apprenticeships, staff shops, and grow family businesses.';
     },
+    /* Guard: someone can work: an adult player, another household member or
+       an enterprise. Data visibility also decides who may found enterprises
+       (FB.enterprisesOffered), so this stays apart from it. */
     show: function (s) {
       return adult(s) || FB.householdMembers(s).length > 1 ||
         FB.enterpriseList(s).length > 0;
@@ -3591,10 +3579,8 @@ window.FB = window.FB || {};
           enterprise:Math.round(status.terms.enterpriseBonus * 100)
         });
     },
-    show: function (s) {
-      return !!FB.guildMonopolyCareer(s) &&
-        !(FB.playerChurchOfficeOnly && FB.playerChurchOfficeOnly(s));
-    },
+    /* Guard: the player is guildmaster of a trade a monopoly can cover. */
+    show: function (s) { return !!FB.guildMonopolyCareer(s); },
     can: function (s) {
       if (s.player.guildMonopolies && s.player.guildMonopolies.incoming && s.player.guildMonopolies.incoming.lawId) return true;
       if (FB.industryLaws.grantList(s).length) return true;
@@ -3634,6 +3620,8 @@ window.FB = window.FB || {};
       const r = FB.householdServiceRecord(s);
       return r && r.status !== 'ended' ? FB.T('Review household service…') : FB.T('Offer household service…');
     },
+    /* Guard: an unlanded household serves; an unfinished appointment does
+       not keep the sheet open to a landed one. */
     show:function (s) { return !FB.station.isLanded(s.player, s); },
     inUse:function (s) {
       const r = FB.householdServiceRecord(s);
@@ -4309,26 +4297,19 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'governance', opensChoices:true, noConsume: true,
-    desc: function () {
-      return FB.T('Your political position, domain, obligations, {term:vassal.other}, institution, and currently available realm actions.');
-    },
-    show: function (s) {
-      return FB.governanceEligible && FB.governanceEligible(s);
-    },
     run: function () {
       if (FB.ui && FB.ui.showGovernance) FB.ui.showGovernance();
     } },
   { id: 'the_estates', opensChoices:true, noConsume: true,
     compatibilityAlias:true,
-    desc: function () {
-      return FB.T('The assembled lords of the realm — your voice among them, and the terms of your service: the {term:liege}’s aid, and silver in place of spears.');
-    },
-    show: function (s) { return FB.parliamentActive && FB.parliamentActive(s); },
     run: function (s) { if (FB.ui && FB.ui.showParliament) FB.ui.showParliament(); } },
   { id: 'coin_credit', opensChoices:true, noConsume: true, requiresAdult:true,
     desc: function () {
       return FB.T('Prices, reliable income, loans, pledged property, and trade ventures.');
     },
+    /* Guard: the finance ledger has something to show (free status, debt,
+       loans, loan offers or army supply sales); its read prepares the
+       economy record, so it stays with the finance owner. */
     show: function (s) { return FB.financeUiRelevant(s); },
     run: function () { if (FB.ui && FB.ui.showFinance) FB.ui.showFinance(); } },
   { id: 'debase_coinage', opensChoices:true, noConsume: true,
@@ -4350,50 +4331,35 @@ window.FB = window.FB || {};
       }
     } },
   { id:'city_dealings', opensChoices:true, noConsume:true,
-    show:function (s) { return !!FB.localInstitutionList && FB.localInstitutionList(s, 'city').length > 0; },
     run:function () { if (FB.ui && FB.ui.showLocalInstitutions) FB.ui.showLocalInstitutions('city'); } },
   { id:'offices_legitimacy', opensChoices:true, noConsume:true,
-    show:function (s) { return FB.systemEnabled(s, 'roman_offices'); },
     run:function (s) { if (FB.systemEnabled(s, 'roman_offices') && FB.ui && FB.ui.showOffices) FB.ui.showOffices(); } },
   { id:'local_kingship', opensChoices:true, noConsume:true,
-    show:function (s) { var rid = FB.governmentSelection && FB.governmentSelection.localRealm(s); return !!rid && !FB.governmentSelection.profile(s, rid).procedure; },
     run:function () { if (FB.ui && FB.ui.showLocalKingship) FB.ui.showLocalKingship(); } },
   { id:'elective_crown', opensChoices:true, noConsume:true,
-    show:function (s) { var rid = FB.governmentSelection && FB.governmentSelection.localRealm(s);
-      return !!rid && !!FB.governmentSelection.profile(s, rid).procedure || FB.electiveCrown &&
-        FB.station.rulesRealm(s.player,s) && !FB.electiveCrown(s,'player') && FB.electiveConversionTargets(s,'player').length > 0; },
     run:function (s) { if (!FB.ui) return;
       if (FB.governmentSelection.localRealm(s)) FB.ui.showLocalKingship();
       else if (FB.ui.showElectiveConversion) FB.ui.showElectiveConversion(); } },
 
   { id:'community_assembly', opensChoices:true, noConsume:true,
-    show:function (s) { var rid = s.player.liege || s.holder && s.holder[s.player.provinceId];
-      return !!(FB.governments.support && FB.governments.support.isDelegated(s,rid) && FB.governments.support.row(s,rid)); },
     run:function (s) { if (FB.ui && FB.ui.showCommunityAssembly) FB.ui.showCommunityAssembly(
       s.player.liege || s.holder && s.holder[s.player.provinceId]); } },
   { id:'mobile_coalition', opensChoices:true, noConsume:true,
-    show:function (s) { return !!(FB.mobile && FB.mobile.localRealm(s)); },
     run:function (s) { if (FB.ui && FB.ui.showMobileFollowings) FB.ui.showMobileFollowings(); } },
   { id:'ecclesiastical_government', opensChoices:true, noConsume:true,
-    show:function (s) { var E = FB.ecclesiasticalGovernment,rid = s.player.liege || s.holder[s.player.provinceId];
-      return !!(E && (E.localRealm(s) || E.conversionBindings && E.conversionBindings(s,rid).length)); },
+    // Protected guard: the sheet reviews an existing court, never a missing one.
+    guard:function (s) { var rid = s.player.liege || s.holder[s.player.provinceId];
+      return !!(rid && s.realms[rid] || FB.ecclesiasticalGovernment && FB.ecclesiasticalGovernment.localRealm(s)); },
     run:function (s) { FB.ui.showEcclesiasticalGovernment(FB.ecclesiasticalGovernment.localRealm(s) || s.player.liege || s.holder[s.player.provinceId]); } },
   { id:'civic_government', opensChoices:true, noConsume:true,
-    show:function (s) { return !!(FB.civicGovernment && FB.civicGovernment.localRealm(s)); },
     run:function (s) { if (FB.ui && FB.ui.showCivicGovernment) FB.ui.showCivicGovernment(FB.civicGovernment.localRealm(s)); } },
   { id:'civic_constitution', opensChoices:true, noConsume:true,
-    // Shown only where the court could adopt one and the player may propose it.
-    show:function (s) { var V = FB.civicGovernment, rid = s.player.liege || s.holder[s.player.provinceId];
-      return !!(V && V.conversionApplies && V.conversionApplies(s,rid) && V.conversionProposer(s,rid).allowed); },
     run:function (s) { FB.ui.showCivicConstitution(s.player.liege || s.holder[s.player.provinceId]); } },
   { id:'early_kingdom', opensChoices:true, noConsume:true,
-    show:function (s) { return FB.royalKingdom(s); },
     run:function () { FB.ui.showKingdom(); } },
   { id:'public_administration', opensChoices:true, noConsume:true,
-    show:function (s) { return FB.systemEnabled(s, 'public_offices'); },
     run:function (s) { if (FB.ui && FB.ui.showAdministration) FB.ui.showAdministration(); } },
   { id:'provincial_continuity', opensChoices:true, noConsume:true,
-    show:function (s) { return !!(FB.aristocracy && FB.aristocracy.continuityRealm(s)); },
     run:function () { if (FB.ui && FB.ui.showProvincialContinuity) FB.ui.showProvincialContinuity(); } },
   { id:'church_dealings', opensChoices:true, noConsume:true,
     show:function (s) { return !!FB.playerChurchInstitutions && FB.playerChurchInstitutions(s).length > 0; },
@@ -4415,7 +4381,6 @@ window.FB = window.FB || {};
     run:function () { if (FB.ui && FB.ui.showChurchCouncils) FB.ui.showChurchCouncils(); } },
   { id: 'royal_council', opensChoices:true, noConsume: true,
     compatibilityAlias:true,
-    show: function (s) { return FB.station.isRoyal(s.player, s); },
     run: function (s) { if (FB.ui && FB.ui.showCouncil) FB.ui.showCouncil(); } }
   ];
 
@@ -4450,6 +4415,62 @@ window.FB = window.FB || {};
     run:function () { return false; }
   };
   DEED_HANDLER_BY_ID.declarative_deed = DECLARATIVE_DEED_HANDLER;
+
+  /* Per-date action files (data/actions_<date>.js) each declare one
+     FBDATA.datedActions table. They merge once, in load order, before the
+     first catalogue: added records and routines join the shared tables, and
+     variants append to the record they name, after its earlier variants. An
+     empty table changes nothing. The catalogue validator then checks the
+     merged records like any other. */
+  const DATED_ACTION_FIELDS = { focuses:1, deeds:1, focusVariants:1, deedVariants:1,
+    focusRoutines:1, deedRoutines:1, deedEvents:1 };
+  function mergeDatedActions() {
+    const dated = FBDATA.datedActions;
+    if (dated === undefined) return;
+    function fault(message) { throw new Error('Invalid dated actions: ' + message); }
+    function plain(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+    if (!plain(dated)) fault('FBDATA.datedActions must be an object keyed by date.');
+    Object.keys(dated).forEach(function (date) {
+      const table = dated[date], path = 'datedActions.' + date;
+      if (!plain(table)) fault(path + ' must be an object.');
+      Object.keys(table).forEach(function (key) {
+        if (!Object.prototype.hasOwnProperty.call(DATED_ACTION_FIELDS, key)) fault(path + '.' + key + ' is not recognized.');
+      });
+      function addRecords(list, into, at) {
+        if (list === undefined) return;
+        if (!Array.isArray(list)) fault(at + ' must be an array.');
+        list.forEach(function (record) { into.push(record); });
+      }
+      function addRows(rows, into, at) {
+        if (rows === undefined) return;
+        if (!plain(rows)) fault(at + ' must be an object keyed by id.');
+        Object.keys(rows).forEach(function (id) {
+          if (Object.prototype.hasOwnProperty.call(into, id)) fault(at + ' must not replace ' + id + '.');
+          into[id] = rows[id];
+        });
+      }
+      function addVariants(byId, records, at) {
+        if (byId === undefined) return;
+        if (!plain(byId)) fault(at + ' must be an object keyed by id.');
+        Object.keys(byId).forEach(function (id) {
+          const record = records.find(function (row) { return row && row.id === id; });
+          if (!record) fault(at + ' names unknown id ' + id + '.');
+          if (!Array.isArray(byId[id])) fault(at + '.' + id + ' must be an array.');
+          if (!byId[id].length) return;
+          record.variants = (Array.isArray(record.variants) ? record.variants : []).concat(byId[id]);
+        });
+      }
+      addRecords(table.focuses, FBDATA.focuses, path + '.focuses');
+      addRecords(table.deeds, FBDATA.deeds, path + '.deeds');
+      addRows(table.focusRoutines, FBDATA.focusRoutines, path + '.focusRoutines');
+      addRows(table.deedRoutines, FBDATA.deedRoutines, path + '.deedRoutines');
+      addRows(table.deedEvents, FBDATA.deedEvents, path + '.deedEvents');
+      addVariants(table.focusVariants, FBDATA.focuses, path + '.focusVariants');
+      addVariants(table.deedVariants, FBDATA.deeds, path + '.deedVariants');
+    });
+  }
+  mergeDatedActions();
+
   const FOCUS_CORE_LABELS = {};
   const DEED_CORE_LABELS = {};
   for (const definition of FBDATA.focuses) {
@@ -4883,6 +4904,19 @@ window.FB = window.FB || {};
       const action = deedById[id];
       return FB.deeds.suits(state, id) || !!action && !!action.inUse && action.inUse(state);
     },
+    /* The protected guards a built-in deed keeps in the engine: a visibility
+       guard hides it, an availability guard blocks it with its own reason.
+       docs/MODDING.md lists them. Pure. */
+    guards:function (id) {
+      const action = deedById[id];
+      const handler = action && !action.declarative && DEED_HANDLER_BY_ID[action.handler];
+      const out = [];
+      if (handler && (typeof handler.show === 'function' || typeof handler.guard === 'function')) {
+        out.push('visibility');
+      }
+      if (handler && typeof handler.can === 'function') out.push('availability');
+      return out;
+    },
     commitmentActions:function (name) {
       return FB.instants.filter(function (action) { return action.commitment === name; });
     }
@@ -4892,6 +4926,174 @@ window.FB = window.FB || {};
      One already owned keeps the work sheet open but adds no others. */
   FB.enterprisesOffered = function (state) { return FB.deeds.suits(state, 'livelihoods'); };
 
+  /* ---- Variants ----------------------------------------------------------
+     A focus or deed may list variants: the same work worded, pictured or
+     priced for a period, culture or role. The first variant whose selector
+     the player meets replaces the base record's fields; none matching keeps
+     the base. Variants are chosen live and never saved: ids, cooldowns and
+     focusBack keep naming the record. Numbers vary only where the record's
+     work is data: a focus routine, a declarative focus or deed, a deed
+     routine or a deed event. */
+  const VARIANT_SELECTOR_FIELDS = FB.actionConditions.contextFields().concat(
+    FB.actionConditions.fields().filter(function (name) { return /^roles/.test(name); }));
+  const VARIANT_FIELDS = {
+    focus:{ id:1, selector:1, label:1, desc:1, icon:1, art:1,
+      routine:1, seasonal:1, dailyEffects:1, skillChances:1 },
+    deed:{ id:1, selector:1, label:1, desc:1, icon:1, costs:1, effects:1, event:1 }
+  };
+  const VARIANT_KEYS = { id:1, selector:1 };
+  /* Whether a catalogue kind names focuses (deeds are deed or action). */
+  function focusKind(kind) {
+    return actionOwn(VARIANT_FIELDS, kind) && VARIANT_FIELDS[kind] === VARIANT_FIELDS.focus;
+  }
+  function variantPlain(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+
+  /* The merged work one variant gives a record, or a fault. Pure. */
+  function variantWork(def, isFocus, variant, references) {
+    const out = { def:def, routine:null, deedRoutine:null, event:null, faults:[] };
+    const focusRoutines = references.focusRoutines || FBDATA.focusRoutines;
+    const deedRoutines = references.deedRoutines || FBDATA.deedRoutines;
+    const deedEvents = references.deedEvents || FBDATA.deedEvents;
+    if (isFocus) {
+      const routine = actionOwn(focusRoutines, def.id) ? focusRoutines[def.id] : null;
+      if (routine) out.routine = variant.routine !== undefined ? variant.routine : routine;
+      else if (variant.routine !== undefined) out.faults.push('.routine needs a focus whose daily work is a data routine.');
+      const numbers = {};
+      if (variant.seasonal !== undefined) numbers.seasonal = variant.seasonal;
+      if (variant.dailyEffects !== undefined) numbers.dailyEffects = variant.dailyEffects;
+      if (variant.skillChances !== undefined) numbers.skillChances = variant.skillChances;
+      if (Object.keys(numbers).length) {
+        if (def.handler !== 'declarative_focus' || routine) {
+          out.faults.push('.' + Object.keys(numbers)[0] + ' needs a declarative focus without a routine.');
+        } else {
+          out.def = Object.assign({}, def, numbers);
+        }
+      }
+      return out;
+    }
+    const routine = actionOwn(deedRoutines, def.id) ? deedRoutines[def.id] : null;
+    const event = actionOwn(deedEvents, def.id) ? deedEvents[def.id] : null;
+    const declarative = def.handler === 'declarative_deed' && !routine &&
+      def.capability !== 'resource_choice';
+    const changes = {};
+    if (variant.costs !== undefined) changes.costs = variant.costs;
+    if (variant.effects !== undefined) changes.effects = variant.effects;
+    if (event) out.event = variant.event !== undefined ? variant.event : event;
+    else if (variant.event !== undefined) changes.queueEvent = variant.event;
+    if (routine) {
+      out.deedRoutine = routine;
+      if (Object.keys(changes).length) {
+        if (routine.chance && changes.effects !== undefined) {
+          out.faults.push('.effects of a chance deed live on its success and failure branches.');
+        } else if (routine.chance && changes.queueEvent !== undefined) {
+          out.faults.push('.event of a chance deed lives on its success and failure branches.');
+        } else {
+          out.deedRoutine = Object.assign({}, routine, changes);
+          if (changes.effects !== undefined && routine.queueEvent !== undefined &&
+              changes.queueEvent === undefined) delete out.deedRoutine.queueEvent;
+          if (changes.queueEvent !== undefined && routine.effects !== undefined &&
+              changes.effects === undefined) delete out.deedRoutine.effects;
+        }
+      }
+    } else if (Object.keys(changes).length) {
+      if (!declarative) {
+        out.faults.push(' costs, effects and event need a deed whose transaction or event is data.');
+      } else {
+        out.def = Object.assign({}, def, changes);
+        if (changes.effects !== undefined && def.queueEvent !== undefined &&
+            changes.queueEvent === undefined) delete out.def.queueEvent;
+        if (changes.queueEvent !== undefined && def.effects !== undefined &&
+            changes.effects === undefined) delete out.def.effects;
+      }
+    }
+    return out;
+  }
+
+  /* Pure checks of one record's variants against the staged catalogues. */
+  function validateActionVariants(def, kind, references, errors) {
+    if (def.variants === undefined) return;
+    const path = kind + '.' + def.id + '.variants';
+    if (!Array.isArray(def.variants) || !def.variants.length || def.variants.length > 64) {
+      errors.push(path + ' must be an array of 1 to 64 variants.');
+      return;
+    }
+    const allowed = VARIANT_FIELDS[kind], seen = {};
+    def.variants.forEach(function (variant, i) {
+      const at = path + '[' + i + ']';
+      if (!variantPlain(variant)) { errors.push(at + ' must be an object.'); return; }
+      let changes = 0;
+      for (const key in variant) {
+        if (!actionOwn(variant, key)) continue;
+        if (!actionOwn(allowed, key)) errors.push(at + '.' + key + ' is not recognized.');
+        else if (!actionOwn(VARIANT_KEYS, key)) changes++;
+      }
+      if (typeof variant.id !== 'string' || variant.id.length > 64 ||
+          !/^[a-z][a-z0-9_]*$/.test(variant.id) || actionOwn(Object.prototype, variant.id)) {
+        errors.push(at + ' must have a lowercase id.');
+      } else if (actionOwn(seen, variant.id)) {
+        errors.push(path + ' must not repeat variant ' + variant.id + '.');
+      } else seen[variant.id] = 1;
+      if (!changes) errors.push(at + ' must change at least one field.');
+      if (!variantPlain(variant.selector)) {
+        errors.push(at + '.selector must be an object.');
+      } else {
+        for (const key in variant.selector) {
+          if (actionOwn(variant.selector, key) && VARIANT_SELECTOR_FIELDS.indexOf(key) < 0) {
+            errors.push(at + '.selector.' + key + ' is not a context or role selector field.');
+          }
+        }
+        FB.actionConditions.validate(variant.selector, at + '.selector', references, errors, false);
+      }
+      function text(value, at2, limit) {
+        if (value !== undefined && (typeof value !== 'string' || !value.trim() || value.length > limit)) {
+          errors.push(at2 + ' must be a non-empty string of at most ' + limit + ' characters.');
+        }
+      }
+      text(variant.label, at + '.label', 120);
+      text(variant.desc, at + '.desc', 2000);
+      if (variant.icon !== undefined && (typeof variant.icon !== 'string' ||
+          !/^[^\sA-Za-z0-9]{1,8}$/.test(variant.icon))) {
+        errors.push(at + '.icon must be one symbol without letters or spaces.');
+      }
+      /* Scenes are the Play button's own (js/ui_topbar.js); before the
+         interface loads only their spelling is checked. */
+      const scenes = FB.focusArtScenes ? FB.focusArtScenes() : null;
+      if (variant.art !== undefined && (typeof variant.art !== 'string' ||
+          !/^[a-z][a-z_]*$/.test(variant.art) || scenes && scenes.indexOf(variant.art) < 0)) {
+        errors.push(at + '.art must name a daily focus scene.');
+      }
+      const isFocus = focusKind(kind);
+      const work = variantWork(def, isFocus, variant, references);
+      work.faults.forEach(function (fault) { errors.push(at + fault); });
+      if (work.faults.length) return;
+      if (isFocus && variant.routine !== undefined) {
+        const table = {};
+        table[def.id] = variant.routine;
+        FB.validateFocusRoutines(table, [def], references).forEach(function (fault) {
+          errors.push(at + '.routine' + fault.slice(('focusRoutines.' + def.id).length));
+        });
+      } else if (isFocus && work.def !== def) {
+        const faults = [];
+        validateDeclarativeFocus(work.def, references, faults);
+        faults.forEach(function (fault) { errors.push(at + ': ' + fault); });
+      }
+      if (!isFocus && work.deedRoutine && (variant.costs !== undefined ||
+          variant.effects !== undefined || variant.event !== undefined)) {
+        const table = {};
+        table[def.id] = work.deedRoutine;
+        FB.validateDeedRoutines(table, [def], references).forEach(function (fault) {
+          errors.push(at + fault.slice(('deedRoutines.' + def.id).length));
+        });
+      } else if (!isFocus && work.def !== def) {
+        validateDeclarativeTransaction(work.def, at, references, errors);
+      }
+      if (!isFocus && work.event && variant.event !== undefined &&
+          (typeof variant.event !== 'string' || !actionEventKnown(references.events, variant.event))) {
+        errors.push(at + '.event references unknown event ' + variant.event + '.');
+      }
+    });
+  }
+
   function validateActionRecords(records, handlers, baselineIds, kind, references) {
     const errors = [];
     const seen = {};
@@ -4899,22 +5101,24 @@ window.FB = window.FB || {};
     const allowedFlows = { immediate:1, no_day:1, choices:1 };
     const baselineFields = kind === 'focus'
       ? { id:1, label:1, desc:1, order:1, vocational:1,
-          shortcutFamily:1, eligibility:1, handler:1,
+          shortcutFamily:1, eligibility:1, handler:1, variants:1,
           visibility:1, contexts:1, childhood:1, duesNote:1 }
       : { id:1, label:1, desc:1, order:1, group:1, flow:1, layoutGroup:1,
           cooldownDays:1, requiresTech:1, visibility:1, eligibility:1, handler:1,
-          section:1, actionTypeSection:1, availableWhileTraveling:1, commitment:1 };
+          section:1, actionTypeSection:1, availableWhileTraveling:1, commitment:1,
+          variants:1 };
     const declarativeDeedFields = {
       id:1, label:1, desc:1, order:1, group:1, flow:1, layoutGroup:1,
       cooldownDays:1, requiresTech:1, visibility:1, eligibility:1,
       costs:1, effects:1, queueEvent:1, spendsDay:1, handler:1,
-      capability:1, choices:1, section:1, actionTypeSection:1, availableWhileTraveling:1
+      capability:1, choices:1, section:1, actionTypeSection:1, availableWhileTraveling:1,
+      variants:1
     };
     const declarativeFocusFields = {
       id:1, label:1, desc:1, order:1, handler:1, contexts:1,
       vocational:1, requiresTech:1, visibility:1, eligibility:1,
       seasonal:1, dailyEffects:1, skillChances:1,
-      capability:1, fallbackScore:1, childhood:1, duesNote:1
+      capability:1, fallbackScore:1, variants:1, childhood:1, duesNote:1
     };
     if (!Array.isArray(records)) return [kind + ' catalogue must be an array.'];
     for (let i = 0; i < records.length; i++) {
@@ -5028,7 +5232,12 @@ window.FB = window.FB || {};
           validateDeclarativeFocus(def, references, errors);
         }
       } else {
-        if (typeof handler.show !== 'function' || typeof handler.run !== 'function' && !(references.deedEvents || FBDATA.deedEvents)[def.id] && !(references.deedRoutines || FBDATA.deedRoutines)[def.id]) {
+        /* A deed handler's show, or a named guard in its place, is an
+           optional protected guard; who is offered the deed is its data
+           visibility. */
+        if (handler.show !== undefined && typeof handler.show !== 'function' ||
+            handler.guard !== undefined && (typeof handler.guard !== 'function' || handler.show !== undefined) ||
+            typeof handler.run !== 'function' && !(references.deedEvents || FBDATA.deedEvents)[def.id] && !(references.deedRoutines || FBDATA.deedRoutines)[def.id]) {
           errors.push(kind + '.' + def.id + ' handler is incomplete.');
         }
         const sections = references.deedSections || FBDATA.deedSections;
@@ -5085,6 +5294,7 @@ window.FB = window.FB || {};
         validateActionConditions(def.eligibility,
           kind + '.' + def.id + '.eligibility', references, errors, true);
       }
+      validateActionVariants(def, kind, references, errors);
       if (def.desc === undefined && typeof handler.desc !== 'function') {
         errors.push(kind + '.' + def.id + ' must have a description source.');
       }
@@ -5298,7 +5508,8 @@ window.FB = window.FB || {};
     return out;
   };
 
-  function runDeclarativeDeed(state, def, options) {
+  /* transaction is the resolved variant's record, or def itself. */
+  function runDeclarativeDeed(state, def, options, transaction) {
     const status = FB.instantStatus(state, def.id);
     if (!status.shown || !status.can || !status.action ||
         status.action.definition !== def) return false;
@@ -5318,7 +5529,7 @@ window.FB = window.FB || {};
       applyDeclarativeTransaction(state, choiceStatus.choice);
       return true;
     }
-    applyDeclarativeTransaction(state, def);
+    applyDeclarativeTransaction(state, transaction || def);
     return true;
   }
 
@@ -5376,21 +5587,6 @@ window.FB = window.FB || {};
     }
   }
 
-  function socialDeedChance(state, id) {
-    const policy = FBDATA.actionPolicies[id], rival = id === 'scheme_rival' ? FB.getRole(state,'rival',false) : null;
-    return FB.clamp(policy.successBase + FB.skillOf(me(state),'int') * policy.skillChance +
-      (rival ? FB.standingOf(state,{kind:'character',id:rival.id}) / policy.standingDivisor : 0),0,1);
-  }
-  function socialDeedPreview(state, id) {
-    const policy = FBDATA.actionPolicies[id], notes = [
-      FB.T('Success chance: {chance}%', {chance:Math.round(socialDeedChance(state,id) * 1000) / 10}),
-      FB.T('Prestige on success: {success}; on failure: {failure}.', {success:policy.successPrestige,failure:policy.failurePrestige}),
-      FB.T('Training on success: {chance}%.', {chance:policy.trainingChance * 100})
-    ];
-    notes.push(FB.T('Rival Standing on success: {amount}.',{amount:policy.successStanding}));
-    notes.push(FB.T('Rival heat on success: {success}; on failure: {failure}.',{success:policy.successHeat,failure:policy.failureHeat}));
-    return {notes:notes, chance:socialDeedChance(state,id)};
-  }
   function statefulFocusPreview(state, action) {
     const id = action.id, policy = FBDATA.actionPolicies[id], steps = [];
     const skill = id === 'lead_host' ? 'mar' : 'int';
@@ -5415,8 +5611,7 @@ window.FB = window.FB || {};
       toil:{ injuryChance:[0,1], injuryHealth:[0,10] },
       trade_run:{ successBase:[0,1], skillChance:[0,.1], profitBase:[0,100], profitSkillDivisor:[1,100], loss:[0,100], stockThreshold:[0,10000], poorStockFactor:[0,1], minimum:[0,100], trainingChance:[0,1] },
       lead_host:{ standing:[-100,100], trainingChance:[0,1] },
-      scheming:{ powerBase:[0,100], powerSkillDivisor:[1,100], trainingChance:[0,1], discoveryCap:[0,1], discoveryBase:[0,1], exposureFactor:[0,1] },
-      scheme_rival:{ successBase:[0,1], skillChance:[0,.1], standingDivisor:[100,10000], trainingChance:[0,1], successPrestige:[-100,100], successStanding:[-100,100], successHeat:[0,100], failureHeat:[0,100], failurePrestige:[-100,100] }
+      scheming:{ powerBase:[0,100], powerSkillDivisor:[1,100], trainingChance:[0,1], discoveryCap:[0,1], discoveryBase:[0,1], exposureFactor:[0,1] }
     }, errors = [];
     if (!table || typeof table !== 'object' || Array.isArray(table)) return ['actionPolicies must be a policy table.'];
     for (const id of Object.keys(table)) {
@@ -5453,6 +5648,8 @@ window.FB = window.FB || {};
      roll, so a chance routine keeps the draw order of the deed it replaced. */
   const DEED_ROUTINE_SKILLS = ['dip','mar','ste','int','lea'];
   const DEED_ROUTINE_ROLES = ['friend','rival','priest','lord'];
+  // The people a routine or a roleStanding condition may name by role.
+  FB.deedRoutineRoles = function () { return DEED_ROUTINE_ROLES.slice(); };
   FB.validateDeedRoutines = function (table, definitions, refs) {
     refs = refs || FBDATA;
     const errors = [], deeds = {}, messages = {};
@@ -5474,7 +5671,11 @@ window.FB = window.FB || {};
     }
     function message(m, path) {
       if (!object(m) || typeof m.key !== 'string' || !/^news\.action\.[a-z][a-z0-9_]*$/.test(m.key) || messages[m.key] || typeof m.text !== 'string' || !m.text || m.text.length > 2000) errors.push(path + ' needs unique action news and bounded text.');
-      else { fields(m,['key','text'],path); messages[m.key] = true; }
+      else {
+        fields(m,['key','text','role'],path);
+        if (m.role !== undefined && DEED_ROUTINE_ROLES.indexOf(m.role) < 0) errors.push(path + '.role is unsupported.');
+        messages[m.key] = true;
+      }
     }
     function chance(c, path) {
       if (!object(c)) { errors.push(path + ' must be a record.'); return; }
@@ -5483,6 +5684,15 @@ window.FB = window.FB || {};
       if (c.terms !== undefined && (!Array.isArray(c.terms) || c.terms.length > 4)) { errors.push(path + '.terms needs at most four modifiers.'); return; }
       (c.terms || []).forEach(function (term, i) {
         const at = path + '.terms[' + i + ']';
+        // Standing with a person in a role, divided by divisor.
+        if (object(term) && term.kind === 'standing') {
+          const parameters = Object.assign({}, term);
+          delete parameters.kind;
+          fields(parameters,['role','divisor'],at);
+          if (DEED_ROUTINE_ROLES.indexOf(term.role) < 0) errors.push(at + '.role is unsupported.');
+          number(term.divisor,100,10000,at + '.divisor');
+          return;
+        }
         if (!object(term) || term.kind !== 'skill') { errors.push(at + ' needs a skill modifier.'); return; }
         fields(term,['kind','id','perPoint'],at);
         if (DEED_ROUTINE_SKILLS.indexOf(term.id) < 0) errors.push(at + ' names an unknown skill.');
@@ -5491,8 +5701,9 @@ window.FB = window.FB || {};
     }
     function branch(b, path) {
       if (!object(b) || !Object.keys(b).length) { errors.push(path + ' needs a branch record.'); return; }
-      fields(b,['effects','training','standing','queueEvent','message'],path);
+      fields(b,['effects','training','standing','rivalHeat','queueEvent','message'],path);
       if (b.effects !== undefined) effects(b.effects,path + '.effects');
+      if (b.rivalHeat !== undefined) number(b.rivalHeat,-100,100,path + '.rivalHeat');
       if (b.training !== undefined) {
         if (!object(b.training)) errors.push(path + '.training must be a record.');
         else {
@@ -5616,14 +5827,27 @@ window.FB = window.FB || {};
     if (routine.income) effects.gold = (effects.gold || 0) + Math.max(routine.income.minimum, Math.round(FB.playerTax(state) * routine.income.factor));
     return effects;
   }
+  /* Terms add in declared order. A standing term reads the person in its role
+     without creating one; nobody in the role adds nothing. */
   function deedRoutineChance(state, routine) {
     let chance = routine.chance.base;
-    for (const term of routine.chance.terms || []) chance += FB.skillOf(me(state), term.id) * term.perPoint;
+    for (const term of routine.chance.terms || []) {
+      if (term.kind === 'standing') {
+        const person = FB.getRole(state, term.role, false);
+        chance += person ? FB.standingOf(state, { kind:'character', id:person.id }) / term.divisor : 0;
+      } else chance += FB.skillOf(me(state), term.id) * term.perPoint;
+    }
     return FB.clamp(chance, 0, 1);
+  }
+  // A message naming a role's person passes that person's name as {name}.
+  function deedRoutineMessage(state, message) {
+    const person = message.role ? FB.getRole(state, message.role, false) : null;
+    return FB.message(message.key, message.role ? { name:person ? person.name : '' } : {});
   }
   function deedRoutineImpacts(state, def, branch) {
     const rows = branch.effects ? FB.previewEventOption(state,{id:def.id},{effects:branch.effects},{}).sections.reduce(function (all,section) { return all.concat(section.impacts); },[]) : [];
     if (branch.standing && branch.standing.amount) rows.push({ type:'standing', amount:branch.standing.amount, reward:branch.standing.amount > 0, targetKind:'role', role:branch.standing.role });
+    if (branch.rivalHeat) rows.push({ type:'rivalHeat', amount:branch.rivalHeat, reward:false });
     if (branch.queueEvent) rows.push({ type:'queue', eventId:branch.queueEvent });
     return rows;
   }
@@ -5655,8 +5879,9 @@ window.FB = window.FB || {};
       const target = routineStandingTarget(state,branch.standing);
       if (target) FB.adjustStanding(state,target,branch.standing.amount,'deed:' + id);
     }
+    if (branch.rivalHeat !== undefined) FB.changeRivalHeat(state,branch.rivalHeat);
     if (branch.queueEvent) FB.queueEvent(state,branch.queueEvent,eventContext ? eventContext(state,routine) : {});
-    if (branch.message) FB.news(state,FB.message(branch.message.key,{}));
+    if (branch.message) FB.news(state,deedRoutineMessage(state,branch.message));
   }
   function runDeedRoutine(state, id, routine, eventContext) {
     if (!declarativeCostStatus(state,routine).ready) return false;
@@ -5667,7 +5892,7 @@ window.FB = window.FB || {};
     }
     if (routine.effects) FB.applyEffects(state,deedRoutineEffects(state,routine));
     if (routine.queueEvent) FB.queueEvent(state,routine.queueEvent,eventContext ? eventContext(state,routine) : {});
-    if (routine.message) FB.news(state,FB.message(routine.message.key,{}));
+    if (routine.message) FB.news(state,deedRoutineMessage(state,routine.message));
     return true;
   }
 
@@ -6082,7 +6307,59 @@ window.FB = window.FB || {};
     return preview;
   }
 
+  /* The variant resolutions of one record, in declared order, each with the
+     merged work it gives. Built once per catalogue; null without variants. */
+  function variantResolutions(def, kind) {
+    if (!Array.isArray(def.variants) || !def.variants.length) return null;
+    const isFocus = focusKind(kind);
+    return def.variants.map(function (variant) {
+      const work = variantWork(def, isFocus, variant, FBDATA);
+      return { variant:variant, def:work.def, routine:work.routine,
+        deedRoutine:work.deedRoutine, event:work.event };
+    });
+  }
+
+  /* The first resolution whose selector the player meets, or null. Pure. */
+  function pickVariant(state, resolutions) {
+    if (!resolutions || !state || !state.player || !state.chars ||
+        !state.chars[state.player.charId]) return null;
+    for (const resolution of resolutions) {
+      if (FB.actionConditions.met(state, resolution.variant.selector)) return resolution;
+    }
+    return null;
+  }
+
+  function variantText(state, kind, def, variant, field) {
+    return FB.dataText(state, state && state.player && state.player.charId,
+      kind, def.id + '.variants.' + variant.id, variant, field, {});
+  }
+
+  /* The base label's leading symbol, read from its English source. */
+  function leadingIcon(label) {
+    const first = typeof label === 'string' ? label.split(' ')[0] : '';
+    return first && first.length < label.length && !/[A-Za-z0-9]/.test(first) ? first : '';
+  }
+
+  /* A variant's label: its own text or the base text, with its own symbol
+     in place of the base symbol. */
+  function variantLabel(state, kind, def, variant, baseText) {
+    let text = variant.label !== undefined ? variantText(state, kind, def, variant, 'label') : baseText;
+    if (variant.icon === undefined) return text;
+    const icon = leadingIcon(def.label);
+    if (variant.label === undefined && icon && text.indexOf(icon + ' ') === 0) {
+      text = text.slice(icon.length + 1);
+    }
+    return variant.icon + ' ' + text;
+  }
+
   function projectActionDefinition(def, handler, kind, coreLabels) {
+    const resolutions = variantResolutions(def, kind), isFocus = focusKind(kind);
+    /* The resolved work for this player: a variant's, or the base record's. */
+    const baseWork = { variant:null, def:def,
+      routine:isFocus ? FBDATA.focusRoutines[def.id] || null : null,
+      deedRoutine:isFocus ? null : FBDATA.deedRoutines[def.id] || null,
+      event:isFocus ? null : FBDATA.deedEvents[def.id] || null };
+    function work(state) { return pickVariant(state, resolutions) || baseWork; }
     const out = {};
     for (const key in def) {
       if (!Object.prototype.hasOwnProperty.call(def, key) ||
@@ -6095,6 +6372,14 @@ window.FB = window.FB || {};
       }
     }
     if (def.cooldownDays !== undefined) out.cd = def.cooldownDays;
+    /* A deed without a protected guard is offered wherever its data allows.
+       A protected guard (a handler show, or a named guard in its place) stays
+       in the engine: data may narrow the deed but never widen it past what its
+       sheet or transaction needs. */
+    if (kind === 'action' && typeof out.show !== 'function') {
+      const guard = handler.guard;
+      out.show = guard ? function (state) { return !!guard(state); } : function () { return true; };
+    }
     if (def.desc !== undefined) {
       out.desc = function (state) {
         return FB.dataText(state, state && state.player && state.player.charId,
@@ -6135,20 +6420,21 @@ window.FB = window.FB || {};
         return (!def.eligibility || actionEligibilityMet(state, def.eligibility))
           ? true : actionEligibilityReason(state, kind, def);
       };
-      if (def.seasonal) {
-        out.gain = function () {
+      if (def.seasonal || resolutions) {
+        out.gain = function (state) {
+          const seasonal = work(state).def.seasonal || {};
           const gain = {};
           for (const key of DECLARATIVE_RESOURCES) {
-            if (def.seasonal[key]) gain[key] = def.seasonal[key];
+            if (seasonal[key]) gain[key] = seasonal[key];
           }
-          return gain;
+          return def.seasonal || Object.keys(gain).length ? gain : null;
         };
       }
       out.preview = function (state) {
-        return declarativeFocusPreview(state, def);
+        return declarativeFocusPreview(state, work(state).def);
       };
       out.tick = function (state) {
-        tickDeclarativeFocus(state, def);
+        tickDeclarativeFocus(state, work(state).def);
       };
     } else if (def.handler === 'declarative_deed') {
       out.definition = def;
@@ -6170,16 +6456,16 @@ window.FB = window.FB || {};
         if (def.eligibility && !actionEligibilityMet(state, def.eligibility)) {
           return actionEligibilityReason(state, kind, def);
         }
-        const cost = declarativeCostStatus(state, def);
+        const cost = declarativeCostStatus(state, work(state).def);
         return cost.ready ? true : cost.reason;
       };
       out.preview = function (state) {
         return def.capability === 'resource_choice'
           ? { choices:def.choices.length, spendsDay:def.spendsDay }
-          : declarativeDeedPreview(state, def);
+          : declarativeDeedPreview(state, work(state).def);
       };
       out.run = function (state, options) {
-        return runDeclarativeDeed(state, def, options);
+        return runDeclarativeDeed(state, def, options, work(state).def);
       };
     } else if (def.eligibility && builtInFocus) {
       const handlerShow = out.show;
@@ -6200,31 +6486,67 @@ window.FB = window.FB || {};
       out.show = function (state) { return !!fittingShow(state) && FB.deeds.fits(state, def.id); };
     }
     if (kind === 'focus' && FBDATA.actionPolicies[def.id]) out.preview = function (state) { return statefulFocusPreview(state,out); };
-    if (kind === 'action' && def.id === 'scheme_rival') out.preview = function (state) { return socialDeedPreview(state,def.id); };
     if (kind === 'action' && FBDATA.deedRoutines[def.id]) {
-      const routine = FBDATA.deedRoutines[def.id], originalCan = out.can;
-      out.can = function (state) { const guarded = originalCan ? originalCan(state) : true; if (guarded !== true) return guarded; const cost = declarativeCostStatus(state,routine); return cost.ready ? true : cost.reason; };
-      out.preview = function (state) { return deedRoutinePreview(state,out,routine); };
-      out.run = function (state) { return runDeedRoutine(state,def.id,routine,handler.routineEventContext); };
+      const originalCan = out.can;
+      out.can = function (state) { const guarded = originalCan ? originalCan(state) : true; if (guarded !== true) return guarded; const cost = declarativeCostStatus(state,work(state).deedRoutine); return cost.ready ? true : cost.reason; };
+      out.preview = function (state) { return deedRoutinePreview(state,out,work(state).deedRoutine); };
+      out.run = function (state) { return runDeedRoutine(state,def.id,work(state).deedRoutine,handler.routineEventContext); };
     }
     if (kind === 'action' && FBDATA.deedEvents[def.id]) out.run = function (state) {
-      FB.queueEvent(state, FBDATA.deedEvents[def.id], handler && handler.eventContext ? handler.eventContext(state) : {});
+      const resolved = pickVariant(state, resolutions);
+      FB.queueEvent(state, resolved ? resolved.event : FBDATA.deedEvents[def.id], handler && handler.eventContext ? handler.eventContext(state) : {});
     };
-    if (kind === 'focus' && FBDATA.focusRoutines[def.id]) {
-      const routine = FBDATA.focusRoutines[def.id];
-      out.tick = function (state) { tickFocusRoutine(state, def.id, routine); };
-      out.gain = function (state) { return routineGain(state, routine); };
-      out.preview = function (state) { return focusRoutinePreview(state, def, routine); };
+    const routineFocus = kind === 'focus' && !!FBDATA.focusRoutines[def.id];
+    if (routineFocus) {
+      out.tick = function (state) { tickFocusRoutine(state, def.id, work(state).routine); };
+      out.gain = function (state) { return routineGain(state, work(state).routine); };
+      out.preview = function (state) { return focusRoutinePreview(state, def, work(state).routine); };
+      // The routine the player runs now: the resolved variant's, or the focus's own.
+      out.resolveRoutine = function (state) { return work(state).routine; };
+    }
+    if (resolutions) {
+      /* Wording, symbol and scene follow the resolved variant. */
+      out.resolveVariant = function (state) {
+        const resolved = pickVariant(state, resolutions);
+        return resolved ? resolved.variant : null;
+      };
+      const baseDesc = out.desc;
+      out.desc = function (state) {
+        const variant = out.resolveVariant(state);
+        if (variant && variant.desc !== undefined) return variantText(state, kind, def, variant, 'desc');
+        return typeof baseDesc === 'function' ? baseDesc.call(this, state) : baseDesc;
+      };
+      /* The label a resolved variant gives in place of the base text. */
+      out.resolveLabel = function (state, baseText) {
+        const variant = out.resolveVariant(state);
+        return variant ? variantLabel(state, kind, def, variant, baseText) : baseText;
+      };
+      if (!isFocus) {
+        const baseLabel = out.uiLabel;
+        out.uiLabel = function (state) {
+          const base = typeof baseLabel === 'function' ? baseLabel.call(this, state)
+            : FB.dataText(state, state && state.player && state.player.charId, kind, def.id, def, 'label', {});
+          const variant = out.resolveVariant(state);
+          return variant ? variantLabel(state, kind, def, variant, base) : base;
+        };
+      }
+    }
+    if (routineFocus) {
+      /* Operation guards and wording follow the routine the player runs now;
+         an operation's text comes before variant and record text. */
+      const routines = [baseWork.routine].concat((resolutions || []).map(function (resolution) { return resolution.routine; }));
       const routineHas = function (part) {
-        return routine.some(function (step) {
-          const operation = FOCUS_OPERATIONS[step.kind];
-          return !!(operation && part(operation));
+        return routines.some(function (steps) {
+          return Array.isArray(steps) && steps.some(function (step) {
+            const operation = FOCUS_OPERATIONS[step.kind];
+            return !!(operation && part(operation));
+          });
         });
       };
       if (routineHas(function (operation) { return operation.guard; })) {
         const guardedCan = out.can;
         out.can = function (state) {
-          const reason = focusRoutineGuard(state, routine);
+          const reason = focusRoutineGuard(state, work(state).routine);
           if (reason) return reason;
           return guardedCan ? guardedCan(state) : true;
         };
@@ -6232,8 +6554,9 @@ window.FB = window.FB || {};
       if (routineHas(function (operation) { return operation.desc; })) {
         const recordDesc = out.desc;
         out.desc = function (state) {
-          const text = focusRoutineText(state, routine, 'desc');
-          return text ? text.text : recordDesc(state);
+          const text = focusRoutineText(state, work(state).routine, 'desc');
+          if (text) return text.text;
+          return typeof recordDesc === 'function' ? recordDesc.call(this, state) : recordDesc;
         };
       }
     }
@@ -6337,28 +6660,78 @@ window.FB = window.FB || {};
 
   FB.rebuildActionCatalogs();
 
+  /* Variant ids the shipped catalogue declares, by kind and record. A mod
+     appends variants and may replace its own, never a shipped one. */
+  function shippedVariantIds(records) {
+    const out = {};
+    records.forEach(function (def) {
+      if (!Array.isArray(def.variants)) return;
+      const ids = out[def.id] = {};
+      def.variants.forEach(function (variant) { ids[variant.id] = 1; });
+    });
+    return out;
+  }
+  const BUILTIN_VARIANT_IDS = { focuses:shippedVariantIds(FBDATA.focuses), deeds:shippedVariantIds(FBDATA.deeds) };
+  /* Whether a shipped record declares this variant id; catalogue is the
+     mod key, focuses or deeds. */
+  FB.builtinActionVariant = function (catalogue, id, variantId) {
+    const kind = catalogue;
+    const ids = actionOwn(BUILTIN_VARIANT_IDS, kind) && actionOwn(BUILTIN_VARIANT_IDS[kind], id)
+      ? BUILTIN_VARIANT_IDS[kind][id] : null;
+    return !!ids && actionOwn(ids, variantId);
+  };
+
+  /* The variant record the player's focus or deed resolves to now, or null
+     for the base record. kind is focus or deed. Pure. */
+  FB.actionVariant = function (state, kind, id) {
+    const catalogue = { focus:focusById, deed:deedById };
+    const byId = actionOwn(catalogue, kind) ? catalogue[kind] : null;
+    const action = byId && actionOwn(byId, id) ? byId[id] : null;
+    return action && action.resolveVariant ? action.resolveVariant(state) : null;
+  };
+
+  /* The Play button scene a focus variant names, or ''. */
+  FB.focusVariantArt = function (state, id) {
+    const focus = actionOwn(focusById, id) ? focusById[id] : null;
+    const variant = focus && focus.resolveVariant ? focus.resolveVariant(state) : null;
+    return variant && variant.art || '';
+  };
+
   function focusDefinitionRecord(focus) {
     if (typeof focus === 'string') return focusById[focus] || null;
     return focus && focus.id ? focus : null;
   }
 
+  /* The routine a focus runs for this player: a resolved variant's routine,
+     or the focus's own. */
+  function resolvedFocusRoutine(state, focus) {
+    const projected = actionOwn(focusById, focus.id) ? focusById[focus.id] : null;
+    if (projected && projected.resolveRoutine) return projected.resolveRoutine(state);
+    return actionOwn(FBDATA.focusRoutines, focus.id) ? FBDATA.focusRoutines[focus.id] : null;
+  }
+
   /* A focus's routine operations may supply its label and description while
-     they apply (household service, a tenure's own work text). */
+     they apply (household service, a tenure's own work text); that text comes
+     before a resolved variant's text and the record's own. */
   FB.focusLabel = function (state, focus) {
     focus = focusDefinitionRecord(focus);
     if (!focus) return '';
-    const routine = focusRoutineText(state, FBDATA.focusRoutines[focus.id], 'label');
+    const routine = focusRoutineText(state, resolvedFocusRoutine(state, focus), 'label');
     if (routine) return routine.text;
-    return FB.dataText(state, state && state.player && state.player.charId,
+    const base = FB.dataText(state, state && state.player && state.player.charId,
       'focus', focus.id, focus, 'label', {});
+    const projected = actionOwn(focusById, focus.id) ? focusById[focus.id] : null;
+    return projected && projected.resolveLabel ? projected.resolveLabel(state, base) : base;
   };
 
   FB.focusDescription = function (state, focus) {
     focus = focusDefinitionRecord(focus);
     if (!focus) return '';
-    const routine = focusRoutineText(state, FBDATA.focusRoutines[focus.id], 'desc');
+    const routine = focusRoutineText(state, resolvedFocusRoutine(state, focus), 'desc');
     if (routine && routine.exclusive) return routine.text;
-    let desc = routine ? routine.text : (typeof focus.desc === 'function' ? focus.desc(state) :
+    const projected = focusById[focus.id] && focusById[focus.id].resolveVariant
+      ? focusById[focus.id] : focus;
+    let desc = routine ? routine.text : (typeof projected.desc === 'function' ? projected.desc(state) :
       FB.dataText(state, state && state.player && state.player.charId,
         'focus', focus.id, focus, 'desc', {}));
     // duesNote: a bound household still owes its lord whatever focus it keeps.

@@ -190,7 +190,11 @@ threshold. Leadership can therefore resolve smoothly or remain contested.
 Commanded followings retain their original appointment rules; cohesion never
 creates an election or a new command permission. Distribution there requires
 its existing trade permission. Civilian-camp and column departure blockers are
-unchanged.
+unchanged, with one extension: a column captain whose relief request was refused
+or left unanswered leaves through this same leave review together with the
+column, even where the command declares no leave operation. The captain's host
+must be halted at camp outside any war, and every column fighter joins the one
+conserved population transfer (docs/designs/mobile-columns.md, Captains' loyalty).
 
 Current-content saves retain the optional cohesion checkpoint, bounded pending
 receipts, latest distribution, member support and last-gain turns under existing
