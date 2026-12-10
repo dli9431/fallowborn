@@ -1490,6 +1490,19 @@ and at least one of these fields:
 | afield | boolean; true while the player serves disguised in the ranks |
 | settlementsHere | boolean; true while the county the player lives in has a settlement to visit |
 | heldCaptive | boolean; true while the player is held captive in an intrigue |
+| governanceEligible | boolean; true while the player is a landed ruler with a governance review |
+| estatesSeat | boolean; true while the player sits in the liege's Estates and the estates system is enabled |
+| cityInstitutions | boolean; true while a city council or senate is present where the player stands |
+| localKingship | boolean; true while the local realm is chosen by kin and recognition rather than by a crown procedure |
+| electiveSelection | boolean; true while the local realm is chosen by an elective crown procedure |
+| electiveConversion | boolean; true while the player's own realm is not an elective crown and could adopt one |
+| communityAssembly | boolean; true while the player's liege or county holder is a delegated community with a local assembly |
+| localFollowing | boolean; true while a mobile following camps where the player stands or counts the player as a principal |
+| ecclesiasticalGovernment | boolean; true while the player stands under an ecclesiastical government, or the local ruler holds a religious office that could found one |
+| civicGovernment | boolean; true while the player's liege or county holder is a civic government |
+| civicConstitution | boolean; true while that court could adopt a civic constitution and the player may propose it |
+| royalKingdom | boolean; true while the player's realm keeps an early kingdom's warband, spoils, court travel or division among heirs |
+| provincialContinuity | boolean; true while a nearby court keeps surviving hereditary rights without an aristocratic profile |
 | rolesAny, rolesNone | non-empty arrays of action role ids; the player must hold one of them, or none (see Action roles below) |
 | anyOf | array of 1–8 condition records without reason or anyOf; at least one of them must pass |
 
@@ -1542,7 +1555,9 @@ A focus or deed desc may be a string or a forms selector record, {"forms":{"sele
 }
 ```
 
-A built-in deed may also declare visibility. It takes the same fields without a reason and hides the deed when it fails. Better the household, Work, training & enterprises and Offer household service stay listed while the household still has maintained standards, an enterprise or an unfinished appointment to manage. These three ship with landlessLeader false. Work and service also ship with courtFigure false, and work with notStation rulesRealm. The work deed's visibility also decides whether the work sheet and auctions offer new enterprises, even to a household that already owns one. An override replaces the whole visibility record.
+A built-in deed may also declare visibility. It takes the same fields without a reason and hides the deed when it fails.
+
+The government and sheet deeds (governance, the_estates, royal_council, city_dealings, offices_legitimacy, local_kingship, elective_crown, public_administration, provincial_continuity, mobile_coalition, ecclesiastical_government, civic_government, civic_constitution, community_assembly and early_kingdom) keep their sheets in the engine, but their label, description, section and visibility are data, read through the government fields above, a station or their systems. offices_legitimacy and public_administration show wherever their systems are enabled. An override may narrow or replace their visibility. Protected guards still apply: ecclesiastical_government shows only where a court exists to review (the liege, the county holder or a local ecclesiastical government), offices_legitimacy opens its sheet only while roman_offices is enabled, and each sheet opens only for the realm, following or institution it reviews and otherwise does nothing. Better the household, Work, training & enterprises and Offer household service stay listed while the household still has maintained standards, an enterprise or an unfinished appointment to manage. These three ship with landlessLeader false. Work and service also ship with courtFigure false, and work with notStation rulesRealm. The work deed's visibility also decides whether the work sheet and auctions offer new enterprises, even to a household that already owns one. An override replaces the whole visibility record.
 
 The other work and life deeds ship their offering rules the same way. `poach` takes station isSerf. `take_road` takes station isFree, and `travel_settle_here` and `frontier_settle_here` take station isFreeUnlanded. `begin_plot` takes flagsNone in_prison with heldCaptive false. `mediate` takes notStation isLanded. `swear_friend` takes roleStanding for the friend with min 40 and flagsNone sworn_friend. `petition_monopoly` takes churchOfficeOnly false. `go_to_town` ships eligibility settlementsHere true with the reason "Only wilderness here.", so the deed stays listed but disabled in a county without a settlement. Replacing one of these records replaces the whole rule: a mod that gives `mediate` its own visibility drops the shipped landed test unless it repeats it.
 
@@ -1570,6 +1585,11 @@ cannot relax them. `FB.deeds.guards(id)` lists which a deed keeps: `visibility`,
 
 `poach`, `go_to_town`, `games_calendar`, `mediate` and the follower deeds keep no handler
 guard; their data records decide who is offered them.
+
+Of the government and sheet deeds, only `ecclesiastical_government` keeps a visibility
+guard: a court exists to review (the liege, the county holder or a local ecclesiastical
+government). The others keep no handler guard; their sheets open only for the realm,
+following or institution they review.
 
 For baseline actions, the private `handler`, deed `flow`, `noConsume`, picker and
 confirmation behavior, cooldown timing callbacks, tutorial behavior, and every executable

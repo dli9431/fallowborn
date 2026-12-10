@@ -380,9 +380,9 @@ the household's own question for tenure archetype selectors, which match their
 shared fields through the same code. `FB.actionRoles(state)` returns the player's
 overlapping roles from `FBDATA.actionRoles` (characters.md, Action roles) and
 `rolesAny`/`rolesNone` read them. No shipped focus or deed reads a role yet. The
-noble, ruler, church and situational focuses and the work and life deeds read these
-fields through their data visibility (below); every other built-in `show` and `can`
-still decides its own list. Reading a
+noble, ruler, church and situational focuses, the work and life deeds and the
+government and sheet deeds read these fields through their data visibility (below);
+every other built-in `show` and `can` still decides its own list. Reading a
 condition never draws RNG, allocates ids or changes the campaign; the role answer is
 kept for the day unless rank, holdings, trade, liege or live rules change, and a mod
 that changes the role table clears it.
@@ -421,6 +421,25 @@ win, the plot's power and need, the nation's current technology). Former
 `actionPolicies.lead_host` and `actionPolicies.scheming` records in older mods are
 copied onto the operation's step at import. Technology impact is none: availability
 and work did not change.
+
+Government and sheet deeds. Governance, the Estates, the Royal Council, councils and
+senates, offices and legitimacy, local kingship, the elective crown, public
+administration, provincial continuity, the mobile coalition, ecclesiastical and civic
+government, the civic constitution, the local assembly and the early kingdom keep
+their sheets and run functions in the engine. Their label, description, section and
+visibility are data. Visibility reads government condition fields, each a pure read of
+the module that owns the government or institution (`governanceEligible`,
+`estatesSeat`, `cityInstitutions`, `localKingship`, `electiveSelection`,
+`electiveConversion`, `communityAssembly`, `localFollowing`,
+`ecclesiasticalGovernment`, `civicGovernment`, `civicConstitution`, `royalKingdom`,
+`provincialContinuity`), a station (`isRoyal` for the council; `rulesRealm` with an
+elective conversion) or, for offices and public administration, the deed's systems
+alone. A handler without `show` is shown wherever its data allows. A handler may keep
+one named protected `guard` instead, which data can never widen: the ecclesiastical
+government deed needs an existing court to review. The deeds shown, their blocked
+reasons, order and sections are unchanged, and the lists match the recorded baseline.
+Technology impact is none: availability moved into data without changing who sees a
+deed.
 
 Work and life deeds offer from data. Every deed in the work and life section, the
 travel and follower deeds included, takes who is offered it from its data visibility
