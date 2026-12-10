@@ -448,6 +448,14 @@ window.FB = window.FB || {};
       !FB.playerPope(state);
   };
 
+  /* Whether the screens offer that climb. A player without land who heads a
+     following rises by winning or being granted land instead, so the climb is
+     shown again only once they no longer head it. Presentation only: events
+     and rules keep reading climbing. */
+  P.climbShown = function (state) {
+    return P.climbing(state) && !(FB.mobile && FB.mobile.leaderRole && FB.mobile.leaderRole(state));
+  };
+
   function check(id, met, text) { return { id:id, met:!!met, text:text }; }
   function ready(status) {
     return check('ready', status.ready, status.ready ? FB.T('Nothing else is missing') : status.reason);

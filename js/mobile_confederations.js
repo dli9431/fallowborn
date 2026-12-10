@@ -2178,14 +2178,59 @@
   /* Whether the player leads people on the move, as head of a following or as
      one of its principals, and holds no land. Custody or a lapsed commission
      takes away command, not the position, so neither is read here. */
-  M.landlessLeader = function (s) {
-    var rows = s.authority && s.authority.governments || {}, cid = s.player.charId;
-    return !FB.station.isLanded(s.player,s) && Object.keys(rows).some(function (rid) {
-      var r = rows[rid].mobile;
-      return !!r && r.status === 'active' && (r.leaderId === cid || r.members.some(function (m) {
+  function followingOf(s,cid,principals) {
+    var rows = s.authority && s.authority.governments || {}, ids = Object.keys(rows);
+    for (var i = 0; i < ids.length; i++) {
+      var rid = ids[i], r = rows[rid].mobile;
+      if (!!r && r.status === 'active' && (r.leaderId === cid || principals && r.members.some(function (m) {
         return m.principal.id === cid;
-      })) && !!s.realms[rid] && s.realms[rid].alive && M.active(s,rid);
-    });
+      })) && !!s.realms[rid] && s.realms[rid].alive && M.active(s,rid)) return rid;
+    }
+    return null;
+  }
+  M.landlessLeader = function (s) {
+    return !FB.station.isLanded(s.player,s) && !!followingOf(s,s.player.charId,true);
+  };
+  /* The following the player heads, not merely belongs to. The same checks as
+     landlessLeader: custody or a lapsed commission keep the headship, while
+     losing it, settling or the end of the following end it. */
+  M.headedFollowing = function (s) {
+    return s && s.player ? followingOf(s,s.player.charId,false) : null;
+  };
+  /* A commission from a superior makes the head a commander; any other head
+     leads the coalition or following. Read from the authored definition, so
+     an ended commission does not change the word. */
+  function roleOf(d,rid,name) {
+    var command = d && d.mobile && d.mobile.command;
+    return {realmId:rid,kind:command && command.superior ? 'commander' : 'leader',
+      name:typeof name === 'string' ? name : rid};
+  }
+  /* The public role shown instead of the household's trade while the player
+     heads a following and holds no land, or null. Pure. */
+  M.leaderRole = function (s) {
+    if (!s || !s.player || !s.chars || !s.chars[s.player.charId] || FB.station.isLanded(s.player,s)) return null;
+    var rid = M.headedFollowing(s);
+    return rid ? roleOf(openingDefinition(s,rid),rid,s.realms[rid].name) : null;
+  };
+  /* The same role for a start before its campaign exists, from the bookmark's
+     authored opening: the start's person takes the opening leadership. */
+  M.startRole = function (sc,bookmark) {
+    var rid = sc && (sc.mobilePrincipal && sc.mobilePrincipal.realmId ||
+      sc.originalPrincipal && sc.originalPrincipal.realmId || sc.rulerRealmId);
+    var d = rid && (bookmark && bookmark.realms || []).filter(function (row) {return row && row.id === rid;})[0];
+    var t = d && d.mobile, o = t && t.opening;
+    if (!o || !d.nonTerritorial) return null;
+    var head = sc.mobilePrincipal ? o.leaderMemberId === sc.mobilePrincipal.memberId :
+      sc.originalPrincipal ? (o.principals || []).some(function (p) {
+        return p.memberId === o.leaderMemberId && p.person && p.person.actorId === sc.originalPrincipal.actorId;
+      }) : !!t.command && typeof sc.governmentForm === 'string' && !G.problems(sc.governmentForm).length &&
+        !!G.resolve(sc.governmentForm).use.succession.commandLeadership;
+    return head ? roleOf(d,rid,d.name) : null;
+  };
+  M.roleText = function (role) {
+    var realm = FB.L(role.name);
+    return role.kind === 'commander' ? FB.T('Commander of {realm}', {realm:realm}) :
+      FB.T('Leader of {realm}', {realm:realm});
   };
   M.localRealms = function (s) {
     return Object.keys(s.authority && s.authority.governments || {}).filter(function (rid) {

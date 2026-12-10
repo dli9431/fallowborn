@@ -1634,7 +1634,7 @@ window.FB = window.FB || {};
     const awayMarketSection = townDeed
       ? FB.deeds.sectionForAction(townDeed, groupingStyle) : null;
     /* The climb sits with the deeds that raise the household's rank. */
-    const rankDeed = FB.risePaths.climbing(s) && FB.rankElevationDeed('standing');
+    const rankDeed = FB.risePaths.climbShown(s) && FB.rankElevationDeed('standing');
     const climbSection = rankDeed ? FB.deeds.sectionForAction(rankDeed, groupingStyle) : null;
     const sectionItems = {};
     emptyDeedSections = {};
@@ -2369,7 +2369,12 @@ window.FB = window.FB || {};
       esc(held + (next ? ' ' + next : '')) + '</div>' + (next ? '' : nextStepText(s));
   }
 
-  function nextStepHint(s) { return riseStepHint(s) || landlessHint(s) || nextStepText(s); }
+  /* A landless head of a following has no household climb to show; Station
+     & home names their way up instead. */
+  function nextStepHint(s) {
+    if (FB.mobile && FB.mobile.leaderRole(s)) return '';
+    return riseStepHint(s) || landlessHint(s) || nextStepText(s);
+  }
   function nextStepText(s) {
     if (FB.standingProgression(s)) {
       const q = FB.standingElevationStatus(s);
@@ -2645,10 +2650,11 @@ window.FB = window.FB || {};
     return h;
   }
 
-  function livelihoodNote(s, c, interactive) {
+  function livelihoodNote(s, c, interactive, hideWork) {
     const career = FB.careerOf(s, c);
     const def = career && FBDATA.careers[career.profession];
     if (!def) return '';
+    if (hideWork) return religiousLivelihoodHtml(s, c);
     let detail = FB.careerTitle(s, c);
     if (def.guild) detail += ' · ' + FB.guildTitle(career);
     const former = c.id === s.player.charId && FB.station.isLanded(s.player, s);
@@ -2658,9 +2664,13 @@ window.FB = window.FB || {};
       : service && service.status !== 'ended'
       ? FB.T('🧰 Recorded occupation — {career}', { career:detail })
       : FB.T('🧰 Work — {career}', { career:detail }));
-    let h = interactive && FB.deeds.fits(s, 'livelihoods')
+    return (interactive && FB.deeds.fits(s, 'livelihoods')
       ? '<button type="button" class="actionbtn" id="self-work">' + workLabel + '</button>'
-      : '<div class="progressnote">' + workLabel + '</div>';
+      : '<div class="progressnote">' + workLabel + '</div>') + religiousLivelihoodHtml(s, c);
+  }
+
+  function religiousLivelihoodHtml(s, c) {
+    let h = '';
     const standings = FB.religiousStandings ? FB.religiousStandings(s, c) : [];
     for (let i = 0; i < standings.length; i++) {
       const standing = standings[i];
@@ -2998,6 +3008,25 @@ window.FB = window.FB || {};
         : 'Open station and home details for {rank}', {
         rank:rank
       })) + '">' + esc(rank) + '</button>';
+  }
+
+  /* A landless head of a following: the household's own rank and purse stay
+     separate, and the way up is land, reached through the command sheet. */
+  function leaderRoleHtml(s, role) {
+    if (!role) return '';
+    const commander = role.kind === 'commander';
+    const open = FB.mobile.localRealms(s).indexOf(role.realmId) >= 0 && UI.showMobileConfederation;
+    return '<div class="progressnote" data-leader-household="' + esc(role.kind) + '">' +
+      esc(FB.T(commander
+        ? 'Your household’s own rank is {rank}. That rank and your household purse are separate from the command you lead.'
+        : 'Your household’s own rank is {rank}. That rank and your household purse are separate from the people you lead.', {
+        rank:FB.householdTitle(s)
+      })) + '</div>' +
+      '<div class="progressnote" data-leader-rise>' + esc(FB.T(
+        'You rise by winning land or being granted it, not through the household ranks.')) +
+      (open ? ' <button type="button" class="panel-inline-link" id="rank-leader-command" data-leader-realm="' +
+        esc(role.realmId) + '">' + esc(FB.T('Open {realm}', { realm:FB.L(role.name) })) + '</button>' : '') +
+      '</div>';
   }
 
   function faithRelationText(status) {
@@ -3830,6 +3859,7 @@ window.FB = window.FB || {};
         esc(settName + ', ' + provinceName) + '</button>';
 
       h += kv('Station', esc(FB.styledTitle(s))) +
+        leaderRoleHtml(s, FB.mobile ? FB.mobile.leaderRole(s) : null) +
         kv('Home', homeLink);
       if (view) {
         h += kv(FB.colonateTenure(s) ? 'Estate possessor' : 'Current lord', view.lordId
@@ -3962,6 +3992,11 @@ window.FB = window.FB || {};
       ? FB.serfTenurePresentationSignature(s) : null;
     FB.paintFaces($('gm-body'), s);
     bindFreedomCards(s);
+    const leaderCommand = $('rank-leader-command');
+    // The command sheet joins the modal history, so Back returns here.
+    if (leaderCommand) leaderCommand.addEventListener('click', function () {
+      UI.showMobileConfederation(leaderCommand.getAttribute('data-leader-realm'));
+    });
     const freedomPurchase = $('rank-buy-freedom');
     document.querySelectorAll('[data-colonate-route]').forEach(function (button) {
       button.addEventListener('click', function () {
@@ -4097,6 +4132,7 @@ window.FB = window.FB || {};
     const standardSummaryParts = householdStandardsSummaryParts(s);
     const betrothalStatus = FB.betrothalBreakStatus
       ? FB.betrothalBreakStatus(s, me) : null;
+    const leaderRole = FB.mobile ? FB.mobile.leaderRole(s) : null;
     const houseRow = me.dyn
       ? '<div class="kv dynasty-house-row"><span>' + esc(FB.T('House')) +
         '</span><span class="dynasty-house-value"><b>' + esc(me.dyn) +
@@ -4147,7 +4183,9 @@ window.FB = window.FB || {};
       panelh('Dynasty') +
       houseRow +
       kv('Generation', (s.generation || 1));
-    h += panelh('Livelihood') + livelihoodNote(s, me, true);
+    /* A landless head of a following is shown by that role, not by the trade. */
+    const livelihood = livelihoodNote(s, me, true, !!leaderRole);
+    if (livelihood || !leaderRole) h += panelh('Livelihood') + livelihood;
     const service = FB.householdServiceRecord(s);
     if (service && service.status !== 'ended') h += '<button type="button" class="actionbtn" id="self-service">' +
       esc(FB.T('Work — {office}', {office:FB.householdServiceName(s, service.roleId)})) +
@@ -4516,6 +4554,7 @@ window.FB = window.FB || {};
     options = options || {};
     const rel = FB.religionOf(c.religion, s), cul = FB.cultureOf(c.culture);
     const house = c.dyn ? FB.crestTag(c.dyn, 18, 21) : ''; // a house bears arms
+    const playerRole = c.id === s.player.charId && FB.mobile ? FB.mobile.leaderRole(s) : null;
     let sk = '';
     for (const k of FB.SKILLS) {
       const value = FB.skillSnapshot
@@ -4620,7 +4659,9 @@ window.FB = window.FB || {};
         sex: FB.T(c.sex === 'f' ? 'Woman' : 'Man'),
         age: FB.ageOf(c, s.date.year)
       })) +
-      (c.station !== undefined && c.station !== null ? ' · ' + esc(FB.characterStationName(s, c)) : '') +
+      (playerRole ? ' · <span data-leader-role="' + esc(playerRole.kind) + '">' +
+        esc(FB.mobile.roleText(playerRole)) + '</span>' :
+        c.station !== undefined && c.station !== null ? ' · ' + esc(FB.characterStationName(s, c)) : '') +
       ' · ' + esc(cultureName(s, c.culture)) + ' · ' + rel.icon + ' ' +
       esc(religionName(s, c.religion)) + '</div>' +
       homeLineHtml(s, c) +
