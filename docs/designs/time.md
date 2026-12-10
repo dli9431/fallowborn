@@ -1070,6 +1070,8 @@ Scheme against a rival runs the same way. Its chance adds a Standing term: the p
 
 Focus routine steps are named operation kinds in a registry, each with typed parameters, a pure validator, a seasonal gain, the daily work and a preview. The registry is laid out in labelled blocks by area, so later work on commoner, ruler and command focuses adds its own kinds without touching shared lines. Running a routine dispatches each step to its kind in declared order, which keeps every draw where it was.
 
+Command focuses. A player who heads a following (role following_leader) is offered Ride among the columns and camps, Hold council with the commanders and Hunt and train with the guard. Their command operations work through the module that owns each value: host readiness through the battle owner, member support through cohesion, Standing through the shared Standing owner and captains' loyalty through its one change function. Each command kind has a pure applies test, and a routine whose steps all have one is offered only while one of them applies; training and resource steps always apply, so the three built-in focuses stay listed. Custody or a lapsed commission keeps the headship but suspends every command effect; the built-in focuses stay listed and say so. No command operation draws RNG. docs/designs/mobile-command.md describes the effects.
+
 Stateful toil, trading, command and plotting retain their canonical owners. Bounded actionPolicies supplies their injury, return, training, standing and plot-pressure tuning; focus details use those same values.
 
 Seasonal physical boundaries
@@ -1081,6 +1083,8 @@ After the canonical date advances, optional buildingSeasons first records once-o
 A focus or deed variant shows in place of the base record everywhere the record appears: the Daily Focus and deed buttons, their ? details and previews, the Play button label and scene, and shortcut labels in Settings and the keyboard help. A variant symbol replaces the label's leading symbol. The Deeds panel keeps its sections, order, shortcut hints, open Details and scroll position when a variant changes, because the change is only a new resolved label on the next refresh.
 
 Cultivate the court names the actual Standing recipient and displays its fixed seasonal prestige and Standing rewards alongside Diplomacy training. The amounts come from the declared focus routine. Previewing the focus uses a non-creating role lookup and cannot create a patron, spend RNG or repair inventory.
+
+A command focus's ? details carry one line per command effect, saying what it does now (host readiness with its current battle bonus, the seasonal member support, Standing with the named superior, captains' loyalty and its council interval) or why it does not apply: suspended command, no host, no war, no member support, no commission from a person, or no captain. The Play button shows the command scene for riding the columns, the hall for council and the training ground for the hunt.
 
 A chance deed's ? details list its cost, then the success chance, one On success line per consequence (each resolved with the shared impact text, naming the Standing recipient without creating one) and the training chance, then the On failure lines. The lines come from the deed's routine, so an imported routine changes them too. A branch that changes rivalry heat, as Scheme against a rival does, adds a Rivalry heat line.
 

@@ -114,6 +114,20 @@ Selecting a command for existing funding and consent
 
 The ordinary Mobile coalition deed reaches every currently local or principal-linked following. Multiple eligible followings appear as named choices before their existing command sheets; a single following opens directly. The selected sheet and confirmation identify the following separately from the paying account. Private contributions, lawful public grants and actual outside-ruler acceptance continue through their unchanged current quotes and canonical commits. Selection gives no command or outside consent. A moved, ended, missing or replaced target requires a fresh selection; declaration order cannot retarget a review. This presentation fix introduces no technology dependency, authoring option or saved state.
 
+Command focuses
+
+A player who heads a following, as its commander or its leader (role following_leader), has three daily focuses. Each runs a focus routine (docs/designs/time.md) whose command operations reach the following only while the player's command is effective (`FB.mobile.leader` is the player); custody, a protective guard or a lapsed commission suspends them.
+
+- Ride among the columns and camps (ride_columns) gives the following's hosts the field benefit Lead the host gives the player's realm hosts. While the following has a host, each day adds a led day to each of the following's own active ordinary wars. A host of the following the player heads fighting in such a war has its battle power raised by up to a tenth, reached after 90 led days, and its next field battle in that war spends the days. It also trains Martial.
+- Hold council with the commanders (hold_council) raises the support of the following's available members other than the player and its captains, where the profile declares cohesionPolicy (6 a season); Standing with the living person who issued a commanded following's commission (4 a season); and each captain's loyalty through `FB.mobile.changeCaptainLoyalty` with the cause command_focus, at a council on the last day of every 30 turns (6 a season). It also trains Diplomacy.
+- Hunt and train with the guard (hunt_with_guard) gives 2 prestige a season and trains Martial.
+
+Host readiness is recorded on the war record's existing led counter, which Lead the host already uses. The default chosen is that the following's hosts gain the benefit only on the following's own wars, only while the player heads and commands it, and only through this focus; Lead the host itself is unchanged and still reaches only the player's realm hosts. Removing the focus, or its hostReadiness step, returns the hosts to their former battle power at the next battle or once its wars end, because no other record is written.
+
+A focus is offered only where one of its effects can apply: a routine made only of command steps is hidden while none applies, so a support-only council focus is not listed for a following without cohesionPolicy. Training and resource steps always apply, so the three built-in focuses stay listed for every head. Commission, account, column order, cohesion and permission rules are unchanged; the focuses add no operation and no saved state beyond the values they change. Command operations are typed focusRoutines kinds (docs/MODDING.md, Shared daily focus routines), so a JSON mod can add a command focus to a fictional following.
+
+command_focus_readiness, command_focus_council and command_focus_guard are none: riding the camps, sitting in council and hunting need no discovery, and the existing unit, equipment and travel gates remain authoritative.
+
 Presentation
 
 Overview and subject sheets
@@ -173,3 +187,7 @@ The holy-war overview retains original interrupted and withdrawn mobile particip
 Mobile command focus after refreshed reviews
 
 When a refreshed mobile command action becomes disabled after confirmation, returning to its list focuses that action’s existing focusable review card. Enabled actions retain button focus. Inputs, disclosures and scroll positions remain retained; the disabled control is never enabled merely to restore focus.
+
+Command focuses in Deeds
+
+The three command focuses appear in the Daily Focus list of Deeds with the other focuses and use its buttons, ? details and shortcuts unchanged. Their details show the seasonal training chances and prestige, then one line for each command effect: what it does now (Host readiness with its current battle bonus, the members' seasonal support, Standing with the named superior, each captain's loyalty and its council interval) or why it does not apply (command suspended, no host, not at war, no member support, a commission from no person on the map, no commission, no captain). Each council's change to a captain's loyalty is recorded with the cause command_focus; the captain's loyalty card on the mobile sheet lists it as Other cause, since its cause names are fixed there. The Play button shows the command scene, the hall or the training ground.

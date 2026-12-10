@@ -8220,6 +8220,15 @@ Supported operations are resource, health, training, trait, standing and countyS
 
 Each operation kind is a named entry in the engine's focus operation registry, which declares its parameter fields (every step also carries kind), a pure validator of their types and bounds, and its gain, daily work and preview. A step whose kind is not registered, or that carries a field its kind does not declare, is rejected. FB.focusRoutineOperationKinds() lists the registered kinds. New kinds are trusted engine code added in the registry's labelled block for their area; data selects and configures them but cannot define one.
 
+Command operations work on the following the player heads and commands. hostReadiness takes no parameters; memberSupport, superiorStanding and captainLoyalty each take a seasonal amount from -100 to 100.
+
+- hostReadiness gives the following's hosts the field benefit Lead the host gives the player's realm hosts. While the following has a host, each day adds a led day to each of its ordinary wars; up to 90 led days give its hosts a tenth more battle power, and the next field battle they fight in that war spends them.
+- memberSupport changes the support of the following's available members, other than the player and its captains, and applies only where the profile declares cohesionPolicy. A captain's support is his loyalty and changes only through captainLoyalty.
+- superiorStanding changes Standing with the living person who issued a commanded following's commission. A commission from an external authority, or a following without a superior, gets none.
+- captainLoyalty changes each captain's loyalty through FB.mobile.changeCaptainLoyalty with the cause command_focus: a third of the seasonal amount at a council on the last day of every 30 turns.
+
+Custody or a lapsed commission keeps the headship but suspends every command operation. Each command kind declares a pure applies test. A focus routine whose steps all have one is offered only while at least one of them applies; a step of another kind, such as training, always applies. The preview names each command effect that applies, or says why it does not. The built-in ride_columns, hold_council and hunt_with_guard focuses for role following_leader use these kinds. command-focus-dune.json (a commanded following with a living superior) and command-focus-glassroad.json (a following that tracks member support) are imported examples; each adds a member-support council focus that is offered only to the second.
+
 The imported harbor_practice and dune_practice examples show different income formulas, recovery and training using the same consumer. Existing constant-only declarative focuses remain valid. Every action still uses its ordinary action UI, eligibility and daily scheduler.
 
 Papal catalogue roles
