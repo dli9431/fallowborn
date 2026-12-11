@@ -106,6 +106,18 @@ FBDATA.looks = {
   /* ----- end hair style sex eligibility ----- */
 
   /* ----- Clergy faith rules ----- */
+  /* Beard rules for men whose career has one of the roles, matched on the
+     subject's faith and its parent faiths. Latin clergy, secular and
+     cloistered, shave; Greek-rite clergy keep a full beard or longer, in
+     the imperial church before the split (chalcedonian) and after it
+     (orthodox). The cloister tonsure is tonsureHair above and is unchanged. */
+  faithRules:[
+    { faith:'catholic', roles:['clergy','cloister'], beard:{ max:'none' } },
+    { faith:'orthodox', roles:['clergy','cloister'],
+      beard:{ min:'full', cuts:['full','square','spade','forked'] } },
+    { faith:'chalcedonian', roles:['clergy','cloister'],
+      beard:{ min:'full', cuts:['full','square','spade','forked'] } }
+  ],
   /* ----- end clergy faith rules ----- */
 
   /* ----- Court latitude ----- */

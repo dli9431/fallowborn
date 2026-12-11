@@ -1917,7 +1917,14 @@ data/looks.js has an empty hair style eligibility block; hair choice is unchange
 
 ### Clergy grooming by faith
 
-data/looks.js has an empty clergy faith rules block; faith attire grooming is unchanged.
+The clergy faith rules in data/looks.js bound the beards of men whose career is clerical or
+cloistered, by faith ancestry. Latin Christian priests and monks are clean-shaven. Greek-rite
+priests and monks, of the Orthodox church and of the Chalcedonian imperial church of the earlier
+starts, keep a full or long beard in a full, square, spade or forked cut. A child faith follows
+its parent's rule. Laymen are untouched, cloistered men keep the faith attire tonsure, and the
+rules are presentation only: they are read when a portrait is painted, join the visual key and
+save nothing. Other churches' clergy keep the ordinary beard draw. Mods replace the rule list
+(docs/MODDING.md, Clergy grooming by faith).
 
 ### Grooming data, West
 

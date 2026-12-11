@@ -9644,7 +9644,35 @@ The hair style sex eligibility block of data/looks.js is empty.
 
 ### Clergy grooming by faith
 
-The clergy faith rules block of data/looks.js is empty.
+The clergy faith rules block of data/looks.js sets `looks.faithRules`. A rule
+applies to a man whose faith is the rule's `faith` or a child of it and whose
+career has one of `roles`; matching rules apply in list order, raising the
+beard floor (`min`), lowering the ceiling (`max`) and replacing the allowed
+cuts. The shipped rules:
+
+| Faith | Roles | Beard |
+|---|---|---|
+| `catholic` | `clergy`, `cloister` | `max: "none"`: Latin priests and monks are clean-shaven. |
+| `orthodox` | `clergy`, `cloister` | `min: "full"`, cuts `full`, `square`, `spade`, `forked`. |
+| `chalcedonian` | `clergy`, `cloister` | The same as `orthodox`, for the Greek imperial church of the earlier starts. |
+
+The cloister tonsure (`looks.tonsureHair`) is separate and unchanged, and
+laymen of every faith keep their ordinary beards. A mod's `looks.faithRules`
+replaces the whole list, so a mod that changes one rule repeats the ones it
+keeps; an empty list turns clergy beard rules off.
+
+Example: Greek priests clean-shaven and Latin monks with long forked beards.
+
+```json
+{
+  "looks": {
+    "faithRules": [
+      { "faith": "orthodox", "roles": ["clergy"], "beard": { "max": "none" } },
+      { "faith": "catholic", "roles": ["cloister"], "beard": { "min": "long", "cuts": ["forked"] } }
+    ]
+  }
+}
+```
 
 ### Grooming data, West
 
