@@ -849,7 +849,41 @@ No item change.
 
 ### Carried items on the body and larger insets
 
-Hand items stay in the figure's inset panels.
+A hand item is drawn on the standing figure's body as well as in its inset
+panel. data/item_carry.js (`FBDATA.itemCarry`) names, per item art kind, where
+and how it is carried; js/portrait_carry.js paints it from the body frame fields
+and the pose anchors. It changes no effect, price, availability or save, and an
+empty hand draws as before. Presentation only, so it needs no technology impact
+decision.
+
+**Placements.** `hip`: a sword or seax is sheathed on the belt of its own hand's
+side, a scabbard with a locket and chape hanging below the hilt (crossguard,
+grip and pommel in the item's colours) with the blade hidden. `belt`: an axe, mace, sickle or billhook is tucked into the belt
+at the hip, head up. `arm`: a shield rides on the forearm. `back`: a bow,
+composite bow and quiver are slung and painted in the figure's back layer, so
+the body covers them and only the limbs and arrow ends show. `held`: a book,
+prayer beads, horn, relic, reliquary, picks or tally stick is closed in the
+hand. `grounded`: a spear, staff and the long work tools (spade, crook, peel,
+hook) stand upright at the side, the foot on the ground and a fist on the
+shaft. `across`: a crossbow or handgun (and a two-handed sword) lies across the
+body between both hands. A pose that anchors the item's hand with a gripping
+hand takes the item out of its rest placement into the hand at the anchor, and
+a hand on a hilt or belt leaves it sheathed. A shared two-handed item is drawn
+once. Painting is pure and deterministic; a closed fist takes the figure's skin
+colour, and the variation and finish kit hooks run on the object as on every
+figure layer. A kind with no record, such as a cup or jug, stays in the
+inset alone.
+
+**Insets.** The two inset boxes grow from 66 to 78 design pixels (a larger
+bottom corner on each side), and the item picture is scaled by the kind's
+extent (its `top`, `bottom` and `half`) so its longer side fills 84 percent of
+the box, centred on its middle; a kind with no record is scaled as a 100 unit
+picture.
+
+**Data.** A JSON mod adds or replaces a kind's record through the `itemCarry`
+key (docs/MODDING.md, Carried items on the body and larger insets); a kind it
+adds needs no registration, because the figure paints a kind with a record and
+no registered painter from the record alone.
 
 ### Lazy figure loading
 

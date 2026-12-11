@@ -920,14 +920,43 @@ window.FB = window.FB || {};
   /* ===== Figures and garments: carried items =====
      A hand item whose art kind has a registered carry painter is drawn on
      the figure; a shared two-handed item is drawn once. */
-  function paintCarried(ctx, fig) {
+  /* A placement behind the body (a bow, quiver or slung shield) paints in
+     the back layer, every other in the carried layer. A kind with no
+     registered painter paints from its record in FBDATA.itemCarry when the
+     carried painters are loaded. */
+  function carryConsult(ctx, fig, layer, item, side, two) {
+    var kind=item.art.kind,part=figurePart(fig,layer,kind,item);
+    part.side=side;part.twoHanded=two;
+    if(E.paintFigureShape('carry',kind,'paint',ctx,part))return true;
+    return !!(FB.portraitCarry&&FB.portraitCarry.paintData(ctx,part,kind));
+  }
+  function carriedStage(ctx, fig, behind) {
     var loadout=fig.descriptor.loadout,right=loadout.rightHand,left=loadout.leftHand;
-    var two=right&&left&&right.grip===2&&left.grip===2&&right.ref===left.ref;
+    var two=!!(right&&left&&right.grip===2&&left.grip===2&&right.ref===left.ref);
     [right,two?null:left].forEach(function (item, i) {
-      if(item)consult(ctx,fig,'carry','paint','carried',item.art.kind,item,i?1:-1);
+      if(!item||!item.art||!item.art.kind)return;
+      var side=i?1:-1,back=!!(FB.portraitCarry&&
+        FB.portraitCarry.behind(item.art.kind,fig.b.pose,side,two));
+      if(back===behind)carryConsult(ctx,fig,FIGURE_LAYERS[behind?0:10],item,side,two);
     });
   }
+  function paintCarried(ctx, fig) { carriedStage(ctx,fig,false); }
+  function paintBackCarried(ctx, fig) { carriedStage(ctx,fig,true); }
+  STAGES.splice(1,0,{layer:FIGURE_LAYERS[0],paint:paintBackCarried});
   /* ===== end carried items ===== */
+
+  /* The inset panels: boxes in the figure's bottom corners (design
+     pixels) and the share of a box its object's longer side fills. The
+     object's extent comes from FBDATA.itemCarry (through the carried
+     painters); an object without one is drawn as an item picture of about
+     100 units. */
+  var INSET = {size:78,y:394,left:8,right:170,fill:.84};
+  function drawInsetArt(ctx, item, cx, cy, size) {
+    var kind=item.art&&item.art.kind,C=FB.portraitCarry;
+    var extent=C&&kind?C.extent(kind):{span:100,middle:0};
+    var scale=size*INSET.fill/extent.span;
+    drawItemArt(ctx,item,cx,cy-extent.middle*scale,scale,0,false);
+  }
 
   function insetPath(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -950,10 +979,10 @@ window.FB = window.FB || {};
     if(!left&&!right)return;
     var two=right&&left&&right.grip===2&&left.grip===2&&
       right.ref===left.ref?right:null;
+    var size=INSET.size,y=INSET.y,i,entry;
     var slots=two
-      ? [{item:two,x:8}]
-      : [right?{item:right,x:8}:null,left?{item:left,x:182}:null];
-    var size=66,y=406,i,entry;
+      ? [{item:two,x:INSET.left}]
+      : [right?{item:right,x:INSET.left}:null,left?{item:left,x:INSET.right}:null];
     for(i=0;i<slots.length;i++){
       entry=slots[i];
       if(!entry)continue;
@@ -965,7 +994,7 @@ window.FB = window.FB || {};
         ? 'rgba(235,201,102,.85)' : 'rgba(122,99,58,.9)';
       ctx.lineWidth=2;
       ctx.stroke();
-      drawItemArt(ctx,entry.item,entry.x+size/2,y+size/2,.5,0,false);
+      drawInsetArt(ctx,entry.item,entry.x+size/2,y+size/2,size);
     }
   }
 
@@ -973,6 +1002,7 @@ window.FB = window.FB || {};
     layers:FIGURE_LAYERS.slice(),
     paint:paintFigure,
     insets:paintFigureInsets,
+    insetBox:INSET,
     formShade:formShade,
     flatFormShade:flatFormShade
   };
