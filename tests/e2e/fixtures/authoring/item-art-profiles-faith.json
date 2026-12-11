@@ -1,0 +1,32 @@
+{
+  "name": "Norse blades and hammers under a Catholic cross",
+  "itemArtProfiles": {
+    "probe_norse_viking_age": {
+      "basis": "attested",
+      "culture": "norse",
+      "yearMin": 800,
+      "yearMax": 1000,
+      "items": {
+        "pattern_welded_sword": { "kind": "seax", "runes": false }
+      },
+      "kinds": {
+        "pendant": { "hammer": true }
+      }
+    },
+    "probe_norse_after_conversion": {
+      "basis": { "from": "norse", "year": 1000, "reason": "Long swords return with inlaid lettering after the Viking Age." },
+      "culture": "norse",
+      "yearMin": 1001,
+      "items": {
+        "pattern_welded_sword": { "kind": "sword", "runes": true }
+      }
+    },
+    "probe_catholic_cross": {
+      "basis": "attested",
+      "faith": "catholic",
+      "kinds": {
+        "pendant": { "cross": true, "hammer": false }
+      }
+    }
+  }
+}

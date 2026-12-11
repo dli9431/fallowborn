@@ -562,9 +562,29 @@ The shop exposes a keyboard-accessible native Regional arms and armor disclosure
 
 ### Item art follows culture, faith and period
 
-`FB.paintItem` and the item descriptor pass every item art through an inert selection hook at
-the end of js/portrait.js; it returns the authored art unchanged, so item pictures and portrait
-keys are unchanged.
+Item pictures follow the culture, faith and period that shaped them. Item art profiles
+(`FBDATA.itemArtProfiles`, from data/item_art_<region>.js and the `itemArtProfiles` mod key)
+patch an item's art kind, materials and motifs for one culture, tradition or faith over a range
+of years, by item definition or by art kind. The selection hook at the end of js/portrait.js
+applies them after `artEras`, for `FB.paintItem` and for items worn on portraits and figures.
+
+An item that saved an origin `{ culture, year }` keeps the look of where and when it was made, in
+any hands. Any other item (a unique item, or one saved before origins) looks like its holder's
+culture and faith in the current campaign year; the holder is the character wearing it, else the
+one carrying it, else the household head. Each art field comes from the first profile along the
+look resolver's chain: the culture's profile for the year, its nearest earlier or later profile,
+its `lookFrom` cultures, its parent cultures and its tradition; the item's own art is the default.
+The holder's faith profiles win where they set a field unless the holder's faith weight from
+data/looks.js (cynical and zealous trait weights) falls below one half. An origin item takes no
+faith layer, because the origin records only culture and year.
+
+Resolution reads data only: no RNG, no state change. With no profiles, every item paints exactly
+as before. The worn item's visual key includes its resolved art, so a figure repaints when data,
+an origin or a new holder changes it. Exact fields are in docs/MODDING.md (Period appearance,
+Item art follows culture, faith and period).
+
+Presentation: the same resolved art is drawn in the inventory picture, on the worn figure and in
+the hand inset, so one item never shows two looks at once.
 
 ### Dress and item art, West
 

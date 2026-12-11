@@ -3939,11 +3939,30 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end wardrobe selection validator ===== */
 
-  /* ===== Period appearance: item art validator ===== */
+  /* ===== Period appearance: item art validator =====
+     Mods may add or replace item art profiles (itemArtProfiles), merged by
+     profile id; a profile the mod names replaces the one before it whole.
+     The root stays out of the effective catalogue fingerprint until a mod
+     authors it. Validation reads the staged catalogue, so a profile may name
+     a culture, faith or item the same mod adds; nothing is written before
+     every check passes. */
+  var ITEM_ART_ROOT = 'itemArtProfiles';
+  PUBLIC_KEYS[ITEM_ART_ROOT] = true;
+  if (authoringRoots.indexOf(ITEM_ART_ROOT) < 0) authoringRoots.push(ITEM_ART_ROOT);
   function validatePeriodItemArt(mod) {
+    if (!own(mod, ITEM_ART_ROOT)) return mod;
+    if (!plainObject(mod[ITEM_ART_ROOT])) fail(ITEM_ART_ROOT, 'must be an object keyed by id.');
+    if (!FB.periodItemArt || typeof FB.periodItemArt.faults !== 'function') {
+      fail(ITEM_ART_ROOT, 'needs the item art resolver, which is not loaded.');
+    }
+    var faults = FB.periodItemArt.faults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyPeriodItemArt(mod) {
+    if (!own(mod, ITEM_ART_ROOT)) return mod;
+    if (!plainObject(FBDATA[ITEM_ART_ROOT])) FBDATA[ITEM_ART_ROOT] = {};
+    mergeTable(FBDATA[ITEM_ART_ROOT], mod[ITEM_ART_ROOT]);
     return mod;
   }
   /* ===== end item art validator ===== */

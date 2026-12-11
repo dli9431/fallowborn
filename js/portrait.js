@@ -6384,12 +6384,413 @@ window.FB = window.FB || {};
      with the art source it will paint; period is the wearer's descriptor
      context or null for a standalone item picture. FB.paintItem asks
      periodItemArtApplies(item, state) whether to normalize an item without
-     artEras. Both are currently inert. */
+     artEras.
+
+     Item art profiles (FBDATA.itemArtProfiles, joined from
+     data/item_art_<region>.js and JSON mods) patch an item's art kind,
+     materials and motifs by culture, tradition or faith and year. An item
+     with a saved origin { culture, year } resolves by the culture and year
+     that made it; any other item resolves by its holder's culture, faith
+     and the current campaign year. The chain is the look resolver's: the
+     culture's own profiles nearest the year first, then its lookFrom
+     cultures, its parent cultures and its tradition; each art field takes
+     the first link that sets it, and the item's own art (after artEras)
+     is the global default. A holder's faith profiles then win where they
+     set a field, unless the holder's faith weight (FBDATA.looks faithWeight
+     and traitWeights) is below one half, when they only fill fields the
+     culture chain leaves out. Resolution is a pure read; the item's visual
+     key carries the resolved art. Schema: docs/MODDING.md (Period
+     appearance, Item art follows culture, faith and period). */
+  var itemArtOwn = Object.prototype.hasOwnProperty;
+  /* The art fields normalizedArt keeps, besides kind. */
+  var ITEM_ART_MATERIALS = { metals:1, gems:1, cloths:1, leathers:1, stones:1, woods:1, covers:1,
+    grips:1, cords:1, wraps:1, threads:1, trims:1, pages:1 };
+  var ITEM_ART_MOTIFS = { runes:1, pattern:1, seal:1, mark:1, glow:1, wings:1, spurs:1, stem:1,
+    bird:1, mace:1, curve:1, arm:1, hammer:1, cross:1, globes:1, drop:1, oval:1, disc:1, lid:1,
+    pouch:1, face:1, mask:1, hung:1, bands:1, lapped:1, cabochon:1, great:1, beast:1, temples:1,
+    tablet:1, wreath:1, chart:1, dial:1, rondel:1, studs:1 };
+  var ITEM_ART_KIND = { kind:1 };
+  var ITEM_ART_PROFILE_FIELDS = { basis:1, culture:1, tradition:1, faith:1, yearMin:1, yearMax:1,
+    items:1, kinds:1 };
+  var ITEM_ART_BASIS_FIELDS = { from:1, year:1, reason:1 };
+  /* The owner fields a profile names exactly one of, in chain order. Field
+     names stay object keys so engine code quotes no content-like id. */
+  var ITEM_ART_OWNERS = Object.keys({ culture:1, tradition:1, faith:1 });
+  var OWNER_CULTURE = ITEM_ART_OWNERS[0], OWNER_TRADITION = ITEM_ART_OWNERS[1],
+    OWNER_FAITH = ITEM_ART_OWNERS[2];
+  var ITEM_ART_ID = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+  var ITEM_ART_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+  function itemArtHas(table, key) {
+    return plainObjectV2(table) && itemArtOwn.call(table, key);
+  }
+  function itemArtField(key) {
+    return itemArtOwn.call(ITEM_ART_KIND, key) || itemArtOwn.call(ITEM_ART_MATERIALS, key) ||
+      itemArtOwn.call(ITEM_ART_MOTIFS, key);
+  }
+  function itemArtProfiles() {
+    var table = window.FBDATA && FBDATA.itemArtProfiles;
+    return plainObjectV2(table) && Object.keys(table).length ? table : null;
+  }
+  function itemArtWholeYear(value) {
+    return typeof value === 'number' && isFinite(value) && Math.floor(value) === value;
+  }
+  function itemArtOriginOf(value) {
+    return plainObjectV2(value) && typeof value.culture === 'string' && value.culture &&
+      itemArtWholeYear(value.year) ? { culture:value.culture, year:value.year } : null;
+  }
+  /* The origin a resolved item or snapshot carries, or the one its saved
+     instance holds. */
+  function itemArtOrigin(item, state) {
+    var origin = itemArtOriginOf(item && item.origin);
+    if (origin) return origin;
+    var instances = state && state.itemInstances, ref = item && item.ref;
+    if (typeof ref !== 'string' || !itemArtHas(instances, ref)) return null;
+    var inst = instances[ref];
+    return inst && inst.defId === item.defId ? itemArtOriginOf(inst.origin) : null;
+  }
+  /* Who holds an item, read only: the character wearing it, the character
+     carrying it, else the household head. */
+  function itemArtHolder(item, state) {
+    var chars = state && state.chars, player = state && state.player;
+    if (!plainObjectV2(chars)) return null;
+    var ref = item && item.ref, cid, slot;
+    if (typeof ref === 'string' && ref) {
+      var loadouts = player && plainObjectV2(player.loadouts) ? player.loadouts : {};
+      for (cid in loadouts) {
+        if (!itemArtOwn.call(loadouts, cid) || !plainObjectV2(loadouts[cid]) || !chars[cid]) continue;
+        for (slot in loadouts[cid]) {
+          if (itemArtOwn.call(loadouts[cid], slot) && loadouts[cid][slot] === ref) return chars[cid];
+        }
+      }
+      for (cid in chars) {
+        var list = itemArtOwn.call(chars, cid) && chars[cid] ? chars[cid].items : null;
+        if (Array.isArray(list) && list.indexOf(ref) >= 0) return chars[cid];
+      }
+    }
+    return player && itemArtOwn.call(chars, player.charId) ? chars[player.charId] : null;
+  }
+  /* The culture, faith and year an item's art resolves by. */
+  function itemArtContext(item, state, period) {
+    var origin = itemArtOrigin(item, state);
+    if (origin) {
+      return { byOrigin:true, culture:origin.culture, year:origin.year, faith:'', traits:[] };
+    }
+    var c = period && period.c ? period.c : itemArtHolder(item, state);
+    if (!c) return null;
+    var year = period ? period.year : (state && state.date ? state.date.year : 0);
+    var culture = period ? period.culture
+      : (c.culture || (FB.eraDefaultCulture ? FB.eraDefaultCulture(state) : ''));
+    var religion = period ? period.religion
+      : (FB.religionOf ? FB.religionOf(c.religion, state) : null);
+    return { byOrigin:false, holder:c.id, culture:String(culture || ''),
+      year:Math.floor(Number(year) || 0),
+      faith:religion && typeof religion.id === 'string' ? religion.id : '',
+      traits:Array.isArray(c.traits) ? c.traits : [] };
+  }
+  /* A culture's look record, as the look resolver reads it: a lookCultures
+     record before the built-in looks.baseCultures one. */
+  function itemArtLookRecord(id) {
+    var regional = window.FBDATA && FBDATA.lookCultures;
+    if (itemArtHas(regional, id) && plainObjectV2(regional[id])) return regional[id];
+    var looks = window.FBDATA && FBDATA.looks;
+    var base = plainObjectV2(looks) ? looks.baseCultures : null;
+    return itemArtHas(base, id) && plainObjectV2(base[id]) ? base[id] : null;
+  }
+  /* Owners in chain order: culture links, then faith links. */
+  function itemArtOwners(ctx, state) {
+    var cultures = [], seen = Object.create(null);
+    function add(id) {
+      if (typeof id !== 'string' || !id || seen[id]) return false;
+      seen[id] = true;
+      cultures.push(id);
+      return true;
+    }
+    add(ctx.culture);
+    (function follow(id) {
+      var record = itemArtLookRecord(id);
+      var from = record && Array.isArray(record.lookFrom) ? record.lookFrom : [];
+      for (var i = 0; i < from.length; i++) if (add(from[i])) follow(from[i]);
+    })(ctx.culture);
+    var lineage = ctx.culture && FB.cultureLineage ? FB.cultureLineage(ctx.culture, state) : [];
+    for (var i = 1; i < lineage.length; i++) add(lineage[i]);
+    var exists = !!(ctx.culture && FB.cultureExists && FB.cultureExists(ctx.culture, state));
+    var tradition = exists && FB.cultureGroup ? FB.cultureGroup(ctx.culture, state) : '';
+    var faiths = ctx.faith && FB.faithLineage ? FB.faithLineage(ctx.faith, state) : [];
+    if (ctx.faith && !faiths.length) faiths = [ctx.faith];
+    return { cultures:cultures, tradition:tradition || '', faiths:faiths };
+  }
+  function itemArtOwnerOf(profile) {
+    for (var i = 0; i < ITEM_ART_OWNERS.length; i++) {
+      var value = profile[ITEM_ART_OWNERS[i]];
+      if (typeof value === 'string' && value) return { type:ITEM_ART_OWNERS[i], id:value };
+    }
+    return null;
+  }
+  /* An owner's profiles, the one covering the year first, then the others
+     by distance, an earlier one first on a tie. */
+  function itemArtRows(table, type, id, year) {
+    var rows = [];
+    Object.keys(table).forEach(function (key, index) {
+      var profile = table[key];
+      if (!plainObjectV2(profile) || profile[type] !== id) return;
+      var owner = itemArtOwnerOf(profile);
+      if (!owner || owner.type !== type) return;
+      var lo = typeof profile.yearMin === 'number' ? profile.yearMin : -Infinity;
+      var hi = typeof profile.yearMax === 'number' ? profile.yearMax : Infinity;
+      var later = year < lo, gap = later ? lo - year : (year > hi ? year - hi : 0);
+      rows.push({ id:key, profile:profile, gap:gap, later:later, index:index });
+    });
+    rows.sort(function (a, b) {
+      return a.gap - b.gap || (a.later ? 1 : 0) - (b.later ? 1 : 0) || a.index - b.index;
+    });
+    return rows;
+  }
+  /* Each art field from the first row that sets it, the row's item entry
+     before its kind entry. */
+  function itemArtFirstFields(rows, defId, kind) {
+    var fields = {}, from = {}, ids = [];
+    rows.forEach(function (row) {
+      var profile = row.profile, patches = [];
+      if (itemArtHas(profile.items, defId) && plainObjectV2(profile.items[defId])) {
+        patches.push(profile.items[defId]);
+      }
+      if (itemArtHas(profile.kinds, kind) && plainObjectV2(profile.kinds[kind])) {
+        patches.push(profile.kinds[kind]);
+      }
+      patches.forEach(function (patch) {
+        Object.keys(patch).forEach(function (key) {
+          if (!itemArtField(key) || itemArtOwn.call(fields, key)) return;
+          fields[key] = Array.isArray(patch[key]) ? patch[key].slice() : patch[key];
+          from[key] = row.id;
+          if (ids.indexOf(row.id) < 0) ids.push(row.id);
+        });
+      });
+    });
+    return { fields:fields, from:from, ids:ids };
+  }
+  /* The holder's faith weight, as the look resolver weighs it. */
+  function itemArtFaithFirst(traits) {
+    var looks = window.FBDATA && plainObjectV2(FBDATA.looks) ? FBDATA.looks : {};
+    var weight = typeof looks.faithWeight === 'number' ? looks.faithWeight : 1;
+    var weights = plainObjectV2(looks.traitWeights) ? looks.traitWeights : {};
+    var counted = Object.create(null);
+    traits.forEach(function (trait) {
+      if (typeof trait !== 'string' || counted[trait] || !itemArtOwn.call(weights, trait)) return;
+      counted[trait] = true;
+      var entry = weights[trait];
+      if (plainObjectV2(entry) && typeof entry.faith === 'number' && isFinite(entry.faith)) {
+        weight += entry.faith;
+      }
+    });
+    return Math.max(0, Math.min(1, weight)) >= .5;
+  }
+  /* The profile fields an item's art takes, or null when none applies. */
+  function resolveItemArt(item, state, art, period) {
+    var table = itemArtProfiles();
+    if (!table || !item || !item.defId) return null;
+    var ctx = itemArtContext(item, state, period);
+    if (!ctx || !ctx.culture) return null;
+    var owners = itemArtOwners(ctx, state);
+    var kind = art && typeof art.kind === 'string' ? art.kind : 'generic';
+    var cultureRows = [], faithRows = [];
+    owners.cultures.forEach(function (id) {
+      Array.prototype.push.apply(cultureRows, itemArtRows(table, OWNER_CULTURE, id, ctx.year));
+    });
+    if (owners.tradition) {
+      Array.prototype.push.apply(cultureRows,
+        itemArtRows(table, OWNER_TRADITION, owners.tradition, ctx.year));
+    }
+    owners.faiths.forEach(function (id) {
+      Array.prototype.push.apply(faithRows, itemArtRows(table, OWNER_FAITH, id, ctx.year));
+    });
+    var culture = itemArtFirstFields(cultureRows, item.defId, kind);
+    var faith = itemArtFirstFields(faithRows, item.defId, kind);
+    var faithFirst = faith.ids.length ? itemArtFaithFirst(ctx.traits) : false;
+    var first = faithFirst ? faith : culture, second = faithFirst ? culture : faith;
+    var fields = Object.assign({}, second.fields, first.fields);
+    var from = Object.assign({}, second.from, first.from);
+    if (!Object.keys(fields).length) return null;
+    /* The profiles that set a painted field, in chain order. */
+    var winners = Object.create(null);
+    Object.keys(from).forEach(function (key) { winners[from[key]] = true; });
+    return { fields:fields, context:ctx, faithFirst:faithFirst,
+      profiles:first.ids.concat(second.ids).filter(function (id) { return winners[id]; }) };
+  }
   function periodItemArt(item, state, art, period) {
-    return art;
+    var resolved = resolveItemArt(item, state, art, period);
+    return resolved ? Object.assign({}, art, resolved.fields) : art;
+  }
+  function itemArtEraSource(item, state) {
+    var source = item && item.art || {};
+    var eras = item && item.def && item.def.artEras, era = FB.campaignEra ? FB.campaignEra(state) : null;
+    if (plainObjectV2(eras) && plainObjectV2(eras[era])) source = Object.assign({}, source, eras[era]);
+    return source;
   }
   function periodItemArtApplies(item, state) {
-    return false;
+    if (!itemArtProfiles()) return false;
+    return !!resolveItemArt(item, state, itemArtEraSource(item, state), null);
   }
+
+  FB.periodItemArt = {
+    /* What an item's art resolves to. value is an item ref, a snapshot or a
+       resolved item; c, when given, is the holder, as on a portrait. Pure. */
+    explain:function (state, value, c) {
+      var item = null;
+      if (value && typeof value === 'object' && value.def) item = value;
+      else if (value && typeof value === 'object' && value.defId) {
+        item = FB.resolveItemSnapshot ? FB.resolveItemSnapshot(value) : null;
+      } else if (typeof value === 'string' && state && FB.resolveItemReadOnly) {
+        item = FB.resolveItemReadOnly(state, value);
+      }
+      if (!item) return null;
+      var period = null;
+      if (c) {
+        period = { c:c, year:state && state.date ? state.date.year : 0,
+          culture:c.culture || (FB.eraDefaultCulture ? FB.eraDefaultCulture(state) : ''),
+          religion:FB.religionOf ? FB.religionOf(c.religion, state) : null };
+      }
+      var source = itemArtEraSource(item, state);
+      var resolved = resolveItemArt(item, state, source, period);
+      var ctx = resolved ? resolved.context : itemArtContext(item, state, period);
+      return {
+        byOrigin:ctx ? ctx.byOrigin : null, culture:ctx ? ctx.culture : '',
+        year:ctx ? ctx.year : null, faith:ctx ? ctx.faith : '',
+        faithFirst:resolved ? resolved.faithFirst : false,
+        profiles:resolved ? resolved.profiles : [],
+        art:normalizedArt(item, state, period)
+      };
+    },
+    /* Pure checks of data.itemArtProfiles; an empty list means valid. */
+    faults:function (data) {
+      data = data || window.FBDATA || {};
+      var out = [];
+      function bad(path, message) { out.push(path + ' ' + message); }
+      var table = data.itemArtProfiles;
+      if (table === undefined) return out;
+      if (!plainObjectV2(table)) { bad('itemArtProfiles', 'must be an object keyed by id.'); return out; }
+      /* A bookmark, or one of its revisions, declaring the id in the table
+         tableOf picks. */
+      function bookmarkHas(tableOf, id) {
+        var bookmarks = plainObjectV2(data.bookmarks) ? data.bookmarks : {};
+        return Object.keys(bookmarks).some(function (key) {
+          var def = bookmarks[key];
+          if (!plainObjectV2(def)) return false;
+          if (itemArtHas(tableOf(def), id)) return true;
+          var revisions = plainObjectV2(def.revisions) ? def.revisions : {};
+          return Object.keys(revisions).some(function (r) {
+            return plainObjectV2(revisions[r]) && itemArtHas(tableOf(revisions[r]), id);
+          });
+        });
+      }
+      function knownCulture(id) {
+        return typeof id === 'string' && (itemArtHas(data.cultures, id) ||
+          bookmarkHas(function (row) { return row.cultures; }, id) ||
+          !!(FB.cultureExists && FB.cultureExists(id, null)));
+      }
+      function knownFaith(id) {
+        return typeof id === 'string' && (itemArtHas(data.religions, id) ||
+          bookmarkHas(function (row) { return row.religions; }, id) ||
+          !!(FB.faithExists && FB.faithExists(id, null)));
+      }
+      function knownTradition(id) {
+        return typeof id === 'string' && itemArtHas(data.cultureTraditions, id);
+      }
+      var KNOWN = { culture:knownCulture, tradition:knownTradition, faith:knownFaith };
+      function patchCheck(patch, path) {
+        if (!plainObjectV2(patch)) { bad(path, 'must be an object of art fields.'); return; }
+        var keys = Object.keys(patch);
+        if (!keys.length) bad(path, 'must set at least one art field.');
+        keys.forEach(function (key) {
+          var value = patch[key], at = path + '.' + key;
+          if (itemArtOwn.call(ITEM_ART_KIND, key)) {
+            if (typeof value !== 'string' || !ITEM_ART_ID.test(value)) {
+              bad(at, 'must be an art kind id of letters, digits or underscores.');
+            }
+          } else if (itemArtOwn.call(ITEM_ART_MATERIALS, key)) {
+            if (!Array.isArray(value) || !value.length || value.length > 16 ||
+                !value.every(function (color) { return typeof color === 'string' && ITEM_ART_COLOR.test(color); })) {
+              bad(at, 'must list 1 to 16 colours such as #a0b0c0.');
+            }
+          } else if (itemArtOwn.call(ITEM_ART_MOTIFS, key)) {
+            var ok = typeof value === 'boolean' || (typeof value === 'number' && isFinite(value)) ||
+              (typeof value === 'string' && value.length <= 40);
+            if (!ok) bad(at, 'must be true, false, a number or a short text.');
+          } else {
+            bad(at, 'is not a recognized art field.');
+          }
+        });
+      }
+      function entriesCheck(entries, path, keyKnown, unknown) {
+        if (entries === undefined) return 0;
+        if (!plainObjectV2(entries)) { bad(path, 'must be an object keyed by id.'); return 0; }
+        var keys = Object.keys(entries);
+        if (keys.length > 256) bad(path, 'must have at most 256 entries.');
+        keys.forEach(function (key) {
+          if (!keyKnown(key)) bad(path + '.' + key, unknown);
+          patchCheck(entries[key], path + '.' + key);
+        });
+        return keys.length;
+      }
+      var spans = Object.create(null);
+      Object.keys(table).forEach(function (id) {
+        var profile = table[id], path = 'itemArtProfiles.' + id;
+        if (!plainObjectV2(profile)) { bad(path, 'must be an object.'); return; }
+        Object.keys(profile).forEach(function (key) {
+          if (!itemArtOwn.call(ITEM_ART_PROFILE_FIELDS, key)) bad(path + '.' + key, 'is not a recognized profile field.');
+        });
+        var named = ITEM_ART_OWNERS.filter(function (type) { return profile[type] !== undefined; });
+        if (named.length !== 1) {
+          bad(path, 'must name exactly one culture, tradition or faith.');
+        } else if (!KNOWN[named[0]](profile[named[0]])) {
+          bad(path + '.' + named[0], 'names an unknown ' + named[0] + ' ' + String(profile[named[0]]) + '.');
+        }
+        var basis = profile.basis;
+        if (basis !== 'attested') {
+          if (!plainObjectV2(basis)) {
+            bad(path + '.basis', 'is required: attested, or {from, year, reason} for an approximation.');
+          } else {
+            Object.keys(basis).forEach(function (key) {
+              if (!itemArtOwn.call(ITEM_ART_BASIS_FIELDS, key)) bad(path + '.basis.' + key, 'is not recognized.');
+            });
+            if (!(knownCulture(basis.from) || knownFaith(basis.from) || knownTradition(basis.from))) {
+              bad(path + '.basis.from', 'must name the culture, faith or tradition it follows.');
+            }
+            if (!itemArtWholeYear(basis.year)) bad(path + '.basis.year', 'must be an integer year.');
+            if (typeof basis.reason !== 'string' || !basis.reason.trim() || basis.reason.length > 240) {
+              bad(path + '.basis.reason', 'must be a one-line reason of 1 to 240 characters.');
+            }
+          }
+        }
+        if (profile.yearMin !== undefined && !itemArtWholeYear(profile.yearMin)) {
+          bad(path + '.yearMin', 'must be an integer year.');
+        }
+        if (profile.yearMax !== undefined && !itemArtWholeYear(profile.yearMax)) {
+          bad(path + '.yearMax', 'must be an integer year.');
+        }
+        var lo = itemArtWholeYear(profile.yearMin) ? profile.yearMin : -Infinity;
+        var hi = itemArtWholeYear(profile.yearMax) ? profile.yearMax : Infinity;
+        if (lo > hi) bad(path, 'has yearMin after yearMax.');
+        var count = entriesCheck(profile.items, path + '.items', function (key) {
+          return itemArtHas(data.items, key);
+        }, 'names an unknown item.');
+        count += entriesCheck(profile.kinds, path + '.kinds', function (key) {
+          return ITEM_ART_ID.test(key);
+        }, 'is not an art kind id of letters, digits or underscores.');
+        if (!count) bad(path, 'must set items or kinds.');
+        if (named.length === 1 && typeof profile[named[0]] === 'string') {
+          var owner = named[0] + ':' + profile[named[0]];
+          var list = spans[owner] || (spans[owner] = []);
+          list.forEach(function (other) {
+            if (lo <= other.hi && other.lo <= hi) {
+              bad(path, 'overlaps the years of itemArtProfiles.' + other.id + ' for the same ' + named[0] + '.');
+            }
+          });
+          list.push({ id:id, lo:lo, hi:hi });
+        }
+      });
+      return out;
+    }
+  };
   /* ===== end item art selection ===== */
 })();
