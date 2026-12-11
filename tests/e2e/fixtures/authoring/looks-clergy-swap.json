@@ -1,0 +1,9 @@
+{
+  "name": "Clergy grooming swapped",
+  "looks": {
+    "faithRules": [
+      { "faith": "orthodox", "roles": ["clergy"], "beard": { "max": "none" } },
+      { "faith": "catholic", "roles": ["cloister"], "beard": { "min": "long", "cuts": ["forked"] } }
+    ]
+  }
+}

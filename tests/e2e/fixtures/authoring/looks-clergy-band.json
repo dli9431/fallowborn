@@ -1,0 +1,9 @@
+{
+  "name": "Clergy grooming band",
+  "looks": {
+    "faithRules": [
+      { "faith": "christian", "roles": ["clergy", "cloister"],
+        "beard": { "min": "stubble", "max": "short", "cuts": ["square"] } }
+    ]
+  }
+}
