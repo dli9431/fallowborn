@@ -1,0 +1,258 @@
+'use strict';
+const { dependsOnRuntime } = require('../support/runtime-dependencies');
+dependsOnRuntime(__filename, [
+  'index.html',
+  'js/main.js',
+  'js/model.js',
+  'js/station.js',
+  'js/items.js',
+  'js/portrait.js',
+  'js/portrait_looks.js',
+  'js/portrait_styles.js',
+  'js/portrait_garments.js',
+  'js/portrait_item_art.js',
+  'data/cultures.js',
+  'data/eras.js',
+  'data/map_data.js',
+  'data/looks.js',
+  'data/looks_east.js',
+  'data/looks_south.js',
+  'data/looks_west.js',
+  'data/wardrobes.js',
+  'data/wardrobes_east.js',
+  'data/wardrobes_south.js',
+  'data/wardrobes_west.js',
+  'data/item_art_east.js',
+  'data/item_art_south.js',
+  'data/item_art_west.js'
+]);
+const { test, expect } = require('../support/fixture');
+const { openGame, targetUrl } = require('../support/game/navigation');
+const { installPageGuards } = require('../support/page-contract');
+
+/* Figure and bust paint budget: a diagnostic that measures the cost of a
+   cold figure paint, a cold bust paint and boot to the title screen at
+   device pixel ratios 1 and 2, and writes the medians to the report as
+   annotations (and to the test output) so later appearance work can be
+   compared with this workload. Its assertions check only that every sample
+   measured what it claims: the requested ratio, one cold render per paint
+   from a cleared cache, painted pixels, the same workload every round and a
+   boot without browser faults. It sets no time limit of its own.
+
+   The cases run in order in one worker so that no two samples compete for
+   the processor. Timing comes from Chromium: other engines skip. */
+test.skip(function ({ browserName }) { return browserName !== 'chromium'; },
+  'The paint budget baseline is measured in Chromium.');
+
+/* The fixed character set: regions, sexes, ages, ranks and loadouts that
+   exercise garments, headwear, grooming and held item art in three eras.
+   Ids are content ids every start defines. */
+const CHARACTERS = [
+  { key:'frankish-knight', sex:'m', age:34, year:867, culture:'frankish', religion:'catholic', tier:3,
+    loadout:{ body:'knightly_mail', head:'nasal_helm', rightHand:'pattern_welded_sword', leftHand:'kite_shield' } },
+  { key:'frankish-lady', sex:'f', age:28, year:867, culture:'frankish', religion:'catholic', tier:2, loadout:{} },
+  { key:'english-freeman', sex:'m', age:45, year:867, culture:'english', religion:'catholic', tier:0,
+    loadout:{ body:'padded_jack', rightHand:'keen_seax', waist:'leather_belt', feet:'turnshoe_boots' } },
+  { key:'norse-raider', sex:'m', age:30, year:867, culture:'norse', religion:'norse_pagan', tier:1,
+    loadout:{ leftHand:'round_shield', head:'mail_coif' } },
+  { key:'greek-matron', sex:'f', age:40, year:867, culture:'greek', religion:'orthodox', tier:4,
+    loadout:{ neck:'devotional_pendant' } },
+  { key:'rus-retainer', sex:'m', age:25, year:867, culture:'rus', religion:'slavic_pagan', tier:2,
+    loadout:{ body:'lamellar_cuirass', rightHand:'steppe_bow' } },
+  { key:'arabic-elder', sex:'m', age:58, year:867, culture:'arabic', religion:'sunni', tier:3, loadout:{} },
+  { key:'magyar-rider', sex:'m', age:22, year:867, culture:'magyar', religion:'tengri', tier:1,
+    loadout:{ rightHand:'steppe_bow', head:'mail_coif' } },
+  { key:'frankish-girl', sex:'f', age:9, year:867, culture:'frankish', religion:'catholic', tier:2, loadout:{} },
+  { key:'late-antique-greek', sex:'m', age:38, year:476, culture:'greek', religion:'orthodox', tier:4, loadout:{} },
+  { key:'high-medieval-knight', sex:'m', age:36, year:1204, culture:'frankish', religion:'catholic', tier:3,
+    loadout:{ body:'knightly_mail', head:'nasal_helm', rightHand:'pattern_welded_sword', leftHand:'kite_shield' } },
+  { key:'high-medieval-woman', sex:'f', age:31, year:1204, culture:'english', religion:'catholic', tier:1, loadout:{} }
+];
+/* Paint rounds after one discarded warm-up round, and boots after one
+   discarded warm-up boot. */
+const PAINT_ROUNDS = 9;
+const BOOT_SAMPLES = 5;
+const DPRS = [1, 2];
+
+function round2(value) { return Math.round(value * 100) / 100; }
+function sorted(values) { return values.slice().sort(function (a, b) { return a - b; }); }
+function quantile(values, q) {
+  const list = sorted(values);
+  if (!list.length) return null;
+  const at = (list.length - 1) * q, low = Math.floor(at), high = Math.ceil(at);
+  return round2(list[low] + (list[high] - list[low]) * (at - low));
+}
+function summary(values) {
+  const list = sorted(values);
+  return { samples:list.length, medianMs:quantile(list, 0.5), p90Ms:quantile(list, 0.9),
+    minMs:round2(list[0]), maxMs:round2(list[list.length - 1]) };
+}
+
+function report(testInfo, type, figures) {
+  const row = Object.assign({ project:testInfo.project.name }, figures);
+  testInfo.annotations.push({ type:type, description:JSON.stringify(row) });
+  console.log('figure-paint-budget ' + type + ' ' + JSON.stringify(row));
+}
+
+/* Runs in the page: paints every character as a cold bust and a cold
+   figure, clearing the portrait cache before each paint, and times each
+   paint through a one-pixel read that makes the canvas finish its work. */
+function measurePaints(input) {
+  const dpr = FB.portraitDpr;
+  const bustSize = [Math.round(96 * dpr), Math.round(108 * dpr)];
+  const figureSize = [Math.round(192 * dpr), Math.round(360 * dpr)];
+  function era(year) { return year < 600 ? 'late_antique' : year < 1066 ? 'early_medieval' : 'high_medieval'; }
+  const sitters = input.characters.map(function (row, index) {
+    const state = { start:{ id:'867', era:era(row.year) }, date:{ year:row.year, season:0, day:1 },
+      chars:{}, itemInstances:{}, player:null };
+    const c = { id:'paint-budget-' + row.key, name:'Sitter ' + row.key, sex:row.sex, born:row.year - row.age,
+      culture:row.culture, religion:row.religion, dyn:'of Sitters', health:8, traits:[], station:row.tier,
+      role:'none' };
+    const loadout = {};
+    Object.keys(row.loadout).forEach(function (slot, n) {
+      loadout[slot] = { defId:row.loadout[slot], quality:'plain', visualSeed:31 + index * 7 + n };
+    });
+    state.chars[c.id] = c;
+    return { key:row.key, c:c, state:state, opts:{ tier:row.tier, profession:'none', loadout:loadout } };
+  });
+  function paint(sitter, kind) {
+    const size = kind === 'figure' ? figureSize : bustSize;
+    const canvas = document.createElement('canvas');
+    canvas.width = size[0]; canvas.height = size[1];
+    FB.clearPortraitCache();
+    const started = performance.now();
+    if (kind === 'figure') FB.paintPaperDoll(canvas, sitter.c, sitter.state, sitter.opts);
+    else FB.paintPortrait(canvas, sitter.c, sitter.state.date.year, Object.assign({ state:sitter.state }, sitter.opts));
+    const pixel = canvas.getContext('2d').getImageData(size[0] >> 1, size[1] >> 2, 1, 1).data;
+    const ms = performance.now() - started;
+    return { ms:ms, cold:FB.portraitCacheStats().coldRenders,
+      pixel:[pixel[0], pixel[1], pixel[2], pixel[3]].join(',') };
+  }
+  const out = { dpr:dpr, bustSize:bustSize, figureSize:figureSize, rounds:[], faults:[] };
+  for (let round = 0; round <= input.rounds; round++) {
+    const rows = {};
+    sitters.forEach(function (sitter, index) {
+      /* Alternate which kind goes first so neither always follows the other. */
+      const order = (round + index) % 2 ? ['figure', 'bust'] : ['bust', 'figure'];
+      const row = {};
+      order.forEach(function (kind) { row[kind] = paint(sitter, kind); });
+      rows[sitter.key] = row;
+    });
+    out.rounds.push(rows);
+  }
+  FB.clearPortraitCache();
+  return out;
+}
+
+/* Installed before the document loads: reports the moment the title shell
+   is ready (the boot class leaves the document and bootReady is set, in the
+   same task) through the exposed binding. */
+function observeTitle() {
+  if (window.top !== window) return;
+  let sent = false;
+  const observer = new MutationObserver(function () {
+    const root = document.documentElement;
+    if (sent || !root || root.classList.contains('boot-loading') ||
+      !(window.FB && FB.game && FB.game.bootReady)) return;
+    sent = true;
+    observer.disconnect();
+    window.__fbPaintBudgetTitle(performance.now());
+  });
+  observer.observe(document, { attributes:true, attributeFilter:['class'], subtree:true });
+}
+
+/* One boot in a fresh context: wall time from navigation start to the
+   title, and the renderer's script and task time read from Chromium's
+   Performance metrics at that moment. */
+async function measureBoot(browser, testInfo, dpr) {
+  const context = await browser.newContext({ deviceScaleFactor:dpr });
+  try {
+    const page = await context.newPage();
+    const guard = installPageGuards(page);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Performance.enable');
+    let settle;
+    const titled = new Promise(function (resolve, reject) { settle = { resolve:resolve, reject:reject }; });
+    await page.exposeBinding('__fbPaintBudgetTitle', function (source, titleMs) {
+      return cdp.send('Performance.getMetrics').then(function (result) {
+        const metrics = {};
+        result.metrics.forEach(function (row) { metrics[row.name] = row.value; });
+        settle.resolve({ titleMs:titleMs, scriptMs:metrics.ScriptDuration * 1000,
+          taskMs:metrics.TaskDuration * 1000 });
+      }, settle.reject);
+    });
+    await page.addInitScript(observeTitle);
+    await page.goto(targetUrl(testInfo), { waitUntil:'domcontentloaded' });
+    const sample = await titled;
+    expect(await page.evaluate(function () { return [FB.portraitDpr, !!FB.game.bootReady]; })).toEqual([dpr, true]);
+    expect(guard.faults, 'browser contract faults').toEqual([]);
+    return sample;
+  } finally {
+    await context.close();
+  }
+}
+
+for (const dpr of DPRS) {
+  test.describe('at device pixel ratio ' + dpr, function () {
+    test.use({ deviceScaleFactor:dpr });
+
+    test('cold figure and bust paint of the fixed character set at DPR ' + dpr,
+      async function ({ page }, testInfo) {
+        await openGame(page, testInfo);
+        const result = await page.evaluate(measurePaints, { characters:CHARACTERS, rounds:PAINT_ROUNDS });
+        expect(result.dpr).toBe(dpr);
+        expect(result.bustSize).toEqual([96 * dpr, 108 * dpr]);
+        expect(result.figureSize).toEqual([192 * dpr, 360 * dpr]);
+        expect(result.rounds.length).toBe(PAINT_ROUNDS + 1);
+        const samples = { figure:[], bust:[] }, first = { figure:[], bust:[] }, perCharacter = {};
+        CHARACTERS.forEach(function (row) {
+          const reference = result.rounds[0][row.key];
+          perCharacter[row.key] = { figure:[], bust:[] };
+          ['figure', 'bust'].forEach(function (kind) {
+            /* Painted, not blank, and every paint a single cold render. */
+            expect(reference[kind].pixel, row.key + ' ' + kind + ' painted').not.toBe('0,0,0,0');
+            result.rounds.forEach(function (rows, round) {
+              const paint = rows[row.key][kind];
+              expect(paint.cold, row.key + ' ' + kind + ' round ' + round + ' cold').toBe(1);
+              expect(paint.pixel, row.key + ' ' + kind + ' round ' + round + ' same workload')
+                .toBe(reference[kind].pixel);
+              expect(paint.ms, row.key + ' ' + kind + ' round ' + round + ' timed').toBeGreaterThanOrEqual(0);
+              if (round === 0) { first[kind].push(paint.ms); return; }
+              samples[kind].push(paint.ms);
+              perCharacter[row.key][kind].push(paint.ms);
+            });
+          });
+        });
+        ['figure', 'bust'].forEach(function (kind) {
+          const byCharacter = {};
+          CHARACTERS.forEach(function (row) { byCharacter[row.key] = quantile(perCharacter[row.key][kind], 0.5); });
+          report(testInfo, 'cold-' + kind + '-paint-dpr' + dpr, Object.assign({ dpr:dpr,
+            canvas:kind === 'figure' ? result.figureSize : result.bustSize, characters:CHARACTERS.length,
+            rounds:PAINT_ROUNDS }, summary(samples[kind]), {
+            firstPassMedianMs:quantile(first[kind], 0.5),
+            firstPaintMs:round2(first[kind][0]),
+            characterMedianMs:byCharacter
+          }));
+        });
+      });
+
+    test('boot to title script time at DPR ' + dpr, async function ({ browser }, testInfo) {
+      const warm = await measureBoot(browser, testInfo, dpr);
+      const boots = [];
+      for (let i = 0; i < BOOT_SAMPLES; i++) boots.push(await measureBoot(browser, testInfo, dpr));
+      boots.forEach(function (boot, i) {
+        expect(boot.titleMs, 'boot ' + i + ' title time').toBeGreaterThan(0);
+        expect(boot.scriptMs, 'boot ' + i + ' script time').toBeGreaterThan(0);
+        expect(boot.taskMs, 'boot ' + i + ' task time').toBeGreaterThanOrEqual(boot.scriptMs);
+      });
+      function pick(name) { return boots.map(function (boot) { return boot[name]; }); }
+      report(testInfo, 'boot-to-title-dpr' + dpr, {
+        dpr:dpr, boots:BOOT_SAMPLES,
+        titleMs:summary(pick('titleMs')),
+        scriptMs:summary(pick('scriptMs')),
+        taskMs:summary(pick('taskMs')),
+        warmUp:{ titleMs:round2(warm.titleMs), scriptMs:round2(warm.scriptMs), taskMs:round2(warm.taskMs) }
+      });
+    });
+  });
+}
