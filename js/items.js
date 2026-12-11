@@ -3184,9 +3184,93 @@ window.FB = window.FB || {};
 
   /* ===== Period appearance: barber order =====
      FB.barberOptions calls barberPeriodOrder(state, c, options) with the
-     complete choice lists before returning them. A hook may reorder and mark
-     choices but keeps every choice available. It is currently inert. */
+     complete choice lists before returning them. The look resolver's typical
+     hair and beard tables for the character and the current year
+     (FB.periodLooks.explain, a pure read) mark the hair styles, facial-hair
+     styles and families they can produce with typical:true and move them
+     first; each part keeps its built-in order and every choice stays
+     available. A table from the general look marks nothing, so without
+     culture, tradition or faith grooming data the lists are unchanged.
+     options.period names the year, culture and faith and whether each list
+     follows the culture or the faith look, or is null when nothing is
+     marked. The current selection, prices and validation are untouched. */
+  function barberTableIds(table) {
+    if (Array.isArray(table)) {
+      return table.filter(function (id, at) {
+        return typeof id === 'string' && table.indexOf(id) === at;
+      });
+    }
+    if (!table || typeof table !== 'object') return [];
+    return Object.keys(table).filter(function (id) { return Number(table[id]) > 0; });
+  }
+
+  /* 'faith', 'culture' or null (the general look) for one grooming field.
+     The field row records the drawn source; a varied draw came from a
+     culture-side typical table, and faith and general draws never vary. */
+  function barberTypicalSource(explained, field) {
+    const row = explained.fields && explained.fields[field];
+    if (!row || !explained.typical || !explained.typical[field]) return null;
+    if (row.fromFaith) return 'faith';
+    if (row.link === 'generalProfile' || row.link === 'beardRoster') return null;
+    return 'culture';
+  }
+
+  function barberHairEligible(id, sex) {
+    const looks = FBDATA.looks;
+    const rule = looks && looks.hairSex && own(looks.hairSex, id) ? looks.hairSex[id] : null;
+    return !Array.isArray(rule) || rule.indexOf(sex) >= 0;
+  }
+
+  function barberMarkTypical(list, typical) {
+    let marked = 0;
+    list.forEach(function (entry) {
+      if (own(typical, entry.id)) { entry.typical = true; marked++; }
+    });
+    if (!marked) return list;
+    return list.filter(function (entry) { return entry.typical; })
+      .concat(list.filter(function (entry) { return !entry.typical; }));
+  }
+
   function barberPeriodOrder(state, c, options) {
+    options.period = null;
+    const looks = FB.periodLooks;
+    if (!looks || typeof looks.explain !== 'function' || !state || !state.date) return options;
+    const year = state.date.year;
+    const explained = looks.explain(c, year, state, {});
+    if (!explained || !explained.applied) return options;
+    const period = { year:year, culture:explained.culture || '', faith:explained.faith || '',
+      hair:null, beard:null };
+
+    const hairSource = barberTypicalSource(explained, 'hairStyles');
+    if (hairSource) {
+      const typicalHair = Object.create(null);
+      barberTableIds(explained.typical.hairStyles).forEach(function (id) {
+        if (barberHairEligible(id, c.sex === 'f' ? 'f' : 'm')) typicalHair[id] = true;
+      });
+      options.hair = barberMarkTypical(options.hair, typicalHair);
+      if (options.hair.length && options.hair[0].typical) period.hair = hairSource;
+    }
+
+    const kindSource = barberTypicalSource(explained, 'beardKinds');
+    const cutSource = barberTypicalSource(explained, 'beardCuts');
+    if (options.facialHair && (kindSource || cutSource)) {
+      const typicalStyles = Object.create(null), typicalFamilies = Object.create(null);
+      const cuts = barberTableIds(explained.typical.beardCuts);
+      barberTableIds(explained.typical.beardKinds).forEach(function (kind) {
+        if (!barberHas(BARBER_BEARD_KINDS, kind)) return;
+        cuts.forEach(function (cut) {
+          const selection = barberBeardSelection(kind, barberPublicCut(cut));
+          typicalStyles[selection.beardStyle] = true;
+          typicalFamilies[selection.beardFamily] = true;
+        });
+      });
+      options.beardStyles = barberMarkTypical(options.beardStyles, typicalStyles);
+      options.beardFamilies = barberMarkTypical(options.beardFamilies, typicalFamilies);
+      if (options.beardStyles.length && options.beardStyles[0].typical) {
+        period.beard = kindSource === 'faith' || cutSource === 'faith' ? 'faith' : 'culture';
+      }
+    }
+    if (period.hair || period.beard) options.period = period;
     return options;
   }
   /* ===== end barber order ===== */

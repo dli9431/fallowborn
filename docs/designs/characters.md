@@ -1776,7 +1776,9 @@ Equipment. The visible Back control and browser Back both return to the same Equ
 without mutation. On narrow screens the stationary preview stacks above the independently
 scrolling cycling controls without horizontal overflow. Short phone viewports compact the
 preview beside its quote and keep both footer actions on one row so the cycling pane retains
-usable height.
+usable height. Styles typical of the character's culture or faith in the current year come first
+in each group and carry a **Typical** mark (see Barber lists period styles first under Period
+appearance).
 
 Managed minor character sheets — the protagonist, children, and resident unmarried
 grandchildren — separate the education-focus picker from the instruction picker.
@@ -1961,8 +1963,37 @@ data/wardrobes_south.js and data/item_art_south.js declare empty tables joined t
 ### Barber lists period styles first
 
 The barber offers registered hair styles and beard cuts after the built-in ones; a registered
-beard cut appears as the style `shape:<id>` in its family and keeps its own label. An inert
-period order hook receives the barber options before they are returned.
+beard cut appears as the style `shape:<id>` in its family and keeps its own label.
+
+`FB.barberOptions` asks the look resolver (`FB.periodLooks.explain`, a pure read) for the
+character's typical hair, beard kind and beard cut tables in the current year: the tables
+the resolver chose from the culture side (the culture's own profiles, `lookFrom` cultures,
+parents and tradition) or, when the faith look wins for this character, from the faith side,
+before the strong-tendency mix. A hair style is typical when the hair table names it and the
+character's sex may wear it. A facial-hair style is typical when some typical kind and cut
+combine into it the way the barber reads a current look (`clean` for a clean-shaven kind),
+and a family is typical when one of its styles is. Typical choices are marked
+`typical: true` and listed first; each part keeps its built-in order, registered styles
+after the built-in ones. A table from the general look marks nothing, so without culture,
+tradition or faith grooming data every list keeps today's order and no mark appears.
+`options.period` names the year, culture and faith and whether the hair and facial-hair lists
+follow the culture or the faith look, or is null when nothing is marked.
+
+Every style stays a choice at the same price. Ordering changes neither the current selection,
+the paid apply flow, validation nor saved appearance choices, which still override generated
+grooming; choosing a family still selects its first listed style, now a typical one when
+there is one.
+
+Presentation. Each typical choice button shows its label with a **Typical** mark beneath it
+(`data-barber-typical="true"`), and the mobile current value shows the same mark beside the
+label, so the mark is text, not color. The Previous and Next cycling controls follow the
+listed order. A group with typical choices puts the shared Details on its heading
+(`data-barber-period-details` set to `hair`, `beard-family` or `beard-style`, a focusable
+card whose details are `#barber-period-<group>`): the hover and focus tooltip on roomy
+layouts and the ? disclosure on touch, tablet-width and short layouts. It names the culture,
+or the faith when the faith look sets that list, and the year, and says that typical styles
+are listed first and that every style stays available at the same price. A group without
+typical choices keeps its plain heading. Each group is `data-barber-group` with its key.
 
 ### New hair and beard styles
 
