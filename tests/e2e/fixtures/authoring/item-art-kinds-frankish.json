@@ -1,0 +1,31 @@
+{
+  "name": "Item art kinds, Frankish arms",
+  "items": {
+    "art_kinds_throwing_axe": {
+      "name": "Frankish Throwing Axe",
+      "icon": "🪓",
+      "rarity": "common",
+      "value": 20,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "hand",
+      "ageMin": 14,
+      "fx": { "mar": 1 },
+      "art": { "kind": "francisca", "woods": ["#7a5632", "#5c3f27"], "metals": ["#9aa3a5"] },
+      "desc": "A short axe with an upswept head, made to be thrown as the lines close."
+    },
+    "art_kinds_silver_torc": {
+      "name": "Twisted Silver Torc",
+      "icon": "⭕",
+      "rarity": "fine",
+      "value": 40,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "neck",
+      "ageMin": 14,
+      "fx": { "prestige": 1 },
+      "art": { "kind": "torc", "metals": ["#c9ced0"], "gems": ["#c8a04a"] },
+      "desc": "Rods of silver twisted into an open ring, with heavy ends at the throat."
+    }
+  }
+}

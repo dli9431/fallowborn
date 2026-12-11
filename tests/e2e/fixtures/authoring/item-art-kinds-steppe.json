@@ -1,0 +1,35 @@
+{
+  "name": "Item art kinds, steppe archery",
+  "items": {
+    "art_kinds_horse_bow": {
+      "name": "Horse Archer’s Bow",
+      "icon": "🏹",
+      "rarity": "fine",
+      "value": 35,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "hand",
+      "ageMin": 14,
+      "fx": { "mar": 1 },
+      "art": { "kind": "bow", "woods": ["#6b4a2b"], "threads": ["#d8cfb2"] },
+      "artEras": {
+        "early_medieval": { "kind": "compositeBow" },
+        "high_medieval": { "kind": "compositeBow" }
+      },
+      "desc": "A short bow of horn, wood and sinew that draws hard and shoots far from the saddle."
+    },
+    "art_kinds_arrow_case": {
+      "name": "Bone-Faced Quiver",
+      "icon": "🏹",
+      "rarity": "common",
+      "value": 12,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "hand",
+      "ageMin": 14,
+      "fx": { "battle": 0.01 },
+      "art": { "kind": "quiver", "leathers": ["#5a3a24"], "metals": ["#a9b0ae"], "trims": ["#e0d4b0"] },
+      "desc": "A long case of birch bark and leather, faced with carved bone, the arrows set point up."
+    }
+  }
+}

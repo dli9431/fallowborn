@@ -9578,7 +9578,50 @@ js/portrait_styles.js registers no hair style or beard cut yet.
 
 ### New item art kinds for regional items
 
-js/portrait_item_art.js registers no item art kind yet.
+js/portrait_item_art.js registers twelve item art kinds through
+`FB.portraitShapes`. An item definition, including a JSON mod's `items`, names
+one in `art.kind` or in an `artEras` entry exactly as it names a built-in kind:
+
+```json
+{ "items": { "frankish_throwing_axe": {
+  "name": "Frankish Throwing Axe", "icon": "🪓", "rarity": "common", "value": 20,
+  "unique": false, "slot": "hand", "ageMin": 14, "fx": { "mar": 1 },
+  "art": { "kind": "francisca", "woods": ["#7a5632"], "metals": ["#9aa3a5"] }
+} } }
+```
+
+Every kind reads the three colours the item painter picks by the saved seed:
+metal from `metals`, base from the first of `cloths`, `leathers`, `stones`,
+`woods`, `covers`, `grips`, `cords` and `wraps` that is present, and accent
+from the first of `gems`, `threads`, `trims` and `pages`; highlights follow
+quality. None takes `art` flags.
+
+| `art.kind` | Draws | Metal | Base | Accent |
+| --- | --- | --- | --- | --- |
+| `francisca` | Frankish throwing axe: short haft, head swept up over a deep lower curve | head | haft | |
+| `flangedMace` | mace with a head of radiating flanges on a bound haft | head | haft | binding |
+| `compositeBow` | strung recurved bow with forward-angled ears, bone laths and grip | | limbs | string, binding |
+| `quiver` | long case flaring at the foot, arrows carried point up | bands, arrowheads | case | carved plate |
+| `kiteShield` | almond shield with a painted cross, bound rim and boss | rim, boss | field | device |
+| `hideShield` | small round convex hide shield, stitched rings, five bosses | bosses | hide | stitching |
+| `reliquary` | house-shaped shrine with a hipped lid, beast-head ridge and set front | shrine | front panel | stones |
+| `prayerBeads` | loop of thirty-three beads in thirds, two markers, terminal bead and tassel | cap | beads | markers, terminal, tassel |
+| `menorah` | seven-branched lampstand with lamps and three feet | stand | | flames |
+| `torc` | open twisted neck ring with heavy terminals | ring | | terminal settings |
+| `lunula` | crescent pendant hung horns down on a cord, granulated | crescent, loop | cord | granulation |
+| `amuletCase` | small cylinder case worn crosswise on a cord | case, loops | cord | bands, boss |
+
+Small pictures (below about 0.6 screen pixels per design unit: the 54-pixel
+item rows, and on an ordinary screen the figure's hand insets and worn neck
+items) draw a heavier outline and fewer, larger details; prayer beads draw
+thirteen beads. A hand item shows the kind in its item picture and in the
+figure's hand inset, and a neck item is worn at the throat. A head item with
+one of these kinds is drawn at the crown without hiding the hair, and body,
+waist, feet and ring items show it only in item pictures (the figure keeps its
+own garment, belt, shoe and ring drawings in the item's colours), so the kinds
+suit hand and neck items. A kind's label is `FB.portraitShapes.label('itemArt', id)`.
+The ids are permanent once data names them; the painter's own kinds keep their
+drawings.
 
 ### Items record where and when they were made
 
