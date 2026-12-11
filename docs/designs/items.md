@@ -548,6 +548,19 @@ The mechanically active totals from worn items appear beneath the figure, includ
 explicit empty state. On narrow phones the figure and bonus summary stack above the same
 two-column grid.
 
+The figure shows what is worn. Each slot paints at its own layer: a cloak behind and over the
+body, gloves in place of the bare hands, armour over the wardrobe garment and a body garment in
+its own cut and colours, shaded, and finished by the copy's quality and rarity and the wearer's
+rank (Figures and garments). The pose follows the character's station, role, age and hand items.
+A hand item is drawn on the body (a sword sheathed at the hip, a shield on the forearm, a bow on
+the back, a spear grounded at the side) as well as in a 78 pixel inset in the bottom corner of its
+side. Equipment controls and the inset panels are unchanged in behaviour. The figure's painter
+files load on the first paint, so the sheet and the death screen show a faint silhouette for a
+moment before the figure. For a child under two the sheet shows a card above the grid with the
+face line “{name} is too young to equip gear.” and the standard `?` Details disclosure; every slot
+button, **Equip Best…** and the barber are disabled, and the figure is a swaddled bundle with no
+gear. Owner visual acceptance of the figure is pending.
+
 The item card reuses the isolated procedural object renderer and reports exact quality,
 quality-adjusted effects, value, current wearer, pledge state, and valid equip/unequip,
 gift, and sale actions. Family/event/topbar cards retain compact bust portraits, with only
@@ -722,34 +735,10 @@ an under or over kind with no registered painter, draws the kind's fallback garm
 item of a declared feet kind with no painter draws its fallback footwear; cloak and gloves kinds
 draw only through their painters (Cloak and glove painters). The bust keeps its torso, and the
 item card picture keeps the generic emblem for a kind no item art painter draws. Shipped items
-that name a declared kind are listed in the subsections below; their ids, slots and effects are
-unchanged, so every loadout and save is unchanged. Figure painters read an item's defId, ref,
+that name a declared kind are described in the subsections below; the items that already existed
+keep their ids, effects and saved copies, so every loadout and save is unchanged. Figure painters read an item's defId, ref,
 slot, quality, rarity, visualSeed, motif, origin and art; they add no item field and gate
 nothing.
-
-### Figure and bust paint baseline
-
-No item change.
-
-### Layered figure and bust pipeline
-
-No item change.
-
-### Body, legs, feet and women's shape
-
-No item change.
-
-### Arms and hands from pose records
-
-No item change.
-
-### Pose records and role rules
-
-No item change.
-
-### Shading, drape and folds
-
-No item change.
 
 ### Cloth body kinds
 
@@ -801,7 +790,8 @@ The shipped cloaks and mantles are worn in the cloak slot: Wool Cloak and Armeni
 Kermes-red Cloak name the pinnedCloak kind, Fur Mantle names furMantle and Berber Burnous
 names hoodedCloak. Their effects, values, sources and dates are unchanged, so a character can
 wear one over body gear, and Equip Best and household outfitting choose it for the cloak slot.
-No shipped item is worn in the gloves slot yet. A saved character wearing one of these cloaks
+The West, East and South worn-garment blocks add cloaks and gloves of their own (New worn items
+by region). A saved character wearing one of these cloaks
 in the body slot wears it in the cloak slot after loading, or keeps it in the armory when the
 cloak slot is taken (docs/designs/state-and-saves.md, Figures and garments).
 
@@ -815,13 +805,14 @@ other slots. The death screen's “Worn at death” list, the slot picker title 
 name the new slots the same way, and the death snapshot records both. A worn cloak joins the
 figure's and the bust's visual key and worn gloves join the figure's; the bust shows no
 gloves. A worn cloak paints on the figure and the bust, and worn gloves on the figure (Cloak
-and glove painters). No cloak or gloves kind has an item card picture, so the item card of a
-cloak or a pair of gloves shows the generic emblem.
+and glove painters). Each shipped cloak and gloves kind registers an item card picture, so the
+card of a cloak or a pair of gloves shows the garment; a kind a mod declares keeps the generic
+emblem.
 
 ### Cloak and glove painters
 
-The shipped cloaks and mantles name cloak kinds (Cloak and gloves slots); no shipped item names
-a gloves kind yet. An item whose `art.kind` is a declared cloak
+The shipped cloaks and mantles name cloak kinds and the regional gloves name gloves kinds (Cloak
+and gloves slots, New worn items by region). An item whose `art.kind` is a declared cloak
 or gloves kind paints on the figure through js/portrait_cloaks.js: the item's `cloths` or
 `leathers` colour a cloak, `trims` or `threads` its trim, `metals` its clasp and `gems` its
 brooch stone, and glove kinds take `leathers`, `cloths` or `metals` by material. A cloak item is
@@ -833,7 +824,7 @@ cloaks gate nothing, so technology impact is none.
 Copies of one worn kind differ by their saved seed. `FBDATA.itemVariation` holds a table per
 kind (a declared figure kind or an item art kind) of pattern, embroidery band position, trim
 width, collar, clasp and small cut options, each with a weight and an optional per-culture
-multiplier read from the copy's origin culture (PA18). The shared `kit.variation` hook in
+multiplier read from the copy's origin culture (Items record where and when they were made). The shared `kit.variation` hook in
 js/portrait_finish.js draws a copy's choices from `visualSeed` and `motif` with `FB.noise2`
 (never gameplay RNG), so a copy paints the same every time and after a save and restore;
 the pattern fill comes from a cached tile per pattern, tone, colour, size and resolution,
@@ -862,22 +853,10 @@ medallion. A wardrobe garment worn with no item to replace it takes a record by 
 tier (lowborn: faded and patched; freeholder: a stitched collar; gentry: embroidered collar; noble:
 embroidered collar and hem and a fur edge; the high ranks: gilded front and hem, stones and wider fur
 and trim; royal: widest). The standing figure's body layer calls the hook for every body item and
-wardrobe garment; the bust draws finish through a registered body painter that calls the hook, as
-every painter card does. Finish reads only the part (quality, rarity, visual seed, tier and colours)
+wardrobe garment; the bust draws finish through the body painter, which calls the hook as every
+painter does. The hook skips items carried in the hands. Finish reads only the part (quality, rarity, visual seed, tier and colours)
 and draws: it changes no value, effect, eligibility, save or technology gate, and a copy paints the
 same every time. Mods replace or add records by id through the `itemFinish` key (docs/MODDING.md).
-
-### West dress for women, layers and children
-
-No item change.
-
-### East dress for women, layers and children
-
-No item change.
-
-### South dress for women, layers and children
-
-No item change.
 
 ### Carried items on the body and larger insets
 
@@ -917,30 +896,45 @@ key (docs/MODDING.md, Carried items on the body and larger insets); a kind it
 adds needs no registration, because the figure paints a kind with a record and
 no registered painter from the record alone.
 
-### Lazy figure loading
+### New worn items by region
 
-No item change.
+Each regional item file ends with a labelled block of worn pieces that name declared figure kinds
+and the cloak and gloves slots. They are ordinary item definitions: repeatable `fine` goods (the
+East also adds common soldiers' gear in the existing militaryMarket class), effects in today's
+ranges (cloaks mostly prestige, gloves small martial or stewardship effects, armour battle at
+most 0.05), homelands, cultures and years through the existing fields, and no change to the plain
+everyday gear every start carries. Their dates are game-scale limits that rest on attested types
+rather than exact finds, and their descriptions are worded to match.
 
-### Children and infants
+- West (data/items_west.js, 27): nine cloaks and mantles, six gloves and gauntlets, eight
+  garments (a robe of honour, three women's gowns, a caftan, a houppelande, a pourpoint and a
+  jupon) and four armour pieces (late Roman scale, a short byrnie, a coat of plates and a plate
+  cuirass), with first years from 1000 (liturgical gloves) to 1380 (the houppelande and the plate
+  cuirass). None needs a technology, so the armour is limited by date and culture alone.
+- East (data/items_east.js, 25): seven cloaks (a tablion chlamys, the sagion, a Georgian court
+  mantle, the Rus korzno, steppe felt, fur-lined and Baltic bronze-spiral mantles), three gloves
+  (the manikellia, a steppe falconer's glove and sheepskin mittens), eight garments (the
+  skaramangion, the divitision, steppe, Khazar and Rus kaftans, an embroidered shirt, a Georgian
+  court gown and a Finnic wool dress) and seven armour pieces (the kavadion, lorikion and
+  klibanion, a Caucasian mail coat, a steppe lamellar coat, a Slavic scale shirt and a Rus mail
+  shirt). The lorikion, the Caucasian mail coat and the Rus mail shirt are a hard gate on
+  `mail_hauberks`, and the klibanion, the steppe lamellar coat, the Slavic scale shirt and the
+  manikellia on `scale_lamellar`, each with an `equipment_<id>` review in
+  `FBDATA.techImpactReviews` that keeps the padded jack and the plain arms as the fallback and
+  keeps owned pieces and opened offers usable. `equipment_east_worn_garments` is a `none` review
+  for the rest.
+- South (data/items_south.js, 23): seven cloaks (the Yemeni burd, the tailasan shawl, the Abbasid
+  black mantle, a Coptic hooded mantle, a Syriac monastic cowl, a Nubian court cape and a
+  Khwarazmian fur mantle), two gloves (a Persian hawking glove and Cordoban leather gloves), ten
+  garments (among them the Abbasid black khila, the Fatimid white robe, the qaba, Sasanian and
+  Seljuk riding coats, a Coptic clavi tunic and the Sufi khirqa) and four armour pieces (a
+  Sasanian scale corselet, a dir mail shirt, a jawshan cuirass and a kazaghand padded coat). They
+  need no technology and are limited by culture, faith, kingdom and years. Only two gloves ship
+  because attestation for South mail mittens and gauntlets was too thin.
 
-No item change.
-
-### New West cloaks, gloves, garments and armour
-
-data/items_west.js and data/item_art_west.js end with empty worn garment blocks.
-
-### New East cloaks, gloves, garments and armour
-
-data/items_east.js and data/item_art_east.js end with empty worn garment blocks.
-
-### New South cloaks, gloves, garments and armour
-
-data/items_south.js and data/item_art_south.js end with empty worn garment blocks.
-
-### Figure coverage
-
-No item change.
-
-### Figure paint budget
-
-No item change.
+Item art: the West and East pieces carry their own art, because two art profiles of one owner may
+not overlap and every culture already owns gapless profiles; the South block adds three
+tradition-owned art profiles (Middle Eastern early, Middle Eastern high and African) that patch
+only the new ids, and each Middle Eastern period names every piece it recolours, since the
+resolver takes an unnamed item from the nearest period that names it. The new pieces change
+shop, peddler and loot stock in every start, as the item plan allows.

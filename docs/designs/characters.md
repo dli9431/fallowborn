@@ -2207,15 +2207,17 @@ The standing figure's body is painted in layers by js/portrait_figure.js, with t
 outline, sleeves and hands drawn by js/portrait_anatomy.js; js/portrait.js measures the scaffold,
 paints the head and the bust, and hands the figure files its drawing helpers. Declared figure
 kinds name the garments, armour, cloaks, gloves and footwear wardrobes and items may wear, and
-painters for them join through figure registries. Every registry starts empty, so a declared
-kind draws as its fallback until its painter registers and a wardrobe layer draws nothing.
-Painting is derived on every paint, draws no RNG, changes no state and saves
-nothing. Technology impact is none: figures are presentation and gate nothing. Schema:
+painters for them join through figure registries. The painter files register every shipped
+kind; a kind a mod declares draws as its fallback until a painter registers for it, and a
+wardrobe layer whose kind has no painter draws nothing. Painting is derived on every paint,
+draws no RNG, changes no state and saves nothing. Technology impact is none: figures are presentation and gate nothing. Schema:
 docs/MODDING.md (Figures and garments).
 
 ### Figure kinds, layers and registries
 
-This subsection is the reference the figure and garment painters code against.
+The reference the figure and garment painters code against: the declared kinds, the layers and
+the part object, the registries and kit hooks, the body frame, the pose record, the preview
+painter, the slot ids and the lazy boundary.
 
 #### Declared kinds
 
@@ -2329,8 +2331,9 @@ It is pure: the same options paint the same pixels.
 #### Slot ids
 
 The equipment slots the figure is built for are head, neck, cloak, body, waist, gloves, feet,
-leftHand, rightHand and ring, in that display order. Cloak and gloves are not equipment slots
-yet: kinds name them as their slot, and no item wears them.
+leftHand, rightHand and ring, in that display order. A kind's `slot` names one of them, and the
+equipment screen, Equip Best and succession treat cloak and gloves like the other slots (Cloak
+and gloves slots).
 
 #### Lazy boundary
 
@@ -2339,10 +2342,6 @@ are figure-only: nothing outside the standing figure calls them, so they may loa
 figure paint. The painter files that also paint the bust (js/portrait_body_kinds.js,
 js/portrait_armour.js, js/portrait_cloaks.js and js/portrait_finish.js) stay eager. The four
 figure-only files load on the first figure paint (Lazy figure loading below).
-
-### Figure and bust paint baseline
-
-No paint-time baseline for the figure and the bust is recorded yet; painting is unchanged.
 
 ### Layered figure and bust pipeline
 
@@ -2433,8 +2432,8 @@ pixels and only the body below the chin changes. The bust is unchanged.
   down from the ankle to the toe. `shoePath(ctx, body, side, kind)` draws the footwear kind it
   is given, or the body's `footwear`: `shoes` close at the ankle, `boots` rise up the shin,
   `mail_boots` keep a blunt round toe and `plate_boots` end in a point; any other kind draws the
-  shoe. The figure pipeline does not name the worn kind yet, so worn boots still draw the shoe
-  with their shaft and pattern over it.
+  shoe. The armoured feet kinds paint through their own painters (Armour kinds); other worn boots
+  draw the shoe with their shaft and pattern over it.
 
 Frame fields (the reference above lists them): `neckBase` is where the garment meets the sides of
 the neck; each side's `shoulder` is the joint on the torso outline with its `slope`; `bust` (a
@@ -2509,7 +2508,7 @@ hem. Figures paint this pose until pose selection chooses another record.
 - `armGeometry(body, side)`: the sleeve's joints, directions, normals and radii.
 
 `FB.portraitAnatomy.armPoints` also reports each side's hand form and clasp point. Painting stays
-pure; the pose record adds no saved state and no mod field.
+pure; the pose record adds no saved state.
 
 ### Pose records and role rules
 
@@ -2697,12 +2696,23 @@ when its art sets `studs` and stitched rows otherwise.
 
 ### Cloak and gloves slots
 
-The cloak and gloves slot ids are written down above; no item wears them yet.
+Cloak and gloves are equipment slots, the third and sixth of the ten. The figure paints a worn
+cloak at its back and front layers and worn gloves in place of the bare hands; the bust paints a
+worn cloak and no gloves. A worn cloak joins the figure's and the bust's visual key and worn
+gloves join the figure's. An item worn in either slot names a figure kind declared for that slot,
+and a cloak kind may also be worn by a body item, which the figure paints at the cloak layer. The
+shipped cloaks and mantles (Wool Cloak, Fur Mantle, Armenian Kermes-red Cloak and Berber Burnous)
+are cloak items, and a saved body-slot cloak moves to the cloak slot on restore
+(docs/designs/state-and-saves.md, Figures and garments). Slot rules, the equipment screen and
+technology impact are in docs/designs/items.md (Figures and garments, Cloak and gloves slots).
 
 ### Cloak and glove painters
 
 js/portrait_cloaks.js registers a painter for each declared cloak and glove kind. A kind a mod
-adds, or one this file does not paint, still draws nothing.
+adds, or one this file does not paint, still draws nothing. Each shipped cloak and glove kind
+also registers an item card picture (`itemArt`), so a cloak or gloves item's card shows the
+garment instead of the generic emblem; the tablion cloak's panel is sized to show at bust size,
+so it differs from the pinned cloak there.
 
 Cloaks (`pinnedCloak`, `tablionCloak`, `semicircularCloak`, `furMantle`, `hoodedCloak`, `cape`)
 register `back`, `front` and `shoulders` painters. The back layer is the whole cloak behind the
@@ -2741,28 +2751,56 @@ hand form and two imported mods through the preview painter. Technology impact i
 
 ### Per-copy variation
 
-data/item_variation.js holds no variation table and the variation hook adds nothing.
+`kit.variation` (js/portrait_finish.js) draws a copy's pattern, embroidery band, trim width,
+collar, clasp and small cut detail from the typed table `FBDATA.itemVariation`
+(data/item_variation.js), chosen by the copy's saved `visualSeed` and `motif` with `FB.noise2` and
+weighted by its origin culture. The shipped tables cover the jack, paddedJack, robe, longTunic,
+coat, dalmatic and gown kinds. A kind with no table adds nothing. Pattern fills come from cached
+tiles, fine marks are skipped below fine quality, and the same choice is drawn on item cards
+(docs/designs/items.md, Figures and garments). The portrait visual key gains a token only for a
+kind with a table. Technology impact is none.
 
 ### Quality, rarity and wealth
 
-data/item_finish.js holds no finish rule and the finish hook adds nothing.
+`kit.finish` (js/portrait_finish.js) reads the typed records of `FBDATA.itemFinish`
+(data/item_finish.js). A worn item's quality and rarity select marks (a dye wash, patches and a
+frayed hem on plain gear at the lowest ranks; stitched, embroidered, furred and gilded edgings,
+stone rows and a rayed medallion as quality and rarity rise), and a wardrobe garment worn with no
+item to replace it takes a record by the wearer's rank tier, 0 to 7. The standing figure's body
+layer calls the hook for every body item and wardrobe garment and a registered painter calls it
+at bust size. The hook skips items carried in the hands. Finish reads only the part and its seed:
+it changes no value, effect, eligibility, save or technology gate. Technology impact is none.
 
-### West dress for women, layers and children
+### Regional dress
 
-The West wardrobes name no figure layer yet.
-
-### East dress for women, layers and children
-
-The East wardrobes name no figure layer yet.
-
-### South dress for women, layers and children
-
-The South wardrobes name no figure layer yet.
+The West, East and South wardrobes dress the whole household with the wardrobe rule keys: women
+below royal rank wear a declared gown, robe or regional dress and girls a gown, boys a tunic or a
+child's coat, and a newborn heir no longer stands in court dress. Every wardrobe lists `under` and
+`cloak` rules by station and an `over` rule where the period shows one, all naming declared kinds
+(the undertunic and chemise, the surcoat, the 'aba and the Berber burnous, and the pinned,
+semicircular, tablion, hooded, cape and fur-mantle cloaks). A wardrobe rule cannot read marital
+status, so age stands in for it: a woman wears a covering from 20 (West and South) or 22 (East),
+and a younger woman a fillet, a bare head or, in the royal house, a circlet. Dress with no
+declared kind is approximated with the nearest one: the Roman palla and the Norse and Gaelic
+women's wraps use the semicircular and pinned cloaks, the Byzantine kamelaukion resolves as
+imperial headwear and the skaranikon as a cap or a circlet, the South head-wraps as the kerchief
+and the taylasan as the scholar's cape (which also dresses non-monk Christian clergy men in the
+Abbasid, Andalusi and Seljuk wardrobes, because a rule cannot exclude a faith), and the litham has
+no shape and is not drawn. West wardrobes gain a fallback for rank 3 under the late antique
+ladder. Technology impact is none.
 
 ### Carried items on the body and larger insets
 
-data/item_carry.js holds no placement and js/portrait_carry.js registers no carry painter; hand
-items stay in the inset panels.
+A hand item is drawn on the standing figure's body as well as in its inset panel.
+`FBDATA.itemCarry` (data/item_carry.js) names, per item art kind, where and how it is carried;
+js/portrait_carry.js paints it from the body frame fields and the pose anchors. The placements are
+hip (sheathed), belt, arm, back, held, grounded and across; a pose that anchors the item's hand
+with a gripping hand takes the item out of its rest placement into the hand. A shared two-handed
+item is drawn once, a tall gripped item slides through the hand to fit between the ground and the
+top of the head, and the ground limit wins for a spear too long for both. The inset boxes are 78
+design pixels and scale each picture by its kind's extent. The record, the placements and the
+`itemCarry` mod key are in docs/MODDING.md (Carried items on the body and larger insets) and the
+presentation in docs/designs/items.md. Technology impact is none.
 
 ### Lazy figure loading
 
@@ -2825,25 +2863,30 @@ card above the slot grid with the face line "{name} is too young to equip gear."
 Equip Best and the barber are disabled, and the generic "Choose a slot" note is omitted.
 
 Limits. The infant age bound is one field (FB.figureChildren.infantAge in js/portrait.js, read by
-the painter and the equipment sheet), not yet a data table or a mod field. Equipping through other routes (the Equip Best action, a direct slot
+the painter and the equipment sheet), not a data table or a mod field. Equipping through other routes (the Equip Best action, a direct slot
 call) is gated only on the sheet.
 
-### New West cloaks, gloves, garments and armour
+### New cloaks, gloves, garments and armour
 
-data/items_west.js and data/item_art_west.js have empty worn garment blocks.
+The West, East and South item files carry a labelled block of worn pieces (27, 25 and 23) that
+name declared kinds and the cloak and gloves slots; the regional pieces, their dates and their
+technology gates are in docs/designs/items.md (Figures and garments, New worn items by region).
 
-### New East cloaks, gloves, garments and armour
+### Figure coverage and the paint budget
 
-data/items_east.js and data/item_art_east.js have empty worn garment blocks.
+The figure gallery spec paints the real pipeline at figure and bust size and checks every declared
+kind, the wardrobes of every West, East and South culture at twelve bookmarks for eight personas,
+every new regional item, every pose with and without hands and carried items, and the layer order.
+It fails on a kind that still draws its fallback, a kind or item that renders like another, a
+painter that skips the `formShade`, `variation` or `finish` hook, a layer hidden by one above it, a
+hand form detached from its arm and a carried item outside the figure, and attaches contact sheets
+for visual review. The under layer has no bust frame, so the gallery skips bust checks for under
+kinds, and an under-kind item such as the Slavic embroidered shirt does not show on the bust.
 
-### New South cloaks, gloves, garments and armour
-
-data/items_south.js and data/item_art_south.js have empty worn garment blocks.
-
-### Figure coverage
-
-No gallery of declared kinds exists yet.
-
-### Figure paint budget
-
-No paint-time budget is checked for the figure or the bust yet.
+The paint budget is held by tests/e2e/specs/figure-paint-budget.spec.js against the recorded
+baseline: a cold figure paint at most three times and a cold bust paint at most one and a half
+times the baseline medians, and boot to title and boot script time within run noise of baseline.
+The assembled result measured about 2.5 times (figure) and 1.1 to 1.2 times (bust) the baseline at
+both pixel ratios, so the figure margin is about fifteen percent and a slower runner can trip it:
+check runner noise before treating a miss as a painter regression. The figure-only files load
+on the first figure paint (Lazy figure loading).
