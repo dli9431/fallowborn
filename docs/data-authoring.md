@@ -807,27 +807,25 @@ Regional items go in data/items_<region>.js under the item rules of docs/designs
 
 ## Figures and garments
 
-The standing figure and the bust are presentation only. Garments, armour, cloaks, gloves and footwear are declared kinds in data/figure_kinds.js (FBDATA.figureKinds, one labelled block each for cloth body kinds, armour and cloaks and gloves), each with a layer, a slot, a routed name, a silhouette and a fallback, the built-in shape it draws until its painter registers. Name a declared kind in a wardrobe or an item's art kind as soon as it is declared: it draws its fallback until then, so data can land before its painter. Painters are engine code registered in FB.portraitShapes.figure from the painter files, never data. Pose records live in data/figure_poses.js, and the item variation, finish and carry tables in data/item_variation.js, data/item_finish.js and data/item_carry.js. Nothing here is saved. Technology impact is none: figures gate nothing. Exact fields are in docs/MODDING.md (Figures and garments).
+The standing figure and the bust are presentation only. Garments, armour, cloaks, gloves and footwear are declared kinds in data/figure_kinds.js (FBDATA.figureKinds, one labelled block each for cloth body kinds, armour and cloaks and gloves), each with a layer, a slot, a routed name, a silhouette and a fallback, the built-in shape it draws until its painter registers. Name a declared kind in a wardrobe or an item's art kind as soon as it is declared: it draws its fallback until then, so data can land before its painter. Painters are engine code registered in FB.portraitShapes.figure from the painter files, never data. Pose records live in data/figure_poses.js, and the item variation, finish and carry tables in data/item_variation.js, data/item_finish.js and data/item_carry.js. Nothing here is saved. Technology impact is none for figures, and an item keeps its own technology fields. Exact fields are in docs/MODDING.md (Figures and garments).
 
 ### Figure kinds and wardrobe layers
 
-Declare a kind once, in the block of its layer, with the silhouette it has in the period (its length, sleeves, opening and closure) and the built-in fallback closest to it: a cloth garment for under and body kinds, any garment for over kinds, built-in footwear for feet kinds and none for cloaks and gloves. Wardrobe garments rules and faith attire swaps may name body kinds. A wardrobe may also list under, over and cloak rules beside its garments, with the ordinary station, role and roll conditions, so who wears a layer is data, never an engine branch on rank. A layer paints only once its painter registers, so a wardrobe may name one early. A JSON mod may declare its own kinds and name them in its wardrobes and items the same way.
+Declare a kind once, in the block of its layer, with the silhouette it has in the period (its length, sleeves, opening and closure) and the built-in fallback closest to it: a cloth garment for under and body kinds, any garment for over kinds, built-in footwear for feet kinds and none for cloaks and gloves. Wardrobe garments rules and faith attire swaps may name body kinds. A wardrobe may also list under, over and cloak rules beside its garments, with the ordinary station, role and roll conditions, so who wears a layer is data, never an engine branch on rank. A layer paints through the painter registered for its kind, so a wardrobe may name one before its painter exists. A JSON mod may declare its own kinds and name them in its wardrobes and items the same way.
 
-### Figure and bust paint baseline
+Dress a layer with data, never an engine branch: a wardrobe's under, over and cloak rules (with their own color) or a body item whose art names a declared kind. Each layer paints in its own color and region, and the outermost layer whose kind has sleeves gives the sleeves, so give a declared kind the sleeves it really has: a sleeveless over kind leaves the sleeves to the garment beneath. A body item of an under, over or cloak kind is worn over the wardrobe garment at its own layer; any other body item replaces the garment with its fallback. Name a declared kind rather than the legacy jack and chest art kinds, which still draw the gambeson. A registered garment may decorate its own sleeves (a tiraz band, say) in engine code.
 
-Nothing to author.
+### Wardrobes for the whole household
 
-### Layered figure and bust pipeline
+A wardrobe dresses every member of a household, not only men of rank. Order the garments rules so that clergy, children, women of rank, other women and men are tried in turn, give children their own gentle and plain rules for each sex, and add under, over and cloak lists by station. The wardrobe rule conditions cannot read marital status, so author age as the stand-in for a woman's covering (the shipped wardrobes use 20 or 22) and keep a fallback rule for every rank a period ladder can produce. Where a period's dress has no declared kind, approximate it with the closest declared one rather than adding an engine shape. Prove a wardrobe with two independent configurations: the shipped data across the cultures and bookmarks it covers, and an imported JSON mod that replaces one wardrobe by id.
 
-Dress a layer with data, never an engine branch: a wardrobe's under, over and cloak rules (with their own color) or a body item whose art names a declared kind. Each layer paints in its own color and region, the outermost layer whose kind has sleeves gives the sleeves, and a body item of an under, over or cloak kind is worn over the wardrobe garment at its own layer once that kind's painter registers; until then it replaces the garment with its fallback, as any other body item does. Give a declared kind the sleeves it really has, since a sleeveless over kind leaves the sleeves to the garment beneath. Name a declared kind rather than the legacy jack and chest art kinds, which still draw the gambeson. A registered garment may decorate its own sleeves (a tiraz band, say) in engine code.
+### Cloth body kinds and armour kinds
 
-### Body, legs, feet and women's shape
+The cloth body kinds and the armour kinds are declared and painted. An item chooses its garment by `art.kind` (slot `body`, or `feet` for the armoured feet) and gives its colours through the art lists (`cloths`, `metals`, `leathers`, `threads`, `trims`, `gems`, `grips`, `cords`) and flags (`bands`, `studs`); the kind's record in `figureKinds` sets the hem and sleeve length, so retuning a silhouette is a data change. Armour painters draw their mesh from cached tiles, so a mod item gets mail, scale or brigandine texture from its colours alone. Author two configurations: an item of a shipped kind in new colours, and a mod that replaces a kind's silhouette.
 
-Nothing to author.
+### Cloak and gloves slots, kinds and painters
 
-### Arms and hands from pose records
-
-data/figure_poses.js holds the default pose record only.
+Cloak and gloves are equipment slots. An item worn in either slot names a figure kind declared for that slot as its `art.kind` (and every `artEras` entry that names a kind); a gloves kind is worn only in the gloves slot and a cloak kind in the cloak slot or by a body item. Cloaks read `cloths`, `trims` or `threads`, `metals` and `gems`; gloves read `leathers`, `cloths` or `metals` by material. Give a new cloak or pair of gloves the existing homeland, date, effect and technology fields, and a technology-impact review only when it needs a craft. A kind a mod declares itself draws nothing until a painter registers for it. Author two configurations, for example one cloak and one gloves item, imported as real JSON mods (tests/e2e/fixtures/authoring/equipment-cloak-gloves-*.json).
 
 ### Pose records and role rules
 
@@ -838,26 +836,6 @@ names the item art kinds in `hand`, so a figure without one falls back to the ot
 to `relaxed`). Replace a shipped row by its id to retune it without restating any arms. Author
 two independent configurations, for example one new pose with its row and one retuned row, and
 import them as real JSON mods.
-
-### Shading, drape and folds
-
-Nothing to author.
-
-### Cloth body kinds
-
-The cloth body kinds are declared; their painters are not registered.
-
-### Armour kinds
-
-The armour kinds are declared; their painters are not registered.
-
-### Cloak and gloves slots
-
-Cloak and gloves are not equipment slots yet; no item may name them as its slot.
-
-### Cloak and glove painters
-
-The cloak and gloves kinds are declared; their painters are not registered.
 
 ### Per-copy variation
 
@@ -881,46 +859,14 @@ fixed vocabulary. Author two configurations to prove a rule: one that changes a 
 id. Finish never reads or changes value, effects or eligibility; technology impact is none. Fields are in docs/MODDING.md
 (Quality, rarity and wealth).
 
-### West dress for women, layers and children
-
-The West wardrobes name no figure layer.
-
-### East dress for women, layers and children
-
-The East wardrobes name no figure layer.
-
-### South dress for women, layers and children
-
-The South wardrobes name no figure layer.
-
 ### Carried items on the body and larger insets
 
-data/item_carry.js is empty.
+A hand item is drawn on the standing figure as well as in its inset panel when its art kind has a record in data/item_carry.js (FBDATA.itemCarry, the `itemCarry` mod key). A record names the object's length and picture extent, the placement it takes at rest (hip, belt, back, arm, held, grounded or across), optional placements for a pose that anchors the hand, and, for a sword, a sheath. Author the record from the item picture's own extent so the inset scales it correctly, and move a placement with `places` rather than editing a painter; a kind with a record and no registered painter paints from the record alone. Author two configurations: a shipped record replaced whole (a shield moved to the back) and a new kind with its own record (a francisca at the belt), imported as real JSON mods. See docs/MODDING.md (Carried items on the body and larger insets).
 
-### Lazy figure loading
+### Regional dress and worn items
 
-Nothing to author.
+The West, East and South wardrobes and the worn-garment blocks of data/items_west.js, data/items_east.js and data/items_south.js are the worked examples. Add worn items inside the labelled block of the owning regional file, with the declared kind as the art kind, repeatable `fine` rarity, a first year of making and the homeland, culture or faith limits that match the evidence, and effects in today's ranges (cloaks mostly prestige, gloves small martial or stewardship effects, armour battle at most 0.05). Put a hard technology gate and its `equipment_<id>` review only on a piece whose craft really gates it, as the East mail and lamellar pieces do, and cover the rest with one `none` review. Item art profiles for one owner may not overlap, so a piece that carries its own art needs no profile patch; a tradition-owned profile may patch several pieces, and each period profile must name every piece it recolours. Keep plain everyday gear in every start unchanged.
 
-### Children and infants
+### Parts with nothing to author
 
-Nothing to author.
-
-### New West cloaks, gloves, garments and armour
-
-The worn garment blocks of data/items_west.js and data/item_art_west.js are empty.
-
-### New East cloaks, gloves, garments and armour
-
-The worn garment blocks of data/items_east.js and data/item_art_east.js are empty.
-
-### New South cloaks, gloves, garments and armour
-
-The worn garment blocks of data/items_south.js and data/item_art_south.js are empty.
-
-### Figure coverage
-
-Nothing to author.
-
-### Figure paint budget
-
-Nothing to author.
+Body shape, arms and hands, shading and folds, lazy figure loading, children and infants, the coverage gallery and the paint budget are engine presentation with no data table. The infant age is one engine field, not a mod key.

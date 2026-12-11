@@ -10206,14 +10206,15 @@ item art kinds above. A JSON mod adds items through the ordinary `items` key.
 
 Declared figure kinds name the garments, armour, cloaks, gloves and footwear
 the standing figure and the bust may draw. Wardrobes and items name them like
-built-in shapes, and until a painter registers for a kind it draws as its
-fallback, so a declared kind changes no pixel on its own. The shipped kinds are
-in data/figure_kinds.js. JSON mods use the new `figureKinds` and `figurePoses` keys and the
-existing `wardrobes` and `items` keys. Painting is a pure read: it draws no
-RNG, changes no state and saves nothing. Engine code names no kind id outside
-the shipped data. Design: docs/designs/characters.md (Figures and garments),
-whose reference subsection lists the layer order, the part object, the body
-frame and the pose record.
+built-in shapes. Every shipped kind has a painter; a kind a mod declares draws
+as its fallback until a painter registers for it. The shipped kinds are in
+data/figure_kinds.js. JSON mods use the `figureKinds`, `figurePoses`,
+`itemVariation`, `itemFinish` and `itemCarry` keys and the existing `wardrobes`
+and `items` keys. Painting is a pure read: it draws no RNG, changes no state
+and saves nothing. Engine code names no kind id outside the shipped data.
+Design: docs/designs/characters.md (Figures and garments), whose reference
+subsections list the layer order, the part object, the body frame and the pose
+record.
 
 ### Figure kinds
 
@@ -10296,8 +10297,9 @@ item's art kind) and `motif` (`paint`, keyed by an item's `motif`).
 required for `carry` and `motif`. It throws for an unknown table, a malformed
 id, a kind not declared for the table, an id already registered, an entry with
 no painter or with any other field. `get`, `ids`, `label`, `unregister` and
-`painters(table)` complete it. Every table starts empty, and the painter
-consults a table only for a kind or id the subject wears.
+`painters(table)` complete it. The engine core starts every table empty and the
+painter files register the shipped kinds and carried items into them; the
+painter consults a table only for a kind or id the subject wears.
 
 The shape kit (`part.kit`, `FB.portraitShapes.kit`) has three hooks:
 `formShade(ctx, part, path)`, `variation(part)` and `finish(part)`; the last two
@@ -10314,10 +10316,6 @@ figure or bust, or the whole stack, on a transparent canvas: options `frame`,
 and `spec` (`sex`, `age`, `year`, `era`, `culture`, `religion`, `tier`,
 `lightSide`, `cloth`). It returns `{ frame, layer, kind }` and throws for a
 layer the frame lacks. It is pure: the same options paint the same pixels.
-
-### Figure and bust paint baseline
-
-No mod field.
 
 ### Layered figure and bust pipeline
 
@@ -10350,14 +10348,6 @@ cloak at the shoulders, then the neck.
 - A registered garment (Shape registry) worn as the wardrobe garment also
   paints `part.layer` `sleeves` while the sleeves are its own, once per sleeve
   with `part.side`, clipped to the sleeve, so it may decorate them.
-
-### Body, legs, feet and women's shape
-
-No mod field.
-
-### Arms and hands from pose records
-
-No mod field.
 
 ### Pose records and role rules
 
@@ -10419,10 +10409,6 @@ Example: a new pose for archers, and a rule that gives it to them.
   }
 }
 ```
-
-### Shading, drape and folds
-
-No mod field.
 
 ### Cloth body kinds
 
@@ -10533,10 +10519,11 @@ through `FB.validateItemPresentation`. A start scenario's item `equip` may name
 either slot. Equip Best, succession and household outfitting fill both slots
 like the others, and the item's existing technology fields still apply. The
 shipped Wool Cloak, Fur Mantle, Armenian Kermes-red Cloak and Berber Burnous are
-cloak items. The figure paints a worn cloak or gloves item through its kind's
-painter, and the bust paints a worn cloak (Cloak and glove painters). No cloak
-or gloves kind registers an item card picture, so the item card shows the
-generic emblem.
+cloak items, and the West, East and South item files add cloaks and gloves of
+their own (Regional dress and worn items). The figure paints a worn cloak or
+gloves item through its kind's painter, and the bust paints a worn cloak (Cloak
+and glove painters). Each shipped cloak and gloves kind also registers an item
+card picture; a kind a mod declares keeps the generic emblem on its card.
 
 ```json
 {
@@ -10650,17 +10637,37 @@ reads the wearer's tier from the portrait descriptor; a worn item keeps its own 
 }
 ```
 
-### West dress for women, layers and children
+### Regional dress and worn items
 
-The West wardrobes name no figure layer.
+The shipped wardrobes dress the whole household through the keys above. Every
+wardrobe in data/wardrobes_west.js, data/wardrobes_east.js and
+data/wardrobes_south.js carries garments rules for clergy, children, women of
+rank, other women and men, so women below royal rank wear a declared gown, robe
+or regional dress, girls a gown and boys a tunic, and none stands in a man's
+court dress. Each wardrobe lists `under` and `cloak` rules by station, and an
+`over` rule where the period shows one, all naming declared kinds. The wardrobe
+rule conditions cannot read marital status, so age stands in for it: a woman
+wears a covering from 20 (West and South) or 22 (East), and a younger woman a
+fillet or nothing. A mod replaces any of these wardrobes by id.
 
-### East dress for women, layers and children
-
-The East wardrobes name no figure layer.
-
-### South dress for women, layers and children
-
-The South wardrobes name no figure layer.
+Items for the layers are ordinary item definitions in a labelled block at the
+end of data/items_west.js (27 definitions), data/items_east.js (25) and
+data/items_south.js (23), joined into `FBDATA.items` with the period items. The
+West block adds nine cloaks and mantles, six gloves, eight garments and four
+armour pieces; the East block seven cloaks, three gloves, eight garments and
+seven armour or padded pieces; the South block seven cloaks, two gloves, ten
+garments and four armour pieces. Each names a declared kind as its `art.kind`
+and uses the existing homeland, date and effect fields. The West and South
+pieces and the East cloaks, garments and padded coats are repeatable `fine`
+goods with no technology gate, so everyday gear in every start is unchanged. The
+East pieces that need a craft are a hard technology gate with a fallback, each
+with its own review in `FBDATA.techImpactReviews`: the lorikion, Caucasian mail
+coat and Rus mail shirt need `mail_hauberks`, and the klibanion, steppe lamellar
+coat, Slavic scale shirt and manikellia need `scale_lamellar`. Item art profiles
+patch the South pieces (three tradition-owned profiles in
+data/item_art_south.js); the West and East pieces carry their own art, because
+two profiles of one owner may not overlap. A JSON mod adds such items through
+the ordinary `items` key.
 
 ### Carried items on the body and larger insets
 
@@ -10730,30 +10737,20 @@ a kind a mod adds paints from its record with no registration.
 
 The figure card's hand insets are 78 pixel boxes in the bottom corners.
 
-### Lazy figure loading
+### Parts with no mod field
 
-No mod field.
+Several parts of the figure are engine presentation and add no key:
 
-### Children and infants
-
-No mod field.
-
-### New West cloaks, gloves, garments and armour
-
-data/items_west.js and data/item_art_west.js add no worn garment yet.
-
-### New East cloaks, gloves, garments and armour
-
-data/items_east.js and data/item_art_east.js add no worn garment yet.
-
-### New South cloaks, gloves, garments and armour
-
-data/items_south.js and data/item_art_south.js add no worn garment yet.
-
-### Figure coverage
-
-No mod field.
-
-### Figure paint budget
-
-No mod field.
+- Body, legs, feet and women's shape, and the arms and hands drawn from pose
+  records, are painted from the body frame and the pose record (Pose records and
+  role rules).
+- Shading, drape and folds come from the `formShade` hook the figure installs.
+- Lazy loading: index.html holds hidden `a[data-figure-source]` anchors in place
+  of script tags for the four figure-only files, and `FB.figureFiles` (js/main.js)
+  loads them on the first standing-figure paint. The bust never loads them.
+- Children and infants: a child's proportions follow age, and a character under
+  `FB.figureChildren.infantAge` (2 years) is drawn as a swaddled bundle with no
+  gear, so the equipment sheet equips nothing for an infant. The bound is one
+  engine field, not data.
+- Cold figure and bust paint costs are held to a budget by a CI diagnostic, and a
+  coverage gallery paints every declared kind, wardrobe and shipped item.

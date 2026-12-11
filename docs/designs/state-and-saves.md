@@ -2903,10 +2903,10 @@ an unknown id exactly as before; nothing about the registry itself is saved.
 
 Figure and bust painting is derived on every paint: declared figure kinds, wardrobe layers,
 poses, figure registries and kit hooks are data and engine code, never saved, and painting draws
-no RNG. Saves, loadouts and item instances are unchanged. docs/designs/characters.md (Figures
-and garments) describes the painter.
-
-### Cloak and gloves slots
+no RNG. The pose, wardrobe layers, variation, finish and carried items are read from the
+descriptor, the item's saved seed and origin and the catalogue, and none is saved. The one saved
+change is the pair of loadout slots below. docs/designs/characters.md (Figures and garments)
+describes the painter.
 
 A saved loadout in `state.player.loadouts` may hold `cloak` and `gloves` beside the head, neck,
 body, waist, feet, leftHand, rightHand and ring slots. Each holds an exact item reference like
