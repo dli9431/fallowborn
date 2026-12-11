@@ -621,7 +621,7 @@ window.FB = window.FB || {};
       if (status.definition.authoredWork && !career.authoredWorkRef &&
           FB.grantItem) {
         const ref = FB.grantItem(state,
-          FB.pick(FBDATA.itemPools.authoredWorks));
+          FB.pick(FBDATA.itemPools.authoredWorks), { origin:{ charId:c.id } });
         if (ref) {
           career.authoredWorkRef = ref;
           FB.news(state, FB.msg('news.career.work_authored',
@@ -664,7 +664,7 @@ window.FB = window.FB || {};
     const c = playerChar(state);
     if (!c || !FB.grantItem) return false;
     const ref = FB.grantItem(state,
-      FB.pick(FBDATA.itemPools.authoredWorks));
+      FB.pick(FBDATA.itemPools.authoredWorks), { origin:{ charId:c.id } });
     if (!ref) return false;
     FB.news(state, FB.msg('news.career.work_completed',
       '📖 {name} completes {item}, another work for the family to preserve.', {
@@ -4592,7 +4592,8 @@ window.FB = window.FB || {};
       let ref = entry.id;
       let temporary = false;
       if (entry.ordinary) {
-        ref = FB.createItemInstance(state, entry.id, { quality:FBDATA.items[entry.id].militaryMarket ? 'masterwork' : 'well' });
+        ref = FB.createItemInstance(state, entry.id, { quality:FBDATA.items[entry.id].militaryMarket ? 'masterwork' : 'well',
+          origin:{ pid:venue.provinceId, kind:venue.kind } });
         temporary = !!ref;
       }
       const item = ref && FB.resolveItemReadOnly(state, ref);

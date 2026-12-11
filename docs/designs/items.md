@@ -590,8 +590,37 @@ js/portrait_item_art.js registers no kind yet.
 
 ### Items record where and when they were made
 
-js/items.js has inert hooks at item creation, snapshot and resolution for a future origin
-record; no item records an origin yet.
+Every new exact instance records `origin: {culture, year}`: the culture that made it and the
+whole campaign year it was made. `FB.createItemInstance` writes it from the creating context
+passed as `opts.origin`, so every path that creates an instance, including `FB.grantItem`,
+records one:
+
+| Creation path | Origin culture |
+| --- | --- |
+| Market stall stock, peddler offer | The stall's or peddler's county, or the county a traded good comes from (the offer's `from`) |
+| Guild auction lot | The venue county; a good the venue does not make itself comes from the county trade brings it from |
+| Loot, battle spoils, finds | The county the find comes from: the named county, the battle just won, or where the household is |
+| Authored works, travel journal | The maker's culture |
+| Starting kit, event gifts, other grants | The item's homeland, then the county the household is in |
+
+The homeland comes from the definition's own fields: its `cultures`, then each `madeIn`
+scope in order, then its `treasure` scope, with cultures before counties; a culture or county
+missing from the running world is skipped. When nothing else applies, the household head's
+culture is used. A context may also name a person (`charId`, a maker or giver) or give an
+explicit `culture` and whole `year`.
+
+Recording reads only: it draws no RNG and changes nothing else, so stocks, finds and
+qualities roll exactly as before. The origin never changes afterwards. Giving, inheriting or
+otherwise transferring an instance keeps its origin, so loot and heirlooms keep the look of
+their makers in a new holder's hands.
+
+`FB.resolveItem`, `FB.itemSnapshot` and `FB.resolveItemSnapshot` carry a well-formed origin
+(a nonempty culture string and a whole year) as a fresh copy. Chronicle item parameters and
+frozen loadouts therefore keep the origin they had when frozen. A unique item has no instance
+and records no origin. A legacy implicit instance, or one from a save made before origins,
+has none. A malformed saved value is left as it is and ignored, so the item resolves without
+an origin. Nothing reads the origin yet, so items paint and play as they did before. The record is presentation only:
+it changes no effect, value, price, availability or eligibility, and it gates nothing.
 
 ### New items, West
 

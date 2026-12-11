@@ -2824,7 +2824,7 @@ window.FB = window.FB || {};
     const culture = pr && countyCulture(state, pr.id);
     const foreign = !!(culture && culture !== me(state).culture);
     if (foreign && !p.flags.expedition_journal && FB.grantItem) {
-      const ref = FB.grantItem(state, 'travel_journal');
+      const ref = FB.grantItem(state, 'travel_journal', { origin:{ charId:me(state).id } });
       if (ref) {
         p.flags.expedition_journal = 1;
         FB.news(state, FB.msg('news.lifepath.travel_journal',
