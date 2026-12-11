@@ -1,0 +1,22 @@
+{
+  "name": "Faith grooming layer",
+  "lookFaiths": {
+    "catholic": {
+      "profiles": [
+        {
+          "basis": "attested",
+          "hairStyles": { "m": ["bowl"] },
+          "beardKinds": { "m": ["none"] }
+        }
+      ]
+    },
+    "muslim": {
+      "profiles": [
+        {
+          "basis": "attested",
+          "beardKinds": { "m": { "stubble": 3, "short": 1 } }
+        }
+      ]
+    }
+  }
+}

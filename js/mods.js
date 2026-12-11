@@ -3895,11 +3895,37 @@ window.FBMODS = window.FBMODS || [];
     applyPeriodItemArt(mod);
   }
 
-  /* ===== Period appearance: look profile validator ===== */
+  /* ===== Period appearance: look profile validator =====
+     Mods may add or replace the general look fields (looks) and culture,
+     tradition and faith look records (lookCultures, lookTraditions,
+     lookFaiths), each merged by key. The roots stay out of the effective
+     catalogue fingerprint until a mod authors them. Validation reads the
+     staged catalogue, so a record may name a culture or faith the same mod
+     adds; nothing is written before every check passes. */
+  var LOOK_ROOTS = ['looks', 'lookCultures', 'lookTraditions', 'lookFaiths'];
+  LOOK_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
   function validatePeriodLooks(mod) {
+    var touched = LOOK_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    if (!FB.periodLooks || typeof FB.periodLooks.faults !== 'function') {
+      fail(touched[0], 'needs the look resolver, which is not loaded.');
+    }
+    var faults = FB.periodLooks.faults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyPeriodLooks(mod) {
+    LOOK_ROOTS.forEach(function (key) {
+      if (!own(mod, key)) return;
+      if (!plainObject(FBDATA[key])) FBDATA[key] = {};
+      mergeTable(FBDATA[key], mod[key]);
+    });
     return mod;
   }
   /* ===== end look profile validator ===== */

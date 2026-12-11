@@ -1,0 +1,26 @@
+{
+  "name": "Anglo-Saxon grooming after the German look",
+  "lookCultures": {
+    "english": {
+      "lookFrom": ["german"],
+      "profiles": [
+        {
+          "basis": "attested",
+          "yearMin": 800,
+          "yearMax": 900,
+          "hairStyles": { "m": ["crop"] }
+        }
+      ]
+    },
+    "german": {
+      "profiles": [
+        {
+          "basis": { "from": "frankish", "year": 850, "reason": "Follows the Frankish court look of the period." },
+          "yearMin": 800,
+          "yearMax": 900,
+          "hairStyles": { "m": ["longLoose"], "f": ["bun"] }
+        }
+      ]
+    }
+  }
+}

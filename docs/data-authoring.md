@@ -738,7 +738,7 @@ New hair styles, beard cuts, garments, headwear and item art kinds are engine pa
 
 ### Look resolver and grooming profiles
 
-No grooming profile is authored yet.
+Grooming is data. FBDATA.looks holds the general profile, which reproduces the painter's built-in hair and beard draws, the faith and trait weights, the typical share and the built-in culture records (baseCultures, the hair tendencies formerly in culture appearance data). Culture records go in FBDATA.lookCultures through the regional files, tradition records in FBDATA.lookTraditions and faith records in FBDATA.lookFaiths; JSON mods use the same four keys. Give every profile a basis: attested, or the culture, faith or tradition it approximates with a year and a one-line reason. Keep one culture's profiles in separate year ranges, and use lookFrom for a culture whose look follows another's rather than copying its tables. A per-sex null returns that sex to the general look and stops borrowing; use it to end a dated tendency. The engine resolves the chain (year, nearest dated profile, lookFrom, parent, tradition, general), the faith layer and the strong-tendency mix; data never names a step. The independent looks-resolver-culture.json (a culture profile with lookFrom) and looks-resolver-faith.json (a faith layer) imports exercise it. Exact fields are in docs/MODDING.md (Look resolver and grooming profiles). Technology impact is none: grooming is presentation.
 
 ### Random beard roster
 
