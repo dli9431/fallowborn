@@ -422,8 +422,9 @@ test('applies Equip Best immediately for one managed character',
     await expect(page.locator('#genmodal')).not.toHaveClass(/equip-best-modal/);
     await expect(page.locator('#equip-best-apply, .equip-best-movements'))
       .toHaveCount(0);
-    await expect(page.locator('#gm-title')).toHaveText(
-      setup.targetName + String.fromCharCode(10) + 'Equipment');
+    // the name line, then the Equipment label as its own line below it
+    await expect(page.locator('#gm-title .equipment-title-name')).toHaveText(setup.targetName);
+    await expect(page.locator('#gm-title .equipment-title-label')).toHaveText('Equipment');
     const titleGeometry = await page.locator('#gm-title').evaluate(function (title) {
       const heading = title.parentNode.getBoundingClientRect();
       const range = document.createRange();
@@ -936,7 +937,9 @@ for (const view of [{ name:'phone', width:430, height:820 },
     await startDeterministicGame(page);
     await page.evaluate(function () {
       const s = FB.state, me = s.chars[s.player.charId];
-      me.name = 'Julius Nepos'; me.dyn = 'of Dalmatian Roman Court';
+      // long enough to wrap at phone width with any fallback font
+      me.name = 'Julius Nepos';
+      me.dyn = 'of the Dalmatian Roman Court at Salona beyond the Adriatic Sea';
       FB.ui.showEquipmentModal(me.id);
     });
     const edit = page.locator('#gm-title .equipment-title-name .equipment-title-tail #equipment-rename');
