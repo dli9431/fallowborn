@@ -285,11 +285,29 @@ with raw Canvas 2D; it has no mesh vertices, faces, contour cache, external art,
 RNG calls. Identity variations use separately salted hashes, so adding a wardrobe detail
 does not reshuffle wounds or facial DNA.
 
+Every bust and figure head faces straight forward and level: a per-identity turn or
+lean made a row of portraits look in different directions and made the turned faces
+read as wider. Sideburns grow from the temple under the hair, follow the face's own
+edge in front of the ear and round off over the jaw corner, clipped to the head
+silhouette, with a light outline so they read as hair rather than a cut-out shape.
+
+The painter's detail follows the face's size in device pixels. Every bust shades its
+cloth to the same key as the face (far shoulder in shadow, near shoulder lit, the head's
+shadow on the chest, soft folds on fine renders), lays a contact shadow on the forehead
+under any visible hair edge, tints the eye whites toward the skin with the upper lid's
+shadow across the iris, and darkens the card's corners with a soft vignette. A render
+whose face is at least 80 device pixels tall is rich: it adds a sheen band and crown-to-edge
+strands on visible hair and parting lines with lit crests that set a beard in locks. The
+jaw is held to at least .62 of the cheek width so lean faces do not taper into a long V.
+Quick Start cards draw at a fixed 200x227 CSS-pixel backing so the browser only shrinks
+them. Changing any of these changes portrait pixels, so the owner-run portrait parity
+fixtures are recaptured after such a change.
+
 Portraits choose nothing by culture, faith or bookmark id. Faces come from data: each culture's appearance profile (skin tone, fair and red hair chances, a hair tendency, headwear tendencies) is inherited through its parent cultures, and a culture with none in its lineage borrows the campaign era's default culture. Faith attire, inherited down the faith tree, supplies the tonsure, the pendant, the headwear a faith expects, garment substitutions and beard customs. Clothing comes from a wardrobe (data/wardrobes.js): the portrait subject's government form may name one through its costume, otherwise its era's costume applies. A wardrobe's ordered rules pick the garment and cloth color by career role and station band, the trim and fur colors, the headwear and the neck chain, testing named station queries, career roles, faith attire flags, culture and faith headwear tendencies and salted identity bytes. The garments themselves are named shapes in the portrait's garment library: tunic, robe, cote, court, royal, habit, cassock, gambeson, doublet, lateTunic, lateCivil, lateMilitary, lateMantle and lateVestment, with the mail, lamellar and plate shapes reserved for worn armor. Each shape declares its hem length, its identifying detail, drape folds, hem seam, waist cord, court cuffs and quilting, so a new garment is a registry entry rather than a new branch in the painter. The 867 and 1066 wardrobe and base appearance profiles reproduce the earlier tables exactly. Period grooming overrides do not alter their palettes. Validation (FB.validateWardrobeData) runs with bookmark activation.
 
 Natural hair generation keeps the selected red or fair color family for adults. The child ash-color correction runs after that selection, and the dark-family fallback applies only when neither the red nor fair chance succeeds.
 
-Compact opaque busts share one state-local 8×8 atlas of 96×108 portrait cells, each surrounded by a two-pixel gutter scaled with device pixel ratio. Resizing samples no neighboring portrait, so previously painted faces and later direct renders of the same character have identical pixels. Its 64 entries use LRU replacement and 2,867,200-byte raw pixel storage at device pixel ratio 1.
+Compact opaque busts use two state-local 8×8 atlases, each cell surrounded by a two-pixel gutter scaled with device pixel ratio. Targets up to 50×57 CSS pixels (the top bar, list rows, pickers) use the icon tier: 50×57 cells painted in the icon style, which crops in on the head, raises the ink weight and stroke floor, and swaps in simplified high-contrast eyes, heavier brows and a firm mouth line so features survive at 30 pixels. Larger targets up to 96×108 use the bust tier at the ordinary style. Resizing samples no neighboring portrait, so previously painted faces and later direct renders of the same character at the same size have identical pixels. Each tier holds 64 entries with LRU replacement. The bust atlas takes 2,867,200 bytes of raw pixel storage at device pixel ratio 1 and lives for the session; the icon atlas (843,264 bytes at ratio 1) is allocated on first use and freed whenever the derived portraits clear. `FB.portraitCacheStats` totals entries and allocated bytes across both tiers.
 Persistent target canvases
 carry a key-and-backing-size expando stamp, so an unchanged retained face does not even
 acquire a context. `FB.paintFaces` paints one cold key synchronously, groups later
@@ -1493,7 +1511,9 @@ cosmetic customization with no credible research dependency. Back discards edits
 Save returns to the same character and preserves its sheet position.
 
 The current protagonist uses the same editor from the pencil beside their name in
-the equipment heading. Before the first personal rename, `portraitName` retains
+the equipment heading. The heading is one centred name line whose last word carries
+the pencil, so a wrapped name keeps the pencil on its final line; the mobile layout
+adds Equipment as a smaller label line beneath it. Before the first personal rename, `portraitName` retains
 the original name used for deterministic facial identity, background fallback and
 visual cache keys. Subsequent edits preserve it; older saves without this field
 continue to use their existing name. Authored portrait profiles remain authoritative.

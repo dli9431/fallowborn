@@ -3259,10 +3259,14 @@ FB.CHANGELOG = [
     };
   }
 
+  /* Quick Start cards stretch the canvas to the card, which lays out at
+     about 180 to 205 CSS pixels; a 150 backing was upscaled into
+     softness. 200x227 is drawn at a fixed size so every render of a card
+     has identical pixels, and the browser only ever shrinks it. */
   function paintQuickStartPortrait(canvas, definition, details) {
     const ratio = FB.portraitDpr || 1;
-    canvas.width = Math.round(150 * ratio);
-    canvas.height = Math.round(170 * ratio);
+    canvas.width = Math.round(200 * ratio);
+    canvas.height = Math.round(227 * ratio);
     FB.paintPortrait(canvas, {
       id:'quick-start-' + definition.id,
       portraitProfile:definition.portraitProfile,

@@ -352,6 +352,33 @@ test('zoomed framing: bust head and figure body fill their frames',
       figureStartsHigh:true,figureFillsFrame:true});
   });
 
+test('every bust faces forward: the face silhouette is centred whatever the identity',
+  async function ({ page }) {
+    expect(await page.evaluate(function () {
+      var s=FB.state,me=s.chars[s.player.charId],worst=0,i;
+      function offset(canvas) {
+        var w=canvas.width,h=canvas.height,most=0,x,y,l,r;
+        var data=canvas.getContext('2d').getImageData(0,0,w,h).data;
+        for(y=Math.floor(h*.45);y<h*.6;y++){
+          l=-1;r=-1;
+          for(x=0;x<w;x++)if(data[(y*w+x)*4+3]>128){if(l<0)l=x;r=x;}
+          if(l>=0)most=Math.max(most,Math.abs((l+r)/2-(w-1)/2));
+        }
+        return most;
+      }
+      // a turned or leaning head shifted this silhouette by up to 4px
+      for(i=0;i<12;i++){
+        var c=Object.assign({},me,{id:me.id+'facing'+i,name:'Facing'+i+' Probe',
+          portraitName:'Facing'+i,sex:i%2?'f':'m',
+          appearance:{hairStyle:'crop',beardKind:'none',beardCut:'natural'}});
+        var cv=document.createElement('canvas');cv.width=192;cv.height=216;
+        FB.paintPortrait(cv,c,s.date.year,{state:s,transparent:true,loadout:{}});
+        worst=Math.max(worst,offset(cv));
+      }
+      return worst<=1;
+    })).toBe(true);
+  });
+
 test('every active sovereign ruler paints through the normalized v2 path',
   async function ({ page }) {
     expect(await page.evaluate(function () {
@@ -405,6 +432,48 @@ test('compact atlas distinguishes target hits, atlas hits, misses, LRU, and stat
       evicted:true,
       reset:{entries:1,bytes:2867200,targetHits:0,atlasHits:0,coldRenders:1,queued:0}
     });
+  });
+
+test('icon-sized faces use their own icon atlas tier, freed when the cache clears',
+  async function ({ page }) {
+    expect(await page.evaluate(function () {
+      var s=FB.state,me=s.chars[s.player.charId],dpr=FB.portraitDpr;
+      var gutter=Math.round(2*dpr)*2;
+      var iconBytes=(Math.round(50*dpr)+gutter)*8*(Math.round(57*dpr)+gutter)*8*4;
+      function canvas(w,h){var c=document.createElement('canvas');FB.sizeFaceCanvas(c,w,h);return c;}
+      FB.clearPortraitCache();
+      var base=FB.portraitCacheStats().bytes;
+      var icon=canvas(30,34);FB.paintPortrait(icon,me,s.date.year,{state:s});
+      var afterIcon=FB.portraitCacheStats();
+      var bust=canvas(72,82);FB.paintPortrait(bust,me,s.date.year,{state:s});
+      var afterBust=FB.portraitCacheStats();
+      var again=canvas(30,34);FB.paintPortrait(again,me,s.date.year,{state:s});
+      var row=canvas(44,50);FB.paintPortrait(row,me,s.date.year,{state:s});
+      var afterHits=FB.portraitCacheStats();
+      /* the icon is its own drawing, not the bust shrunk to the same size */
+      var shrunk=canvas(30,34),sctx=shrunk.getContext('2d');
+      sctx.imageSmoothingEnabled=true;
+      if('imageSmoothingQuality' in sctx)sctx.imageSmoothingQuality='high';
+      sctx.drawImage(bust,0,0,shrunk.width,shrunk.height);
+      var root=document.createElement('div');
+      root.innerHTML=FB.faceTag(me,34,40);document.body.appendChild(root);
+      FB.paintFaces(root,s,{immediate:true});
+      var direct=canvas(34,40);FB.paintPortrait(direct,me,s.date.year,{state:s});
+      var facesMatch=root.firstChild.toDataURL()===direct.toDataURL();
+      root.remove();
+      FB.clearPortraitCache();
+      var cleared=FB.portraitCacheStats();
+      return {
+        iconCold:afterIcon.entries===1&&afterIcon.coldRenders===1&&afterIcon.bytes===base+iconBytes,
+        bustSeparate:afterBust.entries===2&&afterBust.coldRenders===2,
+        iconHits:afterHits.coldRenders===2&&afterHits.atlasHits===2,
+        sameIcon:again.toDataURL()===icon.toDataURL(),
+        ownDrawing:shrunk.toDataURL()!==icon.toDataURL(),
+        facesMatch:facesMatch,
+        iconFreed:cleared.entries===0&&cleared.bytes===afterBust.bytes-iconBytes
+      };
+    })).toEqual({iconCold:true,bustSeparate:true,iconHits:true,sameIcon:true,
+      ownDrawing:true,facesMatch:true,iconFreed:true});
   });
 
 test('compact portrait pixels stay stable when neighboring atlas cells are painted',
