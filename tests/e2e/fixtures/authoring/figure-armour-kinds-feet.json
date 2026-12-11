@@ -1,0 +1,31 @@
+{
+  "name": "Armour kinds, armoured feet",
+  "items": {
+    "armour_kinds_mail_leggings": {
+      "name": "Mail Leggings",
+      "icon": "🥾",
+      "rarity": "common",
+      "value": 50,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "feet",
+      "ageMin": 14,
+      "fx": { "battle": 0.01 },
+      "art": { "kind": "mailChausses", "metals": ["#a3acb1"], "leathers": ["#3d2a1f"] },
+      "desc": "Mail hose that cover the leg and the foot, tied to the belt and strapped under the sole."
+    },
+    "armour_kinds_lamed_shoes": {
+      "name": "Lamed Iron Shoes",
+      "icon": "🥾",
+      "rarity": "common",
+      "value": 80,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "feet",
+      "ageMin": 14,
+      "fx": { "battle": 0.02 },
+      "art": { "kind": "sabatons", "metals": ["#b5bcc0"] },
+      "desc": "Iron shoes of overlapping lames from the ankle to a pointed toe."
+    }
+  }
+}

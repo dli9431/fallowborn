@@ -720,9 +720,10 @@ An item's `art.kind` may name a declared figure kind (data/figure_kinds.js; docs
 Figures and garments). On the standing figure a worn body item of a declared body kind, or of
 an under or over kind with no registered painter, draws the kind's fallback garment, and a feet
 item of a declared feet kind with no painter draws its fallback footwear; cloak and gloves kinds
-draw nothing on the figure yet. The bust keeps its torso, and the item card picture keeps the
-generic emblem for a kind no item art painter draws. No shipped item names a declared kind, so
-every item, slot, loadout and save is unchanged. Figure painters read an item's defId, ref,
+draw only through their painters (Cloak and glove painters). The bust keeps its torso, and the
+item card picture keeps the generic emblem for a kind no item art painter draws. Shipped items
+that name a declared kind are listed in the subsections below; their ids, slots and effects are
+unchanged, so every loadout and save is unchanged. Figure painters read an item's defId, ref,
 slot, quality, rarity, visualSeed, motif, origin and art; they add no item field and gate
 nothing.
 
@@ -752,11 +753,35 @@ No item change.
 
 ### Cloth body kinds
 
-No item names a cloth body kind yet.
+Seven shipped body items name a cloth kind as their art kind: silk_tunic (longTunic),
+persian_riding_coat (ridingCoat), coptic_tunic (dalmatic), tiraz_robe (robeOfHonour),
+armorial_surcoat (surcoat), mongol_deel (wrapCoat) and quilted_gambeson (paddedJack). Their ids,
+slots, effects, homelands, market and period rules and saved copies are unchanged. Worn, each
+draws its kind on the standing figure and the bust, in the item's own cloths and threads, and its
+item card draws the garment instead of the quilted jack picture. The art's `bands` flag adds
+roundels at the dalmatic's shoulders; the riding coat always laps across and the robe of honour
+always carries its bands. padded_jack keeps the `jack` art kind and draws the quilted gambeson.
 
 ### Armour kinds
 
-No item names an armour kind yet.
+A body item whose art kind is one of the armour kinds (mail, scale, lamellar, brigandine or
+plate) is worn at the over layer. A feet item whose art kind is mailChausses or sabatons is worn
+in place of the shoes. Each kind paints its own construction over the wardrobe garment, as
+docs/designs/characters.md (Figures and garments, Armour kinds) describes. Item ids, slots,
+values and effects are unchanged; only the art kind decides the picture.
+
+These base items already name armour kinds: Knightly Mail Hauberk (mail), Lamellar Cuirass and
+Mongol Lamellar Coat (lamellar) and Knight's Plate Armor (plate). Mail Hauberk names mail in its
+late antique era art. Brigandine names the brigandine kind. Its `studs` art flag chooses rivet heads, or stitched rows when it is off. The
+art reads these colours:
+
+- metal from `metals`;
+- lacing from `grips`, `leathers` or `cords`;
+- covering cloth from `cloths`.
+
+The pack picture of an item uses the built-in pictures for mail, lamellar and plate. For scale,
+brigandine, mailChausses and sabatons it uses the pictures js/portrait_armour.js registers. A mod
+item may name any of these kinds in its `art.kind`.
 
 ### Cloak and gloves slots
 
@@ -764,16 +789,51 @@ The item slots are unchanged: cloak and gloves are not item slots yet.
 
 ### Cloak and glove painters
 
-No item names a cloak or gloves kind yet.
+No shipped item names a cloak or gloves kind yet. An item whose `art.kind` is a declared cloak
+or gloves kind paints on the figure through js/portrait_cloaks.js: the item's `cloths` or
+`leathers` colour a cloak, `trims` or `threads` its trim, `metals` its clasp and `gems` its
+brooch stone, and glove kinds take `leathers`, `cloths` or `metals` by material. A cloak item is
+worn in the body slot until FW09 adds the cloak slot, and paints at the cloak layer. Gloves and
+cloaks gate nothing, so technology impact is none.
 
 ### Per-copy variation
 
-The item card picture has an empty variation block in `FB.paintItem`; copies of one item draw
-alike.
+Copies of one worn kind differ by their saved seed. `FBDATA.itemVariation` holds a table per
+kind (a declared figure kind or an item art kind) of pattern, embroidery band position, trim
+width, collar, clasp and small cut options, each with a weight and an optional per-culture
+multiplier read from the copy's origin culture (PA18). The shared `kit.variation` hook in
+js/portrait_finish.js draws a copy's choices from `visualSeed` and `motif` with `FB.noise2`
+(never gameplay RNG), so a copy paints the same every time and after a save and restore;
+the pattern fill comes from a cached tile per pattern, tone, colour, size and resolution,
+and tiles and fine marks are skipped below fine quality. The same choice is drawn on the
+item card in the `FB.paintItem` variation region, clipped to the garment silhouette and
+skipped for icons under 96 pixels. A kind with no table, or a part with no item, paints as
+before. The portrait visual key gains a token (table content and origin culture) only for a
+kind with a table. Presentation only: no saved state and no technology gate.
+
+Technology impact: none. This is presentation of existing equipment, not an independently
+gateable gameplay capability.
+
+Presentation: no UI control. The item card and the equipment figure show the variation.
+Assumptions: the cuff and upper sleeve bands are drawn at the shoulder joint and an
+estimated wrist position and show only where the painter's clip reaches the sleeve.
 
 ### Quality, rarity and wealth
 
-No item change.
+No item field changes. How a copy's quality and rarity, and a wearer's rank, show on worn gear is a
+presentation table, `FBDATA.itemFinish` (data/item_finish.js), read through `kit.finish(part)`
+(js/portrait_finish.js). The shipped records give a plain copy held at the lowest two ranks a muted
+dye, a stitched patch and a frayed hem; a well made copy a stitched collar and hem; a masterwork copy
+embroidered collar and hem bands and a gold-thread front line; a famed item a fur collar edging, a
+gilded hem and a row of stones; and a legendary item a gilded front band, blue stones and a rayed
+medallion. A wardrobe garment worn with no item to replace it takes a record by the wearer's rank
+tier (lowborn: faded and patched; freeholder: a stitched collar; gentry: embroidered collar; noble:
+embroidered collar and hem and a fur edge; the high ranks: gilded front and hem, stones and wider fur
+and trim; royal: widest). The standing figure's body layer calls the hook for every body item and
+wardrobe garment; the bust draws finish through a registered body painter that calls the hook, as
+every painter card does. Finish reads only the part (quality, rarity, visual seed, tier and colours)
+and draws: it changes no value, effect, eligibility, save or technology gate, and a copy paints the
+same every time. Mods replace or add records by id through the `itemFinish` key (docs/MODDING.md).
 
 ### West dress for women, layers and children
 

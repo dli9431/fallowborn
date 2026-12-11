@@ -1449,6 +1449,9 @@ window.FB = window.FB || {};
     };
     result.key = [slot,result.ref,result.defId,art.kind,result.quality,
       result.visualSeed,result.motif,result.grip,JSON.stringify(art)].map(keyToken).join(':');
+    /* a kind with a variation table adds its table and maker culture */
+    var variationToken = FB.itemVariation ? FB.itemVariation.key(art.kind,result.origin) : '';
+    if (variationToken) result.key += ':' + keyToken(variationToken);
     return result;
   }
   function visibleAilments(c) {
@@ -1762,8 +1765,13 @@ window.FB = window.FB || {};
     /* ===== Figures and garments: pose selection =====
        The pose the standing figure takes (js/portrait_poses.js); empty is
        the default pose. A selected pose joins the visual key. */
+    period.loadout = loadout;
     var figurePose = frame === 'figure' ? figurePoseOf(period) : '';
-    if (figurePose) { spec.pose = figurePose; period.keys.push('pose=' + figurePose); }
+    if (figurePose) {
+      spec.pose = figurePose; period.keys.push('pose=' + figurePose);
+      var poseTool = figurePoseToolOf(period, figurePose);
+      if (poseTool) { spec.poseTool = poseTool; period.keys.push('poseTool=' + keyToken(poseTool)); }
+    }
     /* ===== end pose selection ===== */
     var markKey = ailments.marks.map(function (mark) {
       return keyToken(mark.id)+':'+keyToken(mark.mark)+':'+mark.severity;
@@ -1984,13 +1992,20 @@ window.FB = window.FB || {};
     p.cheekW = p.W*(.9+.1*spec.cheek);
     return p;
   }
+  /* The standing body's 3D anchors in model units. Only the sole places
+     the figure (buildScaffold stands it on the ground line), so it keeps
+     its height; the other anchors follow the body frame: shoulder joints
+     down a sloped shoulder, narrower and lower on a woman, her waist
+     higher, and the ankle where the frame's is. */
   function bodyParameters(spec, p) {
     var k=.70+.30*spec.maturity, hh=p.HT+p.FL, crown=-p.HT*1.07;
+    var fem=!!spec.female;
     function at(heads){return crown+(1+(heads-1)*k)*hh;}
-    return {headHeight:hh,shoulderY:at(1.3),chestY:at(2),waistY:at(2.8),
-      hipY:at(3.75),kneeY:at(5.5),ankleY:at(7.3),soleY:at(7.5),
-      shoulder:p.shW,armR:p.shW*(spec.female ? .16 : .19),
-      stance:p.shW*.32,depth:p.D*(spec.female ? .52 : .58)};
+    return {headHeight:hh,shoulderY:at(fem?1.4:1.36),chestY:at(2),
+      waistY:at(fem?2.72:2.82),hipY:at(3.75),kneeY:at(5.5),ankleY:at(7.24),
+      soleY:at(7.5),
+      shoulder:p.shW*(fem?.9:1),armR:p.shW*(fem ? .16 : .19),
+      stance:p.shW*(fem?.3:.32),depth:p.D*(fem ? .52 : .58)};
   }
   function faceFrame(anchors, p, spec) {
     var eyeY=(anchors.eyeL[1]+anchors.eyeR[1])*.5;
@@ -2052,36 +2067,71 @@ window.FB = window.FB || {};
       torsoY:collarY+14,shoulderHalf:(spec.child?31:36)+p.shW*.5};
   }
   function fullBodyFrame(f, spec, ground) {
-    var headH=f.chinBottom-f.top,youth=.70+.30*spec.maturity;
+    var headH=f.chinBottom-f.top,fem=!!spec.female;
+    function sexed(woman, man){return fem?woman:man;}
+    /* Child factors, by maturity: height is the figure's height in heads,
+       limb its leg length, girth its body and limb widths, hand and foot
+       their sizes. An adult's are all 1. */
+    var youth=.70+.30*spec.maturity;
+    var childHeight=youth,childLimb=1,childGirth=1,childHand=youth,childFoot=1;
     /* 6.2 heads, the reference's own figure height: its knee between
        canon 7.5 (whose head is too small to carry a face) and the squat
        floor near 5.7. The port first sat at 5.7 and read stocky beside
        the reference - every width below is stated in head units, so
        height in heads IS the build. */
-    var k=youth*(6.2-1)/6.5;
+    var k=childHeight*(6.2-1)/6.5;
     var limit=(((ground-headH*.52)/headH)-1)/6.5;
     if(limit>0&&limit<k)k=limit;
     function at(heads){return f.top+(1+(heads-1)*k)*headH;}
-    var bw=.86+spec.build*.3,tw=.92+spec.build*.17;
-    var leg=.94+spec.stature*.12,kind=spec.cloth.kind;
+    var bw=(.86+spec.build*.3)*childGirth,tw=(.92+spec.build*.17)*childGirth;
+    var ankle=(.92+spec.build*.16)*childGirth;
+    var leg=(.94+spec.stature*.12)*childLimb,kind=spec.cloth.kind;
     var length=garmentShape(kind).length,floor=length==='floor';
-    return {cx:f.throatX,headH:headH,floorLength:floor,kind:kind,fem:spec.female,
-      shoulderY:at(1.3),chestY:at(2),waistY:at(2.82),hipY:at(3.75),
-      kneeY:at(3.75+(5.5-3.75)*leg),ankleY:at(7.24),soleY:at(7.5),
-      shoulderHalf:headH*(spec.female ? .67 : .74)*(.97+spec.build*.06),
-      chestHalf:headH*(spec.female ? .57 : .62)*tw,
-      waistHalf:headH*(spec.female ? .46 : .52)*(.88+spec.build*.26),
-      hipHalf:headH*(spec.female ? .60 : .56)*tw,
-      armR:headH*(spec.female ? .20 : .225)*bw,
-      wristR:headH*(spec.female ? .12 : .135)*(.92+spec.build*.16)*(.5+youth*.5),
-      legTop:headH*(spec.female ? .33 : .35)*bw,
-      legKnee:headH*(spec.female ? .22 : .235)*bw,
-      legAnkle:headH*(spec.female ? .145 : .155)*(.92+spec.build*.16),
-      handLen:headH*(spec.female ? .60 : .64)*youth,
-      handW:headH*(spec.female ? .135 : .15)*youth,
-      shoeW:headH*(spec.female ? .17 : .185),shoeH:headH*(spec.female ? .26 : .29),
-      stance:headH*(spec.female ? .32 : .34),
-      hemY:floor?at(7.15):at(length==='short'?3.15:4.45)};
+    var hipY=at(3.75),kneeY=at(3.75+(5.5-3.75)*leg);
+    /* The neck. The garment meets the sides of the painted neck a little
+       below the chin, so the shoulders rise into it instead of leaving it
+       standing on a shelf, and its front opening dips toward the
+       collarbone; neither falls below the painted neck. */
+    var u=f.u,neckDepth=Math.max(1,f.neckBottom-f.neckTop);
+    var neckY=Math.min(f.chinBottom+headH*sexed(.13,.115),f.neckBottom-3*u);
+    var neckHalf=mixV2(f.neckTopW,f.neckBaseW,
+      clampV2((neckY-f.neckTop)/neckDepth,0,1))*.94;
+    var necklineY=Math.max(neckY,Math.min(f.chinBottom+headH*sexed(.2,.175),
+      f.neckBottom-2*u));
+    /* The shoulder joint sits down the trapezius slope from the neck; a
+       woman's shoulders are narrower and slope more. */
+    var jointX=headH*sexed(.555,.625)*(.97+spec.build*.06)*childGirth;
+    var jointY=neckY+sexed(.40,.31)*Math.max(0,jointX-neckHalf);
+    var stance=headH*sexed(.30,.33)*childGirth;
+    var hipHalf=headH*sexed(.66,.56)*tw;
+    /* the rest wrist hangs at the hip, so a knee-length hem ends below
+       the fingertips, just above the knee */
+    var hemY=floor?at(7.15):length==='short'?at(3.15):kneeY-headH*.24;
+    return {cx:f.throatX,headH:headH,chinY:f.chinBottom,floorLength:floor,kind:kind,
+      fem:spec.female,
+      neckY:neckY,neckHalf:neckHalf,necklineY:necklineY,shoulderY:neckY+4,
+      shoulderJointX:jointX,shoulderJointY:jointY,
+      chestY:at(2),bustY:at(sexed(2.12,2)),waistY:at(sexed(2.72,2.82)),hipY:hipY,
+      crotchY:hipY+headH*sexed(.1,.12)*k/.8,
+      kneeY:kneeY,ankleY:at(7.24),soleY:at(7.5),
+      shoulderHalf:headH*sexed(.63,.74)*(.97+spec.build*.06)*childGirth,
+      chestHalf:headH*sexed(.54,.62)*tw,
+      bustHalf:fem?headH*.60*tw:0,
+      waistHalf:headH*sexed(.40*(.9+spec.build*.24),.52*(.88+spec.build*.26))*childGirth,
+      hipHalf:hipHalf,
+      armR:headH*sexed(.20,.225)*bw,
+      wristR:headH*sexed(.12,.135)*(.92+spec.build*.16)*(.5+youth*.5),
+      legTop:Math.max(headH*.1,hipHalf*.98-stance),
+      legKnee:headH*sexed(.15,.16)*bw,
+      legCalf:headH*sexed(.195,.215)*bw,
+      legAnkle:headH*sexed(.097,.105)*ankle,
+      kneeX:stance*.78,ankleX:stance*.86,
+      handLen:headH*sexed(.60,.64)*childHand,
+      handW:headH*sexed(.135,.15)*childHand,
+      shoeW:headH*sexed(.15,.17)*childFoot,shoeH:headH*sexed(.24,.27)*childFoot,
+      shoeLen:headH*sexed(.29,.34)*childFoot,
+      stance:stance,
+      hemY:hemY};
   }
   function shiftScaffold(scaffold, dy) {
     var key;
@@ -2686,17 +2736,68 @@ window.FB = window.FB || {};
       ctx.stroke();
     }
   }
+  /* The bust's layers at the shoulders (docs/designs/characters.md,
+     Figures and garments): the cloak's back; the body, which is the torso
+     in the garment's cloth or a replacing body item's, shaded through
+     kit.formShade, with the garment's shoulder band and the body kind's
+     shoulders painter, then the variation, finish and motif decorations;
+     the over kind; the cloak. The caller paints the neck last. A body item
+     of an under, over or cloak kind whose painter is registered is worn
+     at that layer in its own colors over the wardrobe garment; any other
+     body item recolors the torso and hides the garment's shoulder band.
+     Each layer's painter gets that layer's cloth: its item's art colors,
+     its wardrobe color or the torso's. */
   function paintBustBody(ctx, f, spec, descriptor, q) {
     var bottom=294,u=f.u,lx=spec.lightSide;
     var base=spec.cloth.base,deep=spec.cloth.deep,raw=spec.cloth.raw;
-    var bodyItem=descriptor.loadout.body;
-    if(bodyItem){
+    var loadout=descriptor.loadout,bodyItem=loadout.body||null,only=descriptor.previewLayer||'';
+    var view=descriptor.previewView||null,cloakLayer=FIGURE_WARDROBE_LAYERS[2];
+    var kinds=bustKinds(spec,descriptor,view),dressed=spec.layers||{};
+    var worn=bodyItem?figureKindRecord(bodyItem.art.kind):null;
+    var layered=!!worn&&FIGURE_WARDROBE_LAYERS.indexOf(worn.layer)>=0&&
+      !!figureShape(worn.layer===cloakLayer?'cloak':'bodyKind',bodyItem.art.kind);
+    var gear=bodyItem&&!layered?bodyItem:null;
+    var shown=view&&view.kind?figureKindRecord(view.kind):null;
+    var cloakItem=loadout.cloak&&figureLayerKind(loadout.cloak.art.kind,cloakLayer)&&
+      !(shown&&shown.layer===cloakLayer)?loadout.cloak:null;
+    if(cloakItem)kinds.cloak=cloakItem.art.kind;
+    if(layered&&!kinds.body)kinds.body=spec.cloth.figureKind||spec.cloth.kind;
+    if(gear){
       /* worn armor recolors the visible shoulder band; nothing is
          pasted over it */
-      var bc=hexToRgbV2(pickArt(bodyItem,['metals','cloths','leathers'],'#5b402b',2));
+      var bc=hexToRgbV2(pickArt(gear,['metals','cloths','leathers'],'#5b402b',2));
       if(bc){base=cssV2(bc);deep=cssV2(shadeV2(bc,-.22));raw=bc;}
     }
-    paintBustFigureLayers(ctx,f,spec,descriptor,q,'back');
+    function wornAt(layer) {
+      if(layer===BUST_LAYERS[1])return gear;
+      if(layer===cloakLayer&&cloakItem)return cloakItem;
+      return layered&&worn.layer===layer&&kinds[layer]===bodyItem.art.kind?bodyItem:null;
+    }
+    function layerCloth(item, layer) {
+      var rgb=item?hexToRgbV2(pickArt(item,['metals','cloths','leathers'],'#5b402b',2)):null;
+      var thread=item?hexToRgbV2(pickArt(item,['threads','trims','gems'],'#c5a454',3)):null;
+      if(!rgb)rgb=layer!==BUST_LAYERS[1]&&dressed[layer]?dressed[layer].raw:raw;
+      return {base:rgb,dark:shadeV2(rgb,-.12),deep:shadeV2(rgb,-.22),light:shadeV2(rgb,.11),
+        trim:thread||spec.cloth.trimRaw.slice(),fur:spec.cloth.furRaw.slice()};
+    }
+    function layerPart(name, layer) {
+      var item=wornAt(layer);
+      return {layer:name,view:descriptor.frame,kind:kinds[layer]||'',frame:bustFrame(f),face:f,
+        pose:null,cloth:layerCloth(item,layer),item:figureItemPart(item),spec:spec,quality:q,
+        kit:SHAPE_KIT};
+    }
+    /* one layer's registered painter and, where an item is worn at an
+       over or cloak layer, the item's motif */
+    function consultLayer(table, painter, name, layer) {
+      var kind=kinds[layer],item=wornAt(layer);
+      if(!kind||(only&&only!==name))return;
+      if(!paintFigureShape(table,kind,painter,ctx,layerPart(name,layer)))return;
+      if(layer!==BUST_LAYERS[1]&&item&&item.motif){
+        paintFigureShape('motif',item.motif,'paint',ctx,layerPart(name,layer));
+      }
+    }
+    var body=layerPart(BUST_LAYERS[1],BUST_LAYERS[1]);
+    consultLayer('cloak','back',BUST_LAYERS[0],cloakLayer);
     traceShoulders(ctx,f,bottom);
     fillStroke(ctx,base,deep,2);
     /* Cloth takes the same key as the face: the far shoulder turns into
@@ -2735,6 +2836,7 @@ window.FB = window.FB || {};
           }
         }
       }
+      body.kit.formShade(ctx,body,function () { traceShoulders(ctx,f,bottom); });
       ctx.restore();
     }
     ctx.strokeStyle=spec.cloth.light;ctx.lineWidth=1.4;
@@ -2749,8 +2851,23 @@ window.FB = window.FB || {};
       ctx.beginPath();ctx.moveTo(f.throatX-f.neckBaseW-4,f.collarY+12);
       ctx.lineTo(f.throatX+f.neckBaseW+4,f.collarY+12);ctx.stroke();
     }
-    if(!bodyItem)paintShape('garment',spec.cloth.kind,ctx,{layer:'shoulders',face:f,spec:spec,quality:q});
-    paintBustFigureLayers(ctx,f,spec,descriptor,q,'');
+    if(!gear)paintShape('garment',spec.cloth.kind,ctx,{layer:'shoulders',face:f,spec:spec,quality:q});
+    consultLayer('bodyKind','shoulders',BUST_LAYERS[1],BUST_LAYERS[1]);
+    if(!only||only===BUST_LAYERS[1]){
+      if(!(q&&q.icon)){
+        ctx.save();
+        traceShoulders(ctx,f,bottom);
+        ctx.clip();
+        paintDecoration(ctx,body,body.kit.variation(body));
+        paintDecoration(ctx,body,body.kit.finish(body));
+        ctx.restore();
+      }
+      if(gear&&gear.motif){
+        paintFigureShape('motif',gear.motif,'paint',ctx,layerPart(BUST_LAYERS[1],BUST_LAYERS[1]));
+      }
+    }
+    consultLayer('bodyKind','shoulders',BUST_LAYERS[2],BUST_LAYERS[2]);
+    consultLayer('cloak','shoulders',BUST_LAYERS[3],cloakLayer);
   }
   function paintNeck(ctx, f, spec, q) {
     var u=f.u,top=f.neckTop,bot=f.neckBottom;
@@ -5608,7 +5725,9 @@ window.FB = window.FB || {};
     drawItemArt(ctx, item, W / 2, H / 2, artScale, 0, false);
     /* ===== Figures and garments: item card variation =====
        A worn kind with a variation table (FBDATA.itemVariation) decorates
-       its item card picture here; no kind has one yet. */
+       its item card picture here, clipped to the garment silhouette; a
+       kind with no table, and a small icon, are left as drawn above. */
+    if (FB.itemVariation) FB.itemVariation.paintCard(ctx, item, W, H, artScale);
     /* ===== end item card variation ===== */
     ctx.strokeStyle = item.quality === 'masterwork' ? 'rgba(235,201,102,0.85)' :
       'rgba(200,170,90,0.35)';
@@ -6821,7 +6940,19 @@ window.FB = window.FB || {};
   function figurePoseOf(period) {
     var poses = FB.figurePose;
     var id = poses && typeof poses.select === 'function' ? poses.select(period) : '';
-    return typeof id === 'string' && hasOwnV2(FBDATA.figurePoses, id) ? id : '';
+    return figurePoseRecord(id) ? id : '';
+  }
+  /* The work tool the selected pose gives the figure, from the pose's tools
+     table by profession role; empty for none. */
+  function figurePoseToolOf(period, id) {
+    var poses = FB.figurePose;
+    var tool = poses && typeof poses.tool === 'function' ? poses.tool(period, id) : '';
+    return typeof tool === 'string' ? tool : '';
+  }
+  /* A pose record: a figurePoses entry with arms (rule rows share the table). */
+  function figurePoseRecord(id) {
+    return typeof id === 'string' && plainObjectV2(FBDATA.figurePoses) && hasOwnV2(FBDATA.figurePoses, id) &&
+      plainObjectV2(FBDATA.figurePoses[id]) && plainObjectV2(FBDATA.figurePoses[id].arms);
   }
 
   /* The figure registries. bodyKind holds painters for declared under,
@@ -7067,7 +7198,7 @@ window.FB = window.FB || {};
     } else if (!record && knownShape('garment', kind)) {
       spec.cloth.kind = kind;
     }
-    if (typeof options.pose === 'string' && hasOwnV2(FBDATA.figurePoses, options.pose)) {
+    if (figurePoseRecord(options.pose)) {
       spec.pose = options.pose;
     }
     return { descriptor:descriptor, view:{ kind:record ? kind : '',

@@ -21,14 +21,18 @@ window.FBDATA = window.FBDATA || {};
 
 FBDATA.figureKinds = {
   /* ----- Cloth body kinds ----- */
+  /* js/portrait_body_kinds.js paints these from their silhouettes: the
+     length sets the hem (a hem above the figure's outline shows the layer
+     beneath), the sleeves and opening set the cut and the closure how it
+     fastens. No two cloth kinds share a silhouette. */
   undertunic:{ layer:'under', slot:'body', name:'Undertunic', fallback:'tunic',
-    silhouette:{ length:'knee', sleeves:'long', opening:'slit', closure:'none' } },
+    silhouette:{ length:'calf', sleeves:'long', opening:'slit', closure:'none' } },
   longTunic:{ layer:'body', slot:'body', name:'Long tunic', fallback:'robe',
-    silhouette:{ length:'floor', sleeves:'long', opening:'slit', closure:'none' } },
+    silhouette:{ length:'ankle', sleeves:'long', opening:'slit', closure:'belt' } },
   robe:{ layer:'body', slot:'body', name:'Robe', fallback:'robe',
-    silhouette:{ length:'floor', sleeves:'long', opening:'slit', closure:'none' } },
+    silhouette:{ length:'floor', sleeves:'wide', opening:'none', closure:'none' } },
   robeOfHonour:{ layer:'body', slot:'body', name:'Robe of honour', fallback:'court',
-    silhouette:{ length:'floor', sleeves:'long', opening:'slit', closure:'none' } },
+    silhouette:{ length:'floor', sleeves:'long', opening:'front', closure:'tie' } },
   coat:{ layer:'body', slot:'body', name:'Coat', fallback:'cote',
     silhouette:{ length:'knee', sleeves:'long', opening:'front', closure:'belt' } },
   ridingCoat:{ layer:'body', slot:'body', name:'Riding coat', fallback:'cote',
@@ -55,7 +59,7 @@ FBDATA.figureKinds = {
   lamellar:{ layer:'over', slot:'body', name:'Lamellar armour', fallback:'lamellar',
     silhouette:{ length:'knee', sleeves:'short', opening:'side', closure:'laced' } },
   brigandine:{ layer:'over', slot:'body', name:'Brigandine', fallback:'plate',
-    silhouette:{ length:'hip', sleeves:'none', opening:'front', closure:'buckles' } },
+    silhouette:{ length:'hip', sleeves:'short', opening:'front', closure:'buckles' } },
   plate:{ layer:'over', slot:'body', name:'Plate armour', fallback:'plate',
     silhouette:{ length:'knee', sleeves:'long', opening:'side', closure:'buckles' } },
   mailChausses:{ layer:'feet', slot:'feet', name:'Mail chausses', fallback:'mail_boots',

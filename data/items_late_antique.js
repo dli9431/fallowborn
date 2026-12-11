@@ -123,7 +123,7 @@ FBDATA.items_late_antique = {
   silk_tunic:       { name:'Byzantine Silk Tunic', icon:'👘', rarity:'fine', value:120,
     madeIn:[{ applicability:{ cultures:['greek'], yearMin:553, yearMax:700 } }],
     unique:false, slot:'body', fx:{ prestige:1, dip:1 }, qualityFx:{ dip:1 },
-    art:{ kind:'jack', cloths:['#6d2352','#7d2e3a','#2f4a6e'], threads:['#d8b455','#e4d8b8'] },
+    art:{ kind:'longTunic', cloths:['#6d2352','#7d2e3a','#2f4a6e'], threads:['#d8b455','#e4d8b8'] },
     desc:'A tunic of silk with woven bands. Since about the middle of the sixth century the empire has raised silkworms of its own.' },
   juliana_herbal:   { name:'Anicia Juliana’s Herbal', icon:'🌿', rarity:'famed', value:190,
     yearMin:512, yearMax:600, treasure:{ countyIds:['constantinople'] },
@@ -163,7 +163,7 @@ FBDATA.items_late_antique = {
   persian_riding_coat:{ name:'Persian Riding Coat', icon:'🧥', rarity:'fine', value:45,
     madeIn:[{ applicability:{ cultures:['persian'], yearMax:700 } }],
     unique:false, slot:'body', ageMin:10, fx:{ mar:1, prestige:0.5 }, qualityFx:{ mar:1 },
-    art:{ kind:'jack', lapped:true, cloths:['#2f5c58','#3d4f6b','#6b3a2e'], threads:['#c9a24a','#d8cfae'] },
+    art:{ kind:'ridingCoat', lapped:true, cloths:['#2f5c58','#3d4f6b','#6b3a2e'], threads:['#c9a24a','#d8cfae'] },
     desc:'A long-sleeved coat of fine wool with woven borders, cut in the Persian riding fashion. One was found far from Persia, at Antinoë in Egypt.' },
 
   /* Arabian households. */
@@ -180,7 +180,7 @@ FBDATA.items_late_antique = {
       { applicability:{ countyIds:['alexandria'], yearMax:700 } }
     ],
     unique:false, slot:'body', fx:{ prestige:1 }, qualityFx:{ prestige:0.5 },
-    art:{ kind:'jack', bands:true, cloths:['#d9cdac','#c9b98f','#9b4a35'], threads:['#4b2f52','#7a2f2a'] },
+    art:{ kind:'dalmatic', bands:true, cloths:['#d9cdac','#c9b98f','#9b4a35'], threads:['#4b2f52','#7a2f2a'] },
     desc:'A tunic from Egypt with woven bands and round panels of colored wool.' },
 
   /* English households. Several English courts sit among British people, so

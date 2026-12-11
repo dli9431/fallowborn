@@ -9496,7 +9496,9 @@ a JSON mod field.
 - `entry.paint(ctx, part)` draws the shape. `part.layer` names the layer:
   hair `back`, `shadow`, `front` and `sheen` (large renders only); beard
   `beard` and `moustache`; headwear `back` and `front`; garment `shoulders`
-  (bust and icon) and `figure` (the full figure's garment detail); item art
+  (bust and icon), `figure` (the full figure's garment detail) and `sleeves`
+  (each of the full figure's sleeves while no sleeved layer covers them, with
+  `part.side`, inside the sleeve after its built-in detail); item art
   `art`, in the item's design space of about -50 to 50. `part` also carries
   `face` and `scaffold` (head landmarks), `body` and `cloth` (figure garment),
   `item` and `colors` (`metal`, `base`, `accent`, `polish`), `spec` (the
@@ -10204,7 +10206,7 @@ Declared figure kinds name the garments, armour, cloaks, gloves and footwear
 the standing figure and the bust may draw. Wardrobes and items name them like
 built-in shapes, and until a painter registers for a kind it draws as its
 fallback, so a declared kind changes no pixel on its own. The shipped kinds are
-in data/figure_kinds.js. JSON mods use the new `figureKinds` key and the
+in data/figure_kinds.js. JSON mods use the new `figureKinds` and `figurePoses` keys and the
 existing `wardrobes` and `items` keys. Painting is a pure read: it draws no
 RNG, changes no state and saves nothing. Engine code names no kind id outside
 the shipped data. Design: docs/designs/characters.md (Figures and garments),
@@ -10240,7 +10242,8 @@ Where kinds are named:
   body slot, a body kind, and an under or over kind with no registered painter,
   draws its fallback garment (an armour fallback also shortens the hem); worn in
   the feet slot, a feet kind with no painter draws its fallback footwear; a
-  cloak or gloves kind draws nothing. The item card picture keeps the generic
+  cloak or gloves kind draws through its painter (Cloak and glove painters)
+  and nothing if none is registered. The item card picture keeps the generic
   emblem until an item art painter draws the kind.
 
 An unknown field, layer, slot or silhouette value, missing display text, a
@@ -10316,7 +10319,35 @@ No mod field.
 
 ### Layered figure and bust pipeline
 
-No mod field.
+No new field: wardrobes and items dress the layers through the keys above.
+The figure paints back, legs, feet, under, body, waist, over, cloak front,
+sleeves, hands or gloves and carried items, then the neck item and the inset
+panels; the bust paints the cloak's back, the torso, the over kind and the
+cloak at the shoulders, then the neck.
+
+- A wardrobe's `under`, `over` and `cloak` layers paint in their rule's
+  `color` through the painter registered for their kind: `bodyKind` `figure`
+  for under and over and `cloak` `back` and `front` on the figure, `bodyKind`
+  and `cloak` `shoulders` on the bust. With no painter a layer draws nothing.
+- A body slot item whose `art.kind` is a declared under, over or cloak kind
+  with a registered painter is worn at that layer in its own art colors, over
+  the wardrobe garment; the garment and the bust torso keep the wardrobe's cut
+  and color. Any other body item replaces the garment, recolored from its art:
+  a declared under, body or over kind draws its fallback (an armour fallback
+  also shortens the hem), the legacy `jack` and `chest` art kinds draw the
+  gambeson, and any other art kind keeps the garment's cut.
+- The sleeves come from the outermost sleeved layer: an over kind with a
+  registered painter and `silhouette.sleeves` other than `none`, else the body
+  garment, else, under a sleeveless body kind, a sleeved under kind with a
+  painter. They paint in that layer's color through its `bodyKind` `sleeves`
+  painter, or the built-in sleeves of its fallback garment.
+- Each painter's `part.cloth` holds its layer's colors (the item's, the
+  wardrobe layer's or the garment's) and `part.item` the item worn at that
+  layer; the body and the sleeves call `formShade`, `variation` and `finish`
+  around their built-in drawing.
+- A registered garment (Shape registry) worn as the wardrobe garment also
+  paints `part.layer` `sleeves` while the sleeves are its own, once per sleeve
+  with `part.side`, clipped to the sleeve, so it may decorate them.
 
 ### Body, legs, feet and women's shape
 
@@ -10328,8 +10359,64 @@ No mod field.
 
 ### Pose records and role rules
 
-`FBDATA.figurePoses` (data/figure_poses.js) holds the default pose only; it is
-not a mod key yet.
+`figurePoses` (data/figure_poses.js) is an object keyed by id (a letter followed
+by letters, digits or underscores), merged by id: an entry the mod names
+replaces the one before it whole. An entry is either a pose record or a rule
+row, and the table keeps exactly one pose record with `default: true`
+(`today`).
+
+A pose record:
+
+| Field | Meaning |
+|---|---|
+| `arms` | `{ "right", "left" }` (the wearer's own sides), each `{ "shoulder", "elbow", "wrist", "hand" }`. A joint is `{ "at", "x", "y", "female" }`: `at` a body frame point (`shoulder`, `neckBase`, `chest`, `bust`, `waist`, `hip`, `knee`, `ankle` or `sole`), `x` outward from the figure's middle and `y` downward in head units (-4 to 4), and an optional `female` `{ "x", "y" }` used on a woman's frame. `hand` is `relaxed`, `fist`, `open`, `clasped`, `onBelt`, `onHilt` or `holding`. |
+| `anchor` | Optional `{ "side", "x", "y", "angle" }`: where a held item sits relative to that side's wrist (`right` or `left`, head units, degrees from -360 to 360). |
+| `tools` | Optional object keyed by career role whose values are item art kinds: the tool a figure of that role holds in this pose, drawn by the carry table. |
+| `default` | `true` on the one pose every figure takes unless a rule selects another. |
+
+A rule row:
+
+| Field | Meaning |
+|---|---|
+| `select` | The id of a pose record. Required. |
+| `weight` | Whole number from 1 to 1000. Required. |
+| `tier`, `rank` | Optional `{ "min", "max" }` whole numbers (tier 0 to 7, the figure's station band; rank 0 to 9, the character's realm rank). |
+| `roles`, `notRoles` | Optional nonempty lists of career roles; the row holds when the profession has (or has not) one of them. |
+| `stages` | Optional nonempty list of `child` (under 13), `youth` (13 to 15), `adult` (16 to 54) and `elder` (55 and over). |
+| `sex` | Optional list of `m` and `f`. |
+| `hand` | Optional nonempty list of item art kinds; one of the items in the two hands must be of a listed kind. |
+
+Every row whose conditions hold joins one weighted draw taken from the figure's
+identity, so a row of figures varies and each figure keeps its pose. A figure no
+row matches takes the `relaxed` record. The pose id joins the visual key, and a
+tool kind from `tools` joins it as well. Selection reads only the descriptor:
+tier, age, sex, profession, identity, the character's rank and the hand items.
+An unknown field, a row naming a missing pose, an out-of-range number or a
+second or missing default rejects the whole mod before anything changes, for
+example `Mod data figurePoses.ruleBelt.select must name a pose record.`
+`FB.mods.figurePoseFaults(data)` is the pure validator and
+`FB.figurePose.select(period)` the selector.
+
+Example: a new pose for archers, and a rule that gives it to them.
+
+```json
+{
+  "figurePoses": {
+    "bowReady": {
+      "arms": {
+        "right": { "shoulder": { "at": "shoulder", "x": 0, "y": 0 },
+          "elbow": { "at": "waist", "x": 0.8, "y": -0.02 },
+          "wrist": { "at": "waist", "x": 0.86, "y": -0.32 }, "hand": "holding" },
+        "left": { "shoulder": { "at": "shoulder", "x": 0, "y": 0 },
+          "elbow": { "at": "waist", "x": 0.705, "y": 0.04 },
+          "wrist": { "at": "hip", "x": 0.75, "y": 0.1 }, "hand": "relaxed" }
+      },
+      "anchor": { "side": "right", "x": 0.05, "y": -0.9, "angle": 0 }
+    },
+    "ruleBowReady": { "select": "bowReady", "weight": 12, "hand": ["bow", "crossbow"] }
+  }
+}
+```
 
 ### Shading, drape and folds
 
@@ -10337,12 +10424,96 @@ No mod field.
 
 ### Cloth body kinds
 
-The cloth kinds are declared in data/figure_kinds.js; no painter is registered.
+The cloth kinds declared in data/figure_kinds.js (undertunic, longTunic, robe, robeOfHonour,
+coat, ridingCoat, wrapCoat, surcoat, burnous, dalmatic, paddedJack and gown) have painters in
+js/portrait_body_kinds.js and an item art kind of the same id. An item names one in `art.kind`
+(slot `body`) to be worn as that garment on the figure and the bust and drawn as it on the item
+card. The garment's cloth is the first of the item's `metals`, `cloths` or `leathers` lists (one
+entry chosen by the copy's visual seed) and its trim one of `threads`, `trims` or `gems`; the
+wrap coat's sash and the surcoat's second half use another entry of `cloths`. `bands: true` adds
+shoulder roundels to a dalmatic.
+
+The painters read the kind's record each time they paint. A mod may replace a cloth kind
+(`figureKinds`, merged by id, replaced whole) to change how it paints: `silhouette.length` sets
+the hem (`floor`, `ankle`, `calf`, `knee`, `thigh`, `hip` or `short`; other lengths paint at the
+knee) and `silhouette.sleeves` the sleeves (`long`, `wide`, `short` or `none`); the opening and
+closure are drawn by each kind's own construction. A kind id a mod adds has no painter and draws
+its fallback. On the figure a body kind paints inside the garment outline the figure already has,
+showing the layer beneath below a shorter hem.
+
+Example: a short-sleeved dalmatic and a caftan of the wrap coat kind.
+
+```json
+{
+  "figureKinds": {
+    "dalmatic": { "layer": "body", "slot": "body", "name": "Short-sleeved dalmatic",
+      "fallback": "lateTunic",
+      "silhouette": { "length": "knee", "sleeves": "short", "opening": "slit", "closure": "none" } }
+  },
+  "items": {
+    "felt_caftan": { "name": "Felt-Lined Caftan", "icon": "🧥", "rarity": "fine", "value": 30,
+      "unique": false, "slot": "body", "fx": { "prestige": 1 },
+      "art": { "kind": "wrapCoat", "cloths": ["#2f5c58", "#8b2635"], "threads": ["#c9a24a"] },
+      "desc": "A long coat closed at the right side with knotted buttons." }
+  }
+}
+```
 
 ### Armour kinds
 
-The armour kinds are declared in data/figure_kinds.js; no painter is
-registered.
+js/portrait_armour.js registers `bodyKind` painters for the armour kinds
+declared in data/figure_kinds.js:
+
+- `mail`, `scale`, `lamellar`, `brigandine` and `plate`: over layer, body slot.
+  Each has `figure`, `sleeves` and `shoulders` painters.
+- `mailChausses` and `sabatons`: feet layer. Each has a `figure` painter.
+
+A mod chooses one by its item's art, with no script:
+
+- a body item with `art.kind` set to a body armour kind;
+- a feet item with `art.kind` set to `mailChausses` or `sabatons`.
+
+The kind's declared silhouette sets the hem and sleeve length. The painters
+read these art colours:
+
+- `metals`;
+- `grips`, `leathers` or `cords` for lacing;
+- `cloths` for the brigandine's covering.
+
+The brigandine also reads `studs`, which draws rivet heads; stitched rows are
+drawn when it is off. A mod item's other fields keep their usual meaning.
+
+Example: a scale coat as an ordinary item, with no script:
+
+```json
+{
+  "items": {
+    "my_scale_coat": {
+      "name": "Scale Coat", "icon": "🛡", "rarity": "common", "value": 90,
+      "unique": false, "eventOnly": true, "slot": "body", "ageMin": 14,
+      "fx": { "battle": 0.04 },
+      "art": { "kind": "scale", "metals": ["#8f9aa1"], "leathers": ["#4a3021"] },
+      "desc": "Small iron scales sewn in lapping rows on a leather coat."
+    }
+  }
+}
+```
+
+The item picture also draws scale, brigandine, mailChausses and sabatons.
+Mail, lamellar and plate keep their built-in pictures. These pictures are
+registered `itemArt` shapes, so a script may not register those ids again.
+
+`FB.portraitArmour` is read-only diagnostics, not a mod field:
+
+| Member | Returns |
+| --- | --- |
+| `kinds()` | the kinds the file paints |
+| `tiles()` | the cached mail and scale tile canvases |
+| `tileKeys()` | the cache keys |
+| `tilesBuilt()` | how many tiles have been drawn since load |
+| `clearTiles()` | empties the tile cache |
+
+`FB.clearPortraitCache` also clears the tiles.
 
 ### Cloak and gloves slots
 
@@ -10350,16 +10521,103 @@ No mod field; cloak and gloves are not equipment slots yet.
 
 ### Cloak and glove painters
 
-The cloak and gloves kinds are declared in data/figure_kinds.js; no painter is
-registered.
+The cloak and gloves kinds are declared in data/figure_kinds.js and js/portrait_cloaks.js
+paints each: pinnedCloak, tablionCloak, semicircularCloak, furMantle, hoodedCloak and cape on
+the back, cloak front and bust shoulders, and gloves, hawkingGlove, mittens, mailMittens and
+gauntlets on the hands layer in every hand form of a pose record. A mod adds a cloak or gloves
+item by naming one of these kinds in the item's `art.kind`; no new field is needed. The item's
+`cloths` (or `leathers`) colour the cloak, `trims` or `threads` its trim, `metals` its clasp and
+`gems` its brooch stone; gloves read `leathers` (gloves, hawking glove), `cloths` (mittens) or
+`metals` (mail mittens, gauntlets). Until the cloak and gloves slots exist, wear a cloak item in
+the body slot; the figure paints it at the cloak layer. A glove item is read once the gloves
+slot is visible on the figure; until then gloves paint in their default materials. A kind a mod declares itself draws
+nothing until a painter registers for it.
 
 ### Per-copy variation
 
-`FBDATA.itemVariation` (data/item_variation.js) is empty and not a mod key yet.
+`itemVariation` is a top-level mod key (data/item_variation.js): an object keyed
+by a kind id, either a declared figure kind or an item art kind, each value the
+kind's variation table. A copy of an item whose kind has a table draws a pattern,
+an embroidery band, a trim width, a collar, a clasp and a small cut detail from
+it, chosen by the copy's saved `visualSeed` and `motif`; a kind with no table
+paints as before. A table may set any of these facets, each a non-empty list of
+options:
+
+- `patterns`: forms `plain`, `stripe`, `check`, `lozenge`, `roundels`, `scatter`.
+- `bands` (the embroidery band position): `none`, `collar`, `cuff`, `hem`,
+  `chest`, `upperSleeve`.
+- `trims`: any form name, each with a required `width` from 0 to 8 design pixels.
+- `collars`: `round`, `vee`, `square`, `standing`, `band`, `keyhole`.
+- `clasps`: `none`, `toggle`, `brooch`, `buckle`, `pin`, `ties`, `frog`.
+- `cuts` (small cut details): `none`, `sideSlit`, `frontSlit`, `gores`,
+  `patchPocket`, `vent`.
+
+An option is `{ form, weight, cultures }`: `weight` (0 to 1000, default 1) and an
+optional `cultures` object of culture id to a multiplier (0 to 1000) applied to
+the weight for a copy whose saved origin culture (the culture that made it)
+matches. Culture ids must exist in the staged catalogue, so a mod may name a
+culture it adds. A form may appear once per facet and the weights of a facet must
+total more than zero. A mod's table for a kind replaces that kind's table whole.
+The shipped table also carries `schema: 1`, the one key that is not a kind (a mod
+may omit it; any other value, or a table named `schema`, is refused). Validation is
+pure and writes nothing; an invalid table rejects the whole mod. The key joins the
+effective catalogue fingerprint only when a mod authors it. Example:
+`{"itemVariation":{"tabard":{"patterns":[{"form":"stripe"},{"form":"check",
+"cultures":{"frankish":3}}],"trims":[{"form":"narrow","width":1}]}}}`.
 
 ### Quality, rarity and wealth
 
-`FBDATA.itemFinish` (data/item_finish.js) is empty and not a mod key yet.
+`itemFinish` (data/item_finish.js) is an object keyed by id (a letter followed by
+letters, digits or underscores), merged by id: a record the mod names replaces the
+one before it whole, and a new id adds a record. Finish is presentation only: it
+reads the worn item's quality and rarity, or the wearer's rank tier, and draws marks
+on the garment. It never changes an item's value, effects, eligibility, saves or
+technology gating, and it adds nothing to the portrait key beyond the tier, quality
+and item already in it. An empty `itemFinish` leaves every copy painted as before.
+The hook is `kit.finish(part)`; the body layer of the standing figure calls it, and a
+registered painter calls it for the bust and its other layers.
+
+| Field | Meaning |
+|---|---|
+| `applies` | Required. `wornItem` finishes a body item the figure wears; `wardrobeGarment` finishes the wardrobe garment drawn when no item replaces it. |
+| `quality` | Worn items only. A nonempty list of quality ids the item must have (shipped: `plain`, `well`, `masterwork`). |
+| `rarity`, `rarityNot` | Worn items only. A nonempty list of rarity ids the item must, or must not, have (shipped: `common`, `fine`, `famed`, `legendary`). |
+| `minTier`, `maxTier` | Whole rank tiers from 0 to 7 the wearer's tier must lie within. Required for `wardrobeGarment`; `minTier` may not exceed `maxTier`. |
+| `layers` | A nonempty list of figure layers the record applies to. Default: any layer for a worn item and `body` for a wardrobe garment. |
+| `trim`, `fur` | Wardrobe garments only. Widths, from 0 to 0.3 head heights, of a trim band and a fur band along the collar and hem. |
+| `marks` | Required list of at most 12 marks, drawn in order. |
+
+Every `wornItem` record that holds applies, then every `wardrobeGarment` record that holds, in id order, so
+bands of tiers that do not overlap give one finish per rank.
+
+A mark is an object with a `kind` and the fields of that kind; any other field is refused.
+
+| `kind` | Required fields | Optional | Draws |
+|---|---|---|---|
+| `edging` | `where`, `style`, `width`, `color` | `alpha` | A band along the `collar`, `chest`, `front` or `hem` (the hem exists on the figure only), `style` `plainBand`, `stitched`, `embroidered`, `furred` or `gilded`. |
+| `gemRow` | `where`, `pieces`, `size`, `color` | | A row of whole `pieces` (1 to 24) set stones along the same positions. |
+| `mend` | `size`, `color` | `alpha` | A stitched patch at a place drawn from the item's seed (or the tier for a wardrobe garment). |
+| `fray` | `length`, `color` | `alpha`, `pieces` | A frayed hem on the figure. |
+| `dyeWash` | `color`, `alpha` | | A muted wash over the garment; `alpha` at most 0.6. |
+| `medallion` | `size`, `color` | `ring`, `alpha` | A rayed round boss on the chest, an accent for legendary gear. |
+
+`width` is from 0.004 to 0.4, `size` from 0.01 to 0.4 and `length` from 0.01 to 0.3 head heights, `alpha` from 0 to 1. A
+`color` or `ring` is one of `trimColor`, `furColor`, `clothColor`, `shadeColor`, `lightColor`, `goldColor`,
+`goldLightColor` or `inkColor` (the garment's own colours, or gold), or three whole numbers from 0 to 255. Fine detail
+(embroidery stitches, fur hairs, stones, rays and fray threads) is drawn at figure and bust size only. A wardrobe garment
+reads the wearer's tier from the portrait descriptor; a worn item keeps its own quality and rarity.
+
+```json
+{
+  "name": "Gilded masterwork",
+  "itemFinish": {
+    "finishMasterworkEmbroidered": {
+      "applies": "wornItem", "quality": ["masterwork"],
+      "marks": [ { "kind": "edging", "where": "collar", "style": "gilded", "width": 0.05, "color": "goldColor" } ]
+    }
+  }
+}
+```
 
 ### West dress for women, layers and children
 

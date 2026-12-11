@@ -4031,11 +4031,168 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end figure kind validator ===== */
 
-  /* ===== Figures and garments: pose validator ===== */
+  /* ===== Figures and garments: pose validator =====
+     figurePoses is an object keyed by id, merged by id (an entry the mod
+     names replaces the one before it whole). An entry with arms is a pose
+     record; an entry with select is a rule row naming a pose record. The
+     check is pure and reads the staged catalogue. Field and vocabulary
+     names sit in space-separated lists, so the validator quotes no id. */
+  var FIGURE_POSES_ROOT = 'figurePoses';
+  PUBLIC_KEYS[FIGURE_POSES_ROOT] = true;
+  if (authoringRoots.indexOf(FIGURE_POSES_ROOT) < 0) authoringRoots.push(FIGURE_POSES_ROOT);
+  function poseWords(text) { return text.split(' '); }
+  var POSE_POINTS = poseWords('shoulder neckBase chest bust waist hip knee ankle sole');
+  var POSE_HANDS = poseWords('relaxed fist open clasped onBelt onHilt holding');
+  var POSE_STAGES = poseWords('child youth adult elder');
+  var POSE_SIDES = poseWords('right left');
+  var POSE_JOINTS = poseWords('shoulder elbow wrist');
+  var POSE_ARM_FIELDS = poseWords('shoulder elbow wrist hand');
+  var POSE_TARGET_FIELDS = poseWords('at x y female');
+  var POSE_OFFSET_FIELDS = poseWords('x y');
+  var POSE_ANCHOR_FIELDS = poseWords('side x y angle');
+  var POSE_RANGE_FIELDS = poseWords('min max');
+  var POSE_FIELDS = poseWords('arms default anchor tools');
+  var POSE_ROW_FIELDS = poseWords('select weight tier rank roles notRoles stages sex hand');
+  var POSE_ID = /^[A-Za-z][A-Za-z0-9_]*$/;
+  function poseFaults(data) {
+    data = data || FBDATA;
+    var out = [], table = data[FIGURE_POSES_ROOT], defaults = 0;
+    function bad(path, message) { out.push(path + ' ' + message); }
+    function offset(value) { return typeof value === 'number' && isFinite(value) && value >= -4 && value <= 4; }
+    function fields(record, allowed, path, label) {
+      Object.keys(record).forEach(function (field) {
+        if (allowed.indexOf(field) < 0) bad(path + '.' + field, 'is not ' + label + '.');
+      });
+    }
+    function target(value, path) {
+      if (!plainObject(value)) { bad(path, 'must be an object.'); return; }
+      fields(value, POSE_TARGET_FIELDS, path, 'a target field');
+      if (POSE_POINTS.indexOf(value.at) < 0) bad(path + '.at', 'must be one of ' + POSE_POINTS.join(', ') + '.');
+      if (!offset(value.x)) bad(path + '.x', 'must be a number from -4 to 4.');
+      if (!offset(value.y)) bad(path + '.y', 'must be a number from -4 to 4.');
+      if (value.female !== undefined) {
+        if (!plainObject(value.female)) { bad(path + '.female', 'must be an object.'); return; }
+        fields(value.female, POSE_OFFSET_FIELDS, path + '.female', 'an offset');
+        Object.keys(value.female).forEach(function (field) {
+          if (!offset(value.female[field])) bad(path + '.female.' + field, 'must be a number from -4 to 4.');
+        });
+      }
+    }
+    function names(list, path) {
+      if (!Array.isArray(list) || !list.length) { bad(path, 'must be a nonempty list.'); return; }
+      list.forEach(function (name, i) {
+        if (typeof name !== 'string' || !POSE_ID.test(name)) bad(path + '.' + i, 'must be a plain id.');
+      });
+    }
+    function range(value, path, top) {
+      if (!plainObject(value)) { bad(path, 'must be an object with min or max.'); return; }
+      fields(value, POSE_RANGE_FIELDS, path, 'min or max');
+      var found = POSE_RANGE_FIELDS.filter(function (field) { return value[field] !== undefined; });
+      found.forEach(function (field) {
+        if (typeof value[field] !== 'number' || value[field] % 1 !== 0 || value[field] < 0 || value[field] > top) {
+          bad(path + '.' + field, 'must be a whole number from 0 to ' + top + '.');
+        }
+      });
+      if (!found.length) bad(path, 'needs min or max.');
+      if (found.length === 2 && value.min > value.max) bad(path, 'has min above max.');
+    }
+    function arm(value, path) {
+      if (!plainObject(value)) { bad(path, 'must be an object.'); return; }
+      fields(value, POSE_ARM_FIELDS, path, 'an arm field');
+      POSE_JOINTS.forEach(function (joint) { target(value[joint], path + '.' + joint); });
+      if (POSE_HANDS.indexOf(value.hand) < 0) bad(path + '.hand', 'must be one of ' + POSE_HANDS.join(', ') + '.');
+    }
+    function anchor(value, path) {
+      if (!plainObject(value)) { bad(path, 'must be an object.'); return; }
+      fields(value, POSE_ANCHOR_FIELDS, path, 'an anchor field');
+      if (POSE_SIDES.indexOf(value.side) < 0) bad(path + '.side', 'must be right or left.');
+      if (!offset(value.x)) bad(path + '.x', 'must be a number from -4 to 4.');
+      if (!offset(value.y)) bad(path + '.y', 'must be a number from -4 to 4.');
+      if (typeof value.angle !== 'number' || !isFinite(value.angle) || value.angle < -360 || value.angle > 360) {
+        bad(path + '.angle', 'must be a number of degrees from -360 to 360.');
+      }
+    }
+    function pose(record, path) {
+      fields(record, POSE_FIELDS, path, 'a pose field');
+      if (!plainObject(record.arms)) {
+        bad(path + '.arms', 'must be an object with right and left.');
+      } else {
+        fields(record.arms, POSE_SIDES, path + '.arms', 'right or left');
+        POSE_SIDES.forEach(function (side) { arm(record.arms[side], path + '.arms.' + side); });
+      }
+      if (record.default !== undefined) {
+        if (typeof record.default !== 'boolean') bad(path + '.default', 'must be true or false.');
+        else if (record.default) defaults++;
+      }
+      if (record.anchor !== undefined) anchor(record.anchor, path + '.anchor');
+      if (record.tools !== undefined) {
+        if (!plainObject(record.tools)) {
+          bad(path + '.tools', 'must be an object keyed by career role.');
+        } else {
+          Object.keys(record.tools).forEach(function (role) {
+            if (!POSE_ID.test(role)) bad(path + '.tools.' + role, 'needs a career role id as its key.');
+            else if (typeof record.tools[role] !== 'string' || !POSE_ID.test(record.tools[role])) {
+              bad(path + '.tools.' + role, 'must be an item art kind id.');
+            }
+          });
+        }
+      }
+    }
+    function row(record, path) {
+      fields(record, POSE_ROW_FIELDS, path, 'a rule field');
+      var named = own(table, record.select) ? table[record.select] : null;
+      if (!plainObject(named) || !plainObject(named.arms)) bad(path + '.select', 'must name a pose record.');
+      if (typeof record.weight !== 'number' || record.weight % 1 !== 0 || record.weight < 1 || record.weight > 1000) {
+        bad(path + '.weight', 'must be a whole number from 1 to 1000.');
+      }
+      if (record.tier !== undefined) range(record.tier, path + '.tier', 7);
+      if (record.rank !== undefined) range(record.rank, path + '.rank', 9);
+      if (record.roles !== undefined) names(record.roles, path + '.roles');
+      if (record.notRoles !== undefined) names(record.notRoles, path + '.notRoles');
+      if (record.hand !== undefined) names(record.hand, path + '.hand');
+      if (record.stages !== undefined && (!Array.isArray(record.stages) || !record.stages.length ||
+          record.stages.some(function (stage) { return POSE_STAGES.indexOf(stage) < 0; }))) {
+        bad(path + '.stages', 'must be a nonempty list from ' + POSE_STAGES.join(', ') + '.');
+      }
+      if (record.sex !== undefined && (!Array.isArray(record.sex) || !record.sex.length ||
+          record.sex.some(function (sex) { return sex !== 'm' && sex !== 'f'; }))) {
+        bad(path + '.sex', 'must be a nonempty list of m or f.');
+      }
+    }
+    if (table === undefined) return out;
+    if (!plainObject(table)) { bad(FIGURE_POSES_ROOT, 'must be an object keyed by id.'); return out; }
+    var ids = Object.keys(table);
+    ids.forEach(function (id) {
+      var record = table[id], path = FIGURE_POSES_ROOT + '.' + id;
+      if (!POSE_ID.test(id)) { bad(path, 'needs a letter followed by letters, digits or underscores.'); return; }
+      if (!plainObject(record)) { bad(path, 'must be an object.'); return; }
+      if (record.arms !== undefined && record.select !== undefined) {
+        bad(path, 'is both a pose record and a rule row.');
+      } else if (record.arms !== undefined) {
+        pose(record, path);
+      }
+    });
+    ids.forEach(function (id) {
+      var record = table[id], path = FIGURE_POSES_ROOT + '.' + id;
+      if (!POSE_ID.test(id) || !plainObject(record) || record.arms !== undefined) return;
+      if (record.select !== undefined) row(record, path);
+      else bad(path, 'needs arms (a pose record) or select (a rule row).');
+    });
+    if (defaults !== 1) bad(FIGURE_POSES_ROOT, 'needs exactly one default pose record, found ' + defaults + '.');
+    return out;
+  }
+  M.figurePoseFaults = poseFaults;
   function validateFigurePoses(mod) {
+    if (!own(mod, FIGURE_POSES_ROOT)) return mod;
+    if (!plainObject(mod[FIGURE_POSES_ROOT])) fail(FIGURE_POSES_ROOT, 'must be an object keyed by id.');
+    var faults = poseFaults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyFigurePoses(mod) {
+    if (!own(mod, FIGURE_POSES_ROOT)) return mod;
+    if (!plainObject(FBDATA[FIGURE_POSES_ROOT])) FBDATA[FIGURE_POSES_ROOT] = {};
+    mergeTable(FBDATA[FIGURE_POSES_ROOT], mod[FIGURE_POSES_ROOT]);
     return mod;
   }
   /* ===== end pose validator ===== */
@@ -4049,20 +4206,58 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end cloak and gloves slot validator ===== */
 
-  /* ===== Figures and garments: item variation validator ===== */
+  /* ===== Figures and garments: item variation validator =====
+     Mods may add or replace per-kind variation tables (itemVariation),
+     merged by kind id; a kind the mod names replaces its table whole. The
+     root stays out of the effective catalogue fingerprint until a mod
+     authors it. Validation reads the staged catalogue, so an option may
+     weight a culture the same mod adds; nothing is written before every
+     check passes. */
+  var ITEM_VARIATION_ROOT = 'itemVariation';
+  PUBLIC_KEYS[ITEM_VARIATION_ROOT] = true;
+  if (authoringRoots.indexOf(ITEM_VARIATION_ROOT) < 0) authoringRoots.push(ITEM_VARIATION_ROOT);
   function validateItemVariation(mod) {
+    if (!own(mod, ITEM_VARIATION_ROOT)) return mod;
+    if (!plainObject(mod[ITEM_VARIATION_ROOT])) fail(ITEM_VARIATION_ROOT, 'must be an object keyed by kind id.');
+    if (!FB.itemVariation || typeof FB.itemVariation.faults !== 'function') {
+      fail(ITEM_VARIATION_ROOT, 'needs the variation painter, which is not loaded.');
+    }
+    var faults = FB.itemVariation.faults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyItemVariation(mod) {
+    if (!own(mod, ITEM_VARIATION_ROOT)) return mod;
+    if (!plainObject(FBDATA[ITEM_VARIATION_ROOT])) FBDATA[ITEM_VARIATION_ROOT] = {};
+    mergeTable(FBDATA[ITEM_VARIATION_ROOT], mod[ITEM_VARIATION_ROOT]);
     return mod;
   }
   /* ===== end item variation validator ===== */
 
-  /* ===== Figures and garments: item finish validator ===== */
+  /* ===== Figures and garments: item finish validator =====
+     Mods may add or replace finish records (itemFinish, for worn items and
+     wardrobe garments), merged by id: a record the mod names replaces the
+     one before it whole.
+     The root stays out of the effective catalogue fingerprint until a mod
+     authors it. Validation reads the staged catalogue; nothing is written
+     before every check passes. */
+  var ITEM_FINISH_ROOT = 'itemFinish';
+  PUBLIC_KEYS[ITEM_FINISH_ROOT] = true;
+  if (authoringRoots.indexOf(ITEM_FINISH_ROOT) < 0) authoringRoots.push(ITEM_FINISH_ROOT);
   function validateItemFinish(mod) {
+    if (!own(mod, ITEM_FINISH_ROOT)) return mod;
+    if (!plainObject(mod[ITEM_FINISH_ROOT])) fail(ITEM_FINISH_ROOT, 'must be an object keyed by id.');
+    if (!FB.itemFinish || typeof FB.itemFinish.faults !== 'function') {
+      fail(ITEM_FINISH_ROOT, 'needs the finish painter, which is not loaded.');
+    }
+    var faults = FB.itemFinish.faults(FBDATA[ITEM_FINISH_ROOT]);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyItemFinish(mod) {
+    if (!own(mod, ITEM_FINISH_ROOT)) return mod;
+    if (!plainObject(FBDATA[ITEM_FINISH_ROOT])) FBDATA[ITEM_FINISH_ROOT] = {};
+    mergeTable(FBDATA[ITEM_FINISH_ROOT], mod[ITEM_FINISH_ROOT]);
     return mod;
   }
   /* ===== end item finish validator ===== */

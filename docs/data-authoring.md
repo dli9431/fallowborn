@@ -819,7 +819,7 @@ Nothing to author.
 
 ### Layered figure and bust pipeline
 
-Nothing to author.
+Dress a layer with data, never an engine branch: a wardrobe's under, over and cloak rules (with their own color) or a body item whose art names a declared kind. Each layer paints in its own color and region, the outermost layer whose kind has sleeves gives the sleeves, and a body item of an under, over or cloak kind is worn over the wardrobe garment at its own layer once that kind's painter registers; until then it replaces the garment with its fallback, as any other body item does. Give a declared kind the sleeves it really has, since a sleeveless over kind leaves the sleeves to the garment beneath. Name a declared kind rather than the legacy jack and chest art kinds, which still draw the gambeson. A registered garment may decorate its own sleeves (a tiraz band, say) in engine code.
 
 ### Body, legs, feet and women's shape
 
@@ -831,7 +831,13 @@ data/figure_poses.js holds the default pose record only.
 
 ### Pose records and role rules
 
-No pose rule exists yet.
+Author a pose as a record with `arms` (see docs/MODDING.md, Figures and garments) and let the
+rule rows choose it: a row names the pose in `select`, gives a `weight` and narrows by `tier`,
+`rank`, `roles`, `stages`, `sex` and `hand`. A pose that needs an item, such as a hand on a hilt,
+names the item art kinds in `hand`, so a figure without one falls back to the other rows (and
+to `relaxed`). Replace a shipped row by its id to retune it without restating any arms. Author
+two independent configurations, for example one new pose with its row and one retuned row, and
+import them as real JSON mods.
 
 ### Shading, drape and folds
 
@@ -855,11 +861,25 @@ The cloak and gloves kinds are declared; their painters are not registered.
 
 ### Per-copy variation
 
-data/item_variation.js is empty.
+Per-copy variation is typed data (FBDATA.itemVariation, data/item_variation.js, and the
+`itemVariation` mod key): a table per kind id names weighted options for patterns,
+embroidery band positions, trim widths, collars, clasps and small cut details, optionally
+scaled by the culture that made the copy. A copy draws from its saved visual seed and
+motif, so the same copy always paints alike. The strategy (the seeded draw, the cached
+pattern tiles and the drawing of each form) stays in js/portrait_finish.js; variation
+authors add or replace tables only. Two independent configurations prove it: the shipped
+tables and an imported JSON mod (tests/e2e/fixtures/authoring/item-variation-*.json).
+See docs/MODDING.md (Per-copy variation) for the schema.
 
 ### Quality, rarity and wealth
 
-data/item_finish.js is empty.
+data/item_finish.js (FBDATA.itemFinish, a mod key) holds the finish records. A record names what it finishes (`applies`: a
+worn item by quality and rarity, or the wardrobe garment drawn when no item replaces it by the wearer's rank tier) and a list
+of marks: edgings, gem rows, patches, fray, a muted dye wash and a medallion. Quality and rarity ids are matched as data, so
+a mod that adds a quality or a rarity needs no engine change; the mark kinds, bands, styles and colour names are the engine's
+fixed vocabulary. Author two configurations to prove a rule: one that changes a shipped record by id and one that adds a new
+id. Finish never reads or changes value, effects or eligibility; technology impact is none. Fields are in docs/MODDING.md
+(Quality, rarity and wealth).
 
 ### West dress for women, layers and children
 

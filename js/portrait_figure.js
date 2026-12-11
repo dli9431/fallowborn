@@ -25,9 +25,11 @@ window.FB = window.FB || {};
   /* ---------- the standing figure ----------
      Ported from the reference: hose with garters, splayed shoes, a
      gown with the one detail that names its cloth kind, sleeves with
-     cuffs, and hands with fingers and a thumb web. */
-  function figureCloth(spec) {
-    var raw=spec.cloth.raw;
+     cuffs, and hands with fingers and a thumb web. The cloth is the
+     wardrobe garment's, or a worn layer's own color over its trim and
+     fur. */
+  function figureCloth(spec, color) {
+    var raw=color||spec.cloth.raw;
     return {base:raw,dark:shadeV2(raw,-.12),deep:shadeV2(raw,-.22),
       light:shadeV2(raw,.11),
       trim:spec.cloth.trimRaw.slice(),fur:spec.cloth.furRaw.slice()};
@@ -191,80 +193,151 @@ window.FB = window.FB || {};
   }
 
   /* ===== Figures and garments: figure layer pipeline =====
-     Each stage paints one layer of the figure. A declared kind (FBDATA.
-     figureKinds) whose painter is not registered draws as its fallback: a
-     worn body, under or over kind swaps the garment for its fallback shape
-     (an armour fallback also shortens the hem) and a feet kind draws its
-     fallback footwear. A body kind keeps its fallback outline even once its
-     painter registers; the painter then replaces the garment detail. The
-     stages run in today's paint order; the layer order the figure is
-     moving to is in docs/designs/characters.md. */
+     The figure paints its layers in the order docs/designs/characters.md
+     (Figures and garments) fixes: back, legs, feet, under, body, waist,
+     over, cloak front, sleeves, hands or gloves and carried. The neck goes
+     under the garment's neckline and the neck item over the finished body,
+     both from the head stack in js/portrait.js; the inset panels paint
+     last. Each layer is worn from the wardrobe (the garment and the
+     resolved under, over and cloak layers in spec.layers) or from an
+     equipped item, and paints through the painter registered for its
+     declared kind (FBDATA.figureKinds), or its fallback:
+     - body: the garment outline, shaded through kit.formShade, then the
+       body kind's painter or the built-in detail, then the variation,
+       finish and motif decorations, and the ruler's hem trim;
+     - under, over and cloak: their registered painters (figure, or the
+       cloak's back and front); with none registered the layer draws
+       nothing, so a wardrobe may name one early;
+     - sleeves: from the outermost sleeved layer that paints (over, then
+       body, then under), in that layer's cloth: the outline, kit.formShade,
+       its sleeves painter or the built-in detail and a registered
+       garment's sleeves layer, then the variation and finish decorations;
+     - feet and hands: the feet kind's painter or the shoes, and the glove
+       kind's painter or the bare hands.
+     A body item of an under, over or cloak kind whose painter is
+     registered is worn at that layer in its own colors, over the wardrobe
+     garment. Any other body item replaces the garment and recolors it
+     from its art: a declared under, body or over kind draws its fallback
+     (an armour fallback also shortens the hem), the legacy jack and chest
+     art kinds, which name no declared kind, the gambeson, and any other
+     art kind keeps the wardrobe garment's cut. */
   var FIGURE_LAYERS = ['back', 'legs', 'feet', 'under', 'body', 'waist', 'over',
     'cloakFront', 'sleeves', 'hands', 'carried', 'neck', 'insets'];
   var WORN_GARMENT_LAYERS = ['under', 'body', 'over'];
+  /* The layers a wardrobe dresses over or under the garment. */
+  var DRESSED_LAYERS = ['under', 'over', 'cloak'];
+  /* Where the sleeves come from, outermost first. */
+  var SLEEVE_ORDER = ['over', 'body', 'under'];
   function declaredKind(id, layers) {
     var record = E.figureKind(id);
     return record && layers.indexOf(record.layer) >= 0 ? record : null;
   }
-  /* The art kind a worn body item paints as: its own kind, the fallback
-     of a declared body kind or of an under or over kind whose painter is
-     not registered, or nothing for an under or over kind whose painter
-     paints it at its own layer. */
+  /* Whether a declared under, over or cloak kind paints at its own layer:
+     a painter is registered for it. */
+  function paintsOwnLayer(record, kind) {
+    if (!record || DRESSED_LAYERS.indexOf(record.layer) < 0) return false;
+    return !!E.figureShape(record.layer === DRESSED_LAYERS[2] ? 'cloak' : 'bodyKind', kind);
+  }
+  /* The garment a body item that replaces the wardrobe garment paints as:
+     a declared under, body or over kind's fallback, the gambeson for the
+     legacy jack and chest art kinds, else the wardrobe garment (empty). */
   function wornBodyKind(kind) {
     var record = declaredKind(kind, WORN_GARMENT_LAYERS);
-    if (!record) return kind;
-    if (record.layer !== WORN_GARMENT_LAYERS[1] && E.figureShape('bodyKind', kind)) return '';
-    return record.fallback;
+    if (record) return record.fallback;
+    return kind === 'jack' || kind === 'chest' ? 'gambeson' : '';
+  }
+  /* The cloth an item paints in: its first metal, cloth or leather and its
+     first thread, trim or gem, picked by its seed, over the wardrobe's
+     trim and fur. */
+  function itemCloth(spec, item) {
+    var cl=figureCloth(spec);
+    var bc=hexToRgbV2(pickArt(item,['metals','cloths','leathers'],'#5b402b',2));
+    var bt=hexToRgbV2(pickArt(item,['threads','trims','gems'],'#c5a454',3));
+    if(bc){
+      cl.base=bc;cl.dark=shadeV2(bc,-.12);
+      cl.deep=shadeV2(bc,-.22);cl.light=shadeV2(bc,.11);
+    }
+    if(bt)cl.trim=bt;
+    return cl;
   }
   function wornFeet(item) {
     var record = item ? declaredKind(item.art.kind, ['feet']) : null;
     if (!record || E.figureShape('bodyKind', item.art.kind)) return item;
     return Object.assign({}, item, { art:Object.assign({}, item.art, { kind:record.fallback }) });
   }
-  /* The declared kind worn at each layer: the worn body item's own kind
-     for its layer, else the wardrobe's resolved layers (spec.layers) and
-     the wardrobe garment's declared kind. */
-  function layerKinds(fig, view) {
-    var spec = fig.spec, b = fig.b, out = {}, layers = spec.layers || {};
-    var bodyItem = fig.bodyItem, worn = bodyItem ? E.figureKind(bodyItem.art.kind) : null;
-    ['under', 'over', 'cloak'].forEach(function (layer) {
-      if (worn && worn.layer === layer) out[layer] = bodyItem.art.kind;
-      else if (layers[layer]) out[layer] = layers[layer].kind;
+  /* The worn layers, each { layer, kind, record, item, cloth }. The under,
+     over and cloak layers come from the cloak slot's item (the cloak
+     layer), a body item of that layer's kind, or the wardrobe's resolved
+     layer in its own color; the body from a body item of a body kind, else
+     the wardrobe garment's declared kind or the garment itself; the feet
+     and gloves from items of their kinds. A kind the preview names is worn
+     at its layer. The sleeves are the outermost sleeved layer that
+     paints. */
+  function wornLayers(fig, view) {
+    var spec=fig.spec, b=fig.b, loadout=fig.descriptor.loadout, dressed=spec.layers || {}, out={};
+    var bodyItem=fig.bodyItem, worn=bodyItem ? E.figureKind(bodyItem.art.kind) : null;
+    var cloak=DRESSED_LAYERS[2], body=WORN_GARMENT_LAYERS[1];
+    var cloakItem=loadout.cloak && declaredKind(loadout.cloak.art.kind, [cloak]) ? loadout.cloak : null;
+    function wear(layer, kind, item, cloth) {
+      out[layer]={ layer:layer, kind:kind, record:E.figureKind(kind), item:item || null, cloth:cloth };
+    }
+    DRESSED_LAYERS.forEach(function (layer) {
+      if (layer === cloak && cloakItem) {
+        wear(layer, cloakItem.art.kind, cloakItem, itemCloth(spec, cloakItem));
+      } else if (worn && worn.layer === layer) {
+        wear(layer, bodyItem.art.kind, bodyItem, fig.gear ? fig.cl : itemCloth(spec, bodyItem));
+      } else if (dressed[layer]) {
+        wear(layer, dressed[layer].kind, null, figureCloth(spec, dressed[layer].raw));
+      }
     });
-    if (worn && worn.layer === WORN_GARMENT_LAYERS[1]) out.body = bodyItem.art.kind;
-    else out.body = b.kind === spec.cloth.kind && spec.cloth.figureKind ? spec.cloth.figureKind : b.kind;
-    var feet = fig.descriptor.loadout.feet;
-    if (feet && declaredKind(feet.art.kind, ['feet'])) out.feet = feet.art.kind;
-    var gloves = fig.descriptor.loadout.gloves;
-    if (gloves && declaredKind(gloves.art.kind, ['gloves'])) out.gloves = gloves.art.kind;
-    var shown = view && view.kind ? E.figureKind(view.kind) : null;
-    if (shown) out[shown.layer] = view.kind;
-    var over = out.over ? E.figureKind(out.over) : null;
-    out.sleeves = over && over.silhouette.sleeves !== 'none' ? out.over : out.body;
+    if (worn && worn.layer === body) wear(body, bodyItem.art.kind, bodyItem, fig.cl);
+    else wear(body, b.kind === spec.cloth.kind && spec.cloth.figureKind ? spec.cloth.figureKind : b.kind,
+      fig.gear, fig.cl);
+    var feet=loadout.feet;
+    if (feet && declaredKind(feet.art.kind, ['feet'])) wear('feet', feet.art.kind, feet, itemCloth(spec, feet));
+    var gloves=loadout.gloves;
+    if (gloves && declaredKind(gloves.art.kind, ['gloves'])) {
+      wear('gloves', gloves.art.kind, gloves, itemCloth(spec, gloves));
+    }
+    var shown=view && view.kind ? E.figureKind(view.kind) : null;
+    if (shown) {
+      var had=out[shown.layer];
+      wear(shown.layer, view.kind, had ? had.item : null, had ? had.cloth : fig.cl);
+    }
+    out.sleeves=sleeveLayer(out);
     return out;
+  }
+  /* The outermost sleeved layer that paints: an over or under kind with
+     sleeves and a registered painter, else the body (a built-in garment
+     always has sleeves, and the arms are never bare). */
+  function sleeveLayer(out) {
+    var body=out[WORN_GARMENT_LAYERS[1]], i, entry, record;
+    for (i = 0; i < SLEEVE_ORDER.length; i++) {
+      entry=out[SLEEVE_ORDER[i]];
+      record=entry ? entry.record : null;
+      if (!entry || (record && record.silhouette && record.silhouette.sleeves === 'none')) continue;
+      if (entry === body || E.figureShape('bodyKind', entry.kind)) return entry;
+    }
+    return body;
   }
   function figureState(scaffold, descriptor, q, view) {
     var spec=descriptor.spec,b=scaffold.body,cx=b.cx;
     var cl=figureCloth(spec);
-    /* Worn gear is integrated, never pasted: a jack recolors the
-       garment it replaces and quilts it, a belt recolors the belt
-       construction, boots recolor the shoes and rise over the ankle.
-       Carried gear (hands, ring) is not composited onto the body at
-       all; the equipment grid names it. */
-    var bodyItem=descriptor.loadout.body;
-    if(bodyItem){
-      var bc=hexToRgbV2(pickArt(bodyItem,['metals','cloths','leathers'],'#5b402b',2));
-      var bt=hexToRgbV2(pickArt(bodyItem,['threads','trims','gems'],'#c5a454',3));
-      if(bc){
-        cl.base=bc;cl.dark=shadeV2(bc,-.12);
-        cl.deep=shadeV2(bc,-.22);cl.light=shadeV2(bc,.11);
+    /* Worn gear is integrated, never pasted: a body item dresses its own
+       layer or recolors the garment it replaces, a belt recolors the belt
+       construction, boots recolor the shoes and rise over the ankle. */
+    var bodyItem=descriptor.loadout.body||null;
+    var layered=!!bodyItem&&paintsOwnLayer(E.figureKind(bodyItem.art.kind),bodyItem.art.kind);
+    var gear=bodyItem&&!layered?bodyItem:null;
+    if(gear){
+      cl=itemCloth(spec,gear);
+      var shape=wornBodyKind(gear.art.kind);
+      if(shape){
+        b.kind=shape;
+        if(garmentShape(shape).detail==='armor'){
+          b.floorLength=false; b.hemY=b.hipY+b.headH*.45;
+        }
       }
-      if(bt)cl.trim=bt;
-      var artKind=wornBodyKind(bodyItem.art.kind);
-      if(artKind==='jack'||artKind==='chest')b.kind='gambeson';
-      if(['mail','lamellar','plate'].indexOf(artKind)>=0){
-        b.kind=artKind; b.floorLength=false; b.hemY=b.hipY+b.headH*.45;
-      }else if(artKind&&artKind!==bodyItem.art.kind)b.kind=artKind;
     }
     var hose=shadeV2(cl.deep,-.04);
     var feetItem=wornFeet(descriptor.loadout.feet);
@@ -276,9 +349,11 @@ window.FB = window.FB || {};
     }
     b.frame=A.bodyFrame(b);
     b.pose=view&&view.pose||figurePose(spec);
-    var fig={spec:spec,b:b,cx:cx,cl:cl,q:q,descriptor:descriptor,bodyItem:bodyItem,
+    var fig={spec:spec,b:b,cx:cx,cl:cl,q:q,descriptor:descriptor,bodyItem:bodyItem,gear:gear,
       hose:hose,feetItem:feetItem,shoe:shoe,armoredFeet:armoredFeet,sx:-spec.lightSide};
-    fig.kinds=layerKinds(fig,view);
+    fig.layers=wornLayers(fig,view);
+    fig.kinds={};
+    Object.keys(fig.layers).forEach(function (layer) { fig.kinds[layer]=fig.layers[layer].kind; });
     return fig;
   }
   /* The pose record the figure takes: the selected pose, else the default
@@ -295,23 +370,42 @@ window.FB = window.FB || {};
       body:fig.b, cloth:fig.cl, item:E.itemPart(item), spec:fig.spec, quality:fig.q,
       kit:E.kit};
   }
+  /* The part for a worn layer, in that layer's cloth and with its item. */
+  function layerPart(fig, entry, layer) {
+    var part = figurePart(fig, layer || entry.layer, entry.kind, entry.item);
+    part.cloth = entry.cloth;
+    return part;
+  }
   function consult(ctx, fig, table, painter, layer, kind, item, side) {
     if (!kind) return false;
     var part = figurePart(fig, layer, kind, item);
     if (side) part.side = side;
     return E.paintFigureShape(table, kind, painter, ctx, part);
   }
-  /* The variation and finish kit hooks and a registered motif decorate
-     a painted layer; by default they add nothing. */
-  function decorate(ctx, part) {
+  function consultLayer(ctx, fig, table, painter, layer, entry, side) {
+    if (!entry || !entry.kind) return false;
+    var part = layerPart(fig, entry, layer);
+    if (side) part.side = side;
+    return E.paintFigureShape(table, entry.kind, painter, ctx, part);
+  }
+  /* The variation and finish kit hooks decorate a painted layer and, on
+     the layer its item is worn at, a registered motif; by default they add
+     nothing. */
+  function decorate(ctx, part, motif) {
     E.decorate(ctx, part, part.kit.variation(part));
     E.decorate(ctx, part, part.kit.finish(part));
-    if (part.item && part.item.motif) {
+    if (motif !== false && part.item && part.item.motif) {
       E.paintFigureShape('motif', part.item.motif, 'paint', ctx, Object.assign({}, part));
     }
   }
+  /* An item worn at a layer its painter drew carries its motif there. */
+  function layerMotif(ctx, fig, entry, layer) {
+    if (entry.item && entry.item.motif) {
+      E.paintFigureShape('motif', entry.item.motif, 'paint', ctx, layerPart(fig, entry, layer));
+    }
+  }
   function paintBack(ctx, fig) {
-    consult(ctx,fig,'cloak','back','back',fig.kinds.cloak,fig.bodyItem);
+    consultLayer(ctx,fig,'cloak','back','back',fig.layers.cloak);
   }
   function paintLegs(ctx, fig) {
     var spec=fig.spec,b=fig.b,cx=fig.cx,hose=fig.hose,feetItem=fig.feetItem,shoe=fig.shoe,q=fig.q;
@@ -360,7 +454,7 @@ window.FB = window.FB || {};
   function paintFeet(ctx, fig) {
     var spec=fig.spec,b=fig.b,cx=fig.cx,feetItem=fig.feetItem,shoe=fig.shoe,q=fig.q;
     var armoredFeet=fig.armoredFeet,side;
-    if(consult(ctx,fig,'bodyKind','figure','feet',fig.kinds.feet,feetItem))return;
+    if(consultLayer(ctx,fig,'bodyKind','figure','feet',fig.layers.feet))return;
     for(side=-1;side<=1;side+=2){
       if(feetItem&&!b.floorLength){
         /* the boot shaft rises over the ankle before the shoe */
@@ -385,12 +479,22 @@ window.FB = window.FB || {};
       }
     }
   }
-  function paintUnder(ctx, fig) {
-    consult(ctx,fig,'bodyKind','figure','under',fig.kinds.under,fig.bodyItem);
+  /* The under and over layers paint only through their registered figure
+     painters. */
+  function paintDressed(ctx, fig, layer) {
+    var entry=fig.layers[layer];
+    if(consultLayer(ctx,fig,'bodyKind','figure',layer,entry))layerMotif(ctx,fig,entry,layer);
   }
-  function paintGown(ctx, fig) {
-    var spec=fig.spec,b=fig.b,cx=fig.cx,cl=fig.cl,q=fig.q;
-    var part=figurePart(fig,'body',fig.kinds.body,fig.bodyItem);
+  function paintUnder(ctx, fig) {
+    paintDressed(ctx,fig,DRESSED_LAYERS[0]);
+  }
+  /* The body: the garment outline in its cloth, shaded, then a body kind's
+     painter or the built-in detail inside it, the decorations and the
+     ruler's hem trim. A garment of another layer's kind (an armour
+     fallback, say) keeps the built-in detail. */
+  function paintBody(ctx, fig) {
+    var spec=fig.spec,b=fig.b,cx=fig.cx,cl=fig.cl,q=fig.q,entry=fig.layers.body;
+    var part=layerPart(fig,entry);
     gownPath(ctx,b);
     fillStrokeA(ctx,cl.base,cl.deep,2,.9,q);
     ctx.save();
@@ -410,37 +514,67 @@ window.FB = window.FB || {};
         ctx.stroke();
       }
     }
-    if(!consult(ctx,fig,'bodyKind','figure','body',fig.kinds.body,fig.bodyItem)){
+    var bodyKind=!!entry.record&&entry.record.layer===WORN_GARMENT_LAYERS[1];
+    if(!bodyKind||!consultLayer(ctx,fig,'bodyKind','figure','body',entry)){
       E.garmentDetail(ctx,b,spec,cl,q,topDetail);
     }
     decorate(ctx,part);
     ctx.restore();
+    paintRulerHem(ctx,fig);
   }
   function paintOver(ctx, fig) {
-    consult(ctx,fig,'bodyKind','figure','over',fig.kinds.over,fig.bodyItem);
+    paintDressed(ctx,fig,DRESSED_LAYERS[1]);
   }
   function paintCloakFront(ctx, fig) {
-    consult(ctx,fig,'cloak','front','cloakFront',fig.kinds.cloak,fig.bodyItem);
+    var entry=fig.layers.cloak;
+    if(consultLayer(ctx,fig,'cloak','front','cloakFront',entry))layerMotif(ctx,fig,entry,'cloakFront');
   }
+  /* The body the sleeves are drawn on: the figure's own for the body
+     layer, else one cut as the sleeve layer's fallback garment, so the
+     built-in detail (plate couters, quilting, court cuffs) follows it. */
+  function sleeveBody(fig, entry) {
+    if(entry===fig.layers.body||!entry.record)return fig.b;
+    return Object.assign({},fig.b,{kind:entry.record.fallback});
+  }
+  /* A registered garment (FB.portraitShapes garment table) decorates its
+     own sleeves: its painter receives layer sleeves and the side, inside
+     the sleeve after the built-in detail. */
+  function paintGarmentSleeve(ctx, fig, b, side) {
+    var record=FB.portraitShapes.get('garment',b.kind);
+    if(!record)return;
+    var part={layer:'sleeves',side:side,body:b,cloth:fig.cl,spec:fig.spec,quality:fig.q,
+      id:b.kind,kit:E.kit};
+    ctx.save();
+    try{record.paint(ctx,part);}finally{ctx.restore();}
+  }
+  /* The sleeves of the outermost sleeved layer, in its cloth: the outline,
+     form shading, its sleeves painter or the built-in detail and the
+     registered garment's sleeves, then the variation and finish. */
   function paintSleeves(ctx, fig) {
-    var spec=fig.spec,b=fig.b,cl=fig.cl,q=fig.q,side;
-    for(side=-1;side<=1;side+=2){
+    var spec=fig.spec,q=fig.q,entry=fig.layers.sleeves,cl=entry.cloth,side;
+    var b=sleeveBody(fig,entry),onBody=entry===fig.layers.body;
+    function sleeve(side) {
+      var part=layerPart(fig,entry,'sleeves');
+      part.body=b;part.side=side;
       sleevePath(ctx,b,side);
       fillStrokeA(ctx,side===spec.lightSide?cl.base:shadeV2(cl.base,-.06),
         cl.deep,1.8,.9,q);
       ctx.save();
       sleevePath(ctx,b,side);
       ctx.clip();
-      if(!consult(ctx,fig,'bodyKind','sleeves','sleeves',fig.kinds.sleeves,fig.bodyItem,side)){
+      part.kit.formShade(ctx,part,function () { sleevePath(ctx,b,side); });
+      if(!E.paintFigureShape('bodyKind',entry.kind,'sleeves',ctx,Object.assign({},part))){
         sleeveDetail(ctx,b,side,cl,q);
+        if(onBody)paintGarmentSleeve(ctx,fig,b,side);
       }
+      decorate(ctx,part,false);
       ctx.restore();
     }
+    for(side=-1;side<=1;side+=2)sleeve(side);
   }
   function paintHands(ctx, fig) {
     var spec=fig.spec,b=fig.b,q=fig.q,descriptor=fig.descriptor,side,a;
-    var gloves=fig.descriptor.loadout.gloves||null;
-    if(!consult(ctx,fig,'gloves','hands','hands',fig.kinds.gloves,gloves)){
+    if(!consultLayer(ctx,fig,'gloves','hands','hands',fig.layers.gloves)){
       for(side=-1;side<=1;side+=2){
         a=armPoints(b,side);
         handPath(ctx,b,side,a.wristX,a.wristY-b.headH*.015);
@@ -526,7 +660,8 @@ window.FB = window.FB || {};
       }
     }
   }
-  /* a ruler's gown carries a broad trim band above the hem */
+  /* a ruler's gown carries a broad trim band above the hem, part of the
+     body layer */
   function paintRulerHem(ctx, fig) {
     var spec=fig.spec,b=fig.b,cl=fig.cl,q=fig.q;
     if(FB.station.rulesRealm(spec, null)){
@@ -535,20 +670,19 @@ window.FB = window.FB || {};
       ctx.stroke();
     }
   }
-  /* Stages in paint order. The ruler's hem trim belongs to the body layer
-     but paints over the belt. */
+  /* Stages in the layer order; the neck and the inset panels are painted
+     outside the body. */
   var STAGES = [
     {layer:FIGURE_LAYERS[0], paint:paintBack},
     {layer:FIGURE_LAYERS[1], paint:paintLegs},
     {layer:FIGURE_LAYERS[2], paint:paintFeet},
     {layer:FIGURE_LAYERS[3], paint:paintUnder},
-    {layer:FIGURE_LAYERS[4], paint:paintGown},
+    {layer:FIGURE_LAYERS[4], paint:paintBody},
+    {layer:FIGURE_LAYERS[5], paint:paintWaist},
     {layer:FIGURE_LAYERS[6], paint:paintOver},
     {layer:FIGURE_LAYERS[7], paint:paintCloakFront},
     {layer:FIGURE_LAYERS[8], paint:paintSleeves},
     {layer:FIGURE_LAYERS[9], paint:paintHands},
-    {layer:FIGURE_LAYERS[5], paint:paintWaist},
-    {layer:FIGURE_LAYERS[4], paint:paintRulerHem},
     {layer:FIGURE_LAYERS[10], paint:paintCarried}
   ];
   /* Paints the figure's body layers. view (the preview painter's, passed
@@ -565,10 +699,20 @@ window.FB = window.FB || {};
   /* ===== end figure layer pipeline ===== */
 
   /* ===== Figures and garments: form shading =====
-     The default form shading kit hook: on the standing figure, a flat
-     half-alpha wash in the cloth's deep shade down the side away from the
-     light, inside the outline the painter has clipped. Elsewhere it draws
-     nothing. */
+     The form shading kit hook, formShade(ctx, part, path), shades the form
+     inside the outline path() traces, in soft gradients rather than one flat
+     split. On the standing figure the side away from spec.lightSide ramps
+     into the cloth's deep shade, a light core sits on the lit side, the
+     underarms and the inner leg darken, cloth bunches over the belt, folds
+     fan out from the belt and hang from the shoulders, and a long garment's
+     hem rides a little uneven. At bust size the same key shades the
+     shoulders. Sleeves take a lighter version (the arm's own shadow side,
+     its underside and the elbow). Every painter calls the hook, so every
+     kind gets it. A painter whose hem is not the body frame's may pass it as
+     part.hemY. Pure: no randomness and no state; the hem's phase comes from
+     the item's visual seed. flatFormShade keeps the earlier flat wash: a
+     half-alpha polygon in the cloth's deep shade down the side away from
+     the light. */
   function flatFormShade(ctx, part, path) {
     var b=part&&part.body,cl=part&&part.cloth;
     if(!b||!cl||part.view!=='figure')return;
@@ -586,7 +730,191 @@ window.FB = window.FB || {};
     ctx.fill();
     ctx.globalAlpha=1;
   }
-  FB.portraitShapes.figure.setHook('formShade', flatFormShade);
+  function easeStep(t) {
+    t=t<0?0:t>1?1:t;
+    return t*t*(3-2*t);
+  }
+  /* A horizontal gradient from the lit side (t 0) to the shadow side
+     (t 1) whose alpha follows curve(t), in enough stops to read smooth. */
+  function sideRamp(ctx, x0, x1, rgb, peak, curve) {
+    var g=ctx.createLinearGradient(x0,0,x1,0),i,t;
+    for(i=0;i<=12;i++){
+      t=i/12;
+      g.addColorStop(t,cssV2(rgb,Math.round(peak*curve(t)*1000)/1000));
+    }
+    return g;
+  }
+  function shadowCurve(t) { return easeStep((t-.34)/.66); }
+  function coreCurve(t) {
+    var d=(t-.2)/.15;
+    return Math.exp(-d*d);
+  }
+  function softBlob(ctx, x, y, rx, ry, rgb, alpha) {
+    E.kit.softEllipse(ctx,x,y,rx,ry,rgb,alpha);
+  }
+  /* A soft crease: three nested strokes, each faint, so the cross section
+     is a gentle valley with no hard edge, with a two-stroke lift beside it
+     on the lit side. trace(dx) lays the centre line, offset sideways by dx. */
+  function creaseStroke(ctx, trace, w, rgb, alpha, lift, liftDx) {
+    var widths=[2.8,1.7,.8],i;
+    ctx.lineCap='round';
+    ctx.lineJoin='round';
+    for(i=0;i<widths.length;i++){
+      ctx.lineWidth=w*widths[i];
+      ctx.strokeStyle=cssV2(rgb,Math.round(alpha*.4*1000)/1000);
+      trace(0);ctx.stroke();
+    }
+    if(lift){
+      for(i=1;i<widths.length;i++){
+        ctx.lineWidth=w*widths[i];
+        ctx.strokeStyle=cssV2(lift,Math.round(alpha*.28*1000)/1000);
+        trace(liftDx);ctx.stroke();
+      }
+    }
+  }
+  function seedPhase(part) {
+    var seed=part.item&&part.item.visualSeed,text=seed===undefined||seed===null?'':String(seed),h=0,i;
+    for(i=0;i<text.length;i++)h=(h*31+text.charCodeAt(i))%9973;
+    return h/9973*TAU;
+  }
+  function figureSleeveShade(ctx, part) {
+    var b=part.body,cl=part.cloth,hh=b.headH,s=part.side||1,sx=-part.spec.lightSide;
+    var ax=b.cx+s*hh*.7,span=hh*.13;
+    ctx.fillStyle=sideRamp(ctx,ax-sx*span,ax+sx*span,cl.deep,.46,shadowCurve);
+    ctx.fillRect(ax-hh*.4,b.shoulderY-hh*.2,hh*.8,b.hipY-b.shoulderY+hh*.6);
+    ctx.fillStyle=sideRamp(ctx,ax-sx*span,ax+sx*span,shadeV2(cl.base,.3),.3,coreCurve);
+    ctx.fillRect(ax-hh*.4,b.shoulderY-hh*.2,hh*.8,b.hipY-b.shoulderY+hh*.6);
+    /* the underside against the body and the crook of the elbow */
+    softBlob(ctx,ax-s*hh*.15,b.chestY+hh*.1,hh*.1,hh*.32,cl.deep,.3);
+    softBlob(ctx,ax,b.waistY+hh*.04,hh*.15,hh*.07,cl.deep,.3);
+  }
+  function figureShade(ctx, part) {
+    var b=part.body,cl=part.cloth,hh=b.headH,cx=b.cx,sx=-part.spec.lightSide,q=part.quality;
+    var fine=!(q&&q.icon),W=Math.max(b.chestHalf,b.hipHalf*1.7),s,i;
+    var top=b.shoulderY-hh*.3,hemY=typeof part.hemY==='number'?part.hemY:b.hemY;
+    var floorLen=!!b.floorLength,long=hemY-b.hipY>hh*.3;
+    var hemHalf=b.hipHalf*(floorLen?1.62:1.18);
+    var light=shadeV2(cl.base,.3);
+    /* the shadow side and the light core */
+    ctx.fillStyle=sideRamp(ctx,cx-sx*W,cx+sx*W,cl.deep,.55,shadowCurve);
+    ctx.fillRect(cx-W*1.2,top,W*2.4,hemY-top+hh*.6);
+    ctx.fillStyle=sideRamp(ctx,cx-sx*W,cx+sx*W,light,.3,coreCurve);
+    ctx.fillRect(cx-W*1.2,top,W*2.4,hemY-top+hh*.6);
+    /* darker underarm on both sides, deeper on the shadow side */
+    for(s=-1;s<=1;s+=2){
+      softBlob(ctx,cx+s*b.chestHalf*.94,(b.chestY+b.waistY)/2-hh*.04,hh*.1,
+        (b.waistY-b.chestY)*.62+hh*.06,cl.deep,s===sx?.42:.3);
+    }
+    /* the inner leg: the cloth falls into the gap between the legs */
+    if(long){
+      softBlob(ctx,cx,(b.hipY+hemY)/2+hh*.08,hh*.085+(floorLen?hh*.03:0),
+        (hemY-b.hipY)*.52,cl.deep,.34);
+    }
+    /* cloth gathered over the belt: a lit ridge above it, a shadow below */
+    softBlob(ctx,cx,b.waistY-hh*.05,b.waistHalf*1.02,hh*.055,light,.5);
+    softBlob(ctx,cx,b.waistY+hh*.14,b.waistHalf*.98,hh*.075,cl.deep,.42);
+    if(!fine)return;
+    var weight=function (side) { return side===sx?1:.6; };
+    /* creases pinch in over the belt */
+    for(i=-3;i<=3;i++){
+      (function (k) {
+        var x=cx+k*b.waistHalf*.3,y=b.waistY;
+        creaseStroke(ctx,function (dx) {
+          ctx.beginPath();
+          ctx.moveTo(x+dx,y+hh*.01);
+          ctx.quadraticCurveTo(x+k*1.2+dx,y-hh*.05,x+k*2.4+dx,y-hh*.1);
+        },1.1,cl.deep,.2*weight(k<0?-1:1),light,-sx*1.6);
+      })(i);
+    }
+    /* folds hang from the shoulders and run into the gathers */
+    for(s=-1;s<=1;s+=2){
+      [[.3,.62,.72],[.62,.9,1.02]].forEach(function (row) {
+        var x0=cx+s*b.shoulderHalf*row[0],x1=cx+s*b.waistHalf*row[1];
+        var xm=cx+s*b.shoulderHalf*row[2];
+        var y0=b.shoulderY+hh*.1,y1=b.waistY-hh*.05;
+        creaseStroke(ctx,function (dx) {
+          ctx.beginPath();
+          ctx.moveTo(x0+dx,y0);
+          ctx.quadraticCurveTo(xm+dx,(y0+y1)/2,x1+dx,y1);
+        },hh*.03,cl.deep,.17*weight(s),light,-sx*hh*.04);
+      });
+    }
+    /* folds fan out from the belt to the hem */
+    if(hemY-b.waistY>hh*.25){
+      var spread=hemHalf/Math.max(1,b.waistHalf)*.86,n=5,sway=floorLen?.1:.05;
+      for(i=0;i<n;i++){
+        (function (k) {
+          var u=(k/(n-1)-.5)*2,x0=cx+u*b.waistHalf*.8,x1=cx+u*b.waistHalf*spread;
+          var y0=b.waistY+hh*.12,y1=hemY-hh*.02;
+          creaseStroke(ctx,function (dx) {
+            ctx.beginPath();
+            ctx.moveTo(x0+dx,y0);
+            ctx.bezierCurveTo(x0+u*hh*sway+dx,y0+(y1-y0)*.35,
+              x1-u*hh*sway*.6+dx,y0+(y1-y0)*.75,x1+dx,y1);
+          },hh*.034,cl.deep,.15*weight(u<0?-1:1)+.04,light,-sx*hh*.045);
+        })(i);
+      }
+    }
+    /* a long garment's hem rides a little uneven */
+    if(long){
+      var ph=seedPhase(part),amp=hh*.022,steps=18,x,y;
+      ctx.beginPath();
+      for(i=0;i<=steps;i++){
+        x=cx-hemHalf*1.12+i/steps*hemHalf*2.24;
+        y=hemY-hh*.05+amp*(Math.sin(i*.9+ph)*.6+Math.sin(i*1.9+ph*1.7)*.4);
+        if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+      }
+      ctx.lineTo(cx+hemHalf*1.12,hemY+hh*.4);
+      ctx.lineTo(cx-hemHalf*1.12,hemY+hh*.4);
+      ctx.closePath();
+      ctx.fillStyle=cssV2(cl.deep,.3);
+      ctx.fill();
+    }
+  }
+  function bustShade(ctx, part) {
+    var f=part.face,cl=part.cloth,q=part.quality,lx=part.spec.lightSide,sx=-lx;
+    var u=f.u||1,cx=f.throatX,W=f.shoulderHalf+22,bottom=294,s;
+    var light=shadeV2(cl.base,.3),top=f.neckTop;
+    ctx.fillStyle=sideRamp(ctx,cx-sx*W,cx+sx*W,cl.deep,.5,shadowCurve);
+    ctx.fillRect(cx-W*1.3,top,W*2.6,bottom-top);
+    ctx.fillStyle=sideRamp(ctx,cx-sx*W,cx+sx*W,light,.3,coreCurve);
+    ctx.fillRect(cx-W*1.3,top,W*2.6,bottom-top);
+    /* the near shoulder catches light along its top; the far one turns in */
+    softBlob(ctx,cx+lx*(f.neckBaseW+W)*.5,f.collarY+8*u,W*.4,7*u,light,.34);
+    for(s=-1;s<=1;s+=2){
+      softBlob(ctx,cx+s*(f.shoulderHalf+8),bottom-24*u,16*u,44*u,cl.deep,s===sx?.4:.26);
+    }
+    if(q&&q.icon)return;
+    /* folds hang from the shoulders */
+    for(s=-1;s<=1;s+=2){
+      [[1.5,.5],[2.6,.82]].forEach(function (row) {
+        var x0=cx+s*f.neckBaseW*row[0],x1=cx+s*f.shoulderHalf*row[1];
+        creaseStroke(ctx,function (dx) {
+          ctx.beginPath();
+          ctx.moveTo(x0+dx,f.collarY+5*u);
+          ctx.quadraticCurveTo(x0+s*(x1-x0)*.1+dx,(f.collarY+bottom)/2,x1+dx,bottom);
+        },2.4*u,cl.deep,s===sx?.2:.13,light,-sx*2.4*u);
+      });
+    }
+  }
+  function formShade(ctx, part, path) {
+    var cl=part&&part.cloth;
+    if(!cl||!part.spec||!Array.isArray(cl.deep)||!Array.isArray(cl.base)||typeof path!=='function')return;
+    var figure=part.view==='figure'&&part.body&&part.body.headH>0;
+    var bust=part.view!=='figure'&&part.face&&isFinite(part.face.throatX);
+    if(!figure&&!bust)return;
+    ctx.save();
+    try{
+      path();
+      ctx.clip();
+      if(!figure)bustShade(ctx,part);
+      else if(part.side||part.layer==='sleeves')figureSleeveShade(ctx,part);
+      else figureShade(ctx,part);
+    }finally{
+      ctx.restore();
+    }
+  }
+  FB.portraitShapes.figure.setHook('formShade', formShade);
   /* ===== end form shading ===== */
 
   /* ===== Figures and garments: carried items =====
@@ -675,6 +1003,7 @@ window.FB = window.FB || {};
     paint:paintFigure,
     insets:paintFigureInsets,
     insetBox:INSET,
+    formShade:formShade,
     flatFormShade:flatFormShade
   };
 })();

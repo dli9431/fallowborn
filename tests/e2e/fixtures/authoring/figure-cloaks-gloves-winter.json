@@ -1,0 +1,18 @@
+{
+  "name": "Figure cloaks: hooded winter cloak",
+  "items": {
+    "figure_cloak_mod_winter": {
+      "name": "Hooded Winter Cloak",
+      "icon": "🧥",
+      "rarity": "common",
+      "value": 12,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "body",
+      "ageMin": 8,
+      "fx": { "prestige": 0.5 },
+      "art": { "kind": "hoodedCloak", "cloths": ["#3a7a3c"], "metals": ["#33e0b0"] },
+      "desc": "A heavy green cloak with a deep hood, closed at the throat with a ring brooch."
+    }
+  }
+}
