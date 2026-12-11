@@ -586,7 +586,28 @@ An item's `art.kind` or `artEras` entry may name an item art kind registered in
 `FB.portraitShapes.itemArt`. The item painter draws its own kinds first; any other kind with a
 registered painter is drawn by that painter on the item's coloured ground, in icons, worn
 figures and the equipment view alike, and an unregistered kind keeps the generic emblem.
-js/portrait_item_art.js registers no kind yet.
+
+js/portrait_item_art.js registers twelve kinds for the regional arms, jewellery and devotional
+objects the built-in drawings lack: `francisca` (the Frankish throwing axe), `flangedMace`,
+`compositeBow` (the strung recurved bow of the steppe, Persia, Arabia and Byzantium),
+`quiver` (a steppe quiver with arrows point up), `kiteShield`, `hideShield` (a small round
+convex hide shield with bosses), `reliquary` (a house-shaped shrine), `prayerBeads`,
+`menorah`, `torc`, `lunula` (a crescent pendant hung horns down) and `amuletCase` (a cylinder
+case worn on a cord). Straight and curved swords, the seax, lamellar, oval and penannular
+brooches, pectoral crosses and Thor's hammers stay with the built-in `sword`, `seax`,
+`lamellar`, `brooch` and `pendant` kinds and their flags. The new kinds are presentation
+only: which items use them, and where and when, is item data.
+
+Presentation. Each kind draws in the item design space from the item's seeded metal, base
+and accent colours, with quality-dependent highlights, and takes no flags, so the item
+picture, the worn figure and the hand inset show the same object. Where a picture has less
+than about 0.6 screen pixels per design unit (54-pixel item rows, and on an ordinary screen
+the figure's hand insets and worn neck items) the kind draws a heavier outline and fewer,
+larger details so its silhouette survives; item cards and high-density screens get the full
+drawing. Hand items show in the figure's inset panels and neck items are worn at the throat;
+the figure draws head items of these kinds at the crown without hiding hair and keeps its own
+garment, belt, shoe and ring drawings, in the item's colours, for body, waist, feet and ring
+items, so the kinds are drawn for hand and neck items. Each kind has a routed label for authoring and future pickers.
 
 ### Items record where and when they were made
 
