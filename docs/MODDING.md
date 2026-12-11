@@ -9574,7 +9574,74 @@ registration order. The barber order hook at the end of js/items.js is inert.
 
 ### New hair and beard styles
 
-js/portrait_styles.js registers no hair style or beard cut yet.
+js/portrait_styles.js registers twelve hair styles and six beard cuts through
+the shape registry. Data may name them wherever a hair style or beard render
+cut is accepted: a culture's `appearance.hair.style` (and its
+`appearanceEras` variants), faith attire `beard.cuts` and a saved character
+`appearance`. Generated grooming never picks one by itself, so a portrait
+changes only where data or the barber names a style.
+
+| Hair style | Barber label | Look |
+|---|---|---|
+| `shortFringe` | Short fringe | Short hair combed forward to a straight fringe, ears clear |
+| `forelock` | Shaved head with forelock | Shaved scalp with one long lock from the crown falling past an ear |
+| `shavedHead` | Shaved head | The whole scalp shaved to a shadow of growth |
+| `steppeBraids` | Steppe braids | Shaved crown with a brow tuft and a thin braid behind each ear |
+| `roundBob` | Rounded bob | Full rounded bob with a fringe, covering the ears to the jaw |
+| `longTiedBack` | Long hair tied back | Combed straight back and tied low, falling down the back |
+| `curledLocks` | Curled locks | Smooth center part with bunches of curls at the temples and neck |
+| `partedLoose` | Parted and loose | Long straight hair from a center part, a lock before each shoulder |
+| `lowBun` | Low bun | Parted, smoothed over the ears into a low knot; flat under a veil |
+| `singlePlait` | Single plait | Parted, drawn into one thick plait over a shoulder |
+| `manyBraids` | Many braids | Plaited rows over the head and thin braids at both sides |
+| `earCoils` | Coiled side braids | Parted, with a braid coiled flat over each ear |
+
+| Beard cut | Barber label | Barber family | Barber length |
+|---|---|---|---|
+| `moustacheLong` | Long drooping moustache | `moustache` | `short` |
+| `steppeTuft` | Moustache and chin tuft | `goatee` | `short` |
+| `braidedBeard` | Braided beard | `beardMoustache` | `full` |
+| `pointedBeard` | Long pointed beard | `beardMoustache` | `long` |
+| `curledBeard` | Curled beard | `beardMoustache` | `full` |
+| `flowingBeard` | Long flowing beard | `beardMoustache` | `long` |
+
+- Each style paints from the head landmarks, so it fits every face at icon,
+  bust and figure size. Strand, braid and curl detail is drawn only where the
+  render has room for it.
+- Headwear that covers the hair (veil, wimple, turban, kerchief, coif, helm,
+  chaperon or fur hat) hides the whole style; other headwear is drawn over
+  it. Beards are never hidden.
+- `roundBob` reserves 7 head units of bust headroom. `forelock` and
+  `singlePlait` fall on one side, fixed per character.
+- Braids are tied with a band in the character's cloth color; the beard braid
+  of `braidedBeard` ends in a bronze bead.
+- Every cut paints both its beard and its moustache. Beard length follows the
+  character's beard kind: `steppeTuft`'s tuft and the four full beards grow
+  from short to long, and at `stubble` the full beards paint a shadow in the
+  cut's shape with no moustache while `steppeTuft` paints only a shaded tuft.
+  `moustacheLong` behaves like the built-in moustache cuts: a saved stubble
+  moustache is no facial hair, and a saved full or long one is short.
+
+A JSON culture wearing one:
+
+```json
+{
+  "name": "Steppe braids look example",
+  "cultures": {
+    "steppe_riders": {
+      "name": "Steppe Riders",
+      "parent": "frankish",
+      "appearance": {
+        "tone": 1.4, "fair": 0.2, "red": 0,
+        "hair": { "style": "steppeBraids", "sex": "m", "above": -1 }
+      }
+    }
+  }
+}
+```
+
+A style id that no script registers fails validation with "Culture {id} has
+an invalid appearance profile."
 
 ### New item art kinds for regional items
 

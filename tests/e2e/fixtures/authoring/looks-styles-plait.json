@@ -1,0 +1,13 @@
+{
+  "name": "Single plait look example",
+  "cultures": {
+    "looks_styles_plait": {
+      "name": "Plait Weavers",
+      "parent": "frankish",
+      "appearance": {
+        "tone": 0.8, "fair": 0.5, "red": 0.1,
+        "hair": { "style": "singlePlait", "sex": "f", "above": -1 }
+      }
+    }
+  }
+}

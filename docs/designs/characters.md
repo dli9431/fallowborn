@@ -1938,7 +1938,28 @@ period order hook receives the barber options before they are returned.
 
 ### New hair and beard styles
 
-js/portrait_styles.js registers no hair style or beard cut yet.
+js/portrait_styles.js registers the period hair styles and beard cuts the built-in painter lacks:
+twelve hair styles (`shortFringe`, `forelock`, `shavedHead`, `steppeBraids`, `roundBob`,
+`longTiedBack`, `curledLocks`, `partedLoose`, `lowBun`, `singlePlait`, `manyBraids`, `earCoils`)
+and six beard cuts (`moustacheLong`, `steppeTuft`, `braidedBeard`, `pointedBeard`,
+`curledBeard`, `flowingBeard`). They cover short fringes and bobs, shaved heads with or without
+a forelock, steppe braids, long hair tied back or loose, curled locks, a veil-ready low bun,
+plaits and coiled side braids, a long drooping moustache, a moustache with a chin tuft, and
+braided, long pointed, curled and long flowing beards. docs/MODDING.md lists ids, labels and
+barber families.
+
+Generated grooming never chooses one; culture hair tendencies, faith attire beard cuts, saved
+appearance and the barber name them, so generated faces are unchanged until data does. A saved
+choice is stored by id like a built-in one and survives save and load; an id no longer
+registered falls back to the generated look.
+
+Presentation: each style is drawn in head units from the face landmarks at icon, bust and figure
+size, with strand, braid and curl detail only on renders large enough to carry it. Hair that
+headwear covers is not painted; other headwear is drawn over it, and the low bun keeps nothing
+above the crown so a veil sits flat. One-sided styles fall on a side fixed by identity. A beard
+cut paints its moustache too, its length follows the beard kind, and at stubble a full-beard cut
+leaves a shadow in its shape. The barber lists the new styles after the built-in ones under their
+routed labels, each beard cut in its family at its own length.
 
 ### New item art kinds for regional items
 

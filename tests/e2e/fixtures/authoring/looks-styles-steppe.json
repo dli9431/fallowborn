@@ -1,0 +1,13 @@
+{
+  "name": "Steppe braids look example",
+  "cultures": {
+    "looks_styles_steppe": {
+      "name": "Steppe Braid Riders",
+      "parent": "frankish",
+      "appearance": {
+        "tone": 1.4, "fair": 0.2, "red": 0,
+        "hair": { "style": "steppeBraids", "sex": "m", "above": -1 }
+      }
+    }
+  }
+}
