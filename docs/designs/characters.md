@@ -2792,8 +2792,41 @@ none, since this is loading only.
 
 ### Children and infants
 
-The children and infants block of js/portrait_anatomy.js is empty; children keep today's
-figure.
+Children take their own proportions and infants their own figure; faces and adult figures are
+unchanged.
+
+Child proportions. fullBodyFrame (js/portrait.js) names its child factors: childHeight (the
+figure's height in heads), childLimb (leg length), childGirth (body and limb widths), childRound
+(a fuller waist), childHand and childFoot. They are driven by two things: maturity (the existing
+head and neck growth) and kid, how far a character is from grown, which is 1 up to age 2 and falls
+smoothly to 0 at age 16. At kid 0 every factor is exactly its adult value, so a character of 16 or
+more paints the same figure as before. At kid 1 the figure stands about 13 percent shorter in
+heads, so the head is a larger part of the body, with legs 14 percent shorter (the hip sits lower
+and the knee follows it), body and limb widths 12 percent narrower, a waist 20 percent fuller so
+the torso is rounder, hands 8 percent smaller than the youth scaling already gives and feet 16
+percent smaller. Children are never fit-zoomed, so a smaller child stands smaller in the frame.
+
+Infants. A character younger than FB.figureChildren.infantAge (2 years, whole years of age from
+the birth year; the same helper, FB.figureChildren.infantOf(state, character), feeds the equipment
+sheet) is an infant. The figure frame drops the standing figure: paintFigureBody calls
+FB.portraitAnatomy.paintInfant instead of FB.portraitFigure.paint, so no legs, feet, arms, hands,
+sleeves, garment layers or belt are drawn, and the hand-item insets are skipped. What is drawn is
+one cloth bundle from the base of the neck to the ground line under the head, 3.4 heads tall in
+all: swaddled in a pale linen tinted by the wardrobe colour with a crossed wrap and two binding
+bands at age 0, in a carrying cloth in the wardrobe colour with a trim band over one shoulder, a
+knot and a gathered foot at older infant ages. The bundle takes the form shading hook like any
+body. The descriptor loadout for an infant's figure is empty, so worn gear never reaches the
+figure or the visual key; the bust is unchanged. The age is already in the visual key.
+
+Presentation. The equipment sheet (equipmentSheetHtml in js/ui_panels.js) shows, for an infant, a
+card above the slot grid with the face line "{name} is too young to equip gear." and the standard
+? Details disclosure and tooltip carrying the reason and the age at which the slots open
+(selector data-equip-infant, the card's button has aria-disabled and no action). All slot buttons,
+Equip Best and the barber are disabled, and the generic "Choose a slot" note is omitted.
+
+Limits. The infant age bound is one field (FB.figureChildren.infantAge in js/portrait.js, read by
+the painter and the equipment sheet), not yet a data table or a mod field. Equipping through other routes (the Equip Best action, a direct slot
+call) is gated only on the sheet.
 
 ### New West cloaks, gloves, garments and armour
 

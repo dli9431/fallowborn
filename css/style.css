@@ -4723,6 +4723,11 @@ textarea.modjson, textarea.savetext {
   font-size: var(--ui-label-size); line-height: 1.4;
 }
 .equip-slot-details p { margin: 5px 0 0; }
+/* the infant line spans the grid and wraps whole; placement only */
+.equip-infant { margin-bottom: 6px; }
+.equip-infant .equip-slot { height: auto; cursor: default; }
+.equip-infant .equip-slot:hover { border-color: #5b4a30; background: #292116; }
+.equip-infant .equip-slot b { display: block; max-height: none; overflow: visible; }
 @media (pointer: coarse), (max-width: 1100px), (max-height: 520px) {
   .equipment-modal #gm-title { justify-content: center; }
   .equip-slot { padding-right: 54px; }
