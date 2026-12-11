@@ -2430,7 +2430,63 @@ The figure's form shading is the flat wash described above.
 
 ### Cloth body kinds
 
-The cloth kinds are declared; js/portrait_body_kinds.js registers no painter yet.
+js/portrait_body_kinds.js registers a painter for every declared cloth kind: `figure` for the
+standing figure, `sleeves` for the body kinds and `shoulders` for the bust (all but the
+undertunic, since the bust has no under layer). It also registers an item art kind of the same id,
+so an item of the kind draws the garment on its item card, flat and inside the item design box.
+Technology impact is none: the painters are presentation and gate nothing.
+
+Each painter reads the kind's silhouette record when it paints, so a record a mod replaces paints
+at once: `length` sets the hem (floor, ankle, calf, knee, thigh, hip or short; any other length
+paints at the knee), `sleeves` sets the sleeve (`wide` ends partway down the forearm in a hanging
+edge over the tight sleeve of the layer beneath, `short` above the elbow), and the opening and
+closure are drawn by the kind's own construction. Every painter shades its own outline through
+the kit's `formShade` and paints the `variation` and `finish` decorations those hooks return.
+The cloth is the worn item's (the first of its metals, cloths or leathers lists, one chosen by
+the copy's visual seed, with its threads, trims or gems for trim), else the wardrobe layer's that
+dresses the kind, else the figure's garment cloth. Painting draws no RNG and changes no state.
+
+On the standing figure a body kind paints inside the garment outline the figure already has (the
+wardrobe garment, or the kind's fallback), so where its hem is shorter than that outline the layer
+beneath shows below it: the wardrobe's under layer, else linen. Under and over kinds paint their
+own outline. Openings show the same layer beneath. On the bust, body kinds draw their collar,
+opening and bands over the torso and the robe its drape beyond the shoulders; over kinds paint
+their own shape; an undertunic shows only in the opening of an open-fronted garment over it.
+
+#### Presentation
+
+- Undertunic (under): a plain calf-length tunic with a neck slit and a creased hem.
+- Long tunic: ankle length with gored skirt panels, bloused over the belt, a banded neck and a
+  woven hem border; banded cuffs.
+- Robe: floor length and loose, hanging in long folds from a round yoke; wide sleeves.
+- Robe of honour: floor length, open down the front over the layer beneath, its front edges
+  banded in woven script and tied with a side sash; tiraz bands of script around the upper arms
+  and banded cuffs.
+- Coat: knee length, buttoned down the front to the belt under a standing collar and split
+  below it; deep cuffs.
+- Riding coat: knee length, the front lapped across from the left shoulder under a broad woven
+  border and a turned lapel, slit at both sides of the skirt; banded cuffs.
+- Wrap coat (the deel and the caftan): calf length, the front flap curving from the throat to the
+  wearer's right side and closed there with knotted buttons, a standing collar and a broad sash in
+  a second cloth; cuffs in the same cloth.
+- Surcoat (over): calf length and sleeveless, parted in two cloths, slit for riding, with the
+  wearer's house arms on the breast drawn by the house crest painter in its heraldic style. The
+  arms are keyed by the portrait's house hue, so members of one house wear the same arms; they
+  need not match the crest the house's cards show.
+- Burnous (over): a floor-length hooded wrap open down the front, the hood lying in a roll about
+  the neck and fastened with a knot.
+- Dalmatic: knee length with wide sleeves, clavi from the shoulders to the hem, woven roundels on
+  the skirt (and at the shoulders when the item's art has `bands`), a doubled hem band and two
+  bands on each sleeve.
+- Padded jack: knee length and diamond quilted, the front bound in tape and laced to the waist,
+  padded rolls at the collar and the hem; quilted sleeves.
+- Gown: floor length with a fitted bodice laced at the side, a brooch at the throat and a skirt in
+  fine pleats; a row of buttons along each forearm.
+
+Each item card picture is the kind's flat cut in the item's colors: the wide-sleeved robe and
+dalmatic, the open banded robe of honour, the split coat, the lapped riding coat, the side-closing
+wrap coat with its sash, the parted surcoat with arms, the hooded burnous, the quilted jack and the
+fitted gown.
 
 ### Armour kinds
 

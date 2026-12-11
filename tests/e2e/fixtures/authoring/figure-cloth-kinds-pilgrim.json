@@ -1,0 +1,40 @@
+{
+  "name": "Cloth body kinds, pilgrim dress",
+  "figureKinds": {
+    "dalmatic": {
+      "layer": "body",
+      "slot": "body",
+      "name": "Short-sleeved dalmatic",
+      "fallback": "lateTunic",
+      "silhouette": { "length": "knee", "sleeves": "short", "opening": "slit", "closure": "none" }
+    }
+  },
+  "items": {
+    "cloth_kinds_pilgrim_burnous": {
+      "name": "Pilgrim’s Burnous",
+      "icon": "🧥",
+      "rarity": "common",
+      "value": 12,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "body",
+      "ageMin": 14,
+      "fx": { "piety": 1 },
+      "art": { "kind": "burnous", "cloths": ["#d8cfae"], "threads": ["#6b5636"] },
+      "desc": "A hooded wrap of undyed wool that falls from the shoulders to the feet."
+    },
+    "cloth_kinds_pilgrim_dalmatic": {
+      "name": "Banded Pilgrim Tunic",
+      "icon": "👕",
+      "rarity": "common",
+      "value": 10,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "body",
+      "ageMin": 14,
+      "fx": { "prestige": 0.5 },
+      "art": { "kind": "dalmatic", "cloths": ["#7a3b2e"], "threads": ["#d0b46a"] },
+      "desc": "A short-sleeved tunic with two woven bands from the shoulders to the hem."
+    }
+  }
+}

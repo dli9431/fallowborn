@@ -10337,7 +10337,40 @@ No mod field.
 
 ### Cloth body kinds
 
-The cloth kinds are declared in data/figure_kinds.js; no painter is registered.
+The cloth kinds declared in data/figure_kinds.js (undertunic, longTunic, robe, robeOfHonour,
+coat, ridingCoat, wrapCoat, surcoat, burnous, dalmatic, paddedJack and gown) have painters in
+js/portrait_body_kinds.js and an item art kind of the same id. An item names one in `art.kind`
+(slot `body`) to be worn as that garment on the figure and the bust and drawn as it on the item
+card. The garment's cloth is the first of the item's `metals`, `cloths` or `leathers` lists (one
+entry chosen by the copy's visual seed) and its trim one of `threads`, `trims` or `gems`; the
+wrap coat's sash and the surcoat's second half use another entry of `cloths`. `bands: true` adds
+shoulder roundels to a dalmatic.
+
+The painters read the kind's record each time they paint. A mod may replace a cloth kind
+(`figureKinds`, merged by id, replaced whole) to change how it paints: `silhouette.length` sets
+the hem (`floor`, `ankle`, `calf`, `knee`, `thigh`, `hip` or `short`; other lengths paint at the
+knee) and `silhouette.sleeves` the sleeves (`long`, `wide`, `short` or `none`); the opening and
+closure are drawn by each kind's own construction. A kind id a mod adds has no painter and draws
+its fallback. On the figure a body kind paints inside the garment outline the figure already has,
+showing the layer beneath below a shorter hem.
+
+Example: a short-sleeved dalmatic and a caftan of the wrap coat kind.
+
+```json
+{
+  "figureKinds": {
+    "dalmatic": { "layer": "body", "slot": "body", "name": "Short-sleeved dalmatic",
+      "fallback": "lateTunic",
+      "silhouette": { "length": "knee", "sleeves": "short", "opening": "slit", "closure": "none" } }
+  },
+  "items": {
+    "felt_caftan": { "name": "Felt-Lined Caftan", "icon": "🧥", "rarity": "fine", "value": 30,
+      "unique": false, "slot": "body", "fx": { "prestige": 1 },
+      "art": { "kind": "wrapCoat", "cloths": ["#2f5c58", "#8b2635"], "threads": ["#c9a24a"] },
+      "desc": "A long coat closed at the right side with knotted buttons." }
+  }
+}
+```
 
 ### Armour kinds
 
