@@ -1,0 +1,34 @@
+{
+  "name": "Greek dress by period",
+  "lookCultures": {
+    "armenian": { "lookFrom": ["greek"] }
+  },
+  "wardrobes": {
+    "probe_greek_early": {
+      "garments": [
+        { "role": "cloister", "garment": "lateVestment", "color": [105, 99, 79] },
+        { "station": "isRoyal", "garment": "lateMantle", "color": [96, 40, 92] },
+        { "garment": "lateCivil", "color": [200, 190, 160] }
+      ],
+      "trim": [ { "color": [180, 150, 70] } ],
+      "dresses": [ { "culture": "greek", "yearMax": 899, "basis": "attested" } ]
+    },
+    "probe_greek_late": {
+      "garments": [
+        { "role": "cloister", "garment": "habit", "color": [60, 50, 40] },
+        { "garment": "court", "color": [130, 36, 48] }
+      ],
+      "headwear": [
+        { "station": "isRoyal", "headwear": "crown" },
+        { "female": true, "child": false, "headwear": "veil" }
+      ],
+      "dresses": [
+        {
+          "culture": "greek",
+          "yearMin": 900,
+          "basis": { "from": "greek", "year": 899, "reason": "Follows the earlier court dress." }
+        }
+      ]
+    }
+  }
+}

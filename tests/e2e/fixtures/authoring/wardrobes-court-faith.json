@@ -1,0 +1,25 @@
+{
+  "name": "Western court and faith dress",
+  "wardrobes": {
+    "probe_west_court": {
+      "garments": [ { "garment": "doublet", "color": [40, 90, 70] } ],
+      "headwear": [ { "child": false, "headwear": "cap" } ],
+      "dresses": [
+        { "tradition": "west_european", "yearMin": 800, "yearMax": 1100, "basis": "attested" }
+      ]
+    },
+    "probe_muslim_dress": {
+      "garments": [ { "garment": "robe", "color": [210, 200, 170] } ],
+      "dresses": [
+        {
+          "faith": "muslim",
+          "basis": { "from": "arabic", "year": 867, "reason": "Follows the dress of the early caliphate." }
+        }
+      ]
+    }
+  },
+  "looks": {
+    "courtLatitude": [0, 0, 0, 0, 0, 0, 1, 1],
+    "courtDress": { "keepRoles": ["clergy", "cloister"], "faithDress": 1 }
+  }
+}

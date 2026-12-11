@@ -9724,8 +9724,92 @@ same way. No profile is declared.
 
 ### Dress follows culture, faith, period and court
 
-The court latitude block of data/looks.js is empty and the wardrobe selection
-hook at the end of js/portrait.js is inert.
+Culture, faith and campaign year pick a portrait's wardrobe parts through the
+look resolver's chain. The selection is `FB.periodDress`, at the end of
+js/portrait.js. A JSON mod uses the existing `wardrobes` key (merged by id; a
+wardrobe the mod names replaces the one before it whole) and the `looks` key.
+
+A wardrobe may hold two more fields:
+
+- `default`: `true` or `false`. The built-in `medieval` and `late_antique`
+  wardrobes are marked default. When neither the subject's government form nor
+  the era names a costume, the first default wardrobe dresses (otherwise the
+  first wardrobe declared).
+- `dresses`: up to 64 entries `{ "culture" | "tradition" | "faith", "yearMin",
+  "yearMax", "basis" }`. Each names exactly one known culture, culture tradition
+  (`cultureTraditions` id) or faith, optional inclusive integer years, and a
+  required `basis` with the look profile's shape (`"attested"` or
+  `{ "from", "year", "reason" }`). Two entries for one culture, tradition or
+  faith may not share a year, in one wardrobe or across wardrobes.
+
+For each part (`garments`, `trim`, `fur`, `headwear`, `chain`) the subject
+wears the part of the first wardrobe that declares it, along these links:
+
+1. while the subject's faith dress holds, the subject's faith and then its
+   parent faiths;
+2. the culture, each `lookFrom` culture of its look record in declared order
+   (depth first), its parent cultures nearest first, and its tradition.
+
+Each owner's entries are tried nearest the year first: the one covering it,
+then the others by distance, an earlier one first on a tie, then declaration
+order. A part no link supplies comes from the era or government wardrobe. With
+no `dresses` entries, every portrait wears the wardrobe it wore before. Rule
+conditions (station, roles, roll and the rest) are read inside each part as
+before. A government form `costume` keeps its override: those subjects skip
+the chain.
+
+Foreign courts: a subject's court is the realm holding their residence (a
+player without a realm: their liege, else the local holder; a ruler: no foreign
+court). When that realm's ruler's culture differs from the subject's, the
+culture links follow the court's culture instead, unless an identity byte (salt
+`look-court`) falls under the rank latitude
+`FB.periodLooks.courtLatitude(tier)`. With no curve, nobody conforms. The faith
+links stay the subject's own. When the court headwear part has no `faithCover`
+rule, the subject's own headwear `faithCover` rules come first. Hair and beard
+never follow the court.
+
+`looks` fields read here (shipped in the court block of data/looks.js):
+
+| Field | Meaning |
+|---|---|
+| `courtLatitude` | 1 to 8 numbers 0 to 1, one per station tier from 0; a shorter list repeats its last value. The share of subjects at a foreign court who keep their own culture's dress. Shipped: `[.1, .15, .25, .4, .6, .8, 1, 1]`. |
+| `courtDress` | `{ "keepRoles", "faithDress" }`. `keepRoles`: up to 16 career roles whose holders dress by their own culture at any court while their faith dress holds (shipped `clergy`, `cloister`). `faithDress`: 0 to 1, the share of subjects whose faith dress holds, plus each trait's `traitWeights` `faith` weight, clamped (shipped 1, so only traits such as cynical relax it). Without `faithDress`, faith dress always holds. |
+
+A subject whose faith dress lapses (salt `look-faith`) sheds the faith attire
+`covers` and `garments` swaps, skips the faith links, and is not kept by
+`keepRoles`. Each part's source wardrobe, the court culture when it changed a
+part, and a lapsed faith dress join the portrait's visual key.
+`FB.periodDress.explain(character, year, state, options)` returns the base
+wardrobe, the faith dress roll, the court and each part's source without
+changing anything.
+
+An unknown culture, tradition or faith, a missing or malformed basis, an entry
+naming none or several owners, an unknown entry field, a non-integer year,
+`yearMin` after `yearMax`, overlapping years for one owner, a non-boolean
+`default`, an unknown `keepRoles` role or a `faithDress` outside 0 to 1 rejects
+the whole mod before anything changes. Base data is checked with the wardrobes
+in `FB.validateWardrobeData`.
+
+Example: Greek dress at two periods, with a court curve under which nobody
+below a king keeps their own dress.
+
+```json
+{
+  "wardrobes": {
+    "greek_court_early": {
+      "garments": [ { "garment": "lateMantle", "color": [96, 40, 92] } ],
+      "dresses": [ { "culture": "greek", "yearMax": 899, "basis": "attested" } ]
+    },
+    "greek_court_late": {
+      "garments": [ { "garment": "court", "color": [130, 36, 48] } ],
+      "headwear": [ { "female": true, "child": false, "headwear": "veil" } ],
+      "dresses": [ { "culture": "greek", "yearMin": 900,
+        "basis": { "from": "greek", "year": 899, "reason": "Follows the earlier court dress." } } ]
+    }
+  },
+  "looks": { "courtLatitude": [0, 0, 0, 0, 0, 0, 1, 1] }
+}
+```
 
 ### Garment and headwear shapes for regional dress
 
