@@ -831,7 +831,13 @@ data/figure_poses.js holds the default pose record only.
 
 ### Pose records and role rules
 
-No pose rule exists yet.
+Author a pose as a record with `arms` (see docs/MODDING.md, Figures and garments) and let the
+rule rows choose it: a row names the pose in `select`, gives a `weight` and narrows by `tier`,
+`rank`, `roles`, `stages`, `sex` and `hand`. A pose that needs an item, such as a hand on a hilt,
+names the item art kinds in `hand`, so a figure without one falls back to the other rows (and
+to `relaxed`). Replace a shipped row by its id to retune it without restating any arms. Author
+two independent configurations, for example one new pose with its row and one retuned row, and
+import them as real JSON mods.
 
 ### Shading, drape and folds
 

@@ -1,0 +1,18 @@
+{
+  "name": "Lord stances",
+  "figurePoses": {
+    "ruleRelaxed": { "select": "relaxed", "weight": 1 },
+    "ruleBeltLord": {
+      "select": "handOnBelt",
+      "weight": 60,
+      "tier": { "min": 3 },
+      "stages": ["youth", "adult", "elder"]
+    },
+    "ruleLordClasped": {
+      "select": "clasped",
+      "weight": 40,
+      "tier": { "min": 5 },
+      "stages": ["adult", "elder"]
+    }
+  }
+}
