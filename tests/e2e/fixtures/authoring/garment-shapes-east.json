@@ -1,0 +1,26 @@
+{
+  "name": "Garment shapes: court and steppe test wardrobe",
+  "wardrobes": {
+    "garment_shapes_east": {
+      "garments": [
+        { "female": true, "minAge": 40, "garment": "dalmatica", "color": [92, 40, 72] },
+        { "female": true, "garment": "apronDress", "color": [52, 84, 118] },
+        { "minAge": 60, "garment": "loros", "color": [96, 30, 60] },
+        { "minAge": 45, "garment": "chlamys", "color": [70, 52, 96] },
+        { "garment": "caftan", "color": [128, 54, 40] }
+      ],
+      "trim": [
+        { "female": true, "color": [176, 132, 64] },
+        { "color": [198, 160, 74] }
+      ],
+      "fur": [
+        { "color": [96, 78, 60] }
+      ],
+      "headwear": [
+        { "female": true, "minAge": 40, "headwear": "maphorion" },
+        { "female": true, "headwear": "templeRings" },
+        { "female": false, "child": false, "headwear": "pointedCap" }
+      ]
+    }
+  }
+}

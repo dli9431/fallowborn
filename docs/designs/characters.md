@@ -1911,7 +1911,33 @@ block.
 
 ### Garment and headwear shapes for regional dress
 
-js/portrait_garments.js registers no garment or headwear yet.
+js/portrait_garments.js registers eight garments and four headwear kinds through the shape
+registry, so regional wardrobes can dress characters in them with no painter change:
+
+- Garments: `dalmatica` (broad clavi and skirt roundels), `chlamys` (a cloak pinned at the
+  right shoulder with a tablion), `loros` (a jeweled collar and front panel), `qaba` (a crossed
+  front tied under the arm), `caftan` (a riding coat with turned-back lapels, parted at the foot),
+  `durraa` (an open front over an undertunic, buttoned at the breast), `apronDress` (a strap dress
+  with oval brooches and beads) and `shamma` (a white wrap with a woven border).
+- Headwear: `qalansuwa` (a tall cap wound with a turban, variants wrapped and tall),
+  `pointedCap` (a pointed felt cap, brimmed or flapped), `templeRings` (a band with temple
+  rings, plain or beaded) and `maphorion` (a mantle veil over head and shoulders, bordered or
+  fringed). The qalansuwa and maphorion cover the hair.
+
+Presentation. Each shape draws only from the wearer's wardrobe colors and the identity's fit,
+volume, drape and trim knobs, so the same wardrobe and identity paint the same pixels at every
+size. A garment paints its detail inside the full figure's gown, under the sleeves, belt and
+hands, and on the bust's shoulder band; the icon tier frames the head, so a garment there shows
+only its cloth color. Headwear paints at every size, with the maphorion's fall behind the head.
+Equipment layering is unchanged: a worn body item hides the shoulder detail, a jack or armor
+replaces the figure's garment, and an equipped head item replaces the headwear. Labels are routed
+display text. Schema and colors: docs/MODDING.md (Garment and headwear shapes for regional dress).
+
+The shapes are game-scale reconstructions: Byzantine court dress (dalmatica, chlamys with
+tablion, loros, maphorion), Arab and Persian coats and caps (qaba, durra'a, qalansuwa), steppe
+riding dress (lapel caftan, pointed cap), Norse women's strap dress, Slavic temple rings and the
+Ethiopian shamma. Which culture, faith, period and rank wears which shape belongs to the regional
+wardrobe data, not to this file.
 
 ### Item art follows culture, faith and period
 

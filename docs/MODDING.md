@@ -9545,7 +9545,45 @@ hook at the end of js/portrait.js is inert.
 
 ### Garment and headwear shapes for regional dress
 
-js/portrait_garments.js registers no garment or headwear yet.
+js/portrait_garments.js registers these garments and headwear kinds. A
+wardrobe, including a JSON mod's `wardrobes`, names them exactly like the
+built-in ones: `{ "garment": "dalmatica", "color": [92, 40, 72] }` in
+`garments`, `{ "headwear": "maphorion" }` in `headwear`. Faith attire may name
+them too. Their labels are routed display text.
+
+| Garment | Length | Paints |
+| --- | --- | --- |
+| `dalmatica` | floor | broad clavi shoulder to hem, roundels on the skirt, banded neck, hem and cuffs |
+| `chlamys` | floor | a cloak pinned at the wearer's right shoulder with a fibula, open over a pale tunic, with a tablion on its front edge; banded cuffs |
+| `loros` | floor | a jeweled collar and a jeweled panel down the front to a banded hem; no drape folds; banded cuffs |
+| `qaba` | knee | a front panel crossing the breast to tie under the wearer's right arm, with banded edge, collar and hem |
+| `caftan` | knee | turned-back lapels over a linen shirt, a front closure parted at the foot, a banded hem |
+| `durraa` | floor | an open front over a linen undertunic, banded edges closed by buttons and loops |
+| `apronDress` | floor | a strap dress over a linen shift, two oval brooches with a string of beads between them |
+| `shamma` | floor | a white wrap over the shoulders with a woven border on its front edges and foot |
+
+| Headwear | Variants (one per identity) | Covers hair | Rise |
+| --- | --- | --- | --- |
+| `qalansuwa` | `wrapped`, `tall` | yes | 26 |
+| `pointedCap` | `brimmed`, `flapped` | no | 25 |
+| `templeRings` | `band`, `beaded` | no | 6 |
+| `maphorion` | `bordered`, `fringed` | yes | 9 |
+
+`qalansuwa` is a tall cap with a turban wound about its foot; `pointedCap` a
+pointed felt cap with a turned-up brim or ear flaps; `templeRings` a band at the
+hairline with rings hanging at the temples; `maphorion` a mantle veil framing
+the face, with a fall behind the head over the shoulders.
+
+Colors come from the wardrobe rules that dress the wearer: a garment paints its
+features in the chosen cloth and `trim` colors, `qalansuwa` and `maphorion` take
+a deep shade of the cloth, `pointedCap` mixes the cloth into felt and turns up a
+brim in the `fur` color, and `templeRings` mixes the trim into its band. Gilt,
+pearls, stones, beads, linen and the shamma's white are fixed.
+
+A garment paints the full figure's garment detail and the bust's shoulder band;
+the icon frame does not reach the shoulders, so there it shows only its cloth
+color. Any worn body item hides the bust detail, and a jack or armor replaces
+the figure's garment. An equipped head item replaces the headwear.
 
 ### Item art follows culture, faith and period
 
