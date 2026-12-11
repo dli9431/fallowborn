@@ -79,3 +79,7 @@ Dated action files: data/actions_<date>.js and data/events_actions_<date>.js, on
 Event review registration
 
 The schema foundation also installs the trusted event-review adapter registry before the early industry-law owner. Adapters register during ordered engine loading; first event validation seals registration only after all owners and story factories exist. Runtime quotes and pure candidate validation reuse canonical owners without adding script or saved-state dependencies. Shared empty event packs follow events_common.js, while each dated empty pack has its own manifest entry anchored there. The existing static events_*.js extractor includes these sources.
+
+Period appearance load order
+
+Period appearance data are eager ordinary data scripts. data/items_west.js, items_east.js and items_south.js follow data/items_high_medieval.js and join FBDATA.items before data/markets.js. data/wardrobes_<region>.js, data/looks.js, data/looks_<region>.js and data/item_art_<region>.js follow data/wardrobes.js in that order; each declares one literal table and joins it to its shared table, so none writes a protected composition root. js/portrait_looks.js, portrait_styles.js, portrait_garments.js and portrait_item_art.js follow js/portrait.js, which installs FB.portraitShapes; shape registration happens while those scripts load, before any portrait is painted. Mods validate and apply period appearance through validatePeriodAppearance and applyPeriodAppearance in js/mods.js, which add no public mod key or fingerprint input.

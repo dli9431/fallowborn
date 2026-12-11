@@ -899,6 +899,9 @@ window.FB = window.FB || {};
       ctx.beginPath(); ctx.moveTo(0, -46); ctx.lineTo(0, 48); ctx.stroke();
       ctx.strokeStyle = accent; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(0, -40, 6, 0, Math.PI * 2); ctx.stroke();
+    } else if (registeredShape('itemArt', kind)) {
+      paintShape('itemArt', kind, ctx, { layer:'art', item:item,
+        colors:{ metal:metal, base:base, accent:accent, polish:polish } });
     } else {
       ctx.fillStyle = base; ctx.strokeStyle = metal; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -1037,8 +1040,188 @@ window.FB = window.FB || {};
   var ITEM_GARMENTS = {mail:1,lamellar:1,plate:1};
   function garmentShape(kind) {
     return Object.prototype.hasOwnProperty.call(GARMENTS, kind)
-      ? GARMENTS[kind] : PLAIN_GARMENT;
+      ? GARMENTS[kind] : registeredGarmentShape(kind);
   }
+
+  /* Shape registry (FB.portraitShapes). Scripts loaded after this painter
+     (js/portrait_styles.js, js/portrait_garments.js and
+     js/portrait_item_art.js) register the hair styles, beard cuts, garments,
+     headwear and item art kinds the built-in tables lack. The painter
+     consults a table only for an id it does not draw itself, so an empty
+     registry paints every portrait exactly as the built-in tables do. A
+     registered hair style or beard cut is also an appearance choice: saved
+     appearance normalization, the barber lists and the wardrobe validator
+     accept it with no further code. */
+  var SHAPE_TABLES = ['hair','beard','garment','headwear','itemArt'];
+  var SHAPES = {hair:{},beard:{},garment:{},headwear:{},itemArt:{}};
+  var SHAPE_ORDER = {hair:[],beard:[],garment:[],headwear:[],itemArt:[]};
+  var SHAPE_ID = /^[A-Za-z][A-Za-z0-9_]*$/;
+  var SHAPE_BEARD_FAMILIES = ['moustache','beard','beardMoustache','goatee','sideburns'];
+  var SHAPE_BEARD_KINDS = ['short','full','long'];
+  var SHAPE_GARMENT_LENGTHS = ['floor','knee','short'];
+  function shapeOwn(table, key) {
+    return Object.prototype.hasOwnProperty.call(table, key);
+  }
+  function registeredShape(table, id) {
+    var entries = SHAPES[table];
+    return entries && typeof id === 'string' && shapeOwn(entries, id) ? entries[id] : null;
+  }
+  /* Ids the painter draws without the registry, including generated-only
+     hair (receding, bald, tonsure) and the beard render names. Item art
+     kinds are open strings: drawItemArt's own kinds win over a registered
+     kind of the same name, and only the generic emblem is reserved. */
+  function builtinShape(table, id) {
+    if (table === 'hair') {
+      return ORDINARY_HAIR_STYLES.indexOf(id) >= 0 || id === 'receding' ||
+        id === 'bald' || id === 'tonsure';
+    }
+    if (table === 'beard') return APPEARANCE_BEARD_CUTS.indexOf(id) >= 0 || shapeOwn(BEARD, id);
+    if (table === 'garment') return shapeOwn(GARMENTS, id);
+    if (table === 'headwear') return id === 'none' || shapeOwn(HEADWEAR_VARIANTS, id);
+    return id === 'generic';
+  }
+  /* Ids data may name: selectable hair styles, beard render cuts (the ids
+     generation and faith attire use), wardrobe garments and headwear kinds,
+     built-in or registered, and registered item art kinds. */
+  function knownShape(table, id) {
+    if (typeof id !== 'string') return false;
+    if (registeredShape(table, id)) return true;
+    if (table === 'hair') return ORDINARY_HAIR_STYLES.indexOf(id) >= 0;
+    if (table === 'beard') return shapeOwn(BEARD, id);
+    if (table === 'garment') return shapeOwn(GARMENTS, id) && !ITEM_GARMENTS[id];
+    if (table === 'headwear') return id === 'none' || shapeOwn(HEADWEAR_VARIANTS, id);
+    return false;
+  }
+  function shapeFault(table, id, entry) {
+    if (SHAPE_TABLES.indexOf(table) < 0) return 'names an unknown shape table.';
+    if (typeof id !== 'string' || !SHAPE_ID.test(id) || id in Object.prototype) {
+      return 'needs a letter followed by letters, digits or underscores.';
+    }
+    if (builtinShape(table, id)) return 'is already drawn by the painter.';
+    if (registeredShape(table, id)) return 'is already registered.';
+    if (!plainObjectV2(entry)) return 'needs an entry object.';
+    if (typeof entry.paint !== 'function') return 'needs a paint function.';
+    if (typeof entry.label !== 'function') {
+      return 'needs a label function returning routed display text.';
+    }
+    if (entry.rise !== undefined && !(isFinite(entry.rise) && entry.rise >= 0)) {
+      return 'has an invalid rise.';
+    }
+    if (table === 'beard') {
+      if (entry.family !== undefined && SHAPE_BEARD_FAMILIES.indexOf(entry.family) < 0) {
+        return 'has an unknown barber family.';
+      }
+      if (entry.kind !== undefined && SHAPE_BEARD_KINDS.indexOf(entry.kind) < 0) {
+        return 'has an unknown barber beard length.';
+      }
+    }
+    if (table === 'headwear' && entry.variants !== undefined &&
+        (!Array.isArray(entry.variants) || !entry.variants.length ||
+          !entry.variants.every(function (v) { return typeof v === 'string' && v; }))) {
+      return 'has invalid variants.';
+    }
+    if (table === 'garment' && entry.shape !== undefined &&
+        (!plainObjectV2(entry.shape) || (entry.shape.length !== undefined &&
+          SHAPE_GARMENT_LENGTHS.indexOf(entry.shape.length) < 0))) {
+      return 'has an invalid shape.';
+    }
+    return '';
+  }
+  function registeredGarmentShape(kind) {
+    var record = registeredShape('garment', kind);
+    return record ? record.shape : PLAIN_GARMENT;
+  }
+  function registeredRise(table, id) {
+    var record = registeredShape(table, id);
+    return record && record.rise !== undefined ? record.rise : 0;
+  }
+  function registeredVariants(kind) {
+    var record = registeredShape('headwear', kind);
+    return record && record.variants ? record.variants : null;
+  }
+  function registeredCovers(kind) {
+    var record = registeredShape('headwear', kind);
+    return !!(record && record.coversHair);
+  }
+  /* A saved appearance cut names its render cut; a registered beard cut is
+     both. */
+  function beardRenderOf(cut) {
+    return APPEARANCE_BEARD_RENDER[cut] || (registeredShape('beard', cut) ? cut : 'full');
+  }
+  /* Helpers a registered painter may use; the same ones the built-in shapes
+     draw with. */
+  var SHAPE_KIT = {
+    ink:function () { return ink.apply(null, arguments); },
+    fillStroke:function () { return fillStroke.apply(null, arguments); },
+    fillStrokeA:function () { return fillStrokeA.apply(null, arguments); },
+    softEllipse:function () { return softE.apply(null, arguments); },
+    fillEllipse:function () { return fEll.apply(null, arguments); },
+    headPath:function () { return headPath.apply(null, arguments); },
+    headwearKnobs:function () { return hwKnobs.apply(null, arguments); },
+    band:function () { return band.apply(null, arguments); },
+    hairLit:function () { return hairLit.apply(null, arguments); },
+    stream:function () { return streamV2.apply(null, arguments); },
+    saltedByte:function () { return saltedByte.apply(null, arguments); },
+    saltedUnit:function () { return saltedUnit.apply(null, arguments); },
+    mix:function () { return mixV2.apply(null, arguments); },
+    clamp:function () { return clampV2.apply(null, arguments); },
+    rgbMix:function () { return rgbMixV2.apply(null, arguments); },
+    shade:function () { return shadeV2.apply(null, arguments); },
+    css:function () { return cssV2.apply(null, arguments); }
+  };
+  /* Paints a registered id. part names the layer and what the layer draws
+     on: face, scaffold, body, cloth, spec, item, colors and quality. */
+  function paintShape(table, id, ctx, part) {
+    var record = registeredShape(table, id);
+    if (!record) return false;
+    part.id = id;
+    part.kit = SHAPE_KIT;
+    ctx.save();
+    try { record.paint(ctx, part); } finally { ctx.restore(); }
+    return true;
+  }
+  FB.portraitShapes = {
+    tables:SHAPE_TABLES.slice(),
+    register:function (table, id, entry) {
+      var fault = shapeFault(table, id, entry);
+      if (fault) throw new Error('Portrait shape ' + table + '.' + id + ' ' + fault);
+      var record = {id:id, table:table, paint:entry.paint, label:entry.label};
+      if (entry.rise !== undefined) record.rise = Number(entry.rise);
+      if (table === 'hair') FB.PORTRAIT_HAIR_STYLES.push(id);
+      if (table === 'beard') {
+        record.family = entry.family || 'beard';
+        record.kind = entry.kind || 'full';
+        FB.PORTRAIT_BEARD_CUTS.push(id);
+      }
+      if (table === 'headwear') {
+        record.variants = Array.isArray(entry.variants) ? entry.variants.slice() : null;
+        record.coversHair = !!entry.coversHair;
+      }
+      if (table === 'garment') {
+        record.shape = Object.assign({}, PLAIN_GARMENT, entry.shape || {});
+      }
+      SHAPES[table][id] = record;
+      SHAPE_ORDER[table].push(id);
+      return record;
+    },
+    unregister:function (table, id) {
+      if (!registeredShape(table, id)) return false;
+      delete SHAPES[table][id];
+      SHAPE_ORDER[table].splice(SHAPE_ORDER[table].indexOf(id), 1);
+      var list = table === 'hair' ? FB.PORTRAIT_HAIR_STYLES
+        : table === 'beard' ? FB.PORTRAIT_BEARD_CUTS : null;
+      if (list && list.indexOf(id) >= 0) list.splice(list.indexOf(id), 1);
+      return true;
+    },
+    get:function (table, id) { return registeredShape(table, id); },
+    ids:function (table) { return SHAPE_ORDER[table] ? SHAPE_ORDER[table].slice() : []; },
+    known:function (table, id) { return knownShape(table, id); },
+    label:function (table, id) {
+      var record = registeredShape(table, id);
+      return record ? String(record.label()) : '';
+    },
+    kit:SHAPE_KIT
+  };
 
   function clampV2(value, low, high) {
     return value < low ? low : (value > high ? high : value);
@@ -1202,12 +1385,10 @@ window.FB = window.FB || {};
   function clothColors(spec, dress, variation) {
     var pick = firstDressRule(dress.wardrobe.garments, spec, dress) || {};
     var kind = typeof pick.garment === 'string' &&
-      Object.prototype.hasOwnProperty.call(GARMENTS, pick.garment) &&
-      !ITEM_GARMENTS[pick.garment] ? pick.garment : 'tunic';
+      knownShape('garment', pick.garment) ? pick.garment : 'tunic';
     var swaps = dress.attire.garments;
     if (plainObjectV2(swaps) && Object.prototype.hasOwnProperty.call(swaps, kind) &&
-        Object.prototype.hasOwnProperty.call(GARMENTS, swaps[kind]) &&
-        !ITEM_GARMENTS[swaps[kind]]) kind = swaps[kind];
+        knownShape('garment', swaps[kind])) kind = swaps[kind];
     var color = validColorV2(pick.color) ? pick.color : NEUTRAL_CLOTH;
     var shift = clampV2(variation, -1, 1) * 12;
     var base = [clampV2(Math.round(color[0] + shift),0,255),
@@ -1219,10 +1400,11 @@ window.FB = window.FB || {};
       deep:cssV2(shadeV2(base,-.22)),light:cssV2(shadeV2(base,.11)),
       trim:cssV2(trim),fur:cssV2(fur),raw:base,trimRaw:trim,furRaw:fur};
   }
-  function normalizedArt(item, state) {
+  function normalizedArt(item, state, period) {
     var source = item && item.art || {};
     var eras = item && item.def && item.def.artEras, era = FB.campaignEra ? FB.campaignEra(state) : null;
     if (plainObjectV2(eras) && plainObjectV2(eras[era])) source = Object.assign({}, source, eras[era]);
+    source = periodItemArt(item, state, source, period || null);
     var out = {kind:source.kind || 'generic'};
     var keys = ['metals','gems','cloths','leathers','stones','woods','covers','grips',
       'cords','wraps','threads','trims','pages'];
@@ -1238,10 +1420,10 @@ window.FB = window.FB || {};
     });
     return out;
   }
-  function normalizedItem(state, loadout, slot) {
+  function normalizedItem(state, loadout, slot, period) {
     var item = itemFromLoadout(state, loadout, slot);
     if (!item) return null;
-    var art = normalizedArt(item, state);
+    var art = normalizedArt(item, state, period);
     var result = {
       ref:item.ref || item.defId || slot,defId:item.defId || item.ref || slot,
       slot:slot,grip:item.grip === 2 ? 2 : 1,
@@ -1314,7 +1496,7 @@ window.FB = window.FB || {};
         saltedUnit(identity,'wardrobe-recede',0) > .87) style = 'bald';
     /* A culture's hair tendency (appearance.hair) claims the identities
        whose hair byte clears its threshold. */
-    if (tendency && hasAppearanceValue(ORDINARY_HAIR_STYLES, tendency.style) &&
+    if (tendency && knownShape('hair', tendency.style) &&
         (tendency.sex === undefined || (tendency.sex === 'f') === spec.female) &&
         saltedByte(identity,'wardrobe-hair',1) > (Number(tendency.above) || 0)) {
       style = tendency.style;
@@ -1328,12 +1510,13 @@ window.FB = window.FB || {};
   function normalizedAppearance(spec, appearance) {
     var out = {};
     if (!appearance || typeof appearance !== 'object') return out;
-    if (hasAppearanceValue(ORDINARY_HAIR_STYLES,appearance.hairStyle)) {
+    if (knownShape('hair', appearance.hairStyle)) {
       out.hairStyle = appearance.hairStyle;
     }
     if (spec.adult && !spec.female &&
         hasAppearanceValue(APPEARANCE_BEARD_KINDS,appearance.beardKind) &&
-        hasAppearanceValue(APPEARANCE_BEARD_CUTS,appearance.beardCut)) {
+        (hasAppearanceValue(APPEARANCE_BEARD_CUTS,appearance.beardCut) ||
+          !!registeredShape('beard', appearance.beardCut))) {
       out.beardKind = appearance.beardKind;
       out.beardCut = appearance.beardCut;
       /* These pairs paint identically. Canonicalizing them keeps cache keys,
@@ -1366,7 +1549,8 @@ window.FB = window.FB || {};
         var covers = dress.attire.covers;
         var cover = plainObjectV2(covers) ? covers[spec.female ? 'f' : 'm'] : null;
         if (typeof cover === 'string' &&
-            Object.prototype.hasOwnProperty.call(HEADWEAR_VARIANTS, cover)) return cover;
+            (Object.prototype.hasOwnProperty.call(HEADWEAR_VARIANTS, cover) ||
+              !!registeredShape('headwear', cover))) return cover;
         continue;
       }
       if (typeof rule.headwear === 'string') return rule.headwear;
@@ -1414,13 +1598,21 @@ window.FB = window.FB || {};
       ? FBDATA.portraitProfiles[c.portraitProfile] : null;
     var portraitName = c.portraitName === undefined ? (c.name || '') : c.portraitName;
     var identity = hashOf(authored ? authored.identity : (c.id || '') + '|' + portraitName);
+    /* Period appearance context read by the period hooks at the end of this
+       file. A hook may push visual key tokens into keys. */
+    var period = {state:state, c:c, year:year, opts:opts, frame:frame, culture:culture,
+      profile:profile, religion:religion, attire:attire, ladderContext:ladderContext,
+      authored:authored, identity:identity, wardrobeId:wardrobeId, dress:dress,
+      spec:null, keys:[]};
+    periodWardrobe(period);
+    wardrobeId = period.wardrobeId;
     var source = opts.loadout !== undefined ? opts.loadout
       : (state && FB.loadoutReadOnly ? FB.loadoutReadOnly(state,c.id) : {});
     var loadout = {}, slots = frame === 'figure' ? VISIBLE_SLOTS : BUST_SLOTS;
     var equipmentKeys = [], i, item;
     if (!opts.suppressEquipment) {
       for (i = 0; i < slots.length; i++) {
-        item = normalizedItem(state,source,slots[i]);
+        item = normalizedItem(state,source,slots[i],period);
         if (item) { loadout[slots[i]] = item; equipmentKeys.push(item.key); }
       }
     }
@@ -1514,21 +1706,23 @@ window.FB = window.FB || {};
       spec.beardCut = allowedCuts[
         saltedByte(identity,'identity-beard-cut',1)%allowedCuts.length];
     }
-    var appearanceSource = Object.prototype.hasOwnProperty.call(opts,'appearance')
+    period.spec = spec;
+    periodLook(period);
+    var appearanceSource =Object.prototype.hasOwnProperty.call(opts,'appearance')
       ? opts.appearance : c.appearance;
     if (authored && authored.appearance) {
       var baselineAppearance = normalizedAppearance(spec,authored.appearance);
       if (baselineAppearance.hairStyle) spec.hairStyle = baselineAppearance.hairStyle;
       if (baselineAppearance.beardKind) {
         spec.beardKind = baselineAppearance.beardKind;
-        spec.beardCut = APPEARANCE_BEARD_RENDER[baselineAppearance.beardCut] || 'full';
+        spec.beardCut = beardRenderOf(baselineAppearance.beardCut);
       }
     }
     var appearance = normalizedAppearance(spec,appearanceSource);
     if (appearance.hairStyle) spec.hairStyle = appearance.hairStyle;
     if (appearance.beardKind) {
       spec.beardKind = appearance.beardKind;
-      spec.beardCut = APPEARANCE_BEARD_RENDER[appearance.beardCut] || 'full';
+      spec.beardCut = beardRenderOf(appearance.beardCut);
     }
     spec.freckles = spec.pigment < 1.2
       ? Math.max(0,saltedUnit(identity,'incidental-freckle',0)*1.4-.7)*
@@ -1544,10 +1738,10 @@ window.FB = window.FB || {};
       spec.headwear = 'none';
     }
     if (opts.suppressHeadwear) spec.headwear = 'none';
-    var hwVariants = HEADWEAR_VARIANTS[spec.headwear];
+    var hwVariants = HEADWEAR_VARIANTS[spec.headwear] || registeredVariants(spec.headwear);
     spec.headwearVariant = hwVariants
       ? hwVariants[saltedByte(identity,'wardrobe-hw-variant',0)%hwVariants.length] : '';
-    spec.coversHair = !!HEADWEAR_COVERS[spec.headwear];
+    spec.coversHair = !!HEADWEAR_COVERS[spec.headwear] || registeredCovers(spec.headwear);
     spec.earring = female && spec.adult && saltedByte(identity,'incidental-jewel',0)>96;
     var markKey = ailments.marks.map(function (mark) {
       return keyToken(mark.id)+':'+keyToken(mark.mark)+':'+mark.severity;
@@ -1566,6 +1760,7 @@ window.FB = window.FB || {};
       opts.suppressEquipment?'no-equipment':'equipment',
       opts.suppressHeadwear?'no-headwear':'headwear'];
     if (authored) parts.push(keyToken(c.portraitProfile),JSON.stringify(authored));
+    if (period.keys.length) parts.push('period:' + period.keys.map(keyToken).join(','));
     return {key:parts.join('|'),frame:frame,spec:spec,loadout:loadout,
       transparent:!!opts.transparent,suppressEquipment:!!opts.suppressEquipment};
   }
@@ -1580,10 +1775,10 @@ window.FB = window.FB || {};
       if (own.call(APPEARANCE_BEARD_RENDER, cutId)) beardRenders[APPEARANCE_BEARD_RENDER[cutId]] = 1;
     }
     function knownHeadwear(kind) {
-      return kind === 'none' || (typeof kind === 'string' && own.call(HEADWEAR_VARIANTS, kind));
+      return knownShape('headwear', kind);
     }
     function knownGarment(kind) {
-      return typeof kind === 'string' && own.call(GARMENTS, kind) && !ITEM_GARMENTS[kind];
+      return knownShape('garment', kind);
     }
     function stationName(name) {
       return typeof name === 'string' && !!FB.station && own.call(FB.station, name) &&
@@ -1660,7 +1855,7 @@ window.FB = window.FB || {};
           return look[key] === undefined || isFinite(look[key]);
         }) &&
         (look.hair === undefined || (plainObjectV2(look.hair) &&
-          hasAppearanceValue(ORDINARY_HAIR_STYLES, look.hair.style))) &&
+          knownShape('hair', look.hair.style))) &&
         (look.tends === undefined ||
           (Array.isArray(look.tends) && look.tends.every(knownHeadwear)));
       if (!valid) errors.push(FB.T('Culture {id} has an invalid appearance profile.', { id:id }));
@@ -1696,7 +1891,9 @@ window.FB = window.FB || {};
         (beard === undefined || (plainObjectV2(beard) &&
           (beard.min === undefined || isFinite(beard.min)) &&
           (beard.cuts === undefined || (Array.isArray(beard.cuts) &&
-            beard.cuts.every(function (cut) { return own.call(beardRenders, cut); }))))) &&
+            beard.cuts.every(function (cut) {
+              return own.call(beardRenders, cut) || !!registeredShape('beard', cut);
+            }))))) &&
         (attire.tends === undefined ||
           (Array.isArray(attire.tends) && attire.tends.every(knownHeadwear)));
       if (!valid) errors.push(FB.T('Faith {id} has invalid attire.', { id:id }));
@@ -1970,10 +2167,11 @@ window.FB = window.FB || {};
           : (head.art.kind==='ridgeHelm'?'ridgeHelm'
             : (head.art.kind==='helm'||head.art.kind==='coif'||head.art.kind==='bascinet')?'helm':'none'))
         : spec.headwear;
-      var riseU=HEADWEAR_RISE[kind]||6;
+      var riseU=HEADWEAR_RISE[kind]||registeredRise('headwear',kind)||6;
       if(!head&&!spec.coversHair){
         if(spec.hairStyle==='bun')riseU=Math.max(riseU,18);
         else if(spec.hairStyle==='curly')riseU=Math.max(riseU,12);
+        else riseU=Math.max(riseU,registeredRise('hair',spec.hairStyle));
       }
       var f=scaffold.face;
       var visTop=f.top-riseU*f.u;
@@ -2307,6 +2505,7 @@ window.FB = window.FB || {};
   }
   function paintBackHair(ctx, scaffold, spec, q) {
     var f=scaffold.face,u=f.u,style=spec.hairStyle;
+    if(paintShape('hair',style,ctx,{layer:'back',face:f,scaffold:scaffold,spec:spec,quality:q}))return;
     if(style==='bald'||style==='receding'||style==='tonsure')return;
     if(style==='shoulderWaves'){
       var waveH=f.chinBottom-f.top;
@@ -2520,6 +2719,7 @@ window.FB = window.FB || {};
       ctx.beginPath();ctx.moveTo(f.throatX-f.neckBaseW-4,f.collarY+12);
       ctx.lineTo(f.throatX+f.neckBaseW+4,f.collarY+12);ctx.stroke();
     }
+    if(!bodyItem)paintShape('garment',spec.cloth.kind,ctx,{layer:'shoulders',face:f,spec:spec,quality:q});
   }
   function paintNeck(ctx, f, spec, q) {
     var u=f.u,top=f.neckTop,bot=f.neckBottom;
@@ -3398,6 +3598,7 @@ window.FB = window.FB || {};
   }
   function paintBeard(ctx, scaffold, spec, q) {
     var f=scaffold.face,u=f.u,kind=spec.beardKind;
+    if(kind!=='none'&&paintShape('beard',spec.beardCut,ctx,{layer:'beard',face:f,scaffold:scaffold,spec:spec,quality:q}))return;
     var c=cutOf(spec);
     if(kind==='none'||c.tip==='none')return;
     var rng=streamV2(spec.identity,'beard');
@@ -3712,6 +3913,7 @@ window.FB = window.FB || {};
   }
   function paintMustache(ctx, scaffold, spec, q) {
     var f=scaffold.face,u=f.u;
+    if(spec.beardKind!=='none'&&paintShape('beard',spec.beardCut,ctx,{layer:'moustache',face:f,scaffold:scaffold,spec:spec,quality:q}))return;
     var c=cutOf(spec);
     if(spec.beardKind==='none'||spec.beardKind==='stubble'||!c.stache)return;
     var s=c.stache;
@@ -3823,6 +4025,7 @@ window.FB = window.FB || {};
   }
   function paintHairShadow(ctx, scaffold, spec, q) {
     var f=scaffold.face,u=f.u,style=spec.hairStyle;
+    if(paintShape('hair',style,ctx,{layer:'shadow',face:f,scaffold:scaffold,spec:spec,quality:q}))return;
     if(style==='bald'||style==='receding'||style==='tonsure')return;
     var edge=hairEdgeY(f,style),fw=f.right-f.left;
     ctx.save();
@@ -3838,6 +4041,7 @@ window.FB = window.FB || {};
      gets the strongest lift, since its own light tone barely clears it. */
   function paintHairSheen(ctx, scaffold, spec, q) {
     var f=scaffold.face,u=f.u,style=spec.hairStyle,lx=spec.lightSide;
+    if(paintShape('hair',style,ctx,{layer:'sheen',face:f,scaffold:scaffold,spec:spec,quality:q}))return;
     if(style==='bald'||style==='receding'||style==='tonsure')return;
     var rng=streamV2(spec.identity,'hair-sheen');
     var edge=hairEdgeY(f,style),top=f.top-5*u,i,t,x0,y0,x1,y1;
@@ -3868,6 +4072,7 @@ window.FB = window.FB || {};
   }
   function paintFrontHair(ctx, scaffold, spec, q) {
     var f=scaffold.face,u=f.u,style=spec.hairStyle;
+    if(paintShape('hair',style,ctx,{layer:'front',face:f,scaffold:scaffold,spec:spec,quality:q}))return;
     var rng=streamV2(spec.identity,'hair');
     var i;
     if(style==='bald')return;
@@ -4737,7 +4942,7 @@ window.FB = window.FB || {};
     var kind=spec.headwear;
     if(kind==='none')return;
     var draw=HEADWEAR_DRAW[kind];
-    if(!draw)return;
+    if(!draw){paintShape('headwear',kind,ctx,{layer:'front',face:scaffold.face,scaffold:scaffold,spec:spec,quality:quality});return;}
     draw(ctx,scaffold.face,spec,hwKnobs(scaffold.face,spec),
       spec.headwearVariant,quality);
   }
@@ -4869,6 +5074,7 @@ window.FB = window.FB || {};
   function paintBackCostume(ctx, scaffold, spec, q) {
     var f=scaffold.face,hw=spec.headwear,vr=spec.headwearVariant;
     if(hw==='none')return;
+    if(paintShape('headwear',hw,ctx,{layer:'back',face:f,scaffold:scaffold,spec:spec,quality:q}))return;
     var K=hwKnobs(f,spec),u=K.u,hh=K.hh;
     var sx=-spec.lightSide;
     if(hw==='chaperon'){
@@ -5226,6 +5432,7 @@ window.FB = window.FB || {};
     var hh=b.headH;
     var nHalf=b.shoulderHalf*.34,nY=b.shoulderY-4;
     var kind=b.kind,shape=garmentShape(kind),detail=shape.detail;
+    if(paintShape('garment',kind,ctx,{layer:'figure',body:b,cloth:cl,spec:spec,quality:q}))return;
     var seam=shadeV2(cl.deep,-.12);
     var i,x,y,n,qx;
     if(detail==='clavi'){
@@ -5987,8 +6194,9 @@ window.FB = window.FB || {};
         : null);
     if (!item) return;
     var era = FB.campaignEra ? FB.campaignEra(state) : null;
-    if (item.def && item.def.artEras && item.def.artEras[era]) {
-      item = Object.assign({}, item, { art:normalizedArt(item, state) });
+    if ((item.def && item.def.artEras && item.def.artEras[era]) ||
+        periodItemArtApplies(item, state)) {
+      item = Object.assign({}, item, { art:normalizedArt(item, state, null) });
     }
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
@@ -6137,4 +6345,41 @@ window.FB = window.FB || {};
       '" height="' + Math.round(h * DPR) + '" style="width:' + w + 'px;height:' + h +
       'px"></canvas>';
   };
+
+  /* ===== Period appearance: look resolver hook =====
+     portraitDescriptor calls periodLook(period) after it has generated hair
+     and beard grooming and before authored portrait profiles and saved
+     appearance choices override them. period carries the subject (c), state,
+     year, culture, culture profile, religion, faith attire, identity, dress
+     and spec; a hook that changes the look pushes its resolved profile ids
+     into period.keys so the visual key changes with it. It is currently
+     inert. */
+  function periodLook(period) {
+    return period;
+  }
+  /* ===== end look resolver hook ===== */
+
+  /* ===== Period appearance: wardrobe selection =====
+     portraitDescriptor calls periodWardrobe(period) once the era or
+     government wardrobe is chosen. A hook may set period.wardrobeId and
+     period.dress.wardrobe; station and role rules stay inside the wardrobe.
+     It is currently inert. */
+  function periodWardrobe(period) {
+    return period;
+  }
+  /* ===== end wardrobe selection ===== */
+
+  /* ===== Period appearance: item art selection =====
+     normalizedArt calls periodItemArt(item, state, art, period) after artEras
+     with the art source it will paint; period is the wearer's descriptor
+     context or null for a standalone item picture. FB.paintItem asks
+     periodItemArtApplies(item, state) whether to normalize an item without
+     artEras. Both are currently inert. */
+  function periodItemArt(item, state, art, period) {
+    return art;
+  }
+  function periodItemArtApplies(item, state) {
+    return false;
+  }
+  /* ===== end item art selection ===== */
 })();

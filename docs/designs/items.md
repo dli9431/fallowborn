@@ -557,3 +557,51 @@ modal is the other full-body surface: it paints the frozen final loadout beside 
 snapshot map to the descriptor and never consults the successor's live loadout.
 
 The shop exposes a keyboard-accessible native Regional arms and armor disclosure listing equipment and exact technology, historical date, or region locks. Technology sheets include item production unlocks. Equipped mail, lamellar, plate, and coifs have distinct procedural details; appearance still requires owner visual review.
+
+## Period appearance
+
+### Item art follows culture, faith and period
+
+`FB.paintItem` and the item descriptor pass every item art through an inert selection hook at
+the end of js/portrait.js; it returns the authored art unchanged, so item pictures and portrait
+keys are unchanged.
+
+### Dress and item art, West
+
+data/item_art_west.js declares an empty `FBDATA.item_art_west` and joins it into
+`FBDATA.itemArtProfiles`; data/wardrobes_west.js joins an empty regional wardrobe table into
+`FBDATA.wardrobes`. Nothing reads the item art profiles yet.
+
+### Dress and item art, East
+
+data/item_art_east.js and data/wardrobes_east.js join their empty tables the same way.
+
+### Dress and item art, South
+
+data/item_art_south.js and data/wardrobes_south.js join their empty tables the same way.
+
+### New item art kinds for regional items
+
+An item's `art.kind` or `artEras` entry may name an item art kind registered in
+`FB.portraitShapes.itemArt`. The item painter draws its own kinds first; any other kind with a
+registered painter is drawn by that painter on the item's coloured ground, in icons, worn
+figures and the equipment view alike, and an unregistered kind keeps the generic emblem.
+js/portrait_item_art.js registers no kind yet.
+
+### Items record where and when they were made
+
+js/items.js has inert hooks at item creation, snapshot and resolution for a future origin
+record; no item records an origin yet.
+
+### New items, West
+
+data/items_west.js joins an empty `FBDATA.items_west` into `FBDATA.items` after the period item
+files and before market baskets are assigned; a duplicate item id is an error.
+
+### New items, East
+
+data/items_east.js joins an empty `FBDATA.items_east` the same way.
+
+### New items, South
+
+data/items_south.js joins an empty `FBDATA.items_south` the same way.
