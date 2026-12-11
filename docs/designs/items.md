@@ -756,7 +756,24 @@ No item names a cloth body kind yet.
 
 ### Armour kinds
 
-No item names an armour kind yet.
+A body item whose art kind is one of the armour kinds (mail, scale, lamellar, brigandine or
+plate) is worn at the over layer. A feet item whose art kind is mailChausses or sabatons is worn
+in place of the shoes. Each kind paints its own construction over the wardrobe garment, as
+docs/designs/characters.md (Figures and garments, Armour kinds) describes. Item ids, slots,
+values and effects are unchanged; only the art kind decides the picture.
+
+These base items already name armour kinds: Knightly Mail Hauberk (mail), Lamellar Cuirass and
+Mongol Lamellar Coat (lamellar) and Knight's Plate Armor (plate). Mail Hauberk names mail in its
+late antique era art. Brigandine names the brigandine kind. Its `studs` art flag chooses rivet heads, or stitched rows when it is off. The
+art reads these colours:
+
+- metal from `metals`;
+- lacing from `grips`, `leathers` or `cords`;
+- covering cloth from `cloths`.
+
+The pack picture of an item uses the built-in pictures for mail, lamellar and plate. For scale,
+brigandine, mailChausses and sabatons it uses the pictures js/portrait_armour.js registers. A mod
+item may name any of these kinds in its `art.kind`.
 
 ### Cloak and gloves slots
 

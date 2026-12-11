@@ -10341,8 +10341,59 @@ The cloth kinds are declared in data/figure_kinds.js; no painter is registered.
 
 ### Armour kinds
 
-The armour kinds are declared in data/figure_kinds.js; no painter is
-registered.
+js/portrait_armour.js registers `bodyKind` painters for the armour kinds
+declared in data/figure_kinds.js:
+
+- `mail`, `scale`, `lamellar`, `brigandine` and `plate`: over layer, body slot.
+  Each has `figure`, `sleeves` and `shoulders` painters.
+- `mailChausses` and `sabatons`: feet layer. Each has a `figure` painter.
+
+A mod chooses one by its item's art, with no script:
+
+- a body item with `art.kind` set to a body armour kind;
+- a feet item with `art.kind` set to `mailChausses` or `sabatons`.
+
+The kind's declared silhouette sets the hem and sleeve length. The painters
+read these art colours:
+
+- `metals`;
+- `grips`, `leathers` or `cords` for lacing;
+- `cloths` for the brigandine's covering.
+
+The brigandine also reads `studs`, which draws rivet heads; stitched rows are
+drawn when it is off. A mod item's other fields keep their usual meaning.
+
+Example: a scale coat as an ordinary item, with no script:
+
+```json
+{
+  "items": {
+    "my_scale_coat": {
+      "name": "Scale Coat", "icon": "🛡", "rarity": "common", "value": 90,
+      "unique": false, "eventOnly": true, "slot": "body", "ageMin": 14,
+      "fx": { "battle": 0.04 },
+      "art": { "kind": "scale", "metals": ["#8f9aa1"], "leathers": ["#4a3021"] },
+      "desc": "Small iron scales sewn in lapping rows on a leather coat."
+    }
+  }
+}
+```
+
+The item picture also draws scale, brigandine, mailChausses and sabatons.
+Mail, lamellar and plate keep their built-in pictures. These pictures are
+registered `itemArt` shapes, so a script may not register those ids again.
+
+`FB.portraitArmour` is read-only diagnostics, not a mod field:
+
+| Member | Returns |
+| --- | --- |
+| `kinds()` | the kinds the file paints |
+| `tiles()` | the cached mail and scale tile canvases |
+| `tileKeys()` | the cache keys |
+| `tilesBuilt()` | how many tiles have been drawn since load |
+| `clearTiles()` | empties the tile cache |
+
+`FB.clearPortraitCache` also clears the tiles.
 
 ### Cloak and gloves slots
 
