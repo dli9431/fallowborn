@@ -322,6 +322,53 @@ FBDATA.item_art_south = {
       silver_ring:{ metals:['#cfd3d2','#bfc4c4'], gems:['#8d1f2c','#2f6a58'] }
     } },
   /* ----- Figures and garments: South garment art ----- */
+  /* Tradition profiles for the worn pieces of data/items_south.js. A culture
+     above already owns every year, so these two traditions carry the
+     garment patches and each culture reaches them through its tradition
+     link. Both periods name every piece they recolour, because an item a
+     period leaves out follows the nearest period that names it. Period
+     colours are game-scale tendencies: dull iron and dark court cloth in
+     the early caliphate, brighter silk, gilt trim and bright steel under
+     the Seljuk, Fatimid and Ayyubid courts. */
+  south_garments_middle_eastern_early:{
+    basis:{ from:'arabic', year:850,
+      reason:'Garments of the Muslim lands follow the dark court cloth, plain wool and dull iron of the first caliphal centuries.' },
+    tradition:'middle_eastern', yearMax:999,
+    items:{
+      tailasan_shawl:{ cloths:['#3f5a4a','#2f3a46'], threads:['#b9a56a'] },
+      abbasid_black_mantle:{ cloths:['#26262b','#1f2428'], threads:['#c9a94f'] },
+      abbasid_black_khila:{ cloths:['#26262b','#2f3338'], threads:['#c9a94f','#e3d8bb'] },
+      qaba_coat:{ cloths:['#5e7a5a','#3f5a7a'], threads:['#c9a94f'] },
+      sufi_khirqa:{ cloths:['#6b5a42','#4a4036'], threads:['#9a835b'] },
+      dir_mail_shirt:{ metals:['#8d9699','#a8b0b0'] },
+      jawshan_cuirass:{ metals:['#8d9699','#a8b0b0'], woods:['#68482b'], grips:['#422e23'] }
+    }
+  },
+  south_garments_middle_eastern_high:{
+    basis:{ from:'persian', year:1100,
+      reason:'Garments of the Muslim lands follow the silk and gilt trim of the Seljuk, Fatimid and Ayyubid courts.' },
+    tradition:'middle_eastern', yearMin:1000,
+    items:{
+      tailasan_shawl:{ cloths:['#2f4a6e','#3f5a4a'], threads:['#d6b348'] },
+      abbasid_black_mantle:{ cloths:['#2b2b33','#232830'], threads:['#d6b348'] },
+      abbasid_black_khila:{ cloths:['#2b2b33','#33383e'], threads:['#d6b348','#efe8d6'] },
+      qaba_coat:{ cloths:['#7a2f3a','#2f4a6e'], threads:['#d6b348','#e3d8bb'] },
+      sufi_khirqa:{ cloths:['#5e4a36','#46392e'], threads:['#9a835b'] },
+      dir_mail_shirt:{ metals:['#939fa6','#c4ccd0'] },
+      jawshan_cuirass:{ metals:['#a8b0b0','#cfd3d2'], woods:['#68482b'], grips:['#422e23'] }
+    }
+  },
+  south_garments_african:{
+    basis:{ from:'coptic', year:850,
+      reason:'Garments of the Nile and the highlands follow the linen and wool of Egyptian weaving and the gilt trim of the Christian courts.' },
+    tradition:'african',
+    items:{
+      coptic_hooded_mantle:{ cloths:['#7d6244','#5e4632'], threads:['#9b2a2a','#2f4a6e'] },
+      coptic_clavi_tunic:{ cloths:['#e3d8bb','#d7c7a0'], threads:['#9b2a2a','#2f4a6e'] },
+      nubian_court_cape:{ cloths:['#7a2f3a','#8e2f2a'], threads:['#d6b348','#e8dcc0'] },
+      aksumite_gilt_linen_robe:{ cloths:['#efe8d6','#e3d8bb'], threads:['#c9a23c','#d6b348'] }
+    }
+  },
   /* ----- end south garment art ----- */
 };
 
