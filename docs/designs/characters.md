@@ -1913,7 +1913,16 @@ data/looks.js has an empty default beards block; random beards are unchanged.
 
 ### Hair style sex eligibility
 
-data/looks.js has an empty hair style eligibility block; hair choice is unchanged.
+Each generated hair style carries the sexes that may draw it (looks.hairSex in data/looks.js).
+Men draw crop, receding, bald, tonsure, bowl and sweptBack; women braids, bun, shoulderWaves and
+crownBraid; both sidePart, curly, longLoose and tiedBack. The resolver checks every draw from a
+hair table: an eligible draw is kept, and an ineligible one is drawn again from the same
+table's eligible styles with the next identity byte. The newer cuts that replace about one
+adult in five therefore give men bowl, sweptBack or tiedBack and women shoulderWaves, tiedBack
+or crownBraid, and everyone whose newer cut was already eligible keeps it. Ageing, the tonsure,
+hair tendencies, barber choices and authored portraits are unaffected, and a mod widens or
+narrows eligibility by replacing the table (docs/MODDING.md, Hair style sex eligibility).
+Technology impact is none: grooming is presentation.
 
 ### Clergy grooming by faith
 

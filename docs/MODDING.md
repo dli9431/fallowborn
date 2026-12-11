@@ -9640,7 +9640,39 @@ The default beards block of data/looks.js is empty.
 
 ### Hair style sex eligibility
 
-The hair style sex eligibility block of data/looks.js is empty.
+`looks.hairSex` (the hair style sex eligibility block of data/looks.js) maps a
+hair style id to the sexes, `m` and `f`, that a generated draw may give it.
+Every draw from `hairStyles` and from `newerCuts.styles` checks it: a drawn
+style the subject's sex may not wear is drawn again from that table's eligible
+styles, so a subject whose drawn style is already eligible keeps it. A style
+the table does not list may be drawn for either sex, and a table with no
+eligible style keeps its first draw. Ageing (`hairAges`), the tonsure, hair
+tendencies, barber choices and authored portraits are not limited.
+
+| Sexes | Styles |
+|---|---|
+| `m` | `crop`, `receding`, `bald`, `tonsure`, `bowl`, `sweptBack` |
+| `f` | `braids`, `bun`, `shoulderWaves`, `crownBraid` |
+| `m`, `f` | `sidePart`, `curly`, `longLoose`, `tiedBack` |
+
+So the newer cuts give men `bowl`, `sweptBack` or `tiedBack` and women
+`shoulderWaves`, `tiedBack` or `crownBraid`. Mods merge `looks` by field, so a
+mod's `hairSex` replaces the whole table; list every style that keeps a rule.
+Each style must be one the painter draws, and each list one or two distinct
+sexes. Example, letting men wear shoulder waves:
+
+```json
+{
+  "looks": {
+    "hairSex": {
+      "crop": ["m"], "sidePart": ["m", "f"], "curly": ["m", "f"], "longLoose": ["m", "f"],
+      "braids": ["f"], "bun": ["f"], "bowl": ["m"], "sweptBack": ["m"],
+      "shoulderWaves": ["m", "f"], "tiedBack": ["m", "f"], "crownBraid": ["f"],
+      "receding": ["m"], "bald": ["m"], "tonsure": ["m"]
+    }
+  }
+}
+```
 
 ### Clergy grooming by faith
 

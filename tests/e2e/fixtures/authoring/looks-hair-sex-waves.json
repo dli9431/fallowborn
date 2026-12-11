@@ -1,0 +1,12 @@
+{
+  "name": "Shoulder waves for men, tied back hair for women",
+  "looks": {
+    "hairSex": {
+      "bowl": ["m"],
+      "sweptBack": ["m", "f"],
+      "shoulderWaves": ["m", "f"],
+      "tiedBack": ["f"],
+      "crownBraid": ["f"]
+    }
+  }
+}
