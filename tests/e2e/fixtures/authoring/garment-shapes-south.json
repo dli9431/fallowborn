@@ -1,0 +1,20 @@
+{
+  "name": "Garment shapes: caliphal and highland test wardrobe",
+  "wardrobes": {
+    "garment_shapes_south": {
+      "garments": [
+        { "female": true, "garment": "shamma", "color": [236, 230, 214] },
+        { "minAge": 45, "garment": "durraa", "color": [36, 34, 40] },
+        { "garment": "qaba", "color": [122, 84, 52] }
+      ],
+      "trim": [
+        { "female": true, "color": [176, 52, 48] },
+        { "color": [190, 168, 110] }
+      ],
+      "headwear": [
+        { "female": false, "child": false, "minAge": 45, "headwear": "qalansuwa" },
+        { "female": true, "minAge": 40, "headwear": "maphorion" }
+      ]
+    }
+  }
+}
