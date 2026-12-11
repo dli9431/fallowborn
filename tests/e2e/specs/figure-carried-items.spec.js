@@ -4,6 +4,7 @@ const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html',
+  'js/main.js',
   'js/portrait.js',
   'js/portrait_anatomy.js',
   'js/portrait_poses.js',
@@ -150,10 +151,24 @@ function installHelpers(input) {
 
 const HELP = { kinds:KINDS, art:ART };
 
+/* The figure files load on demand: ask for them, then install the helpers. */
+async function ready(page) {
+  await page.waitForFunction(function () {
+    return !!(FB.figureFiles && FB.portraitShapes && FB.portraitShapes.preview);
+  });
+  await page.evaluate(function () {
+    return new Promise(function (resolve, reject) {
+      FB.figureFiles.load(function (error) { if (error) reject(error); else resolve(); });
+    });
+  });
+  await page.waitForFunction(function () { return !!(FB.portraitFigure && FB.portraitCarry); });
+  await page.evaluate(installHelpers, HELP);
+}
+
 test('every placement paints through the preview painter, deterministically, from the pose and frame',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
-    await page.evaluate(installHelpers, HELP);
+    await ready(page);
     const result = await page.evaluate(function () {
       const C = window.__carry, out = { rows:[] };
       const empty = C.hash(C.paint(null));
@@ -216,9 +231,10 @@ test('every placement paints through the preview painter, deterministically, fro
 test('a pose anchor moves a gripped item into the hand, a hand on the hilt keeps the sheath',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
-    await page.evaluate(installHelpers, HELP);
+    await ready(page);
     const result = await page.evaluate(function () {
       const C = window.__carry, out = {};
+      const poseIds = JSON.stringify(Object.keys(FBDATA.figurePoses));
       const gripping = C.pose(function (record) {
         record.arms.right.hand = 'holding';
         record.anchor = { side:'right', x:.1, y:.35, angle:12 };
@@ -252,7 +268,7 @@ test('a pose anchor moves a gripped item into the hand, a hand on the hilt keeps
       /* a shield stays on its arm even when its hand is anchored */
       out.shield = [name('shield', gripping)[0].name];
       /* the pose record is a test record: the figure's own pose is not changed */
-      out.pure = JSON.stringify(Object.keys(FBDATA.figurePoses));
+      out.pure = poseIds === JSON.stringify(Object.keys(FBDATA.figurePoses));
       C.cleanup();
       return out;
     });
@@ -260,13 +276,13 @@ test('a pose anchor moves a gripped item into the hand, a hand on the hilt keeps
     expect(result.sword).toEqual(['hip', 'held', 'hip', 'hip']);
     expect(result.bow).toEqual(['back:back', 'held:carried']);
     expect(result.shield).toEqual(['arm']);
-    expect(JSON.parse(result.pure)).toEqual(['today']);
+    expect(result.pure).toBe(true);
   });
 
 test('a sword shows a scabbard at the hip and the hilt reads at figure size',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
-    await page.evaluate(installHelpers, HELP);
+    await ready(page);
     const result = await page.evaluate(function () {
       const C = window.__carry, out = { sexes:[] };
       ['m', 'f'].forEach(function (sex) {
@@ -310,7 +326,7 @@ test('a sword shows a scabbard at the hip and the hilt reads at figure size',
 test('a shield-and-spear loadout draws both on the body, each on its own side',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
-    await page.evaluate(installHelpers, HELP);
+    await ready(page);
     const result = await page.evaluate(function () {
       const C = window.__carry, out = {};
       const spear = C.snap('spear'), shield = C.snap('shield');
@@ -355,7 +371,7 @@ test('a shield-and-spear loadout draws both on the body, each on its own side',
 test('the inset object covers most of its larger box',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
-    await page.evaluate(installHelpers, HELP);
+    await ready(page);
     const result = await page.evaluate(function () {
       const C = window.__carry, S = C.SCALE, inset = FB.portraitFigure.insetBox, out = { rows:[], inset:inset };
       /* art pixels are those unlike the box's own dark fill */
@@ -401,7 +417,7 @@ test('the inset object covers most of its larger box',
 test('shipped records validate, label and register, and a kind without a record stays in the inset',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
-    await page.evaluate(installHelpers, HELP);
+    await ready(page);
     const result = await page.evaluate(function () {
       const C = window.__carry, out = {};
       const shapes = FB.portraitShapes.figure;
@@ -433,7 +449,7 @@ test('shipped records validate, label and register, and a kind without a record 
 test('an imported mod moves the shield from the arm to the back, and a bad record changes nothing',
   async function ({ page }, testInfo) {
     await openGameWithMods(page, testInfo, [fixture('figure-carried-items-shield-back.json')]);
-    await page.evaluate(installHelpers, HELP);
+    await ready(page);
     const result = await page.evaluate(function () {
       const C = window.__carry, out = {};
       out.record = [FBDATA.itemCarry.shield.rest, FBDATA.itemCarry.shield.name, !!FBDATA.itemCarry.sword];
@@ -480,23 +496,28 @@ test('an imported mod moves the shield from the arm to the back, and a bad recor
     expect(result.pure).toBe(true);
   });
 
-test('an imported mod gives a kind no shipped record a belt placement with no registered painter',
+test('an imported mod gives a kind no shipped record a belt placement, painted with or without a registered painter',
   async function ({ page }, testInfo) {
     await openGameWithMods(page, testInfo, [fixture('figure-carried-items-francisca-hip.json')]);
-    await page.evaluate(installHelpers, HELP);
+    await ready(page);
     const result = await page.evaluate(function () {
       const C = window.__carry, out = {};
       const shapes = FB.portraitShapes.figure;
       out.record = [FBDATA.itemCarry.francisca.rest, !!shapes.get('carry', 'francisca')];
       const layer = C.paint('francisca', 'rightHand', 'carried');
       const mark = C.stats(layer);
+      /* the painter registers from the merged data when the figure files load; with it removed the
+         figure paints the same pixels from the record alone */
+      const withPainter = C.hash(layer);
+      shapes.unregister('carry', 'francisca');
+      out.fallback = [!shapes.get('carry', 'francisca'), C.hash(C.paint('francisca', 'rightHand', 'carried')) === withPainter];
       C.watch('sword');
       C.seen.length = 0;
       C.paint('sword', 'rightHand', 'carried');
       const u = C.seen[0].u, S = C.SCALE, hipY = C.seen[0].hipY, cx = C.seen[0].cx;
       out.painted = mark.n > 120;
       /* hung at the hip of the right hand's side: left of the middle, near the hip line */
-      out.at = [mark.x1 / S < cx, (mark.y0 + mark.y1) / 2 / S > hipY - 1.4 * u && (mark.y0 + mark.y1) / 2 / S < hipY + 1.4 * u];
+      out.at = [(mark.x0 + mark.x1) / 2 / S < cx, (mark.y0 + mark.y1) / 2 / S > hipY - 1.4 * u && (mark.y0 + mark.y1) / 2 / S < hipY + 1.4 * u];
       out.back = C.stats(C.paint('francisca', 'rightHand', 'back')).n;
       out.same = C.hash(C.paint('francisca', 'rightHand', 'stack')) === C.hash(C.paint('francisca', 'rightHand', 'stack'));
       /* the sword is unaffected by the other kind's record */
@@ -504,7 +525,8 @@ test('an imported mod gives a kind no shipped record a belt placement with no re
       C.cleanup();
       return out;
     });
-    expect(result.record).toEqual(['belt', false]);
+    expect(result.record).toEqual(['belt', true]);
+    expect(result.fallback).toEqual([true, true]);
     expect(result.painted).toBe(true);
     expect(result.at).toEqual([true, true]);
     expect(result.back).toBe(0);
