@@ -2292,8 +2292,8 @@ The shape kit (`part.kit`, also `FB.portraitShapes.kit`) carries three hooks eve
 calls: `formShade(ctx, part, path)` shades the form inside the outline `path()` traces, and
 `variation(part)` and `finish(part)` return a decoration, null or `{ paint(ctx, part) }`, which
 the painter draws inside its outline. By default `variation` and `finish` return null and
-`formShade` draws nothing; js/portrait_figure.js installs the figure's flat form shading (the
-half-alpha wash in the cloth's deep shade away from the light) as `formShade`.
+`formShade` draws nothing; js/portrait_figure.js installs the figure's form shading (soft shadow
+and light, drape and folds; see Shading, drape and folds) as `formShade`.
 `FB.portraitShapes.figure.setHook(name, fn)` installs a hook and returns the one it replaced;
 `setHook(name, null)` restores the empty default.
 
@@ -2366,7 +2366,33 @@ data/figure_poses.js holds the default pose only, and js/portrait_poses.js selec
 
 ### Shading, drape and folds
 
-The figure's form shading is the flat wash described above.
+The form shading block of js/portrait_figure.js installs `formShade`, which replaces the earlier
+flat half-alpha polygon (kept as `FB.portraitFigure.flatFormShade`, a control for tests). The hook
+clips to the outline its `path()` traces and shades in soft gradients, so the pixels across a
+garment change smoothly:
+
+- Shadow and light: the side away from `spec.lightSide` ramps into the cloth's deep shade through a
+  smoothstep, and a light core sits on the lit side. Flipping `lightSide` mirrors the shading.
+- Underarm and inner leg: soft dark blobs at the sides of the torso (deeper on the shadow side) and,
+  on a garment that reaches below the hip, a dark gap between the legs.
+- Bunching: a lit ridge over the belt line, a shadow below it and short creases pinching in above it.
+- Folds: soft creases hang from the shoulders into the gathers and fan out from the belt to the
+  hem. Each crease is three faint nested strokes with a lift on the lit side, so none has a hard
+  edge. Creases are drawn only above icon size.
+- Hem: a long garment (hem more than a third of a head below the hip) gets a gently wavy darker
+  band at the hem; its phase comes from the item's visual seed, so it is deterministic. A painter
+  whose hem is not the body frame's may pass `part.hemY`.
+- Sleeves (a part with `side`) take a lighter version: the arm's shadow side, its underside and the
+  elbow.
+- Bust: the same key shades the shoulders (shadow ramp, light on the near shoulder, darker flanks,
+  folds hanging from the collar) for any painter that calls the hook with a bust part.
+
+The hook draws nothing for a part without a body frame (figure) or face scaffold (bust). It uses no
+randomness and no state, about a hundred canvas operations on a figure and fewer than seventy on a
+bust, and never changes line weights or the palette (every colour is a shade of the part's cloth).
+The gown's own fold lines in the figure pipeline are unchanged. tests/e2e/specs/figure-shading.spec.js
+proves the smooth columns, the `lightSide` mirror, the belt bunching, the sleeves and bust, and
+determinism through the preview painter.
 
 ### Cloth body kinds
 
