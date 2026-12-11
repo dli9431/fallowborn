@@ -1,0 +1,10 @@
+{
+  "wardrobes": {
+    "figure_layers_mod_court": {
+      "garments": [ { "garment": "longTunic", "color": [120, 52, 40] } ],
+      "under": [ { "kind": "undertunic", "color": [232, 222, 196] } ],
+      "over": [ { "kind": "surcoat", "color": [36, 72, 150] } ],
+      "cloak": [ { "kind": "pinnedCloak", "color": [30, 112, 64] } ]
+    }
+  }
+}

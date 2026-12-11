@@ -1,0 +1,26 @@
+{
+  "figureKinds": {
+    "layeredTabard": {
+      "layer": "over",
+      "slot": "body",
+      "name": "Layered tabard",
+      "fallback": "tunic",
+      "silhouette": { "length": "knee", "sleeves": "long", "opening": "none", "closure": "belt" }
+    }
+  },
+  "items": {
+    "figure_layers_tabard": {
+      "name": "Layered Tabard",
+      "icon": "🧥",
+      "rarity": "common",
+      "value": 6,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "body",
+      "ageMin": 14,
+      "fx": { "prestige": 0.5 },
+      "art": { "kind": "layeredTabard", "cloths": ["#2a5a8a"], "threads": ["#d9b650"] },
+      "desc": "A long-sleeved tabard worn over the tunic."
+    }
+  }
+}

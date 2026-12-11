@@ -2207,9 +2207,9 @@ The standing figure's body is painted in layers by js/portrait_figure.js, with t
 outline, sleeves and hands drawn by js/portrait_anatomy.js; js/portrait.js measures the scaffold,
 paints the head and the bust, and hands the figure files its drawing helpers. Declared figure
 kinds name the garments, armour, cloaks, gloves and footwear wardrobes and items may wear, and
-painters for them join through figure registries. Every registry starts empty, so every figure
-and bust paints the same pixels as before: a declared kind draws as its fallback until its
-painter registers. Painting is derived on every paint, draws no RNG, changes no state and saves
+painters for them join through figure registries. Every registry starts empty, so a declared
+kind draws as its fallback until its painter registers and a wardrobe layer draws nothing.
+Painting is derived on every paint, draws no RNG, changes no state and saves
 nothing. Technology impact is none: figures are presentation and gate nothing. Schema:
 docs/MODDING.md (Figures and garments).
 
@@ -2255,15 +2255,13 @@ change no pixel.
 
 #### Layer order and the part object
 
-The figure's layers, in the order the figure is built to paint them, are back, legs, feet,
-under, body, waist, over, cloak front, sleeves (the outermost sleeved layer), hands or gloves,
-carried, neck and insets; the bust's are back, body, over, cloak and neck. Today the figure
-paints in its established order (the neck under the gown, then back, legs, feet, under, body,
-over, cloak front, sleeves, hands and ring, waist, the ruler's hem trim and carried, with the
-inset panels last), so that its pixels are unchanged. Each stage paints the built-in drawing or
-the painter registered for the kind worn at that layer: a body kind's painter replaces the
-garment detail inside the gown outline (which keeps the fallback's length), a sleeves painter
-replaces the sleeve detail, a feet painter replaces the shoes, and the others add their layer.
+The figure's layers, in the order the figure paints them, are back, legs, feet, under, body,
+waist, over, cloak front, sleeves (the outermost sleeved layer), hands or gloves, carried, neck
+and insets; the bust's are back, body, over, cloak and neck (Layered figure and bust pipeline,
+below). Each stage paints the built-in drawing or the painter registered for the kind worn at
+that layer: a body kind's painter replaces the garment detail inside the gown outline (which
+keeps the fallback's length), a sleeves painter replaces the sleeve detail, a feet painter
+replaces the shoes, and the others add their layer.
 
 A painter receives a part: `layer`, `view` (figure or the bust), `kind`, `id`, `frame` (the body
 frame), `pose` (the pose record, none at the bust), `body` (the figure scaffold) or `face` (the
@@ -2284,9 +2282,9 @@ beyond its painters and `label`, and a carry or motif entry without a label func
 routed text. `get`, `ids`, `label` and `unregister` complete it. js/portrait_body_kinds.js,
 js/portrait_armour.js, js/portrait_cloaks.js and js/portrait_carry.js are where the painters
 register. The figure consults back (cloak back), feet, under, body, over, cloak front, sleeves,
-hands (gloves), carried (carry, once for a shared two-handed item) and, after the body, the
-worn body item's motif; the bust consults the cloak back before its torso and the body kind's
-shoulders, the over kind, the cloak and the body item's motif after it.
+hands (gloves), carried (carry, once for a shared two-handed item) and the worn body item's
+motif on the layer the item is worn at; the bust consults the cloak back before its torso and
+the body kind's shoulders, the body item's motif, the over kind and the cloak after it.
 
 The shape kit (`part.kit`, also `FB.portraitShapes.kit`) carries three hooks every painter
 calls: `formShade(ctx, part, path)` shades the form inside the outline `path()` traces, and
@@ -2348,7 +2346,55 @@ No paint-time baseline for the figure and the bust is recorded yet; painting is 
 
 ### Layered figure and bust pipeline
 
-The figure paints in today's order; the layer order above is not yet applied.
+js/portrait_figure.js paints the figure's body one stage per layer in the layer order above, and
+paintBustBody in js/portrait.js paints the bust's shoulders in the bust order. Each layer is worn
+from the wardrobe (the garment and the resolved under, over and cloak layers) or from an
+equipped item:
+
+- back: the cloak kind's `back` painter, behind the body;
+- legs and feet: the hose and the shoes, or the feet kind's painter;
+- under: the under kind's `figure` painter, beneath the garment;
+- body: the garment outline in its cloth, shaded through `kit.formShade`, then the body kind's
+  `figure` painter or the built-in detail (or a registered garment's figure detail), the
+  `variation` and `finish` decorations, the item's motif and the ruler's hem trim;
+- waist: the belt or the cord;
+- over: the over kind's `figure` painter, over the belt;
+- cloak front: the cloak kind's `front` painter;
+- sleeves: from the outermost sleeved layer, an over kind with a registered painter whose
+  silhouette has sleeves, else the body garment, else, under a sleeveless body kind, a sleeved
+  under kind with a painter. Each sleeve is outlined in that layer's cloth and cut as its
+  fallback garment, shaded through `kit.formShade`, drawn by the kind's `sleeves` painter or
+  the built-in sleeve detail, and decorated through `variation` and `finish`. While the sleeves
+  are the wardrobe garment's, a registered garment then paints its `sleeves` layer on each
+  side inside the sleeve, so a garment can decorate its sleeves (a tiraz band, say);
+- hands or gloves: the glove kind's `hands` painter or the bare hands, then the ring;
+- carried: the carry painters.
+
+The neck goes under the garment's neckline and the neck item over the finished body, both from
+the head stack, and the inset panels paint last. With no layer named and no painter registered
+the figure keeps its look except where the order moves a mark: the belt now lies under the
+sleeves and hands, the ruler's hem trim paints with the body, before the sleeves, and the
+sleeves take the form shading.
+
+Every painter's `part.cloth` holds its own layer's colors: the worn item's (its first metal,
+cloth or leather and first thread, trim or gem), else the wardrobe layer's color, else the
+garment's; `part.item` is the item worn at that layer. A body item whose art kind is a declared
+under, over or cloak kind with a registered painter is worn at that layer, over the wardrobe
+garment, which keeps its cut and color on the figure and the bust, and its motif paints on that
+layer. Any other body item replaces the garment, recolored from its art: a declared under, body
+or over kind draws its fallback (an armour fallback also shortens the hem), so a body item no
+longer collapses to the gambeson; only the legacy jack and chest art kinds, which name no
+declared kind, still draw it; any other art kind keeps the garment's cut.
+
+The bust paints the cloak kind's `back` painter; the torso in the garment's cloth or a
+replacing body item's, with its turn, folds and `kit.formShade`; the collar, the garment's
+shoulder band (hidden by a replacing item) and the body kind's `shoulders` painter; the
+`variation` and `finish` decorations and the replacing item's motif; then the over kind's and
+the cloak kind's `shoulders` painters, each in its layer's cloth and with its item's motif. The
+neck paints after. The pipeline calls the three kit hooks around its own drawing (the figure's
+body and sleeves, the bust's torso); a registered painter calls them inside its own outline. A
+single preview layer of the bust other than the body still paints through the shared setup's
+layer consultation.
 
 ### Body, legs, feet and women's shape
 

@@ -819,7 +819,7 @@ Nothing to author.
 
 ### Layered figure and bust pipeline
 
-Nothing to author.
+Dress a layer with data, never an engine branch: a wardrobe's under, over and cloak rules (with their own color) or a body item whose art names a declared kind. Each layer paints in its own color and region, the outermost layer whose kind has sleeves gives the sleeves, and a body item of an under, over or cloak kind is worn over the wardrobe garment at its own layer once that kind's painter registers; until then it replaces the garment with its fallback, as any other body item does. Give a declared kind the sleeves it really has, since a sleeveless over kind leaves the sleeves to the garment beneath. Name a declared kind rather than the legacy jack and chest art kinds, which still draw the gambeson. A registered garment may decorate its own sleeves (a tiraz band, say) in engine code.
 
 ### Body, legs, feet and women's shape
 
