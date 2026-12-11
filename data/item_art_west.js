@@ -354,6 +354,12 @@ FBDATA.item_art_west = {
       ash_spear:{ metals:['#aeb6b6'] }
     } },
   /* ----- Figures and garments: West garment art ----- */
+  /* The cloaks, gloves, garments and armour added in the West worn garments
+     block of data/items_west.js carry their own art (a declared figure kind
+     with cloth, metal and leather colours), so they need no profile patch.
+     Every West culture already owns profiles that cover all years, and two
+     profiles of one owner may not overlap, so a later card that dresses
+     these items differently by culture or period edits those profiles. */
   /* ----- end west garment art ----- */
 };
 
