@@ -17,137 +17,250 @@ window.FB = window.FB || {};
 
   /* ===== Figures and garments: body and legs =====
      The body frame: named points of the standing figure in design pixels,
-     computed from today's proportions. Central points (neckBase, chest,
-     bust on a woman's frame, waist, hip) carry x, y and a half width; the
-     right and left sides (the wearer's own, so right is the viewer's left,
-     side -1) carry the shoulder joint with its slope, and the knee, ankle
-     and sole. A shoulder's slope is how far the joint drops below the neck
-     base per pixel outward. */
+     from the scaffold body js/portrait.js measures (fullBodyFrame). Central
+     points (neckBase, chest, bust on a woman's frame, waist, hip) carry x,
+     y and a half width; the right and left sides (the wearer's own, so
+     right is the viewer's left, side -1) carry the shoulder joint with its
+     slope, and the knee, ankle and sole. The neck base is where the garment
+     meets the sides of the neck; a shoulder's slope is how far the joint
+     drops below the neck base per pixel outward. */
   function frameSide(b, side) {
-    var hh=b.headH;
-    var shoulder={x:b.cx+side*hh*(b.fem?.600:.655),y:b.shoulderY-hh*.02};
-    var neckX=b.cx+side*b.shoulderHalf*.34,neckY=b.shoulderY-4;
-    shoulder.slope=(shoulder.y-neckY)/Math.max(1,Math.abs(shoulder.x-neckX));
+    var shoulder={x:b.cx+side*b.shoulderJointX,y:b.shoulderJointY};
+    shoulder.slope=(b.shoulderJointY-b.neckY)/
+      Math.max(1,b.shoulderJointX-b.neckHalf);
+    var ankleX=b.cx+side*b.ankleX;
     return {
       shoulder:shoulder,
-      knee:{x:b.cx+side*b.stance,y:b.kneeY,half:b.legKnee},
-      ankle:{x:b.cx+side*b.stance*.92,y:b.ankleY,half:b.legAnkle},
-      sole:{x:b.cx+side*b.stance*.95,y:b.soleY,half:b.shoeW}
+      knee:{x:b.cx+side*b.kneeX,y:b.kneeY,half:b.legKnee},
+      ankle:{x:ankleX,y:b.ankleY,half:b.legAnkle},
+      sole:{x:ankleX+side*b.shoeLen*.35,y:b.soleY,half:b.shoeW}
     };
   }
   function bodyFrame(b) {
     return {
       cx:b.cx,headH:b.headH,
-      neckBase:{x:b.cx,y:b.shoulderY-4,half:b.shoulderHalf*.34},
+      neckBase:{x:b.cx,y:b.neckY,half:b.neckHalf},
       chest:{x:b.cx,y:b.chestY,half:b.chestHalf},
-      bust:b.fem?{x:b.cx,y:b.chestY,half:b.chestHalf}:null,
+      bust:b.fem?{x:b.cx,y:b.bustY,half:b.bustHalf}:null,
       waist:{x:b.cx,y:b.waistY,half:b.waistHalf},
       hip:{x:b.cx,y:b.hipY,half:b.hipHalf},
       right:frameSide(b,-1),
       left:frameSide(b,1)
     };
   }
+  /* A hem at the hip or below flares from the hip, widest at the floor; a
+     hem above the hip (a doublet's) ends between the waist and the hip. */
+  function hemReachesHip(b) {
+    return b.hemY>b.hipY+b.headH*.04;
+  }
+  function hemHalf(b) {
+    if(b.floorLength)return b.hipHalf*1.62;
+    if(hemReachesHip(b))return b.hipHalf*1.18;
+    var t=(b.hemY-b.waistY)/Math.max(1,b.hipY-b.waistY);
+    return mixV2(b.waistHalf,b.hipHalf,Math.max(0,Math.min(1,t)))*1.06;
+  }
+  /* One side of the torso, from the neck down to the hem corner, as cubic
+     segments [c1x, c1y, c2x, c2y, x, y], x measured outward from the
+     middle. The shoulder runs off the neck down the trapezius slope to the
+     joint and rounds over it into the arm with no corner; a woman's side
+     swells at the bust, draws in to a defined waist and rounds out over
+     wider hips. */
+  function torsoSide(b) {
+    var hh=b.headH,n=b.neckHalf,ny=b.neckY;
+    var jx=b.shoulderJointX,jy=b.shoulderJointY,drop=jy-ny;
+    var sh=Math.max(b.shoulderHalf,jx+hh*.05),ch=b.chestHalf;
+    var wh=b.waistHalf,hp=b.hipHalf,wy=b.waistY,arm=jy+hh*.16;
+    var seg=[
+      [n+(jx-n)*.2,ny+drop*.6,n+(jx-n)*.6,jy-drop*.04,jx,jy],
+      [jx+(sh-jx)*.6,jy+hh*.005,sh,jy+hh*.05,sh,arm]
+    ];
+    if(b.fem){
+      var by=b.bustY,bh=b.bustHalf,pit=b.chestY-hh*.04;
+      seg.push([sh,arm+hh*.08,ch,pit-hh*.12,ch,pit]);
+      seg.push([ch+(bh-ch)*.6,pit+(by-pit)*.25,bh,by-(by-pit)*.5,bh,by]);
+      seg.push([bh*.99,by+(wy-by)*.3,wh*1.02,wy-(wy-by)*.35,wh,wy]);
+    }else{
+      seg.push([sh,arm+hh*.1,ch,b.chestY-hh*.14,ch,b.chestY]);
+      seg.push([ch,b.chestY+(wy-b.chestY)*.45,wh*1.01,wy-(wy-b.chestY)*.25,wh,wy]);
+    }
+    var hem=hemHalf(b);
+    if(hemReachesHip(b)){
+      var rise=b.hipY-wy,fall=b.hemY-b.hipY;
+      seg.push([wh,wy+rise*.35,hp,b.hipY-rise*(b.fem?.45:.35),hp,b.hipY]);
+      seg.push([hp*1.02,b.hipY+fall*.5,hem*.96,b.hemY-fall*.12,hem,b.hemY]);
+    }else{
+      var below=b.hemY-wy;
+      seg.push([wh,wy+below*.4,hem*.99,b.hemY-below*.3,hem,b.hemY]);
+    }
+    return seg;
+  }
+  /* A leg tapers from a full thigh through the knee and the swell of the
+     calf to a narrow ankle. The thighs meet at the crotch and overlap above
+     it, so no gap shows between them under a short garment. */
   function legPath(ctx, b, side) {
-    var xh=b.cx+side*b.stance,xa=b.cx+side*b.stance*.92;
-    var tk=b.hipY+(b.kneeY-b.hipY)*.5;
-    var ta=b.kneeY+(b.ankleY-b.kneeY)*.5;
+    var hh=b.headH,s=side,cx=b.cx;
+    var kx=cx+s*b.kneeX,ax=cx+s*b.ankleX;
+    var kY=b.kneeY,aY=b.ankleY,hY=b.hipY,cY=b.crotchY;
+    var thigh=kY-cY,shin=aY-kY;
+    var lk=b.legKnee,lc=b.legCalf,la=b.legAnkle;
+    var top=Math.min(hY,b.hemY)-hh*.06;
+    var inX=cx-s*hh*.025,hipX=cx+s*b.hipHalf*.97;
+    var waistX=cx+s*Math.min(b.hipHalf,b.waistHalf*1.06)*.96;
     ctx.beginPath();
-    ctx.moveTo(xh-b.legTop,b.hipY-4);
-    ctx.bezierCurveTo(xh-b.legTop*.98,tk,xh-b.legKnee*1.04,b.kneeY-6,
-      xh-b.legKnee,b.kneeY);
-    ctx.bezierCurveTo(xh-b.legKnee*.92,ta,xa-b.legAnkle*1.1,
-      b.ankleY-12,xa-b.legAnkle,b.ankleY);
-    ctx.lineTo(xa+b.legAnkle,b.ankleY);
-    ctx.bezierCurveTo(xa+b.legAnkle*1.1,b.ankleY-12,
-      xh+b.legKnee*.92,ta,xh+b.legKnee,b.kneeY);
-    ctx.bezierCurveTo(xh+b.legKnee*1.04,b.kneeY-6,xh+b.legTop*.98,tk,
-      xh+b.legTop,b.hipY-4);
+    ctx.moveTo(inX,top);
+    ctx.lineTo(waistX,top);
+    ctx.quadraticCurveTo(hipX,top+(hY-top)*.55,hipX,hY);
+    /* the outer thigh eases in to the knee */
+    ctx.bezierCurveTo(hipX+s*hh*.01,hY+thigh*.35,kx+s*lk*1.22,kY-thigh*.38,
+      kx+s*lk*1.02,kY-hh*.07);
+    ctx.quadraticCurveTo(kx+s*lk*1.06,kY+hh*.02,kx+s*lk*.98,kY+hh*.1);
+    /* the outer calf swells high, then tapers to the ankle bone */
+    ctx.bezierCurveTo(kx+s*lc*1.3,kY+shin*.3,ax+s*la*1.25,aY-shin*.3,
+      ax+s*la,aY-hh*.05);
+    ctx.quadraticCurveTo(ax+s*la*1.16,aY+hh*.01,ax+s*la*1.02,aY+hh*.08);
+    ctx.lineTo(ax-s*la*1.02,aY+hh*.08);
+    /* the inner ankle bone sits higher and the inner calf swells lower */
+    ctx.quadraticCurveTo(ax-s*la*1.2,aY-hh*.02,ax-s*la*1.02,aY-hh*.09);
+    ctx.bezierCurveTo(ax-s*la*1.3,aY-shin*.35,kx-s*lc*1.35,kY+shin*.45,
+      kx-s*lk*.95,kY+hh*.12);
+    ctx.quadraticCurveTo(kx-s*lk*1.1,kY,kx-s*lk*.96,kY-hh*.1);
+    /* the inner thigh keeps close to its fellow up to the crotch */
+    ctx.bezierCurveTo(kx-s*lk,kY-thigh*.4,inX+s*hh*.01,cY+thigh*.25,inX,cY);
     ctx.closePath();
   }
-  /* hose were two legs seamed up the back, bound with windings below a
-     working hem */
+  /* Hose were two legs seamed up the back. A working man bound his shins
+     with long strips wound spirally from the ankle up to the knee: each
+     turn crosses the shin on a slant and bows down over its round front,
+     with the next turn's edge showing beneath it. */
   function legDetail(ctx, b, spec, hose, side, q) {
-    var hh=b.headH;
-    var xh=b.cx+side*b.stance,xa=b.cx+side*b.stance*.92;
-    var mid=(b.hipY+b.kneeY)*.5;
-    var g,gy,gx,gw,t;
+    var hh=b.headH,s=side,cx=b.cx;
+    var kx=cx+s*b.kneeX,ax=cx+s*b.ankleX,kY=b.kneeY,aY=b.ankleY;
+    var lk=b.legKnee,shin=aY-kY;
+    var g,t,y,x,w,lift;
     ctx.save();
     legPath(ctx,b,side);
     ctx.clip();
     ink(ctx,1.1,shadeV2(hose,-.28),.5,q);
     ctx.beginPath();
-    ctx.moveTo(xh+side*b.legTop*.34,b.hipY);
-    ctx.bezierCurveTo(xh+side*b.legKnee*.40,mid,
-      xh+side*b.legKnee*.34,b.kneeY,
-      xa+side*b.legAnkle*.30,b.ankleY);
+    ctx.moveTo(cx+s*b.hipHalf*.62,b.hipY);
+    ctx.bezierCurveTo(cx+s*b.hipHalf*.6,(b.hipY+kY)*.5,kx+s*lk*.5,kY-hh*.14,
+      kx+s*lk*.45,kY);
+    ctx.bezierCurveTo(kx+s*b.legCalf*.62,kY+shin*.3,ax+s*b.legAnkle*.5,
+      aY-shin*.3,ax+s*b.legAnkle*.4,aY);
     ctx.stroke();
+    /* the kneecap */
+    ink(ctx,1,shadeV2(hose,-.26),.55,q);
     ctx.beginPath();
-    ctx.moveTo(xh-b.legKnee*.82,b.kneeY-hh*.025);
-    ctx.quadraticCurveTo(xh,b.kneeY+hh*.035,xh+b.legKnee*.82,
-      b.kneeY-hh*.025);
+    ctx.ellipse(kx,kY-hh*.015,lk*.42,hh*.065,0,Math.PI*.12,Math.PI*.88);
+    ctx.stroke();
+    ink(ctx,.9,shadeV2(hose,-.2),.35,q);
+    ctx.beginPath();
+    ctx.ellipse(kx,kY-hh*.015,lk*.42,hh*.065,0,Math.PI*1.2,Math.PI*1.8);
     ctx.stroke();
     if(!FB.station.isLanded(spec, null)||FB.professionHasRole(spec.profession,'arms')){
-      ink(ctx,hh*.038,shadeV2(hose,-.36),.85,q);
-      for(g=0;g<3;g++){
-        t=.18+g*.26;
-        gy=b.kneeY+(b.ankleY-b.kneeY)*t;
-        gx=mixV2(xh,xa,t);
-        gw=mixV2(b.legKnee,b.legAnkle,t)*1.5;
+      var top=kY+hh*.1,bottom=aY-hh*.03,turns=7;
+      var wrap=shadeV2(hose,.1),edge=shadeV2(wrap,-.34),lit=shadeV2(wrap,.16);
+      ctx.fillStyle=E.cssV2(wrap);
+      ctx.fillRect(Math.min(kx,ax)-lk*2,top,Math.abs(ax-kx)+lk*4,bottom-top);
+      for(g=0;g<=turns;g++){
+        t=g/turns;
+        y=mixV2(top,bottom,t);
+        x=mixV2(kx,ax,t);
+        w=mixV2(b.legCalf,b.legAnkle,t)*1.4;
+        lift=s*hh*.03;
+        ink(ctx,1,edge,.7,q);
         ctx.beginPath();
-        ctx.moveTo(gx-gw,gy-hh*.022);
-        ctx.lineTo(gx+gw,gy+hh*.022);
+        ctx.moveTo(x-w,y-lift);
+        ctx.quadraticCurveTo(x,y+hh*.05,x+w,y+lift);
         ctx.stroke();
+        if(g<turns){
+          ink(ctx,.8,lit,.4,q);
+          ctx.beginPath();
+          ctx.moveTo(x-w,y-lift+hh*.024);
+          ctx.quadraticCurveTo(x,y+hh*.074,x+w,y+lift+hh*.024);
+          ctx.stroke();
+        }
       }
     }
     ctx.restore();
   }
-  /* nearly front on, a foot shows its breadth and splays outward */
-  function shoePath(ctx, b, side) {
-    var x=b.cx+side*b.stance*.95;
-    var top=b.soleY-b.shoeH;
-    var inner=x-side*b.shoeW*.78;
-    var outer=x+side*b.shoeW*1.16;
+  /* Footwear by kind. Front on, with the toes turned a little out, a foot
+     shows its length running out and down from the ankle to the toe. A
+     shoe closes at the ankle and a boot's shaft rises up the shin; mail
+     keeps a blunt round toe and plate sabatons end in a point. The caller
+     names the worn kind (shoes, boots, mail_boots or plate_boots) or sets
+     it as the body's footwear; any other kind draws the shoe. */
+  var FOOTWEAR = {
+    shoes:{shaft:0,toe:1,round:1,point:0},
+    boots:{shaft:2.05,toe:1.03,round:1,point:0},
+    mail_boots:{shaft:2.3,toe:.95,round:1.25,point:0},
+    plate_boots:{shaft:2.2,toe:1.15,round:.7,point:1}
+  };
+  function footwearForm(kind) {
+    return Object.prototype.hasOwnProperty.call(FOOTWEAR,kind)?FOOTWEAR[kind]:FOOTWEAR.shoes;
+  }
+  function shoePath(ctx, b, side, kind) {
+    var form=footwearForm(kind||b.footwear);
+    var hh=b.headH,ax=b.cx+side*b.ankleX,sole=b.soleY;
+    var la=b.legAnkle*1.08,sw=b.shoeW,sh=b.shoeH,len=b.shoeLen*form.toe;
+    var throat=sole-sh,top=form.shaft?sole-sh*form.shaft:throat;
+    var toeY=sole+hh*.025,round=form.round,wide=form.shaft?1.12:1;
+    function X(dx){return ax+side*dx;}
     ctx.beginPath();
-    ctx.moveTo(inner,top+b.shoeH*.18);
-    ctx.quadraticCurveTo(x,top-b.shoeH*.12,x+side*b.shoeW*.58,top+b.shoeH*.1);
-    ctx.bezierCurveTo(outer,top+b.shoeH*.42,outer,b.soleY-b.shoeH*.12,
-      outer-side*b.shoeW*.1,b.soleY);
-    ctx.lineTo(inner-side*b.shoeW*.06,b.soleY);
-    ctx.quadraticCurveTo(inner-side*b.shoeW*.16,b.soleY-b.shoeH*.45,
-      inner,top+b.shoeH*.18);
+    ctx.moveTo(X(-la*wide),top);
+    if(form.shaft){
+      ctx.quadraticCurveTo(X(0),top-hh*.025,X(la*wide),top);
+      ctx.bezierCurveTo(X(la*1.14),top+(throat-top)*.5,X(la*1.02),throat-sh*.2,
+        X(la),throat+sh*.06);
+    }else{
+      ctx.quadraticCurveTo(X(0),throat-sh*.1,X(la),throat+sh*.06);
+    }
+    /* over the instep, out and down to the toe */
+    ctx.bezierCurveTo(X(la+len*.3),throat+sh*.32,X(len-sw*.35*round),
+      toeY-sh*.62,X(len),toeY-sh*.3*round);
+    if(form.point){
+      ctx.lineTo(X(len+sw*.6),toeY-sh*.04);
+      ctx.quadraticCurveTo(X(len+sw*.1),toeY+hh*.01,X(len-sw*.3),toeY);
+    }else{
+      ctx.quadraticCurveTo(X(len+sw*.3*round),toeY-sh*.02,X(len-sw*.3),toeY);
+    }
+    /* back along the sole under the heel, then up the inner side */
+    ctx.quadraticCurveTo(X(len*.3),sole+hh*.03,X(-sw*.72),sole);
+    ctx.bezierCurveTo(X(-sw*.95),sole-sh*.3,X(-la*1.15),throat+sh*.35,
+      X(-la),form.shaft?throat:top);
+    if(form.shaft){
+      ctx.bezierCurveTo(X(-la*1.02),throat-sh*.2,X(-la*1.14),
+        top+(throat-top)*.5,X(-la*wide),top);
+    }
     ctx.closePath();
   }
+  /* The garment outline: down one side of the torso, across the hem, up
+     the other side, and the front neckline dipping between the sides of
+     the neck. */
   function gownPath(ctx, b) {
-    var hemHalf=b.hipHalf*(b.floorLength?1.62:1.18);
+    var seg=torsoSide(b),cx=b.cx,i,p,prev;
+    var neck=[0,0,0,0,b.neckHalf,b.neckY];
+    var sag=b.headH*(b.floorLength?.07:.05),hem=hemHalf(b);
     ctx.beginPath();
-    ctx.moveTo(b.cx-b.shoulderHalf*.34,b.shoulderY-4);
-    ctx.bezierCurveTo(b.cx-b.shoulderHalf*.86,b.shoulderY+2,
-      b.cx-b.chestHalf,b.chestY-8,b.cx-b.chestHalf,b.chestY);
-    ctx.bezierCurveTo(b.cx-b.chestHalf,b.waistY-10,
-      b.cx-b.waistHalf,b.waistY-6,b.cx-b.waistHalf,b.waistY);
-    ctx.bezierCurveTo(b.cx-b.waistHalf,b.hipY-12,
-      b.cx-b.hipHalf,b.hipY-8,b.cx-b.hipHalf,b.hipY);
-    ctx.bezierCurveTo(b.cx-b.hipHalf*1.02,b.hipY+(b.hemY-b.hipY)*.55,
-      b.cx-hemHalf*.96,b.hemY-10,b.cx-hemHalf,b.hemY);
-    ctx.quadraticCurveTo(b.cx,b.hemY+b.headH*(b.floorLength?.07:.05),
-      b.cx+hemHalf,b.hemY);
-    ctx.bezierCurveTo(b.cx+hemHalf*.96,b.hemY-10,
-      b.cx+b.hipHalf*1.02,b.hipY+(b.hemY-b.hipY)*.55,b.cx+b.hipHalf,b.hipY);
-    ctx.bezierCurveTo(b.cx+b.hipHalf,b.hipY-8,
-      b.cx+b.waistHalf,b.hipY-12,b.cx+b.waistHalf,b.waistY);
-    ctx.bezierCurveTo(b.cx+b.waistHalf,b.waistY-6,
-      b.cx+b.chestHalf,b.waistY-10,b.cx+b.chestHalf,b.chestY);
-    ctx.bezierCurveTo(b.cx+b.chestHalf,b.chestY-8,
-      b.cx+b.shoulderHalf*.86,b.shoulderY+2,
-      b.cx+b.shoulderHalf*.34,b.shoulderY-4);
+    ctx.moveTo(cx-b.neckHalf,b.neckY);
+    for(i=0;i<seg.length;i++){
+      p=seg[i];
+      ctx.bezierCurveTo(cx-p[0],p[1],cx-p[2],p[3],cx-p[4],p[5]);
+    }
+    ctx.quadraticCurveTo(cx,b.hemY+sag,cx+hem,b.hemY);
+    for(i=seg.length-1;i>=0;i--){
+      p=seg[i];prev=i?seg[i-1]:neck;
+      ctx.bezierCurveTo(cx+p[2],p[3],cx+p[0],p[1],cx+prev[4],prev[5]);
+    }
+    ctx.quadraticCurveTo(cx,2*b.necklineY-b.neckY,cx-b.neckHalf,b.neckY);
     ctx.closePath();
   }
   function hemLine(ctx, b, rise) {
-    var hemHalf=b.hipHalf*(b.floorLength?1.62:1.18);
+    var hem=hemHalf(b);
     var sag=b.headH*(b.floorLength?.07:.05);
     ctx.beginPath();
-    ctx.moveTo(b.cx-hemHalf*.97,b.hemY-rise);
-    ctx.quadraticCurveTo(b.cx,b.hemY+sag-rise,b.cx+hemHalf*.97,b.hemY-rise);
+    ctx.moveTo(b.cx-hem*.97,b.hemY-rise);
+    ctx.quadraticCurveTo(b.cx,b.hemY+sag-rise,b.cx+hem*.97,b.hemY-rise);
   }
   /* ===== end body and legs ===== */
 

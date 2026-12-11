@@ -1984,13 +1984,20 @@ window.FB = window.FB || {};
     p.cheekW = p.W*(.9+.1*spec.cheek);
     return p;
   }
+  /* The standing body's 3D anchors in model units. Only the sole places
+     the figure (buildScaffold stands it on the ground line), so it keeps
+     its height; the other anchors follow the body frame: shoulder joints
+     down a sloped shoulder, narrower and lower on a woman, her waist
+     higher, and the ankle where the frame's is. */
   function bodyParameters(spec, p) {
     var k=.70+.30*spec.maturity, hh=p.HT+p.FL, crown=-p.HT*1.07;
+    var fem=!!spec.female;
     function at(heads){return crown+(1+(heads-1)*k)*hh;}
-    return {headHeight:hh,shoulderY:at(1.3),chestY:at(2),waistY:at(2.8),
-      hipY:at(3.75),kneeY:at(5.5),ankleY:at(7.3),soleY:at(7.5),
-      shoulder:p.shW,armR:p.shW*(spec.female ? .16 : .19),
-      stance:p.shW*.32,depth:p.D*(spec.female ? .52 : .58)};
+    return {headHeight:hh,shoulderY:at(fem?1.4:1.36),chestY:at(2),
+      waistY:at(fem?2.72:2.82),hipY:at(3.75),kneeY:at(5.5),ankleY:at(7.24),
+      soleY:at(7.5),
+      shoulder:p.shW*(fem?.9:1),armR:p.shW*(fem ? .16 : .19),
+      stance:p.shW*(fem?.3:.32),depth:p.D*(fem ? .52 : .58)};
   }
   function faceFrame(anchors, p, spec) {
     var eyeY=(anchors.eyeL[1]+anchors.eyeR[1])*.5;
@@ -2052,36 +2059,71 @@ window.FB = window.FB || {};
       torsoY:collarY+14,shoulderHalf:(spec.child?31:36)+p.shW*.5};
   }
   function fullBodyFrame(f, spec, ground) {
-    var headH=f.chinBottom-f.top,youth=.70+.30*spec.maturity;
+    var headH=f.chinBottom-f.top,fem=!!spec.female;
+    function sexed(woman, man){return fem?woman:man;}
+    /* Child factors, by maturity: height is the figure's height in heads,
+       limb its leg length, girth its body and limb widths, hand and foot
+       their sizes. An adult's are all 1. */
+    var youth=.70+.30*spec.maturity;
+    var childHeight=youth,childLimb=1,childGirth=1,childHand=youth,childFoot=1;
     /* 6.2 heads, the reference's own figure height: its knee between
        canon 7.5 (whose head is too small to carry a face) and the squat
        floor near 5.7. The port first sat at 5.7 and read stocky beside
        the reference - every width below is stated in head units, so
        height in heads IS the build. */
-    var k=youth*(6.2-1)/6.5;
+    var k=childHeight*(6.2-1)/6.5;
     var limit=(((ground-headH*.52)/headH)-1)/6.5;
     if(limit>0&&limit<k)k=limit;
     function at(heads){return f.top+(1+(heads-1)*k)*headH;}
-    var bw=.86+spec.build*.3,tw=.92+spec.build*.17;
-    var leg=.94+spec.stature*.12,kind=spec.cloth.kind;
+    var bw=(.86+spec.build*.3)*childGirth,tw=(.92+spec.build*.17)*childGirth;
+    var ankle=(.92+spec.build*.16)*childGirth;
+    var leg=(.94+spec.stature*.12)*childLimb,kind=spec.cloth.kind;
     var length=garmentShape(kind).length,floor=length==='floor';
-    return {cx:f.throatX,headH:headH,floorLength:floor,kind:kind,fem:spec.female,
-      shoulderY:at(1.3),chestY:at(2),waistY:at(2.82),hipY:at(3.75),
-      kneeY:at(3.75+(5.5-3.75)*leg),ankleY:at(7.24),soleY:at(7.5),
-      shoulderHalf:headH*(spec.female ? .67 : .74)*(.97+spec.build*.06),
-      chestHalf:headH*(spec.female ? .57 : .62)*tw,
-      waistHalf:headH*(spec.female ? .46 : .52)*(.88+spec.build*.26),
-      hipHalf:headH*(spec.female ? .60 : .56)*tw,
-      armR:headH*(spec.female ? .20 : .225)*bw,
-      wristR:headH*(spec.female ? .12 : .135)*(.92+spec.build*.16)*(.5+youth*.5),
-      legTop:headH*(spec.female ? .33 : .35)*bw,
-      legKnee:headH*(spec.female ? .22 : .235)*bw,
-      legAnkle:headH*(spec.female ? .145 : .155)*(.92+spec.build*.16),
-      handLen:headH*(spec.female ? .60 : .64)*youth,
-      handW:headH*(spec.female ? .135 : .15)*youth,
-      shoeW:headH*(spec.female ? .17 : .185),shoeH:headH*(spec.female ? .26 : .29),
-      stance:headH*(spec.female ? .32 : .34),
-      hemY:floor?at(7.15):at(length==='short'?3.15:4.45)};
+    var hipY=at(3.75),kneeY=at(3.75+(5.5-3.75)*leg);
+    /* The neck. The garment meets the sides of the painted neck a little
+       below the chin, so the shoulders rise into it instead of leaving it
+       standing on a shelf, and its front opening dips toward the
+       collarbone; neither falls below the painted neck. */
+    var u=f.u,neckDepth=Math.max(1,f.neckBottom-f.neckTop);
+    var neckY=Math.min(f.chinBottom+headH*sexed(.13,.115),f.neckBottom-3*u);
+    var neckHalf=mixV2(f.neckTopW,f.neckBaseW,
+      clampV2((neckY-f.neckTop)/neckDepth,0,1))*.94;
+    var necklineY=Math.max(neckY,Math.min(f.chinBottom+headH*sexed(.2,.175),
+      f.neckBottom-2*u));
+    /* The shoulder joint sits down the trapezius slope from the neck; a
+       woman's shoulders are narrower and slope more. */
+    var jointX=headH*sexed(.555,.625)*(.97+spec.build*.06)*childGirth;
+    var jointY=neckY+sexed(.40,.31)*Math.max(0,jointX-neckHalf);
+    var stance=headH*sexed(.30,.33)*childGirth;
+    var hipHalf=headH*sexed(.66,.56)*tw;
+    /* the rest wrist hangs at the hip, so a knee-length hem ends below
+       the fingertips, just above the knee */
+    var hemY=floor?at(7.15):length==='short'?at(3.15):kneeY-headH*.24;
+    return {cx:f.throatX,headH:headH,chinY:f.chinBottom,floorLength:floor,kind:kind,
+      fem:spec.female,
+      neckY:neckY,neckHalf:neckHalf,necklineY:necklineY,shoulderY:neckY+4,
+      shoulderJointX:jointX,shoulderJointY:jointY,
+      chestY:at(2),bustY:at(sexed(2.12,2)),waistY:at(sexed(2.72,2.82)),hipY:hipY,
+      crotchY:hipY+headH*sexed(.1,.12)*k/.8,
+      kneeY:kneeY,ankleY:at(7.24),soleY:at(7.5),
+      shoulderHalf:headH*sexed(.63,.74)*(.97+spec.build*.06)*childGirth,
+      chestHalf:headH*sexed(.54,.62)*tw,
+      bustHalf:fem?headH*.60*tw:0,
+      waistHalf:headH*sexed(.40*(.9+spec.build*.24),.52*(.88+spec.build*.26))*childGirth,
+      hipHalf:hipHalf,
+      armR:headH*sexed(.20,.225)*bw,
+      wristR:headH*sexed(.12,.135)*(.92+spec.build*.16)*(.5+youth*.5),
+      legTop:Math.max(headH*.1,hipHalf*.98-stance),
+      legKnee:headH*sexed(.15,.16)*bw,
+      legCalf:headH*sexed(.195,.215)*bw,
+      legAnkle:headH*sexed(.097,.105)*ankle,
+      kneeX:stance*.78,ankleX:stance*.86,
+      handLen:headH*sexed(.60,.64)*childHand,
+      handW:headH*sexed(.135,.15)*childHand,
+      shoeW:headH*sexed(.15,.17)*childFoot,shoeH:headH*sexed(.24,.27)*childFoot,
+      shoeLen:headH*sexed(.29,.34)*childFoot,
+      stance:stance,
+      hemY:hemY};
   }
   function shiftScaffold(scaffold, dy) {
     var key;
