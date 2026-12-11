@@ -730,7 +730,7 @@ A period, culture or role that does the same kind of work with its own wording, 
 
 ## Period appearance
 
-Period appearance is presentation only. Its data lives in its own files so that each part can be authored without editing shared tables: data/looks.js (labelled blocks in FBDATA.looks, culture profiles in FBDATA.lookCultures), data/looks_<region>.js, data/wardrobes_<region>.js, data/item_art_<region>.js and data/items_<region>.js for the West, East and South regions. Each regional file declares one literal table and joins it to its shared table at load, rejecting an id that already exists. All of them are empty, so nothing about portraits or items has changed. Exact fields are in docs/MODDING.md (Period appearance).
+Period appearance is presentation only. Its data lives in its own files so that each part can be authored without editing shared tables: data/looks.js (labelled blocks in FBDATA.looks, culture profiles in FBDATA.lookCultures), data/looks_<region>.js, data/wardrobes_<region>.js, data/item_art_<region>.js and data/items_<region>.js for the West, East and South regions. Each regional file declares one literal table and joins it to its shared table at load, rejecting an id that already exists. Grooming, dress and item art share one resolution chain (the culture's profile for the year, its nearest dated profile, lookFrom cultures, parent cultures, tradition, then the general look, with the faith layer on top), so the same authoring habits apply to all three: date every entry, give it a basis, cover a culture's years without a gap, and let the chain approximate a culture you have no evidence for instead of copying another's tables. Looks are derived on every paint and never saved; only the item origin is saved, and it is written by the engine, not authored. Engine code names no culture, faith, trait, tradition, bookmark or style, so every period difference belongs in data. Technology impact is none for appearance, which gates nothing; new items use the existing item technology fields. Exact fields are in docs/MODDING.md (Period appearance).
 
 ### Shape registry
 
@@ -742,27 +742,19 @@ Grooming is data. FBDATA.looks holds the general profile, which reproduces the p
 
 ### Random beard roster
 
-No default beard data is authored yet.
+The default beards block of data/looks.js sets looks.beardRoster, the beard cut table of a generated man no culture, tradition or faith profile reaches. It keeps the painter's eight slots so other identities keep their cuts, with full and stache in the former goatee and chops slots. Keep chops and goatee out of every generated table: they stay barber choices and saved looks, not random draws.
 
 ### Hair style sex eligibility
 
-No hair style eligibility is authored yet.
+looks.hairSex in data/looks.js lists the sexes that may draw each generated hair style; a drawn style the subject's sex may not wear is drawn again from the same table's eligible styles. Write per-sex hair tables with styles that sex wears, and add a newly registered style to hairSex when only one sex should draw it. A mod's hairSex replaces the whole table, so it repeats every rule it keeps.
 
 ### Clergy grooming by faith
 
-No clergy faith rule is authored yet.
+looks.faithRules in data/looks.js bounds the beards of men in clerical or cloistered careers by faith ancestry: Latin clergy and monks are clean-shaven and Greek-rite clergy and monks keep a full or long beard. Put a rule on the highest faith it should cover, since child faiths follow their parent. The list replaces whole in a mod, and the cloister tonsure stays with faith attire.
 
-### Grooming data, West
+### Grooming by region
 
-data/looks_west.js holds no profile yet.
-
-### Grooming data, East
-
-data/looks_east.js holds no profile yet.
-
-### Grooming data, South
-
-data/looks_south.js holds no profile yet.
+Each culture of a region has one record in its region's file (data/looks_west.js, data/looks_east.js or data/looks_south.js); the East file also holds the steppe tradition record for parentless steppe cultures. Give the record dated profiles whose ranges join without a gap and leave the outer bounds open, so every bookmark and later year meets a profile of the culture's own. Let each profile set every field it means to own: a field a profile leaves out falls through to the culture's nearest other profile, which would carry one period's look into another. Mark each profile attested or approximated from a named neighbour, year and reason, starting from the nearest attested period. Use the registered period hair styles and beard cuts where they fit better than a built-in one, and leave chops and goatee out. Start-only child cultures need no record when their parent's look fits. Faith looks stay in the faith layer, not in culture tables: the Islamic beard floor comes from the Muslim faith attire, so a culture's own cuts still serve its Christian, Jewish and other members. A regional record replaces the culture's built-in baseCultures record whole, so carry any hair tendency you keep into the profiles.
 
 ### Dress follows culture, faith, period and court
 
@@ -783,48 +775,32 @@ faith weights.
 
 ### Garment and headwear shapes for regional dress
 
-No garment or headwear is registered yet.
+js/portrait_garments.js registers the regional garments (dalmatica, chlamys, loros, qaba, caftan, durraa, apronDress, shamma) and headwear (qalansuwa, pointedCap, templeRings, maphorion). A wardrobe names them exactly like the built-in shapes, and their colors come from the wardrobe's cloth, trim and fur, so choose those colors for the period. A shape stands for the period's dress at game scale; which culture, faith, period and rank wears it is wardrobe data.
 
 ### Item art follows culture, faith and period
 
 Item art profiles live in data/item_art_<region>.js, one entry per profile id, and are read by the item art selection hook in js/portrait.js. A profile names one culture, tradition or faith, an optional year range, a basis (attested, or the culture, faith or tradition and year it approximates with a one-line reason) and patches to art kind, materials and motifs by item id or by art kind. Prefer a culture's dated profiles and let lookFrom, parent cultures and the tradition approximate the rest instead of copying entries. Items with a saved origin follow it; others follow their holder. Exact fields and the resolution order are in docs/MODDING.md (Period appearance, Item art follows culture, faith and period).
 
-### Dress and item art, West
+### Dress and item art by region
 
-data/wardrobes_west.js and data/item_art_west.js hold no entries yet.
-
-### Dress and item art, East
-
-data/wardrobes_east.js and data/item_art_east.js hold no entries yet.
-
-### Dress and item art, South
-
-data/wardrobes_south.js and data/item_art_south.js hold no entries yet.
+Each region's wardrobes (data/wardrobes_<region>.js) dress every culture of the region through dresses entries whose years join without a gap, and its item art profiles (data/item_art_<region>.js) cover the same cultures the same way. Let a wardrobe declare every part its period owns, and let every item art profile of one culture patch the same items and fields, so a value set for one period never carries into another. The East wardrobes leave the neck chain to the era wardrobe on purpose. Keep the faithCover headwear rules first in every headwear list, so faith covers and clergy dress still come from the subject's own faith. Patch everyday gear whose look varied by people and period, by item id or by art kind, use tradition profiles for gear a whole tradition shared, and leave named treasures with their own art. Start-only and bookmark-only child cultures follow their parent's entries.
 
 ### Barber lists period styles first
 
-The barber lists registered styles after the built-in ones.
+The barber needs no data of its own. It marks and lists first the styles the character's culture-side or winning faith grooming tables name for the current year, so authoring grooming profiles also orders the barber; the general look marks nothing.
 
 ### New hair and beard styles
 
-No hair style or beard cut is registered yet.
+js/portrait_styles.js registers twelve period hair styles and six beard cuts. Name them in grooming profile tables, culture hair tendencies, faith attire beard cuts and clergy rules like built-in ids; each becomes a barber choice. Add a one-sex style to looks.hairSex.
 
 ### New item art kinds for regional items
 
-No item art kind is registered yet.
+js/portrait_item_art.js registers twelve item art kinds (francisca, flangedMace, compositeBow, quiver, kiteShield, hideShield, reliquary, prayerBeads, menorah, torc, lunula, amuletCase). Name one in an item's art.kind, an artEras entry or an item art profile patch like a built-in kind. The kinds take no art flags and suit hand and neck items, since the figure keeps its own drawings for body, waist, feet and ring slots.
 
 ### Items record where and when they were made
 
-Items record no origin yet.
+Item origins are not authored. The engine records the making culture and year of each new exact instance from its creating context, falling back to the definition's homeland, so give a repeatable item an accurate cultures, madeIn or treasure homeland: it decides how granted copies look. Item art profiles then resolve the item by that origin in any hands.
 
-### New items, West
+### New items by region
 
-data/items_west.js holds no item yet.
-
-### New items, East
-
-data/items_east.js holds no item yet.
-
-### New items, South
-
-data/items_south.js holds no item yet.
+Regional items go in data/items_<region>.js under the item rules of docs/designs/items.md (Items by place and period): a homeland, dates and technology through the existing fields, effects within the existing ranges, permanent ids and routed display text. Add only pieces the period item files lack, keep plain everyday gear unchanged in every start (make new pieces fine goods, or common military gear), and draw each with a built-in or registered art kind.
