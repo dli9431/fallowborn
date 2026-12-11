@@ -720,10 +720,10 @@ An item's `art.kind` may name a declared figure kind (data/figure_kinds.js; docs
 Figures and garments). On the standing figure a worn body item of a declared body kind, or of
 an under or over kind with no registered painter, draws the kind's fallback garment, and a feet
 item of a declared feet kind with no painter draws its fallback footwear; cloak and gloves kinds
-draw nothing on the figure yet. The bust keeps its torso, and the item card picture keeps the
-generic emblem for a kind no item art painter draws. Shipped items that name a declared kind
-are listed in the subsections below; their ids, slots and effects are unchanged, so every
-loadout and save is unchanged. Figure painters read an item's defId, ref,
+draw only through their painters (Cloak and glove painters). The bust keeps its torso, and the
+item card picture keeps the generic emblem for a kind no item art painter draws. Shipped items
+that name a declared kind are listed in the subsections below; their ids, slots and effects are
+unchanged, so every loadout and save is unchanged. Figure painters read an item's defId, ref,
 slot, quality, rarity, visualSeed, motif, origin and art; they add no item field and gate
 nothing.
 
@@ -789,7 +789,12 @@ The item slots are unchanged: cloak and gloves are not item slots yet.
 
 ### Cloak and glove painters
 
-No item names a cloak or gloves kind yet.
+No shipped item names a cloak or gloves kind yet. An item whose `art.kind` is a declared cloak
+or gloves kind paints on the figure through js/portrait_cloaks.js: the item's `cloths` or
+`leathers` colour a cloak, `trims` or `threads` its trim, `metals` its clasp and `gems` its
+brooch stone, and glove kinds take `leathers`, `cloths` or `metals` by material. A cloak item is
+worn in the body slot until FW09 adds the cloak slot, and paints at the cloak layer. Gloves and
+cloaks gate nothing, so technology impact is none.
 
 ### Per-copy variation
 

@@ -10242,7 +10242,8 @@ Where kinds are named:
   body slot, a body kind, and an under or over kind with no registered painter,
   draws its fallback garment (an armour fallback also shortens the hem); worn in
   the feet slot, a feet kind with no painter draws its fallback footwear; a
-  cloak or gloves kind draws nothing. The item card picture keeps the generic
+  cloak or gloves kind draws through its painter (Cloak and glove painters)
+  and nothing if none is registered. The item card picture keeps the generic
   emblem until an item art painter draws the kind.
 
 An unknown field, layer, slot or silhouette value, missing display text, a
@@ -10520,8 +10521,17 @@ No mod field; cloak and gloves are not equipment slots yet.
 
 ### Cloak and glove painters
 
-The cloak and gloves kinds are declared in data/figure_kinds.js; no painter is
-registered.
+The cloak and gloves kinds are declared in data/figure_kinds.js and js/portrait_cloaks.js
+paints each: pinnedCloak, tablionCloak, semicircularCloak, furMantle, hoodedCloak and cape on
+the back, cloak front and bust shoulders, and gloves, hawkingGlove, mittens, mailMittens and
+gauntlets on the hands layer in every hand form of a pose record. A mod adds a cloak or gloves
+item by naming one of these kinds in the item's `art.kind`; no new field is needed. The item's
+`cloths` (or `leathers`) colour the cloak, `trims` or `threads` its trim, `metals` its clasp and
+`gems` its brooch stone; gloves read `leathers` (gloves, hawking glove), `cloths` (mittens) or
+`metals` (mail mittens, gauntlets). Until the cloak and gloves slots exist, wear a cloak item in
+the body slot; the figure paints it at the cloak layer. A glove item is read once the gloves
+slot is visible on the figure; until then gloves paint in their default materials. A kind a mod declares itself draws
+nothing until a painter registers for it.
 
 ### Per-copy variation
 
