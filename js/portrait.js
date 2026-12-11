@@ -6373,10 +6373,482 @@ window.FB = window.FB || {};
      portraitDescriptor calls periodWardrobe(period) once the era or
      government wardrobe is chosen. A hook may set period.wardrobeId and
      period.dress.wardrobe; station and role rules stay inside the wardrobe.
-     It is currently inert. */
+
+     FB.periodDress picks each wardrobe part (garments, trim, fur, headwear,
+     chain) from the wardrobes whose dresses entries name the subject's
+     culture, tradition or faith, through the look resolver's chain: the
+     faith layer while the subject's faith dress holds, then the culture,
+     its lookFrom cultures, its parents and its tradition, each nearest the
+     year. A part no entry supplies comes from the era or government
+     wardrobe chosen before, so without dresses entries every portrait wears
+     today's wardrobe. A government form costume keeps its override. At a
+     foreign court (the residence holder's or liege's) the culture side
+     follows the court's culture unless the subject's rank latitude
+     (FBDATA.looks.courtLatitude) lets them keep their own; faith dress and
+     the keepRoles careers always follow the subject's own faith. Pure: no
+     RNG, no state change. Schema: docs/MODDING.md (Period appearance, Dress
+     follows culture, faith, period and court). */
+  var DRESS_PARTS = ['garments', 'trim', 'fur', 'headwear', 'chain'];
+  var DRESS_ENTRY_FIELDS = { culture:1, tradition:1, faith:1, yearMin:1, yearMax:1, basis:1 };
+  var dressCapture = null;
+  function hasOwnV2(table, key) {
+    return plainObjectV2(table) && Object.prototype.hasOwnProperty.call(table, key);
+  }
+  function dressLooks() {
+    return plainObjectV2(FBDATA.looks) ? FBDATA.looks : {};
+  }
+  /* Every dresses entry, keyed by owner: c:culture, t:tradition, r:faith. */
+  function dressIndex(tables) {
+    var index = Object.create(null), any = false;
+    Object.keys(tables).forEach(function (id) {
+      var wardrobe = tables[id];
+      if (!plainObjectV2(wardrobe) || !Array.isArray(wardrobe.dresses)) return;
+      wardrobe.dresses.forEach(function (entry, at) {
+        if (!plainObjectV2(entry)) return;
+        var key = typeof entry.culture === 'string' ? 'c:' + entry.culture
+          : typeof entry.tradition === 'string' ? 't:' + entry.tradition
+            : typeof entry.faith === 'string' ? 'r:' + entry.faith : '';
+        if (!key) return;
+        (index[key] = index[key] || []).push({ wardrobe:id, entry:entry, at:at });
+        any = true;
+      });
+    });
+    return any ? index : null;
+  }
+  /* An owner's entries nearest the year first: the one covering it, then
+     the others by distance, an earlier one first on a tie. */
+  function dressRows(index, key, year, link) {
+    var list = index[key] || [];
+    return list.map(function (row, order) {
+      var entry = row.entry;
+      var lo = typeof entry.yearMin === 'number' ? entry.yearMin : -Infinity;
+      var hi = typeof entry.yearMax === 'number' ? entry.yearMax : Infinity;
+      var later = year < lo, gap = later ? lo - year : (year > hi ? year - hi : 0);
+      return { wardrobe:row.wardrobe, owner:key.slice(2), gap:gap, later:later, order:order,
+        link:link || (gap === 0 ? 'sameDate' : (later ? 'laterDate' : 'earlierDate')),
+        yearMin:entry.yearMin, yearMax:entry.yearMax };
+    }).sort(function (a, b) {
+      return a.gap - b.gap || (a.later ? 1 : 0) - (b.later ? 1 : 0) || a.order - b.order;
+    });
+  }
+  function lookRecordOf(id) {
+    var regional = FBDATA.lookCultures, base = dressLooks().baseCultures;
+    if (hasOwnV2(regional, id) && plainObjectV2(regional[id])) return regional[id];
+    return hasOwnV2(base, id) && plainObjectV2(base[id]) ? base[id] : null;
+  }
+  /* The culture side of the chain: the culture, its lookFrom cultures in
+     declared order (depth first), its parents nearest first, its tradition. */
+  function dressCultureLinks(index, state, culture, year) {
+    var links = [], seen = Object.create(null);
+    function push(rows) { Array.prototype.push.apply(links, rows); }
+    seen[culture] = true;
+    push(dressRows(index, 'c:' + culture, year, null));
+    (function follow(record) {
+      var from = record && Array.isArray(record.lookFrom) ? record.lookFrom : [];
+      for (var i = 0; i < from.length; i++) {
+        var id = from[i];
+        if (typeof id !== 'string' || seen[id]) continue;
+        seen[id] = true;
+        push(dressRows(index, 'c:' + id, year, 'lookFrom'));
+        follow(lookRecordOf(id));
+      }
+    })(lookRecordOf(culture));
+    var exists = !!(FB.cultureExists && FB.cultureExists(culture, state));
+    var lineage = exists && FB.cultureLineage ? FB.cultureLineage(culture, state) : [];
+    for (var i = 1; i < lineage.length; i++) {
+      if (seen[lineage[i]]) continue;
+      seen[lineage[i]] = true;
+      push(dressRows(index, 'c:' + lineage[i], year, 'parentCulture'));
+    }
+    var tradition = exists && FB.cultureGroup ? FB.cultureGroup(culture, state) : '';
+    if (tradition) push(dressRows(index, 't:' + tradition, year, 'traditionProfile'));
+    return links;
+  }
+  function dressFaithLinks(index, faithLineage, year) {
+    var links = [];
+    faithLineage.forEach(function (id) {
+      Array.prototype.push.apply(links, dressRows(index, 'r:' + id, year, 'faithProfile'));
+    });
+    return links;
+  }
+  /* Each part from the first link whose wardrobe declares it, else from the
+     base wardrobe. */
+  function dressParts(tables, links, baseId) {
+    var out = {};
+    DRESS_PARTS.forEach(function (part) {
+      for (var i = 0; i < links.length; i++) {
+        var wardrobe = tables[links[i].wardrobe];
+        if (plainObjectV2(wardrobe) && Array.isArray(wardrobe[part])) {
+          var row = links[i];
+          out[part] = { wardrobe:row.wardrobe, link:row.link, owner:row.owner,
+            yearMin:row.yearMin, yearMax:row.yearMax };
+          return;
+        }
+      }
+      out[part] = { wardrobe:baseId, link:'baseWardrobe' };
+    });
+    return out;
+  }
+  /* The share of subjects who keep their faith's dress (covers, garment
+     swaps, faith wardrobes): looks.courtDress.faithDress moved by the
+     traitWeights faith weights. Without faithDress the faith dress holds. */
+  function faithDressHolds(c, identity, looks) {
+    var court = plainObjectV2(looks.courtDress) ? looks.courtDress : null;
+    if (!court || typeof court.faithDress !== 'number') return { holds:true, weight:null };
+    var weight = court.faithDress, weights = plainObjectV2(looks.traitWeights) ? looks.traitWeights : {};
+    var counted = Object.create(null);
+    (Array.isArray(c.traits) ? c.traits : []).forEach(function (trait) {
+      if (typeof trait !== 'string' || counted[trait] || !hasOwnV2(weights, trait)) return;
+      counted[trait] = true;
+      var entry = weights[trait];
+      if (plainObjectV2(entry) && typeof entry.faith === 'number' && isFinite(entry.faith)) {
+        weight += entry.faith;
+      }
+    });
+    weight = clampV2(weight, 0, 1);
+    return { holds:weight >= 1 || saltedUnit(identity, 'look-faith', 0) < weight, weight:weight };
+  }
+  /* The realm whose court a subject lives at, as the portrait's government
+     scope reads it: the player's liege or local holder, a ruler's own realm
+     (no foreign court), otherwise the residence holder. */
+  function dressCourtRealm(state, c) {
+    if (!state || !plainObjectV2(state.realms) || !c) return null;
+    var p = state.player;
+    if (p && c.id && c.id === p.charId) {
+      if (state.realms.player && state.realms.player.alive) return null;
+      return p.liege || (state.holder && state.holder[p.provinceId]) ||
+        (state.owner && state.owner[p.provinceId]) || null;
+    }
+    if (c.id && hasOwnV2(state.realms, c.id) && state.realms[c.id] === c) return null;
+    if (c.id && state.chars && FB.realmIdForRulerCharacter &&
+        FB.realmIdForRulerCharacter(state, c)) return null;
+    if (typeof c.realmId === 'string' && hasOwnV2(state.realms, c.realmId)) return c.realmId;
+    var pid = c.homeProvinceId || c.provinceId;
+    if (!pid && p && c.id && FB.characterResidence) pid = FB.characterResidence(state, c);
+    return pid && (state.holder && state.holder[pid] || state.owner && state.owner[pid]) || null;
+  }
+  /* The descriptor's station tier and career, read the same way. */
+  function dressSubject(period) {
+    var state = period.state, c = period.c || {}, opts = period.opts || {};
+    var isPlayer = !!(state && state.player && c.id === state.player.charId);
+    var tier = opts.tier !== undefined ? opts.tier : (isPlayer
+      ? state.player.tier : (FB.stationOf ? FB.stationOf(c) : c.station || 0));
+    var year = Number(period.year) || 0;
+    var child = year - (isFinite(c.born) ? c.born : year) < 13;
+    var profession = opts.profession !== undefined && opts.profession !== null ? opts.profession
+      : (c.career && c.career.profession) ||
+        (isPlayer && state.player.profession) || c.role || 'none';
+    return { tier:clampV2(Math.round(Number(tier) || 0), 0, 7),
+      profession:child ? 'none' : (profession || 'none') };
+  }
+  function governmentCostume(period, tables) {
+    var forms = FBDATA.governmentForms || {};
+    var formId = period.ladderContext && period.ladderContext.formId;
+    var form = typeof formId === 'string' && hasOwnV2(forms, formId) ? forms[formId] : null;
+    return !!(form && typeof form.costume === 'string' && hasOwnV2(tables, form.costume));
+  }
+  /* Neither the government form nor the era named a costume: the first
+     wardrobe marked default, else the wardrobe chosen before. */
+  function defaultWardrobeId(period, tables) {
+    var eras = FBDATA.eras || {}, c = period.c || {};
+    var eraId = typeof c.era === 'string' && hasOwnV2(eras, c.era) ? c.era
+      : FB.campaignEra ? FB.campaignEra(period.state) : null;
+    var era = eraId && hasOwnV2(eras, eraId) ? eras[eraId] : null;
+    if (era && typeof era.costume === 'string' && hasOwnV2(tables, era.costume)) return period.wardrobeId;
+    var ids = Object.keys(tables);
+    for (var i = 0; i < ids.length; i++) {
+      if (plainObjectV2(tables[ids[i]]) && tables[ids[i]].default === true) return ids[i];
+    }
+    return period.wardrobeId;
+  }
+  function hasFaithCover(rules) {
+    return Array.isArray(rules) && rules.some(function (rule) {
+      return plainObjectV2(rule) && !!rule.faithCover;
+    });
+  }
+  function resolveDress(period) {
+    var tables = FBDATA.wardrobes, looks = dressLooks();
+    var info = { applied:false };
+    if (!plainObjectV2(tables) || !period || !period.dress) return info;
+    var c = period.c || {}, state = period.state || null;
+    var government = governmentCostume(period, tables);
+    var baseId = government ? period.wardrobeId : defaultWardrobeId(period, tables);
+    var base = plainObjectV2(tables[baseId]) ? tables[baseId] : {};
+    var keys = [];
+    info.applied = true;
+    info.base = baseId;
+    info.government = government;
+    /* Faith dress: a subject whose faith dress lapses (the cynical weight)
+       sheds the faith's covers and garment swaps and its faith wardrobes. */
+    var faith = faithDressHolds(c, period.identity, looks);
+    info.faithDress = faith.holds;
+    info.faithDressWeight = faith.weight;
+    var attire = plainObjectV2(period.dress.attire) ? period.dress.attire : {};
+    if (!faith.holds && (attire.covers !== undefined || attire.garments !== undefined)) {
+      var relaxed = {};
+      Object.keys(attire).forEach(function (key) {
+        if (key !== 'covers' && key !== 'garments') relaxed[key] = attire[key];
+      });
+      period.dress.attire = relaxed;
+      keys.push('faithDress=relaxed');
+    }
+    var parts = null, index = government ? null : dressIndex(tables);
+    var year = Math.floor(Number(period.year) || 0);
+    var culture = String(period.culture || '');
+    /* Without dresses entries the court changes nothing, so it is read only
+       for explain. */
+    if (index || (dressCapture && !government)) {
+      var religion = period.religion;
+      var faithId = religion && typeof religion.id === 'string' ? religion.id : '';
+      var lineage = faithId && FB.faithLineage ? FB.faithLineage(faithId, state) : [];
+      if (faithId && !lineage.length) lineage = [faithId];
+      var faithSide = index && faith.holds ? dressFaithLinks(index, lineage, year) : [];
+      if (index) {
+        parts = dressParts(tables, faithSide.concat(dressCultureLinks(index, state, culture, year)), baseId);
+      }
+      /* The foreign-court rule: hair and beard never change here; the
+         culture side of dress follows the court unless rank keeps it. A
+         latitude of 1 always keeps, 0 always conforms. */
+      var courtRealm = dressCourtRealm(state, c);
+      var courtCulture = courtRealm && FB.realmCultureId ? FB.realmCultureId(state, courtRealm) : null;
+      if (courtCulture && courtCulture !== culture) {
+        var subject = dressSubject(period);
+        var court = plainObjectV2(looks.courtDress) ? looks.courtDress : {};
+        var keeps = faith.holds && Array.isArray(court.keepRoles) && court.keepRoles.length &&
+          FB.professionHasRole && FB.professionHasRole(subject.profession, court.keepRoles);
+        var latitude = FB.periodLooks && FB.periodLooks.courtLatitude
+          ? FB.periodLooks.courtLatitude(subject.tier) : null;
+        var roll = saltedByte(period.identity, 'look-court', 0) / 256;
+        var conforms = !keeps && typeof latitude === 'number' && roll >= latitude;
+        info.court = { realm:courtRealm, culture:courtCulture, tier:subject.tier, latitude:latitude,
+          roll:roll, keepsRole:!!keeps, conforms:conforms };
+        if (conforms && index) {
+          var ownParts = parts;
+          parts = dressParts(tables, faithSide.concat(dressCultureLinks(index, state, courtCulture, year)), baseId);
+          info.ownParts = ownParts;
+          if (DRESS_PARTS.some(function (part) {
+            return parts[part].wardrobe !== ownParts[part].wardrobe;
+          })) keys.push('court=' + courtCulture);
+        }
+      }
+    }
+    if (parts) {
+      var differs = DRESS_PARTS.some(function (part) { return parts[part].wardrobe !== baseId; });
+      var wardrobe = {};
+      DRESS_PARTS.forEach(function (part) {
+        var source = tables[parts[part].wardrobe];
+        wardrobe[part] = plainObjectV2(source) ? source[part] : undefined;
+      });
+      /* Faith covers come from the subject's own faith at any court: a court
+         headwear without a faith cover rule keeps the subject's own ones. */
+      var ownHead = info.ownParts && tables[info.ownParts.headwear.wardrobe];
+      if (info.ownParts && parts.headwear.wardrobe !== info.ownParts.headwear.wardrobe &&
+          !hasFaithCover(wardrobe.headwear) && plainObjectV2(ownHead) && hasFaithCover(ownHead.headwear)) {
+        wardrobe.headwear = ownHead.headwear.filter(function (rule) {
+          return plainObjectV2(rule) && !!rule.faithCover;
+        }).concat(Array.isArray(wardrobe.headwear) ? wardrobe.headwear : []);
+        parts.headwear.ownCovers = true;
+      }
+      info.parts = parts;
+      if (!differs && !parts.headwear.ownCovers) parts = null;
+    }
+    if (parts) {
+      period.dress.wardrobe = wardrobe;
+      period.wardrobeId = parts.garments.wardrobe;
+      keys.push('dress=' + DRESS_PARTS.map(function (part) {
+        return part + ':' + parts[part].wardrobe;
+      }).join(';') + (parts.headwear.ownCovers ? ';ownCovers' : ''));
+    } else if (baseId !== period.wardrobeId) {
+      period.dress.wardrobe = base;
+      period.wardrobeId = baseId;
+      keys.push('dress=' + baseId);
+    }
+    if (!info.parts) info.parts = dressParts(tables, [], period.wardrobeId);
+    info.wardrobe = period.wardrobeId;
+    info.keys = keys.slice();
+    if (keys.length && Array.isArray(period.keys)) Array.prototype.push.apply(period.keys, keys);
+    return info;
+  }
+  /* Without FB.periodDress (a test taking it away), the era or government
+     wardrobe stands as chosen. */
   function periodWardrobe(period) {
+    var selection = FB.periodDress;
+    if (selection && typeof selection.apply === 'function') selection.apply(period);
     return period;
   }
+  FB.periodDress = {
+    apply:function (period) {
+      var info = resolveDress(period);
+      if (dressCapture) {
+        Object.keys(info).forEach(function (key) { dressCapture[key] = info[key]; });
+      }
+      return period;
+    },
+    /* What dressed one subject: the base wardrobe, whether a government
+       costume overrode the chain, the faith dress roll, the court (realm,
+       culture, rank latitude, roll, conformity) and each part's source
+       wardrobe and link. Pure; tests and tools read it. */
+    explain:function (c, year, state, opts) {
+      var out = { applied:false }, previous = dressCapture;
+      dressCapture = out;
+      try { FB.characterLook(c, year, state, opts || {}); }
+      finally { dressCapture = previous; }
+      return out;
+    },
+    courtRealm:dressCourtRealm
+  };
+
+  /* Validation of wardrobe dresses entries and default marks, and of the
+     courtDress look field. Ids are checked against the given catalogue. */
+  function dressBookmarkHas(data, table, id) {
+    var bookmarks = plainObjectV2(data.bookmarks) ? data.bookmarks : {};
+    return Object.keys(bookmarks).some(function (key) {
+      var def = bookmarks[key];
+      if (!plainObjectV2(def)) return false;
+      if (hasOwnV2(def[table], id)) return true;
+      var revisions = plainObjectV2(def.revisions) ? def.revisions : {};
+      return Object.keys(revisions).some(function (r) {
+        return plainObjectV2(revisions[r]) && hasOwnV2(revisions[r][table], id);
+      });
+    });
+  }
+  function dressKnown(data, kind, id) {
+    if (typeof id !== 'string' || !id) return false;
+    if (kind === 'culture') {
+      return hasOwnV2(data.cultures, id) || dressBookmarkHas(data, 'cultures', id) ||
+        !!(FB.cultureExists && FB.cultureExists(id, null));
+    }
+    if (kind === 'faith') {
+      return hasOwnV2(data.religions, id) || dressBookmarkHas(data, 'religions', id) ||
+        !!(FB.faithExists && FB.faithExists(id, null));
+    }
+    return hasOwnV2(data.cultureTraditions, id);
+  }
+  function dressRoleKnown(data, role) {
+    if (typeof role !== 'string') return false;
+    if (hasOwnV2(FB.CAREER_ROLES, role)) return true;
+    var careers = plainObjectV2(data.careers) ? data.careers : {};
+    return Object.keys(careers).some(function (key) {
+      var def = careers[key];
+      return plainObjectV2(def) && (def.role === role ||
+        (Array.isArray(def.roles) && def.roles.indexOf(role) >= 0));
+    });
+  }
+  function dressBasisFault(data, basis) {
+    if (basis === 'attested') return '';
+    if (!plainObjectV2(basis)) return FB.T('needs a basis: attested, or from, year and reason for an approximation.');
+    var extra = Object.keys(basis).filter(function (key) {
+      return key !== 'from' && key !== 'year' && key !== 'reason';
+    });
+    if (extra.length) return FB.T('has an unrecognized basis field {field}.', { field:extra[0] });
+    if (!(dressKnown(data, 'culture', basis.from) || dressKnown(data, 'faith', basis.from) ||
+        dressKnown(data, 'tradition', basis.from))) {
+      return FB.T('has a basis that names no culture, faith or tradition.');
+    }
+    if (typeof basis.year !== 'number' || Math.floor(basis.year) !== basis.year) {
+      return FB.T('has a basis year that is not an integer.');
+    }
+    if (typeof basis.reason !== 'string' || !basis.reason.trim() || basis.reason.length > 240) {
+      return FB.T('has a basis reason that is not one line of 1 to 240 characters.');
+    }
+    return '';
+  }
+  function dressFaults(data) {
+    data = data || FBDATA;
+    var out = [], tables = plainObjectV2(data.wardrobes) ? data.wardrobes : {};
+    var spans = Object.create(null);
+    function bad(id, at, detail) {
+      out.push(FB.T('Wardrobe {id} dresses entry {index} {detail}',
+        { id:id, index:at, detail:detail }));
+    }
+    Object.keys(tables).forEach(function (id) {
+      var wardrobe = tables[id];
+      if (!plainObjectV2(wardrobe)) return;
+      if (wardrobe.default !== undefined && typeof wardrobe.default !== 'boolean') {
+        out.push(FB.T('Wardrobe {id} default must be true or false.', { id:id }));
+      }
+      if (wardrobe.dresses === undefined) return;
+      if (!Array.isArray(wardrobe.dresses) || wardrobe.dresses.length > 64) {
+        out.push(FB.T('Wardrobe {id} dresses must list up to 64 entries.', { id:id }));
+        return;
+      }
+      wardrobe.dresses.forEach(function (entry, at) {
+        if (!plainObjectV2(entry)) { bad(id, at, FB.T('must be an object.')); return; }
+        Object.keys(entry).forEach(function (key) {
+          if (!hasOwnV2(DRESS_ENTRY_FIELDS, key)) bad(id, at, FB.T('has an unrecognized field {field}.', { field:key }));
+        });
+        var kinds = ['culture', 'tradition', 'faith'].filter(function (kind) {
+          return entry[kind] !== undefined;
+        });
+        if (kinds.length !== 1) {
+          bad(id, at, FB.T('must name exactly one culture, tradition or faith.'));
+          return;
+        }
+        var kind = kinds[0];
+        if (!dressKnown(data, kind, entry[kind])) {
+          bad(id, at, FB.T('names an unknown {kind} {value}.', { kind:kind, value:String(entry[kind]) }));
+        }
+        var fault = dressBasisFault(data, entry.basis);
+        if (fault) bad(id, at, fault);
+        ['yearMin', 'yearMax'].forEach(function (key) {
+          var value = entry[key];
+          if (value !== undefined && (typeof value !== 'number' || Math.floor(value) !== value)) {
+            bad(id, at, FB.T('has a {field} that is not an integer year.', { field:key }));
+          }
+        });
+        var lo = typeof entry.yearMin === 'number' ? entry.yearMin : -Infinity;
+        var hi = typeof entry.yearMax === 'number' ? entry.yearMax : Infinity;
+        if (lo > hi) { bad(id, at, FB.T('has yearMin after yearMax.')); return; }
+        var owner = kind + ':' + entry[kind];
+        (spans[owner] = spans[owner] || []).push({ lo:lo, hi:hi, id:id, at:at });
+      });
+    });
+    Object.keys(spans).forEach(function (owner) {
+      var list = spans[owner].sort(function (a, b) { return a.lo - b.lo; });
+      for (var i = 1; i < list.length; i++) {
+        if (list[i].lo <= list[i - 1].hi) {
+          out.push(FB.T('Wardrobes {first} and {second} dress {owner} in overlapping years.',
+            { first:list[i - 1].id, second:list[i].id, owner:owner }));
+          break;
+        }
+      }
+    });
+    return out;
+  }
+  FB.periodDress.faults = dressFaults;
+  /* Base and bookmark validation of wardrobes also checks dresses entries. */
+  var wardrobeShapeChecks = FB.validateWardrobeData;
+  FB.validateWardrobeData = function () {
+    return wardrobeShapeChecks.apply(this, arguments).concat(dressFaults(FBDATA));
+  };
+  /* looks.courtDress: { keepRoles, faithDress }, checked by the look
+     validator (js/portrait_looks.js) through its extension table. */
+  FB.periodLookFields = FB.periodLookFields || {};
+  if (!FB.periodLookFields.looks) FB.periodLookFields.looks = {};
+  if (!FB.periodLookFields.profile) FB.periodLookFields.profile = {};
+  FB.periodLookFields.looks.courtDress = function (value, path, data) {
+    data = data || FBDATA;
+    if (!plainObjectV2(value)) return FB.T('must be an object of keepRoles and faithDress.');
+    var extra = Object.keys(value).filter(function (key) {
+      return key !== 'keepRoles' && key !== 'faithDress';
+    });
+    if (extra.length) return FB.T('has an unrecognized field {field}.', { field:extra[0] });
+    if (value.keepRoles !== undefined) {
+      if (!Array.isArray(value.keepRoles) || value.keepRoles.length > 16) {
+        return FB.T('keepRoles must list up to 16 career roles.');
+      }
+      for (var i = 0; i < value.keepRoles.length; i++) {
+        if (!dressRoleKnown(data, value.keepRoles[i])) {
+          return FB.T('keepRoles names a role no career has: {role}.', { role:String(value.keepRoles[i]) });
+        }
+      }
+    }
+    if (value.faithDress !== undefined && !(typeof value.faithDress === 'number' &&
+        isFinite(value.faithDress) && value.faithDress >= 0 && value.faithDress <= 1)) {
+      return FB.T('faithDress must be a number from 0 to 1.');
+    }
+    return '';
+  };
   /* ===== end wardrobe selection ===== */
 
   /* ===== Period appearance: item art selection =====

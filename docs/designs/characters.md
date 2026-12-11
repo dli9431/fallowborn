@@ -1933,9 +1933,47 @@ data/looks_south.js joins an empty culture table into FBDATA.lookCultures.
 
 ### Dress follows culture, faith, period and court
 
-The descriptor passes its period context through an inert wardrobe selection hook before
-costume resolution; the chosen wardrobe is unchanged. data/looks.js has an empty court latitude
-block.
+Culture, faith and campaign year pick a portrait's dress. The wardrobe selection hook
+(FB.periodDress, at the end of js/portrait.js) runs after the era or government wardrobe is
+chosen. Wardrobes declare which cultures, traditions and faiths they dress and in which years
+(dresses entries, each with a basis). Each wardrobe part (garments with their cloth colors, trim,
+fur, headwear including crowns and other regalia, and the neck chain) comes from the first
+wardrobe that declares it along the look resolver's chain. The faith layer comes first while the
+subject's faith dress holds. Then come the culture, its lookFrom cultures, its parents and its
+tradition, each nearest the year. A part no entry supplies comes from the era or government
+wardrobe, so with no dresses entries every portrait wears the wardrobe it wore before. Station
+and career role rules stay inside each wardrobe. A government form that names a costume keeps
+that costume and skips the chain. The two built-in wardrobes, medieval and late_antique, are
+marked default. When neither the era nor the government names a costume, the first default
+wardrobe dresses.
+
+Foreign courts. A subject's court is their residence holder's realm. The player's is their liege
+or local holder. A ruler is at their own court. When the court ruler's culture differs from the
+subject's, the culture side of dress follows the court's culture unless rank lets the subject
+keep their own. FBDATA.looks.courtLatitude gives, by station tier from 0 (serf) to 7 (emperor),
+the share of subjects free to keep their own dress: .1, .15, .25, .4, .6, .8, 1, 1. An
+identity byte under the look-court salt decides who conforms. Commoners and newcomers therefore
+mostly fit in, while a foreign-born queen or king consort keeps her own dress. Spouses follow
+the same rule by their own rank. Hair and beard never follow the court; they keep the subject's
+own culture and faith.
+
+Faith dress always comes from the subject's own faith, whatever the court. This covers the
+faith covers, the faith garment swaps, faith wardrobes and conformity for clergy. Careers with a
+role in looks.courtDress.keepRoles (clergy and cloister) dress by their own culture at any
+court. A conforming subject whose court headwear has no faith cover rule keeps their own
+wardrobe's faith cover rules first. Faith dress holds for a share looks.courtDress.faithDress
+(1) of subjects, moved by the traitWeights faith weights, so a cynical subject (-.6) keeps it
+four times in ten. The roll reuses the grooming faith salt, so a subject whose faith look wins
+also keeps the faith dress. A subject whose faith dress lapses sheds the faith's covers,
+garment swaps and faith wardrobes, and a lapsed cleric conforms like anyone else. A character
+who converts wears the new faith's covers and faith wardrobes at once.
+
+Selection is a pure read with no RNG and no saved state. Residence, conversion and data changes
+take effect on the next paint. The visual key gains each part's source wardrobe, the court
+culture when it changed a part, and the lapsed faith dress, so cached faces refresh.
+FB.periodDress.explain(character, year, state, options) reports the base wardrobe, the faith
+dress roll, the court with its latitude and roll, and each part's source. Technology impact:
+none, since dress is presentation only and gates nothing.
 
 ### Garment and headwear shapes for regional dress
 

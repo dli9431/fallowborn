@@ -766,7 +766,20 @@ data/looks_south.js holds no profile yet.
 
 ### Dress follows culture, faith, period and court
 
-No court latitude data is authored yet.
+A regional wardrobe states what it dresses in a `dresses` list on the wardrobe itself, so a
+regional wardrobe file needs no other table. Each entry names one culture, tradition or faith,
+optional `yearMin` and `yearMax`, and a `basis`, exactly as a look profile does. Declare only the
+parts that differ (garments, trim, fur, headwear, chain). A part you leave out comes from the
+next link of the chain and finally from the era's default wardrobe. Keep station and career
+role rules inside the wardrobe, as the default ones do, and keep a `faithCover` headwear rule
+where the culture's faiths cover the head. Two entries for one culture, tradition or faith may
+not share a year, even across wardrobes. The built-in `medieval` and `late_antique` wardrobes are
+marked `default: true` and are the fallback for every subject no entry reaches.
+
+The court block of data/looks.js holds the rank-to-latitude curve (`courtLatitude`, one share
+per station tier) and `courtDress` (`keepRoles`, `faithDress`). Change the curve to make a court
+more or less uniform. Faith dress weights for traits live in `traitWeights` beside the grooming
+faith weights.
 
 ### Garment and headwear shapes for regional dress
 

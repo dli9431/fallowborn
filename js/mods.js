@@ -3930,8 +3930,20 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end look profile validator ===== */
 
-  /* ===== Period appearance: wardrobe selection validator ===== */
+  /* ===== Period appearance: wardrobe selection validator =====
+     A mod's wardrobes may declare dresses entries (the culture, tradition
+     or faith and years a wardrobe dresses, with basis) and the default
+     mark; its looks may set courtLatitude and courtDress, checked by the
+     look validator. wardrobes merge by key through the existing wardrobes
+     root, so nothing more is applied here. Validation reads the staged
+     catalogue, so an entry may name a culture or faith the same mod adds. */
   function validatePeriodWardrobes(mod) {
+    if (!own(mod, 'wardrobes') && !own(mod, 'looks')) return mod;
+    if (!FB.periodDress || typeof FB.periodDress.faults !== 'function') {
+      fail(own(mod, 'wardrobes') ? 'wardrobes' : 'looks', 'needs the wardrobe selection, which is not loaded.');
+    }
+    var faults = FB.periodDress.faults(FBDATA);
+    if (faults.length) fail('wardrobes', faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyPeriodWardrobes(mod) {

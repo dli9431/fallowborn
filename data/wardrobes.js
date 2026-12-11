@@ -22,6 +22,10 @@
        bareheaded.
      chain: rules; when any matches, a full figure wears a neck chain with
        its faith's pendant (attire.pendant) or a stone.
+     default: true marks a default wardrobe. Regional wardrobes that declare
+       the cultures, traditions and faiths they dress (dresses, docs/MODDING.md,
+       Period appearance) replace its parts only where they apply; when no
+       era or government costume is named, the first default wardrobe dresses.
 
    Rule conditions (all must hold; a rule without conditions always does):
      child, female: true or false
@@ -42,6 +46,7 @@ window.FBDATA = window.FBDATA || {};
 
 FBDATA.wardrobes = {
   medieval:{
+    default:true,
     garments:[
       { role:'cloister', garment:'habit', color:[96,80,58] },
       { role:'clergy', garment:'cassock', color:[60,56,62] },
@@ -107,6 +112,7 @@ FBDATA.wardrobes = {
   },
   /* Clavi tunics, fastened mantles and vestments mark late antique rank. */
   late_antique:{
+    default:true,
     garments:[
       { role:'cloister', garment:'lateVestment', color:[105,99,79] },
       { role:'clergy', garment:'lateVestment', color:[218,209,180] },

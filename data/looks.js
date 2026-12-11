@@ -109,6 +109,19 @@ FBDATA.looks = {
   /* ----- end clergy faith rules ----- */
 
   /* ----- Court latitude ----- */
+  /* At a foreign court (the residence holder's or liege's culture differs
+     from the subject's), dress leans toward the court's wardrobes. The
+     share of subjects free to keep their own culture's dress, by station
+     tier from 0 (serf) to 7 (emperor): commoners and newcomers mostly fit
+     in, a foreign-born queen or king consort keeps her own. Hair and beard
+     never follow the court. */
+  courtLatitude:[.1, .15, .25, .4, .6, .8, 1, 1],
+  /* keepRoles: careers with these roles dress by their own culture and
+     faith at any court while their faith dress holds. faithDress: the share
+     of subjects who keep their faith's dress (covers, garment swaps, faith
+     wardrobes), moved by the traitWeights faith weights above, so a cynical
+     subject may set it aside. */
+  courtDress:{ keepRoles:['clergy', 'cloister'], faithDress:1 },
   /* ----- end court latitude ----- */
 };
 
