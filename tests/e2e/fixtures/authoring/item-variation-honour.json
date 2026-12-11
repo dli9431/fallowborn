@@ -1,0 +1,64 @@
+{
+  "name": "Probe honour robe variation",
+  "items": {
+    "variation_honour_robe": {
+      "name": "Probe Robe of Honour",
+      "icon": "🧥",
+      "rarity": "fine",
+      "value": 40,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "body",
+      "ageMin": 14,
+      "fx": { "prestige": 1 },
+      "art": { "kind": "robeOfHonour", "cloths": ["#6a2f3a"], "threads": ["#c8a04a", "#e6e2d4", "#2f4a6e"] },
+      "desc": "A long robe of honour whose bands and borders differ from copy to copy."
+    }
+  },
+  "itemVariation": {
+    "robeOfHonour": {
+      "patterns": [
+        { "form": "plain", "weight": 2 },
+        { "form": "stripe" },
+        { "form": "check" },
+        { "form": "lozenge" },
+        { "form": "roundels" },
+        { "form": "scatter" }
+      ],
+      "bands": [
+        { "form": "none" },
+        { "form": "collar" },
+        { "form": "cuff" },
+        { "form": "hem" },
+        { "form": "chest" },
+        { "form": "upperSleeve" }
+      ],
+      "trims": [
+        { "form": "bare", "width": 0 },
+        { "form": "narrow", "width": 1 },
+        { "form": "medium", "width": 2.5 },
+        { "form": "broad", "width": 4 }
+      ],
+      "collars": [
+        { "form": "round" },
+        { "form": "vee" },
+        { "form": "square" },
+        { "form": "standing" },
+        { "form": "band" },
+        { "form": "keyhole" }
+      ],
+      "clasps": [
+        { "form": "none" },
+        { "form": "toggle" },
+        { "form": "brooch" },
+        { "form": "buckle" }
+      ],
+      "cuts": [
+        { "form": "none" },
+        { "form": "sideSlit" },
+        { "form": "frontSlit" },
+        { "form": "gores" }
+      ]
+    }
+  }
+}

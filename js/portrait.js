@@ -1449,6 +1449,9 @@ window.FB = window.FB || {};
     };
     result.key = [slot,result.ref,result.defId,art.kind,result.quality,
       result.visualSeed,result.motif,result.grip,JSON.stringify(art)].map(keyToken).join(':');
+    /* a kind with a variation table adds its table and maker culture */
+    var variationToken = FB.itemVariation ? FB.itemVariation.key(art.kind,result.origin) : '';
+    if (variationToken) result.key += ':' + keyToken(variationToken);
     return result;
   }
   function visibleAilments(c) {
@@ -5722,7 +5725,9 @@ window.FB = window.FB || {};
     drawItemArt(ctx, item, W / 2, H / 2, artScale, 0, false);
     /* ===== Figures and garments: item card variation =====
        A worn kind with a variation table (FBDATA.itemVariation) decorates
-       its item card picture here; no kind has one yet. */
+       its item card picture here, clipped to the garment silhouette; a
+       kind with no table, and a small icon, are left as drawn above. */
+    if (FB.itemVariation) FB.itemVariation.paintCard(ctx, item, W, H, artScale);
     /* ===== end item card variation ===== */
     ctx.strokeStyle = item.quality === 'masterwork' ? 'rgba(235,201,102,0.85)' :
       'rgba(200,170,90,0.35)';
