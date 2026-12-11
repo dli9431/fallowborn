@@ -206,7 +206,7 @@ FBDATA.items_high_medieval = {
   brigandine: { name:'Brigandine', icon:'🛡', rarity:'common', value:125,
     unique:false, slot:'body', ageMin:14, militaryMarket:true, fx:{ battle:0.05 }, qualityFx:{ battle:0.005 },
     requiresTech:'plate_armor', yearMin:1390, cultures:['frankish', 'german', 'norman', 'english', 'gaelic', 'brezhon', 'iberian', 'italian', 'lombard', 'occitan', 'basque', 'norse', 'roman', 'gothic', 'brittonic', 'pictish_476', 'saxon_476', 'frisian_476', 'elbegermanic_476', 'north_germanic_476'],
-    art:{ kind:'jack', cloths:['#6e2a2a','#2f4a35'], metals:['#c8b678','#b9c0c0'], threads:['#3a2a20'], studs:true },
+    art:{ kind:'brigandine', cloths:['#6e2a2a','#2f4a35'], metals:['#c8b678','#b9c0c0'], threads:['#3a2a20'], studs:true },
     desc:'A cloth coat lined with small iron plates. The rows of rivet heads that hold them show on the outside.' },
   hand_gun: { name:'Hand Gun', icon:'💥', rarity:'common', value:60,
     unique:false, slot:'hand', grip:2, ageMin:16, militaryMarket:true, fx:{ battle:0.04 }, qualityFx:{ battle:0.005 },

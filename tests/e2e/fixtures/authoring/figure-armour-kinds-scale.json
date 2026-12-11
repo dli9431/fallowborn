@@ -1,0 +1,18 @@
+{
+  "name": "Armour kinds, scale coat",
+  "items": {
+    "armour_kinds_scale_coat": {
+      "name": "Iron Scale Coat",
+      "icon": "🛡",
+      "rarity": "common",
+      "value": 90,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "body",
+      "ageMin": 14,
+      "fx": { "battle": 0.04 },
+      "art": { "kind": "scale", "metals": ["#8f9aa1"], "leathers": ["#4a3021"] },
+      "desc": "Small iron scales sewn in lapping rows on a leather coat that reaches the knee."
+    }
+  }
+}

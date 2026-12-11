@@ -2581,7 +2581,76 @@ fitted gown.
 
 ### Armour kinds
 
-The armour kinds are declared; js/portrait_armour.js registers no painter yet.
+js/portrait_armour.js registers a painter for each declared armour kind. The body armours (mail,
+scale, lamellar, brigandine and plate) paint at the over layer, at figure size (`figure` for the
+body, `sleeves` for each arm) and at bust size (`shoulders`). The armoured feet (mailChausses and
+sabatons) paint at the feet layer, in place of the built-in shoes. Each kind is its own
+construction:
+
+- **Mail:** a hauberk with long sleeves and a knee-length skirt split at the front. It has a
+  close round neck bound in leather, cut low enough for a coif to sit over it.
+- **Scale:** a coat of scales hung in rows, each row lapping the row below. It is bound in
+  leather at the neck and hem and has short sleeves.
+- **Lamellar:** rows of narrow lames laced across their upper part, with short sleeves. It laces
+  shut down the wearer's left side.
+- **Brigandine:** cloth over small plates, opening down the front and fastened by three strapped
+  buckles. Rows of rivet heads show on the cloth when the item's art sets `studs`, and stitched
+  rows otherwise. A preview with no item shows the rivets. It has short sleeves.
+- **Plate:** separate plates on the torso, arms and legs:
+  - torso: a breastplate with a medial ridge and a rolled neck over a mail standard, then a
+    fauld of three hooped lames, two tassets and a mail skirt below;
+  - arms: pauldron lames, rerebrace, couter with its wing and vambrace;
+  - legs: cuisse, poleyn with its wing and greave.
+
+  The leg plates are drawn only when the wardrobe garment leaves the legs bare. A floor-length
+  garment covers them.
+- **Mail chausses:** mail on the legs and feet, gartered below the knee and strapped under a
+  leather sole.
+- **Sabatons:** the foot covered in overlapping lames from the ankle to the pointed toe, with an
+  ankle band.
+
+The wardrobe's under layer shows where the period wore it. The figure recolours the garment under
+a worn body item in the item's colours. Where an armour kind has a painter, the painter gives
+that garment its own wardrobe cloth back and lets it show:
+
+- the collar inside the armour's neck opening;
+- the sleeve below a short armour sleeve, and the cuff at the wrist;
+- through the split skirt of a hauberk, and below a short hem.
+
+The plate arm shows the arming doublet at the joints. Each armour sleeve ends at a share of the
+arm, measured along it, so the cut follows the pose. The hem's reach comes from the kind's
+declared `silhouette.length`, and its sleeve from `silhouette.sleeves`. The brigandine declares
+short sleeves. Until the layers compose their lengths, the garment keeps its own length under the
+armour. A floor-length gown therefore still shows below a hauberk.
+
+Mail rings and scales follow the cached-tile rule. Each mesh is drawn once per mesh, colour and
+device pixel size into a small tile canvas, and the figure fills its outline from that tile as a
+repeating pattern. No ring or scale is stroked on the figure. The cache holds at most 48 tiles,
+drops the oldest first, and clears with `FB.clearPortraitCache`. A cold paint is therefore cold
+for the tiles too. `FB.portraitArmour` reads the cache for diagnostics:
+
+| Member | Returns |
+| --- | --- |
+| `kinds()` | the kinds the file paints |
+| `tiles()` | the cached tile canvases |
+| `tileKeys()` | the cache keys |
+| `tilesBuilt()` | how many tiles have been drawn since load |
+| `clearTiles()` | empties the cache |
+
+Every painter calls the kit's `formShade` inside the outline it painted, then `variation` and
+`finish`. Colours come only from the item's art and saved seed and from the wardrobe:
+
+- metal from `metals`;
+- lacing from `grips`, `leathers` or `cords`;
+- brigandine cloth from `cloths` or `leathers`.
+
+At icon size the bust shows the armour's colour without texture. Painting is pure and
+deterministic.
+
+The kinds the built-in item picture lacks also register an item picture (`itemArt`): scale,
+brigandine, mailChausses and sabatons. Their texture is dropped below about six device pixels per
+ten design units, so the outline still reads at small sizes. The brigandine picture shows rivets
+when its art sets `studs` and stitched rows otherwise.
 
 ### Cloak and gloves slots
 

@@ -59,7 +59,7 @@ FBDATA.figureKinds = {
   lamellar:{ layer:'over', slot:'body', name:'Lamellar armour', fallback:'lamellar',
     silhouette:{ length:'knee', sleeves:'short', opening:'side', closure:'laced' } },
   brigandine:{ layer:'over', slot:'body', name:'Brigandine', fallback:'plate',
-    silhouette:{ length:'hip', sleeves:'none', opening:'front', closure:'buckles' } },
+    silhouette:{ length:'hip', sleeves:'short', opening:'front', closure:'buckles' } },
   plate:{ layer:'over', slot:'body', name:'Plate armour', fallback:'plate',
     silhouette:{ length:'knee', sleeves:'long', opening:'side', closure:'buckles' } },
   mailChausses:{ layer:'feet', slot:'feet', name:'Mail chausses', fallback:'mail_boots',
