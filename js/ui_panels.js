@@ -2781,8 +2781,29 @@ window.FB = window.FB || {};
       '<div class="equip-panel"><div class="equip-heading">' + esc(FB.T('Equipment')) +
       '</div>';
     /* ===== Figures and garments: infant note =====
-       A note for a character too young to wear gear goes here; the sheet
-       shows none yet. */
+       A character younger than the infant age (FB.figureChildren) is
+       swaddled or carried and cannot equip gear: the sheet says so on its
+       face, with the reason behind the shared Details disclosure, and its
+       slots, Equip Best and the barber stay disabled. */
+    const infant = !!(FB.figureChildren && FB.figureChildren.infantOf(s, c));
+    if (infant) {
+      const infantId = 'equipment-infant-details-' + c.id;
+      h += '<div class="equip-infant equip-slot-card settcard" data-equip-infant="' + c.id + '">' +
+        '<div class="equip-slot-face">' +
+        '<button type="button" class="equip-slot equip-infant-face" aria-disabled="true" ' +
+        'data-action-tooltip="' + infantId + '" aria-describedby="' + infantId + '"><span>' +
+        esc(FB.T('Gear')) + '</span><b>' +
+        esc(FB.T('{name} is too young to equip gear.', { name:FB.fullName(c) })) +
+        '</b></button><span class="settcard-actions equip-slot-actions">' +
+        '<button type="button" class="btn small settcard-info equip-slot-info" ' +
+        'aria-expanded="false" aria-controls="' + infantId + '" title="' +
+        esc(FB.T('Details')) + '" aria-label="' + esc(FB.T('Details')) +
+        '">?</button></span></div>' +
+        '<div class="settcard-details equip-slot-details hidden" id="' + infantId + '">' +
+        '<b>' + esc(FB.T('Gear')) + '</b><p>' + esc(FB.T(
+          'A child under age {age} is swaddled or carried and cannot wear or hold gear. The slots open at age {age}.',
+          { age:FB.figureChildren.infantAge })) + '</p></div></div>';
+    }
     /* ===== end infant note ===== */
     /* ===== Figures and garments: equipment grid =====
        One card per equipment slot in FB.ITEM_SLOTS order. */
@@ -2802,7 +2823,7 @@ window.FB = window.FB || {};
         '<button type="button" class="equip-slot" data-equip-cid="' + c.id +
         '" data-equip-slot="' + slot + '" data-action-tooltip="' + detailsId +
         '" aria-describedby="' + detailsId + '" aria-label="' + esc(aria) + '"' +
-        (blocked ? ' disabled' : '') + '><span>' + esc(itemSlotLabel(slot)) +
+        (blocked || infant ? ' disabled' : '') + '><span>' + esc(itemSlotLabel(slot)) +
         '</span><b>' + esc(value) + '</b></button>' +
         '<span class="settcard-actions equip-slot-actions">' +
         '<button type="button" class="btn small settcard-info equip-slot-info" ' +
@@ -2815,16 +2836,16 @@ window.FB = window.FB || {};
     }
     /* ===== end equipment grid ===== */
     h += '</div>' + (blocked ? '<div class="progressnote warnote">' +
-      esc(equipmentBlockedText(blocked)) + '</div>' :
+      esc(equipmentBlockedText(blocked)) + '</div>' : infant ? '' :
       '<div class="equip-note">' + esc(FB.T(
         'Choose a slot, then choose an exact object from the family armory. Changes cost no day.')) +
       '</div>') +
       '<button type="button" class="btn equip-best-action" id="equipment-best"' +
-      (blocked ? ' disabled' : '') + '>' +
+      (blocked || infant ? ' disabled' : '') + '>' +
       esc(FB.T('Equip Best…')) + '</button>' +
       (c.id === s.player.charId
         ? '<button type="button" class="btn barber-action" id="equipment-barber"' +
-          (blocked ? ' disabled' : '') + '>' + esc(FB.T('Visit Barber…')) + '</button>'
+          (blocked || infant ? ' disabled' : '') + '>' + esc(FB.T('Visit Barber…')) + '</button>'
         : '') +
       '<button type="button" class="btn goods-open" id="equipment-goods">' +
       esc(FB.T('Goods of the world…')) + '</button></div></div>';

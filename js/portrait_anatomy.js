@@ -13,7 +13,8 @@ window.FB = window.FB || {};
   'use strict';
   var E = FB.portraitFigureBridge;
   if (!E) return;
-  var shadeV2 = E.shadeV2, mixV2 = E.mixV2, ink = E.ink, garmentShape = E.garmentShape;
+  var shadeV2 = E.shadeV2, mixV2 = E.mixV2, ink = E.ink, garmentShape = E.garmentShape,
+    cssV2 = E.cssV2, TAU = E.TAU;
 
   /* ===== Figures and garments: body and legs =====
      The body frame: named points of the standing figure in design pixels,
@@ -732,7 +733,173 @@ window.FB = window.FB || {};
   };
   /* ===== end arms and hands ===== */
 
-  /* ===== Figures and garments: children and infants ===== */
+  /* ===== Figures and garments: children and infants =====
+     Children keep the standing figure and take their proportions from the
+     child factors in fullBodyFrame (js/portrait.js). A character younger
+     than FB.figureChildren.infantAge is an infant: it has no standing
+     figure, no legs, feet, arms or hands and no worn gear, and is drawn as
+     one cloth bundle under the head, swaddled (a newborn) or in a carrying
+     cloth (an older infant), resting on the figure's ground line. The
+     bundle is a pure drawing of the body frame; it asks no randomness and
+     reads no state. */
+  var INFANT_LINEN = [226,219,200];
+  function infantStyle(spec) {
+    return spec.age<1?'swaddle':'sling';
+  }
+  /* The bundle: its top at the base of the neck, its foot on the ground
+     line, and its half width at a fraction t of the way down. */
+  function infantBundle(b, style) {
+    var hh=b.headH,top=b.neckY-hh*.02,bottom=b.soleY-hh*.02;
+    var w=hh*(style==='sling'?.58:.5);
+    var keys=style==='sling'
+      ?[[0,.62],[.1,.86],[.32,1],[.62,.97],[.88,.78],[1,.5]]
+      :[[0,.7],[.1,.9],[.3,1],[.6,.96],[.88,.66],[1,.42]];
+    function half(t) {
+      var i=1;
+      while(i<keys.length-1&&keys[i][0]<t)i++;
+      var a=keys[i-1],c=keys[i],u=(t-a[0])/(c[0]-a[0]);
+      u=u*u*(3-2*u);
+      return w*mixV2(a[1],c[1],u);
+    }
+    return {cx:b.cx,top:top,bottom:bottom,len:bottom-top,w:w,half:half,style:style};
+  }
+  function bundlePath(ctx, g) {
+    var steps=36,i,t,y;
+    ctx.beginPath();
+    for(i=0;i<=steps;i++){
+      t=i/steps;y=g.top+g.len*t;
+      if(i)ctx.lineTo(g.cx-g.half(t),y);else ctx.moveTo(g.cx-g.half(t),y);
+    }
+    for(i=steps;i>=0;i--){
+      t=i/steps;y=g.top+g.len*t;
+      ctx.lineTo(g.cx+g.half(t),y);
+    }
+    ctx.closePath();
+  }
+  function infantCloth(spec, style) {
+    var raw=spec.cloth.raw,base=raw;
+    if(style==='swaddle'){
+      base=[Math.round(mixV2(raw[0],INFANT_LINEN[0],.62)),
+        Math.round(mixV2(raw[1],INFANT_LINEN[1],.62)),
+        Math.round(mixV2(raw[2],INFANT_LINEN[2],.62))];
+    }
+    return {base:base,dark:shadeV2(base,-.12),deep:shadeV2(base,-.22),
+      light:shadeV2(base,.11),band:raw.slice(),
+      trim:spec.cloth.trimRaw.slice(),fur:spec.cloth.furRaw.slice()};
+  }
+  /* The body the standing garment shading reads, restated for the bundle:
+     its wrap line is the belt and its foot the hem. */
+  function bundleBody(b, g) {
+    var out={},key;
+    for(key in b)out[key]=b[key];
+    out.shoulderHalf=g.w*.9;out.shoulderY=g.top+g.len*.04;
+    out.chestHalf=g.w*.95;out.chestY=g.top+g.len*.3;
+    out.waistHalf=g.w;out.waistY=g.top+g.len*.55;
+    out.hipHalf=g.w*.5;out.hipY=g.bottom-b.headH*.1;
+    out.hemY=g.bottom;out.floorLength=false;
+    return out;
+  }
+  function wrapBand(ctx, g, t, lean, color, alpha, thick) {
+    var y=g.top+g.len*t,hw=g.half(t)*1.04;
+    ctx.beginPath();
+    ctx.moveTo(g.cx-hw,y-lean);
+    ctx.quadraticCurveTo(g.cx,y+thick*.4,g.cx+hw,y+lean);
+    ctx.lineTo(g.cx+hw,y+lean+thick);
+    ctx.quadraticCurveTo(g.cx,y+thick*1.4,g.cx-hw,y-lean+thick);
+    ctx.closePath();
+    ctx.fillStyle=cssV2(color,alpha);
+    ctx.fill();
+  }
+  function wrapEdge(ctx, g, t, lean) {
+    var y=g.top+g.len*t,hw=g.half(t)*1.04;
+    ctx.beginPath();
+    ctx.moveTo(g.cx-hw,y-lean);
+    ctx.quadraticCurveTo(g.cx,y+hw*.04,g.cx+hw,y+lean);
+    ctx.stroke();
+  }
+  function swaddleDetail(ctx, g, cl, hh, q, fine) {
+    var cx=g.cx;
+    /* the cloth crosses over the chest in a V, one turn tucked over the
+       other */
+    ink(ctx,1.2,cl.deep,.7,q);
+    ctx.beginPath();
+    ctx.moveTo(cx-g.half(.12)*.96,g.top+g.len*.1);
+    ctx.quadraticCurveTo(cx-g.w*.2,g.top+g.len*.2,cx+g.w*.55,g.top+g.len*.36);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx+g.half(.12)*.96,g.top+g.len*.1);
+    ctx.quadraticCurveTo(cx+g.w*.2,g.top+g.len*.22,cx-g.w*.5,g.top+g.len*.4);
+    ctx.stroke();
+    /* two binding bands in the garment's own colour wrap the bundle */
+    wrapBand(ctx,g,.5,hh*.03,cl.band,.82,hh*.1);
+    wrapBand(ctx,g,.72,-hh*.02,cl.band,.82,hh*.1);
+    if(!fine)return;
+    ink(ctx,.9,cl.deep,.55,q);
+    wrapEdge(ctx,g,.5,hh*.03);
+    wrapEdge(ctx,g,.72,-hh*.02);
+    ctx.beginPath();
+    ctx.moveTo(cx,g.top+g.len*.78);
+    ctx.quadraticCurveTo(cx+hh*.02,g.top+g.len*.9,cx-hh*.01,g.bottom-hh*.04);
+    ctx.stroke();
+  }
+  function slingDetail(ctx, g, cl, hh, q, fine) {
+    var cx=g.cx,x0=cx-g.half(.1)*.9,y0=g.top+g.len*.06;
+    var x1=cx+g.half(.7)*1.05,y1=g.top+g.len*.74,i,t;
+    /* a broad band carries the bundle across from one shoulder */
+    ctx.beginPath();
+    ctx.moveTo(x0,y0);
+    ctx.lineTo(x0+hh*.2,y0-hh*.02);
+    ctx.lineTo(x1+hh*.03,y1-hh*.1);
+    ctx.lineTo(x1,y1+hh*.12);
+    ctx.closePath();
+    ctx.fillStyle=cssV2(cl.trim,.9);
+    ctx.fill();
+    ink(ctx,1.1,shadeV2(cl.trim,-.3),.65,q);
+    ctx.stroke();
+    /* the pouch gathers at its foot */
+    ink(ctx,1,cl.deep,.55,q);
+    for(i=-2;i<=2;i++){
+      t=i*g.w*.2;
+      ctx.beginPath();
+      ctx.moveTo(cx+t,g.bottom-hh*.5);
+      ctx.quadraticCurveTo(cx+t*1.1,g.bottom-hh*.25,cx+t*.55,g.bottom-hh*.04);
+      ctx.stroke();
+    }
+    /* the knot at the shoulder, with its two short tails */
+    var kx=x0+hh*.02,ky=y0+hh*.06;
+    ctx.fillStyle=cssV2(shadeV2(cl.trim,-.1));
+    ctx.beginPath();
+    ctx.ellipse(kx,ky,hh*.09,hh*.07,-.3,0,TAU);
+    ctx.fill();
+    ink(ctx,1,shadeV2(cl.trim,-.35),.75,q);
+    ctx.stroke();
+    if(!fine)return;
+    ctx.beginPath();
+    ctx.moveTo(kx,ky+hh*.05);
+    ctx.quadraticCurveTo(kx-hh*.05,ky+hh*.17,kx-hh*.02,ky+hh*.27);
+    ctx.moveTo(kx+hh*.03,ky+hh*.05);
+    ctx.quadraticCurveTo(kx+hh*.06,ky+hh*.16,kx+hh*.11,ky+hh*.23);
+    ctx.stroke();
+  }
+  /* Paints the infant's bundle in place of the standing figure and
+     returns its geometry. */
+  function paintInfant(ctx, scaffold, descriptor, q) {
+    var spec=descriptor.spec,b=scaffold.body,style=infantStyle(spec);
+    var g=infantBundle(b,style),cl=infantCloth(spec,style),hh=b.headH;
+    var fine=!(q&&q.icon);
+    bundlePath(ctx,g);
+    E.fillStrokeA(ctx,cl.base,cl.deep,2,.9,q);
+    ctx.save();
+    bundlePath(ctx,g);
+    ctx.clip();
+    E.kit.formShade(ctx,{layer:'body',view:'figure',kind:'',frame:null,pose:null,
+      body:bundleBody(b,g),cloth:cl,item:null,spec:spec,quality:q,kit:E.kit,
+      infant:true},function () { bundlePath(ctx,g); });
+    if(style==='sling')slingDetail(ctx,g,cl,hh,q,fine);
+    else swaddleDetail(ctx,g,cl,hh,q,fine);
+    ctx.restore();
+    return g;
+  }
   /* ===== end children and infants ===== */
 
   FB.portraitAnatomy = {
@@ -748,6 +915,9 @@ window.FB = window.FB || {};
     sleevePath:sleevePath,
     sleeveDetail:sleeveDetail,
     handPath:handPath,
-    handDetail:handDetail
+    handDetail:handDetail,
+    paintInfant:paintInfant,
+    infantBundle:infantBundle,
+    infantStyle:infantStyle
   };
 })();

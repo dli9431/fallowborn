@@ -1625,7 +1625,8 @@ window.FB = window.FB || {};
       : (state && FB.loadoutReadOnly ? FB.loadoutReadOnly(state,c.id) : {});
     var loadout = {}, slots = frame === 'figure' ? VISIBLE_SLOTS : BUST_SLOTS;
     var equipmentKeys = [], i, item;
-    if (!opts.suppressEquipment) {
+    /* an infant's figure wears no gear */
+    if (!opts.suppressEquipment && !(frame === 'figure' && FB.figureChildren.isInfantAge(age))) {
       for (i = 0; i < slots.length; i++) {
         item = normalizedItem(state,source,slots[i],period);
         if (item) { loadout[slots[i]] = item; equipmentKeys.push(item.key); }
@@ -1646,6 +1647,7 @@ window.FB = window.FB || {};
     var spec = {
       formId:ladderContext.formId, era:ladderContext.era,
       identity:identity,age:age,child:child,adult:age>=16,
+      infant:FB.figureChildren.isInfantAge(age),
       maturity:smoothV2(3,19,age),elder:smoothV2(48,78,age),
       female:female,sex:c.sex||'m',culture:culture,faith:faith,tier:tier,
       wardrobe:wardrobeId,
@@ -2063,14 +2065,39 @@ window.FB = window.FB || {};
       neckTopW:neckTopW,neckBaseW:neckBaseW,collarY:collarY,
       torsoY:collarY+14,shoulderHalf:(spec.child?31:36)+p.shW*.5};
   }
+  /* Where childhood ends for the standing figure, in whole years of age:
+     the figure grows from growthFloor to adultAge, and a character
+     younger than infantAge is an infant (a bundle, not a standing
+     figure). The equipment sheet reads the same bound. */
+  var CHILD_FIGURE = {growthFloor:2, adultAge:16};
+  FB.figureChildren = {
+    infantAge:2,
+    adultAge:CHILD_FIGURE.adultAge,
+    isInfantAge:function (age) { return age < FB.figureChildren.infantAge; },
+    ageOf:function (state, c) {
+      var year = state && state.date ? state.date.year : 0;
+      return Math.max(0,year - (c && isFinite(c.born) ? c.born : year));
+    },
+    infantOf:function (state, c) {
+      return !!c && FB.figureChildren.isInfantAge(FB.figureChildren.ageOf(state,c));
+    }
+  };
   function fullBodyFrame(f, spec, ground) {
     var headH=f.chinBottom-f.top,fem=!!spec.female;
     function sexed(woman, man){return fem?woman:man;}
     /* Child factors, by maturity: height is the figure's height in heads,
-       limb its leg length, girth its body and limb widths, hand and foot
-       their sizes. An adult's are all 1. */
+       limb its leg length, girth its body and limb widths, round how much
+       fuller the waist is, hand and foot their sizes. kid is how far a
+       character is from grown (1 under the growth floor, 0 from the adult
+       age), so a larger head ratio, shorter limbs, a rounder torso and
+       smaller hands and feet fade out together and an adult's factors are
+       all 1. An infant is a bundle, drawn short (js/portrait_anatomy.js). */
+    var kid=1-smoothV2(CHILD_FIGURE.growthFloor,CHILD_FIGURE.adultAge,
+      isFinite(spec.age)?spec.age:CHILD_FIGURE.adultAge);
     var youth=.70+.30*spec.maturity;
-    var childHeight=youth,childLimb=1,childGirth=1,childHand=youth,childFoot=1;
+    var childHeight=youth*(1-.13*kid)*(spec.infant?.75:1);
+    var childLimb=1-.14*kid,childGirth=1-.12*kid,childRound=1+.2*kid;
+    var childHand=youth*(1-.08*kid),childFoot=1-.16*kid;
     /* 6.2 heads, the reference's own figure height: its knee between
        canon 7.5 (whose head is too small to carry a face) and the squat
        floor near 5.7. The port first sat at 5.7 and read stocky beside
@@ -2084,7 +2111,8 @@ window.FB = window.FB || {};
     var ankle=(.92+spec.build*.16)*childGirth;
     var leg=(.94+spec.stature*.12)*childLimb,kind=spec.cloth.kind;
     var length=garmentShape(kind).length,floor=length==='floor';
-    var hipY=at(3.75),kneeY=at(3.75+(5.5-3.75)*leg);
+    var hipHeads=7.5-3.75*childLimb;
+    var hipY=at(hipHeads),kneeY=at(hipHeads+(5.5-3.75)*leg);
     /* The neck. The garment meets the sides of the painted neck a little
        below the chin, so the shoulders rise into it instead of leaving it
        standing on a shelf, and its front opening dips toward the
@@ -2103,7 +2131,7 @@ window.FB = window.FB || {};
     var hipHalf=headH*sexed(.66,.56)*tw;
     /* the rest wrist hangs at the hip, so a knee-length hem ends below
        the fingertips, just above the knee */
-    var hemY=floor?at(7.15):length==='short'?at(3.15):kneeY-headH*.24;
+    var hemY=floor?at(7.15):length==='short'?at(3.15+(hipHeads-3.75)):kneeY-headH*.24;
     return {cx:f.throatX,headH:headH,chinY:f.chinBottom,floorLength:floor,kind:kind,
       fem:spec.female,
       neckY:neckY,neckHalf:neckHalf,necklineY:necklineY,shoulderY:neckY+4,
@@ -2114,7 +2142,7 @@ window.FB = window.FB || {};
       shoulderHalf:headH*sexed(.63,.74)*(.97+spec.build*.06)*childGirth,
       chestHalf:headH*sexed(.54,.62)*tw,
       bustHalf:fem?headH*.60*tw:0,
-      waistHalf:headH*sexed(.40*(.9+spec.build*.24),.52*(.88+spec.build*.26))*childGirth,
+      waistHalf:headH*sexed(.40*(.9+spec.build*.24),.52*(.88+spec.build*.26))*childGirth*childRound,
       hipHalf:hipHalf,
       armR:headH*sexed(.20,.225)*bw,
       wristR:headH*sexed(.12,.135)*(.92+spec.build*.16)*(.5+youth*.5),
@@ -5465,9 +5493,15 @@ window.FB = window.FB || {};
      FB.portraitFigureBridge (the figures and garments block at the end of
      this file). These are the figure's entry points. */
   function paintFigureBody(ctx, scaffold, descriptor, q) {
+    /* an infant has no standing figure: one swaddled or carried bundle */
+    if(descriptor.spec.infant&&FB.portraitAnatomy&&FB.portraitAnatomy.paintInfant){
+      FB.portraitAnatomy.paintInfant(ctx,scaffold,descriptor,q);
+      return;
+    }
     if(FB.portraitFigure)FB.portraitFigure.paint(ctx,scaffold,descriptor,q);
   }
   function paintFigureInsets(ctx, descriptor, q) {
+    if(descriptor.spec.infant)return;
     if(FB.portraitFigure)FB.portraitFigure.insets(ctx,descriptor,q);
   }
   /* A registered garment paints its own figure detail in place of the
