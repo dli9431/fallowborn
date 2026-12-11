@@ -1,10 +1,725 @@
 /* Regional wardrobes, South. Each entry is a wardrobe in the schema of
    data/wardrobes.js and joins FBDATA.wardrobes here; a wardrobe id that
    already exists is an error, never a replacement. Era and government
-   costumes still choose among all wardrobes. No wardrobe is declared yet. */
+   costumes still choose among all wardrobes.
+
+   The dresses entries (docs/MODDING.md, Period appearance) name the
+   cultures each wardrobe dresses and the years it covers. Every culture of
+   the middle_eastern and african traditions, with the Moorish and
+   Chorasmian children, has entries whose years join without a gap, so each
+   bookmark from 451 to 1241 meets a wardrobe of the subject's own culture.
+   The periods follow the grooming profiles in data/looks_south.js where
+   the evidence allows. Every wardrobe sets all five parts (garments, trim,
+   fur, headwear, chain), so no part falls through to the era wardrobe or
+   to another period.
+
+   Faith covers stay faith rules: the faithCover rows put the turban and
+   veil of the muslim faith attire on Muslim subjects, and Christian clergy
+   and monks are matched by the clergyPendant attire flag, so the same
+   culture dresses its Christian, Jewish, Zoroastrian and Muslim members
+   by their own faith. Andalusi men after Ziryab wear the turban mostly as
+   jurists and scholars, as Andalusi writers remark.
+
+   Basis: attested entries rest on period images, textiles or descriptions
+   (named in the comment above each wardrobe); approximated entries name
+   the culture and year they follow. Garments with no exact shape use the
+   nearest painted one (shamma for wrapped mantles, qalansuwa for the
+   turban wound on a tall cap, pointedCap for the felt kolah and sharbush,
+   maphorion for the Eastern Christian mantle veil). These are game-scale
+   tendencies, not claims about any person's dress. */
 window.FBDATA = window.FBDATA || {};
 
 FBDATA.wardrobes_south = {
+  /* The late Roman East: Coptic textiles (clavi and roundel tunics), the
+     Fayum and Bawit paintings, the Rabbula Gospels (586) and Syrian floor
+     mosaics. Officials wear the chlamys, women the mantle veil. */
+  south_late_roman:{
+    dresses:[
+      { culture:'syriac', yearMax:633, basis:'attested' },
+      { culture:'coptic', yearMax:640, basis:'attested' }
+    ],
+    garments:[
+      { role:'cloister', garment:'habit', color:[52,44,40] },
+      { role:'clergy', garment:'lateVestment', color:[220,211,186] },
+      { station:'isImperial', garment:'loros', color:[96,42,100] },
+      { station:'isRoyal', garment:'chlamys', color:[118,58,104] },
+      { station:'isLanded', garment:'chlamys', color:[214,204,178] },
+      { roles:['arms'], garment:'lateMilitary', color:[140,108,76] },
+      { roles:['civic'], garment:'lateCivil', color:[218,208,180] },
+      { station:'isGentle', garment:'dalmatica', color:[206,190,156] },
+      { roles:['trading'], garment:'lateTunic', color:[96,112,98] },
+      { female:true, child:false, garment:'dalmatica', color:[176,124,98] },
+      { station:'isSerf', garment:'lateTunic', color:[150,132,100] },
+      { garment:'lateTunic', color:[196,182,150] }
+    ],
+    trim:[
+      { station:'isImperial', color:[211,180,99] },
+      { station:'isLanded', color:[120,52,92] },
+      { roles:['clergy'], color:[150,84,70] },
+      { station:'isGentle', color:[104,60,96] },
+      { color:[82,64,90] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[232,226,214] },
+      { color:[122,104,84] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isImperial', headwear:'diadem' },
+      { station:'isRoyal', headwear:'circlet' },
+      { roles:['arms'], child:false, roll:{ salt:'wardrobe-head', index:2, above:128 },
+        headwear:'ridgeHelm' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:80 },
+        headwear:'maphorion' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:40 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* The Mauri of late antique Africa: Corippus (Iohannis) describes short
+     tunics, mantles and bare heads; Procopius (Wars 3.25) lists the
+     insignia the empire gave Moorish rulers: a white cloak with a gold
+     brooch, a tunic and a gilded crown. */
+  south_mauri:{
+    dresses:[
+      { culture:'berber', yearMax:699, basis:'attested' },
+      { culture:'moorish', yearMax:649, basis:'attested' }
+    ],
+    garments:[
+      { role:'cloister', garment:'habit', color:[70,58,46] },
+      { role:'clergy', garment:'lateVestment', color:[214,204,178] },
+      { station:'rulesRealm', garment:'chlamys', color:[226,220,204] },
+      { station:'isLanded', garment:'lateMantle', color:[168,128,86] },
+      { roles:['arms'], garment:'lateMilitary', color:[150,118,82] },
+      { station:'isGentle', garment:'lateCivil', color:[196,178,140] },
+      { female:true, child:false, garment:'robe', color:[164,112,78] },
+      { garment:'lateTunic', color:[176,150,112] }
+    ],
+    trim:[
+      { station:'rulesRealm', color:[206,170,84] },
+      { station:'isGentle', color:[128,70,52] },
+      { color:[110,84,60] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[226,214,190] },
+      { color:[118,96,72] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'rulesRealm', headwear:'circlet' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:96 },
+        headwear:'kerchief' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:48 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* Arabia before Islam: poetry and the early reports name the shirt
+     (qamis), the waist wrap and mantle (izar and rida'), the turban
+     ('imama) and the robes of the Lakhmid and Ghassanid courts. */
+  south_arabia:{
+    dresses:[
+      { culture:'arabic', yearMax:633, basis:'attested' }
+    ],
+    garments:[
+      { role:'cloister', faith:'clergyPendant', garment:'habit', color:[60,50,42] },
+      { role:'clergy', faith:'clergyPendant', garment:'lateVestment', color:[214,204,178] },
+      { role:'cloister', garment:'robe', color:[188,172,140] },
+      { role:'clergy', garment:'robe', color:[226,218,198] },
+      { station:'rulesRealm', garment:'qaba', color:[142,48,44] },
+      { station:'isLanded', garment:'robe', color:[164,92,52] },
+      { roles:['arms'], garment:'qaba', color:[150,116,74] },
+      { roles:['labor'], female:false, garment:'shamma', color:[216,206,180] },
+      { station:'isGentle', garment:'robe', color:[196,170,120] },
+      { roles:['trading'], garment:'robe', color:[120,98,68] },
+      { garment:'tunic', color:[186,164,124] }
+    ],
+    trim:[
+      { station:'rulesRealm', color:[206,170,84] },
+      { station:'isGentle', color:[120,52,46] },
+      { color:[98,80,60] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[222,210,186] },
+      { color:[112,92,70] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, roll:{ salt:'wardrobe-head', index:2, above:72 },
+        headwear:'turban' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:60 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* Sasanian Iran: the Taq-e Bostan reliefs, silver plates and seals show
+     open riding coats (caftans) over trousers, tight coats crossed at the
+     breast, pointed felt caps, ribboned diadems and ridged helmets. */
+  south_sasanian:{
+    dresses:[
+      { culture:'persian', yearMax:650, basis:'attested' },
+      { culture:'chorasmian', yearMax:711, basis:{ from:'persian', year:600,
+        reason:'Khwarazmian dress is thinly recorded; the Sasanian riding coat and felt cap stand for it.' } }
+    ],
+    garments:[
+      { role:'cloister', faith:'clergyPendant', garment:'habit', color:[52,44,40] },
+      { role:'clergy', faith:'clergyPendant', garment:'lateVestment', color:[214,204,180] },
+      { roles:['clergy','cloister'], garment:'robe', color:[230,224,206] },
+      { station:'isRoyal', garment:'caftan', color:[118,46,86] },
+      { station:'isLanded', garment:'caftan', color:[56,82,110] },
+      { roles:['arms'], garment:'caftan', color:[128,96,62] },
+      { station:'isGentle', garment:'qaba', color:[148,104,64] },
+      { female:true, child:false, station:'isGentle', garment:'robe', color:[134,58,74] },
+      { roles:['trading'], garment:'qaba', color:[90,104,84] },
+      { garment:'tunic', color:[150,124,90] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[212,178,92] },
+      { station:'isLanded', color:[196,160,80] },
+      { station:'isGentle', color:[154,62,52] },
+      { color:[104,84,60] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[226,214,192] },
+      { station:'isGentle', color:[150,120,84] },
+      { color:[112,92,70] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'crown' },
+      { station:'rulesRealm', headwear:'diadem' },
+      { roles:['arms'], child:false, roll:{ salt:'wardrobe-head', index:2, above:128 },
+        headwear:'ridgeHelm' },
+      { female:false, child:false, notRoles:['cloister'], roll:{ salt:'wardrobe-head', index:2, above:64 },
+        headwear:'pointedCap' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:72 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* Aksum and its neighbours: Aksumite coins and inscriptions show kings
+     in wrapped robes with a headcloth crown; later highland practice keeps
+     the white cotton wrap (shamma) for everyone and the turban for clergy. */
+  south_aksum:{
+    dresses:[
+      { culture:'abyssinian', yearMax:959, basis:'attested' },
+      { culture:'nubian', yearMax:542, basis:{ from:'abyssinian', year:500,
+        reason:'Pre-Christian Nubian dress is little shown; the neighbouring Aksumite wrap stands for it.' } }
+    ],
+    garments:[
+      { role:'cloister', garment:'habit', color:[176,140,82] },
+      { role:'clergy', garment:'lateVestment', color:[226,218,196] },
+      { station:'isRoyal', garment:'court', color:[150,52,48] },
+      { station:'isLanded', garment:'court', color:[214,206,182] },
+      { roles:['arms'], garment:'tunic', color:[176,150,108] },
+      { garment:'shamma', color:[226,220,204] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[210,174,84] },
+      { station:'isGentle', color:[150,62,48] },
+      { color:[96,84,74] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[214,196,150] },
+      { color:[150,118,70] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'crown' },
+      { station:'rulesRealm', headwear:'circlet' },
+      { roles:['clergy'], female:false, headwear:'turban' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:110 },
+        headwear:'kerchief' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* The Umayyad caliphate: the standing caliph coins, the Qusayr 'Amra
+     paintings and the Khirbat al-Mafjar statue show long robes, coats
+     crossed at the breast (qaba) and the turban; the dynasty's colour was
+     white. */
+  south_umayyad:{
+    dresses:[
+      { culture:'arabic', yearMin:634, yearMax:749, basis:'attested' },
+      { culture:'andalusi', yearMax:821, basis:{ from:'arabic', year:740,
+        reason:'The emirate of Cordoba kept the Syrian Umayyad court dress until Ziryab.' } }
+    ],
+    garments:[
+      { role:'cloister', faith:'clergyPendant', garment:'habit', color:[52,44,40] },
+      { role:'clergy', faith:'clergyPendant', garment:'lateVestment', color:[214,204,180] },
+      { role:'cloister', garment:'robe', color:[184,170,140] },
+      { role:'clergy', garment:'durraa', color:[230,224,208] },
+      { station:'isImperial', garment:'durraa', color:[236,230,214] },
+      { station:'isRoyal', garment:'qaba', color:[196,170,104] },
+      { station:'rulesRealm', garment:'qaba', color:[150,60,48] },
+      { station:'isLanded', garment:'durraa', color:[218,208,184] },
+      { roles:['arms'], garment:'qaba', color:[150,118,76] },
+      { roles:['civic'], garment:'durraa', color:[208,198,170] },
+      { station:'isGentle', garment:'robe', color:[190,166,120] },
+      { roles:['trading'], garment:'robe', color:[118,100,72] },
+      { garment:'tunic', color:[180,160,122] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[208,172,88] },
+      { station:'isLanded', color:[176,140,72] },
+      { station:'isGentle', color:[120,58,48] },
+      { color:[100,84,62] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[226,214,190] },
+      { color:[118,96,72] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, roll:{ salt:'wardrobe-head', index:2, above:96 },
+        headwear:'turban' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:80 },
+        headwear:'maphorion' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:24 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* The Abbasid caliphate: Samarra wall paintings and the court reports
+     (black as the dynasty's colour, the tall qalansuwa ordered for
+     officials under al-Mansur, tiraz robes of honour) show the durra'a of
+     secretaries and judges, the soldier's qaba and the turban. */
+  south_abbasid:{
+    dresses:[
+      { culture:'arabic', yearMin:750, yearMax:1037, basis:'attested' }
+    ],
+    garments:[
+      { role:'cloister', faith:'clergyPendant', garment:'habit', color:[52,44,40] },
+      { role:'clergy', faith:'clergyPendant', garment:'lateVestment', color:[214,204,180] },
+      { role:'cloister', garment:'robe', color:[180,166,136] },
+      { role:'clergy', garment:'durraa', color:[40,38,42] },
+      { station:'isImperial', garment:'durraa', color:[34,32,36] },
+      { station:'isRoyal', garment:'qaba', color:[60,46,70] },
+      { station:'rulesRealm', garment:'qaba', color:[128,44,50] },
+      { station:'isLanded', garment:'durraa', color:[70,62,74] },
+      { roles:['arms'], garment:'qaba', color:[138,106,70] },
+      { roles:['civic'], garment:'durraa', color:[46,44,50] },
+      { station:'isGentle', garment:'durraa', color:[178,152,110] },
+      { roles:['trading'], garment:'robe', color:[110,100,80] },
+      { garment:'tunic', color:[176,158,120] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[208,172,88] },
+      { station:'isLanded', color:[186,150,76] },
+      { station:'isGentle', color:[154,60,52] },
+      { color:[96,80,60] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[226,214,190] },
+      { color:[118,96,72] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, any:[{ roles:['civic'] }, { roles:['clergy'] }],
+        notRoles:['cloister'], headwear:'qalansuwa' },
+      { female:false, child:false, station:'isLanded', notStation:'isRoyal',
+        roll:{ salt:'wardrobe-head', index:2, above:96 }, headwear:'qalansuwa' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, roll:{ salt:'wardrobe-head', index:2, above:96 },
+        headwear:'turban' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:80 },
+        headwear:'maphorion' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:24 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* Iran and Khwarazm under the caliphs: the dihqan gentry kept the
+     Sasanian riding coat and felt cap while officials took up the
+     caliphal durra'a and qalansuwa. Approximated from the Sasanian
+     record and the Abbasid court. */
+  south_dihqan:{
+    dresses:[
+      { culture:'persian', yearMin:651, yearMax:999, basis:{ from:'persian', year:650,
+        reason:'The dihqan gentry kept the Sasanian coat and cap while officials took caliphal dress.' } },
+      { culture:'chorasmian', yearMin:712, yearMax:999, basis:{ from:'persian', year:800,
+        reason:'Khwarazm under the caliphs follows the dress of neighbouring Khurasan.' } }
+    ],
+    garments:[
+      { role:'cloister', faith:'clergyPendant', garment:'habit', color:[52,44,40] },
+      { role:'clergy', faith:'clergyPendant', garment:'lateVestment', color:[214,204,180] },
+      { roles:['clergy','cloister'], garment:'robe', color:[222,214,194] },
+      { station:'isRoyal', garment:'caftan', color:[96,40,72] },
+      { station:'isLanded', garment:'caftan', color:[64,86,104] },
+      { roles:['civic'], garment:'durraa', color:[56,52,58] },
+      { roles:['arms'], garment:'qaba', color:[130,98,64] },
+      { station:'isGentle', garment:'qaba', color:[150,108,70] },
+      { female:true, child:false, station:'isGentle', garment:'robe', color:[128,64,76] },
+      { roles:['trading'], garment:'robe', color:[104,102,80] },
+      { garment:'tunic', color:[160,134,98] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[208,174,90] },
+      { station:'isLanded', color:[190,154,78] },
+      { station:'isGentle', color:[146,66,54] },
+      { color:[100,82,60] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[226,214,192] },
+      { station:'isGentle', color:[146,116,82] },
+      { color:[112,92,70] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, roles:['civic'], headwear:'qalansuwa' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'crown' },
+      { station:'rulesRealm', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], roll:{ salt:'wardrobe-head', index:2, above:80 },
+        headwear:'pointedCap' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:64 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* Syriac and Coptic Christians under Islam: Islamic-period Coptic
+     textiles keep the clavus and roundel tunic, and the Syriac lectionaries
+     and Coptic manuscripts show laymen in robes and turbans, clergy in
+     their vestments and women in the mantle veil. */
+  south_dhimmi:{
+    dresses:[
+      { culture:'syriac', yearMin:634, basis:'attested' },
+      { culture:'coptic', yearMin:641, basis:'attested' }
+    ],
+    garments:[
+      { role:'cloister', garment:'habit', color:[44,40,40] },
+      { role:'clergy', faith:'clergyPendant', garment:'lateVestment', color:[220,212,190] },
+      { role:'clergy', garment:'durraa', color:[60,56,62] },
+      { station:'isRoyal', garment:'durraa', color:[92,52,76] },
+      { station:'isLanded', garment:'durraa', color:[72,78,96] },
+      { roles:['civic'], garment:'durraa', color:[84,80,88] },
+      { roles:['arms'], garment:'qaba', color:[128,100,70] },
+      { station:'isGentle', garment:'dalmatica', color:[200,186,152] },
+      { female:true, child:false, garment:'dalmatica', color:[162,116,92] },
+      { roles:['trading'], garment:'robe', color:[92,98,92] },
+      { garment:'tunic', color:[184,168,134] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[204,170,88] },
+      { station:'isGentle', color:[112,56,84] },
+      { roles:['clergy'], color:[150,84,70] },
+      { color:[70,74,104] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[226,214,190] },
+      { color:[118,96,72] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister','clergy'],
+        roll:{ salt:'wardrobe-head', index:2, above:88 }, headwear:'turban' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:56 },
+        headwear:'maphorion' },
+      { female:true, child:false, headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* The Islamic Maghrib: al-Bakri and Ibn Hawqal describe wool mantles and
+     hooded cloaks over long shirts; the Almoravid Sanhaja wore dark blue
+     and the veil. The coat crossed at the breast stands for riders. */
+  south_maghrib:{
+    dresses:[
+      { culture:'berber', yearMin:700, basis:'attested' },
+      { culture:'moorish', yearMin:650, basis:{ from:'berber', year:1050,
+        reason:'The Moorish lowlands follow the dress of the Islamic Berber Maghrib.' } }
+    ],
+    garments:[
+      { role:'cloister', faith:'clergyPendant', garment:'habit', color:[60,50,42] },
+      { role:'clergy', faith:'clergyPendant', garment:'lateVestment', color:[214,204,180] },
+      { role:'cloister', garment:'robe', color:[206,196,170] },
+      { role:'clergy', garment:'durraa', color:[222,214,194] },
+      { station:'isRoyal', garment:'durraa', color:[44,52,74] },
+      { station:'rulesRealm', garment:'durraa', color:[208,200,180] },
+      { station:'isLanded', garment:'durraa', color:[188,170,132] },
+      { roles:['arms'], garment:'qaba', color:[58,66,86] },
+      { station:'isGentle', garment:'robe', color:[206,194,164] },
+      { roles:['trading'], garment:'robe', color:[132,108,76] },
+      { garment:'robe', color:[176,154,118] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[200,166,86] },
+      { station:'isGentle', color:[120,72,52] },
+      { color:[92,76,58] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[222,210,186] },
+      { color:[116,94,70] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, roll:{ salt:'wardrobe-head', index:2, above:104 },
+        headwear:'turban' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:88 },
+        headwear:'kerchief' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:32 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* Al-Andalus after Ziryab came to Cordoba (822): the caliphal ivories
+     (the al-Mughira pyxis, 968) show coats and robes in bright silks, and
+     Andalusi writers note that men other than jurists rarely wore the
+     turban. */
+  south_andalus:{
+    dresses:[
+      { culture:'andalusi', yearMin:822, basis:'attested' }
+    ],
+    garments:[
+      { role:'cloister', faith:'clergyPendant', garment:'habit', color:[60,50,42] },
+      { role:'clergy', faith:'clergyPendant', garment:'lateVestment', color:[214,204,180] },
+      { role:'cloister', garment:'robe', color:[200,190,164] },
+      { role:'clergy', garment:'durraa', color:[226,220,204] },
+      { station:'isImperial', garment:'durraa', color:[232,226,210] },
+      { station:'isRoyal', garment:'qaba', color:[52,102,90] },
+      { station:'rulesRealm', garment:'qaba', color:[140,50,58] },
+      { station:'isLanded', garment:'durraa', color:[62,92,120] },
+      { roles:['arms'], garment:'qaba', color:[136,104,70] },
+      { roles:['civic'], garment:'durraa', color:[214,206,186] },
+      { station:'isGentle', garment:'robe', color:[168,84,66] },
+      { female:true, child:false, garment:'robe', color:[118,72,104] },
+      { roles:['trading'], garment:'robe', color:[96,108,90] },
+      { garment:'tunic', color:[178,158,122] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[210,174,88] },
+      { station:'isLanded', color:[196,160,80] },
+      { station:'isGentle', color:[58,96,82] },
+      { color:[98,82,62] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[226,214,190] },
+      { color:[118,96,72] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, roles:['clergy','cloister','civic'], faithCover:true },
+      { female:false, child:false, roll:{ salt:'wardrobe-head', index:2, above:176 },
+        faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notStation:'isGentle', roll:{ salt:'wardrobe-head', index:2, above:120 },
+        headwear:'cap' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:48 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* The Seljuk and Ayyubid age: Kashan mina'i and lustre wares and the
+     al-Wasiti Maqamat (1237) show patterned coats crossed at the breast,
+     Turkic riding coats, fur-brimmed caps (sharbush) on soldiers and
+     amirs, and turbans on scholars and townsmen. */
+  south_seljuk:{
+    dresses:[
+      { culture:'arabic', yearMin:1038, basis:'attested' },
+      { culture:'persian', yearMin:1000, basis:'attested' },
+      { culture:'chorasmian', yearMin:1000, basis:{ from:'persian', year:1150,
+        reason:'The Khwarazmshahs ruled in the Seljuk manner and dressed like their Persian neighbours.' } }
+    ],
+    garments:[
+      { role:'cloister', faith:'clergyPendant', garment:'habit', color:[52,44,40] },
+      { role:'clergy', faith:'clergyPendant', garment:'lateVestment', color:[214,204,180] },
+      { role:'cloister', garment:'robe', color:[178,164,134] },
+      { role:'clergy', garment:'durraa', color:[52,50,56] },
+      { station:'isImperial', garment:'durraa', color:[36,34,40] },
+      { station:'isRoyal', garment:'caftan', color:[120,42,52] },
+      { station:'rulesRealm', garment:'caftan', color:[60,92,110] },
+      { station:'isLanded', garment:'qaba', color:[150,64,48] },
+      { roles:['arms'], garment:'caftan', color:[140,104,64] },
+      { roles:['civic'], garment:'durraa', color:[92,84,96] },
+      { station:'isGentle', garment:'qaba', color:[64,98,120] },
+      { female:true, child:false, garment:'robe', color:[136,70,88] },
+      { roles:['trading'], garment:'robe', color:[118,108,80] },
+      { garment:'tunic', color:[170,150,114] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[212,178,92] },
+      { station:'isLanded', color:[200,164,82] },
+      { station:'isGentle', color:[196,160,84] },
+      { color:[100,82,60] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[226,214,192] },
+      { station:'isLanded', color:[156,124,86] },
+      { color:[118,96,72] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, roles:['arms'], roll:{ salt:'wardrobe-head', index:2, above:72 },
+        headwear:'pointedCap' },
+      { female:false, child:false, station:'rulesRealm', notStation:'isImperial',
+        roll:{ salt:'wardrobe-head', index:2, above:128 }, headwear:'pointedCap' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'crown' },
+      { female:false, child:false, roll:{ salt:'wardrobe-head', index:2, above:88 },
+        headwear:'turban' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:40 },
+        headwear:'veil' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* Christian Nubia: the Faras cathedral paintings show kings and eparchs
+     in Byzantine court dress with the jewelled collar and panel, officials
+     in the pinned cloak, bishops in their vestments and royal women in the
+     mantle veil. */
+  south_nubia:{
+    dresses:[
+      { culture:'nubian', yearMin:543, basis:'attested' }
+    ],
+    garments:[
+      { role:'cloister', garment:'habit', color:[60,52,46] },
+      { role:'clergy', garment:'lateVestment', color:[226,218,196] },
+      { station:'isRoyal', garment:'loros', color:[104,46,70] },
+      { station:'rulesRealm', garment:'chlamys', color:[216,206,180] },
+      { station:'isLanded', garment:'chlamys', color:[178,128,84] },
+      { roles:['arms'], garment:'tunic', color:[186,160,116] },
+      { station:'isGentle', garment:'dalmatica', color:[214,204,178] },
+      { female:true, child:false, garment:'robe', color:[176,112,84] },
+      { garment:'tunic', color:[214,204,180] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[212,178,92] },
+      { station:'isLanded', color:[150,52,52] },
+      { station:'isGentle', color:[132,70,60] },
+      { color:[104,84,66] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[222,210,186] },
+      { color:[140,112,76] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'crown' },
+      { station:'rulesRealm', headwear:'crown' },
+      { female:true, child:false, station:'isGentle', headwear:'maphorion' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:96 },
+        headwear:'kerchief' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  },
+
+  /* Zagwe and early Solomonic Ethiopia: the white cotton wrap with a woven
+     border for all ranks, coloured court robes, the turban of the clergy
+     and the women's head-wrap. Approximated from Aksum: the church
+     paintings of the period are few. */
+  south_ethiopia:{
+    dresses:[
+      { culture:'abyssinian', yearMin:960, basis:{ from:'abyssinian', year:900,
+        reason:'Zagwe-period images are few; the Aksumite wrap and clergy turban carry on.' } }
+    ],
+    garments:[
+      { role:'cloister', garment:'habit', color:[170,132,76] },
+      { role:'clergy', garment:'lateVestment', color:[228,220,198] },
+      { station:'isRoyal', garment:'court', color:[140,40,46] },
+      { station:'rulesRealm', garment:'court', color:[62,74,112] },
+      { station:'isLanded', garment:'shamma', color:[228,222,206] },
+      { roles:['arms'], garment:'tunic', color:[180,152,108] },
+      { garment:'shamma', color:[230,224,208] }
+    ],
+    trim:[
+      { station:'isRoyal', color:[212,176,86] },
+      { station:'isGentle', color:[146,52,48] },
+      { color:[70,80,112] }
+    ],
+    fur:[
+      { station:'isRoyal', color:[214,196,150] },
+      { color:[150,118,70] }
+    ],
+    headwear:[
+      { child:true, station:'isRoyal', headwear:'circlet' },
+      { female:false, child:false, notRoles:['cloister'], faithCover:true },
+      { female:true, child:false, faithCover:true },
+      { station:'isRoyal', headwear:'crown' },
+      { station:'rulesRealm', headwear:'circlet' },
+      { roles:['clergy','cloister'], female:false, headwear:'turban' },
+      { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:72 },
+        headwear:'kerchief' }
+    ],
+    chain:[
+      { station:'rulesRealm' },
+      { roles:['clergy','cloister'], faith:'clergyPendant' }
+    ]
+  }
 };
 
 (function () {
