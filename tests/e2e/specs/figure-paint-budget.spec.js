@@ -11,6 +11,14 @@ dependsOnRuntime(__filename, [
   'js/portrait_styles.js',
   'js/portrait_garments.js',
   'js/portrait_item_art.js',
+  'js/portrait_anatomy.js',
+  'js/portrait_poses.js',
+  'js/portrait_figure.js',
+  'js/portrait_body_kinds.js',
+  'js/portrait_armour.js',
+  'js/portrait_cloaks.js',
+  'js/portrait_finish.js',
+  'js/portrait_carry.js',
   'data/cultures.js',
   'data/eras.js',
   'data/map_data.js',
@@ -34,10 +42,13 @@ const { installPageGuards } = require('../support/page-contract');
    cold figure paint, a cold bust paint and boot to the title screen at
    device pixel ratios 1 and 2, and writes the medians to the report as
    annotations (and to the test output) so later appearance work can be
-   compared with this workload. Its assertions check only that every sample
+   compared with this workload. Its assertions check that every sample
    measured what it claims: the requested ratio, one cold render per paint
    from a cleared cache, painted pixels, the same workload every round and a
-   boot without browser faults. It sets no time limit of its own.
+   boot without browser faults. It also holds the figures and garments
+   budget against the medians recorded from the first run of this spec
+   (BASELINE below): a cold figure paint at most 3 times, a cold bust paint
+   at most 1.5 times, and boot to title not slower beyond run noise.
 
    The cases run in order in one worker so that no two samples compete for
    the processor. Timing comes from Chromium: other engines skip. */
@@ -71,6 +82,17 @@ const CHARACTERS = [
 /* Paint rounds after one discarded warm-up round, and boots after one
    discarded warm-up boot. */
 const PAINT_ROUNDS = 9;
+/* Medians of the first run of this spec on the runtime before the figures
+   and garments batch (chromium-served, GitHub Actions). */
+const BASELINE = {
+  1:{ figureMs:3.75, bustMs:2.55, titleMs:1732.5, scriptMs:834.9 },
+  2:{ figureMs:7.45, bustMs:4.05, titleMs:1756.3, scriptMs:802.2 }
+};
+const FIGURE_FACTOR = 3;
+const BUST_FACTOR = 1.5;
+/* Boot to title may exceed the baseline median by this fraction before it
+   counts as slower: it covers the spread between boots and between runners. */
+const BOOT_NOISE = 0.25;
 const BOOT_SAMPLES = 5;
 const DPRS = [1, 2];
 
@@ -199,6 +221,14 @@ for (const dpr of DPRS) {
     test('cold figure and bust paint of the fixed character set at DPR ' + dpr,
       async function ({ page }, testInfo) {
         await openGame(page, testInfo);
+        /* The figure-only painter files load on the first figure paint; load
+           them first so every timed paint is a real cold render. */
+        const figureFiles = await page.evaluate(function () {
+          return new Promise(function (resolve) {
+            FB.figureFiles.load(function (error) { resolve([!error, FB.figureFiles.ready()]); });
+          });
+        });
+        expect(figureFiles, 'figure files loaded').toEqual([true, true]);
         const result = await page.evaluate(measurePaints, { characters:CHARACTERS, rounds:PAINT_ROUNDS });
         expect(result.dpr).toBe(dpr);
         expect(result.bustSize).toEqual([96 * dpr, 108 * dpr]);
@@ -223,6 +253,7 @@ for (const dpr of DPRS) {
             });
           });
         });
+        const budget = { figure:BASELINE[dpr].figureMs * FIGURE_FACTOR, bust:BASELINE[dpr].bustMs * BUST_FACTOR };
         ['figure', 'bust'].forEach(function (kind) {
           const byCharacter = {};
           CHARACTERS.forEach(function (row) { byCharacter[row.key] = quantile(perCharacter[row.key][kind], 0.5); });
@@ -232,8 +263,12 @@ for (const dpr of DPRS) {
             firstPassMedianMs:quantile(first[kind], 0.5),
             firstPaintMs:round2(first[kind][0]),
             characterMedianMs:byCharacter
-          }));
+          }, { budgetMs:round2(budget[kind]) }));
         });
+        expect(quantile(samples.figure, 0.5), 'cold figure paint median within 3 times baseline')
+          .toBeLessThanOrEqual(budget.figure);
+        expect(quantile(samples.bust, 0.5), 'cold bust paint median within 1.5 times baseline')
+          .toBeLessThanOrEqual(budget.bust);
       });
 
     test('boot to title script time at DPR ' + dpr, async function ({ browser }, testInfo) {
@@ -251,8 +286,13 @@ for (const dpr of DPRS) {
         titleMs:summary(pick('titleMs')),
         scriptMs:summary(pick('scriptMs')),
         taskMs:summary(pick('taskMs')),
-        warmUp:{ titleMs:round2(warm.titleMs), scriptMs:round2(warm.scriptMs), taskMs:round2(warm.taskMs) }
+        warmUp:{ titleMs:round2(warm.titleMs), scriptMs:round2(warm.scriptMs), taskMs:round2(warm.taskMs) },
+        baselineTitleMs:BASELINE[dpr].titleMs, baselineScriptMs:BASELINE[dpr].scriptMs
       });
+      expect(quantile(pick('titleMs'), 0.5), 'boot to title median not slower than baseline beyond noise')
+        .toBeLessThanOrEqual(BASELINE[dpr].titleMs * (1 + BOOT_NOISE));
+      expect(quantile(pick('scriptMs'), 0.5), 'boot script median not slower than baseline beyond noise')
+        .toBeLessThanOrEqual(BASELINE[dpr].scriptMs * (1 + BOOT_NOISE));
     });
   });
 }
