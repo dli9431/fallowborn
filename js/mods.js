@@ -4049,11 +4049,30 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end cloak and gloves slot validator ===== */
 
-  /* ===== Figures and garments: item variation validator ===== */
+  /* ===== Figures and garments: item variation validator =====
+     Mods may add or replace per-kind variation tables (itemVariation),
+     merged by kind id; a kind the mod names replaces its table whole. The
+     root stays out of the effective catalogue fingerprint until a mod
+     authors it. Validation reads the staged catalogue, so an option may
+     weight a culture the same mod adds; nothing is written before every
+     check passes. */
+  var ITEM_VARIATION_ROOT = 'itemVariation';
+  PUBLIC_KEYS[ITEM_VARIATION_ROOT] = true;
+  if (authoringRoots.indexOf(ITEM_VARIATION_ROOT) < 0) authoringRoots.push(ITEM_VARIATION_ROOT);
   function validateItemVariation(mod) {
+    if (!own(mod, ITEM_VARIATION_ROOT)) return mod;
+    if (!plainObject(mod[ITEM_VARIATION_ROOT])) fail(ITEM_VARIATION_ROOT, 'must be an object keyed by kind id.');
+    if (!FB.itemVariation || typeof FB.itemVariation.faults !== 'function') {
+      fail(ITEM_VARIATION_ROOT, 'needs the variation painter, which is not loaded.');
+    }
+    var faults = FB.itemVariation.faults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyItemVariation(mod) {
+    if (!own(mod, ITEM_VARIATION_ROOT)) return mod;
+    if (!plainObject(FBDATA[ITEM_VARIATION_ROOT])) FBDATA[ITEM_VARIATION_ROOT] = {};
+    mergeTable(FBDATA[ITEM_VARIATION_ROOT], mod[ITEM_VARIATION_ROOT]);
     return mod;
   }
   /* ===== end item variation validator ===== */

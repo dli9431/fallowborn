@@ -768,8 +768,25 @@ No item names a cloak or gloves kind yet.
 
 ### Per-copy variation
 
-The item card picture has an empty variation block in `FB.paintItem`; copies of one item draw
-alike.
+Copies of one worn kind differ by their saved seed. `FBDATA.itemVariation` holds a table per
+kind (a declared figure kind or an item art kind) of pattern, embroidery band position, trim
+width, collar, clasp and small cut options, each with a weight and an optional per-culture
+multiplier read from the copy's origin culture (PA18). The shared `kit.variation` hook in
+js/portrait_finish.js draws a copy's choices from `visualSeed` and `motif` with `FB.noise2`
+(never gameplay RNG), so a copy paints the same every time and after a save and restore;
+the pattern fill comes from a cached tile per pattern, tone, colour, size and resolution,
+and tiles and fine marks are skipped below fine quality. The same choice is drawn on the
+item card in the `FB.paintItem` variation region, clipped to the garment silhouette and
+skipped for icons under 96 pixels. A kind with no table, or a part with no item, paints as
+before. The portrait visual key gains a token (table content and origin culture) only for a
+kind with a table. Presentation only: no saved state and no technology gate.
+
+Technology impact: none. This is presentation of existing equipment, not an independently
+gateable gameplay capability.
+
+Presentation: no UI control. The item card and the equipment figure show the variation.
+Assumptions: the cuff and upper sleeve bands are drawn at the shoulder joint and an
+estimated wrist position and show only where the painter's clip reaches the sleeve.
 
 ### Quality, rarity and wealth
 

@@ -1,0 +1,30 @@
+{
+  "name": "Probe riding coat variation by maker culture",
+  "items": {
+    "variation_riding_coat": {
+      "name": "Probe Riding Coat",
+      "icon": "🧥",
+      "rarity": "common",
+      "value": 12,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "body",
+      "ageMin": 10,
+      "fx": { "prestige": 0.5 },
+      "art": { "kind": "ridingCoat", "cloths": ["#3d5a45"], "threads": ["#d0b46a"] },
+      "desc": "A riding coat whose cloth pattern follows the maker's custom."
+    }
+  },
+  "itemVariation": {
+    "ridingCoat": {
+      "patterns": [
+        { "form": "stripe", "cultures": { "frankish": 0, "greek": 1000 } },
+        { "form": "check", "cultures": { "frankish": 1000, "greek": 0 } }
+      ],
+      "trims": [
+        { "form": "narrow", "width": 1 },
+        { "form": "broad", "width": 3.5 }
+      ]
+    }
+  }
+}

@@ -855,7 +855,15 @@ The cloak and gloves kinds are declared; their painters are not registered.
 
 ### Per-copy variation
 
-data/item_variation.js is empty.
+Per-copy variation is typed data (FBDATA.itemVariation, data/item_variation.js, and the
+`itemVariation` mod key): a table per kind id names weighted options for patterns,
+embroidery band positions, trim widths, collars, clasps and small cut details, optionally
+scaled by the culture that made the copy. A copy draws from its saved visual seed and
+motif, so the same copy always paints alike. The strategy (the seeded draw, the cached
+pattern tiles and the drawing of each form) stays in js/portrait_finish.js; variation
+authors add or replace tables only. Two independent configurations prove it: the shipped
+tables and an imported JSON mod (tests/e2e/fixtures/authoring/item-variation-*.json).
+See docs/MODDING.md (Per-copy variation) for the schema.
 
 ### Quality, rarity and wealth
 

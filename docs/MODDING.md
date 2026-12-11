@@ -10355,7 +10355,35 @@ registered.
 
 ### Per-copy variation
 
-`FBDATA.itemVariation` (data/item_variation.js) is empty and not a mod key yet.
+`itemVariation` is a top-level mod key (data/item_variation.js): an object keyed
+by a kind id, either a declared figure kind or an item art kind, each value the
+kind's variation table. A copy of an item whose kind has a table draws a pattern,
+an embroidery band, a trim width, a collar, a clasp and a small cut detail from
+it, chosen by the copy's saved `visualSeed` and `motif`; a kind with no table
+paints as before. A table may set any of these facets, each a non-empty list of
+options:
+
+- `patterns`: forms `plain`, `stripe`, `check`, `lozenge`, `roundels`, `scatter`.
+- `bands` (the embroidery band position): `none`, `collar`, `cuff`, `hem`,
+  `chest`, `upperSleeve`.
+- `trims`: any form name, each with a required `width` from 0 to 8 design pixels.
+- `collars`: `round`, `vee`, `square`, `standing`, `band`, `keyhole`.
+- `clasps`: `none`, `toggle`, `brooch`, `buckle`, `pin`, `ties`, `frog`.
+- `cuts` (small cut details): `none`, `sideSlit`, `frontSlit`, `gores`,
+  `patchPocket`, `vent`.
+
+An option is `{ form, weight, cultures }`: `weight` (0 to 1000, default 1) and an
+optional `cultures` object of culture id to a multiplier (0 to 1000) applied to
+the weight for a copy whose saved origin culture (the culture that made it)
+matches. Culture ids must exist in the staged catalogue, so a mod may name a
+culture it adds. A form may appear once per facet and the weights of a facet must
+total more than zero. A mod's table for a kind replaces that kind's table whole.
+The shipped table also carries `schema: 1`, the one key that is not a kind (a mod
+may omit it; any other value, or a table named `schema`, is refused). Validation is
+pure and writes nothing; an invalid table rejects the whole mod. The key joins the
+effective catalogue fingerprint only when a mod authors it. Example:
+`{"itemVariation":{"tabard":{"patterns":[{"form":"stripe"},{"form":"check",
+"cultures":{"frankish":3}}],"trims":[{"form":"narrow","width":1}]}}}`.
 
 ### Quality, rarity and wealth
 
