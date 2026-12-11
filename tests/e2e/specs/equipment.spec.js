@@ -422,8 +422,9 @@ test('applies Equip Best immediately for one managed character',
     await expect(page.locator('#genmodal')).not.toHaveClass(/equip-best-modal/);
     await expect(page.locator('#equip-best-apply, .equip-best-movements'))
       .toHaveCount(0);
-    await expect(page.locator('#gm-title')).toHaveText(
-      setup.targetName + String.fromCharCode(10) + 'Equipment');
+    // the name line, then the Equipment label as its own line below it
+    await expect(page.locator('#gm-title .equipment-title-name')).toHaveText(setup.targetName);
+    await expect(page.locator('#gm-title .equipment-title-label')).toHaveText('Equipment');
     const titleGeometry = await page.locator('#gm-title').evaluate(function (title) {
       const heading = title.parentNode.getBoundingClientRect();
       const range = document.createRange();
@@ -926,3 +927,46 @@ test('female and minor pickers hide facial hair and narrow browser Back returns 
     await expect(page.locator('[data-barber-cycle="beard-family"]')).toHaveCount(0);
     await expect(page.locator('[data-barber-cycle="beard-style"]')).toHaveCount(0);
   });
+
+for (const view of [{ name:'phone', width:430, height:820 },
+  { name:'desktop', width:1400, height:900 }]) {
+  test('the equipment title keeps a wrapped name, its rename pencil and the label aligned on ' +
+    view.name, async function ({ page }, testInfo) {
+    await page.setViewportSize({ width:view.width, height:view.height });
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+    await page.evaluate(function () {
+      const s = FB.state, me = s.chars[s.player.charId];
+      // long enough to wrap at phone width with any fallback font
+      me.name = 'Julius Nepos';
+      me.dyn = 'of the Dalmatian Roman Court at Salona beyond the Adriatic Sea';
+      FB.ui.showEquipmentModal(me.id);
+    });
+    const edit = page.locator('#gm-title .equipment-title-name .equipment-title-tail #equipment-rename');
+    await expect(edit).toBeVisible();
+    const layout = await page.evaluate(function () {
+      const title = document.getElementById('gm-title');
+      const name = title.querySelector('.equipment-title-name').getBoundingClientRect();
+      const tail = title.querySelector('.equipment-title-tail').getBoundingClientRect();
+      const pencil = document.getElementById('equipment-rename').getBoundingClientRect();
+      const label = title.querySelector('.equipment-title-label');
+      const box = label && label.getBoundingClientRect();
+      return {
+        // the pencil rides the last line of the name, not a column of its own
+        pencilOnLastLine:pencil.top < name.bottom && pencil.bottom > tail.top &&
+          pencil.left >= tail.left,
+        nameWraps:name.height > tail.height * 1.5,
+        label:label ? label.textContent : null,
+        labelBelow:box ? box.top >= name.bottom - 1 &&
+          Math.abs((box.left + box.right) / 2 - (name.left + name.right) / 2) < 4 : null,
+        textNodes:Array.prototype.filter.call(title.childNodes, function (node) {
+          return node.nodeType === 3 && node.textContent.trim();
+        }).length
+      };
+    });
+    expect(layout).toEqual(view.name === 'phone'
+      ? { pencilOnLastLine:true, nameWraps:true, label:'Equipment', labelBelow:true, textNodes:0 }
+      : { pencilOnLastLine:true, nameWraps:layout.nameWraps, label:null, labelBelow:null,
+        textNodes:0 });
+  });
+}

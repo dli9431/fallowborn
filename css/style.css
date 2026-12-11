@@ -4660,8 +4660,18 @@ textarea.modjson, textarea.savetext {
 }
 
 /* household paper dolls and exact equipment slots */
+/* name line (rename pencil kept on its last word), then the label */
 .equipment-modal #gm-title {
-  flex: 1 1 auto; text-align: center; white-space: pre-line;
+  flex: 1 1 auto; text-align: center;
+  flex-direction: column; justify-content: center; gap: 2px;
+}
+.equipment-title-name { display: block; max-width: 100%; }
+.equipment-title-tail { white-space: nowrap; }
+.equipment-title-tail .character-rename {
+  margin-left: 4px; vertical-align: middle; font-size: 15px; line-height: 1;
+}
+.equipment-title-label {
+  display: block; font-size: .8em; color: var(--helper-text-color); font-weight: normal;
 }
 .paper-sheet {
   display: grid; grid-template-columns: minmax(150px, 180px) minmax(0, 1fr);

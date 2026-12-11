@@ -930,7 +930,17 @@ window.FB = window.FB || {};
   var ATLAS_STRIDE_W = CELL_W + ATLAS_GUTTER * 2;
   var ATLAS_STRIDE_H = CELL_H + ATLAS_GUTTER * 2;
   var ATLAS_W = ATLAS_STRIDE_W * 8, ATLAS_H = ATLAS_STRIDE_H * 8;
-  var ATLAS_BYTES = ATLAS_W * ATLAS_H * 4;
+  /* Icon tier: list rows, pickers and the top bar ask for 30x34 through
+     50x57 faces. Shrinking the 96x108 master two or three times greys the
+     lash line, iris and mouth into the skin, so those targets get their
+     own smaller cells painted in the icon style (head crop, heavier ink,
+     simplified high-contrast eyes). It is allocated on first use and freed
+     with the rest of the derived portraits. */
+  var ICON_W = Math.round(50 * DPR), ICON_H = Math.round(57 * DPR);
+  var ICON_STRIDE_W = ICON_W + ATLAS_GUTTER * 2;
+  var ICON_STRIDE_H = ICON_H + ATLAS_GUTTER * 2;
+  var ICON_ATLAS_W = ICON_STRIDE_W * 8, ICON_ATLAS_H = ICON_STRIDE_H * 8;
+  var ICON_ZOOM = 1.16, ICON_BOLD = 2.5;
   var FIGURE_W = Math.round(192 * DPR), FIGURE_H = Math.round(360 * DPR);
   /* Worn slots integrate into the drawing; hand objects show as inset
      panels beside the body inside the figure card, because a weapon
@@ -1776,19 +1786,23 @@ window.FB = window.FB || {};
     var top=eyeY-upper,chinT=clampV2((spec.chin-.75)/.55,0,1);
     var rawChin=anchors.chin[1]+2*u+(chinT-.5)*6*u;
     if(spec.child)rawChin=eyeY+(rawChin-eyeY)*(.82+spec.maturity*.18);
-    var lowerMin=faceW*(spec.child ? .56 : .64);
-    var lowerMax=faceW*(spec.child ? .72 : .84);
+    /* the adult cap was .84 of the face width, which drew long horse
+       faces with pointed chins once the jaw was narrow */
+    var lowerMin=faceW*(spec.child ? .56 : .62);
+    var lowerMax=faceW*(spec.child ? .72 : .78);
     var chinY=clampV2(rawChin,eyeY+lowerMin,eyeY+lowerMax);
     var jawT=clampV2((spec.jaw-.7)/.6+spec.elder*.12-(spec.female ? .06 : 0),0,1);
     var jawY=clampV2(eyeY+(chinY-eyeY)*(.62+chinT*.08),
       eyeY+(chinY-eyeY)*.58,chinY-7*u);
-    var jawRatio=.54+jawT*.3;
+    /* a jaw narrower than .62 of the cheeks tapered every lean face into a
+       long V; the floor keeps the lower face broad enough to read as a jaw */
+    var jawRatio=.62+jawT*.26;
     var chinX=clampV2(anchors.chin[0],cx-faceW*.07,cx+faceW*.07);
-    var chinSpan=clampV2(faceW*(.15+jawT*.075),7.5*u,14.5*u);
+    var chinSpan=clampV2(faceW*(.17+jawT*.075),8.5*u,15.5*u);
     var chinBottom=clampV2(chinY+(2+chinT*3)*u,
       eyeY+lowerMin+2*u,eyeY+lowerMax+4*u);
     var neckGrow=.62+.38*spec.maturity,neckBuild=.8+spec.build*.4;
-    var neckBaseW=faceW*(spec.female ? .215 : .245)*neckGrow*neckBuild*
+    var neckBaseW=faceW*(spec.female ? .235 : .265)*neckGrow*neckBuild*
       (1-spec.elder*.08);
     var neckTopW=clampV2(Math.min(neckBaseW*.86,faceW*.5*jawRatio*.84),
       neckBaseW*.66,neckBaseW);
@@ -1862,13 +1876,13 @@ window.FB = window.FB || {};
       /* base .90 at 6.2 heads against the .975 ground; the fit pass in
          analyticScaffold retunes per figure, capped where the
          body-height veto would start squashing widths */
-      ? {yaw:spec.lightSide*.12+spec.yaw*.4,pitch:.02,tilt:spec.yaw*.15,
+      ? {yaw:0,pitch:.02,tilt:0,
         cx:128,cy:114,scale:.9*(scaleMul||1),persp:1400}
-      /* near-frontal: the reference's court turn suited a small head in
-         an arch, but at frame-filling zoom the same yaw pushes the
-         features off the silhouette's centre and the head reads as
-         deformed against the frontal body */
-      : {yaw:spec.lightSide*.06+spec.yaw*.35,pitch:.03,tilt:spec.yaw*.15,
+      /* frontal and level: any per-character turn or lean left a row of
+         portraits facing different ways, and the turned ones read as
+         wider, heavier faces; the key light alone gives the side its
+         modelling. spec.yaw stays in the descriptor for authored data. */
+      : {yaw:0,pitch:.03,tilt:0,
         cx:128,cy:156,scale:3.1*(scaleMul||1),persp:340};
     if(figure)pose.cy=480*.975-bodyP.soleY*pose.scale;
     var asym=spec.asymmetry*6,faceZ=p.D*.62,nTipY=p.FL*.4;
@@ -2011,8 +2025,7 @@ window.FB = window.FB || {};
   function capPath(ctx, f, style) {
     var u=f.u;
     var temple=f.eyeY-9*u;
-    var fringe=style==='crop'||style==='sweptBack'||style==='tiedBack'
-      ? f.hairY-2*u : (style==='bowl' ? f.hairY+8*u : f.hairY+3*u);
+    var fringe=hairEdgeY(f,style);
     var part=style==='sidePart'?f.cx+f.halfR*.28:f.cx;
     ctx.beginPath();
     ctx.moveTo(f.left-1*u,temple);
@@ -2213,6 +2226,12 @@ window.FB = window.FB || {};
     glow.addColorStop(0,'rgba(238,220,174,'+(figure?.14:.10)+')');
     glow.addColorStop(1,'rgba(238,220,174,0)');
     ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
+    /* a soft vignette closes the corners and pushes the sitter forward */
+    var shade=ctx.createRadialGradient(width/2,height*.48,width*.42,
+      width/2,height*.5,width*.95);
+    shade.addColorStop(0,'rgba(10,8,6,0)');
+    shade.addColorStop(1,'rgba(10,8,6,'+(figure?.3:.38)+')');
+    ctx.fillStyle=shade;ctx.fillRect(0,0,width,height);
   }
   /* A braid is a rope: a tapering mass with crossings laid inside it,
      bound off with a tie and an escaping tuft. Its centreline TRACKS the
@@ -2439,18 +2458,56 @@ window.FB = window.FB || {};
       ctx.stroke();
     }
   }
-  function paintBustBody(ctx, f, spec, descriptor) {
-    var bottom=294;
-    var base=spec.cloth.base,deep=spec.cloth.deep;
+  function paintBustBody(ctx, f, spec, descriptor, q) {
+    var bottom=294,u=f.u,lx=spec.lightSide;
+    var base=spec.cloth.base,deep=spec.cloth.deep,raw=spec.cloth.raw;
     var bodyItem=descriptor.loadout.body;
     if(bodyItem){
       /* worn armor recolors the visible shoulder band; nothing is
          pasted over it */
       var bc=hexToRgbV2(pickArt(bodyItem,['metals','cloths','leathers'],'#5b402b',2));
-      if(bc){base=cssV2(bc);deep=cssV2(shadeV2(bc,-.22));}
+      if(bc){base=cssV2(bc);deep=cssV2(shadeV2(bc,-.22));raw=bc;}
     }
     traceShoulders(ctx,f,bottom);
     fillStroke(ctx,base,deep,2);
+    /* Cloth takes the same key as the face: the far shoulder turns into
+       shadow, the near one catches light along its top, the head and neck
+       cast down onto the chest, and soft folds fall from the collar. A
+       flat band read as a cut-out under a painted head. */
+    if(raw&&!(q&&q.icon)){
+      var dark=shadeV2(raw,-.45),lift=shadeV2(raw,.22);
+      var span=f.shoulderHalf+22;
+      ctx.save();
+      traceShoulders(ctx,f,bottom);
+      ctx.clip();
+      var turn=ctx.createLinearGradient(f.throatX+lx*span*.2,0,f.throatX-lx*span,0);
+      turn.addColorStop(0,cssV2(dark,0));
+      turn.addColorStop(.55,cssV2(dark,.18));
+      turn.addColorStop(1,cssV2(dark,.42));
+      ctx.fillStyle=turn;
+      ctx.fillRect(f.throatX-span,f.neckTop,span*2,bottom-f.neckTop);
+      softE(ctx,f.throatX+lx*(f.neckBaseW+span)*.5,f.collarY+9*u,
+        span*.42,7*u,lift,.3,lx*.18);
+      softE(ctx,f.throatX-lx*2*u,f.collarY+5*u,f.neckBaseW*1.7,9*u,dark,.42);
+      softE(ctx,f.throatX,bottom,span*.9,(bottom-f.collarY)*.5,dark,.22);
+      if(q&&q.fine){
+        var side,fx0,fy0,fx1,fy1;
+        for(side=-1;side<=1;side+=2){
+          fx0=f.throatX+side*f.neckBaseW*1.25;fy0=f.collarY+11*u;
+          fx1=f.throatX+side*f.neckBaseW*2.3;fy1=bottom;
+          fade(ctx,1.5*u,dark,fx0,fy0,fx1,fy1,0,.08,.3,q);
+          ctx.beginPath();ctx.moveTo(fx0,fy0);
+          ctx.quadraticCurveTo(fx0+side*4*u,mixV2(fy0,fy1,.5),fx1,fy1);ctx.stroke();
+          if(side===lx){
+            fade(ctx,1.1*u,lift,fx0+side*2.4*u,fy0+3*u,fx1+side*2.6*u,fy1,0,.05,.32,q);
+            ctx.beginPath();ctx.moveTo(fx0+side*2.4*u,fy0+3*u);
+            ctx.quadraticCurveTo(fx0+side*6.6*u,mixV2(fy0,fy1,.5),fx1+side*2.6*u,fy1);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
     ctx.strokeStyle=spec.cloth.light;ctx.lineWidth=1.4;
     ctx.beginPath();ctx.moveTo(f.throatX-f.neckBaseW,f.collarY);
     ctx.quadraticCurveTo(f.throatX,f.collarY+18,f.throatX+f.neckBaseW,f.collarY);ctx.stroke();
@@ -2777,14 +2834,16 @@ window.FB = window.FB || {};
         ctx.closePath();
       };
       aperture();
-      ctx.fillStyle=cssV2([238,231,214]);
+      /* the white is not white: tinted toward the skin so it does not
+         stare out of the face as a bright slit */
+      ctx.fillStyle=cssV2(rgbMixV2([238,231,214],spec.skin.base,.2));
       ctx.fill();
       ctx.save();
       aperture();
       ctx.clip();
-      /* the white is not white: it turns away at both corners */
+      /* it turns away at both corners, and the upper lid shades it */
       softE(ctx,apexX,e.y-h*.62,w*.85,h*.55,
-        spec.skin.shadow,shape===2?.22:.13);
+        spec.skin.shadow,shape===2?.28:.22);
       softE(ctx,ix+e.side*w*.16,e.y,w*.34,h*.8,spec.skin.shadow,.16);
       softE(ctx,ox-e.side*w*.2,e.y,w*.3,h*.8,spec.skin.shadow,.12);
       var iris=clampV2(w*(.36+sizeT*.05),fw*.031,fw*.066);
@@ -2796,6 +2855,8 @@ window.FB = window.FB || {};
         iris*.58,iris*.5,shadeV2(spec.eye,.13),.75);
       fEll(ctx,icx,icy,iris*.38,iris*.38,[26,20,20]);
       /* the catchlight rides the wet surface, set against the key */
+      /* the lid's cast shadow lies across the top of the iris */
+      softE(ctx,icx,icy-iris*.95,iris*1.5,iris*.55,spec.skin.deep,.3);
       fEll(ctx,icx+spec.lightSide*iris*.46,icy-iris*.44,
         iris*.26+.2*u,iris*.24+.2*u,[252,247,231],.96);
       ctx.restore();
@@ -3117,10 +3178,93 @@ window.FB = window.FB || {};
   }
   function paintFeatures(ctx, scaffold, spec, q) {
     var it=featureIntents(scaffold,spec,q);
+    if(q.icon){
+      iconBrows(ctx,spec,it.brows,it.u,q);
+      iconEyes(ctx,spec,it.eyes,it.u,q);
+      illusNose(ctx,spec,it.nose,it.u,q);
+      iconMouth(ctx,spec,it.mouth,it.u,q);
+      return;
+    }
     illusBrows(ctx,spec,it.brows,it.u,q);
     illusEyes(ctx,spec,it.eyes,it.u,q);
     illusNose(ctx,spec,it.nose,it.u,q);
     illusMouth(ctx,spec,it.mouth,it.u,q);
+  }
+  /* Icon features. At thirty pixels an eye is three pixels across: a
+     cream white with a light iris on peach skin reads as nothing. The
+     icon eye is a dark lid mass over an iris that fills the aperture,
+     with only a sliver of white each side, so it reads as a look. */
+  function iconEyes(ctx, spec, eyes, u, q) {
+    var i;
+    var lidInk=rgbMixV2(spec.hair.deep,[28,20,16],.55);
+    var irisInk=rgbMixV2(shadeV2(spec.eye,-.38),[34,26,22],.35);
+    for(i=0;i<eyes.length;i++){
+      var e=eyes[i];
+      beginIntent(ctx,e);
+      var fw=e.faceW||61;
+      var w=clampV2(e.w*1.02,fw*.105,fw*.15);
+      var h=w*(spec.eyeShape===2?.46:.56);
+      if(spec.health==='dying')h*=.6;
+      var cy=e.y+h*.05;
+      softE(ctx,e.x,cy-h*.2,w*1.45,h*1.9,spec.skin.deep,.24);
+      ctx.beginPath();
+      ctx.moveTo(e.x-w,cy+h*.1);
+      ctx.quadraticCurveTo(e.x,cy-h*1.35,e.x+w,cy+h*.1);
+      ctx.quadraticCurveTo(e.x,cy+h*.95,e.x-w,cy+h*.1);
+      ctx.closePath();
+      ctx.fillStyle=cssV2(rgbMixV2([236,228,212],spec.skin.base,.18));
+      ctx.fill();
+      ctx.save();ctx.clip();
+      var ir=h*.92;
+      fEll(ctx,e.x+e.side*w*.04,cy+h*.04,ir,ir,irisInk);
+      fEll(ctx,e.x+e.side*w*.04-spec.lightSide*ir*.18,cy+h*.2,
+        ir*.55,ir*.45,shadeV2(spec.eye,-.05),.8);
+      fEll(ctx,e.x+e.side*w*.04,cy+h*.04,ir*.42,ir*.42,[18,14,14]);
+      ctx.restore();
+      /* the upper lid and lashes as one tapered dark band */
+      /* the band rides the lid edge rather than sinking over the iris,
+         which read as a glare */
+      var LS=9,lp=[],lh=[],li,lt;
+      for(li=0;li<LS;li++){
+        lt=li/(LS-1);
+        lp.push([mixV2(e.x-w*1.04,e.x+w*1.08,lt),
+          qPt(cy+h*.02,cy-h*1.52,cy-h*.06,lt)]);
+        lh.push(Math.max(.8*u,h*.26)*(.35+.65*Math.sin(Math.PI*Math.min(1,lt*1.15))));
+      }
+      ribbonPath(ctx,lp,lh);
+      ctx.fillStyle=cssV2(lidInk,.95);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  function iconBrows(ctx, spec, brows, u, q) {
+    var heavy=[],i;
+    for(i=0;i<brows.length;i++){
+      var b=brows[i];
+      /* heavier and darker so they survive, but not so heavy that every
+         icon scowls; the inner end is held level and the bar sits a
+         little higher off the lid */
+      heavy.push(Object.assign({},b,{
+        weight:Math.max(spec.female?.5:.65,b.weight)+(spec.female?.1:.2),
+        color:rgbMixV2(shadeV2(b.color,-.2),[40,30,24],.15),
+        innerDy:Math.max(0,b.innerDy),y:b.y-1.2*u,
+        len:b.len*1.05}));
+    }
+    illusBrows(ctx,spec,heavy,u,q);
+  }
+  function iconMouth(ctx, spec, it, u, q) {
+    illusMouth(ctx,spec,it,u,q);
+    beginIntent(ctx,it);
+    var w=clampV2(it.w,it.faceW*.11,it.faceW*.16);
+    var cy=it.y+it.cornerDy;
+    ink(ctx,1.2*u,shadeV2(spec.skin.lipLine,-.18),.95,q);
+    ctx.beginPath();
+    ctx.moveTo(it.x-w*.9,cy);
+    ctx.quadraticCurveTo(it.x,it.y+.9*u,it.x+w*.9,cy);
+    ctx.stroke();
+    softE(ctx,it.x,it.y+it.loH*1.25,w*.5,Math.max(1.2*u,it.loH*.45),
+      spec.skin.deep,.32);
+    ctx.restore();
   }
   /* The cut, which the descriptor picks and the amount only scales.
      reach: how far round the jaw; cheek: how high it rides; chinW: the
@@ -3176,17 +3320,29 @@ window.FB = window.FB || {};
     return mixV2(jaw,f.chinX+s*f.chinSpan,
       clampV2((y-f.jawY)/Math.max(1,f.chinBottom-f.jawY),0,1));
   }
-  /* sideburns carried down the jaw with the chin left bare */
+  /* Sideburns grow from the temple under the hair, run down in front of
+     the ear on the face's own edge and flare over the jaw corner, with
+     the chin left bare. The outer side overshoots the silhouette; the
+     painter clips it to the head so it follows the face outline instead
+     of floating on the cheek as a separate slab. */
+  function chopsTop(f) {
+    return f.eyeY-(f.eyeY-f.top)*.22;
+  }
   function addChops(ctx, f) {
-    var u=f.u,side,ex,jx,top;
+    var fw=f.right-f.left,side,jx,top=chopsTop(f);
+    var mid=mixV2(f.eyeY,f.jawY,.6);
     for(side=-1;side<=1;side+=2){
-      ex=side<0?f.left+1*u:f.right-1*u;
       jx=side<0?f.jawL:f.jawR;
-      top=f.eyeY+4*u;
-      ctx.moveTo(ex,top);
-      ctx.quadraticCurveTo(ex+side*u,f.jawY-8*u,jx+side*2*u,f.jawY+3*u);
-      ctx.quadraticCurveTo(jx-side*7*u,f.jawY+6*u,jx-side*13*u,f.jawY-3*u);
-      ctx.quadraticCurveTo(ex-side*13*u,f.mouthY-12*u,ex-side*4*u,top);
+      ctx.moveTo(faceEdgeAt(f,top,side)+side*fw*.04,top);
+      ctx.lineTo(faceEdgeAt(f,mid,side)+side*fw*.05,mid);
+      ctx.lineTo(jx+side*fw*.05,f.jawY+fw*.02);
+      /* the flare rounds off over the jaw corner, short of the mouth */
+      ctx.quadraticCurveTo(mixV2(jx,f.chinX,.2),f.jawY+fw*.05,
+        mixV2(jx,f.chinX,.32),mixV2(f.jawY,f.chinY,.25));
+      ctx.quadraticCurveTo(faceEdgeAt(f,mid,side)-side*fw*.14,
+        mixV2(mid,f.jawY,.45),faceEdgeAt(f,mid,side)-side*fw*.085,mid);
+      ctx.quadraticCurveTo(faceEdgeAt(f,f.eyeY,side)-side*fw*.045,
+        mixV2(top,mid,.4),faceEdgeAt(f,top,side)-side*fw*.03,top);
       ctx.closePath();
     }
   }
@@ -3369,8 +3525,16 @@ window.FB = window.FB || {};
     var topY=f.mouthY-hH*.085+(1-c.cheek)*hH*.145;
     var botY=f.chinY+len*c.drop;
     var jawMid=(f.jawY+f.chinY)*.5;
+    var chopsClip=c.tip==='chops';
+    if(chopsClip){
+      ctx.save();
+      headPath(ctx,f);
+      ctx.clip();
+    }
     beardMask(ctx,f,len,c);
-    fillStrokeA(ctx,base,spec.hair.deep,1.8*u,.9,q);
+    /* a thin band under a full beard's outline reads as a cut-out panel */
+    if(chopsClip)fillStrokeA(ctx,base,spec.hair.deep,.9*u,.45,q);
+    else fillStrokeA(ctx,base,spec.hair.deep,1.8*u,.9,q);
     ctx.save();
     beardMask(ctx,f,len,c);
     ctx.clip();
@@ -3389,21 +3553,21 @@ window.FB = window.FB || {};
     /* growth has a direction field: dark texture, then lit strands on
        the key side */
     if(c.tip==='chops'){
-      var side2;
+      /* strands run down the band and lean out over the jaw corner */
+      var side2,chopTop=chopsTop(f);
       for(side2=-1;side2<=1;side2+=2){
-        var jx=side2<0?f.jawL:f.jawR;
-        var ex=side2<0?f.left+3*u:f.right-3*u;
         var pass2;
         for(pass2=0;pass2<2;pass2++){
           ink(ctx,.9*u,pass2?lit:spec.hair.deep,pass2?.42:.35,q);
-          for(j=0;j<12;j++){
+          for(j=0;j<(q.fine?16:12);j++){
             t=rng();
-            var bx=mixV2(ex,jx+side2*4*u,t*.75)+(rng()-.5)*4*u;
-            var by=mixV2(f.eyeY+6*u,f.jawY+4*u,t);
+            var by=mixV2(chopTop,f.jawY,t);
+            var bandW=fw*mixV2(.07,.13,t);
+            var bx=faceEdgeAt(f,by,side2)-side2*rng()*bandW;
             if(pass2&&side2*spec.lightSide<0)continue;
             ctx.beginPath();
             ctx.moveTo(bx,by);
-            ctx.lineTo(bx+side2*(1+rng()*1.5)*u,by+(3+rng()*3)*u);
+            ctx.lineTo(bx-side2*(.3+t*1.2)*u,by+(3+rng()*3)*u);
             ctx.stroke();
           }
         }
@@ -3427,6 +3591,35 @@ window.FB = window.FB || {};
           ctx.stroke();
         }
       }
+      if(q.rich){
+        /* Large renders: the beard falls in locks. Each lock is a dark
+           parting line with a lit crest beside it on the key side, long
+           enough to show the growth direction, so a dark beard reads as
+           hair rather than a filled shape. */
+        var crest=hairLit(spec,.6),lock;
+        for(lock=0;lock<18;lock++){
+          t=(lock+rng()*.8)/18;
+          var ly=mixV2(topY+hH*.02,botY-len*.25,rng());
+          var lspan=mixV2((fw-fw*.1)*c.reach,fw*.26*c.chinW,
+            clampV2((ly-topY)/Math.max(1,botY-topY),0,1));
+          var lx0=f.chinX+(t*2-1)*lspan*.46;
+          var ldl=(9+rng()*7)*u+len*.12;
+          var ltoward=(f.chinX-lx0)*.22;
+          ink(ctx,.85*u,shadeV2(spec.hair.deep,-.2),.55,q);
+          ctx.beginPath();
+          ctx.moveTo(lx0,ly);
+          ctx.quadraticCurveTo(lx0+ltoward*.3,ly+ldl*.55,lx0+ltoward,ly+ldl);
+          ctx.stroke();
+          if((lx0-f.chinX)*spec.lightSide>=-fw*.05){
+            ink(ctx,1.05*u,crest,.34,q);
+            ctx.beginPath();
+            ctx.moveTo(lx0+spec.lightSide*1.6*u,ly+1*u);
+            ctx.quadraticCurveTo(lx0+spec.lightSide*1.6*u+ltoward*.3,ly+ldl*.5,
+              lx0+spec.lightSide*1.4*u+ltoward*.9,ly+ldl*.9);
+            ctx.stroke();
+          }
+        }
+      }
     }
     ctx.restore();
     /* the rim: the outline again, only where the key strikes it */
@@ -3436,9 +3629,10 @@ window.FB = window.FB || {};
     else ctx.rect(f.left-fw*.3,f.top,f.cx-f.left+fw*.3,hH*2);
     ctx.clip();
     beardMask(ctx,f,len,c);
-    ink(ctx,1.1*u,lit,.5,q);
+    ink(ctx,1.1*u,lit,chopsClip?.22:.5,q);
     ctx.stroke();
     ctx.restore();
+    if(chopsClip)ctx.restore();
     /* where the beard meets skin it is hair thinning out, not an edge */
     if(c.tip!=='chops'&&c.reach>.5){
       var side3;
@@ -3619,6 +3813,58 @@ window.FB = window.FB || {};
         x+(rng()-.5)*4*u,y+dy);
       ctx.stroke();
     }
+  }
+  /* Hair sits on the head, so it shades the forehead just under its edge.
+     Without it the fringe read as a cut-out laid on flat skin. */
+  function hairEdgeY(f, style) {
+    var u=f.u;
+    return style==='crop'||style==='sweptBack'||style==='tiedBack'
+      ? f.hairY-2*u : (style==='bowl' ? f.hairY+8*u : f.hairY+3*u);
+  }
+  function paintHairShadow(ctx, scaffold, spec, q) {
+    var f=scaffold.face,u=f.u,style=spec.hairStyle;
+    if(style==='bald'||style==='receding'||style==='tonsure')return;
+    var edge=hairEdgeY(f,style),fw=f.right-f.left;
+    ctx.save();
+    headPath(ctx,f);
+    ctx.clip();
+    softE(ctx,f.cx-spec.lightSide*fw*.06,edge+2.5*u,fw*.6,(q.icon?4:6.5)*u,
+      spec.skin.deep,q.icon?.22:.34);
+    softE(ctx,f.cx-spec.lightSide*fw*.3,edge+5*u,fw*.3,9*u,spec.skin.shadow,.18);
+    ctx.restore();
+  }
+  /* Large renders only: a broad sheen band across the crown toward the
+     key and strands that run from the crown to the hair's edge. Dark hair
+     gets the strongest lift, since its own light tone barely clears it. */
+  function paintHairSheen(ctx, scaffold, spec, q) {
+    var f=scaffold.face,u=f.u,style=spec.hairStyle,lx=spec.lightSide;
+    if(style==='bald'||style==='receding'||style==='tonsure')return;
+    var rng=streamV2(spec.identity,'hair-sheen');
+    var edge=hairEdgeY(f,style),top=f.top-5*u,i,t,x0,y0,x1,y1;
+    var half=lx>0?f.halfR:f.halfL;
+    ctx.save();
+    capPath(ctx,f,style);
+    ctx.clip();
+    softE(ctx,f.cx+lx*half*.32,mixV2(top,edge,.36),half*.62,(edge-top)*.17,
+      hairLit(spec,.5),.22,lx*.28);
+    if(style!=='curly'){
+      for(i=0;i<46;i++){
+        t=rng();
+        var lit=i%3===0;
+        x1=mixV2(f.left-2*u,f.right+2*u,t);
+        if(lit&&(x1-f.cx)*lx<-half*.2)continue;
+        x0=f.crownX+(t-.5)*half*.5;
+        y0=top+(2+rng()*4)*u;
+        y1=mixV2(edge,f.eyeY-6*u,Math.pow(Math.abs(t*2-1),2))+(rng()-.5)*3*u;
+        ink(ctx,(lit?.7:.6)*u,lit?hairLit(spec,.48):spec.hair.deep,
+          lit?.24:.32,q);
+        ctx.beginPath();
+        ctx.moveTo(x0,y0);
+        ctx.quadraticCurveTo(mixV2(x0,x1,.55)+(x1-f.cx)*.18,mixV2(y0,y1,.32),x1,y1);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
   function paintFrontHair(ctx, scaffold, spec, q) {
     var f=scaffold.face,u=f.u,style=spec.hairStyle;
@@ -5524,14 +5770,31 @@ window.FB = window.FB || {};
       quality.strokeFloor=Math.max(quality.strokeFloor,qualityProfile.strokeFloor);
     }
     var ox=(targetWidth-designW*scale)/2,oy=(targetHeight-designH*scale)/2;
+    var scaffold=analyticScaffold(descriptor);
+    var spec=descriptor.spec,f=scaffold.face;
+    var icon=!!(qualityProfile&&qualityProfile.icon)&&descriptor.frame!=='figure';
+    if(icon){
+      /* An icon spends its few pixels on the head: zoom past the shoulders,
+         keep the crown and headwear, and centre on the face. */
+      var zoom=ICON_ZOOM,winW=designW/zoom,winH=designH/zoom;
+      var faceH=f.chinBottom-f.top;
+      var winX=clampV2(f.cx-winW/2,0,designW-winW);
+      var winY=clampV2(f.top-faceH*.34,0,designH-winH);
+      scale*=zoom;
+      ox=(targetWidth-designW*scale/zoom)/2-winX*scale;
+      oy=(targetHeight-designH*scale/zoom)/2-winY*scale;
+      /* no mark may fall below about a cell pixel and a quarter, or the
+         shrink to the smallest targets erases it */
+      quality.scale=scale;
+      quality.strokeFloor=Math.max(1.25/scale,qualityProfile.strokeFloor||0);
+      quality.icon=true;
+    }
     viewportX=viewportX||0;viewportY=viewportY||0;
     ctx.save();ctx.setTransform(1,0,0,1,0,0);
     ctx.clearRect(viewportX,viewportY,targetWidth,targetHeight);
     ctx.beginPath();ctx.rect(viewportX,viewportY,targetWidth,targetHeight);ctx.clip();
     ctx.translate(viewportX+ox,viewportY+oy);ctx.scale(scale,scale);
     paintCourtBackdrop(ctx,descriptor,designW,designH);
-    var scaffold=analyticScaffold(descriptor);
-    var spec=descriptor.spec,f=scaffold.face;
     /* Stylisation against apparent size: on a small head the features
        take more of the face to survive, and micro-detail is dropped so
        it cannot compete with the marks that carry identity. An atlas
@@ -5545,6 +5808,9 @@ window.FB = window.FB || {};
        into the bold range, so the gate sits higher than the reference's */
     quality.fine=quality.bold<1.6;
     quality.grow=1+(quality.bold-1)*.38;
+    /* a large direct render has the pixels for strand-level texture that
+       would only be noise in a cached card */
+    quality.rich=quality.fine&&!quality.icon&&(f.chinBottom-f.top)*scale>=80;
     var headItem=descriptor.loadout.head;
     var coversHair=(headItem&&(headItem.art.kind==='ridgeHelm'||headItem.art.kind==='helm'||headItem.art.kind==='coif'||headItem.art.kind==='bascinet'))||
       (!headItem&&spec.coversHair);
@@ -5558,18 +5824,22 @@ window.FB = window.FB || {};
       paintNeck(ctx,f,spec,quality);
       paintFigureBody(ctx,scaffold,descriptor,quality);
     }else{
-      paintBustBody(ctx,f,spec,descriptor);
+      paintBustBody(ctx,f,spec,descriptor,quality);
       paintNeck(ctx,f,spec,quality);
     }
     if(!headItem)paintBackCostume(ctx,scaffold,spec,quality);
     paintEars(ctx,scaffold,spec,quality);
     paintHead(ctx,scaffold,spec,quality);
     paintFaceStructure(ctx,scaffold,spec,quality);
+    if(!coversHair)paintHairShadow(ctx,scaffold,spec,quality);
     paintBeard(ctx,scaffold,spec,quality);
     paintFeatures(ctx,scaffold,spec,quality);
     paintMustache(ctx,scaffold,spec,quality);
     paintMarks(ctx,scaffold,spec,quality);
-    if(!coversHair)paintFrontHair(ctx,scaffold,spec,quality);
+    if(!coversHair){
+      paintFrontHair(ctx,scaffold,spec,quality);
+      if(quality.rich)paintHairSheen(ctx,scaffold,spec,quality);
+    }
     if(headItem)paintHeadItem(ctx,scaffold,spec,headItem,quality);
     else paintGeneratedHeadwear(ctx,scaffold,spec,quality);
     paintJewelry(ctx,scaffold,spec,descriptor,quality);
@@ -5578,14 +5848,35 @@ window.FB = window.FB || {};
     ctx.restore();
   }
 
-  var atlasCanvas=null,atlasContext=null,atlasEntries=Object.create(null);
-  var atlasUsed=0,portraitState=null,portraitGeneration=0,figureMru=null;
+  /* Two compact tiers share the LRU rules: the bust tier serves targets
+     up to its 96x108 cell, the icon tier serves targets up to 50x57 in
+     the icon style. The bust atlas lives for the session; the icon atlas
+     is freed whenever the derived portraits are cleared. */
+  function atlasTier(name,cellW,cellH,strideW,strideH,width,height,profile,freeOnClear) {
+    return {name:name,cellW:cellW,cellH:cellH,strideW:strideW,strideH:strideH,
+      width:width,height:height,profile:profile,freeOnClear:freeOnClear,
+      canvas:null,context:null,entries:Object.create(null),used:0};
+  }
+  /* the bust cell serves 50x57 through 96x108 CSS-pixel targets (cell
+     and targets scale by the same DPR, so shrink ratios are unchanged):
+     draw it bold enough for the faces it will be shrunk into, but with
+     fine marks kept now that the head fills the cell */
+  var BUST_TIER=atlasTier('bust',CELL_W,CELL_H,ATLAS_STRIDE_W,ATLAS_STRIDE_H,
+    ATLAS_W,ATLAS_H,{boldFloor:1.55},false);
+  var ICON_TIER=atlasTier('icon',ICON_W,ICON_H,ICON_STRIDE_W,ICON_STRIDE_H,
+    ICON_ATLAS_W,ICON_ATLAS_H,{icon:true,boldFloor:ICON_BOLD},true);
+  var ATLAS_TIERS=[BUST_TIER,ICON_TIER];
+  var portraitState=null,portraitGeneration=0,figureMru=null;
   var pendingKeys=Object.create(null),pendingOrder=[],queueFrame=0;
   var cacheCounts={targetHits:0,atlasHits:0,coldRenders:0};
 
   function clearDerivedPortraits(keepState) {
     portraitGeneration++;
-    atlasEntries=Object.create(null);atlasUsed=0;figureMru=null;
+    ATLAS_TIERS.forEach(function(tier){
+      tier.entries=Object.create(null);tier.used=0;
+      if(tier.freeOnClear){tier.canvas=null;tier.context=null;}
+    });
+    figureMru=null;
     pendingKeys=Object.create(null);pendingOrder=[];
     if(queueFrame&&window.cancelAnimationFrame)window.cancelAnimationFrame(queueFrame);
     queueFrame=0;cacheCounts={targetHits:0,atlasHits:0,coldRenders:0};
@@ -5594,10 +5885,10 @@ window.FB = window.FB || {};
   function ensurePortraitState(state) {
     if(portraitState!==state){clearDerivedPortraits(true);portraitState=state;}
   }
-  function ensureAtlas() {
-    if(atlasCanvas)return;
-    atlasCanvas=document.createElement('canvas');atlasCanvas.width=ATLAS_W;atlasCanvas.height=ATLAS_H;
-    atlasContext=atlasCanvas.getContext('2d',{alpha:false});
+  function ensureAtlas(tier) {
+    if(tier.canvas)return;
+    tier.canvas=document.createElement('canvas');tier.canvas.width=tier.width;tier.canvas.height=tier.height;
+    tier.context=tier.canvas.getContext('2d',{alpha:false});
   }
   function desiredStamp(canvas,key) {
     return portraitGeneration+'|'+key+'@'+canvas.width+'x'+canvas.height;
@@ -5611,47 +5902,47 @@ window.FB = window.FB || {};
   function setTargetStamp(canvas,key) {
     canvas._fbPortraitStamp=desiredStamp(canvas,key);
   }
-  function atlasEntry(key) {
-    var entry=atlasEntries[key];
-    if(entry)entry.used=++atlasUsed;
+  function atlasEntry(tier,key) {
+    var entry=tier.entries[key];
+    if(entry)entry.used=++tier.used;
     return entry;
   }
-  function atlasSlot() {
+  function atlasSlot(tier) {
     var occupied=[],key,entry,oldest=null;
-    for(key in atlasEntries){entry=atlasEntries[key];occupied[entry.slot]=true;
+    for(key in tier.entries){entry=tier.entries[key];occupied[entry.slot]=true;
       if(!oldest||entry.used<oldest.used)oldest=entry;}
     for(var i=0;i<ATLAS_SLOTS;i++)if(!occupied[i])return i;
-    if(oldest){delete atlasEntries[oldest.key];return oldest.slot;}
+    if(oldest){delete tier.entries[oldest.key];return oldest.slot;}
     return 0;
   }
-  function renderAtlasEntry(descriptor) {
-    ensureAtlas();var slot=atlasSlot(),x=(slot%8)*ATLAS_STRIDE_W+ATLAS_GUTTER,
-      y=Math.floor(slot/8)*ATLAS_STRIDE_H+ATLAS_GUTTER;
-    /* the cell serves 30x34 through 88x100 CSS-pixel targets (cell and
-       targets scale by the same DPR, so shrink ratios are unchanged):
-       draw it bold enough for the faces it will be shrunk into, but with
-       fine marks kept now that the head fills the cell */
-    paintIllustration(atlasContext,descriptor,CELL_W,CELL_H,x,y,{boldFloor:1.55});
-    var entry={key:descriptor.key,slot:slot,used:++atlasUsed};
-    atlasEntries[descriptor.key]=entry;cacheCounts.coldRenders++;return entry;
+  function renderAtlasEntry(tier,descriptor) {
+    ensureAtlas(tier);var slot=atlasSlot(tier),x=(slot%8)*tier.strideW+ATLAS_GUTTER,
+      y=Math.floor(slot/8)*tier.strideH+ATLAS_GUTTER;
+    paintIllustration(tier.context,descriptor,tier.cellW,tier.cellH,x,y,tier.profile);
+    var entry={key:descriptor.key,slot:slot,used:++tier.used};
+    tier.entries[descriptor.key]=entry;cacheCounts.coldRenders++;return entry;
   }
-  function blitAtlas(canvas,entry,key) {
-    var ctx=canvas.getContext('2d'),x=(entry.slot%8)*ATLAS_STRIDE_W+ATLAS_GUTTER,
-      y=Math.floor(entry.slot/8)*ATLAS_STRIDE_H+ATLAS_GUTTER;
+  function blitAtlas(tier,canvas,entry,key) {
+    var ctx=canvas.getContext('2d'),x=(entry.slot%8)*tier.strideW+ATLAS_GUTTER,
+      y=Math.floor(entry.slot/8)*tier.strideH+ATLAS_GUTTER;
     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
     ctx.imageSmoothingEnabled=true;
     if('imageSmoothingQuality' in ctx)ctx.imageSmoothingQuality='high';
-    ctx.drawImage(atlasCanvas,x,y,CELL_W,CELL_H,0,0,canvas.width,canvas.height);ctx.restore();
+    ctx.drawImage(tier.canvas,x,y,tier.cellW,tier.cellH,0,0,canvas.width,canvas.height);ctx.restore();
     setTargetStamp(canvas,key);
   }
-  function compactEligible(canvas,descriptor) {
-    return descriptor.frame==='bust'&&!descriptor.transparent&&
-      canvas.width>0&&canvas.height>0&&canvas.width<=CELL_W&&canvas.height<=CELL_H;
+  /* The compact tier for a canvas, or null when it paints directly. */
+  function compactTier(canvas,descriptor) {
+    if(descriptor.frame!=='bust'||descriptor.transparent||
+      !(canvas.width>0&&canvas.height>0))return null;
+    if(canvas.width<=ICON_W&&canvas.height<=ICON_H)return ICON_TIER;
+    if(canvas.width<=CELL_W&&canvas.height<=CELL_H)return BUST_TIER;
+    return null;
   }
-  function compactStatus(canvas,descriptor) {
+  function compactStatus(tier,canvas,descriptor) {
     if(hasTargetStamp(canvas,descriptor.key))return 'target';
-    var entry=atlasEntry(descriptor.key);
-    if(entry){cacheCounts.atlasHits++;blitAtlas(canvas,entry,descriptor.key);return 'atlas';}
+    var entry=atlasEntry(tier,descriptor.key);
+    if(entry){cacheCounts.atlasHits++;blitAtlas(tier,canvas,entry,descriptor.key);return 'atlas';}
     return 'cold';
   }
   function paintDirect(canvas,descriptor) {
@@ -5661,9 +5952,15 @@ window.FB = window.FB || {};
   }
 
   FB.clearPortraitCache=function(){clearDerivedPortraits(false);};
+  /* entries and bytes total both compact tiers; bytes counts only
+     allocated atlases. */
   FB.portraitCacheStats=function(){
-    var entries=0,key;for(key in atlasEntries)entries++;
-    return {entries:entries,bytes:atlasCanvas?ATLAS_BYTES:0,
+    var entries=0,bytes=0,key;
+    ATLAS_TIERS.forEach(function(tier){
+      for(key in tier.entries)entries++;
+      if(tier.canvas)bytes+=tier.width*tier.height*4;
+    });
+    return {entries:entries,bytes:bytes,
       targetHits:cacheCounts.targetHits,atlasHits:cacheCounts.atlasHits,
       coldRenders:cacheCounts.coldRenders,queued:pendingOrder.length};
   };
@@ -5672,10 +5969,11 @@ window.FB = window.FB || {};
     var state=opts.state||FB.state;ensurePortraitState(state);
     var descriptor=portraitDescriptor(state,c,year,opts);
     if(hasTargetStamp(canvas,descriptor.key))return;
-    if(compactEligible(canvas,descriptor)){
-      var entry=atlasEntry(descriptor.key);
-      if(entry){cacheCounts.atlasHits++;blitAtlas(canvas,entry,descriptor.key);return;}
-      entry=renderAtlasEntry(descriptor);blitAtlas(canvas,entry,descriptor.key);return;
+    var tier=compactTier(canvas,descriptor);
+    if(tier){
+      var entry=atlasEntry(tier,descriptor.key);
+      if(entry){cacheCounts.atlasHits++;blitAtlas(tier,canvas,entry,descriptor.key);return;}
+      entry=renderAtlasEntry(tier,descriptor);blitAtlas(tier,canvas,entry,descriptor.key);return;
     }
     paintDirect(canvas,descriptor);
   };
@@ -5743,28 +6041,32 @@ window.FB = window.FB || {};
     var opts=queueOptions(waiter.state,c);
     return portraitDescriptor(waiter.state,c,waiter.state.date.year,opts);
   }
-  function validWaiter(waiter,key) {
+  /* A waiter stays valid while its canvas is live, its character still
+     produces the group's key, and its size still selects the group's tier. */
+  function validWaiter(waiter,group) {
     if(!waiter.canvas||waiter.canvas.isConnected===false||
       !waiter.canvas.width||!waiter.canvas.height)return null;
     var descriptor=waiterDescriptor(waiter);
-    return descriptor&&descriptor.key===key?descriptor:null;
+    if(!descriptor||descriptor.key!==group.key)return null;
+    return compactTier(waiter.canvas,descriptor)===group.tier?descriptor:null;
   }
   function prunePending() {
     var next=[],i,key,group,j,kept;
     for(i=0;i<pendingOrder.length;i++){key=pendingOrder[i];group=pendingKeys[key];
       if(!group)continue;kept=[];
-      for(j=0;j<group.waiters.length;j++)if(validWaiter(group.waiters[j],key))kept.push(group.waiters[j]);
+      for(j=0;j<group.waiters.length;j++)if(validWaiter(group.waiters[j],group))kept.push(group.waiters[j]);
       if(kept.length){group.waiters=kept;next.push(key);}else delete pendingKeys[key];
     }
     pendingOrder=next;
   }
-  function queueCompact(canvas,c,state,year,descriptor) {
-    var group=pendingKeys[descriptor.key],i;
+  function queueCompact(tier,canvas,c,state,year,descriptor) {
+    var queueKey=tier.name+'|'+descriptor.key;
+    var group=pendingKeys[queueKey],i;
     if(!group){
       if(pendingOrder.length>=128)prunePending();
       if(pendingOrder.length>=128)return false;
-      group={key:descriptor.key,descriptor:descriptor,waiters:[]};
-      pendingKeys[descriptor.key]=group;pendingOrder.push(descriptor.key);
+      group={key:descriptor.key,tier:tier,descriptor:descriptor,waiters:[]};
+      pendingKeys[queueKey]=group;pendingOrder.push(queueKey);
     }
     for(i=0;i<group.waiters.length;i++)if(group.waiters[i].canvas===canvas)return true;
     group.waiters.push({canvas:canvas,charId:c.id,state:state,year:year});return true;
@@ -5772,14 +6074,14 @@ window.FB = window.FB || {};
   function paintPendingGroup(group) {
     var live=[],i,descriptor;
     for(i=0;i<group.waiters.length;i++){
-      descriptor=validWaiter(group.waiters[i],group.key);
+      descriptor=validWaiter(group.waiters[i],group);
       if(descriptor)live.push({waiter:group.waiters[i],descriptor:descriptor});
     }
     if(!live.length)return false;
-    var entry=atlasEntry(group.key);
-    if(!entry)entry=renderAtlasEntry(live[0].descriptor);
+    var entry=atlasEntry(group.tier,group.key);
+    if(!entry)entry=renderAtlasEntry(group.tier,live[0].descriptor);
     else cacheCounts.atlasHits++;
-    for(i=0;i<live.length;i++)blitAtlas(live[i].waiter.canvas,entry,group.key);
+    for(i=0;i<live.length;i++)blitAtlas(group.tier,live[i].waiter.canvas,entry,group.key);
     return true;
   }
   function flushPortraitQueue(all) {
@@ -5802,16 +6104,17 @@ window.FB = window.FB || {};
   FB.paintFaces=function(root,state,options){
     if(!root||!state)return;options=options||{};ensurePortraitState(state);
     var list=root.querySelectorAll('canvas.pface[data-cid]'),coldPainted=false;
-    var i,canvas,c,opts,descriptor,status,entry;
+    var i,canvas,c,opts,descriptor,status,entry,tier;
     for(i=0;i<list.length;i++){
       canvas=list[i];c=state.chars[canvas.getAttribute('data-cid')];if(!c)continue;
       opts=queueOptions(state,c);descriptor=portraitDescriptor(state,c,state.date.year,opts);
-      if(!compactEligible(canvas,descriptor)){FB.paintPortrait(canvas,c,state.date.year,opts);continue;}
-      status=compactStatus(canvas,descriptor);if(status!=='cold')continue;
+      tier=compactTier(canvas,descriptor);
+      if(!tier){FB.paintPortrait(canvas,c,state.date.year,opts);continue;}
+      status=compactStatus(tier,canvas,descriptor);if(status!=='cold')continue;
       if(options.immediate||!coldPainted){
-        entry=renderAtlasEntry(descriptor);blitAtlas(canvas,entry,descriptor.key);coldPainted=true;
-      }else if(!queueCompact(canvas,c,state,state.date.year,descriptor)){
-        entry=renderAtlasEntry(descriptor);blitAtlas(canvas,entry,descriptor.key);
+        entry=renderAtlasEntry(tier,descriptor);blitAtlas(tier,canvas,entry,descriptor.key);coldPainted=true;
+      }else if(!queueCompact(tier,canvas,c,state,state.date.year,descriptor)){
+        entry=renderAtlasEntry(tier,descriptor);blitAtlas(tier,canvas,entry,descriptor.key);
       }
     }
     if(options.immediate)flushPortraitQueue(true);else schedulePortraitQueue();

@@ -30936,8 +30936,29 @@ window.FB = window.FB || {};
           else UI.showCharModal(cid, returnContext);
         } : null
       });
+    /* The title is one centred name line with the rename pencil held to
+       its last word, then the Equipment label as its own line on mobile.
+       Loose text nodes beside the button became separate flex items, so
+       the pencil and label floated mid-line whenever the name wrapped. */
+    const titleLine = document.createElement('span');
+    titleLine.className = 'equipment-title-name';
+    const titleText = mobileLayoutNow() ? fullName
+      : FB.T('Equipment for {name}', { name:fullName });
+    const lastBreak = titleText.lastIndexOf(' ');
+    const titleTail = document.createElement('span');
+    titleTail.className = 'equipment-title-tail';
+    titleTail.textContent = titleText.slice(lastBreak + 1);
+    if (lastBreak >= 0) {
+      titleLine.appendChild(document.createTextNode(titleText.slice(0, lastBreak + 1)));
+    }
+    titleLine.appendChild(titleTail);
+    $('gm-title').textContent = '';
+    $('gm-title').appendChild(titleLine);
     if (mobileLayoutNow()) {
-      $('gm-title').textContent = fullName + '\n' + FB.T('Equipment');
+      const label = document.createElement('span');
+      label.className = 'equipment-title-label';
+      label.textContent = FB.T('Equipment');
+      $('gm-title').appendChild(label);
     }
     if (cid === s.player.charId) {
       const rename = document.createElement('button');
@@ -30946,11 +30967,7 @@ window.FB = window.FB || {};
       rename.setAttribute('aria-label', FB.T('Change name'));
       rename.title = FB.T('Change name');
       rename.innerHTML = '<span aria-hidden="true">&#x270e;</span>';
-      if (mobileLayoutNow()) {
-        $('gm-title').textContent = fullName;
-        $('gm-title').appendChild(rename);
-        $('gm-title').appendChild(document.createTextNode('\n' + FB.T('Equipment')));
-      } else $('gm-title').appendChild(rename);
+      titleTail.appendChild(rename);
       rename.addEventListener('click', function () {
         const scroll = $('gm-body').scrollTop;
         showPersonalNameEditor(cid, function () {
