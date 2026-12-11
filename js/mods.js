@@ -4234,11 +4234,30 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end item variation validator ===== */
 
-  /* ===== Figures and garments: item finish validator ===== */
+  /* ===== Figures and garments: item finish validator =====
+     Mods may add or replace finish records (itemFinish, for worn items and
+     wardrobe garments), merged by id: a record the mod names replaces the
+     one before it whole.
+     The root stays out of the effective catalogue fingerprint until a mod
+     authors it. Validation reads the staged catalogue; nothing is written
+     before every check passes. */
+  var ITEM_FINISH_ROOT = 'itemFinish';
+  PUBLIC_KEYS[ITEM_FINISH_ROOT] = true;
+  if (authoringRoots.indexOf(ITEM_FINISH_ROOT) < 0) authoringRoots.push(ITEM_FINISH_ROOT);
   function validateItemFinish(mod) {
+    if (!own(mod, ITEM_FINISH_ROOT)) return mod;
+    if (!plainObject(mod[ITEM_FINISH_ROOT])) fail(ITEM_FINISH_ROOT, 'must be an object keyed by id.');
+    if (!FB.itemFinish || typeof FB.itemFinish.faults !== 'function') {
+      fail(ITEM_FINISH_ROOT, 'needs the finish painter, which is not loaded.');
+    }
+    var faults = FB.itemFinish.faults(FBDATA[ITEM_FINISH_ROOT]);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyItemFinish(mod) {
+    if (!own(mod, ITEM_FINISH_ROOT)) return mod;
+    if (!plainObject(FBDATA[ITEM_FINISH_ROOT])) FBDATA[ITEM_FINISH_ROOT] = {};
+    mergeTable(FBDATA[ITEM_FINISH_ROOT], mod[ITEM_FINISH_ROOT]);
     return mod;
   }
   /* ===== end item finish validator ===== */

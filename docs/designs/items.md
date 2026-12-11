@@ -820,7 +820,20 @@ estimated wrist position and show only where the painter's clip reaches the slee
 
 ### Quality, rarity and wealth
 
-No item change.
+No item field changes. How a copy's quality and rarity, and a wearer's rank, show on worn gear is a
+presentation table, `FBDATA.itemFinish` (data/item_finish.js), read through `kit.finish(part)`
+(js/portrait_finish.js). The shipped records give a plain copy held at the lowest two ranks a muted
+dye, a stitched patch and a frayed hem; a well made copy a stitched collar and hem; a masterwork copy
+embroidered collar and hem bands and a gold-thread front line; a famed item a fur collar edging, a
+gilded hem and a row of stones; and a legendary item a gilded front band, blue stones and a rayed
+medallion. A wardrobe garment worn with no item to replace it takes a record by the wearer's rank
+tier (lowborn: faded and patched; freeholder: a stitched collar; gentry: embroidered collar; noble:
+embroidered collar and hem and a fur edge; the high ranks: gilded front and hem, stones and wider fur
+and trim; royal: widest). The standing figure's body layer calls the hook for every body item and
+wardrobe garment; the bust draws finish through a registered body painter that calls the hook, as
+every painter card does. Finish reads only the part (quality, rarity, visual seed, tier and colours)
+and draws: it changes no value, effect, eligibility, save or technology gate, and a copy paints the
+same every time. Mods replace or add records by id through the `itemFinish` key (docs/MODDING.md).
 
 ### West dress for women, layers and children
 

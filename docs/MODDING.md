@@ -10567,7 +10567,57 @@ effective catalogue fingerprint only when a mod authors it. Example:
 
 ### Quality, rarity and wealth
 
-`FBDATA.itemFinish` (data/item_finish.js) is empty and not a mod key yet.
+`itemFinish` (data/item_finish.js) is an object keyed by id (a letter followed by
+letters, digits or underscores), merged by id: a record the mod names replaces the
+one before it whole, and a new id adds a record. Finish is presentation only: it
+reads the worn item's quality and rarity, or the wearer's rank tier, and draws marks
+on the garment. It never changes an item's value, effects, eligibility, saves or
+technology gating, and it adds nothing to the portrait key beyond the tier, quality
+and item already in it. An empty `itemFinish` leaves every copy painted as before.
+The hook is `kit.finish(part)`; the body layer of the standing figure calls it, and a
+registered painter calls it for the bust and its other layers.
+
+| Field | Meaning |
+|---|---|
+| `applies` | Required. `wornItem` finishes a body item the figure wears; `wardrobeGarment` finishes the wardrobe garment drawn when no item replaces it. |
+| `quality` | Worn items only. A nonempty list of quality ids the item must have (shipped: `plain`, `well`, `masterwork`). |
+| `rarity`, `rarityNot` | Worn items only. A nonempty list of rarity ids the item must, or must not, have (shipped: `common`, `fine`, `famed`, `legendary`). |
+| `minTier`, `maxTier` | Whole rank tiers from 0 to 7 the wearer's tier must lie within. Required for `wardrobeGarment`; `minTier` may not exceed `maxTier`. |
+| `layers` | A nonempty list of figure layers the record applies to. Default: any layer for a worn item and `body` for a wardrobe garment. |
+| `trim`, `fur` | Wardrobe garments only. Widths, from 0 to 0.3 head heights, of a trim band and a fur band along the collar and hem. |
+| `marks` | Required list of at most 12 marks, drawn in order. |
+
+Every `wornItem` record that holds applies, then every `wardrobeGarment` record that holds, in id order, so
+bands of tiers that do not overlap give one finish per rank.
+
+A mark is an object with a `kind` and the fields of that kind; any other field is refused.
+
+| `kind` | Required fields | Optional | Draws |
+|---|---|---|---|
+| `edging` | `where`, `style`, `width`, `color` | `alpha` | A band along the `collar`, `chest`, `front` or `hem` (the hem exists on the figure only), `style` `plainBand`, `stitched`, `embroidered`, `furred` or `gilded`. |
+| `gemRow` | `where`, `pieces`, `size`, `color` | | A row of whole `pieces` (1 to 24) set stones along the same positions. |
+| `mend` | `size`, `color` | `alpha` | A stitched patch at a place drawn from the item's seed (or the tier for a wardrobe garment). |
+| `fray` | `length`, `color` | `alpha`, `pieces` | A frayed hem on the figure. |
+| `dyeWash` | `color`, `alpha` | | A muted wash over the garment; `alpha` at most 0.6. |
+| `medallion` | `size`, `color` | `ring`, `alpha` | A rayed round boss on the chest, an accent for legendary gear. |
+
+`width` is from 0.004 to 0.4, `size` from 0.01 to 0.4 and `length` from 0.01 to 0.3 head heights, `alpha` from 0 to 1. A
+`color` or `ring` is one of `trimColor`, `furColor`, `clothColor`, `shadeColor`, `lightColor`, `goldColor`,
+`goldLightColor` or `inkColor` (the garment's own colours, or gold), or three whole numbers from 0 to 255. Fine detail
+(embroidery stitches, fur hairs, stones, rays and fray threads) is drawn at figure and bust size only. A wardrobe garment
+reads the wearer's tier from the portrait descriptor; a worn item keeps its own quality and rarity.
+
+```json
+{
+  "name": "Gilded masterwork",
+  "itemFinish": {
+    "finishMasterworkEmbroidered": {
+      "applies": "wornItem", "quality": ["masterwork"],
+      "marks": [ { "kind": "edging", "where": "collar", "style": "gilded", "width": 0.05, "color": "goldColor" } ]
+    }
+  }
+}
+```
 
 ### West dress for women, layers and children
 
