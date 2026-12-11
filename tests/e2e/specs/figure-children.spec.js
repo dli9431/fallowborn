@@ -7,6 +7,7 @@ dependsOnRuntime(__filename, [
   'js/portrait_poses.js',
   'js/ui_panels.js',
   'js/ui_modals.js',
+  'js/main.js',
   'css/style.css',
   'data/figure_poses.js',
   'data/wardrobes.js',
@@ -31,6 +32,17 @@ const INFANT_LINE = 'is too young to equip gear.';
    of its own, people of a given age born in the probe year, and a shot that
    paints a transparent 256 by 480 figure while counting the standing
    figure's painters and catching the body its form shading reads. */
+/* The figure files load on demand, so ask for them before the probe wraps
+   their painters. */
+async function loadFigureFiles(page) {
+  await page.evaluate(function () {
+    return new Promise(function (resolve, reject) {
+      FB.figureFiles.load(function (error) { if (error) reject(error); else resolve(); });
+    });
+  });
+  await page.waitForFunction(function () { return !!(FB.portraitFigure && FB.portraitAnatomy); });
+}
+
 function installProbe() {
   const state = { start:{ id:'867' }, date:{ year:867, season:0, day:1 } };
   const P = { state:state };
@@ -159,6 +171,7 @@ test('ages 0, 1, 3, 6, 10 and 14 paint for both sexes with child proportions tha
   async function ({ page }, testInfo) {
     const guard = installPageGuards(page);
     await openGame(page, testInfo);
+    await loadFigureFiles(page);
     await page.evaluate(installProbe);
     const ages = AGES.concat([30]);
     const rows = await page.evaluate(paintAges, ages);
@@ -214,6 +227,7 @@ test('ages 0, 1, 3, 6, 10 and 14 paint for both sexes with child proportions tha
 test('an infant is one swaddled or carried bundle with no standing legs, feet, arms, hands or insets',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
+    await loadFigureFiles(page);
     await page.evaluate(installProbe);
     const rows = await page.evaluate(paintAges, [0, 1, 3]);
     ['m', 'f'].forEach(function (sex) {
