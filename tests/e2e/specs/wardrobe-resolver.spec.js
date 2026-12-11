@@ -63,7 +63,33 @@ function installHelpers() {
     delete FB.periodDress;
     try { return fn(); } finally { FB.periodDress = saved; }
   };
-  window.__dress = { preview:preview, person:person, opts:opts, look:look, key:key, builtIn:builtIn };
+  /* The shipped catalogue with every dresses entry set aside except the
+     listed wardrobes' (a mod's probes), so the selection reads only the
+     era, government and probe data. Regional wardrobes still exist. */
+  const withoutDresses = function (keep, fn) {
+    const saved = FBDATA.wardrobes, copy = {};
+    Object.keys(saved).forEach(function (id) {
+      const wardrobe = saved[id];
+      if (wardrobe && wardrobe.dresses && (keep || []).indexOf(id) < 0) {
+        copy[id] = Object.assign({}, wardrobe);
+        delete copy[id].dresses;
+      } else copy[id] = wardrobe;
+    });
+    FBDATA.wardrobes = copy;
+    try { return fn(); } finally { FBDATA.wardrobes = saved; }
+  };
+  /* True when any part comes from a dresses entry rather than the base. */
+  const dressed = function (explained) {
+    return Object.keys(explained.parts || {}).some(function (part) {
+      return explained.parts[part].link !== 'baseWardrobe';
+    });
+  };
+  const grooming = function (c, year, state) {
+    const spec = FB.characterLook(c, year, state, {});
+    return [spec.hairStyle, spec.beardKind, spec.beardCut, spec.hair.base.join(',')].join('|');
+  };
+  window.__dress = { preview:preview, person:person, opts:opts, look:look, key:key, builtIn:builtIn,
+    withoutDresses:withoutDresses, dressed:dressed, grooming:grooming };
 }
 
 test('without regional dress data every portrait wears today\'s wardrobe',
@@ -85,6 +111,14 @@ test('without regional dress data every portrait wears today\'s wardrobe',
       const professions = ['none', cloister, labor];
       const rows = [{ year:476, state:D.preview(476, 'late_antique') }, { year:867, state:D.preview(867, null) },
         { year:1204, state:D.preview(1204, null) }];
+      /* Shipped regional dress reaches each of these cultures through its
+         own dated entry; the comparison below sets those entries aside. */
+      out.shipped = cultures.map(function (culture) {
+        const c = D.person('shipped-' + culture, 'm', 30, 867, culture, 'catholic', []);
+        const garments = FB.periodDress.explain(c, 867, D.preview(867, null), D.opts(0, labor)).parts.garments;
+        return [culture, garments.owner || '', garments.link];
+      });
+      D.withoutDresses(null, function () {
       rows.forEach(function (row) {
         cultures.forEach(function (culture) {
           for (let i = 0; i < 27; i++) {
@@ -131,6 +165,7 @@ test('without regional dress data every portrait wears today\'s wardrobe',
           key:/faithDress%3Drelaxed|faithDress=relaxed/.test(D.key(c, 867, D.preview(867, null), o)) };
       }
       out.shed = shed;
+      });
       /* The shipped court curve and default marks. */
       out.curve = [0, 3, 6, 7].map(function (tier) { return FB.periodLooks.courtLatitude(tier); });
       out.defaults = Object.keys(FBDATA.wardrobes).filter(function (id) {
@@ -138,6 +173,7 @@ test('without regional dress data every portrait wears today\'s wardrobe',
       });
       /* With no era or government costume, the first default wardrobe
          dresses, not merely the first declared. */
+      D.withoutDresses(null, function () {
       const savedTables = FBDATA.wardrobes, era = FBDATA.eras.late_antique, costume = era.costume;
       try {
         FBDATA.wardrobes = Object.assign({ probe_plain:{ garments:[{ garment:'habit', color:[10, 20, 30] }] } },
@@ -154,6 +190,7 @@ test('without regional dress data every portrait wears today\'s wardrobe',
         FBDATA.wardrobes = savedTables;
         era.costume = costume;
       }
+      });
       out.pure = JSON.stringify(FBDATA.wardrobes) + JSON.stringify(FBDATA.looks) === before &&
         JSON.stringify(FB.getRngState()) === rng && FB.getUidCounter() === uid;
       return out;
@@ -161,6 +198,8 @@ test('without regional dress data every portrait wears today\'s wardrobe',
     expect(result.faults).toEqual([]);
     expect(result.selectionFaults).toEqual([]);
     expect(result.lookFaults).toEqual([]);
+    expect(result.shipped).toEqual([['frankish', 'frankish', 'sameDate'], ['greek', 'greek', 'sameDate'],
+      ['arabic', 'arabic', 'sameDate'], ['english', 'english', 'sameDate'], ['norse', 'norse', 'sameDate']]);
     expect(result.compared).toBe(405);
     expect(result.mismatches).toEqual([]);
     expect(result.lapsedOther).toEqual([]);
@@ -199,34 +238,36 @@ test('an imported mod dresses a culture by period through the look chain',
             D.builtIn(function () { return D.key(c, year, state, o); }) };
       }
       return {
-        early867:dressed('greek-867', 'm', 'greek', 867, null),
-        late1066:dressed('greek-1066', 'm', 'greek', 1066, null),
-        woman1066:dressed('greek-woman-1066', 'f', 'greek', 1066, null),
-        monk1066:dressed('greek-monk-1066', 'm', 'greek', 1066, null, D.opts(0, cloister)),
-        late476:dressed('greek-476', 'm', 'greek', 476, 'late_antique'),
-        armenian1066:dressed('armenian-1066', 'm', 'armenian', 1066, null),
-        frankish1066:dressed('frankish-1066', 'm', 'frankish', 1066, null)
+        early867:dressed('sitter-867', 'm', 'probe_sitter', 867, null),
+        late1066:dressed('sitter-1066', 'm', 'probe_sitter', 1066, null),
+        woman1066:dressed('sitter-woman-1066', 'f', 'probe_sitter', 1066, null),
+        monk1066:dressed('sitter-monk-1066', 'm', 'probe_sitter', 1066, null, D.opts(0, cloister)),
+        late476:dressed('sitter-476', 'm', 'probe_sitter', 476, 'late_antique'),
+        kin1066:dressed('kin-1066', 'm', 'probe_kin', 1066, null),
+        stranger1066:dressed('stranger-1066', 'm', 'probe_stranger', 1066, null)
       };
     });
-    expect(result.early867.parts.garments).toEqual(['probe_greek_early', 'sameDate', 'greek']);
-    expect(result.early867.parts.trim).toEqual(['probe_greek_early', 'sameDate', 'greek']);
+    expect(result.early867.parts.garments).toEqual(['probe_sitter_early', 'sameDate', 'probe_sitter']);
+    expect(result.early867.parts.trim).toEqual(['probe_sitter_early', 'sameDate', 'probe_sitter']);
     /* A part the covering entry leaves out comes from the same culture's
        nearest other dated entry before the base wardrobe. */
-    expect(result.early867.parts.headwear).toEqual(['probe_greek_late', 'laterDate', 'greek']);
-    expect(result.early867).toMatchObject({ kind:'lateCivil', wardrobe:'probe_greek_early',
+    expect(result.early867.parts.headwear).toEqual(['probe_sitter_late', 'laterDate', 'probe_sitter']);
+    expect(result.early867).toMatchObject({ kind:'lateCivil', wardrobe:'probe_sitter_early',
       sameGrooming:true, keyChanged:true });
-    expect(result.late1066.parts.garments).toEqual(['probe_greek_late', 'sameDate', 'greek']);
-    expect(result.late1066.parts.trim).toEqual(['probe_greek_early', 'earlierDate', 'greek']);
-    expect(result.late1066).toMatchObject({ kind:'court', wardrobe:'probe_greek_late', keyChanged:true });
+    expect(result.late1066.parts.garments).toEqual(['probe_sitter_late', 'sameDate', 'probe_sitter']);
+    expect(result.late1066.parts.trim).toEqual(['probe_sitter_early', 'earlierDate', 'probe_sitter']);
+    expect(result.late1066).toMatchObject({ kind:'court', wardrobe:'probe_sitter_late', keyChanged:true });
     expect(result.woman1066).toMatchObject({ kind:'court', headwear:'veil' });
     expect(result.monk1066.kind).toBe('habit');
-    expect(result.late476.parts.garments).toEqual(['probe_greek_early', 'sameDate', 'greek']);
+    expect(result.late476.parts.garments).toEqual(['probe_sitter_early', 'sameDate', 'probe_sitter']);
     expect(result.late476.parts.chain).toEqual(['late_antique', 'baseWardrobe', '']);
-    expect(result.armenian1066.parts.garments).toEqual(['probe_greek_late', 'lookFrom', 'greek']);
-    expect(result.armenian1066.kind).toBe('court');
-    expect(result.frankish1066.parts.garments).toEqual(['medieval', 'baseWardrobe', '']);
-    expect(result.frankish1066).toMatchObject({ keyChanged:false });
-    expect(result.frankish1066.kind).toBe(result.frankish1066.painterKind);
+    /* A culture with no dress of its own wears its lookFrom culture's. */
+    expect(result.kin1066.parts.garments).toEqual(['probe_sitter_late', 'lookFrom', 'probe_sitter']);
+    expect(result.kin1066.kind).toBe('court');
+    /* A culture nothing dresses keeps the base wardrobe. */
+    expect(result.stranger1066.parts.garments).toEqual(['medieval', 'baseWardrobe', '']);
+    expect(result.stranger1066).toMatchObject({ keyChanged:false });
+    expect(result.stranger1066.kind).toBe(result.stranger1066.painterKind);
   });
 
 test('at a foreign court a commoner conforms, a foreign-born queen keeps her dress and faith dress follows a conversion',
@@ -251,6 +292,8 @@ test('at a foreign court a commoner conforms, a foreign-born queen keeps her dre
         return { court:explained.court || null, faithDress:explained.faithDress,
           garments:explained.parts ? explained.parts.garments.wardrobe : '',
           ownGarments:explained.ownParts ? explained.ownParts.garments.wardrobe : '',
+          garmentsOwner:explained.parts ? explained.parts.garments.owner || '' : '',
+          ownGarmentsOwner:explained.ownParts ? explained.ownParts.garments.owner || '' : '',
           headwearPart:explained.parts ? explained.parts.headwear : null,
           kind:mine.kind, headwear:mine.headwear, painterKind:painter.kind,
           grooming:[mine.hairStyle, mine.beardKind, mine.beardCut, mine.hair].join('|'),
@@ -259,6 +302,11 @@ test('at a foreign court a commoner conforms, a foreign-born queen keeps her dre
       }
       const out = { courtRealm:courtRealm, courtCulture:courtCulture,
         courtTradition:FB.cultureGroup(courtCulture, s) };
+      /* The court rules are read against the mod's probe wardrobes alone:
+         shipped regional dress would otherwise dress the court culture and
+         the Greek subjects first. The shipped reading follows below. */
+      const probes = Object.keys(FBDATA.wardrobes).filter(function (id) { return id.indexOf('probe_') === 0; });
+      D.withoutDresses(probes, function () {
       out.commoner = read(local('court-commoner', 'm', 'catholic', []), D.opts(0, labor));
       out.queen = read(local('court-queen', 'f', 'catholic', [], 6), D.opts(6, 'none'));
       out.monk = read(local('court-monk', 'm', 'catholic', []), D.opts(0, cloister));
@@ -281,6 +329,14 @@ test('at a foreign court a commoner conforms, a foreign-born queen keeps her dre
         const row = read(local('court-cynic-muslim-' + i, 'f', 'sunni', ['cynical']), D.opts(0, labor));
         if (!row.faithDress) out.lapsedMuslim = row;
       }
+      });
+      /* With shipped regional dress a conforming commoner wears the court
+         culture's own dress and the queen keeps her own culture's. */
+      const native = FB.periodDress.explain(D.person('court-native', 'm', 30, year, courtCulture, 'catholic', [],
+        { homeProvinceId:home }), year, s, D.opts(0, labor)).parts.garments;
+      out.shipped = { native:[native.wardrobe, native.owner || '', native.link],
+        commoner:read(local('shipped-commoner', 'm', 'catholic', []), D.opts(0, labor)),
+        queen:read(local('shipped-queen', 'f', 'catholic', [], 6), D.opts(6, 'none')) };
       /* A player at a court of their own culture has no foreign court. */
       const me = s.chars[s.player.charId];
       const mine = FB.periodDress.explain(me, year, s, {}).court || null;
@@ -319,6 +375,14 @@ test('at a foreign court a commoner conforms, a foreign-born queen keeps her dre
     expect(result.lapsedMuslim).not.toBeNull();
     expect(result.lapsedMuslim).toMatchObject({ garments:'probe_west_court', kind:'doublet', headwear:'cap' });
 
+    expect(result.shipped.native.slice(1)).toEqual([result.courtCulture, 'sameDate']);
+    expect(result.shipped.commoner.court).toMatchObject({ tier:0, latitude:0, conforms:true });
+    expect(result.shipped.commoner).toMatchObject({ garments:result.shipped.native[0],
+      garmentsOwner:result.courtCulture, ownGarmentsOwner:'greek' });
+    expect(result.shipped.commoner.grooming).toBe(result.shipped.commoner.painterGrooming);
+    expect(result.shipped.queen.court).toMatchObject({ tier:6, latitude:1, conforms:false });
+    expect(result.shipped.queen.garmentsOwner).toBe('greek');
+
     expect(result.playerOk).toBe(true);
     expect(result.pure).toBe(true);
   });
@@ -330,24 +394,40 @@ test('the shipped court curve leaves a real start\'s portraits in today\'s wardr
     await page.evaluate(installHelpers);
     const result = await page.evaluate(function () {
       const D = window.__dress, s = FB.state, year = s.date.year;
-      const out = { compared:0, mismatches:[] };
+      const out = { compared:0, mismatches:[], dressed:0, dressedFaults:[] };
+      /* The court curve alone changes nothing: with the shipped dresses
+         entries set aside every subject keeps today's portrait. A subject
+         shipped regional dress reaches repaints in it with the same hair
+         and beard; every other subject keeps today's portrait as shipped. */
       Object.keys(s.chars).slice(0, 240).forEach(function (id) {
         const c = s.chars[id];
         if (!c || c.dead) return;
+        const explained = FB.periodDress.explain(c, year, s, {});
+        const lapsed = explained.faithDress === false;
         const mine = FB.characterVisualKey(s, c, {});
+        const bare = D.withoutDresses(null, function () { return FB.characterVisualKey(s, c, {}); });
         const painter = D.builtIn(function () { return FB.characterVisualKey(s, c, {}); });
         out.compared++;
-        if (mine !== painter && FB.periodDress.explain(c, year, s, {}).faithDress !== false) {
-          out.mismatches.push(id);
-        }
+        if (bare !== painter && !lapsed) out.mismatches.push(id);
+        if (D.dressed(explained)) {
+          out.dressed++;
+          if (mine === painter || D.grooming(c, year, s) !==
+              D.builtIn(function () { return D.grooming(c, year, s); })) out.dressedFaults.push(id);
+        } else if (mine !== painter && !lapsed) out.mismatches.push(id);
       });
       const home = s.player.provinceId;
+      const courtCulture = FB.realmCultureId(s, s.holder && s.holder[home] || s.owner && s.owner[home]);
+      const native = FB.periodDress.explain(D.person('shipped-native', 'f', 30, year, courtCulture, 'catholic', [],
+        { homeProvinceId:home }), year, s, D.opts(0, 'none'));
+      out.courtOwner = native.parts.garments.owner || '';
       function probe(id, tier) {
         const c = D.person(id, 'f', 30, year, 'greek', 'catholic', [], { homeProvinceId:home, station:tier });
         const o = D.opts(tier, 'none');
         const explained = FB.periodDress.explain(c, year, s, o);
-        return { court:explained.court, same:D.key(c, year, s, o) ===
-          D.builtIn(function () { return D.key(c, year, s, o); }) };
+        const same = D.withoutDresses(null, function () {
+          return D.key(c, year, s, o) === D.builtIn(function () { return D.key(c, year, s, o); });
+        });
+        return { court:explained.court, same:same, owner:explained.parts.garments.owner || '' };
       }
       out.commoners = [0, 1, 2, 3, 4, 5].map(function (i) { return probe('shipped-commoner-' + i, 0); });
       out.queen = probe('shipped-queen', 6);
@@ -355,13 +435,20 @@ test('the shipped court curve leaves a real start\'s portraits in today\'s wardr
     });
     expect(result.compared).toBeGreaterThan(0);
     expect(result.mismatches).toEqual([]);
+    expect(result.dressed).toBeGreaterThan(0);
+    expect(result.dressedFaults).toEqual([]);
+    expect(result.courtOwner).not.toBe('');
+    expect(result.courtOwner).not.toBe('greek');
     result.commoners.forEach(function (row) {
       expect(row.court.latitude).toBe(.1);
       expect(row.court.conforms).toBe(row.court.roll >= .1);
       expect(row.same).toBe(true);
+      /* A conforming commoner wears the court's shipped dress, the rest their own. */
+      expect(row.owner).toBe(row.court.conforms ? result.courtOwner : 'greek');
     });
     expect(result.queen.court).toMatchObject({ latitude:1, conforms:false });
     expect(result.queen.same).toBe(true);
+    expect(result.queen.owner).toBe('greek');
   });
 
 test('malformed wardrobe selection data is rejected before anything changes',

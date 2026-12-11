@@ -13,7 +13,8 @@ dependsOnRuntime(__filename, [
   'js/localfolk.js', 'js/armies.js', 'js/world.js', 'js/mods.js', 'js/i18n.js',
   'js/lexicon.js', 'js/station.js', 'js/main.js', 'js/ui_topbar.js',
   'js/ui_misc.js', 'js/ui_panels.js', 'js/stories.js', 'js/story_campaign.js', 'data/story_instances.js',
-  'js/story_courts.js', 'js/story_track.js']);
+  'js/story_courts.js', 'js/story_track.js',
+  'data/wardrobes_west.js', 'data/wardrobes_east.js', 'data/wardrobes_south.js']);
 const { test, expect } = require('../support/fixture');
 test.describe.configure({ mode:'parallel' });
 const { openGame, openTitle } = require('../support/game/navigation');
@@ -117,7 +118,11 @@ test('period portraits cover every culture, sex and rank without changing state 
               station:tier, health:8, traits:[], dyn:'House' };
             const opts = { state:s, tier:tier, profession:'none', loadout:{} };
             const look = FB.characterLook(c,476,s,opts), first=canvas(), second=canvas();
-            finite = finite && Number.isFinite(look.pigment) && look.wardrobe==='late_antique';
+            /* The era wardrobe is the base; a culture's regional dress may
+               replace it only through its own dresses entry. */
+            const explained = FB.periodDress.explain(c,476,s,opts);
+            finite = finite && Number.isFinite(look.pigment) && explained.base==='late_antique' &&
+              (look.wardrobe==='late_antique' || explained.parts.garments.link!=='baseWardrobe');
             FB.paintPortrait(first,c,476,opts); FB.paintPortrait(second,c,476,opts);
             equal = equal && first.toDataURL()===second.toDataURL(); rows++;
           }
@@ -129,15 +134,27 @@ test('period portraits cover every culture, sex and rank without changing state 
           culture:'roman', religion:'nicene', station:tier, health:8, traits:[] },476,state,
         { tier:tier, profession:profession, loadout:{} });
       }
-      const looks = [dress(7,'none','roman_civic'),dress(6,'none','roman_civic'),
+      /* The era wardrobe by rank, role and government form, read with the
+         regional dress selection taken away; Roman subjects themselves
+         wear their own regional dress over it. */
+      const saved = FB.periodDress;
+      let looks;
+      delete FB.periodDress;
+      try {
+      looks = [dress(7,'none','roman_civic'),dress(6,'none','roman_civic'),
         dress(4,'none','federate_polity'),dress(2,'curialis','roman_civic'),
         dress(1,'soldier','federate_polity'),dress(1,'priest','regnum'),dress(1,'monk','regnum')];
+      } finally { FB.periodDress = saved; }
+      const roman = FB.periodDress.explain({ id:'dress', name:'Subject', sex:'m', born:440,
+        culture:'roman', religion:'nicene', station:2, health:8, traits:[] },476,s,
+      { tier:2, profession:'curialis', loadout:{} }).parts.garments;
       return { rows:rows, equal:equal, finite:finite,
+        roman:[roman.owner, roman.link],
         pure:before===JSON.stringify(s)&&rng===FB.getRngState()&&uid===FB.getUidCounter(),
         garments:looks.map(function (look) { return look.cloth.kind; }),
         heads:looks.slice(0,2).map(function (look) { return look.headwear; }) };
     });
-    expect(result).toEqual({ rows:128, equal:true, finite:true, pure:true,
+    expect(result).toEqual({ rows:128, equal:true, finite:true, pure:true, roman:['roman','sameDate'],
       garments:['lateMantle','lateMantle','lateMantle','lateCivil','lateMilitary','lateVestment','lateVestment'],
       heads:['diadem','none'] });
   });
@@ -155,11 +172,15 @@ test('retained portrait keys change for live wardrobe and period appearance edit
       function sample(){const key=FB.characterVisualKey(s,c,opts);FB.paintPortrait(cv,c,476,opts);
         return {key:key,pixels:cv.toDataURL()};}
       const original=sample();
-      const cloth=FBDATA.wardrobes.late_antique.garments.find(function (r){return r.roles&&r.roles[0]==='civic';});
+      /* Edit the wardrobes that dress this subject: the late antique era
+         wardrobe or the culture's regional dress over it. */
+      const parts=FB.periodDress.explain(c,476,s,opts).parts;
+      const cloth=FBDATA.wardrobes[parts.garments.wardrobe].garments.find(function (r){
+        return r.roles&&r.roles[0]==='civic';});
       cloth.color=[91,117,165];const recolored=sample();
       FBDATA.cultures.roman.appearanceEras.late_antique.tone=.8;
       FB.invalidateCultureData();const face=sample();
-      FBDATA.wardrobes.late_antique.headwear.unshift({headwear:'diadem'});
+      FBDATA.wardrobes[parts.headwear.wardrobe].headwear.unshift({headwear:'diadem'});
       const head=sample();
       return {keys:new Set([original.key,recolored.key,face.key,head.key]).size,
         pixels:new Set([original.pixels,recolored.pixels,face.pixels,head.pixels]).size,
@@ -240,7 +261,8 @@ test('period stock and unit restrictions retain owned equipment and reject malfo
           return FB.unitClassEraAllowed(s,id);}),
         medieval:FB.unitClassEraAllowed({start:{id:'867',era:'early_medieval'}},'crossbow'),
         existing:!!FB.resolveItemSnapshot({defId:'kite_shield',quality:'plain',ref:'old-shield'}),
-        blockedMarker:!!FBDATA.items.e2e_item,invalid:invalid,wardrobe:late.wardrobe,
+        blockedMarker:!!FBDATA.items.e2e_item,invalid:invalid,
+        wardrobe:FB.periodDress.explain(c,1100,s,{tier:1,profession:'soldier',loadout:{}}).base,
         iconChanges:iconChanges,
         pure:before===JSON.stringify(s)&&rng===FB.getRngState()};
     });
