@@ -9496,7 +9496,9 @@ a JSON mod field.
 - `entry.paint(ctx, part)` draws the shape. `part.layer` names the layer:
   hair `back`, `shadow`, `front` and `sheen` (large renders only); beard
   `beard` and `moustache`; headwear `back` and `front`; garment `shoulders`
-  (bust and icon) and `figure` (the full figure's garment detail); item art
+  (bust and icon), `figure` (the full figure's garment detail) and `sleeves`
+  (each of the full figure's sleeves while no sleeved layer covers them, with
+  `part.side`, inside the sleeve after its built-in detail); item art
   `art`, in the item's design space of about -50 to 50. `part` also carries
   `face` and `scaffold` (head landmarks), `body` and `cloth` (figure garment),
   `item` and `colors` (`metal`, `base`, `accent`, `polish`), `spec` (the
@@ -10316,7 +10318,35 @@ No mod field.
 
 ### Layered figure and bust pipeline
 
-No mod field.
+No new field: wardrobes and items dress the layers through the keys above.
+The figure paints back, legs, feet, under, body, waist, over, cloak front,
+sleeves, hands or gloves and carried items, then the neck item and the inset
+panels; the bust paints the cloak's back, the torso, the over kind and the
+cloak at the shoulders, then the neck.
+
+- A wardrobe's `under`, `over` and `cloak` layers paint in their rule's
+  `color` through the painter registered for their kind: `bodyKind` `figure`
+  for under and over and `cloak` `back` and `front` on the figure, `bodyKind`
+  and `cloak` `shoulders` on the bust. With no painter a layer draws nothing.
+- A body slot item whose `art.kind` is a declared under, over or cloak kind
+  with a registered painter is worn at that layer in its own art colors, over
+  the wardrobe garment; the garment and the bust torso keep the wardrobe's cut
+  and color. Any other body item replaces the garment, recolored from its art:
+  a declared under, body or over kind draws its fallback (an armour fallback
+  also shortens the hem), the legacy `jack` and `chest` art kinds draw the
+  gambeson, and any other art kind keeps the garment's cut.
+- The sleeves come from the outermost sleeved layer: an over kind with a
+  registered painter and `silhouette.sleeves` other than `none`, else the body
+  garment, else, under a sleeveless body kind, a sleeved under kind with a
+  painter. They paint in that layer's color through its `bodyKind` `sleeves`
+  painter, or the built-in sleeves of its fallback garment.
+- Each painter's `part.cloth` holds its layer's colors (the item's, the
+  wardrobe layer's or the garment's) and `part.item` the item worn at that
+  layer; the body and the sleeves call `formShade`, `variation` and `finish`
+  around their built-in drawing.
+- A registered garment (Shape registry) worn as the wardrobe garment also
+  paints `part.layer` `sleeves` while the sleeves are its own, once per sleeve
+  with `part.side`, clipped to the sleeve, so it may decorate them.
 
 ### Body, legs, feet and women's shape
 

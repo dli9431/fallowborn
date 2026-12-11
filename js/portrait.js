@@ -2686,17 +2686,68 @@ window.FB = window.FB || {};
       ctx.stroke();
     }
   }
+  /* The bust's layers at the shoulders (docs/designs/characters.md,
+     Figures and garments): the cloak's back; the body, which is the torso
+     in the garment's cloth or a replacing body item's, shaded through
+     kit.formShade, with the garment's shoulder band and the body kind's
+     shoulders painter, then the variation, finish and motif decorations;
+     the over kind; the cloak. The caller paints the neck last. A body item
+     of an under, over or cloak kind whose painter is registered is worn
+     at that layer in its own colors over the wardrobe garment; any other
+     body item recolors the torso and hides the garment's shoulder band.
+     Each layer's painter gets that layer's cloth: its item's art colors,
+     its wardrobe color or the torso's. */
   function paintBustBody(ctx, f, spec, descriptor, q) {
     var bottom=294,u=f.u,lx=spec.lightSide;
     var base=spec.cloth.base,deep=spec.cloth.deep,raw=spec.cloth.raw;
-    var bodyItem=descriptor.loadout.body;
-    if(bodyItem){
+    var loadout=descriptor.loadout,bodyItem=loadout.body||null,only=descriptor.previewLayer||'';
+    var view=descriptor.previewView||null,cloakLayer=FIGURE_WARDROBE_LAYERS[2];
+    var kinds=bustKinds(spec,descriptor,view),dressed=spec.layers||{};
+    var worn=bodyItem?figureKindRecord(bodyItem.art.kind):null;
+    var layered=!!worn&&FIGURE_WARDROBE_LAYERS.indexOf(worn.layer)>=0&&
+      !!figureShape(worn.layer===cloakLayer?'cloak':'bodyKind',bodyItem.art.kind);
+    var gear=bodyItem&&!layered?bodyItem:null;
+    var shown=view&&view.kind?figureKindRecord(view.kind):null;
+    var cloakItem=loadout.cloak&&figureLayerKind(loadout.cloak.art.kind,cloakLayer)&&
+      !(shown&&shown.layer===cloakLayer)?loadout.cloak:null;
+    if(cloakItem)kinds.cloak=cloakItem.art.kind;
+    if(layered&&!kinds.body)kinds.body=spec.cloth.figureKind||spec.cloth.kind;
+    if(gear){
       /* worn armor recolors the visible shoulder band; nothing is
          pasted over it */
-      var bc=hexToRgbV2(pickArt(bodyItem,['metals','cloths','leathers'],'#5b402b',2));
+      var bc=hexToRgbV2(pickArt(gear,['metals','cloths','leathers'],'#5b402b',2));
       if(bc){base=cssV2(bc);deep=cssV2(shadeV2(bc,-.22));raw=bc;}
     }
-    paintBustFigureLayers(ctx,f,spec,descriptor,q,'back');
+    function wornAt(layer) {
+      if(layer===BUST_LAYERS[1])return gear;
+      if(layer===cloakLayer&&cloakItem)return cloakItem;
+      return layered&&worn.layer===layer&&kinds[layer]===bodyItem.art.kind?bodyItem:null;
+    }
+    function layerCloth(item, layer) {
+      var rgb=item?hexToRgbV2(pickArt(item,['metals','cloths','leathers'],'#5b402b',2)):null;
+      var thread=item?hexToRgbV2(pickArt(item,['threads','trims','gems'],'#c5a454',3)):null;
+      if(!rgb)rgb=layer!==BUST_LAYERS[1]&&dressed[layer]?dressed[layer].raw:raw;
+      return {base:rgb,dark:shadeV2(rgb,-.12),deep:shadeV2(rgb,-.22),light:shadeV2(rgb,.11),
+        trim:thread||spec.cloth.trimRaw.slice(),fur:spec.cloth.furRaw.slice()};
+    }
+    function layerPart(name, layer) {
+      var item=wornAt(layer);
+      return {layer:name,view:descriptor.frame,kind:kinds[layer]||'',frame:bustFrame(f),face:f,
+        pose:null,cloth:layerCloth(item,layer),item:figureItemPart(item),spec:spec,quality:q,
+        kit:SHAPE_KIT};
+    }
+    /* one layer's registered painter and, where an item is worn at an
+       over or cloak layer, the item's motif */
+    function consultLayer(table, painter, name, layer) {
+      var kind=kinds[layer],item=wornAt(layer);
+      if(!kind||(only&&only!==name))return;
+      if(!paintFigureShape(table,kind,painter,ctx,layerPart(name,layer)))return;
+      if(layer!==BUST_LAYERS[1]&&item&&item.motif){
+        paintFigureShape('motif',item.motif,'paint',ctx,layerPart(name,layer));
+      }
+    }
+    var body=layerPart(BUST_LAYERS[1],BUST_LAYERS[1]);
+    consultLayer('cloak','back',BUST_LAYERS[0],cloakLayer);
     traceShoulders(ctx,f,bottom);
     fillStroke(ctx,base,deep,2);
     /* Cloth takes the same key as the face: the far shoulder turns into
@@ -2735,6 +2786,7 @@ window.FB = window.FB || {};
           }
         }
       }
+      body.kit.formShade(ctx,body,function () { traceShoulders(ctx,f,bottom); });
       ctx.restore();
     }
     ctx.strokeStyle=spec.cloth.light;ctx.lineWidth=1.4;
@@ -2749,8 +2801,23 @@ window.FB = window.FB || {};
       ctx.beginPath();ctx.moveTo(f.throatX-f.neckBaseW-4,f.collarY+12);
       ctx.lineTo(f.throatX+f.neckBaseW+4,f.collarY+12);ctx.stroke();
     }
-    if(!bodyItem)paintShape('garment',spec.cloth.kind,ctx,{layer:'shoulders',face:f,spec:spec,quality:q});
-    paintBustFigureLayers(ctx,f,spec,descriptor,q,'');
+    if(!gear)paintShape('garment',spec.cloth.kind,ctx,{layer:'shoulders',face:f,spec:spec,quality:q});
+    consultLayer('bodyKind','shoulders',BUST_LAYERS[1],BUST_LAYERS[1]);
+    if(!only||only===BUST_LAYERS[1]){
+      if(!(q&&q.icon)){
+        ctx.save();
+        traceShoulders(ctx,f,bottom);
+        ctx.clip();
+        paintDecoration(ctx,body,body.kit.variation(body));
+        paintDecoration(ctx,body,body.kit.finish(body));
+        ctx.restore();
+      }
+      if(gear&&gear.motif){
+        paintFigureShape('motif',gear.motif,'paint',ctx,layerPart(BUST_LAYERS[1],BUST_LAYERS[1]));
+      }
+    }
+    consultLayer('bodyKind','shoulders',BUST_LAYERS[2],BUST_LAYERS[2]);
+    consultLayer('cloak','shoulders',BUST_LAYERS[3],cloakLayer);
   }
   function paintNeck(ctx, f, spec, q) {
     var u=f.u,top=f.neckTop,bot=f.neckBottom;
