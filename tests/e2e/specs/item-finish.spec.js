@@ -45,6 +45,9 @@ function installFinishHelpers() {
     const canvas = document.createElement('canvas');
     canvas.width = sizes[frame][0]; canvas.height = sizes[frame][1];
     const options = { frame:frame, kind:'longTunic', spec:{ tier:tier || 0, cloth:[96, 70, 48], year:1000 } };
+    /* Layered wardrobes dress the bust's over and cloak layers at high ranks, which cover the
+       body layer; the bust is judged on its own body layer. */
+    if (frame === 'bust') options.layer = 'body';
     if (item) options.item = item;
     shapes.preview(canvas, options);
     return pixels(canvas);
@@ -74,16 +77,28 @@ function installFinishHelpers() {
     ctx.fill();
     FB.portraitFigureBridge.decorate(ctx, part, part.kit.finish(part));
   };
-  const state = { hook:null };
+  const state = { hook:null, shipped:null };
   window.__fin = {
     worn:worn, famedId:famedId, paint:paint, diff:diff, copy:copy,
     setup:function () {
       FBDATA.items[famedId] = Object.assign({}, FBDATA.items[worn], { rarity:'famed' });
+      /* A shipped painter may already own the kind: swap in the test painter and restore it. */
+      state.shipped = shapes.figure.get('bodyKind', 'longTunic');
+      if (state.shipped) shapes.figure.unregister('bodyKind', 'longTunic');
       shapes.figure.register('bodyKind', 'longTunic', { shoulders:bustPainter });
     },
     teardown:function () {
       delete FBDATA.items[famedId];
       if (shapes.figure.get('bodyKind', 'longTunic')) shapes.figure.unregister('bodyKind', 'longTunic');
+      if (state.shipped) {
+        const entry = {};
+        shapes.figure.painters('bodyKind').forEach(function (name) {
+          if (typeof state.shipped[name] === 'function') entry[name] = state.shipped[name];
+        });
+        if (typeof state.shipped.label === 'function') entry.label = state.shipped.label;
+        shapes.figure.register('bodyKind', 'longTunic', entry);
+        state.shipped = null;
+      }
       if (state.hook) { shapes.figure.setHook('finish', state.hook); state.hook = null; }
     },
     /* Paints with no finish at all: the baseline every finished copy is compared with. */
@@ -111,8 +126,15 @@ async function openFinish(page, testInfo, mods) {
   if (mods) await openGameWithMods(page, testInfo, mods);
   else await openGame(page, testInfo);
   await page.waitForFunction(function () {
-    return !!(FB.portraitFigure && FB.portraitShapes && FB.portraitShapes.preview && FB.itemFinish);
+    return !!(FB.figureFiles && FB.portraitShapes && FB.portraitShapes.preview && FB.itemFinish);
   });
+  /* the figure files load on demand, so ask for them first */
+  await page.evaluate(function () {
+    return new Promise(function (resolve, reject) {
+      FB.figureFiles.load(function (error) { if (error) reject(error); else resolve(); });
+    });
+  });
+  await page.waitForFunction(function () { return !!FB.portraitFigure; });
   await page.evaluate(installFinishHelpers);
 }
 
