@@ -5623,7 +5623,9 @@ unmarried children:
   pieces mostly arrive as war spoils and finds); definitions without a recognized rarity
   sell as `common`. `legendary` is a display-only tier for gated artifacts (see below) and
   never enters a weighted pool. `value` is the purchase price.
-- `slot` is `head`, `neck`, `body`, `waist`, `feet`, `hand`, or `ring`. `grip:2` on a
+- `slot` is `head`, `neck`, `cloak`, `body`, `waist`, `gloves`, `feet`, `hand`, or `ring`
+  (a cloak or gloves item names a declared kind of its slot, Figures and garments,
+  Cloak and gloves slots). `grip:2` on a
   hand item reserves both hands. `ageMin` is the minimum equip age.
 - Definitions are unique by default. `unique:false` makes a repeatable template: each
   acquisition creates a saved exact instance with `quality`, `visualSeed` and, for
@@ -10222,7 +10224,7 @@ before it whole.
 | Field | Meaning |
 |---|---|
 | `layer` | `under`, `body`, `over`, `cloak`, `gloves` or `feet`. |
-| `slot` | The equipment slot an item of the kind is worn in: `head`, `neck`, `cloak`, `body`, `waist`, `gloves`, `feet`, `leftHand`, `rightHand` or `ring`. Cloak and gloves are not equipment slots yet. |
+| `slot` | The equipment slot an item of the kind is worn in: `head`, `neck`, `cloak`, `body`, `waist`, `gloves`, `feet`, `leftHand`, `rightHand` or `ring`. Gloves kinds are worn only in the gloves slot, and cloak kinds in the cloak slot or, as a layered body item, the body slot (Cloak and gloves slots). |
 | `name` | Display text, read through `FB.figureKinds.label`. |
 | `silhouette` | `{ "length", "sleeves", "opening", "closure" }`, all four required. `length`: `floor`, `ankle`, `calf`, `knee`, `thigh`, `hip`, `short`, `wrist`, `forearm` or `none`; `sleeves`: `long`, `wide`, `short` or `none`; `opening`: `none`, `slit`, `front`, `crossover` or `side`; `closure`: `none`, `laced`, `buttons`, `belt`, `pin`, `tie`, `buckles` or `clasp`. |
 | `fallback` | What draws until a painter registers for the kind. Under and body kinds: a built-in garment that is not armour (`tunic`, `robe`, `cote`, `court`, `royal`, `habit`, `cassock`, `gambeson`, `doublet`, `lateTunic`, `lateMantle`, `lateVestment`, `lateCivil` or `lateMilitary`); over kinds: any built-in garment, armour (`mail`, `lamellar`, `plate`) included; feet kinds: `shoes`, `mail_boots` or `plate_boots`; cloak and gloves kinds: `none`. A kind with a built-in garment's id must fall back to that garment. |
@@ -10517,7 +10519,36 @@ registered `itemArt` shapes, so a script may not register those ids again.
 
 ### Cloak and gloves slots
 
-No mod field; cloak and gloves are not equipment slots yet.
+An item's `slot` may be `cloak` or `gloves`, the third and sixth of the ten
+equipment slots (head, neck, cloak, body, waist, gloves, feet, left hand,
+right hand, ring). An item worn in either slot must name a figure kind declared
+for that slot as its `art.kind`, and so must every `artEras` entry that names a
+kind. A declared gloves kind may be named only by a gloves item, and a declared
+cloak kind only by a cloak item or by a body item, which the figure paints at
+the cloak layer. A mod that adds or replaces items, or changes `figureKinds`, is checked
+against the staged catalogue, and a fault rejects the whole mod before anything
+changes, for example `Mod data items.wool_gloves An item worn in the gloves slot
+needs an art kind declared for that slot.` Base data reports the same fault
+through `FB.validateItemPresentation`. A start scenario's item `equip` may name
+either slot. Equip Best, succession and household outfitting fill both slots
+like the others, and the item's existing technology fields still apply. The
+shipped Wool Cloak, Fur Mantle, Armenian Kermes-red Cloak and Berber Burnous are
+cloak items. The figure paints a worn cloak or gloves item through its kind's
+painter, and the bust paints a worn cloak (Cloak and glove painters). No cloak
+or gloves kind registers an item card picture, so the item card shows the
+generic emblem.
+
+```json
+{
+  "items": {
+    "wool_gloves": { "name": "Wool Gloves", "icon": "🧤", "rarity": "common",
+      "value": 6, "unique": false, "slot": "gloves", "ageMin": 6,
+      "fx": { "health": 0.001 },
+      "art": { "kind": "mittens", "cloths": ["#7a6a52"] },
+      "desc": "Thick mittens against the winter road." }
+  }
+}
+```
 
 ### Cloak and glove painters
 
@@ -10528,9 +10559,9 @@ gauntlets on the hands layer in every hand form of a pose record. A mod adds a c
 item by naming one of these kinds in the item's `art.kind`; no new field is needed. The item's
 `cloths` (or `leathers`) colour the cloak, `trims` or `threads` its trim, `metals` its clasp and
 `gems` its brooch stone; gloves read `leathers` (gloves, hawking glove), `cloths` (mittens) or
-`metals` (mail mittens, gauntlets). Until the cloak and gloves slots exist, wear a cloak item in
-the body slot; the figure paints it at the cloak layer. A glove item is read once the gloves
-slot is visible on the figure; until then gloves paint in their default materials. A kind a mod declares itself draws
+`metals` (mail mittens, gauntlets). A cloak item is worn in the cloak slot, or in the body slot
+where the figure paints it at the cloak layer; a gloves item is worn in the gloves slot and
+paints in its own materials. A kind a mod declares itself draws
 nothing until a painter registers for it.
 
 ### Per-copy variation

@@ -3,7 +3,8 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'data/items_south.js', 'data/map_data.js', 'data/markets.js', 'data/counties.js',
   'data/cultures.js', 'data/bookmarks.js', 'data/bookmark_manifest.js',
-  'data/bookmark_634.js', 'js/items.js', 'js/portrait.js', 'js/portrait_item_art.js'
+  'data/bookmark_634.js', 'js/items.js', 'js/portrait.js', 'js/portrait_item_art.js',
+  'data/figure_kinds.js', 'js/portrait_cloaks.js'
 ]);
 
 const { test, expect } = require('../support/fixture');
@@ -20,7 +21,7 @@ const IDS = [
   'lion_incense_burner', 'nishapur_inscribed_bowl', 'nubian_painted_bowl'
 ];
 const STARTS = ['451', '476', '493', '568', '634', '711', '800', '867', '1066', '1096', '1204', '1241'];
-const SLOTS = ['head', 'neck', 'body', 'waist', 'feet', 'hand', 'ring'];
+const SLOTS = ['head', 'neck', 'cloak', 'body', 'waist', 'feet', 'hand', 'ring'];
 
 /* Leaves window.SOUTH with the three ways a fresh piece reaches the player:
    a town stall, a find and a peddler. Each runs with only one item in the
@@ -333,7 +334,18 @@ test('the South pieces keep the item rules, draw their own pictures and stay usa
         need(!!def.marketBasket && Object.keys(def.marketBasket).length > 0, 'market basket');
         need(!/[—']/.test(JSON.stringify([def.name, def.desc])), 'punctuation');
         need(FB.portraitShapes.known('itemArt', def.art.kind) ||
+          !!FB.figureKinds.get(def.art.kind) ||
           ['sword', 'jack', 'pendant', 'vessel'].indexOf(def.art.kind) >= 0, 'art kind');
+      });
+      /* A cloak names a declared cloak kind, which has no item-card painter:
+         the figure's cloak table draws it on the wearer instead. */
+      function cloakKind(id) {
+        const record = FB.figureKinds.get(FBDATA.items[id].art.kind);
+        return !!record && record.slot === 'cloak';
+      }
+      const cloaks = ids.filter(cloakKind).map(function (id) {
+        const def = FBDATA.items[id];
+        return [id, def.slot, !!FB.portraitShapes.figure.get('cloak', def.art.kind)];
       });
 
       function picture(id) {
@@ -345,6 +357,7 @@ test('the South pieces keep the item rules, draw their own pictures and stay usa
       }
       // Each piece draws something other than the generic emblem.
       const generic = ids.filter(function (id) {
+        if (cloakKind(id)) return false;
         const def = FBDATA.items[id], art = def.art;
         const drawn = picture(id);
         def.art = Object.assign({}, art, { kind:'generic' });
@@ -359,7 +372,7 @@ test('the South pieces keep the item rules, draw their own pictures and stay usa
 
       // Owned pieces are worn and sold in London long after their making ends.
       s.date.year = 1300;
-      const slots = { hand:'rightHand', body:'body', neck:'neck' };
+      const slots = { hand:'rightHand', body:'body', neck:'neck', cloak:'cloak' };
       const worn = ids.map(function (id) {
         const ref = FB.grantItem(s, id), slot = slots[FBDATA.items[id].slot];
         const row = { offered:FB.itemSoldAt(s, id, 'london', 'city'), equipped:FB.equipItem(s, me, slot, ref).ok };
@@ -368,12 +381,13 @@ test('the South pieces keep the item rules, draw their own pictures and stay usa
         return row;
       });
       return {
-        faults:faults, generic:generic, registered:registered, worn:worn,
+        faults:faults, generic:generic, cloaks:cloaks, registered:registered, worn:worn,
         catalogue:FB.validateItemPresentation()
       };
     }, IDS);
     expect(result.faults).toEqual([]);
     expect(result.generic).toEqual([]);
+    expect(result.cloaks).toEqual([['berber_burnous', 'cloak', true]]);
     expect(result.registered).toEqual([true, true, true, true]);
     result.worn.forEach(function (row, index) {
       expect(row, IDS[index]).toEqual({ offered:false, equipped:true, sold:true });

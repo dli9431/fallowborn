@@ -2908,7 +2908,20 @@ and garments) describes the painter.
 
 ### Cloak and gloves slots
 
-The saved loadout slots are unchanged: `state.player.loadouts` keeps the head, neck, body,
-waist, feet, leftHand, rightHand and ring slots, and restore has an empty labelled block for
-cloak and gloves slots in js/save.js. No save field, migration or version change exists for
-them.
+A saved loadout in `state.player.loadouts` may hold `cloak` and `gloves` beside the head, neck,
+body, waist, feet, leftHand, rightHand and ring slots. Each holds an exact item reference like
+the other slots and is omitted when empty, so an older save without them restores with both
+slots empty. Frozen loadouts and death snapshots record both slots; older snapshots are kept as
+they were frozen.
+
+Restore moves a cloak out of the body slot. The shipped Wool Cloak, Fur Mantle, Armenian
+Kermes-red Cloak and Berber Burnous were body items and are now cloak items, so an older save
+may wear one of them in a body slot. When a saved loadout wears in its body slot an item
+whose definition is now worn in the cloak slot, the item moves to that character's cloak slot if
+it is empty; otherwise it leaves the body slot and stays in the family armory, still owned and
+unassigned. No other slot changes. The move runs at the start of the restored state's first
+`FB.ensureItems` pass, before that pass repairs loadouts (which would otherwise clear the
+mismatched body slot); the labelled cloak and gloves restore block in js/save.js records where it
+happens. It reads only loadouts, instances and the item catalogue, draws no RNG, allocates no
+uid and is idempotent: a migrated save re-saves and reloads with the same loadouts, items,
+instances, RNG and uid counter. There is no save version change.

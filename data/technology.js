@@ -730,6 +730,10 @@ window.FBDATA = window.FBDATA || {};
         mode:'none',
         rationale:'A named object turns up where it belongs, not where a discovery puts it. Cities inside its region offer it without research, any requirement of the item itself still applies, and an owned treasure stays usable and sellable everywhere.'
       },
+      equipment_cloak_gloves_slots:{
+        mode:'none',
+        rationale:'Wearing a cloak or a pair of gloves in their own equipment slots needs no discovery. The two slots gate nothing; each cloak or glove keeps its own technology requirements through the existing item fields, and owned gear stays usable.'
+      },
       buying_journeys:{
         mode:'none',
         rationale:'Learning where goods are made and traveling to buy them needs no discovery. An item’s own requirements still decide which counties make it, and household transport keeps its ordinary effect on the road.'

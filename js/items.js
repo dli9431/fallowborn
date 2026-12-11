@@ -7,7 +7,7 @@ window.FB = window.FB || {};
   'use strict';
 
   const SLOT_ORDER = [
-    'head', 'neck', 'body', 'waist', 'feet', 'leftHand', 'rightHand', 'ring'
+    'head', 'neck', 'cloak', 'body', 'waist', 'gloves', 'feet', 'leftHand', 'rightHand', 'ring'
   ];
   const HAND_SLOTS = ['leftHand', 'rightHand'];
   const QUALITY_STEP = { plain:0, well:1, masterwork:2 };
@@ -1594,7 +1594,9 @@ window.FB = window.FB || {};
       const blocked = FB.equipmentBlockedReason(state);
       if (blocked) return { ok:false, code:blocked, cid:cid };
     }
-    const fixedSlots = ['head', 'neck', 'body', 'waist', 'feet', 'ring'];
+    const fixedSlots = SLOT_ORDER.filter(function (slot) {
+      return HAND_SLOTS.indexOf(slot) < 0;
+    });
     const candidates = {};
     const hands = [];
     for (let i = 0; i < fixedSlots.length; i++) candidates[fixedSlots[i]] = [];
@@ -3400,8 +3402,88 @@ window.FB = window.FB || {};
   /* ===== end item origin ===== */
 
   /* ===== Figures and garments: cloak and gloves slots =====
-     The cloak and gloves slots, their place in SLOT_ORDER, slot
-     normalization and Equip Best (docs/designs/items.md, Figures and
-     garments). No item wears either slot yet. */
+     The cloak and gloves slots sit in SLOT_ORDER (head, neck, cloak, body,
+     waist, gloves, feet, leftHand, rightHand, ring), so slot normalization,
+     loadout repair, snapshots, Equip Best and succession outfitting treat
+     them like every other worn slot (docs/designs/items.md, Figures and
+     garments). An item worn in either slot names a figure kind declared
+     for that slot as its art kind. A declared gloves kind is worn only in
+     the gloves slot; a declared cloak kind is worn in the cloak slot or,
+     painted at the cloak layer as a layered body item, in the body slot. */
+  const WORN_KIND_SLOTS = ['cloak', 'gloves'];
+
+  function declaredWornSlot(kind) {
+    const record = FB.figureKinds && typeof kind === 'string' ? FB.figureKinds.get(kind) : null;
+    return record && WORN_KIND_SLOTS.indexOf(record.slot) >= 0 ? record.slot : null;
+  }
+
+  /* Pure check of one item definition against the declared figure kinds;
+     returns a readable fault or null. An era's art that names no kind keeps
+     the item's own kind. */
+  FB.itemSlotFault = function (def) {
+    if (!def || typeof def !== 'object') return null;
+    const slot = normalizedSlot(def.slot);
+    const kinds = [def.art && typeof def.art === 'object' ? def.art.kind : undefined];
+    const eras = def.artEras && typeof def.artEras === 'object' ? def.artEras : {};
+    for (const era in eras) {
+      const art = own(eras, era) ? eras[era] : null;
+      if (art && typeof art === 'object' && art.kind !== undefined) kinds.push(art.kind);
+    }
+    const worn = WORN_KIND_SLOTS.indexOf(slot) >= 0;
+    for (let i = 0; i < kinds.length; i++) {
+      const kindSlot = declaredWornSlot(kinds[i]);
+      if (worn && kindSlot !== slot) {
+        return 'An item worn in the ' + slot + ' slot needs an art kind declared for that slot.';
+      }
+      if (!worn && kindSlot && !(kindSlot === 'cloak' && slot === 'body')) {
+        return 'Art kind ' + kinds[i] + ' is worn in the ' + kindSlot + ' slot, not the ' +
+          slot + ' slot.';
+      }
+    }
+    return null;
+  };
+
+  const itemPresentationBeforeSlots = FB.validateItemPresentation;
+  FB.validateItemPresentation = function () {
+    const errors = itemPresentationBeforeSlots.apply(this, arguments);
+    for (const id in FBDATA.items) {
+      const fault = FB.itemSlotFault(FBDATA.items[id]);
+      if (fault) errors.push(FB.T('Item {id}: {fault}', { id:id, fault:fault }));
+    }
+    return errors;
+  };
+
+  /* Restore migration (docs/designs/state-and-saves.md, Figures and
+     garments). Before a campaign state's first item pass repairs its
+     loadouts, an equipped body item whose definition is now worn in the
+     cloak slot moves to the empty cloak slot of the same wearer; when that
+     slot is taken it leaves the body slot and stays in the armory. The
+     move runs here rather than after FB.ensureItems in restore: the loadout
+     repair would already have cleared the mismatched body slot, and a
+     restore repair that reads a skill runs the first item pass earlier.
+     It changes no other slot, draws no RNG and is idempotent. */
+  function moveWornCloaks(state) {
+    const loadouts = state.player.loadouts;
+    if (!loadouts || typeof loadouts !== 'object') return;
+    for (const cid in loadouts) {
+      const loadout = own(loadouts, cid) ? loadouts[cid] : null;
+      if (!loadout || typeof loadout !== 'object' || typeof loadout.body !== 'string') continue;
+      const ref = loadout.body;
+      const inst = state.itemInstances && state.itemInstances[ref];
+      const info = definitionOf(inst && inst.defId ? inst.defId : ref);
+      if (!info || info.slot !== 'cloak') continue;
+      delete loadout.body;
+      if (!loadout.cloak) loadout.cloak = ref;
+    }
+  }
+
+  const ensureItemsBeforeSlots = FB.ensureItems;
+  FB.ensureItems = function (state) {
+    if (state && state.player && state.chars && ensuredState !== state &&
+        ensuringState !== state) {
+      moveWornCloaks(state);
+    }
+    return ensureItemsBeforeSlots(state);
+  };
   /* ===== end cloak and gloves slots ===== */
 })();
