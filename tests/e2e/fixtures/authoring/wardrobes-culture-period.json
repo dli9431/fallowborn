@@ -1,19 +1,45 @@
 {
-  "name": "Greek dress by period",
+  "name": "Probe sitter dress by period",
+  "cultures": {
+    "probe_sitter": {
+      "name": "Probe sitters",
+      "tradition": "other",
+      "dyn": "plain",
+      "male": ["Sitter", "Daro"],
+      "female": ["Sela", "Nari"],
+      "family": ["Selen", "Vara"]
+    },
+    "probe_kin": {
+      "name": "Probe kin",
+      "tradition": "other",
+      "dyn": "plain",
+      "male": ["Kavi", "Aran"],
+      "female": ["Tamar", "Sela"],
+      "family": ["Ash", "Vara"]
+    },
+    "probe_stranger": {
+      "name": "Probe strangers",
+      "tradition": "other",
+      "dyn": "plain",
+      "male": ["Oren", "Daro"],
+      "female": ["Mira", "Nari"],
+      "family": ["Selen", "Ash"]
+    }
+  },
   "lookCultures": {
-    "armenian": { "lookFrom": ["greek"] }
+    "probe_kin": { "lookFrom": ["probe_sitter"] }
   },
   "wardrobes": {
-    "probe_greek_early": {
+    "probe_sitter_early": {
       "garments": [
         { "role": "cloister", "garment": "lateVestment", "color": [105, 99, 79] },
         { "station": "isRoyal", "garment": "lateMantle", "color": [96, 40, 92] },
         { "garment": "lateCivil", "color": [200, 190, 160] }
       ],
       "trim": [ { "color": [180, 150, 70] } ],
-      "dresses": [ { "culture": "greek", "yearMax": 899, "basis": "attested" } ]
+      "dresses": [ { "culture": "probe_sitter", "yearMax": 899, "basis": "attested" } ]
     },
-    "probe_greek_late": {
+    "probe_sitter_late": {
       "garments": [
         { "role": "cloister", "garment": "habit", "color": [60, 50, 40] },
         { "garment": "court", "color": [130, 36, 48] }
@@ -24,9 +50,9 @@
       ],
       "dresses": [
         {
-          "culture": "greek",
+          "culture": "probe_sitter",
           "yearMin": 900,
-          "basis": { "from": "greek", "year": 899, "reason": "Follows the earlier court dress." }
+          "basis": { "from": "probe_sitter", "year": 899, "reason": "Follows the earlier court dress." }
         }
       ]
     }
