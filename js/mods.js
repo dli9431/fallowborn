@@ -4068,10 +4068,90 @@ window.FBMODS = window.FBMODS || [];
   /* ===== end item finish validator ===== */
 
   /* ===== Figures and garments: item carry validator ===== */
+  /* Mods may add or replace how a hand item art kind is carried
+     (itemCarry), merged by kind; a kind the mod names replaces the record
+     before it whole. Every field is checked on the candidate alone, so a
+     rejected mod changes nothing. The field vocabulary is spelled as
+     object keys, never quoted, so no content id is named here. */
+  var ITEM_CARRY_ROOT = 'itemCarry';
+  PUBLIC_KEYS[ITEM_CARRY_ROOT] = true;
+  if (authoringRoots.indexOf(ITEM_CARRY_ROOT) < 0) authoringRoots.push(ITEM_CARRY_ROOT);
+  var CARRY_FIELDS = { name:1, rest:1, anchored:1, twoHanded:1, length:1, top:1, bottom:1,
+    half:1, grip:1, narrow:1, places:1, sheath:1 };
+  var CARRY_MODES = { hip:1, belt:1, back:1, arm:1, held:1, grounded:1, across:1 };
+  var CARRY_POINTS = { neckBase:1, chest:1, bust:1, waist:1, hip:1, shoulder:1, knee:1, ankle:1,
+    sole:1, wrist:1, elbow:1, forearm:1, hand:1 };
+  var CARRY_PLACE_FIELDS = { at:1, x:1, y:1, angle:1 };
+  var CARRY_SHEATH_FIELDS = { length:1, hilt:1, width:1, guard:1 };
+  function carryNumber(value, low, high, path) {
+    if (typeof value !== 'number' || !isFinite(value) || value < low || value > high) {
+      fail(path, 'must be a number from ' + low + ' to ' + high + '.');
+    }
+  }
+  function carryFields(value, allowed, path) {
+    if (!plainObject(value)) fail(path, 'must be an object.');
+    Object.keys(value).forEach(function (field) {
+      if (!own(allowed, field)) fail(path + '.' + field, 'is not a field here.');
+    });
+  }
+  function carryMode(value, path) {
+    if (typeof value !== 'string' || !own(CARRY_MODES, value)) {
+      fail(path, 'must be one of ' + Object.keys(CARRY_MODES).join(', ') + '.');
+    }
+  }
+  function checkCarryRecord(id, record) {
+    var path = ITEM_CARRY_ROOT + '.' + id;
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(id)) {
+      fail(path, 'needs a letter followed by letters, digits or underscores.');
+    }
+    carryFields(record, CARRY_FIELDS, path);
+    var display = record.name;
+    if (!(typeof display === 'string' && display) &&
+        !(plainObject(display) && typeof display.default === 'string' && display.default)) {
+      fail(path + '.name', 'needs display text.');
+    }
+    carryMode(record.rest, path + '.rest');
+    if (record.anchored !== undefined) carryMode(record.anchored, path + '.anchored');
+    if (record.twoHanded !== undefined) carryMode(record.twoHanded, path + '.twoHanded');
+    carryNumber(record.length, .2, 8, path + '.length');
+    carryNumber(record.top, -80, -1, path + '.top');
+    carryNumber(record.bottom, 1, 80, path + '.bottom');
+    carryNumber(record.half, 1, 80, path + '.half');
+    if (record.grip !== undefined) carryNumber(record.grip, record.top, record.bottom, path + '.grip');
+    if (record.narrow !== undefined) carryNumber(record.narrow, .2, 1, path + '.narrow');
+    if (record.places !== undefined) {
+      carryFields(record.places, CARRY_MODES, path + '.places');
+      Object.keys(record.places).forEach(function (mode) {
+        var place = record.places[mode], where = path + '.places.' + mode;
+        carryFields(place, CARRY_PLACE_FIELDS, where);
+        if (typeof place.at !== 'string' || !own(CARRY_POINTS, place.at)) {
+          fail(where + '.at', 'must be one of ' + Object.keys(CARRY_POINTS).join(', ') + '.');
+        }
+        carryNumber(place.x, -4, 4, where + '.x');
+        carryNumber(place.y, -4, 4, where + '.y');
+        carryNumber(place.angle, -180, 180, where + '.angle');
+      });
+    }
+    if (record.sheath !== undefined) {
+      var sheath = record.sheath, where = path + '.sheath';
+      carryFields(sheath, CARRY_SHEATH_FIELDS, where);
+      carryNumber(sheath.length, .3, 4, where + '.length');
+      carryNumber(sheath.hilt, .1, sheath.length, where + '.hilt');
+      carryNumber(sheath.width, .03, 1, where + '.width');
+      carryNumber(sheath.guard, .05, 1, where + '.guard');
+    }
+  }
   function validateItemCarry(mod) {
+    if (!own(mod, ITEM_CARRY_ROOT)) return mod;
+    var table = mod[ITEM_CARRY_ROOT];
+    if (!plainObject(table)) fail(ITEM_CARRY_ROOT, 'must be an object keyed by item art kind.');
+    Object.keys(table).forEach(function (id) { checkCarryRecord(id, table[id]); });
     return mod;
   }
   function applyItemCarry(mod) {
+    if (!own(mod, ITEM_CARRY_ROOT)) return mod;
+    if (!plainObject(FBDATA[ITEM_CARRY_ROOT])) FBDATA[ITEM_CARRY_ROOT] = {};
+    mergeTable(FBDATA[ITEM_CARRY_ROOT], mod[ITEM_CARRY_ROOT]);
     return mod;
   }
   /* ===== end item carry validator ===== */

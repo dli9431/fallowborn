@@ -1,0 +1,17 @@
+{
+  "name": "Carried items: a throwing axe worn at the hip",
+  "itemCarry": {
+    "francisca": {
+      "name": "Francisca",
+      "rest": "belt",
+      "length": 1.5,
+      "top": -40,
+      "bottom": 40,
+      "half": 26,
+      "grip": 10,
+      "places": {
+        "belt": { "at": "hip", "x": 0.52, "y": -0.04, "angle": 22 }
+      }
+    }
+  }
+}

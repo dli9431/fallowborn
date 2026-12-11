@@ -10375,7 +10375,71 @@ The South wardrobes name no figure layer.
 
 ### Carried items on the body and larger insets
 
-`FBDATA.itemCarry` (data/item_carry.js) is empty and not a mod key yet.
+`FBDATA.itemCarry` (data/item_carry.js) says how a hand item is carried on the
+standing figure, keyed by item art kind (the `art.kind` of the item, a letter
+followed by letters, digits or underscores). A hand item whose kind has a
+record is drawn on the body by js/portrait_carry.js, positioned from the body
+frame and the pose; its inset panel stays and its picture is scaled so the
+object fills the box. Hand item effects and empty hands are unchanged. A kind
+with no record stays in the inset panel alone. JSON mods use the `itemCarry`
+key, merged by kind; a kind the mod names replaces the record before it whole,
+so a record gives every required field.
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Required display text (a string or `{ "default": ... }`), the kind's carried label. |
+| `rest` | Required placement when the pose gives this hand no anchor (below). |
+| `anchored` | Placement when the pose anchors this hand with a gripping hand; default `held`. A hand on a hilt or belt keeps `rest`. |
+| `twoHanded` | Placement when one item fills both hands; default `rest`. |
+| `length` | Required, 0.2 to 8: the object's longer side in head heights. |
+| `top`, `bottom`, `half` | Required: the item picture's extent in its own units (about -50 to 50): `top` -80 to -1, `bottom` 1 to 80, `half` (half its width) 1 to 80. The inset panel scales the picture by the larger of its height and width. |
+| `grip` | Optional, between `top` and `bottom`, default 0: the picture's y that a hand or the belt holds. |
+| `narrow` | Optional, 0.2 to 1, default 1: the share of its width a long thin object keeps on the body, so a spear's shaft stays slender at the figure's scale. The inset panel draws it whole. |
+| `places` | Optional, keyed by placement: `{ at, x, y, angle }`, all four required. |
+| `sheath` | Optional, with a `hip` placement: `{ length, hilt, width, guard }`, all four required: head heights from hilt top to tip (0.3 to 4), the hilt (0.1 up to `length`), the scabbard's width (0.03 to 1) and the crossguard (0.05 to 1). |
+
+Placements: `hip` (sheathed on the belt: a scabbard with a locket and chape and
+the hilt above it when the record has a `sheath`, else the picture hung there),
+`belt` (tucked into the belt), `back` (slung; painted in the figure's back
+layer behind the body), `arm` (on the forearm of its own side), `held` (in the
+hand, closed on its grip), `grounded` (upright with its foot on the ground and
+a hand on it) and `across` (held in both hands across the body, with its grip
+between the two wrists). A `places` entry names a placement and moves it:
+`at` is a body frame point (`neckBase`, `chest`, `bust`, `waist`, `hip`,
+`shoulder`, `knee`, `ankle` or `sole`) or a point of the arm (`wrist`, `elbow`,
+`forearm` or `hand`), `x` and `y` are offsets from it in head heights (`x`
+outward from the figure's middle, `y` downward, -4 to 4) and `angle` is
+degrees from -180 to 180, 0 straight up and positive leaning the top outward.
+An item sits on its own hand's side, the right hand's on the viewer's left. A
+pose record's `anchor` (`{ side, x, y, angle }`, offsets from that side's wrist
+in head heights, the same angle) moves a `held` or `grounded` item to the hand.
+A candidate with an unknown field, placement or point, or a number outside its
+range, is rejected with a path such as `Mod data itemCarry.shield.rest must be
+one of hip, belt, back, arm, held, grounded, across.`; nothing changes before
+every check passes.
+
+The shipped records place the sword and seax sheathed at the hip, the axe,
+flanged mace, sickle and billhook in the belt, shields on the arm, the spear,
+staff, spade, crook, peel and hook grounded, the bow, composite bow and quiver
+on the back, the crossbow and handgun across the body, and the book, prayer
+beads, horn, relic, reliquary, picks and tally stick held. A carry painter
+registers for each shipped kind through `FB.portraitShapes.figure.register`;
+a kind a mod adds paints from its record with no registration.
+
+```json
+{
+  "name": "Shields on the back",
+  "itemCarry": {
+    "shield": {
+      "name": "Round shield, slung", "rest": "back", "length": 1.6,
+      "top": -36, "bottom": 36, "half": 36,
+      "places": { "back": { "at": "chest", "x": 0.18, "y": 0.4, "angle": 0 } }
+    }
+  }
+}
+```
+
+The figure card's hand insets are 78 pixel boxes in the bottom corners.
 
 ### Lazy figure loading
 

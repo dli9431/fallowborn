@@ -25,6 +25,10 @@
     {
       "table": "figurePoses",
       "reason": "Portrait painter pose shape ids; presentation only, never content records or gameplay identities."
+    },
+    {
+      "table": "itemCarry",
+      "reason": "Carried-item placements keyed by item art kind, the same namespace as the built-in item art kinds the painter already draws; presentation only, never content records or gameplay identities."
     }
   ],
   "hooks": [

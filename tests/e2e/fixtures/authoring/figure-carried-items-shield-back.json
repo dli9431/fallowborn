@@ -1,0 +1,16 @@
+{
+  "name": "Carried items: shields slung on the back",
+  "itemCarry": {
+    "shield": {
+      "name": "Round shield, slung",
+      "rest": "back",
+      "length": 1.6,
+      "top": -36,
+      "bottom": 36,
+      "half": 36,
+      "places": {
+        "back": { "at": "chest", "x": 0.18, "y": 0.4, "angle": 0 }
+      }
+    }
+  }
+}
