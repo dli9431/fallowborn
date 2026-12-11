@@ -10204,7 +10204,7 @@ Declared figure kinds name the garments, armour, cloaks, gloves and footwear
 the standing figure and the bust may draw. Wardrobes and items name them like
 built-in shapes, and until a painter registers for a kind it draws as its
 fallback, so a declared kind changes no pixel on its own. The shipped kinds are
-in data/figure_kinds.js. JSON mods use the new `figureKinds` key and the
+in data/figure_kinds.js. JSON mods use the new `figureKinds` and `figurePoses` keys and the
 existing `wardrobes` and `items` keys. Painting is a pure read: it draws no
 RNG, changes no state and saves nothing. Engine code names no kind id outside
 the shipped data. Design: docs/designs/characters.md (Figures and garments),
@@ -10328,8 +10328,64 @@ No mod field.
 
 ### Pose records and role rules
 
-`FBDATA.figurePoses` (data/figure_poses.js) holds the default pose only; it is
-not a mod key yet.
+`figurePoses` (data/figure_poses.js) is an object keyed by id (a letter followed
+by letters, digits or underscores), merged by id: an entry the mod names
+replaces the one before it whole. An entry is either a pose record or a rule
+row, and the table keeps exactly one pose record with `default: true`
+(`today`).
+
+A pose record:
+
+| Field | Meaning |
+|---|---|
+| `arms` | `{ "right", "left" }` (the wearer's own sides), each `{ "shoulder", "elbow", "wrist", "hand" }`. A joint is `{ "at", "x", "y", "female" }`: `at` a body frame point (`shoulder`, `neckBase`, `chest`, `bust`, `waist`, `hip`, `knee`, `ankle` or `sole`), `x` outward from the figure's middle and `y` downward in head units (-4 to 4), and an optional `female` `{ "x", "y" }` used on a woman's frame. `hand` is `relaxed`, `fist`, `open`, `clasped`, `onBelt`, `onHilt` or `holding`. |
+| `anchor` | Optional `{ "side", "x", "y", "angle" }`: where a held item sits relative to that side's wrist (`right` or `left`, head units, degrees from -360 to 360). |
+| `tools` | Optional object keyed by career role whose values are item art kinds: the tool a figure of that role holds in this pose, drawn by the carry table. |
+| `default` | `true` on the one pose every figure takes unless a rule selects another. |
+
+A rule row:
+
+| Field | Meaning |
+|---|---|
+| `select` | The id of a pose record. Required. |
+| `weight` | Whole number from 1 to 1000. Required. |
+| `tier`, `rank` | Optional `{ "min", "max" }` whole numbers (tier 0 to 7, the figure's station band; rank 0 to 9, the character's realm rank). |
+| `roles`, `notRoles` | Optional nonempty lists of career roles; the row holds when the profession has (or has not) one of them. |
+| `stages` | Optional nonempty list of `child` (under 13), `youth` (13 to 15), `adult` (16 to 54) and `elder` (55 and over). |
+| `sex` | Optional list of `m` and `f`. |
+| `hand` | Optional nonempty list of item art kinds; one of the items in the two hands must be of a listed kind. |
+
+Every row whose conditions hold joins one weighted draw taken from the figure's
+identity, so a row of figures varies and each figure keeps its pose. A figure no
+row matches takes the `relaxed` record. The pose id joins the visual key, and a
+tool kind from `tools` joins it as well. Selection reads only the descriptor:
+tier, age, sex, profession, identity, the character's rank and the hand items.
+An unknown field, a row naming a missing pose, an out-of-range number or a
+second or missing default rejects the whole mod before anything changes, for
+example `Mod data figurePoses.ruleBelt.select must name a pose record.`
+`FB.mods.figurePoseFaults(data)` is the pure validator and
+`FB.figurePose.select(period)` the selector.
+
+Example: a new pose for archers, and a rule that gives it to them.
+
+```json
+{
+  "figurePoses": {
+    "bowReady": {
+      "arms": {
+        "right": { "shoulder": { "at": "shoulder", "x": 0, "y": 0 },
+          "elbow": { "at": "waist", "x": 0.8, "y": -0.02 },
+          "wrist": { "at": "waist", "x": 0.86, "y": -0.32 }, "hand": "holding" },
+        "left": { "shoulder": { "at": "shoulder", "x": 0, "y": 0 },
+          "elbow": { "at": "waist", "x": 0.705, "y": 0.04 },
+          "wrist": { "at": "hip", "x": 0.75, "y": 0.1 }, "hand": "relaxed" }
+      },
+      "anchor": { "side": "right", "x": 0.05, "y": -0.9, "angle": 0 }
+    },
+    "ruleBowReady": { "select": "bowReady", "weight": 12, "hand": ["bow", "crossbow"] }
+  }
+}
+```
 
 ### Shading, drape and folds
 

@@ -2317,7 +2317,7 @@ woman's frame. A record may add `anchor: { side, x, y, angle }`, where a held it
 relative to that side's wrist, in head units and degrees. The record marked `default: true`
 is the pose every figure takes: `today`, which reproduces today's arms exactly (shoulder at the
 joint, elbow and wrist at the waist and hip with the built-in offsets, a relaxed hand). The
-descriptor's pose selection asks js/portrait_poses.js, which selects no pose yet.
+descriptor's pose selection asks js/portrait_poses.js (see Pose records and role rules).
 
 #### Preview painter
 
@@ -2362,7 +2362,24 @@ record and draws today's sleeves and hands.
 
 ### Pose records and role rules
 
-data/figure_poses.js holds the default pose only, and js/portrait_poses.js selects no pose.
+data/figure_poses.js holds seven selectable pose records beside `today`: `relaxed` (the same
+arms), `handOnBelt`, `handOnHilt`, `clasped`, `holdingBook`, `holdingTool` and `holdingWeapon`.
+The same table holds the rule rows. A rule row is an entry with `select` naming a pose record,
+a `weight` and optional conditions: `tier` and `rank` ranges (the figure's station band and the
+character's realm rank), `roles` and `notRoles` (career roles, primary or secondary), `stages`
+(child under 13, youth 13 to 15, adult 16 to 54, elder from 55), `sex` and `hand` (the art kinds
+of the items in the two hands; one must be listed, so `handOnHilt` needs a sheathed sword, seax
+or dagger and `holdingBook` a book). `FB.figurePose.select(period)` collects every row whose
+conditions hold, in id order, and draws one by weight from the figure's identity hash: no
+generator, no state, so the same figure always takes the same pose and a row of figures varies.
+A figure no row matches takes `relaxed`. The selection reads only what the descriptor holds:
+the spec's tier, age, sex, profession and identity, the character's rank and the equipped hand
+items. `holdingTool` names a tool art kind per career role in its `tools` table
+(`FB.figurePose.tool`), which the descriptor stores as `spec.poseTool` for the carry table to
+draw; the figure's visual key gains `pose=<id>`, and `poseTool=<kind>` when a tool is given. The
+bust has no pose. Presentation: nothing is shown to the player beyond the figure's stance; the
+rows are data, so a mod adds a pose record (`figurePoses`) or replaces a rule row by id to change
+who takes it. Technology impact: none, since poses gate nothing.
 
 ### Shading, drape and folds
 

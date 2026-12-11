@@ -1762,8 +1762,13 @@ window.FB = window.FB || {};
     /* ===== Figures and garments: pose selection =====
        The pose the standing figure takes (js/portrait_poses.js); empty is
        the default pose. A selected pose joins the visual key. */
+    period.loadout = loadout;
     var figurePose = frame === 'figure' ? figurePoseOf(period) : '';
-    if (figurePose) { spec.pose = figurePose; period.keys.push('pose=' + figurePose); }
+    if (figurePose) {
+      spec.pose = figurePose; period.keys.push('pose=' + figurePose);
+      var poseTool = figurePoseToolOf(period, figurePose);
+      if (poseTool) { spec.poseTool = poseTool; period.keys.push('poseTool=' + keyToken(poseTool)); }
+    }
     /* ===== end pose selection ===== */
     var markKey = ailments.marks.map(function (mark) {
       return keyToken(mark.id)+':'+keyToken(mark.mark)+':'+mark.severity;
@@ -6821,7 +6826,19 @@ window.FB = window.FB || {};
   function figurePoseOf(period) {
     var poses = FB.figurePose;
     var id = poses && typeof poses.select === 'function' ? poses.select(period) : '';
-    return typeof id === 'string' && hasOwnV2(FBDATA.figurePoses, id) ? id : '';
+    return figurePoseRecord(id) ? id : '';
+  }
+  /* The work tool the selected pose gives the figure, from the pose's tools
+     table by profession role; empty for none. */
+  function figurePoseToolOf(period, id) {
+    var poses = FB.figurePose;
+    var tool = poses && typeof poses.tool === 'function' ? poses.tool(period, id) : '';
+    return typeof tool === 'string' ? tool : '';
+  }
+  /* A pose record: a figurePoses entry with arms (rule rows share the table). */
+  function figurePoseRecord(id) {
+    return typeof id === 'string' && plainObjectV2(FBDATA.figurePoses) && hasOwnV2(FBDATA.figurePoses, id) &&
+      plainObjectV2(FBDATA.figurePoses[id]) && plainObjectV2(FBDATA.figurePoses[id].arms);
   }
 
   /* The figure registries. bodyKind holds painters for declared under,
@@ -7067,7 +7084,7 @@ window.FB = window.FB || {};
     } else if (!record && knownShape('garment', kind)) {
       spec.cloth.kind = kind;
     }
-    if (typeof options.pose === 'string' && hasOwnV2(FBDATA.figurePoses, options.pose)) {
+    if (figurePoseRecord(options.pose)) {
       spec.pose = options.pose;
     }
     return { descriptor:descriptor, view:{ kind:record ? kind : '',
