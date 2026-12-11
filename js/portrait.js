@@ -6352,11 +6352,21 @@ window.FB = window.FB || {};
      appearance choices override them. period carries the subject (c), state,
      year, culture, culture profile, religion, faith attire, identity, dress
      and spec; a hook that changes the look pushes its resolved profile ids
-     into period.keys so the visual key changes with it. It is currently
-     inert. */
+     into period.keys so the visual key changes with it. The look resolver
+     (FB.periodLooks, js/portrait_looks.js) rewrites the generated grooming
+     from the period look profiles of data/looks.js; without it, or without
+     its general tables, the painter's own grooming stands. */
   function periodLook(period) {
+    var looks = FB.periodLooks;
+    if (looks && typeof looks.apply === 'function') looks.apply(period);
     return period;
   }
+  /* Ids the painter can draw for a table, including generated-only hair
+     (receding, bald, tonsure): the look validator checks the styles a
+     profile may draw against this, and the selectable ones against known. */
+  FB.portraitShapes.paints = function (table, id) {
+    return typeof id === 'string' && (builtinShape(table, id) || !!registeredShape(table, id));
+  };
   /* ===== end look resolver hook ===== */
 
   /* ===== Period appearance: wardrobe selection =====

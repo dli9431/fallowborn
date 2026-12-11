@@ -2,8 +2,10 @@
    Fallowborn: PERIOD LOOKS
    =========================================================================
    Grooming and dress tendencies by culture, faith and campaign year for the
-   portrait painter. Every block below is empty and the portrait does not
-   read this table yet, so faces and dress are unchanged.
+   portrait painter. The look resolver (js/portrait_looks.js) reads the
+   general profile, trait weights and culture, tradition and faith profiles;
+   the general profile alone reproduces the painter's built-in grooming.
+   Schema: docs/MODDING.md, Period appearance.
 
    Culture profiles are declared by region in data/looks_west.js,
    data/looks_east.js and data/looks_south.js. Those files join
@@ -14,6 +16,87 @@ window.FBDATA = window.FBDATA || {};
 
 FBDATA.looks = {
   /* ----- Default profile and trait weights ----- */
+  /* The general profile: the look of a subject no culture, tradition or
+     faith profile reaches. Its tables reproduce the painter's built-in
+     grooming draw for draw. A list gives each entry one share (repeat an id
+     to weight it); an object maps ids to positive weights. */
+  hairStyles:{
+    m:['crop','sidePart','curly','longLoose','receding'],
+    f:['longLoose','braids','bun','sidePart','curly']
+  },
+  /* Adults whose newer-cut byte clears above take one of these styles
+     instead, unless their drawn style is listed in keep. */
+  newerCuts:{ above:207, styles:['bowl','sweptBack','shoulderWaves','tiedBack','crownBraid'],
+    keep:['tonsure','receding','bald'] },
+  /* Beard kinds weighted out of 256 shares: the painter's beard-amount bands. */
+  beardKinds:{ m:{ none:37, stubble:29, short:51, full:61, long:78 } },
+  beardCuts:{ m:['full','square','spade','forked','goatee','square','chops','stache'] },
+  /* Ageing: past the age, a recede roll above roll gives the style. */
+  hairAges:[
+    { sex:'m', above:42, roll:.62, style:'receding' },
+    { sex:'m', above:52, roll:.87, style:'bald' }
+  ],
+  /* Men in these career roles whose faith attire declares a tonsure. */
+  tonsureHair:{ roles:['cloister'], style:'tonsure' },
+  /* The beard amount at which each kind begins, for faith beard floors. */
+  beardAmounts:{ none:0, stubble:.06, short:.2, full:.45, long:.75 },
+  /* Strong tendency: this share of a culture's subjects wear its typical
+     tables; the rest draw from every profile of their tradition for the year. */
+  typical:.8,
+  /* How often the faith look outweighs the culture look, moved by traits. */
+  faithWeight:.85,
+  traitWeights:{
+    cynical:{ faith:-.6 },
+    zealous:{ faith:1 }
+  },
+  /* Culture hair tendencies moved from the appearance data of
+     data/cultures.js. A regional record in FBDATA.lookCultures replaces one
+     of these whole. */
+  baseCultures:{
+    vandal:{ profiles:[
+      { basis:'attested', yearMax:649, hairTendency:{ m:{ style:'longLoose', above:120 } } },
+      { basis:{ from:'vandal', year:649, reason:'The late antique tendency ends with its era.' },
+        yearMin:650, hairTendency:{ m:null } }
+    ] },
+    burgundian:{ profiles:[
+      { basis:'attested', yearMax:649, hairTendency:{ m:{ style:'longLoose', above:120 } } },
+      { basis:{ from:'burgundian', year:649, reason:'The late antique tendency ends with its era.' },
+        yearMin:650, hairTendency:{ m:null } }
+    ] },
+    suevic:{ profiles:[
+      { basis:'attested', yearMax:649, hairTendency:{ m:{ style:'longLoose', above:120 } } },
+      { basis:{ from:'suevic', year:649, reason:'The late antique tendency ends with its era.' },
+        yearMin:650, hairTendency:{ m:null } }
+    ] },
+    gothic:{ profiles:[
+      { basis:'attested', yearMax:649, hairTendency:{ m:{ style:'longLoose', above:120 } } },
+      { basis:{ from:'gothic', year:649, reason:'The late antique tendency ends with its era.' },
+        yearMin:650, hairTendency:{ m:null } }
+    ] },
+    frankish:{ profiles:[
+      { basis:'attested', yearMax:649, hairTendency:{ m:{ style:'longLoose', above:120 } } },
+      { basis:{ from:'frankish', year:649, reason:'The late antique tendency ends with its era.' },
+        yearMin:650, hairTendency:{ m:null } }
+    ] },
+    roman:{ profiles:[
+      { basis:'attested', yearMax:649, hairTendency:{ m:{ style:'crop', above:-1 } } },
+      { basis:{ from:'roman', year:649, reason:'The late antique tendency ends with its era.' },
+        yearMin:650, hairTendency:{ m:null } }
+    ] },
+    greek:{ profiles:[
+      { basis:'attested', yearMax:649, hairTendency:{ m:{ style:'crop', above:-1 } } },
+      { basis:{ from:'greek', year:649, reason:'The late antique tendency ends with its era.' },
+        yearMin:650, hairTendency:{ m:null } }
+    ] },
+    moorish:{ profiles:[
+      { basis:'attested', yearMax:649, hairTendency:{ m:{ style:'crop', above:120 } } },
+      { basis:{ from:'moorish', year:649, reason:'The late antique tendency ends with its era.' },
+        yearMin:650, hairTendency:{ m:null } }
+    ] },
+    norse:{ profiles:[
+      { basis:'attested', hairTendency:{ m:{ style:'longLoose', above:120 } } }
+    ] }
+  },
   /* ----- end default profile and trait weights ----- */
 
   /* ----- Default beards ----- */
@@ -31,3 +114,7 @@ FBDATA.looks = {
 
 /* Culture profiles joined from the regional files, keyed by culture id. */
 FBDATA.lookCultures = {};
+
+/* Tradition and faith look profiles, keyed by tradition and faith id. */
+FBDATA.lookTraditions = {};
+FBDATA.lookFaiths = {};

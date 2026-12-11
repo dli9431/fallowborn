@@ -9506,9 +9506,133 @@ built-in tables do.
 
 ### Look resolver and grooming profiles
 
-data/looks.js declares `FBDATA.looks` and `FBDATA.lookCultures`, both empty.
-The look resolver hook at the end of js/portrait.js and js/portrait_looks.js
-are inert.
+The look resolver (`FB.periodLooks`, js/portrait_looks.js) chooses a
+generated portrait's hair style, beard kind and beard cut from grooming
+profiles. It runs through the look resolver hook at the end of js/portrait.js,
+after the painter's own grooming and before authored portrait profiles and
+saved appearance, which still win. It is a pure read: every draw uses the
+identity salts the painter already uses, so a character keeps one look, and
+nothing is saved. Children keep the painter's child styles; women and
+youths keep the painter's beard fields.
+
+JSON mods may set four top-level keys, each an object merged by key (a key
+the mod names replaces the one before it whole):
+
+- `looks`: the general look fields below.
+- `lookCultures`: culture look records keyed by culture id. A record here
+  replaces the built-in record of the same culture in `looks.baseCultures`
+  whole.
+- `lookTraditions`: tradition look records keyed by `cultureTraditions` id.
+- `lookFaiths`: faith look records keyed by religion id.
+
+A look record is `{ lookFrom, profiles }`. `lookFrom` (culture records only)
+lists up to 16 culture ids whose looks this culture borrows, in order.
+`profiles` lists up to 64 profiles; two profiles of one record may not share a
+year.
+
+A profile holds:
+
+- `basis` (required): `"attested"`, or `{ "from", "year", "reason" }` for an
+  approximation, naming the culture, faith or tradition it follows, the
+  integer year it follows and a one-line reason (1 to 240 characters).
+- `yearMin`, `yearMax`: optional integer years, inclusive; an omitted bound is
+  open.
+- `typical`: optional number 0 to 1, overriding `looks.typical` for this
+  profile's tables.
+- `hairStyles`: `{ "m": table, "f": table }` of hair styles the painter draws
+  (selectable styles, registered styles and receding, bald and tonsure).
+- `newerCuts`: `{ "above", "styles", "keep" }` (needs `hairStyles` in the same
+  profile): an adult whose newer-cut identity byte (0 to 255) is above
+  `above` takes a style from `styles` instead, unless the drawn style is in
+  `keep`.
+- `hairTendency`: `{ "m": tendency, "f": tendency }`; a tendency is
+  `{ "style", "above", "sex" }` like a culture's `appearance.hair`: subjects
+  whose hair byte is above `above` (-1 to 255) take the selectable `style`.
+- `beardKinds`: `{ "m": table }` of beard kinds (`none`, `stubble`, `short`,
+  `full`, `long`).
+- `beardCuts`: `{ "m": table }` of beard render cuts.
+
+A table is either a list, each entry one share (repeat an id to weight it),
+or an object mapping ids to positive weights. Each table holds 1 to 64 ids. A
+per-sex value of `null` means this profile follows the general look for that
+sex and stops the search below.
+
+For each field and sex the resolver takes the first profile that sets it,
+in this order:
+
+1. the subject's culture's profile covering the year, then that culture's
+   other profiles nearest the year (an earlier one first on a tie);
+2. each `lookFrom` culture in declared order, with its own `lookFrom`
+   cultures depth first;
+3. the culture's parents, nearest first;
+4. the culture's tradition record;
+5. the general look in `looks`.
+
+A culture without appearance data uses the campaign era's default culture's
+looks, as the painter does, unless it or a parent has a look record. A
+culture's `appearance.hair` (or `appearanceEras` hair) tendency is still read
+when the culture declaring it has no look record.
+
+The faith layer is the subject's faith record, then its parent faiths'.
+When it sets a field, the faith look outweighs the culture look for a share
+of subjects of `looks.faithWeight`, moved by each of the subject's traits
+listed in `looks.traitWeights` and clamped to 0 to 1. Faith attire beard
+customs (`attire.beard` `min` and `cuts`) still apply afterwards.
+
+Strong tendency: a share `typical` of subjects wear a culture-side profile's
+typical `hairStyles`, `beardKinds` and `beardCuts`. The rest draw from the
+union of every profile covering the year of the subject's tradition (its
+cultures' records and the tradition's own), each profile one share. Faith
+looks and the general look do not vary.
+
+General look fields in `looks` (shipped in data/looks.js):
+
+| Field | Meaning |
+|---|---|
+| `hairStyles`, `newerCuts`, `hairTendency`, `beardKinds`, `beardCuts` | The general profile; `hairStyles` needs `m` and `f`, `beardKinds` and `beardCuts` need `m`. A `null` is not allowed here. |
+| `hairAges` | Up to 8 `{ "sex", "above", "roll", "style" }`: past age `above`, an identity recede roll above `roll` takes `style`. |
+| `tonsureHair` | `{ "roles", "style" }`: men whose career has one of these roles and whose faith attire sets `tonsure` take `style`. |
+| `beardAmounts` | The beard amount (0 to 1, ascending) at which each beard kind begins, for faith beard floors. |
+| `typical` | Default typical share, 0 to 1. |
+| `faithWeight` | Base share of subjects whose faith look wins, 0 to 1. |
+| `traitWeights` | Trait id to `{ "faith": -1 to 1 }`, added to `faithWeight`. |
+| `baseCultures` | Built-in culture look records (the culture hair tendencies moved from data/cultures.js). |
+| `beardRoster` | One beard cut table replacing the general `beardCuts.m` for the random beard roster. |
+| `hairSex` | Hair style id to the list of sexes (`m`, `f`) that may draw it; a drawn style the sex may not wear is drawn again from the eligible styles. |
+| `faithRules` | Up to 64 `{ "faith", "roles", "beard": { "min", "max", "cuts" } }`: men of that faith or a child faith whose career has one of `roles` keep a beard kind between `min` and `max` and a cut from `cuts`. |
+| `courtLatitude` | 1 to 8 numbers 0 to 1, one per station tier, read through `FB.periodLooks.courtLatitude(tier)`. |
+
+Ids are checked against the staged catalogue, so a record may name a
+culture, faith or trait the same mod adds. An unknown style, cut, kind,
+culture, tradition, faith, trait or role, a `lookFrom` naming the record's
+own culture, a culture twice or forming a cycle, a profile without `basis`,
+overlapping year ranges, a non-positive weight and an unknown field each
+reject the whole mod before anything changes. A later engine script may
+declare an extra checked field in `FB.periodLookFields.looks` or
+`FB.periodLookFields.profile` (field name to a function returning a fault
+message or an empty string).
+
+The resolved profile ids join the portrait's visual key.
+`FB.periodLooks.explain(character, year, state, options)` returns the source
+of each field without changing anything.
+
+Example: an Anglo-Saxon look that borrows German women's hair.
+
+```json
+{
+  "lookCultures": {
+    "english": { "lookFrom": ["german"], "profiles": [
+      { "basis": "attested", "yearMin": 800, "yearMax": 900,
+        "hairStyles": { "m": ["crop"] } }
+    ] },
+    "german": { "profiles": [
+      { "basis": { "from": "frankish", "year": 850, "reason": "Follows the Frankish court look." },
+        "yearMin": 800, "yearMax": 900,
+        "hairStyles": { "m": ["longLoose"], "f": ["bun"] } }
+    ] }
+  }
+}
+```
 
 ### Random beard roster
 

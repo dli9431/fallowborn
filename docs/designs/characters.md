@@ -1875,9 +1875,37 @@ length. Ids the painter already draws are refused. Schema: docs/MODDING.md (Peri
 
 ### Look resolver and grooming profiles
 
-The portrait descriptor builds one period context per render and passes it through an inert
-look resolver hook after the appearance spec resolves; its key contributes nothing while the
-hook adds no key. js/portrait_looks.js is empty and FBDATA.looks holds no profile.
+The portrait descriptor builds one period context per render and passes it through the look
+resolver hook after the painter's own grooming and before authored portrait profiles and saved
+appearance, which still override. The resolver (FB.periodLooks, js/portrait_looks.js) rewrites
+the generated hair style, beard kind and beard cut from grooming profiles in data/looks.js and
+the regional look files. It is a pure read: no RNG, no state change, no save field; each draw
+uses the identity salt the painter already used for that choice, so a character's look is
+stable and a portrait with no profile is unchanged. Engine code names no culture, faith,
+trait, tradition or style.
+
+A profile is dated (yearMin, yearMax) and carries a basis: attested, or an approximation that
+names the culture, faith or tradition it follows, a year and a reason. Its fields are weighted
+per-sex tables of hair styles, beard kinds and beard cuts, a newer-cut rule and a hair
+tendency. For each field the first profile that sets it wins, in order: the subject's culture
+at the year, the same culture's nearest dated profile (earlier first on a tie), its lookFrom
+cultures in declared order, its parent cultures, its tradition, then the general profile. A
+null value stops the search at the general look. A culture's legacy appearance hair tendency
+is still read while the culture declaring it has no look record.
+
+The faith layer (the subject's faith and parent faiths) outweighs the culture look for a share
+of subjects set in data; traits move that share (cynical toward the culture look, zealous
+toward the faith look). Faith attire beard floors and allowed cuts still apply, as do
+role-scoped faith beard rules. Strong tendency: about four in five subjects wear their
+culture profile's typical tables; the rest draw from the union of their tradition's profiles
+for the year, so neighbours' looks appear at the edges. The general look and the faith look
+do not vary.
+
+The general profile reproduces the built-in generator draw for draw, and the nine culture hair
+tendencies formerly in culture appearance data are built-in look records with the same
+results. The resolved profile ids join the visual key. Mods add looks, lookCultures,
+lookTraditions and lookFaiths, validated before anything changes. Schema: docs/MODDING.md
+(Look resolver and grooming profiles).
 
 ### Random beard roster
 
