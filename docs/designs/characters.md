@@ -2352,8 +2352,53 @@ The figure paints in today's order; the layer order above is not yet applied.
 
 ### Body, legs, feet and women's shape
 
-The body and legs block of js/portrait_anatomy.js draws today's legs, feet and gown outline and
-computes the body frame.
+`fullBodyFrame` (js/portrait.js) measures the standing body and the body and legs block of
+js/portrait_anatomy.js draws its torso outline, legs and feet and computes the body frame from
+it. The figure keeps the 6.2 head canon: every height (chest, hip, knee, ankle, sole) stays where
+it was in heads and every width is stated in head units, so the head and face paint the same
+pixels and only the body below the chin changes. The bust is unchanged.
+
+- Neck and shoulders. The garment meets the sides of the painted neck about .12 of a head below
+  the chin (.13 on a woman), a little inside the neck's own edge, so the shoulders rise into the
+  neck instead of leaving it on a flat shelf; the front neckline dips toward the collarbone but
+  never below the painted neck. From the neck the shoulder line runs down the trapezius slope to
+  the shoulder joint (a slope of .31 below the neck base per unit outward on a man, .40 on a
+  woman) and rounds over the joint into the arm with no corner. `body.shoulderY` stays the
+  neckline level plus 4, the line garment painters draw their necklines from.
+- Torso. A man's side runs from the shoulder past the chest to the waist and hip. A woman has
+  her own outline: narrower shoulders (the joint at .555 of a head out against .625), a bust
+  swelling below the chest line, a defined waist set higher (about .40 of a head against her
+  bust's .60 and her hips' .66) and wider hips. A hem at the hip or below flares from the hip
+  (1.18 times the hip, 1.62 to the floor); a hem above the hip, a doublet's, ends between the
+  waist and the hip.
+- Hem lengths. Short (doublet) hems sit above the hip, so the rest wrist (the default pose's
+  wrist target at the hip) hangs below them; knee-length hems end .24 of a head above the knee,
+  below the fingertips of the hanging hand; floor-length hems reach the feet. The rest wrist is
+  never on a hem. Worn armour still sets its own hem at the hip plus .45 of a head in the figure
+  pipeline.
+- Legs. Each leg tapers from a full thigh through the knee, an outer calf swelling high and an
+  inner calf lower, to a narrow ankle with its bone. The thighs overlap above the crotch (.12 of
+  a head below the hip line, .10 on a woman), so no gap shows between them under a short garment,
+  and the knees sit nearer the middle than the ankles. Hose show a seam down the outer leg and
+  the kneecap. A commoner's or a soldier's shins are wound from below the knee to the ankle in
+  slanted turns that bow down over the round of the shin, each with the next turn's edge showing
+  beneath it.
+- Feet. Front on with the toes turned a little out, each foot shows its length running out and
+  down from the ankle to the toe. `shoePath(ctx, body, side, kind)` draws the footwear kind it
+  is given, or the body's `footwear`: `shoes` close at the ankle, `boots` rise up the shin,
+  `mail_boots` keep a blunt round toe and `plate_boots` end in a point; any other kind draws the
+  shoe. The figure pipeline does not name the worn kind yet, so worn boots still draw the shoe
+  with their shaft and pattern over it.
+
+Frame fields (the reference above lists them): `neckBase` is where the garment meets the sides of
+the neck; each side's `shoulder` is the joint on the torso outline with its `slope`; `bust` (a
+woman's frame only) is the bust's fullest line; `waist` and `hip` are the outline's narrowest and
+widest; `knee`, `ankle` and `sole` follow the leg, the sole at the middle of the turned-out foot.
+The body also carries `chinY`, `neckY`, `neckHalf`, `necklineY`, `shoulderJointX`,
+`shoulderJointY`, `bustY`, `bustHalf`, `crotchY`, `kneeX`, `ankleX`, `legCalf` and `shoeLen`.
+`fullBodyFrame` names its child factors (height, limb, girth, hand and foot, all 1 on an adult,
+height and hand following maturity as before). `bodyParameters` keeps the sole that stands the
+figure on the ground and moves its unpainted 3D anchors to match the frame.
 
 ### Arms and hands from pose records
 
