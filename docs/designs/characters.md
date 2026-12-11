@@ -2357,8 +2357,68 @@ computes the body frame.
 
 ### Arms and hands from pose records
 
-The arms and hands block of js/portrait_anatomy.js places the arm joints from the default pose
-record and draws today's sleeves and hands.
+The arms and hands block of js/portrait_anatomy.js draws the sleeves and hands from the
+figure's pose record: the selected record, else the default. A side's arm is the record's
+`shoulder`, `elbow` and `wrist` targets, held to the body. The shoulder stays within 0.12 head
+units of the frame's shoulder joint, so a pose may shrug or drop it but never detaches the arm.
+The elbow stays beside the torso: at most half the elbow's width overlaps the frame's chest,
+waist and hip outline at that height. A record without usable targets for a side takes the
+default record's arm, and a hand form that is missing or unknown draws as `relaxed`.
+
+The sleeve is the arm's outline. Its cap starts inside the joint on the frame's shoulder line (the
+joint's `slope`), rises a little over the joint and rounds down the outside of the arm. The upper
+arm tapers from the shoulder (`armR`) to the elbow (0.84 `armR`). The bend is joined along its
+bisector, so a bent elbow keeps its width and comes to a point on the outside. The forearm
+swells below the elbow and narrows to the wrist (`wristR`). The armhole seam closes the outline
+from the armpit back to the cap. The sleeve detail follows the same joints: plate lines and a
+couter turned with the elbow, quilting down both sides of the arm, and the cuff across the
+forearm just above the wrist.
+
+Each hand form has its own outline and marks, drawn in the hand's own frame from the wrist
+toward the fingertips:
+
+- `relaxed`: the hand turned in beside the thigh. It shows the back of the hand and the thumb
+  on its inner side, with the fingers together and curled toward the palm. No palm faces out.
+- `fist`: closed, seen from the thumb side, with the thumb laid across the fingers.
+- `open`: the palm faces out with the fingers parted and the thumb outward. It is the only form
+  that shows a palm.
+- `clasped`: both hands meet at the clasp point, the middle of the two clasped wrists and a
+  little below them. Each wrist is set 0.66 hand lengths from that point on its own side, so the
+  fingers of each hand pass the point and overlap the other hand. A hand clasped alone meets
+  the figure's middle at its wrist's height. The left hand is drawn over the right.
+- `onBelt`: the back of the hand, bent down at the wrist with the fingers together over the
+  belt. The belt is painted after the hands, so it crosses the fingertips as if they were
+  hooked behind it.
+- `onHilt` and `holding`: a closed hand (from the back on a hilt, from the thumb side when
+  holding) that closes around its grip, 0.42 of its length from the wrist. When the record's
+  `anchor` names the hand's side, the hand points at the anchor and stretches to between 0.8
+  and 1.3 of its length, so it closes exactly on any anchor 0.34 to 0.55 hand lengths from the
+  wrist. The finger marks wrap across the held item's axis. With no anchor on its side, the hand
+  hangs and grips an upright item. The other gripping hand of a pose with an anchor grips the
+  same item's axis.
+
+A record's `anchor` is `{ side, x, y, angle }`. `side` is `right` or `left` (or -1 or 1), and x
+and y offset the anchor from that side's wrist in head units, x outward. The angle, in degrees,
+is the held item's axis: 0 points the item straight up from the grip, and a positive angle leans
+its top outward on that side.
+
+The default record, `today`, is the relaxed base pose. Each shoulder is on its joint. The elbow
+sits 0.8 head units out at the waist (0.74 on a woman's frame), a little away from the body.
+The wrist is 0.79 out (0.76 on a woman's frame) and 0.06 head units above the hip line, below a
+short doublet's hem and well above knee-length, armour and floor-length hems. That gives a slight
+bend at the elbow, with both hands relaxed and turned in beside the thighs, outside a knee-length
+hem. Figures paint this pose until pose selection chooses another record.
+
+`FB.portraitArms` gives the figure's other painters what the arms do:
+
+- `handForms`: the drawn forms, `relaxed` first.
+- `handShape(body, side)`: the hand's form, start, direction, width and length, thumb tip,
+  whether the palm faces out, and its clasp point or its grip with the held item's axis.
+- `poseAnchor(body)`: the anchor's side, point and axis.
+- `armGeometry(body, side)`: the sleeve's joints, directions, normals and radii.
+
+`FB.portraitAnatomy.armPoints` also reports each side's hand form and clasp point. Painting stays
+pure; the pose record adds no saved state and no mod field.
 
 ### Pose records and role rules
 

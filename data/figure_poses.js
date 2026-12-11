@@ -20,19 +20,21 @@ window.FBDATA = window.FBDATA || {};
 
 FBDATA.figurePoses = {
   /* ----- Base pose ----- */
-  /* Arms at rest: the shoulder angled out, the elbow just below the waist
-     and the open hand hanging clear of the hem. */
+  /* The relaxed base pose: each shoulder on its joint, the arms a little
+     away from the body with a slight bend at the elbow, and the hands
+     turned in beside the thighs, the wrists above the hip line and so
+     clear of every hem. */
   today:{ default:true,
     arms:{
       right:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.705, y:.04, female:{ x:.645 } },
-        wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
+        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
+        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
         hand:'relaxed' },
       left:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.705, y:.04, female:{ x:.645 } },
-        wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
+        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
+        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
         hand:'relaxed' }
     } },
   /* ----- end base pose ----- */
