@@ -720,9 +720,10 @@ An item's `art.kind` may name a declared figure kind (data/figure_kinds.js; docs
 Figures and garments). On the standing figure a worn body item of a declared body kind, or of
 an under or over kind with no registered painter, draws the kind's fallback garment, and a feet
 item of a declared feet kind with no painter draws its fallback footwear; cloak and gloves kinds
-draw only through their painters (Cloak and glove painters). The bust keeps its torso, and the item card picture keeps the
-generic emblem for a kind no item art painter draws. No shipped item names a declared kind, so
-every item, slot, loadout and save is unchanged. Figure painters read an item's defId, ref,
+draw only through their painters (Cloak and glove painters). The bust keeps its torso, and the
+item card picture keeps the generic emblem for a kind no item art painter draws. Shipped items
+that name a declared kind are listed in the subsections below; their ids, slots and effects are
+unchanged, so every loadout and save is unchanged. Figure painters read an item's defId, ref,
 slot, quality, rarity, visualSeed, motif, origin and art; they add no item field and gate
 nothing.
 
@@ -752,11 +753,35 @@ No item change.
 
 ### Cloth body kinds
 
-No item names a cloth body kind yet.
+Seven shipped body items name a cloth kind as their art kind: silk_tunic (longTunic),
+persian_riding_coat (ridingCoat), coptic_tunic (dalmatic), tiraz_robe (robeOfHonour),
+armorial_surcoat (surcoat), mongol_deel (wrapCoat) and quilted_gambeson (paddedJack). Their ids,
+slots, effects, homelands, market and period rules and saved copies are unchanged. Worn, each
+draws its kind on the standing figure and the bust, in the item's own cloths and threads, and its
+item card draws the garment instead of the quilted jack picture. The art's `bands` flag adds
+roundels at the dalmatic's shoulders; the riding coat always laps across and the robe of honour
+always carries its bands. padded_jack keeps the `jack` art kind and draws the quilted gambeson.
 
 ### Armour kinds
 
-No item names an armour kind yet.
+A body item whose art kind is one of the armour kinds (mail, scale, lamellar, brigandine or
+plate) is worn at the over layer. A feet item whose art kind is mailChausses or sabatons is worn
+in place of the shoes. Each kind paints its own construction over the wardrobe garment, as
+docs/designs/characters.md (Figures and garments, Armour kinds) describes. Item ids, slots,
+values and effects are unchanged; only the art kind decides the picture.
+
+These base items already name armour kinds: Knightly Mail Hauberk (mail), Lamellar Cuirass and
+Mongol Lamellar Coat (lamellar) and Knight's Plate Armor (plate). Mail Hauberk names mail in its
+late antique era art. Brigandine names the brigandine kind. Its `studs` art flag chooses rivet heads, or stitched rows when it is off. The
+art reads these colours:
+
+- metal from `metals`;
+- lacing from `grips`, `leathers` or `cords`;
+- covering cloth from `cloths`.
+
+The pack picture of an item uses the built-in pictures for mail, lamellar and plate. For scale,
+brigandine, mailChausses and sabatons it uses the pictures js/portrait_armour.js registers. A mod
+item may name any of these kinds in its `art.kind`.
 
 ### Cloak and gloves slots
 

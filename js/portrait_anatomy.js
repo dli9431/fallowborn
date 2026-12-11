@@ -17,137 +17,250 @@ window.FB = window.FB || {};
 
   /* ===== Figures and garments: body and legs =====
      The body frame: named points of the standing figure in design pixels,
-     computed from today's proportions. Central points (neckBase, chest,
-     bust on a woman's frame, waist, hip) carry x, y and a half width; the
-     right and left sides (the wearer's own, so right is the viewer's left,
-     side -1) carry the shoulder joint with its slope, and the knee, ankle
-     and sole. A shoulder's slope is how far the joint drops below the neck
-     base per pixel outward. */
+     from the scaffold body js/portrait.js measures (fullBodyFrame). Central
+     points (neckBase, chest, bust on a woman's frame, waist, hip) carry x,
+     y and a half width; the right and left sides (the wearer's own, so
+     right is the viewer's left, side -1) carry the shoulder joint with its
+     slope, and the knee, ankle and sole. The neck base is where the garment
+     meets the sides of the neck; a shoulder's slope is how far the joint
+     drops below the neck base per pixel outward. */
   function frameSide(b, side) {
-    var hh=b.headH;
-    var shoulder={x:b.cx+side*hh*(b.fem?.600:.655),y:b.shoulderY-hh*.02};
-    var neckX=b.cx+side*b.shoulderHalf*.34,neckY=b.shoulderY-4;
-    shoulder.slope=(shoulder.y-neckY)/Math.max(1,Math.abs(shoulder.x-neckX));
+    var shoulder={x:b.cx+side*b.shoulderJointX,y:b.shoulderJointY};
+    shoulder.slope=(b.shoulderJointY-b.neckY)/
+      Math.max(1,b.shoulderJointX-b.neckHalf);
+    var ankleX=b.cx+side*b.ankleX;
     return {
       shoulder:shoulder,
-      knee:{x:b.cx+side*b.stance,y:b.kneeY,half:b.legKnee},
-      ankle:{x:b.cx+side*b.stance*.92,y:b.ankleY,half:b.legAnkle},
-      sole:{x:b.cx+side*b.stance*.95,y:b.soleY,half:b.shoeW}
+      knee:{x:b.cx+side*b.kneeX,y:b.kneeY,half:b.legKnee},
+      ankle:{x:ankleX,y:b.ankleY,half:b.legAnkle},
+      sole:{x:ankleX+side*b.shoeLen*.35,y:b.soleY,half:b.shoeW}
     };
   }
   function bodyFrame(b) {
     return {
       cx:b.cx,headH:b.headH,
-      neckBase:{x:b.cx,y:b.shoulderY-4,half:b.shoulderHalf*.34},
+      neckBase:{x:b.cx,y:b.neckY,half:b.neckHalf},
       chest:{x:b.cx,y:b.chestY,half:b.chestHalf},
-      bust:b.fem?{x:b.cx,y:b.chestY,half:b.chestHalf}:null,
+      bust:b.fem?{x:b.cx,y:b.bustY,half:b.bustHalf}:null,
       waist:{x:b.cx,y:b.waistY,half:b.waistHalf},
       hip:{x:b.cx,y:b.hipY,half:b.hipHalf},
       right:frameSide(b,-1),
       left:frameSide(b,1)
     };
   }
+  /* A hem at the hip or below flares from the hip, widest at the floor; a
+     hem above the hip (a doublet's) ends between the waist and the hip. */
+  function hemReachesHip(b) {
+    return b.hemY>b.hipY+b.headH*.04;
+  }
+  function hemHalf(b) {
+    if(b.floorLength)return b.hipHalf*1.62;
+    if(hemReachesHip(b))return b.hipHalf*1.18;
+    var t=(b.hemY-b.waistY)/Math.max(1,b.hipY-b.waistY);
+    return mixV2(b.waistHalf,b.hipHalf,Math.max(0,Math.min(1,t)))*1.06;
+  }
+  /* One side of the torso, from the neck down to the hem corner, as cubic
+     segments [c1x, c1y, c2x, c2y, x, y], x measured outward from the
+     middle. The shoulder runs off the neck down the trapezius slope to the
+     joint and rounds over it into the arm with no corner; a woman's side
+     swells at the bust, draws in to a defined waist and rounds out over
+     wider hips. */
+  function torsoSide(b) {
+    var hh=b.headH,n=b.neckHalf,ny=b.neckY;
+    var jx=b.shoulderJointX,jy=b.shoulderJointY,drop=jy-ny;
+    var sh=Math.max(b.shoulderHalf,jx+hh*.05),ch=b.chestHalf;
+    var wh=b.waistHalf,hp=b.hipHalf,wy=b.waistY,arm=jy+hh*.16;
+    var seg=[
+      [n+(jx-n)*.2,ny+drop*.6,n+(jx-n)*.6,jy-drop*.04,jx,jy],
+      [jx+(sh-jx)*.6,jy+hh*.005,sh,jy+hh*.05,sh,arm]
+    ];
+    if(b.fem){
+      var by=b.bustY,bh=b.bustHalf,pit=b.chestY-hh*.04;
+      seg.push([sh,arm+hh*.08,ch,pit-hh*.12,ch,pit]);
+      seg.push([ch+(bh-ch)*.6,pit+(by-pit)*.25,bh,by-(by-pit)*.5,bh,by]);
+      seg.push([bh*.99,by+(wy-by)*.3,wh*1.02,wy-(wy-by)*.35,wh,wy]);
+    }else{
+      seg.push([sh,arm+hh*.1,ch,b.chestY-hh*.14,ch,b.chestY]);
+      seg.push([ch,b.chestY+(wy-b.chestY)*.45,wh*1.01,wy-(wy-b.chestY)*.25,wh,wy]);
+    }
+    var hem=hemHalf(b);
+    if(hemReachesHip(b)){
+      var rise=b.hipY-wy,fall=b.hemY-b.hipY;
+      seg.push([wh,wy+rise*.35,hp,b.hipY-rise*(b.fem?.45:.35),hp,b.hipY]);
+      seg.push([hp*1.02,b.hipY+fall*.5,hem*.96,b.hemY-fall*.12,hem,b.hemY]);
+    }else{
+      var below=b.hemY-wy;
+      seg.push([wh,wy+below*.4,hem*.99,b.hemY-below*.3,hem,b.hemY]);
+    }
+    return seg;
+  }
+  /* A leg tapers from a full thigh through the knee and the swell of the
+     calf to a narrow ankle. The thighs meet at the crotch and overlap above
+     it, so no gap shows between them under a short garment. */
   function legPath(ctx, b, side) {
-    var xh=b.cx+side*b.stance,xa=b.cx+side*b.stance*.92;
-    var tk=b.hipY+(b.kneeY-b.hipY)*.5;
-    var ta=b.kneeY+(b.ankleY-b.kneeY)*.5;
+    var hh=b.headH,s=side,cx=b.cx;
+    var kx=cx+s*b.kneeX,ax=cx+s*b.ankleX;
+    var kY=b.kneeY,aY=b.ankleY,hY=b.hipY,cY=b.crotchY;
+    var thigh=kY-cY,shin=aY-kY;
+    var lk=b.legKnee,lc=b.legCalf,la=b.legAnkle;
+    var top=Math.min(hY,b.hemY)-hh*.06;
+    var inX=cx-s*hh*.025,hipX=cx+s*b.hipHalf*.97;
+    var waistX=cx+s*Math.min(b.hipHalf,b.waistHalf*1.06)*.96;
     ctx.beginPath();
-    ctx.moveTo(xh-b.legTop,b.hipY-4);
-    ctx.bezierCurveTo(xh-b.legTop*.98,tk,xh-b.legKnee*1.04,b.kneeY-6,
-      xh-b.legKnee,b.kneeY);
-    ctx.bezierCurveTo(xh-b.legKnee*.92,ta,xa-b.legAnkle*1.1,
-      b.ankleY-12,xa-b.legAnkle,b.ankleY);
-    ctx.lineTo(xa+b.legAnkle,b.ankleY);
-    ctx.bezierCurveTo(xa+b.legAnkle*1.1,b.ankleY-12,
-      xh+b.legKnee*.92,ta,xh+b.legKnee,b.kneeY);
-    ctx.bezierCurveTo(xh+b.legKnee*1.04,b.kneeY-6,xh+b.legTop*.98,tk,
-      xh+b.legTop,b.hipY-4);
+    ctx.moveTo(inX,top);
+    ctx.lineTo(waistX,top);
+    ctx.quadraticCurveTo(hipX,top+(hY-top)*.55,hipX,hY);
+    /* the outer thigh eases in to the knee */
+    ctx.bezierCurveTo(hipX+s*hh*.01,hY+thigh*.35,kx+s*lk*1.22,kY-thigh*.38,
+      kx+s*lk*1.02,kY-hh*.07);
+    ctx.quadraticCurveTo(kx+s*lk*1.06,kY+hh*.02,kx+s*lk*.98,kY+hh*.1);
+    /* the outer calf swells high, then tapers to the ankle bone */
+    ctx.bezierCurveTo(kx+s*lc*1.3,kY+shin*.3,ax+s*la*1.25,aY-shin*.3,
+      ax+s*la,aY-hh*.05);
+    ctx.quadraticCurveTo(ax+s*la*1.16,aY+hh*.01,ax+s*la*1.02,aY+hh*.08);
+    ctx.lineTo(ax-s*la*1.02,aY+hh*.08);
+    /* the inner ankle bone sits higher and the inner calf swells lower */
+    ctx.quadraticCurveTo(ax-s*la*1.2,aY-hh*.02,ax-s*la*1.02,aY-hh*.09);
+    ctx.bezierCurveTo(ax-s*la*1.3,aY-shin*.35,kx-s*lc*1.35,kY+shin*.45,
+      kx-s*lk*.95,kY+hh*.12);
+    ctx.quadraticCurveTo(kx-s*lk*1.1,kY,kx-s*lk*.96,kY-hh*.1);
+    /* the inner thigh keeps close to its fellow up to the crotch */
+    ctx.bezierCurveTo(kx-s*lk,kY-thigh*.4,inX+s*hh*.01,cY+thigh*.25,inX,cY);
     ctx.closePath();
   }
-  /* hose were two legs seamed up the back, bound with windings below a
-     working hem */
+  /* Hose were two legs seamed up the back. A working man bound his shins
+     with long strips wound spirally from the ankle up to the knee: each
+     turn crosses the shin on a slant and bows down over its round front,
+     with the next turn's edge showing beneath it. */
   function legDetail(ctx, b, spec, hose, side, q) {
-    var hh=b.headH;
-    var xh=b.cx+side*b.stance,xa=b.cx+side*b.stance*.92;
-    var mid=(b.hipY+b.kneeY)*.5;
-    var g,gy,gx,gw,t;
+    var hh=b.headH,s=side,cx=b.cx;
+    var kx=cx+s*b.kneeX,ax=cx+s*b.ankleX,kY=b.kneeY,aY=b.ankleY;
+    var lk=b.legKnee,shin=aY-kY;
+    var g,t,y,x,w,lift;
     ctx.save();
     legPath(ctx,b,side);
     ctx.clip();
     ink(ctx,1.1,shadeV2(hose,-.28),.5,q);
     ctx.beginPath();
-    ctx.moveTo(xh+side*b.legTop*.34,b.hipY);
-    ctx.bezierCurveTo(xh+side*b.legKnee*.40,mid,
-      xh+side*b.legKnee*.34,b.kneeY,
-      xa+side*b.legAnkle*.30,b.ankleY);
+    ctx.moveTo(cx+s*b.hipHalf*.62,b.hipY);
+    ctx.bezierCurveTo(cx+s*b.hipHalf*.6,(b.hipY+kY)*.5,kx+s*lk*.5,kY-hh*.14,
+      kx+s*lk*.45,kY);
+    ctx.bezierCurveTo(kx+s*b.legCalf*.62,kY+shin*.3,ax+s*b.legAnkle*.5,
+      aY-shin*.3,ax+s*b.legAnkle*.4,aY);
     ctx.stroke();
+    /* the kneecap */
+    ink(ctx,1,shadeV2(hose,-.26),.55,q);
     ctx.beginPath();
-    ctx.moveTo(xh-b.legKnee*.82,b.kneeY-hh*.025);
-    ctx.quadraticCurveTo(xh,b.kneeY+hh*.035,xh+b.legKnee*.82,
-      b.kneeY-hh*.025);
+    ctx.ellipse(kx,kY-hh*.015,lk*.42,hh*.065,0,Math.PI*.12,Math.PI*.88);
+    ctx.stroke();
+    ink(ctx,.9,shadeV2(hose,-.2),.35,q);
+    ctx.beginPath();
+    ctx.ellipse(kx,kY-hh*.015,lk*.42,hh*.065,0,Math.PI*1.2,Math.PI*1.8);
     ctx.stroke();
     if(!FB.station.isLanded(spec, null)||FB.professionHasRole(spec.profession,'arms')){
-      ink(ctx,hh*.038,shadeV2(hose,-.36),.85,q);
-      for(g=0;g<3;g++){
-        t=.18+g*.26;
-        gy=b.kneeY+(b.ankleY-b.kneeY)*t;
-        gx=mixV2(xh,xa,t);
-        gw=mixV2(b.legKnee,b.legAnkle,t)*1.5;
+      var top=kY+hh*.1,bottom=aY-hh*.03,turns=7;
+      var wrap=shadeV2(hose,.1),edge=shadeV2(wrap,-.34),lit=shadeV2(wrap,.16);
+      ctx.fillStyle=E.cssV2(wrap);
+      ctx.fillRect(Math.min(kx,ax)-lk*2,top,Math.abs(ax-kx)+lk*4,bottom-top);
+      for(g=0;g<=turns;g++){
+        t=g/turns;
+        y=mixV2(top,bottom,t);
+        x=mixV2(kx,ax,t);
+        w=mixV2(b.legCalf,b.legAnkle,t)*1.4;
+        lift=s*hh*.03;
+        ink(ctx,1,edge,.7,q);
         ctx.beginPath();
-        ctx.moveTo(gx-gw,gy-hh*.022);
-        ctx.lineTo(gx+gw,gy+hh*.022);
+        ctx.moveTo(x-w,y-lift);
+        ctx.quadraticCurveTo(x,y+hh*.05,x+w,y+lift);
         ctx.stroke();
+        if(g<turns){
+          ink(ctx,.8,lit,.4,q);
+          ctx.beginPath();
+          ctx.moveTo(x-w,y-lift+hh*.024);
+          ctx.quadraticCurveTo(x,y+hh*.074,x+w,y+lift+hh*.024);
+          ctx.stroke();
+        }
       }
     }
     ctx.restore();
   }
-  /* nearly front on, a foot shows its breadth and splays outward */
-  function shoePath(ctx, b, side) {
-    var x=b.cx+side*b.stance*.95;
-    var top=b.soleY-b.shoeH;
-    var inner=x-side*b.shoeW*.78;
-    var outer=x+side*b.shoeW*1.16;
+  /* Footwear by kind. Front on, with the toes turned a little out, a foot
+     shows its length running out and down from the ankle to the toe. A
+     shoe closes at the ankle and a boot's shaft rises up the shin; mail
+     keeps a blunt round toe and plate sabatons end in a point. The caller
+     names the worn kind (shoes, boots, mail_boots or plate_boots) or sets
+     it as the body's footwear; any other kind draws the shoe. */
+  var FOOTWEAR = {
+    shoes:{shaft:0,toe:1,round:1,point:0},
+    boots:{shaft:2.05,toe:1.03,round:1,point:0},
+    mail_boots:{shaft:2.3,toe:.95,round:1.25,point:0},
+    plate_boots:{shaft:2.2,toe:1.15,round:.7,point:1}
+  };
+  function footwearForm(kind) {
+    return Object.prototype.hasOwnProperty.call(FOOTWEAR,kind)?FOOTWEAR[kind]:FOOTWEAR.shoes;
+  }
+  function shoePath(ctx, b, side, kind) {
+    var form=footwearForm(kind||b.footwear);
+    var hh=b.headH,ax=b.cx+side*b.ankleX,sole=b.soleY;
+    var la=b.legAnkle*1.08,sw=b.shoeW,sh=b.shoeH,len=b.shoeLen*form.toe;
+    var throat=sole-sh,top=form.shaft?sole-sh*form.shaft:throat;
+    var toeY=sole+hh*.025,round=form.round,wide=form.shaft?1.12:1;
+    function X(dx){return ax+side*dx;}
     ctx.beginPath();
-    ctx.moveTo(inner,top+b.shoeH*.18);
-    ctx.quadraticCurveTo(x,top-b.shoeH*.12,x+side*b.shoeW*.58,top+b.shoeH*.1);
-    ctx.bezierCurveTo(outer,top+b.shoeH*.42,outer,b.soleY-b.shoeH*.12,
-      outer-side*b.shoeW*.1,b.soleY);
-    ctx.lineTo(inner-side*b.shoeW*.06,b.soleY);
-    ctx.quadraticCurveTo(inner-side*b.shoeW*.16,b.soleY-b.shoeH*.45,
-      inner,top+b.shoeH*.18);
+    ctx.moveTo(X(-la*wide),top);
+    if(form.shaft){
+      ctx.quadraticCurveTo(X(0),top-hh*.025,X(la*wide),top);
+      ctx.bezierCurveTo(X(la*1.14),top+(throat-top)*.5,X(la*1.02),throat-sh*.2,
+        X(la),throat+sh*.06);
+    }else{
+      ctx.quadraticCurveTo(X(0),throat-sh*.1,X(la),throat+sh*.06);
+    }
+    /* over the instep, out and down to the toe */
+    ctx.bezierCurveTo(X(la+len*.3),throat+sh*.32,X(len-sw*.35*round),
+      toeY-sh*.62,X(len),toeY-sh*.3*round);
+    if(form.point){
+      ctx.lineTo(X(len+sw*.6),toeY-sh*.04);
+      ctx.quadraticCurveTo(X(len+sw*.1),toeY+hh*.01,X(len-sw*.3),toeY);
+    }else{
+      ctx.quadraticCurveTo(X(len+sw*.3*round),toeY-sh*.02,X(len-sw*.3),toeY);
+    }
+    /* back along the sole under the heel, then up the inner side */
+    ctx.quadraticCurveTo(X(len*.3),sole+hh*.03,X(-sw*.72),sole);
+    ctx.bezierCurveTo(X(-sw*.95),sole-sh*.3,X(-la*1.15),throat+sh*.35,
+      X(-la),form.shaft?throat:top);
+    if(form.shaft){
+      ctx.bezierCurveTo(X(-la*1.02),throat-sh*.2,X(-la*1.14),
+        top+(throat-top)*.5,X(-la*wide),top);
+    }
     ctx.closePath();
   }
+  /* The garment outline: down one side of the torso, across the hem, up
+     the other side, and the front neckline dipping between the sides of
+     the neck. */
   function gownPath(ctx, b) {
-    var hemHalf=b.hipHalf*(b.floorLength?1.62:1.18);
+    var seg=torsoSide(b),cx=b.cx,i,p,prev;
+    var neck=[0,0,0,0,b.neckHalf,b.neckY];
+    var sag=b.headH*(b.floorLength?.07:.05),hem=hemHalf(b);
     ctx.beginPath();
-    ctx.moveTo(b.cx-b.shoulderHalf*.34,b.shoulderY-4);
-    ctx.bezierCurveTo(b.cx-b.shoulderHalf*.86,b.shoulderY+2,
-      b.cx-b.chestHalf,b.chestY-8,b.cx-b.chestHalf,b.chestY);
-    ctx.bezierCurveTo(b.cx-b.chestHalf,b.waistY-10,
-      b.cx-b.waistHalf,b.waistY-6,b.cx-b.waistHalf,b.waistY);
-    ctx.bezierCurveTo(b.cx-b.waistHalf,b.hipY-12,
-      b.cx-b.hipHalf,b.hipY-8,b.cx-b.hipHalf,b.hipY);
-    ctx.bezierCurveTo(b.cx-b.hipHalf*1.02,b.hipY+(b.hemY-b.hipY)*.55,
-      b.cx-hemHalf*.96,b.hemY-10,b.cx-hemHalf,b.hemY);
-    ctx.quadraticCurveTo(b.cx,b.hemY+b.headH*(b.floorLength?.07:.05),
-      b.cx+hemHalf,b.hemY);
-    ctx.bezierCurveTo(b.cx+hemHalf*.96,b.hemY-10,
-      b.cx+b.hipHalf*1.02,b.hipY+(b.hemY-b.hipY)*.55,b.cx+b.hipHalf,b.hipY);
-    ctx.bezierCurveTo(b.cx+b.hipHalf,b.hipY-8,
-      b.cx+b.waistHalf,b.hipY-12,b.cx+b.waistHalf,b.waistY);
-    ctx.bezierCurveTo(b.cx+b.waistHalf,b.waistY-6,
-      b.cx+b.chestHalf,b.waistY-10,b.cx+b.chestHalf,b.chestY);
-    ctx.bezierCurveTo(b.cx+b.chestHalf,b.chestY-8,
-      b.cx+b.shoulderHalf*.86,b.shoulderY+2,
-      b.cx+b.shoulderHalf*.34,b.shoulderY-4);
+    ctx.moveTo(cx-b.neckHalf,b.neckY);
+    for(i=0;i<seg.length;i++){
+      p=seg[i];
+      ctx.bezierCurveTo(cx-p[0],p[1],cx-p[2],p[3],cx-p[4],p[5]);
+    }
+    ctx.quadraticCurveTo(cx,b.hemY+sag,cx+hem,b.hemY);
+    for(i=seg.length-1;i>=0;i--){
+      p=seg[i];prev=i?seg[i-1]:neck;
+      ctx.bezierCurveTo(cx+p[2],p[3],cx+p[0],p[1],cx+prev[4],prev[5]);
+    }
+    ctx.quadraticCurveTo(cx,2*b.necklineY-b.neckY,cx-b.neckHalf,b.neckY);
     ctx.closePath();
   }
   function hemLine(ctx, b, rise) {
-    var hemHalf=b.hipHalf*(b.floorLength?1.62:1.18);
+    var hem=hemHalf(b);
     var sag=b.headH*(b.floorLength?.07:.05);
     ctx.beginPath();
-    ctx.moveTo(b.cx-hemHalf*.97,b.hemY-rise);
-    ctx.quadraticCurveTo(b.cx,b.hemY+sag-rise,b.cx+hemHalf*.97,b.hemY-rise);
+    ctx.moveTo(b.cx-hem*.97,b.hemY-rise);
+    ctx.quadraticCurveTo(b.cx,b.hemY+sag-rise,b.cx+hem*.97,b.hemY-rise);
   }
   /* ===== end body and legs ===== */
 
@@ -156,7 +269,40 @@ window.FB = window.FB || {};
      outward from the figure's middle and y downward; a woman's frame uses
      the target's female offsets where it gives them. The figure's pose is
      the record the figure painter set on the body, else the default record
-     of data/figure_poses.js. */
+     of data/figure_poses.js. An arm hangs from its frame shoulder joint: a
+     pose may shrug or drop the shoulder a little but never moves it off
+     the joint, and the elbow stays beside the body. The sleeve is the
+     arm's outline: a cap rising from the shoulder line over the joint, the
+     upper arm tapering to the elbow, the bend joined along its bisector,
+     and the forearm swelling below the elbow and narrowing to the wrist.
+     Each hand form draws its own outline and marks in the hand's frame:
+     u across it in hand widths (outward while the hand hangs) and t along
+     it in hand lengths, from the wrist toward the fingertips. */
+  /* how far a pose may move the shoulder off its joint, in head units */
+  var SHOULDER_PLAY = .12;
+  /* the hands stage starts a hand this far above the sleeve's end */
+  var WRIST_LIFT = .015;
+  /* at most this share of the elbow's width overlaps the torso */
+  var ELBOW_OVERLAP = .5;
+  /* a clasped wrist sits this many hand lengths from the clasp point, so
+     the fingers of the two hands overlap past it */
+  var CLASP_REACH = .66;
+  /* a gripping hand closes around its grip this far along the hand */
+  var GRIP_AT = .42;
+  var SIDES = { right:-1, left:1 };
+  function finite(value, fallback) {
+    return typeof value === 'number' && isFinite(value) ? value : fallback;
+  }
+  function ownValue(table, key) {
+    return table && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
+  }
+  function framePoint(p) {
+    return p && typeof p.x === 'number' && typeof p.y === 'number' ? p : null;
+  }
+  function unit(x, y) {
+    var l=Math.sqrt(x*x+y*y);
+    return l>1e-6?{x:x/l,y:y/l,len:l}:{x:0,y:1,len:0};
+  }
   function defaultPose() {
     var poses = FBDATA.figurePoses || {}, ids = Object.keys(poses), i;
     for (i = 0; i < ids.length; i++) {
@@ -164,86 +310,305 @@ window.FB = window.FB || {};
     }
     return null;
   }
+  function armOf(pose, side) {
+    var arms=pose&&pose.arms,arm=arms?(side<0?arms.right:arms.left):null;
+    return arm&&arm.shoulder&&arm.elbow&&arm.wrist?arm:null;
+  }
   function poseArm(b, side) {
-    var pose=b.pose||defaultPose();
-    return side<0?pose.arms.right:pose.arms.left;
+    return armOf(b.pose,side)||armOf(defaultPose(),side);
   }
   function poseTarget(b, side, target) {
     var frame=b.frame||bodyFrame(b),hh=b.headH;
     var own=side<0?frame.right:frame.left;
-    var base=own[target.at]||frame[target.at]||frame.chest;
+    var base=framePoint(ownValue(own,target.at))||framePoint(ownValue(frame,target.at))||frame.chest;
     var shift=b.fem&&target.female?target.female:target;
-    var x=shift.x!==undefined?shift.x:target.x,y=shift.y!==undefined?shift.y:target.y;
+    var x=finite(shift.x,finite(target.x,0)),y=finite(shift.y,finite(target.y,0));
     return {x:base.x+side*hh*x,y:base.y+hh*y};
   }
-  /* The arm's three joints from the pose. The default pose leaves the
-     shoulder angled out and hangs the hand just clear of the hem. */
+  /* the torso's half width at a height, from the frame's chest, waist and
+     hip */
+  function torsoHalf(frame, y) {
+    var rows=[frame.chest,frame.waist,frame.hip],i,p,q;
+    if(y<=rows[0].y)return rows[0].half;
+    for(i=1;i<rows.length;i++){
+      p=rows[i-1];q=rows[i];
+      if(y<=q.y)return p.half+(q.half-p.half)*(y-p.y)/Math.max(1e-6,q.y-p.y);
+    }
+    return rows[rows.length-1].half;
+  }
+  function handFormOf(arm) {
+    var id=arm&&arm.hand;
+    return typeof id==='string'&&ownValue(HAND_FORMS,id)?id:FORM_IDS[0];
+  }
+  /* The arm's joints as the pose asks for them, held to the body: the
+     shoulder within reach of its joint and the elbow beside the torso.
+     With no usable record the arm hangs at rest. */
+  function rawArm(b, side) {
+    var arm=poseArm(b,side),frame=b.frame||bodyFrame(b),hh=b.headH;
+    var joint=(side<0?frame.right:frame.left).shoulder,s,e,w;
+    if(arm){
+      s=poseTarget(b,side,arm.shoulder);
+      e=poseTarget(b,side,arm.elbow);
+      w=poseTarget(b,side,arm.wrist);
+    }else{
+      s={x:joint.x,y:joint.y};
+      e={x:frame.waist.x+side*hh*.8,y:frame.waist.y};
+      w={x:frame.hip.x+side*hh*.8,y:frame.hip.y};
+    }
+    var off=unit(s.x-joint.x,s.y-joint.y),play=hh*SHOULDER_PLAY;
+    if(off.len>play)s={x:joint.x+off.x*play,y:joint.y+off.y*play};
+    var clear=torsoHalf(frame,e.y)+b.armR*.84*(1-ELBOW_OVERLAP);
+    if((e.x-frame.cx)*side<clear)e={x:frame.cx+side*clear,y:e.y};
+    return {s:s,e:e,w:w,hand:handFormOf(arm)};
+  }
+  /* Clasped hands meet at the middle of the two clasped wrists, a little
+     below them; a hand clasped alone meets the figure's middle. */
+  function claspPoint(b, r, side) {
+    var other=rawArm(b,-side),frame=b.frame||bodyFrame(b);
+    var mid=HAND_FORMS[other.hand].clasp
+      ?{x:(r.w.x+other.w.x)/2,y:(r.w.y+other.w.y)/2}
+      :{x:frame.cx,y:r.w.y};
+    return {x:mid.x,y:mid.y+b.handLen*.12};
+  }
+  /* The arm's three joints from the pose, and its hand form. A clasped
+     wrist is set its reach from the clasp point, on its own side. */
   function armPoints(b, side) {
-    var arm=poseArm(b,side);
-    var s=poseTarget(b,side,arm.shoulder),e=poseTarget(b,side,arm.elbow);
-    var w=poseTarget(b,side,arm.wrist);
+    var r=rawArm(b,side),w=r.w,clasp=null;
+    if(HAND_FORMS[r.hand].clasp){
+      clasp=claspPoint(b,r,side);
+      var to=unit(side*Math.max(Math.abs(w.x-clasp.x),b.handW*.5),w.y-clasp.y);
+      var reach=b.handLen*CLASP_REACH;
+      w={x:clasp.x+to.x*reach,y:clasp.y+to.y*reach};
+    }
     return {
-      shoulderX:s.x,
-      elbowX:e.x,
+      shoulderX:r.s.x,
+      elbowX:r.e.x,
       wristX:w.x,
-      shoulderY:s.y,
-      elbowY:e.y,
-      wristY:w.y
+      shoulderY:r.s.y,
+      elbowY:r.e.y,
+      wristY:w.y,
+      hand:r.hand,
+      clasp:clasp
     };
   }
+  /* The sleeve's measures: joints, segment directions and outward
+     normals, the elbow's bisector and the radii at shoulder, elbow and
+     wrist. */
+  function armGeometry(b, side) {
+    var a=armPoints(b,side),frame=b.frame||bodyFrame(b);
+    var joint=(side<0?frame.right:frame.left).shoulder;
+    var S={x:a.shoulderX,y:a.shoulderY},E={x:a.elbowX,y:a.elbowY},W={x:a.wristX,y:a.wristY};
+    var u1=unit(E.x-S.x,E.y-S.y),u2=unit(W.x-E.x,W.y-E.y);
+    var n1={x:side*u1.y,y:-side*u1.x},n2={x:side*u2.y,y:-side*u2.x};
+    var nb=unit(n1.x+n2.x,n1.y+n2.y);
+    if(nb.len<.2)nb={x:n1.x,y:n1.y,len:1};
+    var miter=Math.min(1.6,1/Math.max(.62,nb.x*n1.x+nb.y*n1.y));
+    return {a:a,S:S,E:E,W:W,u1:u1,u2:u2,n1:n1,n2:n2,nb:nb,
+      rS:b.armR,rE:b.armR*.84*miter,rW:b.wristR,slope:finite(joint.slope,0),hh:b.headH};
+  }
   function sleevePath(ctx, b, side) {
-    var a=armPoints(b,side);
-    var eR=b.armR*.84;
+    var g=armGeometry(b,side),S=g.S,E=g.E,W=g.W,u1=g.u1,u2=g.u2,n1=g.n1,n2=g.n2,nb=g.nb;
+    var rS=g.rS,rE=g.rE,rW=g.rW,L1=u1.len,L2=u2.len,hh=g.hh;
+    /* the cap starts inside the joint on the shoulder line, rises a
+       little over the joint and rounds down the outside of the arm */
+    var inX=S.x-side*rS*.95,inY=S.y-g.slope*rS*.95;
+    var dX=S.x+n1.x*rS+u1.x*rS*.4,dY=S.y+n1.y*rS+u1.y*rS*.4;
+    var pitX=S.x-n1.x*rS*.92+u1.x*rS*1.25,pitY=S.y-n1.y*rS*.92+u1.y*rS*1.25;
+    var eoX=E.x+nb.x*rE,eoY=E.y+nb.y*rE,eiX=E.x-nb.x*rE,eiY=E.y-nb.y*rE;
+    var woX=W.x+n2.x*rW,woY=W.y+n2.y*rW,wiX=W.x-n2.x*rW,wiY=W.y-n2.y*rW;
     ctx.beginPath();
-    ctx.moveTo(a.shoulderX-side*b.armR,a.shoulderY);
-    ctx.bezierCurveTo(a.shoulderX-side*b.armR*1.05,b.chestY-4,
-      a.elbowX-side*eR*1.15,b.chestY+8,a.elbowX-side*eR,a.elbowY);
-    ctx.bezierCurveTo(a.elbowX-side*eR*.95,a.elbowY+b.headH*.14,
-      a.wristX-side*b.wristR,a.wristY-b.headH*.12,
-      a.wristX-side*b.wristR,a.wristY);
-    ctx.lineTo(a.wristX+side*b.wristR,a.wristY);
-    ctx.bezierCurveTo(a.wristX+side*b.wristR*1.15,
-      a.wristY-b.headH*.14,a.elbowX+side*eR*1.08,
-      a.elbowY+b.headH*.04,a.elbowX+side*eR*1.05,a.elbowY-b.headH*.04);
-    ctx.bezierCurveTo(a.elbowX+side*eR*1.08,b.chestY,
-      b.cx+side*b.shoulderHalf*.99,b.shoulderY+b.headH*.09,
-      b.cx+side*b.shoulderHalf*.95,a.shoulderY+b.headH*.05);
-    ctx.quadraticCurveTo(b.cx+side*b.shoulderHalf*.70,
-      a.shoulderY-b.headH*.045,a.shoulderX-side*b.armR,a.shoulderY);
+    ctx.moveTo(inX,inY);
+    ctx.bezierCurveTo(S.x-side*rS*.2,S.y-g.slope*rS*.2-hh*.035,
+      dX-u1.x*rS*.6,dY-u1.y*rS*.6,dX,dY);
+    ctx.bezierCurveTo(dX+u1.x*L1*.3+n1.x*rS*.05,dY+u1.y*L1*.3+n1.y*rS*.05,
+      eoX-u1.x*L1*.3,eoY-u1.y*L1*.3,eoX,eoY);
+    ctx.bezierCurveTo(eoX+u2.x*L2*.28+n2.x*rE*.1,eoY+u2.y*L2*.28+n2.y*rE*.1,
+      woX-u2.x*L2*.35,woY-u2.y*L2*.35,woX,woY);
+    ctx.lineTo(wiX,wiY);
+    ctx.bezierCurveTo(wiX-u2.x*L2*.35,wiY-u2.y*L2*.35,
+      eiX+u2.x*L2*.28-n2.x*rE*.05,eiY+u2.y*L2*.28-n2.y*rE*.05,eiX,eiY);
+    ctx.bezierCurveTo(eiX-u1.x*L1*.3,eiY-u1.y*L1*.3,
+      pitX+u1.x*L1*.25,pitY+u1.y*L1*.25,pitX,pitY);
+    ctx.quadraticCurveTo(inX+(pitX-inX)*.15,inY+(pitY-inY)*.45,inX,inY);
     ctx.closePath();
   }
   function sleeveDetail(ctx, b, side, cl, q) {
-    var a=armPoints(b,side),hh=b.headH;
-    var court=!!garmentShape(b.kind).cuffs;
+    var g=armGeometry(b,side),S=g.S,E=g.E,W=g.W,u1=g.u1,u2=g.u2,n1=g.n1,n2=g.n2,nb=g.nb;
+    var hh=g.hh,court=!!garmentShape(b.kind).cuffs,k;
     if(b.kind==='plate'){
       ink(ctx,1.2,shadeV2(cl.deep,-.12),.8,q);
-      ctx.beginPath();ctx.moveTo(a.shoulderX,a.shoulderY);
-      ctx.lineTo(a.elbowX,a.elbowY);ctx.lineTo(a.wristX,a.wristY);ctx.stroke();
-      ctx.beginPath();ctx.ellipse(a.elbowX,a.elbowY,b.armR*.86,hh*.06,0,0,Math.PI*2);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(S.x,S.y);
+      ctx.lineTo(E.x,E.y);ctx.lineTo(W.x,W.y);ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(E.x,E.y,b.armR*.86,hh*.06,Math.atan2(nb.y,nb.x),0,Math.PI*2);
+      ctx.stroke();
     }
     if(garmentShape(b.kind).quilted){
-      var eR=b.armR*.84,g;
+      /* quilting runs down the arm on either side of its middle */
       ink(ctx,1.05,shadeV2(cl.deep,-.12),.5,q);
-      for(g=-1;g<=1;g+=2){
+      for(k=-1;k<=1;k+=2){
         ctx.beginPath();
-        ctx.moveTo(a.shoulderX+side*g*b.armR*.42,a.shoulderY+hh*.09);
-        ctx.bezierCurveTo(a.elbowX+side*g*eR*.46,b.chestY+hh*.06,
-          a.elbowX+side*g*eR*.44,a.elbowY,
-          a.wristX+side*g*b.wristR*.46,a.wristY-hh*.1);
+        ctx.moveTo(S.x+n1.x*k*g.rS*.42+u1.x*hh*.09,S.y+n1.y*k*g.rS*.42+u1.y*hh*.09);
+        ctx.lineTo(E.x+nb.x*k*g.rE*.44,E.y+nb.y*k*g.rE*.44);
+        ctx.lineTo(W.x+n2.x*k*g.rW*.46-u2.x*hh*.1,W.y+n2.y*k*g.rW*.46-u2.y*hh*.1);
         ctx.stroke();
       }
     }
+    /* the cuff crosses the forearm just above the wrist */
     ink(ctx,court?2.1:1.15,court?cl.trim:shadeV2(cl.deep,-.14),
       court?.8:.55,q);
+    var cx=W.x-u2.x*hh*.085,cy=W.y-u2.y*hh*.085;
     ctx.beginPath();
-    ctx.moveTo(a.wristX-side*b.wristR*1.04,a.wristY-hh*.085);
-    ctx.quadraticCurveTo(a.wristX,a.wristY-hh*.045,
-      a.wristX+side*b.wristR*1.04,a.wristY-hh*.085);
+    ctx.moveTo(cx-n2.x*g.rW*1.04,cy-n2.y*g.rW*1.04);
+    ctx.quadraticCurveTo(W.x-u2.x*hh*.045,W.y-u2.y*hh*.045,
+      cx+n2.x*g.rW*1.04,cy+n2.y*g.rW*1.04);
     ctx.stroke();
   }
-  /* The hand is read from its web: the deep notch between thumb and
-     forefinger that nothing else on a hand has. Fingers end at
-     different heights and the thumb hangs a quarter past the notch. */
+  /* A pose's anchor: where the held item sits, relative to the named
+     side's wrist (x outward, y down, in head units), and the item's axis.
+     The angle is in degrees: 0 points the item straight up from the
+     grip, and a positive angle leans its top outward on that side. */
+  function poseAnchor(b) {
+    var pose=b.pose||defaultPose(),anchor=pose&&pose.anchor,side;
+    if(!anchor||typeof anchor!=='object')return null;
+    side=anchor.side===-1||anchor.side===1?anchor.side:ownValue(SIDES,anchor.side);
+    if(side!==-1&&side!==1)return null;
+    var a=armPoints(b,side),hh=b.headH,deg=finite(anchor.angle,0),rad=deg*Math.PI/180;
+    return {side:side,x:a.wristX+side*hh*finite(anchor.x,0),y:a.wristY+hh*finite(anchor.y,0),
+      angle:deg,axisX:side*Math.sin(rad),axisY:-Math.cos(rad)};
+  }
+  /* A point of the hand: u across it in hand widths, t along it in
+     hand lengths. */
+  function handPoint(h, u, t) {
+    var ax=h.side*h.dirY,ay=-h.side*h.dirX;
+    return {x:h.x+ax*u*h.width+h.dirX*t*h.length,y:h.y+ay*u*h.width+h.dirY*t*h.length};
+  }
+  function aimAlong(h, x, y) {
+    var d=unit(x,y);
+    if(d.len){h.dirX=d.x;h.dirY=d.y;}
+  }
+  /* a hanging hand mostly falls, following its forearm a little */
+  function hangAim(h, b, a, fore) { aimAlong(h,fore.x*.4,fore.y*.4+1); }
+  /* clasped hands point through the clasp point, which sits a little
+     below the wrists, so they tip down toward each other */
+  function claspAim(h, b, a) { aimAlong(h,a.clasp.x-h.x,a.clasp.y-h.y); }
+  /* a hand on the belt bends down at the wrist over it */
+  function beltAim(h, b, a, fore) { aimAlong(h,fore.x,fore.y+1.4); }
+  /* A gripping hand points at its side's anchor and closes around it
+     when the anchor lies within a hand's reach of the wrist; without one
+     it hangs and grips an upright item. The other hand of a pose with an
+     anchor grips the same item's axis. */
+  function gripAim(h, b, a, fore) {
+    var anchor=poseAnchor(b),L=b.handLen,reach=L*GRIP_AT;
+    hangAim(h,b,a,fore);
+    if(anchor&&anchor.side===h.side){
+      var to=unit(anchor.x-h.x,anchor.y-h.y);
+      if(to.len>L*.12){h.dirX=to.x;h.dirY=to.y;}
+      reach=to.len;
+    }
+    h.length=L*Math.min(1.3,Math.max(.8,reach/(L*GRIP_AT)));
+    var grip=handPoint(h,0,GRIP_AT);
+    h.grip={x:grip.x,y:grip.y,axisX:anchor?anchor.axisX:0,axisY:anchor?anchor.axisY:-1};
+  }
+  /* The hand's geometry: its form, its start (by default where the hands
+     stage draws it), the direction it points, its width and length, the
+     thumb's tip, whether the palm faces out, and the clasp point or the
+     grip with the held item's axis. */
+  function handShape(b, side, hx, hy) {
+    var a=armPoints(b,side),form=HAND_FORMS[a.hand];
+    if(typeof hx!=='number'||typeof hy!=='number'){
+      hx=a.wristX;hy=a.wristY-b.headH*WRIST_LIFT;
+    }
+    var fore=unit(a.wristX-a.elbowX,a.wristY-a.elbowY);
+    var h={form:a.hand,side:side,x:hx,y:hy,dirX:0,dirY:1,width:b.handW,length:b.handLen,
+      palm:!!form.palm,clasp:a.clasp,grip:null,thumb:null};
+    form.aim(h,b,a,fore);
+    h.thumb=handPoint(h,form.thumb[0],form.thumb[1]);
+    return h;
+  }
+  /* Outlines are a start point and cubic curves, [u,t, then c1, c2 and
+     end as u,t pairs]; marks are quadratic strokes [weight, start,
+     control, end], weight 1 for lines and 0 for faint ones. A form's
+     thumb is its thumb tip. */
+  /* relaxed: turned in to show the back and the thumb, the fingers
+     together and curled toward the palm */
+  var RELAXED = [.46,0,
+    .56,.14, .64,.32, .64,.48,
+    .64,.62, .58,.74, .44,.83,
+    .28,.92, .04,.94, -.12,.88,
+    -.24,.84, -.30,.78, -.30,.71,
+    -.38,.72, -.50,.68, -.58,.58,
+    -.70,.44, -.72,.26, -.62,.14,
+    -.56,.06, -.50,.01, -.46,0];
+  var RELAXED_MARKS = [
+    [1, .62,.47, .22,.56, -.22,.58],
+    [1, -.30,.71, -.46,.50, -.52,.24],
+    [0, .40,.60, .38,.72, .30,.82],
+    [0, .14,.63, .12,.76, .06,.88]];
+  /* a fist seen from the thumb side, the thumb laid over the fingers */
+  var FIST = [.46,0,
+    .58,.12, .68,.28, .68,.44,
+    .68,.58, .62,.68, .48,.71,
+    .24,.76, -.16,.77, -.40,.70,
+    -.64,.64, -.74,.46, -.68,.30,
+    -.64,.16, -.54,.04, -.46,0];
+  var FIST_MARKS = [
+    [1, .62,.44, .12,.50, -.46,.44],
+    [1, -.66,.32, -.30,.40, .02,.50],
+    [0, .34,.50, .34,.62, .32,.72],
+    [0, .06,.52, .06,.64, .04,.75],
+    [0, -.22,.52, -.22,.62, -.22,.73]];
+  /* holding: the fist's thumb; the grip marks wrap the item's axis */
+  var HOLD_MARKS = [
+    [1, -.66,.32, -.30,.40, .02,.50]];
+  /* clasped: the back of the hand, the thumb on top, the fingers wrapped
+     over the other hand */
+  var CLASPED = [.50,0,
+    .62,.18, .70,.38, .70,.56,
+    .70,.74, .56,.90, .34,.96,
+    .10,1.0, -.20,.97, -.38,.88,
+    -.50,.80, -.54,.64, -.50,.50,
+    -.66,.44, -.80,.32, -.78,.18,
+    -.74,.06, -.60,0, -.50,0];
+  var CLASPED_MARKS = [
+    [1, .66,.56, .08,.64, -.48,.52],
+    [1, -.50,.50, -.60,.34, -.58,.14],
+    [0, .40,.62, .36,.76, .30,.90],
+    [0, .12,.66, .10,.80, .06,.94],
+    [0, -.16,.64, -.18,.76, -.20,.88]];
+  /* on the belt: the back of the hand, the fingers together over the
+     belt and the thumb hooked behind it */
+  var BELT = [.48,0,
+    .60,.16, .66,.36, .66,.54,
+    .66,.70, .56,.82, .36,.86,
+    .14,.90, -.16,.88, -.34,.78,
+    -.48,.70, -.54,.52, -.54,.36,
+    -.56,.22, -.54,.08, -.48,0];
+  var BELT_MARKS = [
+    [1, .62,.52, .10,.60, -.50,.46],
+    [0, .38,.60, .35,.72, .30,.82],
+    [0, .10,.62, .08,.74, .04,.86],
+    [0, -.18,.58, -.20,.68, -.22,.78]];
+  /* on the hilt: a fist from the back closed over the grip, the thumb
+     along it */
+  var HILT = [.48,0,
+    .62,.14, .70,.32, .70,.48,
+    .70,.62, .62,.72, .46,.74,
+    .22,.80, -.14,.80, -.40,.74,
+    -.62,.68, -.72,.52, -.70,.36,
+    -.80,.28, -.84,.16, -.74,.08,
+    -.66,.02, -.56,0, -.48,0];
+  var HILT_MARKS = [
+    [1, .64,.48, .10,.56, -.58,.46],
+    [1, -.70,.36, -.62,.24, -.56,.10],
+    [0, .36,.52, .35,.63, .34,.74],
+    [0, .08,.54, .07,.66, .06,.78],
+    [0, -.20,.52, -.20,.64, -.20,.76]];
+  /* The open hand shows its palm, fingers parted and the thumb out. It
+     is read from its web: the deep notch between thumb and forefinger
+     that nothing else on a hand has. Fingers end at different heights
+     and the thumb hangs a quarter past the notch. Its points are given
+     with the thumb at negative v; the hand draws them at u = -v. */
   var HAND = {
     tips:[
       {cx:.86,cy:1.01,vx:.56,vy:.80},
@@ -253,53 +618,118 @@ window.FB = window.FB || {};
     ],
     seams:[[.56,.60,.56,.79],[.12,.65,.12,.88],[-.32,.63,-.32,.90]]
   };
-  function handPath(ctx, b, side, hx, hy) {
-    var w=b.handW,L=b.handLen,i;
-    function X(v) { return hx+side*w*v; }
-    function Y(t) { return hy+L*t; }
+  function bez(ctx, c1, c2, p) { ctx.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,p.x,p.y); }
+  function traceOpen(ctx, h) {
+    function P(v, t) { return handPoint(h,-v,t); }
+    var p=P(.52,0),i,tip,c,e;
     ctx.beginPath();
-    ctx.moveTo(X(.52),Y(0));
-    ctx.bezierCurveTo(X(.80),Y(.14),X(.94),Y(.30),X(.95),Y(.52));
-    ctx.bezierCurveTo(X(.95),Y(.62),X(.93),Y(.66),X(.92),Y(.70));
+    ctx.moveTo(p.x,p.y);
+    bez(ctx,P(.80,.14),P(.94,.30),P(.95,.52));
+    bez(ctx,P(.95,.62),P(.93,.66),P(.92,.70));
     for(i=0;i<HAND.tips.length;i++){
-      var tip=HAND.tips[i];
-      ctx.quadraticCurveTo(X(tip.cx),Y(tip.cy),X(tip.vx),Y(tip.vy));
+      tip=HAND.tips[i];c=P(tip.cx,tip.cy);e=P(tip.vx,tip.vy);
+      ctx.quadraticCurveTo(c.x,c.y,e.x,e.y);
     }
-    ctx.bezierCurveTo(X(-.70),Y(.66),X(-.62),Y(.52),X(-.52),Y(.42));
-    ctx.bezierCurveTo(X(-.78),Y(.48),X(-1.02),Y(.58),X(-1.16),Y(.68));
-    ctx.bezierCurveTo(X(-1.30),Y(.68),X(-1.34),Y(.56),X(-1.26),Y(.46));
-    ctx.bezierCurveTo(X(-1.16),Y(.30),X(-.88),Y(.12),X(-.52),Y(0));
+    bez(ctx,P(-.70,.66),P(-.62,.52),P(-.52,.42));
+    bez(ctx,P(-.78,.48),P(-1.02,.58),P(-1.16,.68));
+    bez(ctx,P(-1.30,.68),P(-1.34,.56),P(-1.26,.46));
+    bez(ctx,P(-1.16,.30),P(-.88,.12),P(-.52,0));
     ctx.closePath();
   }
-  function handDetail(ctx, b, side, hx, hy, spec, q) {
-    var w=b.handW,L=b.handLen,i;
-    var inkC=shadeV2(spec.skin.base,-.34);
-    function X(v) { return hx+side*w*v; }
-    function Y(t) { return hy+L*t; }
+  function markOpen(ctx, h, inkC, q) {
+    function P(v, t) { return handPoint(h,-v,t); }
+    function line(a, c, e) {
+      ctx.moveTo(a.x,a.y);
+      ctx.quadraticCurveTo(c.x,c.y,e.x,e.y);
+    }
+    var i,s;
     ink(ctx,1.05,inkC,.7,q);
     ctx.beginPath();
-    ctx.moveTo(X(.88),Y(.54));
-    ctx.quadraticCurveTo(X(.05),Y(.68),X(-.58),Y(.56));
-    ctx.stroke();
+    line(P(.88,.54),P(.05,.68),P(-.58,.56));
     for(i=0;i<HAND.seams.length;i++){
-      var s=HAND.seams[i];
-      ctx.beginPath();
-      ctx.moveTo(X(s[0]),Y(s[1]));
-      ctx.lineTo(X(s[2]),Y(s[3]));
-      ctx.stroke();
+      s=HAND.seams[i];
+      line(P(s[0],s[1]),P((s[0]+s[2])/2,(s[1]+s[3])/2),P(s[2],s[3]));
     }
-    ctx.beginPath();
-    ctx.moveTo(X(-.56),Y(.40));
-    ctx.quadraticCurveTo(X(-.70),Y(.26),X(-.72),Y(.08));
+    line(P(-.56,.40),P(-.70,.26),P(-.72,.08));
     ctx.stroke();
     ink(ctx,.85,inkC,.42,q);
     ctx.beginPath();
-    ctx.moveTo(X(.82),Y(.71));
-    ctx.quadraticCurveTo(X(.05),Y(.83),X(-.60),Y(.75));
-    ctx.moveTo(X(-1.24),Y(.52));
-    ctx.lineTo(X(-.98),Y(.56));
+    line(P(.82,.71),P(.05,.83),P(-.60,.75));
+    line(P(-1.24,.52),P(-1.11,.54),P(-.98,.56));
     ctx.stroke();
   }
+  function traceOutline(ctx, h, outline) {
+    var p=handPoint(h,outline[0],outline[1]),i;
+    ctx.beginPath();
+    ctx.moveTo(p.x,p.y);
+    for(i=2;i+5<outline.length;i+=6){
+      bez(ctx,handPoint(h,outline[i],outline[i+1]),handPoint(h,outline[i+2],outline[i+3]),
+        handPoint(h,outline[i+4],outline[i+5]));
+    }
+    ctx.closePath();
+  }
+  function strokeMarks(ctx, h, marks, inkC, q) {
+    var weight,i,m,a,c,e;
+    for(weight=1;weight>=0;weight--){
+      ink(ctx,weight?1.05:.85,inkC,weight?.7:.42,q);
+      ctx.beginPath();
+      for(i=0;i<marks.length;i++){
+        m=marks[i];
+        if(m[0]!==weight)continue;
+        a=handPoint(h,m[1],m[2]);c=handPoint(h,m[3],m[4]);e=handPoint(h,m[5],m[6]);
+        ctx.moveTo(a.x,a.y);
+        ctx.quadraticCurveTo(c.x,c.y,e.x,e.y);
+      }
+      ctx.stroke();
+    }
+  }
+  /* the fingers wrap across the held item's axis around the grip */
+  function gripMarks(ctx, h, outline, inkC, q) {
+    var g=h.grip,px=-g.axisY,py=g.axisX,span=h.width*.95,step=h.width*.42,i,mx,my;
+    ctx.save();
+    traceOutline(ctx,h,outline);
+    ctx.clip();
+    ink(ctx,.95,inkC,.55,q);
+    ctx.beginPath();
+    for(i=-1;i<=1;i++){
+      mx=g.x+g.axisX*step*i;my=g.y+g.axisY*step*i;
+      ctx.moveTo(mx-px*span,my-py*span);
+      ctx.quadraticCurveTo(mx+g.axisX*step*.3,my+g.axisY*step*.3,mx+px*span,my+py*span);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  /* The hand forms, the rest form first: a hand whose pose names no
+     known form is drawn relaxed. */
+  var HAND_FORMS = {
+    relaxed:{ outline:RELAXED, marks:RELAXED_MARKS, thumb:[-.58,.58], aim:hangAim },
+    fist:{ outline:FIST, marks:FIST_MARKS, thumb:[-.02,.50], aim:hangAim },
+    open:{ trace:traceOpen, mark:markOpen, thumb:[1.30,.62], aim:hangAim, palm:true },
+    clasped:{ outline:CLASPED, marks:CLASPED_MARKS, thumb:[-.78,.18], aim:claspAim, clasp:true },
+    onBelt:{ outline:BELT, marks:BELT_MARKS, thumb:[-.55,.12], aim:beltAim },
+    onHilt:{ outline:HILT, marks:HILT_MARKS, thumb:[-.80,.16], aim:gripAim, grip:true },
+    holding:{ outline:FIST, marks:HOLD_MARKS, thumb:[-.02,.50], aim:gripAim, grip:true }
+  };
+  var FORM_IDS = Object.keys(HAND_FORMS);
+  function handPath(ctx, b, side, hx, hy) {
+    var h=handShape(b,side,hx,hy),form=HAND_FORMS[h.form];
+    if(form.trace)form.trace(ctx,h);
+    else traceOutline(ctx,h,form.outline);
+  }
+  function handDetail(ctx, b, side, hx, hy, spec, q) {
+    var h=handShape(b,side,hx,hy),form=HAND_FORMS[h.form];
+    var inkC=shadeV2(spec.skin.base,-.34);
+    if(form.mark){form.mark(ctx,h,inkC,q);return;}
+    strokeMarks(ctx,h,form.marks,inkC,q);
+    if(form.grip)gripMarks(ctx,h,form.outline,inkC,q);
+  }
+  /* What garment, glove and carried-item painters read of the arms. */
+  FB.portraitArms = {
+    handForms:FORM_IDS.slice(),
+    handShape:handShape,
+    poseAnchor:poseAnchor,
+    armGeometry:armGeometry
+  };
   /* ===== end arms and hands ===== */
 
   /* ===== Figures and garments: children and infants ===== */

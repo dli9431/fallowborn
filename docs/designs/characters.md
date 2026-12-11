@@ -2207,9 +2207,9 @@ The standing figure's body is painted in layers by js/portrait_figure.js, with t
 outline, sleeves and hands drawn by js/portrait_anatomy.js; js/portrait.js measures the scaffold,
 paints the head and the bust, and hands the figure files its drawing helpers. Declared figure
 kinds name the garments, armour, cloaks, gloves and footwear wardrobes and items may wear, and
-painters for them join through figure registries. Every registry starts empty, so every figure
-and bust paints the same pixels as before: a declared kind draws as its fallback until its
-painter registers. Painting is derived on every paint, draws no RNG, changes no state and saves
+painters for them join through figure registries. Every registry starts empty, so a declared
+kind draws as its fallback until its painter registers and a wardrobe layer draws nothing.
+Painting is derived on every paint, draws no RNG, changes no state and saves
 nothing. Technology impact is none: figures are presentation and gate nothing. Schema:
 docs/MODDING.md (Figures and garments).
 
@@ -2255,15 +2255,13 @@ change no pixel.
 
 #### Layer order and the part object
 
-The figure's layers, in the order the figure is built to paint them, are back, legs, feet,
-under, body, waist, over, cloak front, sleeves (the outermost sleeved layer), hands or gloves,
-carried, neck and insets; the bust's are back, body, over, cloak and neck. Today the figure
-paints in its established order (the neck under the gown, then back, legs, feet, under, body,
-over, cloak front, sleeves, hands and ring, waist, the ruler's hem trim and carried, with the
-inset panels last), so that its pixels are unchanged. Each stage paints the built-in drawing or
-the painter registered for the kind worn at that layer: a body kind's painter replaces the
-garment detail inside the gown outline (which keeps the fallback's length), a sleeves painter
-replaces the sleeve detail, a feet painter replaces the shoes, and the others add their layer.
+The figure's layers, in the order the figure paints them, are back, legs, feet, under, body,
+waist, over, cloak front, sleeves (the outermost sleeved layer), hands or gloves, carried, neck
+and insets; the bust's are back, body, over, cloak and neck (Layered figure and bust pipeline,
+below). Each stage paints the built-in drawing or the painter registered for the kind worn at
+that layer: a body kind's painter replaces the garment detail inside the gown outline (which
+keeps the fallback's length), a sleeves painter replaces the sleeve detail, a feet painter
+replaces the shoes, and the others add their layer.
 
 A painter receives a part: `layer`, `view` (figure or the bust), `kind`, `id`, `frame` (the body
 frame), `pose` (the pose record, none at the bust), `body` (the figure scaffold) or `face` (the
@@ -2284,9 +2282,9 @@ beyond its painters and `label`, and a carry or motif entry without a label func
 routed text. `get`, `ids`, `label` and `unregister` complete it. js/portrait_body_kinds.js,
 js/portrait_armour.js, js/portrait_cloaks.js and js/portrait_carry.js are where the painters
 register. The figure consults back (cloak back), feet, under, body, over, cloak front, sleeves,
-hands (gloves), carried (carry, once for a shared two-handed item) and, after the body, the
-worn body item's motif; the bust consults the cloak back before its torso and the body kind's
-shoulders, the over kind, the cloak and the body item's motif after it.
+hands (gloves), carried (carry, once for a shared two-handed item) and the worn body item's
+motif on the layer the item is worn at; the bust consults the cloak back before its torso and
+the body kind's shoulders, the body item's motif, the over kind and the cloak after it.
 
 The shape kit (`part.kit`, also `FB.portraitShapes.kit`) carries three hooks every painter
 calls: `formShade(ctx, part, path)` shades the form inside the outline `path()` traces, and
@@ -2317,7 +2315,7 @@ woman's frame. A record may add `anchor: { side, x, y, angle }`, where a held it
 relative to that side's wrist, in head units and degrees. The record marked `default: true`
 is the pose every figure takes: `today`, which reproduces today's arms exactly (shoulder at the
 joint, elbow and wrist at the waist and hip with the built-in offsets, a relaxed hand). The
-descriptor's pose selection asks js/portrait_poses.js, which selects no pose yet.
+descriptor's pose selection asks js/portrait_poses.js (see Pose records and role rules).
 
 #### Preview painter
 
@@ -2348,21 +2346,191 @@ No paint-time baseline for the figure and the bust is recorded yet; painting is 
 
 ### Layered figure and bust pipeline
 
-The figure paints in today's order; the layer order above is not yet applied.
+js/portrait_figure.js paints the figure's body one stage per layer in the layer order above, and
+paintBustBody in js/portrait.js paints the bust's shoulders in the bust order. Each layer is worn
+from the wardrobe (the garment and the resolved under, over and cloak layers) or from an
+equipped item:
+
+- back: the cloak kind's `back` painter, behind the body;
+- legs and feet: the hose and the shoes, or the feet kind's painter;
+- under: the under kind's `figure` painter, beneath the garment;
+- body: the garment outline in its cloth, shaded through `kit.formShade`, then the body kind's
+  `figure` painter or the built-in detail (or a registered garment's figure detail), the
+  `variation` and `finish` decorations, the item's motif and the ruler's hem trim;
+- waist: the belt or the cord;
+- over: the over kind's `figure` painter, over the belt;
+- cloak front: the cloak kind's `front` painter;
+- sleeves: from the outermost sleeved layer, an over kind with a registered painter whose
+  silhouette has sleeves, else the body garment, else, under a sleeveless body kind, a sleeved
+  under kind with a painter. Each sleeve is outlined in that layer's cloth and cut as its
+  fallback garment, shaded through `kit.formShade`, drawn by the kind's `sleeves` painter or
+  the built-in sleeve detail, and decorated through `variation` and `finish`. While the sleeves
+  are the wardrobe garment's, a registered garment then paints its `sleeves` layer on each
+  side inside the sleeve, so a garment can decorate its sleeves (a tiraz band, say);
+- hands or gloves: the glove kind's `hands` painter or the bare hands, then the ring;
+- carried: the carry painters.
+
+The neck goes under the garment's neckline and the neck item over the finished body, both from
+the head stack, and the inset panels paint last. With no layer named and no painter registered
+the figure keeps its look except where the order moves a mark: the belt now lies under the
+sleeves and hands, the ruler's hem trim paints with the body, before the sleeves, and the
+sleeves take the form shading.
+
+Every painter's `part.cloth` holds its own layer's colors: the worn item's (its first metal,
+cloth or leather and first thread, trim or gem), else the wardrobe layer's color, else the
+garment's; `part.item` is the item worn at that layer. A body item whose art kind is a declared
+under, over or cloak kind with a registered painter is worn at that layer, over the wardrobe
+garment, which keeps its cut and color on the figure and the bust, and its motif paints on that
+layer. Any other body item replaces the garment, recolored from its art: a declared under, body
+or over kind draws its fallback (an armour fallback also shortens the hem), so a body item no
+longer collapses to the gambeson; only the legacy jack and chest art kinds, which name no
+declared kind, still draw it; any other art kind keeps the garment's cut.
+
+The bust paints the cloak kind's `back` painter; the torso in the garment's cloth or a
+replacing body item's, with its turn, folds and `kit.formShade`; the collar, the garment's
+shoulder band (hidden by a replacing item) and the body kind's `shoulders` painter; the
+`variation` and `finish` decorations and the replacing item's motif; then the over kind's and
+the cloak kind's `shoulders` painters, each in its layer's cloth and with its item's motif. The
+neck paints after. The pipeline calls the three kit hooks around its own drawing (the figure's
+body and sleeves, the bust's torso); a registered painter calls them inside its own outline. A
+single preview layer of the bust other than the body still paints through the shared setup's
+layer consultation.
 
 ### Body, legs, feet and women's shape
 
-The body and legs block of js/portrait_anatomy.js draws today's legs, feet and gown outline and
-computes the body frame.
+`fullBodyFrame` (js/portrait.js) measures the standing body and the body and legs block of
+js/portrait_anatomy.js draws its torso outline, legs and feet and computes the body frame from
+it. The figure keeps the 6.2 head canon: every height (chest, hip, knee, ankle, sole) stays where
+it was in heads and every width is stated in head units, so the head and face paint the same
+pixels and only the body below the chin changes. The bust is unchanged.
+
+- Neck and shoulders. The garment meets the sides of the painted neck about .12 of a head below
+  the chin (.13 on a woman), a little inside the neck's own edge, so the shoulders rise into the
+  neck instead of leaving it on a flat shelf; the front neckline dips toward the collarbone but
+  never below the painted neck. From the neck the shoulder line runs down the trapezius slope to
+  the shoulder joint (a slope of .31 below the neck base per unit outward on a man, .40 on a
+  woman) and rounds over the joint into the arm with no corner. `body.shoulderY` stays the
+  neckline level plus 4, the line garment painters draw their necklines from.
+- Torso. A man's side runs from the shoulder past the chest to the waist and hip. A woman has
+  her own outline: narrower shoulders (the joint at .555 of a head out against .625), a bust
+  swelling below the chest line, a defined waist set higher (about .40 of a head against her
+  bust's .60 and her hips' .66) and wider hips. A hem at the hip or below flares from the hip
+  (1.18 times the hip, 1.62 to the floor); a hem above the hip, a doublet's, ends between the
+  waist and the hip.
+- Hem lengths. Short (doublet) hems sit above the hip, so the rest wrist (the default pose's
+  wrist target at the hip) hangs below them; knee-length hems end .24 of a head above the knee,
+  below the fingertips of the hanging hand; floor-length hems reach the feet. The rest wrist is
+  never on a hem. Worn armour still sets its own hem at the hip plus .45 of a head in the figure
+  pipeline.
+- Legs. Each leg tapers from a full thigh through the knee, an outer calf swelling high and an
+  inner calf lower, to a narrow ankle with its bone. The thighs overlap above the crotch (.12 of
+  a head below the hip line, .10 on a woman), so no gap shows between them under a short garment,
+  and the knees sit nearer the middle than the ankles. Hose show a seam down the outer leg and
+  the kneecap. A commoner's or a soldier's shins are wound from below the knee to the ankle in
+  slanted turns that bow down over the round of the shin, each with the next turn's edge showing
+  beneath it.
+- Feet. Front on with the toes turned a little out, each foot shows its length running out and
+  down from the ankle to the toe. `shoePath(ctx, body, side, kind)` draws the footwear kind it
+  is given, or the body's `footwear`: `shoes` close at the ankle, `boots` rise up the shin,
+  `mail_boots` keep a blunt round toe and `plate_boots` end in a point; any other kind draws the
+  shoe. The figure pipeline does not name the worn kind yet, so worn boots still draw the shoe
+  with their shaft and pattern over it.
+
+Frame fields (the reference above lists them): `neckBase` is where the garment meets the sides of
+the neck; each side's `shoulder` is the joint on the torso outline with its `slope`; `bust` (a
+woman's frame only) is the bust's fullest line; `waist` and `hip` are the outline's narrowest and
+widest; `knee`, `ankle` and `sole` follow the leg, the sole at the middle of the turned-out foot.
+The body also carries `chinY`, `neckY`, `neckHalf`, `necklineY`, `shoulderJointX`,
+`shoulderJointY`, `bustY`, `bustHalf`, `crotchY`, `kneeX`, `ankleX`, `legCalf` and `shoeLen`.
+`fullBodyFrame` names its child factors (height, limb, girth, hand and foot, all 1 on an adult,
+height and hand following maturity as before). `bodyParameters` keeps the sole that stands the
+figure on the ground and moves its unpainted 3D anchors to match the frame.
 
 ### Arms and hands from pose records
 
-The arms and hands block of js/portrait_anatomy.js places the arm joints from the default pose
-record and draws today's sleeves and hands.
+The arms and hands block of js/portrait_anatomy.js draws the sleeves and hands from the
+figure's pose record: the selected record, else the default. A side's arm is the record's
+`shoulder`, `elbow` and `wrist` targets, held to the body. The shoulder stays within 0.12 head
+units of the frame's shoulder joint, so a pose may shrug or drop it but never detaches the arm.
+The elbow stays beside the torso: at most half the elbow's width overlaps the frame's chest,
+waist and hip outline at that height. A record without usable targets for a side takes the
+default record's arm, and a hand form that is missing or unknown draws as `relaxed`.
+
+The sleeve is the arm's outline. Its cap starts inside the joint on the frame's shoulder line (the
+joint's `slope`), rises a little over the joint and rounds down the outside of the arm. The upper
+arm tapers from the shoulder (`armR`) to the elbow (0.84 `armR`). The bend is joined along its
+bisector, so a bent elbow keeps its width and comes to a point on the outside. The forearm
+swells below the elbow and narrows to the wrist (`wristR`). The armhole seam closes the outline
+from the armpit back to the cap. The sleeve detail follows the same joints: plate lines and a
+couter turned with the elbow, quilting down both sides of the arm, and the cuff across the
+forearm just above the wrist.
+
+Each hand form has its own outline and marks, drawn in the hand's own frame from the wrist
+toward the fingertips:
+
+- `relaxed`: the hand turned in beside the thigh. It shows the back of the hand and the thumb
+  on its inner side, with the fingers together and curled toward the palm. No palm faces out.
+- `fist`: closed, seen from the thumb side, with the thumb laid across the fingers.
+- `open`: the palm faces out with the fingers parted and the thumb outward. It is the only form
+  that shows a palm.
+- `clasped`: both hands meet at the clasp point, the middle of the two clasped wrists and a
+  little below them. Each wrist is set 0.66 hand lengths from that point on its own side, so the
+  fingers of each hand pass the point and overlap the other hand. A hand clasped alone meets
+  the figure's middle at its wrist's height. The left hand is drawn over the right.
+- `onBelt`: the back of the hand, bent down at the wrist with the fingers together over the
+  belt. The belt is painted after the hands, so it crosses the fingertips as if they were
+  hooked behind it.
+- `onHilt` and `holding`: a closed hand (from the back on a hilt, from the thumb side when
+  holding) that closes around its grip, 0.42 of its length from the wrist. When the record's
+  `anchor` names the hand's side, the hand points at the anchor and stretches to between 0.8
+  and 1.3 of its length, so it closes exactly on any anchor 0.34 to 0.55 hand lengths from the
+  wrist. The finger marks wrap across the held item's axis. With no anchor on its side, the hand
+  hangs and grips an upright item. The other gripping hand of a pose with an anchor grips the
+  same item's axis.
+
+A record's `anchor` is `{ side, x, y, angle }`. `side` is `right` or `left` (or -1 or 1), and x
+and y offset the anchor from that side's wrist in head units, x outward. The angle, in degrees,
+is the held item's axis: 0 points the item straight up from the grip, and a positive angle leans
+its top outward on that side.
+
+The default record, `today`, is the relaxed base pose. Each shoulder is on its joint. The elbow
+sits 0.8 head units out at the waist (0.74 on a woman's frame), a little away from the body.
+The wrist is 0.79 out (0.76 on a woman's frame) and 0.06 head units above the hip line, below a
+short doublet's hem and well above knee-length, armour and floor-length hems. That gives a slight
+bend at the elbow, with both hands relaxed and turned in beside the thighs, outside a knee-length
+hem. Figures paint this pose until pose selection chooses another record.
+
+`FB.portraitArms` gives the figure's other painters what the arms do:
+
+- `handForms`: the drawn forms, `relaxed` first.
+- `handShape(body, side)`: the hand's form, start, direction, width and length, thumb tip,
+  whether the palm faces out, and its clasp point or its grip with the held item's axis.
+- `poseAnchor(body)`: the anchor's side, point and axis.
+- `armGeometry(body, side)`: the sleeve's joints, directions, normals and radii.
+
+`FB.portraitAnatomy.armPoints` also reports each side's hand form and clasp point. Painting stays
+pure; the pose record adds no saved state and no mod field.
 
 ### Pose records and role rules
 
-data/figure_poses.js holds the default pose only, and js/portrait_poses.js selects no pose.
+data/figure_poses.js holds seven selectable pose records beside `today`: `relaxed` (the same
+arms), `handOnBelt`, `handOnHilt`, `clasped`, `holdingBook`, `holdingTool` and `holdingWeapon`.
+The same table holds the rule rows. A rule row is an entry with `select` naming a pose record,
+a `weight` and optional conditions: `tier` and `rank` ranges (the figure's station band and the
+character's realm rank), `roles` and `notRoles` (career roles, primary or secondary), `stages`
+(child under 13, youth 13 to 15, adult 16 to 54, elder from 55), `sex` and `hand` (the art kinds
+of the items in the two hands; one must be listed, so `handOnHilt` needs a sheathed sword, seax
+or dagger and `holdingBook` a book). `FB.figurePose.select(period)` collects every row whose
+conditions hold, in id order, and draws one by weight from the figure's identity hash: no
+generator, no state, so the same figure always takes the same pose and a row of figures varies.
+A figure no row matches takes `relaxed`. The selection reads only what the descriptor holds:
+the spec's tier, age, sex, profession and identity, the character's rank and the equipped hand
+items. `holdingTool` names a tool art kind per career role in its `tools` table
+(`FB.figurePose.tool`), which the descriptor stores as `spec.poseTool` for the carry table to
+draw; the figure's visual key gains `pose=<id>`, and `poseTool=<kind>` when a tool is given. The
+bust has no pose. Presentation: nothing is shown to the player beyond the figure's stance; the
+rows are data, so a mod adds a pose record (`figurePoses`) or replaces a rule row by id to change
+who takes it. Technology impact: none, since poses gate nothing.
 
 ### Shading, drape and folds
 
@@ -2370,11 +2538,136 @@ The figure's form shading is the flat wash described above.
 
 ### Cloth body kinds
 
-The cloth kinds are declared; js/portrait_body_kinds.js registers no painter yet.
+js/portrait_body_kinds.js registers a painter for every declared cloth kind: `figure` for the
+standing figure, `sleeves` for the body kinds and `shoulders` for the bust (all but the
+undertunic, since the bust has no under layer). It also registers an item art kind of the same id,
+so an item of the kind draws the garment on its item card, flat and inside the item design box.
+Technology impact is none: the painters are presentation and gate nothing.
+
+Each painter reads the kind's silhouette record when it paints, so a record a mod replaces paints
+at once: `length` sets the hem (floor, ankle, calf, knee, thigh, hip or short; any other length
+paints at the knee), `sleeves` sets the sleeve (`wide` ends partway down the forearm in a hanging
+edge over the tight sleeve of the layer beneath, `short` above the elbow), and the opening and
+closure are drawn by the kind's own construction. Every painter shades its own outline through
+the kit's `formShade` and paints the `variation` and `finish` decorations those hooks return.
+The cloth is the worn item's (the first of its metals, cloths or leathers lists, one chosen by
+the copy's visual seed, with its threads, trims or gems for trim), else the wardrobe layer's that
+dresses the kind, else the figure's garment cloth. Painting draws no RNG and changes no state.
+
+On the standing figure a body kind paints inside the garment outline the figure already has (the
+wardrobe garment, or the kind's fallback), so where its hem is shorter than that outline the layer
+beneath shows below it: the wardrobe's under layer, else linen. Under and over kinds paint their
+own outline. Openings show the same layer beneath. On the bust, body kinds draw their collar,
+opening and bands over the torso and the robe its drape beyond the shoulders; over kinds paint
+their own shape; an undertunic shows only in the opening of an open-fronted garment over it.
+
+#### Presentation
+
+- Undertunic (under): a plain calf-length tunic with a neck slit and a creased hem.
+- Long tunic: ankle length with gored skirt panels, bloused over the belt, a banded neck and a
+  woven hem border; banded cuffs.
+- Robe: floor length and loose, hanging in long folds from a round yoke; wide sleeves.
+- Robe of honour: floor length, open down the front over the layer beneath, its front edges
+  banded in woven script and tied with a side sash; tiraz bands of script around the upper arms
+  and banded cuffs.
+- Coat: knee length, buttoned down the front to the belt under a standing collar and split
+  below it; deep cuffs.
+- Riding coat: knee length, the front lapped across from the left shoulder under a broad woven
+  border and a turned lapel, slit at both sides of the skirt; banded cuffs.
+- Wrap coat (the deel and the caftan): calf length, the front flap curving from the throat to the
+  wearer's right side and closed there with knotted buttons, a standing collar and a broad sash in
+  a second cloth; cuffs in the same cloth.
+- Surcoat (over): calf length and sleeveless, parted in two cloths, slit for riding, with the
+  wearer's house arms on the breast drawn by the house crest painter in its heraldic style. The
+  arms are keyed by the portrait's house hue, so members of one house wear the same arms; they
+  need not match the crest the house's cards show.
+- Burnous (over): a floor-length hooded wrap open down the front, the hood lying in a roll about
+  the neck and fastened with a knot.
+- Dalmatic: knee length with wide sleeves, clavi from the shoulders to the hem, woven roundels on
+  the skirt (and at the shoulders when the item's art has `bands`), a doubled hem band and two
+  bands on each sleeve.
+- Padded jack: knee length and diamond quilted, the front bound in tape and laced to the waist,
+  padded rolls at the collar and the hem; quilted sleeves.
+- Gown: floor length with a fitted bodice laced at the side, a brooch at the throat and a skirt in
+  fine pleats; a row of buttons along each forearm.
+
+Each item card picture is the kind's flat cut in the item's colors: the wide-sleeved robe and
+dalmatic, the open banded robe of honour, the split coat, the lapped riding coat, the side-closing
+wrap coat with its sash, the parted surcoat with arms, the hooded burnous, the quilted jack and the
+fitted gown.
 
 ### Armour kinds
 
-The armour kinds are declared; js/portrait_armour.js registers no painter yet.
+js/portrait_armour.js registers a painter for each declared armour kind. The body armours (mail,
+scale, lamellar, brigandine and plate) paint at the over layer, at figure size (`figure` for the
+body, `sleeves` for each arm) and at bust size (`shoulders`). The armoured feet (mailChausses and
+sabatons) paint at the feet layer, in place of the built-in shoes. Each kind is its own
+construction:
+
+- **Mail:** a hauberk with long sleeves and a knee-length skirt split at the front. It has a
+  close round neck bound in leather, cut low enough for a coif to sit over it.
+- **Scale:** a coat of scales hung in rows, each row lapping the row below. It is bound in
+  leather at the neck and hem and has short sleeves.
+- **Lamellar:** rows of narrow lames laced across their upper part, with short sleeves. It laces
+  shut down the wearer's left side.
+- **Brigandine:** cloth over small plates, opening down the front and fastened by three strapped
+  buckles. Rows of rivet heads show on the cloth when the item's art sets `studs`, and stitched
+  rows otherwise. A preview with no item shows the rivets. It has short sleeves.
+- **Plate:** separate plates on the torso, arms and legs:
+  - torso: a breastplate with a medial ridge and a rolled neck over a mail standard, then a
+    fauld of three hooped lames, two tassets and a mail skirt below;
+  - arms: pauldron lames, rerebrace, couter with its wing and vambrace;
+  - legs: cuisse, poleyn with its wing and greave.
+
+  The leg plates are drawn only when the wardrobe garment leaves the legs bare. A floor-length
+  garment covers them.
+- **Mail chausses:** mail on the legs and feet, gartered below the knee and strapped under a
+  leather sole.
+- **Sabatons:** the foot covered in overlapping lames from the ankle to the pointed toe, with an
+  ankle band.
+
+The wardrobe's under layer shows where the period wore it. The figure recolours the garment under
+a worn body item in the item's colours. Where an armour kind has a painter, the painter gives
+that garment its own wardrobe cloth back and lets it show:
+
+- the collar inside the armour's neck opening;
+- the sleeve below a short armour sleeve, and the cuff at the wrist;
+- through the split skirt of a hauberk, and below a short hem.
+
+The plate arm shows the arming doublet at the joints. Each armour sleeve ends at a share of the
+arm, measured along it, so the cut follows the pose. The hem's reach comes from the kind's
+declared `silhouette.length`, and its sleeve from `silhouette.sleeves`. The brigandine declares
+short sleeves. Until the layers compose their lengths, the garment keeps its own length under the
+armour. A floor-length gown therefore still shows below a hauberk.
+
+Mail rings and scales follow the cached-tile rule. Each mesh is drawn once per mesh, colour and
+device pixel size into a small tile canvas, and the figure fills its outline from that tile as a
+repeating pattern. No ring or scale is stroked on the figure. The cache holds at most 48 tiles,
+drops the oldest first, and clears with `FB.clearPortraitCache`. A cold paint is therefore cold
+for the tiles too. `FB.portraitArmour` reads the cache for diagnostics:
+
+| Member | Returns |
+| --- | --- |
+| `kinds()` | the kinds the file paints |
+| `tiles()` | the cached tile canvases |
+| `tileKeys()` | the cache keys |
+| `tilesBuilt()` | how many tiles have been drawn since load |
+| `clearTiles()` | empties the cache |
+
+Every painter calls the kit's `formShade` inside the outline it painted, then `variation` and
+`finish`. Colours come only from the item's art and saved seed and from the wardrobe:
+
+- metal from `metals`;
+- lacing from `grips`, `leathers` or `cords`;
+- brigandine cloth from `cloths` or `leathers`.
+
+At icon size the bust shows the armour's colour without texture. Painting is pure and
+deterministic.
+
+The kinds the built-in item picture lacks also register an item picture (`itemArt`): scale,
+brigandine, mailChausses and sabatons. Their texture is dropped below about six device pixels per
+ten design units, so the outline still reads at small sizes. The brigandine picture shows rivets
+when its art sets `studs` and stitched rows otherwise.
 
 ### Cloak and gloves slots
 

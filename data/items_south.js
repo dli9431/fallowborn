@@ -32,7 +32,7 @@ FBDATA.items_south = {
   tiraz_robe: { name:'Tiraz Robe', icon:'🧥', rarity:'fine', value:50,
     madeIn:[{ applicability:{ cultures:['arabic', 'persian'], religionGroups:['muslim'], yearMin:700, yearMax:1200 } }],
     unique:false, slot:'body', ageMin:10, fx:{ dip:1, prestige:0.5 }, qualityFx:{ prestige:0.5 },
-    art:{ kind:'jack', bands:true, cloths:['#e3d8bb','#d7c7a0'], threads:['#8e2f2a','#2f4a6e'] },
+    art:{ kind:'robeOfHonour', bands:true, cloths:['#e3d8bb','#d7c7a0'], threads:['#8e2f2a','#2f4a6e'] },
     desc:'A robe with a woven band of writing that names the ruler. Caliphs gave such robes to men they meant to honor.' },
   berber_burnous: { name:'Berber Burnous', icon:'🧥', rarity:'fine', value:35,
     cultures:['berber'],

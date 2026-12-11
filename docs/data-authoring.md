@@ -819,7 +819,7 @@ Nothing to author.
 
 ### Layered figure and bust pipeline
 
-Nothing to author.
+Dress a layer with data, never an engine branch: a wardrobe's under, over and cloak rules (with their own color) or a body item whose art names a declared kind. Each layer paints in its own color and region, the outermost layer whose kind has sleeves gives the sleeves, and a body item of an under, over or cloak kind is worn over the wardrobe garment at its own layer once that kind's painter registers; until then it replaces the garment with its fallback, as any other body item does. Give a declared kind the sleeves it really has, since a sleeveless over kind leaves the sleeves to the garment beneath. Name a declared kind rather than the legacy jack and chest art kinds, which still draw the gambeson. A registered garment may decorate its own sleeves (a tiraz band, say) in engine code.
 
 ### Body, legs, feet and women's shape
 
@@ -831,7 +831,13 @@ data/figure_poses.js holds the default pose record only.
 
 ### Pose records and role rules
 
-No pose rule exists yet.
+Author a pose as a record with `arms` (see docs/MODDING.md, Figures and garments) and let the
+rule rows choose it: a row names the pose in `select`, gives a `weight` and narrows by `tier`,
+`rank`, `roles`, `stages`, `sex` and `hand`. A pose that needs an item, such as a hand on a hilt,
+names the item art kinds in `hand`, so a figure without one falls back to the other rows (and
+to `relaxed`). Replace a shipped row by its id to retune it without restating any arms. Author
+two independent configurations, for example one new pose with its row and one retuned row, and
+import them as real JSON mods.
 
 ### Shading, drape and folds
 
