@@ -1,0 +1,18 @@
+{
+  "name": "Every hair style for every sex",
+  "looks": {
+    "hairSex": {
+      "crop": ["m", "f"],
+      "sidePart": ["m", "f"],
+      "curly": ["m", "f"],
+      "longLoose": ["m", "f"],
+      "braids": ["m", "f"],
+      "bun": ["m", "f"],
+      "bowl": ["m", "f"],
+      "sweptBack": ["m", "f"],
+      "shoulderWaves": ["m", "f"],
+      "tiedBack": ["m", "f"],
+      "crownBraid": ["m", "f"]
+    }
+  }
+}

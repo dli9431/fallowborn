@@ -109,6 +109,17 @@ FBDATA.looks = {
   /* ----- end default beards ----- */
 
   /* ----- Hair style sex eligibility ----- */
+  /* The sexes each generated hair style may be drawn for. A drawn style the
+     sex may not wear is drawn again from the table's eligible styles, so an
+     identity whose drawn style is already eligible keeps it. A style left
+     out here may be drawn for either sex. Barber choices and authored
+     portraits are not limited. */
+  hairSex:{
+    crop:['m'], sidePart:['m','f'], curly:['m','f'], longLoose:['m','f'],
+    braids:['f'], bun:['f'],
+    bowl:['m'], sweptBack:['m'], shoulderWaves:['f'], tiedBack:['m','f'], crownBraid:['f'],
+    receding:['m'], bald:['m'], tonsure:['m']
+  },
   /* ----- end hair style sex eligibility ----- */
 
   /* ----- Clergy faith rules ----- */
