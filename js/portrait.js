@@ -5743,7 +5743,37 @@ window.FB = window.FB || {};
     /* ===== Figures and garments: paper doll loading =====
        The figure-only scripts (js/portrait_anatomy.js,
        js/portrait_poses.js, js/portrait_figure.js and
-       js/portrait_carry.js) load with the page today. */
+       js/portrait_carry.js) load on the first figure paint through
+       FB.figureFiles (js/main.js). Until they are ready the canvas shows a
+       placeholder, is left unstamped and is painted again when they
+       arrive; a canvas painted for another character meanwhile is not
+       touched. Without the loader the figure paints as the page has it. */
+    var figureFiles=FB.figureFiles;
+    if(figureFiles&&!figureFiles.ready()){
+      var waiting={c:c,state:state,opts:opts};
+      canvas._fbFigureWait=waiting;
+      canvas.setAttribute('data-figure-loading','true');canvas.setAttribute('aria-busy','true');
+      var pctx=canvas.getContext('2d'),pw=canvas.width,ph=canvas.height;
+      if(pctx&&pw&&ph){
+        pctx.save();pctx.setTransform(1,0,0,1,0,0);pctx.clearRect(0,0,pw,ph);
+        pctx.fillStyle='rgba(200,170,90,0.14)';
+        pctx.beginPath();pctx.arc(pw*0.5,ph*0.14,pw*0.13,0,Math.PI*2);pctx.fill();
+        pctx.beginPath();pctx.moveTo(pw*0.3,ph*0.3);pctx.lineTo(pw*0.7,ph*0.3);
+        pctx.lineTo(pw*0.74,ph*0.62);pctx.lineTo(pw*0.66,ph*0.94);pctx.lineTo(pw*0.34,ph*0.94);
+        pctx.lineTo(pw*0.26,ph*0.62);pctx.closePath();pctx.fill();pctx.restore();
+      }
+      figureFiles.load(function(error){
+        if(canvas._fbFigureWait!==waiting)return;
+        canvas._fbFigureWait=null;
+        if(error){canvas.setAttribute('data-figure-loading','failed');canvas.removeAttribute('aria-busy');return;}
+        FB.paintPaperDoll(canvas,c,state,waiting.opts);
+      });
+      return;
+    }
+    canvas._fbFigureWait=null;
+    if(canvas.hasAttribute('data-figure-loading')){
+      canvas.removeAttribute('data-figure-loading');canvas.removeAttribute('aria-busy');
+    }
     /* ===== end paper doll loading ===== */
     ensurePortraitState(state);
     var descriptor=portraitDescriptor(state,c,state.date.year,opts);
