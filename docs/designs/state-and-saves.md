@@ -2860,3 +2860,17 @@ campaign open; no successor rebuilds the line-ended screen instead. If that page
 yet registered the saved death message's English source, the screen derives a localized plain
 cause from its semantic name/year/age parameters and omits an unresolved quip instead of exposing
 an internal message key.
+
+## Period appearance
+
+### Items record where and when they were made
+
+Item instances, snapshots and resolved items carry no origin field. js/items.js has inert origin
+hooks at item creation, snapshot and resolution; they write nothing, so the save format, the
+item instance shape and existing saves are unchanged.
+
+### Shape registry
+
+A registered hair style or beard cut is stored in saved appearance by its registry id, the same
+way as a built-in id. Normalization keeps a registered id while the shape is registered and drops
+an unknown id exactly as before; nothing about the registry itself is saved.

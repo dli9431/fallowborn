@@ -9446,3 +9446,156 @@ No historical transaction is inferred from a mod's starting property or rank.
 It returns `{record, entries}` rows without changing the archive. Ordinary JSON
 enterprise definitions still use the canonical acquisition transaction; no new
 mod root, executable authoring hook, save envelope or history-import API exists.
+
+## Period appearance
+
+Period appearance gives portraits, dress and item pictures the look of a
+character's culture, faith and campaign year. Its data files and engine
+extension points exist; no JSON mod key for it exists yet, and every table
+below is empty, so portraits and items look as they did before.
+
+### Shape registry
+
+`FB.portraitShapes` (js/portrait.js) is the trusted engine registry for
+portrait shapes the built-in painter lacks. Its tables are `hair`, `beard`,
+`garment`, `headwear` and `itemArt`. Scripts loaded after js/portrait.js
+(js/portrait_styles.js for hair and beards, js/portrait_garments.js for
+garments and headwear, js/portrait_item_art.js for item art) call
+`FB.portraitShapes.register(table, id, entry)`. It is an engine script API, not
+a JSON mod field.
+
+- `id` is a letter followed by letters, digits or underscores. An id the painter
+  already draws (built-in hair styles including receding, bald and tonsure,
+  beard cuts and render cuts, garments, headwear kinds, and the generic item
+  emblem), an id already registered and an `Object.prototype` name are
+  rejected. Item art kinds are otherwise open strings: a built-in kind drawn by
+  the item painter wins over a registered kind of the same name.
+- `entry.paint(ctx, part)` draws the shape. `part.layer` names the layer:
+  hair `back`, `shadow`, `front` and `sheen` (large renders only); beard
+  `beard` and `moustache`; headwear `back` and `front`; garment `shoulders`
+  (bust and icon) and `figure` (the full figure's garment detail); item art
+  `art`, in the item's design space of about -50 to 50. `part` also carries
+  `face` and `scaffold` (head landmarks), `body` and `cloth` (figure garment),
+  `item` and `colors` (`metal`, `base`, `accent`, `polish`), `spec` (the
+  resolved look), `quality` (`icon`, `fine`, `rich`) and `kit`, the painter's
+  own drawing helpers. The painter saves and restores the canvas state around
+  the call.
+- `entry.label()` returns routed display text, for example
+  `function () { return FB.T('Braided beard'); }`.
+- Optional fields: `rise` (head units of headroom the bust framing reserves, for
+  hair and headwear); beard `family` (`moustache`, `beard`, `beardMoustache`,
+  `goatee` or `sideburns`; default `beard`) and `kind` (`short`, `full` or
+  `long`; default `full`); headwear `variants` (a list of variant names, one
+  chosen per identity) and `coversHair`; garment `shape` (`length` `floor`,
+  `knee` or `short` and the other garment-library flags, over a plain tunic).
+
+The painter consults a table only for an id it does not draw itself. A
+registered hair style or beard cut joins `FB.PORTRAIT_HAIR_STYLES` or
+`FB.PORTRAIT_BEARD_CUTS`, survives saved appearance normalization, is a barber
+choice after the built-in ones (a beard cut adds the barber style
+`shape:<id>` in its family at its length) and is accepted by
+`FB.validateWardrobeData` in culture hair tendencies and faith attire beard
+cuts. A registered garment or headwear kind may be named by any wardrobe,
+including a JSON mod's `wardrobes`, and by faith attire. An item definition may
+name a registered art kind in `art.kind` or `artEras`. `get(table, id)`,
+`ids(table)` (registration order), `known(table, id)` (built-in or registered:
+selectable hair styles, beard render cuts, wardrobe garments, headwear kinds;
+registered item art kinds), `label(table, id)` and `unregister(table, id)`
+complete the API. An empty registry paints every portrait exactly as the
+built-in tables do.
+
+### Look resolver and grooming profiles
+
+data/looks.js declares `FBDATA.looks` and `FBDATA.lookCultures`, both empty.
+The look resolver hook at the end of js/portrait.js and js/portrait_looks.js
+are inert.
+
+### Random beard roster
+
+The default beards block of data/looks.js is empty.
+
+### Hair style sex eligibility
+
+The hair style sex eligibility block of data/looks.js is empty.
+
+### Clergy grooming by faith
+
+The clergy faith rules block of data/looks.js is empty.
+
+### Grooming data, West
+
+data/looks_west.js declares `FBDATA.looks_west`, keyed by culture id, and joins
+it into `FBDATA.lookCultures`; a culture another file declares is an error. No
+profile is declared.
+
+### Grooming data, East
+
+data/looks_east.js joins `FBDATA.looks_east` into `FBDATA.lookCultures` the same
+way. No profile is declared.
+
+### Grooming data, South
+
+data/looks_south.js joins `FBDATA.looks_south` into `FBDATA.lookCultures` the
+same way. No profile is declared.
+
+### Dress follows culture, faith, period and court
+
+The court latitude block of data/looks.js is empty and the wardrobe selection
+hook at the end of js/portrait.js is inert.
+
+### Garment and headwear shapes for regional dress
+
+js/portrait_garments.js registers no garment or headwear yet.
+
+### Item art follows culture, faith and period
+
+The item art selection hook at the end of js/portrait.js is inert.
+
+### Dress and item art, West
+
+data/wardrobes_west.js joins `FBDATA.wardrobes_west` into `FBDATA.wardrobes`
+(a wardrobe id that already exists is an error) and data/item_art_west.js joins
+`FBDATA.item_art_west` into `FBDATA.itemArtProfiles`. Both are empty.
+
+### Dress and item art, East
+
+data/wardrobes_east.js and data/item_art_east.js join their empty tables the
+same way.
+
+### Dress and item art, South
+
+data/wardrobes_south.js and data/item_art_south.js join their empty tables the
+same way.
+
+### Barber lists period styles first
+
+The barber lists built-in styles first and registered styles after them, in
+registration order. The barber order hook at the end of js/items.js is inert.
+
+### New hair and beard styles
+
+js/portrait_styles.js registers no hair style or beard cut yet.
+
+### New item art kinds for regional items
+
+js/portrait_item_art.js registers no item art kind yet.
+
+### Items record where and when they were made
+
+Item instances and snapshots hold no origin; the item origin hooks at the end of
+js/items.js are inert.
+
+### New items, West
+
+data/items_west.js joins `FBDATA.items_west` into `FBDATA.items` before
+data/markets.js assigns market baskets, the way the period item files do; an id
+that already exists is an error. No item is declared.
+
+### New items, East
+
+data/items_east.js joins `FBDATA.items_east` the same way. No item is declared.
+
+### New items, South
+
+data/items_south.js joins `FBDATA.items_south` the same way. No item is
+declared.

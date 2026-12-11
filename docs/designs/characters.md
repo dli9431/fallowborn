@@ -1854,3 +1854,108 @@ Focused household management is also derived from the shared authority boundary.
 `FB.isExternalHouseholdAuthority` suppresses equipment, career, and prospective-retainer
 actions for a reigning ruler or local lord even when that character is a spouse or cultivated
 contact; the owning mutations revalidate the same exclusion.
+
+## Period appearance
+
+Period appearance has its data files, engine scripts and extension points, all empty or inert.
+With nothing registered or authored, every portrait paints the same pixels as before and no
+grooming, dress, barber or save behavior changes.
+
+### Shape registry
+
+`FB.portraitShapes` in js/portrait.js holds hair, beard, garment, headwear and item art painters
+the built-in painter lacks. It starts empty. The painter consults it only for an id it does not
+draw itself: hair back, shadow, sheen and front layers, beard and moustache layers, headwear back
+and front layers, the garment's figure detail and bust shoulders, and item art. A registered hair
+style or beard cut joins the appearance lists, is kept by saved appearance normalization and
+accepted by wardrobe validation; a registered garment or headwear kind may be named by
+wardrobes and faith attire. Registered headwear may declare variants, cover the hair and reserve
+headroom; registered hair may reserve headroom; a registered beard cut names its barber family and
+length. Ids the painter already draws are refused. Schema: docs/MODDING.md (Period appearance).
+
+### Look resolver and grooming profiles
+
+The portrait descriptor builds one period context per render and passes it through an inert
+look resolver hook after the appearance spec resolves; its key contributes nothing while the
+hook adds no key. js/portrait_looks.js is empty and FBDATA.looks holds no profile.
+
+### Random beard roster
+
+data/looks.js has an empty default beards block; random beards are unchanged.
+
+### Hair style sex eligibility
+
+data/looks.js has an empty hair style eligibility block; hair choice is unchanged.
+
+### Clergy grooming by faith
+
+data/looks.js has an empty clergy faith rules block; faith attire grooming is unchanged.
+
+### Grooming data, West
+
+data/looks_west.js joins an empty culture table into FBDATA.lookCultures.
+
+### Grooming data, East
+
+data/looks_east.js joins an empty culture table into FBDATA.lookCultures.
+
+### Grooming data, South
+
+data/looks_south.js joins an empty culture table into FBDATA.lookCultures.
+
+### Dress follows culture, faith, period and court
+
+The descriptor passes its period context through an inert wardrobe selection hook before
+costume resolution; the chosen wardrobe is unchanged. data/looks.js has an empty court latitude
+block.
+
+### Garment and headwear shapes for regional dress
+
+js/portrait_garments.js registers no garment or headwear yet.
+
+### Item art follows culture, faith and period
+
+Equipped item art passes through an inert selection hook; worn items look as before.
+
+### Dress and item art, West
+
+data/wardrobes_west.js and data/item_art_west.js declare empty tables joined into
+FBDATA.wardrobes and FBDATA.itemArtProfiles.
+
+### Dress and item art, East
+
+data/wardrobes_east.js and data/item_art_east.js declare empty tables joined the same way.
+
+### Dress and item art, South
+
+data/wardrobes_south.js and data/item_art_south.js declare empty tables joined the same way.
+
+### Barber lists period styles first
+
+The barber offers registered hair styles and beard cuts after the built-in ones; a registered
+beard cut appears as the style `shape:<id>` in its family and keeps its own label. An inert
+period order hook receives the barber options before they are returned.
+
+### New hair and beard styles
+
+js/portrait_styles.js registers no hair style or beard cut yet.
+
+### New item art kinds for regional items
+
+js/portrait_item_art.js registers no item art kind yet.
+
+### Items record where and when they were made
+
+Items record no origin yet; see docs/designs/items.md.
+
+### New items, West
+
+data/items_west.js declares no item yet.
+
+### New items, East
+
+data/items_east.js declares no item yet.
+
+### New items, South
+
+data/items_south.js declares no item yet.

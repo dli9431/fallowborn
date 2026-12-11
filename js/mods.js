@@ -2896,6 +2896,7 @@ window.FBMODS = window.FBMODS || [];
     validateEventParticipants(mod);
     validateEducationEvents(mod);
     validateContentPeriods(mod);
+    validatePeriodAppearance(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -3699,6 +3700,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.climateZones) mergeTable(FBDATA.climateZones, mod.climateZones);
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
     if (mod.wardrobes) mergeTable(FBDATA.wardrobes, mod.wardrobes);
+    applyPeriodAppearance(mod);
     if (mod.settlementLayouts) mergeTable(FBDATA.settlementLayouts, mod.settlementLayouts);
     if (mod.buildingSeasonProfiles) mergeTable(FBDATA.buildingSeasonProfiles, mod.buildingSeasonProfiles);
     if (mod.siegeSupportProfiles) mergeTable(FBDATA.siegeSupportProfiles, mod.siegeSupportProfiles);
@@ -3877,4 +3879,46 @@ window.FBMODS = window.FBMODS || [];
       );
     }
   }
+
+  /* Period appearance. validateBeforeApply calls validatePeriodAppearance
+     after content periods; M.apply calls applyPeriodAppearance after it
+     merges wardrobes. Each labelled region below owns one part. They are
+     currently inert: no period appearance mod key exists. */
+  function validatePeriodAppearance(mod) {
+    validatePeriodLooks(mod);
+    validatePeriodWardrobes(mod);
+    validatePeriodItemArt(mod);
+  }
+  function applyPeriodAppearance(mod) {
+    applyPeriodLooks(mod);
+    applyPeriodWardrobes(mod);
+    applyPeriodItemArt(mod);
+  }
+
+  /* ===== Period appearance: look profile validator ===== */
+  function validatePeriodLooks(mod) {
+    return mod;
+  }
+  function applyPeriodLooks(mod) {
+    return mod;
+  }
+  /* ===== end look profile validator ===== */
+
+  /* ===== Period appearance: wardrobe selection validator ===== */
+  function validatePeriodWardrobes(mod) {
+    return mod;
+  }
+  function applyPeriodWardrobes(mod) {
+    return mod;
+  }
+  /* ===== end wardrobe selection validator ===== */
+
+  /* ===== Period appearance: item art validator ===== */
+  function validatePeriodItemArt(mod) {
+    return mod;
+  }
+  function applyPeriodItemArt(mod) {
+    return mod;
+  }
+  /* ===== end item art validator ===== */
 })();

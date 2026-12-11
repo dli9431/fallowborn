@@ -727,3 +727,91 @@ Faith and church deeds keep their availability in data: a visibility record says
 Focus and deed variants
 
 A period, culture or role that does the same kind of work with its own wording, symbol, scene or numbers is a variant under the existing focus or deed id, not a new id; a different role doing different work gets its own id. Variants are read through one pure resolver in js/actions.js: the first variant whose selector (the shared context fields plus rolesAny and rolesNone) the player meets supplies its fields, otherwise the base record applies. Preview, tick, run, the Deeds panel, the Play button scene and shortcut labels all read the resolved record, so never read a focus or deed's numbers from FBDATA directly where a variant could apply. Nothing about a variant is saved. Dated authoring goes in data/actions_<date>.js (one FBDATA.datedActions table per bookmark date, merged once in load order before the first catalogue) and the events those records queue in data/events_actions_<date>.js, so each date can be authored without touching shared files. A record whose work still runs in the engine accepts only label, desc, icon and art variants until its work becomes a data routine. The independent action-variants-psalter.json (by bookmark) and action-variants-vigils.json (by culture) imports vary the same focus's wording and numbers, and the psalter import also varies a deed's label and cost; a malformed variant rejects the whole import before any catalogue changes. Exact fields are in docs/MODDING.md (Focus and deed variants). Technology impact is none: variants change how existing work is described and priced, not who may do it.
+
+## Period appearance
+
+Period appearance is presentation only. Its data lives in its own files so that each part can be authored without editing shared tables: data/looks.js (labelled blocks in FBDATA.looks, culture profiles in FBDATA.lookCultures), data/looks_<region>.js, data/wardrobes_<region>.js, data/item_art_<region>.js and data/items_<region>.js for the West, East and South regions. Each regional file declares one literal table and joins it to its shared table at load, rejecting an id that already exists. All of them are empty, so nothing about portraits or items has changed. Exact fields are in docs/MODDING.md (Period appearance).
+
+### Shape registry
+
+New hair styles, beard cuts, garments, headwear and item art kinds are engine painters registered in FB.portraitShapes from js/portrait_styles.js, js/portrait_garments.js and js/portrait_item_art.js, never edits to js/portrait.js, js/items.js or js/ui_modals.js. A registered id is then ordinary data: wardrobes, culture hair tendencies, faith attire, saved appearance and item definitions may name it, and hair styles and beard cuts become barber choices. Labels are routed through FB.T in the registering file.
+
+### Look resolver and grooming profiles
+
+No grooming profile is authored yet.
+
+### Random beard roster
+
+No default beard data is authored yet.
+
+### Hair style sex eligibility
+
+No hair style eligibility is authored yet.
+
+### Clergy grooming by faith
+
+No clergy faith rule is authored yet.
+
+### Grooming data, West
+
+data/looks_west.js holds no profile yet.
+
+### Grooming data, East
+
+data/looks_east.js holds no profile yet.
+
+### Grooming data, South
+
+data/looks_south.js holds no profile yet.
+
+### Dress follows culture, faith, period and court
+
+No court latitude data is authored yet.
+
+### Garment and headwear shapes for regional dress
+
+No garment or headwear is registered yet.
+
+### Item art follows culture, faith and period
+
+No item art profile is read yet.
+
+### Dress and item art, West
+
+data/wardrobes_west.js and data/item_art_west.js hold no entries yet.
+
+### Dress and item art, East
+
+data/wardrobes_east.js and data/item_art_east.js hold no entries yet.
+
+### Dress and item art, South
+
+data/wardrobes_south.js and data/item_art_south.js hold no entries yet.
+
+### Barber lists period styles first
+
+The barber lists registered styles after the built-in ones.
+
+### New hair and beard styles
+
+No hair style or beard cut is registered yet.
+
+### New item art kinds for regional items
+
+No item art kind is registered yet.
+
+### Items record where and when they were made
+
+Items record no origin yet.
+
+### New items, West
+
+data/items_west.js holds no item yet.
+
+### New items, East
+
+data/items_east.js holds no item yet.
+
+### New items, South
+
+data/items_south.js holds no item yet.

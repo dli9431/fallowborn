@@ -400,7 +400,7 @@ window.FB = window.FB || {};
         if (typeof step[k] === 'number') fx[k] = (fx[k] || 0) + step[k] * steps;
       }
     }
-    return {
+    const resolved = {
       ref:ref,
       defId:defId,
       def:info.def,
@@ -419,6 +419,8 @@ window.FB = window.FB || {};
       value:Math.round((info.def.value || 0) *
         (quality === null ? 1 : QUALITY_VALUE[quality]))
     };
+    resolvedItemOrigin(inst || null, resolved);
+    return resolved;
   }
 
   function fitsSlot(item, slot) {
@@ -636,6 +638,7 @@ window.FB = window.FB || {};
         ? FB.ri(0, 2147483647) : opts.visualSeed >>> 0
     };
     if (opts.motif) inst.motif = String(opts.motif);
+    recordItemOrigin(state, inst, opts);
     state.itemInstances[ref] = inst;
     return ref;
   };
@@ -735,6 +738,7 @@ window.FB = window.FB || {};
     };
     if (item.quality) snap.quality = item.quality;
     if (item.motif) snap.motif = item.motif;
+    snapshotItemOrigin(item, snap);
     return snap;
   };
 
@@ -752,7 +756,7 @@ window.FB = window.FB || {};
         if (typeof step[k] === 'number') fx[k] = (fx[k] || 0) + step[k] * steps;
       }
     }
-    return {
+    const resolved = {
       ref:snapshot.ref || snapshot.defId,
       defId:snapshot.defId,
       def:info.def,
@@ -772,6 +776,8 @@ window.FB = window.FB || {};
       value:Math.round((info.def.value || 0) *
         (quality === null ? 1 : QUALITY_VALUE[quality]))
     };
+    resolvedItemOrigin(snapshot, resolved);
+    return resolved;
   };
 
   FB.itemQualityName = function (quality) {
@@ -975,6 +981,49 @@ window.FB = window.FB || {};
     return false;
   }
 
+  /* Hair styles and beard cuts registered in FB.portraitShapes are barber
+     choices after the built-in ones, in registration order. A registered
+     beard cut is its own render cut and adds one beard style, shape:<cut>,
+     in its barber family at its declared length. */
+  function registeredShapes(table) {
+    const shapes = FB.portraitShapes;
+    if (!shapes) return [];
+    return shapes.ids(table).map(function (id) { return shapes.get(table, id); })
+      .filter(Boolean);
+  }
+
+  function registeredShape(table, id) {
+    return FB.portraitShapes ? FB.portraitShapes.get(table, id) : null;
+  }
+
+  function barberHairChoices() {
+    return BARBER_HAIR.concat(registeredShapes('hair').map(function (shape) {
+      return { id:shape.id };
+    }));
+  }
+
+  function barberBeardCutChoices() {
+    return BARBER_BEARD_CUTS.concat(registeredShapes('beard').map(function (shape) {
+      return { id:shape.id };
+    }));
+  }
+
+  function barberBeardStyleList() {
+    return BARBER_BEARD_STYLES.concat(registeredShapes('beard').map(function (shape) {
+      return { id:'shape:' + shape.id, family:shape.family, kind:shape.kind, cut:shape.id };
+    }));
+  }
+
+  function registeredLabel(table, id) {
+    const label = FB.portraitShapes ? FB.portraitShapes.label(table, id) : '';
+    return label || id;
+  }
+
+  function barberPublicCut(cut) {
+    if (own(BARBER_PUBLIC_CUT, cut)) return BARBER_PUBLIC_CUT[cut];
+    return registeredShape('beard', cut) ? cut : 'natural';
+  }
+
   function barberAdultMan(state, c) {
     const year = state && state.date ? Number(state.date.year) || 0 : 0;
     const born = c && isFinite(c.born) ? Number(c.born) : year;
@@ -987,7 +1036,7 @@ window.FB = window.FB || {};
 
   function canonicalBeard(kind, cut) {
     if (!barberHas(BARBER_BEARD_KINDS, kind) ||
-        !barberHas(BARBER_BEARD_CUTS, cut)) return null;
+        !barberHas(barberBeardCutChoices(), cut)) return null;
     if (kind === 'none') cut = 'natural';
     else if (kind === 'stubble' && barberMoustacheCut(cut)) {
       kind = 'none'; cut = 'natural';
@@ -999,14 +1048,15 @@ window.FB = window.FB || {};
   }
 
   function barberStyleById(id) {
-    for (let i = 0; i < BARBER_BEARD_STYLES.length; i++) {
-      if (BARBER_BEARD_STYLES[i].id === id) return BARBER_BEARD_STYLES[i];
+    const styles = barberBeardStyleList();
+    for (let i = 0; i < styles.length; i++) {
+      if (styles[i].id === id) return styles[i];
     }
     return null;
   }
 
   function barberStylesForFamily(family) {
-    return BARBER_BEARD_STYLES.filter(function (style) {
+    return barberBeardStyleList().filter(function (style) {
       return style.family === family;
     });
   }
@@ -1014,8 +1064,9 @@ window.FB = window.FB || {};
   function barberBeardSelection(kind, cut) {
     const beard = canonicalBeard(kind, cut) ||
       { beardKind:'none', beardCut:'natural' };
-    for (let i = 0; i < BARBER_BEARD_STYLES.length; i++) {
-      const style = BARBER_BEARD_STYLES[i];
+    const styleList = barberBeardStyleList();
+    for (let i = 0; i < styleList.length; i++) {
+      const style = styleList[i];
       if (style.kind === beard.beardKind && style.cut === beard.beardCut) {
         return {
           beardFamily:style.family, beardStyle:style.id,
@@ -1026,6 +1077,9 @@ window.FB = window.FB || {};
     let family = 'beardMoustache';
     if (beard.beardKind === 'none') family = 'none';
     else if (beard.beardKind === 'stubble') family = 'stubble';
+    else if (registeredShape('beard', beard.beardCut)) {
+      family = registeredShape('beard', beard.beardCut).family;
+    }
     else if (barberMoustacheCut(beard.beardCut)) family = 'moustache';
     else if (beard.beardCut.indexOf('beard') === 0 ||
         beard.beardCut === 'chinstrap') family = 'beard';
@@ -1048,7 +1102,7 @@ window.FB = window.FB || {};
     const opts = appearance === undefined ? {} : { appearance:appearance };
     const look = FB.characterLook(c, state.date.year, state, opts);
     const beard = canonicalBeard(look.beardKind,
-      BARBER_PUBLIC_CUT[look.beardCut] || 'natural') ||
+      barberPublicCut(look.beardCut)) ||
       { beardKind:'none', beardCut:'natural' };
     return {
       hairStyle:look.hairStyle,
@@ -1069,7 +1123,7 @@ window.FB = window.FB || {};
     if (id === 'shoulderWaves') return FB.T('Shoulder waves');
     if (id === 'tiedBack') return FB.T('Tied back');
     if (id === 'crownBraid') return FB.T('Crown braid');
-    return id;
+    return registeredLabel('hair', id);
   }
 
   function barberBeardKindLabel(id) {
@@ -1101,7 +1155,7 @@ window.FB = window.FB || {};
     if (id === 'moustacheHandlebar') return FB.T('Handlebar moustache');
     if (id === 'moustacheWalrus') return FB.T('Walrus moustache');
     if (id === 'moustacheHorseshoe') return FB.T('Horseshoe moustache');
-    return id;
+    return registeredLabel('beard', id);
   }
 
   function barberBeardFamilyLabel(id) {
@@ -1156,6 +1210,9 @@ window.FB = window.FB || {};
     if (id === 'goateeLongMoustache') return FB.T('Long + moustache');
     if (id === 'sideburnsChops') return FB.T('Mutton chops');
     if (id === 'sideburnsImperial') return FB.T('Mutton chops + moustache');
+    if (typeof id === 'string' && id.indexOf('shape:') === 0) {
+      return registeredLabel('beard', id.slice(6));
+    }
     return id;
   }
 
@@ -1166,7 +1223,7 @@ window.FB = window.FB || {};
   }
 
   function barberBeardStyleChoices() {
-    return BARBER_BEARD_STYLES.map(function (style) {
+    return barberBeardStyleList().map(function (style) {
       return {
         id:style.id,
         family:style.family,
@@ -1192,22 +1249,22 @@ window.FB = window.FB || {};
     if (!c || c.dead) return { ok:false, code:'dead' };
     const facialHair = barberAdultMan(state, c);
     const effective = publicLook(c, state);
-    const choiceHair = barberHas(BARBER_HAIR, effective.hairStyle)
+    const choiceHair = barberHas(barberHairChoices(), effective.hairStyle)
       ? effective.hairStyle : 'crop';
     const choiceBeard = facialHair
       ? barberBeardSelection(effective.beardKind, effective.beardCut) : null;
-    return {
+    const options = {
       ok:true,
       cid:cid,
       cost:FB.barberCost(state),
       gold:Number(state.player.gold) || 0,
       facialHair:facialHair,
       beardOverridden:!!storedBeardAppearance(state, c),
-      hair:barberChoiceList(BARBER_HAIR, barberHairLabel),
+      hair:barberChoiceList(barberHairChoices(), barberHairLabel),
       beardKinds:facialHair
         ? barberChoiceList(BARBER_BEARD_KINDS, barberBeardKindLabel) : [],
       beardCuts:facialHair
-        ? barberChoiceList(BARBER_BEARD_CUTS, barberBeardCutLabel) : [],
+        ? barberChoiceList(barberBeardCutChoices(), barberBeardCutLabel) : [],
       beardFamilies:facialHair
         ? barberChoiceList(BARBER_BEARD_FAMILIES, barberBeardFamilyLabel) : [],
       beardStyles:facialHair ? barberBeardStyleChoices() : [],
@@ -1219,6 +1276,8 @@ window.FB = window.FB || {};
         beardStyle:choiceBeard ? choiceBeard.beardStyle : null
       }
     };
+    barberPeriodOrder(state, c, options);
+    return options;
   };
 
   function barberResultBase(state, cid) {
@@ -1246,7 +1305,7 @@ window.FB = window.FB || {};
       return result;
     }
     if (!selection || typeof selection !== 'object' ||
-        !barberHas(BARBER_HAIR, selection.hairStyle)) {
+        !barberHas(barberHairChoices(), selection.hairStyle)) {
       result.code = 'invalid_selection';
       return result;
     }
@@ -3122,4 +3181,31 @@ window.FB = window.FB || {};
     FB.lootItem(state, null, 'chest');
     FB.fns.plot_end(state);
   };
+
+  /* ===== Period appearance: barber order =====
+     FB.barberOptions calls barberPeriodOrder(state, c, options) with the
+     complete choice lists before returning them. A hook may reorder and mark
+     choices but keeps every choice available. It is currently inert. */
+  function barberPeriodOrder(state, c, options) {
+    return options;
+  }
+  /* ===== end barber order ===== */
+
+  /* ===== Period appearance: item origin =====
+     FB.createItemInstance calls recordItemOrigin(state, inst, opts) before it
+     stores a new instance; FB.itemSnapshot calls snapshotItemOrigin(item,
+     snap) before it returns a snapshot; item resolution calls
+     resolvedItemOrigin(source, resolved) with the saved instance or snapshot
+     (null for a bare definition id). They are currently inert: instances and
+     snapshots hold no origin. */
+  function recordItemOrigin(state, inst, opts) {
+    return inst;
+  }
+  function snapshotItemOrigin(item, snap) {
+    return snap;
+  }
+  function resolvedItemOrigin(source, resolved) {
+    return resolved;
+  }
+  /* ===== end item origin ===== */
 })();
