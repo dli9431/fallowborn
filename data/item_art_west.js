@@ -352,7 +352,9 @@ FBDATA.item_art_west = {
     items:{
       round_shield:{ woods:['#e0d8c0','#2a2622'] },
       ash_spear:{ metals:['#aeb6b6'] }
-    } }
+    } },
+  /* ----- Figures and garments: West garment art ----- */
+  /* ----- end west garment art ----- */
 };
 
 (function () {

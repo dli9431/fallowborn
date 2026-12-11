@@ -271,7 +271,9 @@ FBDATA.item_art_east = {
       leather_belt:{ metals:['#c9ced0','#cbb06a'] },
       padded_jack:{ lapped:true, cloths:['#2f5266','#7a3b2e'], threads:['#d0b46a','#c9bd9a'] }
     }
-  }
+  },
+  /* ----- Figures and garments: East garment art ----- */
+  /* ----- end east garment art ----- */
 };
 
 (function () {

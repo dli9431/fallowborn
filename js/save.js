@@ -1735,6 +1735,11 @@ window.FB = window.FB || {};
     if (FB.ensureItems) restoreRepair('items and equipment', function () {
       FB.ensureItems(FB.state);
     });
+    /* ===== Figures and garments: cloak and gloves restore =====
+       Restoring moves nothing between slots yet; equipped items keep the
+       slots they were saved in (docs/designs/state-and-saves.md, Figures
+       and garments). */
+    /* ===== end cloak and gloves restore ===== */
     if (FB.ensureHouseholdStandards) restoreRepair('household standards', function () {
       FB.ensureHouseholdStandards(FB.state);
     });

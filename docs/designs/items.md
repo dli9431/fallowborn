@@ -713,3 +713,108 @@ keeps its plain item in every county of every start. Many are drawn with the new
   a burnous, prayer beads, a Fatimid crescent pendant, a bronze neck cross, a lion incense
   burner, an inscribed Nishapur bowl and a painted Nubian bowl. A culture limit also covers its
   child cultures, so Berber pieces reach the Moors and Persian ones the Chorasmians.
+
+## Figures and garments
+
+An item's `art.kind` may name a declared figure kind (data/figure_kinds.js; docs/designs/characters.md,
+Figures and garments). On the standing figure a worn body item of a declared body kind, or of
+an under or over kind with no registered painter, draws the kind's fallback garment, and a feet
+item of a declared feet kind with no painter draws its fallback footwear; cloak and gloves kinds
+draw nothing on the figure yet. The bust keeps its torso, and the item card picture keeps the
+generic emblem for a kind no item art painter draws. No shipped item names a declared kind, so
+every item, slot, loadout and save is unchanged. Figure painters read an item's defId, ref,
+slot, quality, rarity, visualSeed, motif, origin and art; they add no item field and gate
+nothing.
+
+### Figure and bust paint baseline
+
+No item change.
+
+### Layered figure and bust pipeline
+
+No item change.
+
+### Body, legs, feet and women's shape
+
+No item change.
+
+### Arms and hands from pose records
+
+No item change.
+
+### Pose records and role rules
+
+No item change.
+
+### Shading, drape and folds
+
+No item change.
+
+### Cloth body kinds
+
+No item names a cloth body kind yet.
+
+### Armour kinds
+
+No item names an armour kind yet.
+
+### Cloak and gloves slots
+
+The item slots are unchanged: cloak and gloves are not item slots yet.
+
+### Cloak and glove painters
+
+No item names a cloak or gloves kind yet.
+
+### Per-copy variation
+
+The item card picture has an empty variation block in `FB.paintItem`; copies of one item draw
+alike.
+
+### Quality, rarity and wealth
+
+No item change.
+
+### West dress for women, layers and children
+
+No item change.
+
+### East dress for women, layers and children
+
+No item change.
+
+### South dress for women, layers and children
+
+No item change.
+
+### Carried items on the body and larger insets
+
+Hand items stay in the figure's inset panels.
+
+### Lazy figure loading
+
+No item change.
+
+### Children and infants
+
+No item change.
+
+### New West cloaks, gloves, garments and armour
+
+data/items_west.js and data/item_art_west.js end with empty worn garment blocks.
+
+### New East cloaks, gloves, garments and armour
+
+data/items_east.js and data/item_art_east.js end with empty worn garment blocks.
+
+### New South cloaks, gloves, garments and armour
+
+data/items_south.js and data/item_art_south.js end with empty worn garment blocks.
+
+### Figure coverage
+
+No item change.
+
+### Figure paint budget
+
+No item change.

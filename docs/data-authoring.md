@@ -804,3 +804,103 @@ Item origins are not authored. The engine records the making culture and year of
 ### New items by region
 
 Regional items go in data/items_<region>.js under the item rules of docs/designs/items.md (Items by place and period): a homeland, dates and technology through the existing fields, effects within the existing ranges, permanent ids and routed display text. Add only pieces the period item files lack, keep plain everyday gear unchanged in every start (make new pieces fine goods, or common military gear), and draw each with a built-in or registered art kind.
+
+## Figures and garments
+
+The standing figure and the bust are presentation only. Garments, armour, cloaks, gloves and footwear are declared kinds in data/figure_kinds.js (FBDATA.figureKinds, one labelled block each for cloth body kinds, armour and cloaks and gloves), each with a layer, a slot, a routed name, a silhouette and a fallback, the built-in shape it draws until its painter registers. Name a declared kind in a wardrobe or an item's art kind as soon as it is declared: it draws its fallback until then, so data can land before its painter. Painters are engine code registered in FB.portraitShapes.figure from the painter files, never data. Pose records live in data/figure_poses.js, and the item variation, finish and carry tables in data/item_variation.js, data/item_finish.js and data/item_carry.js. Nothing here is saved. Technology impact is none: figures gate nothing. Exact fields are in docs/MODDING.md (Figures and garments).
+
+### Figure kinds and wardrobe layers
+
+Declare a kind once, in the block of its layer, with the silhouette it has in the period (its length, sleeves, opening and closure) and the built-in fallback closest to it: a cloth garment for under and body kinds, any garment for over kinds, built-in footwear for feet kinds and none for cloaks and gloves. Wardrobe garments rules and faith attire swaps may name body kinds. A wardrobe may also list under, over and cloak rules beside its garments, with the ordinary station, role and roll conditions, so who wears a layer is data, never an engine branch on rank. A layer paints only once its painter registers, so a wardrobe may name one early. A JSON mod may declare its own kinds and name them in its wardrobes and items the same way.
+
+### Figure and bust paint baseline
+
+Nothing to author.
+
+### Layered figure and bust pipeline
+
+Nothing to author.
+
+### Body, legs, feet and women's shape
+
+Nothing to author.
+
+### Arms and hands from pose records
+
+data/figure_poses.js holds the default pose record only.
+
+### Pose records and role rules
+
+No pose rule exists yet.
+
+### Shading, drape and folds
+
+Nothing to author.
+
+### Cloth body kinds
+
+The cloth body kinds are declared; their painters are not registered.
+
+### Armour kinds
+
+The armour kinds are declared; their painters are not registered.
+
+### Cloak and gloves slots
+
+Cloak and gloves are not equipment slots yet; no item may name them as its slot.
+
+### Cloak and glove painters
+
+The cloak and gloves kinds are declared; their painters are not registered.
+
+### Per-copy variation
+
+data/item_variation.js is empty.
+
+### Quality, rarity and wealth
+
+data/item_finish.js is empty.
+
+### West dress for women, layers and children
+
+The West wardrobes name no figure layer.
+
+### East dress for women, layers and children
+
+The East wardrobes name no figure layer.
+
+### South dress for women, layers and children
+
+The South wardrobes name no figure layer.
+
+### Carried items on the body and larger insets
+
+data/item_carry.js is empty.
+
+### Lazy figure loading
+
+Nothing to author.
+
+### Children and infants
+
+Nothing to author.
+
+### New West cloaks, gloves, garments and armour
+
+The worn garment blocks of data/items_west.js and data/item_art_west.js are empty.
+
+### New East cloaks, gloves, garments and armour
+
+The worn garment blocks of data/items_east.js and data/item_art_east.js are empty.
+
+### New South cloaks, gloves, garments and armour
+
+The worn garment blocks of data/items_south.js and data/item_art_south.js are empty.
+
+### Figure coverage
+
+Nothing to author.
+
+### Figure paint budget
+
+Nothing to author.

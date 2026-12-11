@@ -320,7 +320,9 @@ FBDATA.item_art_south = {
       ash_spear:{ woods:['#7c5a33','#5e3f24'], metals:['#aeb6b6','#c4c9c6'] },
       leather_belt:{ leathers:['#6b4226','#4a3021'], metals:['#cfd3d2','#bfc4c4'] },
       silver_ring:{ metals:['#cfd3d2','#bfc4c4'], gems:['#8d1f2c','#2f6a58'] }
-    } }
+    } },
+  /* ----- Figures and garments: South garment art ----- */
+  /* ----- end south garment art ----- */
 };
 
 (function () {

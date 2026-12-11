@@ -1167,7 +1167,11 @@ window.FB = window.FB || {};
     clamp:function () { return clampV2.apply(null, arguments); },
     rgbMix:function () { return rgbMixV2.apply(null, arguments); },
     shade:function () { return shadeV2.apply(null, arguments); },
-    css:function () { return cssV2.apply(null, arguments); }
+    css:function () { return cssV2.apply(null, arguments); },
+    /* Kit hooks every figure painter calls (Figures and garments). */
+    formShade:function (ctx, part, path) { return KIT_HOOKS.formShade(ctx, part, path); },
+    variation:function (part) { return KIT_HOOKS.variation(part); },
+    finish:function (part) { return KIT_HOOKS.finish(part); }
   };
   /* Paints a registered id. part names the layer and what the layer draws
      on: face, scaffold, body, cloth, spec, item, colors and quality. */
@@ -1379,16 +1383,23 @@ window.FB = window.FB || {};
     };
   }
   /* Garment, cloth and trim come from the wardrobe's first matching rules;
-     the faith may then swap the garment (attire.garments). */
+     the faith may then swap the garment (attire.garments). A declared body
+     kind (FBDATA.figureKinds) draws its fallback garment and is kept as
+     cloth.figureKind. */
   var NEUTRAL_CLOTH = [122,102,72];
   var NEUTRAL_TRIM = [146,126,92], NEUTRAL_FUR = [122,104,84];
   function clothColors(spec, dress, variation) {
     var pick = firstDressRule(dress.wardrobe.garments, spec, dress) || {};
     var kind = typeof pick.garment === 'string' &&
       knownShape('garment', pick.garment) ? pick.garment : 'tunic';
+    if (figureLayerKind(pick.garment, 'body')) kind = pick.garment;
     var swaps = dress.attire.garments;
     if (plainObjectV2(swaps) && Object.prototype.hasOwnProperty.call(swaps, kind) &&
         knownShape('garment', swaps[kind])) kind = swaps[kind];
+    else if (plainObjectV2(swaps) && Object.prototype.hasOwnProperty.call(swaps, kind) &&
+        figureLayerKind(swaps[kind], 'body')) kind = swaps[kind];
+    var figureKind = knownShape('garment', kind) ? '' : kind;
+    if (figureKind) kind = figureKindRecord(figureKind).fallback;
     var color = validColorV2(pick.color) ? pick.color : NEUTRAL_CLOTH;
     var shift = clampV2(variation, -1, 1) * 12;
     var base = [clampV2(Math.round(color[0] + shift),0,255),
@@ -1396,9 +1407,11 @@ window.FB = window.FB || {};
       clampV2(Math.round(color[2] - shift*.4),0,255)];
     var trim = dressColor(dress.wardrobe.trim, spec, dress, NEUTRAL_TRIM);
     var fur = dressColor(dress.wardrobe.fur, spec, dress, NEUTRAL_FUR);
-    return {kind:kind,base:cssV2(base),dark:cssV2(shadeV2(base,-.12)),
+    var cloth = {kind:kind,base:cssV2(base),dark:cssV2(shadeV2(base,-.12)),
       deep:cssV2(shadeV2(base,-.22)),light:cssV2(shadeV2(base,.11)),
       trim:cssV2(trim),fur:cssV2(fur),raw:base,trimRaw:trim,furRaw:fur};
+    if (figureKind) cloth.figureKind = figureKind;
+    return cloth;
   }
   function normalizedArt(item, state, period) {
     var source = item && item.art || {};
@@ -1430,7 +1443,9 @@ window.FB = window.FB || {};
       quality:item.quality || (item.unique ? 'unique' : 'plain'),
       visualSeed:item.visualSeed === undefined
         ? hashOf(item.ref || item.defId || slot) : item.visualSeed >>> 0,
-      motif:item.motif || '',art:art
+      motif:item.motif || '',art:art,
+      rarity:item.def && typeof item.def.rarity === 'string' ? item.def.rarity : '',
+      origin:item.origin || null
     };
     result.key = [slot,result.ref,result.defId,art.kind,result.quality,
       result.visualSeed,result.motif,result.grip,JSON.stringify(art)].map(keyToken).join(':');
@@ -1669,6 +1684,7 @@ window.FB = window.FB || {};
       cultureHue:hashOf(culture)%360,skin:skinColors({tone:pigment},health)
     };
     spec.cloth = clothColors(spec,dress,saltedUnit(identity,'wardrobe-cloth',0)*2-1);
+    dressFigureLayers(spec,dress,period);
     if (authored) {
       ['faceWidth','jaw','chin','cheek','eyeSize','eyeSpacing','browWeight',
         'noseW','noseLen','mouthW','lipFull','yaw','bgHue'].forEach(function (key) {
@@ -1743,6 +1759,12 @@ window.FB = window.FB || {};
       ? hwVariants[saltedByte(identity,'wardrobe-hw-variant',0)%hwVariants.length] : '';
     spec.coversHair = !!HEADWEAR_COVERS[spec.headwear] || registeredCovers(spec.headwear);
     spec.earring = female && spec.adult && saltedByte(identity,'incidental-jewel',0)>96;
+    /* ===== Figures and garments: pose selection =====
+       The pose the standing figure takes (js/portrait_poses.js); empty is
+       the default pose. A selected pose joins the visual key. */
+    var figurePose = frame === 'figure' ? figurePoseOf(period) : '';
+    if (figurePose) { spec.pose = figurePose; period.keys.push('pose=' + figurePose); }
+    /* ===== end pose selection ===== */
     var markKey = ailments.marks.map(function (mark) {
       return keyToken(mark.id)+':'+keyToken(mark.mark)+':'+mark.severity;
     }).join(',');
@@ -1778,7 +1800,7 @@ window.FB = window.FB || {};
       return knownShape('headwear', kind);
     }
     function knownGarment(kind) {
-      return knownShape('garment', kind);
+      return knownShape('garment', kind) || figureLayerKind(kind, 'body');
     }
     function stationName(name) {
       return typeof name === 'string' && !!FB.station && own.call(FB.station, name) &&
@@ -1811,6 +1833,12 @@ window.FB = window.FB || {};
         else if (kind === 'garment' && !knownGarment(rule.garment)) {
           errors.push(FB.T('Wardrobe {id} names unknown garment {garment}.',
             { id:id, garment:String(rule.garment) }));
+        } else if (FIGURE_WARDROBE_LAYERS.indexOf(kind) >= 0 && !figureLayerKind(rule.kind, kind)) {
+          errors.push(FB.T('Wardrobe {id} names unknown {layer} kind {kind}.',
+            { id:id, layer:kind, kind:String(rule.kind) }));
+        } else if (FIGURE_WARDROBE_LAYERS.indexOf(kind) >= 0 && rule.color !== undefined &&
+            !validColorV2(rule.color)) {
+          invalidRule(id);
         } else if (kind === 'headwear' && !rule.faithCover && !knownHeadwear(rule.headwear)) {
           errors.push(FB.T('Wardrobe {id} names unknown headwear {headwear}.',
             { id:id, headwear:String(rule.headwear) }));
@@ -1830,6 +1858,7 @@ window.FB = window.FB || {};
       checkRules(id, wardrobe.fur, 'color');
       checkRules(id, wardrobe.headwear, 'headwear');
       checkRules(id, wardrobe.chain, 'chain');
+      FIGURE_WARDROBE_LAYERS.forEach(function (layer) { checkRules(id, wardrobe[layer], layer); });
     });
     function unknownCostume(owner) {
       var costume = owner && owner.costume;
@@ -2667,6 +2696,7 @@ window.FB = window.FB || {};
       var bc=hexToRgbV2(pickArt(bodyItem,['metals','cloths','leathers'],'#5b402b',2));
       if(bc){base=cssV2(bc);deep=cssV2(shadeV2(bc,-.22));raw=bc;}
     }
+    paintBustFigureLayers(ctx,f,spec,descriptor,q,'back');
     traceShoulders(ctx,f,bottom);
     fillStroke(ctx,base,deep,2);
     /* Cloth takes the same key as the face: the far shoulder turns into
@@ -2720,6 +2750,7 @@ window.FB = window.FB || {};
       ctx.lineTo(f.throatX+f.neckBaseW+4,f.collarY+12);ctx.stroke();
     }
     if(!bodyItem)paintShape('garment',spec.cloth.kind,ctx,{layer:'shoulders',face:f,spec:spec,quality:q});
+    paintBustFigureLayers(ctx,f,spec,descriptor,q,'');
   }
   function paintNeck(ctx, f, spec, q) {
     var u=f.u,top=f.neckTop,bot=f.neckBottom;
@@ -5314,658 +5345,23 @@ window.FB = window.FB || {};
     }
   }
   /* ---------- the standing figure ----------
-     Ported from the reference: hose with garters, splayed shoes, a
-     gown with the one detail that names its cloth kind, sleeves with
-     cuffs, and hands with fingers and a thumb web. */
-  function figureCloth(spec) {
-    var raw=spec.cloth.raw;
-    return {base:raw,dark:shadeV2(raw,-.12),deep:shadeV2(raw,-.22),
-      light:shadeV2(raw,.11),
-      trim:spec.cloth.trimRaw.slice(),fur:spec.cloth.furRaw.slice()};
-  }
-  function legPath(ctx, b, side) {
-    var xh=b.cx+side*b.stance,xa=b.cx+side*b.stance*.92;
-    var tk=b.hipY+(b.kneeY-b.hipY)*.5;
-    var ta=b.kneeY+(b.ankleY-b.kneeY)*.5;
-    ctx.beginPath();
-    ctx.moveTo(xh-b.legTop,b.hipY-4);
-    ctx.bezierCurveTo(xh-b.legTop*.98,tk,xh-b.legKnee*1.04,b.kneeY-6,
-      xh-b.legKnee,b.kneeY);
-    ctx.bezierCurveTo(xh-b.legKnee*.92,ta,xa-b.legAnkle*1.1,
-      b.ankleY-12,xa-b.legAnkle,b.ankleY);
-    ctx.lineTo(xa+b.legAnkle,b.ankleY);
-    ctx.bezierCurveTo(xa+b.legAnkle*1.1,b.ankleY-12,
-      xh+b.legKnee*.92,ta,xh+b.legKnee,b.kneeY);
-    ctx.bezierCurveTo(xh+b.legKnee*1.04,b.kneeY-6,xh+b.legTop*.98,tk,
-      xh+b.legTop,b.hipY-4);
-    ctx.closePath();
-  }
-  /* hose were two legs seamed up the back, bound with windings below a
-     working hem */
-  function legDetail(ctx, b, spec, hose, side, q) {
-    var hh=b.headH;
-    var xh=b.cx+side*b.stance,xa=b.cx+side*b.stance*.92;
-    var mid=(b.hipY+b.kneeY)*.5;
-    var g,gy,gx,gw,t;
-    ctx.save();
-    legPath(ctx,b,side);
-    ctx.clip();
-    ink(ctx,1.1,shadeV2(hose,-.28),.5,q);
-    ctx.beginPath();
-    ctx.moveTo(xh+side*b.legTop*.34,b.hipY);
-    ctx.bezierCurveTo(xh+side*b.legKnee*.40,mid,
-      xh+side*b.legKnee*.34,b.kneeY,
-      xa+side*b.legAnkle*.30,b.ankleY);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(xh-b.legKnee*.82,b.kneeY-hh*.025);
-    ctx.quadraticCurveTo(xh,b.kneeY+hh*.035,xh+b.legKnee*.82,
-      b.kneeY-hh*.025);
-    ctx.stroke();
-    if(!FB.station.isLanded(spec, null)||FB.professionHasRole(spec.profession,'arms')){
-      ink(ctx,hh*.038,shadeV2(hose,-.36),.85,q);
-      for(g=0;g<3;g++){
-        t=.18+g*.26;
-        gy=b.kneeY+(b.ankleY-b.kneeY)*t;
-        gx=mixV2(xh,xa,t);
-        gw=mixV2(b.legKnee,b.legAnkle,t)*1.5;
-        ctx.beginPath();
-        ctx.moveTo(gx-gw,gy-hh*.022);
-        ctx.lineTo(gx+gw,gy+hh*.022);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-  /* nearly front on, a foot shows its breadth and splays outward */
-  function shoePath(ctx, b, side) {
-    var x=b.cx+side*b.stance*.95;
-    var top=b.soleY-b.shoeH;
-    var inner=x-side*b.shoeW*.78;
-    var outer=x+side*b.shoeW*1.16;
-    ctx.beginPath();
-    ctx.moveTo(inner,top+b.shoeH*.18);
-    ctx.quadraticCurveTo(x,top-b.shoeH*.12,x+side*b.shoeW*.58,top+b.shoeH*.1);
-    ctx.bezierCurveTo(outer,top+b.shoeH*.42,outer,b.soleY-b.shoeH*.12,
-      outer-side*b.shoeW*.1,b.soleY);
-    ctx.lineTo(inner-side*b.shoeW*.06,b.soleY);
-    ctx.quadraticCurveTo(inner-side*b.shoeW*.16,b.soleY-b.shoeH*.45,
-      inner,top+b.shoeH*.18);
-    ctx.closePath();
-  }
-  function gownPath(ctx, b) {
-    var hemHalf=b.hipHalf*(b.floorLength?1.62:1.18);
-    ctx.beginPath();
-    ctx.moveTo(b.cx-b.shoulderHalf*.34,b.shoulderY-4);
-    ctx.bezierCurveTo(b.cx-b.shoulderHalf*.86,b.shoulderY+2,
-      b.cx-b.chestHalf,b.chestY-8,b.cx-b.chestHalf,b.chestY);
-    ctx.bezierCurveTo(b.cx-b.chestHalf,b.waistY-10,
-      b.cx-b.waistHalf,b.waistY-6,b.cx-b.waistHalf,b.waistY);
-    ctx.bezierCurveTo(b.cx-b.waistHalf,b.hipY-12,
-      b.cx-b.hipHalf,b.hipY-8,b.cx-b.hipHalf,b.hipY);
-    ctx.bezierCurveTo(b.cx-b.hipHalf*1.02,b.hipY+(b.hemY-b.hipY)*.55,
-      b.cx-hemHalf*.96,b.hemY-10,b.cx-hemHalf,b.hemY);
-    ctx.quadraticCurveTo(b.cx,b.hemY+b.headH*(b.floorLength?.07:.05),
-      b.cx+hemHalf,b.hemY);
-    ctx.bezierCurveTo(b.cx+hemHalf*.96,b.hemY-10,
-      b.cx+b.hipHalf*1.02,b.hipY+(b.hemY-b.hipY)*.55,b.cx+b.hipHalf,b.hipY);
-    ctx.bezierCurveTo(b.cx+b.hipHalf,b.hipY-8,
-      b.cx+b.waistHalf,b.hipY-12,b.cx+b.waistHalf,b.waistY);
-    ctx.bezierCurveTo(b.cx+b.waistHalf,b.waistY-6,
-      b.cx+b.chestHalf,b.waistY-10,b.cx+b.chestHalf,b.chestY);
-    ctx.bezierCurveTo(b.cx+b.chestHalf,b.chestY-8,
-      b.cx+b.shoulderHalf*.86,b.shoulderY+2,
-      b.cx+b.shoulderHalf*.34,b.shoulderY-4);
-    ctx.closePath();
-  }
-  function hemLine(ctx, b, rise) {
-    var hemHalf=b.hipHalf*(b.floorLength?1.62:1.18);
-    var sag=b.headH*(b.floorLength?.07:.05);
-    ctx.beginPath();
-    ctx.moveTo(b.cx-hemHalf*.97,b.hemY-rise);
-    ctx.quadraticCurveTo(b.cx,b.hemY+sag-rise,b.cx+hemHalf*.97,b.hemY-rise);
-  }
-  /* each cloth kind gets the one feature that names it: quilting on a
-     gambeson, buttons on a doublet and cassock, a scapular on a habit,
-     banded trim on court dress, fur on royal, a laced slit on a tunic */
-  function topDetail(ctx, b, spec, cl, q) {
-    var hh=b.headH;
-    var nHalf=b.shoulderHalf*.34,nY=b.shoulderY-4;
-    var kind=b.kind,shape=garmentShape(kind),detail=shape.detail;
-    if(paintShape('garment',kind,ctx,{layer:'figure',body:b,cloth:cl,spec:spec,quality:q}))return;
-    var seam=shadeV2(cl.deep,-.12);
-    var i,x,y,n,qx;
-    if(detail==='clavi'){
-      /* Vertical clavi and a fastened mantle identify late antique rank. */
-      ink(ctx,shape.mantle?2.4:1.5,cl.trim,.78,q);
-      for(i=-1;i<=1;i+=2){
-        x=b.cx+i*b.waistHalf*.43;
-        ctx.beginPath();ctx.moveTo(x,b.shoulderY+hh*.14);
-        ctx.lineTo(x,b.hemY-hh*.07);ctx.stroke();
-      }
-      if(shape.mantle){
-        ctx.beginPath();
-        ctx.moveTo(b.cx-b.shoulderHalf*.9,b.shoulderY+hh*.1);
-        ctx.quadraticCurveTo(b.cx,b.chestY+hh*.1,
-          b.cx+b.shoulderHalf*.9,b.shoulderY+hh*.03);
-        ctx.lineTo(b.cx+b.shoulderHalf*.65,b.shoulderY+hh*.26);
-        ctx.quadraticCurveTo(b.cx,b.chestY+hh*.28,
-          b.cx-b.shoulderHalf*.8,b.shoulderY+hh*.26);
-        ctx.closePath();
-        fillStrokeA(ctx,cl.dark,cl.trim,1.4,.8,q);
-        gemDot(ctx,b.cx+b.shoulderHalf*.67,b.shoulderY+hh*.1,
-          hh*.05,cl.trim,q);
-      }
-    }else if(detail==='armor'){
-      ink(ctx,1,seam,.75,q);
-      if(kind==='plate'){
-        ctx.beginPath();ctx.moveTo(b.cx,b.shoulderY);ctx.lineTo(b.cx,b.waistY);ctx.stroke();
-        for(y=b.waistY;y<b.hemY;y+=hh*.12){
-          ctx.beginPath();ctx.moveTo(b.cx-b.hipHalf,y);
-          ctx.quadraticCurveTo(b.cx,y+hh*.12,b.cx+b.hipHalf,y);ctx.stroke();
-        }
-      }else{
-        var step=kind==='mail'?hh*.075:hh*.15;
-        for(y=b.shoulderY;y<b.hemY;y+=step){
-          for(x=b.cx-b.waistHalf;x<b.cx+b.waistHalf;x+=step){
-            if(kind==='lamellar')ctx.strokeRect(x,y,step*.8,step*.9);
-            else{ctx.beginPath();ctx.arc(x,y,step*.35,0,Math.PI*2);ctx.stroke();}
-          }
-        }
-      }
-    }else if(detail==='quilted'){
-      ink(ctx,1.15,seam,.6,q);
-      for(x=-3;x<=3;x++){
-        qx=b.cx+x*hh*.155;
-        ctx.beginPath();
-        ctx.moveTo(qx,b.shoulderY+hh*.18);
-        ctx.bezierCurveTo(qx+x*1.5,b.waistY,qx+x*3,b.hipY,
-          qx+x*5,b.hemY-2);
-        ctx.stroke();
-      }
-      ink(ctx,1.4,shadeV2(cl.deep,-.2),.7,q);
-      ctx.beginPath();
-      ctx.moveTo(b.cx-nHalf*1.15,nY+hh*.06);
-      ctx.quadraticCurveTo(b.cx,nY+hh*.16,b.cx+nHalf*1.15,nY+hh*.06);
-      ctx.stroke();
-    }else if(detail==='buttoned'){
-      ink(ctx,1.1,seam,.6,q);
-      ctx.beginPath();
-      ctx.moveTo(b.cx-hh*.055,nY+2);
-      ctx.lineTo(b.cx-hh*.055,b.hemY-hh*.03);
-      ctx.stroke();
-      for(i=0;i<6;i++){
-        y=nY+hh*.09+(b.hemY-nY-hh*.16)*(i/5);
-        gemDot(ctx,b.cx+hh*.012,y,hh*.016,cl.trim,q);
-      }
-    }else if(detail==='buttons'){
-      n=b.floorLength?11:7;
-      for(i=0;i<n;i++){
-        y=nY+hh*.09+(b.hemY-nY-hh*.18)*(i/(n-1));
-        fEll(ctx,b.cx,y,hh*.015,hh*.015,shadeV2(cl.base,.2));
-      }
-      ink(ctx,1.3,shadeV2(cl.light,-.02),.5,q);
-      ctx.beginPath();
-      ctx.moveTo(b.cx-nHalf,nY+hh*.04);
-      ctx.quadraticCurveTo(b.cx,nY+hh*.13,b.cx+nHalf,nY+hh*.04);
-      ctx.stroke();
-    }else if(detail==='scapular'){
-      var sw=b.waistHalf*.58;
-      ctx.beginPath();
-      ctx.moveTo(b.cx-sw,nY+hh*.05);
-      ctx.lineTo(b.cx-sw*1.14,b.hemY-hh*.10);
-      ctx.lineTo(b.cx+sw*1.14,b.hemY-hh*.10);
-      ctx.lineTo(b.cx+sw,nY+hh*.05);
-      ctx.closePath();
-      fillStrokeA(ctx,shadeV2(cl.dark,-.07),shadeV2(cl.deep,-.16),1.3,.75,q);
-    }else if(detail==='banded'){
-      ink(ctx,2.6,cl.trim,.85,q);
-      ctx.beginPath();
-      ctx.moveTo(b.cx-nHalf-hh*.06,nY+hh*.05);
-      ctx.quadraticCurveTo(b.cx,nY+hh*.19,b.cx+nHalf+hh*.06,nY+hh*.05);
-      ctx.stroke();
-      ink(ctx,2.1,cl.trim,.78,q);
-      ctx.beginPath();
-      ctx.moveTo(b.cx,nY+hh*.17);
-      ctx.lineTo(b.cx,b.hemY-hh*.05);
-      ctx.stroke();
-      if(shape.ermine){
-        /* the ermine mantle hangs over the shoulders and dips at the
-           breast, ticked rather than drawn hair by hair */
-        var sh2=b.shoulderHalf;
-        ctx.beginPath();
-        ctx.moveTo(b.cx-sh2*.88,b.shoulderY+hh*.13);
-        ctx.bezierCurveTo(b.cx-sh2*.58,b.shoulderY-hh*.02,
-          b.cx-nHalf*1.05,nY-2,b.cx,nY);
-        ctx.bezierCurveTo(b.cx+nHalf*1.05,nY-2,
-          b.cx+sh2*.58,b.shoulderY-hh*.02,
-          b.cx+sh2*.88,b.shoulderY+hh*.13);
-        ctx.bezierCurveTo(b.cx+sh2*.46,b.shoulderY+hh*.21,
-          b.cx-sh2*.46,b.shoulderY+hh*.21,
-          b.cx-sh2*.88,b.shoulderY+hh*.13);
-        ctx.closePath();
-        fillStrokeA(ctx,cl.fur,shadeV2(cl.fur,-.3),1.3,.9,q);
-        ink(ctx,.8,shadeV2(cl.fur,-.34),.45,q);
-        for(i=-4;i<=4;i++){
-          x=b.cx+i*sh2*.18;
-          y=b.shoulderY+hh*(.075+.05*(1-Math.abs(i)/4));
-          ctx.beginPath();
-          ctx.arc(x,y,hh*.028,.3,Math.PI*.85);
-          ctx.stroke();
-        }
-      }
-    }else{
-      /* a tunic is got into through a laced slit at the throat */
-      ink(ctx,1.2,seam,.6,q);
-      ctx.beginPath();
-      ctx.moveTo(b.cx,nY+1);
-      ctx.lineTo(b.cx,nY+hh*.17);
-      ctx.stroke();
-      ink(ctx,1,seam,.55,q);
-      ctx.beginPath();
-      for(i=0;i<4;i++){
-        x=b.cx+(i%2?1:-1)*hh*.048;
-        y=nY+hh*(.05+i*.038);
-        if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
-      }
-      ctx.stroke();
-      if(shape.placket){
-        ink(ctx,1.1,seam,.5,q);
-        ctx.beginPath();
-        ctx.moveTo(b.cx,nY+hh*.19);
-        ctx.lineTo(b.cx,b.hemY-hh*.04);
-        ctx.stroke();
-      }
-    }
-    if(shape.hemLine){
-      ink(ctx,1.2,seam,.45,q);
-      hemLine(ctx,b,b.headH*.05);
-      ctx.stroke();
-    }
-  }
-  /* an arm at rest leaves the shoulder angled out and hangs the hand
-     just clear of the hem */
-  function armPoints(b, side) {
-    var hh=b.headH,fem=b.fem;
-    return {
-      shoulderX:b.cx+side*hh*(fem?.600:.655),
-      elbowX:b.cx+side*hh*(fem?.645:.705),
-      wristX:b.cx+side*hh*(fem?.690:.750),
-      shoulderY:b.shoulderY-hh*.02,
-      elbowY:b.waistY+hh*.04,
-      wristY:b.hipY+hh*.10
-    };
-  }
-  function sleevePath(ctx, b, side) {
-    var a=armPoints(b,side);
-    var eR=b.armR*.84;
-    ctx.beginPath();
-    ctx.moveTo(a.shoulderX-side*b.armR,a.shoulderY);
-    ctx.bezierCurveTo(a.shoulderX-side*b.armR*1.05,b.chestY-4,
-      a.elbowX-side*eR*1.15,b.chestY+8,a.elbowX-side*eR,a.elbowY);
-    ctx.bezierCurveTo(a.elbowX-side*eR*.95,a.elbowY+b.headH*.14,
-      a.wristX-side*b.wristR,a.wristY-b.headH*.12,
-      a.wristX-side*b.wristR,a.wristY);
-    ctx.lineTo(a.wristX+side*b.wristR,a.wristY);
-    ctx.bezierCurveTo(a.wristX+side*b.wristR*1.15,
-      a.wristY-b.headH*.14,a.elbowX+side*eR*1.08,
-      a.elbowY+b.headH*.04,a.elbowX+side*eR*1.05,a.elbowY-b.headH*.04);
-    ctx.bezierCurveTo(a.elbowX+side*eR*1.08,b.chestY,
-      b.cx+side*b.shoulderHalf*.99,b.shoulderY+b.headH*.09,
-      b.cx+side*b.shoulderHalf*.95,a.shoulderY+b.headH*.05);
-    ctx.quadraticCurveTo(b.cx+side*b.shoulderHalf*.70,
-      a.shoulderY-b.headH*.045,a.shoulderX-side*b.armR,a.shoulderY);
-    ctx.closePath();
-  }
-  function sleeveDetail(ctx, b, side, cl, q) {
-    var a=armPoints(b,side),hh=b.headH;
-    var court=!!garmentShape(b.kind).cuffs;
-    if(b.kind==='plate'){
-      ink(ctx,1.2,shadeV2(cl.deep,-.12),.8,q);
-      ctx.beginPath();ctx.moveTo(a.shoulderX,a.shoulderY);
-      ctx.lineTo(a.elbowX,a.elbowY);ctx.lineTo(a.wristX,a.wristY);ctx.stroke();
-      ctx.beginPath();ctx.ellipse(a.elbowX,a.elbowY,b.armR*.86,hh*.06,0,0,Math.PI*2);ctx.stroke();
-    }
-    if(garmentShape(b.kind).quilted){
-      var eR=b.armR*.84,g;
-      ink(ctx,1.05,shadeV2(cl.deep,-.12),.5,q);
-      for(g=-1;g<=1;g+=2){
-        ctx.beginPath();
-        ctx.moveTo(a.shoulderX+side*g*b.armR*.42,a.shoulderY+hh*.09);
-        ctx.bezierCurveTo(a.elbowX+side*g*eR*.46,b.chestY+hh*.06,
-          a.elbowX+side*g*eR*.44,a.elbowY,
-          a.wristX+side*g*b.wristR*.46,a.wristY-hh*.1);
-        ctx.stroke();
-      }
-    }
-    ink(ctx,court?2.1:1.15,court?cl.trim:shadeV2(cl.deep,-.14),
-      court?.8:.55,q);
-    ctx.beginPath();
-    ctx.moveTo(a.wristX-side*b.wristR*1.04,a.wristY-hh*.085);
-    ctx.quadraticCurveTo(a.wristX,a.wristY-hh*.045,
-      a.wristX+side*b.wristR*1.04,a.wristY-hh*.085);
-    ctx.stroke();
-  }
-  /* The hand is read from its web: the deep notch between thumb and
-     forefinger that nothing else on a hand has. Fingers end at
-     different heights and the thumb hangs a quarter past the notch. */
-  var HAND = {
-    tips:[
-      {cx:.86,cy:1.01,vx:.56,vy:.80},
-      {cx:.34,cy:1.135,vx:.12,vy:.89},
-      {cx:-.10,cy:1.18,vx:-.32,vy:.91},
-      {cx:-.59,cy:1.085,vx:-.66,vy:.76}
-    ],
-    seams:[[.56,.60,.56,.79],[.12,.65,.12,.88],[-.32,.63,-.32,.90]]
-  };
-  function handPath(ctx, b, side, hx, hy) {
-    var w=b.handW,L=b.handLen,i;
-    function X(v) { return hx+side*w*v; }
-    function Y(t) { return hy+L*t; }
-    ctx.beginPath();
-    ctx.moveTo(X(.52),Y(0));
-    ctx.bezierCurveTo(X(.80),Y(.14),X(.94),Y(.30),X(.95),Y(.52));
-    ctx.bezierCurveTo(X(.95),Y(.62),X(.93),Y(.66),X(.92),Y(.70));
-    for(i=0;i<HAND.tips.length;i++){
-      var tip=HAND.tips[i];
-      ctx.quadraticCurveTo(X(tip.cx),Y(tip.cy),X(tip.vx),Y(tip.vy));
-    }
-    ctx.bezierCurveTo(X(-.70),Y(.66),X(-.62),Y(.52),X(-.52),Y(.42));
-    ctx.bezierCurveTo(X(-.78),Y(.48),X(-1.02),Y(.58),X(-1.16),Y(.68));
-    ctx.bezierCurveTo(X(-1.30),Y(.68),X(-1.34),Y(.56),X(-1.26),Y(.46));
-    ctx.bezierCurveTo(X(-1.16),Y(.30),X(-.88),Y(.12),X(-.52),Y(0));
-    ctx.closePath();
-  }
-  function handDetail(ctx, b, side, hx, hy, spec, q) {
-    var w=b.handW,L=b.handLen,i;
-    var inkC=shadeV2(spec.skin.base,-.34);
-    function X(v) { return hx+side*w*v; }
-    function Y(t) { return hy+L*t; }
-    ink(ctx,1.05,inkC,.7,q);
-    ctx.beginPath();
-    ctx.moveTo(X(.88),Y(.54));
-    ctx.quadraticCurveTo(X(.05),Y(.68),X(-.58),Y(.56));
-    ctx.stroke();
-    for(i=0;i<HAND.seams.length;i++){
-      var s=HAND.seams[i];
-      ctx.beginPath();
-      ctx.moveTo(X(s[0]),Y(s[1]));
-      ctx.lineTo(X(s[2]),Y(s[3]));
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(X(-.56),Y(.40));
-    ctx.quadraticCurveTo(X(-.70),Y(.26),X(-.72),Y(.08));
-    ctx.stroke();
-    ink(ctx,.85,inkC,.42,q);
-    ctx.beginPath();
-    ctx.moveTo(X(.82),Y(.71));
-    ctx.quadraticCurveTo(X(.05),Y(.83),X(-.60),Y(.75));
-    ctx.moveTo(X(-1.24),Y(.52));
-    ctx.lineTo(X(-.98),Y(.56));
-    ctx.stroke();
-  }
+     js/portrait_figure.js paints the standing figure's body in layers and
+     js/portrait_anatomy.js draws its legs, gown outline, sleeves and hands;
+     both load after this file and reach its drawing helpers through
+     FB.portraitFigureBridge (the figures and garments block at the end of
+     this file). These are the figure's entry points. */
   function paintFigureBody(ctx, scaffold, descriptor, q) {
-    var spec=descriptor.spec,b=scaffold.body,cx=b.cx;
-    var cl=figureCloth(spec);
-    /* Worn gear is integrated, never pasted: a jack recolors the
-       garment it replaces and quilts it, a belt recolors the belt
-       construction, boots recolor the shoes and rise over the ankle.
-       Carried gear (hands, ring) is not composited onto the body at
-       all; the equipment grid names it. */
-    var bodyItem=descriptor.loadout.body;
-    if(bodyItem){
-      var bc=hexToRgbV2(pickArt(bodyItem,['metals','cloths','leathers'],'#5b402b',2));
-      var bt=hexToRgbV2(pickArt(bodyItem,['threads','trims','gems'],'#c5a454',3));
-      if(bc){
-        cl.base=bc;cl.dark=shadeV2(bc,-.12);
-        cl.deep=shadeV2(bc,-.22);cl.light=shadeV2(bc,.11);
-      }
-      if(bt)cl.trim=bt;
-      if(bodyItem.art.kind==='jack'||bodyItem.art.kind==='chest')b.kind='gambeson';
-      if(['mail','lamellar','plate'].indexOf(bodyItem.art.kind)>=0){
-        b.kind=bodyItem.art.kind; b.floorLength=false; b.hemY=b.hipY+b.headH*.45;
-      }
-    }
-    var hose=shadeV2(cl.deep,-.04);
-    var feetItem=descriptor.loadout.feet;
-    var shoe=[52,40,32];
-    if(feetItem){
-      var armoredFeet=feetItem.art.kind==='mail_boots'||feetItem.art.kind==='plate_boots';
-      var fc=hexToRgbV2(pickArt(feetItem,armoredFeet?['metals']:['leathers','cloths'],'#5b402b',2));
-      if(fc)shoe=fc;
-    }
-    var sx=-spec.lightSide;
-    var side,a;
-    /* legs and shoes first; everything else overlaps them */
-    if(!b.floorLength){
-      if(b.hemY<b.hipY){
-        /* hose are joined at the seat under a short doublet */
-        var seatW=b.stance+b.legTop;
-        var seatTop=b.hemY-b.headH*.12;
-        ctx.beginPath();
-        ctx.moveTo(cx-seatW*.86,seatTop);
-        ctx.bezierCurveTo(cx-seatW*.96,b.hipY-b.headH*.14,
-          cx-seatW,b.hipY-b.headH*.08,cx-seatW,b.hipY);
-        ctx.lineTo(cx+seatW,b.hipY);
-        ctx.bezierCurveTo(cx+seatW,b.hipY-b.headH*.08,
-          cx+seatW*.96,b.hipY-b.headH*.14,cx+seatW*.86,seatTop);
-        ctx.closePath();
-        fillStrokeA(ctx,hose,shadeV2(hose,-.22),1.8,.9,q);
-      }
-      for(side=-1;side<=1;side+=2){
-        legPath(ctx,b,side);
-        fillStrokeA(ctx,hose,shadeV2(hose,-.22),1.8,.9,q);
-        legDetail(ctx,b,spec,hose,side,q);
-        if(feetItem&&feetItem.art.kind==='mail_boots'){
-          ctx.save();legPath(ctx,b,side);ctx.clip();
-          ctx.fillStyle=cssV2(shoe);ctx.fill();
-          ctx.strokeStyle=cssV2(shadeV2(shoe,-.35));ctx.lineWidth=.6;
-          for(var ly=b.hipY;ly<b.soleY;ly+=3){
-            for(var lx=cx-45;lx<cx+45;lx+=3){
-              ctx.beginPath();ctx.arc(lx,ly,1.1,0,Math.PI*2);ctx.stroke();
-            }
-          }
-          ctx.restore();
-        }
-      }
-      /* the far leg reads back by a wash */
-      ctx.save();
-      ctx.globalAlpha=.3;
-      legPath(ctx,b,-spec.lightSide);
-      ctx.fillStyle=cssV2(shadeV2(hose,-.3));
-      ctx.fill();
-      ctx.restore();
-    }
-    for(side=-1;side<=1;side+=2){
-      if(feetItem&&!b.floorLength){
-        /* the boot shaft rises over the ankle before the shoe */
-        ctx.fillStyle=cssV2(shadeV2(shoe,-.06));
-        ctx.fillRect(cx+side*b.stance*.95-b.legAnkle*1.05,
-          b.soleY-b.shoeH*2.1,b.legAnkle*2.1,b.shoeH*1.5);
-      }
-      shoePath(ctx,b,side);
-      fillStrokeA(ctx,side===spec.lightSide?shoe:shadeV2(shoe,-.1),
-        shadeV2(shoe,-.3),1.6,.9,q);
-      if(feetItem&&armoredFeet){
-        ctx.save();shoePath(ctx,b,side);ctx.clip();
-        ctx.strokeStyle=cssV2(shadeV2(shoe,-.35));ctx.lineWidth=.7;
-        for(var fy=b.soleY-b.shoeH*2;fy<b.soleY+4;fy+=3){
-          if(feetItem.art.kind==='plate_boots'){
-            ctx.beginPath();ctx.moveTo(cx-45,fy);ctx.lineTo(cx+45,fy+2);ctx.stroke();
-          }else for(var fx=cx-45;fx<cx+45;fx+=3){
-            ctx.beginPath();ctx.arc(fx,fy,1.1,0,Math.PI*2);ctx.stroke();
-          }
-        }
-        ctx.restore();
-      }
-    }
-    gownPath(ctx,b);
-    fillStrokeA(ctx,cl.base,cl.deep,2,.9,q);
-    ctx.save();
-    gownPath(ctx,b);
-    ctx.clip();
-    ctx.globalAlpha=.5;
-    /* deep, not dark: at half alpha a -12% shade vanishes on the dark
-       wardrobes, and the gown reads flat beside the reference */
-    ctx.fillStyle=cssV2(cl.deep);
-    ctx.beginPath();
-    ctx.moveTo(cx+sx*b.shoulderHalf*1.2,b.shoulderY-10);
-    ctx.lineTo(cx+sx*b.hipHalf*1.8,b.hemY+20);
-    ctx.lineTo(cx+sx*b.hipHalf*.1,b.hemY+20);
-    ctx.lineTo(cx+sx*b.chestHalf*.2,b.shoulderY-10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalAlpha=1;
-    if(garmentShape(b.kind).folds){
-      ink(ctx,1.1,shadeV2(cl.deep,-.05),.45,q);
-      var fold,fx;
-      for(fold=-2;fold<=2;fold++){
-        if(!fold)continue;
-        fx=cx+fold*b.waistHalf*.42;
-        ctx.beginPath();
-        ctx.moveTo(fx,b.waistY+4);
-        ctx.quadraticCurveTo(fx+fold*2.5,(b.waistY+b.hemY)/2,
-          fx+fold*(b.floorLength?9:5),b.hemY-2);
-        ctx.stroke();
-      }
-    }
-    topDetail(ctx,b,spec,cl,q);
-    ctx.restore();
-    for(side=-1;side<=1;side+=2){
-      sleevePath(ctx,b,side);
-      fillStrokeA(ctx,side===spec.lightSide?cl.base:shadeV2(cl.base,-.06),
-        cl.deep,1.8,.9,q);
-      ctx.save();
-      sleevePath(ctx,b,side);
-      ctx.clip();
-      sleeveDetail(ctx,b,side,cl,q);
-      ctx.restore();
-    }
-    for(side=-1;side<=1;side+=2){
-      a=armPoints(b,side);
-      handPath(ctx,b,side,a.wristX,a.wristY-b.headH*.015);
-      fillStrokeA(ctx,spec.skin.base,shadeV2(spec.skin.base,-.3),1.4,.9,q);
-      handDetail(ctx,b,side,a.wristX,a.wristY-b.headH*.015,spec,q);
-    }
-    if(descriptor.loadout.ring){
-      /* a ring is worn, not carried: a band across the ring finger in
-         the item's metal, with its stone if it has one */
-      var ringItem=descriptor.loadout.ring;
-      var rm=hexToRgbV2(pickArt(ringItem,['metals'],'#c5a454',1))||GOLD;
-      a=armPoints(b,1);
-      if(ringItem.art.arm){
-        /* an arm ring sits broad above the wrist instead */
-        var armY=a.wristY-b.headH*.14;
-        ink(ctx,b.handW*.3,rm,1,q);
-        ctx.beginPath();
-        ctx.moveTo(a.wristX-b.handW*.42,armY);
-        ctx.quadraticCurveTo(a.wristX,armY+b.handW*.18,
-          a.wristX+b.handW*.42,armY);
-        ctx.stroke();
-      }else{
-        var rx=a.wristX+b.handW*.12;
-        var ry=a.wristY-b.headH*.015+b.handLen*.66;
-        ink(ctx,b.handW*.16,rm,1,q);
-        ctx.beginPath();
-        ctx.moveTo(rx-b.handW*.22,ry);
-        ctx.lineTo(rx+b.handW*.22,ry);
-        ctx.stroke();
-        var ringGem=hexToRgbV2(pickArt(ringItem,['gems'],'#c5a454',3));
-        if(ringGem)gemDot(ctx,rx,ry-b.handW*.06,b.handW*.12,ringGem,q);
-      }
-    }
-    var waistItem=descriptor.loadout.waist;
-    if(!waistItem&&garmentShape(b.kind).cord){
-      /* the cord, knotted and hanging at the hip */
-      ink(ctx,2.2,[176,158,118],.9,q);
-      ctx.beginPath();
-      ctx.moveTo(cx-b.waistHalf,b.waistY+2);
-      ctx.quadraticCurveTo(cx,b.waistY+b.headH*.07,cx+b.waistHalf,b.waistY+2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx+b.waistHalf*.55,b.waistY+b.headH*.05);
-      ctx.lineTo(cx+b.waistHalf*.62,b.waistY+b.headH*.38);
-      ctx.stroke();
-    }else{
-      var beltC=FB.station.rulesRealm(spec, null)?cl.trim:shadeV2(cl.deep,-.1);
-      var buckle=FB.station.isLanded(spec, null)?GOLD:null;
-      if(waistItem){
-        var wc=hexToRgbV2(pickArt(waistItem,['leathers','cloths'],'#5b402b',2));
-        if(wc)beltC=wc;
-        buckle=hexToRgbV2(pickArt(waistItem,['metals'],'#c5a454',1))||GOLD;
-      }
-      ctx.beginPath();
-      ctx.moveTo(cx-b.waistHalf*1.02,b.waistY);
-      ctx.quadraticCurveTo(cx,b.waistY+b.headH*.05,
-        cx+b.waistHalf*1.02,b.waistY);
-      ctx.lineTo(cx+b.waistHalf*1.02,b.waistY+b.headH*.075);
-      ctx.quadraticCurveTo(cx,b.waistY+b.headH*.125,
-        cx-b.waistHalf*1.02,b.waistY+b.headH*.075);
-      ctx.closePath();
-      fillStrokeA(ctx,beltC,shadeV2(beltC,-.32),1.4,.9,q);
-      if(buckle){
-        ctx.beginPath();
-        ctx.arc(cx,b.waistY+b.headH*.062,b.headH*.036,0,TAU);
-        fillStrokeA(ctx,buckle,shadeV2(buckle,-.3),1.2,.9,q);
-      }
-      if(waistItem&&waistItem.art.pouch){
-        /* the plated pouch hangs from the belt at the hip */
-        var px=cx+b.waistHalf*.62,py=b.waistY+b.headH*.12,pw=b.headH*.12;
-        ctx.beginPath();
-        ctx.moveTo(px-pw,py);ctx.lineTo(px+pw,py);ctx.lineTo(px+pw,py+pw*1.2);
-        ctx.quadraticCurveTo(px,py+pw*2.6,px-pw,py+pw*1.2);
-        ctx.closePath();
-        fillStrokeA(ctx,beltC,shadeV2(beltC,-.32),1.4,.9,q);
-        ctx.beginPath();
-        ctx.arc(px,py+pw*.85,pw*.65,0,TAU);
-        fillStrokeA(ctx,buckle,shadeV2(buckle,-.3),1.2,.9,q);
-      }
-    }
-    if(FB.station.rulesRealm(spec, null)){
-      ink(ctx,2.4,cl.trim,.85,q);
-      hemLine(ctx,b,3);
-      ctx.stroke();
-    }
+    if(FB.portraitFigure)FB.portraitFigure.paint(ctx,scaffold,descriptor,q);
   }
-  function insetPath(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x+r,y);
-    ctx.arcTo(x+w,y,x+w,y+h,r);
-    ctx.arcTo(x+w,y+h,x,y+h,r);
-    ctx.arcTo(x,y+h,x,y,r);
-    ctx.arcTo(x,y,x+w,y,r);
-    ctx.closePath();
-  }
-  /* Hand objects cannot be worn convincingly, so the figure card shows
-     them as framed inset panels in the bottom corners, below the
-     figure: the right hand's object in the viewer-left box, the left
-     hand's in the viewer-right box, and a shared two-handed object in
-     the viewer-left box alone. Drawn last, they overlay a wide hem
-     rather than fighting it for space. */
   function paintFigureInsets(ctx, descriptor, q) {
-    var left=descriptor.loadout.leftHand;
-    var right=descriptor.loadout.rightHand;
-    if(!left&&!right)return;
-    var two=right&&left&&right.grip===2&&left.grip===2&&
-      right.ref===left.ref?right:null;
-    var slots=two
-      ? [{item:two,x:8}]
-      : [right?{item:right,x:8}:null,left?{item:left,x:182}:null];
-    var size=66,y=406,i,entry;
-    for(i=0;i<slots.length;i++){
-      entry=slots[i];
-      if(!entry)continue;
-      insetPath(ctx,entry.x,y,size,size,7);
-      ctx.fillStyle='rgba(24,19,13,.88)';
-      ctx.fill();
-      insetPath(ctx,entry.x,y,size,size,7);
-      ctx.strokeStyle=entry.item.quality==='masterwork'
-        ? 'rgba(235,201,102,.85)' : 'rgba(122,99,58,.9)';
-      ctx.lineWidth=2;
-      ctx.stroke();
-      drawItemArt(ctx,entry.item,entry.x+size/2,y+size/2,.5,0,false);
-    }
+    if(FB.portraitFigure)FB.portraitFigure.insets(ctx,descriptor,q);
+  }
+  /* A registered garment paints its own figure detail in place of the
+     built-in detail the figure painter passes in. */
+  function figureGarmentDetail(ctx, b, spec, cl, q, builtIn) {
+    var kind=b.kind;
+    if(paintShape('garment',kind,ctx,{layer:'figure',body:b,cloth:cl,spec:spec,quality:q}))return;
+    builtIn(ctx,b,spec,cl,q);
   }
   function paintIllustration(ctx, descriptor, targetWidth, targetHeight, viewportX, viewportY,
       qualityProfile) {
@@ -6210,6 +5606,10 @@ window.FB = window.FB || {};
     if (item.art && (item.art.kind === 'shield' || item.art.kind === 'book' ||
       item.art.kind === 'chest' || item.art.kind === 'jack')) artScale *= 0.9;
     drawItemArt(ctx, item, W / 2, H / 2, artScale, 0, false);
+    /* ===== Figures and garments: item card variation =====
+       A worn kind with a variation table (FBDATA.itemVariation) decorates
+       its item card picture here; no kind has one yet. */
+    /* ===== end item card variation ===== */
     ctx.strokeStyle = item.quality === 'masterwork' ? 'rgba(235,201,102,0.85)' :
       'rgba(200,170,90,0.35)';
     ctx.lineWidth = Math.max(1, W / 90);
@@ -6221,6 +5621,11 @@ window.FB = window.FB || {};
   }
   FB.paintPaperDoll=function(canvas,c,state,opts){
     if(!canvas||!c||!state)return;opts=copyPortraitOptions(opts);opts.frame='figure';opts.state=state;
+    /* ===== Figures and garments: paper doll loading =====
+       The figure-only scripts (js/portrait_anatomy.js,
+       js/portrait_poses.js, js/portrait_figure.js and
+       js/portrait_carry.js) load with the page today. */
+    /* ===== end paper doll loading ===== */
     ensurePortraitState(state);
     var descriptor=portraitDescriptor(state,c,state.date.year,opts);
     if(hasTargetStamp(canvas,descriptor.key))return;
@@ -6638,6 +6043,12 @@ window.FB = window.FB || {};
       DRESS_PARTS.forEach(function (part) {
         var source = tables[parts[part].wardrobe];
         wardrobe[part] = plainObjectV2(source) ? source[part] : undefined;
+      });
+      /* The under, over and cloak layers follow the wardrobe that dresses
+         the body. */
+      var bodySource = tables[parts.garments.wardrobe];
+      FIGURE_WARDROBE_LAYERS.forEach(function (layer) {
+        wardrobe[layer] = plainObjectV2(bodySource) ? bodySource[layer] : undefined;
       });
       /* Faith covers come from the subject's own faith at any court: a court
          headwear without a faith cover rule keeps the subject's own ones. */
@@ -7265,4 +6676,450 @@ window.FB = window.FB || {};
     }
   };
   /* ===== end item art selection ===== */
+
+  /* ===== Figures and garments: shared setup =====
+     Declared figure kinds (FBDATA.figureKinds) name the garments, armour,
+     cloaks, gloves and footwear the figure and the bust may draw; wardrobe
+     rules and item art name them like built-in shapes and, until a painter
+     registers for a kind, it draws as its fallback. Wardrobes may also
+     dress the under, over and cloak layers (spec.layers). The figure
+     registries (FB.portraitShapes.figure) hold the painters later files
+     register for those kinds, for carried hand items and for item motifs;
+     every registry starts empty and the painter consults each one only for
+     a kind or id worn, so an empty registry paints today's figure and bust.
+     Painters draw through the shape kit, whose formShade, variation and
+     finish hooks add nothing by default (the figure pipeline installs the
+     flat form shading). FB.portraitShapes.preview paints one layer, or the
+     whole stack, on a standard frame. docs/designs/characters.md (Figures
+     and garments) is the reference. */
+  var FIGURE_KIND_LAYERS = ['under', 'body', 'over', 'cloak', 'gloves', 'feet'];
+  var FIGURE_SLOT_IDS = ['head', 'neck', 'cloak', 'body', 'waist', 'gloves', 'feet',
+    'leftHand', 'rightHand', 'ring'];
+  var FIGURE_SILHOUETTE = {
+    length:['floor', 'calf', 'knee', 'thigh', 'hip', 'short', 'ankle', 'wrist', 'forearm', 'none'],
+    sleeves:['long', 'wide', 'short', 'none'],
+    opening:['none', 'slit', 'front', 'crossover', 'side'],
+    closure:['none', 'laced', 'buttons', 'belt', 'pin', 'tie', 'buckles', 'clasp']
+  };
+  var FIGURE_KIND_FIELDS = { layer:1, slot:1, name:1, silhouette:1, fallback:1 };
+  var FIGURE_FEET_FALLBACKS = ['shoes', 'mail_boots', 'plate_boots'];
+  var FIGURE_WARDROBE_LAYERS = ['under', 'over', 'cloak'];
+  function figureKindRecord(id) {
+    var kinds = FBDATA.figureKinds;
+    return typeof id === 'string' && hasOwnV2(kinds, id) && plainObjectV2(kinds[id]) ? kinds[id] : null;
+  }
+  function figureLayerKind(id, layer) {
+    var record = figureKindRecord(id);
+    return !!record && record.layer === layer;
+  }
+  /* The fallback a declared kind draws: a built-in garment that is not
+     armour for under and body kinds, any built-in garment for over kinds,
+     built-in footwear for feet kinds and none for cloaks and gloves. */
+  function figureFallbackValid(layer, fallback) {
+    if (layer === 'under' || layer === 'body') {
+      return shapeOwn(GARMENTS, fallback) && !ITEM_GARMENTS[fallback];
+    }
+    if (layer === 'over') return shapeOwn(GARMENTS, fallback);
+    if (layer === 'feet') return FIGURE_FEET_FALLBACKS.indexOf(fallback) >= 0;
+    return fallback === 'none';
+  }
+  function figureDisplayField(value) {
+    if (typeof value === 'string') return !!value;
+    return plainObjectV2(value) && typeof value.default === 'string' && !!value.default;
+  }
+  /* Pure check of data.figureKinds; returns readable faults. */
+  function figureKindFaults(data) {
+    data = data || FBDATA;
+    var out = [], table = data.figureKinds;
+    function bad(path, message) { out.push(path + ' ' + message); }
+    if (table === undefined) return out;
+    if (!plainObjectV2(table)) { bad('figureKinds', 'must be an object keyed by id.'); return out; }
+    Object.keys(table).forEach(function (id) {
+      var record = table[id], path = 'figureKinds.' + id;
+      if (!SHAPE_ID.test(id) || id in Object.prototype) {
+        bad(path, 'needs a letter followed by letters, digits or underscores.');
+        return;
+      }
+      if (!plainObjectV2(record)) { bad(path, 'must be an object.'); return; }
+      Object.keys(record).forEach(function (field) {
+        if (!shapeOwn(FIGURE_KIND_FIELDS, field)) bad(path + '.' + field, 'is not a figure kind field.');
+      });
+      if (FIGURE_KIND_LAYERS.indexOf(record.layer) < 0) {
+        bad(path + '.layer', 'must be one of ' + FIGURE_KIND_LAYERS.join(', ') + '.');
+      }
+      if (FIGURE_SLOT_IDS.indexOf(record.slot) < 0) {
+        bad(path + '.slot', 'must be one of ' + FIGURE_SLOT_IDS.join(', ') + '.');
+      }
+      if (!figureDisplayField(record.name)) bad(path + '.name', 'needs display text.');
+      var silhouette = record.silhouette;
+      if (!plainObjectV2(silhouette)) {
+        bad(path + '.silhouette', 'must be an object.');
+      } else {
+        Object.keys(silhouette).forEach(function (field) {
+          if (!shapeOwn(FIGURE_SILHOUETTE, field)) bad(path + '.silhouette.' + field, 'is not a silhouette field.');
+        });
+        Object.keys(FIGURE_SILHOUETTE).forEach(function (field) {
+          if (FIGURE_SILHOUETTE[field].indexOf(silhouette[field]) < 0) {
+            bad(path + '.silhouette.' + field, 'must be one of ' + FIGURE_SILHOUETTE[field].join(', ') + '.');
+          }
+        });
+      }
+      if (FIGURE_KIND_LAYERS.indexOf(record.layer) >= 0 && !figureFallbackValid(record.layer, record.fallback)) {
+        bad(path + '.fallback', 'is not a fallback the ' + record.layer + ' layer can draw.');
+      }
+      if (shapeOwn(GARMENTS, id) && record.fallback !== id) {
+        bad(path + '.fallback', 'must be ' + id + ', the built-in garment of the same id.');
+      }
+    });
+    return out;
+  }
+  FB.figureKinds = {
+    layers:FIGURE_KIND_LAYERS.slice(),
+    slots:FIGURE_SLOT_IDS.slice(),
+    get:function (id) { return figureKindRecord(id); },
+    ids:function (layer) {
+      var kinds = plainObjectV2(FBDATA.figureKinds) ? FBDATA.figureKinds : {};
+      return Object.keys(kinds).filter(function (id) {
+        return plainObjectV2(kinds[id]) && (layer === undefined || kinds[id].layer === layer);
+      });
+    },
+    fallback:function (id) {
+      var record = figureKindRecord(id);
+      return record ? String(record.fallback) : '';
+    },
+    label:function (id, state) {
+      var record = figureKindRecord(id);
+      return record ? FB.dataText(state || null, null, 'figureKind', id, record, 'name') : '';
+    },
+    faults:figureKindFaults
+  };
+
+  /* A wardrobe rule list for the under, over and cloak layers: the first
+     rule that holds names a declared kind of that layer and, optionally,
+     its cloth color (else the garment's). The layers and a wardrobe
+     garment's declared kind join the visual key only when present. */
+  function dressFigureLayers(spec, dress, period) {
+    var layers = null;
+    FIGURE_WARDROBE_LAYERS.forEach(function (layer) {
+      var rule = firstDressRule(dress.wardrobe[layer], spec, dress);
+      if (!rule || !figureLayerKind(rule.kind, layer)) return;
+      layers = layers || {};
+      layers[layer] = { kind:rule.kind,
+        raw:validColorV2(rule.color) ? rule.color.slice() : spec.cloth.raw.slice() };
+    });
+    if (spec.cloth.figureKind) period.keys.push('figureKind=' + spec.cloth.figureKind);
+    if (!layers) return;
+    spec.layers = layers;
+    period.keys.push('layers=' + FIGURE_WARDROBE_LAYERS.filter(function (layer) {
+      return !!layers[layer];
+    }).map(function (layer) {
+      return layer + ':' + layers[layer].kind + ':' + layers[layer].raw.join(',');
+    }).join(';'));
+  }
+  /* The pose the figure takes, chosen in js/portrait_poses.js; empty is the
+     default pose. */
+  function figurePoseOf(period) {
+    var poses = FB.figurePose;
+    var id = poses && typeof poses.select === 'function' ? poses.select(period) : '';
+    return typeof id === 'string' && hasOwnV2(FBDATA.figurePoses, id) ? id : '';
+  }
+
+  /* The figure registries. bodyKind holds painters for declared under,
+     body, over and feet kinds (figure, sleeves and shoulders), cloak for
+     cloak kinds (back, front and shoulders), gloves for glove kinds
+     (hands), carry for hand item art kinds (paint) and motif for item
+     motifs (paint). */
+  var FIGURE_TABLES = ['bodyKind', 'cloak', 'gloves', 'carry', 'motif'];
+  var FIGURE_PAINTERS = { bodyKind:['figure', 'sleeves', 'shoulders'],
+    cloak:['back', 'front', 'shoulders'], gloves:['hands'], carry:['paint'], motif:['paint'] };
+  var FIGURE_TABLE_LAYERS = { bodyKind:['under', 'body', 'over', 'feet'], cloak:['cloak'],
+    gloves:['gloves'] };
+  var FIGURE_SHAPES = { bodyKind:{}, cloak:{}, gloves:{}, carry:{}, motif:{} };
+  var FIGURE_SHAPE_ORDER = { bodyKind:[], cloak:[], gloves:[], carry:[], motif:[] };
+  function figureShape(table, id) {
+    var entries = FIGURE_SHAPES[table];
+    return entries && typeof id === 'string' && shapeOwn(entries, id) ? entries[id] : null;
+  }
+  function figureShapeFault(table, id, entry) {
+    if (FIGURE_TABLES.indexOf(table) < 0) return 'names an unknown figure table.';
+    if (typeof id !== 'string' || !SHAPE_ID.test(id) || id in Object.prototype) {
+      return 'needs a letter followed by letters, digits or underscores.';
+    }
+    var layers = FIGURE_TABLE_LAYERS[table];
+    if (layers) {
+      var record = figureKindRecord(id);
+      if (!record || layers.indexOf(record.layer) < 0) return 'is not a declared kind of this table.';
+    }
+    if (figureShape(table, id)) return 'is already registered.';
+    if (!plainObjectV2(entry)) return 'needs an entry object.';
+    var painters = FIGURE_PAINTERS[table], painted = false, unknown = false;
+    Object.keys(entry).forEach(function (key) {
+      if (painters.indexOf(key) >= 0) {
+        if (typeof entry[key] !== 'function') unknown = true;
+        else painted = true;
+      } else if (key !== 'label') unknown = true;
+    });
+    if (unknown) return 'may set only ' + painters.join(', ') + ' painter functions and label.';
+    if (!painted) return 'needs a painter function: ' + painters.join(', ') + '.';
+    if (entry.label !== undefined && typeof entry.label !== 'function') {
+      return 'needs a label function returning routed display text.';
+    }
+    if (!layers && typeof entry.label !== 'function') {
+      return 'needs a label function returning routed display text.';
+    }
+    return '';
+  }
+  /* Paints one painter of a registered entry; false when none is
+     registered. */
+  function paintFigureShape(table, id, painter, ctx, part) {
+    var record = figureShape(table, id);
+    if (!record || typeof record[painter] !== 'function') return false;
+    part.id = id;
+    part.kit = SHAPE_KIT;
+    ctx.save();
+    try { record[painter](ctx, part); } finally { ctx.restore(); }
+    return true;
+  }
+  /* The kit hooks every painter calls. formShade(ctx, part, path) shades
+     the form inside the outline path traces; variation(part) and
+     finish(part) return a decoration, null or { paint(ctx, part) }. */
+  var KIT_HOOK_DEFAULTS = {
+    formShade:function () {},
+    variation:function () { return null; },
+    finish:function () { return null; }
+  };
+  var KIT_HOOKS = Object.assign({}, KIT_HOOK_DEFAULTS);
+  function paintDecoration(ctx, part, decoration) {
+    if (!decoration || typeof decoration.paint !== 'function') return false;
+    ctx.save();
+    try { decoration.paint(ctx, part); } finally { ctx.restore(); }
+    return true;
+  }
+  /* The item fields a layer painter reads. */
+  function figureItemPart(item) {
+    if (!item) return null;
+    return { defId:item.defId, ref:item.ref, slot:item.slot, quality:item.quality,
+      rarity:item.rarity || '', visualSeed:item.visualSeed, motif:item.motif || '',
+      origin:item.origin || null, art:item.art };
+  }
+  FB.portraitShapes.figure = {
+    tables:FIGURE_TABLES.slice(),
+    painters:function (table) {
+      return FIGURE_PAINTERS[table] ? FIGURE_PAINTERS[table].slice() : [];
+    },
+    register:function (table, id, entry) {
+      var fault = figureShapeFault(table, id, entry);
+      if (fault) throw new Error('Figure shape ' + table + '.' + id + ' ' + fault);
+      var record = { id:id, table:table, label:entry.label || null };
+      FIGURE_PAINTERS[table].forEach(function (painter) {
+        if (typeof entry[painter] === 'function') record[painter] = entry[painter];
+      });
+      FIGURE_SHAPES[table][id] = record;
+      FIGURE_SHAPE_ORDER[table].push(id);
+      return record;
+    },
+    unregister:function (table, id) {
+      if (!figureShape(table, id)) return false;
+      delete FIGURE_SHAPES[table][id];
+      FIGURE_SHAPE_ORDER[table].splice(FIGURE_SHAPE_ORDER[table].indexOf(id), 1);
+      return true;
+    },
+    get:function (table, id) { return figureShape(table, id); },
+    ids:function (table) {
+      return FIGURE_SHAPE_ORDER[table] ? FIGURE_SHAPE_ORDER[table].slice() : [];
+    },
+    label:function (table, id) {
+      var record = figureShape(table, id);
+      if (record && record.label) return String(record.label());
+      return record ? FB.figureKinds.label(id) : '';
+    },
+    /* Installs a kit hook (null restores the empty default) and returns
+       the one it replaced. */
+    setHook:function (name, fn) {
+      if (!shapeOwn(KIT_HOOK_DEFAULTS, name)) throw new Error('Unknown kit hook ' + name);
+      if (fn !== null && typeof fn !== 'function') throw new Error('Kit hook ' + name + ' needs a function.');
+      var previous = KIT_HOOKS[name];
+      KIT_HOOKS[name] = fn || KIT_HOOK_DEFAULTS[name];
+      return previous;
+    },
+    hook:function (name) {
+      return shapeOwn(KIT_HOOKS, name) ? KIT_HOOKS[name] : null;
+    }
+  };
+  /* Drawing helpers the figure files share with this painter. */
+  FB.portraitFigureBridge = {
+    shadeV2:shadeV2, mixV2:mixV2, ink:ink, fillStrokeA:fillStrokeA, fEll:fEll,
+    gemDot:gemDot, cssV2:cssV2, hexToRgbV2:hexToRgbV2, pickArt:pickArt,
+    garmentShape:garmentShape, drawItemArt:drawItemArt, GOLD:GOLD, TAU:TAU,
+    kit:SHAPE_KIT, figureKind:figureKindRecord, figureShape:figureShape,
+    paintFigureShape:paintFigureShape, decorate:paintDecoration, itemPart:figureItemPart,
+    garmentDetail:figureGarmentDetail
+  };
+
+  /* The bust's layers: back behind the shoulders, then the body kind's
+     shoulders, the over kind and the cloak over the built-in torso. A bust
+     body item that is not a declared kind keeps the built-in torso alone. */
+  var BUST_LAYERS = ['back', 'body', 'over', 'cloak', 'neck'];
+  function bustFrame(f) {
+    function side(s) {
+      var x=f.throatX+s*f.shoulderHalf;
+      return { shoulder:{ x:x, y:f.torsoY,
+        slope:(f.torsoY-f.collarY)/Math.max(1,f.shoulderHalf-f.neckBaseW) } };
+    }
+    return { cx:f.throatX, headH:f.chinBottom-f.top,
+      neckBase:{ x:f.throatX, y:f.collarY, half:f.neckBaseW },
+      chest:{ x:f.throatX, y:f.torsoY+(294-f.torsoY)*.5, half:f.shoulderHalf*.9 },
+      right:side(-1), left:side(1) };
+  }
+  function bustKinds(spec, descriptor, view) {
+    var bodyItem = descriptor.loadout.body, layers = spec.layers || {};
+    var worn = bodyItem ? figureKindRecord(bodyItem.art.kind) : null, out = {};
+    FIGURE_WARDROBE_LAYERS.forEach(function (layer) {
+      if (worn && worn.layer === layer) out[layer] = bodyItem.art.kind;
+      else if (layers[layer]) out[layer] = layers[layer].kind;
+    });
+    if (worn && worn.layer === FIGURE_KIND_LAYERS[1]) out.body = bodyItem.art.kind;
+    else if (!bodyItem) out.body = spec.cloth.figureKind || spec.cloth.kind;
+    var shown = view && view.kind ? figureKindRecord(view.kind) : null;
+    if (shown) out[shown.layer] = view.kind;
+    return out;
+  }
+  function paintBustFigureLayers(ctx, f, spec, descriptor, q, stage, view) {
+    var only = descriptor.previewLayer || '';
+    var kinds = bustKinds(spec, descriptor, view || descriptor.previewView || null);
+    var raw = spec.cloth.raw, bodyItem = descriptor.loadout.body;
+    function bustPart(layer, kind) {
+      return { layer:layer, view:descriptor.frame, kind:kind, frame:bustFrame(f), face:f,
+        pose:null, cloth:{ base:raw, dark:shadeV2(raw,-.12), deep:shadeV2(raw,-.22),
+          light:shadeV2(raw,.11), trim:spec.cloth.trimRaw.slice(), fur:spec.cloth.furRaw.slice() },
+        item:figureItemPart(bodyItem), spec:spec, quality:q, kit:SHAPE_KIT };
+    }
+    function consult(table, kind, painter, layer) {
+      if (!kind || (only && only !== layer)) return false;
+      return paintFigureShape(table, kind, painter, ctx, bustPart(layer, kind));
+    }
+    if (stage === BUST_LAYERS[0]) {
+      consult('cloak', kinds.cloak, 'back', BUST_LAYERS[0]);
+      return;
+    }
+    consult('bodyKind', kinds.body, 'shoulders', BUST_LAYERS[1]);
+    consult('bodyKind', kinds.over, 'shoulders', BUST_LAYERS[2]);
+    consult('cloak', kinds.cloak, 'shoulders', BUST_LAYERS[3]);
+    if (bodyItem && bodyItem.motif && (!only || only === BUST_LAYERS[1])) {
+      paintFigureShape('motif', bodyItem.motif, 'paint', ctx,
+        bustPart(BUST_LAYERS[1], kinds.body || ''));
+    }
+  }
+
+  /* Base and bookmark validation of wardrobes also checks figure kinds. */
+  var wardrobeDressChecks = FB.validateWardrobeData;
+  FB.validateWardrobeData = function () {
+    return wardrobeDressChecks.apply(this, arguments).concat(figureKindFaults(FBDATA));
+  };
+
+  /* Paints one layer of a standard figure or bust, or the whole stack, on
+     a transparent canvas. options: frame (figure, the default, or the
+     bust), layer (stack, the default, or a layer id), kind (a declared
+     kind, or a built-in garment), item (an item snapshot, worn in its own
+     slot or options.slot), pose (a pose id or record) and spec (sex, age,
+     year, era, culture, religion, tier, lightSide and a cloth color).
+     Pure: the same options paint the same pixels. */
+  var PREVIEW_YEAR = 1000;
+  function previewSlot(item, slot) {
+    if (typeof slot === 'string' && slot) return slot;
+    var resolved = FB.resolveItemSnapshot ? FB.resolveItemSnapshot(item) : null;
+    var own = resolved && resolved.slot;
+    return own === 'hand' ? 'rightHand' : (own || 'body');
+  }
+  function previewDescriptor(options) {
+    var input = plainObjectV2(options.spec) ? options.spec : {};
+    var year = isFinite(input.year) ? Math.round(input.year) : PREVIEW_YEAR;
+    var sex = input.sex === 'f' ? 'f' : 'm';
+    var age = isFinite(input.age) ? clampV2(Math.round(input.age), 0, 90) : 30;
+    function text(value) { return typeof value === 'string' ? value : ''; }
+    var c = { id:'figure-preview-' + sex, name:'Preview', sex:sex, born:year - age,
+      culture:text(input.culture), religion:text(input.religion),
+      station:0, role:'none', health:8, traits:[], era:text(input.era) || undefined };
+    var loadout = {};
+    if (plainObjectV2(options.item) && options.item.defId) {
+      loadout[previewSlot(options.item, options.slot)] = options.item;
+    }
+    var descriptor = portraitDescriptor(null, c, year, {
+      frame:options.frame === undefined ? 'figure' : options.frame,
+      tier:isFinite(input.tier) ? input.tier : 0, profession:'none', loadout:loadout,
+      transparent:true });
+    var spec = descriptor.spec;
+    if (input.lightSide === -1 || input.lightSide === 1) spec.lightSide = input.lightSide;
+    if (validColorV2(input.cloth)) {
+      var raw = input.cloth.slice();
+      spec.cloth.raw = raw; spec.cloth.base = cssV2(raw);
+      spec.cloth.dark = cssV2(shadeV2(raw,-.12)); spec.cloth.deep = cssV2(shadeV2(raw,-.22));
+      spec.cloth.light = cssV2(shadeV2(raw,.11));
+    }
+    var kind = typeof options.kind === 'string' ? options.kind : '';
+    var record = figureKindRecord(kind);
+    if (record && record.layer === FIGURE_KIND_LAYERS[1]) {
+      spec.cloth.figureKind = kind;
+      spec.cloth.kind = record.fallback;
+    } else if (record && FIGURE_WARDROBE_LAYERS.indexOf(record.layer) >= 0) {
+      spec.layers = Object.assign({}, spec.layers || {});
+      spec.layers[record.layer] = { kind:kind, raw:spec.cloth.raw.slice() };
+    } else if (!record && knownShape('garment', kind)) {
+      spec.cloth.kind = kind;
+    }
+    if (typeof options.pose === 'string' && hasOwnV2(FBDATA.figurePoses, options.pose)) {
+      spec.pose = options.pose;
+    }
+    return { descriptor:descriptor, view:{ kind:record ? kind : '',
+      pose:plainObjectV2(options.pose) ? options.pose : null } };
+  }
+  function previewLayer(canvas, descriptor, layer, view) {
+    var ctx = canvas.getContext('2d'), figure = descriptor.frame === 'figure';
+    var designW = 256, designH = figure ? 480 : 288;
+    var scale = Math.min(canvas.width / designW, canvas.height / designH);
+    var quality = { scale:scale, strokeFloor:1 / scale, bold:1, fine:true, grow:1, bottom:designH - 10 };
+    var scaffold = analyticScaffold(descriptor), spec = descriptor.spec, f = scaffold.face;
+    quality.bold = clampV2(96 / Math.max(8, (f.chinBottom - f.top) * scale), 1, 2);
+    quality.fine = quality.bold < 1.6;
+    quality.grow = 1 + (quality.bold - 1) * .38;
+    quality.rich = quality.fine && (f.chinBottom - f.top) * scale >= 80;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.translate((canvas.width - designW * scale) / 2, (canvas.height - designH * scale) / 2);
+    ctx.scale(scale, scale);
+    descriptor.previewLayer = layer;
+    try {
+      if (layer === BUST_LAYERS[4]) paintNeck(ctx, f, spec, quality);
+      else if (figure && layer === 'insets') paintFigureInsets(ctx, descriptor, quality);
+      else if (figure && FB.portraitFigure) {
+        FB.portraitFigure.paint(ctx, scaffold, descriptor, quality,
+          { layer:layer, kind:view.kind, pose:view.pose });
+      } else if (!figure && layer === BUST_LAYERS[1]) {
+        paintBustBody(ctx, f, spec, descriptor, quality);
+      } else if (!figure) {
+        paintBustFigureLayers(ctx, f, spec, descriptor, quality,
+          layer === BUST_LAYERS[0] ? layer : '', view);
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
+  FB.portraitShapes.preview = function (canvas, options) {
+    if (!canvas) return null;
+    options = plainObjectV2(options) ? options : {};
+    var built = previewDescriptor(options), descriptor = built.descriptor;
+    var layer = typeof options.layer === 'string' && options.layer ? options.layer : 'stack';
+    var layers = descriptor.frame === 'figure' && FB.portraitFigure ? FB.portraitFigure.layers : BUST_LAYERS;
+    descriptor.previewView = built.view;
+    if (layer === 'stack') {
+      paintIllustration(canvas.getContext('2d'), descriptor, canvas.width, canvas.height);
+    } else if (layers.indexOf(layer) >= 0) {
+      previewLayer(canvas, descriptor, layer, built.view);
+    } else {
+      throw new Error('Unknown preview layer ' + layer);
+    }
+    return { frame:descriptor.frame, layer:layer, kind:built.view.kind };
+  };
+  /* ===== end shared setup ===== */
 })();

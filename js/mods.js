@@ -2897,6 +2897,7 @@ window.FBMODS = window.FBMODS || [];
     validateEducationEvents(mod);
     validateContentPeriods(mod);
     validatePeriodAppearance(mod);
+    validateFiguresAndGarments(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -3701,6 +3702,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
     if (mod.wardrobes) mergeTable(FBDATA.wardrobes, mod.wardrobes);
     applyPeriodAppearance(mod);
+    applyFiguresAndGarments(mod);
     if (mod.settlementLayouts) mergeTable(FBDATA.settlementLayouts, mod.settlementLayouts);
     if (mod.buildingSeasonProfiles) mergeTable(FBDATA.buildingSeasonProfiles, mod.buildingSeasonProfiles);
     if (mod.siegeSupportProfiles) mergeTable(FBDATA.siegeSupportProfiles, mod.siegeSupportProfiles);
@@ -3978,4 +3980,99 @@ window.FBMODS = window.FBMODS || [];
     return mod;
   }
   /* ===== end item art validator ===== */
+
+  /* Figures and garments. validateBeforeApply calls
+     validateFiguresAndGarments after period appearance; M.apply calls
+     applyFiguresAndGarments after period appearance. Each labelled region
+     below owns one part; only the figure kinds root exists yet, and a
+     mod's wardrobes may name declared kinds through the wardrobe validator
+     (FB.validateWardrobeData) that bookmark validation runs. */
+  function validateFiguresAndGarments(mod) {
+    validateFigureKinds(mod);
+    validateFigurePoses(mod);
+    validateFigureSlots(mod);
+    validateItemVariation(mod);
+    validateItemFinish(mod);
+    validateItemCarry(mod);
+  }
+  function applyFiguresAndGarments(mod) {
+    applyFigureKinds(mod);
+    applyFigurePoses(mod);
+    applyFigureSlots(mod);
+    applyItemVariation(mod);
+    applyItemFinish(mod);
+    applyItemCarry(mod);
+  }
+
+  /* ===== Figures and garments: figure kind validator =====
+     Mods may add or replace declared figure kinds (figureKinds), merged by
+     kind id; a kind the mod names replaces the one before it whole. The
+     root stays out of the effective catalogue fingerprint until a mod
+     authors it. Validation reads the staged catalogue; nothing is written
+     before every check passes. */
+  var FIGURE_KINDS_ROOT = 'figureKinds';
+  PUBLIC_KEYS[FIGURE_KINDS_ROOT] = true;
+  if (authoringRoots.indexOf(FIGURE_KINDS_ROOT) < 0) authoringRoots.push(FIGURE_KINDS_ROOT);
+  function validateFigureKinds(mod) {
+    if (!own(mod, FIGURE_KINDS_ROOT)) return mod;
+    if (!plainObject(mod[FIGURE_KINDS_ROOT])) fail(FIGURE_KINDS_ROOT, 'must be an object keyed by id.');
+    if (!FB.figureKinds || typeof FB.figureKinds.faults !== 'function') {
+      fail(FIGURE_KINDS_ROOT, 'needs the figure painter, which is not loaded.');
+    }
+    var faults = FB.figureKinds.faults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applyFigureKinds(mod) {
+    if (!own(mod, FIGURE_KINDS_ROOT)) return mod;
+    if (!plainObject(FBDATA[FIGURE_KINDS_ROOT])) FBDATA[FIGURE_KINDS_ROOT] = {};
+    mergeTable(FBDATA[FIGURE_KINDS_ROOT], mod[FIGURE_KINDS_ROOT]);
+    return mod;
+  }
+  /* ===== end figure kind validator ===== */
+
+  /* ===== Figures and garments: pose validator ===== */
+  function validateFigurePoses(mod) {
+    return mod;
+  }
+  function applyFigurePoses(mod) {
+    return mod;
+  }
+  /* ===== end pose validator ===== */
+
+  /* ===== Figures and garments: cloak and gloves slot validator ===== */
+  function validateFigureSlots(mod) {
+    return mod;
+  }
+  function applyFigureSlots(mod) {
+    return mod;
+  }
+  /* ===== end cloak and gloves slot validator ===== */
+
+  /* ===== Figures and garments: item variation validator ===== */
+  function validateItemVariation(mod) {
+    return mod;
+  }
+  function applyItemVariation(mod) {
+    return mod;
+  }
+  /* ===== end item variation validator ===== */
+
+  /* ===== Figures and garments: item finish validator ===== */
+  function validateItemFinish(mod) {
+    return mod;
+  }
+  function applyItemFinish(mod) {
+    return mod;
+  }
+  /* ===== end item finish validator ===== */
+
+  /* ===== Figures and garments: item carry validator ===== */
+  function validateItemCarry(mod) {
+    return mod;
+  }
+  function applyItemCarry(mod) {
+    return mod;
+  }
+  /* ===== end item carry validator ===== */
 })();

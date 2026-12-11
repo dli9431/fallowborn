@@ -73,7 +73,9 @@ FBDATA.items_south = {
     yearMin:800, yearMax:1200, cultures:['nubian'],
     unique:false, slot:'hand', ageMin:6, fx:{ dip:1 }, qualityFx:{ prestige:0.5 },
     art:{ kind:'vessel', metals:['#e8dcc0','#d9cdac'], trims:['#8e3a2a','#2b2620'] },
-    desc:'A thin bowl painted in red and black on a pale ground, in the manner of the workshops at Faras.' }
+    desc:'A thin bowl painted in red and black on a pale ground, in the manner of the workshops at Faras.' },
+  /* ----- Figures and garments: South worn garments ----- */
+  /* ----- end south worn garments ----- */
 };
 
 (function () {

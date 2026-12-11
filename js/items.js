@@ -3398,4 +3398,10 @@ window.FB = window.FB || {};
     return resolved;
   }
   /* ===== end item origin ===== */
+
+  /* ===== Figures and garments: cloak and gloves slots =====
+     The cloak and gloves slots, their place in SLOT_ORDER, slot
+     normalization and Equip Best (docs/designs/items.md, Figures and
+     garments). No item wears either slot yet. */
+  /* ===== end cloak and gloves slots ===== */
 })();

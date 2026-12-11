@@ -98,7 +98,9 @@ FBDATA.items_east = {
     treasure:{ kingdoms:['georgia'], religionGroups:['christian'] },
     unique:true, slot:'hand', ageMin:6, fx:{ piety:2, prestige:1 },
     art:{ kind:'book', covers:['#d6b044'], pages:['#c9a94f'], gems:['#285e83','#8b2635'] },
-    desc:'A great folding frame of gilded silver made for the Gelati monastery around a famous enamel icon of the Virgin. Many of its enamels are older and came from several workshops.' }
+    desc:'A great folding frame of gilded silver made for the Gelati monastery around a famous enamel icon of the Virgin. Many of its enamels are older and came from several workshops.' },
+  /* ----- Figures and garments: East worn garments ----- */
+  /* ----- end east worn garments ----- */
 };
 
 /* New production of the bow follows the making county's learning, as the

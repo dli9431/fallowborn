@@ -2200,3 +2200,240 @@ record of period appearance; see docs/designs/items.md and docs/designs/state-an
 data/items_west.js, data/items_east.js and data/items_south.js add culture-typical arms,
 armour, jewellery, devotional and household pieces the catalogue lacked, with homelands, dates
 and technology in the ordinary item fields. See docs/designs/items.md (New items by region).
+
+## Figures and garments
+
+The standing figure's body is painted in layers by js/portrait_figure.js, with the legs, gown
+outline, sleeves and hands drawn by js/portrait_anatomy.js; js/portrait.js measures the scaffold,
+paints the head and the bust, and hands the figure files its drawing helpers. Declared figure
+kinds name the garments, armour, cloaks, gloves and footwear wardrobes and items may wear, and
+painters for them join through figure registries. Every registry starts empty, so every figure
+and bust paints the same pixels as before: a declared kind draws as its fallback until its
+painter registers. Painting is derived on every paint, draws no RNG, changes no state and saves
+nothing. Technology impact is none: figures are presentation and gate nothing. Schema:
+docs/MODDING.md (Figures and garments).
+
+### Figure kinds, layers and registries
+
+This subsection is the reference the figure and garment painters code against.
+
+#### Declared kinds
+
+`FBDATA.figureKinds` (data/figure_kinds.js, and the `figureKinds` mod key) holds one record per
+kind: `layer` (under, body, over, cloak, gloves or feet), `slot` (the equipment slot an item of
+the kind is worn in, from the slot ids below), `name` (routed display text, read through
+`FB.figureKinds.label`), `silhouette` (`length`, `sleeves`, `opening` and `closure`) and
+`fallback`. The fallback is what the painter draws until a painter for the kind registers: a
+built-in garment that is not armour for under and body kinds, any built-in garment for over
+kinds, built-in footwear (`shoes`, `mail_boots` or `plate_boots`) for feet kinds and `none` for
+cloaks and gloves. A kind may share its id with a built-in garment only when it falls back to
+that garment. The shipped kinds are:
+
+- cloth: undertunic (under), longTunic, robe, robeOfHonour, coat, ridingCoat, wrapCoat, dalmatic,
+  paddedJack and gown (body), surcoat and burnous (over);
+- armour: mail, scale, lamellar, brigandine and plate (over), mailChausses and sabatons (feet);
+- cloaks: pinnedCloak, tablionCloak, semicircularCloak, furMantle, hoodedCloak and cape;
+- gloves: gloves, hawkingGlove, mittens, mailMittens and gauntlets.
+
+A wardrobe garments rule or faith garment swap may name a body kind like a garment: the portrait
+draws its fallback and keeps the kind as `spec.cloth.figureKind`, which joins the visual key.
+Item art may name any declared kind. A worn body item of a body kind, or of an under or over kind
+with no registered painter, swaps the figure's garment for the fallback (an armour fallback also
+shortens the hem, as worn armour does); a feet item of a feet kind with no painter draws its
+fallback footwear; cloak and glove kinds draw nothing. The bust keeps today's torso for all of
+them. `FB.figureKinds` offers `get`, `ids(layer)`, `fallback`, `label` and the pure validator
+`faults(data)`, which wardrobe validation also runs.
+
+#### Wardrobe layers
+
+A wardrobe may list `under`, `over` and `cloak` rules beside its garments: the first rule that
+holds names a declared kind of that layer (`kind`) and optionally its cloth `color`, otherwise the
+garment's color. The resolved layers are `spec.layers` and join the visual key only when one
+resolves. They follow the wardrobe that dresses the body when period dress composes a wardrobe
+from several. A layer paints only through a registered painter, so with none registered they
+change no pixel.
+
+#### Layer order and the part object
+
+The figure's layers, in the order the figure is built to paint them, are back, legs, feet,
+under, body, waist, over, cloak front, sleeves (the outermost sleeved layer), hands or gloves,
+carried, neck and insets; the bust's are back, body, over, cloak and neck. Today the figure
+paints in its established order (the neck under the gown, then back, legs, feet, under, body,
+over, cloak front, sleeves, hands and ring, waist, the ruler's hem trim and carried, with the
+inset panels last), so that its pixels are unchanged. Each stage paints the built-in drawing or
+the painter registered for the kind worn at that layer: a body kind's painter replaces the
+garment detail inside the gown outline (which keeps the fallback's length), a sleeves painter
+replaces the sleeve detail, a feet painter replaces the shoes, and the others add their layer.
+
+A painter receives a part: `layer`, `view` (figure or the bust), `kind`, `id`, `frame` (the body
+frame), `pose` (the pose record, none at the bust), `body` (the figure scaffold) or `face` (the
+bust's face frame), `cloth` (base, dark, deep, light, trim and fur colors as RGB lists), `item`
+(the worn item's defId, ref, slot, quality, rarity, visualSeed, motif, origin and art, or null),
+`spec`, `quality` and `kit`. A sleeves or carried part also carries `side` (-1 for the wearer's
+right).
+
+#### Registries and kit hooks
+
+`FB.portraitShapes.figure` holds five tables, each empty until a file registers: `bodyKind`
+(painters `figure`, `sleeves` and `shoulders` for declared under, body, over and feet kinds),
+`cloak` (`back`, `front` and `shoulders` for cloak kinds), `gloves` (`hands` for glove kinds),
+`carry` (`paint`, keyed by a hand item's art kind) and `motif` (`paint`, keyed by an item's
+motif). `register(table, id, entry)` refuses an unknown table, a malformed id, a kind not
+declared for the table, an id already registered, an entry with no painter or with fields
+beyond its painters and `label`, and a carry or motif entry without a label function returning
+routed text. `get`, `ids`, `label` and `unregister` complete it. js/portrait_body_kinds.js,
+js/portrait_armour.js, js/portrait_cloaks.js and js/portrait_carry.js are where the painters
+register. The figure consults back (cloak back), feet, under, body, over, cloak front, sleeves,
+hands (gloves), carried (carry, once for a shared two-handed item) and, after the body, the
+worn body item's motif; the bust consults the cloak back before its torso and the body kind's
+shoulders, the over kind, the cloak and the body item's motif after it.
+
+The shape kit (`part.kit`, also `FB.portraitShapes.kit`) carries three hooks every painter
+calls: `formShade(ctx, part, path)` shades the form inside the outline `path()` traces, and
+`variation(part)` and `finish(part)` return a decoration, null or `{ paint(ctx, part) }`, which
+the painter draws inside its outline. By default `variation` and `finish` return null and
+`formShade` draws nothing; js/portrait_figure.js installs the figure's flat form shading (the
+half-alpha wash in the cloth's deep shade away from the light) as `formShade`.
+`FB.portraitShapes.figure.setHook(name, fn)` installs a hook and returns the one it replaced;
+`setHook(name, null)` restores the empty default.
+
+#### Body frame
+
+At paint start the figure computes `body.frame` from today's proportions, in design pixels:
+`neckBase`, `chest`, `waist`, `hip` and, on a woman's frame, `bust`, each with x, y and a half
+width, and per side (`right`, the wearer's right and the viewer's left, and `left`) the
+`shoulder` joint with its `slope` (how far it drops below the neck base per pixel outward), and
+the `knee`, `ankle` and `sole`. The bust's frame has `neckBase`, `chest` and each side's
+`shoulder`.
+
+#### Pose records
+
+`FBDATA.figurePoses` (data/figure_poses.js) holds pose records. A record's `arms` give, for the
+right and left side, `shoulder`, `elbow` and `wrist` targets and a `hand` form (relaxed, fist,
+open, clasped, onBelt, onHilt or holding). A target is `{ at, x, y }`: a frame point (shoulder,
+neckBase, chest, bust, waist, hip, knee, ankle or sole) and an offset in head units, x outward
+from the figure's middle and y downward, with optional `female: { x, y }` offsets used on a
+woman's frame. A record may add `anchor: { side, x, y, angle }`, where a held item sits
+relative to that side's wrist, in head units and degrees. The record marked `default: true`
+is the pose every figure takes: `today`, which reproduces today's arms exactly (shoulder at the
+joint, elbow and wrist at the waist and hip with the built-in offsets, a relaxed hand). The
+descriptor's pose selection asks js/portrait_poses.js, which selects no pose yet.
+
+#### Preview painter
+
+`FB.portraitShapes.preview(canvas, options)` paints on a transparent canvas one layer of a
+standard figure or bust, or the whole stack. Options: `frame` (figure by default), `layer`
+(`stack` by default, or a layer id of the frame), `kind` (a declared kind, worn at its layer, or a
+built-in garment), `item` (an item snapshot, worn in its own slot or `slot`), `pose` (a pose id
+or record) and `spec` (sex, age, year, era, culture, religion, tier, lightSide and a cloth color).
+It is pure: the same options paint the same pixels.
+
+#### Slot ids
+
+The equipment slots the figure is built for are head, neck, cloak, body, waist, gloves, feet,
+leftHand, rightHand and ring, in that display order. Cloak and gloves are not equipment slots
+yet: kinds name them as their slot, and no item wears them.
+
+#### Lazy boundary
+
+js/portrait_figure.js, js/portrait_anatomy.js, js/portrait_poses.js and js/portrait_carry.js
+are figure-only: nothing outside the standing figure calls them, so they may load on the first
+figure paint. The painter files that also paint the bust (js/portrait_body_kinds.js,
+js/portrait_armour.js, js/portrait_cloaks.js and js/portrait_finish.js) stay eager. Today every
+file loads with the page.
+
+### Figure and bust paint baseline
+
+No paint-time baseline for the figure and the bust is recorded yet; painting is unchanged.
+
+### Layered figure and bust pipeline
+
+The figure paints in today's order; the layer order above is not yet applied.
+
+### Body, legs, feet and women's shape
+
+The body and legs block of js/portrait_anatomy.js draws today's legs, feet and gown outline and
+computes the body frame.
+
+### Arms and hands from pose records
+
+The arms and hands block of js/portrait_anatomy.js places the arm joints from the default pose
+record and draws today's sleeves and hands.
+
+### Pose records and role rules
+
+data/figure_poses.js holds the default pose only, and js/portrait_poses.js selects no pose.
+
+### Shading, drape and folds
+
+The figure's form shading is the flat wash described above.
+
+### Cloth body kinds
+
+The cloth kinds are declared; js/portrait_body_kinds.js registers no painter yet.
+
+### Armour kinds
+
+The armour kinds are declared; js/portrait_armour.js registers no painter yet.
+
+### Cloak and gloves slots
+
+The cloak and gloves slot ids are written down above; no item wears them yet.
+
+### Cloak and glove painters
+
+The cloak and glove kinds are declared; js/portrait_cloaks.js registers no painter yet.
+
+### Per-copy variation
+
+data/item_variation.js holds no variation table and the variation hook adds nothing.
+
+### Quality, rarity and wealth
+
+data/item_finish.js holds no finish rule and the finish hook adds nothing.
+
+### West dress for women, layers and children
+
+The West wardrobes name no figure layer yet.
+
+### East dress for women, layers and children
+
+The East wardrobes name no figure layer yet.
+
+### South dress for women, layers and children
+
+The South wardrobes name no figure layer yet.
+
+### Carried items on the body and larger insets
+
+data/item_carry.js holds no placement and js/portrait_carry.js registers no carry painter; hand
+items stay in the inset panels.
+
+### Lazy figure loading
+
+The figure-only files load with the page.
+
+### Children and infants
+
+The children and infants block of js/portrait_anatomy.js is empty; children keep today's
+figure.
+
+### New West cloaks, gloves, garments and armour
+
+data/items_west.js and data/item_art_west.js have empty worn garment blocks.
+
+### New East cloaks, gloves, garments and armour
+
+data/items_east.js and data/item_art_east.js have empty worn garment blocks.
+
+### New South cloaks, gloves, garments and armour
+
+data/items_south.js and data/item_art_south.js have empty worn garment blocks.
+
+### Figure coverage
+
+No gallery of declared kinds exists yet.
+
+### Figure paint budget
+
+No paint-time budget is checked for the figure or the bust yet.

@@ -2779,7 +2779,14 @@ window.FB = window.FB || {};
       esc(FB.T('Full figure of {name}', { name:FB.fullName(c) })) + '"></canvas>' +
       equipmentBonusHtml(s, c) + '</div>' +
       '<div class="equip-panel"><div class="equip-heading">' + esc(FB.T('Equipment')) +
-      '</div><div class="equip-grid">';
+      '</div>';
+    /* ===== Figures and garments: infant note =====
+       A note for a character too young to wear gear goes here; the sheet
+       shows none yet. */
+    /* ===== end infant note ===== */
+    /* ===== Figures and garments: equipment grid =====
+       One card per equipment slot in FB.ITEM_SLOTS order. */
+    h += '<div class="equip-grid">';
     for (const slot of FB.ITEM_SLOTS) {
       const ref = loadout[slot];
       const item = ref && FB.resolveItem(s, ref);
@@ -2806,6 +2813,7 @@ window.FB = window.FB || {};
         detailsId + '">' +
         equipmentSlotDetailsHtml(s, slot, ref, item, blocked) + '</div></div>';
     }
+    /* ===== end equipment grid ===== */
     h += '</div>' + (blocked ? '<div class="progressnote warnote">' +
       esc(equipmentBlockedText(blocked)) + '</div>' :
       '<div class="equip-note">' + esc(FB.T(
