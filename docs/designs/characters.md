@@ -2240,8 +2240,8 @@ draws its fallback and keeps the kind as `spec.cloth.figureKind`, which joins th
 Item art may name any declared kind. A worn body item of a body kind, or of an under or over kind
 with no registered painter, swaps the figure's garment for the fallback (an armour fallback also
 shortens the hem, as worn armour does); a feet item of a feet kind with no painter draws its
-fallback footwear; cloak and glove kinds draw nothing. The bust keeps today's torso for all of
-them. `FB.figureKinds` offers `get`, `ids(layer)`, `fallback`, `label` and the pure validator
+fallback footwear; cloak and glove kinds draw nothing until a painter registers (Cloak and glove
+painters). The bust keeps today's torso under every body kind. `FB.figureKinds` offers `get`, `ids(layer)`, `fallback`, `label` and the pure validator
 `faults(data)`, which wardrobe validation also runs.
 
 #### Wardrobe layers
@@ -2382,7 +2382,43 @@ The cloak and gloves slot ids are written down above; no item wears them yet.
 
 ### Cloak and glove painters
 
-The cloak and glove kinds are declared; js/portrait_cloaks.js registers no painter yet.
+js/portrait_cloaks.js registers a painter for each declared cloak and glove kind. A kind a mod
+adds, or one this file does not paint, still draws nothing.
+
+Cloaks (`pinnedCloak`, `tablionCloak`, `semicircularCloak`, `furMantle`, `hoodedCloak`, `cape`)
+register `back`, `front` and `shoulders` painters. The back layer is the whole cloak behind the
+body, from the neck over the shoulders to the hem, so it shows beside the arms and legs; the front
+layer is the drape over the body layers and under the sleeves; the bust's shoulders painter is the
+same drawing as the front, so a bust shows the same cut, and its back painter sits behind the
+shoulders. The cuts are a table keyed by kind: the rectangular cloak pinned at the right shoulder
+(a round brooch; the front covers the chest and the left shoulder and its free edge falls down the
+right side, and the tablion kind adds a trim-coloured rectangular panel on that edge), the
+semicircular cloak pinned at the chest with a ring brooch, the fur-lined mantle (a fur band along
+the free edges and hem, a fur collar and a two-disc clasp with a chain), the hooded cloak (the hood
+lies behind the neck and a cowl rings the throat) and the short cape. The length comes from the
+declared silhouette. The cloak's cloth is the worn item's `cloths` (else `leathers`), else the
+wardrobe cloak rule's colour, else the body cloth; the trim is `trims` or `threads`; the clasp
+is drawn in the item's `metals` (else gold), with a `gems` stone where the clasp has a boss. Fur
+and mail surfaces are filled from small tiles cached per colour (at most 32), not stroked per
+figure.
+
+Gloves (`gloves`, `hawkingGlove`, `mittens`, `mailMittens`, `gauntlets`) register a `hands`
+painter that draws both hands, since the layer replaces the bare hands: each hand in the form of
+its side of the pose record (relaxed, fist, open, clasped, onBelt, onHilt or holding), with a
+cuff at the wrist. A hawking glove covers only the wearer's left hand and leaves the right hand
+bare in the same form (a relaxed bare hand is exactly today's hand). Plain gloves are leather
+(`leathers`) with a short band cuff, mittens are wool (`cloths`) with a ribbed cuff and trim
+stripes, mail mittens are a mitten outline filled with a mail tile, and gauntlets are plate
+(`metals`) with a flared cuff, finger lames and rivets. Forms with the fingers closed (fist,
+clasped, onHilt, holding) share one closed-hand outline turned by an angle; onBelt turns a
+flat hand to lie along the belt.
+
+Every painter calls the three kit hooks: `formShade` inside the clipped outline, then
+`variation` and `finish` decorations. A figure with no cloak or gloves consults neither
+registry, so it paints the same pixels as before. The kit hooks and the hand outlines are the
+only shared surface; the painters read the part's frame, body, pose and cloth and never the
+engine's garment tables. The spec figure-cloaks-gloves paints every kind, every glove in every
+hand form and two imported mods through the preview painter. Technology impact is none.
 
 ### Per-copy variation
 

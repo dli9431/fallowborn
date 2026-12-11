@@ -1,0 +1,18 @@
+{
+  "name": "Figure cloaks: travelling cloak with a tablion",
+  "items": {
+    "figure_cloak_mod_travel": {
+      "name": "Travelling Cloak with Tablion",
+      "icon": "🧥",
+      "rarity": "fine",
+      "value": 30,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "body",
+      "ageMin": 12,
+      "fx": { "prestige": 1 },
+      "art": { "kind": "tablionCloak", "cloths": ["#2f5fa8"], "trims": ["#e0c060"], "metals": ["#ff2bd6"] },
+      "desc": "A blue cloak pinned at the right shoulder, with a gold panel along its edge."
+    }
+  }
+}
