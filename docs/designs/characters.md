@@ -1925,9 +1925,11 @@ Each generated hair style carries the sexes that may draw it (looks.hairSex in d
 Men draw crop, receding, bald, tonsure, bowl and sweptBack; women braids, bun, shoulderWaves and
 crownBraid; both sidePart, curly, longLoose and tiedBack. The resolver checks every draw from a
 hair table: an eligible draw is kept, and an ineligible one is drawn again from the same
-table's eligible styles with the next identity byte. The newer cuts that replace about one
-adult in five therefore give men bowl, sweptBack or tiedBack and women shoulderWaves, tiedBack
-or crownBraid, and everyone whose newer cut was already eligible keeps it. Ageing, the tonsure,
+table's eligible styles with the next identity byte. Regional culture tables already list
+only styles each sex may wear. The general profile's newer cuts, which replace about one adult
+in five of the subjects who wear that profile, therefore give men bowl, sweptBack or tiedBack
+and women shoulderWaves, tiedBack or crownBraid. Everyone whose drawn cut was already eligible
+keeps it. Ageing, the tonsure,
 hair tendencies, barber choices and authored portraits are unaffected, and a mod widens or
 narrows eligibility by replacing the table (docs/MODDING.md, Hair style sex eligibility).
 Technology impact is none: grooming is presentation.
