@@ -1736,9 +1736,14 @@ window.FB = window.FB || {};
       FB.ensureItems(FB.state);
     });
     /* ===== Figures and garments: cloak and gloves restore =====
-       Restoring moves nothing between slots yet; equipped items keep the
-       slots they were saved in (docs/designs/state-and-saves.md, Figures
-       and garments). */
+       The items and equipment repair above moves a saved body-slot item
+       whose definition is now a cloak into the empty cloak slot, or back to
+       the armory when that slot is taken. The move runs inside the restored
+       state's first item pass (js/items.js, cloak and gloves slots), before
+       its loadout repair, because a repair earlier in this restore that
+       reads a skill may run that pass first. It is idempotent and changes
+       no save version (docs/designs/state-and-saves.md, Figures and
+       garments). */
     /* ===== end cloak and gloves restore ===== */
     if (FB.ensureHouseholdStandards) restoreRepair('household standards', function () {
       FB.ensureHouseholdStandards(FB.state);

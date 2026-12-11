@@ -3,7 +3,8 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'data/items_east.js', 'data/map_data.js', 'data/markets.js', 'data/counties.js',
   'data/cultures.js', 'data/technology.js', 'data/bookmarks.js', 'data/bookmark_manifest.js',
-  'js/items.js', 'js/technology.js', 'js/portrait.js', 'js/portrait_item_art.js'
+  'js/items.js', 'js/technology.js', 'js/portrait.js', 'js/portrait_item_art.js',
+  'data/figure_kinds.js', 'js/portrait_cloaks.js'
 ]);
 
 const { test, expect } = require('../support/fixture');
@@ -46,7 +47,7 @@ const HOMES = [
 ];
 
 /* The equipment slots the catalogue authors. */
-const SLOTS = ['head', 'neck', 'body', 'waist', 'feet', 'hand', 'ring'];
+const SLOTS = ['head', 'neck', 'cloak', 'body', 'waist', 'feet', 'hand', 'ring'];
 
 async function openStart(page, testInfo) {
   await openTitle(page, testInfo);
@@ -218,9 +219,20 @@ test('the East items follow the item contract and keep everyday gear unchanged',
           return canvas.toDataURL();
         } finally { def.art = kept; }
       }
+      /* A cloak names a declared cloak kind, which has no item-card painter:
+         the figure's cloak table draws it on the wearer instead. */
+      function cloakKind(id) {
+        const record = FB.figureKinds.get(FBDATA.items[id].art.kind);
+        return !!record && record.slot === 'cloak';
+      }
       const generic = input.items.filter(function (id) {
+        if (cloakKind(id)) return false;
         const art = FBDATA.items[id].art;
         return picture(id) === picture(id, Object.assign({}, art, { kind:'generic' }));
+      });
+      const cloaks = input.items.filter(cloakKind).map(function (id) {
+        const def = FBDATA.items[id];
+        return [id, def.slot, !!FB.portraitShapes.figure.get('cloak', def.art.kind)];
       });
       const review = FBDATA.techImpactReviews.features.equipment_byzantine_composite_bow;
       return {
@@ -231,6 +243,7 @@ test('the East items follow the item contract and keep everyday gear unchanged',
         }),
         uncovered:uncovered,
         generic:generic,
+        cloaks:cloaks,
         review:review && [review.mode, review.tech]
       };
     }, { items:ITEMS, treasures:TREASURES, slots:SLOTS });
@@ -240,6 +253,7 @@ test('the East items follow the item contract and keep everyday gear unchanged',
     expect(result.validation).toEqual([]);
     expect(result.uncovered).toEqual([]);
     expect(result.generic).toEqual([]);
+    expect(result.cloaks).toEqual([['armenian_red_cloak', 'cloak', true]]);
     expect(result.review).toEqual(['hard', ['composite_bow']]);
   });
 

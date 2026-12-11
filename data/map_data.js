@@ -1079,8 +1079,8 @@ FBDATA.items = {
     desc:'A haft as tall as a man and a blade like a cold moon. Shield walls remember it.' },
 
   wool_cloak:      { name:'Wool Cloak', icon:'🧣', rarity:'common', value:14,
-    unique:false, slot:'body', fx:{ health:0.001 }, qualityFx:{ health:0.001 },
-    art:{ kind:'jack', cloths:['#6e5a40','#585048'], threads:['#8a7a5a'] },
+    unique:false, slot:'cloak', fx:{ health:0.001 }, qualityFx:{ health:0.001 },
+    art:{ kind:'pinnedCloak', cloths:['#6e5a40','#585048'], threads:['#8a7a5a'] },
     desc:'Rain runs off good wool. So does gossip, mostly.' },
   mail_hauberk:    { name:'Mail Hauberk', icon:'🛡', rarity:'fine', value:70,
     artEras:{ late_antique:{ kind:'mail', metals:['#7d8484','#a8b0b0'] } },
@@ -1088,8 +1088,8 @@ FBDATA.items = {
     art:{ kind:'jack', cloths:['#7d8484','#6a7272'], threads:['#a8b0b0'] },
     desc:'Ten thousand rings, each one riveted, each one a small argument against dying.' },
   fur_mantle:      { name:'Fur Mantle', icon:'🧥', rarity:'fine', value:45,
-    unique:false, slot:'body', fx:{ prestige:0.5 }, qualityFx:{ prestige:0.5 },
-    art:{ kind:'jack', cloths:['#5e4632','#6e5238'], threads:['#c8b490'] },
+    unique:false, slot:'cloak', fx:{ prestige:0.5 }, qualityFx:{ prestige:0.5 },
+    art:{ kind:'furMantle', cloths:['#5e4632','#6e5238'], threads:['#c8b490'] },
     desc:'Warm shoulders read as rich shoulders, and rich shoulders get heard.' },
 
   kettle_helm:     { name:'Kettle Helm', icon:'⛑', rarity:'fine', value:45,

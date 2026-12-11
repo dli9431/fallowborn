@@ -1,0 +1,32 @@
+{
+  "name": "Cloak and gloves: travelling steward",
+  "items": {
+    "cg_travel_cloak": {
+      "name": "Travelling Cloak",
+      "icon": "🧣",
+      "rarity": "common",
+      "value": 12,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "cloak",
+      "ageMin": 6,
+      "fx": { "prestige": 0.5 },
+      "qualityFx": { "prestige": 0.5 },
+      "art": { "kind": "pinnedCloak", "cloths": ["#6e5a40", "#585048"], "metals": ["#b08d57"] },
+      "desc": "A wide wool cloak pinned at the right shoulder for the road."
+    },
+    "cg_travel_hawking_glove": {
+      "name": "Hawking Glove",
+      "icon": "🧤",
+      "rarity": "fine",
+      "value": 18,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "gloves",
+      "ageMin": 10,
+      "fx": { "ste": 1 },
+      "art": { "kind": "hawkingGlove", "leathers": ["#7a5634", "#5c3f27"] },
+      "desc": "A thick leather glove for carrying a hawk on rounds of the estate."
+    }
+  }
+}

@@ -1208,8 +1208,7 @@ window.FBMODS = window.FBMODS || [];
         }
         if (own(entry, 'equip')) {
           if (typeof entry.equip !== 'string' ||
-              ['head','neck','body','waist','feet','leftHand','rightHand','ring']
-                .indexOf(entry.equip) < 0) {
+              FB.ITEM_SLOTS.indexOf(entry.equip) < 0) {
             fail(itemPath + '.equip', 'is not a recognized loadout slot.');
           }
           for (let j = 0; j < ids.length; j++) {
@@ -4197,8 +4196,23 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end pose validator ===== */
 
-  /* ===== Figures and garments: cloak and gloves slot validator ===== */
+  /* ===== Figures and garments: cloak and gloves slot validator =====
+     Mod items may be worn in the cloak and gloves slots. Each item the mod
+     names, and every item when the mod changes figure kinds, must agree
+     with the declared kinds through FB.itemSlotFault (js/items.js): an item
+     in either slot names a kind declared for that slot, a declared gloves
+     kind is worn only in the gloves slot and a declared cloak kind only in
+     the cloak or body slot. Validation reads the staged catalogue and
+     writes nothing. */
   function validateFigureSlots(mod) {
+    if (!own(mod, 'items') && !own(mod, FIGURE_KINDS_ROOT)) return mod;
+    var items = FBDATA.items || {};
+    var ids = own(mod, FIGURE_KINDS_ROOT) ? Object.keys(items)
+      : Object.keys(plainObject(mod.items) ? mod.items : {});
+    for (var i = 0; i < ids.length; i++) {
+      var fault = own(items, ids[i]) ? FB.itemSlotFault(items[ids[i]]) : null;
+      if (fault) fail('items.' + ids[i], fault);
+    }
     return mod;
   }
   function applyFigureSlots(mod) {

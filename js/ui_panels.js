@@ -2704,8 +2704,10 @@ window.FB = window.FB || {};
   function itemSlotLabel(slot) {
     if (slot === 'head') return FB.T('Head');
     if (slot === 'neck') return FB.T('Neck');
+    if (slot === 'cloak') return FB.T('Cloak');
     if (slot === 'body') return FB.T('Body');
     if (slot === 'waist') return FB.T('Waist');
+    if (slot === 'gloves') return FB.T('Gloves');
     if (slot === 'feet') return FB.T('Feet');
     if (slot === 'leftHand') return FB.T('Left hand');
     if (slot === 'rightHand') return FB.T('Right hand');
@@ -2785,7 +2787,10 @@ window.FB = window.FB || {};
        shows none yet. */
     /* ===== end infant note ===== */
     /* ===== Figures and garments: equipment grid =====
-       One card per equipment slot in FB.ITEM_SLOTS order. */
+       One card per equipment slot in FB.ITEM_SLOTS order: ten cards (head,
+       neck, cloak, body, waist, gloves, feet, left hand, right hand, ring)
+       in the shared two-column grid at every width, each with its Details
+       tooltip on roomy layouts and its ? disclosure on compact ones. */
     h += '<div class="equip-grid">';
     for (const slot of FB.ITEM_SLOTS) {
       const ref = loadout[slot];

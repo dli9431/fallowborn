@@ -948,8 +948,9 @@ window.FB = window.FB || {};
   /* Worn slots integrate into the drawing; hand objects show as inset
      panels beside the body inside the figure card, because a weapon
      glued to a hand never posed convincingly. */
-  var VISIBLE_SLOTS = ['head','neck','body','waist','feet','leftHand','rightHand','ring'];
-  var BUST_SLOTS = ['head','body'];
+  var VISIBLE_SLOTS = ['head','neck','cloak','body','waist','gloves','feet','leftHand','rightHand',
+    'ring'];
+  var BUST_SLOTS = ['head','cloak','body'];
   var ORDINARY_HAIR_STYLES = ['crop','sidePart','curly','longLoose','braids','bun',
     'bowl','sweptBack','shoulderWaves','tiedBack','crownBraid'];
   var NEW_HAIR_STYLES = ['bowl','sweptBack','shoulderWaves','tiedBack','crownBraid'];

@@ -36,8 +36,8 @@ FBDATA.items_south = {
     desc:'A robe with a woven band of writing that names the ruler. Caliphs gave such robes to men they meant to honor.' },
   berber_burnous: { name:'Berber Burnous', icon:'🧥', rarity:'fine', value:35,
     cultures:['berber'],
-    unique:false, slot:'body', fx:{ health:0.002 }, qualityFx:{ health:0.001 },
-    art:{ kind:'jack', lapped:true, cloths:['#d9cdac','#5e4632','#2b2620'], threads:['#9a835b'] },
+    unique:false, slot:'cloak', fx:{ health:0.002 }, qualityFx:{ health:0.001 },
+    art:{ kind:'hoodedCloak', lapped:true, cloths:['#d9cdac','#5e4632','#2b2620'], threads:['#9a835b'] },
     desc:'A hooded cloak of heavy wool in one piece, worn over everything else against sun, wind and cold nights.' },
 
   /* jewellery and devotion */

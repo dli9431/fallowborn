@@ -4,6 +4,7 @@ dependsOnRuntime(__filename, [
   'data/map_data.js',
   'js/items.js',
   'js/portrait.js',
+  'js/portrait_styles.js',
   'js/ui_misc.js',
   'js/ui_modals.js',
   'js/ui_panels.js',
@@ -13,6 +14,23 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
+
+/* The barber lists its eleven built-in hair styles and forty built-in beard
+   styles, then one choice per hair style and beard cut registered in
+   FB.portraitShapes (js/portrait_styles.js). */
+const BARBER_HAIR = 11, BARBER_BEARD_STYLES = 40, BARBER_MOUSTACHES = 6;
+async function registeredShapeCounts(page) {
+  return page.evaluate(function () {
+    const shapes = FB.portraitShapes, beards = shapes.ids('beard');
+    return {
+      hair:shapes.ids('hair').length,
+      beard:beards.length,
+      moustache:beards.filter(function (id) {
+        return shapes.get('beard', id).family === 'moustache';
+      }).length
+    };
+  });
+}
 
 for (const height of [480, 800]) {
   test('Self item tooltips stay inside the viewport with a long character name at height ' + height,
@@ -244,7 +262,7 @@ test('applies Equip Best immediately for one managed character',
       exact:true
     })).toBeVisible();
     await expect(page.locator('[data-equip-cid="' + setup.targetId + '"]'))
-      .toHaveCount(8);
+      .toHaveCount(10);
 
     const desktopLayout = await page.locator('.equip-grid').evaluate(function (grid) {
       const cards = grid.querySelectorAll('.equip-slot-card');
@@ -332,7 +350,7 @@ test('applies Equip Best immediately for one managed character',
     const rightHandCard = rightHand.locator('xpath=../..');
     const info = rightHandCard.locator('.equip-slot-info');
     const inlineDetails = rightHandCard.locator('.equip-slot-details');
-    await expect(page.locator('.equip-slot-info')).toHaveCount(8);
+    await expect(page.locator('.equip-slot-info')).toHaveCount(10);
     await expect(info).toBeVisible();
     await expect(info).toHaveText('?');
     await expect(info).toBeEnabled();
@@ -460,7 +478,7 @@ test('applies Equip Best immediately for one managed character',
     expect(applied.weakAssignment).toBeNull();
     expect(applied.rng).toBe(setup.rngBefore);
     await expect(page.locator('[data-equip-cid="' + setup.targetId + '"]'))
-      .toHaveCount(8);
+      .toHaveCount(10);
   });
 
 test('equipment reservations freeze coupled hands and remain manually removable',
@@ -650,9 +668,10 @@ test('barber status prices every tier and applies a persistent, day-free overrid
       };
     });
 
+    const registered = await registeredShapeCounts(page);
     expect(result.prices).toEqual([1,2,4,8,12,18,28,40]);
     expect(result.minorFacialHair).toBe(false);
-    expect(result.minorHairCount).toBe(11);
+    expect(result.minorHairCount).toBe(BARBER_HAIR + registered.hair);
     expect(result.otherCode).toBe('not_protagonist');
     expect(result.invalidCode).toBe('invalid_selection');
     expect(result.earlierQuote).toBe(1);
@@ -673,10 +692,10 @@ test('barber status prices every tier and applies a persistent, day-free overrid
     expect(result.adultFacialHair).toBe(true);
     expect(result.generatedBeardStillLive).toBe(true);
     expect(result.familyCount).toBe(7);
-    expect(result.styleCount).toBe(40);
-    expect(result.moustacheCount).toBe(6);
+    expect(result.styleCount).toBe(BARBER_BEARD_STYLES + registered.beard);
+    expect(result.moustacheCount).toBe(BARBER_MOUSTACHES + registered.moustache);
     expect(result.semanticValid).toBe(true);
-    expect(result.semanticUnique).toBe(40);
+    expect(result.semanticUnique).toBe(BARBER_BEARD_STYLES + registered.beard);
     expect(result.mismatchedCode).toBe('invalid_selection');
     expect(result.normalizedKind).toBe('short');
     expect(result.normalizedCut).toBe('moustache');
@@ -700,9 +719,11 @@ test('the protagonist Equipment sheet previews, cancels, and pays for barbering'
       .toBeVisible();
     await page.getByRole('button',{name:'Visit Barber…',exact:true}).click();
     await expect(page.getByRole('heading', {name:/Visit Barber for/})).toBeVisible();
-    await expect(page.locator('[data-barber-hair]')).toHaveCount(11);
+    const registered = await registeredShapeCounts(page);
+    await expect(page.locator('[data-barber-hair]')).toHaveCount(BARBER_HAIR + registered.hair);
     await expect(page.locator('[data-barber-beard-family]')).toHaveCount(7);
-    await expect(page.locator('[data-barber-beard-style]')).toHaveCount(40);
+    await expect(page.locator('[data-barber-beard-style]'))
+      .toHaveCount(BARBER_BEARD_STYLES + registered.beard);
     await expect(page.locator('.barber-cycle').first()).toBeHidden();
     await expect(page.locator('#barber-quote')).toContainText('Cost: 8 gold');
     await expect(page.locator('#barber-quote')).toContainText('Current gold: 80');
@@ -732,7 +753,8 @@ test('the protagonist Equipment sheet previews, cancels, and pays for barbering'
       scrolled:true,portraitStable:true
     });
     await page.locator('[data-barber-beard-family="moustache"]').click();
-    await expect(page.locator('[data-barber-beard-style]:visible')).toHaveCount(6);
+    await expect(page.locator('[data-barber-beard-style]:visible'))
+      .toHaveCount(BARBER_MOUSTACHES + registered.moustache);
     const handlebar=page.locator(
       '[data-barber-beard-style="moustacheHandlebar"]');
     await handlebar.click();
@@ -882,7 +904,8 @@ test('female and minor pickers hide facial hair and narrow browser Back returns 
       return {id:me.id,gold:s.player.gold};
     });
     await page.getByRole('button',{name:'Visit Barber…',exact:true}).click();
-    await expect(page.locator('[data-barber-hair]')).toHaveCount(11);
+    const registered = await registeredShapeCounts(page);
+    await expect(page.locator('[data-barber-hair]')).toHaveCount(BARBER_HAIR + registered.hair);
     await expect(page.locator('.barber-choices')).toHaveCount(1);
     await expect(page.locator('.barber-choices')).toBeHidden();
     await expect(page.locator('.barber-cycle')).toHaveCount(1);

@@ -508,7 +508,7 @@ The existing Feet and Head controls equip them with the standard keyboard and to
 The Self sheet and the sheets for living spouses, resident unmarried children and
 grandchildren, and paid retainers each offer an **Equip items…** button. It opens a
 dedicated modal with one deterministic 192×360 full-body
-figure and eight native slot buttons in a two-column grid. Bust and figure are two frames
+figure and ten native slot buttons in a two-column grid. Bust and figure are two frames
 of the same normalized identity and one-pass Canvas painter; the figure does not compose a
 second temporary face canvas. Only the most recently rendered opaque figure is retained,
 so reopening an unchanged sheet is one MRU blit rather than another cold illustration.
@@ -785,15 +785,47 @@ item may name any of these kinds in its `art.kind`.
 
 ### Cloak and gloves slots
 
-The item slots are unchanged: cloak and gloves are not item slots yet.
+Cloak and gloves are equipment slots. The ten slots, in display order, are head, neck,
+cloak, body, waist, gloves, feet, left hand, right hand and ring (`FB.ITEM_SLOTS`). Slot
+normalization, loadout repair, item snapshots, **Equip Best**, succession outfitting and the
+managed-household auto-equip (`FB.autoEquipBest`) treat both like every other worn slot: one
+item each, chosen by mechanical effects and then value, with age limits, pledges and
+protection applied as before. An item worn in either slot names a figure kind declared for
+that slot as its `art.kind`, and so does every `artEras` entry that names a kind. A declared
+gloves kind is worn only in the gloves slot; a declared cloak kind is worn in the cloak slot or
+by a body item, which the figure paints at the cloak layer. `FB.itemSlotFault(def)` is the pure check;
+`FB.validateItemPresentation` reports it for the catalogue and the mod validator rejects a mod
+that breaks it. New cloak and glove items use the existing item technology fields.
+
+The shipped cloaks and mantles are worn in the cloak slot: Wool Cloak and Armenian
+Kermes-red Cloak name the pinnedCloak kind, Fur Mantle names furMantle and Berber Burnous
+names hoodedCloak. Their effects, values, sources and dates are unchanged, so a character can
+wear one over body gear, and Equip Best and household outfitting choose it for the cloak slot.
+No shipped item is worn in the gloves slot yet. A saved character wearing one of these cloaks
+in the body slot wears it in the cloak slot after loading, or keeps it in the armory when the
+cloak slot is taken (docs/designs/state-and-saves.md, Figures and garments).
+
+Technology impact: `equipment_cloak_gloves_slots` is `none`. The two slots gate nothing; each
+cloak or glove keeps its own technology requirements, and owned gear stays usable.
+
+Presentation: the equipment sheet shows ten slot cards in its two-column grid at every
+width, labelled **Cloak** and **Gloves** for the new slots (`[data-equip-slot="cloak"]`,
+`[data-equip-slot="gloves"]`), with the same picker, unequip, tooltip and `?` disclosure as the
+other slots. The death screen's “Worn at death” list, the slot picker title and the item card
+name the new slots the same way, and the death snapshot records both. A worn cloak joins the
+figure's and the bust's visual key and worn gloves join the figure's; the bust shows no
+gloves. A worn cloak paints on the figure and the bust, and worn gloves on the figure (Cloak
+and glove painters). No cloak or gloves kind has an item card picture, so the item card of a
+cloak or a pair of gloves shows the generic emblem.
 
 ### Cloak and glove painters
 
-No shipped item names a cloak or gloves kind yet. An item whose `art.kind` is a declared cloak
+The shipped cloaks and mantles name cloak kinds (Cloak and gloves slots); no shipped item names
+a gloves kind yet. An item whose `art.kind` is a declared cloak
 or gloves kind paints on the figure through js/portrait_cloaks.js: the item's `cloths` or
 `leathers` colour a cloak, `trims` or `threads` its trim, `metals` its clasp and `gems` its
 brooch stone, and glove kinds take `leathers`, `cloths` or `metals` by material. A cloak item is
-worn in the body slot until FW09 adds the cloak slot, and paints at the cloak layer. Gloves and
+worn in the cloak slot, or in the body slot, and paints at the cloak layer. Gloves and
 cloaks gate nothing, so technology impact is none.
 
 ### Per-copy variation

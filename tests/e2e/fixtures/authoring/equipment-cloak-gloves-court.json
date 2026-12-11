@@ -1,0 +1,58 @@
+{
+  "name": "Cloak and gloves: mounted court",
+  "items": {
+    "cg_court_fur_mantle": {
+      "name": "Court Fur Mantle",
+      "icon": "🧥",
+      "rarity": "fine",
+      "value": 40,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "cloak",
+      "ageMin": 12,
+      "fx": { "prestige": 1 },
+      "qualityFx": { "prestige": 0.5 },
+      "art": { "kind": "furMantle", "cloths": ["#5e4632", "#6e5238"], "trims": ["#c8b490"] },
+      "desc": "A heavy mantle lined with fur, worn at court in winter."
+    },
+    "cg_court_cape": {
+      "name": "Short Cape",
+      "icon": "🧣",
+      "rarity": "common",
+      "value": 10,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "cloak",
+      "ageMin": 6,
+      "fx": { "prestige": 0.5 },
+      "art": { "kind": "cape", "cloths": ["#3f4a5e"] },
+      "desc": "A short cape that clears the saddle."
+    },
+    "cg_court_gauntlets": {
+      "name": "Riding Gauntlets",
+      "icon": "🧤",
+      "rarity": "fine",
+      "value": 60,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "gloves",
+      "ageMin": 14,
+      "fx": { "mar": 1 },
+      "art": { "kind": "gauntlets", "metals": ["#8a9090", "#a5aaa7"], "leathers": ["#5c3f27"] },
+      "desc": "Leather gauntlets with iron plates over the backs of the hands."
+    },
+    "cg_court_mittens": {
+      "name": "Wool Mittens",
+      "icon": "🧤",
+      "rarity": "common",
+      "value": 5,
+      "unique": false,
+      "eventOnly": true,
+      "slot": "gloves",
+      "ageMin": 6,
+      "fx": { "health": 0.001 },
+      "art": { "kind": "mittens", "cloths": ["#7a6a4a"] },
+      "desc": "Thick knitted mittens against the winter cold."
+    }
+  }
+}
