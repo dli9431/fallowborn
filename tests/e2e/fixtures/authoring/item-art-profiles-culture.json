@@ -1,0 +1,29 @@
+{
+  "name": "Frankish blades by period and West European cords",
+  "itemArtProfiles": {
+    "probe_frankish_blades_early": {
+      "basis": "attested",
+      "culture": "frankish",
+      "yearMin": 700,
+      "yearMax": 900,
+      "kinds": {
+        "sword": { "metals": ["#8d9496"], "gems": ["#4a5a6a"], "pattern": true }
+      }
+    },
+    "probe_frankish_blades_late": {
+      "basis": { "from": "frankish", "year": 900, "reason": "Follows the Carolingian blade fittings of the century before." },
+      "culture": "frankish",
+      "yearMin": 901,
+      "kinds": {
+        "sword": { "metals": ["#c9c2a2"], "gems": ["#7a2b2b"] }
+      }
+    },
+    "probe_west_european_cords": {
+      "basis": { "from": "west_european", "year": 867, "reason": "Plain wool cords common across the West European tradition." },
+      "tradition": "west_european",
+      "kinds": {
+        "pendant": { "cords": ["#2f4f2f"] }
+      }
+    }
+  }
+}

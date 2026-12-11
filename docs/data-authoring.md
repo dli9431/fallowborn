@@ -774,7 +774,7 @@ No garment or headwear is registered yet.
 
 ### Item art follows culture, faith and period
 
-No item art profile is read yet.
+Item art profiles live in data/item_art_<region>.js, one entry per profile id, and are read by the item art selection hook in js/portrait.js. A profile names one culture, tradition or faith, an optional year range, a basis (attested, or the culture, faith or tradition and year it approximates with a one-line reason) and patches to art kind, materials and motifs by item id or by art kind. Prefer a culture's dated profiles and let lookFrom, parent cultures and the tradition approximate the rest instead of copying entries. Items with a saved origin follow it; others follow their holder. Exact fields and the resolution order are in docs/MODDING.md (Period appearance, Item art follows culture, faith and period).
 
 ### Dress and item art, West
 

@@ -9711,7 +9711,86 @@ the figure's garment. An equipped head item replaces the headwear.
 
 ### Item art follows culture, faith and period
 
-The item art selection hook at the end of js/portrait.js is inert.
+Item art profiles change an item's art kind, materials and motifs by the
+culture, tradition or faith and the year that shaped it. They are read by the
+item art selection hook at the end of js/portrait.js
+(`FB.periodItemArt`) for item pictures (`FB.paintItem`) and for items worn on
+portraits and figures. Resolution is a pure read; nothing is saved, and the
+item's visual key carries the resolved art, so cached figures repaint when
+data, an origin or the holder changes it.
+
+The JSON mod key `itemArtProfiles` is an object keyed by profile id, merged by
+id: a profile the mod names replaces the one before it whole. Built-in
+profiles are joined from data/item_art_west.js, data/item_art_east.js and
+data/item_art_south.js. A profile is:
+
+- `basis` (required): `"attested"`, or `{ "from": id, "year": integer,
+  "reason": text }` for an approximation, where `from` names the culture,
+  faith or tradition it follows and `reason` is one line of 1 to 240
+  characters.
+- Exactly one owner: `culture` (a culture id), `tradition` (a
+  `cultureTraditions` id) or `faith` (a religion id).
+- `yearMin`, `yearMax` (optional integers): the years the profile covers.
+  Two profiles of the same owner may not overlap.
+- `items`: patches keyed by item definition id.
+- `kinds`: patches keyed by art kind (the item's `art.kind` after
+  `artEras`, `generic` when it has none). A profile sets `items`, `kinds` or
+  both, up to 256 entries each.
+
+A patch sets any of the art fields an item definition's `art` takes: `kind`
+(a built-in or registered art kind id), the material lists `metals`, `gems`,
+`cloths`, `leathers`, `stones`, `woods`, `covers`, `grips`, `cords`, `wraps`,
+`threads`, `trims` and `pages` (1 to 16 colours such as `"#a0b0c0"`), and the
+motif fields (`runes`, `pattern`, `cross`, `hammer`, `curve`, `wings`, `mace`,
+`temples` and the other drawing flags the item painter reads; `true`, `false`,
+a number or a short text). Unknown fields, owners, items and colours are
+rejected before anything changes.
+
+Which culture and year: an item instance with a saved origin
+`{ culture, year }` resolves by the culture and year that made it, whoever
+holds it. Any other item, including unique items and items saved before
+origins, resolves by its holder's culture and faith and the current campaign
+year. The holder is the character wearing it, else the character carrying it,
+else the household head; on a portrait, the portrait's subject.
+
+Resolution: the item's own art, with its `artEras` entry for the campaign era
+applied, is the default. Each art field then takes the first profile in the
+look resolver's chain that sets it: the culture's own profiles (the one
+covering the year, then the nearest earlier or later), then its `lookFrom`
+cultures in order (from its look record in `lookCultures`), its parent
+cultures nearest first, and its tradition. Within one profile an `items`
+entry comes before a `kinds` entry. Faith profiles of the holder's faith and
+its parent faiths follow the same rule. Where both set a field, the faith wins
+unless the holder's faith weight (`looks.faithWeight` plus the holder's
+`looks.traitWeights` faith values) is below one half, when the culture wins
+and the faith only fills fields the culture leaves out. An item resolved by
+its origin takes no faith layer. Without profiles every item paints exactly as
+its definition says.
+
+```json
+{
+  "itemArtProfiles": {
+    "mod_frankish_blades": {
+      "basis": "attested",
+      "culture": "frankish",
+      "yearMin": 700,
+      "yearMax": 900,
+      "kinds": { "sword": { "metals": ["#8d9496"], "pattern": true } }
+    },
+    "mod_frankish_blades_late": {
+      "basis": { "from": "frankish", "year": 900, "reason": "Follows the Carolingian blade fittings." },
+      "culture": "frankish",
+      "yearMin": 901,
+      "kinds": { "sword": { "metals": ["#c9c2a2"], "gems": ["#7a2b2b"] } }
+    }
+  }
+}
+```
+
+`FB.periodItemArt.explain(state, value, holder)` reports, without changing
+anything, whether an item resolved by its origin, the culture, year and faith
+used, whether the faith won, the profile ids that set a field and the art it
+paints. `FB.periodItemArt.faults(data)` returns the validator's messages.
 
 ### Dress and item art, West
 
