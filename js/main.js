@@ -2829,6 +2829,61 @@ FB.CHANGELOG = [
     document.head.appendChild(script);
   }
 
+  /* ===== Figures and garments: figure files loader =====
+     The figure-only scripts of docs/designs/characters.md (the lazy
+     boundary) are not part of boot. Their index.html anchors only name
+     them, so the deployment stamp and the offline precache list reach them
+     as they reach js/ui_modals.js. FB.paintPaperDoll asks for them on the
+     first figure paint: they load one after another in this order, from
+     file:// and from any origin, and a later paint finds them ready. */
+  const FIGURE_FILES = ['portrait_anatomy', 'portrait_poses', 'portrait_figure', 'portrait_carry'];
+  const figureLoad = { status:'idle', next:0, waiting:[], requests:0 };
+  function figureFilesReady() {
+    // Present without a request: a page that carries the scripts itself.
+    return !!(FB.portraitFigure && FB.portraitAnatomy && FB.figurePose &&
+      (!figureLoad.requests || figureLoad.next >= FIGURE_FILES.length));
+  }
+  function figureFileUrl(name) {
+    const anchors = document.querySelectorAll('a[data-figure-source]');
+    for (let i = 0; i < anchors.length; i++) {
+      if (anchors[i].getAttribute('data-figure-source') === name && anchors[i].href) return anchors[i].href;
+    }
+    return 'js/' + name + '.js';
+  }
+  function finishFigureLoad(error) {
+    const waiting = figureLoad.waiting;
+    figureLoad.waiting = [];
+    figureLoad.status = error ? 'failed' : 'ready';
+    waiting.forEach(function (callback) { callback(error); });
+  }
+  function loadFigureFile(index) {
+    if (index >= FIGURE_FILES.length) { finishFigureLoad(null); return; }
+    const script = document.createElement('script');
+    script.src = figureFileUrl(FIGURE_FILES[index]);
+    script.setAttribute('data-deferred-figure', FIGURE_FILES[index]);
+    script.onload = function () { figureLoad.next = index + 1; loadFigureFile(index + 1); };
+    script.onerror = function () {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      finishFigureLoad(new Error('The figure files could not be loaded.'));
+    };
+    figureLoad.requests++;
+    document.head.appendChild(script);
+  }
+  FB.figureFiles = {
+    ready:function () { return figureFilesReady(); },
+    status:function () { return figureFilesReady() ? 'ready' : figureLoad.status; },
+    requests:function () { return figureLoad.requests; },
+    load:function (done) {
+      const callback = typeof done === 'function' ? done : function () {};
+      if (figureFilesReady()) { callback(null); return; }
+      figureLoad.waiting.push(callback);
+      if (figureLoad.status === 'loading') return;
+      figureLoad.status = 'loading';
+      loadFigureFile(figureLoad.next);
+    }
+  };
+  /* ===== end figure files loader ===== */
+
   function waitForFullStyles(done) {
     const link = $('full-stylesheet');
     if (!link || link.getAttribute('data-ready') === 'true') { done(null); return; }

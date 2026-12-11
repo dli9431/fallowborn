@@ -2339,8 +2339,8 @@ yet: kinds name them as their slot, and no item wears them.
 js/portrait_figure.js, js/portrait_anatomy.js, js/portrait_poses.js and js/portrait_carry.js
 are figure-only: nothing outside the standing figure calls them, so they may load on the first
 figure paint. The painter files that also paint the bust (js/portrait_body_kinds.js,
-js/portrait_armour.js, js/portrait_cloaks.js and js/portrait_finish.js) stay eager. Today every
-file loads with the page.
+js/portrait_armour.js, js/portrait_cloaks.js and js/portrait_finish.js) stay eager. The four
+figure-only files load on the first figure paint (Lazy figure loading below).
 
 ### Figure and bust paint baseline
 
@@ -2411,7 +2411,29 @@ items stay in the inset panels.
 
 ### Lazy figure loading
 
-The figure-only files load with the page.
+The four figure-only files of the lazy boundary (js/portrait_anatomy.js, js/portrait_poses.js,
+js/portrait_figure.js and js/portrait_carry.js) are not part of boot and no page request names
+them until the first figure paint. index.html keeps one hidden anchor per file
+(`a[data-figure-source]`, in that load order) in place of a script tag: the deployment stamp
+and the offline precache list read `href="js/..."` attributes, so they stamp and cache the
+files exactly as they do js/ui_modals.js, and `file://` and the itch iframe resolve the anchor
+to the same absolute URL. The loader is `FB.figureFiles` in js/main.js (`ready()`,
+`status()`, `requests()` and `load(callback)`). It appends the scripts one after another so
+each finds the one before it, shares one load among every waiting canvas, resumes at the
+failed file on a retry, and treats a page that already carries the scripts as ready with no
+request.
+
+FB.paintPaperDoll (the paper doll loading region of js/portrait.js) is the only entry. When the
+files are not ready it paints a faint silhouette placeholder, marks the canvas
+`data-figure-loading="true"` with `aria-busy`, leaves it unstamped and asks the loader; on
+arrival it paints the figure into the same canvas, but only if that canvas was not painted
+again for something else meanwhile. A failed load marks the canvas `data-figure-loading="failed"`
+and the next paint of it asks again. The equipment sheet and the death screen reach it through
+FB.paintFaces and their own call, so both show the placeholder and then the figure. Once the
+files are ready a paint needs no request, and the figure pixels are the same as when the files
+loaded with the page. Callers that need the figure synchronously (the preview painter, tests)
+wait for `FB.figureFiles.load` first. The bust never touches the loader. Technology impact:
+none, since this is loading only.
 
 ### Children and infants
 
