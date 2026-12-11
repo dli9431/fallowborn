@@ -68,9 +68,9 @@ FBDATA.itemCarry = {
 
   /* Spears and staves are held upright, their foot on the ground. */
   spear:{ name:'Spear', rest:'grounded', twoHanded:'grounded', length:6.2,
-    top:-55, bottom:49, half:15, grip:0, narrow:.4 },
+    top:-55, bottom:52, half:15, grip:0, narrow:.4 },
   staff:{ name:'Staff', rest:'grounded', twoHanded:'grounded', length:5.8,
-    top:-52, bottom:48, half:9, grip:0, narrow:.5 },
+    top:-52, bottom:51, half:9, grip:0, narrow:.5 },
 
   /* Bows and quivers ride on the back, behind the body; a crossbow and a
      handgun are held across it. */
@@ -106,11 +106,11 @@ FBDATA.itemCarry = {
   spade:{ name:'Spade', rest:'grounded', twoHanded:'grounded', length:3.8, narrow:.6,
     top:-42, bottom:54, half:14, grip:-10 },
   crook:{ name:'Crook', rest:'grounded', twoHanded:'grounded', length:5.2, narrow:.5,
-    top:-54, bottom:48, half:31, grip:0 },
+    top:-54, bottom:52, half:31, grip:0 },
   peel:{ name:'Baker’s peel', rest:'grounded', twoHanded:'grounded', length:4.6, narrow:.6,
     top:-48, bottom:51, half:20, grip:0 },
   hook:{ name:'Hook', rest:'grounded', twoHanded:'grounded', length:4.2, narrow:.5,
-    top:-49, bottom:49, half:29, grip:0 },
+    top:-49, bottom:52, half:29, grip:0 },
   sickle:{ name:'Sickle', rest:'belt', length:1.1,
     top:-38, bottom:43, half:28, grip:20,
     places:{ belt:{ at:'waist', x:.5, y:.03, angle:10 } } },

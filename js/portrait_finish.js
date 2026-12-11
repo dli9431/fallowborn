@@ -842,6 +842,11 @@ window.FB = window.FB || {};
     function finishHook(part) {
       var marks;
       if (!part || !part.frame || !part.frame.neckBase || !part.frame.chest) return null;
+      /* A carried hand item is drawn flat in its own place: the garment
+         finish (a dye wash over the whole body, a mend, fraying) is for
+         worn clothes and armour only. */
+      if (part.item && (part.item.slot === 'leftHand' || part.item.slot === 'rightHand' ||
+        part.item.slot === 'hand')) return null;
       marks = resolve(part);
       if (!marks.length) return null;
       return { paint:function (ctx, decorated) { paintMarks(ctx, decorated, marks, tierOf(decorated)); } };

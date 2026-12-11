@@ -134,7 +134,7 @@ FBDATA.figurePoses = {
         wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
         hand:'relaxed' }
     },
-    anchor:{ side:'right', x:.08, y:-.7, angle:0 },
+    anchor:{ side:'right', x:.08, y:.2, angle:0 },
     tools:{ labor:'spade', craft:'billhook', trading:'tally' } },
   /* A weapon held upright in the right hand. */
   holdingWeapon:{
@@ -150,7 +150,7 @@ FBDATA.figurePoses = {
         wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
         hand:'relaxed' }
     },
-    anchor:{ side:'right', x:.05, y:-1.1, angle:0 } },
+    anchor:{ side:'right', x:.05, y:.2, angle:0 } },
 
   /* Rule rows. Anyone may stand relaxed; the other rows lean a figure
      toward the pose its station, work, age and carried items suggest. */

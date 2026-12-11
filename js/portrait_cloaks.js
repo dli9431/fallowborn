@@ -28,7 +28,7 @@ window.FB = window.FB || {};
      in the same form. Fur, mail and wool are drawn from small cached
      tiles, never stroked per figure. Painting is a pure read: no RNG and
      no state; the tiles depend only on their colour. */
-  var GOLD = E.GOLD, BUST_BOTTOM = 296;
+  var GOLD = E.GOLD, BUST_BOTTOM = 296, BUST_VISIBLE = 280;
 
   /* ----- shared helpers ----- */
   function validRgb(color) {
@@ -292,16 +292,19 @@ window.FB = window.FB || {};
     var k = part.kit, q = part.quality, e = freeEdge(L), t = .5, mt = 1 - t, hh = L.hh;
     var x = mt * mt * mt * e.p0.x + 3 * mt * mt * t * e.c1.x + 3 * mt * t * t * e.c2.x + t * t * t * e.p1.x;
     var y = mt * mt * mt * e.p0.y + 3 * mt * mt * t * e.c1.y + 3 * mt * t * t * e.c2.y + t * t * t * e.p1.y;
-    if (L.bust) y = Math.min(y, L.chestY + hh * .2);
+    /* On the bust the panel sits on the shoulder's visible front, above the
+       picture's foot, in a smaller size. */
+    var s = 1;
+    if (L.bust) { s = .55; y = Math.min(y, BUST_VISIBLE - hh * .17 * s); }
     ctx.save();
-    ctx.translate(x + hh * .1, y);
+    ctx.translate(x + hh * .1 * s, y);
     ctx.rotate(-.1);
     ctx.fillStyle = k.css(pal.trim);
-    ctx.fillRect(-hh * .13, -hh * .17, hh * .26, hh * .34);
+    ctx.fillRect(-hh * .13 * s, -hh * .17 * s, hh * .26 * s, hh * .34 * s);
     k.ink(ctx, 1.1, k.shade(pal.trim, -.4), .9, q);
-    ctx.strokeRect(-hh * .13, -hh * .17, hh * .26, hh * .34);
+    ctx.strokeRect(-hh * .13 * s, -hh * .17 * s, hh * .26 * s, hh * .34 * s);
     k.ink(ctx, .9, k.shade(pal.trim, .4), .75, q);
-    ctx.strokeRect(-hh * .085, -hh * .12, hh * .17, hh * .24);
+    ctx.strokeRect(-hh * .085 * s, -hh * .12 * s, hh * .17 * s, hh * .24 * s);
     ctx.restore();
   }
   /* The hood lying at the nape, behind the head. */
@@ -636,8 +639,191 @@ window.FB = window.FB || {};
     }
   }
 
+  /* ----- item pictures ----- */
+  /* The item card pictures of the cloak and glove kinds, drawn in the item
+     art space of about -50 to 50 from the colours drawItemArt resolved
+     (metal, base, accent, polish). Each kind has its own outline: the
+     pinned cloak hangs from one shoulder pin, the tablion cloak carries
+     its panel, the semicircular cloak fans wide with a trimmed hem, the
+     fur mantle has fur down both fronts, the hooded cloak has its hood and
+     the cape stops at the hip. Gloves differ by cuff and finger: fingered
+     gloves, a long flared hawking cuff, mittens with a ribbed cuff, mail
+     mittens in ring rows and plate gauntlets with finger plates. */
+  var CARD_INK = '#241d18';
+  function cardOutline(ctx, fill) {
+    ctx.fillStyle = fill; ctx.strokeStyle = CARD_INK;
+    ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.fill(); ctx.stroke();
+  }
+  function cardLine(ctx, color, width, points) {
+    var i;
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
+    for (i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+    ctx.stroke();
+  }
+  function cardDisc(ctx, x, y, r, fill) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    cardOutline(ctx, fill);
+  }
+  /* A cloak body: the neck notch at the top, the shoulders, then the hem. */
+  function cardCloakBody(ctx, c, wide, hem, hood) {
+    ctx.beginPath();
+    ctx.moveTo(-13, -36);
+    ctx.quadraticCurveTo(0, -42, 13, -36);
+    ctx.quadraticCurveTo(wide * .55, -30, wide * .7, -12);
+    ctx.quadraticCurveTo(wide, hem * .3, wide * .95, hem);
+    ctx.quadraticCurveTo(0, hem + 8, -wide * .95, hem);
+    ctx.quadraticCurveTo(-wide, hem * .3, -wide * .7, -12);
+    ctx.quadraticCurveTo(-wide * .55, -30, -13, -36);
+    ctx.closePath();
+    cardOutline(ctx, c.base);
+    if (hood) {
+      ctx.beginPath();
+      ctx.moveTo(-17, -33); ctx.quadraticCurveTo(-19, -52, 0, -53);
+      ctx.quadraticCurveTo(19, -52, 17, -33); ctx.quadraticCurveTo(0, -26, -17, -33);
+      ctx.closePath();
+      cardOutline(ctx, c.accent);
+    }
+  }
+  function cardFolds(ctx, hem, count) {
+    var i, x;
+    for (i = 1; i <= count; i++) {
+      x = -26 + i * 52 / (count + 1);
+      cardLine(ctx, CARD_INK, 1.3, [[x * .5, -18], [x, hem - 2]]);
+    }
+  }
+  var CARDS = {
+    pinnedCloak:function (ctx, part) {
+      var c = part.colors;
+      cardCloakBody(ctx, c, 34, 44, false);
+      cardFolds(ctx, 44, 3);
+      cardDisc(ctx, 22, -28, 4.5, c.metal);
+    },
+    tablionCloak:function (ctx, part) {
+      var c = part.colors;
+      cardCloakBody(ctx, c, 34, 44, false);
+      cardFolds(ctx, 44, 2);
+      ctx.beginPath(); ctx.rect(-26, -10, 15, 15);
+      cardOutline(ctx, c.accent);
+      cardDisc(ctx, 22, -28, 4, c.metal);
+    },
+    semicircularCloak:function (ctx, part) {
+      var c = part.colors;
+      cardCloakBody(ctx, c, 47, 38, false);
+      ctx.beginPath(); ctx.moveTo(-44, 36); ctx.quadraticCurveTo(0, 54, 44, 36);
+      ctx.strokeStyle = c.accent; ctx.lineWidth = 4.5; ctx.stroke();
+      cardFolds(ctx, 40, 4);
+      ctx.beginPath(); ctx.arc(0, -27, 5, 0, Math.PI * 2);
+      ctx.strokeStyle = c.metal; ctx.lineWidth = 2.5; ctx.stroke();
+    },
+    furMantle:function (ctx, part) {
+      var c = part.colors, y, s;
+      cardCloakBody(ctx, c, 47, 44, false);
+      for (s = -1; s <= 1; s += 2) {
+        for (y = -30; y <= 44; y += 6) cardDisc(ctx, s * 7, y, 3.6, c.polish);
+      }
+      cardLine(ctx, c.metal, 2.5, [[-16, -30], [-6, -24], [6, -24], [16, -30]]);
+    },
+    hoodedCloak:function (ctx, part) {
+      var c = part.colors;
+      cardCloakBody(ctx, c, 36, 44, true);
+      cardFolds(ctx, 44, 3);
+      cardDisc(ctx, 0, -29, 3.5, c.metal);
+    },
+    cape:function (ctx, part) {
+      var c = part.colors;
+      cardCloakBody(ctx, c, 38, 8, false);
+      ctx.beginPath(); ctx.moveTo(-36, 6); ctx.quadraticCurveTo(0, 18, 36, 6);
+      ctx.strokeStyle = c.accent; ctx.lineWidth = 4.5; ctx.stroke();
+      cardLine(ctx, c.metal, 2.5, [[-8, -33], [0, -26], [8, -33]]);
+      cardDisc(ctx, 0, -26, 3.5, c.metal);
+    }
+  };
+  /* A hand in the card space: the palm, four fingers and the thumb. */
+  function cardFingers(ctx, fill, plates, mitt) {
+    var tops = [-31, -37, -35, -28], i, x;
+    if (mitt) {
+      ctx.beginPath();
+      ctx.moveTo(-17, 26); ctx.lineTo(-17, -14); ctx.quadraticCurveTo(-17, -40, 0, -40);
+      ctx.quadraticCurveTo(17, -40, 17, -14); ctx.lineTo(17, 26); ctx.closePath();
+      cardOutline(ctx, fill);
+      ctx.beginPath(); ctx.ellipse(-25, -2, 8, 14, -.5, 0, Math.PI * 2);
+      cardOutline(ctx, fill);
+      return;
+    }
+    for (i = 0; i < 4; i++) {
+      x = -12 + i * 8;
+      cardLine(ctx, CARD_INK, 8.4, [[x, 2], [x, tops[i]]]);
+    }
+    cardLine(ctx, CARD_INK, 9, [[-15, 10], [-29, -8]]);
+    ctx.beginPath(); ctx.rect(-17, -8, 34, 36);
+    cardOutline(ctx, fill);
+    for (i = 0; i < 4; i++) {
+      x = -12 + i * 8;
+      cardLine(ctx, fill, 6, [[x, 2], [x, tops[i]]]);
+      if (plates) {
+        cardLine(ctx, CARD_INK, 1.4, [[x - 3, tops[i] + 12], [x + 3, tops[i] + 12]]);
+        cardLine(ctx, CARD_INK, 1.4, [[x - 3, tops[i] + 22], [x + 3, tops[i] + 22]]);
+      }
+    }
+    cardLine(ctx, fill, 6.4, [[-15, 10], [-29, -8]]);
+  }
+  function cardCuff(ctx, fill, top, bottom, flare) {
+    ctx.beginPath();
+    ctx.moveTo(-17, top); ctx.lineTo(17, top);
+    ctx.lineTo(17 + flare, bottom); ctx.lineTo(-17 - flare, bottom); ctx.closePath();
+    cardOutline(ctx, fill);
+  }
+  var GLOVE_CARDS = {
+    gloves:function (ctx, part) {
+      var c = part.colors;
+      cardFingers(ctx, c.base, false, false);
+      cardCuff(ctx, c.accent, 26, 38, 2);
+    },
+    hawkingGlove:function (ctx, part) {
+      var c = part.colors;
+      cardFingers(ctx, c.base, false, false);
+      cardCuff(ctx, c.accent, 26, 48, 12);
+      cardLine(ctx, c.metal, 1.8, [[-22, 40], [22, 40]]);
+    },
+    mittens:function (ctx, part) {
+      var c = part.colors, i;
+      cardFingers(ctx, c.base, false, true);
+      cardCuff(ctx, c.accent, 26, 40, 0);
+      for (i = -3; i <= 3; i++) cardLine(ctx, CARD_INK, 1.2, [[i * 4.5, 27], [i * 4.5, 39]]);
+    },
+    mailMittens:function (ctx, part) {
+      var c = part.colors, x, y;
+      cardFingers(ctx, c.metal, false, true);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(-17, -36, 34, 62); ctx.clip();
+      for (y = -30; y <= 24; y += 6) {
+        for (x = -14 + ((y / 6) & 1) * 3; x <= 16; x += 6) {
+          ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+          ctx.strokeStyle = c.polish; ctx.lineWidth = 1.2; ctx.stroke();
+        }
+      }
+      ctx.restore();
+      cardCuff(ctx, c.base, 26, 38, 1);
+    },
+    gauntlets:function (ctx, part) {
+      var c = part.colors, i;
+      cardFingers(ctx, c.metal, true, false);
+      cardCuff(ctx, c.metal, 26, 48, 9);
+      for (i = -1; i <= 1; i += 2) cardDisc(ctx, i * 14, 42, 1.8, c.polish);
+      cardLine(ctx, c.polish, 1.4, [[-18, 32], [18, 32]]);
+    }
+  };
   /* ----- registration ----- */
   var CLOAK_TABLE = figure.tables[1], GLOVE_TABLE = figure.tables[2];
+  [CARDS, GLOVE_CARDS].forEach(function (cards) {
+    Object.keys(cards).forEach(function (id) {
+      if (!E.figureKind(id) || FB.portraitShapes.get('itemArt', id)) return;
+      FB.portraitShapes.register('itemArt', id, { paint:cards[id],
+        label:function () { return FB.figureKinds.label(id); } });
+    });
+  });
   Object.keys(CLOAKS).forEach(function (id) {
     if (!E.figureKind(id) || figure.get(CLOAK_TABLE, id)) return;
     figure.register(CLOAK_TABLE, id, { back:paintCloakBack, front:paintCloakFront, shoulders:paintCloakFront });

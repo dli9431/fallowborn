@@ -185,6 +185,16 @@ window.FB = window.FB || {};
       var slid = bottom - (b.soleY - out.y) / (scale * lean);
       out.gripY = Math.max(top, Math.min(bottom, slid));
     }
+    else if (picked.mode.fist && b.soleY > out.y) {
+      /* a gripped item slides through the hand until it fits between the
+         ground and the top of the head, so a tall weapon is not cut off
+         by the frame; the ground wins when the item is too long for both */
+      var k = scale * Math.max(.3, Math.cos(out.angle)), low = b.soleY, high = b.neckY - u * 1.05;
+      var g = out.gripY;
+      if (out.y - (g - top) * k < high) g = top + (out.y - high) / k;
+      if (out.y + (bottom - g) * k > low) g = bottom - (low - out.y) / k;
+      out.gripY = Math.max(top, Math.min(bottom, g));
+    }
     if (picked.mode.fist) out.fists = [{ x:out.x, y:out.y, side:side }];
     return out;
   }
