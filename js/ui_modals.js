@@ -31029,25 +31029,66 @@ window.FB = window.FB || {};
     });
   };
 
-  function barberChoiceLabel(choices, selected) {
+  /* A choice's face: its label and, for a style typical of the character's
+     culture or faith and year, the routed Typical mark. */
+  function barberChoiceFaceHtml(choice) {
+    return esc(choice.label) + (choice.typical
+      ? '<span class="barber-choice-mark">' +
+        esc(FB.TC('barber style', 'Typical')) + '</span>' : '');
+  }
+
+  function barberCurrentHtml(choices, selected) {
     for (let i = 0; i < choices.length; i++) {
-      if (choices[i].id === selected) return choices[i].label;
+      if (choices[i].id === selected) return barberChoiceFaceHtml(choices[i]);
     }
     return '';
   }
 
-  function barberChoiceGroup(label, key, attribute, choices, selected) {
-    let h = '<section class="barber-group"><h4>' + esc(label) + '</h4>' +
-      '<div class="barber-choices" role="group" aria-label="' + esc(label) + '">';
+  /* The Details of a group whose typical styles come first: which look they
+     follow and that every style stays available at the same price. */
+  function barberPeriodDetailsHtml(s, period, source) {
+    const line = source === 'faith' && period.faith
+      ? FB.T('Styles marked Typical follow {faith} custom around {year}.', {
+        faith:religionName(s, period.faith), year:period.year
+      })
+      : FB.T('Styles marked Typical are common in {culture} grooming around {year}.', {
+        culture:cultureName(s, period.culture), year:period.year
+      });
+    return '<b>' + esc(FB.T('Typical styles')) + '</b><div>' + esc(line) +
+      '</div><div>' + esc(FB.T(
+        'They are listed first. Every style stays available at the same price.')) +
+      '</div>';
+  }
+
+  /* detailsHtml (optional) puts the period Details on the group heading: the
+     hover or focus tooltip on roomy layouts, the ? disclosure elsewhere. */
+  function barberChoiceGroup(label, key, attribute, choices, selected, detailsHtml) {
+    let h = '<section class="barber-group" data-barber-group="' + esc(key) + '">';
+    if (detailsHtml) {
+      const detailsId = 'barber-period-' + key;
+      h += '<div class="settcard barber-group-head" tabindex="0" ' +
+        'data-barber-period-details="' + esc(key) + '" aria-describedby="' +
+        esc(detailsId) + '"><div class="settcard-head"><h4>' + esc(label) +
+        '</h4><span class="settcard-actions"><button type="button" ' +
+        'class="btn small settcard-info" aria-expanded="false" aria-controls="' +
+        esc(detailsId) + '" title="' + esc(FB.T('Details')) + '" aria-label="' +
+        esc(FB.T('Details')) + '">?</button></span></div>' +
+        '<div class="settcard-details barber-period-details hidden" id="' +
+        esc(detailsId) + '">' + detailsHtml + '</div></div>';
+    } else {
+      h += '<h4>' + esc(label) + '</h4>';
+    }
+    h += '<div class="barber-choices" role="group" aria-label="' + esc(label) + '">';
     for (let i = 0; i < choices.length; i++) {
       const choice = choices[i];
       const active = choice.id === selected;
       const family = choice.family ? ' data-barber-option-family="' +
         esc(choice.family) + '"' : '';
-      h += '<button type="button" class="barber-choice"' + family + ' ' +
+      h += '<button type="button" class="barber-choice"' + family +
+        (choice.typical ? ' data-barber-typical="true"' : '') + ' ' +
         attribute + '="' +
         esc(choice.id) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
-        esc(choice.label) + '</button>';
+        barberChoiceFaceHtml(choice) + '</button>';
     }
     const previousLabel = FB.T('Previous {category}', { category:label });
     const nextLabel = FB.T('Next {category}', { category:label });
@@ -31057,7 +31098,7 @@ window.FB = window.FB || {};
       'aria-label="' + esc(previousLabel) + '">' + esc(FB.T('Previous')) +
       '</button><span class="barber-cycle-current" data-barber-current="' +
       esc(key) + '" aria-live="polite" aria-atomic="true">' +
-      esc(barberChoiceLabel(choices, selected)) +
+      barberCurrentHtml(choices, selected) +
       '</span><button type="button" class="barber-cycle-button" ' +
       'data-barber-cycle="' + esc(key) + '" data-barber-direction="1" ' +
       'aria-label="' + esc(nextLabel) + '">' + esc(FB.T('Next')) +
@@ -31109,6 +31150,11 @@ window.FB = window.FB || {};
     const previewLabel = FB.T('Uncovered appearance preview for {name}', {
       name:FB.fullName(c)
     });
+    const period = options.period;
+    const hairDetails = period && period.hair
+      ? barberPeriodDetailsHtml(s, period, period.hair) : '';
+    const beardDetails = period && period.beard
+      ? barberPeriodDetailsHtml(s, period, period.beard) : '';
     let h = '<div class="barber-sheet"><div class="barber-preview-wrap">' +
       '<canvas id="barber-preview" class="barber-preview" width="' +
       Math.round(192 * FB.portraitDpr) + '" height="' +
@@ -31118,14 +31164,14 @@ window.FB = window.FB || {};
       '<div class="progressnote" id="barber-status" aria-live="polite"></div>' +
       '</div><div class="barber-controls">' +
       barberChoiceGroup(FB.T('Hair'), 'hair', 'data-barber-hair',
-        options.hair, selection.hairStyle);
+        options.hair, selection.hairStyle, hairDetails);
     if (options.facialHair) {
       h += barberChoiceGroup(FB.T('Facial hair'), 'beard-family',
         'data-barber-beard-family', options.beardFamilies,
-        selection.beardFamily) +
+        selection.beardFamily, beardDetails) +
         barberChoiceGroup(FB.T('Facial hair style'), 'beard-style',
           'data-barber-beard-style', options.beardStyles,
-          selection.beardStyle);
+          selection.beardStyle, beardDetails);
     }
     h += '</div></div><div class="gm-footer">' +
       '<button type="button" class="btn primary" id="barber-apply">' +
@@ -31174,7 +31220,7 @@ window.FB = window.FB || {};
       }
       const current = $('gm-body').querySelector(
         '[data-barber-current="' + key + '"]');
-      if (current) current.textContent = barberChoiceLabel(choices, value);
+      if (current) current.innerHTML = barberCurrentHtml(choices, value);
     }
     function updatePreview() {
       status = FB.barberStatus(FB.state, cid, requestedSelection());
