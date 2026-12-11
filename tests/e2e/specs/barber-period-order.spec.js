@@ -28,7 +28,7 @@ const cultureMod = {
   lookCultures:{
     english:{ profiles:[
       { basis:'attested', yearMax:900,
-        hairStyles:{ m:['longLoose', 'braids'] },
+        hairStyles:{ m:['longLoose', 'sidePart'] },
         beardKinds:{ m:['long', 'full'] },
         beardCuts:{ m:['forked', 'spade'] } },
       { basis:'attested', yearMin:901,
@@ -119,7 +119,19 @@ test('culture and period reorder and mark the barber lists and every style stays
       const afterRead = JSON.stringify(me);
       const english1066 = lists('english', 1066);
       const frankish867 = lists('frankish', 867);
-      const control = lists('greek', 867);
+      /* Control: with every culture, tradition and faith look record set aside
+         only the general look remains, which marks nothing. */
+      const records = { cultures:FBDATA.lookCultures, traditions:FBDATA.lookTraditions,
+        faiths:FBDATA.lookFaiths, base:FBDATA.looks.baseCultures };
+      let control;
+      try {
+        FBDATA.lookCultures = {}; FBDATA.lookTraditions = {}; FBDATA.lookFaiths = {};
+        FBDATA.looks.baseCultures = {};
+        control = lists('english', 867);
+      } finally {
+        FBDATA.lookCultures = records.cultures; FBDATA.lookTraditions = records.traditions;
+        FBDATA.lookFaiths = records.faiths; FBDATA.looks.baseCultures = records.base;
+      }
       const pure = JSON.stringify(FB.getRngState()) === rng && FB.getUidCounter() === uid &&
         before === afterRead;
 
@@ -166,7 +178,7 @@ test('culture and period reorder and mark the barber lists and every style stays
     expect(control.styles.ids[0]).toBe('clean');
 
     const english = result.english867;
-    expectTypicalFirst(english.hair, control.hair.ids, ['longLoose', 'braids']);
+    expectTypicalFirst(english.hair, control.hair.ids, ['sidePart', 'longLoose']);
     expectTypicalFirst(english.families, control.families.ids, ['beardMoustache']);
     expectTypicalFirst(english.styles, control.styles.ids,
       ['comboFullSpade', 'comboLongSpade', 'comboFullForked', 'comboLongForked']);
@@ -221,7 +233,7 @@ test('the desktop barber marks typical styles, explains them in Details and stil
       return els.map(function (el) { return el.getAttribute('data-barber-hair'); });
     });
     expect(hairOrder).toEqual(names.hair);
-    expect(hairOrder.slice(0, 2)).toEqual(['longLoose', 'braids']);
+    expect(hairOrder.slice(0, 2)).toEqual(['sidePart', 'longLoose']);
     const familyOrder = await page.locator('[data-barber-beard-family]').evaluateAll(function (els) {
       return els.map(function (el) { return el.getAttribute('data-barber-beard-family'); });
     });
@@ -251,9 +263,9 @@ test('the desktop barber marks typical styles, explains them in Details and stil
     await expect(tip).toBeVisible();
     await expect(tip).toContainText('Typical styles');
     await page.keyboard.press('Tab');
-    await expect(page.locator('[data-barber-hair="longLoose"]')).toBeFocused();
+    await expect(page.locator('[data-barber-hair="sidePart"]')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.locator('[data-barber-hair="longLoose"]'))
+    await expect(page.locator('[data-barber-hair="sidePart"]'))
       .toHaveAttribute('aria-pressed', 'true');
 
     /* A style that is not typical is bought through the unchanged paid flow. */
@@ -273,11 +285,11 @@ test('the desktop barber marks typical styles, explains them in Details and stil
     expect(applied.current).toMatchObject({ hairStyle:'crop', beardFamily:'sideburns',
       beardStyle:'sideburnsChops' });
     expect(applied.overridden).toBe(true);
-    expect(applied.first).toBe('longLoose');
+    expect(applied.first).toBe('sidePart');
 
     /* Reopening keeps the period order and shows the saved choice as current. */
     await page.getByRole('button', { name:'Visit Barber…', exact:true }).click();
-    await expect(page.locator('[data-barber-hair]').first()).toHaveAttribute('data-barber-hair', 'longLoose');
+    await expect(page.locator('[data-barber-hair]').first()).toHaveAttribute('data-barber-hair', 'sidePart');
     await expect(page.locator('[data-barber-hair="crop"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-barber-beard-style="sideburnsChops"]'))
       .toHaveAttribute('aria-pressed', 'true');
@@ -312,9 +324,9 @@ test('a winning faith look orders the phone barber, whose ? and cycling show the
           .map(function (row) { return row.id; }),
         styles:options.beardStyles.filter(function (row) { return row.typical; })
           .map(function (row) { return row.id; }),
-        otherPeriod:other.period,
-        otherMarked:other.hair.concat(other.beardStyles, other.beardFamilies)
-          .some(function (row) { return row.typical; }),
+        /* A faith without a look record leaves the lists to the culture side. */
+        otherFollowsFaith:!!other.period &&
+          (other.period.hair === 'faith' || other.period.beard === 'faith'),
         faithName:FB.ui._shared.religionName(s, 'catholic')
       };
     });
@@ -323,8 +335,7 @@ test('a winning faith look orders the phone barber, whose ? and cycling show the
     expect(staged.hair[0]).toBe('tiedBack');
     expect(staged.families).toEqual(['beardMoustache']);
     expect(staged.styles).toEqual(['comboFullSquare']);
-    expect(staged.otherPeriod).toBeNull();
-    expect(staged.otherMarked).toBe(false);
+    expect(staged.otherFollowsFaith).toBe(false);
 
     await page.getByRole('button', { name:'Visit Barber…', exact:true }).click();
     await expect(page.locator('.barber-cycle').first()).toBeVisible();
