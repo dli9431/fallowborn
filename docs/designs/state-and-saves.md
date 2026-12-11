@@ -2898,3 +2898,17 @@ one looks like its holder's culture in the current year.
 A registered hair style or beard cut is stored in saved appearance by its registry id, the same
 way as a built-in id. Normalization keeps a registered id while the shape is registered and drops
 an unknown id exactly as before; nothing about the registry itself is saved.
+
+## Figures and garments
+
+Figure and bust painting is derived on every paint: declared figure kinds, wardrobe layers,
+poses, figure registries and kit hooks are data and engine code, never saved, and painting draws
+no RNG. Saves, loadouts and item instances are unchanged. docs/designs/characters.md (Figures
+and garments) describes the painter.
+
+### Cloak and gloves slots
+
+The saved loadout slots are unchanged: `state.player.loadouts` keeps the head, neck, body,
+waist, feet, leftHand, rightHand and ring slots, and restore has an empty labelled block for
+cloak and gloves slots in js/save.js. No save field, migration or version change exists for
+them.

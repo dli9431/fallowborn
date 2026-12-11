@@ -139,7 +139,9 @@ FBDATA.items_west = {
     madeIn:[{ applicability:{ countyIds:['mainz', 'worms', 'cologne', 'regensburg', 'erfurt'] } }],
     unique:false, slot:'hand', ageMin:6, fx:{ piety:1, lea:1 }, qualityFx:{ lea:1 },
     art:{ kind:'book', covers:['#5a3a24','#3f4a5e'], pages:['#e6dcbc','#d9cda8'], gems:['#c8a04a'] },
-    desc:'A large Hebrew book of prayers for the holy days, written and painted for a Rhineland community.' }
+    desc:'A large Hebrew book of prayers for the holy days, written and painted for a Rhineland community.' },
+  /* ----- Figures and garments: West worn garments ----- */
+  /* ----- end west worn garments ----- */
 };
 
 (function () {

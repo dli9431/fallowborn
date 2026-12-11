@@ -17,6 +17,14 @@
     {
       "table": "lexicons",
       "reason": "Display vocabulary; its keys are lexicon layers (base, eras, governments, faiths, cultures), not content records."
+    },
+    {
+      "table": "figureKinds",
+      "reason": "Portrait painter shape ids (garment, armour, cloak, glove and footwear kinds), the same namespace as the built-in garment and item art kinds the painter already draws; presentation only, never content records or gameplay identities."
+    },
+    {
+      "table": "figurePoses",
+      "reason": "Portrait painter pose shape ids; presentation only, never content records or gameplay identities."
     }
   ],
   "hooks": [
@@ -322,7 +330,7 @@
     {"id": "marriage_leave","category": "builtin_handler","reason": "Built-in implementation binding marriage_leave in js/events.js: if (cd.id === 'marriage_leave') {","uses": {"js/events.js": 1}},
     {"id": "martial","category": "schema_token_collision","reason": "Martial skill/weight field in games, office and character validation; the tournament programme shares this spelling.","uses": {"js/mods.js": 1,"js/progression.js": 1,"js/ui_tournaments.js": 1,"js/ai_decisions.js": 1}},
     {"id": "master","category": "builtin_content_binding","reason": "Existing schooling consumer for master: instruction selection, legacy tutor normalization or school eligibility; doctrine/rank fields may share the spelling.","uses": {"js/ui_panels.js": 1,"js/abbeys.js": 1,"js/economy.js": 25,"js/institutions.js": 2,"js/mods.js": 1,"js/papacy.js": 1,"js/tournaments.js": 2,"js/travel.js": 1,"js/ui_modals.js": 7,"js/world.js": 1,"js/industry_laws.js": 3}},
-    {"id": "masterwork","category": "builtin_event","reason": "Imperative event entry masterwork in js/economy.js: ref = FB.createItemInstance(state, entry.id, { quality:FBDATA.items[entry.id].militaryMarket ? 'masterwork' : 'well' });","uses": {"js/economy.js": 1,"js/items.js": 5,"js/mods.js": 1,"js/portrait.js": 5}},
+    {"id": "masterwork","category": "builtin_event","reason": "Imperative event entry masterwork in js/economy.js: ref = FB.createItemInstance(state, entry.id, { quality:FBDATA.items[entry.id].militaryMarket ? 'masterwork' : 'well' });","uses": {"js/economy.js": 1,"js/items.js": 5,"js/mods.js": 1,"js/portrait.js": 4,"js/portrait_figure.js": 1}},
     {"id": "materials","category": "builtin_content_binding","reason": "Household/market resource materials: existing consumption, purchase, price or raid-yield consumers explicitly query this good.","uses": {"js/actions.js": 1,"js/economy.js": 1,"js/mods.js": 1,"js/treasury.js": 1}},
     {"id": "mediate","category": "builtin_handler","reason": "Built-in implementation binding mediate in js/abbeys.js: if (d.kind === 'mediate') {","uses": {"js/abbeys.js": 1,"js/actions.js": 1,"js/institutions.js": 1,"js/religious_institutions.js": 6,"js/ui_modals.js": 8,"js/ui_religious_institutions.js": 2}},
     {"id": "meet_suitor","category": "builtin_event","reason": "Imperative event entry meet_suitor in js/actions.js: FB.queueEvent(s, 'meet_suitor', {});","uses": {"js/actions.js": 1,"js/ui_modals.js": 1}},

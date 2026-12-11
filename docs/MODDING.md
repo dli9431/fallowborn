@@ -10197,3 +10197,210 @@ in the existing ranges. None is everyday gear: the West and South pieces are
 repeatable `fine` goods, the East adds four common pieces that are
 `militaryMarket` gear, ten `fine` pieces and two famed treasures. Many use the
 item art kinds above. A JSON mod adds items through the ordinary `items` key.
+
+## Figures and garments
+
+Declared figure kinds name the garments, armour, cloaks, gloves and footwear
+the standing figure and the bust may draw. Wardrobes and items name them like
+built-in shapes, and until a painter registers for a kind it draws as its
+fallback, so a declared kind changes no pixel on its own. The shipped kinds are
+in data/figure_kinds.js. JSON mods use the new `figureKinds` key and the
+existing `wardrobes` and `items` keys. Painting is a pure read: it draws no
+RNG, changes no state and saves nothing. Engine code names no kind id outside
+the shipped data. Design: docs/designs/characters.md (Figures and garments),
+whose reference subsection lists the layer order, the part object, the body
+frame and the pose record.
+
+### Figure kinds
+
+`figureKinds` is an object keyed by kind id (a letter followed by letters,
+digits or underscores), merged by id: a kind the mod names replaces the one
+before it whole.
+
+| Field | Meaning |
+|---|---|
+| `layer` | `under`, `body`, `over`, `cloak`, `gloves` or `feet`. |
+| `slot` | The equipment slot an item of the kind is worn in: `head`, `neck`, `cloak`, `body`, `waist`, `gloves`, `feet`, `leftHand`, `rightHand` or `ring`. Cloak and gloves are not equipment slots yet. |
+| `name` | Display text, read through `FB.figureKinds.label`. |
+| `silhouette` | `{ "length", "sleeves", "opening", "closure" }`, all four required. `length`: `floor`, `ankle`, `calf`, `knee`, `thigh`, `hip`, `short`, `wrist`, `forearm` or `none`; `sleeves`: `long`, `wide`, `short` or `none`; `opening`: `none`, `slit`, `front`, `crossover` or `side`; `closure`: `none`, `laced`, `buttons`, `belt`, `pin`, `tie`, `buckles` or `clasp`. |
+| `fallback` | What draws until a painter registers for the kind. Under and body kinds: a built-in garment that is not armour (`tunic`, `robe`, `cote`, `court`, `royal`, `habit`, `cassock`, `gambeson`, `doublet`, `lateTunic`, `lateMantle`, `lateVestment`, `lateCivil` or `lateMilitary`); over kinds: any built-in garment, armour (`mail`, `lamellar`, `plate`) included; feet kinds: `shoes`, `mail_boots` or `plate_boots`; cloak and gloves kinds: `none`. A kind with a built-in garment's id must fall back to that garment. |
+
+Where kinds are named:
+
+- A wardrobe `garments` rule (`garment`) and a faith attire `garments` swap
+  may name a `body` kind. The portrait draws its fallback; the kind joins the
+  visual key.
+- A wardrobe may list `under`, `over` and `cloak` rules beside its garments.
+  Each rule takes the ordinary rule conditions, a `kind` of that layer and an
+  optional `color` (`[r, g, b]`, default the garment's color). The first rule
+  that holds dresses the layer; the resolved layers join the visual key. When
+  period dress composes a wardrobe from several, the layers come with the
+  garments. A layer paints only through a registered painter.
+- An item's `art.kind` (or `artEras`) may name any declared kind. Worn in the
+  body slot, a body kind, and an under or over kind with no registered painter,
+  draws its fallback garment (an armour fallback also shortens the hem); worn in
+  the feet slot, a feet kind with no painter draws its fallback footwear; a
+  cloak or gloves kind draws nothing. The item card picture keeps the generic
+  emblem until an item art painter draws the kind.
+
+An unknown field, layer, slot or silhouette value, missing display text, a
+fallback the layer cannot draw, a wardrobe layer rule naming a kind of another
+layer or an undeclared kind, or an invalid layer color rejects the whole mod
+before anything changes, for example `Mod data figureKinds.cloakOfState.fallback
+is not a fallback the cloak layer can draw.` Base data is checked with the
+wardrobes in `FB.validateWardrobeData`, which returns the same faults.
+`FB.figureKinds` offers `get(id)`, `ids(layer)`, `fallback(id)`, `label(id)`,
+`layers`, `slots` and the pure validator `faults(data)`.
+
+Example: a declared over kind worn by a wardrobe's barons over a long tunic,
+and an item of a body kind. The wardrobe dresses wherever it is chosen (a
+costume or a `dresses` entry).
+
+```json
+{
+  "figureKinds": {
+    "quiltedSurcoat": { "layer": "over", "slot": "body", "name": "Quilted surcoat",
+      "fallback": "gambeson",
+      "silhouette": { "length": "knee", "sleeves": "none", "opening": "front", "closure": "laced" } }
+  },
+  "wardrobes": {
+    "marcher_court": {
+      "garments": [ { "garment": "longTunic", "color": [96, 74, 52] } ],
+      "over": [ { "station": "isBaron", "kind": "quiltedSurcoat", "color": [70, 52, 96] } ]
+    }
+  },
+  "items": {
+    "travelling_robe": { "name": "Travelling Robe", "icon": "🧥", "rarity": "common",
+      "value": 8, "unique": false, "slot": "body", "fx": { "prestige": 0.5 },
+      "art": { "kind": "longTunic", "cloths": ["#5a4a3a"] },
+      "desc": "A plain long tunic for the road." }
+  }
+}
+```
+
+### Figure registries and kit hooks
+
+`FB.portraitShapes.figure` (js/portrait.js) is the trusted engine registry for
+figure painters. It is an engine script API, not a JSON mod field. Its tables
+are `bodyKind` (painters `figure`, `sleeves` and `shoulders`; ids are declared
+under, body, over and feet kinds), `cloak` (`back`, `front`, `shoulders`; cloak
+kinds), `gloves` (`hands`; gloves kinds), `carry` (`paint`, keyed by a hand
+item's art kind) and `motif` (`paint`, keyed by an item's `motif`).
+`register(table, id, entry)` takes an entry of painter functions
+`painter(ctx, part)` and an optional `label()` returning routed display text,
+required for `carry` and `motif`. It throws for an unknown table, a malformed
+id, a kind not declared for the table, an id already registered, an entry with
+no painter or with any other field. `get`, `ids`, `label`, `unregister` and
+`painters(table)` complete it. Every table starts empty, and the painter
+consults a table only for a kind or id the subject wears.
+
+The shape kit (`part.kit`, `FB.portraitShapes.kit`) has three hooks:
+`formShade(ctx, part, path)`, `variation(part)` and `finish(part)`; the last two
+return null or a decoration `{ paint(ctx, part) }`. `setHook(name, fn)`
+installs one and returns the hook it replaced; `setHook(name, null)` restores
+the default, which draws nothing and returns null. The figure installs its flat
+form shading as `formShade`.
+
+### Figure preview
+
+`FB.portraitShapes.preview(canvas, options)` paints one layer of a standard
+figure or bust, or the whole stack, on a transparent canvas: options `frame`,
+`layer` (`stack` or a layer id of the frame), `kind`, `item`, `slot`, `pose`
+and `spec` (`sex`, `age`, `year`, `era`, `culture`, `religion`, `tier`,
+`lightSide`, `cloth`). It returns `{ frame, layer, kind }` and throws for a
+layer the frame lacks. It is pure: the same options paint the same pixels.
+
+### Figure and bust paint baseline
+
+No mod field.
+
+### Layered figure and bust pipeline
+
+No mod field.
+
+### Body, legs, feet and women's shape
+
+No mod field.
+
+### Arms and hands from pose records
+
+No mod field.
+
+### Pose records and role rules
+
+`FBDATA.figurePoses` (data/figure_poses.js) holds the default pose only; it is
+not a mod key yet.
+
+### Shading, drape and folds
+
+No mod field.
+
+### Cloth body kinds
+
+The cloth kinds are declared in data/figure_kinds.js; no painter is registered.
+
+### Armour kinds
+
+The armour kinds are declared in data/figure_kinds.js; no painter is
+registered.
+
+### Cloak and gloves slots
+
+No mod field; cloak and gloves are not equipment slots yet.
+
+### Cloak and glove painters
+
+The cloak and gloves kinds are declared in data/figure_kinds.js; no painter is
+registered.
+
+### Per-copy variation
+
+`FBDATA.itemVariation` (data/item_variation.js) is empty and not a mod key yet.
+
+### Quality, rarity and wealth
+
+`FBDATA.itemFinish` (data/item_finish.js) is empty and not a mod key yet.
+
+### West dress for women, layers and children
+
+The West wardrobes name no figure layer.
+
+### East dress for women, layers and children
+
+The East wardrobes name no figure layer.
+
+### South dress for women, layers and children
+
+The South wardrobes name no figure layer.
+
+### Carried items on the body and larger insets
+
+`FBDATA.itemCarry` (data/item_carry.js) is empty and not a mod key yet.
+
+### Lazy figure loading
+
+No mod field.
+
+### Children and infants
+
+No mod field.
+
+### New West cloaks, gloves, garments and armour
+
+data/items_west.js and data/item_art_west.js add no worn garment yet.
+
+### New East cloaks, gloves, garments and armour
+
+data/items_east.js and data/item_art_east.js add no worn garment yet.
+
+### New South cloaks, gloves, garments and armour
+
+data/items_south.js and data/item_art_south.js add no worn garment yet.
+
+### Figure coverage
+
+No mod field.
+
+### Figure paint budget
+
+No mod field.
