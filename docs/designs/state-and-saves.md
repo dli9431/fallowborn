@@ -2865,9 +2865,24 @@ an internal message key.
 
 ### Items record where and when they were made
 
-Item instances, snapshots and resolved items carry no origin field. js/items.js has inert origin
-hooks at item creation, snapshot and resolution; they write nothing, so the save format, the
-item instance shape and existing saves are unchanged.
+A new exact item instance saves an additive `origin: {culture, year}` field, so it becomes
+`state.itemInstances[ref] = {defId, quality, visualSeed, motif?, origin?}`. The field holds the
+making culture id and the whole campaign year of creation. It is written once when the
+instance is created, from that path's creating context, and never changed afterwards. The
+creating contexts are listed in docs/designs/items.md. Recording draws no RNG and changes no
+other state, so the seeded RNG and uid counter advance exactly as before.
+
+Item snapshots (`FB.itemSnapshot`) copy the field. This covers Chronicle `$item` message
+parameters and frozen loadouts such as the final loadout on the line-ended screen, so a
+frozen record keeps the origin it had when frozen. Unique items, which have no instance,
+record none.
+
+There is no save version change. The field is optional. A save, instance or snapshot without
+it restores and re-saves without one: restore, `FB.ensureItems`, resolution and snapshotting
+never backfill an origin, and legacy implicit instances are still created without one. A
+malformed saved value is kept as it was and ignored. Resolution copies only a nonempty culture
+string with a whole year. A save with origins restores and re-saves with the same records,
+and an item keeps its origin when it changes hands.
 
 ### Shape registry
 

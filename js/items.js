@@ -2317,7 +2317,7 @@ window.FB = window.FB || {};
         '🎒 The find is no addition to your family’s treasures.', {}));
       return null;
     }
-    const ref = FB.grantItem(state, defId);
+    const ref = FB.grantItem(state, defId, { origin:{ pid:itemCounty(state, pid) } });
     if (!ref) return null;
     acquisitionMessage(state, ref, source);
     return ref;
@@ -2413,8 +2413,10 @@ window.FB = window.FB || {};
       return null;
     }
     const info = definitionOf(defId);
+    const origin = { pid:imported ? imported.from : itemCounty(state) };
     const ref = info.ordinary ? FB.createItemInstance(state, defId,
-      info.def.militaryMarket ? { quality:FB.rng() < 0.7 ? 'plain' : 'well' } : undefined) : defId;
+      info.def.militaryMarket ? { quality:FB.rng() < 0.7 ? 'plain' : 'well', origin:origin }
+        : { origin:origin }) : defId;
     const item = rawResolved(state, ref);
     const quoted = FB.marketCostQuote ? FB.marketCostQuote(state, item.value,
       info.def.marketBasket, itemCounty(state), 'up') : item.value;
@@ -2646,7 +2648,8 @@ window.FB = window.FB || {};
       if (imported && importsLeft-- <= 0) continue;
       let quality = shopQualityRoll(odds);
       if (FBDATA.items[defId].militaryMarket && quality === 'masterwork') quality = 'well';
-      const ref = FB.createItemInstance(state, defId, { quality:quality });
+      const ref = FB.createItemInstance(state, defId,
+        { quality:quality, origin:{ pid:imported ? imported.from : pid } });
       if (!ref || !rawResolved(state, ref)) continue;
       const offer = priced(ref, imported ? carriageRatio(imported) : 1);
       if (imported) offer.from = imported.from;
@@ -3196,15 +3199,118 @@ window.FB = window.FB || {};
      stores a new instance; FB.itemSnapshot calls snapshotItemOrigin(item,
      snap) before it returns a snapshot; item resolution calls
      resolvedItemOrigin(source, resolved) with the saved instance or snapshot
-     (null for a bare definition id). They are currently inert: instances and
-     snapshots hold no origin. */
+     (null for a bare definition id).
+
+     A new instance saves origin { culture, year }: the culture that made it
+     and the whole campaign year it was made. opts.origin names the creating
+     context; the first usable entry wins:
+       culture, with an optional whole year   an explicit record;
+       charId                                 the maker's or giver's culture;
+       pid, with kind for a market            that county's culture. A market
+         good the county does not make itself is credited to the county that
+         trade brings it from.
+     Without a usable context the item's homeland decides: its own cultures,
+     then each madeIn scope and its treasure scope, cultures before counties.
+     Then the county the household is in, then the head's culture. Recording
+     draws no RNG and changes nothing else. A unique item has no instance and
+     records nothing. A legacy instance, or one in a save made before origins,
+     keeps none: resolution and snapshots copy only a well-formed saved
+     record and never write one back, so such a save re-saves unchanged. */
+  function originWholeYear(value) {
+    return typeof value === 'number' && isFinite(value) &&
+      Math.floor(value) === value;
+  }
+
+  function originCulture(state, id) {
+    return typeof id === 'string' && id && FB.cultureExists &&
+      FB.cultureExists(id, state) ? id : null;
+  }
+
+  function originCountyCulture(state, pid) {
+    if (typeof pid !== 'string' || !FB.countyCulture || !FB.world ||
+        !FB.world.byId || !FB.world.byId[pid]) return null;
+    return originCulture(state, FB.countyCulture(state, pid));
+  }
+
+  function originScopeCulture(state, scope) {
+    if (!scope || typeof scope !== 'object') return null;
+    const cultures = Array.isArray(scope.cultures) ? scope.cultures : [];
+    for (let i = 0; i < cultures.length; i++) {
+      const culture = originCulture(state, cultures[i]);
+      if (culture) return culture;
+    }
+    const counties = Array.isArray(scope.countyIds) ? scope.countyIds : [];
+    for (let i = 0; i < counties.length; i++) {
+      const culture = originCountyCulture(state, counties[i]);
+      if (culture) return culture;
+    }
+    return null;
+  }
+
+  function originHomeland(state, def) {
+    if (!def) return null;
+    const scopes = [def];
+    const madeIn = Array.isArray(def.madeIn) ? def.madeIn : [];
+    for (let i = 0; i < madeIn.length; i++) {
+      if (madeIn[i]) scopes.push(madeIn[i].applicability);
+    }
+    scopes.push(def.treasure);
+    for (let i = 0; i < scopes.length; i++) {
+      const culture = originScopeCulture(state, scopes[i]);
+      if (culture) return culture;
+    }
+    return null;
+  }
+
+  function originContextCulture(state, defId, context) {
+    if (typeof context.charId === 'string') {
+      const c = state.chars && state.chars[context.charId];
+      const culture = c ? originCulture(state, c.culture) : null;
+      if (culture) return culture;
+    }
+    let pid = context.pid;
+    if (typeof pid === 'string' && typeof context.kind === 'string' &&
+        FB.world && FB.world.byId && FB.world.byId[pid]) {
+      const traded = FB.itemMarket(state, pid, context.kind, [defId])[defId];
+      if (traded && typeof traded.from === 'string') pid = traded.from;
+    }
+    return originCountyCulture(state, pid);
+  }
+
+  function itemOriginFor(state, defId, context) {
+    context = context && typeof context === 'object' ? context : {};
+    const explicit = originCulture(state, context.culture);
+    const current = state && state.date ? Number(state.date.year) : NaN;
+    const year = explicit && originWholeYear(context.year) ? context.year
+      : (isFinite(current) ? Math.round(current) : null);
+    if (year === null) return null;
+    const me = state.chars && state.player && state.chars[state.player.charId];
+    const culture = explicit || originContextCulture(state, defId, context) ||
+      originHomeland(state, FBDATA.items && FBDATA.items[defId]) ||
+      originCountyCulture(state, itemCounty(state)) ||
+      originCulture(state, me && me.culture);
+    return culture ? { culture:culture, year:year } : null;
+  }
+
+  function savedItemOrigin(origin) {
+    if (!origin || typeof origin !== 'object' || typeof origin.culture !== 'string' ||
+        !origin.culture || !originWholeYear(origin.year)) return null;
+    return { culture:origin.culture, year:origin.year };
+  }
+
   function recordItemOrigin(state, inst, opts) {
+    const origin = itemOriginFor(state, inst.defId, opts && opts.origin);
+    if (origin) inst.origin = origin;
     return inst;
   }
   function snapshotItemOrigin(item, snap) {
+    const origin = item ? savedItemOrigin(item.origin) : null;
+    if (origin) snap.origin = origin;
     return snap;
   }
   function resolvedItemOrigin(source, resolved) {
+    const origin = source ? savedItemOrigin(source.origin) : null;
+    if (origin) resolved.origin = origin;
     return resolved;
   }
   /* ===== end item origin ===== */
