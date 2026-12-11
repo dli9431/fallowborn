@@ -1,0 +1,11 @@
+{
+  "name": "Austere finish",
+  "itemFinish": {
+    "finishMasterworkEmbroidered": {
+      "applies": "wornItem", "quality": ["masterwork"], "marks": []
+    },
+    "finishWealthHigh": {
+      "applies": "wardrobeGarment", "minTier": 4, "maxTier": 5, "trim": 0, "fur": 0, "marks": []
+    }
+  }
+}

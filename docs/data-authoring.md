@@ -859,7 +859,13 @@ data/item_variation.js is empty.
 
 ### Quality, rarity and wealth
 
-data/item_finish.js is empty.
+data/item_finish.js (FBDATA.itemFinish, a mod key) holds the finish records. A record names what it finishes (`applies`: a
+worn item by quality and rarity, or the wardrobe garment drawn when no item replaces it by the wearer's rank tier) and a list
+of marks: edgings, gem rows, patches, fray, a muted dye wash and a medallion. Quality and rarity ids are matched as data, so
+a mod that adds a quality or a rarity needs no engine change; the mark kinds, bands, styles and colour names are the engine's
+fixed vocabulary. Author two configurations to prove a rule: one that changes a shipped record by id and one that adds a new
+id. Finish never reads or changes value, effects or eligibility; technology impact is none. Fields are in docs/MODDING.md
+(Quality, rarity and wealth).
 
 ### West dress for women, layers and children
 

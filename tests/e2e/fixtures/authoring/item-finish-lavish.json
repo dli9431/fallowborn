@@ -1,0 +1,18 @@
+{
+  "name": "Lavish finish",
+  "itemFinish": {
+    "finishMasterworkEmbroidered": {
+      "applies": "wornItem", "quality": ["masterwork"],
+      "marks": [
+        { "kind": "edging", "where": "collar", "style": "gilded", "width": 0.06, "color": "goldColor", "alpha": 0.95 },
+        { "kind": "edging", "where": "hem", "style": "furred", "width": 0.09, "color": "furColor" },
+        { "kind": "gemRow", "where": "front", "pieces": 4, "size": 0.03, "color": [40, 120, 90] },
+        { "kind": "medallion", "size": 0.1, "color": [90, 40, 120], "ring": "goldColor" }
+      ]
+    },
+    "finishWealthFreeholderFestive": {
+      "applies": "wardrobeGarment", "minTier": 1, "maxTier": 1, "trim": 0.06, "fur": 0.08,
+      "marks": [ { "kind": "edging", "where": "chest", "style": "embroidered", "width": 0.04, "color": [180, 60, 60] } ]
+    }
+  }
+}
