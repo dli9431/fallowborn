@@ -2863,6 +2863,14 @@ an internal message key.
 
 ## Period appearance
 
+Period appearance (docs/designs/characters.md and docs/designs/items.md) is derived on every
+paint from data, the character's culture, faith, residence and traits, and the current campaign
+year. Resolved grooming, dress, court conformity and item art are never saved; they enter only
+the in-memory portrait and item visual keys. Changing data, converting or moving to another
+court therefore changes an existing save's portraits on the next paint, with no migration. The
+one saved record is the item origin below. Saved player appearance choices keep their existing
+shape and still override generated grooming.
+
 ### Items record where and when they were made
 
 A new exact item instance saves an additive `origin: {culture, year}` field, so it becomes
@@ -2882,7 +2890,8 @@ it restores and re-saves without one: restore, `FB.ensureItems`, resolution and 
 never backfill an origin, and legacy implicit instances are still created without one. A
 malformed saved value is kept as it was and ignored. Resolution copies only a nonempty culture
 string with a whole year. A save with origins restores and re-saves with the same records,
-and an item keeps its origin when it changes hands.
+and an item keeps its origin when it changes hands. Item art reads the origin; an item without
+one looks like its holder's culture in the current year.
 
 ### Shape registry
 

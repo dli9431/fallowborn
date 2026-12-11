@@ -303,7 +303,7 @@ Quick Start cards draw at a fixed 200x227 CSS-pixel backing so the browser only 
 them. Changing any of these changes portrait pixels, so the owner-run portrait parity
 fixtures are recaptured after such a change.
 
-Portraits choose nothing by culture, faith or bookmark id. Faces come from data: each culture's appearance profile (skin tone, fair and red hair chances, a hair tendency, headwear tendencies) is inherited through its parent cultures, and a culture with none in its lineage borrows the campaign era's default culture. Faith attire, inherited down the faith tree, supplies the tonsure, the pendant, the headwear a faith expects, garment substitutions and beard customs. Clothing comes from a wardrobe (data/wardrobes.js): the portrait subject's government form may name one through its costume, otherwise its era's costume applies. A wardrobe's ordered rules pick the garment and cloth color by career role and station band, the trim and fur colors, the headwear and the neck chain, testing named station queries, career roles, faith attire flags, culture and faith headwear tendencies and salted identity bytes. The garments themselves are named shapes in the portrait's garment library: tunic, robe, cote, court, royal, habit, cassock, gambeson, doublet, lateTunic, lateCivil, lateMilitary, lateMantle and lateVestment, with the mail, lamellar and plate shapes reserved for worn armor. Each shape declares its hem length, its identifying detail, drape folds, hem seam, waist cord, court cuffs and quilting, so a new garment is a registry entry rather than a new branch in the painter. The 867 and 1066 wardrobe and base appearance profiles reproduce the earlier tables exactly. Period grooming overrides do not alter their palettes. Validation (FB.validateWardrobeData) runs with bookmark activation.
+Portraits choose nothing by culture, faith or bookmark id. Faces come from data: each culture's appearance profile (skin tone, fair and red hair chances, a hair tendency, headwear tendencies) is inherited through its parent cultures, and a culture with none in its lineage borrows the campaign era's default culture. Faith attire, inherited down the faith tree, supplies the tonsure, the pendant, the headwear a faith expects, garment substitutions and beard customs. Clothing comes from a wardrobe (data/wardrobes.js): the portrait subject's government form may name one through its costume, otherwise its era's costume applies. A wardrobe's ordered rules pick the garment and cloth color by career role and station band, the trim and fur colors, the headwear and the neck chain, testing named station queries, career roles, faith attire flags, culture and faith headwear tendencies and salted identity bytes. The garments themselves are named shapes in the portrait's garment library: tunic, robe, cote, court, royal, habit, cassock, gambeson, doublet, lateTunic, lateCivil, lateMilitary, lateMantle and lateVestment, with the mail, lamellar and plate shapes reserved for worn armor. Each shape declares its hem length, its identifying detail, drape folds, hem seam, waist cord, court cuffs and quilting, so a new garment is a registry entry rather than a new branch in the painter. The 867 and 1066 wardrobe and base appearance profiles reproduce the earlier tables exactly. Period grooming overrides do not alter their palettes. Validation (FB.validateWardrobeData) runs with bookmark activation. Period appearance (below) then resolves dated grooming profiles over the generated hair and beard and lets wardrobe dresses entries replace the era or government wardrobe's parts by culture, faith, year and court; it names no culture or faith in code either.
 
 Natural hair generation keeps the selected red or fair color family for adults. The child ash-color correction runs after that selection, and the dark-family fallback applies only when neither the red nor fair chance succeeds.
 
@@ -1553,7 +1553,9 @@ Regression coverage: `tests/e2e/specs/rank-prestige.spec.js`.
 
 The late antique era uses the late_antique wardrobe. Clavi tunics, full-length civil dress, fastened military mantles and clerical vestments distinguish livelihoods and station. Imperial characters wear pearl diadems; Roman civic dignitaries below the imperial band remain bareheaded, while royal regnum and federate characters retain simple circlets. Roman and federate government rules select cloth palettes independently of career. Adult soldiers may wear a ridge helmet. Monastics use subdued cloth and clergy use linen-colored vestments, without medieval mitres. The visual cache key includes
 the resolved wardrobe id, so late antique dress cannot leak into later starts and
-any bookmark of the era (not only 476) dresses the same way. The civic clerk is an ordinary
+any bookmark of the era (not only 476) dresses the same way. The late_antique wardrobe stays the
+era's base: regional dresses entries dress each culture they cover by period over it, and it
+supplies every part those entries leave out (Period appearance). The civic clerk is an ordinary
 career whose local appointment is a separate authority record; the career alone
 does not grant land, revenue or jurisdiction.
 
@@ -1763,7 +1765,9 @@ the preserved path as biography but receive no examination actions.
 Only the current protagonist's Equipment sheet also shows **Visit Barber…**. Its nested
 full-sheet picker paints a large equipment- and headwear-free bust. The preview, whole-coin
 gold quote, and status stay stationary while only the adjacent options pane scrolls.
-Desktop offers every ordinary hairstyle as native, minimum-44-pixel choice buttons. Mobile
+Desktop offers every ordinary hairstyle as native, minimum-44-pixel choice buttons, with the
+styles typical of the character's culture, faith and period listed first and marked (Period
+appearance, Barber lists period styles first). Mobile
 replaces each full grid with minimum-44-pixel **Previous / current / Next** cycling controls
 for hair and, where applicable, facial-hair family and style. Adult men choose among
 clean-shaven, stubble, moustache, beard, beard with moustache, goatee, and sideburn families;
@@ -1859,21 +1863,38 @@ contact; the owning mutations revalidate the same exclusion.
 
 ## Period appearance
 
-Period appearance has its data files, engine scripts and extension points, all empty or inert.
-With nothing registered or authored, every portrait paints the same pixels as before and no
-grooming, dress, barber or save behavior changes.
+Generated portraits wear the hair, beard and dress of their culture, faith and campaign year,
+and items keep the look of the culture and period that made them. Grooming profiles, dated
+wardrobes and item art profiles are data: data/looks.js and the regional files
+data/looks_<region>.js, data/wardrobes_<region>.js and data/item_art_<region>.js for the West,
+East and South. One engine chain resolves all three, and engine code names no culture, faith,
+trait, tradition, bookmark or style. New painters for hair styles, beard cuts, garments,
+headwear and item art kinds join through a shape registry, and new culture-typical items join
+the ordinary catalogue.
+
+Everything is derived when a portrait or item picture is painted: no RNG, no state change and
+no save field. The one saved record is the making culture and year of a new item instance
+(Items record where and when they were made). Data, conversion, a move to another court and a
+new campaign year therefore change a look on the next paint, and the resolved profile and
+wardrobe ids join the visual key so cached faces refresh. Authored portrait profiles and saved
+player appearance choices still override generated grooming. With no profiles, dresses entries
+or registered shapes, every portrait and item paints as the built-in painter does. Technology
+impact is none: appearance is presentation and gates nothing, and the new items use the
+existing item technology fields. Schema: docs/MODDING.md (Period appearance).
 
 ### Shape registry
 
 `FB.portraitShapes` in js/portrait.js holds hair, beard, garment, headwear and item art painters
-the built-in painter lacks. It starts empty. The painter consults it only for an id it does not
-draw itself: hair back, shadow, sheen and front layers, beard and moustache layers, headwear back
+the built-in painter lacks; js/portrait_styles.js, js/portrait_garments.js and
+js/portrait_item_art.js fill it (New hair and beard styles, Garment and headwear shapes for
+regional dress, New item art kinds for regional items). The painter consults it only for an id
+it does not draw itself: hair back, shadow, sheen and front layers, beard and moustache layers, headwear back
 and front layers, the garment's figure detail and bust shoulders, and item art. A registered hair
 style or beard cut joins the appearance lists, is kept by saved appearance normalization and
 accepted by wardrobe validation; a registered garment or headwear kind may be named by
 wardrobes and faith attire. Registered headwear may declare variants, cover the hair and reserve
 headroom; registered hair may reserve headroom; a registered beard cut names its barber family and
-length. Ids the painter already draws are refused. Schema: docs/MODDING.md (Period appearance).
+length. Ids the painter already draws are refused.
 
 ### Look resolver and grooming profiles
 
@@ -1883,8 +1904,7 @@ appearance, which still override. The resolver (FB.periodLooks, js/portrait_look
 the generated hair style, beard kind and beard cut from grooming profiles in data/looks.js and
 the regional look files. It is a pure read: no RNG, no state change, no save field; each draw
 uses the identity salt the painter already used for that choice, so a character's look is
-stable and a portrait with no profile is unchanged. Engine code names no culture, faith,
-trait, tradition or style.
+stable. Children keep the painter's child styles, and women and youths keep its beard fields.
 
 A profile is dated (yearMin, yearMax) and carries a basis: attested, or an approximation that
 names the culture, faith or tradition it follows, a year and a reason. Its fields are weighted
@@ -1895,19 +1915,24 @@ cultures in declared order, its parent cultures, its tradition, then the general
 null value stops the search at the general look. A culture's legacy appearance hair tendency
 is still read while the culture declaring it has no look record.
 
-The faith layer (the subject's faith and parent faiths) outweighs the culture look for a share
-of subjects set in data; traits move that share (cynical toward the culture look, zealous
-toward the faith look). Faith attire beard floors and allowed cuts still apply, as do
-role-scoped faith beard rules. Strong tendency: about four in five subjects wear their
-culture profile's typical tables; the rest draw from the union of their tradition's profiles
-for the year, so neighbours' looks appear at the edges. The general look and the faith look
-do not vary.
+Religion generally outweighs culture. The faith layer (the subject's faith and parent faiths)
+wins over the culture look for a share of subjects set in data (.85); traits move that share,
+so a cynical subject leans back toward the culture look and a zealous one holds to the faith
+look. Faith attire beard floors and allowed cuts still apply, as do the role-scoped clergy
+rules. Strong tendency: about four in five subjects wear their culture profile's typical
+tables; the rest draw from the union of their tradition's profiles for the year, so rows of
+portraits stay varied and neighbours' looks appear at the edges. The general look and the faith
+look do not vary. Hair and beard always follow the subject's own culture and faith, never a
+foreign court.
 
-The general profile reproduces the built-in generator draw for draw, and the nine culture hair
-tendencies formerly in culture appearance data are built-in look records with the same
-results. The resolved profile ids join the visual key. Mods add looks, lookCultures,
-lookTraditions and lookFaiths, validated before anything changes. Schema: docs/MODDING.md
-(Look resolver and grooming profiles).
+The general profile reproduces the built-in generator draw for draw, apart from the random
+beard roster and hair style sex eligibility below. The nine culture hair tendencies formerly in
+culture appearance data are built-in look records (looks.baseCultures) with the same results;
+each of those cultures now has a regional record, which replaces its built-in record whole.
+The resolved profile ids join the visual key. `FB.periodLooks.explain` reports the source of
+each field without changing anything. Mods add looks, lookCultures, lookTraditions and
+lookFaiths, validated before anything changes. Schema: docs/MODDING.md (Look resolver and
+grooming profiles).
 
 ### Random beard roster
 
@@ -1915,7 +1940,8 @@ The default beards block of data/looks.js sets the random beard roster, the cut 
 takes when no culture, tradition or faith profile sets one. It keeps the painter's eight slots,
 but the goatee slot takes the full beard and the chops slot a plain moustache, so generated men
 in every culture and era no longer wear mutton chops or goatees while every other identity keeps
-its cut. Both cuts stay renderable: the barber still offers them, and saved appearance choices
+its cut. No regional grooming table names chops or a goatee either. Both cuts stay renderable:
+the barber still offers them, and saved appearance choices
 and authored portrait profiles still paint them. Faith attire allowed cuts still apply after the
 roster draw.
 
@@ -1945,17 +1971,39 @@ rules are presentation only: they are read when a portrait is painted, join the 
 save nothing. Other churches' clergy keep the ordinary beard draw. Mods replace the rule list
 (docs/MODDING.md, Clergy grooming by faith).
 
-### Grooming data, West
+### Grooming by region
 
-data/looks_west.js joins an empty culture table into FBDATA.lookCultures.
+Every culture of the West, East and South has a look record whose dated profiles cover every
+year without a gap, so each culture meets a profile of its own at all twelve bookmarks and in
+later campaign years. Each profile is marked attested or approximated from a named neighbour
+and year with a one-line reason, sets the hair, beard kind and beard cut tables it needs, uses
+the period hair styles and beard cuts where they fit, and leaves chops and goatees out.
+Start-only child cultures take their parent's look through the chain. The style choices are
+game-scale reconstructions from the nearest attested period, not per-county evidence.
 
-### Grooming data, East
-
-data/looks_east.js joins an empty culture table into FBDATA.lookCultures.
-
-### Grooming data, South
-
-data/looks_south.js joins an empty culture table into FBDATA.lookCultures.
+- West (data/looks_west.js): records for the 19 Romance, West European, Gothic-parent and
+  Celtic cultures. Franks, Anglo-Saxons and Goths mostly wear a moustache over a shaved chin
+  with some full beards; Normans from about 950 are mostly clean-shaven with bowl or cropped
+  hair; the Norse mostly wear full or braided beards and long or tied hair; Romans before 650
+  are cropped and mostly shaven; Latin West courts after 1150 are mostly shaven with a rounded
+  or curled bob; Gaelic men wear long hair and forked or flowing beards; Brythonic men cropped
+  hair and a moustache; Lombards parted long hair and full beards; Ashkenazi men are always
+  bearded.
+- East (data/looks_east.js): records for Greek, Armenian, Georgian, Slavic, Rus, Baltic,
+  Magyar, Turkic, Khazar, Finnic and Sami cultures, and a steppe tradition record for the
+  parentless steppe followings of 476. Greeks are cropped or fringed and mostly shaven up to
+  599, then bearded, with pointed, forked and long flowing beards in later periods; Rus men wear
+  the shaved head with a forelock and a long drooping moustache up to 999, then full beards;
+  Magyars wear steppe braids and shaved heads until the Christian kingdom; Turkic peoples move
+  from sparse Hunnic beards through khaganate braids to the Mongol shaved crown with braids.
+- South (data/looks_south.js): records for Arabic, Persian, Chorasmian, Syriac, Berber,
+  Moorish, Andalusi, Coptic, Nubian and Abyssinian cultures, each with two to four dated
+  profiles. Pre-Islamic looks of the Arabs, Persians, Chorasmians, Syriacs, Berbers, Moors and
+  Copts, and the earlier Nubian and Aksumite looks, give way to later periods. The Moorish
+  record keeps the late antique cropped-hair tendency up to 649 only. The Islamic beard floor
+  and cuts come from the
+  Muslim faith attire from conversion onward, while Christian, Jewish, Zoroastrian and
+  traditional members of the same cultures keep the culture's own cuts.
 
 ### Dress follows culture, faith, period and court
 
@@ -1967,7 +2015,7 @@ fur, headwear including crowns and other regalia, and the neck chain) comes from
 wardrobe that declares it along the look resolver's chain. The faith layer comes first while the
 subject's faith dress holds. Then come the culture, its lookFrom cultures, its parents and its
 tradition, each nearest the year. A part no entry supplies comes from the era or government
-wardrobe, so with no dresses entries every portrait wears the wardrobe it wore before. Station
+wardrobe, so a subject no dresses entry reaches wears the wardrobe it wore before. Station
 and career role rules stay inside each wardrobe. A government form that names a costume keeps
 that costume and skips the chain. The two built-in wardrobes, medieval and late_antique, are
 marked default. When neither the era nor the government names a costume, the first default
@@ -1998,8 +2046,7 @@ Selection is a pure read with no RNG and no saved state. Residence, conversion a
 take effect on the next paint. The visual key gains each part's source wardrobe, the court
 culture when it changed a part, and the lapsed faith dress, so cached faces refresh.
 FB.periodDress.explain(character, year, state, options) reports the base wardrobe, the faith
-dress roll, the court with its latitude and roll, and each part's source. Technology impact:
-none, since dress is presentation only and gates nothing.
+dress roll, the court with its latitude and roll, and each part's source.
 
 ### Garment and headwear shapes for regional dress
 
@@ -2029,24 +2076,48 @@ The shapes are game-scale reconstructions: Byzantine court dress (dalmatica, chl
 tablion, loros, maphorion), Arab and Persian coats and caps (qaba, durra'a, qalansuwa), steppe
 riding dress (lapel caftan, pointed cap), Norse women's strap dress, Slavic temple rings and the
 Ethiopian shamma. Which culture, faith, period and rank wears which shape belongs to the regional
-wardrobe data, not to this file.
+wardrobe data (Dress and item art by region).
 
 ### Item art follows culture, faith and period
 
-Equipped item art passes through an inert selection hook; worn items look as before.
+Item art profiles patch an item's art kind, materials and motifs for one culture, tradition or
+faith over a range of years. An item with a saved origin keeps the look of where and when it was
+made in any hands; any other item looks like its holder's culture and faith in the current
+year, and on a portrait the holder is the portrait's subject. The same resolved art is painted
+in item pictures, on the worn figure and in the hand inset, and joins the item's visual key.
+The full contract is in docs/designs/items.md (Period appearance).
 
-### Dress and item art, West
+### Dress and item art by region
 
-data/wardrobes_west.js and data/item_art_west.js declare empty tables joined into
-FBDATA.wardrobes and FBDATA.itemArtProfiles.
+Every culture of the West, East and South has dated dresses entries and item art profiles of
+its own covering every year without a gap, so each one is dressed and equipped by its own data
+at every bookmark. Every wardrobe declares the parts it owns in full, so a part of one period
+never carries into another, and every item art profile of one culture patches the same items
+and fields for the same reason. Each entry is attested or approximated from a named neighbour
+and year with a one-line reason. Bookmark-only and start-only child cultures follow their
+parent's entries through the chain. Headwear lists keep the faith cover rules first, so faith
+covers still come from the subject's own faith. Item art by region is in docs/designs/items.md
+(Item art by region).
 
-### Dress and item art, East
-
-data/wardrobes_east.js and data/item_art_east.js declare empty tables joined the same way.
-
-### Dress and item art, South
-
-data/wardrobes_south.js and data/item_art_south.js declare empty tables joined the same way.
+- West (data/wardrobes_west.js): nine wardrobes for the 19 West cultures (late Roman; Germanic
+  migration period; Romance early and high medieval; Carolingian, Ottonian and Anglo-Saxon;
+  Latin West high medieval; Viking-age Norse; Gaelic and Brittonic; Ashkenazi from 1000), each
+  declaring all five parts. They use the chlamys for late Roman officials and Roman-style
+  kings, the dalmatica for bishops and Romanized women of rank, the apronDress for the Germanic
+  peplos and the Norse strap dress, the maphorion for women's mantle veils and the pointedCap
+  for the Jewish hat of Ashkenazi men.
+- East (data/wardrobes_east.js): fourteen wardrobes for the Byzantine, Caucasian, Slavic,
+  steppe and Uralic cultures, declaring garments, trim, fur and headwear; the neck chain stays
+  with the era wardrobe. They use the chlamys, loros and maphorion for Byzantine court dress,
+  the caftan and qaba for steppe and Iranian coats and the temple rings for Slavic head
+  ornaments. Steppe tradition entries dress the parentless steppe followings of 476.
+- South (data/wardrobes_south.js): fourteen wardrobes for the Arabic, Persian, Chorasmian,
+  Syriac, Berber, Moorish, Andalusi, Coptic, Nubian and Abyssinian cultures, each declaring all
+  five parts, from late Roman, Mauri, Arabian, Sasanian and Aksumite dress through Umayyad,
+  Abbasid, dihqan, dhimmi, Maghribi, Andalusi, Seljuk, Nubian and Ethiopian dress. Muslims keep
+  the turban and veil from their faith, Christian monks and clergy keep their own dress under
+  Islam, and Andalusi men from 822 mostly go bareheaded while jurists and scholars keep the
+  turban.
 
 ### Barber lists period styles first
 
@@ -2062,12 +2133,13 @@ character's sex may wear it. A facial-hair style is typical when some typical ki
 combine into it the way the barber reads a current look (`clean` for a clean-shaven kind),
 and a family is typical when one of its styles is. Typical choices are marked
 `typical: true` and listed first; each part keeps its built-in order, registered styles
-after the built-in ones. A table from the general look marks nothing, so without culture,
-tradition or faith grooming data every list keeps today's order and no mark appears.
+after the built-in ones. A table from the general look marks nothing, so a character no
+culture, tradition or faith grooming data reaches keeps the built-in order and sees no mark.
 `options.period` names the year, culture and faith and whether the hair and facial-hair lists
 follow the culture or the faith look, or is null when nothing is marked.
 
-Every style stays a choice at the same price. Ordering changes neither the current selection,
+Every style stays a choice at the same price, mutton chops and goatees included. Ordering
+changes neither the current selection,
 the paid apply flow, validation nor saved appearance choices, which still override generated
 grooming; choosing a family still selects its first listed style, now a typical one when
 there is one.
@@ -2095,10 +2167,11 @@ plaits and coiled side braids, a long drooping moustache, a moustache with a chi
 braided, long pointed, curled and long flowing beards. docs/MODDING.md lists ids, labels and
 barber families.
 
-Generated grooming never chooses one; culture hair tendencies, faith attire beard cuts, saved
-appearance and the barber name them, so generated faces are unchanged until data does. A saved
-choice is stored by id like a built-in one and survives save and load; an id no longer
-registered falls back to the generated look.
+Generated grooming draws one only where data names it: the regional grooming profiles use them
+where they fit the period, and culture hair tendencies, faith attire beard cuts, saved
+appearance and the barber may name them too. The general profile and the random beard roster
+never draw one. A saved choice is stored by id like a built-in one and survives save and load;
+an id no longer registered falls back to the generated look.
 
 Presentation: each style is drawn in head units from the face landmarks at icon, bust and figure
 size, with strand, braid and curl detail only on renders large enough to carry it. Hair that
@@ -2110,20 +2183,20 @@ routed labels, each beard cut in its family at its own length.
 
 ### New item art kinds for regional items
 
-js/portrait_item_art.js registers no item art kind yet.
+js/portrait_item_art.js registers twelve item art kinds for regional arms, jewellery and
+devotional objects (francisca, flanged mace, composite bow, quiver, kite shield, hide shield,
+reliquary, prayer beads, menorah, torc, lunula and amulet case). Item definitions and item art
+profiles name them like built-in kinds. Drawing and presentation are in docs/designs/items.md
+(New item art kinds for regional items).
 
 ### Items record where and when they were made
 
-Items record no origin yet; see docs/designs/items.md.
+Every new exact item instance saves the culture that made it and the campaign year it was made,
+so loot and heirlooms keep their makers' look in a new holder's hands. This is the only saved
+record of period appearance; see docs/designs/items.md and docs/designs/state-and-saves.md.
 
-### New items, West
+### New items by region
 
-data/items_west.js declares no item yet.
-
-### New items, East
-
-data/items_east.js declares no item yet.
-
-### New items, South
-
-data/items_south.js declares no item yet.
+data/items_west.js, data/items_east.js and data/items_south.js add culture-typical arms,
+armour, jewellery, devotional and household pieces the catalogue lacked, with homelands, dates
+and technology in the ordinary item fields. See docs/designs/items.md (New items by region).

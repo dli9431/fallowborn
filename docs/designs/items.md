@@ -560,52 +560,73 @@ The shop exposes a keyboard-accessible native Regional arms and armor disclosure
 
 ## Period appearance
 
+Items keep the look of the culture and period that made them. New exact instances record their
+making culture and year; item art profiles turn culture, faith and year into art kind,
+materials and motifs; new art kinds draw regional objects the built-in painter lacked; and
+regional item files add culture-typical pieces to the catalogue. The look is presentation only:
+it changes no effect, value, price, availability or eligibility. Portrait grooming and dress are
+in docs/designs/characters.md (Period appearance); exact fields are in docs/MODDING.md (Period
+appearance).
+
 ### Item art follows culture, faith and period
 
 Item pictures follow the culture, faith and period that shaped them. Item art profiles
 (`FBDATA.itemArtProfiles`, from data/item_art_<region>.js and the `itemArtProfiles` mod key)
 patch an item's art kind, materials and motifs for one culture, tradition or faith over a range
 of years, by item definition or by art kind. The selection hook at the end of js/portrait.js
-applies them after `artEras`, for `FB.paintItem` and for items worn on portraits and figures.
+(`FB.periodItemArt`) applies them after `artEras`, for `FB.paintItem` and for items worn on
+portraits and figures.
 
 An item that saved an origin `{ culture, year }` keeps the look of where and when it was made, in
 any hands. Any other item (a unique item, or one saved before origins) looks like its holder's
 culture and faith in the current campaign year; the holder is the character wearing it, else the
-one carrying it, else the household head. Each art field comes from the first profile along the
-look resolver's chain: the culture's profile for the year, its nearest earlier or later profile,
-its `lookFrom` cultures, its parent cultures and its tradition; the item's own art is the default.
-The holder's faith profiles win where they set a field unless the holder's faith weight from
-data/looks.js (cynical and zealous trait weights) falls below one half. An origin item takes no
-faith layer, because the origin records only culture and year.
+one carrying it, else the household head, and on a portrait the portrait's subject. Each art
+field comes from the first profile along the look resolver's chain: the culture's profile for
+the year, its nearest earlier or later profile, its `lookFrom` cultures, its parent cultures and
+its tradition; within one profile an item entry comes before an art kind entry, and the item's
+own art is the default. The holder's faith profiles win where they set a field unless the
+holder's faith weight from data/looks.js (cynical and zealous trait weights) falls below one
+half. An origin item takes no faith layer, because the origin records only culture and year.
 
 Resolution reads data only: no RNG, no state change. With no profiles, every item paints exactly
-as before. The worn item's visual key includes its resolved art, so a figure repaints when data,
-an origin or a new holder changes it. Exact fields are in docs/MODDING.md (Period appearance,
-Item art follows culture, faith and period).
+as its definition says. The worn item's visual key includes its resolved art, so a figure
+repaints when data, an origin or a new holder changes it. `FB.periodItemArt.explain` reports
+which profiles set each field without changing anything. Exact fields are in docs/MODDING.md
+(Period appearance, Item art follows culture, faith and period).
 
 Presentation: the same resolved art is drawn in the inventory picture, on the worn figure and in
 the hand inset, so one item never shows two looks at once.
 
-### Dress and item art, West
+### Item art by region
 
-data/item_art_west.js declares an empty `FBDATA.item_art_west` and joins it into
-`FBDATA.itemArtProfiles`; data/wardrobes_west.js joins an empty regional wardrobe table into
-`FBDATA.wardrobes`. Nothing reads the item art profiles yet.
+Every culture of the West, East and South has dated item art profiles covering every year
+without a gap, so its gear looks like its own at every bookmark. Every profile of one owner
+patches the same items and fields, so a value set for one period never carries into another.
+Each profile is attested or approximated from a named neighbour and year with a one-line reason.
+Start-only child cultures follow their parent's profiles, and named treasures keep their own art.
 
-### Dress and item art, East
-
-data/item_art_east.js and data/wardrobes_east.js join their empty tables the same way.
-
-### Dress and item art, South
-
-data/item_art_south.js and data/wardrobes_south.js join their empty tables the same way.
+- West (data/item_art_west.js): eight tradition profiles for the Romance, West European and
+  Celtic traditions by period cover the shared everyday gear (broad sword, round and kite
+  shields, nasal helm, bearded axe, ash spear and torc), and dated profiles for each of the 19
+  West cultures set a few distinctive pieces. The early Franks and English throw the francisca,
+  kite shields appear from 1000, the noble's torc is drawn as a torc and the Ashkenazi
+  devotional pendant as an amulet case.
+- East (data/item_art_east.js): dated profiles for the Byzantine, Caucasian, Slavic, steppe and
+  Uralic cultures, and steppe tradition profiles for the parentless steppe followings of 476,
+  patch only everyday gear whose look varied by people and period, such as Greek belt fittings,
+  composite bows and the later kite shield.
+- South (data/item_art_south.js): dated profiles for the Arabic, Persian, Chorasmian, Syriac,
+  Berber, Moorish, Andalusi, Coptic, Nubian and Abyssinian cultures patch plain gear by item id
+  (swords, shields, bows, spears, helmets, the mace, the belt, plain rings and the padded jack),
+  using the hide shield, composite bow and flanged mace kinds where they fit. A holder outside
+  the South takes no South profile.
 
 ### New item art kinds for regional items
 
-An item's `art.kind` or `artEras` entry may name an item art kind registered in
-`FB.portraitShapes.itemArt`. The item painter draws its own kinds first; any other kind with a
-registered painter is drawn by that painter on the item's coloured ground, in icons, worn
-figures and the equipment view alike, and an unregistered kind keeps the generic emblem.
+An item's `art.kind` or `artEras` entry, or an item art profile patch, may name an item art kind
+registered in `FB.portraitShapes.itemArt`. The item painter draws its own kinds first; any other
+kind with a registered painter is drawn by that painter on the item's coloured ground, in icons,
+worn figures and the equipment view alike, and an unregistered kind keeps the generic emblem.
 
 js/portrait_item_art.js registers twelve kinds for the regional arms, jewellery and devotional
 objects the built-in drawings lack: `francisca` (the Frankish throwing axe), `flangedMace`,
@@ -616,7 +637,7 @@ convex hide shield with bosses), `reliquary` (a house-shaped shrine), `prayerBea
 case worn on a cord). Straight and curved swords, the seax, lamellar, oval and penannular
 brooches, pectoral crosses and Thor's hammers stay with the built-in `sword`, `seax`,
 `lamellar`, `brooch` and `pendant` kinds and their flags. The new kinds are presentation
-only: which items use them, and where and when, is item data.
+only: which items use them, and where and when, is item and item art data.
 
 Presentation. Each kind draws in the item design space from the item's seeded metal, base
 and accent colours, with quality-dependent highlights, and takes no flags, so the item
@@ -660,18 +681,35 @@ their makers in a new holder's hands.
 frozen loadouts therefore keep the origin they had when frozen. A unique item has no instance
 and records no origin. A legacy implicit instance, or one from a save made before origins,
 has none. A malformed saved value is left as it is and ignored, so the item resolves without
-an origin. Nothing reads the origin yet, so items paint and play as they did before. The record is presentation only:
-it changes no effect, value, price, availability or eligibility, and it gates nothing.
+an origin. Item art reads the origin (Item art follows culture, faith and period); nothing
+else does. The record is presentation only: it changes no effect, value, price, availability
+or eligibility, and it gates nothing. Save details are in docs/designs/state-and-saves.md
+(Period appearance).
 
-### New items, West
+### New items by region
 
-data/items_west.js joins an empty `FBDATA.items_west` into `FBDATA.items` after the period item
-files and before market baskets are assigned; a duplicate item id is an error.
+Three regional files add culture-typical gear and objects the period item files lacked. Each
+declares one table and joins it into `FBDATA.items` after the period item files and before
+market baskets are assigned; a duplicate item id is an error. The definitions follow the items
+by place and period contract above: homelands (`cultures`, `madeIn`, faith limits, `treasure`),
+first and last years and technology use the existing fields, effects stay in the existing
+ranges, and ids are permanent. Years and places limit fresh copies only, so an owned piece stays
+usable, wearable and sellable anywhere. No new piece is everyday gear, so every everyday slot
+keeps its plain item in every county of every start. Many are drawn with the new art kinds.
 
-### New items, East
-
-data/items_east.js joins an empty `FBDATA.items_east` the same way.
-
-### New items, South
-
-data/items_south.js joins an empty `FBDATA.items_south` the same way.
+- West (data/items_west.js): twenty repeatable fine arms, armour, jewellery, devotional and
+  household pieces for Frankish, German, English, Norse, Gaelic, Brythonic, Iberian, Basque,
+  Italian and Ashkenazi homelands, such as the angon, the long seax, the spectacle helmet, a
+  house-shaped shrine, paternoster beads and a Jewish wedding ring, with first years and, for the
+  early pieces, last years.
+- East (data/items_east.js): sixteen pieces for Byzantine, Armenian, Georgian, Slavic, Rus,
+  steppe, Baltic and Finnic homelands, among them a Byzantine marriage ring, iron mace and
+  composite bow (the bow needs its technology), silver temple rings and a lunnitsa, a Rus
+  pointed helmet, a Khazar battle axe, a birch-bark quiver, Magyar hair braid discs and a
+  twisted bronze neck-ring. The common pieces are military gear only. Two are named treasures:
+  the Etchmiadzin Gospels and the Khakhuli Triptych.
+- South (data/items_south.js): eleven repeatable fine pieces of the Middle Eastern, North
+  African and African peoples: a Yemeni sword, Maghrebi and highland hide shields, a tiraz robe,
+  a burnous, prayer beads, a Fatimid crescent pendant, a bronze neck cross, a lion incense
+  burner, an inscribed Nishapur bowl and a painted Nubian bowl. A culture limit also covers its
+  child cultures, so Berber pieces reach the Moors and Persian ones the Chorasmians.

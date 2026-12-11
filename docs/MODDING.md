@@ -2761,7 +2761,7 @@ but has no effect
 a start must fall inside the catalogue's coverage, an older bookmark without an `era`
 dated before 476 or after 1300 is now rejected. eras and governmentForms are complete-record runtime-mod roots. Technology coverage remains an engine-owned capability boundary.
 
-An era's costume names the wardrobe (FBDATA.wardrobes, data/wardrobes.js) that dresses portraits in that era: medieval for early_medieval and high_medieval, late_antique for late_antique. A government form may name its own costume, which then wins for subjects whose resolved government is that form. A wardrobe holds ordered rules, the first match choosing: garments (a garment from the portrait's garment library with its cloth color), trim and fur colors, headwear (a headwear kind, or faithCover for the headwear the character's faith expects), and chain (when any rule matches, a full figure wears a neck chain). Rules test child, female, minAge, a named station query (station, notStation), the career's primary role (role) or any of its roles (roles, notRoles), a faith attire flag (faith), a headwear tendency of the culture or faith (tends), a deterministic identity roll (roll: salt, index, above or below) and alternatives (any). The comment at the top of data/wardrobes.js lists the garments and conditions. A new period dresses differently by declaring a wardrobe and naming it from its era, with no portrait code change. wardrobes is a complete-record runtime-mod root, resolved against the registered garment and headwear algorithms. Activation rejects an unknown garment, headwear kind, station query or costume, a malformed rule, an invalid culture appearance profile and invalid faith attire.
+An era's costume names the wardrobe (FBDATA.wardrobes, data/wardrobes.js) that dresses portraits in that era: medieval for early_medieval and high_medieval, late_antique for late_antique. A government form may name its own costume, which then wins for subjects whose resolved government is that form. A wardrobe holds ordered rules, the first match choosing: garments (a garment from the portrait's garment library with its cloth color), trim and fur colors, headwear (a headwear kind, or faithCover for the headwear the character's faith expects), and chain (when any rule matches, a full figure wears a neck chain). Rules test child, female, minAge, a named station query (station, notStation), the career's primary role (role) or any of its roles (roles, notRoles), a faith attire flag (faith), a headwear tendency of the culture or faith (tends), a deterministic identity roll (roll: salt, index, above or below) and alternatives (any). The comment at the top of data/wardrobes.js lists the garments and conditions. A new period dresses differently by declaring a wardrobe and naming it from its era, with no portrait code change. A wardrobe may also declare `default` and `dresses` entries that dress a culture, tradition or faith by year over the era or government wardrobe (Period appearance, Dress follows culture, faith, period and court). wardrobes is a complete-record runtime-mod root, resolved against the registered garment and headwear algorithms. Activation rejects an unknown garment, headwear kind, station query or costume, a malformed rule, an invalid culture appearance profile and invalid faith attire.
 
 A bookmark may also carry a balance object that overrides existing FBDATA.balance keys for every campaign started on it, for example "balance": { "levyPerDev": 70, "mortalityBase": 0.014 }. Activation rejects a key the balance table does not hold, a non-number where the default is a number, and any other change of a value's type. See Layered balance below for the order the layers apply in.
 
@@ -5626,14 +5626,19 @@ unmarried children:
 - `slot` is `head`, `neck`, `body`, `waist`, `feet`, `hand`, or `ring`. `grip:2` on a
   hand item reserves both hands. `ageMin` is the minimum equip age.
 - Definitions are unique by default. `unique:false` makes a repeatable template: each
-  acquisition creates a saved exact instance with `quality` and `visualSeed`. Quality is
+  acquisition creates a saved exact instance with `quality`, `visualSeed` and, for
+  instances created since item origins, `origin` (Period appearance, Items record where
+  and when they were made). Quality is
   Plain/Well-made/Masterwork at 70/25/5%, multiplies value by 1/2/4, and adds
   `qualityFx` zero/one/two times to the base `fx`.
 - `art.kind` selects procedural art (`generic`, `seax`, `sword`, `spear`, `shield`,
   `book`, `jack`, `helm`, `crown`, `ring`, `pendant`, `relic`, `belt`, `boots`,
   `chest`, `picks`, `axe`, `bow`, `staff`, `sickle`, `spade`, `crook`, `billhook`,
   `hook`, `quern`, `peel`, `tally`, `basket`, `ridgeHelm`, `brooch`, `whip`, `vessel`,
-  `horn`, `ewer`, `crossbow`, `spectacles`, or `handgun`). The kind accepts the color arrays demonstrated by core items:
+  `horn`, `ewer`, `crossbow`, `spectacles`, or `handgun`), or a registered item art kind
+  (Period appearance, New item art kinds for regional items). Item art profiles may patch the
+  art by culture, faith and year (Period appearance, Item art follows culture, faith and
+  period). The kind accepts the color arrays demonstrated by core items:
   `metals`, `grips`, `woods`, `cloths`, `threads`, `leathers`, `gems`, `trims`,
   `cords`, `covers`, `pages`, `wraps`, and `stones`. Missing art uses `generic`. Drawing depends
   only on the saved seed; do not put gameplay randomness in an art recipe. A `brooch` with
@@ -9450,9 +9455,27 @@ mod root, executable authoring hook, save envelope or history-import API exists.
 ## Period appearance
 
 Period appearance gives portraits, dress and item pictures the look of a
-character's culture, faith and campaign year. Its data files and engine
-extension points exist; no JSON mod key for it exists yet, and every table
-below is empty, so portraits and items look as they did before.
+character's culture, faith and campaign year. Grooming profiles, wardrobe
+`dresses` entries and item art profiles are data resolved through one chain
+(culture at the year, its nearest dated profile, `lookFrom` cultures, parent
+cultures, tradition, then the general look, with a faith layer on top). The
+shipped data is in data/looks.js and the regional files
+data/looks_<region>.js, data/wardrobes_<region>.js, data/item_art_<region>.js
+and data/items_<region>.js for the `west`, `east` and `south` regions. Each
+regional file declares one literal table and joins it to its shared table at
+load; an id another file already declares is an error, never a replacement.
+
+JSON mods use the keys `looks`, `lookCultures`, `lookTraditions`,
+`lookFaiths`, `wardrobes`, `itemArtProfiles` and `items`. Every field below is
+validated before anything changes, and a mod may name a culture, faith, trait
+or item it adds itself. Resolution is a pure read: it draws no RNG, changes no
+state and saves nothing, and its results join the portrait and item visual
+keys. The only saved field is the item instance `origin` (Items record where
+and when they were made). Authored portrait profiles and a character's saved
+`appearance` still override generated grooming. Engine code names no culture,
+faith, trait, tradition, bookmark or style id. With no profiles, `dresses`
+entries or registered shapes, portraits and items paint as the built-in painter
+does.
 
 ### Shape registry
 
@@ -9596,7 +9619,7 @@ General look fields in `looks` (shipped in data/looks.js):
 | `typical` | Default typical share, 0 to 1. |
 | `faithWeight` | Base share of subjects whose faith look wins, 0 to 1. |
 | `traitWeights` | Trait id to `{ "faith": -1 to 1 }`, added to `faithWeight`. |
-| `baseCultures` | Built-in culture look records (the culture hair tendencies moved from data/cultures.js). |
+| `baseCultures` | Built-in culture look records (the culture hair tendencies moved from data/cultures.js). A `lookCultures` record of the same culture replaces one whole; the shipped regional records replace all nine. |
 | `beardRoster` | One beard cut table replacing the general `beardCuts.m` for the random beard roster. |
 | `hairSex` | Hair style id to the list of sexes (`m`, `f`) that may draw it; a drawn style the sex may not wear is drawn again from the eligible styles. |
 | `faithRules` | Up to 64 `{ "faith", "roles", "beard": { "min", "max", "cuts" } }`: men of that faith or a child faith whose career has one of `roles` keep a beard kind between `min` and `max` and a cut from `cuts`. |
@@ -9636,7 +9659,22 @@ Example: an Anglo-Saxon look that borrows German women's hair.
 
 ### Random beard roster
 
-The default beards block of data/looks.js is empty.
+`looks.beardRoster` (the default beards block of data/looks.js) is the beard
+cut table a generated man draws when no culture, tradition or faith profile
+sets `beardCuts`; without it the general `beardCuts.m` is used. It takes the
+same list or weight-object form as any table, and each id must be a beard
+render cut. The shipped roster keeps the painter's eight slots so every other
+identity keeps its cut, but gives the goatee slot to `full` and the chops slot
+to `stache`:
+
+```json
+{ "looks": { "beardRoster": ["full", "square", "spade", "forked", "full", "square", "stache", "stache"] } }
+```
+
+So generated men never wear `chops` or `goatee` unless a profile names them.
+Both cuts stay renderable: barber choices, saved `appearance` and authored
+portrait profiles still paint them, and faith attire allowed cuts still apply
+after the roster draw. A mod's `beardRoster` replaces the whole table.
 
 ### Hair style sex eligibility
 
@@ -9706,21 +9744,29 @@ Example: Greek priests clean-shaven and Latin monks with long forked beards.
 }
 ```
 
-### Grooming data, West
+### Regional grooming files
 
-data/looks_west.js declares `FBDATA.looks_west`, keyed by culture id, and joins
-it into `FBDATA.lookCultures`; a culture another file declares is an error. No
-profile is declared.
+data/looks_west.js, data/looks_east.js and data/looks_south.js declare
+`FBDATA.looks_west`, `FBDATA.looks_east` and `FBDATA.looks_south`, keyed by
+culture id, and join them into `FBDATA.lookCultures`; a culture another file
+declares is an error. data/looks_east.js also declares
+`FBDATA.looks_east_traditions` and joins it into `FBDATA.lookTraditions` the
+same way. The records use the look record schema above.
 
-### Grooming data, East
+| File | Records |
+|---|---|
+| data/looks_west.js | `roman`, `italian`, `lombard`, `iberian`, `basque`, `occitan`, `gothic`, `vandal`, `burgundian`, `suevic`, `rugian`, `frankish`, `german`, `norman`, `ashkenazi`, `english`, `norse`, `gaelic`, `brezhon` |
+| data/looks_east.js | `greek`, `armenian`, `georgian`, `slavic`, `rus`, `baltic`, `magyar`, `turkic`, `khazar`, `finnic`, `sami`; tradition `steppe` |
+| data/looks_south.js | `arabic`, `persian`, `chorasmian`, `syriac`, `berber`, `moorish`, `andalusi`, `coptic`, `nubian`, `abyssinian` |
 
-data/looks_east.js joins `FBDATA.looks_east` into `FBDATA.lookCultures` the same
-way. No profile is declared.
+Each record's profiles cover every year without a gap, so the culture meets a
+profile of its own at every bookmark; every profile carries a `basis`. Child
+cultures without a record, such as the bookmark-only and start-only cultures,
+resolve through their parent, and the steppe tradition record covers
+parentless steppe cultures. No shipped table names `chops` or `goatee`.
 
-### Grooming data, South
-
-data/looks_south.js joins `FBDATA.looks_south` into `FBDATA.lookCultures` the
-same way. No profile is declared.
+A mod's `lookCultures` entry replaces a shipped record whole (merged by key),
+so a mod that changes one period of a culture repeats the profiles it keeps.
 
 ### Dress follows culture, faith, period and court
 
@@ -9936,35 +9982,63 @@ anything, whether an item resolved by its origin, the culture, year and faith
 used, whether the faith won, the profile ids that set a field and the art it
 paints. `FB.periodItemArt.faults(data)` returns the validator's messages.
 
-### Dress and item art, West
+### Regional wardrobe and item art files
 
-data/wardrobes_west.js joins `FBDATA.wardrobes_west` into `FBDATA.wardrobes`
-(a wardrobe id that already exists is an error) and data/item_art_west.js joins
-`FBDATA.item_art_west` into `FBDATA.itemArtProfiles`. Both are empty.
+data/wardrobes_<region>.js declares `FBDATA.wardrobes_<region>` and joins it
+into `FBDATA.wardrobes`; data/item_art_<region>.js declares
+`FBDATA.item_art_<region>` and joins it into `FBDATA.itemArtProfiles`. A
+wardrobe or profile id that already exists is an error. The wardrobes use the
+ordinary wardrobe schema with `dresses` entries; era and government costumes
+may still name any of them.
 
-### Dress and item art, East
+| File | Contents |
+|---|---|
+| data/wardrobes_west.js | 9 wardrobes dressing the 19 West cultures of data/looks_west.js; each declares all five parts. |
+| data/wardrobes_east.js | 14 wardrobes dressing the East cultures and the `steppe` tradition; each declares `garments`, `trim`, `fur` and `headwear`, and the `chain` stays with the era wardrobe. |
+| data/wardrobes_south.js | 14 wardrobes dressing the 10 South cultures; each declares all five parts. |
+| data/item_art_west.js | 45 profiles: 8 for the `romance`, `west_european` and `celtic` traditions by period and 37 for the West cultures. |
+| data/item_art_east.js | 22 profiles for the East cultures and the `steppe` tradition. |
+| data/item_art_south.js | 24 profiles for the South cultures, patching plain gear by item id. |
 
-data/wardrobes_east.js and data/item_art_east.js join their empty tables the
-same way.
-
-### Dress and item art, South
-
-data/wardrobes_south.js and data/item_art_south.js join their empty tables the
-same way.
+Each culture's entries cover every year without a gap, and each carries a
+`basis`. A wardrobe declares every part its period owns and every item art
+profile of one owner patches the same items and fields, so a value of one
+period never carries into another. Headwear lists keep their `faithCover`
+rules first. Named treasures keep their own art. Child cultures without
+entries follow their parent through the chain. A mod's `wardrobes` or
+`itemArtProfiles` entry with a shipped id replaces it whole; a mod adding a new
+period for a shipped culture must not overlap that culture's shipped years.
 
 ### Barber lists period styles first
 
-The barber lists built-in styles first and registered styles after them, in
-registration order. The barber order hook at the end of js/items.js is inert.
+`FB.barberOptions(state, cid)` marks the choices typical of the protagonist's
+culture, faith and the current year. It reads `FB.periodLooks.explain` for the
+character's hair, beard kind and beard cut tables, taken from the culture side
+(the culture's own profiles, `lookFrom` cultures, parents and tradition) or,
+when the faith look wins, from the faith record, before the strong-tendency
+mix. A hair style named by the hair table that the character's sex may wear
+(`looks.hairSex`) is typical; a facial-hair style is typical when a typical
+kind and cut combine into it, and a family when one of its styles is. Typical
+choices carry `typical: true` and are listed first; each part keeps its
+built-in order and registered styles follow the built-in ones. A table from
+the general look marks nothing. `options.period` is `{ year, culture, faith,
+hair, beard }`, where `hair` and `beard` say whether the hair and facial-hair
+lists follow the `"culture"` or the `"faith"` look (null when that list has no
+mark), or is null when nothing is marked. Every style, `chops` and `goatee`
+included, stays a choice at the same price; validation, the paid apply flow
+and saved `appearance` are unchanged. No barber field of its own exists: a mod
+changes the order through its grooming profiles.
 
 ### New hair and beard styles
 
 js/portrait_styles.js registers twelve hair styles and six beard cuts through
 the shape registry. Data may name them wherever a hair style or beard render
-cut is accepted: a culture's `appearance.hair.style` (and its
-`appearanceEras` variants), faith attire `beard.cuts` and a saved character
-`appearance`. Generated grooming never picks one by itself, so a portrait
-changes only where data or the barber names a style.
+cut is accepted: look profile `hairStyles`, `newerCuts.styles`,
+`hairTendency` and `beardCuts` tables, `looks.beardRoster`, a culture's
+`appearance.hair.style` (and its `appearanceEras` variants), faith attire
+`beard.cuts`, `looks.faithRules` cuts and a saved character `appearance`. The
+shipped regional grooming profiles use them where they fit the period; the
+general look and the shipped beard roster never draw one.
 
 | Hair style | Barber label | Look |
 |---|---|---|
@@ -10077,20 +10151,49 @@ drawings.
 
 ### Items record where and when they were made
 
-Item instances and snapshots hold no origin; the item origin hooks at the end of
-js/items.js are inert.
+A new exact instance of a repeatable item (`unique:false`) saves
+`origin: { "culture", "year" }`: the culture id that made it and the whole
+campaign year it was made. It is written once by `FB.createItemInstance` and
+never changed; giving, inheriting and other transfers keep it. Item art
+resolves an item with an origin by that culture and year (Item art follows
+culture, faith and period). It is presentation only and changes no effect,
+value, price, availability or eligibility.
 
-### New items, West
+The creating context is `opts.origin` of `FB.createItemInstance` and
+`FB.grantItem`. The first usable entry wins:
 
-data/items_west.js joins `FBDATA.items_west` into `FBDATA.items` before
-data/markets.js assigns market baskets, the way the period item files do; an id
-that already exists is an error. No item is declared.
+1. `culture` (a culture id in the running world) with an optional whole
+   `year`; without `year` the current campaign year is used;
+2. `charId`: that character's culture (a maker or giver);
+3. `pid`: that county's culture; with a market `kind` as well, a good the
+   county does not make itself is credited to the county trade brings it from;
+4. the definition's homeland: its `cultures`, then each `madeIn` scope in
+   order, then its `treasure` scope, cultures before counties;
+5. the county the household is in, then the household head's culture.
 
-### New items, East
+Ids missing from the running world are skipped. The engine's stall, peddler,
+auction, loot, spoils, find, authored work, journal and grant paths pass their
+own context; a `giveItem` effect uses the homeland and household fallbacks.
+Recording draws no RNG.
 
-data/items_east.js joins `FBDATA.items_east` the same way. No item is declared.
+`FB.resolveItem`, `FB.itemSnapshot` and `FB.resolveItemSnapshot` carry a
+copy of a well-formed origin (a nonempty culture string and a whole year), so
+Chronicle `$item` parameters and frozen loadouts keep it. A unique item has no
+instance and no origin. Saves, instances and snapshots without an origin load
+and re-save without one, and nothing backfills it; a malformed saved value is
+kept as it is and ignored. There is no save version change. A mod has no
+origin field to author: the record comes from the creating context.
 
-### New items, South
+### Regional item files
 
-data/items_south.js joins `FBDATA.items_south` the same way. No item is
-declared.
+data/items_west.js, data/items_east.js and data/items_south.js declare
+`FBDATA.items_west`, `FBDATA.items_east` and `FBDATA.items_south` in the
+`FBDATA.items` schema and join them into `FBDATA.items` before data/markets.js
+assigns market baskets, the way the period item files do; an id that already
+exists is an error. They add 20 West, 16 East and 11 South definitions. Their
+homelands, years and technology use the existing `cultures`, `madeIn`,
+`yearMin`, `yearMax`, `treasure` and technology fields, and their effects stay
+in the existing ranges. None is everyday gear: the West and South pieces are
+repeatable `fine` goods, the East adds four common pieces that are
+`militaryMarket` gear, ten `fine` pieces and two famed treasures. Many use the
+item art kinds above. A JSON mod adds items through the ordinary `items` key.
