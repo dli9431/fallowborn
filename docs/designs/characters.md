@@ -1909,7 +1909,13 @@ lookTraditions and lookFaiths, validated before anything changes. Schema: docs/M
 
 ### Random beard roster
 
-data/looks.js has an empty default beards block; random beards are unchanged.
+The default beards block of data/looks.js sets the random beard roster, the cut a generated man
+takes when no culture, tradition or faith profile sets one. It keeps the painter's eight slots,
+but the goatee slot takes the full beard and the chops slot a plain moustache, so generated men
+in every culture and era no longer wear mutton chops or goatees while every other identity keeps
+its cut. Both cuts stay renderable: the barber still offers them, and saved appearance choices
+and authored portrait profiles still paint them. Faith attire allowed cuts still apply after the
+roster draw.
 
 ### Hair style sex eligibility
 

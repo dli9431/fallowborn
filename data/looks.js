@@ -100,6 +100,12 @@ FBDATA.looks = {
   /* ----- end default profile and trait weights ----- */
 
   /* ----- Default beards ----- */
+  /* The random beard roster: the cut a man takes when no culture, tradition
+     or faith profile sets one. It replaces the general beardCuts.m slot for
+     slot: the goatee slot takes the full beard and the chops slot a plain
+     moustache, so every other identity keeps its cut. Goatee and chops stay
+     barber choices and saved looks. */
+  beardRoster:['full','square','spade','forked','full','square','stache','stache'],
   /* ----- end default beards ----- */
 
   /* ----- Hair style sex eligibility ----- */
