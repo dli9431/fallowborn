@@ -20,6 +20,32 @@
    tendencies and rolls keep rows of portraits varied. Faith covers come
    first in every headwear list, so a faith that expects one still wears it.
 
+   Women's and children's dress, layers. A woman below the royal rank wears
+   a long gown (the declared figure kind gown), or the Germanic and Norse
+   apron dress where the grave finds put it, never the man's tunic; a girl
+   wears a gown and a boy a tunic. Women's head coverings follow age as the
+   stand-in for marital status, which the rules cannot read: from twenty a
+   woman wears the veil or mantle veil of her wardrobe, a commoner from
+   fourteen the kerchief, and only girls of rank under twenty may go with a
+   fillet. The under, over and cloak lists dress the layers by station from
+   the declared kinds: the linen undertunic (the shift or undergown of every
+   woman, the undertunic of rank and of free men, nothing for a serf man or
+   a commoner child), the sideless surcoat of landed and gentry women and
+   knights from the twelfth century, and the cloak by rank (hooded for a
+   freeholder, pinned for gentry, semicircular for barons, fur-lined for
+   counts, dukes and kings, pinned at the shoulder for Germanic, Norse and
+   Gaelic dress). Men whose garment is already a mantle or chlamys (Roman
+   and Gaelic landed men, counts and dukes of the early Middle Ages) have no
+   cloak layer, so the mantle is not drawn twice. Layer rules without a
+   matching row draw nothing, so a serf has no cloak. The dress follows the
+   attested evidence cited per wardrobe: Roman and Byzantine women's tunica
+   and palla (Ravenna mosaics, Egyptian burials), Anglo-Saxon and Frankish
+   linen undergown with a headrail or veil (grave finds, Bede, Aldhelm),
+   Viking smokkr over a linen shift with a kerchief (Birka, Hedeby), Gaelic
+   léine and brat (law tracts) and the cote, sideless surcoat and kerchief
+   of twelfth and thirteenth century manuscripts (Winchester Bible, Maciejowski
+   Bible, the Manesse codex).
+
    Garments and headwear from js/portrait_garments.js used here: chlamys
    (late Roman officials and courts, Germanic and later emperors in Roman
    style), dalmatica (bishops' and deacons' vestment, late Roman and
@@ -43,8 +69,14 @@ FBDATA.wardrobes_west = {
       { station:'isImperial', garment:'chlamys', color:[92,43,103] },
       { government:'roman_civic', station:'isRoyal', garment:'chlamys', color:[125,65,103] },
       { station:'isRoyal', garment:'chlamys', color:[104,65,118] },
+      { child:true, female:true, station:'isGentle', garment:'gown', color:[158,98,104] },
+      { child:true, female:true, garment:'gown', color:[160,138,104] },
+      { child:true, station:'isGentle', garment:'lateTunic', color:[196,184,150] },
+      { child:true, garment:'lateTunic', color:[132,116,86] },
       { female:true, child:false, station:'isLanded', garment:'dalmatica', color:[150,84,92] },
       { female:true, child:false, station:'isGentle', garment:'dalmatica', color:[176,150,124] },
+      { female:true, child:false, station:'isSerf', garment:'gown', color:[148,130,100] },
+      { female:true, child:false, garment:'gown', color:[118,128,104] },
       { station:'isLanded', garment:'chlamys', color:[214,204,178] },
       { roles:['arms'], garment:'lateMilitary', color:[142,111,80] },
       { roles:['civic'], garment:'lateCivil', color:[216,206,177] },
@@ -75,8 +107,20 @@ FBDATA.wardrobes_west = {
         headwear:'ridgeHelm' },
       { female:true, child:false, station:'isGentle', roll:{ salt:'wardrobe-head', index:1, above:120 },
         headwear:'maphorion' },
+      { female:true, child:false, minAge:20, headwear:'veil' },
+      { female:true, child:false, minAge:14, notStation:'isGentle', headwear:'kerchief' },
       { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:150 },
         headwear:'veil' }
+    ],
+    under:[
+      { station:'isGentle', kind:'undertunic', color:[236,230,212] },
+      { female:true, child:false, kind:'undertunic', color:[214,204,178] },
+      { station:'isFree', child:false, kind:'undertunic', color:[206,196,170] }
+    ],
+    cloak:[
+      { female:true, station:'isGentle', kind:'semicircularCloak', color:[134,78,96] },
+      { station:'isGentle', notStation:'isLanded', kind:'pinnedCloak', color:[170,150,116] },
+      { station:'isFreeholder', child:false, kind:'hoodedCloak', color:[128,112,84] }
     ],
     chain:[
       { station:'rulesRealm' },
@@ -107,6 +151,10 @@ FBDATA.wardrobes_west = {
       { station:'isImperial', garment:'chlamys', color:[96,44,100] },
       { female:false, station:'isRoyal', garment:'chlamys', color:[112,52,70] },
       { female:true, station:'isRoyal', garment:'dalmatica', color:[120,58,96] },
+      { child:true, female:true, station:'isGentle', garment:'gown', color:[96,112,136] },
+      { child:true, female:true, garment:'gown', color:[150,128,92] },
+      { child:true, station:'isGentle', garment:'lateTunic', color:[110,104,128] },
+      { child:true, garment:'lateTunic', color:[138,120,88] },
       { female:true, child:false, station:'isLanded', garment:'apronDress', color:[128,62,52] },
       { female:true, child:false, station:'isGentle', garment:'apronDress', color:[70,92,120] },
       { female:true, child:false, garment:'apronDress', color:[140,118,84] },
@@ -137,10 +185,23 @@ FBDATA.wardrobes_west = {
         headwear:'ridgeHelm' },
       { female:true, child:false, minAge:20, roll:{ salt:'wardrobe-head', index:1, above:140 },
         headwear:'veil' },
+      { female:true, child:false, minAge:20, headwear:'veil' },
+      { female:true, child:false, minAge:14, notStation:'isGentle', headwear:'kerchief' },
       { female:true, child:false, roll:{ salt:'wardrobe-extra', index:0, above:200 },
         headwear:'fillet' },
       { female:false, child:false, notStation:'isGentle', roll:{ salt:'wardrobe-extra', index:0, above:216 },
         headwear:'cap' }
+    ],
+    under:[
+      { station:'isGentle', kind:'undertunic', color:[236,230,212] },
+      { female:true, child:false, kind:'undertunic', color:[214,204,178] },
+      { station:'isFree', child:false, kind:'undertunic', color:[206,196,170] }
+    ],
+    cloak:[
+      { female:true, station:'isRoyal', kind:'semicircularCloak', color:[96,48,92] },
+      { female:true, station:'isGentle', kind:'pinnedCloak', color:[96,98,70] },
+      { station:'isGentle', notStation:'isLanded', kind:'pinnedCloak', color:[104,92,112] },
+      { station:'isFreeholder', child:false, kind:'pinnedCloak', color:[112,98,74] }
     ],
     chain:[
       { station:'rulesRealm' },
@@ -178,13 +239,19 @@ FBDATA.wardrobes_west = {
       { station:'isImperial', garment:'chlamys', color:[90,40,98] },
       { female:false, station:'isRoyal', garment:'chlamys', color:[118,48,72] },
       { station:'isRoyal', garment:'dalmatica', color:[116,52,92] },
+      { child:true, female:true, station:'isGentle', garment:'gown', color:[148,92,100] },
+      { child:true, female:true, garment:'gown', color:[154,132,98] },
+      { child:true, station:'isGentle', garment:'tunic', color:[102,112,132] },
+      { child:true, garment:'tunic', color:[128,108,76] },
       { female:true, child:false, station:'isLanded', garment:'dalmatica', color:[140,72,70] },
+      { female:true, child:false, station:'isGentle', garment:'gown', color:[150,110,88] },
+      { female:true, child:false, station:'isSerf', garment:'gown', color:[134,114,84] },
+      { female:true, child:false, garment:'gown', color:[118,106,84] },
       { station:'isLanded', garment:'lateMantle', color:[118,76,64] },
       { roles:['arms'], garment:'lateMilitary', color:[132,106,76] },
       { roles:['trading'], garment:'tunic', color:[78,104,94] },
       { role:'labor', garment:'tunic', color:[114,94,64] },
       { role:'craft', garment:'tunic', color:[94,90,72] },
-      { female:true, child:false, station:'isGentle', garment:'cote', color:[150,110,88] },
       { station:'isGentle', garment:'tunic', color:[96,106,84] },
       { station:'isSerf', garment:'tunic', color:[122,102,72] },
       { garment:'tunic', color:[112,100,70] }
@@ -212,10 +279,24 @@ FBDATA.wardrobes_west = {
         headwear:'maphorion' },
       { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:150 },
         headwear:'veil' },
+      { female:true, child:false, minAge:20, headwear:'veil' },
+      { female:true, child:false, minAge:14, notStation:'isGentle', headwear:'kerchief' },
       { female:true, notStation:'isLanded', child:false, roll:{ salt:'wardrobe-extra', index:0, above:120 },
         headwear:'kerchief' },
       { female:false, child:false, notStation:'isGentle', roll:{ salt:'wardrobe-extra', index:0, above:210 },
         headwear:'cap' }
+    ],
+    under:[
+      { station:'isGentle', kind:'undertunic', color:[236,230,212] },
+      { female:true, child:false, kind:'undertunic', color:[214,204,178] },
+      { station:'isFree', child:false, kind:'undertunic', color:[206,196,170] }
+    ],
+    cloak:[
+      { female:true, station:'isRoyal', kind:'semicircularCloak', color:[104,46,96] },
+      { female:true, station:'isLanded', kind:'semicircularCloak', color:[110,52,88] },
+      { female:true, station:'isGentle', kind:'semicircularCloak', color:[96,86,112] },
+      { station:'isGentle', notStation:'isLanded', kind:'pinnedCloak', color:[100,92,110] },
+      { station:'isFreeholder', child:false, kind:'hoodedCloak', color:[108,96,72] }
     ],
     chain:[
       { station:'rulesRealm' },
@@ -247,6 +328,16 @@ FBDATA.wardrobes_west = {
       { role:'cloister', garment:'habit', color:[96,80,58] },
       { role:'clergy', station:'isGentle', garment:'dalmatica', color:[228,220,198] },
       { role:'clergy', garment:'cassock', color:[60,56,62] },
+      { child:true, female:true, station:'isRoyal', garment:'gown', color:[120,48,92] },
+      { child:true, station:'isRoyal', garment:'cote', color:[110,52,120] },
+      { child:true, female:true, station:'isGentle', garment:'gown', color:[142,76,96] },
+      { child:true, female:true, garment:'gown', color:[160,136,100] },
+      { child:true, station:'isGentle', garment:'tunic', color:[92,108,132] },
+      { child:true, garment:'tunic', color:[126,106,76] },
+      { female:true, child:false, station:'isBaron', garment:'gown', color:[138,58,86] },
+      { female:true, child:false, station:'isGentry', garment:'gown', color:[76,104,118] },
+      { female:true, child:false, station:'isSerf', garment:'gown', color:[128,108,78] },
+      { female:true, child:false, station:'isFreeholder', garment:'gown', color:[112,100,72] },
       { roles:['arms'], garment:'gambeson', color:[132,112,82] },
       { roles:['trading'], garment:'doublet', color:[128,52,48] },
       { role:'labor', garment:'tunic', color:[116,94,62] },
@@ -280,6 +371,8 @@ FBDATA.wardrobes_west = {
       { female:true, minAge:46, roll:{ salt:'wardrobe-head', index:1, above:84 }, headwear:'wimple' },
       { female:true, child:false, station:'isGentle', roll:{ salt:'wardrobe-extra', index:0, above:120 },
         headwear:'crespine' },
+      { female:true, child:false, minAge:20, headwear:'veil' },
+      { female:true, child:false, minAge:14, notStation:'isGentle', headwear:'kerchief' },
       { female:true, child:false, roll:{ salt:'wardrobe-head', index:1, above:150 }, headwear:'veil' },
       { roles:['arms'], roll:{ salt:'wardrobe-head', index:2, above:96 }, headwear:'helm' },
       { any:[{ roles:['trading'] }, { tends:'cap' }], child:false,
@@ -295,6 +388,22 @@ FBDATA.wardrobes_west = {
         headwear:'strawHat' },
       { notStation:'rulesRealm', female:false, child:false,
         roll:{ salt:'wardrobe-extra', index:0, below:48 }, headwear:'chaperon' }
+    ],
+    under:[
+      { station:'isGentle', kind:'undertunic', color:[236,230,212] },
+      { female:true, child:false, kind:'undertunic', color:[214,204,178] },
+      { station:'isFree', child:false, kind:'undertunic', color:[206,196,170] }
+    ],
+    over:[
+      { station:'isBaron', child:false, kind:'surcoat', color:[96,60,52] },
+      { station:'isGentry', child:false, female:true, kind:'surcoat', color:[84,104,92] },
+      { station:'isGentry', child:false, roles:['arms'], kind:'surcoat', color:[150,140,118] }
+    ],
+    cloak:[
+      { any:[{ station:'isRoyal' }, { station:'isCount' }, { station:'isDuke' }], kind:'furMantle', color:[110,52,120] },
+      { station:'isBaron', kind:'semicircularCloak', color:[60,84,118] },
+      { station:'isGentry', kind:'pinnedCloak', color:[96,90,64] },
+      { station:'isFreeholder', child:false, kind:'hoodedCloak', color:[104,92,70] }
     ],
     chain:[
       { station:'rulesRealm' },
@@ -325,11 +434,22 @@ FBDATA.wardrobes_west = {
       { role:'clergy', station:'isGentle', garment:'dalmatica', color:[222,214,190] },
       { role:'clergy', garment:'cassock', color:[62,58,62] },
       { station:'isImperial', garment:'chlamys', color:[96,42,104] },
+      { child:true, female:true, station:'isRoyal', garment:'gown', color:[118,52,96] },
+      { child:true, station:'isRoyal', garment:'cote', color:[106,58,126] },
+      { child:true, female:true, station:'isGentle', garment:'gown', color:[132,88,104] },
+      { child:true, female:true, garment:'gown', color:[156,134,98] },
+      { child:true, station:'isGentle', garment:'tunic', color:[90,102,124] },
+      { child:true, garment:'tunic', color:[126,106,76] },
+      { female:true, child:false, station:'isDuke', garment:'gown', color:[118,46,70] },
+      { female:true, child:false, station:'isCount', garment:'gown', color:[132,62,72] },
+      { female:true, child:false, station:'isBaron', garment:'gown', color:[100,70,112] },
+      { female:true, child:false, station:'isGentle', notStation:'rulesRealm', garment:'gown', color:[118,72,88] },
+      { female:true, child:false, station:'isSerf', garment:'gown', color:[136,116,86] },
+      { female:true, child:false, station:'isFreeholder', garment:'gown', color:[116,104,82] },
       { roles:['arms'], garment:'lateMilitary', color:[128,108,78] },
       { roles:['trading'], garment:'tunic', color:[74,104,92] },
       { role:'labor', garment:'tunic', color:[114,94,62] },
       { role:'craft', garment:'tunic', color:[92,88,72] },
-      { female:true, child:false, station:'isGentle', garment:'cote', color:[118,72,88] },
       { role:'noble', garment:'cote', color:[80,92,118] },
       { station:'isSerf', garment:'tunic', color:[122,102,72] },
       { station:'isFreeholder', garment:'tunic', color:[104,100,66] },
@@ -338,6 +458,7 @@ FBDATA.wardrobes_west = {
       { station:'isCount', garment:'lateMantle', color:[132,62,56] },
       { station:'isDuke', garment:'lateMantle', color:[118,46,58] },
       { station:'isKing', garment:'royal', color:[106,58,126] },
+      { station:'isGentle', notStation:'rulesRealm', garment:'cote', color:[72,96,130] },
       { garment:'royal', color:[88,44,116] }
     ],
     trim:[
@@ -360,6 +481,8 @@ FBDATA.wardrobes_west = {
         headwear:'helm' },
       { female:true, child:false, minAge:18, roll:{ salt:'wardrobe-head', index:1, above:70 },
         headwear:'maphorion' },
+      { female:true, child:false, minAge:20, headwear:'maphorion' },
+      { female:true, child:false, minAge:14, notStation:'isGentle', headwear:'kerchief' },
       { female:true, child:false, roll:{ salt:'wardrobe-extra', index:0, above:160 },
         headwear:'fillet' },
       { female:true, child:true, roll:{ salt:'wardrobe-extra', index:0, above:184 }, headwear:'garland' },
@@ -367,6 +490,18 @@ FBDATA.wardrobes_west = {
         headwear:'furHat' },
       { notStation:'isGentle', female:false, child:false,
         roll:{ salt:'wardrobe-extra', index:0, above:200 }, headwear:'cap' }
+    ],
+    under:[
+      { station:'isGentle', kind:'undertunic', color:[236,230,212] },
+      { female:true, child:false, kind:'undertunic', color:[214,204,178] },
+      { station:'isFree', child:false, kind:'undertunic', color:[206,196,170] }
+    ],
+    cloak:[
+      { female:true, station:'isLanded', kind:'semicircularCloak', color:[104,60,92] },
+      { female:true, station:'isGentle', kind:'pinnedCloak', color:[98,84,104] },
+      { station:'isGentle', notStation:'isLanded', child:false, kind:'pinnedCloak', color:[92,100,70] },
+      { station:'isBaron', child:false, kind:'semicircularCloak', color:[70,86,118] },
+      { station:'isFreeholder', child:false, kind:'hoodedCloak', color:[108,96,72] }
     ],
     chain:[
       { station:'rulesRealm' },
@@ -402,6 +537,16 @@ FBDATA.wardrobes_west = {
       { role:'clergy', station:'isGentle', garment:'dalmatica', color:[226,218,194] },
       { role:'clergy', garment:'cassock', color:[60,56,62] },
       { station:'isImperial', garment:'chlamys', color:[88,40,104] },
+      { child:true, female:true, station:'isRoyal', garment:'gown', color:[120,48,92] },
+      { child:true, station:'isRoyal', garment:'cote', color:[110,52,120] },
+      { child:true, female:true, station:'isGentle', garment:'gown', color:[140,84,100] },
+      { child:true, female:true, garment:'gown', color:[158,134,98] },
+      { child:true, station:'isGentle', garment:'tunic', color:[90,106,130] },
+      { child:true, garment:'tunic', color:[124,104,74] },
+      { female:true, child:false, station:'isBaron', garment:'gown', color:[130,60,84] },
+      { female:true, child:false, station:'isGentry', garment:'gown', color:[88,104,66] },
+      { female:true, child:false, station:'isSerf', garment:'gown', color:[126,106,76] },
+      { female:true, child:false, station:'isFreeholder', garment:'gown', color:[104,100,66] },
       { roles:['arms'], garment:'gambeson', color:[128,110,80] },
       { roles:['trading'], garment:'doublet', color:[70,108,96] },
       { role:'labor', garment:'tunic', color:[112,92,61] },
@@ -442,6 +587,8 @@ FBDATA.wardrobes_west = {
         roll:{ salt:'wardrobe-head', index:2, above:192 }, headwear:'coif' },
       { female:true, child:false, station:'isGentle', roll:{ salt:'wardrobe-extra', index:0, above:150 },
         headwear:'crespine' },
+      { female:true, child:false, minAge:20, headwear:'veil' },
+      { female:true, child:false, minAge:14, notStation:'isGentle', headwear:'kerchief' },
       { female:true, child:false, station:'isGentle', roll:{ salt:'wardrobe-extra', index:0, above:96 },
         headwear:'fillet' },
       { female:true, child:true, roll:{ salt:'wardrobe-extra', index:0, above:176 }, headwear:'garland' },
@@ -452,6 +599,22 @@ FBDATA.wardrobes_west = {
         headwear:'strawHat' },
       { notStation:'rulesRealm', female:false, child:false,
         roll:{ salt:'wardrobe-extra', index:0, below:40 }, headwear:'chaperon' }
+    ],
+    under:[
+      { station:'isGentle', kind:'undertunic', color:[236,230,212] },
+      { female:true, child:false, kind:'undertunic', color:[214,204,178] },
+      { station:'isFree', child:false, kind:'undertunic', color:[206,196,170] }
+    ],
+    over:[
+      { station:'isBaron', child:false, kind:'surcoat', color:[72,60,96] },
+      { station:'isGentry', child:false, female:true, kind:'surcoat', color:[84,104,92] },
+      { station:'isGentry', child:false, roles:['arms'], kind:'surcoat', color:[150,140,118] }
+    ],
+    cloak:[
+      { any:[{ station:'isRoyal' }, { station:'isCount' }, { station:'isDuke' }], kind:'furMantle', color:[106,58,126] },
+      { station:'isBaron', kind:'semicircularCloak', color:[60,84,118] },
+      { station:'isGentry', kind:'pinnedCloak', color:[96,90,64] },
+      { station:'isFreeholder', child:false, kind:'hoodedCloak', color:[104,92,70] }
     ],
     chain:[
       { station:'rulesRealm' },
@@ -486,6 +649,10 @@ FBDATA.wardrobes_west = {
       { role:'cloister', garment:'habit', color:[94,80,60] },
       { role:'clergy', station:'isGentle', garment:'dalmatica', color:[222,214,190] },
       { role:'clergy', garment:'cassock', color:[62,58,60] },
+      { child:true, female:true, station:'isGentle', garment:'gown', color:[84,108,140] },
+      { child:true, female:true, garment:'gown', color:[134,116,84] },
+      { child:true, station:'isGentle', garment:'tunic', color:[96,82,112] },
+      { child:true, garment:'tunic', color:[122,108,80] },
       { female:true, child:false, station:'isLanded', garment:'apronDress', color:[146,52,46] },
       { female:true, child:false, station:'isGentle', garment:'apronDress', color:[62,88,126] },
       { female:true, child:false, garment:'apronDress', color:[128,110,76] },
@@ -515,10 +682,22 @@ FBDATA.wardrobes_west = {
         headwear:'helm' },
       { female:true, child:false, minAge:18, roll:{ salt:'wardrobe-head', index:1, above:110 },
         headwear:'kerchief' },
+      { female:true, child:false, minAge:16, headwear:'kerchief' },
       { tends:'furHat', child:false, roll:{ salt:'wardrobe-extra', index:0, above:150 },
         headwear:'furHat' },
       { female:false, child:false, roll:{ salt:'wardrobe-extra', index:0, above:200 },
         headwear:'cap' }
+    ],
+    under:[
+      { station:'isGentle', kind:'undertunic', color:[236,230,212] },
+      { female:true, child:false, kind:'undertunic', color:[214,204,178] },
+      { station:'isFree', child:false, kind:'undertunic', color:[206,196,170] }
+    ],
+    cloak:[
+      { station:'isRoyal', kind:'furMantle', color:[116,46,60] },
+      { station:'isLanded', kind:'pinnedCloak', color:[60,82,118] },
+      { station:'isGentle', kind:'pinnedCloak', color:[126,70,56] },
+      { station:'isFreeholder', child:false, kind:'pinnedCloak', color:[96,86,66] }
     ],
     chain:[
       { station:'rulesRealm' },
@@ -539,12 +718,16 @@ FBDATA.wardrobes_west = {
       { role:'clergy', station:'isGentle', garment:'dalmatica', color:[224,216,192] },
       { role:'clergy', garment:'cassock', color:[70,62,58] },
       { station:'isRoyal', garment:'lateMantle', color:[118,44,96] },
-      { female:true, child:false, station:'isLanded', garment:'cote', color:[118,60,90] },
+      { child:true, female:true, station:'isGentle', garment:'gown', color:[150,108,52] },
+      { child:true, female:true, garment:'gown', color:[140,126,96] },
+      { child:true, station:'isGentle', garment:'tunic', color:[134,110,70] },
+      { child:true, garment:'tunic', color:[134,118,86] },
+      { female:true, child:false, station:'isLanded', garment:'gown', color:[118,60,90] },
       { station:'isLanded', garment:'lateMantle', color:[52,98,84] },
-      { female:true, child:false, station:'isGentle', garment:'cote', color:[150,108,52] },
+      { female:true, child:false, station:'isGentle', garment:'gown', color:[150,108,52] },
       { station:'isGentle', garment:'lateMantle', color:[150,108,52] },
       { roles:['arms'], garment:'lateMilitary', color:[120,104,76] },
-      { female:true, child:false, garment:'cote', color:[138,122,92] },
+      { female:true, child:false, garment:'gown', color:[138,122,92] },
       { station:'isSerf', garment:'tunic', color:[128,112,84] },
       { garment:'tunic', color:[134,118,86] }
     ],
@@ -564,10 +747,23 @@ FBDATA.wardrobes_west = {
       { station:'isRoyal', headwear:'circlet' },
       { female:true, child:false, minAge:18, roll:{ salt:'wardrobe-head', index:1, above:140 },
         headwear:'veil' },
+      { female:true, child:false, minAge:20, headwear:'veil' },
+      { female:true, child:false, minAge:14, notStation:'isGentle', headwear:'kerchief' },
       { female:true, child:false, station:'isGentle', roll:{ salt:'wardrobe-extra', index:0, above:120 },
         headwear:'fillet' },
       { female:false, child:false, notStation:'isGentle', roll:{ salt:'wardrobe-extra', index:0, above:224 },
         headwear:'cap' }
+    ],
+    under:[
+      { station:'isGentle', kind:'undertunic', color:[214,184,104] },
+      { female:true, child:false, kind:'undertunic', color:[214,204,178] },
+      { station:'isFree', child:false, kind:'undertunic', color:[206,196,170] }
+    ],
+    cloak:[
+      { female:true, station:'isRoyal', kind:'pinnedCloak', color:[118,44,96] },
+      { female:true, station:'isLanded', kind:'pinnedCloak', color:[52,98,84] },
+      { female:true, station:'isGentle', kind:'pinnedCloak', color:[170,120,56] },
+      { station:'isFreeholder', child:false, kind:'pinnedCloak', color:[120,108,84] }
     ],
     chain:[
       { station:'rulesRealm' },
@@ -588,12 +784,19 @@ FBDATA.wardrobes_west = {
     garments:[
       { role:'cloister', garment:'habit', color:[96,80,58] },
       { role:'clergy', garment:'robe', color:[60,62,74] },
+      { child:true, female:true, station:'isGentle', garment:'gown', color:[120,76,92] },
+      { child:true, female:true, garment:'gown', color:[128,110,84] },
+      { child:true, station:'isGentle', garment:'tunic', color:[84,96,118] },
+      { child:true, garment:'tunic', color:[110,96,68] },
+      { female:true, child:false, station:'isLanded', garment:'gown', color:[110,56,64] },
+      { female:true, child:false, station:'isGentle', garment:'gown', color:[112,70,84] },
+      { female:true, child:false, station:'isSerf', garment:'gown', color:[118,100,72] },
+      { female:true, child:false, garment:'gown', color:[98,92,72] },
       { roles:['arms'], garment:'gambeson', color:[124,108,80] },
       { roles:['trading'], garment:'doublet', color:[72,90,104] },
       { role:'labor', garment:'tunic', color:[110,92,64] },
       { role:'craft', garment:'tunic', color:[92,88,74] },
       { role:'noble', garment:'cote', color:[84,86,112] },
-      { female:true, child:false, station:'isGentle', garment:'cote', color:[112,70,84] },
       { station:'isSerf', garment:'tunic', color:[118,100,72] },
       { station:'isGentle', garment:'cote', color:[70,84,108] },
       { station:'isLanded', garment:'court', color:[110,56,64] },
@@ -618,8 +821,19 @@ FBDATA.wardrobes_west = {
         headwear:'pointedCap' },
       { female:true, child:false, minAge:18, roll:{ salt:'wardrobe-head', index:1, above:40 },
         headwear:'veil' },
+      { female:true, child:false, minAge:16, headwear:'veil' },
       { female:true, child:false, roll:{ salt:'wardrobe-extra', index:0, above:120 }, headwear:'kerchief' },
       { female:false, child:false, headwear:'cap' }
+    ],
+    under:[
+      { station:'isGentle', kind:'undertunic', color:[236,230,212] },
+      { female:true, child:false, kind:'undertunic', color:[214,204,178] },
+      { station:'isFree', child:false, kind:'undertunic', color:[206,196,170] }
+    ],
+    cloak:[
+      { station:'isLanded', kind:'semicircularCloak', color:[92,70,96] },
+      { station:'isGentle', kind:'semicircularCloak', color:[82,90,110] },
+      { station:'isFree', child:false, kind:'hoodedCloak', color:[100,92,76] }
     ],
     chain:[
       { station:'rulesRealm' }
