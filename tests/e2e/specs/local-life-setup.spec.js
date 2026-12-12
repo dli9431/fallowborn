@@ -129,106 +129,30 @@ const LOCAL_LIFE_MOD = {
   }
 };
 
-/* The fork's runtime files, rebuilt from the current ones by reverting this
-   change: each { cut:[first, last] } removes an added block, first and last
-   included, and each [current, fork] pair restores a literal. Every anchor
-   must occur exactly once. The new data files are served empty. */
+/* The comparison build: the current runtime with each engine read of a moved
+   balance key written back as the former literal. Each [current, literal]
+   anchor must occur exactly once. Every data file is served as it stands, so
+   regional profiles and venues apply to both builds alike. */
 const FORK_REVERTS = {
-  'data/map_data.js':[
-    { cut:['  /* Local life as data (docs/MODDING.md). Yearly county support',
-      'settlementMarketWeightDefault: 0.55, // market stock each settlement adds by kind\n'] }
-  ],
   'js/modifiers.js':[
-    { cut:['  /* Each New Year every county keeps balance countySupportYearlyRetention',
-      'of its base support, rounded toward zero. */\n'] },
-    ['    const retention = FBDATA.balance.countySupportYearlyRetention;\n' +
-      '    for (const pid in state.countySupport) state.countySupport[pid] = Math.sign(state.countySupport[pid]) * ' +
-      'Math.floor(Math.abs(state.countySupport[pid]) * retention);',
-    '    for (const pid in state.countySupport) state.countySupport[pid] = Math.sign(state.countySupport[pid]) * ' +
-      'Math.floor(Math.abs(state.countySupport[pid]) * 0.85);'],
-    { cut:['  /* ===== Local life: conditional modifiers =====', '/* ===== end conditional modifiers ===== */\n\n'] }
+    ['    const retention = FBDATA.balance.countySupportYearlyRetention;',
+      '    const retention = ' + MOVED.countySupportYearlyRetention + ';']
   ],
   'js/market.js':[
-    { cut:['  /* ===== Local life: settlement market weight =====',
-      '/* ===== end settlement market weight ===== */\n\n'] },
-    ['      settlementWeight += settlementMarketWeight(sites[i].kind);',
-      "      settlementWeight += sites[i].kind === 'city' ? 1.6 :\n" +
-      "        sites[i].kind === 'town' ? 1.25 :\n" +
-      "        sites[i].kind === 'castle' ? 0.9 : 0.55;"]
+    ['    const weights = DATA.balance.settlementMarketWeights;',
+      '    const weights = ' + JSON.stringify(MOVED.settlementMarketWeights) + ';'],
+    [': DATA.balance.settlementMarketWeightDefault;', ': ' + MOVED.settlementMarketWeightDefault + ';']
   ],
   'js/localfolk.js':[
-    ["  'use strict';\n\n  const VENUES",
-      "  'use strict';\n\n  const HOUSEHOLD_TARGET = 3;\n  const ACTIVITY_COOLDOWN = 30;\n  const VENUES"],
-    { cut:['  /* ===== Local life: local folk profiles =====', '/* ===== end local folk profiles ===== */\n\n'] },
-    ['  /* Local households follow the default career of each role in the pool,\n' +
-      '     in turn; a settlement kind without a pool uses the village pool. */',
-    '  /* Local households follow the default career of each role in the pool. */'],
-    ['    const pools = folkTables().localFolkProfessionPools;\n' +
-      '    const pool = own(pools, kind) ? pools[kind] : pools.village;',
-    '    const pools = {\n' +
-      "      village:['labor', 'labor', 'craft'],\n" +
-      "      town:['craft', 'trading', 'labor'],\n" +
-      "      city:['trading', 'craft', 'learned']\n" +
-      '    };\n' +
-      '    const pool = pools[kind] || pools.village;'],
-    ['    const tables = folkTables();\n' +
-      "    if (FB.professionHasRole(profession, 'labor')) {\n" +
-      '      return FB.chance(tables.localFolkUnfreeLabourChance) ? 0 : 1;\n' +
-      '    }\n' +
-      '    const traders = tables.localFolkTraderStationChance;\n' +
-      "    if (FB.professionHasRole(profession, 'trading') && own(traders, kind) &&\n" +
-      '        FB.chance(traders[kind])) {',
-    "    if (FB.professionHasRole(profession, 'labor')) return FB.chance(0.6) ? 0 : 1;\n" +
-      "    if (FB.professionHasRole(profession, 'trading') && kind === 'city' && FB.chance(0.25)) {"],
-    ['      FB.ageOf(c, state.date.year) >= folkTables().localFolkAdultAge);',
-      '      FB.ageOf(c, state.date.year) >= 16);'],
-    ['    const tables = folkTables();\n' +
-      '    const ages = tables.localFolkHouseholdAges;\n' +
-      '    const sizes = tables.localFolkHouseholdSizes;\n' +
-      '    const settlements = FB.settlementsOf(state, pid);\n' +
-      '    const settlementIndex = householdIndex % Math.max(1,\n' +
-      '      Math.min(tables.localFolkSettlementSlots, settlements.length));',
-    '    const settlements = FB.settlementsOf(state, pid);\n' +
-      '    const settlementIndex = householdIndex % Math.max(1,\n' +
-      '      Math.min(3, settlements.length));'],
-    ['      if (householdIndex < tables.localFolkFamilyHouseholds) {\n' +
-      '        const fatherAge = FB.ri(ages.head[0], ages.head[1]);\n' +
-      '        const motherAge = FB.clamp(fatherAge +\n' +
-      '          FB.ri(ages.spouseOffset[0], ages.spouseOffset[1]),\n' +
-      '          ages.spouse[0], ages.spouse[1]);',
-    '      if (householdIndex < 2) {\n' +
-      '        const fatherAge = FB.ri(24, 50);\n' +
-      '        const motherAge = FB.clamp(fatherAge + FB.ri(-6, 5), 20, 48);'],
-    ['        const childCount = FB.ri(sizes.children[0], sizes.children[1]);\n' +
-      '        const oldest = Math.max(0, Math.min(ages.childMax,\n' +
-      '          Math.min(fatherAge, motherAge) - ages.parentAtBirth));',
-    '        const childCount = FB.ri(1, 2);\n' +
-      '        const oldest = Math.max(0, Math.min(15,\n' +
-      '          Math.min(fatherAge, motherAge) - 17));'],
-    ['        const adultCount = FB.ri(sizes.siblings[0], sizes.siblings[1]);',
-      '        const adultCount = FB.ri(1, 2);'],
-    ['            born:state.date.year - FB.ri(ages.sibling[0], ages.sibling[1]),',
-      '            born:state.date.year - FB.ri(18, 48),'],
-    ['    const target = folkTables().localFolkHouseholds;\n' +
-      '    while (county.households.length < target) {',
-    '    while (county.households.length < HOUSEHOLD_TARGET) {'],
-    ['    const adultAge = folkTables().localFolkAdultAge;\n', ''],
-    ['              FB.ageOf(c, state.date.year) < adultAge) continue;',
-      '              FB.ageOf(c, state.date.year) < 16) continue;'],
-    ['    const cooldown = folkTables().localFolkActivityCooldownDays;\n' +
-      '    const remaining = lastTurn === null ? 0 : Math.max(0,\n' +
-      '      cooldown - (state.turn - lastTurn));',
-    '    const remaining = lastTurn === null ? 0 : Math.max(0,\n' +
-      '      ACTIVITY_COOLDOWN - (state.turn - lastTurn));'],
-    ['      remaining:remaining, cooldown:cooldown,', '      remaining:remaining, cooldown:ACTIVITY_COOLDOWN,']
+    ['    const balance = FBDATA.balance;', '    const balance = ' + JSON.stringify(MOVED) + ';'],
+    [': FBDATA.balance.localFolkActivityCooldownDays;', ': ' + MOVED.localFolkActivityCooldownDays + ';']
   ]
 };
-/* After the reverts no fork file reads a moved key. */
+/* After the reverts none of these reads is left. */
 const FORK_ABSENT = {
-  'data/map_data.js':['countySupportYearlyRetention', 'localFolk', 'settlementMarketWeight'],
-  'js/modifiers.js':['countySupportYearlyRetention', 'Local life'],
-  'js/market.js':['settlementMarketWeight', 'Local life'],
-  'js/localfolk.js':['folkTables', 'localFolk' + 'Households', 'Local life']
+  'js/modifiers.js':['balance.countySupportYearlyRetention'],
+  'js/market.js':['DATA.balance.settlementMarketWeight'],
+  'js/localfolk.js':['= FBDATA.balance;', 'FBDATA.balance.localFolk']
 };
 
 function forkSources() {
@@ -236,23 +160,14 @@ function forkSources() {
   Object.keys(FORK_REVERTS).forEach(function (file) {
     let text = source(file);
     FORK_REVERTS[file].forEach(function (revert) {
-      if (Array.isArray(revert)) {
-        expect(occurrences(text, revert[0]), 'fork anchor in ' + file + ': ' + revert[0]).toBe(1);
-        text = text.split(revert[0]).join(revert[1]);
-        return;
-      }
-      const first = revert.cut[0], last = revert.cut[1];
-      expect(occurrences(text, first), 'fork block start in ' + file + ': ' + first).toBe(1);
-      const begin = text.indexOf(first), end = text.indexOf(last, begin);
-      expect(end, 'fork block end in ' + file + ': ' + last).toBeGreaterThan(begin);
-      text = text.slice(0, begin) + text.slice(end + last.length);
+      expect(occurrences(text, revert[0]), 'fork anchor in ' + file + ': ' + revert[0]).toBe(1);
+      text = text.split(revert[0]).join(revert[1]);
     });
     FORK_ABSENT[file].forEach(function (needle) {
       expect(occurrences(text, needle), 'fork ' + file + ' still names ' + needle).toBe(0);
     });
     bodies['/' + file] = text;
   });
-  DATA_FILES.forEach(function (row) { bodies['/' + row.file] = ''; });
   return bodies;
 }
 
@@ -377,8 +292,8 @@ async function expectForkParity(browser, testInfo, journey) {
     return seededCaptures(browser, testInfo, journey, fork);
   }));
   const current = results[0], fork = results[1];
-  // The fork serves none of the new tables; the current build declares them.
-  expect(fork.tables).toEqual([]);
+  // Both builds declare the local life tables.
+  expect(fork.tables).toEqual(['fxKeys', 'settlementKinds', 'localFolkProfiles', 'localFolkVenues']);
   expect(current.tables).toEqual(['fxKeys', 'settlementKinds', 'localFolkProfiles', 'localFolkVenues']);
   delete current.tables;
   delete fork.tables;
@@ -486,9 +401,11 @@ test('every new local life file loads in order, declares its table and joins its
       };
       const regions = input.regions.map(function (region) {
         const data = run(region.text, { localFolkProfiles:{ kept_profile:{} }, localFolkVenues:{} });
+        // The region file's own rows join too; only the kept and probe ids are listed.
         return {
-          profiles:Object.keys(data.localFolkProfiles).sort(),
-          venues:Object.keys(data.localFolkVenues).sort(),
+          profiles:Object.keys(data.localFolkProfiles).filter(function (id) { return /^(kept|probe)_/.test(id); })
+            .sort(),
+          venues:Object.keys(data.localFolkVenues).filter(function (id) { return /^probe_/.test(id); }).sort(),
           same:data.localFolkProfiles[region.profile] === data['localFolkProfiles_' + region.id][region.profile] &&
             data.localFolkVenues[region.venue] === data['localFolkVenues_' + region.id][region.venue],
           duplicateProfile:thrown(region.text, { localFolkProfiles:table(region.profile), localFolkVenues:{} }),
@@ -655,9 +572,10 @@ test('malformed local life balance values are rejected by every layer without ch
         { name:'Unknown role', balance:{ localFolkProfessionPools:{ village:['labor', 'sorcery'] } } },
         { name:'Wrong type', balance:{ localFolkHouseholdAges:[24, 50] } },
         { name:'Reserved', fxKeys:{} },
-        { name:'Reserved', localFolkProfiles:{} },
-        { name:'Reserved', localFolkVenues:{} },
-        { name:'Reserved', settlementKinds:{} }
+        { name:'Not a table', localFolkProfiles:[] },
+        { name:'Not a table', localFolkVenues:[] },
+        { name:'Not a table', settlementKinds:[] },
+        { name:'Empty tables', localFolkProfiles:{}, localFolkVenues:{}, settlementKinds:{} }
       ].map(function (mod) { return FB.mods.validate(mod); });
       return {
         messages:messages, thrown:thrown, single:single,
@@ -679,9 +597,12 @@ test('malformed local life balance values are rejected by every layer without ch
     expect(result.single[0]).toEqual([expect.stringContaining(
       'Balance key localFolkProfessionPools must map settlement kind ids, village included, to lists of career roles.')]);
     expect(result.single[1]).toEqual([expect.stringContaining('localFolkHouseholdAges must keep the type of its default.')]);
-    ['fxKeys', 'localFolkProfiles', 'localFolkVenues', 'settlementKinds'].forEach(function (key, i) {
-      expect(result.single[i + 2]).toEqual(['Mod data ' + key + ' is not a supported top-level mod key.']);
+    // fxKeys needs engine code, so it is not a mod key; the other three are tables keyed by id.
+    expect(result.single[2]).toEqual(['Mod data fxKeys is not a supported top-level mod key.']);
+    ['localFolkProfiles', 'localFolkVenues', 'settlementKinds'].forEach(function (key, i) {
+      expect(result.single[i + 3]).toEqual(['Mod data ' + key + ' must be an object keyed by id.']);
     });
+    expect(result.single[6]).toEqual([]);
     expect(result.era).toEqual(['Era probe: Balance key localFolkHouseholds must be a whole number from 0 to 12.']);
     expect(result.pure).toBe(true);
   });
