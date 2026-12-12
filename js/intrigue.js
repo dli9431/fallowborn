@@ -11,6 +11,15 @@ window.FB = window.FB || {};
   ];
   var EVIDENCE = ['suspicion', 'testimony', 'material', 'redhanded'];
 
+  /* ===== Court life as data: plot kinds =====
+     Reserved for the plot kind contract (docs/MODDING.md, Court life as
+     data). Until it lands, hostility, outcomes, offense severity, conduct
+     and the one lethal or abduction scheme per target remain the fixed
+     rules of this file and js/justice.js, keyed by the five default plot
+     ids above. data/plots_west.js, plots_east.js and plots_south.js join
+     FBDATA.plots and add no rows yet. */
+  /* ===== end court life plot kinds ===== */
+
   function own(o, k) {
     return Object.prototype.hasOwnProperty.call(o, k);
   }
@@ -19,6 +28,71 @@ window.FB = window.FB || {};
     value = Number(value);
     return isFinite(value) ? value : fallback;
   }
+
+  /* ===== Court life as data: scheme constants =====
+     Numbers this file formerly fixed now come from FBDATA.intrigue
+     (data/intrigue.js) with unchanged values. The AI pool limits are the
+     data values themselves; mod validation bounds them. */
+  function schemeOdds() {
+    return FBDATA.intrigue.schemeOdds;
+  }
+
+  function poolLimit(value) {
+    return Math.max(0, Math.floor(finite(value, 0)));
+  }
+
+  /* Validation bounds of the AI pool limits; js/mods.js reports them. */
+  var POOL_LIMIT_MAX = { maxAiSchemes:24, aiStartsPerYear:12, aiPlayerFacingPerYear:12 };
+  var CONSTANT_SPEC = {
+    type:'object', additional:true, fields:{
+      schemeOdds:{ type:'object', fields:{
+        baseChance:{ type:'number', min:0, max:1 },
+        actorIntrigue:{ type:'number', min:-1, max:1 },
+        targetIntrigue:{ type:'number', min:-1, max:1 },
+        standingDivisor:{ type:'number', exclusiveMin:0, max:100000 },
+        accompliceBase:{ type:'number', min:-1, max:1 },
+        accompliceIntrigue:{ type:'number', min:-1, max:1 },
+        accompliceMax:{ type:'number', min:0, max:1 },
+        successMin:{ type:'number', min:0, max:1 },
+        successMax:{ type:'number', min:0, max:1 },
+        progressBase:{ type:'number', min:0, max:100 },
+        progressSkillDivisor:{ type:'number', exclusiveMin:0, max:100 },
+        progressDays:{ type:'number', exclusiveMin:0, max:3600 },
+        sameResidenceProgress:{ type:'number', min:0, max:10 },
+        exposureBase:{ type:'number', min:0, max:100 },
+        compelledExposure:{ type:'number', min:0, max:100 },
+        exposureMin:{ type:'number', min:0, max:100 },
+        exposureMax:{ type:'number', min:0, max:100 },
+        paidAccompliceCost:{ type:'number', min:0, max:100000 }
+      }, test:function (v) {
+        return v.successMin <= v.successMax && v.exposureMin <= v.exposureMax;
+      } },
+      aiAccompliceChance:{ type:'number', min:0, max:1 },
+      aiSeasonProgressDays:{ type:'number', min:0, max:3600 },
+      captiveEscape:{ type:'object', fields:{
+        base:{ type:'number', min:0, max:1 },
+        captiveIntrigue:{ type:'number', min:-1, max:1 },
+        captorIntrigue:{ type:'number', min:-1, max:1 },
+        min:{ type:'number', min:0, max:1 },
+        max:{ type:'number', min:0, max:1 }
+      }, test:function (v) { return v.min <= v.max; } },
+      sacredOffense:{ type:'object', fields:{
+        pietyLoss:{ type:'number', min:0, max:10000 },
+        papalSeverity:{ type:'integer', min:1, max:5 }
+      } }
+    }
+  };
+
+  /* Pure check of the effective intrigue configuration's moved constant
+     groups; the pool limits and the other FBDATA.intrigue fields keep their
+     validator in js/mods.js. */
+  FB.intrigueConstantFaults = function (intrigue) {
+    return FB.schema.faults(intrigue, CONSTANT_SPEC, 'intrigue');
+  };
+  FB.intriguePoolLimitMaximum = function () {
+    return copy(POOL_LIMIT_MAX);
+  };
+  /* ===== end court life scheme constants ===== */
 
   function copy(source) {
     var out = {};
@@ -213,9 +287,10 @@ window.FB = window.FB || {};
     intrigue.startYear = isFinite(Number(intrigue.startYear))
       ? Math.floor(Number(intrigue.startYear)) : null;
     intrigue.startsThisYear = FB.clamp(Math.floor(finite(
-      intrigue.startsThisYear, 0)), 0, 2);
+      intrigue.startsThisYear, 0)), 0, poolLimit(FBDATA.intrigue.aiStartsPerYear));
     intrigue.playerFacingStartsThisYear = FB.clamp(Math.floor(finite(
-      intrigue.playerFacingStartsThisYear, 0)), 0, 1);
+      intrigue.playerFacingStartsThisYear, 0)), 0,
+      poolLimit(FBDATA.intrigue.aiPlayerFacingPerYear));
     var repairedCooldowns = {};
     for (var cooldownId in intrigue.cooldowns) {
       if (!liveCharacterId(state, cooldownId)) continue;
@@ -224,8 +299,7 @@ window.FB = window.FB || {};
     }
     intrigue.cooldowns = repairedCooldowns;
     var aiActors = {}, aiMajorTargets = {};
-    var maxAi = FB.clamp(Math.floor(finite(
-      FBDATA.intrigue.maxAiSchemes, 6)), 0, 6);
+    var maxAi = poolLimit(FBDATA.intrigue.maxAiSchemes);
     intrigue.aiSchemes = intrigue.aiSchemes.filter(function (record) {
       var def = record && defOf(record.schemeId);
       if (!def || !Array.isArray(def.methods) || !def.methods.length ||
@@ -883,8 +957,9 @@ window.FB = window.FB || {};
 
   function accompliceBonus(state, accomplice) {
     if (!accomplice || !accomplice.accepted) return 0;
-    var c = character(state, accomplice.characterId);
-    return c && !c.dead ? 0.05 + Math.min(0.10, FB.skillOf(c, 'int') * 0.01) : 0;
+    var c = character(state, accomplice.characterId), odds = schemeOdds();
+    return c && !c.dead ? odds.accompliceBase + Math.min(odds.accompliceMax,
+      FB.skillOf(c, 'int') * odds.accompliceIntrigue) : 0;
   }
 
   FB.intriguePreview = function (state, plotId, context, methodId,
@@ -903,8 +978,10 @@ window.FB = window.FB || {};
     var targetInt = target ? FB.skillOf(target, 'int') : 0;
     var targetStanding = target
       ? standingTowardActor(state, target, actor, actorRealmId) : 0;
-    var success = finite(def.baseChance, 0.25) + actorInt * 0.035 -
-      targetInt * 0.02 + targetStanding / 500 + finite(method.success, 0) +
+    var odds = schemeOdds();
+    var success = finite(def.baseChance, odds.baseChance) +
+      actorInt * odds.actorIntrigue - targetInt * odds.targetIntrigue +
+      targetStanding / odds.standingDivisor + finite(method.success, 0) +
       councilIntrigueBonus(state, actorId);
     success += FB.traitMechanic(actor, 'schemeSuccess');
     var accomplice = accompliceId && character(state, accompliceId);
@@ -914,7 +991,8 @@ window.FB = window.FB || {};
         actorRealmId);
       leak = refusalLeakChance(state, actor, accomplice, target);
       if (options.accepted) {
-        success += 0.05 + Math.min(0.10, FB.skillOf(accomplice, 'int') * 0.01);
+        success += odds.accompliceBase + Math.min(odds.accompliceMax,
+          FB.skillOf(accomplice, 'int') * odds.accompliceIntrigue);
       }
       var targetResidence = target ? residence(state, target) :
         validContext.residenceId;
@@ -924,18 +1002,20 @@ window.FB = window.FB || {};
     success += finite(options.successModifier, 0);
     var progressSkill = actorInt +
       (method.martial ? FB.skillOf(actor, 'mar') : 0);
-    var progress = (2 + progressSkill / 3) / 90 * finite(method.progress, 1);
-    if (options.accepted && sameResidence) progress *= 1.25;
+    var progress = (odds.progressBase + progressSkill / odds.progressSkillDivisor) /
+      odds.progressDays * finite(method.progress, 1);
+    if (options.accepted && sameResidence) progress *= odds.sameResidenceProgress;
     var remaining = Math.max(0, finite(def.need, 1) - finite(options.power, 0));
-    var exposure = FB.clamp(12 + finite(method.discovery, 0) +
-      finite(options.discoveryModifier, 0) + (options.compelled ? 10 : 0), 0, 95);
+    var exposure = FB.clamp(odds.exposureBase + finite(method.discovery, 0) +
+      finite(options.discoveryModifier, 0) +
+      (options.compelled ? odds.compelledExposure : 0), odds.exposureMin, odds.exposureMax);
     return {
       plotId:plotId, context:validContext, methodId:methodId,
-      success:FB.clamp(success, 0.05, 0.90),
+      success:FB.clamp(success, odds.successMin, odds.successMax),
       days:Math.max(1, Math.ceil(remaining / Math.max(0.001, progress))),
       dailyProgress:progress,
       cost:methodCost(state, def, validContext, method, actorId) +
-        (paid ? 10 : 0),
+        (paid ? odds.paidAccompliceCost : 0),
       exposure:exposure,
       accompliceAcceptance:acceptance,
       refusalLeak:leak,
@@ -1542,12 +1622,13 @@ window.FB = window.FB || {};
     var projection = FB.intrigueSentenceProjection(state, hearing);
     var accused = character(state, hearing.accusedId);
     if (projection && projection.sacred && accused) {
+      var sacred = FBDATA.intrigue.sacredOffense;
       if (accused.id === state.player.charId) {
-        state.player.piety = Math.max(0, state.player.piety - 20);
+        state.player.piety = Math.max(0, state.player.piety - sacred.pietyLoss);
       } else if (accused.piety !== undefined) {
-        accused.piety = Math.max(0, finite(accused.piety, 0) - 20);
+        accused.piety = Math.max(0, finite(accused.piety, 0) - sacred.pietyLoss);
       }
-      if (hearing.severity >= 3 && FB.faithHasSystem &&
+      if (hearing.severity >= sacred.papalSeverity && FB.faithHasSystem &&
           FB.faithHasSystem(accused.religion, 'papacy', state)) {
         FB.addTrait(accused, 'excommunicated');
         if (accused.id === state.player.charId && FB.ensureLegacyPapalSentence) {
@@ -1650,10 +1731,11 @@ window.FB = window.FB || {};
       });
     }
     if (projection.sacred) {
+      var sacredOffense = FBDATA.intrigue.sacredOffense;
       if (accused.piety !== undefined) {
-        accused.piety = Math.max(0, finite(accused.piety, 0) - 20);
+        accused.piety = Math.max(0, finite(accused.piety, 0) - sacredOffense.pietyLoss);
       }
-      if (hearing.severity >= 3 && FB.faithHasSystem &&
+      if (hearing.severity >= sacredOffense.papalSeverity && FB.faithHasSystem &&
           FB.faithHasSystem(accused.religion, 'papacy', state)) {
         FB.addTrait(accused, 'excommunicated');
       }
@@ -1788,7 +1870,7 @@ window.FB = window.FB || {};
   function aiAccompliceAttempt(state, candidate, schemeId, target) {
     var options = accompliceOptions(state, schemeId, target.context, false,
       candidate.actor.id, candidate.rid);
-    if (!options.length || !FB.chance(0.40)) {
+    if (!options.length || !FB.chance(FBDATA.intrigue.aiAccompliceChance)) {
       return { accomplice:null, leaked:false };
     }
     var option = options[0];
@@ -1835,8 +1917,7 @@ window.FB = window.FB || {};
 
   FB.intrigueAgencyYearly = function (state) {
     var intrigue = FB.ensureIntrigue(state);
-    var maxSchemes = Math.min(6, Math.max(0, Math.floor(finite(
-      FBDATA.intrigue.maxAiSchemes, 6))));
+    var maxSchemes = poolLimit(FBDATA.intrigue.maxAiSchemes);
     if (!intrigue || intrigue.aiSchemes.length >= maxSchemes) return;
     var year = state.date.year;
     if (intrigue.startYear !== year) {
@@ -1844,10 +1925,8 @@ window.FB = window.FB || {};
       intrigue.startsThisYear = 0;
       intrigue.playerFacingStartsThisYear = 0;
     }
-    var annualLimit = Math.min(2, Math.max(0, Math.floor(finite(
-      FBDATA.intrigue.aiStartsPerYear, 2))));
-    var playerFacingLimit = Math.min(1, Math.max(0, Math.floor(finite(
-      FBDATA.intrigue.aiPlayerFacingPerYear, 1))));
+    var annualLimit = poolLimit(FBDATA.intrigue.aiStartsPerYear);
+    var playerFacingLimit = poolLimit(FBDATA.intrigue.aiPlayerFacingPerYear);
     var remaining = annualLimit -
       finite(intrigue.startsThisYear, 0);
     if (remaining <= 0) return;
@@ -1973,8 +2052,10 @@ window.FB = window.FB || {};
       var captive = character(state, record.captiveId);
       var captor = character(state, record.captorId);
       if (!captive || captive.dead || !captor || captor.dead) continue;
-      var escape = FB.clamp(0.08 + FB.skillOf(captive, 'int') * 0.01 -
-        FB.skillOf(captor, 'int') * 0.005, 0.03, 0.25);
+      var escapeRule = FBDATA.intrigue.captiveEscape;
+      var escape = FB.clamp(escapeRule.base +
+        FB.skillOf(captive, 'int') * escapeRule.captiveIntrigue -
+        FB.skillOf(captor, 'int') * escapeRule.captorIntrigue, escapeRule.min, escapeRule.max);
       if (FB.chance(escape)) {
         releaseCaptiveRecord(state, record, FB.msg('news.intrigue.escape',
           '⛓ A captive escapes confinement and returns to freedom.', {}));
@@ -2014,7 +2095,7 @@ window.FB = window.FB || {};
         removeAiScheme(state, scheme);
         continue;
       }
-      scheme.power += preview.dailyProgress * 90;
+      scheme.power += preview.dailyProgress * FBDATA.intrigue.aiSeasonProgressDays;
       if (scheme.power < def.need) continue;
       if (aiWarningNeeded(state, scheme) && !scheme.warningStatus &&
           !FB.game.observe) {

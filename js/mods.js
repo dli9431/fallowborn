@@ -298,6 +298,7 @@ window.FBMODS = window.FBMODS || [];
       delete features.synodal_settlement_fee;
       effective.techImpactReviews = Object.assign({},effective.techImpactReviews,{features:features});
     }
+    if (roots) courtLifeSignatureView(effective, roots);
     return effective;
   }
   // Native authoring evidence for roots deliberately omitted from effective-1
@@ -484,6 +485,7 @@ window.FBMODS = window.FBMODS || [];
         window.FBDATA = sameDefinition(mod,normalized) ? prepared.data : prepareRequirements(normalized).data;
         mod = normalized;
         authoringRoots.forEach(function (key) { if (own(mod,key)) roots[key] = true; });
+        noteCourtLifeAuthoring(mod, roots);
         // A former policy record now sets its deed or focus routine, so the routine is authored.
         var legacyPolicies = own(mod,'actionPolicies') && FB.legacyActionPolicyRoutines ?
           FB.legacyActionPolicyRoutines(mod.actionPolicies,FBDATA.deedRoutines,FBDATA.focusRoutines) : null;
@@ -1709,6 +1711,50 @@ window.FBMODS = window.FBMODS || [];
     }
   }
 
+  /* ===== Court life as data: validators =====
+     One region per court life contract (docs/MODDING.md, Court life as
+     data). The constant groups moved out of js/intrigue.js and
+     js/tournaments.js merge field by field over the live group, so a mod
+     may change one number; the owning engine file checks the merged group. */
+  const COURT_LIFE_INTRIGUE_GROUPS = ['schemeOdds','captiveEscape','sacredOffense'];
+  /* Every moved field. They stay out of the effective catalogue fingerprint
+     until a mod authors one of the same root, so unchanged older stacks
+     keep their signatures. */
+  const COURT_LIFE_INTRIGUE_FIELDS = COURT_LIFE_INTRIGUE_GROUPS.concat(['aiAccompliceChance','aiSeasonProgressDays']);
+  function courtLifeFields(root) {
+    return root === 'intrigue' ? COURT_LIFE_INTRIGUE_FIELDS : FB.tournaments.constantGroups();
+  }
+  function noteCourtLifeAuthoring(mod, roots) {
+    [['intrigue','courtLifeIntrigue'],['tournamentRules','courtLifeGatherings']].forEach(function (row) {
+      const patch = mod && mod[row[0]];
+      if (plainObject(patch) && courtLifeFields(row[0]).some(function (key) { return own(patch, key); })) roots[row[1]] = true;
+    });
+  }
+  function courtLifeSignatureView(effective, roots) {
+    [['intrigue','courtLifeIntrigue'],['tournamentRules','courtLifeGatherings']].forEach(function (row) {
+      if (!plainObject(effective[row[0]]) || roots[row[1]]) return;
+      const view = Object.assign({}, effective[row[0]]);
+      courtLifeFields(row[0]).forEach(function (key) { delete view[key]; });
+      effective[row[0]] = view;
+    });
+  }
+  function courtLifeGroup(base, patch, path) {
+    return plainObject(base) && plainObject(patch) ? combinedTable(base, patch, path) : patch;
+  }
+  /* ----- Court life as data: plot kind validators -----
+     Reserved for the plot kind contract; validateIntrigue below keeps the
+     current plot and intrigue checks. */
+  /* ----- end court life plot kind validators ----- */
+  /* ----- Court life as data: gathering validators -----
+     Reserved for the gathering contract; FB.tournaments.validateData keeps
+     the current programme, track and constant checks. */
+  /* ----- end court life gathering validators ----- */
+  /* ----- Court life as data: historical ambition validators -----
+     Reserved for the historical ambition contract;
+     FB.validateHistoricalAmbitions keeps the current checks. */
+  /* ----- end court life historical ambition validators ----- */
+  /* ===== end court life validators ===== */
+
   function mergedIntrigue(additions) {
     const base = FBDATA.intrigue || {};
     const out = {};
@@ -1719,7 +1765,8 @@ window.FBMODS = window.FBMODS || [];
     if (additions) {
       for (const key in additions) {
         if (own(additions, key) && key !== 'methodProfiles') {
-          out[key] = additions[key];
+          out[key] = COURT_LIFE_INTRIGUE_GROUPS.indexOf(key) >= 0
+            ? courtLifeGroup(out[key], additions[key], 'intrigue.' + key) : additions[key];
         }
       }
     }
@@ -1732,15 +1779,17 @@ window.FBMODS = window.FBMODS || [];
       onlyFields(additions, {
         maxAiSchemes:true, aiStartsPerYear:true,
         aiPlayerFacingPerYear:true, aiActorCooldownYears:true,
-        leverageDays:true, captiveRansoms:true, methodProfiles:true
+        leverageDays:true, captiveRansoms:true, methodProfiles:true,
+        schemeOdds:true, aiAccompliceChance:true, aiSeasonProgressDays:true,
+        captiveEscape:true, sacredOffense:true
       }, 'intrigue');
     } else if (own(mod, 'intrigue')) {
       fail('intrigue', 'must be an object.');
     }
     const effective = mergedIntrigue(additions);
-    const boundedIntegers = {
-      maxAiSchemes:6, aiStartsPerYear:2, aiPlayerFacingPerYear:1
-    };
+    const constantFaults = FB.intrigueConstantFaults(effective);
+    if (constantFaults.length) fail('intrigue', constantFaults.join(' '));
+    const boundedIntegers = FB.intriguePoolLimitMaximum();
     for (const key in boundedIntegers) {
       const value = effective[key];
       if (!finiteNumber(value) || Math.floor(value) !== value || value < 0 ||
@@ -3202,8 +3251,13 @@ window.FBMODS = window.FBMODS || [];
       staged.rulerFaithTargets = mod.rulerFaithTargets.slice();
     }
     if (mod.rulerTraits) staged.rulerTraits = mod.rulerTraits.slice();
-    if (mod.intrigue) staged.intrigue = Object.assign({}, live.intrigue, mod.intrigue,
-      { methodProfiles:combinedTable(live.intrigue.methodProfiles, mod.intrigue.methodProfiles, 'intrigue.methodProfiles') });
+    if (mod.intrigue) {
+      staged.intrigue = Object.assign({}, live.intrigue, mod.intrigue,
+        { methodProfiles:combinedTable(live.intrigue.methodProfiles, mod.intrigue.methodProfiles, 'intrigue.methodProfiles') });
+      COURT_LIFE_INTRIGUE_GROUPS.forEach(function (group) {
+        if (own(mod.intrigue, group)) staged.intrigue[group] = courtLifeGroup(live.intrigue[group], mod.intrigue[group], 'intrigue.' + group);
+      });
+    }
     if (mod.tournaments) {
       staged.tournaments = JSON.parse(JSON.stringify(live.tournaments));
       ['scales','programmes','tracks','tactics'].forEach(function (group) {
@@ -3230,6 +3284,9 @@ window.FBMODS = window.FBMODS || [];
       staged.tournamentRules = Object.assign({}, staged.tournamentRules, mod.tournamentRules);
       ['scales','programmes','tracks','tactics'].forEach(function (group) {
         staged.tournamentRules[group] = combinedTable(priorRules[group], mod.tournamentRules[group], 'tournamentRules.' + group);
+      });
+      FB.tournaments.constantGroups().forEach(function (group) {
+        if (own(mod.tournamentRules, group)) staged.tournamentRules[group] = courtLifeGroup(priorRules[group], mod.tournamentRules[group], 'tournamentRules.' + group);
       });
     }
     if (own(mod, 'currency')) staged.currency = mod.currency;
@@ -3713,6 +3770,9 @@ window.FBMODS = window.FBMODS || [];
         if (key === 'methodProfiles') {
           mergeTable(FBDATA.intrigue.methodProfiles,
             mod.intrigue.methodProfiles);
+        } else if (COURT_LIFE_INTRIGUE_GROUPS.indexOf(key) >= 0) {
+          FBDATA.intrigue[key] = courtLifeGroup(FBDATA.intrigue[key],
+            mod.intrigue[key], 'intrigue.' + key);
         } else {
           FBDATA.intrigue[key] = mod.intrigue[key];
         }
@@ -3881,6 +3941,7 @@ window.FBMODS = window.FBMODS || [];
       Object.keys(mod.religiousCases || {}).forEach(function (id) { authoredRoots.religiousProfiles[id] = true; });
     }
     if (own(mod.techImpactReviews && mod.techImpactReviews.features || {},'synodal_settlement_fee')) authoredRoots.synodalFeeImpact = true;
+    noteCourtLifeAuthoring(mod, authoredRoots);
     // Newly exposed roots join the fingerprint only when authored. Otherwise
     // exposing an existing engine table would invalidate unchanged older mods.
     // Bind to the definitions actually installed, including inherited defaults

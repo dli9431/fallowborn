@@ -6174,8 +6174,9 @@ scalar fields individually and merges `methodProfiles` by profile id:
 }
 ```
 
-`maxAiSchemes`, `aiStartsPerYear`, and `aiPlayerFacingPerYear` remain bounded by the
-engine's saved-state limits (0-6, 0-2, and 0-1). Cooldown years and ransom amounts are
+`maxAiSchemes`, `aiStartsPerYear`, and `aiPlayerFacingPerYear` are integers from 0-24,
+0-12, and 0-12; the engine uses the configured values themselves as the AI pool limits
+(defaults 6, 2, and 1). Cooldown years and ransom amounts are
 non-negative, leverage days is a positive integer, and profile `progress` is positive.
 `success` and `discovery` are finite numbers; `stationCost` and `martial` are optional
 booleans. A hostile method's `profile` must name a resulting profile. Unknown fields,
@@ -6190,7 +6191,10 @@ Accomplice acceptance is
 the optional payment is 10 gold and adds 0.20. An accepted accomplice adds 0.05 plus
 up to 0.10 from Intrigue to success, and matching the target residence multiplies
 progress by 1.25. The default yearly exposure is 12 percentage points plus the method
-value; compelled leverage adds 10 points. All rolls use the saved game RNG.
+value; compelled leverage adds 10 points. All rolls use the saved game RNG. The
+numbers of the chance, progress and exposure formulas, the payment, the AI accomplice
+attempt, AI seasonal progress, captive escape and the sacred-offense penalty are the
+default values of `intrigue` constant groups; see Court life as data below.
 
 **Blessings** are plain event data (`seek_blessing`, fired by the Seek-a-blessing deed) that
 spend piety on flags the engine reads: `blessed_crops` (+harvest odds, spent with the
@@ -6201,6 +6205,162 @@ host), `blessed_union`
 **Pacts** are engine-side diplomacy: the envoy deed (tier 4+, independent) spends gold on a
 dip-based chance to set `state.pacts[realmId]` — two years during which that realm will not
 attack the player and cannot be declared on.
+
+## Court life as data
+
+Plots, scheduled gatherings and historical ambitions share one layout. Regional data files
+join the existing tables at load, the numbers the intrigue and tournament engines used to
+fix are data with unchanged defaults, and labelled regions in the engine files mark where
+each later contract is read. Nothing in this section adds a mod root or saved field; mods
+keep using `plots`, `intrigue`, `tournaments`, `tournamentRules` and
+`historicalAmbitions`. The moved constant fields join a mod stack's signature only once a
+mod authors one of them in the same root, so unchanged older stacks keep their
+signatures.
+
+### Court life as data: regional files
+
+| File | Joins | Rule |
+| --- | --- | --- |
+| data/plots_west.js, plots_east.js, plots_south.js | `FBDATA.plots` (after data/intrigue.js) | Each declares `FBDATA.plots_<region>`, a table of plot records keyed by id. |
+| data/gatherings_west.js, gatherings_east.js, gatherings_south.js | `FBDATA.tournaments.programmes` and `.tracks`, `FBDATA.tournamentRules.programmes` and `.tracks` (after data/tournaments.js) | Each declares `FBDATA.gatherings_<region>` with `region` and the tables `programmes`, `tracks`, `programmeRules` and `trackRules`; a programme or track needs its same-id rule row. Every table is checked before any row joins. |
+| data/ambitions_west.js, ambitions_east.js, ambitions_south.js | `FBDATA.historicalAmbitions` (after data/ambitions.js) | Each declares the list `FBDATA.ambitions_<region>`, appended in order. |
+| data/circus_factions.js | declares `FBDATA.gatheringFactions` | Gathering factions keyed by id. Empty and not yet read. |
+
+An id that already exists in the joined table stops loading with a `Duplicate <region> ...`
+error; a regional file never replaces a record. Each file holds one labelled block per
+table, currently empty. Rows follow the existing record schemas of their tables until
+the contracts below add fields.
+
+### Court life as data: scheme constants
+
+`FBDATA.intrigue` holds these values that js/intrigue.js formerly fixed. A runtime mod may
+supply any subset of a group's fields; the rest keep their current values. The effective
+groups must hold every field shown, unknown fields reject the import, and a rejected
+import changes nothing.
+
+| Field | Default | Bounds | Meaning |
+| --- | --- | --- | --- |
+| `schemeOdds.baseChance` | 0.25 | 0-1 | Base chance of a plot without its own `baseChance`. |
+| `schemeOdds.actorIntrigue`, `targetIntrigue` | 0.035, 0.02 | -1 to 1 | Chance per point of the actor's and target's Intrigue. |
+| `schemeOdds.standingDivisor` | 500 | above 0, at most 100000 | Target Standing toward the actor divided by this adds to the chance. |
+| `schemeOdds.accompliceBase`, `accompliceIntrigue`, `accompliceMax` | 0.05, 0.01, 0.10 | -1 to 1, -1 to 1, 0-1 | An accepted accomplice adds `accompliceBase + min(accompliceMax, Intrigue*accompliceIntrigue)`. |
+| `schemeOdds.successMin`, `successMax` | 0.05, 0.90 | 0-1, min at most max | Clamp of the final chance. |
+| `schemeOdds.progressBase`, `progressSkillDivisor`, `progressDays` | 2, 3, 90 | 0-100, above 0 to 100, above 0 to 3600 | Daily progress is `(progressBase + skill/progressSkillDivisor)/progressDays` times the method's `progress`. |
+| `schemeOdds.sameResidenceProgress` | 1.25 | 0-10 | Progress multiplier for an accepted accomplice at the target's residence. |
+| `schemeOdds.exposureBase`, `compelledExposure`, `exposureMin`, `exposureMax` | 12, 10, 0, 95 | 0-100 each, min at most max | Yearly exposure is `clamp(exposureBase + method discovery + compelledExposure if compelled, exposureMin, exposureMax)`. |
+| `schemeOdds.paidAccompliceCost` | 10 | 0-100000 | Gold added to the cost when an accomplice is paid. |
+| `aiAccompliceChance` | 0.40 | 0-1 | Chance an AI scheme seeks an accomplice. |
+| `aiSeasonProgressDays` | 90 | 0-3600 | Days of daily progress an AI scheme gains each season. |
+| `captiveEscape.base`, `captiveIntrigue`, `captorIntrigue`, `min`, `max` | 0.08, 0.01, 0.005, 0.03, 0.25 | 0-1, -1 to 1, -1 to 1, 0-1, 0-1, min at most max | Seasonal escape chance `clamp(base + captive Intrigue*captiveIntrigue - captor Intrigue*captorIntrigue, min, max)`. |
+| `sacredOffense.pietyLoss`, `papalSeverity` | 20, 3 | 0-10000, integer 1-5 | Piety lost for a sentenced offense against clergy, and the hearing severity (1-4) from which a papal faith also excommunicates; 5 never does. |
+
+The AI pool limits `maxAiSchemes`, `aiStartsPerYear` and `aiPlayerFacingPerYear` are
+described with the other `intrigue` fields above.
+
+```json
+{
+  "intrigue": {
+    "schemeOdds": { "baseChance":0.3, "successMax":0.85 },
+    "captiveEscape": { "base":0.1 },
+    "aiAccompliceChance":0.25
+  }
+}
+```
+
+### Court life as data: gathering constants
+
+`FBDATA.tournamentRules` holds these groups, which js/tournaments.js formerly fixed. A
+mod merges each group field by field like the intrigue groups; `funding.prizeAccounts`
+is one field and is replaced whole.
+
+| Field | Default | Bounds | Meaning |
+| --- | --- | --- | --- |
+| `aiHosting.chance` | 0.12 | 0-1 | Seasonal chance an able AI ruler books an edition. |
+| `aiHosting.reserveMinimum`, `reserveIncome`, `reserveMargin` | 500, 4, 500 | 0-1000000, 0-100, 0-1000000 | The ruler must have `max(reserveMinimum, net income*reserveIncome, reserve target) + reserveMargin` available. |
+| `funding.prizeShare`, `servicesShare` | 0.5, 0.3 | 0-1, sum at most 1 | Shares of the budget for prizes and services; preparation receives the rest. |
+| `funding.prizeAccounts` | headline 0.5, archery 0.125, wrestling 0.125, perform 0.25 | exactly these four accounts, each 0-1, sum at most 1 | Share of the prize money in each retained escrow account. |
+| `staff.wageUnit`, `dailyShare`, `days` | 4, 0.6, 7 | above 0 to 1000, 0-1, above 0 to 360 | Reserved workforce `floor(services/wageUnit)` and daily staff credit `floor(services*dailyShare/days)`. |
+| `power.healthPivot`, `entrantHealth`, `characterHealth`, `fatigue` | 7, 0.3, 0.4, 0.65 | 0-10, -10 to 10, -10 to 10, 0-10 | Contest power adds `(health - healthPivot)` times the entrant or character weight and subtracts fatigue times `fatigue`. |
+| `power.gearMax`, `gearBattle`, `gearSponsored` | 3, 20, 1 | 0-20, 0-1000, 0-20 | Elite gear power `min(gearMax, battle equipment*gearBattle + gearSponsored if sponsored)`. |
+| `odds.base`, `spread`, `min`, `max` | 0.5, 24, 0.08, 0.92 | 0-1, above 0 to 1000, 0-1, 0-1, min at most max | Pair or team win chance `clamp(base + (a - b)/spread, min, max)`. |
+| `odds.injuryMax`, `injuryFatigue` | 0.6, 10 | 0-1, above 0 to 1000 | Injury risk `min(injuryMax, track injury*tactic risk*(1 + fatigue/injuryFatigue))`. |
+| `fees.min`, `max`, `fundingDivisor` | 2, 25, 500 | integers 0-100000 with min at most max, above 0 to 1000000 | Elite entry fee `min(max, max(min, floor(budget/fundingDivisor)))`. |
+| `incidentDays.field`, `security` | 0, 3 | integers 0-360 | Edition days of the host's field and security incidents; on a shared day the field incident is queued. |
+| `incidentDays.preparation`, `result`, `offer`, `celebration` | 2, 3, 4, 6 | integers 0-360 | Edition days of a participant's preparation, result, offer and celebration incidents. |
+
+```json
+{
+  "tournamentRules": {
+    "aiHosting": { "chance":0.2 },
+    "odds": { "spread":30 },
+    "fees": { "max":40 }
+  }
+}
+```
+
+Eight entrants, three rounds every two days, the elite entry requirements and the budget
+step of 25 stay fixed engine rules because player text states them.
+
+### Court life as data: plot kinds
+
+Reserved for the plot kind contract; the engine reads none of these fields yet. Today
+the five default plots `assassination`, `abduction`, `blackmail`, `fabricated_charge`
+and `sabotage` are hostile by engine list, and their outcomes, offense severity, conduct
+and one-lethal-scheme-per-target rule are keyed to those ids. The contract moves each
+into the plot row, and the five default rows reproduce today's behaviour:
+
+- `hostile`: true for a hostile plot, replacing the engine list.
+- `outcome`: `{ kind, ... }` with kind `death`, `captive` (through the captivity
+  profile), `leverage`, `foothold` (with a declared foothold kind), `countyModifier`
+  (with a modifier id), `opinion` (with a change), `trait` (with a trait id such as
+  blinded or maimed), `exile`, `deposition` (with a named claimant) or `disgrace`
+  (prestige and legitimacy loss).
+- `severity`: `{ failed, successful }`, hearing severities 1-4 read by both intrigue and
+  justice; the existing raise for a ruler, clergy or heir target stays.
+- `eligibility`: `eras`, `yearMin`, `yearMax`, `cultures` and `faiths` (with lineage),
+  `governmentForms` and `systems`.
+- `methods`: the existing method list.
+- `targetLimits`: `{ onePerTarget }`, replacing the one lethal or abduction scheme per
+  target rule.
+- `ai`: `{ weight }`, the chance weight of AI scheme choice.
+
+### Court life as data: gatherings
+
+Reserved for the gathering contract; the engine reads none of these fields yet. Default
+programme ids are `martial`, `mounted`, `lists`, `foot_races`, `horse_races` and
+`circus_races`; resolutions are `duel`, `team` and `score`; prize accounts are
+`headline`, `archery`, `wrestling` and `perform`. The contract adds:
+
+- Resolution kinds `ranking`, `wager` and `none` beside today's three, so a programme
+  rule may have no contest (feast, assembly, fair or festival) and offer only jobs and
+  spectating.
+- Programme rule `outcomes`: opinion changes, county modifier ids, standing with
+  gathering factions and a named trade good.
+- Programme rule `incidents`: an incident schedule of edition days and event ids,
+  defaulting to `incidentDays`.
+- `aiHosting` per government form or culture in tournamentRules, defaulting to the
+  current group.
+- `competitors`: data weights for real AI characters of the host and invited courts,
+  with generated entrants filling the remaining places.
+- Programme labels read from data instead of the furusiyya and martial-exercise labels.
+- `FBDATA.gatheringFactions` rows `{ name, desc, standing:{ min, max, start } }`, data
+  groups with their own standing that are not realms or characters.
+
+### Court life as data: historical ambitions
+
+Reserved for the historical ambition contract; the engine reads none of these fields
+yet. The default rows are `normandy`, `norway`, `england` and `sicily`, which keep
+today's AI rule: the first eligible realm in sorted order founds an ambition free. The
+contract adds:
+
+- `requirements`: culture and faiths with lineage, `eras`, `yearMin`, `yearMax`,
+  `governmentForms`, a named holy site or landmark, a building role, at least a number
+  of vassals and a treasury amount, beside today's checks.
+- `rewards`: today's tax or levy bonus, a county or realm modifier id, legitimacy, a law
+  or tradition unlock where a data id exists, a title restyle and prestige.
+- `tier` from 4 to 7.
+- `ai`: `{ chance, cost }` per row or government form; a row without it keeps the
+  default rule.
 
 ## Technology
 
@@ -8881,7 +9041,7 @@ receipt and queue remain authoritative; quotes are not saved.
 
 Tournament behaviour
 
-tournaments now accepts new ids in scales, programmes, tracks and tactics as well as its existing partial field updates. Each new id also supplies a same-id record in tournamentRules under the matching group. tournamentRules group records replace completely; its four default fields replace individually. Neither root registers code. Each group is limited to 64 definitions.
+tournaments now accepts new ids in scales, programmes, tracks and tactics as well as its existing partial field updates. Each new id also supplies a same-id record in tournamentRules under the matching group. tournamentRules group records replace completely; its four default fields replace individually, and its constant groups (aiHosting, funding, staff, power, odds, fees and incidentDays, described under Court life as data) merge field by field. Neither root registers code. Each group is limited to 64 definitions.
 
 A track rule chooses resolution (duel, team or score), prize (headline, archery, wrestling or perform, the four retained escrow accounts), optional capability, loseForfeit, serf, openVictory, averageSkills, stake and equipment. equipment is a boolean for elite contests only; false removes the battle equipment requirement and bonus. Contest tracks require a resolution and prize. loseForfeit applies only to duels. averageSkills lists 1-5 different skill ids. stake is 1-1000 and cannot be combined with a contest or wage. The existing track record supplies skill, contest, elite, male, career, wage, injury and severe. Every prize and payment still uses the canonical reserved accounts. Eight entrants and three rounds remain engine scheduling invariants.
 
