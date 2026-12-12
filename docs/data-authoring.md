@@ -748,6 +748,60 @@ Add a period programme or activity to its region's gatherings file together with
 
 Add a period ambition to its region's ambitions file with the existing historicalAmbitions fields; the existing validator checks it against every bookmark world's titles. Until the historical ambition contract lands, every ambition follows today's AI rule, so a new row is founded free by the first eligible AI realm.
 
+## Economy as data
+
+The council and Estates, taxes and the treasury, county markets and field supply keep their tuning in data. Each system's constants are balance keys in its own data file (data/institution_rules.js, data/tax_sources.js, data/market_profiles.js, data/supply_traditions.js) with the values the engine used before, read through FB.balanceFor, so tune them by era, government form, bookmark or mod balance rather than by editing engine code. Change a key in the layer that owns the difference: a government form for its own realms, a bookmark for one start, a mod for a whole campaign. An object or list key is replaced whole, so restate every row you keep. Typed tables for each system are reserved, empty and not yet read; regional rows go in their region's file and join the shared table at load, rejecting an id another file declares. Exact keys, values, ranges, reserved shapes and the protected default row ids are in docs/MODDING.md (Economy as data). Technology impact is none: the move changes no eligibility.
+
+### Council and Estates
+
+Authority, its drift, the seat and temper thresholds, every Standing and authority delta, the Estates vote weights and the motion length are balance keys in data/institution_rules.js. Period councils and assemblies are reserved for data/councils_west.js, data/councils_east.js and data/councils_south.js, each with one availability block in data/systems.js; the royal council and the Estates stay player-only.
+
+### Typed taxes and levies
+
+The castellany rent, the host upkeep goods and base basket and the event customs a fiscal settlement restricts are balance keys in data/tax_sources.js. Tax sources and extraordinary levies are reserved for data/taxes_west.js, data/taxes_east.js and data/taxes_south.js.
+
+### Market profiles
+
+The terrain output table, demand ratios, coastal, building and development terms, the war shock, the crisis ratio and price smoothing are balance keys in data/market_profiles.js. Terrain rows, demand profiles and declared shocks are reserved for its default and content blocks.
+
+### Supply traditions
+
+The reserve targets, regional depth, dues split, requisition consequences and resupply search limit are balance keys in data/supply_traditions.js. Supply traditions and depots are reserved for its default and content blocks.
+
+## Local life as data
+
+Local life numbers are balance keys: yearly county support retention, the size, ages, livelihoods and stations of settlement households, the local activity wait and each settlement kind's market weight. Tune them in the balance object of an era, government form, bookmark or mod, never in js/modifiers.js, js/localfolk.js or js/market.js. Each key is checked beyond its type (ranges, [fewest, most] pairs, the exact fields of a household table, settlement kind maps and career role pools) in the local life region of js/balance.js, so every layer rejects the same faults. A layer replaces a table key whole, so repeat every kind or field you keep. The defaults reproduce the former engine constants exactly, and the household draws keep their seeded order, so changing a default changes every start that does not override it. local-life-setup.spec.js imports a JSON mod that overrides every key and compares seeded 867 and 1066 starts, seasons and years with the former engine. Exact keys are in docs/MODDING.md (Local life as data). Technology impact is none: the move gates nothing.
+
+Later local life data has its own files and labelled blocks, so each part can be authored without editing shared tables: data/modifiers_conditional.js (conditional modifier contract rows and content, joined into FBDATA.modifiers), data/fx_keys.js (the effect key registry), data/local_folk.js with data/local_folk_west.js, data/local_folk_east.js and data/local_folk_south.js (local folk profiles and venues by region) and data/settlement_kinds.js (default and period settlement kinds). All of them are empty today and nothing reads them; none is a mod key yet. Each regional file declares one literal table per kind of record and joins it at load, rejecting an id that already exists. The engine keeps one labelled region for each reader: conditional modifiers in js/modifiers.js, local folk profiles in js/localfolk.js, settlement market weight in js/market.js and the local life validators in js/mods.js. The reserved record shapes are in the Local life as data sections of docs/designs/modifiers.md, docs/designs/characters.md and docs/designs/provinces.md. Engine code names no local life content id except the default rows listed in docs/MODDING.md.
+
+## Revolts and descent as data
+
+Revolt kinds, historical uprisings, breakaway profiles, descent paths and captivity profiles each have one data file and table, loaded empty after data/political_institutions.js (docs/MODDING.md, Revolts and descent as data; the record shapes are in docs/designs/war.md and docs/designs/descent.md). Nothing reads them yet and none is a mod key. When a contract lands, author rows only inside the labelled block of the owning file (the default block, or the West, East or South block of data/revolt_kinds.js and data/uprisings.js, or the by-government or by-tradition block of the profile and path files), name places by title and county id so the title id aliases follow each bookmark world, and keep the default rows' numbers so 867 and 1066 play as before. Prove each behaviour with two independent configurations, one of them a real JSON import.
+
+### Revolt balance keys
+
+The armed revolt numbers are balance keys in data/map_data.js (Revolts and descent block), read through FB.balanceFor. Retune them through an era, government form, bookmark or mod balance layer, not by editing js/rebellions.js; the default values are the earlier constants.
+
+### Revolt kinds
+
+Reserved for the revolt kind contract: rows go in the default, West, East and South blocks of data/revolt_kinds.js. The default row is commons_tax.
+
+### Historical uprisings
+
+Reserved for the historical uprising contract: rows go in the West, East and South blocks of data/uprisings.js, each naming a revolt kind, a date window and places per bookmark world.
+
+### Breakaway profiles
+
+Reserved for the breakaway profile contract: the default profile goes in the default block of data/breakaway_profiles.js and each government form's profile in the by-government block.
+
+### Descent paths
+
+Reserved for the descent path contract: one default row per step in the default block of data/descent_paths.js, and tradition, government, culture or era rows in the other block.
+
+### Captivity profiles
+
+Reserved for the captivity profile contract: the default profile in the default block of data/captivity_profiles.js and one profile per legal tradition in the other block.
+
 ## Period appearance
 
 Period appearance is presentation only. Its data lives in its own files so that each part can be authored without editing shared tables: data/looks.js (labelled blocks in FBDATA.looks, culture profiles in FBDATA.lookCultures), data/looks_<region>.js, data/wardrobes_<region>.js, data/item_art_<region>.js and data/items_<region>.js for the West, East and South regions. Each regional file declares one literal table and joins it to its shared table at load, rejecting an id that already exists. Grooming, dress and item art share one resolution chain (the culture's profile for the year, its nearest dated profile, lookFrom cultures, parent cultures, tradition, then the general look, with the faith layer on top), so the same authoring habits apply to all three: date every entry, give it a basis, cover a culture's years without a gap, and let the chain approximate a culture you have no evidence for instead of copying another's tables. Looks are derived on every paint and never saved; only the item origin is saved, and it is written by the engine, not authored. Engine code names no culture, faith, trait, tradition, bookmark or style, so every period difference belongs in data. Technology impact is none for appearance, which gates nothing; new items use the existing item technology fields. Exact fields are in docs/MODDING.md (Period appearance).

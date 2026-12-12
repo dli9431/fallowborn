@@ -538,9 +538,12 @@ window.FB = window.FB || {};
       delete state.player.pop;
     }
   };
+  /* Each New Year every county keeps balance countySupportYearlyRetention
+     of its base support, rounded toward zero. */
   FB.countySupportYear = function (state) {
     FB.ensureCountySupport(state);
-    for (const pid in state.countySupport) state.countySupport[pid] = Math.sign(state.countySupport[pid]) * Math.floor(Math.abs(state.countySupport[pid]) * 0.85);
+    const retention = FBDATA.balance.countySupportYearlyRetention;
+    for (const pid in state.countySupport) state.countySupport[pid] = Math.sign(state.countySupport[pid]) * Math.floor(Math.abs(state.countySupport[pid]) * retention);
     noteModifierMutation();
   };
 
@@ -612,6 +615,16 @@ window.FB = window.FB || {};
     rememberTickState(state);
     return storage;
   };
+
+  /* ===== Local life: conditional modifiers =====
+     Reserved for modifiers that attach and detach from data conditions, at
+     county, realm and character scope, evaluated once a season from an
+     index compiled by condition type and on the events that change a
+     condition's input, never daily per county. Their rows join
+     FBDATA.modifiers from data/modifiers_conditional.js, and the effect key
+     registry is FBDATA.fxKeys (data/fx_keys.js). Nothing is evaluated yet.
+     Record shapes: docs/designs/modifiers.md (Local life as data). */
+  /* ===== end conditional modifiers ===== */
 
   FB.modifierTick = function (state) {
     if (tickCacheCurrent(state) && state.turn < tickNextExpiry) return;

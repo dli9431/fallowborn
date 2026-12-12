@@ -76,6 +76,41 @@ window.FB = window.FB || {};
     return Array.isArray(rules.schemerTraits) ? rules.schemerTraits : [];
   }
 
+  /* ---------- Economy as data: council and Estates ----------
+     Crown authority and its yearly drift, the seat and temper thresholds and
+     every Standing and authority delta are balance keys
+     (data/institution_rules.js) read through FB.balanceFor with the player's
+     realm as the subject. FB.institutionBalanceFaults checks the council and
+     Estates keys of a composed balance table. Typed rules per government
+     form or culture, holder eligibility kinds and the motion and agenda
+     effect vocabulary extend this region. */
+  function rule(state, key) { return FB.balanceFor(state, 'player', key); }
+  const INSTITUTION_RANGES = {
+    councilAuthorityStart:{ min:0, max:100 },
+    councilAuthorityRest:{ min:0, max:100 },
+    councilAuthorityYearlyFall:{ min:0, max:100 },
+    councilAuthorityYearlyRise:{ min:0, max:100 },
+    councilFeudMembers:{ min:0, max:64, integer:true },
+    councilGiftTakeGold:{ min:0, max:100000 },
+    councilWarChestGold:{ min:0, max:100000 },
+    parliamentVoteRankByTier:{ list:true, length:16, min:-1, max:1 },
+    parliamentVotePrestigeDivisor:{ min:1, max:1000000 },
+    parliamentVoteStandingDivisor:{ min:1, max:1000000 },
+    parliamentVoteMin:{ min:0, max:1 },
+    parliamentVoteMax:{ min:0, max:1 },
+    parliamentMotionDays:{ min:1, max:3600, integer:true }
+  };
+  FB.institutionBalanceFaults = function (balance) {
+    const out = FB.balanceLayers.rangeFaults(balance, INSTITUTION_RANGES);
+    if (balance && typeof balance.parliamentVoteMin === 'number' &&
+        typeof balance.parliamentVoteMax === 'number' &&
+        balance.parliamentVoteMin > balance.parliamentVoteMax) {
+      out.push(FB.T('Balance key {key} must not exceed {other}.',
+        { key:'parliamentVoteMin', other:'parliamentVoteMax' }));
+    }
+    return out;
+  };
+
   FB.councilHolderEligible = function (state, seat, rid, appointment) {
     const realm = rid && state.realms[rid];
     if (!seat || seat.holderEligibility !== 'direct_vassal' ||
@@ -95,10 +130,10 @@ window.FB = window.FB || {};
   FB.councilEnsure = function (state) {
     if (!FB.councilActive(state)) return null;
     const fresh = !state.council;
-    if (fresh) state.council = { authority: 60, seats: {} };
+    if (fresh) state.council = { authority: rule(state, 'councilAuthorityStart'), seats: {} };
     const c = state.council;
     if (!c.seats) c.seats = {};
-    if (c.authority === undefined) c.authority = 60;
+    if (c.authority === undefined) c.authority = rule(state, 'councilAuthorityStart');
     const seats = FB.councilSeats(state);
     for (const vid of FB.playerVassals(state)) {
       const r = state.realms[vid];
@@ -171,6 +206,9 @@ window.FB = window.FB || {};
     const schemers = [];
     const sycophants = [];
     const traits = schemerTraits();
+    const effectiveAbove = rule(state, 'councilSeatEffectiveAbove');
+    const schemerAtMost = rule(state, 'councilSchemerStandingAtMost');
+    const sycophantFrom = rule(state, 'councilSycophantStandingFrom');
     let memberStanding = 0;
     let memberCount = 0;
     for (const seat of FB.councilSeats(state)) {
@@ -179,14 +217,14 @@ window.FB = window.FB || {};
       const realm = holderId && state.realms[holderId];
       const valid = FB.councilHolderEligible(state, seat, holderId, false);
       const value = valid ? standing(state, holderId) : 0;
-      const effective = valid && value > -50;
+      const effective = valid && value > effectiveAbove;
       if (valid) {
         seated[holderId] = seat.id;
         memberStanding += value;
         memberCount++;
         if (traits.indexOf((realm.ruler || {}).trait) >= 0 &&
-            value <= -1) schemers.push(holderId);
-        if (value >= 20) sycophants.push(holderId);
+            value <= schemerAtMost) schemers.push(holderId);
+        if (value >= sycophantFrom) sycophants.push(holderId);
       }
       seats.push({
         id:seat.id,
@@ -202,14 +240,14 @@ window.FB = window.FB || {};
     let vassalStanding = 0;
     for (const rid of vassalIds) vassalStanding += standing(state, rid);
     const authority = council && isFinite(Number(council.authority))
-      ? FB.effectiveCrownAuthority(state) : 60;
+      ? FB.effectiveCrownAuthority(state) : rule(state, 'councilAuthorityStart');
     return {
       formed:!!council,
       authority:authority,
-      consentBelow:FBDATA.balance.councilConsentBelow || 35,
-      charterAbove:FBDATA.balance.councilCharterAbove || 70,
+      consentBelow:rule(state, 'councilConsentBelow') || 35,
+      charterAbove:rule(state, 'councilCharterAbove') || 70,
       needsConsent:!!council &&
-        authority < (FBDATA.balance.councilConsentBelow || 35),
+        authority < (rule(state, 'councilConsentBelow') || 35),
       seats:seats,
       seated:seated,
       vacancyIds:seats.filter(function (seat) {
@@ -266,7 +304,8 @@ window.FB = window.FB || {};
   FB.councilAvgOpinion = FB.councilAvgStanding;
 
   FB.effectiveCrownAuthority = function (state) {
-    const base = state.council && state.council.authority !== undefined ? state.council.authority : 60;
+    const base = state.council && state.council.authority !== undefined
+      ? state.council.authority : rule(state, 'councilAuthorityStart');
     return FB.clamp(base + (FB.fiscalAuthority ? FB.fiscalAuthority(state) : 0), 0, 100);
   };
 
@@ -277,7 +316,7 @@ window.FB = window.FB || {};
        the middle of the same action, sometimes with the officer just removed. */
     const c = state.council || FB.councilEnsure(state);
     if (!c) return;
-    if (c.authority === undefined) c.authority = 60;
+    if (c.authority === undefined) c.authority = rule(state, 'councilAuthorityStart');
     c.authority = FB.clamp(c.authority + amt, 0, 100);
   };
 
@@ -293,8 +332,9 @@ window.FB = window.FB || {};
   FB.councilYearly = function (state) {
     const c = FB.councilEnsure(state);
     if (!c) return;
-    if (c.authority > 50) c.authority = Math.max(50, c.authority - 2);
-    else if (c.authority < 50) c.authority = Math.min(50, c.authority + 1);
+    const rest = rule(state, 'councilAuthorityRest');
+    if (c.authority > rest) c.authority = Math.max(rest, c.authority - rule(state, 'councilAuthorityYearlyFall'));
+    else if (c.authority < rest) c.authority = Math.min(rest, c.authority + rule(state, 'councilAuthorityYearlyRise'));
   };
 
   FB.councilAppoint = function (state, seatId, rid, options) {
@@ -317,9 +357,9 @@ window.FB = window.FB || {};
     }
     const old = c.seats[seatId];
     c.seats[seatId] = rid;
-    adjustStanding(state, rid, 10, 'appointment');
-    if (old && old !== rid) adjustStanding(state, old, -8, 'replacement');
-    FB.councilAuthority(state, -2); // every appointment embeds a magnate
+    adjustStanding(state, rid, rule(state, 'councilAppointStanding'), 'appointment');
+    if (old && old !== rid) adjustStanding(state, old, rule(state, 'councilAppointReplacedStanding'), 'replacement');
+    FB.councilAuthority(state, rule(state, 'councilAppointAuthority')); // every appointment embeds a magnate
     FB.news(state, FB.msg('news.council.appointed',
       '🏛 {ruler} of {realm} is raised to your council.', { ruler: r.ruler.name, realm: FB.realmNameParam(state, r) }));
     return { appointed:true, seatId:seatId, holderId:rid };
@@ -337,8 +377,8 @@ window.FB = window.FB || {};
     }
     c.seats[seatId] = null;
     const r = state.realms[rid];
-    adjustStanding(state, rid, -15, 'dismissal');
-    FB.councilAuthority(state, 4); // the crown asserts its prerogative
+    adjustStanding(state, rid, rule(state, 'councilDismissStanding'), 'dismissal');
+    FB.councilAuthority(state, rule(state, 'councilDismissAuthority')); // the crown asserts its prerogative
     FB.news(state, FB.msg('news.council.dismissed',
       '🏛 {ruler} of {realm} is dismissed from your council — and will not forget it.',
       { ruler: r ? r.ruler.name : '?', realm: r ? FB.realmNameParam(state, r) : '?' }));
@@ -391,7 +431,9 @@ window.FB = window.FB || {};
     const pool = FB.councilSchemers(state);
     return pool.length ? FB.pick(pool) : null;
   }
-  function sycophant(state) { return memberByTemper(state, null, 20); }
+  function sycophant(state) {
+    return memberByTemper(state, null, rule(state, 'councilSycophantStandingFrom'));
+  }
   FB.councilDecisionSeat = function (state, role) {
     const summary = FB.councilSummary(state);
     if (!summary || !summary.formed) return null;
@@ -472,8 +514,8 @@ window.FB = window.FB || {};
   FB.fns.council_charter_due = function (state) {
     const c = FB.councilEnsure(state);
     if (!c || !FB.councilMembers(state).length) return false;
-    return FB.effectiveCrownAuthority(state) >= (FBDATA.balance.councilCharterAbove || 70) &&
-      FB.councilAvgStanding(state) < -5;
+    return FB.effectiveCrownAuthority(state) >= (rule(state, 'councilCharterAbove') || 70) &&
+      FB.councilAvgStanding(state) < rule(state, 'councilCharterStandingBelow');
   };
   FB.fns.council_has_unseated = function (state) {
     const c = FB.councilEnsure(state);
@@ -492,20 +534,20 @@ window.FB = window.FB || {};
   /* effects */
   FB.fns.council_flatter_kind = function (state) {
     const m = sycophant(state) || FB.pick(FB.councilMembers(state));
-    if (m) adjustStanding(state, m.rid, 8, 'flatter_kind');
+    if (m) adjustStanding(state, m.rid, rule(state, 'councilFlatterKindStanding'), 'flatter_kind');
   };
   FB.fns.council_flatter_cold = function (state) {
     const m = sycophant(state) || FB.pick(FB.councilMembers(state));
-    if (m) adjustStanding(state, m.rid, -8, 'flatter_cold');
-    FB.councilAuthority(state, 2);
+    if (m) adjustStanding(state, m.rid, rule(state, 'councilFlatterColdStanding'), 'flatter_cold');
+    FB.councilAuthority(state, rule(state, 'councilFlatterColdAuthority'));
   };
   FB.fns.council_pet_grant = function (state) {
     const ms = FB.councilMembers(state);
-    if (ms.length) adjustStanding(state, FB.pick(ms).rid, 12, 'pet_grant');
+    if (ms.length) adjustStanding(state, FB.pick(ms).rid, rule(state, 'councilPetGrantStanding'), 'pet_grant');
   };
   FB.fns.council_pet_deny = function (state) {
     const ms = FB.councilMembers(state);
-    if (ms.length) adjustStanding(state, FB.pick(ms).rid, -8, 'pet_deny');
+    if (ms.length) adjustStanding(state, FB.pick(ms).rid, rule(state, 'councilPetDenyStanding'), 'pet_deny');
   };
   FB.fns.council_seat_demand_yes = function (state) {
     const c = FB.councilEnsure(state);
@@ -535,8 +577,8 @@ window.FB = window.FB || {};
     }
     const appointed = FB.councilAppoint(state, seatId, who);
     if (!appointed) return;
-    adjustStanding(state, who, 5, 'seat_demand_yes');
-    FB.councilAuthority(state, -1);
+    adjustStanding(state, who, rule(state, 'councilSeatDemandYesStanding'), 'seat_demand_yes');
+    FB.councilAuthority(state, rule(state, 'councilSeatDemandYesAuthority'));
   };
   FB.fns.council_seat_demand_no = function (state) {
     const c = FB.councilEnsure(state);
@@ -548,11 +590,11 @@ window.FB = window.FB || {};
     for (const vid of FB.playerVassals(state)) {
       if (!seated[vid] &&
           traits.indexOf((state.realms[vid].ruler || {}).trait) >= 0) {
-        adjustStanding(state, vid, -12, 'seat_demand_no');
+        adjustStanding(state, vid, rule(state, 'councilSeatDemandNoStanding'), 'seat_demand_no');
         break;
       }
     }
-    FB.councilAuthority(state, 2);
+    FB.councilAuthority(state, rule(state, 'councilSeatDemandNoAuthority'));
   };
   FB.fns.council_scheme_punish = function (state) {
     const m = schemer(state);
@@ -561,23 +603,23 @@ window.FB = window.FB || {};
     const dismissal = FB.councilDismissalStatus
       ? FB.councilDismissalStatus(state, m.seat.id) : { ready:true };
     if (!dismissal.ready) {
-      adjustStanding(state, m.rid, -10, 'scheme_exposed');
-      FB.councilAuthority(state, 3);
+      adjustStanding(state, m.rid, rule(state, 'councilSchemePunishStanding'), 'scheme_exposed');
+      FB.councilAuthority(state, rule(state, 'councilSchemePunishAuthority'));
       FB.news(state, FB.msg('news.council.scheme_holder_protected',
         '🕸 Evidence stains {ruler} of {realm}, but the charter keeps the confirmed officer at the board for the protected term.',
         { ruler:m.realm.ruler.name, realm:FB.realmNameParam(state, m.realm) }));
       return;
     }
     if (c && c.seats[m.seat.id] === m.rid) c.seats[m.seat.id] = null;
-    adjustStanding(state, m.rid, -10, 'scheme_punish');
-    FB.councilAuthority(state, 3);
+    adjustStanding(state, m.rid, rule(state, 'councilSchemePunishStanding'), 'scheme_punish');
+    FB.councilAuthority(state, rule(state, 'councilSchemePunishAuthority'));
     FB.news(state, FB.msg('news.council.scheme_punished',
       '🕸 {ruler} of {realm} is dragged from the council board in disgrace.',
       { ruler: m.realm.ruler.name, realm: FB.realmNameParam(state, m.realm) }));
   };
   FB.fns.council_scheme_mercy = function (state) {
     const m = schemer(state);
-    if (m) adjustStanding(state, m.rid, 12, 'scheme_mercy');
+    if (m) adjustStanding(state, m.rid, rule(state, 'councilSchemeMercyStanding'), 'scheme_mercy');
   };
   FB.fns.council_scheme_rooted = function (state) {
     // the king's own hunt finds the spider (skill-chance success path)
@@ -586,12 +628,13 @@ window.FB = window.FB || {};
   FB.fns.council_scheme_fest = function (state) {
     // whispers turn the board: one random officer thinks less of you
     const ms = FB.councilMembers(state);
-    if (ms.length) adjustStanding(state, FB.pick(ms).rid, -10, 'scheme_fest');
+    if (ms.length) adjustStanding(state, FB.pick(ms).rid, rule(state, 'councilSchemeFestStanding'), 'scheme_fest');
   };
   FB.fns.council_charter_seal = function (state) {
-    FB.councilAuthority(state, -25);
+    FB.councilAuthority(state, rule(state, 'councilCharterSealAuthority'));
+    const sealStanding = rule(state, 'councilCharterSealStanding');
     for (const vid of FB.playerVassals(state)) {
-      adjustStanding(state, vid, 15, 'charter_seal');
+      adjustStanding(state, vid, sealStanding, 'charter_seal');
     }
     if (FB.grantPrivilege) {
       FB.grantPrivilege(state, 'office_confirmation', {
@@ -603,9 +646,10 @@ window.FB = window.FB || {};
       '📜 You set your seal to the charter of liberties. The {term:baron.other} disperse, satisfied — for now.', {}));
   };
   FB.fns.council_defy_hold = function (state) {
-    FB.councilAuthority(state, 5);
+    FB.councilAuthority(state, rule(state, 'councilDefyHoldAuthority'));
+    const holdStanding = rule(state, 'councilDefyHoldStanding');
     for (const vid of FB.playerVassals(state)) {
-      adjustStanding(state, vid, -5, 'defy_hold');
+      adjustStanding(state, vid, holdStanding, 'defy_hold');
     }
   };
   FB.fns.council_defy_fail = function (state) {
@@ -616,19 +660,20 @@ window.FB = window.FB || {};
     for (const v of vs) {
       if (standing(state, v) < standing(state, worst)) worst = v;
     }
-    adjustStanding(state, worst, -25, 'defy_fail');
+    adjustStanding(state, worst, rule(state, 'councilDefyFailStanding'), 'defy_fail');
     FB.queueEvent(state, 'vassal_revolt', { rid:worst });
   };
   FB.fns.council_gift_take = function (state, ctx) {
     if (ctx && ctx.treasuryPaid) return false;
     const m = sycophant(state) || FB.pick(FB.councilMembers(state));
-    if (!FB.treasuryTransfer(state, m ? FB.treasuryCounterparty(state, m.rid) : null, 'player', 20, true)) return false;
+    if (!FB.treasuryTransfer(state, m ? FB.treasuryCounterparty(state, m.rid) : null, 'player',
+      rule(state, 'councilGiftTakeGold'), true)) return false;
     if (ctx) ctx.treasuryPaid = true;
-    if (m) adjustStanding(state, m.rid, 5, 'gift_take');
+    if (m) adjustStanding(state, m.rid, rule(state, 'councilGiftTakeStanding'), 'gift_take');
   };
   FB.fns.council_gift_wave = function (state) {
     const m = sycophant(state) || FB.pick(FB.councilMembers(state));
-    if (m) adjustStanding(state, m.rid, -3, 'gift_wave');
+    if (m) adjustStanding(state, m.rid, rule(state, 'councilGiftWaveStanding'), 'gift_wave');
   };
   FB.fns.council_feud_side = function (state) {
     const ms = FB.councilMembers(state);
@@ -637,13 +682,15 @@ window.FB = window.FB || {};
     let b = FB.pick(ms);
     let guard = 0;
     while (b.rid === a.rid && guard++ < 10) b = FB.pick(ms);
-    adjustStanding(state, a.rid, 10, 'feud_side');
-    adjustStanding(state, b.rid, -10, 'feud_side');
+    const side = rule(state, 'councilFeudSideStanding');
+    adjustStanding(state, a.rid, side, 'feud_side');
+    adjustStanding(state, b.rid, -side, 'feud_side');
   };
   FB.fns.council_feud_peace = function (state) {
     const ms = FB.councilMembers(state);
-    for (const m of ms.slice(0, 3)) {
-      adjustStanding(state, m.rid, 8, 'feud_peace');
+    const amount = rule(state, 'councilFeudPeaceStanding');
+    for (const m of ms.slice(0, rule(state, 'councilFeudMembers'))) {
+      adjustStanding(state, m.rid, amount, 'feud_peace');
     }
   };
 
@@ -667,8 +714,8 @@ window.FB = window.FB || {};
     const dismissal = FB.councilDismissalStatus
       ? FB.councilDismissalStatus(state, member.seat.id) : { ready:true };
     if (!dismissal.ready) {
-      adjustStanding(state, member.rid, -10, 'plot_exposed_protected');
-      FB.councilAuthority(state, 3);
+      adjustStanding(state, member.rid, rule(state, 'councilPlotExposeStanding'), 'plot_exposed_protected');
+      FB.councilAuthority(state, rule(state, 'councilPlotExposeAuthority'));
       FB.news(state, FB.msg('news.council.plot_exposed_protected',
         '🕸 {ruler} of {realm} is exposed before the board, but the charter preserves the confirmed term.',
         { ruler:member.realm.ruler.name, realm:FB.realmNameParam(state, member.realm) }));
@@ -678,8 +725,8 @@ window.FB = window.FB || {};
     if (state.council && state.council.seats[member.seat.id] === member.rid) {
       state.council.seats[member.seat.id] = null;
     }
-    adjustStanding(state, member.rid, -10, 'plot_exposed');
-    FB.councilAuthority(state, 3);
+    adjustStanding(state, member.rid, rule(state, 'councilPlotExposeStanding'), 'plot_exposed');
+    FB.councilAuthority(state, rule(state, 'councilPlotExposeAuthority'));
     FB.news(state, FB.msg('news.council.plot_exposed',
       '🕸 {ruler} of {realm} is exposed and driven from the Council board.',
       { ruler:member.realm.ruler.name, realm:FB.realmNameParam(state, member.realm) }));
@@ -695,8 +742,8 @@ window.FB = window.FB || {};
       }
       return false;
     }
-    adjustStanding(state, member.rid, 12, 'plot_mercy');
-    FB.councilAuthority(state, -6);
+    adjustStanding(state, member.rid, rule(state, 'councilPlotMercyStanding'), 'plot_mercy');
+    FB.councilAuthority(state, rule(state, 'councilPlotMercyAuthority'));
     FB.fns.plot_end(state);
     return true;
   };
@@ -709,76 +756,91 @@ window.FB = window.FB || {};
       }
       return false;
     }
-    state.player.prestige += 5;
+    state.player.prestige += rule(state, 'councilPlotManufacturePrestige');
     return FB.fns.plot_council_expose(state, ctx);
   };
 
   FB.fns.plot_council_failure = function (state, ctx) {
     const member = councilPlotMember(state, ctx);
-    if (member) adjustStanding(state, member.rid, -10, 'plot_failure');
-    FB.councilAuthority(state, 6);
+    if (member) adjustStanding(state, member.rid, rule(state, 'councilPlotFailureStanding'), 'plot_failure');
+    FB.councilAuthority(state, rule(state, 'councilPlotFailureAuthority'));
     FB.fns.plot_end(state);
     return !!member;
   };
 
   FB.fns.plot_council_discovery = function (state, ctx) {
     const member = councilPlotMember(state, ctx);
-    if (member) adjustStanding(state, member.rid, -6, 'plot_discovery');
-    FB.councilAuthority(state, 4);
+    if (member) adjustStanding(state, member.rid, rule(state, 'councilPlotDiscoveryStanding'), 'plot_discovery');
+    FB.councilAuthority(state, rule(state, 'councilPlotDiscoveryAuthority'));
     FB.fns.plot_end(state);
     return !!member;
   };
   FB.fns.council_feud_fail = function (state) {
     const ms = FB.councilMembers(state);
-    for (const m of ms.slice(0, 3)) {
-      adjustStanding(state, m.rid, -6, 'feud_fail');
+    const amount = rule(state, 'councilFeudFailStanding');
+    for (const m of ms.slice(0, rule(state, 'councilFeudMembers'))) {
+      adjustStanding(state, m.rid, amount, 'feud_fail');
     }
   };
   FB.fns.council_market_concession = function (state) {
-    noteSeatDecision(state, 'market', -3, 5, 'market_concession');
+    noteSeatDecision(state, 'market', rule(state, 'councilMarketConcessionAuthority'),
+      rule(state, 'councilMarketConcessionStanding'), 'market_concession');
   };
   FB.fns.council_market_prerogative = function (state) {
-    noteSeatDecision(state, 'market', 4, 8, 'market_prerogative');
+    noteSeatDecision(state, 'market', rule(state, 'councilMarketPrerogativeAuthority'),
+      rule(state, 'councilMarketPrerogativeStanding'), 'market_prerogative');
   };
   FB.fns.council_toll_refusal = function (state) {
-    noteSeatDecision(state, 'market', 2, -5, 'toll_refusal');
+    noteSeatDecision(state, 'market', rule(state, 'councilTollRefusalAuthority'),
+      rule(state, 'councilTollRefusalStanding'), 'toll_refusal');
   };
   FB.fns.council_muster_impose = function (state) {
-    noteSeatDecision(state, 'muster', 3, 6, 'muster_impose');
+    noteSeatDecision(state, 'muster', rule(state, 'councilMusterImposeAuthority'),
+      rule(state, 'councilMusterImposeStanding'), 'muster_impose');
   };
   FB.fns.council_muster_concede = function (state) {
-    noteSeatDecision(state, 'muster', -4, -6, 'muster_concede');
+    noteSeatDecision(state, 'muster', rule(state, 'councilMusterConcedeAuthority'),
+      rule(state, 'councilMusterConcedeStanding'), 'muster_concede');
   };
   FB.fns.council_muster_supply = function (state) {
-    noteSeatDecision(state, 'muster', -1, 2, 'muster_supply');
+    noteSeatDecision(state, 'muster', rule(state, 'councilMusterSupplyAuthority'),
+      rule(state, 'councilMusterSupplyStanding'), 'muster_supply');
   };
   FB.fns.council_domain_prepare = function (state) {
-    noteBoardDecision(state, -4, 3, 'domain_prepare');
+    noteBoardDecision(state, rule(state, 'councilDomainPrepareAuthority'),
+      rule(state, 'councilDomainPrepareStanding'), 'domain_prepare');
   };
   FB.fns.council_domain_custom = function (state) {
-    noteBoardDecision(state, -2, 1, 'domain_custom');
+    noteBoardDecision(state, rule(state, 'councilDomainCustomAuthority'),
+      rule(state, 'councilDomainCustomStanding'), 'domain_custom');
   };
   FB.fns.council_domain_refuse = function (state) {
-    noteBoardDecision(state, 4, -5, 'domain_refuse');
+    noteBoardDecision(state, rule(state, 'councilDomainRefuseAuthority'),
+      rule(state, 'councilDomainRefuseStanding'), 'domain_refuse');
   };
   FB.fns.council_sanctuary_confirm = function (state) {
-    noteSeatDecision(state, 'almonry', -3, 6, 'sanctuary_confirm');
+    noteSeatDecision(state, 'almonry', rule(state, 'councilSanctuaryConfirmAuthority'),
+      rule(state, 'councilSanctuaryConfirmStanding'), 'sanctuary_confirm');
   };
   FB.fns.council_sanctuary_tax = function (state) {
-    noteSeatDecision(state, 'almonry', 3, -8, 'sanctuary_tax');
+    noteSeatDecision(state, 'almonry', rule(state, 'councilSanctuaryTaxAuthority'),
+      rule(state, 'councilSanctuaryTaxStanding'), 'sanctuary_tax');
   };
   FB.fns.council_sanctuary_relief = function (state) {
-    noteSeatDecision(state, 'almonry', -1, 4, 'sanctuary_relief');
+    noteSeatDecision(state, 'almonry', rule(state, 'councilSanctuaryReliefAuthority'),
+      rule(state, 'councilSanctuaryReliefStanding'), 'sanctuary_relief');
   };
   FB.fns.council_war_chest = function (state) {
     const p = state.player;
     const ms = FB.councilMembers(state);
-    const gold = 10 * Math.max(1, ms.length);
+    const share = rule(state, 'councilWarChestGold');
+    const gold = share * Math.max(1, ms.length);
     if (ms.length) {
-      for (const m of ms) FB.treasuryTransfer(state, FB.treasuryCounterparty(state, m.rid), 'player', 10, true);
+      for (const m of ms) FB.treasuryTransfer(state, FB.treasuryCounterparty(state, m.rid), 'player', share, true);
     } else FB.treasuryTransfer(state, null, 'player', gold, true);
-    FB.councilAuthority(state, -6);
-    for (const m of ms) adjustStanding(state, m.rid, -5, 'war_chest');
+    FB.councilAuthority(state, rule(state, 'councilWarChestAuthority'));
+    const chestStanding = rule(state, 'councilWarChestStanding');
+    for (const m of ms) adjustStanding(state, m.rid, chestStanding, 'war_chest');
     FB.news(state, FB.msg('news.council.war_chest',
       '💰 The council grants a war subsidy of {money:gold} — and notes the precedent.', { gold: gold }));
   };

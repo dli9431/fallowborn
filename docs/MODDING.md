@@ -4247,6 +4247,120 @@ omitting the record projects base effects. `FB.addModifier` accepts an absolute
 `options.supportStacks` value. War records retain `aggressionSequence` and realm
 records retain `aggressionDeclarations`, so escalation survives history trimming.
 
+## Local life as data
+
+Local life is the everyday life of a county: its resident households, the places the
+player meets them, the kinds of settlement they live in, the market stock those
+settlements add, and the yearly fall of county support. Its numbers are
+`FBDATA.balance` keys, so every balance layer (era, government form, bookmark and mod;
+see Layered balance) can tune them. With the default values every start generates the
+same households and plays exactly as before these keys existed.
+
+Four tables are declared for later local life data and are empty today:
+`FBDATA.fxKeys` (`data/fx_keys.js`), `FBDATA.localFolkProfiles` and
+`FBDATA.localFolkVenues` (`data/local_folk.js`, joined by `data/local_folk_west.js`,
+`data/local_folk_east.js` and `data/local_folk_south.js`) and `FBDATA.settlementKinds`
+(`data/settlement_kinds.js`). `data/modifiers_conditional.js` joins its rows into
+`FBDATA.modifiers`. Each joining file rejects an id that already exists. None of the
+four tables is a mod key yet: an import naming `fxKeys`, `localFolkProfiles`,
+`localFolkVenues` or `settlementKinds` is rejected as an unsupported top-level key. Their
+reserved record shapes are in the Local life as data sections of
+`docs/designs/modifiers.md`, `docs/designs/characters.md` and
+`docs/designs/provinces.md`.
+
+### Local life balance keys
+
+| Key | Default | Meaning | Accepted values |
+|---|---|---|---|
+| `countySupportYearlyRetention` | `0.85` | Share of each county's base Popular support kept at New Year, rounded toward zero | number from 0 to 1 |
+| `localFolkHouseholds` | `3` | Households generated in an active county | whole number from 0 to 12 |
+| `localFolkFamilyHouseholds` | `2` | How many of those households, counted first, are couples with children; the rest are adult siblings | whole number from 0 to 12 |
+| `localFolkSettlementSlots` | `3` | Households are placed in turn over this many leading settlement slots | whole number from 1 to 8 |
+| `localFolkHouseholdAges` | `{ "head":[24, 50], "spouseOffset":[-6, 5], "spouse":[20, 48], "childMax":15, "parentAtBirth":17, "sibling":[18, 48] }` | Ages in a new household, below | exactly these six fields |
+| `localFolkHouseholdSizes` | `{ "children":[1, 2], "siblings":[1, 2] }` | Children of each couple, and adults in each sibling household | exactly these two fields |
+| `localFolkAdultAge` | `16` | A resident child takes up an adult career rank at this age, when generated and at New Year | whole number from 1 to 120 |
+| `localFolkProfessionPools` | `{ "village":["labor", "labor", "craft"], "town":["craft", "trading", "labor"], "city":["trading", "craft", "learned"] }` | Career roles the residents of each settlement kind take in turn; each role gives its default career | settlement kind id to a non-empty list of career roles; `village` is required |
+| `localFolkUnfreeLabourChance` | `0.6` | Chance that a labouring resident is unfree rather than a freeholder | number from 0 to 1 |
+| `localFolkTraderStationChance` | `{ "city":0.25 }` | Per settlement kind, the chance that a trading resident is gentry | settlement kind id to a number from 0 to 1 |
+| `localFolkActivityCooldownDays` | `30` | Days before the player can share another local activity with the same resident | whole number from 0 to 3600 |
+| `settlementMarketWeights` | `{ "city":1.6, "town":1.25, "castle":0.9 }` | Market stock each visible settlement of that kind adds to its county | settlement kind id to a number from 0 to 100 |
+| `settlementMarketWeightDefault` | `0.55` | Weight of a settlement kind `settlementMarketWeights` does not list | number from 0 to 100 |
+
+Household ages: the head of a couple is `head` years old; the spouse differs by
+`spouseOffset` and is then held within `spouse`. Each child is at most `childMax` years
+old and at most the younger parent's age less `parentAtBirth`. Each adult sibling is
+`sibling` years old. Every pair is `[fewest, most]` in whole numbers, fewest first:
+`head`, `spouse` and `sibling` from 0 to 120, `spouseOffset` from -120 to 120; `childMax`
+and `parentAtBirth` are whole numbers from 0 to 120. The size pairs run from 0 to 12 for
+`children` and from 1 to 12 for `siblings`.
+
+A settlement kind id is lower case: a letter, then letters, digits or underscores. A
+settlement kind with no profession pool uses the `village` pool. A career role is one
+that some career takes as its primary role, such as `labor`, `craft`, `trading` or
+`learned`.
+
+A layer replaces the whole value of each key it names, so an override of a table key
+repeats every field or kind it keeps. Every layer is checked the same way: a fault in an
+era, government form or bookmark blocks activation, and a fault in a mod rejects the
+whole import before anything changes, with messages such as `Balance key
+localFolkHouseholds must be a whole number from 0 to 12.`
+
+Household numbers apply to households generated from then on. A lower
+`localFolkHouseholds` does not remove a county's existing households; a higher one adds
+households at the next arrival, New Year or household change in that county.
+
+```json
+{
+  "name": "Busy market towns",
+  "balance": {
+    "localFolkHouseholds": 4,
+    "localFolkProfessionPools": {
+      "village": ["labor", "labor", "craft"],
+      "town": ["trading", "craft", "trading"],
+      "city": ["trading", "craft", "learned"]
+    },
+    "localFolkTraderStationChance": { "town": 0.1, "city": 0.25 },
+    "settlementMarketWeights": { "city": 1.8, "town": 1.4, "castle": 0.9 }
+  }
+}
+```
+
+### Local life default rows
+
+Engine code names no local life content id except these default rows. Later local life
+data keeps them:
+
+- settlement kinds `village`, `town` and `city`, the kinds settlement promotion
+  produces; `village` is also the fallback profession pool;
+- the local folk profile `default`, which is the `localFolk*` balance keys above;
+- the local folk venues `commons`, `work`, `worship` and `hospitality`, which queue the
+  events `local_folk_commons`, `local_folk_work`, `local_folk_worship` and
+  `local_folk_hospitality`;
+- the modifier effect keys listed under Temporary modifiers.
+
+### Conditional modifiers
+
+`data/modifiers_conditional.js` holds a contract rows block and a content block. Its rows
+use the ordinary modifier record shape and join `FBDATA.modifiers` at load; an id that
+already exists is a load error. Nothing evaluates attach conditions yet, so a row there
+would act as an ordinary modifier. Mods keep adding modifiers under the `modifiers` key.
+
+### Effect key registry
+
+`FBDATA.fxKeys` (`data/fx_keys.js`) is the registry of modifier effect keys and the code
+that reads each one. It is empty, and modifier validation does not read it yet; the
+supported keys remain those listed under Temporary modifiers.
+
+### Local folk profiles and venues
+
+`FBDATA.localFolkProfiles` and `FBDATA.localFolkVenues` are empty. Every county uses the
+default profile (the balance keys above) and the four default venues.
+
+### Settlement kinds
+
+`FBDATA.settlementKinds` is empty. Settlement promotion still uses the thresholds in
+Settlements, and settlement market weight uses the balance keys above.
+
 ## Buildings
 
 Construction applicability
@@ -5143,6 +5257,217 @@ The bundled Fishing Boat keeps fishing_boat_business and its ordered saved upgra
   character ID order without RNG. Unstaffed rows report locale-neutral
   `no_eligible_worker`, `eligible_workers_locked`, or `allocated_higher_yield`.
   Applying a preview requires its current signature and therefore rejects stale plans.
+
+## Economy as data
+
+The royal council, the Estates, the player's tax, the daily host upkeep quote,
+fiscal crises, county markets and field provisioning read their tuning from
+data in two forms.
+
+- Balance keys. The constants these systems used are keys of `FBDATA.balance`,
+  added by `data/institution_rules.js`, `data/tax_sources.js`,
+  `data/market_profiles.js` and `data/supply_traditions.js` with the values the
+  engine used before, so play is unchanged. Each is read through
+  `FB.balanceFor` (see Layered balance), so an era, a government form for its
+  own realms, a bookmark or a mod's `balance` object can change it, in
+  addition to the sites Layered balance lists. A value must keep its default's
+  type, and an object or list key is replaced whole. A mod is also rejected
+  when a key below leaves its range; the check reads the balance table the mod
+  composes over the active one, so paired limits are checked together.
+- Reserved tables. The typed tables below are declared, empty and unread, and
+  a mod cannot add to them yet. Their record shapes are fixed here so the
+  regional files can be authored against them. A regional table joins its
+  shared table at load, and an id another file already declares stops the
+  load with an error.
+
+Protected default row ids: `customary_council` and `customary_estates`
+(`institutionRules`), `customary_revenue` (`taxSources`), `customary_demand`
+(`marketDemandProfiles`) and `customary_supply` (`supplyTraditions`). Each
+reproduces the balance keys of its system, and the engine may name these ids.
+
+### Council and Estates
+
+Balance keys (`data/institution_rules.js`), read with the player's realm as
+the subject for the council and the liege's realm for the Estates:
+
+- Authority: `councilAuthorityStart` 60 (a new council, and the reading before
+  one forms), `councilAuthorityRest` 50, `councilAuthorityYearlyFall` 2 and
+  `councilAuthorityYearlyRise` 1 (the yearly drift towards rest).
+- Thresholds: `councilSeatEffectiveAbove` -50 (a seat grants its bonus while
+  its holder's Standing is above this), `councilSchemerStandingAtMost` -1,
+  `councilSycophantStandingFrom` 20, `councilCharterStandingBelow` -5 (with
+  `councilCharterAbove` authority).
+- Appointment and dismissal: `councilAppointStanding` 10,
+  `councilAppointReplacedStanding` -8, `councilAppointAuthority` -2,
+  `councilDismissStanding` -15, `councilDismissAuthority` 4.
+- Council event outcomes (Standing for the named member or members, authority
+  for the crown): `councilFlatterKindStanding` 8, `councilFlatterColdStanding`
+  -8, `councilFlatterColdAuthority` 2, `councilPetGrantStanding` 12,
+  `councilPetDenyStanding` -8, `councilSeatDemandYesStanding` 5,
+  `councilSeatDemandYesAuthority` -1, `councilSeatDemandNoStanding` -12,
+  `councilSeatDemandNoAuthority` 2, `councilSchemePunishStanding` -10,
+  `councilSchemePunishAuthority` 3, `councilSchemeMercyStanding` 12,
+  `councilSchemeFestStanding` -10, `councilCharterSealAuthority` -25,
+  `councilCharterSealStanding` 15, `councilDefyHoldAuthority` 5,
+  `councilDefyHoldStanding` -5, `councilDefyFailStanding` -25,
+  `councilGiftTakeGold` 20, `councilGiftTakeStanding` 5,
+  `councilGiftWaveStanding` -3, `councilFeudSideStanding` 10 (the other member
+  loses it), `councilFeudMembers` 3, `councilFeudPeaceStanding` 8,
+  `councilFeudFailStanding` -6.
+- Council counter-plot: `councilPlotExposeStanding` -10,
+  `councilPlotExposeAuthority` 3, `councilPlotMercyStanding` 12,
+  `councilPlotMercyAuthority` -6, `councilPlotManufacturePrestige` 5,
+  `councilPlotFailureStanding` -10, `councilPlotFailureAuthority` 6,
+  `councilPlotDiscoveryStanding` -6, `councilPlotDiscoveryAuthority` 4.
+- Seat and board decisions, as authority then Standing:
+  `councilMarketConcession...` -3 and 5, `councilMarketPrerogative...` 4 and 8,
+  `councilTollRefusal...` 2 and -5, `councilMusterImpose...` 3 and 6,
+  `councilMusterConcede...` -4 and -6, `councilMusterSupply...` -1 and 2,
+  `councilDomainPrepare...` -4 and 3, `councilDomainCustom...` -2 and 1,
+  `councilDomainRefuse...` 4 and -5, `councilSanctuaryConfirm...` -3 and 6,
+  `councilSanctuaryTax...` 3 and -8, `councilSanctuaryRelief...` -1 and 4,
+  each key ending in `Authority` or `Standing`; `councilWarChestGold` 10 (per
+  member), `councilWarChestAuthority` -6, `councilWarChestStanding` -5.
+- Estates vote: `parliamentVoteBase` 0.30, `parliamentVoteRankByTier`
+  [0, 0, 0, 0.05, 0.12, 0.20] (indexed by the player's tier),
+  `parliamentVoteDiplomacyPer` 0.02, `parliamentVotePrestigeDivisor` 1200,
+  `parliamentVoteStandingDivisor` 400, `parliamentVoteEvidence` 0.15,
+  `parliamentVoteMin` 0.1, `parliamentVoteMax` 0.85.
+- Estates outcomes: `parliamentMotionDays` 90, `parliamentScutageAidRise`
+  0.02, `parliamentAidHikeRebuffStanding` -12, `parliamentRedressWonStanding`
+  -5, `parliamentRedressLostStanding` -8, `parliamentTradeRedressStanding` -5,
+  `parliamentScutagePassStanding` 5, `parliamentSubsidyPayStanding` 12,
+  `parliamentPlotEvidencePrestige` 5, `parliamentPlotReliefStanding` -12,
+  `parliamentPlotFailureStanding` -12.
+
+The existing `councilConsentBelow`, `councilCharterAbove`, `parliamentAid...`,
+`parliamentSessionChance`, `parliamentSubsidyGold` and `parliamentMotionCost`
+keys are read the same way. Ranges: `councilAuthorityStart`,
+`councilAuthorityRest` and the two drift keys 0 to 100; `councilFeudMembers` a
+whole number 0 to 64; the two gold keys 0 to 100000;
+`parliamentVoteRankByTier` at most 16 numbers from -1 to 1; the two divisors 1
+to 1000000; `parliamentVoteMin` and `parliamentVoteMax` 0 to 1 with the
+minimum not above the maximum; `parliamentMotionDays` a whole number 1 to
+3600.
+
+Reserved tables (`data/institution_rules.js`, regional rows in
+`data/councils_west.js`, `data/councils_east.js` and `data/councils_south.js`
+as `FBDATA.councils_<region>` and `FBDATA.assemblies_<region>`):
+
+- `FBDATA.institutionRules[id]`: `{ institution:'council'|'estates',
+  governmentForms?, cultures?, balance:{ <council or Estates key>:value } }`.
+  The first matching row's values apply over the balance keys for the realm
+  the system reads; the default rows match every realm and name no keys.
+- `FBDATA.institutionEffects[id]`: one motion or agenda effect,
+  `{ kind:'aid'|'scutage'|'standing'|'authority'|'add_modifier'|'remove_modifier'|'grant_privilege'|'set_law',
+  target?:'liege'|'member'|'seat'|'board'|'vassals', amount?, modifier?,
+  privilege?, law? }`, naming only existing data ids.
+- `FBDATA.periodCouncils[id]`: `{ name, seats:{ <seatId>:{ name, bonusKey,
+  bonusAmount, holderEligibility } }, rules? }`, where `rules` names an
+  `institutionRules` row.
+- `FBDATA.periodAssemblies[id]`: `{ name, tiers:[tier], rules?, agendas? }`,
+  where `agendas` lists `parliamentAgendas` ids.
+- `FBDATA.institutionAvailability[id]` (`data/systems.js`, one block per
+  region): `{ institution:<periodCouncils or periodAssemblies id>,
+  kind:'council'|'assembly', yearMin?, yearMax?, faiths?, cultures?,
+  governmentForms? }`. The royal council and the Estates remain player-only.
+
+### Typed taxes and levies
+
+Balance keys (`data/tax_sources.js`): `castellanyRent` 6 (a baron's seasonal
+castellany rent, scaled by the home county's tax modifiers);
+`hostUpkeepPricedGoods` ["materials", "transport", "wares", "luxuries"] (the
+goods the daily host upkeep quote prices at the host's county; others price at
+1) and `hostUpkeepBaseBasket` { materials:0.25, transport:0.2 } (each host's
+base basket, goods to shares), both read once per supply pass for the
+campaign; `fiscalCrisisRevocationCustoms` ["vassal_reclaim", "vassal_refuse"]
+and `fiscalCrisisRecruitCustoms` ["war_mercs", "ghw_recruit_mercenaries",
+"ghw_recruit_knights", "ghw_recruit_adventurers"] (the event customs a fiscal
+settlement or land sale checks for the revocation refund and the hiring
+restriction). The fiscal crisis stages keep their `fiscalCrisis` key, now read
+through `FB.balanceFor` with the player's realm as the subject. Ranges:
+`castellanyRent` 0 to 100000; the priced goods at most 32 known market goods;
+the basket known market goods to shares of zero or more; each custom list at
+most 32 non-empty ids.
+
+Reserved tables (`data/tax_sources.js`, regional rows in `data/taxes_west.js`,
+`data/taxes_east.js` and `data/taxes_south.js` as `FBDATA.taxes_<region>` and
+`FBDATA.levies_<region>`):
+
+- `FBDATA.taxSources[id]`: `{ name, basis:'development'|'population'|'community'|'market_flow'|'land'|'tribute',
+  rate, community?:{ faith?, culture? }, eligibility?:{ governmentForms?,
+  cultures?, faiths?, eras?, holderFaith?:'same'|'other' }, standing?,
+  support?, collectionCost? }`. The default row reproduces today's county,
+  settlement and dues income for the player and every AI realm.
+- `FBDATA.extraordinaryLevies[id]`: `{ name, days, yield, standing?, support?,
+  consent?:'council'|'estates' }`.
+
+### Market profiles
+
+Balance keys (`data/market_profiles.js`), read with the county's owner as the
+subject and compiled once per realm each market season:
+`marketTerrainBaseOutput` (output per good for each terrain: farmland, forest,
+hills, mountains, desert, steppe, marsh and tundra, with today's figures),
+`marketTerrainFallback` "hills" (the row for a terrain with none),
+`marketTerrainGoodFallback` 0.1, `marketDemandRatios` { wares:0.28,
+materials:0.22, transport:0.18 }, `marketLuxuryDemandBase` 0.045,
+`marketLuxuryDemandPerDev` 0.006, `marketLuxuryDemandCap` 0.075 (luxury demand
+is the base plus development times the step, at most the cap more),
+`marketDemandFallbackRatio` 0.1, `marketBuildingOutputStep` 0.012 (per
+standing non-fort building), `marketTradeTechWeight` 0.35,
+`marketCoastalProvisions` 0.08, `marketCoastalTransport` 0.05,
+`marketDevOutputBase` 0.86, `marketDevOutputStep` 0.025, the war disruption
+shock `marketWarShockProduction` -0.25, `marketWarShockDemand` 0.12,
+`marketWarShockFlow` -0.35 and `marketWarShockSeasons` 2, `marketCrisisRatio`
+0.25 and `marketPriceSmoothing` 0.5. Ranges: every terrain row and the demand
+ratios map known market goods to values of zero or more, and the fallback
+terrain must be a row; the shock terms -1 to 10 and its seasons a whole number
+1 to 40; `marketPriceSmoothing` 0 to 1; the other numbers from zero (coastal
+terms from -1).
+
+Reserved tables (`data/market_profiles.js`, a default block and a content
+block):
+
+- `FBDATA.marketTerrainOutput[terrainId]`: `{ <goodId>:output }`, a row over
+  `marketTerrainBaseOutput`.
+- `FBDATA.marketDemandProfiles[id]`: `{ cultures?, faiths?, goods:{
+  <goodId>:multiplier } }`, weighted by the county's community shares and
+  compiled when those communities change. The default row multiplies every
+  good by 1.
+- `FBDATA.marketShocks[id]`: `{ kind:'dated'|'seasonal'|'climate', yearMin?,
+  yearMax?, seasons?, climateZones?, goods?, production?, demand?, flow?,
+  duration }`.
+
+### Supply traditions
+
+Balance keys (`data/supply_traditions.js`), read with the host's realm as the
+subject: `supplyAITarget` 85, `supplyPlayerTargetFallback` 75 (when the
+automation target is unset), `supplyTargetMin` 25 and `supplyTargetMax` 100
+(the refill target's clamp), `supplyRegionalDepth` 2 (safe overland steps a
+host at rest buys from), `supplyDuesHolderShare` 0.8 and
+`supplyDuesSovereignShare` 0.2 (purchase dues when holder and sovereign
+differ), `supplyRequisitionBurdenCap` 0.35, `supplyRequisitionSevereBurden`
+0.2, `supplyRequisitionShockSeasons` 2, `supplyRequisitionLossFactor` 40,
+`supplyRequisitionLossCap` 2, `supplyForcedStandingCeiling` -25 (shown in the
+forced-supply explanation) and `supplyResupplySearchLimit` 60 (counties
+automatic resupply examines). The daily drain (`supplyDrainBase`,
+`supplyDrainTerrain`, `supplyWinterDrainMult`) and purchase keys stay in
+`data/map_data.js`. Ranges: the targets 0 to 100 with the minimum not above the
+maximum; the depth a whole number 0 to 6; the shares, the burden cap and the
+severe burden 0 to 1; the shock seasons a whole number 1 to 40; the loss
+factor 0 to 1000 and its cap 0 to 100; the Standing ceiling -100 to 100; the
+search limit a whole number 1 to 1000.
+
+Reserved tables (`data/supply_traditions.js`, a default block and a content
+block):
+
+- `FBDATA.supplyTraditions[id]`: `{ cultures?, faiths?, governmentForms?,
+  unitRoles?, forage?:{ <terrain>:{ <season>:share } }, pasture?:{ terrains,
+  mountedShare }, raidForage?:{ share, devastationChance }, drainMultiplier?,
+  requisition?:{ standing?, support?, devastation? } }`, resolved when a host
+  musters or changes owner, culture or composition and cached on the host.
+  The default row reproduces today's drain, purchase and requisition.
+- `FBDATA.supplyDepots[id]`: `{ buildingRole, capacity, range }`.
 
 ## County commodity markets
 
@@ -7296,6 +7621,75 @@ and chance. `FB.commonsUprisingLocalContext(state)` captures player terms and
 from their first county's involvement. AI uses actual ruler Diplomacy, the same
 concession burden, and no player treasury debit. One saved attempt per holder prevents
 repeated daily or reload rolls. Technology impact is `local_commons_settlements: none`.
+
+## Revolts and descent as data
+
+Five tables load empty after `data/political_institutions.js`:
+`FBDATA.revoltKinds` (`data/revolt_kinds.js`), `FBDATA.historicalUprisings`
+(`data/uprisings.js`), `FBDATA.breakawayProfiles`
+(`data/breakaway_profiles.js`), `FBDATA.descentPaths` (`data/descent_paths.js`)
+and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). Nothing reads them
+yet and none is a mod key, so a mod naming one is refused as an unsupported key.
+[designs/war.md](designs/war.md#revolts-and-descent-as-data) and
+[designs/descent.md](designs/descent.md#revolts-and-descent-as-data) give the
+record shapes each table will accept. The protected default row ids, the only
+row ids engine code may name, are `commons_tax` (revolt kinds), `default`
+(breakaway and captivity profiles) and `default_lapse`, `default_submission`,
+`default_attainder`, `default_distraint`, `default_devastation` and
+`default_land_loss` (descent paths).
+
+### Revolt balance keys
+
+The armed revolt numbers are ordinary balance keys, read through
+`FB.balanceFor`, so an era, government form, bookmark or mod `balance` layer
+retunes them: `revoltDiscoverySupport` (-20), `revoltRecoverySupport` (-10),
+`revoltWarningDays` (90), `revoltActiveDays` (180), `revoltCooldownDays` (720),
+`revoltScanDays` (30), `revoltResponseDelayDays` (30), `revoltSiegePulseDays`
+(30), `revoltSeveritySupport` (-20), `revoltSeverityStep` (20),
+`revoltSeverityPenalty` (0.05), `revoltNegotiationBase` (0.30),
+`revoltNegotiationDiplomacy` (0.04), `revoltNegotiationCap` (0.9),
+`revoltSuppressionBase` (0.65), `revoltChanceFloor` (0.1),
+`revoltSuppressionSupport` (-20), `revoltSuppressionFailedSupport` (-30),
+`revoltAiExpenseDays` (360), `revoltAiConcessionExpenseFactor` (1.5),
+`revoltAiExpenseMaxDays` (3600), `revoltIndependentRank` (1),
+`revoltIndependentMultiCountyRank` (2) and `revoltIndependentAggression` (0.5).
+A government form's value applies to the county's holder for warnings,
+thresholds and talks, and to the revolt's target realm for an armed revolt's
+timing, response, cooldown and independent realm. Each value must be a finite
+number. The meanings are in designs/war.md (Revolt balance); the earlier keys of
+[Armed revolt balance](#armed-revolt-balance) are read the same way.
+`revoltCooldownDays` and `commonsUprisingCooldownDays` are separate keys.
+
+```json
+{
+  "name": "Slower revolts",
+  "balance": { "revoltWarningDays": 120, "revoltNegotiationBase": 0.4 }
+}
+```
+
+### Revolt kinds
+
+Not yet a mod key. Shape: designs/war.md (Revolt kinds). Default row
+`commons_tax`.
+
+### Historical uprisings
+
+Not yet a mod key. Shape: designs/war.md (Historical uprisings). No default row.
+
+### Breakaway profiles
+
+Not yet a mod key. Shape: designs/war.md (Breakaway profiles). Default row
+`default`.
+
+### Descent paths
+
+Not yet a mod key. Shape: designs/descent.md (Descent paths). One default row
+per step.
+
+### Captivity profiles
+
+Not yet a mod key. Shape: designs/descent.md (Captivity profiles). Default row
+`default`.
 
 ## Ordinary campaigns and sovereign war laws
 

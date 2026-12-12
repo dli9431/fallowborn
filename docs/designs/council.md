@@ -346,6 +346,12 @@ A legacy church institution may declare jurisdictionIds to limit mediation to at
 
 Fresh-only offices are visible to the canonical office registry only after their local institution exists. Explicit fresh initialization can seed their opening incumbent; restore and seasonal repair cannot add their missing office, vacancy or representative. Existing incumbents, explicit null vacancies and canonical office ids remain authoritative. Council support remains scoped support without resident conversion or doctrinal change.
 
+## Economy as data
+
+### Council and Estates
+
+Crown authority (start 60, resting at 50 with a yearly fall of 2 or rise of 1), the seat threshold (a seat grants its bonus above -50 Standing), the schemer and sycophant bands (-1 and 20), the charter's board Standing (-5), and every Standing, authority, gold and prestige amount of appointment, dismissal, the council events, the counter-plot and the seat and board decisions are balance keys in data/institution_rules.js. js/council.js reads them through FB.balanceFor with the player's realm as the subject, so an era, a government form, a bookmark or a mod can tune them; with today's values the council plays as before. FB.institutionBalanceFaults checks a mod's values. Typed rules per government form or culture (institutionRules), the effect vocabulary (institutionEffects) and period councils (periodCouncils, joined from data/councils_west.js, data/councils_east.js and data/councils_south.js, made available by FBDATA.institutionAvailability in data/systems.js) are reserved and unread. Keys, ranges and shapes: docs/MODDING.md (Economy as data). Technology impact: none, as no eligibility changes.
+
 ## Presentation
 
 ### Royal laws & policy

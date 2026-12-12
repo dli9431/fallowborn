@@ -15,10 +15,47 @@
     data.last = record(data.last);
     return data;
   }
-  FB.armyProvisionTarget = function (army) {
+  /* ---------- Economy as data: supply traditions ----------
+     The reserve targets, the regional depth, the dues split, the requisition
+     consequences and the resupply search limit are balance keys
+     (data/supply_traditions.js) read through FB.balanceFor with the host's
+     realm as the subject. FB.supplyBalanceFaults checks the keys of a
+     composed balance table. Supply traditions resolved per host, depots and
+     supply trains extend this region. */
+  function rule(state, rid, key) { return FB.balanceFor(state, rid, key); }
+  const SUPPLY_RANGES = {
+    supplyAITarget:{ min:0, max:100 },
+    supplyPlayerTargetFallback:{ min:0, max:100 },
+    supplyTargetMin:{ min:0, max:100 },
+    supplyTargetMax:{ min:0, max:100 },
+    supplyRegionalDepth:{ min:0, max:6, integer:true },
+    supplyDuesHolderShare:{ min:0, max:1 },
+    supplyDuesSovereignShare:{ min:0, max:1 },
+    supplyRequisitionBurdenCap:{ min:0, max:1 },
+    supplyRequisitionSevereBurden:{ min:0, max:1 },
+    supplyRequisitionShockSeasons:{ min:1, max:40, integer:true },
+    supplyRequisitionLossFactor:{ min:0, max:1000 },
+    supplyRequisitionLossCap:{ min:0, max:100 },
+    supplyForcedStandingCeiling:{ min:-100, max:100 },
+    supplyResupplySearchLimit:{ min:1, max:1000, integer:true }
+  };
+  FB.supplyBalanceFaults = function (table) {
+    const out = FB.balanceLayers.rangeFaults(table, SUPPLY_RANGES);
+    if (table && typeof table.supplyTargetMin === 'number' &&
+        typeof table.supplyTargetMax === 'number' && table.supplyTargetMin > table.supplyTargetMax) {
+      out.push(FB.T('Balance key {key} must not exceed {other}.',
+        { key:'supplyTargetMin', other:'supplyTargetMax' }));
+    }
+    return out;
+  };
+  /* The reserve a host refills towards. state defaults to the running
+     campaign for callers that pass only the host. */
+  FB.armyProvisionTarget = function (army, state) {
+    state = state || FB.state;
     const auto = FB.game.auto || {};
-    const value = army.realm === 'player' ? Number(auto.supplyTarget) : 85;
-    return FB.clamp(isFinite(value) ? value : 75, 25, 100);
+    const value = army.realm === 'player' ? Number(auto.supplyTarget) : rule(state, army.realm, 'supplyAITarget');
+    return FB.clamp(isFinite(value) ? value : rule(state, army.realm, 'supplyPlayerTargetFallback'),
+      rule(state, army.realm, 'supplyTargetMin'), rule(state, army.realm, 'supplyTargetMax'));
   };
   function forced(army) {
     return army.realm === 'player' && FB.game.auto && FB.game.auto.forceSupplies === true;
@@ -139,7 +176,7 @@
   };
   FB.armyProvisionCommitment = function (state, army, seasons) {
     return unitsPerPoint(army) * (FB.armyProvisionUse(state, army) * 90 * seasons +
-      Math.max(0, FB.armyProvisionTarget(army) - number(army.supply))) *
+      Math.max(0, FB.armyProvisionTarget(army, state) - number(army.supply))) *
       B('armyProvisionPrice', 0.1125) * FB.marketPrice(state, army.at, 'provisions');
   };
   FB.playerProvisionEstimate = function (state) {
@@ -170,9 +207,10 @@
     if (!atRest || !safe(pid)) return [pid];
     const queue = [{ pid:pid, depth:0 }], seen = {};
     seen[pid] = true;
+    const depth = rule(state, army.realm, 'supplyRegionalDepth');
     for (let i = 0; i < queue.length; i++) {
       const current = queue[i];
-      if (current.depth >= 2) continue;
+      if (current.depth >= depth) continue;
       Object.keys(FB.world.adj[current.pid] || {}).sort().forEach(function (next) {
         if (seen[next] || FB.waterCrossing(current.pid, next) || !safe(next)) return;
         seen[next] = true;
@@ -191,7 +229,7 @@
     const market = FB.marketProvisionSource(state, pid);
     const tech = supplyTech === undefined ? FB.techBonus(state, 'supply', army.realm) : supplyTech;
     const use = FB.armyProvisionUse(state, army, pid, tech);
-    const target = FB.armyProvisionTarget(army);
+    const target = FB.armyProvisionTarget(army, state);
     const result = { mode:'none', units:0, cost:0, points:0, use:use, target:target,
       protection:0, available:0, net:-use, reason:'empty' };
     if (!market || !army.men || army.rebellionId) return result;
@@ -261,27 +299,34 @@
           const dues = purchase.cost * B('armyProvisionDues', 0.1);
           const holder = (state.holder || {})[purchase.pid] || (state.owner || {})[purchase.pid];
           const sovereign = holder === 'player' ? FB.playerRealmId(state) || 'player' : FB.topRealm(state, holder);
-          credit(state, holder, holder === sovereign ? dues : dues * 0.8);
-          if (holder !== sovereign) credit(state, sovereign, dues * 0.2);
+          credit(state, holder, holder === sovereign ? dues :
+            dues * rule(state, army.realm, 'supplyDuesHolderShare'));
+          if (holder !== sovereign) credit(state, sovereign, dues * rule(state, army.realm, 'supplyDuesSovereignShare'));
           row.bought += purchase.units; row.paid += purchase.cost; row.dues += dues;
         } else {
           row.taken += purchase.units;
           const source = FB.marketProvisionSource(state, purchase.pid);
-          const burden = Math.min(0.35, row.taken / Math.max(1, source.demand));
+          const burden = Math.min(rule(state, army.realm, 'supplyRequisitionBurdenCap'),
+            row.taken / Math.max(1, source.demand));
           const id = 'requisition:' + purchase.pid;
           const old = state.market.shocks.filter(function (s) { return s.id === id; })[0];
           FB.addMarketShock(state, { id:id, source:'army_requisition', provinceId:purchase.pid,
             goodId:'provisions', production:-Math.max(burden, old ? -old.production : 0),
-            flow:-Math.max(burden, old ? -old.flow : 0), remaining:2, severe:burden >= 0.2 });
+            flow:-Math.max(burden, old ? -old.flow : 0),
+            remaining:rule(state, army.realm, 'supplyRequisitionShockSeasons'),
+            severe:burden >= rule(state, army.realm, 'supplyRequisitionSevereBurden') });
+          const lossCap = rule(state, army.realm, 'supplyRequisitionLossCap');
+          const lossFactor = rule(state, army.realm, 'supplyRequisitionLossFactor');
           if (FB.adjustCountySupport) FB.adjustCountySupport(state, purchase.pid,
-            -Math.min(2, purchase.units / Math.max(1, source.demand) * 40));
+            -Math.min(lossCap, purchase.units / Math.max(1, source.demand) * lossFactor));
           if (q.forced) {
             const holder = (state.holder || {})[purchase.pid] || (state.owner || {})[purchase.pid];
             if (holder && holder !== army.realm && FB.adjustStanding) {
               const target = { kind:'realm', id:holder };
               const standing = FB.standingOf(state, target);
-              const loss = Math.min(2, purchase.units / Math.max(1, source.demand) * 40);
-              FB.adjustStanding(state, target, Math.min(-25, standing - loss) - standing, 'army:forced_provisions');
+              const loss = Math.min(lossCap, purchase.units / Math.max(1, source.demand) * lossFactor);
+              FB.adjustStanding(state, target, Math.min(rule(state, army.realm, 'supplyForcedStandingCeiling'),
+                standing - loss) - standing, 'army:forced_provisions');
             }
           }
         }
@@ -391,7 +436,8 @@
   };
   FB.armyProvisionText = function (state, army) {
     const q = FB.armyProvisionQuote(state, army);
-    if (q.forced && q.units > 0) return FB.T('Forcing supplies without payment. County Popular support falls; its direct ruler becomes hostile toward you (Standing at most -25) and loses more Standing with further seizures. Stocks and loading limits still apply.');
+    if (q.forced && q.units > 0) return FB.T('Forcing supplies without payment. County Popular support falls; its direct ruler becomes hostile toward you (Standing at most {standing}) and loses more Standing with further seizures. Stocks and loading limits still apply.',
+      { standing:rule(state, army.realm, 'supplyForcedStandingCeiling') });
     if (q.reason === 'reserve') return FB.T('Using carried supplies toward the {percent}% reserve target.', { percent:q.target });
     if (q.reason === 'disabled') return FB.T('Supply purchases off; carried reserves feed the host.');
     if (q.reason === 'coin') return FB.T('No coin for provisions; carried reserves feed the host.');
@@ -430,7 +476,7 @@
         });
     }
     const supply = FB.hostSupply(army);
-    const target = FB.armyProvisionTarget(army);
+    const target = FB.armyProvisionTarget(army, state);
     if (supply >= target - 1) {
       delete army.autoResupply; delete army.supplyStop; delete army.supplyRetreat; delete army.supplySearchTurn; return null;
     }
@@ -481,7 +527,8 @@
     army.supplySearchTurn = state.turn;
     const queue = [army.at], seen = {};
     seen[army.at] = true;
-    for (let i = 0; i < queue.length && i < 60; i++) {
+    const searchLimit = rule(state, army.realm, 'supplyResupplySearchLimit');
+    for (let i = 0; i < queue.length && i < searchLimit; i++) {
       const pid = queue[i];
       if (pid !== army.at && canRefill(pid)) {
         const path = FB.findArmyPath(state, army, pid);

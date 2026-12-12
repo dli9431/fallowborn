@@ -4475,6 +4475,13 @@ window.FB = window.FB || {};
     return rate;
   }
 
+  /* ---------- Economy as data: supply traditions ----------
+     Field provisioning (js/logistics.js, FB.provisionArmy) owns the daily
+     drain, purchases and requisition and reads its keys through
+     FB.balanceFor. The distance drain and friendly-ground recovery above are
+     the fallback for a build without js/logistics.js. Supply traditions
+     resolved per host extend this region. */
+
   /* One host's daily consumption and local provisioning. The player hears
      the starvation news once, on the day the well runs dry. */
   function supplyTickHost(state, army, distCache) {

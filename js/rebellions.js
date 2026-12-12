@@ -2,10 +2,18 @@
 window.FB = window.FB || {};
 (function () {
   'use strict';
-  function balance(key, fallback) {
-    var value = Number(FBDATA.balance[key]);
+  /* ===== Revolts and descent: revolt balance =====
+     Every revolt number is a balance key read through FB.balanceFor, so the
+     era, government form, bookmark and mod layers can retune it: for the
+     county's holder when it decides a warning, a threshold or talks, and for
+     the revolt's target realm when it times or ends an armed revolt. The
+     fallback is the key's shipped value. */
+  function balance(state, realmId, key, fallback) {
+    var value = Number(FB.balanceFor(state, realmId, key));
     return isFinite(value) ? value : fallback;
   }
+  function countyRealm(state, pid) { return state.holder[pid] || state.owner[pid]; }
+  /* ===== end revolt balance ===== */
   function store(state) {
     if (!state.rebellions || typeof state.rebellions !== 'object') state.rebellions = {};
     var out = state.rebellions;
@@ -56,7 +64,9 @@ window.FB = window.FB || {};
       ? 'player' : state.owner[pid];
   }
   function supportUnits(state, pid) {
-    return 1 + Math.max(0, -FB.countyPopularSupport(state, pid) - 20) / 20;
+    var rid = countyRealm(state, pid);
+    return 1 + Math.max(0, balance(state, rid, 'revoltSeveritySupport', -20) - FB.countyPopularSupport(state, pid)) /
+      balance(state, rid, 'revoltSeverityStep', 20);
   }
   FB.revoltResponseTerms = function (state, counties, rulerId) {
     counties = (counties || []).filter(function (pid, i, ids) {
@@ -64,17 +74,21 @@ window.FB = window.FB || {};
     });
     var units = counties.reduce(function (sum, pid) { return sum + supportUnits(state, pid); }, 0);
     var severity = units / Math.max(1, counties.length);
-    var player = !rulerId || rulerId === 'player';
+    var player = !rulerId || rulerId === 'player', rid = player ? 'player' : rulerId;
     var ruler = player ? state.chars[state.player.charId] : FB.realmRulerCharacterSnapshot(state, rulerId);
     var dip = ruler ? FB.skillOf(ruler, 'dip') : 0;
-    var goldShare = player ? Math.ceil(Math.max(0, state.player.gold) * balance('revoltGoldShare', 0.2)) : 0;
-    var prestige = player ? Math.ceil(Math.max(0, state.player.prestige) * balance('revoltPrestigeShare', 0.1)) : 0;
+    var goldShare = player ? Math.ceil(Math.max(0, state.player.gold) * balance(state, rid, 'revoltGoldShare', 0.2)) : 0;
+    var prestige = player ? Math.ceil(Math.max(0, state.player.prestige) * balance(state, rid, 'revoltPrestigeShare', 0.1)) : 0;
+    var penalty = balance(state, rid, 'revoltSeverityPenalty', 0.05), floor = balance(state, rid, 'revoltChanceFloor', 0.1);
+    var suppression = balance(state, rid, 'revoltSuppressionBase', 0.65);
     return { counties:counties, units:units, severity:severity, prestige:prestige,
-      concede:Math.ceil(balance('revoltConcessionGold', 180) * units) + goldShare,
-      negotiate:Math.ceil(balance('revoltNegotiationGold', 120) * units) + goldShare,
-      suppress:Math.ceil(balance('revoltSuppressionGold', 150) * units) + goldShare,
-      negotiationChance:FB.clamp(0.30 + dip * 0.04 - 0.05 * (severity - 1), 0.1, 0.9),
-      suppressionChance:FB.clamp(0.65 - 0.05 * (severity - 1), 0.1, 0.65) };
+      concede:Math.ceil(balance(state, rid, 'revoltConcessionGold', 180) * units) + goldShare,
+      negotiate:Math.ceil(balance(state, rid, 'revoltNegotiationGold', 120) * units) + goldShare,
+      suppress:Math.ceil(balance(state, rid, 'revoltSuppressionGold', 150) * units) + goldShare,
+      negotiationChance:FB.clamp(balance(state, rid, 'revoltNegotiationBase', 0.30) +
+        dip * balance(state, rid, 'revoltNegotiationDiplomacy', 0.04) - penalty * (severity - 1),
+        floor, balance(state, rid, 'revoltNegotiationCap', 0.9)),
+      suppressionChance:FB.clamp(suppression - penalty * (severity - 1), floor, suppression) };
   };
   function responseCounties(state, ctx) {
     if (ctx && ctx.localCountyIds) return ctx.localCountyIds;
@@ -91,10 +105,12 @@ window.FB = window.FB || {};
     FB.addModifier(state, 'uprising_settlement', pid, { silent:true });
   }
   function aiExpense(state, pid, action) {
-    var days = Math.ceil(360 * supportUnits(state, pid) * (action === 'concede' ? 1.5 : 1));
+    var rid = countyRealm(state, pid);
+    var days = Math.ceil(balance(state, rid, 'revoltAiExpenseDays', 360) * supportUnits(state, pid) *
+      (action === 'concede' ? balance(state, rid, 'revoltAiConcessionExpenseFactor', 1.5) : 1));
     FB.addModifier(state, 'uprising_response_cost', pid, { silent:true });
     var record = FB.countyModifierRecords(state, pid).filter(function (r) { return r.id === 'uprising_response_cost'; })[0];
-    if (record) record.endTurn = state.turn + Math.min(3600, days);
+    if (record) record.endTurn = state.turn + Math.min(balance(state, rid, 'revoltAiExpenseMaxDays', 3600), days);
   }
   function pay(state, ctx, action) {
     if (!FB.fns.commons_uprising_valid(state, ctx)) return false;
@@ -153,7 +169,7 @@ window.FB = window.FB || {};
       preview:function (state, ctx) {
         var out = adapter.preview(state, ctx);
         if (!out.length) return out;
-        if (action === 'suppress') out.push({ type:'commonVoice', amount:-20 });
+        if (action === 'suppress') out.push({ type:'commonVoice', amount:balance(state, 'player', 'revoltSuppressionSupport', -20) });
         else responseCounties(state, ctx).forEach(function (pid) {
           out.push({ type:'modifier', action:'add', id:'uprising_settlement', pid:pid });
         });
@@ -173,9 +189,10 @@ window.FB = window.FB || {};
     (state.armies || []).slice().forEach(function (host) {
       if (host.rebellionId === group.id) FB.disbandArmy(state, host);
     });
+    var cooldown = balance(state, group.target, 'revoltCooldownDays', 720);
     Object.keys(group.counties).forEach(function (pid) {
       FB.removeModifier(state, 'commons_uprising', pid, { notice:false });
-      saved.cooldowns[pid] = state.turn + 720;
+      saved.cooldowns[pid] = state.turn + cooldown;
       delete saved.warnings[pid];
     });
     delete saved.groups[group.id];
@@ -187,7 +204,7 @@ window.FB = window.FB || {};
     var row = state.collectiveDemands && state.collectiveDemands.uprising;
     if (row && row.rebellionId === group.id) {
       state.collectiveDemands.uprising = null;
-      state.collectiveDemands.uprisingCooldownUntil = state.turn + 720;
+      state.collectiveDemands.uprisingCooldownUntil = state.turn + cooldown;
     }
     FB.invalidateRealmCache();
     if (FB.ui && FB.ui.mapDirty) FB.ui.mapDirty();
@@ -225,7 +242,7 @@ window.FB = window.FB || {};
   FB.fns.commons_uprising_suppress = function (state, ctx) {
     var counties = responseCounties(state, ctx).slice();
     if (!suppress(state, ctx)) return false;
-    counties.forEach(function (pid) { FB.adjustCountySupport(state, pid, -20); });
+    counties.forEach(function (pid) { FB.adjustCountySupport(state, pid, balance(state, 'player', 'revoltSuppressionSupport', -20)); });
     Object.keys(groups(state)).forEach(function (id) {
       var group = groups(state)[id];
       if (Object.keys(group.counties).every(function (pid) { return counties.indexOf(pid) >= 0; })) finish(state, group, 'defeat');
@@ -234,12 +251,15 @@ window.FB = window.FB || {};
   };
   FB.fns.commons_uprising_suppression_failed = function (state, ctx) {
     if (!FB.fns.commons_uprising_valid(state, ctx)) return false;
-    responseCounties(state, ctx).forEach(function (pid) { FB.adjustCountySupport(state, pid, -30); });
+    responseCounties(state, ctx).forEach(function (pid) {
+      FB.adjustCountySupport(state, pid, balance(state, 'player', 'revoltSuppressionFailedSupport', -30));
+    });
     return FB.fns.commons_uprising_endure(state, ctx);
   };
   FB.eventImpactAdapters.commons_uprising_suppression_failed = {
     preview:function (state, ctx) {
-      return FB.eventImpactAdapters.commons_uprising_endure.preview(state, ctx).concat([{ type:'commonVoice', amount:-30 }]);
+      return FB.eventImpactAdapters.commons_uprising_endure.preview(state, ctx).concat([{ type:'commonVoice',
+        amount:balance(state, 'player', 'revoltSuppressionFailedSupport', -30) }]);
     }, report:function () { return []; }
   };
   FB.applyRevoltLocalSettlement = function (state, rid, counties, success) {
@@ -280,12 +300,28 @@ window.FB = window.FB || {};
     var row = state.collectiveDemands && state.collectiveDemands.uprising;
     if (row && row.rebellionId === group.id && row.countyIds.indexOf(pid) < 0) {
       row.countyIds.push(pid);
-      row.countyStates[pid] = { phase:'active', joinedTurn:state.turn, dueTurn:state.turn + 180 };
+      row.countyStates[pid] = { phase:'active', joinedTurn:state.turn,
+        dueTurn:state.turn + balance(state, group.target, 'revoltActiveDays', 180) };
       if (row.visitedCountyIds.indexOf(pid) < 0) row.visitedCountyIds.push(pid);
     }
   }
+  /* ===== Revolts and descent: revolt kinds =====
+     FBDATA.revoltKinds (data/revolt_kinds.js) is read here, through
+     FB.revoltKind and FB.startRevolt; docs/designs/war.md (Revolts and
+     descent as data) gives the record shape and the default kind,
+     commons_tax. Nothing reads the table yet: every revolt below is
+     today's commons revolt. */
+  /* ===== end revolt kinds ===== */
+
+  /* ===== Revolts and descent: historical uprisings =====
+     The yearly pass over FBDATA.historicalUprisings (data/uprisings.js)
+     belongs here; it starts each uprising through FB.startRevolt and saves
+     the ids that fired. Nothing reads the table yet. */
+  /* ===== end historical uprisings ===== */
+
   FB.startOpenRevolt = function (state, pid) {
-    if (!FB.world.byId[pid] || FB.countyPopularSupport(state, pid) > balance('revoltArmedSupport', -50)) return null;
+    if (!FB.world.byId[pid] || FB.countyPopularSupport(state, pid) >
+        balance(state, countyRealm(state, pid), 'revoltArmedSupport', -50)) return null;
     var saved = store(state), target = targetOf(state, pid);
     if (!state.realms[target] || !state.realms[target].alive || (saved.cooldowns[pid] || 0) > state.turn) return null;
     var group = Object.keys(saved.groups).map(function (id) { return saved.groups[id]; }).filter(function (row) { return row.target === target; })[0];
@@ -305,14 +341,16 @@ window.FB = window.FB || {};
       row = demands.uprising = { id:'uprising:' + group.id, stage:'active', scopeId:pid,
         privilegeId:'tax_concession', countyIds:[pid], visitedCountyIds:[pid], countyStates:{},
         protagonistId:state.player.charId, liegeId:state.player.liege || null, startedTurn:state.turn };
-      row.countyStates[pid] = { phase:'active', joinedTurn:state.turn, dueTurn:state.turn + 180 };
+      row.countyStates[pid] = { phase:'active', joinedTurn:state.turn,
+        dueTurn:state.turn + balance(state, target, 'revoltActiveDays', 180) };
     }
     if (row && (row.countyIds.indexOf(pid) >= 0 || target === 'player')) {
       row.rebellionId = group.id;
       Object.keys(group.counties).forEach(function (county) {
         if (row.countyIds.indexOf(county) < 0) {
           row.countyIds.push(county);
-          row.countyStates[county] = { phase:'active', joinedTurn:state.turn, dueTurn:state.turn + 180 };
+          row.countyStates[county] = { phase:'active', joinedTurn:state.turn,
+            dueTurn:state.turn + balance(state, target, 'revoltActiveDays', 180) };
           if (row.visitedCountyIds.indexOf(county) < 0) row.visitedCountyIds.push(county);
         }
       });
@@ -423,7 +461,9 @@ window.FB = window.FB || {};
       }
       var capital = component[0], id = 'free_' + FB.uid();
       state.realms[id] = { id:id, alive:true, name:countyName(capital), capital:capital,
-        rank:component.length > 1 ? 2 : 1, color:'#a96f42', aggression:0.5,
+        rank:component.length > 1 ? balance(state, group.target, 'revoltIndependentMultiCountyRank', 2) :
+          balance(state, group.target, 'revoltIndependentRank', 1),
+        color:'#a96f42', aggression:balance(state, group.target, 'revoltIndependentAggression', 0.5),
         religion:FB.countyReligion ? FB.countyReligion(state, capital) : FB.world.byId[capital].religion,
         liege:null, war:null, op:0 };
       if (FB.treasuryCreateFromCounties) FB.treasuryCreateFromCounties(state, id, component);
@@ -454,10 +494,10 @@ window.FB = window.FB || {};
         var rebels = here.filter(function (a) { return a.rebellionId === id; });
         var others = here.filter(function (a) { return a.rebellionId !== id; });
         if (rebels.length && !others.length && !record.occupied) {
-          if (record.nextPulse === undefined) record.nextPulse = state.turn + 30;
+          if (record.nextPulse === undefined) record.nextPulse = state.turn + balance(state, group.target, 'revoltSiegePulseDays', 30);
           if (state.turn >= record.nextPulse) {
             var siege = FB.advanceFortSiegePulse(state, pid, record, { hosts:rebels });
-            record.nextPulse = state.turn + 30;
+            record.nextPulse = state.turn + balance(state, group.target, 'revoltSiegePulseDays', 30);
             if (siege.breached) {
               record.occupied = true;
               FB.invalidateRealmCache();
@@ -469,10 +509,11 @@ window.FB = window.FB || {};
             }
           }
         } else if (record.occupied && others.length && !rebels.length) {
-          if (!record.recovery) record.recovery = { progress:0, nextPulse:state.turn + 30 };
+          if (!record.recovery) record.recovery = { progress:0,
+            nextPulse:state.turn + balance(state, group.target, 'revoltSiegePulseDays', 30) };
           if (state.turn >= record.recovery.nextPulse) {
             var recovered = FB.advanceFortSiegePulse(state, pid, record.recovery, { hosts:others });
-            record.recovery.nextPulse = state.turn + 30;
+            record.recovery.nextPulse = state.turn + balance(state, group.target, 'revoltSiegePulseDays', 30);
             if (recovered.breached) { record.occupied = false; record.progress = 0; delete record.recovery; FB.invalidateRealmCache(); }
           }
         } else { delete record.nextPulse; delete record.recovery; }
@@ -526,18 +567,23 @@ window.FB = window.FB || {};
     var saved = store(state), row = state.collectiveDemands && state.collectiveDemands.uprising;
     if (row) (row.countyIds || []).slice().forEach(function (pid) {
       var entry = row.countyStates && row.countyStates[pid];
-      if (entry && entry.phase === 'active' && FB.countyPopularSupport(state, pid) <= balance('revoltArmedSupport', -50) && !FB.countyInOpenRevolt(state, pid)) FB.startOpenRevolt(state, pid);
+      if (entry && entry.phase === 'active' && FB.countyPopularSupport(state, pid) <=
+          balance(state, countyRealm(state, pid), 'revoltArmedSupport', -50) && !FB.countyInOpenRevolt(state, pid)) FB.startOpenRevolt(state, pid);
     });
     // One bounded county discovery pass per month, not per daily army query.
     if (saved.nextScan === undefined || state.turn >= saved.nextScan) {
-      saved.nextScan = state.turn + 30;
+      saved.nextScan = state.turn + balance(state, null, 'revoltScanDays', 30);
+      // Each holder's discovery threshold is read once per scan.
+      var discovery = Object.create(null);
       Object.keys(state.owner).sort().forEach(function (pid) {
         var holder = state.holder[pid] || state.owner[pid];
         if ((row && row.countyIds && row.countyIds.indexOf(pid) >= 0) || holder === 'player' || !state.realms[holder] || !state.realms[holder].alive || saved.warnings[pid] ||
             FB.countyInOpenRevolt(state, pid) || (saved.cooldowns[pid] || 0) > state.turn ||
             FB.hasModifier(state, 'uprising_settlement', pid) || FB.hasPrivilege(state, 'confirmed_custom', pid) ||
-            FB.countyPopularSupport(state, pid) > -20) return;
-        saved.warnings[pid] = { holder:holder, startedTurn:state.turn, dueTurn:state.turn + 90, phase:'warning' };
+            FB.countyPopularSupport(state, pid) > (holder in discovery ? discovery[holder] :
+              (discovery[holder] = balance(state, holder, 'revoltDiscoverySupport', -20)))) return;
+        saved.warnings[pid] = { holder:holder, startedTurn:state.turn,
+          dueTurn:state.turn + balance(state, holder, 'revoltWarningDays', 90), phase:'warning' };
         notice(state, 'warning', { county:countyName(pid) });
       });
     }
@@ -545,9 +591,11 @@ window.FB = window.FB || {};
       var group = saved.groups[id];
       Object.keys(group.counties).forEach(function (pid) {
         var county = group.counties[pid];
-        if (!county.mustered && state.turn >= county.joinedTurn + 90 && FB.countyPopularSupport(state, pid) <= balance('revoltArmedSupport', -50)) join(state, group, pid, true);
+        if (!county.mustered && state.turn >= county.joinedTurn + balance(state, group.target, 'revoltWarningDays', 90) &&
+            FB.countyPopularSupport(state, pid) <= balance(state, countyRealm(state, pid), 'revoltArmedSupport', -50)) join(state, group, pid, true);
       });
-      if (group.target === 'player' || group.responseAttempted || state.turn < group.startedTurn + 30) return;
+      if (group.target === 'player' || group.responseAttempted ||
+          state.turn < group.startedTurn + balance(state, group.target, 'revoltResponseDelayDays', 30)) return;
       group.responseAttempted = true;
       var counties = Object.keys(group.counties), quote = FB.revoltResponseTerms(state, counties, group.target);
       var negotiate = FB.chance(0.5);
@@ -557,20 +605,24 @@ window.FB = window.FB || {};
         counties.forEach(function (pid) { settlement(state, pid); FB.addModifier(state, 'tax_concession', pid, { silent:true }); });
         finish(state, group, 'concession');
       } else if (!negotiate) {
-        counties.forEach(function (pid) { FB.adjustCountySupport(state, pid, success ? -20 : -30); });
+        counties.forEach(function (pid) {
+          FB.adjustCountySupport(state, pid, success ? balance(state, group.target, 'revoltSuppressionSupport', -20) :
+            balance(state, group.target, 'revoltSuppressionFailedSupport', -30));
+        });
         if (success) finish(state, group, 'defeat');
       }
     });
     if (saved.nextResponse !== undefined && state.turn < saved.nextResponse) return;
-    saved.nextResponse = state.turn + 30;
+    saved.nextResponse = state.turn + balance(state, null, 'revoltScanDays', 30);
     Object.keys(saved.warnings).sort().forEach(function (pid) {
       var warning = saved.warnings[pid], holder = state.holder[pid] || state.owner[pid];
       if (row && row.countyIds && row.countyIds.indexOf(pid) >= 0) { delete saved.warnings[pid]; return; }
       if (!FB.world.byId[pid] || holder === 'player' || !state.realms[holder] || !state.realms[holder].alive) { delete saved.warnings[pid]; return; }
-      if (FB.hasModifier(state, 'uprising_settlement', pid) || (warning.phase === 'warning' && FB.countyPopularSupport(state, pid) > -10)) {
+      if (FB.hasModifier(state, 'uprising_settlement', pid) || (warning.phase === 'warning' &&
+          FB.countyPopularSupport(state, pid) > balance(state, holder, 'revoltRecoverySupport', -10))) {
         delete saved.warnings[pid]; return;
       }
-      if (!warning.attempted && state.turn >= warning.startedTurn + 30) {
+      if (!warning.attempted && state.turn >= warning.startedTurn + balance(state, holder, 'revoltResponseDelayDays', 30)) {
         warning.attempted = true;
         var quote = FB.revoltResponseTerms(state, [pid], holder);
         aiExpense(state, pid, 'negotiate');
@@ -581,15 +633,16 @@ window.FB = window.FB || {};
           return;
         }
       }
-      if (warning.phase === 'active' && FB.countyPopularSupport(state, pid) <= balance('revoltArmedSupport', -50) && !FB.countyInOpenRevolt(state, pid)) FB.startOpenRevolt(state, pid);
+      if (warning.phase === 'active' && FB.countyPopularSupport(state, pid) <= balance(state, holder, 'revoltArmedSupport', -50) &&
+          !FB.countyInOpenRevolt(state, pid)) FB.startOpenRevolt(state, pid);
       if (state.turn < warning.dueTurn) return;
       if (warning.phase === 'warning') {
-        warning.phase = 'active'; warning.dueTurn = state.turn + 180;
+        warning.phase = 'active'; warning.dueTurn = state.turn + balance(state, holder, 'revoltActiveDays', 180);
         FB.addModifier(state, 'commons_uprising', pid, { silent:true });
-        if (FB.countyPopularSupport(state, pid) <= balance('revoltArmedSupport', -50)) FB.startOpenRevolt(state, pid);
+        if (FB.countyPopularSupport(state, pid) <= balance(state, holder, 'revoltArmedSupport', -50)) FB.startOpenRevolt(state, pid);
       } else if (!FB.countyInOpenRevolt(state, pid)) {
         FB.removeModifier(state, 'commons_uprising', pid, { notice:false });
-        saved.cooldowns[pid] = state.turn + 720; delete saved.warnings[pid];
+        saved.cooldowns[pid] = state.turn + balance(state, holder, 'revoltCooldownDays', 720); delete saved.warnings[pid];
       }
     });
   };

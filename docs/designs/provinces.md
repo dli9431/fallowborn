@@ -684,6 +684,45 @@ Sarakhs and Nur promote existing physical fill-site locations into their own bou
 
 period_1204_inhabited_terrain has technology impact none. Baseline habitation, local authority, subordinate courts and ordinary travel require no new discovery. Existing production, equipment, supply and movement requirements remain active.
 
+## Local life as data
+
+Each visible settlement adds its kind's weight to its county's market stock:
+`balance.settlementMarketWeights` (default city 1.6, town 1.25, castle 0.9) and
+`balance.settlementMarketWeightDefault` (0.55) for a kind that map does not list.
+`js/market.js` reads them only through its region "Local life: settlement market
+weight" (`FB.settlementMarketWeight(kind)`). Era, government form, bookmark and mod
+layers may tune both; exact keys are in `docs/MODDING.md` (Local life as data).
+Settlement rank, promotion, founding capacity and naming still use the fixed rules in
+`js/world.js` described above: the head becomes at least a town at development 4 and a
+city at 7, the second slot at least a town at 6, founding capacity grows at development
+3, 5, 7 and 9, and a county has at most eight slots.
+
+### Settlement kinds
+
+Reserved. `FBDATA.settlementKinds` (`data/settlement_kinds.js`, blocks "default kinds"
+and "period kinds") will describe settlement kinds as data. The table is empty and
+nothing reads it. A row is keyed by the kind id:
+
+| Field | Meaning |
+|---|---|
+| `name` | Routed display name |
+| `rank` | Order of size and standing; `village` 0, `town` 1, `city` 2 |
+| `promote` | Ordered `{ slot, dev, to }` steps: the slot becomes at least kind `to` at development `dev`; promotions chain through the rows they reach |
+| `decline` | Reserved for decline and abandonment below a development level |
+| `founding` | Development levels at which a county headed by this kind gains a settlement slot |
+| `marketWeight` | Market stock the settlement adds, replacing its `settlementMarketWeights` entry |
+| `folk` | Career role pool of its residents, replacing its `localFolkProfessionPools` entry |
+| `buildingRoles` | Building roles the kind favours |
+| `eligible` | Optional `eras`, `cultures`, `faiths` and `terrain` lists and `coastal`, limiting where the kind appears |
+| `names` | The settlement name pool its generated sites use |
+| `requiresTech` | Optional technology id the kind needs |
+
+The default rows reproduce today's values: `village` (rank 0; promote slot 0 to `town` at
+4 and slot 1 to `town` at 6; founding at 3, 5, 7 and 9; weight 0.55), `town` (rank 1;
+promote slot 0 to `city` at 7; weight 1.25) and `city` (rank 2; weight 1.6). Other
+authored kinds keep rank 0, and `castle` keeps its 0.9 weight in the balance key until
+it has a row. The released 867 and 1066 starts keep the village, town and city ladder.
+
 ## Presentation
 
 Period presentation uses the existing map markers, crest canvases and purse displays. The map's fixed-size art cache includes style data; retained topbar and player-host crests include the era's emblem style. House identity, names, shape-coded settlement kinds, hit targets and keyboard/mobile flows stay the same. Purse accessible labels use the resolved localized currency label and the normal long money formatter. The title shell always retains the game's own heraldic crest.

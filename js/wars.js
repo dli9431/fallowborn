@@ -1367,6 +1367,13 @@
     if (w && !w.legacy && territorial(w)) return finishObjectives(state, w);
     return capture(state);
   };
+  /* ===== Revolts and descent: captivity profiles =====
+     FB.captivityProfileFor reads FBDATA.captivityProfiles
+     (data/captivity_profiles.js) for the capture and captivity rules of
+     js/world.js, which this file reaches through the exported
+     FB.maybeCapturePlayer and FB.warCaptivityTick. docs/designs/descent.md
+     (Revolts and descent as data) gives the shape. Nothing reads it yet. */
+  /* ===== end captivity profiles ===== */
   const capturePlayer = FB.maybeCapturePlayer;
   if (capturePlayer) FB.maybeCapturePlayer = function (state) {
     const wasCaptive = !!state.player.flags.in_prison;
@@ -1494,6 +1501,15 @@
     })) return false;
     return joinHoly(state, camp, rid, vows);
   };
+  /* ===== Revolts and descent: descent steps =====
+     FB.descentPathFor reads FBDATA.descentPaths (data/descent_paths.js) for
+     the descent steps of js/world.js: submission (FB.maybeOfferSubmission,
+     called below), attainder (the attainder_* handlers in FB.fns),
+     devastation (FB.devastationSeason), loss of all land (FB.loseAllLand)
+     and the title lapse (FB.checkTierPromotions). Distraint has its own
+     region in js/economy.js. docs/designs/descent.md (Revolts and descent as
+     data) gives the shape. Nothing reads it yet. */
+  /* ===== end descent steps ===== */
   const outcome = FB.warOutcome;
   FB.warOutcome = function (state) {
     const w = current(state, 'player');
