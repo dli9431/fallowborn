@@ -10,5 +10,11 @@ window.FBDATA = window.FBDATA || {};
 
 FBDATA.gatheringFactions = {
   /* ----- Court life as data: gathering factions ----- */
+  /* The two great racing parties of the eastern hippodrome
+     (data/gatherings_east.js). */
+  blues:{ name:'Blues', desc:'The blue racing party of the hippodrome.',
+    standing:{ min:-50, max:50, start:0 } },
+  greens:{ name:'Greens', desc:'The green racing party of the hippodrome.',
+    standing:{ min:-50, max:50, start:0 } }
   /* ----- end gathering factions ----- */
 };
