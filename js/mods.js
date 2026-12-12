@@ -1733,6 +1733,7 @@ window.FBMODS = window.FBMODS || [];
       const patch = mod && mod[row[0]];
       if (plainObject(patch) && courtLifeFields(row[0]).some(function (key) { return own(patch, key); })) roots[row[1]] = true;
     });
+    notePlotKindAuthoring(mod, roots);
   }
   function courtLifeSignatureView(effective, roots) {
     [['intrigue','courtLifeIntrigue'],['tournamentRules','courtLifeGatherings']].forEach(function (row) {
@@ -1741,13 +1742,80 @@ window.FBMODS = window.FBMODS || [];
       courtLifeFields(row[0]).forEach(function (key) { delete view[key]; });
       effective[row[0]] = view;
     });
+    plotKindSignatureView(effective, roots);
   }
   function courtLifeGroup(base, patch, path) {
     return plainObject(base) && plainObject(patch) ? combinedTable(base, patch, path) : patch;
   }
   /* ----- Court life as data: plot kind validators -----
-     Reserved for the plot kind contract; validateIntrigue below keeps the
-     current plot and intrigue checks. */
+     FB.intriguePlotKindFaults (js/intrigue.js) checks every hostile row of
+     the merged plot table against the mod's combined traits, modifiers and
+     government forms, the systems and the effective foothold kinds;
+     validateIntrigue below calls this. The newer row fields, object
+     outcomes, the foothold kinds and the plot kind review stay out of the
+     effective catalogue fingerprint until a mod authors one, so unchanged
+     older stacks keep their signatures. */
+  const PLOT_KIND_FIELDS = ['severity','violent','warning','targetLimits','ai','eligibility'];
+  const PLOT_KIND_INTRIGUE_FIELDS = ['footholdKinds','footholdFavorLoss'];
+  const PLOT_KIND_REVIEW = 'plot_kinds';
+  function validatePlotKinds(mod, effectiveIntrigue) {
+    const footholdFaults = FB.intrigueFootholdFaults(effectiveIntrigue);
+    if (footholdFaults.length) fail('intrigue', footholdFaults.join(' '));
+    const plots = combinedTable(FBDATA.plots, mod.plots, 'plots');
+    const faults = FB.intriguePlotKindFaults(plots, {
+      traits:combinedTable(FBDATA.traits, mod.traits, 'traits'),
+      modifiers:combinedTable(FBDATA.modifiers, mod.modifiers, 'modifiers'),
+      governmentForms:combinedTable(FBDATA.governmentForms, mod.governmentForms, 'governmentForms'),
+      systems:FBDATA.systems,
+      footholdKinds:effectiveIntrigue.footholdKinds
+    });
+    if (faults.length) fail('plots', faults.join(' '));
+  }
+  function plotKindRow(row) {
+    return plainObject(row) && (plainObject(row.outcome) ||
+      PLOT_KIND_FIELDS.some(function (key) { return own(row, key); }));
+  }
+  function notePlotKindAuthoring(mod, roots) {
+    const plots = mod && plainObject(mod.plots) ? mod.plots : {};
+    const intrigue = mod && plainObject(mod.intrigue) ? mod.intrigue : {};
+    const reviews = mod && plainObject(mod.techImpactReviews) ? mod.techImpactReviews : {};
+    const features = plainObject(reviews.features) ? reviews.features : {};
+    if (Object.keys(plots).some(function (id) { return plotKindRow(plots[id]); }) ||
+        PLOT_KIND_INTRIGUE_FIELDS.some(function (key) { return own(intrigue, key); }) ||
+        own(features, PLOT_KIND_REVIEW)) roots.courtLifePlotKinds = true;
+  }
+  /* The plot rows, intrigue constants and reviews as an older catalogue
+     declared them: each object outcome back to its string, the newer row
+     fields and foothold constants left out. Copies only. */
+  function plotKindSignatureView(effective, roots) {
+    if (roots.courtLifePlotKinds) return;
+    if (plainObject(effective.plots)) {
+      const plots = {};
+      Object.keys(effective.plots).forEach(function (id) {
+        let row = effective.plots[id];
+        if (plotKindRow(row)) {
+          row = Object.assign({}, row);
+          if (plainObject(row.outcome)) {
+            row.outcome = row.outcome.kind === 'countyModifier' ? row.outcome.modifier : row.outcome.kind;
+          }
+          PLOT_KIND_FIELDS.forEach(function (key) { delete row[key]; });
+        }
+        plots[id] = row;
+      });
+      effective.plots = plots;
+    }
+    if (plainObject(effective.intrigue)) {
+      const view = Object.assign({}, effective.intrigue);
+      PLOT_KIND_INTRIGUE_FIELDS.forEach(function (key) { delete view[key]; });
+      effective.intrigue = view;
+    }
+    const reviews = effective.techImpactReviews;
+    if (plainObject(reviews) && plainObject(reviews.features) && own(reviews.features, PLOT_KIND_REVIEW)) {
+      const features = Object.assign({}, reviews.features);
+      delete features[PLOT_KIND_REVIEW];
+      effective.techImpactReviews = Object.assign({}, reviews, { features:features });
+    }
+  }
   /* ----- end court life plot kind validators ----- */
   /* ----- Court life as data: gathering validators -----
      FB.tournaments.validateData checks the gathering contract on the staged
@@ -1895,7 +1963,8 @@ window.FBMODS = window.FBMODS || [];
         aiPlayerFacingPerYear:true, aiActorCooldownYears:true,
         leverageDays:true, captiveRansoms:true, methodProfiles:true,
         schemeOdds:true, aiAccompliceChance:true, aiSeasonProgressDays:true,
-        captiveEscape:true, sacredOffense:true
+        captiveEscape:true, sacredOffense:true,
+        footholdKinds:true, footholdFavorLoss:true
       }, 'intrigue');
     } else if (own(mod, 'intrigue')) {
       fail('intrigue', 'must be an object.');
@@ -1903,6 +1972,7 @@ window.FBMODS = window.FBMODS || [];
     const effective = mergedIntrigue(additions);
     const constantFaults = FB.intrigueConstantFaults(effective);
     if (constantFaults.length) fail('intrigue', constantFaults.join(' '));
+    validatePlotKinds(mod, effective);
     const boundedIntegers = FB.intriguePoolLimitMaximum();
     for (const key in boundedIntegers) {
       const value = effective[key];

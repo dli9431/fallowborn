@@ -1517,7 +1517,28 @@ window.FB = window.FB || {};
      through FB.tournaments.season and AI ambitions through
      FB.historicalAmbitionsSeason. */
   /* ----- Court life as data: AI plot choice -----
-     Reserved: per-plot AI weights read when an AI ruler chooses a scheme. */
+     The hostile plots an AI ruler tries, in order, when its yearly scheme
+     starts. An intrigue decision policy's explicit schemeOrder stands
+     alone. Otherwise the ruler's trait order comes first and every other
+     hostile plot follows by its row's ai.weight, highest first and ties in
+     table order. A plot weighted 0 is left to the player, and a plot the
+     ruler is not eligible for (eligibility on the row) is skipped. The
+     order is a ranking, not a draw, so the seeded stream is unchanged. */
+  FB.aiPlotOrder = function (state, rid, actor) {
+    var policy = FB.aiDecisions.resolve(state, rid, 'intrigue').definition;
+    if (policy.schemeOrder) return policy.schemeOrder.slice();
+    var ranking = FB.intrigueAiPlotRanking ? FB.intrigueAiPlotRanking() : [];
+    var traitOrder = FB.traitSchemeOrder(actor) || [];
+    var order = traitOrder.filter(function (id) {
+      return ranking.indexOf(id) >= 0;
+    });
+    ranking.forEach(function (id) {
+      if (order.indexOf(id) < 0) order.push(id);
+    });
+    return order.filter(function (id) {
+      return FB.intriguePlotEligible(state, FBDATA.plots[id], actor.id, rid);
+    });
+  };
   /* ----- end court life AI plot choice ----- */
   /* ----- Court life as data: AI gatherings -----
      tournamentRules.hostingProfiles sets AI hosting terms by government

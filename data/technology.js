@@ -366,6 +366,12 @@ window.FBDATA = window.FBDATA || {};
         rationale:'Capture, ransom, release and treatment are what befalls a beaten leader under the captor court’s law, not a capability a household researches. Profiles change the terms only, and a captive without a matching profile keeps the default terms.'
       },
       /* ----- end revolts and descent reviews ----- */
+      /* ----- Court life as data: plot kind review ----- */
+      plot_kinds:{
+        mode:'none',
+        rationale:'A hostile plot is a matter of people, money, nerve and opportunity at a court, not of research. Its outcome, severity and limits come from its row, and the eras, places and faiths it belongs to are its own eligibility.'
+      },
+      /* ----- end court life plot kind review ----- */
       /* ----- Economy as data: typed taxes and levies reviews ----- */
       typed_tax_sources:{ mode:'none', rationale:'How a realm assesses its tax, by land, people, a faith or culture community, trade or tribute, follows its government, culture, faith and era. Every realm keeps its customary revenue, and no discovery grants or ends a tax.' },
       extraordinary_levies:{ mode:'none', rationale:'A ruler may ask for an extraordinary levy with the consent its council or Estates require. Consent, Standing and popular support govern it; no discovery grants or blocks the asking.' },
