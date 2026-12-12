@@ -2063,9 +2063,10 @@ labelled block per region or part: `data/revolt_kinds.js`
 (`FBDATA.revoltKinds`), `data/uprisings.js` (`FBDATA.historicalUprisings`),
 `data/breakaway_profiles.js` (`FBDATA.breakawayProfiles`),
 `data/descent_paths.js` (`FBDATA.descentPaths`) and
-`data/captivity_profiles.js` (`FBDATA.captivityProfiles`). The tables load empty,
-nothing reads them yet and none is a mod key: every revolt, breakaway and fall
-still behaves as this document and descent.md describe. This section fixes the
+`data/captivity_profiles.js` (`FBDATA.captivityProfiles`). The tables load empty.
+A table whose contract is not yet in place is read by nothing and is not a mod
+key, so revolts, breakaways and falls behave as this document and descent.md
+describe; historical uprisings are read (below). This section fixes the
 record shapes, default row ids and public functions the revolt, uprising and
 breakaway contracts implement; descent.md holds descent paths and captivity
 profiles. Labelled regions mark where each contract reads its table:
@@ -2177,13 +2178,53 @@ Public functions:
 (`{yearMin, yearMax}`), `places` (bookmark id to county or title ids, followed
 through title id aliases), `conditions` (`holderFaiths`, `holderCultures`,
 `supportBelow`, `atWar`, `governments`), `chance` (yearly, inside the window),
-`leader` (`{generate:{culture, faith}}` or `{characterId}`) and an optional
-`storyFoundation` (an `FBDATA.storyFoundations` id, so a won uprising founds its
-polity through the existing `foundRevolt` hook). A yearly pass reads only the
-rows compiled for the current bookmark world and year and starts each through
-`FB.startRevolt`. An uprising fires at most once per campaign and only inside
-its window; the fired ids are saved. It never replaces a story that already
-scripts the same event. There is no default row.
+`leader` (`{generate:{culture, faith, sex}}` or `{characterId}`) and an optional
+`storyFoundation` (an `FBDATA.storyFoundations` id, or the id of any
+`polity_foundation` story instance). There is no default row.
+
+The yearly pass (`FB.historicalUprisingsYear`, js/rebellions.js) runs from
+`FB.stories.year` after the attached stories, in ordinary and observer play. It
+reads only the rows compiled for the current bookmark world under the new year,
+in row id order, so a campaign's first chance is the new year after it starts.
+
+- **Places.** A county id, or a title id with its `d_`, `k_` or `e_` prefix,
+  which names every county of that title in the current world. An id the world
+  lacks names nothing; a row with no county for the current bookmark is ignored.
+- **Conditions.** Each applies to each named county on its own: county popular
+  support strictly below `supportBelow`, the holder at war (or at peace, with
+  `atWar` false), the holder's government form, and the faith and culture of
+  the holder's ruler, where a listed parent covers its lineage. A county already
+  in open revolt, or whose revolt target is not alive, is left out. Where the
+  remaining counties answer to several revolt targets, the target with the most
+  counties rises (ties by realm id).
+- **Chance and leader.** `chance` is drawn once a year, only for a row with an
+  eligible county. A `characterId` is a character id or a bookmark opening actor
+  id and must name a living person, or the row waits. A generated leader has the
+  row's culture and faith (male unless `sex` says otherwise).
+- **Start.** The row starts through
+  `FB.startRevolt(state, kind, counties, {leaderId, uprisingId})`, and the pass
+  does nothing until that function exists. A refused start (null) fires nothing,
+  keeps no generated leader and is tried again in a later year of the window.
+- **Once.** A started uprising is saved in `state.rebellions.fired`, mapping its
+  id to the revolt record it raised, and never fires again in that campaign.
+- **Foundation.** When rebels win a revolt raised by a row with a
+  `storyFoundation`, the existing `foundRevolt` hook founds that definition's
+  polity over the connected counties that include its capital. The row's own
+  conditions gated the revolt, so the story's collapse, community and date rules
+  do not apply. An existing realm of that id, a county of the player's, or a
+  component without the capital leaves the ordinary independent realm.
+- **Scripted events.** A row whose `storyFoundation` is a story the campaign
+  carries (the 711 Asturias foundation) never fires: that story scripts the
+  event and keeps its own rules.
+
+Technology impact `historical_uprisings` is **none**: an uprising is a
+consequence of its place and time, not a capability anyone chooses, and the
+ordinary revolt responses need no research.
+
+Presentation: no screen of its own. A started uprising writes its `news` line to
+the Chronicle beside the revolt's ordinary news, wherever the player is. `news`
+may use `{uprising}` (the row's name), `{county}`, `{counties}`, `{leader}` and
+`{realm}`.
 
 ### Breakaway profiles
 

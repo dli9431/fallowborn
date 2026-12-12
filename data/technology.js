@@ -342,6 +342,10 @@ window.FBDATA = window.FBDATA || {};
       /* ----- Revolts and descent: technology impact reviews -----
          The revolt kind, historical uprising, breakaway profile, descent
          path and captivity profile contracts record their reviews here. */
+      historical_uprisings:{
+        mode:'none',
+        rationale:'A dated uprising is a consequence of its place and time that befalls rulers, not a capability anyone chooses. It starts an ordinary revolt, so the baseline responses stay available without research.'
+      },
       /* ----- end revolts and descent reviews ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],

@@ -314,9 +314,143 @@ window.FB = window.FB || {};
   /* ===== end revolt kinds ===== */
 
   /* ===== Revolts and descent: historical uprisings =====
-     The yearly pass over FBDATA.historicalUprisings (data/uprisings.js)
-     belongs here; it starts each uprising through FB.startRevolt and saves
-     the ids that fired. Nothing reads the table yet. */
+     The yearly pass over FBDATA.historicalUprisings (data/uprisings.js), run
+     from FB.stories.year. It starts each uprising through FB.startRevolt and
+     saves the ids that fired in state.rebellions.fired, each with the revolt
+     it raised. docs/designs/war.md (Historical uprisings) gives the rules. */
+  var uprisingIndex = null;
+  function hasKey(row, key) { return Object.prototype.hasOwnProperty.call(row, key); }
+  /* A saved Chronicle line renders by key, so every row's text registers as
+     soon as the row exists: shipped rows here, mod rows when applied. */
+  FB.registerUprisingMessages = function (table) {
+    Object.keys(table || {}).forEach(function (id) {
+      var row = table[id];
+      if (!/^[a-z][a-z0-9_]*$/.test(id) || !row || typeof row.name !== 'string' || typeof row.news !== 'string') return;
+      FB.registerMessage('news.uprising.' + id, { text:row.news });
+      FB.registerMessage('news.uprising_name.' + id, { text:row.name });
+    });
+  };
+  FB.registerUprisingMessages(FBDATA.historicalUprisings);
+  /* The counties a row's place ids name in the running world. A title id
+     keeps its d_, k_ or e_ prefix; anything this world lacks names nothing. */
+  function uprisingCounties(places) {
+    var named = {};
+    places.forEach(function (place) {
+      var rank = { d_:'duchy', k_:'kingdom', e_:'empire' }[place.slice(0, 2)];
+      var title = rank && FB.titleIds.resolve(rank, place);
+      var list = !rank ? [place]
+        : !title ? []
+        : rank === 'duchy' ? FB.duchyCounties(title)
+        : rank === 'kingdom' ? FB.kingdomCounties(title)
+        : FB.empireKingdoms(title).reduce(function (all, kid) { return all.concat(FB.kingdomCounties(kid)); }, []);
+      list.forEach(function (pid) {
+        var county = FB.world.byId[pid];
+        if (county && !county.wasteland) named[pid] = true;
+      });
+    });
+    return Object.keys(named).sort();
+  }
+  /* The rows of the current bookmark world, listed under each year of their
+     windows. Built once per table and world, then read by year. */
+  function uprisingRows(state) {
+    var table = FBDATA.historicalUprisings, world = FB.campaignBookmark(state);
+    if (!table || !world) return [];
+    if (!uprisingIndex || uprisingIndex.table !== table || uprisingIndex.world !== world ||
+        uprisingIndex.counties !== FB.world.byId) {
+      var years = Object.create(null);
+      FB.registerUprisingMessages(table);
+      Object.keys(table).sort().forEach(function (id) {
+        var row = table[id];
+        if (!row || !row.window || !row.places || !hasKey(row.places, world.id)) return;
+        var entry = { id:id, row:row, counties:uprisingCounties(row.places[world.id]) };
+        if (!entry.counties.length) return;
+        for (var year = row.window.yearMin; year <= row.window.yearMax; year++)
+          (years[year] || (years[year] = [])).push(entry);
+      });
+      uprisingIndex = { table:table, world:world, counties:FB.world.byId, years:years };
+    }
+    return uprisingIndex.years[state.date.year] || [];
+  }
+  function uprisingHolds(state, conditions, pid) {
+    var holder = countyRealm(state, pid), target = targetOf(state, pid);
+    if (!holder || !state.realms[target] || !state.realms[target].alive || FB.countyInOpenRevolt(state, pid)) return false;
+    if (conditions.supportBelow !== undefined &&
+        !(FB.countyPopularSupport(state, pid) < conditions.supportBelow)) return false;
+    if (conditions.atWar !== undefined && !!FB.isRealmAtWar(state, holder) !== conditions.atWar) return false;
+    if (conditions.governments &&
+        conditions.governments.indexOf(FB.governments.forRealm(state, holder).id) < 0) return false;
+    if (!conditions.holderFaiths && !conditions.holderCultures) return true;
+    // A read of the holder's ruler; no court is generated to answer it.
+    var realm = state.realms[holder];
+    var ruler = holder === 'player' ? state.chars[state.player.charId] : FB.realmRulerCharacterSnapshot(state, holder);
+    var faith = ruler ? ruler.religion : realm && realm.religion;
+    var culture = ruler ? ruler.culture : realm && realm.ruler && realm.ruler.culture;
+    // A listed parent covers its lineage.
+    if (conditions.holderFaiths && !conditions.holderFaiths.some(function (id) {
+      return faith === id || FB.faithIsA(faith, id, state);
+    })) return false;
+    return !conditions.holderCultures || conditions.holderCultures.some(function (id) {
+      return culture === id || FB.cultureIsA(culture, id, state);
+    });
+  }
+  /* One revolt answers to one ruler: where eligible counties answer to
+     several, the ruler of the most rises, ties by realm id. */
+  function uprisingTargets(state, row, counties) {
+    var byTarget = {};
+    counties.forEach(function (pid) {
+      if (!uprisingHolds(state, row.conditions || {}, pid)) return;
+      var target = targetOf(state, pid);
+      (byTarget[target] || (byTarget[target] = [])).push(pid);
+    });
+    var best = Object.keys(byTarget).sort(function (a, b) {
+      return byTarget[b].length - byTarget[a].length || (a < b ? -1 : 1);
+    })[0];
+    return best ? byTarget[best] : [];
+  }
+  /* An existing person (a character id or a bookmark actor id) must be alive;
+     a generated one is made for this uprising. */
+  function uprisingLeader(state, leader) {
+    if (leader.characterId) {
+      var known = state.chars[leader.characterId] ||
+        (FB.bookmarkActor && FB.bookmarkActor(state, leader.characterId));
+      return known && !known.dead ? { character:known, made:false } : null;
+    }
+    var made = leader.generate;
+    if (!made || !FBDATA.cultures[made.culture] || !FBDATA.religions[made.faith]) return null;
+    return { made:true, character:FB.makeCharacter(state, { sex:made.sex || 'm', culture:made.culture,
+      religion:made.faith, born:state.date.year - FB.ri(24, 45) }) };
+  }
+  FB.historicalUprisingsYear = function (state) {
+    var rows = uprisingRows(state);
+    // The revolt kind contract supplies FB.startRevolt.
+    if (!rows.length || !FB.startRevolt) return;
+    rows.forEach(function (entry) {
+      var id = entry.id, row = entry.row, fired = state.rebellions && state.rebellions.fired;
+      if (fired && hasKey(fired, id)) return;
+      // A story this campaign carries scripts that foundation itself.
+      if (row.storyFoundation && FB.stories.record(state, row.storyFoundation)) return;
+      var counties = uprisingTargets(state, row, entry.counties);
+      if (!counties.length || !FB.chance(row.chance)) return;
+      var leader = uprisingLeader(state, row.leader);
+      if (!leader) return;
+      var revolt = FB.startRevolt(state, row.kind, counties,
+        { leaderId:leader.character.id, uprisingId:id });
+      if (!revolt) {
+        // Refused by the kind: nothing fired, so a generated leader goes too.
+        if (leader.made) { delete state.chars[leader.character.id]; FB.touchFamily(); }
+        return;
+      }
+      var saved = store(state);
+      if (!saved.fired) saved.fired = {};
+      saved.fired[id] = revolt.id;
+      var names = counties.map(countyName);
+      FB.news(state, FB.message('news.uprising.' + id, {
+        county:names[0], counties:names.join(', '), leader:leader.character.name,
+        realm:FB.realmNameParam(state, state.realms[targetOf(state, counties[0])]),
+        uprising:FB.messageParam(FB.message('news.uprising_name.' + id))
+      }));
+    });
+  };
   /* ===== end historical uprisings ===== */
 
   FB.startOpenRevolt = function (state, pid) {
