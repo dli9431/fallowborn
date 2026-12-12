@@ -1607,8 +1607,22 @@ window.FB = window.FB || {};
   };
   /* ----- end court life AI gatherings ----- */
   /* ----- Court life as data: AI ambition pursuit -----
-     Reserved: AI pursuit chance and cost per ambition row or government
-     form, defaulting to today's first eligible realm, free. */
+     The terms one AI realm faces for one ambition: its government form's
+     entry, else the row's own chance and cost. Null keeps the default rule,
+     the first eligible realm in sorted order, free. */
+  FB.agencyAmbitionTerms = function (state, d, rid) {
+    var ai = d.ai;
+    if (!ai) return null;
+    var form = ai.governmentForms && FB.governments.forRealm(state, rid);
+    var terms = form && Object.prototype.hasOwnProperty.call(ai.governmentForms, form.id)
+      ? ai.governmentForms[form.id] : ai;
+    if (terms.chance === undefined && terms.cost === undefined) return null;
+    return { chance:terms.chance === undefined ? 1 : terms.chance, cost:terms.cost || 0 };
+  };
+  /* A certain or impossible pursuit draws no random number. */
+  FB.agencyAmbitionPursues = function (terms) {
+    return terms.chance >= 1 || terms.chance > 0 && FB.chance(terms.chance);
+  };
   /* ----- end court life AI ambition pursuit ----- */
   /* ===== end court life AI use ===== */
 

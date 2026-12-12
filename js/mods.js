@@ -1758,8 +1758,114 @@ window.FBMODS = window.FBMODS || [];
      fingerprint until a mod authors them. */
   /* ----- end court life gathering validators ----- */
   /* ----- Court life as data: historical ambition validators -----
-     Reserved for the historical ambition contract;
-     FB.validateHistoricalAmbitions keeps the current checks. */
+     The requirement, reward and AI pursuit fields of one ambition record.
+     FB.validateHistoricalAmbitions calls this against the complete candidate
+     catalogue; it reads FBDATA and changes nothing. The key tables below
+     name schema fields, not content. */
+  const AMBITION_REQUIREMENTS = { cultures:1, faiths:1, eras:1, yearMin:1, yearMax:1,
+    governmentForms:1, governmentLabel:1, holySite:1, landmark:1, buildingRole:1,
+    vassals:1, treasury:1 };
+  const AMBITION_REWARDS = { modifiers:1, legitimacy:1, technology:1, tradition:1, title:1 };
+  const AMBITION_MODIFIER = { id:1, on:1 };
+  const AMBITION_TARGETS = { capital:1, region:1, held:1 };
+  const AMBITION_PURSUIT = { chance:1, cost:1 };
+  const AMBITION_AI = { chance:1, cost:1, governmentForms:1 };
+  function ambitionObject(value, keys, path, errors) {
+    if (!plainObject(value) || !Object.keys(value).length) {
+      errors.push(path + ' requires a non-empty object.');
+      return false;
+    }
+    Object.keys(value).forEach(function (key) {
+      if (!own(keys, key)) errors.push(path + '.' + key + ' is unsupported.');
+    });
+    return true;
+  }
+  function ambitionId(value, table, path, errors) {
+    if (typeof value !== 'string' || !table || !own(table, value)) errors.push(path + ' is unknown.');
+  }
+  function ambitionIds(value, table, path, errors) {
+    if (!Array.isArray(value) || !value.length || value.length > 64 || value.some(function (id, i) {
+      return typeof id !== 'string' || !table || !own(table, id) || value.indexOf(id) !== i;
+    })) errors.push(path + ' needs unique known ids.');
+  }
+  function ambitionNumber(value, min, max, whole, path, errors) {
+    if (typeof value !== 'number' || !isFinite(value) || value < min || value > max ||
+        whole && !Number.isInteger(value)) errors.push(path + ' is out of bounds.');
+  }
+  function ambitionPursuit(value, keys, path, errors) {
+    if (!ambitionObject(value, keys, path, errors)) return;
+    if (value.chance !== undefined) ambitionNumber(value.chance, 0, 1, false, path + '.chance', errors);
+    if (value.cost !== undefined) ambitionNumber(value.cost, 0, 10000000, false, path + '.cost', errors);
+  }
+  function ambitionRequirements(req, path, errors) {
+    if (!ambitionObject(req, AMBITION_REQUIREMENTS, path, errors)) return;
+    if (req.cultures !== undefined) ambitionIds(req.cultures, FBDATA.cultures, path + '.cultures', errors);
+    if (req.faiths !== undefined) ambitionIds(req.faiths, FBDATA.religions, path + '.faiths', errors);
+    if (req.eras !== undefined) ambitionIds(req.eras, FBDATA.eras, path + '.eras', errors);
+    ['yearMin','yearMax'].forEach(function (key) {
+      if (req[key] !== undefined) ambitionNumber(req[key], 1, 10000, true, path + '.' + key, errors);
+    });
+    if (req.yearMin > req.yearMax) errors.push(path + '.yearMin must not exceed yearMax.');
+    if (req.governmentForms !== undefined || req.governmentLabel !== undefined) {
+      ambitionIds(req.governmentForms, FBDATA.governmentForms, path + '.governmentForms', errors);
+      if (typeof req.governmentLabel !== 'string' || !req.governmentLabel || req.governmentLabel.length > 2000)
+        errors.push(path + '.governmentLabel needs bounded text.');
+    }
+    if (req.holySite !== undefined && !(FBDATA.travelSites || []).some(function (site) {
+      return site.id === req.holySite && !!(site.religions || site.religionGroups);
+    })) errors.push(path + '.holySite needs a travel site restricted to its faiths.');
+    if (req.landmark !== undefined) {
+      const known = typeof req.landmark === 'string' && own(FBDATA.buildings, req.landmark);
+      if (!known || !FBDATA.buildings[req.landmark].landmark) errors.push(path + '.landmark needs a landmark building.');
+    }
+    if (req.buildingRole !== undefined) ambitionId(req.buildingRole, FB.BUILDING_ROLES, path + '.buildingRole', errors);
+    if (req.vassals !== undefined) ambitionNumber(req.vassals, 1, 1000, true, path + '.vassals', errors);
+    if (req.treasury !== undefined) ambitionNumber(req.treasury, 1, 10000000, false, path + '.treasury', errors);
+  }
+  /* A recognition source an ambition may grant: one a county or a realm issues. */
+  function ambitionSource(id) {
+    const source = typeof id === 'string' && own(FBDATA.legitimacySources, id) && FBDATA.legitimacySources[id];
+    const realmKind = FB.political.realmReference('').kind;
+    return !!source && !source.institutional && Array.isArray(source.issuerKinds) &&
+      source.issuerKinds.some(function (kind) { return kind === 'county' || kind === realmKind; });
+  }
+  function ambitionRewards(rewards, path, errors) {
+    if (!ambitionObject(rewards, AMBITION_REWARDS, path, errors)) return;
+    if (rewards.modifiers !== undefined) {
+      const rows = rewards.modifiers;
+      if (!Array.isArray(rows) || !rows.length || rows.length > 8) errors.push(path + '.modifiers needs one to eight rows.');
+      else rows.forEach(function (row, index) {
+        const at = path + '.modifiers[' + index + ']';
+        if (!ambitionObject(row, AMBITION_MODIFIER, at, errors)) return;
+        const known = typeof row.id === 'string' && own(FBDATA.modifiers, row.id);
+        if (!known || FBDATA.modifiers[row.id].scope !== 'county') errors.push(at + '.id needs a county modifier.');
+        if (!own(AMBITION_TARGETS, row.on)) errors.push(at + '.on must be capital, region or held.');
+      });
+    }
+    if (rewards.legitimacy !== undefined && !ambitionSource(rewards.legitimacy))
+      errors.push(path + '.legitimacy needs a source a county or realm can issue.');
+    if (rewards.technology !== undefined) ambitionId(rewards.technology, FBDATA.tech, path + '.technology', errors);
+    if (rewards.tradition !== undefined) ambitionId(rewards.tradition, FBDATA.techTraditions, path + '.tradition', errors);
+    if (rewards.title !== undefined && typeof rewards.title !== 'boolean') errors.push(path + '.title must be true or false.');
+  }
+  FB.historicalAmbitionContractFaults = function (row, path) {
+    const errors = [];
+    if (row.requirements !== undefined) ambitionRequirements(row.requirements, path + '.requirements', errors);
+    if (row.rewards !== undefined) ambitionRewards(row.rewards, path + '.rewards', errors);
+    if (row.ai !== undefined) {
+      const at = path + '.ai';
+      ambitionPursuit(row.ai, AMBITION_AI, at, errors);
+      const forms = plainObject(row.ai) ? row.ai.governmentForms : undefined;
+      if (forms !== undefined) {
+        if (!plainObject(forms) || !Object.keys(forms).length) errors.push(at + '.governmentForms requires a non-empty object.');
+        else Object.keys(forms).forEach(function (id) {
+          if (!own(FBDATA.governmentForms || {}, id)) errors.push(at + '.governmentForms.' + id + ' is unknown.');
+          ambitionPursuit(forms[id], AMBITION_PURSUIT, at + '.governmentForms.' + id, errors);
+        });
+      }
+    }
+    return errors;
+  };
   /* ----- end court life historical ambition validators ----- */
   /* ===== end court life validators ===== */
 
@@ -2527,12 +2633,15 @@ window.FBMODS = window.FBMODS || [];
   /* ===== Local life as data: validators =====
      validateBeforeApply calls validateLocalLife after the county community
      policies; M.apply calls applyLocalLife after it merges modifiers. Each
-     labelled region below owns one part. None of their tables is a mod key
-     yet, so a mod naming fxKeys, localFolkProfiles, localFolkVenues or
-     settlementKinds is rejected as unsupported and these regions change
-     nothing. The moved local life balance keys are checked with every
-     balance layer in js/balance.js. Design: docs/MODDING.md (Local life as
-     data). */
+     labelled region below owns one part. localFolkProfiles,
+     localFolkVenues, settlementKinds and settlementKindWorlds are mod keys;
+     fxKeys is not, so a mod naming it is refused as unsupported. The
+     conditional modifier region checks every mod's composed modifier
+     catalogue, the local folk region checks a mod's own profile and venue
+     rows, and the settlement kind region checks and merges the settlement
+     kind tables a mod names. The moved local life balance keys are
+     checked with every balance layer in js/balance.js. Design:
+     docs/MODDING.md (Local life as data). */
   function validateLocalLife(mod) {
     validateConditionalModifiers(mod);
     validateLocalFolkProfiles(mod);
@@ -2545,28 +2654,92 @@ window.FBMODS = window.FBMODS || [];
   }
 
   /* ===== Local life: conditional modifier and effect key validator ===== */
+  /* FBDATA here is the mod's staged composition, so the whole modifier
+     catalogue is checked as it would run: every fx key registered in
+     FBDATA.fxKeys for the row's scope, and well-formed attach conditions
+     naming known terrains, climate zones, season kinds, settlement kinds,
+     holy sites and landmarks. A mod changing those references is checked
+     too. fxKeys itself is not a mod key: a key needs engine code to read
+     it. */
   function validateConditionalModifiers(mod) {
+    if (!FB.modifierCatalogFaults) return mod;
+    if (own(mod, 'modifiers') && !plainObject(mod.modifiers)) fail('modifiers', 'must be an object keyed by id.');
+    const faults = FB.modifierCatalogFaults(FBDATA);
+    if (faults.length) fail('modifiers', faults[0]);
     return mod;
   }
+  // Merged rows change FBDATA.modifiers in place; recompile the index.
   function applyConditionalModifiers(mod) {
+    if (FB.invalidateModifierCatalogue) FB.invalidateModifierCatalogue();
     return mod;
   }
   /* ===== end conditional modifier and effect key validator ===== */
 
   /* ===== Local life: local folk profile and venue validator ===== */
+  /* localFolkProfiles and localFolkVenues are mod keys: rows are added or
+     replaced by id, and each root stays out of the effective catalogue
+     fingerprint until a mod authors it. Validation reads the staged
+     catalogue, so a row may name a culture, faith, era or event the same
+     mod adds; FB.localFolkFaults (js/localfolk.js) is pure. */
+  var LOCAL_FOLK_ROOTS = ['localFolkProfiles', 'localFolkVenues'];
+  LOCAL_FOLK_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
   function validateLocalFolkProfiles(mod) {
+    var keys = LOCAL_FOLK_ROOTS.filter(function (key) { return own(mod, key); });
+    if (!keys.length) return mod;
+    keys.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    var faults = FB.localFolkFaults(FBDATA, mod);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyLocalFolkProfiles(mod) {
+    LOCAL_FOLK_ROOTS.forEach(function (key) {
+      if (!own(mod, key)) return;
+      if (!plainObject(FBDATA[key])) FBDATA[key] = {};
+      mergeTable(FBDATA[key], mod[key]);
+    });
     return mod;
   }
   /* ===== end local folk profile and venue validator ===== */
 
   /* ===== Local life: settlement kind validator ===== */
+  /* Mods may add or replace settlement kinds (settlementKinds) and the
+     kinds a world keeps (settlementKindWorlds), each merged by id. Both
+     roots stay out of the effective catalogue fingerprint until a mod
+     authors them. Validation reads the staged catalogue, so a kind may name
+     a technology, era or name pool the same mod adds, and the same mod's
+     layout may use a kind it adds; nothing is written before every check
+     passes. The checks themselves are FB.settlementKinds.faults in
+     js/market.js. */
+  var SETTLEMENT_KIND_ROOTS = ['settlementKinds', 'settlementKindWorlds'];
+  SETTLEMENT_KIND_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
   function validateSettlementKinds(mod) {
+    var touched = SETTLEMENT_KIND_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    if (!FB.settlementKinds || typeof FB.settlementKinds.faults !== 'function') {
+      fail(touched[0], 'needs the settlement kinds, which are not loaded.');
+    }
+    var faults = FB.settlementKinds.faults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applySettlementKinds(mod) {
+    var touched = SETTLEMENT_KIND_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(FBDATA[key])) FBDATA[key] = {};
+      mergeTable(FBDATA[key], mod[key]);
+    });
+    if (touched.length && FB.settlementKinds) FB.settlementKinds.invalidate();
     return mod;
   }
   /* ===== end settlement kind validator ===== */
@@ -3004,6 +3177,7 @@ window.FBMODS = window.FBMODS || [];
     validatePeriodAppearance(mod);
     validateFiguresAndGarments(mod);
     validateRevoltsAndDescent(mod);
+    validateTypedTaxes(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -3837,6 +4011,7 @@ window.FBMODS = window.FBMODS || [];
         k === 'countyCommunityProjectPolicies' && plainObject(mod.balance[k]));
     }
     applyRevoltsAndDescent(mod);
+    applyTypedTaxes(mod);
     if (mod.seasonKinds) mergeTable(FBDATA.seasonKinds, mod.seasonKinds);
     if (mod.climateZones) mergeTable(FBDATA.climateZones, mod.climateZones);
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
@@ -4028,8 +4203,7 @@ window.FBMODS = window.FBMODS || [];
      after figures and garments; M.apply calls applyRevoltsAndDescent after
      the mod balance layer. Each labelled region below owns one table: revolt
      kinds, historical uprisings, breakaway profiles, descent paths and
-     captivity profiles. A table is a mod key once its contract lands; until
-     then a mod naming it is refused as unsupported. */
+     captivity profiles. Each of the five tables is a mod key. */
   function validateRevoltsAndDescent(mod) {
     validateRevoltKinds(mod);
     validateHistoricalUprisings(mod);
@@ -4045,11 +4219,36 @@ window.FBMODS = window.FBMODS || [];
     applyCaptivityProfiles(mod);
   }
 
-  /* ===== Revolts and descent: revolt kind validator ===== */
+  /* ===== Revolts and descent: revolt kind validator =====
+     Mods may add or replace revolt kinds (revoltKinds), merged by kind id; a
+     kind the mod names replaces the one before it whole. The root stays out
+     of the effective catalogue fingerprint until a mod authors it. Each row
+     is checked by FB.revoltKindFaults (js/rebellions.js) against the staged
+     catalogue, so it may name a privilege, modifier, office or event the
+     same mod adds, and the default kind cannot be removed. Validation writes
+     nothing; applying the rows has the engine recompile its kind index. */
+  var REVOLT_KINDS_ROOT = 'revoltKinds';
+  PUBLIC_KEYS[REVOLT_KINDS_ROOT] = true;
+  if (authoringRoots.indexOf(REVOLT_KINDS_ROOT) < 0) authoringRoots.push(REVOLT_KINDS_ROOT);
   function validateRevoltKinds(mod) {
+    if (!own(mod, REVOLT_KINDS_ROOT)) return mod;
+    var rows = mod[REVOLT_KINDS_ROOT];
+    if (!plainObject(rows)) fail(REVOLT_KINDS_ROOT, 'must be an object keyed by id.');
+    if (!FB.revoltKindFaults) fail(REVOLT_KINDS_ROOT, 'needs the revolt engine, which is not loaded.');
+    var staged = FBDATA[REVOLT_KINDS_ROOT] || {}, fallback = FB.revoltKindDefault();
+    if (!plainObject(staged[fallback])) fail(REVOLT_KINDS_ROOT + '.' + fallback, 'is the default revolt kind and cannot be removed.');
+    var faults = [];
+    Object.keys(rows).forEach(function (id) {
+      faults.push.apply(faults, FB.revoltKindFaults(id, rows[id], FBDATA));
+    });
+    if (faults.length) fail(REVOLT_KINDS_ROOT, faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyRevoltKinds(mod) {
+    if (!own(mod, REVOLT_KINDS_ROOT) || !plainObject(mod[REVOLT_KINDS_ROOT])) return mod;
+    if (!plainObject(FBDATA[REVOLT_KINDS_ROOT])) FBDATA[REVOLT_KINDS_ROOT] = {};
+    mergeTable(FBDATA[REVOLT_KINDS_ROOT], mod[REVOLT_KINDS_ROOT]);
+    if (FB.revoltKindsChanged) FB.revoltKindsChanged();
     return mod;
   }
   /* ===== end revolt kind validator ===== */
@@ -4075,7 +4274,8 @@ window.FBMODS = window.FBMODS || [];
     ['name', 'news'].forEach(function (key) {
       if (typeof row[key] !== 'string' || !row[key].trim()) fail(path + '.' + key, 'must be non-empty text.');
     });
-    if (row.kind !== 'commons_tax' && !own(FBDATA.revoltKinds || {}, row.kind))
+    // The default revolt kind is a shipped row no mod may remove.
+    if (typeof row.kind !== 'string' || !own(FBDATA.revoltKinds || {}, row.kind))
       fail(path + '.kind', 'names no revolt kind.');
     onlyFields(row.window, { yearMin:true, yearMax:true }, path + '.window');
     var from = row.window.yearMin, to = row.window.yearMax;
@@ -4159,11 +4359,31 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end breakaway profile validator ===== */
 
-  /* ===== Revolts and descent: descent path validator ===== */
+  /* ===== Revolts and descent: descent path validator =====
+     Mods may add or replace descent paths (descentPaths), merged by path
+     id. The root stays out of the effective catalogue fingerprint until a
+     mod authors it. Validation reads the staged catalogue, so a path may
+     name an event, government form, legal tradition, culture or era the
+     same mod adds; FB.descent.catalogFaults (js/wars.js) is pure, and
+     nothing is written before every check passes. Applying recompiles the
+     path index. */
+  PUBLIC_KEYS.descentPaths = true;
+  if (authoringRoots.indexOf('descentPaths') < 0) authoringRoots.push('descentPaths');
   function validateDescentPaths(mod) {
+    if (!own(mod, 'descentPaths')) return mod;
+    if (!plainObject(mod.descentPaths)) fail('descentPaths', 'must be an object keyed by path id.');
+    if (!FB.descent || typeof FB.descent.catalogFaults !== 'function') {
+      fail('descentPaths', 'needs the descent path resolver, which is not loaded.');
+    }
+    var faults = FB.descent.catalogFaults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyDescentPaths(mod) {
+    if (!own(mod, 'descentPaths')) return mod;
+    if (!plainObject(FBDATA.descentPaths)) FBDATA.descentPaths = {};
+    mergeTable(FBDATA.descentPaths, mod.descentPaths);
+    FB.descent.invalidate();
     return mod;
   }
   /* ===== end descent path validator ===== */
@@ -4297,6 +4517,40 @@ window.FBMODS = window.FBMODS || [];
     return mod;
   }
   /* ===== end captivity profile validator ===== */
+
+  /* ===== Economy as data: typed tax source and levy validator =====
+     Mods may add or replace tax sources (taxSources) and extraordinary
+     levies (extraordinaryLevies), merged by id; a row the mod names
+     replaces the one before it whole, so the default customary_revenue row
+     can be retuned but never removed. The roots stay out of the effective
+     catalogue fingerprint until a mod authors them. validateBeforeApply
+     calls validateTypedTaxes after revolts and descent, on the staged
+     catalogue, so a row may name a faith, culture, government form or era
+     the same mod adds; M.apply calls applyTypedTaxes after the mod balance
+     layer. Applying replaces each table rather than changing it in place,
+     which is what refreshes the compiled tables (js/treasury.js). */
+  var TAX_ROOTS = ['taxSources', 'extraordinaryLevies'];
+  TAX_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
+  function validateTypedTaxes(mod) {
+    var touched = TAX_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    var faults = FB.taxSourceFaults(FBDATA);
+    if (faults.length) fail(touched[0], faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applyTypedTaxes(mod) {
+    TAX_ROOTS.forEach(function (key) {
+      if (own(mod, key)) FBDATA[key] = combinedTable(FBDATA[key], mod[key], key);
+    });
+    return mod;
+  }
+  /* ===== end typed tax source and levy validator ===== */
 
   /* Period appearance. validateBeforeApply calls validatePeriodAppearance
      after content periods; M.apply calls applyPeriodAppearance after it

@@ -146,16 +146,733 @@
 
   /* ===== Local life: settlement market weight =====
      Each visible settlement adds its kind's weight to the county's market
-     stock: balance settlementMarketWeights by kind, and
-     settlementMarketWeightDefault for a kind it does not list. The
-     settlement kinds registry (FBDATA.settlementKinds) is reserved to
-     supply these weights here; nothing reads it yet. Read only. */
+     stock: balance settlementMarketWeights when it lists the kind (era,
+     government form, bookmark and mod layers tune it there), else the
+     kind's own marketWeight in FBDATA.settlementKinds, else
+     settlementMarketWeightDefault. The default rows village, town and city
+     declare no weight, so their weights stay the balance keys.
+
+     The settlement kinds themselves are read here too, in the first script
+     after js/world.js, which extends its settlement functions in place:
+     FB.settlementKindRank, FB.siteKindRank, FB.settlementsOf,
+     FB.settlementCapacity, FB.settlementVisibleCount,
+     FB.settlementDevelopment and FB.settlementName read the kind rows, and
+     FB.validateBookmark accepts a layout settlement of any kind row and
+     reports faults in the rows. The rows compile once per catalogue,
+     active world and mod change, so a settlement read costs a few
+     comparisons. A settlement's live kind starts from its site's kind (a
+     kind without a row, or outside the world's kinds, counts as the lowest
+     kind), climbs every promotion step its slot and development reach,
+     then follows every decline step whose conditions hold; a generated
+     site whose kind's abandonment conditions hold drops out of sight
+     unless something anchors it. Rank stays the 0 to 2 tier the map,
+     taxes and lordships read. Founding capacity follows the head site's
+     kind. FBDATA.settlementKindWorlds keeps the released 867 and 1066
+     worlds on village, town and city, where every result equals the
+     built-in rule. Design:
+     docs/designs/provinces.md (Local life as data). Read only: nothing
+     here writes campaign or catalogue state. */
+  function kindOwn(table, key) {
+    return !!table && typeof table === 'object' && Object.prototype.hasOwnProperty.call(table, key);
+  }
+  function kindRecord(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+  function settlementKindRow(table, kind) {
+    return kindOwn(table, kind) && kindRecord(table[kind]) ? table[kind] : null;
+  }
+
   function settlementMarketWeight(kind) {
     const weights = DATA.balance.settlementMarketWeights;
-    return Object.prototype.hasOwnProperty.call(weights, kind)
-      ? weights[kind] : DATA.balance.settlementMarketWeightDefault;
+    if (Object.prototype.hasOwnProperty.call(weights, kind)) return weights[kind];
+    const row = settlementKindRow(DATA.settlementKinds, kind);
+    return row && typeof row.marketWeight === 'number'
+      ? row.marketWeight : DATA.balance.settlementMarketWeightDefault;
   }
   FB.settlementMarketWeight = settlementMarketWeight;
+
+  /* The kinds a world may use, or null for every kind: the world
+     revision's own list when FBDATA.settlementKindWorlds names one, else
+     the bookmark's list. Pure. */
+  function worldKindLimit(data, definition) {
+    const worlds = data && data.settlementKindWorlds;
+    const entry = definition && kindOwn(worlds, definition.id) ? worlds[definition.id] : null;
+    if (!kindRecord(entry)) return null;
+    if (kindRecord(entry.revisions) && kindOwn(entry.revisions, definition.revision)) {
+      const own = entry.revisions[definition.revision];
+      return Array.isArray(own) ? own : null;
+    }
+    return Array.isArray(entry.kinds) ? entry.kinds : null;
+  }
+
+  function localRule(eligible, tech) {
+    const rule = {
+      cultures:eligible && Array.isArray(eligible.cultures) ? eligible.cultures : null,
+      faiths:eligible && Array.isArray(eligible.faiths) ? eligible.faiths : null,
+      terrain:eligible && Array.isArray(eligible.terrain) ? eligible.terrain : null,
+      coastal:eligible && typeof eligible.coastal === 'boolean' ? eligible.coastal : null,
+      tech:typeof tech === 'string' ? tech : null
+    };
+    return rule.cultures || rule.faiths || rule.terrain || rule.coastal !== null || rule.tech
+      ? rule : null;
+  }
+
+  /* Decline and abandonment conditions: development below a level, a
+     devastated county, a war that has lasted some days. Every condition a
+     rule gives must hold; a rule that gives none is ignored. */
+  function kindConditions(rule) {
+    const cond = {
+      below:typeof rule.below === 'number' ? rule.below : null,
+      devastated:rule.devastated === true,
+      warDays:typeof rule.warDays === 'number' ? rule.warDays : null
+    };
+    return cond.below !== null || cond.devastated || cond.warDays !== null ? cond : null;
+  }
+
+  /* Steps whose target is a usable kind of strictly higher (promotion) or
+     lower (decline) rank, in their authored order, so every chain ends. */
+  function kindSteps(list, byId, rank, direction) {
+    const out = [];
+    if (!Array.isArray(list)) return out;
+    for (let i = 0; i < list.length; i++) {
+      const step = list[i];
+      const to = kindRecord(step) && typeof step.to === 'string' ? byId[step.to] : null;
+      if (!to || !to.reachable || (to.rank - rank) * direction <= 0) continue;
+      const cond = direction < 0 ? kindConditions(step) : null;
+      if (direction < 0 && !cond) continue;
+      out.push({
+        to:to, slot:typeof step.slot === 'number' ? step.slot : -1,
+        dev:typeof step.dev === 'number' ? step.dev : 0, cond:cond
+      });
+    }
+    return out;
+  }
+
+  let kindRevision = 0;
+  let kindIndex = null;
+  function compileKinds(data, definition) {
+    const table = data && data.settlementKinds;
+    const out = {
+      data:data, table:table, worlds:data && data.settlementKindWorlds, world:definition,
+      revision:kindRevision, byId:Object.create(null), lowest:null, thresholds:[], abandons:false
+    };
+    if (!kindRecord(table)) return out;
+    const limit = worldKindLimit(data, definition);
+    const era = definition && FB.bookmarkEra ? FB.bookmarkEra(definition) : null;
+    const ids = Object.keys(table);
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i], row = table[id];
+      // Rank is the tier the map marker, settlement taxes and lordships read.
+      if (!kindRecord(row) || !(row.rank === 0 || row.rank === 1 || row.rank === 2) ||
+          (limit && limit.indexOf(id) < 0)) continue;
+      const eligible = kindRecord(row.eligible) ? row.eligible : null;
+      const kind = {
+        id:id, row:row, rank:row.rank, promote:[], decline:[],
+        founding:Array.isArray(row.founding) ? row.founding : [],
+        abandon:kindRecord(row.abandon) ? kindConditions(row.abandon) : null,
+        // An era limit is fixed for the whole world, so it is settled here.
+        reachable:!eligible || !Array.isArray(eligible.eras) || eligible.eras.indexOf(era) >= 0,
+        local:localRule(eligible, row.requiresTech)
+      };
+      out.byId[id] = kind;
+      if (kind.abandon) out.abandons = true;
+      if (!out.lowest || kind.rank < out.lowest.rank) out.lowest = kind;
+    }
+    const seen = Object.create(null);
+    for (const id in out.byId) {
+      const kind = out.byId[id];
+      kind.promote = kindSteps(kind.row.promote, out.byId, kind.rank, 1);
+      kind.decline = kindSteps(kind.row.decline, out.byId, kind.rank, -1);
+      for (let i = 0; i < kind.promote.length; i++) {
+        if (seen[kind.promote[i].dev]) continue;
+        seen[kind.promote[i].dev] = true;
+        out.thresholds.push(kind.promote[i].dev);
+      }
+    }
+    out.thresholds.sort(function (a, b) { return a - b; });
+    return out;
+  }
+  function settlementKinds() {
+    const data = window.FBDATA, world = FB.activeBookmark || null, c = kindIndex;
+    if (c && c.data === data && c.table === (data && data.settlementKinds) &&
+        c.worlds === (data && data.settlementKindWorlds) && c.world === world &&
+        c.revision === kindRevision) return c;
+    kindIndex = compileKinds(data, world);
+    return kindIndex;
+  }
+
+  function kindDevelopment(state, pid) {
+    const pr = FB.world && FB.world.byId ? FB.world.byId[pid] : null;
+    return (state && state.dev && state.dev[pid]) || (pr ? pr.dev0 : 0) || 1;
+  }
+
+  /* Where a settlement stands, read only when a step's target limits its
+     culture, faith, terrain, coast or technology. */
+  function kindPlace(state, pid) {
+    const pr = FB.world && FB.world.byId ? FB.world.byId[pid] : null;
+    return {
+      state:state, pid:pid,
+      culture:state && FB.countyCulture ? FB.countyCulture(state, pid) : pr && pr.culture,
+      faith:state && FB.countyReligion ? FB.countyReligion(state, pid) : pr && pr.religion,
+      terrain:pr ? pr.terrain : null,
+      coastal:!!(pr && pr.coastal)
+    };
+  }
+  /* The county owner's sovereign has completed the technology. Reads the
+     saved record without normalizing it. */
+  function kindTechKnown(state, pid, tech) {
+    const owner = state && state.owner ? state.owner[pid] : null;
+    if (!owner) return false;
+    const rid = FB.techRealmId ? FB.techRealmId(state, owner) : owner;
+    const record = state.realmTech && state.realmTech[rid];
+    return !!record && Array.isArray(record.completed) && record.completed.indexOf(tech) >= 0;
+  }
+  function kindFits(kind, place) {
+    const rule = kind.local;
+    if (rule.cultures && !rule.cultures.some(function (id) {
+      return id === place.culture || (!!place.culture && !!FB.cultureIsA &&
+        FB.cultureIsA(place.culture, id, place.state));
+    })) return false;
+    if (rule.faiths && rule.faiths.indexOf(place.faith) < 0) return false;
+    if (rule.terrain && rule.terrain.indexOf(place.terrain) < 0) return false;
+    if (rule.coastal !== null && rule.coastal !== place.coastal) return false;
+    return !rule.tech || kindTechKnown(place.state, place.pid, rule.tech);
+  }
+  /* A severe market shock in the county: raid devastation or hostile
+     armies in it. */
+  function countyDevastated(state, pid) {
+    const shocks = state && state.market && state.market.shocks;
+    if (!Array.isArray(shocks)) return false;
+    for (let i = 0; i < shocks.length; i++) {
+      if (shocks[i] && shocks[i].provinceId === pid && shocks[i].severe) return true;
+    }
+    return false;
+  }
+  /* Days the longest war of the county's holder or any of its lieges has
+     lasted. */
+  function countyWarDays(state, pid) {
+    if (!state || !state.wars || !FB.realmWars) return 0;
+    let rid = state.holder && state.holder[pid] || state.owner && state.owner[pid];
+    let longest = 0;
+    const seen = Object.create(null);
+    while (rid && !seen[rid]) {
+      seen[rid] = true;
+      const wars = FB.realmWars(state, rid);
+      for (let i = 0; i < wars.length; i++) {
+        if (typeof wars[i].startedTurn === 'number') longest = Math.max(longest, state.turn - wars[i].startedTurn);
+      }
+      rid = rid === 'player' ? state.player && state.player.liege
+        : state.realms && state.realms[rid] && state.realms[rid].liege;
+    }
+    return longest;
+  }
+  function conditionsHold(cond, state, pid, dev) {
+    return (cond.below === null || dev < cond.below) &&
+      (!cond.devastated || countyDevastated(state, pid)) &&
+      (cond.warDays === null || countyWarDays(state, pid) >= cond.warDays);
+  }
+
+  function liveKind(c, state, pid, slot, baseId, dev, promotionsOnly) {
+    let kind = c.byId[baseId] || c.lowest, place = null;
+    for (let i = 0; i < kind.promote.length; i++) {
+      const step = kind.promote[i];
+      if ((step.slot < 0 || step.slot === slot) && dev >= step.dev &&
+          (!step.to.local || kindFits(step.to, place || (place = kindPlace(state, pid))))) {
+        kind = step.to;
+        i = -1;
+      }
+    }
+    if (promotionsOnly) return kind;
+    for (let i = 0; i < kind.decline.length; i++) {
+      const step = kind.decline[i];
+      if (conditionsHold(step.cond, state, pid, dev) &&
+          (!step.to.local || kindFits(step.to, place || (place = kindPlace(state, pid))))) {
+        kind = step.to;
+        i = -1;
+      }
+    }
+    return kind;
+  }
+
+  /* Founding capacity: the built-in count of generated slots plus one per
+     founding level of the head site's kind that development has reached,
+     never fewer than the authored slots. */
+  function foundingCapacity(c, info, dev) {
+    const head = info.list[0] && c.byId[info.list[0].kind] || c.lowest;
+    let gained = 0;
+    for (let i = 0; i < head.founding.length; i++) if (dev >= head.founding[i]) gained++;
+    return Math.min(info.list.length, Math.max(info.authored, info.legacyBase + gained));
+  }
+
+  /* What FB.settlementVisibleCount keeps visible besides founding: the
+     established count, a standing fort, buildings, family enterprises,
+     local community projects and the player's home. Read only when the
+     head site's kind founds fewer settlements than the built-in rule and
+     nothing anchors more than that rule. Abandonment reads the same anchors
+     with settlement lordships in place of the established count, which
+     records every site a campaign has seen. */
+  function settlementAnchors(state, pid, buildingFloor, info, abandoning) {
+    let floor = 0;
+    if (!abandoning) floor = FB.settlementEstablishedCount ? FB.settlementEstablishedCount(state, pid) : 0;
+    else {
+      const record = state && state.settlementLordships && state.settlementLordships.counties &&
+        state.settlementLordships.counties[pid];
+      const held = record && record.lordships ? Object.keys(record.lordships) : [];
+      for (let i = 0; i < held.length; i++) {
+        const slot = Number(held[i]);
+        if (isFinite(slot) && slot >= 0) floor = Math.max(floor, Math.floor(slot) + 1);
+      }
+    }
+    if (state && FB.fortAt && typeof buildingFloor !== 'number') {
+      const fort = FB.fortAt(state, pid);
+      if (fort && !fort.ruined) floor = Math.max(floor, (fort.s | 0) + 1);
+    }
+    if (state) {
+      if (typeof buildingFloor === 'number') floor = Math.max(floor, buildingFloor);
+      else {
+        const built = state.buildings && state.buildings[pid] || [];
+        for (let i = 0; i < built.length; i++) {
+          if (built[i] && typeof built[i] === 'object' && !built[i].ruined) floor = Math.max(floor, (built[i].s | 0) + 1);
+        }
+      }
+      const enterprises = state.player && state.player.enterprises || [];
+      for (let i = 0; i < enterprises.length; i++) {
+        const e = enterprises[i];
+        if (e && e.provinceId === pid) floor = Math.max(floor, (e.settlement | 0) + 1);
+      }
+      const county = state.population && state.population.counties && state.population.counties[pid];
+      const projects = county && county.settlementCommunityProjects;
+      if (projects) {
+        const slots = Object.keys(projects);
+        for (let i = 0; i < slots.length; i++) {
+          const slot = Number(slots[i]);
+          if (isFinite(slot) && slot >= 0) floor = Math.max(floor, Math.floor(slot) + 1);
+        }
+      }
+      const p = state.player;
+      if (p && pid === p.provinceId && typeof p.homeSettlement === 'number') {
+        floor = Math.max(floor, (p.homeSettlement | 0) + 1);
+      }
+    }
+    return Math.min(info.list.length, floor);
+  }
+
+  function countySites(pid) {
+    return FB.world && FB.world.sitesByProv ? FB.world.sitesByProv[pid] || null : null;
+  }
+  const nativeSettlement = {
+    kindRank:FB.settlementKindRank, siteKindRank:FB.siteKindRank,
+    settlementsOf:FB.settlementsOf, capacity:FB.settlementCapacity,
+    visibleCount:FB.settlementVisibleCount, development:FB.settlementDevelopment,
+    name:FB.settlementName, validate:FB.validateBookmark
+  };
+
+  FB.settlementKindRank = function (kind) {
+    const c = settlementKinds();
+    if (!c.lowest) return nativeSettlement.kindRank.apply(this, arguments);
+    return (c.byId[kind] || c.lowest).rank;
+  };
+  FB.siteKindRank = function (state, site) {
+    const c = settlementKinds();
+    if (!c.lowest) return nativeSettlement.siteKindRank.apply(this, arguments);
+    return liveKind(c, state, site.pid, site.index, site.kind, kindDevelopment(state, site.pid)).rank;
+  };
+  FB.settlementsOf = function (state, pid) {
+    const c = settlementKinds();
+    if (!c.lowest) return nativeSettlement.settlementsOf.apply(this, arguments);
+    const info = countySites(pid);
+    if (!info) return [];
+    const dev = kindDevelopment(state, pid);
+    const n = FB.settlementVisibleCount(state, pid);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const rec = info.list[i];
+      out.push({
+        site:rec.site,
+        name:FB.settlementDisplayName(state, pid, i),
+        kind:liveKind(c, state, pid, rec.index, rec.kind, dev).id,
+        x:rec.x,
+        y:rec.y,
+        authored:rec.authored
+      });
+    }
+    return out;
+  };
+  FB.settlementCapacity = function (state, pid) {
+    const c = settlementKinds();
+    if (!c.lowest) return nativeSettlement.capacity.apply(this, arguments);
+    const info = countySites(pid);
+    return info ? foundingCapacity(c, info, kindDevelopment(state, pid)) : 0;
+  };
+  /* The built-in count, corrected only where the head site's kind founds a
+     different number of settlements than the built-in rule. A chartered
+     county with established settlements keeps them as they are. */
+  function foundedCount(c, state, pid, buildingFloor, info, visible) {
+    const chartered = !!(state && state.settlementLordships &&
+      state.settlementLordships.foundingVersion === 1);
+    if (chartered && FB.settlementEstablishedCount && FB.settlementEstablishedCount(state, pid) > 0) return visible;
+    const at = chartered ? null : state;
+    const ours = foundingCapacity(c, info, kindDevelopment(at, pid));
+    const theirs = nativeSettlement.capacity(at, pid);
+    if (ours === theirs || (ours < theirs && visible > theirs)) return visible;
+    if (ours > theirs) return Math.max(ours, visible);
+    return Math.max(ours, settlementAnchors(state, pid, buildingFloor, info));
+  }
+  /* Abandonment: from the last visible site back, a generated site whose
+     live kind's abandon conditions hold and that nothing anchors drops out.
+     The head site and authored sites never do. */
+  function withoutAbandoned(c, state, pid, buildingFloor, info, count) {
+    const dev = kindDevelopment(state, pid);
+    let floor = -1;
+    while (count > 1) {
+      const rec = info.list[count - 1];
+      if (!rec || rec.authored) break;
+      const kind = liveKind(c, state, pid, rec.index, rec.kind, dev);
+      if (!kind.abandon || !conditionsHold(kind.abandon, state, pid, dev)) break;
+      if (floor < 0) floor = settlementAnchors(state, pid, buildingFloor, info, true);
+      if (count <= floor) break;
+      count--;
+    }
+    return count;
+  }
+  FB.settlementVisibleCount = function (state, pid, buildingFloor) {
+    const visible = nativeSettlement.visibleCount.apply(this, arguments);
+    const c = settlementKinds();
+    const info = c.lowest ? countySites(pid) : null;
+    if (!info) return visible;
+    const count = foundedCount(c, state, pid, buildingFloor, info, visible);
+    return c.abandons && state ? withoutAbandoned(c, state, pid, buildingFloor, info, count) : count;
+  };
+  /* A promotion is named by the tier it reaches where the settlement panels
+     already describe it (the head to rank 1 or 2, the second site to rank
+     1), else by slot and kind id. */
+  function promotionChange(slot, kind) {
+    if (slot === 0 && kind.rank === 2) return 'head_city';
+    if (slot === 0 && kind.rank === 1) return 'head_town';
+    if (slot === 1 && kind.rank === 1) return 'second_town';
+    return (slot === 0 ? 'head_' : slot === 1 ? 'second_' : 'site_' + (slot + 1) + '_') + kind.id;
+  }
+  /* The next development level that changes something in this county: a
+     promotion of a site (head first) or a further founding slot. Decline
+     steps are not projected. */
+  FB.settlementDevelopment = function (state, pid) {
+    const c = settlementKinds();
+    const info = c.lowest ? countySites(pid) : null;
+    if (!info) return nativeSettlement.development.apply(this, arguments);
+    const pr = FB.world.byId[pid];
+    if (!pr || pr.wasteland) return null;
+    const development = kindDevelopment(state, pid);
+    const head = info.list[0] && c.byId[info.list[0].kind] || c.lowest;
+    const levels = c.thresholds.concat(head.founding).filter(function (level) {
+      return level > development;
+    }).sort(function (a, b) { return a - b; });
+    let next = null, change = null;
+    for (let i = 0; i < levels.length && next === null; i++) {
+      const level = levels[i];
+      for (let slot = 0; slot < info.list.length && next === null; slot++) {
+        const rec = info.list[slot];
+        const before = liveKind(c, state, pid, rec.index, rec.kind, level - 1, true);
+        const after = liveKind(c, state, pid, rec.index, rec.kind, level, true);
+        if (after === before) continue;
+        next = level;
+        change = promotionChange(slot, after);
+      }
+      if (next === null && foundingCapacity(c, info, level) > foundingCapacity(c, info, level - 1)) {
+        next = level;
+        change = 'founding_capacity';
+      }
+    }
+    return {
+      development:development,
+      bookmark:pr.dev0 || 1,
+      next:next,
+      change:change,
+      remaining:next === null ? 0 : next - development
+    };
+  };
+  /* Generated sites take their names from the name pool of their kind (the
+     lowest kind unless one is given), else from their culture's pool. World
+     compilation draws again with the next hash while a name is taken, so
+     the hash is mixed: every draw can reach every name of the pool, which
+     yields at least 16 distinct names. */
+  function mixedHash(h) {
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+  FB.settlementName = function (cultureId, h, kind) {
+    const c = settlementKinds();
+    const entry = c.lowest ? (kind === undefined ? c.lowest : c.byId[kind]) : null;
+    const pools = window.FBDATA && window.FBDATA.settlementNames;
+    const pool = entry && typeof entry.row.names === 'string' && kindOwn(pools, entry.row.names)
+      ? pools[entry.row.names] : null;
+    if (!pool || !textList(pool.pre) || !textList(pool.suf) || distinctNames(pool) < 16) {
+      return nativeSettlement.name.apply(this, arguments);
+    }
+    const m = mixedHash(h);
+    return pool.pre[m % pool.pre.length] + pool.suf[Math.floor(m / pool.pre.length) % pool.suf.length];
+  };
+
+  /* Pure checks of FBDATA.settlementKinds and FBDATA.settlementKindWorlds,
+     against the same catalogue's eras, technologies, name pools, building
+     roles and career roles. Field names are object keys here. */
+  const KIND_ID = /^[a-z][a-z0-9_]*$/;
+  const PLACE_ID = /^[a-z0-9][a-z0-9_]*$/;
+  const KIND_FIELDS = { name:1, rank:1, promote:1, decline:1, abandon:1, founding:1, marketWeight:1,
+    folk:1, buildingRoles:1, eligible:1, names:1, requiresTech:1 };
+  const ELIGIBLE_FIELDS = { eras:1, cultures:1, faiths:1, terrain:1, coastal:1 };
+  const PROMOTE_FIELDS = { to:1, dev:1, slot:1 };
+  const DECLINE_FIELDS = { to:1, below:1, devastated:1, warDays:1 };
+  const ABANDON_FIELDS = { below:1, devastated:1, warDays:1 };
+  const WORLD_ENTRY_FIELDS = { kinds:1, revisions:1 };
+  function wholeIn(value, low, high) {
+    return typeof value === 'number' && Math.floor(value) === value && value >= low && value <= high;
+  }
+  function distinctList(list, test) {
+    if (!Array.isArray(list) || !list.length) return false;
+    for (let i = 0; i < list.length; i++) {
+      if (!test(list[i]) || list.indexOf(list[i]) !== i) return false;
+    }
+    return true;
+  }
+  function textList(list) {
+    return Array.isArray(list) && list.length > 0 && list.every(function (text) {
+      return typeof text === 'string';
+    });
+  }
+  // Distinct names a pool makes, counted up to 16.
+  function distinctNames(pool) {
+    const seen = Object.create(null);
+    let count = 0;
+    for (let i = 0; i < pool.pre.length && count < 16; i++) {
+      for (let j = 0; j < pool.suf.length && count < 16; j++) {
+        const name = pool.pre[i] + pool.suf[j];
+        if (!seen[name]) {
+          seen[name] = true;
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+  function settlementKindFaults(data) {
+    const out = [];
+    const table = data && data.settlementKinds, worlds = data && data.settlementKindWorlds;
+    function fault(text) { out.push(text); }
+    function extraFields(row, allowed, at) {
+      Object.keys(row).forEach(function (key) {
+        if (!kindOwn(allowed, key)) fault(at + '.' + key + ' is not recognized.');
+      });
+    }
+    function conditions(rule, where) {
+      if (rule.below === undefined && rule.devastated === undefined && rule.warDays === undefined) {
+        fault(where + ' needs at least one of below, devastated or warDays.');
+      }
+      if (rule.below !== undefined && !wholeIn(rule.below, 1, 100)) fault(where + '.below must be a whole development level from 1 to 100.');
+      if (rule.devastated !== undefined && rule.devastated !== true) fault(where + '.devastated must be true.');
+      if (rule.warDays !== undefined && !wholeIn(rule.warDays, 1, 36000)) fault(where + '.warDays must be a whole number of days from 1 to 36000.');
+    }
+    function knownKind(id) {
+      return typeof id === 'string' && !!settlementKindRow(table, id);
+    }
+    if (table === undefined && worlds === undefined) return out;
+    if (!kindRecord(table)) {
+      fault('settlementKinds must be an object keyed by kind id.');
+      return out;
+    }
+    const roles = Object.create(null);
+    const buildings = data.buildings || {};
+    Object.keys(buildings).forEach(function (id) {
+      if (kindRecord(buildings[id]) && typeof buildings[id].role === 'string') roles[buildings[id].role] = true;
+    });
+    function careerRole(role) {
+      return typeof role === 'string' && kindOwn(FB.CAREER_ROLES, role) && !!(FB.roleCareer && FB.roleCareer(role));
+    }
+    function steps(list, at, row, direction) {
+      if (list === undefined) return;
+      if (!Array.isArray(list) || !list.length || list.length > 16) {
+        fault(at + ' must be a list of 1 to 16 steps.');
+        return;
+      }
+      list.forEach(function (step, index) {
+        const where = at + '[' + index + ']';
+        if (!kindRecord(step)) {
+          fault(where + ' must be an object.');
+          return;
+        }
+        extraFields(step, direction > 0 ? PROMOTE_FIELDS : DECLINE_FIELDS, where);
+        const target = knownKind(step.to) ? table[step.to] : null;
+        if (!target) fault(where + '.to must name a settlement kind.');
+        else if (wholeIn(row.rank, 0, 2) && wholeIn(target.rank, 0, 2) &&
+            (target.rank - row.rank) * direction <= 0) {
+          fault(where + '.to must name a kind of ' + (direction > 0 ? 'higher' : 'lower') + ' rank.');
+        }
+        if (direction > 0) {
+          if (!wholeIn(step.dev, 1, 100)) fault(where + '.dev must be a whole development level from 1 to 100.');
+          if (step.slot !== undefined && !wholeIn(step.slot, 0, 7)) fault(where + '.slot must be a whole slot number from 0 to 7.');
+          return;
+        }
+        conditions(step, where);
+      });
+    }
+    Object.keys(table).forEach(function (id) {
+      const row = table[id], at = 'settlementKinds.' + id;
+      if (!KIND_ID.test(id)) fault(at + ' needs a lower-case id: a letter, then letters, digits or underscores.');
+      if (!kindRecord(row)) {
+        fault(at + ' must be an object.');
+        return;
+      }
+      extraFields(row, KIND_FIELDS, at);
+      if (typeof row.name !== 'string' || !row.name.trim()) fault(at + '.name must be non-empty text.');
+      if (!wholeIn(row.rank, 0, 2)) fault(at + '.rank must be 0, 1 or 2.');
+      if (row.founding !== undefined && !(Array.isArray(row.founding) && row.founding.length <= 8 &&
+          row.founding.every(function (level, i) {
+            return wholeIn(level, 1, 100) && (i === 0 || level > row.founding[i - 1]);
+          }))) fault(at + '.founding must list at most 8 rising whole development levels from 1 to 100.');
+      if (row.marketWeight !== undefined && !(typeof row.marketWeight === 'number' &&
+          row.marketWeight >= 0 && row.marketWeight <= 100)) fault(at + '.marketWeight must be a number from 0 to 100.');
+      if (row.folk !== undefined && !(Array.isArray(row.folk) && row.folk.length && row.folk.every(careerRole))) {
+        fault(at + '.folk must be a non-empty list of career roles.');
+      }
+      if (row.buildingRoles !== undefined && !distinctList(row.buildingRoles, function (role) {
+        return typeof role === 'string' && !!roles[role];
+      })) fault(at + '.buildingRoles must be a non-empty list of distinct building roles.');
+      const pool = typeof row.names === 'string' && kindOwn(data.settlementNames, row.names)
+        ? data.settlementNames[row.names] : null;
+      if (row.names !== undefined && !(kindRecord(pool) && textList(pool.pre) && textList(pool.suf) &&
+          distinctNames(pool) >= 16)) {
+        fault(at + '.names must name a settlementNames pool whose pre and suf text lists make at least 16 distinct names.');
+      }
+      if (row.requiresTech !== undefined && !(typeof row.requiresTech === 'string' &&
+          kindOwn(data.tech, row.requiresTech))) fault(at + '.requiresTech must name a technology.');
+      if (row.eligible !== undefined) {
+        const eligible = row.eligible, where = at + '.eligible';
+        if (!kindRecord(eligible) || !Object.keys(eligible).length) fault(where + ' must be an object with at least one limit.');
+        else {
+          extraFields(eligible, ELIGIBLE_FIELDS, where);
+          if (eligible.eras !== undefined && !distinctList(eligible.eras, function (era) {
+            return typeof era === 'string' && kindOwn(data.eras, era);
+          })) fault(where + '.eras must be a non-empty list of distinct era ids.');
+          [[eligible.cultures, '.cultures'], [eligible.faiths, '.faiths'], [eligible.terrain, '.terrain']].forEach(function (pair) {
+            if (pair[0] !== undefined && !distinctList(pair[0], function (value) {
+              return typeof value === 'string' && PLACE_ID.test(value);
+            })) fault(where + pair[1] + ' must be a non-empty list of distinct lower-case ids.');
+          });
+          if (eligible.coastal !== undefined && typeof eligible.coastal !== 'boolean') fault(where + '.coastal must be true or false.');
+        }
+      }
+      steps(row.promote, at + '.promote', row, 1);
+      steps(row.decline, at + '.decline', row, -1);
+      if (row.abandon !== undefined) {
+        if (!kindRecord(row.abandon)) fault(at + '.abandon must be an object.');
+        else {
+          extraFields(row.abandon, ABANDON_FIELDS, at + '.abandon');
+          conditions(row.abandon, at + '.abandon');
+        }
+      }
+    });
+    if (worlds === undefined) return out;
+    if (!kindRecord(worlds)) {
+      fault('settlementKindWorlds must be an object keyed by bookmark id.');
+      return out;
+    }
+    function kindList(list, at) {
+      if (!distinctList(list, knownKind)) fault(at + ' must be a non-empty list of distinct settlement kinds.');
+    }
+    Object.keys(worlds).forEach(function (id) {
+      const entry = worlds[id], at = 'settlementKindWorlds.' + id;
+      if (entry === null) return;
+      if (!kindRecord(entry)) {
+        fault(at + ' must be an object or null.');
+        return;
+      }
+      extraFields(entry, WORLD_ENTRY_FIELDS, at);
+      kindList(entry.kinds, at + '.kinds');
+      if (entry.revisions === undefined) return;
+      if (!kindRecord(entry.revisions)) {
+        fault(at + '.revisions must be an object keyed by world revision id.');
+        return;
+      }
+      Object.keys(entry.revisions).forEach(function (revision) {
+        if (entry.revisions[revision] !== null) kindList(entry.revisions[revision], at + '.revisions.' + revision);
+      });
+    });
+    return out;
+  }
+  let kindFaultMemo = null;
+  function currentKindFaults(data) {
+    const m = kindFaultMemo;
+    if (m && m.data === data && m.table === data.settlementKinds && m.worlds === data.settlementKindWorlds &&
+        m.names === data.settlementNames && m.tech === data.tech && m.buildings === data.buildings &&
+        m.eras === data.eras && m.careers === data.careers && m.revision === kindRevision) return m.faults;
+    kindFaultMemo = {
+      data:data, table:data.settlementKinds, worlds:data.settlementKindWorlds, names:data.settlementNames,
+      tech:data.tech, buildings:data.buildings, eras:data.eras, careers:data.careers, revision:kindRevision,
+      faults:settlementKindFaults(data)
+    };
+    return kindFaultMemo.faults;
+  }
+
+  /* World validation accepts a layout settlement of any kind row the world
+     uses (FBDATA.settlementKindWorlds), names a kind row the world does not
+     use, and adds each fault of the rows themselves once, so a fault makes
+     every world unavailable with its reason, as other catalogue faults do. */
+  const INVALID_SITE_KIND = / settlement (\d+) has invalid kind ([a-z][a-z0-9_]*)\.$/;
+  FB.validateBookmark = function (definition, resolvedRevision, storyContext, worldOnly) {
+    const errors = nativeSettlement.validate.apply(this, arguments);
+    const data = window.FBDATA;
+    const table = data && data.settlementKinds;
+    const kept = [];
+    for (let i = 0; i < errors.length; i++) {
+      const match = typeof errors[i] === 'string' ? INVALID_SITE_KIND.exec(errors[i]) : null;
+      if (!match || !settlementKindRow(table, match[2])) {
+        kept.push(errors[i]);
+        continue;
+      }
+      const limit = worldKindLimit(data, definition);
+      if (limit && limit.indexOf(match[2]) < 0) {
+        kept.push(errors[i].replace(INVALID_SITE_KIND, ' settlement ' + match[1] + ' has kind ' +
+          match[2] + ', which this world does not use.'));
+      }
+    }
+    const faults = data ? currentKindFaults(data) : [];
+    for (let i = 0; i < faults.length; i++) {
+      const text = 'Settlement kinds: ' + faults[i];
+      if (kept.indexOf(text) < 0) kept.push(text);
+    }
+    return kept;
+  };
+
+  FB.settlementKinds = {
+    faults:settlementKindFaults,
+    // A mod or test that changes the kind tables in place calls this.
+    invalidate:function () {
+      kindRevision++;
+      kindIndex = null;
+      kindFaultMemo = null;
+    },
+    worldKinds:function (definition) {
+      const limit = worldKindLimit(window.FBDATA, definition);
+      return limit ? limit.slice() : null;
+    },
+    name:function (state, kind) {
+      const row = settlementKindRow(DATA.settlementKinds, kind);
+      const viewer = state && state.player ? state.player.charId : null;
+      return row ? FB.dataText(state || null, viewer, 'settlementKind', kind, row, 'name', {}) : '';
+    },
+    // The kind's own profession pool: the balance pool when it lists the
+    // kind, else the row's folk, else null for the caller's fallback pool.
+    folk:function (kind) {
+      const pools = DATA.balance && DATA.balance.localFolkProfessionPools;
+      if (kindOwn(pools, kind) && Array.isArray(pools[kind])) return pools[kind].slice();
+      const row = settlementKindRow(DATA.settlementKinds, kind);
+      return row && Array.isArray(row.folk) ? row.folk.slice() : null;
+    },
+    buildingRoles:function (kind) {
+      const row = settlementKindRow(DATA.settlementKinds, kind);
+      return row && Array.isArray(row.buildingRoles) ? row.buildingRoles.slice() : [];
+    }
+  };
   /* ===== end settlement market weight ===== */
 
   function countyBase(state, pid) {

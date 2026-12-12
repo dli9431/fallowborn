@@ -1702,6 +1702,100 @@ FBDATA.events.push(
   ]}
 );
 
+/* ----- RD11: descent paths by tradition and government -----
+   Queued only by the rd11_* rows of data/descent_paths.js. The three offers
+   stand in for war_submission_offer: their first option calls war_submit,
+   whose preview shows the row's clientage or tribute, so it takes no
+   kneeling confirmation; the heavy tribute keeps it. */
+FBDATA.events.push(
+{ id:'rd11_confiscation', title:'The Register of Seized Goods', trigger:{ never:true },
+  text:'Clerks arrive with a register and a lamp. Every chest, beast and strip of ground the household farmed is written down and taken back for the treasury, with half the coin they find. In a court of this law, what was held through office returns when the office is lost.',
+  options:[
+    { label:'Plead for the family before the {term:judge}.', desc:'A good plea will not recover the goods, but it can save the family’s name.', chance:0.5,
+      success:{ text:'The court records that the household’s debts to it are answered, and that no further charge stands.', effects:{ prestige:4 } },
+      failure:{ text:'The hearing is short. The clerks close their register.', effects:{ prestige:-2 } } },
+    { label:'Bear it quietly.', desc:'Patience is remembered.', effects:{ piety:5 } }
+  ]},
+{ id:'rd11_tax_farm_revoked', title:'The Farm Is Taken Back', trigger:{ never:true },
+  text:'The creditor’s claim goes to the revenue office, not to a cart in your yard. The farm of the revenues is cancelled: stock and holdings pass to the treasury with a quarter of your coin, and the account is closed. No one in your household is bound for it.',
+  options:[
+    { label:'Give alms from what is left. ({money:5})', require:{ goldMin:5 }, desc:'Even a reduced house has something to give.', effects:{ gold:-5, piety:6 } },
+    { label:'Begin again.', desc:'The debt is gone, and so is much of what you had.', effects:{} }
+  ]},
+{ id:'rd11_cloister_deposition', title:'The Offer of the Tonsure', trigger:{ never:true },
+  text:'The style you held is struck from the lists. An envoy from the capital explains, very gently, that a deposed house is safest behind a monastery wall, and that the abbot is expecting a visitor.',
+  options:[
+    { label:'Keep a season in the cloister.', desc:'Cropped hair and plain wool, long enough that no one can call you a claimant.', effects:{ piety:12, prestige:-5, log:'Kept a season in a cloister after losing a title.' } },
+    { label:'Make the abbey a gift instead. ({money:30})', require:{ goldMin:30 }, desc:'Silver persuades the envoy that your penance can be done from home.', effects:{ gold:-30, prestige:3, log:'Bought leave to stay out of the cloister.' } }
+  ]},
+{ id:'rd11_byzantine_exile', title:'Banished from the Province', trigger:{ never:true },
+  text:'The sentence is banishment. What the household can carry goes with it; the land, the offices and the old neighbors do not.',
+  options:[
+    { label:'Write to friends at home.', desc:'A sentence pronounced by one court can be softened by another, in time.', chance:0.5,
+      success:{ text:'Letters come back. Your name is still spoken with respect where it matters.', effects:{ prestige:5 } },
+      failure:{ text:'No answer comes. It is safer not to know an exile.', effects:{ prestige:-3 } } },
+    { label:'Make a life where you are.', desc:'Attend the local church and be seen to be content.', effects:{ piety:4 } }
+  ]},
+{ id:'rd11_proscription', title:'Names on the Posted List', trigger:{ never:true },
+  text:'Your name is posted with the others. A proscribed house keeps no standing in the province: informers are paid for what they report, and the household leaves for whatever court will receive it.',
+  options:[
+    { label:'Pay an informer to forget you. ({money:25})', require:{ goldMin:25 }, desc:'Silver to the right clerk, and fewer people remember the list.', effects:{ gold:-25, prestige:8, log:'Paid to have the family’s name forgotten by informers.' } },
+    { label:'Live as the proscribed do.', desc:'Quietly, and ready to move.', effects:{ prestige:-2 } }
+  ]},
+{ id:'rd11_colonate_sentence', title:'Entered as Coloni', trigger:{ never:true },
+  contextValidator:'finance_in_default',
+  text:'The {term:bailiff.other} have taken what they could and the debt still stands. The court offers the creditor the household itself: entered on the estate rolls as coloni, born to that soil and not to leave it. The account will be cleared.',
+  options:[
+    { label:'Accept the bond to the soil.', desc:'The debt is extinguished. Your household falls to {Term:serf}.',
+      effects:{ custom:'bondage_submit', log:'Entered on the estate rolls as coloni for debt.' } },
+    { label:'Flee the estate in the night.', desc:'Keep your station for now, but carry the debt and default into a new {term:parish}.',
+      effects:{ custom:'bondage_flee', log:'Fled before the household could be entered as coloni.' } }
+  ]},
+{ id:'rd11_outlawry', title:'Outside the Law', trigger:{ never:true },
+  text:'The assembly speaks the old words: the head of the house is outside the law. No one is bound to shelter you or to answer for harm done to you, and the household takes the road to another lord’s hall.',
+  options:[
+    { label:'Send wergild after the judgment. ({money:30})', require:{ goldMin:30 }, desc:'Payment to the wronged kin buys back your good name, though not the land.', effects:{ gold:-30, prestige:10, log:'Paid wergild to lift the shame of outlawry.' } },
+    { label:'Live as an outlaw.', desc:'Keep the silver and endure the word.', effects:{ prestige:-4 } }
+  ]},
+{ id:'rd11_clientage_offer', title:'A Place in a Stronger Following', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'war_submission_valid',
+  text:'The {term:herald} of {enemy} brings no oath-book. A following as strong as this one takes clients, not tenants: accept its lead, and your people keep their ground and ride under their own banner.',
+  options:[
+    { label:'Accept the client’s place.', desc:'The war ends at once, for some prestige. A client keeps house and lands; a rebel instead returns to the lord renounced.',
+      effects:{ custom:'war_submit', log:'Accepted a stronger following’s terms to end a losing war.' } },
+    { label:'Buy the peace with heavy tribute.', desc:'Silver in place of any tie to {enemy}.',
+      require:{ custom:'war_submission_tribute_affordable' },
+      confirm:'war_end', effects:{ custom:'war_submission_tribute', log:'Bought off a conqueror.' } },
+    { label:'Fight on.', desc:'Better a free fall than another chief’s lead.',
+      effects:{ prestige:3, log:'Refused the enemy’s terms; the war goes on.' } }
+  ]},
+{ id:'rd11_steppe_tribute_offer', title:'The Price of the Pasture', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'war_submission_valid',
+  text:'The riders of {enemy} name what the steppe has always named: a gift of silver, counted by the greatness of the one who receives it, and your house goes on under its own banner.',
+  options:[
+    { label:'Offer the tribute.', desc:'The war ends at once. You pay what you hold, up to the price; a rebel instead returns to the lord renounced.',
+      effects:{ custom:'war_submit', log:'Paid tribute to end a losing war.' } },
+    { label:'Buy the peace with heavy tribute.', desc:'The conqueror’s full price, and no further talk.',
+      require:{ custom:'war_submission_tribute_affordable' },
+      confirm:'war_end', effects:{ custom:'war_submission_tribute', log:'Bought off a conqueror.' } },
+    { label:'Fight on.', desc:'The pasture is not sold yet.',
+      effects:{ prestige:3, log:'Refused the enemy’s terms; the war goes on.' } }
+  ]},
+{ id:'rd11_wergild_offer', title:'A Price for the Slain', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'war_submission_valid',
+  text:'Old law gives the victor of this war a way to end it that needs no kneeling: {enemy} will accept wergild for the men who fell, and the feud is closed before witnesses.',
+  options:[
+    { label:'Pay the wergild.', desc:'The war ends at once. You pay what you hold, up to the price; a rebel instead returns to the lord renounced.',
+      effects:{ custom:'war_submit', log:'Paid wergild to close a losing feud.' } },
+    { label:'Buy the peace with heavy tribute.', desc:'A conqueror’s full price, beyond what custom asks.',
+      require:{ custom:'war_submission_tribute_affordable' },
+      confirm:'war_end', effects:{ custom:'war_submission_tribute', log:'Bought off a conqueror.' } },
+    { label:'Fight on.', desc:'The dead are not yet paid for.',
+      effects:{ prestige:3, log:'Refused the enemy’s terms; the war goes on.' } }
+  ]}
+);
+/* ----- end RD11 ----- */
+
 
   /* Pack membership is metadata, never a display-field rewrite. */
   for (var i = firstEvent; i < FBDATA.events.length; i++) {
