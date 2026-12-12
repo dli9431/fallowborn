@@ -4342,8 +4342,8 @@ households at the next arrival, New Year or household change in that county.
 
 ### Local life default rows
 
-Engine code names no local life content id except these default rows. Later local life
-data keeps them:
+Engine code names no local life content id except these default rows. Bundled local life data
+keeps them:
 
 - settlement kinds `village`, `town` and `city`, the rows of
   `data/settlement_kinds.js` that the released 867 and 1066 worlds keep; `village` is
@@ -4558,8 +4558,11 @@ character sheet lists those four. A new venue is available to
 `FBDATA.settlementKinds` (`data/settlement_kinds.js`) lists the kinds of settlement:
 how a site of each kind is promoted, declines or is abandoned, how many settlements a
 county headed by it can found, and the market stock it adds. Its default rows are
-`village`, `town` and `city`. A mod adds or replaces whole rows by id under the
-`settlementKinds` key, and a settlement layout (`settlementLayouts`) may then give a
+`village`, `town` and `city`, and its period block ships `civitas`, `castrum`, `minster`,
+`stronghold`, `harbor`, `emporium`, `burh`, `ribat`, `madina` and `encampment`;
+`data/bookmark_settlement_kinds.js` tags village sites in the `476`, `493`, `568`, `634`,
+`711`, `1096` and `1241` worlds with them. A mod adds or replaces whole rows by id under
+the `settlementKinds` key, and a settlement layout (`settlementLayouts`) may then give a
 site the new kind. The full rules are in `docs/designs/provinces.md` (Settlement
 kinds).
 

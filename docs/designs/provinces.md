@@ -773,6 +773,16 @@ of any kind with a row, and rejects a kind the world does not use. JSON mods add
 replace rows of both tables by id (`docs/MODDING.md`). Live kinds are derived on
 every read and never saved, so the save format is unchanged.
 
+The period block of `data/settlement_kinds.js` adds ten kinds: `civitas`, `castrum`,
+`minster`, `stronghold`, `harbor`, `emporium`, `burh`, `ribat`, `madina` and
+`encampment`. Promotion and decline rules allow an English `castrum` to become a
+`burh`, a northern `harbor` to grow into an `emporium`, a Muslim `encampment` to become
+a `madina`, and a western `civitas` or northern `emporium` to decline to a `castrum` or
+`harbor` under devastation or prolonged war; `civitas`, `emporium`, `burh` and
+`madina` reach `city` at development 4. `data/bookmark_settlement_kinds.js` retags
+village sites in the `476`, `493`, `568`, `634`, `711`, `1096` and `1241` worlds while
+leaving `867`, `1066`, `451`, `800` and `1204` untouched.
+
 Technology impact: `settlement_kinds` is none. Settlements grow, decline and found
 places with development, war and devastation, not with a discovery; village, town
 and city need no research. A kind that names `requiresTech` is reached only once the
