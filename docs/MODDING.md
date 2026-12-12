@@ -6211,10 +6211,11 @@ attack the player and cannot be declared on.
 Plots, scheduled gatherings and historical ambitions share one layout. Regional data files
 join the existing tables at load, the numbers the intrigue and tournament engines used to
 fix are data with unchanged defaults, and labelled regions in the engine files mark where
-each later contract is read. Nothing in this section adds a mod root or saved field; mods
-keep using `plots`, `intrigue`, `tournaments`, `tournamentRules` and
-`historicalAmbitions`. The moved constant fields join a mod stack's signature only once a
-mod authors one of them in the same root, so unchanged older stacks keep their
+each later contract is read. Mods keep using `plots`, `intrigue`, `tournaments`,
+`tournamentRules` and `historicalAmbitions`; the gathering contract adds the
+`gatheringFactions` root. The moved constant fields and `tournamentRules.hostingProfiles`
+join a mod stack's signature only once a mod authors one of them in the same root, and
+`gatheringFactions` only once a mod authors it, so unchanged older stacks keep their
 signatures.
 
 ### Court life as data: regional files
@@ -6224,7 +6225,7 @@ signatures.
 | data/plots_west.js, plots_east.js, plots_south.js | `FBDATA.plots` (after data/intrigue.js) | Each declares `FBDATA.plots_<region>`, a table of plot records keyed by id. |
 | data/gatherings_west.js, gatherings_east.js, gatherings_south.js | `FBDATA.tournaments.programmes` and `.tracks`, `FBDATA.tournamentRules.programmes` and `.tracks` (after data/tournaments.js) | Each declares `FBDATA.gatherings_<region>` with `region` and the tables `programmes`, `tracks`, `programmeRules` and `trackRules`; a programme or track needs its same-id rule row. Every table is checked before any row joins. |
 | data/ambitions_west.js, ambitions_east.js, ambitions_south.js | `FBDATA.historicalAmbitions` (after data/ambitions.js) | Each declares the list `FBDATA.ambitions_<region>`, appended in order. |
-| data/circus_factions.js | declares `FBDATA.gatheringFactions` | Gathering factions keyed by id. Empty and not yet read. |
+| data/circus_factions.js | declares `FBDATA.gatheringFactions` | Gathering factions keyed by id (Court life as data: gatherings). Ships empty. |
 
 An id that already exists in the joined table stops loading with a `Duplicate <region> ...`
 error; a regional file never replaces a record. Each file holds one labelled block per
@@ -6278,7 +6279,7 @@ is one field and is replaced whole.
 | `aiHosting.chance` | 0.12 | 0-1 | Seasonal chance an able AI ruler books an edition. |
 | `aiHosting.reserveMinimum`, `reserveIncome`, `reserveMargin` | 500, 4, 500 | 0-1000000, 0-100, 0-1000000 | The ruler must have `max(reserveMinimum, net income*reserveIncome, reserve target) + reserveMargin` available. |
 | `funding.prizeShare`, `servicesShare` | 0.5, 0.3 | 0-1, sum at most 1 | Shares of the budget for prizes and services; preparation receives the rest. |
-| `funding.prizeAccounts` | headline 0.5, archery 0.125, wrestling 0.125, perform 0.25 | exactly these four accounts, each 0-1, sum at most 1 | Share of the prize money in each retained escrow account. |
+| `funding.prizeAccounts` | headline 0.5, archery 0.125, wrestling 0.125, perform 0.25 | these four accounts plus up to four more ids of lowercase letters, digits and underscores, each 0-1, sum at most 1 | Share of the prize money in each retained escrow account. A track's `prize` names one of these accounts. |
 | `staff.wageUnit`, `dailyShare`, `days` | 4, 0.6, 7 | above 0 to 1000, 0-1, above 0 to 360 | Reserved workforce `floor(services/wageUnit)` and daily staff credit `floor(services*dailyShare/days)`. |
 | `power.healthPivot`, `entrantHealth`, `characterHealth`, `fatigue` | 7, 0.3, 0.4, 0.65 | 0-10, -10 to 10, -10 to 10, 0-10 | Contest power adds `(health - healthPivot)` times the entrant or character weight and subtracts fatigue times `fatigue`. |
 | `power.gearMax`, `gearBattle`, `gearSponsored` | 3, 20, 1 | 0-20, 0-1000, 0-20 | Elite gear power `min(gearMax, battle equipment*gearBattle + gearSponsored if sponsored)`. |
@@ -6326,25 +6327,93 @@ into the plot row, and the five default rows reproduce today's behaviour:
 
 ### Court life as data: gatherings
 
-Reserved for the gathering contract; the engine reads none of these fields yet. Default
-programme ids are `martial`, `mounted`, `lists`, `foot_races`, `horse_races` and
-`circus_races`; resolutions are `duel`, `team` and `score`; prize accounts are
-`headline`, `archery`, `wrestling` and `perform`. The contract adds:
+A gathering programme is a `tournaments.programmes` presentation row with its same-id
+`tournamentRules.programmes` rule. The shipped programmes (`martial`, `mounted`, `lists`,
+`foot_races`, `horse_races` and `circus_races`), the resolutions `duel`, `team` and
+`score` and the prize accounts `headline`, `archery`, `wrestling` and `perform` behave as
+before with the same seeded draws; every field below is optional on them. All fields are
+checked on the staged catalogue, and any fault rejects the whole import.
 
-- Resolution kinds `ranking`, `wager` and `none` beside today's three, so a programme
-  rule may have no contest (feast, assembly, fair or festival) and offer only jobs and
-  spectating.
-- Programme rule `outcomes`: opinion changes, county modifier ids, standing with
-  gathering factions and a named trade good.
-- Programme rule `incidents`: an incident schedule of edition days and event ids,
-  defaulting to `incidentDays`.
-- `aiHosting` per government form or culture in tournamentRules, defaulting to the
-  current group.
-- `competitors`: data weights for real AI characters of the host and invited courts,
-  with generated entrants filling the remaining places.
-- Programme labels read from data instead of the furusiyya and martial-exercise labels.
-- `FBDATA.gatheringFactions` rows `{ name, desc, standing:{ min, max, start } }`, data
-  groups with their own standing that are not realms or characters.
+Track rules (`tournamentRules.tracks.<id>`):
+
+| Field | Values | Meaning |
+| --- | --- | --- |
+| `resolution` | `duel`, `team`, `score`, `ranking` or `wager` | How a contest resolves. `duel` pairs entrants each round, `team` sets four against four, `score` adds each round's roll. `ranking` and `wager` score like `score`. |
+| `prize` | a key of `funding.prizeAccounts` | The escrow account the contest pays from. A programme's contests use distinct accounts. |
+| `places` | ranking only: one to eight shares, each 0-1, sum at most 1 | The purse divides among the top places in score order; the first place counts as the win. Unpaid shares return to the host at closing. |
+| `wager` | wager only: `{ stake, payout }`, stake an integer 1-1000, payout 0-100 | Each named entrant escrows `stake` on entry. No purse is awarded: a winning entrant's stake returns with `stake*payout` from the contest's account, at most what it holds, and the other stakes go to the host. Withdrawal, missing the opening round or cancellation returns the stake. A character whose faith abstains from `gambling` cannot enter. |
+
+A tactic's `resolutions` list may name `ranking` and `wager` too.
+
+Programme presentation (`tournaments.programmes.<id>`):
+
+| Field | Values | Meaning |
+| --- | --- | --- |
+| `variants` | up to 8 `{ name, faithTraditions, cultureTraditions, whileUnavailable }` | The first variant whose conditions the host meets names an edition instead of `name`. `faithTraditions` lists tournament traditions of the host's faith, `cultureTraditions` culture traditions of the host's culture, and `whileUnavailable` another programme outside the current period. Each variant needs a name and at least one condition. The shipped `martial` and `mounted` rows carry the martial-exercise and furusiyya labels this way. |
+
+Programme rules (`tournamentRules.programmes.<id>`):
+
+| Field | Values | Meaning |
+| --- | --- | --- |
+| `resolution` | `none` with `contests: []` | A programme of jobs, trading and spectating only, such as a feast, assembly, fair or festival. Its prize share is held and returns to the host at closing. |
+| `outcomes.opinion.host` | integer -100 to 100 | Standing with the host for the player when they attended (still entered at closing and present at the venue on at least one festival day) and did not host. |
+| `outcomes.opinion.guests` | integer -100 to 100 | Standing toward the player host from each eligible local guest, added to the existing hosting reward. |
+| `outcomes.countyModifiers` | up to 8 county-scope `modifiers` ids | Added to the venue county when the edition completes, with each modifier's own duration. |
+| `outcomes.factions` | `{ <gathering faction id>: integer -100 to 100 }` | Changes the player household's standing with each faction when the player hosted or attended. |
+| `outcomes.tradeGood` | a `marketGoods` id | The good trade-stake participants buy and sell at this programme, instead of the first market good. |
+| `incidents.<kind>` | `null`, or `{ day, event }` with day an integer 0-360 and event a known event id | `kind` is a key of `incidentDays`. `null` skips that incident; `day` moves it; `event` queues that event instead of the default `scheduled_games_<kind>` one, with the same context, so it may use `scheduled_games_valid` and the existing choice functions. |
+| `competitors` | `{ host, invited, places, purse }`; weights 0-100 with one above 0, places an integer 1-7, purse boolean | Real AI characters take up to `places` places in each contest when the edition is booked. Characters residing at the host's seat draw with weight `host`, those at the seats of the host realm's liege and direct vassals with weight `invited`; the host, the player and the household never compete, and each character enters one contest at most. A competitor must be an adult able to attend, of the track's sex, with Health 3 (5 and Gentry rank and Martial 5 for an elite contest). Generated entrants fill the other places. Competitors gain no prestige, injuries or circuit results; their purse leaves the edition like a generated entrant's unless `purse` is true, which pays it to their own account. Not allowed with `resolution: none`. |
+
+Hosting profiles (`tournamentRules.hostingProfiles.<id>`), a table merged by id that ships
+empty:
+
+| Field | Values | Meaning |
+| --- | --- | --- |
+| `governmentForms` | up to 32 `governmentForms` ids | The AI host's realm government form must be listed. |
+| `cultures` | up to 32 `cultures` ids | The AI host's culture or one of its ancestors must be listed. |
+| `chance`, `reserveMinimum`, `reserveIncome`, `reserveMargin` | as in `aiHosting` | Replace those `aiHosting` fields for a matching host; omitted fields keep `aiHosting`. |
+| `priority` | 0-1000 | Among matching profiles the highest priority applies, then the lowest id. |
+| `programmes` | `{ <programme id>: weight 0-1000 }` with one above 0 | After the hosting chance succeeds, one seeded draw picks among the listed programmes the venue can hold now (period, technology, settlement kind and culture); with none open, the default programme applies without a draw. |
+
+A profile needs `governmentForms` or `cultures`; when it lists both, both must match.
+Without a matching profile, AI hosting uses `aiHosting` with the same draws as before.
+
+Gathering factions (`gatheringFactions.<id>`, the new mod root, merged by id over the
+empty data/circus_factions.js table, at most 64):
+
+| Field | Values | Meaning |
+| --- | --- | --- |
+| `name` | text | Display name. |
+| `desc` | text, optional | Description. |
+| `standing` | `{ min, max, start }`, integers -1000 to 1000 with min at most start at most max | The household's standing starts at `start` and is clamped to the bounds. |
+
+A faction is a data group with its own standing, not a realm or a character. Standing
+is saved under `tournaments.factions` once an outcome first moves it, and the games
+calendar lists every faction the household has standing with. A programme names
+factions only through `outcomes.factions`.
+
+```json
+{
+  "gatheringFactions": {
+    "blues": { "name":"Blues", "desc":"The blue circus faction.", "standing":{ "min":-50, "max":50, "start":0 } }
+  },
+  "tournaments": {
+    "programmes": { "harvest_feast": { "name":"Harvest feast" } },
+    "tracks": { "boat_race": { "name":"Boat race", "contest":true, "skill":"mar", "injury":0.01, "severe":0 } }
+  },
+  "tournamentRules": {
+    "programmes": {
+      "harvest_feast": { "resolution":"none", "contests":[], "priority":0,
+        "outcomes": { "opinion":{ "host":4, "guests":2 }, "factions":{ "blues":5 } },
+        "incidents": { "result":null, "celebration":{ "day":5 } } }
+    },
+    "tracks": { "boat_race": { "resolution":"ranking", "prize":"headline", "places":[0.6, 0.3, 0.1] } },
+    "hostingProfiles": {
+      "steppe_feasts": { "cultures":["turkic"], "chance":0.2, "programmes":{ "harvest_feast":1 } }
+    }
+  }
+}
+```
 
 ### Court life as data: historical ambitions
 
@@ -8009,7 +8078,7 @@ A bookmark realm may set `nonTerritorial: true` to keep a named political actor 
 
 Scheduled games extension interface
 
-FBDATA.tournaments is loaded from data/tournaments.js. The tournaments runtime-mod root merges fields into existing scales (local, regional, grand), programmes (martial, mounted, lists, foot_races, horse_races, circus_races), tracks (joust, melee, archery, wrestling, perform, footrace, horse_race, chariot_race, trade, carrying, kitchens, stables, repairs, guarding, treatment, watch), and tactics (conservative, balanced, aggressive, assist). Keep ids, prize-bucket mappings, skill keys and character eligibility semantic; localize only name/desc. The duration, notice, world-capacity and record-retention constants are not exposed through this mod root. New activity ids declare matching tournamentRules records using the supported resolution kinds; genuinely new algorithms require engine implementation.
+FBDATA.tournaments is loaded from data/tournaments.js. The tournaments runtime-mod root merges fields into existing scales (local, regional, grand), programmes (martial, mounted, lists, foot_races, horse_races, circus_races), tracks (joust, melee, archery, wrestling, perform, footrace, horse_race, chariot_race, trade, carrying, kitchens, stables, repairs, guarding, treatment, watch), and tactics (conservative, balanced, aggressive, assist). Keep ids, prize-bucket mappings, skill keys and character eligibility semantic; localize only name/desc and programme variant names. The duration, notice, world-capacity and record-retention constants are not exposed through this mod root. New activity ids declare matching tournamentRules records using the supported resolution kinds; genuinely new algorithms require engine implementation.
 
 FB.tournaments exposes pure quote, entry, roundPreview, travelQuote, capacity, eligibility and calendar reads, with separate book, enter, resolveRound, depart, cancel, withdraw, tick and reconcile mutations. Never charge or roll from a preview. Confirmation must pass the exact review signature. Scheduled event records use contextValidator scheduled_games_valid and tournamentId, tournamentCharId, tournamentTrack, tournamentRound, tournamentKind. Each custom effect has its own impact adapter. Legacy invitation ids and option indices remain valid for queued saves. Full schemas and formulas are in designs/tournaments.md and plans/tournaments-and-regional-games.md.
 
@@ -9177,7 +9246,7 @@ receipt and queue remain authoritative; quotes are not saved.
 
 Tournament behaviour
 
-tournaments now accepts new ids in scales, programmes, tracks and tactics as well as its existing partial field updates. Each new id also supplies a same-id record in tournamentRules under the matching group. tournamentRules group records replace completely; its four default fields replace individually, and its constant groups (aiHosting, funding, staff, power, odds, fees and incidentDays, described under Court life as data) merge field by field. Neither root registers code. Each group is limited to 64 definitions.
+tournaments now accepts new ids in scales, programmes, tracks and tactics as well as its existing partial field updates. Each new id also supplies a same-id record in tournamentRules under the matching group. tournamentRules group records replace completely; its four default fields replace individually, and its constant groups (aiHosting, funding, staff, power, odds, fees and incidentDays, described under Court life as data) merge field by field. Its hostingProfiles table merges by id like the four groups. Resolutions, programme outcomes, incident schedules, competitors, label variants, hosting profiles and the gatheringFactions root are described under Court life as data: gatherings. Neither root registers code. Each group is limited to 64 definitions.
 
 A track rule chooses resolution (duel, team or score), prize (headline, archery, wrestling or perform, the four retained escrow accounts), optional capability, loseForfeit, serf, openVictory, averageSkills, stake and equipment. equipment is a boolean for elite contests only; false removes the battle equipment requirement and bonus. Contest tracks require a resolution and prize. loseForfeit applies only to duels. averageSkills lists 1-5 different skill ids. stake is 1-1000 and cannot be combined with a contest or wage. The existing track record supplies skill, contest, elite, male, career, wage, injury and severe. Every prize and payment still uses the canonical reserved accounts. Eight entrants and three rounds remain engine scheduling invariants.
 
