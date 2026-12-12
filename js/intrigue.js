@@ -6,18 +6,408 @@ window.FB = window.FB || {};
 (function () {
   'use strict';
 
-  var HOSTILE_IDS = [
-    'assassination', 'abduction', 'blackmail', 'fabricated_charge', 'sabotage'
-  ];
   var EVIDENCE = ['suspicion', 'testimony', 'material', 'redhanded'];
 
   /* ===== Court life as data: plot kinds =====
-     Reserved for the plot kind contract (docs/MODDING.md, Court life as
-     data). Until it lands, hostility, outcomes, offense severity, conduct
-     and the one lethal or abduction scheme per target remain the fixed
-     rules of this file and js/justice.js, keyed by the five default plot
-     ids above. data/plots_west.js, plots_east.js and plots_south.js join
-     FBDATA.plots and add no rows yet. */
+     A hostile plot row of FBDATA.plots (data/intrigue.js, the regional plot
+     files and mods) declares its outcome, its hearing severity, whether it
+     is violent or warns the protagonist's household, its target limits, its
+     AI weight and its eligibility (docs/MODDING.md, Court life as data: plot
+     kinds). js/justice.js reads the same row through FB.intriguePlotKind.
+     Each outcome kind below is an engine rule the row selects and
+     parameterizes. */
+  var OUTCOME_KINDS = ['death', 'captive', 'leverage', 'foothold',
+    'countyModifier', 'opinion', 'trait', 'exile', 'deposition', 'disgrace'];
+  var FOOTHOLD_RULES = ['restoration', 'office', 'council', 'landed', 'claim'];
+
+  /* The row's outcome as { kind, ... }. The older string form still reads:
+     death, captive, leverage and foothold name those kinds, and on a county
+     plot any other string names a county modifier. */
+  function plotOutcome(def) {
+    var outcome = def && def.outcome;
+    if (outcome && typeof outcome === 'object' &&
+        OUTCOME_KINDS.indexOf(outcome.kind) >= 0) return outcome;
+    if (typeof outcome !== 'string' || !outcome) return null;
+    if (outcome === 'foothold') {
+      var loss = finite(FBDATA.intrigue.footholdFavorLoss, 0);
+      return { kind:'foothold', favorLoss:loss, standingLoss:loss };
+    }
+    if (outcome === 'death' || outcome === 'captive' || outcome === 'leverage') {
+      return { kind:outcome };
+    }
+    return def.target === 'intrigue_county'
+      ? { kind:'countyModifier', modifier:outcome } : null;
+  }
+
+  function outcomeKind(plotId) {
+    var outcome = plotOutcome(defOf(plotId));
+    return outcome ? outcome.kind : null;
+  }
+
+  /* A row that omits severity, violent, warning, targetLimits or ai takes
+     what its outcome kind had before rows declared them, so an older mod
+     row keeps its behaviour. Other kinds default to severity 1, no flags
+     and weight 1. */
+  var KIND_DEFAULTS = {
+    death:{ failed:3, successful:4, violent:true, warning:true, onePerTarget:true, weight:50 },
+    captive:{ failed:2, successful:2, violent:true, warning:true, onePerTarget:true, weight:40 },
+    leverage:{ failed:1, successful:1, weight:30 },
+    foothold:{ failed:2, successful:2, weight:20 },
+    countyModifier:{ failed:1, successful:1, violent:true, weight:10 }
+  };
+  function kindDefault(def, key, fallback) {
+    var outcome = plotOutcome(def);
+    var row = outcome && KIND_DEFAULTS[outcome.kind];
+    return row && row[key] !== undefined ? row[key] : fallback;
+  }
+
+  function plotSeverity(def, successful) {
+    var key = successful ? 'successful' : 'failed';
+    var severity = def && def.severity;
+    var value = severity && typeof severity === 'object' ? severity[key] : undefined;
+    if (!Number.isSafeInteger(value)) value = kindDefault(def, key, 1);
+    return FB.clamp(value, 1, 4);
+  }
+
+  function plotWeight(def) {
+    var weight = def && def.ai && typeof def.ai === 'object' ? def.ai.weight : undefined;
+    return typeof weight === 'number' && isFinite(weight) && weight >= 0
+      ? weight : kindDefault(def, 'weight', 1);
+  }
+
+  function plotFlag(def, value, key) {
+    return typeof value === 'boolean' ? value : !!kindDefault(def, key, false);
+  }
+
+  function violentPlot(plotId) {
+    var def = defOf(plotId);
+    return !!def && plotFlag(def, def.violent, 'violent');
+  }
+
+  function onePerTargetPlot(plotId) {
+    var def = defOf(plotId);
+    return !!def && plotFlag(def, def.targetLimits && typeof def.targetLimits === 'object'
+      ? def.targetLimits.onePerTarget : undefined, 'onePerTarget');
+  }
+
+  function warningPlot(plotId) {
+    var def = defOf(plotId);
+    return !!def && plotFlag(def, def.warning, 'warning');
+  }
+
+  /* Public conduct of a proven plot: a killing marks a murderer, a seizure
+     an abductor. */
+  function provenConduct(plotId, successful) {
+    var kind = successful ? outcomeKind(plotId) : null;
+    return { murderer:kind === 'death', abductor:kind === 'captive' };
+  }
+
+  /* The hostile ids in table order and the AI ranking, read afresh from
+     the live table so a mod's rows apply at once. */
+  function plotKinds() {
+    var table = FBDATA.plots || {};
+    var hostile = Object.keys(table).filter(function (id) {
+      return !!(table[id] && table[id].hostile);
+    });
+    var ai = hostile.filter(function (id) { return plotWeight(table[id]) > 0; });
+    ai.sort(function (a, b) {
+      return plotWeight(table[b]) - plotWeight(table[a]) ||
+        hostile.indexOf(a) - hostile.indexOf(b);
+    });
+    return { hostile:hostile, ai:ai };
+  }
+
+  /* Hostile plot ids in table order. */
+  FB.intrigueHostilePlotIds = function () { return plotKinds().hostile.slice(); };
+  /* Hostile plot ids an AI ruler may start, highest weight first, ties in
+     table order; a weight of 0 leaves a plot to the player. */
+  FB.intrigueAiPlotRanking = function () { return plotKinds().ai.slice(); };
+
+  /* One hostile row as the engine reads it, or null. */
+  FB.intriguePlotKind = function (plotId) {
+    var def = defOf(plotId);
+    if (!def) return null;
+    var outcome = plotOutcome(def);
+    return {
+      id:plotId, outcome:outcome ? copy(outcome) : null,
+      severity:{ failed:plotSeverity(def, false), successful:plotSeverity(def, true) },
+      violent:violentPlot(plotId), warning:warningPlot(plotId),
+      onePerTarget:onePerTargetPlot(plotId), weight:plotWeight(def)
+    };
+  };
+
+  function inLineage(ids, id, lineage) {
+    if (ids.indexOf(id) >= 0) return true;
+    for (var i = 0; i < lineage.length; i++) if (ids.indexOf(lineage[i]) >= 0) return true;
+    return false;
+  }
+
+  /* Whether this plotter may start the plot now: its eras and years, the
+     plotter's culture and faith with their lineages, the government form of
+     the sovereign realm the plot runs in, and the systems it needs. A plot
+     already under way is not stopped by a later change. */
+  FB.intriguePlotEligible = function (state, def, actorId, actorRealmId) {
+    if (!def || !def.hostile) return false;
+    var rule = def.eligibility;
+    if (!rule) return true;
+    actorId = actorId || state.player.charId;
+    var actor = actorCharacter(state, actorId);
+    if (!actor) return false;
+    if ((rule.eras || rule.yearMin !== undefined || rule.yearMax !== undefined) &&
+        !FB.contentPeriodEnabled(state, rule)) return false;
+    if (rule.cultures && !inLineage(rule.cultures, actor.culture,
+        FB.cultureLineage(actor.culture, state))) return false;
+    if (rule.faiths && !inLineage(rule.faiths, actor.religion,
+        FB.faithLineage(actor.religion, state))) return false;
+    if (rule.governmentForms) {
+      var rid = actorSovereign(state, actorId, actorRealmId);
+      var form = rid && FB.governments && FB.governments.forRealm(state, rid);
+      if (!form || rule.governmentForms.indexOf(form.id) < 0) return false;
+    }
+    if (rule.systems) {
+      for (var i = 0; i < rule.systems.length; i++) {
+        if (!FB.systemEnabled(state, rule.systems[i], { character:actor })) return false;
+      }
+    }
+    return true;
+  };
+
+  /* A non-default captivity profile of the captor's court: its id, kept on
+     the captive record, and its own ransom price for the captive's station.
+     With only the default profile nothing is read and today's terms stand. */
+  function captivityTerms(state, actor, target, actorRealmId) {
+    var table = FBDATA.captivityProfiles;
+    if (!FB.captivityProfileFor || !table || !actor || !target ||
+        !Object.keys(table).some(function (id) { return id !== 'default'; })) return null;
+    var rid = actorRealmId || (FB.realmIdForRulerCharacter &&
+      FB.realmIdForRulerCharacter(state, actor)) || actorSovereign(state, actor.id, null);
+    var terms = FB.captivityProfileFor(state, rid, target.id);
+    if (!terms || typeof terms.id !== 'string' || terms.id === 'default' ||
+        !own(table, terms.id)) return null;
+    var out = { profileId:terms.id }, prices = table[terms.id].ransomByTier;
+    if (Array.isArray(prices)) {
+      var station = Math.floor(FB.clamp(finite(FB.stationOf(target), 0), 0, 4));
+      var price = finite(prices[station], 0);
+      if (price > 0) out.ransom = price;
+    }
+    return out;
+  }
+
+  /* The target's regard for the plotter moves by amount. */
+  function changeRegard(state, actor, target, actorRealmId, amount, reason) {
+    if (!actor || !target || target.dead) return false;
+    if (actor.id === state.player.charId && FB.adjustStanding) {
+      FB.adjustStanding(state, { kind:'character', id:target.id }, amount, reason);
+      return true;
+    }
+    var actorRealm = actorRealmId || (FB.realmIdForRulerCharacter &&
+      FB.realmIdForRulerCharacter(state, actor));
+    var targetRealm = FB.realmIdForRulerCharacter &&
+      FB.realmIdForRulerCharacter(state, target);
+    if (actorRealm && targetRealm && FB.adjustRulerRegard) {
+      FB.adjustRulerRegard(state, targetRealm, actorRealm, amount, reason);
+      return true;
+    }
+    if (!target.opinions || typeof target.opinions !== 'object' ||
+        Array.isArray(target.opinions)) target.opinions = {};
+    target.opinions[actor.id] = FB.clamp(finite(target.opinions[actor.id], 0) + amount,
+      -100, 100);
+    return true;
+  }
+
+  /* Outcome rules, each (state, scheme, outcome, actor, target, def). A rule
+     that cannot apply returns false and the attempt counts as failed. */
+  var OUTCOMES = {
+    death:function (state, scheme, outcome, actor, target) {
+      if (!target || target.dead) return false;
+      var kinslayer = actorKinTarget(state, actor, target);
+      if (target.id === state.player.charId && FB.game && FB.game.die) {
+        FB.game.die(FB.msg('legend.death.intrigue',
+          'Killed by a hidden hand in a successful assassination.', {}), {
+            kind:'intrigue', eventId:scheme.id
+          });
+      } else if (FB.killChar) {
+        FB.killChar(state, target);
+      }
+      if (kinslayer) FB.addTrait(actor, 'kinslayer');
+      return true;
+    },
+    captive:function (state, scheme, outcome, actor, target) {
+      return !!(actor && target && FB.captureIntrigue(state, actor.id, target.id,
+        'abduction', scheme.actorRealmId,
+        captivityTerms(state, actor, target, scheme.actorRealmId)));
+    },
+    leverage:function (state, scheme, outcome, actor, target) {
+      return !!(actor && target && createLeverage(state, actor.id, target.id,
+        'blackmail', scheme.actorRealmId));
+    },
+    foothold:function (state, scheme, outcome, actor, target, def) {
+      if (!target) return false;
+      var kinds = outcome.footholds;
+      var favorLoss = finite(outcome.favorLoss, 0);
+      var standingLoss = finite(outcome.standingLoss, 0);
+      if (removeFoothold(state, target, scheme.context.foothold ||
+          politicalFoothold(state, target, kinds), kinds, favorLoss)) return true;
+      var rid = FB.realmIdForRulerCharacter &&
+        FB.realmIdForRulerCharacter(state, target);
+      var r = rid && state.realms[rid];
+      if (favorLoss > 0 && r && r.liege) {
+        r.favor = FB.clamp(finite(r.favor, 0) - favorLoss, -100, 100);
+        if (FB.invalidatePoliticsState) FB.invalidatePoliticsState();
+        return true;
+      }
+      if (standingLoss > 0 && FB.adjustStanding) {
+        FB.adjustStanding(state, { kind:'character', id:target.id }, -standingLoss,
+          'intrigue:' + (typeof def.offense === 'string' ? def.offense : scheme.id));
+        return true;
+      }
+      return false;
+    },
+    countyModifier:function (state, scheme, outcome) {
+      return !!(scheme.context.pid && FB.addModifier &&
+        FB.addModifier(state, outcome.modifier, scheme.context.pid,
+          { sourceEventId:'intrigue_' + scheme.id }));
+    },
+    opinion:function (state, scheme, outcome, actor, target) {
+      return changeRegard(state, actor, target, scheme.actorRealmId,
+        finite(outcome.change, 0), 'intrigue:' + scheme.id);
+    },
+    trait:function (state, scheme, outcome, actor, target) {
+      return !!(target && !target.dead && Array.isArray(target.traits) &&
+        FB.addTrait(target, outcome.trait, state));
+    },
+    exile:function (state, scheme, outcome, actor, target) {
+      return !!(target && !target.dead && FB.justiceExileFromRealm &&
+        FB.justiceExileFromRealm(state, scheme.context.targetSovereign ||
+          characterSovereign(state, target), target.id));
+    },
+    deposition:function (state, scheme, outcome, actor, target) {
+      var rid = target && !target.dead && FB.realmIdForRulerCharacter &&
+        FB.realmIdForRulerCharacter(state, target);
+      if (!rid || rid === 'player' || target.id === state.player.charId ||
+          !FB.advanceRealmSuccession) return false;
+      return !!FB.advanceRealmSuccession(state, rid, { cause:'abdication' });
+    },
+    disgrace:function (state, scheme, outcome, actor, target) {
+      if (!target || target.dead) return false;
+      var prestige = finite(outcome.prestige, 0);
+      var legitimacy = finite(outcome.legitimacy, 0);
+      var rid = FB.realmIdForRulerCharacter &&
+        FB.realmIdForRulerCharacter(state, target);
+      var realm = rid && state.realms[rid];
+      if (prestige > 0) {
+        if (target.id === state.player.charId) {
+          state.player.prestige = Math.max(0, finite(state.player.prestige, 0) - prestige);
+        } else if (realm) {
+          realm.stationPrestige = Math.max(0, finite(realm.stationPrestige, 0) - prestige);
+        } else {
+          target.prestige = Math.max(0, finite(target.prestige, 0) - prestige);
+        }
+      }
+      if (legitimacy > 0 && realm && realm.liege) {
+        realm.favor = FB.clamp(finite(realm.favor, 0) - legitimacy, -100, 100);
+        if (FB.invalidatePoliticsState) FB.invalidatePoliticsState();
+      }
+      return true;
+    }
+  };
+
+  /* Pure checks of the hostile rows and the foothold kinds. A row whose
+     outcome is an object is checked whole; a row in the older shape (a
+     string or no outcome) has only the newer optional fields checked. */
+  var SEVERITY = { type:'integer', min:1, max:4 };
+  var LOSS = { type:'number', min:0, max:100, optional:'absent' };
+  function idList(ref) {
+    var items = ref ? { type:'string', ref:{ table:ref } } :
+      { type:'string', pattern:'^[a-z][a-z0-9_]*$' };
+    return { type:'array', optional:'absent', minItems:1, maxItems:32, unique:true, items:items };
+  }
+  var OUTCOME_FIELDS = {
+    death:{}, captive:{}, leverage:{}, exile:{},
+    foothold:{ footholds:{ type:'array', optional:'absent', minItems:1, maxItems:8, unique:true,
+      items:{ type:'string', ref:{ table:'footholdKinds' } } }, favorLoss:LOSS, standingLoss:LOSS },
+    countyModifier:{ modifier:{ type:'string', ref:{ table:'countyModifiers' } } },
+    opinion:{ change:{ type:'integer', min:-100, max:100, test:function (v) { return v !== 0; } } },
+    trait:{ trait:{ type:'string', ref:{ table:'traits' } } },
+    deposition:{ claimant:{ type:'string', enum:['heir'] } },
+    disgrace:{ prestige:{ type:'number', min:0, max:10000, optional:'absent' }, legitimacy:LOSS }
+  };
+  var ELIGIBILITY = { type:'object', optional:'absent', minProperties:1, fields:{
+    eras:{ type:'array', optional:'absent', minItems:1, maxItems:8, items:{ type:'string' } },
+    yearMin:{ type:'integer', optional:'absent', min:0, max:10000 },
+    yearMax:{ type:'integer', optional:'absent', min:0, max:10000 },
+    cultures:idList(null), faiths:idList(null),
+    governmentForms:idList('governmentForms'), systems:idList('systems')
+  }, test:function (v) {
+    return !FB.contentPeriodFault({ eras:v.eras, yearMin:v.yearMin, yearMax:v.yearMax });
+  } };
+  function plotSpec(def) {
+    var fields = {
+      severity:{ type:'object', optional:'absent', fields:{ failed:SEVERITY, successful:SEVERITY } },
+      eligibility:ELIGIBILITY,
+      targetLimits:{ type:'object', optional:'absent', fields:{ onePerTarget:{ type:'boolean' } } },
+      ai:{ type:'object', optional:'absent', fields:{ weight:{ type:'number', min:0, max:1000 } } },
+      violent:{ type:'boolean', optional:'absent' },
+      warning:{ type:'boolean', optional:'absent' }
+    };
+    var outcome = def.outcome;
+    if (outcome && typeof outcome === 'object' && !Array.isArray(outcome)) {
+      var kind = outcome.kind;
+      fields.hostile = { type:'boolean', value:true };
+      fields.target = { type:'string',
+        enum:[kind === 'countyModifier' ? 'intrigue_county' : 'intrigue_character'] };
+      fields.need = { type:'number', exclusiveMin:0, max:1000 };
+      fields.baseChance = { type:'number', min:0, max:1, optional:'absent' };
+      fields.methods = { type:'array', minItems:1, maxItems:8, uniqueBy:['id'],
+        items:{ type:'object', additional:true, fields:{
+          id:{ type:'string', pattern:'^[A-Za-z][A-Za-z0-9_]*$' },
+          profile:{ type:'string', optional:'absent' }
+        } } };
+      fields.outcome = { type:'object',
+        fields:Object.assign({ kind:{ type:'string', enum:OUTCOME_KINDS } },
+          own(OUTCOME_FIELDS, kind) ? OUTCOME_FIELDS[kind] : {}),
+        test:function (v) {
+          return v.kind !== 'disgrace' || finite(v.prestige, 0) > 0 || finite(v.legitimacy, 0) > 0;
+        } };
+    }
+    return { type:'object', additional:true, fields:fields };
+  }
+
+  /* refs may supply the combined traits, modifiers, governmentForms,
+     systems and footholdKinds of a mod candidate; the live tables apply
+     otherwise. Eras are read from the current catalogue. */
+  FB.intriguePlotKindFaults = function (plots, refs) {
+    refs = refs || {};
+    var data = {
+      traits:refs.traits || FBDATA.traits || {},
+      governmentForms:refs.governmentForms || FBDATA.governmentForms || {},
+      systems:refs.systems || FBDATA.systems || {},
+      countyModifiers:{}, footholdKinds:{}
+    };
+    var modifiers = refs.modifiers || FBDATA.modifiers || {};
+    Object.keys(modifiers).forEach(function (id) {
+      if (modifiers[id] && modifiers[id].scope === 'county') data.countyModifiers[id] = true;
+    });
+    var kinds = Array.isArray(refs.footholdKinds) ? refs.footholdKinds :
+      FBDATA.intrigue && FBDATA.intrigue.footholdKinds || [];
+    kinds.forEach(function (id) { if (typeof id === 'string') data.footholdKinds[id] = true; });
+    var errors = [];
+    Object.keys(plots || {}).forEach(function (id) {
+      var def = plots[id];
+      if (!def || typeof def !== 'object' || Array.isArray(def) || !def.hostile) return;
+      errors = errors.concat(FB.schema.faults(def, plotSpec(def), 'plots.' + id, { data:data }));
+    });
+    return errors;
+  };
+
+  var FOOTHOLD_SPEC = { type:'object', additional:true, fields:{
+    footholdKinds:{ type:'array', minItems:1, maxItems:FOOTHOLD_RULES.length, unique:true,
+      items:{ type:'string', enum:FOOTHOLD_RULES } },
+    footholdFavorLoss:{ type:'number', min:0, max:100 }
+  } };
+  FB.intrigueFootholdFaults = function (intrigue) {
+    return FB.schema.faults(intrigue, FOOTHOLD_SPEC, 'intrigue');
+  };
   /* ===== end court life plot kinds ===== */
 
   function own(o, k) {
@@ -228,7 +618,7 @@ window.FB = window.FB || {};
     var captiveStation = Math.floor(FB.clamp(finite(FB.stationOf(
       character(state, record.captiveId)), 0), 0, 4));
     var fallbackRansom = Math.max(0, finite(ransomTable[captiveStation], 0));
-    return {
+    var repaired = {
       captiveId:record.captiveId,
       captorId:record.captorId,
       captorRealmId:captorRealm,
@@ -247,6 +637,13 @@ window.FB = window.FB || {};
             turn:Math.max(0, finite(record.demand.turn, state.turn)) }
         : { amount:fallbackRansom, turn:state.turn }
     };
+    /* A captivity profile id is kept only while that profile exists; a
+       missing id reads the default profile. */
+    if (typeof record.profileId === 'string' && record.profileId !== 'default' &&
+        FBDATA.captivityProfiles && own(FBDATA.captivityProfiles, record.profileId)) {
+      repaired.profileId = record.profileId;
+    }
+    return repaired;
   }
 
   function normalizeLeverage(state, record) {
@@ -307,8 +704,7 @@ window.FB = window.FB || {};
           record.warningStatus === 'cancelled' || aiActors[record.actorId] ||
           !FB.intrigueTargetValid(state, def, record.context,
             record.actorId, record.actorRealmId)) return false;
-      var majorKey = (record.schemeId === 'assassination' ||
-        record.schemeId === 'abduction') && record.context.characterId;
+      var majorKey = onePerTargetPlot(record.schemeId) && record.context.characterId;
       if (majorKey && aiMajorTargets[majorKey]) return false;
       aiActors[record.actorId] = 1;
       if (majorKey) aiMajorTargets[majorKey] = 1;
@@ -530,45 +926,63 @@ window.FB = window.FB || {};
     return !!(ruler && FB.intrigueCaptivityOf(state, ruler.id));
   };
 
-  function politicalFoothold(state, c) {
-    if (!c || c.dead) return null;
-    if (c.restorationRight) {
-      return { kind:'restoration', realmId:c.restorationRight.realmId || null,
-        createdTurn:finite(c.restorationRight.createdTurn, 0) };
+  /* One foothold rule's current record for a person, or null. */
+  function footholdOfKind(state, c, kind) {
+    if (kind === 'restoration') {
+      return c.restorationRight ? { kind:'restoration',
+        realmId:c.restorationRight.realmId || null,
+        createdTurn:finite(c.restorationRight.createdTurn, 0) } : null;
     }
-    if (FB.retainerRecord) {
-      var retainer = FB.retainerRecord(state, c.id);
-      if (retainer) return { kind:'office', office:retainer.office,
-        startedTurn:finite(retainer.startedTurn, 0) };
+    if (kind === 'office') {
+      var retainer = FB.retainerRecord && FB.retainerRecord(state, c.id);
+      return retainer ? { kind:'office', office:retainer.office,
+        startedTurn:finite(retainer.startedTurn, 0) } : null;
     }
-    if (state.council && state.council.seats) {
+    if (kind === 'council') {
+      if (!state.council || !state.council.seats) return null;
       var rid = FB.realmIdForRulerCharacter &&
         FB.realmIdForRulerCharacter(state, c);
-      if (rid) {
-        for (var seat in state.council.seats) {
-          if (state.council.seats[seat] === rid) {
-            return { kind:'council', seat:seat, realmId:rid,
-              rulerGeneration:rulerGeneration(state, rid) };
-          }
+      if (!rid) return null;
+      for (var seat in state.council.seats) {
+        if (state.council.seats[seat] === rid) {
+          return { kind:'council', seat:seat, realmId:rid,
+            rulerGeneration:rulerGeneration(state, rid) };
         }
       }
+      return null;
     }
-    var ruling = FB.realmIdForRulerCharacter &&
-      FB.realmIdForRulerCharacter(state, c);
-    if (ruling) {
+    if (kind === 'landed') {
+      var ruling = FB.realmIdForRulerCharacter &&
+        FB.realmIdForRulerCharacter(state, c);
+      if (!ruling) return null;
       var realm = state.realms[ruling];
       return { kind:'landed', realmId:ruling,
         liegeId:realm && realm.liege || null,
         rulerGeneration:rulerGeneration(state, ruling) };
     }
-    if (c.claimRealmId || c.claimId) {
-      return { kind:'claim', realmId:c.claimRealmId || c.claimId };
+    if (kind === 'claim') {
+      return c.claimRealmId || c.claimId
+        ? { kind:'claim', realmId:c.claimRealmId || c.claimId } : null;
     }
     return null;
   }
 
-  function footholdValid(state, c, foothold) {
-    var current = politicalFoothold(state, c);
+  /* A person's foothold: the first of the configured foothold kinds
+     (FBDATA.intrigue.footholdKinds) they hold, optionally only among kinds. */
+  function politicalFoothold(state, c, kinds) {
+    if (!c || c.dead) return null;
+    var order = Array.isArray(FBDATA.intrigue.footholdKinds)
+      ? FBDATA.intrigue.footholdKinds : FOOTHOLD_RULES;
+    for (var i = 0; i < order.length; i++) {
+      if (kinds && kinds.indexOf(order[i]) < 0) continue;
+      var found = footholdOfKind(state, c, order[i]);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function footholdValid(state, c, foothold, kinds) {
+    var current = politicalFoothold(state, c, kinds);
     if (!current || !foothold || current.kind !== foothold.kind) return false;
     var exactKeys = ['realmId', 'office', 'seat', 'rulerGeneration',
       'startedTurn', 'createdTurn', 'liegeId'];
@@ -656,15 +1070,25 @@ window.FB = window.FB || {};
     actorHasCaptive, actorHasLeverage) {
     if (!c || c.dead || c.id === actorId ||
         characterSovereign(state, c) !== sovereign) return null;
-    if (def.outcome === 'captive' &&
+    var outcome = plotOutcome(def);
+    var kind = outcome && outcome.kind;
+    if (!kind || kind === 'countyModifier') return null;
+    if (kind === 'captive' &&
         (actorHasCaptive || unavailableThroughCaptivity(state, c))) return null;
-    if (def.outcome === 'leverage' &&
+    if (kind === 'leverage' &&
         (actorHasLeverage || !blackmailEligible(state, c))) return null;
-    var foothold = def.outcome === 'foothold' ? politicalFoothold(state, c) : null;
-    if (def.outcome === 'foothold' && !foothold) return null;
+    var foothold = kind === 'foothold'
+      ? politicalFoothold(state, c, outcome.footholds) : null;
+    if (kind === 'foothold' && !foothold) return null;
+    if (kind === 'trait' && (!Array.isArray(c.traits) ||
+        c.traits.indexOf(outcome.trait) >= 0)) return null;
     var home = residence(state, c);
     var ruling = FB.realmIdForRulerCharacter &&
       FB.realmIdForRulerCharacter(state, c);
+    if (kind === 'exile' && (ruling || c.id === state.player.charId ||
+        unavailableThroughCaptivity(state, c))) return null;
+    if (kind === 'deposition' && (!ruling || ruling === 'player' ||
+        c.id === state.player.charId)) return null;
     var context = {
       characterId:c.id,
       targetSovereign:sovereign,
@@ -712,12 +1136,20 @@ window.FB = window.FB || {};
     return out;
   }
 
-  FB.intrigueTargetOptions = function (state, def, actorId, actorRealmId) {
+  function targetOptions(state, def, actorId, actorRealmId) {
     if (!def || !def.hostile) return [];
     actorId = actorId || state.player.charId;
     return def.target === 'intrigue_county'
       ? countyTargetOptions(state, actorId, actorRealmId)
       : characterTargetOptions(state, def, actorId, actorRealmId);
+  }
+
+  /* Targets for starting a plot; none while its eligibility excludes the
+     plotter. */
+  FB.intrigueTargetOptions = function (state, def, actorId, actorRealmId) {
+    if (!def || !def.hostile ||
+        !FB.intriguePlotEligible(state, def, actorId, actorRealmId)) return [];
+    return targetOptions(state, def, actorId, actorRealmId);
   };
 
   function sameTarget(expected, actual) {
@@ -788,7 +1220,7 @@ window.FB = window.FB || {};
     if (def.target === 'intrigue_county' && context.pid) {
       return directCountyContext(state, context, actorId, actorRealmId);
     }
-    var options = FB.intrigueTargetOptions(state, def, actorId, actorRealmId);
+    var options = targetOptions(state, def, actorId, actorRealmId);
     for (var i = 0; i < options.length; i++) {
       if (sameTarget(options[i].context, context)) return copy(options[i].context);
     }
@@ -824,12 +1256,14 @@ window.FB = window.FB || {};
     if (!sovereign || !c) return out;
     var actorHasCaptive = rawCaptiveOf(state, actorId);
     var actorHasLeverage = rawLeverageOf(state, actorId);
-    for (var i = 0; i < HOSTILE_IDS.length; i++) {
-      var def = defOf(HOSTILE_IDS[i]);
-      if (!def || def.target !== 'intrigue_character') continue;
+    var hostile = plotKinds().hostile;
+    for (var i = 0; i < hostile.length; i++) {
+      var def = defOf(hostile[i]);
+      if (!def || def.target !== 'intrigue_character' ||
+          !FB.intriguePlotEligible(state, def, actorId)) continue;
       var target = characterTargetFor(state, def, c, actorId, sovereign,
         actorHasCaptive, actorHasLeverage);
-      if (target) out.push({ id:HOSTILE_IDS[i], def:def, context:target.context });
+      if (target) out.push({ id:hostile[i], def:def, context:target.context });
     }
     return out;
   };
@@ -904,7 +1338,7 @@ window.FB = window.FB || {};
     /* Rulers can pursue their own plots, but cannot be recruited through the
        ordinary accomplice offer, including against their designated heir. */
     if (FB.isReigningRealmRuler(state, c)) return false;
-    if (plotId !== 'assassination' || !target) return true;
+    if (outcomeKind(plotId) !== 'death' || !target) return true;
     var closeKin = c.spouseId === target.id || target.spouseId === c.id ||
       FB.closeMarriageKinSnapshot(state, c, target);
     if (!closeKin) return true;
@@ -1110,7 +1544,8 @@ window.FB = window.FB || {};
     var me = character(state, state.player.charId);
     if (!def || !me || me.dead || FB.ageOf(me, state.date.year) < 16 ||
         state.player.plot ||
-        state.player.flags.in_prison || FB.intrigueCaptivityOf(state, me.id)) return false;
+        state.player.flags.in_prison || FB.intrigueCaptivityOf(state, me.id) ||
+        !FB.intriguePlotEligible(state, def, me.id)) return false;
     var validContext = FB.intrigueTargetContext(state, def, context);
     var preview = validContext && FB.intriguePreview(state, plotId,
       validContext, methodId, accompliceId, paid);
@@ -1134,8 +1569,7 @@ window.FB = window.FB || {};
         var leaked = { id:plotId, context:validContext,
           methodId:methodId, accomplice:null };
         FB.noteConduct(state, state.player.charId, { deceit:1,
-          cruelty:plotId === 'assassination' || plotId === 'abduction' ||
-            plotId === 'sabotage' ? 1 : 0 });
+          cruelty:violentPlot(plotId) ? 1 : 0 });
         queuePlayerHearing(state, leaked, evidenceForAttempt(false, true), false);
         FB.news(state, FB.msg('news.intrigue.accomplice_leak',
           '🕸 A refused accomplice exposes the proposed {plot}.', {
@@ -1312,8 +1746,10 @@ window.FB = window.FB || {};
     }
   }
 
+  /* terms, from a plot's captive outcome, may carry the captor court's
+     non-default captivity profile id and that profile's ransom price. */
   FB.captureIntrigue = function (state, captorId, captiveId, source,
-    captorRealmId) {
+    captorRealmId, terms) {
     var intrigue = FB.ensureIntrigue(state);
     var captor = character(state, captorId), captive = character(state, captiveId);
     if (!intrigue || !captor || captor.dead || !captive || captive.dead ||
@@ -1324,6 +1760,7 @@ window.FB = window.FB || {};
     var captiveStation = Math.floor(FB.clamp(finite(
       FB.stationOf(captive), 0), 0, 4));
     var amount = Math.max(0, finite(ransomTable[captiveStation], 0));
+    if (terms && finite(terms.ransom, 0) > 0) amount = finite(terms.ransom, 0);
     var record = {
       captiveId:captiveId, captorId:captorId,
       captorRealmId:captorRealmId ||
@@ -1333,6 +1770,7 @@ window.FB = window.FB || {};
       source:source || 'abduction', captureTurn:state.turn,
       demand:{ amount:amount, turn:state.turn }
     };
+    if (terms && typeof terms.profileId === 'string') record.profileId = terms.profileId;
     if (FB.justiceInitializeCaptive) FB.justiceInitializeCaptive(state, record);
     intrigue.captives.push(record);
     if (FB.noteLifeEvent) FB.noteLifeEvent(state, captiveId, 'captivity', {});
@@ -1366,8 +1804,11 @@ window.FB = window.FB || {};
     return record;
   }
 
-  function removeFoothold(state, c, foothold) {
-    if (!c || !footholdValid(state, c, foothold)) return false;
+  /* Strikes a still-current foothold, among kinds when given. A landed
+     foothold costs its realm favorLoss liege favor (by default
+     FBDATA.intrigue.footholdFavorLoss). */
+  function removeFoothold(state, c, foothold, kinds, favorLoss) {
+    if (!c || !footholdValid(state, c, foothold, kinds)) return false;
     if (foothold.kind === 'restoration') {
       delete c.restorationRight;
       return true;
@@ -1387,8 +1828,9 @@ window.FB = window.FB || {};
     }
     if (foothold.kind === 'landed') {
       var realm = state.realms[foothold.realmId];
-      if (realm && realm.liege) {
-        realm.favor = FB.clamp(finite(realm.favor, 0) - 25, -100, 100);
+      var loss = finite(favorLoss, finite(FBDATA.intrigue.footholdFavorLoss, 25));
+      if (realm && realm.liege && loss > 0) {
+        realm.favor = FB.clamp(finite(realm.favor, 0) - loss, -100, 100);
         if (FB.invalidatePoliticsState) FB.invalidatePoliticsState();
         return true;
       }
@@ -1396,58 +1838,16 @@ window.FB = window.FB || {};
     return false;
   }
 
+  /* A successful plot applies its row's outcome rule (OUTCOMES above). */
   function schemeOutcome(state, scheme, successful) {
     if (!successful) return false;
+    var def = defOf(scheme.id);
+    var outcome = plotOutcome(def);
+    var rule = outcome && own(OUTCOMES, outcome.kind) ? OUTCOMES[outcome.kind] : null;
+    if (!rule) return false;
     var actor = character(state, scheme.actorId || state.player.charId);
     var target = targetCharacter(state, scheme.context);
-    if (scheme.id === 'assassination') {
-      if (!target || target.dead) return false;
-      var kinslayer = actorKinTarget(state, actor, target);
-      if (target.id === state.player.charId && FB.game && FB.game.die) {
-        FB.game.die(FB.msg('legend.death.intrigue',
-          'Killed by a hidden hand in a successful assassination.', {}), {
-            kind:'intrigue', eventId:'assassination'
-          });
-      } else if (FB.killChar) {
-        FB.killChar(state, target);
-      }
-      if (kinslayer) FB.addTrait(actor, 'kinslayer');
-      return true;
-    }
-    if (scheme.id === 'abduction') {
-      return !!(target && FB.captureIntrigue(state, actor.id, target.id,
-        'abduction', scheme.actorRealmId));
-    }
-    if (scheme.id === 'blackmail') {
-      return !!(target && createLeverage(state, actor.id, target.id,
-        'blackmail', scheme.actorRealmId));
-    }
-    if (scheme.id === 'fabricated_charge') {
-      return !!(target && (removeFoothold(state, target,
-        scheme.context.foothold || politicalFoothold(state, target)) ||
-        (function () {
-          var rid = FB.realmIdForRulerCharacter &&
-            FB.realmIdForRulerCharacter(state, target);
-          var r = rid && state.realms[rid];
-          if (r && r.liege) {
-            r.favor = FB.clamp(finite(r.favor, 0) - 25, -100, 100);
-            if (FB.invalidatePoliticsState) FB.invalidatePoliticsState();
-            return true;
-          }
-          if (FB.adjustStanding) {
-            FB.adjustStanding(state, { kind:'character', id:target.id }, -25,
-              'intrigue:false_charge');
-            return true;
-          }
-          return false;
-        })()));
-    }
-    if (scheme.id === 'sabotage') {
-      return !!(scheme.context.pid && FB.addModifier &&
-        FB.addModifier(state, 'covert_sabotage', scheme.context.pid,
-          { sourceEventId:'intrigue_sabotage' }));
-    }
-    return false;
+    return !!rule(state, scheme, outcome, actor, target, def);
   }
 
   function targetPlayerRelevant(state, scheme) {
@@ -1505,8 +1905,7 @@ window.FB = window.FB || {};
       FB.chance(FB.clamp(preview.exposure / 100 + (success ? -0.05 : 0.15),
         0.05, 0.95));
     var evidence = exposed ? evidenceForAttempt(success, false) : null;
-    var violent = scheme.id === 'assassination' || scheme.id === 'abduction' ||
-      scheme.id === 'sabotage';
+    var violent = violentPlot(scheme.id);
     FB.noteConduct(state, actorId, {
       schemes:success ? 1 : 0, deceit:1, cruelty:violent ? 1 : 0,
       public:false
@@ -1525,9 +1924,7 @@ window.FB = window.FB || {};
   };
 
   FB.intrigueOffenseSeverity = function (state, plotId, context, successful) {
-    var base = plotId === 'blackmail' || plotId === 'sabotage' ? 1 :
-      (plotId === 'fabricated_charge' || plotId === 'abduction' ? 2 :
-        (successful ? 4 : 3));
+    var base = plotSeverity(defOf(plotId), !!successful);
     var target = targetCharacter(state, context);
     var rid = target && FB.realmIdForRulerCharacter &&
       FB.realmIdForRulerCharacter(state, target);
@@ -1607,16 +2004,17 @@ window.FB = window.FB || {};
   }
 
   function publicConductForHearing(state, hearing) {
+    var proven = provenConduct(hearing.plotId, hearing.successful);
     FB.noteConduct(state, hearing.accusedId, {
       public:true,
-      murderer:hearing.successful && hearing.plotId === 'assassination',
-      abductor:hearing.successful && hearing.plotId === 'abduction',
+      murderer:!!hearing.successful && proven.murderer,
+      abductor:!!hearing.successful && proven.abductor,
       traitor:authorityTargeted(state, hearing)
     });
     if (hearing.accompliceId) FB.noteConduct(state, hearing.accompliceId, {
       public:true,
-      murderer:hearing.successful && hearing.plotId === 'assassination',
-      abductor:hearing.successful && hearing.plotId === 'abduction',
+      murderer:!!hearing.successful && proven.murderer,
+      abductor:!!hearing.successful && proven.abductor,
       traitor:authorityTargeted(state, hearing)
     });
     var projection = FB.intrigueSentenceProjection(state, hearing);
@@ -1700,11 +2098,11 @@ window.FB = window.FB || {};
       applySuspicionDamage(state, scheme);
       return true;
     }
+    var proven = provenConduct(scheme.id, successful);
     if (FB.justiceExposeScheme) {
       var offense = FB.justiceExposeScheme(state, scheme, evidence, successful);
       FB.noteConduct(state, accused.id, { public:true,
-        murderer:successful && scheme.id === 'assassination',
-        abductor:successful && scheme.id === 'abduction' });
+        murderer:proven.murderer, abductor:proven.abductor });
       return !!offense;
     }
     var hearing = {
@@ -1718,15 +2116,13 @@ window.FB = window.FB || {};
     var projection = FB.intrigueSentenceProjection(state, hearing);
     FB.noteConduct(state, accused.id, {
       public:true,
-      murderer:successful && scheme.id === 'assassination',
-      abductor:successful && scheme.id === 'abduction',
+      murderer:proven.murderer, abductor:proven.abductor,
       traitor:authorityTargeted(state, hearing)
     });
     if (scheme.accomplice && scheme.accomplice.characterId) {
       FB.noteConduct(state, scheme.accomplice.characterId, {
         public:true,
-        murderer:successful && scheme.id === 'assassination',
-        abductor:successful && scheme.id === 'abduction',
+        murderer:proven.murderer, abductor:proven.abductor,
         traitor:authorityTargeted(state, hearing)
       });
     }
@@ -1905,11 +2301,13 @@ window.FB = window.FB || {};
     return ranked.map(function (id) { return pool[Number(id)]; });
   }
 
+  /* Plots whose rows set targetLimits.onePerTarget share one running AI
+     scheme per target. */
   function duplicateMajorTarget(intrigue, plotId, context) {
-    if (plotId !== 'assassination' && plotId !== 'abduction') return false;
+    if (!onePerTargetPlot(plotId)) return false;
     for (var i = 0; i < intrigue.aiSchemes.length; i++) {
       var other = intrigue.aiSchemes[i];
-      if ((other.schemeId === 'assassination' || other.schemeId === 'abduction') &&
+      if (onePerTargetPlot(other.schemeId) &&
           other.context.characterId === context.characterId) return true;
     }
     return false;
@@ -1962,8 +2360,9 @@ window.FB = window.FB || {};
         intrigue.aiSchemes.length < maxSchemes;
         ci++) {
       var candidate = candidates[ci];
-      var schemeIds = FB.aiDecisions.resolve(state,candidate.rid,'intrigue').definition.schemeOrder ||
-        FB.traitSchemeOrder(candidate.actor) || HOSTILE_IDS.slice();
+      var schemeIds = FB.aiPlotOrder
+        ? FB.aiPlotOrder(state, candidate.rid, candidate.actor)
+        : FB.intrigueAiPlotRanking();
       var chosen = null;
       for (var si = 0; si < schemeIds.length && !chosen; si++) {
         var pool = aiTargetPool(state, candidate.actor, candidate.rid,
@@ -1994,9 +2393,7 @@ window.FB = window.FB || {};
         };
         var leakedEvidence = evidenceForAttempt(false, true);
         FB.noteConduct(state, candidate.actor.id, { deceit:1,
-          cruelty:chosen.schemeId === 'assassination' ||
-            chosen.schemeId === 'abduction' || chosen.schemeId === 'sabotage'
-            ? 1 : 0 });
+          cruelty:violentPlot(chosen.schemeId) ? 1 : 0 });
         FB.intrigueAutoSentence(state, leakedScheme, leakedEvidence, false);
         reportScheme(state, leakedScheme, false, true);
         intrigue.cooldowns[candidate.actor.id] = year +
@@ -2024,8 +2421,7 @@ window.FB = window.FB || {};
   };
 
   function aiWarningNeeded(state, scheme) {
-    return scheme.playerFacing &&
-      (scheme.schemeId === 'assassination' || scheme.schemeId === 'abduction');
+    return scheme.playerFacing && warningPlot(scheme.schemeId);
   }
 
   function queueAiWarning(state, scheme) {
@@ -2378,9 +2774,9 @@ window.FB = window.FB || {};
   FB.fns.intrigue_hearing_submit = function (state, ctx) {
     var hearing = activeHearing(state, ctx);
     if (!hearing) return false;
+    var proven = provenConduct(hearing.plotId, hearing.successful);
     FB.noteConduct(state, state.player.charId, { deceit:-1,
-      cruelty:hearing.successful && (hearing.plotId === 'assassination' ||
-        hearing.plotId === 'abduction') ? -1 : 0 });
+      cruelty:proven.murderer || proven.abductor ? -1 : 0 });
     applyPlayerSentence(state, hearing,
       FB.intrigueSentenceProjection(state, hearing));
     return true;
