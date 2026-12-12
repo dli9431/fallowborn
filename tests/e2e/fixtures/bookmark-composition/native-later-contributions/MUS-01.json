@@ -1,0 +1,75 @@
+{
+  "description": "Faiths gain music lineage and fallback fields naming the closest existing soundtrack bank.",
+  "changes": [
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Insular traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Insular traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"pagan\"], \"fallback\": \"pagan\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Finnic traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Finnic traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"pagan\"], \"fallback\": \"pagan\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Woodland community practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Woodland community practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"pagan\"], \"fallback\": \"pagan\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Steppe community practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Steppe community practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"pagan\"], \"fallback\": \"pagan\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Caucasian traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Caucasian traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"pagan\"], \"fallback\": \"pagan\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Middle Nile traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Middle Nile traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"pagan\"], \"fallback\": \"pagan\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Horn community practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Horn community practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"pagan\"], \"fallback\": \"pagan\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Sahelian local practices\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Sahelian local practices\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"pagan\"], \"fallback\": \"pagan\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Arabian traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Arabian traditional practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"muslim\"], \"fallback\": \"muslim\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Eastern Iranian local practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Eastern Iranian local practices\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"muslim\"], \"fallback\": \"muslim\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Sogdian local traditions\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Sogdian local traditions\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"muslim\"], \"fallback\": \"muslim\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Buddhist communities\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Buddhist communities\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"muslim\"], \"fallback\": \"muslim\"},\n"
+    },
+    {
+      "file": "data/bookmark_476_wider_identities.js",
+      "before": "    \"name\": \"Brahmanical communities\",\n    \"icon\": \"☀\",\n    \"properties\": {\n",
+      "after": "    \"name\": \"Brahmanical communities\",\n    \"icon\": \"☀\",\n    \"properties\": {\n      \"music\": {\"lineage\": [\"muslim\"], \"fallback\": \"muslim\"},\n"
+    },
+    {
+      "file": "data/identities_1241.js",
+      "before": "name:'Sahelian local practices',\n    properties:{head:null,legalTradition:'customary',holyWarTradition:null,\n      clergyMarriage:true,",
+      "after": "name:'Sahelian local practices',\n    properties:{head:null,legalTradition:'customary',holyWarTradition:null,\n      music:{lineage:['pagan'],fallback:'pagan'},\n      clergyMarriage:true,"
+    }
+  ]
+}
