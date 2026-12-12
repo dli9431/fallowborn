@@ -2531,7 +2531,7 @@ window.FB = window.FB || {};
         const inp = $('ev-name');
         inp.value = nc.name;
         $('ev-name-dice').addEventListener('click', function () {
-          inp.value = FB.randomName(nc.culture, nc.sex, null, s);
+          inp.value = FB.randomName(nc.culture, nc.sex, null, s, nc.religion);
           inp.focus();
           inp.select();
         });

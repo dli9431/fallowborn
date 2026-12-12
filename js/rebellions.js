@@ -1136,9 +1136,9 @@ window.FB = window.FB || {};
   }
   /* A generated ruler of the template's culture, drawn as a generated
      realm's ruler is. */
-  function templateRuler(state, culture) {
+  function templateRuler(state, culture, religion) {
     var year = state.date && state.date.year, age = FB.ri(20, 55);
-    return { name:FB.randomName(culture, 'm', null, state), sex:'m', culture:culture,
+    return { name:FB.randomName(culture, 'm', null, state, religion), sex:'m', culture:culture,
       born:year === undefined ? undefined : year - age, age:age, mar:FB.ri(2, 14),
       trait:FB.pick(FBDATA.rulerTraits), generation:1 };
   }
@@ -1189,7 +1189,7 @@ window.FB = window.FB || {};
       // A template culture gives the new ruler that culture; without one the
       // ruler takes the capital's, as before.
       var culture = templateCulture(state, group, kind, capital);
-      if (culture) state.realms[id].ruler = templateRuler(state, culture);
+      if (culture) state.realms[id].ruler = templateRuler(state, culture, state.realms[id].religion);
       if (FB.treasuryCreateFromCounties) FB.treasuryCreateFromCounties(state, id, component);
       if (FB.mergeRealmTech) FB.mergeRealmTech(state, id, group.target);
       component.forEach(function (pid) { FB.transferProvince(state, pid, id); });

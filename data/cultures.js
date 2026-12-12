@@ -13,6 +13,9 @@
      default culture.
    appearanceEras: era id -> partial appearance profile for period grooming.
    nameEras: era id -> male, female and optional family name pools.
+   nameFaiths: faith id -> male, female and optional family name pools that
+     people of that faith (or of a faith descending from it) draw before the
+     era's and the culture's own pools, inherited through parent cultures.
    systems: optional systems (data/systems.js) the culture switches on or off,
      as { enable:[ids], disable:[ids] } or { id:true/false }, inherited through
      parent cultures. It answers after the era, government and faith and before
@@ -176,12 +179,26 @@ magyar: { name:'Magyar', tradition:'steppe', dyn:'of_place',
   female:['Emese','Reka','Sarolt','Karold','Iren','Zsofia','Piroska','Gyongyver','Csilla','Boglarka','Arany','Eniko','Erzsi','Hajnal','Ildiko','Ilka','Katalin','Margit','Orsika','Sarika','Tunde','Virag','Zsoka','Zsuzsa','Aniko','Berta','Brigitta','Cecilia','Dorottya','Edit','Etelka','Franciska','Gabriella','Gyongyi','Hanga','Ilona','Jolanka','Julianna','Kincso','Lujza','Malvin','Orsolya','Rozalia','Sari','Szilvia','Teodora','Valeria','Zita'] },
 turkic: { name:'Turkic', tradition:'steppe', dyn:'of_place',
   appearance:{ tone:1.5, fair:.05, red:.02 },
-  male:['Bulan','Obadiah','Aaron','Joseph','Menashe','Baghatur','Kayghalagh','Tarkhan','Chichak','Almish','Alp','Arslan','Barsbek','Bek','Bektur','Bumin','Busir','Ilteber','Irkin','Istemi','Kabak','Kul','Kutlug','Ozmis','Sabriel','Tegin','Tung','Yabghu','Yilig','Ziebel','Ayaz','Barak','Bayan','Bekar','Bilig','Bogyu','Bugra','Chagri','Chorpan','Elci','Inal','Kapagan','Kilic','Kursat','Saru','Savac','Shad','Suluk','Toghril','Yagmur'],
-  female:['Chichek','Serakh','Parsbit','Atil','Sara','Tamar','Khatun','Bihar','Esther','Rachel','Arzun','Begum','Biksu','Chaghri','Devorah','Eren','Gulnar','Konca','Selcan','Sultana','Umay','Yula','Altun','Ayse','Bilge','Burcu','Dilber','Ece','Gonca','Gulbahar','Guldeste','Ilknur','Kervan','Mihri','Nazli','Peri','Seher','Yildiz','Aycicek','Aylin','Elbike','Gunduz','Hadassah','Miriam','Yehudit','Ilbike'] },
+  /* Steppe names for every faith without its own list. Jewish Turks draw
+     the Khazar court's Hebrew names from nameFaiths. */
+  male:['Bulan','Sharukan','Konchak','Boniak','Tugorkan','Baghatur','Kayghalagh','Tarkhan','Chichak','Almish','Alp','Arslan','Barsbek','Bek','Bektur','Bumin','Busir','Ilteber','Irkin','Istemi','Kabak','Kul','Kutlug','Ozmis','Kotian','Tegin','Tung','Yabghu','Yilig','Ziebel','Ayaz','Barak','Bayan','Bekar','Bilig','Bogyu','Bugra','Chagri','Chorpan','Elci','Inal','Kapagan','Kilic','Kursat','Saru','Savac','Shad','Suluk','Toghril','Yagmur'],
+  female:['Chichek','Terken','Parsbit','Atil','Aykiz','Kutlu','Khatun','Bihar','Altunay','Aysulu','Arzun','Begum','Biksu','Chaghri','Boke','Eren','Gulnar','Konca','Selcan','Sultana','Umay','Yula','Altun','Ayse','Bilge','Burcu','Dilber','Ece','Gonca','Gulbahar','Guldeste','Ilknur','Kervan','Mihri','Nazli','Peri','Seher','Yildiz','Aycicek','Aylin','Elbike','Gunduz','Tolunbike','Kumush','Ozbike','Ilbike'],
+  nameFaiths:{ jewish:{
+    male:['Obadiah','Aaron','Joseph','Menashe','Sabriel','Hezekiah','Benjamin','Isaac','David','Menahem','Bulan','Kabar'],
+    female:['Serakh','Sara','Tamar','Esther','Rachel','Devorah','Hadassah','Miriam','Yehudit','Parsbit'] } } },
 khazar: { name:'Khazar', tradition:'steppe', dyn:'of_place',
   appearance:{ tone:1.3, fair:.08, red:.03 },
-  male:['Bulan','Obadiah','Benjamin','Aaron','Joseph','Menashe','Hanukkah','Isaac','Zebulun','Sabriel','Baghatur','Barsbek','Busir','Ibuzir','Tarkhan','Ilteber','Bihar','Chorpan','Kundajik','Pesakh','Yitzhak','Nisi','Romanos','Georgios','Kabar','Alp','Arslan','Bek','Kutlug','Tudun','Yabghu','Yilig'],
-  female:['Serakh','Chichek','Parsbit','Atil','Sarah','Tamar','Esther','Rachel','Miriam','Deborah','Judith','Hadassah','Rebecca','Leah','Hannah','Zipporah','Bihar','Khatun','Altun','Umay','Yula','Arzun','Bilge','Elbike','Gulnar','Konca','Selcan','Sultana','Yildiz','Ayça','Ece','Peri'] },
+  /* Steppe names for Tengri and other Khazars; the Jewish court and
+     Christian converts draw their own names from nameFaiths. */
+  male:['Bulan','Kayghalagh','Almish','Bumin','Irkin','Istemi','Kabak','Ozmis','Tegin','Bilig','Baghatur','Barsbek','Busir','Ibuzir','Tarkhan','Ilteber','Bihar','Chorpan','Kundajik','Bugra','Inal','Saru','Shad','Kursat','Kabar','Alp','Arslan','Bek','Kutlug','Tudun','Yabghu','Yilig'],
+  female:['Terken','Chichek','Parsbit','Atil','Aykiz','Kutlu','Altunay','Aysulu','Kumush','Boke','Ozbike','Tolunbike','Ilbike','Aycicek','Biksu','Gunduz','Bihar','Khatun','Altun','Umay','Yula','Arzun','Bilge','Elbike','Gulnar','Konca','Selcan','Sultana','Yildiz','Ayça','Ece','Peri'],
+  nameFaiths:{
+    jewish:{
+      male:['Sabriel','Obadiah','Hezekiah','Menashe','Benjamin','Aaron','Joseph','Hanukkah','Isaac','Zebulun','Pesakh','Yitzhak','Nisi','Menahem','David','Bulan'],
+      female:['Serakh','Sarah','Tamar','Esther','Rachel','Miriam','Deborah','Judith','Hadassah','Rebecca','Leah','Hannah','Zipporah','Parsbit'] },
+    christian:{
+      male:['Romanos','Georgios','Konstantinos','Ioannes','Theodoros','Michael','Nikolaos'],
+      female:['Theodora','Irene','Maria','Anna','Eudokia','Sophia'] } } },
 arabic: { name:'Arab', tradition:'middle_eastern', dyn:'ibn',
   appearance:{ tone:2.2, fair:.02, red:.02 },
   male:['Ahmad','Muhammad','Ali','Hasan','Husayn','Jafar','Harun','Ibrahim','Ismail','Khalid','Tahir','Yahya','Zayd','Marwan','Abdallah','Abu Bakr','al-Fadl','al-Mansur','Dawud','Hamza','Idris','Isa','Khuzayma','Mamun','Nasr','Qasim','Rashid','Salih','Ubaydallah','Walid','Abd al-Aziz','Abu Jafar','al-Amin','al-Hadi','al-Mahdi','al-Mutawakkil','Amr','Asad','Bishr','Hatim','Imran','Khaldun','Mujahid','Musab','Numan','Qutayba','Shabib','Sinan','Uthman','Yazid'],
