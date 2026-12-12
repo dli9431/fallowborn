@@ -17,9 +17,9 @@ window.FB = window.FB || {};
   function store(state) {
     if (!state.rebellions || typeof state.rebellions !== 'object') state.rebellions = {};
     var out = state.rebellions;
-    ['groups', 'warnings', 'cooldowns'].forEach(function (key) {
-      if (!out[key] || typeof out[key] !== 'object' || Array.isArray(out[key])) out[key] = {};
-    });
+    if (!out.groups || typeof out.groups !== 'object' || Array.isArray(out.groups)) out.groups = {};
+    if (!out.warnings || typeof out.warnings !== 'object' || Array.isArray(out.warnings)) out.warnings = {};
+    if (!out.cooldowns || typeof out.cooldowns !== 'object' || Array.isArray(out.cooldowns)) out.cooldowns = {};
     return out;
   }
   var noGroups = {};
@@ -346,8 +346,14 @@ window.FB = window.FB || {};
     return value === undefined || value === null || !isFinite(Number(value)) ? fallback : Number(value);
   }
   function list(value) { return Array.isArray(value) && value.length ? value.slice() : null; }
-  function overlaps(wanted, lineage) {
-    for (var i = 0; i < wanted.length; i++) if (lineage.indexOf(wanted[i]) >= 0) return true;
+  function toSet(items) {
+    if (!items) return null;
+    var map = Object.create(null);
+    for (var i = 0; i < items.length; i++) map[items[i]] = true;
+    return map;
+  }
+  function overlaps(wantedSet, lineage) {
+    for (var i = 0; i < lineage.length; i++) if (wantedSet[lineage[i]]) return true;
     return false;
   }
   function person(state, id) {
@@ -637,6 +643,10 @@ window.FB = window.FB || {};
     });
     var eligibility = { eras:list(e.eras), yearMin:finite(e.yearMin, null), yearMax:finite(e.yearMax, null),
       cultures:list(e.cultures), faiths:list(e.faiths), governments:list(e.governments), systems:list(e.systems) };
+    eligibility.eraSet = toSet(eligibility.eras);
+    eligibility.cultureSet = toSet(eligibility.cultures);
+    eligibility.faithSet = toSet(eligibility.faiths);
+    eligibility.govSet = toSet(eligibility.governments);
     eligibility.holder = !!(eligibility.eras || eligibility.yearMin !== null || eligibility.yearMax !== null ||
       eligibility.governments || eligibility.systems);
     eligibility.county = !!(eligibility.cultures || eligibility.faiths);
@@ -717,24 +727,33 @@ window.FB = window.FB || {};
     if (!e.holder) return true;
     var key = kind.id + '\n' + holder;
     if (cache && key in cache) return cache[key];
-    var year = state.date.year, form = e.governments && FB.governments.forRealm(state, holder);
-    var ok = (!e.eras || e.eras.indexOf(FB.campaignEra(state)) >= 0) &&
+    var year = state.date.year, form = e.govSet && FB.governments.forRealm(state, holder);
+    var ok = (!e.eraSet || !!e.eraSet[FB.campaignEra(state)]) &&
       (e.yearMin === null || year >= e.yearMin) && (e.yearMax === null || year <= e.yearMax) &&
-      (!e.governments || !!form && e.governments.indexOf(form.id) >= 0) &&
+      (!e.govSet || !!form && !!e.govSet[form.id]) &&
       (!e.systems || e.systems.every(function (id) { return FB.systemAvailable(state, id); }));
     if (cache) cache[key] = ok;
     return ok;
   }
-  function countyEligible(state, kind, pid) {
+  function countyEligible(state, kind, pid, countyCache) {
     var e = kind.eligibility;
     if (!e.county) return true;
-    return (!e.cultures || overlaps(e.cultures, FB.cultureLineage(FB.countyCulture(state, pid), state))) &&
-      (!e.faiths || overlaps(e.faiths, FB.faithLineage(FB.countyReligion(state, pid), state)));
+    if (e.cultureSet) {
+      var cl = countyCache ? (countyCache.cLineage || (countyCache.cLineage = FB.cultureLineage(FB.countyCulture(state, pid), state)))
+        : FB.cultureLineage(FB.countyCulture(state, pid), state);
+      if (!overlaps(e.cultureSet, cl)) return false;
+    }
+    if (e.faithSet) {
+      var fl = countyCache ? (countyCache.fLineage || (countyCache.fLineage = FB.faithLineage(FB.countyReligion(state, pid), state)))
+        : FB.faithLineage(FB.countyReligion(state, pid), state);
+      if (!overlaps(e.faithSet, fl)) return false;
+    }
+    return true;
   }
   /* Whether a county has this kind's grievance against its holder, apart
      from the support threshold: eligibility, mismatch and exemptions. */
-  function grievanceHolds(state, kind, holder, pid, cache) {
-    if (!holderEligible(state, kind, holder, cache) || !countyEligible(state, kind, pid) ||
+  function grievanceHolds(state, kind, holder, pid, cache, countyCache) {
+    if (!holderEligible(state, kind, holder, cache) || !countyEligible(state, kind, pid, countyCache) ||
         kind.mismatch && !kind.mismatch(state, holder, pid)) return false;
     for (var i = 0; i < kind.exempt.length; i++) if (FB.hasPrivilege(state, kind.exempt[i], pid)) return false;
     return true;
@@ -1292,62 +1311,124 @@ window.FB = window.FB || {};
     // One bounded county discovery pass per month, not per daily army query.
     if (saved.nextScan === undefined || state.turn >= saved.nextScan) {
       saved.nextScan = state.turn + balance(state, null, 'revoltScanDays', 30);
-      // Each holder's discovery threshold and eligibility are read once per
-      // scan. Other kinds are offered each county first, in id order; the
-      // default kind takes what is left.
-      var discovery = Object.create(null), eligible = Object.create(null), kinds = kindsCompiled();
-      var threshold = function (kind, holder) {
-        var key = kind.id + '\n' + holder;
-        return key in discovery ? discovery[key] :
-          (discovery[key] = kindNumber(state, holder, kind, 'discoverySupport', 'revoltDiscoverySupport', -20));
-      };
-      var raised = function (kind, holder, pid) {
-        return grievanceHolds(state, kind, holder, pid, eligible) && FB.countyPopularSupport(state, pid) <= threshold(kind, holder);
-      };
-      Object.keys(state.owner).sort().forEach(function (pid) {
-        var holder = state.holder[pid] || state.owner[pid];
-        if ((row && row.countyIds && row.countyIds.indexOf(pid) >= 0) || holder === 'player' || !state.realms[holder] || !state.realms[holder].alive || saved.warnings[pid] ||
-            FB.countyInOpenRevolt(state, pid) || (saved.cooldowns[pid] || 0) > state.turn ||
-            FB.hasModifier(state, 'uprising_settlement', pid)) return;
-        var kind = null;
-        for (var i = 0; i < kinds.scan.length && !kind; i++) if (raised(kinds.scan[i], holder, pid)) kind = kinds.scan[i];
-        if (!kind && kinds.fallback.scan && raised(kinds.fallback, holder, pid)) kind = kinds.fallback;
-        if (!kind) return;
-        saved.warnings[pid] = { holder:holder, startedTurn:state.turn,
-          dueTurn:state.turn + kindNumber(state, holder, kind, 'warningDays', 'revoltWarningDays', 90), phase:'warning' };
-        if (kind.id !== DEFAULT_KIND) saved.warnings[pid].kind = kind.id;
-        notice(state, 'warning', { county:countyName(pid) }, kind);
-      });
+      // Filter world-wide gates once per scan, then cache each holder's eligible
+      // kinds and discovery ceiling so quiet counties exit after one support read.
+      var kinds = kindsCompiled(), era = FB.campaignEra(state), year = state.date.year;
+      var scanList = kinds.fallback.scan ? kinds.scan.concat([kinds.fallback]) : kinds.scan;
+      var activeKinds = [], systemOk = Object.create(null);
+      for (var k = 0; k < scanList.length; k++) {
+        var sk = scanList[k], se = sk.eligibility;
+        if ((se.eraSet && !se.eraSet[era]) ||
+            (se.yearMin !== null && year < se.yearMin) ||
+            (se.yearMax !== null && year > se.yearMax)) continue;
+        if (se.systems) {
+          var sysPass = true;
+          for (var si = 0; si < se.systems.length; si++) {
+            var sid = se.systems[si];
+            if (!(sid in systemOk)) systemOk[sid] = FB.systemAvailable(state, sid);
+            if (!systemOk[sid]) { sysPass = false; break; }
+          }
+          if (!sysPass) continue;
+        }
+        activeKinds.push(sk);
+      }
+      if (activeKinds.length) {
+        index(state);
+        var openCounties = indexCounties, rowCounties = null;
+        if (row && row.countyIds && row.countyIds.length) {
+          rowCounties = Object.create(null);
+          for (var ri = 0; ri < row.countyIds.length; ri++) rowCounties[row.countyIds[ri]] = true;
+        }
+        var byHolder = Object.create(null);
+        var buildHolder = function (holder) {
+          var list = [], maxThreshold = -Infinity, formLoaded = false, formId = null;
+          var hasDefaultThreshold = false, defaultThreshold = 0;
+          for (var i = 0; i < activeKinds.length; i++) {
+            var kind = activeKinds[i], govSet = kind.eligibility.govSet;
+            if (govSet) {
+              if (!formLoaded) {
+                var form = FB.governments.forRealm(state, holder);
+                formId = form && form.id || null;
+                formLoaded = true;
+              }
+              if (!formId || !govSet[formId]) continue;
+            }
+            var t = kind.numbers.discoverySupport;
+            if (t === null) {
+              if (!hasDefaultThreshold) {
+                defaultThreshold = balance(state, holder, 'revoltDiscoverySupport', -20);
+                hasDefaultThreshold = true;
+              }
+              t = defaultThreshold;
+            }
+            if (t > maxThreshold) maxThreshold = t;
+            list.push({ kind:kind, threshold:t });
+          }
+          return { list:list, maxThreshold:maxThreshold };
+        };
+        var pids = Object.keys(state.owner).sort();
+        for (var pi = 0; pi < pids.length; pi++) {
+          var pid = pids[pi], holder = state.holder[pid] || state.owner[pid];
+          if ((rowCounties && rowCounties[pid]) || holder === 'player' || !state.realms[holder] || !state.realms[holder].alive ||
+              saved.warnings[pid] || openCounties[pid] || (saved.cooldowns[pid] || 0) > state.turn) continue;
+          var hEntry = byHolder[holder] || (byHolder[holder] = buildHolder(holder));
+          if (!hEntry.list.length || FB.hasModifier(state, 'uprising_settlement', pid)) continue;
+          var support = FB.countyPopularSupport(state, pid);
+          if (support > hEntry.maxThreshold) continue;
+          var kind = null, countyCache = {};
+          for (var ki = 0; ki < hEntry.list.length; ki++) {
+            var item = hEntry.list[ki];
+            if (support > item.threshold) continue;
+            var candidate = item.kind;
+            if (!countyEligible(state, candidate, pid, countyCache)) continue;
+            if (candidate.mismatch && !candidate.mismatch(state, holder, pid)) continue;
+            var blocked = false;
+            for (var ei = 0; ei < candidate.exempt.length; ei++) {
+              if (FB.hasPrivilege(state, candidate.exempt[ei], pid)) { blocked = true; break; }
+            }
+            if (blocked) continue;
+            kind = candidate;
+            break;
+          }
+          if (!kind) continue;
+          saved.warnings[pid] = { holder:holder, startedTurn:state.turn,
+            dueTurn:state.turn + kindNumber(state, holder, kind, 'warningDays', 'revoltWarningDays', 90), phase:'warning' };
+          if (kind.id !== DEFAULT_KIND) saved.warnings[pid].kind = kind.id;
+          notice(state, 'warning', { county:countyName(pid) }, kind);
+        }
+      }
     }
-    Object.keys(saved.groups).forEach(function (id) {
-      var group = saved.groups[id], kind = kindOf(group);
-      Object.keys(group.counties).forEach(function (pid) {
-        var county = group.counties[pid];
-        if (!county.mustered && state.turn >= county.joinedTurn + kindNumber(state, group.target, kind, 'warningDays', 'revoltWarningDays', 90) &&
-            FB.countyPopularSupport(state, pid) <= kindNumber(state, countyRealm(state, pid), kind, 'musterSupport', 'revoltArmedSupport', -50)) join(state, group, pid, true);
-      });
+    for (var id in saved.groups) {
+      if (!own(saved.groups, id)) continue;
+      var group = saved.groups[id], groupKind = kindOf(group);
+      for (var gpid in group.counties) {
+        if (!own(group.counties, gpid)) continue;
+        var county = group.counties[gpid];
+        if (!county.mustered && state.turn >= county.joinedTurn + kindNumber(state, group.target, groupKind, 'warningDays', 'revoltWarningDays', 90) &&
+            FB.countyPopularSupport(state, gpid) <= kindNumber(state, countyRealm(state, gpid), groupKind, 'musterSupport', 'revoltArmedSupport', -50)) join(state, group, gpid, true);
+      }
       if (group.target === 'player' || group.responseAttempted ||
-          state.turn < group.startedTurn + balance(state, group.target, 'revoltResponseDelayDays', 30)) return;
+          state.turn < group.startedTurn + balance(state, group.target, 'revoltResponseDelayDays', 30)) continue;
       group.responseAttempted = true;
       // The holder answers once, drawn from the kind's weights: talks,
       // concession or force.
-      var counties = Object.keys(group.counties), quote = FB.revoltResponseTerms(state, counties, group.target, kind.id);
-      var choice = aiChoice(kind);
-      if (!choice) return;
+      var counties = Object.keys(group.counties), quote = FB.revoltResponseTerms(state, counties, group.target, groupKind.id);
+      var choice = aiChoice(groupKind);
+      if (!choice) continue;
       var negotiate = choice.negotiate, concede = choice.concede;
-      counties.forEach(function (pid) { aiExpense(state, pid, negotiate ? 'negotiate' : concede ? 'concede' : 'suppress'); });
+      counties.forEach(function (cpid) { aiExpense(state, cpid, negotiate ? 'negotiate' : concede ? 'concede' : 'suppress'); });
       var success = concede || FB.chance(negotiate ? quote.negotiationChance : quote.suppressionChance);
       if ((negotiate || concede) && success) {
-        counties.forEach(function (pid) { settlement(state, pid); grantDemand(state, group.target, kind, pid, group); });
+        counties.forEach(function (cpid) { settlement(state, cpid); grantDemand(state, group.target, groupKind, cpid, group); });
         finish(state, group, 'concession');
       } else if (!negotiate && !concede) {
-        counties.forEach(function (pid) {
-          FB.adjustCountySupport(state, pid, success ? balance(state, group.target, 'revoltSuppressionSupport', -20) :
+        counties.forEach(function (cpid) {
+          FB.adjustCountySupport(state, cpid, success ? balance(state, group.target, 'revoltSuppressionSupport', -20) :
             balance(state, group.target, 'revoltSuppressionFailedSupport', -30));
         });
         if (success) finish(state, group, 'defeat');
       }
-    });
+    }
     if (saved.nextResponse !== undefined && state.turn < saved.nextResponse) return;
     saved.nextResponse = state.turn + balance(state, null, 'revoltScanDays', 30);
     Object.keys(saved.warnings).sort().forEach(function (pid) {

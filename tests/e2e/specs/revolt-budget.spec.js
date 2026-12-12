@@ -2,8 +2,11 @@
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['js/rebellions.js', 'js/institutions.js', 'js/armies.js',
   'js/court_change.js', 'js/modifiers.js', 'js/fortifications.js', 'js/world.js',
-  'js/main.js', 'data/modifiers.js', 'data/map_data.js',
-  'data/political_institutions.js']);
+  'js/justice.js', 'js/economy.js', 'js/wars.js', 'js/stories.js',
+  'js/story_polity_foundation.js', 'js/mods.js', 'js/main.js',
+  'data/modifiers.js', 'data/map_data.js', 'data/political_institutions.js',
+  'data/revolt_kinds.js', 'data/uprisings.js', 'data/breakaway_profiles.js',
+  'data/descent_paths.js', 'data/captivity_profiles.js']);
 const { test, expect } = require('../support/fixture');
 const { beginBookmark } = require('../support/game/bookmark-acceptance');
 
@@ -97,8 +100,38 @@ async function measureStart(page, start) {
       afterArmies:{ calls:afterCalls.length, medianMs:round(median(afterCalls)), maxMs:round(Math.max.apply(null, afterCalls)),
         totalMs:round(sum(afterCalls)) },
       groupsAtEnd:Object.keys(s.rebellions.groups).length };
+    const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    const navDomContentLoadedMs = nav ? round(nav.domContentLoadedEventEnd) : null;
+    const realmIds = Object.keys(s.realms).filter(function (id) {
+      return s.realms[id] && s.realms[id].alive && !s.realms[id].rebelFaction;
+    });
+    const breakawayMs = round(batch(100, function () {
+      for (let i = 0; i < realmIds.length; i++) FB.breakawayProfileFor(s, realmIds[i]);
+    }) / Math.max(1, realmIds.length));
+    const descentMs = round(batch(200, function () {
+      FB.descentPathFor(s, 'distraint', s.player.charId);
+      FB.descentPathFor(s, 'submission', s.player.charId);
+      FB.descentPathFor(s, 'attainder', s.player.charId);
+    }) / 3);
+    const captivityRealm = realmIds[0] || 'player';
+    const captivityMs = round(batch(200, function () {
+      FB.captivityProfileFor(s, captivityRealm, s.player.charId);
+    }));
+    const countyIds = Object.keys(s.owner).sort();
+    const supportSweepMs = round(batch(input.scanCalls, function () {
+      for (let i = 0; i < countyIds.length; i++) FB.countyPopularSupport(s, countyIds[i]);
+    }));
+    const ambitionBonusSweepMs = typeof FB.historicalAmbitionBonus === 'function'
+      ? round(batch(input.scanCalls, function () {
+          for (let i = 0; i < countyIds.length; i++) FB.historicalAmbitionBonus(s, countyIds[i], 'commonVoice');
+        }))
+      : null;
     return { label:input.label, counties:counties, groups:groups, hosts:hosts, rebelCounties:rebelCounties,
-      date:s.date, fixed:fixed, sequence:sequence };
+      date:s.date, navDomContentLoadedMs:navDomContentLoadedMs,
+      profiles:{ realmCount:realmIds.length, breakawayPerRealmMs:breakawayMs,
+        descentPerCallMs:descentMs, captivityPerCallMs:captivityMs,
+        supportSweepMs:supportSweepMs, ambitionBonusSweepMs:ambitionBonusSweepMs },
+      fixed:fixed, sequence:sequence };
   }, { label:start.label, realms:REVOLT_REALMS, repeats:REPEATS, scanCalls:SCAN_CALLS, dailyCalls:DAILY_CALLS,
     quietCalls:QUIET_CALLS, days:SAMPLE_DAYS });
 }
@@ -118,5 +151,6 @@ for (const start of STARTS) {
     expect(result.sequence.afterArmies.calls).toBeGreaterThan(0);
     expect(result.sequence.afterArmies.calls).toBeLessThanOrEqual(result.sequence.daysRun);
     expect(result.sequence.daysRun).toBeGreaterThan(0);
+    expect(result.profiles.realmCount).toBeGreaterThan(0);
   });
 }
