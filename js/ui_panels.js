@@ -3065,7 +3065,7 @@ window.FB = window.FB || {};
     if (personal) {
       h += personalRoleRow(s, personal, role) +
         '<div class="progressnote" data-personal-rank-note>' + esc(FB.T(
-          '{rank} is your own rank for life. It brings no land, council, vassals, taxes or levies.', {
+          '{rank} is your own rank for life. It brings no land, council, {term:vassal.other}, taxes or levies.', {
             rank:FB.householdTitle(s)
           })) + '</div>';
       if (role) {

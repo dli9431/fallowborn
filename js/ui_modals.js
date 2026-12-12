@@ -33328,7 +33328,7 @@ window.FB = window.FB || {};
     return realmSharesHtml(s, view.shares, ' data-heir-division') + '<p class="hint">' + esc(single ? FB.T(
       '{name} is the only heir and takes everything. If you continue as someone else, the realm is divided.', { name:single.name }) : FB.T(
       'You keep the share of the heir you continue as. The other heirs rule theirs on their own.')) + ' ' + esc(FB.T(
-      'Your household money, land and goods stay with you. Vassals and buildings go with their land. A war of defense goes with the county fought over, and other wars, debts and offices stay with you.')) + '</p>';
+      'Your household money, land and goods stay with you. {Term:vassal.other} and buildings go with their land. A war of defense goes with the county fought over, and other wars, debts and offices stay with you.')) + '</p>';
   }
 
   /* Decision cards that open a review and come back to the same place. reopen
@@ -33419,7 +33419,7 @@ window.FB = window.FB || {};
     const state = single ? FB.T('{name} is your only heir.', { name:single.name }) : review.shares ?
       review.set ? FB.T('You have set out these shares.') : FB.T('By custom your heirs divide the realm like this.') :
       review.heirs.length > 1 ? review.room < 2 ?
-        FB.T('Your family’s old realm already has as many kingdoms as its custom allows. Your realm goes to one heir.') :
+        FB.T('Your family’s old realm already has as many {term:kingdom.other} as its custom allows. Your realm goes to one heir.') :
         FB.T('The realm is too small to divide. It goes to one heir.') : FB.T('The realm goes whole to one heir.');
     openModal(FB.T('Your heirs and the realm'), '<div class="gm-body-text" data-realm-division><p>' + esc(state) + '</p>' +
       (review.shares && !single ? realmSharesHtml(s, review.shares, ' data-division-shares') : '') +
@@ -33436,7 +33436,7 @@ window.FB = window.FB || {};
     if (set) set.addEventListener('click', function () {
       const back = sheet.returnTo(set.id);
       openModal(FB.T('Set out the shares'), '<div class="gm-body-text" data-division-form><p>' + esc(FB.T(
-        'A vassal’s land stays together. Your capital goes to the first heir.')) + '</p>' + review.land.map(function (unit, i) {
+        'A {term:vassal}’s land stays together. Your capital goes to the first heir.')) + '</p>' + review.land.map(function (unit, i) {
         const name = unit.vassal ? FB.T('{realm} ({counties})', { realm:FB.L(s.realms[unit.vassal].name),
           counties:countyCountText(s, unit.counties.length) }) : FB.L(FB.world.byId[unit.id].name);
         return '<div class="governing-identity-fields"><label for="division-land-' + i + '">' + esc(name) + '</label><select class="select" id="division-land-' + i +
@@ -33776,7 +33776,7 @@ window.FB = window.FB || {};
       },
       buy:function (name) {
         return [FB.T('Buy off {name}', { name:name }),
-          FB.T('{name} gives up the crown and holds the same land as your vassal.', { name:name })];
+          FB.T('{name} gives up the crown and holds the same land as your {term:vassal}.', { name:name })];
       },
       claim:function (name, q) {
         return [FB.T('Claim the share of {name}', { name:name }),

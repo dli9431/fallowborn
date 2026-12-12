@@ -71,6 +71,26 @@ test('v1 event pack display text stays within per-pack period literal ceilings',
     expect(problems, problems.join('\n')).toEqual([]);
   });
 
+test('tonsure, exile and church porch scenes spell no period word outside lexicon terms',
+  async function ({}, testInfo) {
+    test.skip(testInfo.project.name !== 'chromium-served',
+      'Static event-pack scan reads files in Node and runs once.');
+
+    const scenes = {
+      common:['rd11_cloister_deposition', 'rd11_byzantine_exile'],
+      intrigue:['east_plot_new_monk'],
+      war:['prison_treatment_cloister'],
+      settlements:['local_folk_south_church']
+    };
+    Object.keys(scenes).forEach(function (pack) {
+      const events = loadEventPack(pack).filter(function (ev) {
+        return scenes[pack].indexOf(ev.id) >= 0;
+      });
+      expect(events.length, pack).toBe(scenes[pack].length);
+      expect(scanEventsForPeriodLiterals(events).rawCounts, pack).toEqual({});
+    });
+  });
+
 test('parser reads all display fields including forms and faith-keyed objects while ignoring placeholders, ids, triggers and comments',
   async function ({}, testInfo) {
     test.skip(testInfo.project.name !== 'chromium-served',

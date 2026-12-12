@@ -75,13 +75,18 @@ test('war pack period literals fixture stays zero outside allowlisted Crusade fo
       'Static war-pack literal check runs once.');
     const fs = require('fs');
     const path = require('path');
-    const { evaluatePackLiterals, loadEventPack } = require('../support/event-text');
+    const { evaluatePackLiterals, loadEventPack, scanEventsForPeriodLiterals } =
+      require('../support/event-text');
     const fixture = JSON.parse(fs.readFileSync(
       path.resolve(__dirname, '..', 'fixtures', 'event-literals', 'war.json'), 'utf8'));
     const result = evaluatePackLiterals('war', loadEventPack('war'), fixture);
     expect(result.problems).toEqual([]);
     expect(result.total).toBe(0);
     expect(result.counts).toEqual({});
+    // The tonsure offer names no period word, so it needs no allowlist row.
+    const tonsure = loadEventPack('war').filter(function (ev) { return ev.id === 'prison_treatment_cloister'; });
+    expect(tonsure.length).toBe(1);
+    expect(scanEventsForPeriodLiterals(tonsure).rawCounts).toEqual({});
     expect(fixture.allowlist.map(function (entry) {
       return entry.event + ':' + entry.word;
     }).sort()).toEqual(['ghw_called:crusade', 'ghw_muster_complete:crusade']);

@@ -570,7 +570,7 @@ window.FB = window.FB || {};
   }
   function tell(s, rid, late, done) {
     var realm = s.realms[rid], first = rid === ME ? king(s) : realm.ruler;
-    FB.news(s, FB.msg('news.realm.divided', '👑 The kingdom of {ruler} is divided between the heirs: {heirs}.', {
+    FB.news(s, FB.msg('news.realm.divided', '👑 The {term:kingdom} of {ruler} is divided between the heirs: {heirs}.', {
       ruler:late,
       heirs:join([first.name + ' (' + countyName(realm.capital) + ')'].concat(done.map(function (entry) {
         return s.chars[entry.charId].name + ' (' + countyName(entry.seat) + ')';
@@ -661,7 +661,7 @@ window.FB = window.FB || {};
     var view = D.review(s), given = {}, count = {}, direct = {};
     if (!view) return notHere();
     if (!view.shares || view.shares.length < view.heirs.length)
-      return blocked(view.room < view.heirs.length ? FB.T('Your family’s old realm cannot be split into that many kingdoms.') :
+      return blocked(view.room < view.heirs.length ? FB.T('Your family’s old realm cannot be split into that many {term:kingdom.other}.') :
         FB.T('The realm is too small to give every heir a share.'));
     view.land.forEach(function (unit) {
       var id = unit.fixed ? unit.charId : choices[unit.id];
@@ -692,7 +692,7 @@ window.FB = window.FB || {};
      at court or in the family, c the full character if there is one. */
   function lowerRank(s, rid) { return Math.max(1, realmRank(s, rid) - 1); }
   function earlyQuote(s, rid, share, who, c) {
-    if (share.sub) return blocked(FB.T('{name} already rules a kingdom under you.', { name:who.name }));
+    if (share.sub) return blocked(FB.T('{name} already rules a {term:kingdom} under you.', { name:who.name }));
     if (share.counties.indexOf(s.realms[rid].capital) >= 0) return blocked(FB.T('The heir who gets your capital has to wait for it.'));
     if (FB.ageOf(who, s.date.year) < ADULT) return blocked(FB.T('{name} must be at least {age} years old.', { name:who.name, age:ADULT }));
     if (FB.isRealmAtWar(s, rid)) return blocked(FB.T('You must be at peace.'));
@@ -1064,14 +1064,14 @@ window.FB = window.FB || {};
       var name = ruler(s, on).name;
       if (!isKin(m, on) || !unsettled(s, m, rid, on)) return null;
       return { gold:m.terms.buyGold * FB.realmTerritory(s, on).length,
-        blocker:realmRank(s, rid) < 2 ? FB.T('Your rank is too low for such a vassal.') :
+        blocker:realmRank(s, rid) < 2 ? FB.T('Your rank is too low for such a {term:vassal}.') :
           FB.isRealmAtWar(s, rid) || FB.isRealmAtWar(s, on) ? FB.T('Both realms must be at peace.') :
           FB.allianceSnapshot(s, on) ? FB.T('{name} has an ally and refuses.', { name:name }) :
           FB.realmStrength(s, rid) < m.terms.buyStrength * FB.realmStrength(s, on) ?
             FB.T('{name} refuses. You must be at least {n} times as strong.', { name:name, n:m.terms.buyStrength }) : '' };
     }, run:function (s, m, rid, on) {
       submit(s, rid, on);
-      FB.news(s, FB.msg('news.realm.brother_bought', '🪙 {name} gives up the crown for gold and becomes a vassal of {lord}.',
+      FB.news(s, FB.msg('news.realm.brother_bought', '🪙 {name} gives up the crown for gold and becomes a {term:vassal} of {lord}.',
         { name:ruler(s, on).name, lord:ruler(s, rid).name }));
       return true;
     } },

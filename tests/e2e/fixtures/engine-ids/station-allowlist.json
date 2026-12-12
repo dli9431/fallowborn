@@ -3,6 +3,12 @@
   "about": "Engine lines outside js/station.js allowed to compare a .tier or .rank member with a number. Matched by file and trimmed source line. Kinds: save keeps an old save readable; validation checks authored or mod data against the fixed tier and rank scales. Every other check asks a named FB.station or FB.realmRank query.",
   "entries": [
     {
+      "file": "js/starts.js",
+      "source": "if (!Number.isInteger(f.tier) || f.tier < 0 || f.tier > 3 || !(f.tier < scenario.tier))",
+      "kind": "validation",
+      "reason": "Validates the authored office family tier of a start against the fixed unlanded and baron tiers before the start is offered."
+    },
+    {
       "file": "js/bookmark_setup.js",
       "source": "!Number.isInteger(p.station) || p.station < 0 || p.station > 7 || !counties[p.home] ||",
       "kind": "validation",

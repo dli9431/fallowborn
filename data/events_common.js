@@ -1711,7 +1711,7 @@ FBDATA.events.push(
 { id:'rd11_confiscation', title:'The Register of Seized Goods', trigger:{ never:true },
   text:'Clerks arrive with a register and a lamp. Every chest, beast and strip of ground the household farmed is written down and taken back for the treasury, with half the coin they find. In a court of this law, what was held through office returns when the office is lost.',
   options:[
-    { label:'Plead for the family before the {term:judge}.', desc:'A good plea will not recover the goods, but it can save the family’s name.', chance:0.5,
+    { label:'Plead for the family before the judge.', desc:'A good plea will not recover the goods, but it can save the family’s name.', chance:0.5,
       success:{ text:'The court records that the household’s debts to it are answered, and that no further charge stands.', effects:{ prestige:4 } },
       failure:{ text:'The hearing is short. The clerks close their register.', effects:{ prestige:-2 } } },
     { label:'Bear it quietly.', desc:'Patience is remembered.', effects:{ piety:5 } }
@@ -1723,10 +1723,10 @@ FBDATA.events.push(
     { label:'Begin again.', desc:'The debt is gone, and so is much of what you had.', effects:{} }
   ]},
 { id:'rd11_cloister_deposition', title:'The Offer of the Tonsure', trigger:{ never:true },
-  text:'The style you held is struck from the lists. An envoy from the capital explains, very gently, that a deposed house is safest behind a monastery wall, and that the abbot is expecting a visitor.',
+  text:'The style you held is struck from the lists. An envoy from the capital explains, very gently, that a deposed house is safest behind a monastery wall, and that the {term:abbot} is expecting a visitor.',
   options:[
     { label:'Keep a season in the cloister.', desc:'Cropped hair and plain wool, long enough that no one can call you a claimant.', effects:{ piety:12, prestige:-5, log:'Kept a season in a cloister after losing a title.' } },
-    { label:'Make the abbey a gift instead. ({money:30})', require:{ goldMin:30 }, desc:'Silver persuades the envoy that your penance can be done from home.', effects:{ gold:-30, prestige:3, log:'Bought leave to stay out of the cloister.' } }
+    { label:'Make the monastery a gift instead. ({money:30})', require:{ goldMin:30 }, desc:'Silver persuades the envoy that your penance can be done from home.', effects:{ gold:-30, prestige:3, log:'Bought leave to stay out of the cloister.' } }
   ]},
 { id:'rd11_byzantine_exile', title:'Banished from the Province', trigger:{ never:true },
   text:'The sentence is banishment. What the household can carry goes with it; the land, the offices and the old neighbors do not.',
@@ -1734,7 +1734,7 @@ FBDATA.events.push(
     { label:'Write to friends at home.', desc:'A sentence pronounced by one court can be softened by another, in time.', chance:0.5,
       success:{ text:'Letters come back. Your name is still spoken with respect where it matters.', effects:{ prestige:5 } },
       failure:{ text:'No answer comes. It is safer not to know an exile.', effects:{ prestige:-3 } } },
-    { label:'Make a life where you are.', desc:'Attend the local church and be seen to be content.', effects:{ piety:4 } }
+    { label:'Make a life where you are.', desc:'Attend the local {term:temple} and be seen to be content.', effects:{ piety:4 } }
   ]},
 { id:'rd11_proscription', title:'Names on the Posted List', trigger:{ never:true },
   text:'Your name is posted with the others. A proscribed house keeps no standing in the province: informers are paid for what they report, and the household leaves for whatever court will receive it.',

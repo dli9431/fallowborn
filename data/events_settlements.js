@@ -177,13 +177,13 @@ FBDATA.events.push(
         effects:{ standingCharacter:{participant:'resident', amt:-4} } } }
   ] },
 
-{ id:'local_folk_south_church', title:'At the Church Porch',
+{ id:'local_folk_south_church', title:'At the {term:temple.title} Porch',
   trigger:{ never:true }, contextValidator:'local_folk_activity_valid',
   participants:[
     { slot:'resident', source:'context', required:true }
   ],
   participantCards:['resident'],
-  text:'The liturgy is done at the church of {settlement}. {resident} stays on the porch, where bread is shared and the week’s troubles are told.',
+  text:'The liturgy is done at the {term:temple} of {settlement}. {resident} stays on the porch, where bread is shared and the week’s troubles are told.',
   options:[
     { label:'Stay and listen to their troubles.',
       desc:'A patient hearing gives +4 Standing.',

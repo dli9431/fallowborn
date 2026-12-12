@@ -554,6 +554,10 @@ test('event lexicon terms stay within per-term fallback ceilings across eras, go
     const fileScan = scanEventFilesForTerms();
     expect(eventPackFiles.length).toBeGreaterThanOrEqual(30);
     expect(fileScan.malformed).toEqual([]);
+    // "judge" is plain prose; the exile and church porch scenes name base terms.
+    expect(fileScan.byTerm.judge).toBeUndefined();
+    expect(fileScan.byTerm.abbot).toContain('data/events_common.js');
+    expect(fileScan.byTerm.temple).toContain('data/events_settlements.js');
 
     await openGame(page, testInfo);
     const data = await runBrowserCoverage(page, fileScan.byTerm);

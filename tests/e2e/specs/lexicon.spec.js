@@ -34,7 +34,7 @@ const BASE_WORDS = {
 };
 const LATE_WORDS = Object.assign({}, BASE_WORDS, {
   vassal:['subordinate','subordinates'], liege:['patron','patrons'], fief:['allotment','allotments'],
-  holding:['estate','estates'], levy:['muster','musters'], estates:['assembly','assemblies','Assembly'],
+  holding:['estate','estates'], levy:['muster','musters'], estates:['curia','curiae','Curia'],
   county:['civitas','civitates'],
   knight:['mounted retainer','mounted retainers'], baron:['decurion','decurions'],
   serf:['dependent','dependents'], manor:['villa estate','villa estates'],
@@ -503,6 +503,8 @@ const ALLOWED = new Map([
   ['declare one provinceIds or duchies list.', 'bookmark schema diagnostic'],
   [' greatHolyWar has invalid sacred kingdom ', 'holy-war schema diagnostic'],
   [' greatHolyWar has invalid crisis kingdom ', 'holy-war schema diagnostic'],
+  ['must hold whole numbers for min, max, loyaltyMin or loyaltyMax, or household, king or any for of.',
+    'rise follower condition schema diagnostic; king is the literal value of the of field'],
   [' kingdom', 'map search keyword, never displayed'],
   [' duchy', 'map search keyword, never displayed'],
   ['governance realm council parliament estates crown authority vassal king emperor',

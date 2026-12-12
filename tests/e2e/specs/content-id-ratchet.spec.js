@@ -296,4 +296,5 @@ test('ecclesiastical fee and synod ids stay data-routed in engine source', funct
   expect(quoted.bishop_synod || 0, 'The synod event is found through the convene_synod routine').toBe(0);
   expect(quoted.roman_clerical_violence || 0, 'Fee-option compatibility follows data, not one profile id').toBe(0);
   expect(quoted.synodal_settlement_fee || 0, 'The reviewed legacy signature pin').toBe(1);
+  expect(quoted.building_gathering || 0, 'Gathering specials share one reviewed event entry').toBe(1);
 });

@@ -520,7 +520,7 @@ FBDATA.events.push(
   ]},
 { id:'prison_treatment_cloister', title:'The Tonsure Offered', trigger:{ never:true }, wartime:true, warStatus:true,
   contextValidator:'prison_still',
-  text:'Envoys from {enemy} bring a quiet offer: lay down your claim to arms, take a monk’s vow, and walk out of the prison gate.',
+  text:'Envoys from {enemy} bring a quiet offer: lay down your claim to arms, take monastic vows, and walk out of the prison gate.',
   options:[
     { label:'Take the vows and go free.', desc:'Quit captivity without paying coin, at the cost of your standing.',
       effects:{ custom:'prison_release', prestige:-8, piety:4, log:'Took monastic vows to leave captivity.' } },
