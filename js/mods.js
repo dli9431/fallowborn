@@ -2467,6 +2467,54 @@ window.FBMODS = window.FBMODS || [];
     }
   }
 
+  /* ===== Local life as data: validators =====
+     validateBeforeApply calls validateLocalLife after the county community
+     policies; M.apply calls applyLocalLife after it merges modifiers. Each
+     labelled region below owns one part. None of their tables is a mod key
+     yet, so a mod naming fxKeys, localFolkProfiles, localFolkVenues or
+     settlementKinds is rejected as unsupported and these regions change
+     nothing. The moved local life balance keys are checked with every
+     balance layer in js/balance.js. Design: docs/MODDING.md (Local life as
+     data). */
+  function validateLocalLife(mod) {
+    validateConditionalModifiers(mod);
+    validateLocalFolkProfiles(mod);
+    validateSettlementKinds(mod);
+  }
+  function applyLocalLife(mod) {
+    applyConditionalModifiers(mod);
+    applyLocalFolkProfiles(mod);
+    applySettlementKinds(mod);
+  }
+
+  /* ===== Local life: conditional modifier and effect key validator ===== */
+  function validateConditionalModifiers(mod) {
+    return mod;
+  }
+  function applyConditionalModifiers(mod) {
+    return mod;
+  }
+  /* ===== end conditional modifier and effect key validator ===== */
+
+  /* ===== Local life: local folk profile and venue validator ===== */
+  function validateLocalFolkProfiles(mod) {
+    return mod;
+  }
+  function applyLocalFolkProfiles(mod) {
+    return mod;
+  }
+  /* ===== end local folk profile and venue validator ===== */
+
+  /* ===== Local life: settlement kind validator ===== */
+  function validateSettlementKinds(mod) {
+    return mod;
+  }
+  function applySettlementKinds(mod) {
+    return mod;
+  }
+  /* ===== end settlement kind validator ===== */
+  /* ===== end local life validators ===== */
+
   /* Mod buildings merge by id, so check the composed table: known roles,
      fort set exactly for the fortification role, and still exactly one
      fortification. The complete bookmark gate additionally requires an
@@ -2890,6 +2938,7 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'capabilities') || own(mod, 'tech')) validateCapabilities(mod);
     validateRemainingAuthoring(mod);
     validateCommunityPolicies(mod);
+    validateLocalLife(mod);
     validateCommunityEvents(mod);
     validateSerfFreedomEventEffects(mod);
     validateEventParticipants(mod);
@@ -3541,6 +3590,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.traits) mergeTable(FBDATA.traits, mod.traits);
     if (mod.ailments) mergeTable(FBDATA.ailments, mod.ailments);
     if (mod.modifiers) mergeTable(FBDATA.modifiers, mod.modifiers);
+    applyLocalLife(mod);
     if (mod.buildings) mergeTable(FBDATA.buildings, mod.buildings);
     if (mod.forts) {
       const modFortLevels = mod.forts.levels;
