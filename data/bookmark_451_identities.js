@@ -12,6 +12,7 @@ FBDATA.bookmarkReligions451 = {
   hunnic_court_practices_451:{name:'Hunnic court practices',icon:'☀',
     availability:{bookmarkIds:['451']},
     properties:{head:null,legalTradition:'customary',holyWarTradition:null,
+      music:{lineage:['pagan'],fallback:'pagan'},
       raidingTradition:null,religiousPaths:null,clergyMarriage:true,
       marriage:{spouseLimit:{m:3,f:1},kinship:{siblingRite:null},
         acceptedRelations:['same','in_fold'],
