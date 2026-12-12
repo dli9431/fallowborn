@@ -2472,8 +2472,9 @@ window.FBMODS = window.FBMODS || [];
      policies; M.apply calls applyLocalLife after it merges modifiers. Each
      labelled region below owns one part. None of their tables is a mod key
      yet, so a mod naming fxKeys, localFolkProfiles, localFolkVenues or
-     settlementKinds is rejected as unsupported and these regions change
-     nothing. The moved local life balance keys are checked with every
+     settlementKinds is rejected as unsupported. The conditional modifier
+     region checks every mod's composed modifier catalogue; the others
+     change nothing yet. The moved local life balance keys are checked with every
      balance layer in js/balance.js. Design: docs/MODDING.md (Local life as
      data). */
   function validateLocalLife(mod) {
@@ -2488,10 +2489,23 @@ window.FBMODS = window.FBMODS || [];
   }
 
   /* ===== Local life: conditional modifier and effect key validator ===== */
+  /* FBDATA here is the mod's staged composition, so the whole modifier
+     catalogue is checked as it would run: every fx key registered in
+     FBDATA.fxKeys for the row's scope, and well-formed attach conditions
+     naming known terrains, climate zones, season kinds, settlement kinds,
+     holy sites and landmarks. A mod changing those references is checked
+     too. fxKeys itself is not a mod key: a key needs engine code to read
+     it. */
   function validateConditionalModifiers(mod) {
+    if (!FB.modifierCatalogFaults) return mod;
+    if (own(mod, 'modifiers') && !plainObject(mod.modifiers)) fail('modifiers', 'must be an object keyed by id.');
+    const faults = FB.modifierCatalogFaults(FBDATA);
+    if (faults.length) fail('modifiers', faults[0]);
     return mod;
   }
+  // Merged rows change FBDATA.modifiers in place; recompile the index.
   function applyConditionalModifiers(mod) {
+    if (FB.invalidateModifierCatalogue) FB.invalidateModifierCatalogue();
     return mod;
   }
   /* ===== end conditional modifier and effect key validator ===== */

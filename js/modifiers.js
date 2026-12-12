@@ -13,15 +13,32 @@ window.FB = window.FB || {};
   let tickCampaign = null;
   let tickCampaignModifiers = null;
   let tickNextExpiry = -Infinity;
+  let tickTargetStores = null;
   let modifierRevision = 0;
 
   function own(obj, key) {
     return Object.prototype.hasOwnProperty.call(obj, key);
   }
 
+  /* Realm and character records live in state.modifiers.<scope>[key], keyed
+     by realm id or character id, and last while the realm is alive or the
+     character is living. Each scope's name is its key here. */
+  const TARGET_SCOPES = {
+    realm:{ live:function (state, rid) {
+      const realm = state.realms && typeof rid === 'string' && own(state.realms, rid) && state.realms[rid];
+      return !!realm && !!realm.alive;
+    } },
+    character:{ live:function (state, cid) {
+      const person = state.chars && typeof cid === 'string' && own(state.chars, cid) && state.chars[cid];
+      return !!person && !person.dead;
+    } }
+  };
+  for (const name in TARGET_SCOPES) TARGET_SCOPES[name].name = name;
+
   function definition(id, scope) {
     const def = FBDATA.modifiers && FBDATA.modifiers[id];
-    if (!def || (def.scope !== 'county' && def.scope !== 'campaign')) return null;
+    if (!def || (def.scope !== 'county' && def.scope !== 'campaign' &&
+        !(typeof def.scope === 'string' && own(TARGET_SCOPES, def.scope)))) return null;
     return scope && def.scope !== scope ? null : def;
   }
 
@@ -48,7 +65,9 @@ window.FB = window.FB || {};
           (own(raw, 'supportSince') && (typeof raw.supportSince !== 'number' || !isFinite(raw.supportSince)))) { canonical = false; break; }
       seenIds[raw.id] = true;
       for (const key in raw) {
-        if (key !== 'id' && key !== 'endTurn' && key !== 'sourceEventId' && key !== 'supportStacks' && key !== 'supportDebt' && key !== 'supportSince') {
+        if (key !== 'id' && key !== 'endTurn' && key !== 'sourceEventId' && key !== 'supportStacks' && key !== 'supportDebt' && key !== 'supportSince' &&
+            !(key === 'stacks' && Number.isSafeInteger(raw.stacks) && raw.stacks >= 1) &&
+            !(key === 'sourceCondition' && typeof raw.sourceCondition === 'string' && raw.sourceCondition)) {
           canonical = false;
           break;
         }
@@ -71,6 +90,8 @@ window.FB = window.FB || {};
       if (Number.isSafeInteger(raw.supportStacks) && raw.supportStacks >= 0) next.supportStacks = raw.supportStacks;
       if (typeof raw.supportDebt === 'number' && isFinite(raw.supportDebt) && raw.supportDebt >= 0) next.supportDebt = raw.supportDebt;
       if (typeof raw.supportSince === 'number' && isFinite(raw.supportSince)) next.supportSince = raw.supportSince;
+      if (Number.isSafeInteger(raw.stacks) && raw.stacks >= 1) next.stacks = raw.stacks;
+      if (typeof raw.sourceCondition === 'string' && raw.sourceCondition) next.sourceCondition = raw.sourceCondition;
       if (own(raw, 'endTurn')) next.endTurn = raw.endTurn;
       if (typeof raw.sourceEventId === 'string' && raw.sourceEventId) {
         next.sourceEventId = raw.sourceEventId;
@@ -86,6 +107,9 @@ window.FB = window.FB || {};
       if (next.supportStacks !== undefined) byId[raw.id].supportStacks = Math.max(byId[raw.id].supportStacks || 0, next.supportStacks);
       if (next.supportDebt !== undefined) byId[raw.id].supportDebt = Math.max(byId[raw.id].supportDebt || 0, next.supportDebt);
       if (next.supportSince !== undefined) byId[raw.id].supportSince = Math.max(byId[raw.id].supportSince === undefined ? -Infinity : byId[raw.id].supportSince, next.supportSince);
+      if (next.stacks !== undefined) byId[raw.id].stacks = Math.max(byId[raw.id].stacks || 1, next.stacks);
+      // A duplicate granted by an event or code owns the merged record.
+      if (byId[raw.id] !== next && next.sourceCondition === undefined) delete byId[raw.id].sourceCondition;
       if (next.sourceEventId) {
         byId[raw.id].sourceEventId = next.sourceEventId;
       }
@@ -114,7 +138,93 @@ window.FB = window.FB || {};
     if (campaign && typeof campaign === 'object') {
       campaign.modifiers = repairList(campaign.modifiers, 'campaign');
     }
+    for (const name in TARGET_SCOPES) repairTargetStore(state, TARGET_SCOPES[name]);
     return state.modifiers;
+  }
+
+  /* A realm or character store exists only while it holds a record, so a
+     campaign without them saves exactly as before. Records of a fallen realm
+     or a dead character are dropped. */
+  function repairTargetStore(state, scope) {
+    if (!own(state.modifiers, scope.name)) return;
+    const store = state.modifiers[scope.name];
+    if (!store || typeof store !== 'object' || Array.isArray(store)) {
+      delete state.modifiers[scope.name];
+      return;
+    }
+    for (const key in store) {
+      if (!own(store, key)) continue;
+      if (!scope.live(state, key)) {
+        delete store[key];
+        continue;
+      }
+      store[key] = repairList(store[key], scope.name);
+      if (!store[key].length) delete store[key];
+    }
+    if (!Object.keys(store).length) delete state.modifiers[scope.name];
+  }
+
+  function dropEmptyTargetList(state, scope, key) {
+    const store = state.modifiers && state.modifiers[scope.name];
+    if (!store || !own(store, key) || store[key].length) return;
+    delete store[key];
+    if (!Object.keys(store).length) delete state.modifiers[scope.name];
+  }
+
+  function targetList(state, scope, key, create) {
+    if (!scope.live(state, key)) return null;
+    const store = state.modifiers;
+    const valid = !!store && typeof store === 'object' && !Array.isArray(store);
+    const table = valid ? store[scope.name] : null;
+    const tableValid = !!table && typeof table === 'object' && !Array.isArray(table);
+    // A read of an absent record list is empty and must not create save state.
+    if (!create && !(tableValid && own(table, key))) return [];
+    if (!valid) state.modifiers = {};
+    if (!tableValid) state.modifiers[scope.name] = {};
+    const lists = state.modifiers[scope.name];
+    lists[key] = repairList(lists[key], scope.name);
+    return lists[key];
+  }
+
+  function targetRecords(state, scope, key) {
+    const list = state ? targetList(state, scope, key, false) || [] : [];
+    return list.filter(function (record) { return active(record, state); });
+  }
+
+  function targetModBonus(state, scope, fxKey, key) {
+    const store = state && state.modifiers && state.modifiers[scope.name];
+    if (!store || typeof store !== 'object' || !own(store, key)) return 0;
+    const list = targetRecords(state, scope, key);
+    let sum = 0;
+    for (let i = 0; i < list.length; i++) {
+      const def = definition(list[i].id, scope.name);
+      if (def && def.fx && typeof def.fx[fxKey] === 'number') {
+        sum += list[i].stacks > 1 ? def.fx[fxKey] * list[i].stacks : def.fx[fxKey];
+      }
+    }
+    return sum;
+  }
+
+  function expireTargetRecords(state) {
+    let changed = false;
+    for (const name in TARGET_SCOPES) {
+      const store = state.modifiers[name];
+      if (!store || typeof store !== 'object') continue;
+      for (const key in store) {
+        if (!own(store, key)) continue;
+        const list = store[key];
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (active(list[i], state)) continue;
+          const id = list[i].id;
+          list.splice(i, 1);
+          changed = true;
+          notice(state, id, name, key, false);
+        }
+        if (!list.length) delete store[key];
+      }
+      if (!Object.keys(store).length) delete state.modifiers[name];
+    }
+    return changed;
   }
 
   function invalidateTickCache() {
@@ -124,6 +234,7 @@ window.FB = window.FB || {};
     tickCampaign = null;
     tickCampaignModifiers = null;
     tickNextExpiry = -Infinity;
+    tickTargetStores = null;
   }
 
   function noteModifierMutation() {
@@ -166,14 +277,30 @@ window.FB = window.FB || {};
         tickNextExpiry = campaign[i].endTurn;
       }
     }
+    tickTargetStores = {};
+    for (const name in TARGET_SCOPES) {
+      const store = state.modifiers[name] || null;
+      tickTargetStores[name] = store;
+      if (!store) continue;
+      for (const key in store) {
+        const list = own(store, key) && Array.isArray(store[key]) ? store[key] : [];
+        for (let i = 0; i < list.length; i++) {
+          if (own(list[i], 'endTurn') && list[i].endTurn < tickNextExpiry) tickNextExpiry = list[i].endTurn;
+        }
+      }
+    }
   }
 
   function tickCacheCurrent(state) {
     const campaign = state.greatHolyWar || null;
-    return tickState === state && tickStorage === state.modifiers &&
+    if (!(tickState === state && tickStorage === state.modifiers &&
       tickCounty === (state.modifiers && state.modifiers.county) &&
       tickCampaign === campaign &&
-      tickCampaignModifiers === (campaign && campaign.modifiers || null);
+      tickCampaignModifiers === (campaign && campaign.modifiers || null))) return false;
+    for (const name in TARGET_SCOPES) {
+      if (!tickTargetStores || tickTargetStores[name] !== (state.modifiers[name] || null)) return false;
+    }
+    return true;
   }
 
   function listFor(state, scope, pid, create) {
@@ -199,6 +326,9 @@ window.FB = window.FB || {};
       campaign.modifiers = repairList(campaign.modifiers, 'campaign');
       return campaign.modifiers;
     }
+    if (typeof scope === 'string' && own(TARGET_SCOPES, scope)) {
+      return targetList(state, TARGET_SCOPES[scope], pid, create);
+    }
     return null;
   }
 
@@ -206,10 +336,31 @@ window.FB = window.FB || {};
     return !!record && (!own(record, 'endTurn') || state.turn < record.endTurn);
   }
 
+  /* Realm and character notices name only the player's own realm and
+     character; other targets change quietly. */
+  const TARGET_NOTICES = {
+    realm:function (state, key, params, gained) {
+      if (key !== 'player') return;
+      FB.news(state, gained
+        ? FB.msg('news.modifier.realm_gained', '◈ {modifier} takes hold in your realm.', params)
+        : FB.msg('news.modifier.realm_expired', '◇ {modifier} no longer shapes your realm.', params));
+    },
+    character:function (state, key, params, gained) {
+      if (!state.player || key !== state.player.charId) return;
+      FB.news(state, gained
+        ? FB.msg('news.modifier.character_gained', '◈ {modifier} now shapes your life.', params)
+        : FB.msg('news.modifier.character_expired', '◇ {modifier} no longer shapes your life.', params));
+    }
+  };
+
   function notice(state, id, scope, pid, gained) {
     const params = {
       modifier:FB.dataParam('modifier', id, 'name')
     };
+    if (typeof scope === 'string' && own(TARGET_NOTICES, scope)) {
+      TARGET_NOTICES[scope](state, pid, params, gained);
+      return;
+    }
     if (scope === 'county') {
       const province = FB.world.byId[pid];
       params.province = province ? province.name : pid;
@@ -253,6 +404,33 @@ window.FB = window.FB || {};
   };
   FB.activeCountyModifiers = FB.countyModifierRecords;
   FB.activeCampaignModifiers = FB.campaignModifierRecords;
+  FB.realmModifierRecords = function (state, rid) {
+    return targetRecords(state, TARGET_SCOPES.realm, rid);
+  };
+  FB.characterModifierRecords = function (state, cid) {
+    return targetRecords(state, TARGET_SCOPES.character, cid);
+  };
+
+  /* Stacking generalises supportPerStack: a definition with maxStacks
+     multiplies every effect by the record's stacks (1 when absent). A grant
+     of an already active record adds one stack up to maxStacks unless
+     options.stacks sets the count. options.sourceCondition marks a record the
+     conditional evaluator attached; any other grant of the same id takes the
+     record over, so the evaluator never removes or duplicates it. */
+  function grantStacksAndSource(def, record, options, refresh) {
+    if (def.maxStacks) {
+      const asked = options && Number.isSafeInteger(options.stacks) && options.stacks >= 1
+        ? options.stacks : refresh ? (record.stacks || 1) + 1 : 1;
+      const stacks = Math.min(def.maxStacks, asked);
+      if (stacks > 1) record.stacks = stacks;
+      else delete record.stacks;
+    }
+    if (options && typeof options.sourceCondition === 'string' && options.sourceCondition) {
+      record.sourceCondition = options.sourceCondition;
+    } else if (own(record, 'sourceCondition')) {
+      delete record.sourceCondition;
+    }
+  }
 
   FB.addModifier = function (state, id, pid, options) {
     const def = definition(id);
@@ -280,6 +458,7 @@ window.FB = window.FB || {};
           options.sourceEventId) {
         record.sourceEventId = options.sourceEventId;
       }
+      grantStacksAndSource(def, record, options, recordWasActive);
       if (def.scope === 'county' && FB.recordModifierPrivilege) {
         FB.recordModifierPrivilege(state, id, pid, options || {});
       }
@@ -298,6 +477,7 @@ window.FB = window.FB || {};
         options.sourceEventId) {
       record.sourceEventId = options.sourceEventId;
     }
+    grantStacksAndSource(def, record, options, false);
     list.push(record);
     if (def.scope === 'county' && FB.recordModifierPrivilege) {
       FB.recordModifierPrivilege(state, id, pid, options || {});
@@ -330,6 +510,7 @@ window.FB = window.FB || {};
       removed = true;
     }
     if (def.scope === 'county' && !list.length) delete state.modifiers.county[pid];
+    else if (own(TARGET_SCOPES, def.scope)) dropEmptyTargetList(state, TARGET_SCOPES[def.scope], pid);
     if (removed && def.scope === 'county' && FB.removePrivilegeForModifier) {
       FB.removePrivilegeForModifier(state, id, pid);
     }
@@ -347,6 +528,7 @@ window.FB = window.FB || {};
     if (!state || !def) return false;
     const list = def.scope === 'county'
       ? FB.countyModifierRecords(state, pid)
+      : own(TARGET_SCOPES, def.scope) ? targetRecords(state, TARGET_SCOPES[def.scope], pid)
       : FB.campaignModifierRecords(state);
     for (let i = 0; i < list.length; i++) if (list[i].id === id) return true;
     return false;
@@ -377,6 +559,11 @@ window.FB = window.FB || {};
     if (def && def.supportPerStack && record && record.supportStacks) {
       return Object.assign({}, def.fx, { commonVoice:(def.fx.commonVoice || 0) + def.supportPerStack * record.supportStacks });
     }
+    if (def && def.maxStacks && def.fx && record && record.stacks > 1) {
+      const stacked = {};
+      for (const key in def.fx) if (own(def.fx, key)) stacked[key] = def.fx[key] * record.stacks;
+      return stacked;
+    }
     if (id !== 'commons_uprising') return def && def.fx || {};
     const reduction = FB.commonsUprisingReduction(state, pid);
     return Object.assign({}, def && def.fx || {}, { tax:-reduction, levy:-reduction });
@@ -392,7 +579,7 @@ window.FB = window.FB || {};
         continue;
       }
       if (key === 'commonVoice' && def && def.fx && (def.fx.commonVoice || def.supportPerStack || def.recoverSupport)) sum += Number(FB.modifierEffects(state, list[i].id, list[i]).commonVoice) || 0;
-      else if (def && def.fx && typeof def.fx[key] === 'number') sum += def.fx[key];
+      else if (def && def.fx && typeof def.fx[key] === 'number') sum += list[i].stacks > 1 ? def.fx[key] * list[i].stacks : def.fx[key];
     }
     if (FB.settlementCommunityProjectModifierBonus) {
       sum += FB.settlementCommunityProjectModifierBonus(state, pid, key);
@@ -434,6 +621,27 @@ window.FB = window.FB || {};
     if (!FB.playerGreatHolyWarHostActive ||
         !FB.playerGreatHolyWarHostActive(state)) return 0;
     return FB.campaignModBonus(state, key);
+  };
+
+  /* Effect sums of one realm's or one character's active records; the fx
+     key registry says which keys each scope supports. */
+  FB.realmModBonus = function (state, key, rid) {
+    return targetModBonus(state, TARGET_SCOPES.realm, key, rid);
+  };
+  FB.characterModBonus = function (state, key, cid) {
+    return targetModBonus(state, TARGET_SCOPES.character, key, cid);
+  };
+  /* Realm records reaching a county: those of its direct holder and of
+     every liege above it. */
+  FB.countyRealmModBonus = function (state, key, pid) {
+    const store = state && state.modifiers && state.modifiers[TARGET_SCOPES.realm.name];
+    if (!store || typeof store !== 'object') return 0;
+    const holder = state.holder && state.holder[pid] || state.owner && state.owner[pid];
+    if (!holder) return 0;
+    const chain = FB.liegeChain ? FB.liegeChain(state, holder) : [holder];
+    let sum = 0;
+    for (let i = 0; i < chain.length; i++) sum += FB.realmModBonus(state, key, chain[i]);
+    return sum;
   };
 
   /* ---------- whose counties a county modifier acts on ----------
@@ -612,16 +820,819 @@ window.FB = window.FB || {};
   };
 
   /* ===== Local life: conditional modifiers =====
-     Reserved for modifiers that attach and detach from data conditions, at
-     county, realm and character scope, evaluated once a season from an
-     index compiled by condition type and on the events that change a
-     condition's input, never daily per county. Their rows join
-     FBDATA.modifiers from data/modifiers_conditional.js, and the effect key
-     registry is FBDATA.fxKeys (data/fx_keys.js). Nothing is evaluated yet.
-     Record shapes: docs/designs/modifiers.md (Local life as data). */
+     A modifier row with attach conditions joins and leaves its counties,
+     realms or characters by itself. FB.conditionalModifierDay runs from
+     FB.modifierTick: on the first day of each season it evaluates every
+     conditional row, and on other days it re-evaluates only the rows whose
+     conditions read wars or realm holdings, and only after a war starts or
+     ends or a holding changes. Rows are compiled once into an index keyed
+     by condition type; terrain, climate zone and nearness narrow a row's
+     counties once per world, so no county is tested daily. A record the
+     evaluator attaches carries sourceCondition. Any other grant of the same
+     id takes the record over, and the evaluator then neither duplicates nor
+     removes it. FBDATA.fxKeys (data/fx_keys.js) registers every effect key;
+     FB.modifierCatalogFaults rejects an unknown or out-of-scope key and
+     malformed conditions, in bookmark validation and in JSON mods. Record
+     shapes: docs/designs/modifiers.md (Local life as data). */
+  const CONDITIONAL_MAX_STACKS = 100;
+  const NEAR_MOST_STEPS = 10;
+  // Travel purposes whose authored sites count as holy sites.
+  const HOLY_PURPOSES = { pilgrimage:true };
+  // Kinds the engine ranks today; FBDATA.settlementKinds may add more.
+  const BUILT_IN_SETTLEMENT_KINDS = { village:true, town:true, city:true };
+  const ALL_SCOPES = { county:true, campaign:true, realm:true, character:true };
+  const FX_UNITS = { fraction:true, flat:true };
+  const FX_FIELDS = { scopes:true, unit:true, consumer:true, eventTag:true, label:true };
+  const NEAR_EXTRA_FIELDS = { within:true };
+
+  let catalogueRevision = 0;
+  let catalogueCache = null;
+  let staticCache = null;
+  let faultCache = null;
+  let seasonState = null;
+  let seasonTurn = null;
+  let watchState = null;
+  let watchWars = '';
+  let watchRevision = null;
+  let watchHoldings = '';
+
+  function plainRow(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+  function finiteValue(value) {
+    return typeof value === 'number' && isFinite(value);
+  }
+  function idList(value) {
+    return Array.isArray(value) && value.length > 0 && value.every(function (id) {
+      return typeof id === 'string' && !!id;
+    });
+  }
+  function inList(spec, value) {
+    return value !== null && value !== undefined && spec.indexOf(value) >= 0;
+  }
+  function pairFaults(spec, whole, least, most) {
+    if (!Array.isArray(spec) || spec.length !== 2 || !finiteValue(spec[0]) ||
+        !finiteValue(spec[1]) || spec[0] > spec[1]) return 'must be a [least, most] pair in order';
+    if (whole && !(Number.isSafeInteger(spec[0]) && Number.isSafeInteger(spec[1]))) {
+      return 'must hold whole numbers';
+    }
+    if (least !== undefined && (spec[0] < least || spec[1] > most)) {
+      return 'must lie from ' + least + ' to ' + most;
+    }
+    return '';
+  }
+  function listFaults(spec, known, noun) {
+    if (!idList(spec)) return 'must be a non-empty list of ' + noun + 's';
+    if (!known) return '';
+    for (const id of spec) if (!known(id)) return 'names an unknown ' + noun + ' ' + id;
+    return '';
+  }
+  function holderOf(state, pid) {
+    if (!pid) return null;
+    return state.holder && state.holder[pid] || state.owner && state.owner[pid] || null;
+  }
+  function knownCounty(pid) {
+    return typeof pid === 'string' && !!FB.world && !!FB.world.byId && !!FB.world.byId[pid];
+  }
+
+  /* ---------- conditions ----------
+     place(pid, spec, prepared) reads only the map and bookmark, so it can
+     narrow a row's counties once per world; test(ctx, spec, pass) reads the
+     campaign. A condition with neither runs nowhere. Every condition except
+     years needs the target's county. */
+  const NEAR_SITES = {
+    holySite:function (id, data) {
+      const sites = Array.isArray(data.travelSites) ? data.travelSites : [];
+      for (const site of sites) {
+        if (site && site.id === id && typeof site.purpose === 'string' &&
+            own(HOLY_PURPOSES, site.purpose)) return site.provinceId || null;
+      }
+      return null;
+    },
+    landmark:function (id, data) {
+      const buildings = plainRow(data.buildings) ? data.buildings : {};
+      const def = typeof id === 'string' && own(buildings, id) ? buildings[id] : null;
+      return def && plainRow(def.landmark) && typeof def.landmark.county === 'string'
+        ? def.landmark.county : null;
+    }
+  };
+  function nearKind(spec) {
+    let found = null;
+    for (const kind in NEAR_SITES) {
+      if (spec[kind] === undefined) continue;
+      if (found) return null;
+      found = kind;
+    }
+    return found;
+  }
+  function nearFaults(spec, refs) {
+    if (!plainRow(spec)) return 'must be an object';
+    for (const key in spec) {
+      if (own(spec, key) && !own(NEAR_SITES, key) && !own(NEAR_EXTRA_FIELDS, key)) {
+        return 'has an unknown field ' + key;
+      }
+    }
+    const kind = nearKind(spec);
+    if (!kind) return 'must name exactly one holySite or landmark';
+    if (!NEAR_SITES[kind](spec[kind], refs.data)) {
+      return 'names an unknown holy site or landmark ' + spec[kind];
+    }
+    if (spec.within !== undefined && !(Number.isSafeInteger(spec.within) &&
+        spec.within >= 0 && spec.within <= NEAR_MOST_STEPS)) {
+      return 'within must be a whole number from 0 to ' + NEAR_MOST_STEPS;
+    }
+    return '';
+  }
+  // Counties at most within steps of the site's county, by land adjacency.
+  function nearCounties(spec) {
+    const kind = nearKind(spec);
+    const origin = kind ? NEAR_SITES[kind](spec[kind], FBDATA) : null;
+    const out = Object.create(null);
+    if (!knownCounty(origin)) return out;
+    out[origin] = true;
+    let frontier = [origin];
+    for (let step = 0; step < (spec.within || 0) && frontier.length; step++) {
+      const next = [];
+      for (const pid of frontier) {
+        const adj = FB.world.adj && FB.world.adj[pid] || {};
+        for (const nb in adj) {
+          if (!own(adj, nb) || out[nb] || !knownCounty(nb)) continue;
+          out[nb] = true;
+          next.push(nb);
+        }
+      }
+      frontier = next;
+    }
+    return out;
+  }
+  function landmarkStanding(state, id) {
+    const county = NEAR_SITES.landmark(id, FBDATA);
+    return !!county && !!FB.buildingCountIn && FB.buildingCountIn(state, county, id) > 0;
+  }
+
+  // War in the county: it is an objective of an active war or occupied in one.
+  function warCounties(state, pass) {
+    if (pass.warCounties) return pass.warCounties;
+    const out = Object.create(null);
+    const wars = state.wars && FB.ordinaryWars ? FB.ordinaryWars(state) : [];
+    for (const war of wars) {
+      for (const objective of war.objectives || []) {
+        if (objective && typeof objective.target === 'string') out[objective.target] = true;
+      }
+      const occupations = plainRow(war.occupations) ? war.occupations : {};
+      for (const pid in occupations) {
+        if (own(occupations, pid) && occupations[pid] && occupations[pid].occupied) out[pid] = true;
+      }
+    }
+    pass.warCounties = out;
+    return out;
+  }
+  // War in the realm: the realm or its sovereign is at war.
+  function realmAtWar(state, rid) {
+    if (!rid || !FB.isRealmAtWar) return false;
+    if (FB.isRealmAtWar(state, rid)) return true;
+    const top = FB.topRealm ? FB.topRealm(state, rid) : rid;
+    return top !== rid && FB.isRealmAtWar(state, top);
+  }
+  const WAR_PLACES = {
+    county:function (ctx, pass) { return own(warCounties(ctx.state, pass), ctx.pid); },
+    realm:function (ctx) { return realmAtWar(ctx.state, ctx.rid); }
+  };
+
+  /* The holder's identity on each axis against the county majority. The
+     player's own realm takes the player character's culture. */
+  const HOLDER_AXES = {
+    culture:{
+      holder:function (state, rid) {
+        if (rid === 'player') {
+          const person = state.player && state.chars && state.chars[state.player.charId];
+          return person && person.culture || null;
+        }
+        const realm = state.realms && own(state.realms, rid) ? state.realms[rid] : null;
+        return realm && realm.ruler && realm.ruler.culture || null;
+      },
+      county:function (state, pid) { return FB.countyCulture ? FB.countyCulture(state, pid) : null; }
+    },
+    faith:{
+      holder:function (state, rid) { return FB.realmReligionId ? FB.realmReligionId(state, rid) : null; },
+      county:function (state, pid) { return FB.countyReligion ? FB.countyReligion(state, pid) : null; }
+    }
+  };
+  function holderAxes(spec) {
+    return typeof spec === 'string' ? [spec] : spec;
+  }
+  function holderAxisDiffers(ctx, axis) {
+    if (!ctx.rid) return false;
+    const held = axis.holder(ctx.state, ctx.rid);
+    const local = axis.county(ctx.state, ctx.pid);
+    return !!held && !!local && held !== local;
+  }
+  // The share of the county's people in its second-largest community.
+  function largestMinorityShare(state, pid) {
+    const communities = FB.countyCommunities ? FB.countyCommunities(state, pid) : [];
+    let total = 0, largest = 0, second = 0;
+    for (const community of communities) {
+      const count = Math.max(0, Number(community && community.count) || 0);
+      total += count;
+      if (count > largest) {
+        second = largest;
+        largest = count;
+      } else if (count > second) {
+        second = count;
+      }
+    }
+    return total > 0 ? second / total : 0;
+  }
+
+  const CONDITIONS = {
+    years:{ order:0, anywhere:true,
+      faults:function (spec) { return pairFaults(spec, true); },
+      test:function (ctx, spec) {
+        const year = ctx.state.date && ctx.state.date.year;
+        return year >= spec[0] && year <= spec[1];
+      } },
+    development:{ order:1,
+      faults:function (spec) { return pairFaults(spec, false); },
+      test:function (ctx, spec) {
+        const dev = Number(ctx.state.dev && ctx.state.dev[ctx.pid]) || 0;
+        return dev >= spec[0] && dev <= spec[1];
+      } },
+    terrain:{ order:2,
+      faults:function (spec, refs) { return listFaults(spec, refs.terrain, 'terrain id'); },
+      place:function (pid, spec) {
+        const province = FB.world.byId[pid];
+        return !!province && inList(spec, province.terrain);
+      } },
+    climate:{ order:3,
+      faults:function (spec, refs) { return listFaults(spec, refs.climateZone, 'climate zone id'); },
+      place:function (pid, spec) { return inList(spec, FB.climateZoneOf ? FB.climateZoneOf(pid) : null); } },
+    near:{ order:4,
+      faults:nearFaults,
+      prepare:nearCounties,
+      place:function (pid, spec, near) { return !!near && own(near, pid); },
+      test:function (ctx, spec) { return spec.landmark === undefined || landmarkStanding(ctx.state, spec.landmark); } },
+    seasonKind:{ order:5,
+      faults:function (spec, refs) { return listFaults(spec, refs.seasonKind, 'season kind id'); },
+      test:function (ctx, spec) { return inList(spec, FB.localSeason ? FB.localSeason(ctx.state, ctx.pid) : null); } },
+    settlementKind:{ order:6,
+      faults:function (spec, refs) { return listFaults(spec, refs.settlementKind, 'settlement kind id'); },
+      test:function (ctx, spec) {
+        const sites = FB.settlementsOf ? FB.settlementsOf(ctx.state, ctx.pid) : [];
+        return sites.length > 0 && inList(spec, sites[0].kind);
+      } },
+    war:{ order:7,
+      faults:function (spec) {
+        return typeof spec === 'string' && own(WAR_PLACES, spec) ? '' : 'must be county or realm';
+      },
+      test:function (ctx, spec, pass) { return WAR_PLACES[spec](ctx, pass); } },
+    holderDiffers:{ order:8,
+      normal:holderAxes,
+      faults:function (spec) {
+        const axes = holderAxes(spec);
+        if (!idList(axes)) return 'must name culture, faith or both';
+        for (const axis of axes) if (!own(HOLDER_AXES, axis)) return 'names an unknown axis ' + axis;
+        return '';
+      },
+      test:function (ctx, spec) {
+        for (const axis of spec) if (holderAxisDiffers(ctx, HOLDER_AXES[axis])) return true;
+        return false;
+      } },
+    minorityShare:{ order:9,
+      faults:function (spec) { return pairFaults(spec, false, 0, 1); },
+      test:function (ctx, spec) {
+        const share = largestMinorityShare(ctx.state, ctx.pid);
+        return share >= spec[0] && share <= spec[1];
+      } }
+  };
+
+  /* conditions: the record leaves at the first season boundary its
+     conditions fail. expiry: each season the conditions hold renews the
+     record's days, and it ends when they run out. */
+  const DETACH_RULES = {
+    conditions:{ leaves:true, renews:false, days:false },
+    expiry:{ leaves:false, renews:true, days:true }
+  };
+
+  /* ---------- targets ----------
+     candidates lists the targets a row may attach to; context gives the
+     county and realm its conditions read; announce says whether the player
+     hears of it. A realm reads its capital, the player's realm falling back
+     to the player's county. A character reads the realm they rule and its
+     capital; the player character reads their home county and its holder,
+     or the player's realm while it stands. */
+  function characterTargets(state, pass) {
+    if (pass.characters) return pass.characters;
+    const out = { order:[], realm:Object.create(null), county:Object.create(null) };
+    function add(cid, rid, pid) {
+      if (!TARGET_SCOPES.character.live(state, cid) || own(out.realm, cid)) return;
+      out.order.push(cid);
+      out.realm[cid] = rid || null;
+      out.county[cid] = knownCounty(pid) ? pid : null;
+    }
+    const player = state.player;
+    if (player) {
+      const home = knownCounty(player.provinceId) ? player.provinceId : null;
+      add(player.charId, TARGET_SCOPES.realm.live(state, 'player') ? 'player' : holderOf(state, home), home);
+    }
+    for (const rid of Object.keys(state.realms || {}).sort()) {
+      const ruler = FB.realmRulerCharacterSnapshot ? FB.realmRulerCharacterSnapshot(state, rid) : null;
+      if (ruler && typeof ruler.id === 'string') add(ruler.id, rid, state.realms[rid].capital);
+    }
+    pass.characters = out;
+    return out;
+  }
+  const CONDITIONAL_SCOPES = {
+    county:{
+      candidates:function (state, statics) { return statics.counties || staticCache.counties; },
+      context:function (state, pid) {
+        return knownCounty(pid) ? { state:state, pid:pid, rid:holderOf(state, pid) } : null;
+      },
+      announce:function (state, pid) { return FB.modifierCounties(state).indexOf(pid) >= 0; }
+    },
+    realm:{
+      candidates:function (state) {
+        return Object.keys(state.realms || {}).filter(function (rid) {
+          return TARGET_SCOPES.realm.live(state, rid);
+        }).sort();
+      },
+      context:function (state, rid) {
+        if (!TARGET_SCOPES.realm.live(state, rid)) return null;
+        let pid = state.realms[rid].capital;
+        if (rid === 'player' && !knownCounty(pid)) pid = state.player && state.player.provinceId;
+        return { state:state, pid:knownCounty(pid) ? pid : null, rid:rid };
+      },
+      announce:function (state, rid) { return rid === 'player'; }
+    },
+    character:{
+      candidates:function (state, statics, pass) { return characterTargets(state, pass).order; },
+      context:function (state, cid, pass) {
+        const targets = characterTargets(state, pass);
+        if (!own(targets.realm, cid)) return null;
+        return { state:state, pid:targets.county[cid], rid:targets.realm[cid] };
+      },
+      announce:function (state, cid) { return !!state.player && state.player.charId === cid; }
+    }
+  };
+
+  /* ---------- catalogue ---------- */
+  function catalogueRefs(data) {
+    const balance = plainRow(data.balance) ? data.balance : {};
+    const terrains = plainRow(balance.terrainMarchMult) ? balance.terrainMarchMult : null;
+    const zones = plainRow(data.climateZones) ? data.climateZones : {};
+    const kinds = plainRow(data.seasonKinds) ? data.seasonKinds : {};
+    const settlements = plainRow(data.settlementKinds) ? data.settlementKinds : {};
+    return {
+      data:data,
+      terrain:terrains ? function (id) { return own(terrains, id); } : null,
+      climateZone:function (id) { return own(zones, id); },
+      seasonKind:function (id) { return own(kinds, id); },
+      settlementKind:function (id) { return own(BUILT_IN_SETTLEMENT_KINDS, id) || own(settlements, id); }
+    };
+  }
+
+  function registryFaults(registry) {
+    if (!plainRow(registry)) return ['FBDATA.fxKeys must be an object keyed by effect key.'];
+    const faults = [];
+    for (const key of Object.keys(registry)) {
+      const row = registry[key], at = 'Effect key ' + key + ': ';
+      if (!/^[a-z][A-Za-z0-9]*$/.test(key)) faults.push(at + 'must be a camelCase name.');
+      if (!plainRow(row)) {
+        faults.push(at + 'must be an object.');
+        continue;
+      }
+      for (const field of Object.keys(row)) {
+        if (!own(FX_FIELDS, field)) faults.push(at + field + ' is not a recognized field.');
+      }
+      const scopes = row.scopes;
+      if (!Array.isArray(scopes) || !scopes.length || scopes.some(function (scope, i) {
+        return typeof scope !== 'string' || !own(ALL_SCOPES, scope) || scopes.indexOf(scope) !== i;
+      })) faults.push(at + 'scopes must list distinct scopes from county, campaign, realm and character.');
+      if (typeof row.unit !== 'string' || !own(FX_UNITS, row.unit)) faults.push(at + 'unit must be fraction or flat.');
+      if (typeof row.consumer !== 'string' || !/^js\/[a-z0-9_]+\.js$/.test(row.consumer)) {
+        faults.push(at + 'consumer must name the engine module that reads it, such as js/modifiers.js.');
+      }
+      if (row.eventTag !== undefined && typeof row.eventTag !== 'boolean') faults.push(at + 'eventTag must be true or false.');
+      if (row.label !== undefined && (typeof row.label !== 'string' || !row.label)) faults.push(at + 'label must be non-empty text.');
+    }
+    return faults;
+  }
+
+  function rowFaults(id, def, registry, refs) {
+    const at = 'Modifier ' + id + ': ';
+    if (!plainRow(def)) return [at + 'must be an object.'];
+    const faults = [];
+    const scopeKnown = typeof def.scope === 'string' && own(ALL_SCOPES, def.scope);
+    if (!scopeKnown) faults.push(at + 'scope must be county, campaign, realm or character.');
+    if (def.fx !== undefined && !plainRow(def.fx)) {
+      faults.push(at + 'fx must be an object.');
+    } else {
+      for (const key of Object.keys(def.fx || {})) {
+        const entry = plainRow(registry) && own(registry, key) && plainRow(registry[key]) ? registry[key] : null;
+        if (!entry) {
+          faults.push(at + 'effect key ' + key + ' is not registered in FBDATA.fxKeys.');
+        } else if (scopeKnown && Array.isArray(entry.scopes) && entry.scopes.indexOf(def.scope) < 0) {
+          faults.push(at + 'effect key ' + key + ' does not apply at ' + def.scope + ' scope.');
+        }
+        if (!finiteValue(def.fx[key])) faults.push(at + 'effect ' + key + ' must be a finite number.');
+      }
+    }
+    if (scopeKnown && own(TARGET_SCOPES, def.scope) && def.upkeep !== undefined) {
+      faults.push(at + 'upkeep applies only at county scope.');
+    }
+    if (def.maxStacks !== undefined) {
+      if (!(Number.isSafeInteger(def.maxStacks) && def.maxStacks >= 1 && def.maxStacks <= CONDITIONAL_MAX_STACKS)) {
+        faults.push(at + 'maxStacks must be a whole number from 1 to ' + CONDITIONAL_MAX_STACKS + '.');
+      }
+      if (scopeKnown && !own(CONDITIONAL_SCOPES, def.scope)) {
+        faults.push(at + 'maxStacks applies only at county, realm or character scope.');
+      }
+      if (def.supportPerStack !== undefined || def.recoverSupport) {
+        faults.push(at + 'maxStacks cannot be combined with supportPerStack or recoverSupport.');
+      }
+    }
+    if (def.attach === undefined) {
+      if (def.detach !== undefined || def.source !== undefined || def.stackDecay !== undefined) {
+        faults.push(at + 'detach, source and stackDecay need attach conditions.');
+      }
+      return faults;
+    }
+    if (scopeKnown && !own(CONDITIONAL_SCOPES, def.scope)) {
+      faults.push(at + 'attach applies only at county, realm or character scope.');
+    }
+    if (!plainRow(def.attach) || !Object.keys(def.attach).length) {
+      faults.push(at + 'attach must be an object naming at least one condition.');
+    } else {
+      for (const type of Object.keys(def.attach)) {
+        if (!own(CONDITIONS, type)) {
+          faults.push(at + 'attach.' + type + ' is not a known condition.');
+          continue;
+        }
+        const fault = CONDITIONS[type].faults(def.attach[type], refs);
+        if (fault) faults.push(at + 'attach.' + type + ' ' + fault + '.');
+      }
+    }
+    const detach = def.detach === undefined ? DETACH_RULES.conditions
+      : typeof def.detach === 'string' && own(DETACH_RULES, def.detach) ? DETACH_RULES[def.detach] : null;
+    if (!detach) {
+      faults.push(at + 'detach must be conditions or expiry.');
+    } else if (detach.days && !(Number.isSafeInteger(def.days) && def.days >= 1)) {
+      faults.push(at + 'detach expiry needs whole days of at least 1.');
+    } else if (!detach.days && def.days !== undefined) {
+      faults.push(at + 'days belongs only to detach expiry.');
+    }
+    if (def.source !== undefined && !(typeof def.source === 'string' && plainRow(def.attach) &&
+        own(def.attach, def.source))) {
+      faults.push(at + 'source must name one of its attach conditions.');
+    }
+    if (def.stackDecay !== undefined && !(Number.isSafeInteger(def.stackDecay) && def.stackDecay >= 1 &&
+        Number.isSafeInteger(def.maxStacks) && def.stackDecay <= def.maxStacks)) {
+      faults.push(at + 'stackDecay must be a whole number from 1 to maxStacks.');
+    }
+    return faults;
+  }
+
+  function compileRow(id, def) {
+    const types = Object.keys(def.attach).sort(function (a, b) {
+      return CONDITIONS[a].order - CONDITIONS[b].order;
+    });
+    const detach = def.detach === undefined ? DETACH_RULES.conditions : DETACH_RULES[def.detach];
+    return {
+      id:id,
+      scope:def.scope,
+      conditions:types.map(function (type) {
+        const rule = CONDITIONS[type];
+        return { type:type, spec:rule.normal ? rule.normal(def.attach[type]) : def.attach[type] };
+      }),
+      source:typeof def.source === 'string' ? def.source : types[0],
+      leaves:detach.leaves,
+      renews:detach.renews,
+      maxStacks:def.maxStacks || 0,
+      stackDecay:def.stackDecay || 0
+    };
+  }
+
+  /* Valid conditional rows by id order, the rows using each condition type,
+     and every effect key any modifier names. Rows with faults are left out;
+     bookmark validation and JSON mods report them. */
+  function compiledCatalogue() {
+    const modifiers = FBDATA.modifiers, registry = FBDATA.fxKeys;
+    if (catalogueCache && catalogueCache.modifiers === modifiers &&
+        catalogueCache.registry === registry && catalogueCache.revision === catalogueRevision) {
+      return catalogueCache;
+    }
+    const out = {
+      modifiers:modifiers, registry:registry, revision:catalogueRevision, rows:[],
+      byId:Object.create(null), byType:Object.create(null), keys:Object.create(null)
+    };
+    const table = plainRow(modifiers) ? modifiers : {};
+    let refs = null;
+    for (const id of Object.keys(table).sort()) {
+      const def = table[id];
+      if (!plainRow(def)) continue;
+      if (plainRow(def.fx)) for (const key in def.fx) if (own(def.fx, key)) out.keys[key] = true;
+      if (def.attach === undefined) continue;
+      refs = refs || catalogueRefs(FBDATA);
+      if (rowFaults(id, def, registry, refs).length) continue;
+      const row = compileRow(id, def);
+      out.rows.push(row);
+      out.byId[id] = row;
+      for (const condition of row.conditions) {
+        (out.byType[condition.type] || (out.byType[condition.type] = [])).push(row);
+      }
+    }
+    catalogueCache = out;
+    return out;
+  }
+
+  /* Per world and bookmark: every playable county, and for each row its
+     prepared condition data and, at county scope, the counties its map
+     conditions allow. */
+  function staticIndex(catalogue) {
+    const world = FB.world, bookmark = FB.activeBookmark;
+    if (staticCache && staticCache.catalogue === catalogue && staticCache.world === world &&
+        staticCache.bookmark === bookmark) return staticCache.rows;
+    const counties = [];
+    for (const province of world && world.provs || []) {
+      if (province && !province.wasteland && typeof province.id === 'string') counties.push(province.id);
+    }
+    const rows = Object.create(null);
+    for (const row of catalogue.rows) {
+      const prepared = Object.create(null), places = [];
+      for (const condition of row.conditions) {
+        const rule = CONDITIONS[condition.type];
+        if (rule.prepare) prepared[condition.type] = rule.prepare(condition.spec);
+        if (rule.place) places.push(condition);
+      }
+      const narrowed = row.scope === 'county' && places.length ? counties.filter(function (pid) {
+        return places.every(function (condition) {
+          return CONDITIONS[condition.type].place(pid, condition.spec, prepared[condition.type]);
+        });
+      }) : null;
+      rows[row.id] = { counties:narrowed, prepared:prepared };
+    }
+    staticCache = { catalogue:catalogue, world:world, bookmark:bookmark, counties:counties, rows:rows };
+    return rows;
+  }
+
+  /* ---------- evaluation ---------- */
+  function conditionsHold(row, ctx, statics, pass) {
+    for (const condition of row.conditions) {
+      const rule = CONDITIONS[condition.type];
+      if (!rule.anywhere && !ctx.pid) return false;
+      if (rule.place && !rule.place(ctx.pid, condition.spec, statics.prepared[condition.type])) return false;
+      if (rule.test && !rule.test(ctx, condition.spec, pass)) return false;
+    }
+    return true;
+  }
+
+  function storedRecord(state, scopeName, key, id) {
+    const store = state.modifiers && state.modifiers[scopeName];
+    const list = plainRow(store) && own(store, key) && Array.isArray(store[key]) ? store[key] : null;
+    if (!list) return null;
+    for (const record of list) if (record && record.id === id) return record;
+    return null;
+  }
+
+  // Targets that already hold an evaluator record of the row, by key.
+  function heldKeys(state, row) {
+    const store = state.modifiers && state.modifiers[row.scope];
+    if (!plainRow(store)) return [];
+    return Object.keys(store).sort().filter(function (key) {
+      const record = storedRecord(state, row.scope, key, row.id);
+      return !!record && typeof record.sourceCondition === 'string';
+    });
+  }
+
+  function settle(state, row, scope, key, statics, pass) {
+    const record = storedRecord(state, row.scope, key, row.id);
+    // A copy granted by an event or code is never duplicated or removed here.
+    if (record && typeof record.sourceCondition !== 'string') return 0;
+    const ctx = scope.context(state, key, pass);
+    if (ctx && conditionsHold(row, ctx, statics, pass)) {
+      if (!record || !active(record, state)) {
+        return FB.addModifier(state, row.id, key, {
+          sourceCondition:row.source, silent:!scope.announce(state, key)
+        }) ? 1 : 0;
+      }
+      if (row.renews || (row.maxStacks && (record.stacks || 1) < row.maxStacks)) {
+        return FB.addModifier(state, row.id, key, { sourceCondition:row.source }) ? 1 : 0;
+      }
+      return 0;
+    }
+    if (!record) return 0;
+    const stacks = record.stacks || 1;
+    if (row.stackDecay && stacks > row.stackDecay) {
+      if (stacks - row.stackDecay > 1) record.stacks = stacks - row.stackDecay;
+      else delete record.stacks;
+      noteModifierMutation();
+      return 1;
+    }
+    if (!row.leaves && !row.stackDecay) return 0;
+    return FB.removeModifier(state, row.id, key, { notice:scope.announce(state, key) }) ? 1 : 0;
+  }
+
+  function evaluate(state, catalogue, rows) {
+    const statics = staticIndex(catalogue);
+    const pass = { warCounties:null, characters:null };
+    let changes = 0;
+    for (const row of rows) {
+      const scope = CONDITIONAL_SCOPES[row.scope];
+      const seen = Object.create(null);
+      const keys = scope.candidates(state, statics[row.id], pass).concat(heldKeys(state, row));
+      for (const key of keys) {
+        if (seen[key]) continue;
+        seen[key] = true;
+        changes += settle(state, row, scope, key, statics[row.id], pass);
+      }
+    }
+    return changes;
+  }
+
+  // Evaluator records whose row no longer declares attach conditions.
+  function dropStaleRecords(state, catalogue) {
+    const stores = state.modifiers;
+    if (!plainRow(stores)) return 0;
+    const stale = [];
+    for (const name in CONDITIONAL_SCOPES) {
+      const store = stores[name];
+      if (!plainRow(store)) continue;
+      for (const key of Object.keys(store).sort()) {
+        const list = Array.isArray(store[key]) ? store[key] : [];
+        for (const record of list) {
+          if (record && typeof record.sourceCondition === 'string' && !own(catalogue.byId, record.id)) {
+            stale.push([record.id, key]);
+          }
+        }
+      }
+    }
+    for (const item of stale) FB.removeModifier(state, item[0], item[1]);
+    return stale.length;
+  }
+
+  /* ---------- war and holding changes ---------- */
+  function warSignature(state) {
+    const wars = state.wars && FB.ordinaryWars ? FB.ordinaryWars(state) : [];
+    let out = '';
+    for (const war of wars) out += war.id + ';';
+    return out;
+  }
+  function holdingSignature(state) {
+    let out = '';
+    for (const pid in state.owner || {}) {
+      if (own(state.owner, pid)) out += pid + '=' + holderOf(state, pid) + ';';
+    }
+    for (const rid in state.realms || {}) {
+      if (!own(state.realms, rid)) continue;
+      const realm = state.realms[rid];
+      out += rid + (realm && realm.alive ? '^' + (realm.liege || '') : '!') + ';';
+    }
+    return out;
+  }
+  function watchedRows(catalogue) {
+    return (catalogue.byType.war || []).length + (catalogue.byType.holderDiffers || []).length;
+  }
+  function rememberWatch(state, catalogue) {
+    watchState = state;
+    const watched = watchedRows(catalogue) > 0;
+    watchWars = watched && catalogue.byType.war ? warSignature(state) : '';
+    watchRevision = FB.realmStateRevision ? FB.realmStateRevision() : null;
+    watchHoldings = watched ? holdingSignature(state) : '';
+  }
+  function watchPass(state, catalogue) {
+    if (!watchedRows(catalogue)) return 0;
+    if (watchState !== state) {
+      rememberWatch(state, catalogue);
+      return 0;
+    }
+    const changed = Object.create(null);
+    if (catalogue.byType.war) {
+      const wars = warSignature(state);
+      if (wars !== watchWars) {
+        watchWars = wars;
+        changed.war = true;
+      }
+    }
+    const revision = FB.realmStateRevision ? FB.realmStateRevision() : null;
+    if (revision !== watchRevision) {
+      watchRevision = revision;
+      const holdings = holdingSignature(state);
+      if (holdings !== watchHoldings) {
+        watchHoldings = holdings;
+        changed.war = true;
+        changed.holderDiffers = true;
+      }
+    }
+    const rows = catalogue.rows.filter(function (row) {
+      return row.conditions.some(function (condition) { return !!changed[condition.type]; });
+    });
+    return rows.length ? evaluate(state, catalogue, rows) : 0;
+  }
+
+  function seasonPass(state, catalogue) {
+    if (seasonState === state && seasonTurn === state.turn) return 0;
+    seasonState = state;
+    seasonTurn = state.turn;
+    let changes = dropStaleRecords(state, catalogue);
+    if (catalogue.rows.length) changes += evaluate(state, catalogue, catalogue.rows);
+    rememberWatch(state, catalogue);
+    return changes;
+  }
+
+  /* Daily entry from FB.modifierTick: the season pass on the first day of a
+     season, otherwise the war and holding watch. Returns the change count. */
+  FB.conditionalModifierDay = function (state) {
+    if (!state || !state.date) return 0;
+    const catalogue = compiledCatalogue();
+    if (state.date.day === 1) return seasonPass(state, catalogue);
+    return catalogue.rows.length ? watchPass(state, catalogue) : 0;
+  };
+  // The season pass, once per campaign state and day.
+  FB.conditionalModifierSeason = function (state) {
+    return state && state.date ? seasonPass(state, compiledCatalogue()) : 0;
+  };
+  /* Re-evaluates now. options.types limits it to the rows using any of the
+     listed condition types; options.ids to the listed rows. */
+  FB.evaluateConditionalModifiers = function (state, options) {
+    if (!state) return 0;
+    const catalogue = compiledCatalogue();
+    const types = options && Array.isArray(options.types) ? options.types : null;
+    const ids = options && Array.isArray(options.ids) ? options.ids : null;
+    const rows = catalogue.rows.filter(function (row) {
+      if (ids && ids.indexOf(row.id) < 0) return false;
+      return !types || row.conditions.some(function (condition) { return types.indexOf(condition.type) >= 0; });
+    });
+    return rows.length ? evaluate(state, catalogue, rows) : 0;
+  };
+  // Whether any modifier row names the effect key; consumers skip it if not.
+  FB.modifierKeyInUse = function (key) {
+    return typeof key === 'string' && own(compiledCatalogue().keys, key);
+  };
+  // Call after changing FBDATA.modifiers, FBDATA.fxKeys or their references in place.
+  FB.invalidateModifierCatalogue = function () {
+    catalogueRevision++;
+    catalogueCache = null;
+    staticCache = null;
+    faultCache = null;
+    watchState = null;
+  };
+  // A read-only copy of the compiled index.
+  FB.conditionalModifierIndex = function () {
+    const catalogue = compiledCatalogue();
+    const byType = {};
+    for (const type of Object.keys(catalogue.byType).sort()) {
+      byType[type] = catalogue.byType[type].map(function (row) { return row.id; });
+    }
+    return {
+      rows:catalogue.rows.map(function (row) {
+        return {
+          id:row.id, scope:row.scope, source:row.source,
+          conditions:row.conditions.map(function (condition) { return condition.type; })
+        };
+      }),
+      byType:byType
+    };
+  };
+
+  /* Pure: every fault of the effect key registry and of the modifier rows
+     of data (FBDATA when omitted), in id order. */
+  FB.modifierCatalogFaults = function (data) {
+    data = data || FBDATA;
+    const faults = registryFaults(data.fxKeys);
+    if (!plainRow(data.modifiers)) {
+      faults.push('FBDATA.modifiers must be an object keyed by id.');
+      return faults;
+    }
+    const refs = catalogueRefs(data);
+    for (const id of Object.keys(data.modifiers).sort()) {
+      Array.prototype.push.apply(faults, rowFaults(id, data.modifiers[id], data.fxKeys, refs));
+    }
+    return faults;
+  };
+  function cachedCatalogFaults() {
+    const data = FBDATA;
+    const marks = [data, data.modifiers, data.fxKeys, data.travelSites, data.buildings, data.climateZones,
+      data.seasonKinds, data.settlementKinds, data.balance, catalogueRevision];
+    if (faultCache && faultCache.marks.every(function (mark, i) { return mark === marks[i]; })) {
+      return faultCache.faults;
+    }
+    faultCache = { marks:marks, faults:FB.modifierCatalogFaults(data) };
+    return faultCache.faults;
+  }
+  // Every bookmark is invalid while the modifier catalogue has a fault.
+  const validateBookmarkBeforeModifiers = FB.validateBookmark;
+  if (typeof validateBookmarkBeforeModifiers === 'function') {
+    FB.validateBookmark = function (definition, resolvedRevision, storyContext, worldOnly) {
+      const errors = validateBookmarkBeforeModifiers(definition, resolvedRevision, storyContext, worldOnly);
+      const faults = cachedCatalogFaults();
+      if (!faults.length) return errors;
+      return errors.concat(faults.filter(function (fault) { return errors.indexOf(fault) < 0; }));
+    };
+  }
   /* ===== end conditional modifiers ===== */
 
   FB.modifierTick = function (state) {
+    // Conditional records attach and detach before the day's expiries.
+    if (FB.conditionalModifierDay && state && state.date) FB.conditionalModifierDay(state);
     if (tickCacheCurrent(state) && state.turn < tickNextExpiry) return;
     const recoveryDue = tickCacheCurrent(state) && state.turn >= tickNextExpiry;
     FB.ensureModifiers(state);
@@ -633,13 +1644,16 @@ window.FB = window.FB || {};
       for (let i = list.length - 1; i >= 0; i--) {
         if (!active(list[i], state)) {
           const id = list[i].id;
+          // A conditional record expiring in someone else's county is quiet.
+          const quiet = !!list[i].sourceCondition && FB.modifierCounties(state).indexOf(pid) < 0;
           list.splice(i, 1);
           changed = true;
-          notice(state, id, 'county', pid, false);
+          if (!quiet) notice(state, id, 'county', pid, false);
         }
       }
       if (!list.length) delete county[pid];
     }
+    if (expireTargetRecords(state)) changed = true;
     const campaign = state.greatHolyWar;
     if (campaign && Array.isArray(campaign.modifiers)) {
       for (let j = campaign.modifiers.length - 1; j >= 0; j--) {

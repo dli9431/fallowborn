@@ -343,6 +343,12 @@ window.FBDATA = window.FBDATA || {};
          The revolt kind, historical uprising, breakaway profile, descent
          path and captivity profile contracts record their reviews here. */
       /* ----- end revolts and descent reviews ----- */
+      /* ----- Local life: technology impact reviews ----- */
+      conditional_modifiers:{
+        mode:'none',
+        rationale:'Conditions of land, climate, season, war, holder identity, communities, development, settlement, date and nearby sites attach and detach their modifiers without research. They describe local circumstances rather than a learned capability, and their population growth and research speed effects stack on the existing rates.'
+      },
+      /* ----- end local life reviews ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],
         fallback:'Turnshoe Boots and Nasal Helm remain available without technology.',

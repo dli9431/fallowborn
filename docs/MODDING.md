@@ -4195,7 +4195,9 @@ Runtime mods may add or replace complete records under the top-level `modifiers`
 ```
 
 `name`, `icon`, `desc`, `scope`, and `fx` are required by convention. `scope` is
-`"county"` or `"campaign"`. `days` is an optional positive day duration; omitting it
+`"county"`, `"campaign"`, `"realm"` or `"character"`; realm and character records
+attach to a living realm or character (see Conditional modifiers under Local life as
+data). `days` is an optional positive day duration; omitting it
 creates a record with no fixed turn expiry. `upkeep.gold` is an optional seasonal charge
 and is paid only while the affected county is directly held. A later mod replaces a
 same-id definition as one atomic record.
@@ -4203,11 +4205,14 @@ same-id definition as one atomic record.
 Supported county `fx` keys are fractional `tax`, `levy`, and `buildingCost`; flat
 `commonVoice`; fractional `marketFlow`, `marketProduction`, and
 `marketProvisions` for the commodity-market model; and fractional event-tag
-keys such as `famine` and `unrest`. Supported
+keys such as `famine` and `unrest`, and fractional `populationGrowth`. Supported
 campaign keys are fractional `supplyUse`, `contribution`, `withdrawalPenalty`,
 `marchSpeed`, `battleOdds`, and seasonal `desertion`. Campaign values affect only the
 protagonist's valid participation in the active great holy war—never AI parties or an
-ordinary-war modifier array.
+ordinary-war modifier array. Realm records support fractional `populationGrowth` and
+`researchSpeed`, character records fractional `researchSpeed`. Every key must be
+registered for the record's scope in the effect key registry (below, under Local life as
+data); a mod naming any other key, or a key outside its scope, is rejected.
 
 County instances are saved as
 `state.modifiers.county[provinceId] =
@@ -4223,10 +4228,14 @@ rendered source title. Do not write these arrays directly. Use:
 - `FB.countyModifierRecords(state,pid)` / `FB.campaignModifierRecords(state)`;
   read-only overview code may use `FB.countyModifierSnapshot(state,pid)`
 - `FB.modBonus(state,key,pid)` / `FB.campaignModBonus(state,key)`
+- `FB.realmModifierRecords(state,realmId)` / `FB.characterModifierRecords(state,charId)`
+  and `FB.realmModBonus(state,key,realmId)` / `FB.characterModBonus(state,key,charId)`;
+  for these scopes `pid` in the calls above is the realm or character id
 - `FB.modifierUpkeep(state,key?)`, `FB.modifierRemainingDays(state,record)`, and
   `FB.popEffective(state)`
 
-Re-adding an id refreshes its catalog duration and semantic source without stacking.
+Re-adding an id refreshes its catalog duration and semantic source without stacking,
+unless its definition sets `maxStacks` (see Conditional modifiers).
 County records remain with the county when ownership changes. Unknown saved ids and
 malformed records are removed by additive save repair. Core definitions and the full
 lifecycle are documented in `docs/designs/modifiers.md`.
@@ -4256,15 +4265,15 @@ settlements add, and the yearly fall of county support. Its numbers are
 see Layered balance) can tune them. With the default values every start generates the
 same households and plays exactly as before these keys existed.
 
-Four tables are declared for later local life data and are empty today:
-`FBDATA.fxKeys` (`data/fx_keys.js`), `FBDATA.localFolkProfiles` and
+Four tables are declared for local life data: `FBDATA.fxKeys` (`data/fx_keys.js`, the
+effect key registry below), and, empty today, `FBDATA.localFolkProfiles` and
 `FBDATA.localFolkVenues` (`data/local_folk.js`, joined by `data/local_folk_west.js`,
 `data/local_folk_east.js` and `data/local_folk_south.js`) and `FBDATA.settlementKinds`
 (`data/settlement_kinds.js`). `data/modifiers_conditional.js` joins its rows into
 `FBDATA.modifiers`. Each joining file rejects an id that already exists. None of the
 four tables is a mod key yet: an import naming `fxKeys`, `localFolkProfiles`,
 `localFolkVenues` or `settlementKinds` is rejected as an unsupported top-level key. Their
-reserved record shapes are in the Local life as data sections of
+record shapes are in the Local life as data sections of
 `docs/designs/modifiers.md`, `docs/designs/characters.md` and
 `docs/designs/provinces.md`.
 
@@ -4340,16 +4349,91 @@ data keeps them:
 
 ### Conditional modifiers
 
-`data/modifiers_conditional.js` holds a contract rows block and a content block. Its rows
-use the ordinary modifier record shape and join `FBDATA.modifiers` at load; an id that
-already exists is a load error. Nothing evaluates attach conditions yet, so a row there
-would act as an ordinary modifier. Mods keep adding modifiers under the `modifiers` key.
+A modifier with `attach` conditions joins and leaves its counties, realms or characters
+by itself. Native rows go in the contract rows and content blocks of
+`data/modifiers_conditional.js`, which join `FBDATA.modifiers` at load (an id that
+already exists is a load error); mods add them under the ordinary `modifiers` key:
+
+```json
+{
+  "name": "Fenland and frontier modifiers",
+  "modifiers": {
+    "fen_fowling": {
+      "name": "Fen Fowling", "icon": "🦆",
+      "desc": "Wildfowl and eels feed the fen villages.",
+      "scope": "county",
+      "fx": { "populationGrowth": 0.25, "famine": -0.10 },
+      "attach": { "terrain": ["marsh"], "development": [1, 4] }
+    },
+    "contested_marches": {
+      "name": "Contested Marches", "icon": "⚔",
+      "desc": "A ruler of another faith holds a county at war.",
+      "scope": "county",
+      "fx": { "unrest": 0.15 },
+      "attach": { "war": "county", "holderDiffers": ["faith"] },
+      "source": "war"
+    },
+    "scholars_patronage": {
+      "name": "Scholars' Patronage", "icon": "📚",
+      "desc": "Scholars gather at a court near a great shrine.",
+      "scope": "realm",
+      "fx": { "researchSpeed": 0.10 },
+      "attach": { "near": { "holySite": "pilgrim_roma", "within": 2 } },
+      "detach": "expiry", "days": 360, "maxStacks": 3, "stackDecay": 1
+    }
+  }
+}
+```
+
+The fields beyond the ordinary record:
+
+| Field | Value |
+|---|---|
+| `scope` | `county`, `realm` or `character` |
+| `attach` | Object of conditions, at least one; all must hold |
+| `attach.terrain` | List of terrain ids (`balance.terrainMarchMult` keys) |
+| `attach.climate` | List of `FBDATA.climateZones` ids |
+| `attach.seasonKind` | List of `FBDATA.seasonKinds` ids: the county's season kind now |
+| `attach.war` | `"county"`: the county is an objective of an active war or occupied in one; `"realm"`: the holder realm or its sovereign is at war |
+| `attach.holderDiffers` | `"culture"`, `"faith"` or a list of both: the holder's differs from the county majority's on any listed axis |
+| `attach.minorityShare` | `[least, most]` from 0 to 1: the share of the county's people in its second-largest community |
+| `attach.development` | `[least, most]` county development |
+| `attach.settlementKind` | List of settlement kind ids (`village`, `town`, `city` or an `FBDATA.settlementKinds` id) for the county's head settlement |
+| `attach.years` | `[first, last]` whole years |
+| `attach.near` | `{ "holySite": id }` (a `travelSites` id whose purpose is `pilgrimage`) or `{ "landmark": id }` (a building with `landmark.county`, standing), with optional `"within"`: 0 to 10 counties of land adjacency, default 0 |
+| `detach` | `"conditions"` (default): leaves at the first season boundary its conditions fail; `"expiry"`: each season they hold renews `days`, and the record ends when they run out |
+| `days` | Required with `"expiry"` (a whole number of at least 1); not allowed with `"conditions"` |
+| `maxStacks` | 1 to 100: each further season the conditions hold adds a stack; effects multiply by the stack count. Not with `supportPerStack` or `recoverSupport` |
+| `stackDecay` | 1 to `maxStacks`: stacks lost each season the conditions fail; the record leaves with its last stack |
+| `source` | One of the `attach` keys, recorded as the record's `sourceCondition`; default the first in this table's order |
+
+Bounds are inclusive. Every condition but `years` reads a county: a county record reads
+itself and its holder realm; a realm record reads its capital; a character record reads
+the realm the character rules and its capital, and the player character reads their home
+county with the player's realm (or that county's holder when the player rules none).
+
+Conditions are evaluated on the first day of every season, and on other days only for
+rows using `war` or `holderDiffers`, after a war starts or ends or holdings change. A
+new campaign's first attachments therefore come at its first season boundary. Records
+attached this way carry `sourceCondition`. A record of the same id granted by an event or
+code (`addModifier`) has no `sourceCondition`; the evaluator never duplicates or removes
+it. After changing `FBDATA.modifiers` or its references in place outside a mod import,
+call `FB.invalidateModifierCatalogue()`; `FB.evaluateConditionalModifiers(state,
+{ types:[...], ids:[...] })` re-evaluates at once. A malformed row, or a reference to an
+unknown terrain, climate zone, season kind, settlement kind, holy site or landmark,
+rejects the mod, for example `Mod data modifiers Modifier fen_fowling: attach.terrain
+names an unknown terrain id fen.`
 
 ### Effect key registry
 
-`FBDATA.fxKeys` (`data/fx_keys.js`) is the registry of modifier effect keys and the code
-that reads each one. It is empty, and modifier validation does not read it yet; the
-supported keys remain those listed under Temporary modifiers.
+`FBDATA.fxKeys` (`data/fx_keys.js`) lists every modifier effect key with the scopes it
+applies in, its unit (`fraction` or `flat`), the engine module that reads it, an
+optional `eventTag` flag and an optional routed `label`. The rows are those listed under
+Temporary modifiers. Every modifier row, bundled or from a mod, may name only registered
+keys valid for its scope: `Mod data modifiers Modifier x: effect key bogus is not
+registered in FBDATA.fxKeys.` and `... effect key researchSpeed does not apply at county
+scope.` reject the mod before anything changes, and a bundled fault makes every bookmark
+invalid. `fxKeys` is not a mod key, because a new key needs engine code to read it.
 
 ### Local folk profiles and venues
 
