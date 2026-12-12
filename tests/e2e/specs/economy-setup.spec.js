@@ -205,14 +205,18 @@ test('every new economy file loads in order and joins its table',
       expect(order.lastIndexOf(file), file + ' loads once').toBe(first);
       return first;
     }
-    const after = at('data/political_institutions.js');
-    expect(after).toBeGreaterThan(at('data/map_data.js'));
-    expect(after).toBeGreaterThan(at('data/markets.js'));
-    expect(after).toBeGreaterThan(at('data/systems.js'));
-    ECONOMY_FILES.forEach(function (row, i) {
-      expect(at(row.file), row.file + ' follows the run before it').toBe(after + 1 + i);
+    /* The run loads after the tables it extends, as one unbroken block in
+       its own order; other data runs may sit between it and the political
+       institutions file. */
+    const start = at(ECONOMY_FILES[0].file);
+    ['data/map_data.js', 'data/markets.js', 'data/systems.js',
+      'data/political_institutions.js'].forEach(function (file) {
+      expect(start, ECONOMY_FILES[0].file + ' loads after ' + file).toBeGreaterThan(at(file));
     });
-    expect(at('js/data_check.js')).toBeGreaterThan(after + ECONOMY_FILES.length);
+    ECONOMY_FILES.forEach(function (row, i) {
+      expect(at(row.file), row.file + ' follows the run before it').toBe(start + i);
+    });
+    expect(at('js/data_check.js')).toBeGreaterThan(start + ECONOMY_FILES.length - 1);
 
     await openTitle(page, testInfo);
     const loaded = await page.evaluate(function (files) {
