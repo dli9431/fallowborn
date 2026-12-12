@@ -495,6 +495,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Insular traditional practices",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["pagan"], "fallback": "pagan"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -548,6 +549,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Finnic traditional practices",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["pagan"], "fallback": "pagan"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -601,6 +603,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Woodland community practices",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["pagan"], "fallback": "pagan"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -654,6 +657,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Steppe community practices",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["pagan"], "fallback": "pagan"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -707,6 +711,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Caucasian traditional practices",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["pagan"], "fallback": "pagan"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -760,6 +765,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Middle Nile traditional practices",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["pagan"], "fallback": "pagan"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -813,6 +819,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Horn community practices",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["pagan"], "fallback": "pagan"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -866,6 +873,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Arabian traditional practices",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["muslim"], "fallback": "muslim"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -921,6 +929,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Eastern Iranian local practices",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["muslim"], "fallback": "muslim"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -976,6 +985,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Sogdian local traditions",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["muslim"], "fallback": "muslim"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -1046,6 +1056,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Buddhist communities",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["muslim"], "fallback": "muslim"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -1101,6 +1112,7 @@ FBDATA.bookmarkReligions476Wider = {
     "name": "Brahmanical communities",
     "icon": "☀",
     "properties": {
+      "music": {"lineage": ["muslim"], "fallback": "muslim"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,
@@ -1153,6 +1165,7 @@ FBDATA.bookmarkReligions476Wider = {
     "availability": {"bookmarkIds": ["476","493","711","800","867","1204"]},
     "name": "Sahelian local practices",
     "properties": {
+      "music": {"lineage": ["pagan"], "fallback": "pagan"},
       "head": null,
       "legalTradition": "customary",
       "holyWarTradition": null,

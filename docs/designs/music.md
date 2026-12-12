@@ -47,9 +47,30 @@ selects:
 - `folk` otherwise.
 
 Faith and culture selectors prefer an exact bank, then related lineage/group selectors, then a
-broad faith fallback. Jewish and Zoroastrian starts currently fall back to the Muslim collection;
-the final general fallback is the Christian collection. Adding a more precise folder and
-regenerating the catalog makes it available without changing runtime code.
+broad faith fallback. The final general fallback is the Christian collection, but no faith outside
+the Christian family should reach it: the soundtrack has only Christian, Muslim and pagan banks, so
+each faith family declares `music.lineage` and `music.fallback` on purpose, on the highest record
+that covers the whole family, and children inherit it. A child overrides it only where it differs
+from its family. The mapping is:
+
+- Christian communions, including Nicene, Chalcedonian, Homoian, Miaphysite, East Syriac and the
+  Caucasian and Aksumite Christian identities, play the Christian bank.
+- Islamic schools and allegiances, including Sunni, Shia, Ibadi, Isma'ili and the dated court
+  identities, play the Muslim bank.
+- Jewish, Samaritan, Zoroastrian (including the Sasanian court identities), Mesopotamian
+  traditional worship (Harranian, and its 451 copy), Arabian, Iranian and Sogdian traditions play
+  the Muslim bank. Mesopotamian traditional worship descends from the pagan record but overrides
+  it, because Carrhae sits in the Syriac and Arabic world.
+- Buddhist, Hindu (Brahmanical) and Jain communities play the Muslim bank, the nearest
+  Asian-facing collection.
+- Norse, Germanic, Slavic, Baltic, Insular, Finnic, woodland, steppe (Tengri and the Hunnic
+  court practices), Caucasian traditional, Berber, Nile, Horn and Sahelian traditions, and the
+  Ghana and Middle Niger local practices, play the pagan bank.
+
+These are presentation choices; a closer collection would need new audio, which the size budget
+does not allow. Adding a more precise folder and regenerating the catalog makes it available without changing
+runtime code. `music-faith-fallbacks.spec.js` walks every faith offered at the twelve start dates
+and fails when a faith outside the Christian family reaches the general fallback.
 
 Every Christian, Muslim, or pagan gameplay bank also includes its matching title theme as one
 ordinary shuffled song. It follows normal history, repeat, preference, rating, and transition

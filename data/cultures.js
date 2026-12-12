@@ -588,6 +588,9 @@ FBDATA.religions = {
        household defaults do not reconstruct its unverified priestly law. */
     properties:{ head:null, legalTradition:'customary', holyWarTradition:null,
       raidingTradition:false, clergyMarriage:true, religiousPaths:null,
+      /* Carrhae sits in the Syriac and Arabic world, so its courts take the
+         nearer Muslim collection rather than the pagan ancestry's. */
+      music:{ lineage:['muslim'], fallback:'muslim' },
       marriage:{ spouseLimit:{m:1,f:1}, kinship:{siblingRite:null},
         acceptedRelations:['same','in_fold'],
         divorce:{kind:'sunder',direct:true,gold:0,piety:0,prestige:5,cooldownDays:0} },
@@ -810,7 +813,8 @@ FBDATA.religions = {
   },
   jain: { availability:{ yearMin:1204, bookmarkIds:['1204'], consumers:['institution'] },
     name:'Jain tradition', adjective:'Jain', collective:'Jains', icon:'◇',
-    properties:{ legalTradition:'customary', head:null, holyWarTradition:null } },
+    properties:{ legalTradition:'customary', head:null, holyWarTradition:null,
+      music:{ lineage:['muslim'], fallback:'muslim' } } },
   jewish: { availability:{}, name:'Judaism', icon:'✡',
     properties:{
       legalTradition:'latin', music:{ lineage:['jewish'], fallback:'muslim' },

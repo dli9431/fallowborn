@@ -10,6 +10,7 @@ FBDATA.bookmarkReligions1241 = {
     availability:{bookmarkIds:['1241']},
     name:'Sahelian local practices',
     properties:{head:null,legalTradition:'customary',holyWarTradition:null,
+      music:{lineage:['pagan'],fallback:'pagan'},
       clergyMarriage:true,
       marriage:{spouseLimit:{m:1,f:1},kinship:{siblingRite:null},
         acceptedRelations:['same','in_fold'],
