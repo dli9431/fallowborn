@@ -1558,23 +1558,28 @@ serf and freeholder defaults:
 The four default venues `commons`, `work`, `worship` and `hospitality` are built into
 `js/localfolk.js`, queue the `local_folk_<venue>` events and are offered everywhere.
 `FBDATA.localFolkVenues`, which mods extend with the `localFolkVenues` key, adds venues:
-a `label`, the `event` queued, optional `kinds`, `cultures` and `faiths` gates read
-against the resident and their settlement, and an optional `cooldownDays`. A row under a
-default venue's id may replace its label, event or wait but not gate it. The wait is
+a `label`, an optional `desc` for the activity details, the `event` queued, optional
+`kinds`, `eras`, `cultures` and `faiths` gates read against the resident, their
+settlement and the campaign era, and an optional `cooldownDays`. A row under a default
+venue's id may replace its `label`, `desc`, `event` or wait but not gate it. The wait is
 still one per resident: a venue's `cooldownDays` is how long since the last shared
 activity with that person before this venue is open.
 
-Regional venues and their three-option scenes in `data/events_settlements.js` cover
-the West (such as the bathhouse, thing site, moot and guild hall), East (9 venues
-including the church porch, public bath and market) and South (mosque, synagogue,
-church, fire temple, hammam, bazaar and caravanserai).
+Regional venues and their scenes in `data/events_settlements.js` cover the West (such as
+the bathhouse in late antique and early medieval Roman towns, thing site, moot, community
+house and the high medieval guild hall), East (9 venues including the church porch, public
+bath and market) and South (mosque, synagogue, church, fire temple, hammam, bazaar and
+caravanserai).
 
 ### Presentation
 
-The character sheet offers the four default venues. A profile's rank names appear
-wherever a resident's occupation is shown. A registry venue has no sheet button yet; the
-engine lists it through `FB.localFolkVenueIds` and runs it through
-`FB.beginLocalFolkActivity`.
+The character sheet lists every venue `FB.localFolkVenueIds` returns for an adult
+resident: the four default venues first, then each matching registry venue in id order,
+each as a standard interaction action (`[data-interaction-action="local-folk.activity.<venue>"]`)
+below Standing. Details show the venue's `desc` (built-in text for the four defaults, or a
+fallback line naming the venue when a registry row omits `desc`) and its cooldown.
+Activating any row queues that venue's event through `FB.beginLocalFolkActivity`. A
+profile's rank names appear wherever a resident's occupation is shown.
 
 Technology impact: `local_folk_profiles` is `none`. Households, rank names and meeting
 places describe a place and period, not a researched capability.

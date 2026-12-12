@@ -14,6 +14,7 @@ dependsOnRuntime(__filename, [
   'js/events.js',
   'js/localfolk.js',
   'js/mods.js',
+  'js/ui_modals.js',
   'js/main.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -260,7 +261,7 @@ test('a profile changes livelihoods, stations, household shape and rank names fo
     expect(result.kinds).toEqual(['probe_village', 'probe_castle']);
   });
 
-test('a registry venue appears only where its kind, culture and faith gates fit, on its own wait',
+test('a registry venue appears only where its kind, era, culture and faith gates fit, on its own wait',
   async function ({ page }, testInfo) {
     await startProbe(page, testInfo, FARMER_867);
     const result = await page.evaluate(function () {
@@ -269,8 +270,12 @@ test('a registry venue appears only where its kind, culture and faith gates fit,
         return Object.assign({ label:label, event:'local_folk_commons' }, gates);
       }
       FBDATA.localFolkVenues = {
-        probe_alehouse:venue('The ale house', { kinds:['village'], cooldownDays:45 }),
+        probe_alehouse:venue('The ale house', {
+          desc:'Share a bench by the fire and hear village news.',
+          kinds:['village'], eras:['early_medieval'], cooldownDays:45
+        }),
         probe_moot:venue('The moot', { cultures:['english'], faiths:['catholic'] }),
+        probe_high_hall:venue('The high hall', { eras:['high_medieval'], cultures:['english'] }),
         probe_norse_hall:venue('The hall', { cultures:['norse'] }),
         probe_shrine:venue('The shrine', { faiths:['norse_pagan'] })
       };
@@ -283,7 +288,8 @@ test('a registry venue appears only where its kind, culture and faith gates fit,
       const refused = {
         venue:FB.localFolkVenue(s, townsman, 'probe_alehouse'),
         ready:FB.localFolkActivityStatus(s, townsman, 'probe_alehouse').ready,
-        begun:FB.beginLocalFolkActivity(s, townsman, 'probe_alehouse')
+        begun:FB.beginLocalFolkActivity(s, townsman, 'probe_alehouse'),
+        wrongEra:FB.localFolkVenue(s, villager, 'probe_high_hall')
       };
       function waits(daysAgo) {
         s.player.localActivityTurns[villager] = s.turn - daysAgo;
@@ -294,15 +300,20 @@ test('a registry venue appears only where its kind, culture and faith gates fit,
       }
       s.player.localActivityTurns = {};
       const early = waits(35), late = waits(50);
-      const label = FB.localFolkVenue(s, villager, 'probe_alehouse').label;
+      const card = FB.ui.characterInteractionCard(s, villager);
+      const sheetActions = card.actions.map(function (action) {
+        return { id:action.id, label:action.label, detail:action.detail };
+      });
+      const alehouse = FB.localFolkVenue(s, villager, 'probe_alehouse');
       s.eventQueue = [];
       const begun = FB.beginLocalFolkActivity(s, villager, 'probe_alehouse');
       const item = s.eventQueue[0];
       const queued = { id:item.id, venue:item.ctx.localFolkVenue, valid:FB.localFolkActivityContextValid(s, item.ctx) };
       // Without a profile naming requests, a shared activity queues nothing further.
       FB.resolveLocalFolkActivity(s, item.ctx);
-      return { offered:offered, refused:refused, early:early, late:late, label:label, begun:begun,
-        queued:queued, queueLength:s.eventQueue.length };
+      return { offered:offered, refused:refused, early:early, late:late,
+        label:alehouse.label, desc:alehouse.desc, sheetActions:sheetActions,
+        begun:begun, queued:queued, queueLength:s.eventQueue.length };
     });
 
     const kinds = result.offered.map(function (row) { return row.kind; });
@@ -312,10 +323,21 @@ test('a registry venue appears only where its kind, culture and faith gates fit,
       expect(row.ids, row.kind).toEqual(BUILT_IN.concat(
         row.kind === 'village' ? ['probe_alehouse', 'probe_moot'] : ['probe_moot']));
     });
-    expect(result.refused).toEqual({ venue:null, ready:false, begun:false });
+    expect(result.refused).toEqual({ venue:null, ready:false, begun:false, wrongEra:null });
     expect(result.early).toEqual([[true, 30, 0], [false, 45, 10]]);
     expect(result.late).toEqual([[true, 30, 0], [true, 45, 0]]);
     expect(result.label).toBe('The ale house');
+    expect(result.desc).toBe('Share a bench by the fire and hear village news.');
+    expect(result.sheetActions.map(function (action) { return action.id; })).toEqual([
+      'local-folk.activity.commons',
+      'local-folk.activity.work',
+      'local-folk.activity.worship',
+      'local-folk.activity.hospitality',
+      'local-folk.activity.probe_alehouse',
+      'local-folk.activity.probe_moot'
+    ]);
+    expect(result.sheetActions[4].detail).toBe('Share a bench by the fire and hear village news.');
+    expect(result.sheetActions[5].detail).toBe('Meet at The moot for a local scene with this resident.');
     expect(result.begun).toBe(true);
     expect(result.queued).toEqual({ id:'local_folk_commons', venue:'probe_alehouse', valid:true });
     expect(result.queueLength).toBe(1);
@@ -342,7 +364,17 @@ const FOLK_MOD = {
     }
   },
   localFolkVenues:{
-    probe_guildhall:{ label:'The guildhall', event:'local_folk_probe_hall', kinds:['town', 'city'], cooldownDays:10 }
+    probe_guildhall:{
+      label:'The guildhall',
+      desc:'Sit with the city craftsfolk and talk over the season’s work.',
+      event:'local_folk_probe_hall',
+      kinds:['town', 'city'], eras:['high_medieval'], cooldownDays:10
+    },
+    probe_late_only:{
+      label:'The old forum',
+      event:'local_folk_probe_hall',
+      eras:['late_antique']
+    }
   },
   events:[
     probeEvent('local_folk_probe_hall', 'local_folk_activity_valid'),
@@ -372,6 +404,7 @@ test('a JSON mod adds a profile and a venue that a new campaign plays with',
         return FB.localFolkActivityStatus(s, resident, id).remaining;
       });
       return {
+        resident:resident,
         members:members, titles:titles, ids:ids, begun:begun, meeting:meeting.id, waits:waits,
         request:request && { id:request.id, resident:request.ctx.participants.resident === resident,
           valid:FB.eventContextStillValid(s, FB.eventById(request.id), request.ctx) }
@@ -389,6 +422,14 @@ test('a JSON mod adds a profile and a venue that a new campaign plays with',
     expect(result.meeting).toBe('local_folk_probe_hall');
     expect(result.waits).toEqual([30, 10]);
     expect(result.request).toEqual({ id:'local_folk_probe_request', resident:true, valid:true });
+
+    await page.evaluate(function (cid) { FB.ui.showCharModal(cid); }, result.resident);
+    const modVenue = page.locator('[data-interaction-action="local-folk.activity.probe_guildhall"]');
+    await expect(modVenue).toBeVisible();
+    await expect(modVenue).toContainText('The guildhall');
+    await expect(page.locator('#interaction-action-details-local-folk-activity-probe_guildhall'))
+      .toContainText('Sit with the city craftsfolk');
+    await expect(page.locator('[data-interaction-action="local-folk.activity.probe_late_only"]')).toHaveCount(0);
   });
 
 test('faulty profile and venue rows are rejected whole and change nothing',
@@ -415,8 +456,13 @@ test('faulty profile and venue rows are rejected whole and change nothing',
       [{ localFolkProfiles:{ probe_a:{ match:english }, probe_b:{ match:{ eras:['early_medieval'] } } } },
         'probe_b.match is as specific as probe_a'],
       [venue('probe', { event:'local_folk_commons' }), 'localFolkVenues.probe.label must be non-empty text.'],
+      [venue('probe', { label:'Nowhere', desc:'   ', event:'local_folk_commons' }),
+        'localFolkVenues.probe.desc must be non-empty text.'],
       [venue('probe', { label:'Nowhere', event:'probe_no_such_event' }), 'localFolkVenues.probe.event names no event.'],
+      [venue('probe', { label:'Nowhere', event:'local_folk_commons', eras:['bronze_age'] }),
+        'localFolkVenues.probe.eras names an unknown id bronze_age.'],
       [venue('commons', { faiths:['catholic'] }), 'localFolkVenues.commons is offered everywhere'],
+      [venue('commons', { eras:['high_medieval'] }), 'localFolkVenues.commons is offered everywhere'],
       [{ localFolkVenues:[] }, 'Mod data localFolkVenues must be an object keyed by id.']
     ];
     // The example printed for mod authors is a real import.
@@ -438,7 +484,12 @@ test('faulty profile and venue rows are rejected whole and change nothing',
       const sound = FB.mods.validate({ name:'Sound folk',
         cultures:{ probe_fen:{ name:'Fen', parent:'english' } },
         localFolkProfiles:{ probe_fen_folk:{ match:{ cultures:['probe_fen'] }, households:2 } },
-        localFolkVenues:{ work:{ cooldownDays:5 } } });
+        localFolkVenues:{
+          work:{ cooldownDays:5 },
+          probe_fen_hall:{ label:'The fen hall', desc:'Meet by the fen dike.',
+            event:'local_folk_commons', eras:['early_medieval', 'high_medieval'],
+            cultures:['probe_fen'] }
+        } });
       return { messages:messages, sound:sound, documented:FB.mods.validate(input.example),
         pure:snapshot() === before };
     }, { mods:cases.map(function (row) { return row[0]; }), example:example });

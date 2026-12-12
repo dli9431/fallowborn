@@ -120,38 +120,56 @@ FBDATA.localFolkProfiles_west = {
 FBDATA.localFolkVenues_west = {
   /* ----- West venues ----- */
   west_bathhouse:{
-    label:'The bathhouse', event:'local_folk_west_baths',
-    kinds:['town', 'city'], cultures:['roman']
+    label:'The bathhouse',
+    desc:'Sit in the warm rooms and choose whether to linger in talk or pay for oil and an attendant.',
+    event:'local_folk_west_baths',
+    kinds:['town', 'city'], eras:['late_antique', 'early_medieval'],
+    cultures:['roman']
   },
   west_threshing_floor:{
-    label:'The threshing floor', event:'local_folk_west_threshing',
+    label:'The threshing floor',
+    desc:'Join the households on the beaten floor and choose whether to winnow grain or hear how the harvest went.',
+    event:'local_folk_west_threshing',
     kinds:['village'],
     cultures:['roman', 'iberian', 'basque', 'italian', 'lombard', 'occitan']
   },
   west_assembly:{
-    label:'The neighbours’ assembly', event:'local_folk_west_assembly',
+    label:'The neighbours’ assembly',
+    desc:'Attend the free neighbours’ meeting and choose whether to propose a division or listen quietly.',
+    event:'local_folk_west_assembly',
     cultures:['frankish', 'gothic', 'lombard', 'german', 'norman',
       'italian', 'occitan', 'iberian', 'basque']
   },
   west_thing_site:{
-    label:'The thing site', event:'local_folk_west_thing',
+    label:'The thing site',
+    desc:'Gather at the assembly booths and choose whether to stand witness for a claim or trade news.',
+    event:'local_folk_west_thing',
     cultures:['norse']
   },
   west_moot:{
-    label:'The moot', event:'local_folk_west_moot_meeting',
+    label:'The moot',
+    desc:'Attend the open moot and choose whether to swear to their good name or urge both sides to settle.',
+    event:'local_folk_west_moot_meeting',
     cultures:['english']
   },
   west_fair_green:{
-    label:'The fair green', event:'local_folk_west_fair',
+    label:'The fair green',
+    desc:'Walk the crowded fair green and choose whether to hear the songs or wager on the races.',
+    event:'local_folk_west_fair',
     cultures:['gaelic', 'brezhon']
   },
   west_guild_hall:{
-    label:'The guild hall', event:'local_folk_west_guild_feast',
-    kinds:['town', 'city'],
+    label:'The guild hall',
+    desc:'Sit as a guest at the guild feast and choose whether to pay a share of the table or talk prices.',
+    event:'local_folk_west_guild_feast',
+    kinds:['town', 'city'], eras:['high_medieval'],
     cultures:['german', 'italian', 'occitan', 'norman'], faiths:['catholic']
   },
   west_community_house:{
-    label:'The community house', event:'local_folk_west_community',
+    label:'The community house',
+    desc:'Meet among the town’s families and choose whether to trade news or give to the travellers’ collection.',
+    event:'local_folk_west_community',
+    eras:['early_medieval', 'high_medieval'],
     cultures:['ashkenazi']
   }
   /* ----- end West venues ----- */

@@ -207,6 +207,7 @@ FBDATA.localFolkVenues_east = {
   /* ----- East venues ----- */
   east_church_porch:{
     label:'The church porch',
+    desc:'Linger at the church door after the liturgy and choose whether to talk or light a lamp for their household.',
     event:'local_folk_east_liturgy',
     cultures:['greek', 'armenian', 'georgian', 'slavic', 'rus', 'vistula_476',
       'dnieper_476', 'baltic', 'finnic', 'sami', 'magyar', 'turkic', 'khazar',
@@ -218,18 +219,21 @@ FBDATA.localFolkVenues_east = {
   },
   east_public_bath:{
     label:'The public bath',
+    desc:'Meet in the warm rooms and choose whether to pay the fee, trade quarter news, or sit and listen.',
     event:'local_folk_east_bath',
     kinds:['town', 'city'],
     cultures:['greek', 'armenian', 'georgian']
   },
   east_market:{
     label:'The market',
+    desc:'Walk the market stalls and choose whether to judge their purchase or keep easy company.',
     event:'local_folk_east_market',
     cultures:['greek', 'armenian', 'georgian', 'slavic', 'rus', 'vistula_476',
       'dnieper_476', 'baltic', 'finnic', 'sami', 'magyar']
   },
   east_guild_table:{
     label:'The guild table',
+    desc:'Join the guild table and choose whether to hear trade troubles, pay for supper, or mediate a price quarrel.',
     event:'local_folk_east_guild',
     kinds:['town', 'city'],
     cultures:['greek'],
@@ -237,6 +241,7 @@ FBDATA.localFolkVenues_east = {
   },
   east_commune_gathering:{
     label:'The commune gathering',
+    desc:'Sit with the village commune and choose whether to listen, propose a division, or give seed grain.',
     event:'local_folk_east_assembly',
     kinds:['village'],
     cultures:['slavic', 'rus', 'vistula_476', 'dnieper_476'],
@@ -244,6 +249,7 @@ FBDATA.localFolkVenues_east = {
   },
   east_sacred_grove:{
     label:'The sacred grove',
+    desc:'Keep the custom among the old trees and choose whether to stand in silence, leave an offering, or ask its meaning.',
     event:'local_folk_east_grove',
     cultures:['slavic', 'rus', 'vistula_476', 'dnieper_476', 'baltic',
       'finnic', 'sami'],
@@ -253,6 +259,7 @@ FBDATA.localFolkVenues_east = {
   },
   east_herders_fire:{
     label:'The herders’ fire',
+    desc:'Share the evening fire and choose whether to take the night watch, trade tales of pasture, or listen.',
     event:'local_folk_east_fire',
     kinds:['village'],
     cultures:['magyar', 'turkic', 'khazar', 'alan_476', 'oghuric_476',
@@ -260,6 +267,7 @@ FBDATA.localFolkVenues_east = {
   },
   east_sky_cairn:{
     label:'The sky cairn',
+    desc:'Visit the cairn above the settlement and choose whether to walk the circle or leave a gift among the stones.',
     event:'local_folk_east_cairn',
     cultures:['magyar', 'turkic', 'khazar', 'alan_476', 'oghuric_476',
       'central_steppe_476'],
@@ -268,6 +276,7 @@ FBDATA.localFolkVenues_east = {
   },
   east_horse_fair:{
     label:'The horse fair',
+    desc:'Walk the horse fair and choose whether to judge a mount, help close a bargain, or watch the riding.',
     event:'local_folk_east_horse_fair',
     cultures:['magyar', 'turkic', 'khazar', 'alan_476', 'oghuric_476',
       'central_steppe_476'],

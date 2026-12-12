@@ -3,6 +3,8 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html',
   'data/events_settlements.js',
+  'data/local_folk.js',
+  'data/local_folk_west.js',
   'data/settlements.js',
   'data/technology.js',
   'js/util.js',
@@ -246,6 +248,8 @@ test('activities introduce exact adults and unlock the standard relationship car
           return !member.dead && member.id !== adult.id;
         }).map(function (member) { return member.id; }),
         beforeActions:before.actions.length,
+        expectedVenueIds:FB.localFolkVenueIds(s, adult.id),
+        spouseVenueCount:FB.localFolkVenueIds(s, adult.spouseId).length,
         queued:queued,
         eventId:event.id,
         exactParticipant:item.ctx.participants.resident,
@@ -259,7 +263,10 @@ test('activities introduce exact adults and unlock the standard relationship car
       };
     });
 
-    expect(result.beforeActions).toBe(4);
+    expect(result.expectedVenueIds).toEqual([
+      'commons', 'work', 'worship', 'hospitality', 'west_moot'
+    ]);
+    expect(result.beforeActions).toBe(result.expectedVenueIds.length);
     expect(result.queued).toBe(true);
     expect(result.eventId).toBe('local_folk_commons');
     expect(result.exactParticipant).toBe(result.id);
@@ -307,22 +314,28 @@ test('activities introduce exact adults and unlock the standard relationship car
     await expect(family.locator('.frel').filter({ hasText:'Husband · age ' }))
       .toHaveCount(1);
     await expect(page.locator(
-      '[data-interaction-action^="local-folk.activity."]')).toHaveCount(4);
+      '[data-interaction-action^="local-folk.activity."]')).toHaveCount(
+      result.spouseVenueCount);
   });
 
 test('local meeting venues use standard actions below Standing with specific details',
   async function ({ page }) {
-    const id = await page.evaluate(function () {
-      return FB.localFolkCurrent(FB.state).filter(function (c) {
-        return FB.ageOf(c, FB.state.date.year) >= 16;
-      })[0].id;
+    const resident = await page.evaluate(function () {
+      const s = FB.state;
+      const adult = FB.localFolkCurrent(s).filter(function (c) {
+        return FB.ageOf(c, s.date.year) >= 16;
+      })[0];
+      return { id:adult.id, venues:FB.localFolkVenueIds(s, adult.id) };
     });
-    await page.evaluate(function (cid) { FB.ui.showCharModal(cid); }, id);
+    expect(resident.venues).toEqual([
+      'commons', 'work', 'worship', 'hospitality', 'west_moot'
+    ]);
+    await page.evaluate(function (cid) { FB.ui.showCharModal(cid); }, resident.id);
 
     const card = page.locator('[data-interaction-kind="character"]');
     const actions = card.locator(
       '[data-interaction-action^="local-folk.activity."]');
-    await expect(actions).toHaveCount(4);
+    await expect(actions).toHaveCount(resident.venues.length);
     await expect(page.locator('.local-folk-activities')).toHaveCount(0);
     await expect(page.locator('.character-interaction-modal')).not.toContainText(
       'Choose one setting. The meeting spends the day');
@@ -336,7 +349,7 @@ test('local meeting venues use standard actions below Standing with specific det
     })).toBe(true);
 
     const rows = actions.locator('..');
-    await expect(rows).toHaveCount(4);
+    await expect(rows).toHaveCount(resident.venues.length);
     expect(await rows.evaluateAll(function (entries) {
       return entries.every(function (entry) {
         return entry.classList.contains('interaction-action-entry') &&
@@ -350,7 +363,8 @@ test('local meeting venues use standard actions below Standing with specific det
       expect.stringContaining('listen, tell a story, or debate'),
       expect.stringContaining('labor, improve the work, or hire help'),
       expect.stringContaining('worship, give alms, or discuss belief'),
-      expect.stringContaining('offer food, bargain, or trade rumors')
+      expect.stringContaining('offer food, bargain, or trade rumors'),
+      expect.stringContaining('swear to their good name or urge both sides to settle')
     ]));
     expect(details.every(function (detail) {
       return detail.indexOf('30-day cooldown') >= 0;
@@ -360,6 +374,13 @@ test('local meeting venues use standard actions below Standing with specific det
     await expect(page.locator('#tooltip')).toContainText(
       'listen, tell a story, or debate');
     await expect(page.locator('#tooltip')).toContainText('30-day cooldown');
+
+    const mootAction = card.locator(
+      '[data-interaction-action="local-folk.activity.west_moot"]');
+    await expect(mootAction).toContainText('The moot');
+    await mootAction.hover();
+    await expect(page.locator('#tooltip')).toContainText(
+      'swear to their good name or urge both sides to settle');
   });
 
 test('Network and settlement sheets share people while empty rosters stay hidden',

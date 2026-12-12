@@ -28126,7 +28126,8 @@ window.FB = window.FB || {};
     };
   }
 
-  function localFolkActivityDetail(venue) {
+  function localFolkActivityDetail(venue, venueRecord) {
+    if (venueRecord && venueRecord.desc) return venueRecord.desc;
     if (venue === 'commons') {
       return FB.T(
         'Meet among the settlement’s ordinary traffic and choose whether to listen, tell a story, or debate.');
@@ -28139,24 +28140,31 @@ window.FB = window.FB || {};
       return FB.T(
         'Share an observance and choose whether to worship, give alms, or discuss belief.');
     }
+    if (venue === 'hospitality') {
+      return FB.T(
+        'Share company and choose whether to offer food, bargain, or trade rumors.');
+    }
     return FB.T(
-      'Share company and choose whether to offer food, bargain, or trade rumors.');
+      'Meet at {venue} for a local scene with this resident.', {
+        venue:venueRecord && venueRecord.label ? venueRecord.label : venue
+      });
   }
 
   function addLocalFolkActivityActions(s, c, model) {
     if (FB.ageOf(c, s.date.year) < 16) return;
     const known = FB.localFolkKnown(s, c.id);
-    const venues = ['commons', 'work', 'worship', 'hospitality'];
+    const venues = FB.localFolkVenueIds(s, c.id);
     for (let venueIndex = 0; venueIndex < venues.length; venueIndex++) {
       const venue = venues[venueIndex];
       const status = FB.localFolkActivityStatus(s, c.id, venue);
+      if (!status.venue) continue;
       addInteractionAction(model, {
         id:'local-folk.activity.' + venue,
         group:'relationship',
         label:known
           ? FB.T('Spend time at {venue}', { venue:status.venue.label })
           : FB.T('Meet at {venue}', { venue:status.venue.label }),
-        detail:localFolkActivityDetail(venue),
+        detail:localFolkActivityDetail(venue, status.venue),
         enabled:status.ready,
         blockedReason:status.reason || null,
         consequence:FB.T(

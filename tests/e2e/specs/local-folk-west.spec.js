@@ -8,6 +8,7 @@ dependsOnRuntime(__filename, [
   'js/economy.js',
   'js/events.js',
   'js/localfolk.js',
+  'js/ui_modals.js',
   'js/main.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -237,6 +238,9 @@ for (const date of DATES) {
         expect(county.unvenued, label).toEqual([]);
         // The released eras keep the default livelihoods, stations and shapes.
         expect(county.draws, label).toEqual([]);
+        if (date.era !== 'high_medieval') {
+          expect(county.venues, label).not.toContain('west_guild_hall');
+        }
       });
       // Every West household resolves a period profile.
       expect(result.counties.filter(function (county) { return county.gap; })
@@ -260,7 +264,8 @@ test('each West venue and request scene can always be answered',
     const result = await page.evaluate(function (input) {
       const venues = input.venues.map(function (id) {
         const row = FBDATA.localFolkVenues[id], event = FB.eventById(row.event);
-        return { id:id, event:row.event, validator:event.contextValidator, pack:event.pack,
+        return { id:id, event:row.event, desc:typeof row.desc === 'string' && row.desc.trim().length > 0,
+          validator:event.contextValidator, pack:event.pack,
           resolves:event.options.every(function (option) {
             return option.effects.custom === 'local_folk_activity_resolve';
           }),
@@ -279,7 +284,7 @@ test('each West venue and request scene can always be answered',
     }, { venues:Object.keys(VENUES), profiles:PROFILES });
 
     expect(result.venues).toEqual(Object.keys(VENUES).map(function (id) {
-      return { id:id, event:VENUES[id], validator:'local_folk_activity_valid', pack:'settlements',
+      return { id:id, event:VENUES[id], desc:true, validator:'local_folk_activity_valid', pack:'settlements',
         resolves:true, open:true };
     }));
     expect(result.requests.length).toBeGreaterThan(0);
@@ -287,4 +292,65 @@ test('each West venue and request scene can always be answered',
       expect([row.validator, row.pack, row.open], row.profile + ' ' + row.role)
         .toEqual(['local_folk_request_valid', 'settlements', true]);
     });
+  });
+
+test('character sheets withhold west_guild_hall in early medieval towns and offer it in high medieval ones',
+  async function ({ page }, testInfo) {
+    // 800 Rome: Italian Catholic town in early_medieval; all gates fit except eras.
+    await startParityGame(page, testInfo,
+      { bookmark:'800', scenario:'aachen_household_800', declaredOpening:true });
+    const early = await page.evaluate(function () {
+      const s = FB.state;
+      FB.localFolkEnsure(s, 'roma');
+      const adult = FB.localFolkAt(s, 'roma', 0).filter(function (c) {
+        return FB.ageOf(c, s.date.year) >= 16;
+      })[0];
+      return {
+        era:FB.campaignEra(s),
+        id:adult.id,
+        culture:adult.culture,
+        faith:adult.religion,
+        kind:FB.settlementsOf(s, 'roma')[0].kind,
+        venues:FB.localFolkVenueIds(s, adult.id)
+      };
+    });
+    expect(early.era).toBe('early_medieval');
+    expect([early.culture, early.faith, early.kind]).toEqual(['italian', 'catholic', 'town']);
+    expect(early.venues).toContain('west_assembly');
+    expect(early.venues).not.toContain('west_guild_hall');
+    await page.evaluate(function (cid) { FB.ui.showCharModal(cid); }, early.id);
+    await expect(page.locator('[data-interaction-action="local-folk.activity.west_assembly"]')).toBeVisible();
+    await expect(page.locator('[data-interaction-action="local-folk.activity.west_guild_hall"]')).toHaveCount(0);
+
+    // 1096 Cologne: German Catholic town/city in high_medieval; guild hall is offered and runs.
+    await startParityGame(page, testInfo,
+      { bookmark:'1096', scenario:'pilgrim_household_1096', declaredOpening:true });
+    const high = await page.evaluate(function () {
+      const s = FB.state, home = s.player.provinceId;
+      FB.game.setPaused(true);
+      FB.localFolkEnsure(s, home);
+      const adult = FB.localFolkAt(s, home, 0).filter(function (c) {
+        return FB.ageOf(c, s.date.year) >= 16 && c.culture === 'german' && c.religion === 'catholic';
+      })[0];
+      s.player.localActivityTurns = {};
+      s.eventQueue = [];
+      return {
+        era:FB.campaignEra(s),
+        home:home,
+        id:adult && adult.id,
+        venues:adult ? FB.localFolkVenueIds(s, adult.id) : []
+      };
+    });
+    expect(high.era).toBe('high_medieval');
+    expect(high.id).toBeTruthy();
+    expect(high.venues).toContain('west_guild_hall');
+    await page.evaluate(function (cid) { FB.ui.showCharModal(cid); }, high.id);
+    const guildBtn = page.locator('[data-interaction-action="local-folk.activity.west_guild_hall"]');
+    await expect(guildBtn).toBeVisible();
+    await expect(guildBtn).toBeEnabled();
+    await expect(guildBtn).toContainText('The guild hall');
+    await expect(page.locator('#interaction-action-details-local-folk-activity-west_guild_hall'))
+      .toContainText('Sit as a guest at the guild feast');
+    await guildBtn.click();
+    await expect(page.locator('#ev-title')).toHaveText('In the Guild Hall');
   });

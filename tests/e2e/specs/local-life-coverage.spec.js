@@ -90,7 +90,10 @@ function surveyStart() {
       residents++;
       FB.localFolkVenueIds(s, cid).forEach(function (venue) {
         const found = FB.localFolkVenue(s, cid, venue);
-        if (!found || !found.label || !FB.eventById(found.eventId)) missingScenes.push(venue);
+        const builtIn = ['commons', 'work', 'worship', 'hospitality'].indexOf(venue) >= 0;
+        if (!found || !found.label || (!builtIn && !found.desc) || !FB.eventById(found.eventId)) {
+          missingScenes.push(venue);
+        }
       });
     });
   });
@@ -170,6 +173,7 @@ function surveyNames(input) {
   Object.keys(FBDATA.localFolkVenues).forEach(function (id) {
     const row = FBDATA.localFolkVenues[id], at = 'localFolkVenues.' + id;
     named(row.kinds, kinds, at);
+    named(row.eras, FBDATA.eras, at);
     named(row.cultures, FBDATA.cultures, at);
     named(row.faiths, FBDATA.religions, at);
     wholeFamilies(row.faiths, at);
