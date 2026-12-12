@@ -2627,12 +2627,13 @@ window.FBMODS = window.FBMODS || [];
   /* ===== Local life as data: validators =====
      validateBeforeApply calls validateLocalLife after the county community
      policies; M.apply calls applyLocalLife after it merges modifiers. Each
-     labelled region below owns one part. localFolkProfiles and
-     localFolkVenues are mod keys; fxKeys and settlementKinds are not, so a
-     mod naming either is refused as unsupported. The conditional modifier
-     region checks every mod's composed modifier catalogue, the local folk
-     region checks a mod's own profile and venue rows, and the settlement
-     kind region changes nothing yet. The moved local life balance keys are
+     labelled region below owns one part. localFolkProfiles,
+     localFolkVenues, settlementKinds and settlementKindWorlds are mod keys;
+     fxKeys is not, so a mod naming it is refused as unsupported. The
+     conditional modifier region checks every mod's composed modifier
+     catalogue, the local folk region checks a mod's own profile and venue
+     rows, and the settlement kind region checks and merges the settlement
+     kind tables a mod names. The moved local life balance keys are
      checked with every balance layer in js/balance.js. Design:
      docs/MODDING.md (Local life as data). */
   function validateLocalLife(mod) {
@@ -2700,10 +2701,39 @@ window.FBMODS = window.FBMODS || [];
   /* ===== end local folk profile and venue validator ===== */
 
   /* ===== Local life: settlement kind validator ===== */
+  /* Mods may add or replace settlement kinds (settlementKinds) and the
+     kinds a world keeps (settlementKindWorlds), each merged by id. Both
+     roots stay out of the effective catalogue fingerprint until a mod
+     authors them. Validation reads the staged catalogue, so a kind may name
+     a technology, era or name pool the same mod adds, and the same mod's
+     layout may use a kind it adds; nothing is written before every check
+     passes. The checks themselves are FB.settlementKinds.faults in
+     js/market.js. */
+  var SETTLEMENT_KIND_ROOTS = ['settlementKinds', 'settlementKindWorlds'];
+  SETTLEMENT_KIND_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
   function validateSettlementKinds(mod) {
+    var touched = SETTLEMENT_KIND_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    if (!FB.settlementKinds || typeof FB.settlementKinds.faults !== 'function') {
+      fail(touched[0], 'needs the settlement kinds, which are not loaded.');
+    }
+    var faults = FB.settlementKinds.faults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applySettlementKinds(mod) {
+    var touched = SETTLEMENT_KIND_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(FBDATA[key])) FBDATA[key] = {};
+      mergeTable(FBDATA[key], mod[key]);
+    });
+    if (touched.length && FB.settlementKinds) FB.settlementKinds.invalidate();
     return mod;
   }
   /* ===== end settlement kind validator ===== */

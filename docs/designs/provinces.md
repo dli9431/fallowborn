@@ -686,46 +686,103 @@ period_1204_inhabited_terrain has technology impact none. Baseline habitation, l
 
 ## Local life as data
 
-Each visible settlement adds its kind's weight to its county's market stock:
-`balance.settlementMarketWeights` (default city 1.6, town 1.25, castle 0.9) and
-`balance.settlementMarketWeightDefault` (0.55) for a kind that map does not list.
-`js/market.js` reads them only through its region "Local life: settlement market
-weight" (`FB.settlementMarketWeight(kind)`). Era, government form, bookmark and mod
-layers may tune both; exact keys are in `docs/MODDING.md` (Local life as data).
-Settlement rank, promotion, founding capacity and naming still use the fixed rules in
-`js/world.js` described above: the head becomes at least a town at development 4 and a
-city at 7, the second slot at least a town at 6, founding capacity grows at development
-3, 5, 7 and 9, and a county has at most eight slots.
+Each visible settlement adds its kind's weight to its county's market stock. The
+weight is `balance.settlementMarketWeights[kind]` when that map lists the kind (default
+city 1.6, town 1.25, castle 0.9), else the kind row's `marketWeight` (below), else
+`balance.settlementMarketWeightDefault` (0.55). `js/market.js` reads them only through
+its region "Local life: settlement market weight" (`FB.settlementMarketWeight(kind)`).
+Era, government form, bookmark and mod layers may tune both balance keys; exact keys
+are in `docs/MODDING.md` (Local life as data). The default kind rows declare no
+weight, so village, town and city keep their balance weights.
 
 ### Settlement kinds
 
-Reserved. `FBDATA.settlementKinds` (`data/settlement_kinds.js`, blocks "default kinds"
-and "period kinds") will describe settlement kinds as data. The table is empty and
-nothing reads it. A row is keyed by the kind id:
+`FBDATA.settlementKinds` (`data/settlement_kinds.js`, blocks "default kinds" and
+"period kinds") describes settlement kinds as data. The settlement rules of
+`js/world.js` read it through the same `js/market.js` region, the first script after
+`js/world.js`, which extends `FB.settlementKindRank`, `FB.siteKindRank`,
+`FB.settlementsOf`, `FB.settlementCapacity`, `FB.settlementVisibleCount`,
+`FB.settlementDevelopment`, `FB.settlementName` and `FB.validateBookmark` in place.
+The rows compile once per catalogue, active world and mod change. A row is keyed by
+the kind id:
 
 | Field | Meaning |
 |---|---|
-| `name` | Routed display name |
-| `rank` | Order of size and standing; `village` 0, `town` 1, `city` 2 |
-| `promote` | Ordered `{ slot, dev, to }` steps: the slot becomes at least kind `to` at development `dev`; promotions chain through the rows they reach |
-| `decline` | Reserved for decline and abandonment below a development level |
-| `founding` | Development levels at which a county headed by this kind gains a settlement slot |
-| `marketWeight` | Market stock the settlement adds, replacing its `settlementMarketWeights` entry |
-| `folk` | Career role pool of its residents, replacing its `localFolkProfessionPools` entry |
+| `name` | Display name, routed through `FB.dataText` (`FB.settlementKinds.name(state, kind)`) |
+| `rank` | 0, 1 or 2: the tier the map marker, settlement taxes, lordships and population read (village 0, town 1, city 2) |
+| `promote` | Ordered `{ to, dev, slot }` steps: the site in slot `slot` (any slot when left out) becomes kind `to`, of higher rank, at development `dev` |
+| `decline` | Ordered `{ to, below, devastated, warDays }` steps: the site becomes kind `to`, of lower rank, while every condition given holds |
+| `abandon` | `{ below, devastated, warDays }`: a generated site of this kind drops out of sight while every condition given holds |
+| `founding` | Rising development levels; a county whose head site has this kind gains founding capacity at each |
+| `marketWeight` | Market stock the settlement adds when `settlementMarketWeights` does not list the kind |
+| `folk` | Career roles of its residents, used when `localFolkProfessionPools` does not list the kind |
 | `buildingRoles` | Building roles the kind favours |
-| `eligible` | Optional `eras`, `cultures`, `faiths` and `terrain` lists and `coastal`, limiting where the kind appears |
-| `names` | The settlement name pool its generated sites use |
-| `requiresTech` | Optional technology id the kind needs |
+| `eligible` | `eras`, `cultures`, `faiths` and `terrain` lists and `coastal`, limiting where the kind can be reached |
+| `names` | The `settlementNames` pool generated sites of the kind are named from |
+| `requiresTech` | A technology the county's realm must know before a site can reach the kind |
 
-The default rows reproduce today's values: `village` (rank 0; promote slot 0 to `town` at
-4 and slot 1 to `town` at 6; founding at 3, 5, 7 and 9; weight 0.55), `town` (rank 1;
-promote slot 0 to `city` at 7; weight 1.25) and `city` (rank 2; weight 1.6). Other
-authored kinds keep rank 0, and `castle` keeps its 0.9 weight in the balance key until
-it has a row. The released 867 and 1066 starts keep the village, town and city ladder.
+A site's live kind starts from its kind in the settlement layout. A kind without a
+row, or one the world does not use, counts as the lowest-ranked kind (the first in
+table order among equals). The site then takes every promotion step of its kind whose
+slot and development it meets, continuing with the steps of each kind it reaches.
+Then it follows every decline step whose conditions all hold: `below` is development
+below that level, `devastated` a severe market shock in the county (raid devastation
+or hostile armies), and `warDays` a war of the county's holder or any of its lieges
+that has lasted at least that many days. A promotion or decline skips a target the
+place does not fit: its era (settled for the whole world), the county's principal
+culture or a culture descended from a listed one, its principal faith, terrain,
+coast, and the technology its owner's realm has completed. A layout may place any
+kind the world uses; eligibility limits only how sites reach a kind.
+
+Founding capacity is the built-in two or three generated slots for the county plus
+one per `founding` level of the head site's layout kind that development has reached.
+It is never fewer than the authored slots or more than the compiled slots (eight). The
+visible count keeps every anchor of the built-in rule: established charters, a
+standing fort, buildings, family enterprises, local community projects and the
+player's home. A chartered county with established settlements keeps them as they
+are. After that, abandonment removes visible generated sites from the end of the
+list while the last one's live kind has `abandon` conditions that hold and nothing
+anchors it: a settlement lordship, standing fort or building, family enterprise,
+local community project or the player's home. The established count does not
+anchor it, because a campaign records every site it has seen there. The head site
+and authored sites are never abandoned, the established count never falls, and
+nothing is saved: the site returns when the conditions end.
+
+`FB.settlementDevelopment` names the next development level that promotes a site or
+adds founding capacity. A promotion of the head to rank 1 or 2, or of the second
+site to rank 1, uses the existing `head_town`, `head_city` and `second_town` codes;
+others are `head_`, `second_` or `site_<n>_` followed by the kind id. Declines are not
+projected. Sites generated when a world compiles are named from the lowest kind's
+`names` pool, else from their culture's pool. `FB.settlementKinds.folk(kind)` and
+`FB.settlementKinds.buildingRoles(kind)` return a kind's resident roles and building
+roles; local folk still draw from `localFolkProfessionPools`, and building choice
+does not read the roles yet.
+
+`FBDATA.settlementKindWorlds` keys a bookmark id to `{ kinds, revisions }`: `kinds`
+is the list of kinds that bookmark's worlds use, and `revisions` may give one world
+revision its own list, or `null` for every kind. A bookmark it does not list, or
+lists as `null`, uses every kind. The released 867 and 1066 bookmarks list village,
+town and city, so a new kind never changes them. There the default rows reproduce
+the former fixed rules exactly: village (rank 0; slot 0 to town at 4, slot 1 to town
+at 6), town (rank 1; slot 0 to city at 7) and city (rank 2), each founding at 3, 5, 7
+and 9.
+
+`FB.settlementKinds.faults(data)` checks both tables without writing anything. World
+validation adds each fault, prefixed "Settlement kinds:", accepts a layout settlement
+of any kind with a row, and rejects a kind the world does not use. JSON mods add or
+replace rows of both tables by id (`docs/MODDING.md`). Live kinds are derived on
+every read and never saved, so the save format is unchanged.
+
+Technology impact: `settlement_kinds` is none. Settlements grow, decline and found
+places with development, war and devastation, not with a discovery; village, town
+and city need no research. A kind that names `requiresTech` is reached only once the
+county's realm knows it, and until then the site keeps its kind.
 
 ## Presentation
 
 Period presentation uses the existing map markers, crest canvases and purse displays. The map's fixed-size art cache includes style data; retained topbar and player-host crests include the era's emblem style. House identity, names, shape-coded settlement kinds, hit targets and keyboard/mobile flows stay the same. Purse accessible labels use the resolved localized currency label and the normal long money formatter. The title shell always retains the game's own heraldic crest.
+
+Settlement kinds add no new surface. The map draws a site of any kind with the village, town or city marker of its rank. Settlement lists keep their village, town and city icons, and an added kind shows the village icon. The development line names promotions with its existing phrases.
 
 County details and Governance's direct-county rows show Popular support beside its
 tax/levy multiplier. This is the support contribution, not the final tax or levy:

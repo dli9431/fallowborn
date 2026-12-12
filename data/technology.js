@@ -375,6 +375,12 @@ window.FBDATA = window.FBDATA || {};
         rationale:'Conditions of land, climate, season, war, holder identity, communities, development, settlement, date and nearby sites attach and detach their modifiers without research. They describe local circumstances rather than a learned capability, and their population growth and research speed effects stack on the existing rates.'
       },
       /* ----- end local life reviews ----- */
+      /* ----- Local life: settlement kinds technology impact review ----- */
+      settlement_kinds:{
+        mode:'none',
+        rationale:'A settlement grows, shrinks and founds new places with its county’s development, wars and devastation, not with a discovery. Village, town and city need no research; a kind that names requiresTech is reached only once the county’s realm knows it, and until then the settlement keeps the kind it has.'
+      },
+      /* ----- end settlement kinds review ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],
         fallback:'Turnshoe Boots and Nasal Helm remain available without technology.',
