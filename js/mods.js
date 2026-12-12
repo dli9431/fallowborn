@@ -4044,11 +4044,82 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end revolt kind validator ===== */
 
-  /* ===== Revolts and descent: historical uprising validator ===== */
+  /* ===== Revolts and descent: historical uprising validator =====
+     historicalUprisings rows are added or replaced by id. The root stays out
+     of the effective catalogue fingerprint until a mod authors it. A row may
+     name a bookmark or place a campaign lacks; it is inert there. */
+  PUBLIC_KEYS.historicalUprisings = true;
+  authoringRoots.push('historicalUprisings');
   function validateHistoricalUprisings(mod) {
+    if (!own(mod, 'historicalUprisings')) return mod;
+    if (!plainObject(mod.historicalUprisings)) fail('historicalUprisings', 'must be an object keyed by id.');
+    Object.keys(mod.historicalUprisings).forEach(function (id) {
+      validateUprisingRow(mod.historicalUprisings[id], id, 'historicalUprisings.' + id);
+    });
     return mod;
   }
+  function validateUprisingRow(row, id, path) {
+    if (!/^[a-z][a-z0-9_]*$/.test(id)) fail(path, 'needs a lower case id.');
+    onlyFields(row, { name:true, news:true, kind:true, window:true, places:true, conditions:true,
+      chance:true, leader:true, storyFoundation:true }, path);
+    ['name', 'news'].forEach(function (key) {
+      if (typeof row[key] !== 'string' || !row[key].trim()) fail(path + '.' + key, 'must be non-empty text.');
+    });
+    if (row.kind !== 'commons_tax' && !own(FBDATA.revoltKinds || {}, row.kind))
+      fail(path + '.kind', 'names no revolt kind.');
+    onlyFields(row.window, { yearMin:true, yearMax:true }, path + '.window');
+    var from = row.window.yearMin, to = row.window.yearMax;
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to - from > 500)
+      fail(path + '.window', 'needs whole years with yearMin no later than yearMax, at most 500 apart.');
+    if (!plainObject(row.places) || !Object.keys(row.places).length)
+      fail(path + '.places', 'must list county or title ids by bookmark id.');
+    Object.keys(row.places).forEach(function (bookmark) {
+      var list = row.places[bookmark];
+      validateIdList(list, path + '.places.' + bookmark);
+      if (list.some(function (place) { return !/^[a-z0-9_]+$/.test(place); }))
+        fail(path + '.places.' + bookmark, 'holds a value that is not a county or title id.');
+    });
+    if (row.conditions !== undefined) {
+      var conditions = row.conditions, at = path + '.conditions';
+      onlyFields(conditions, { holderFaiths:true, holderCultures:true, supportBelow:true,
+        atWar:true, governments:true }, at);
+      [['holderFaiths', FBDATA.religions], ['holderCultures', FBDATA.cultures],
+        ['governments', FBDATA.governmentForms]].forEach(function (pair) {
+        if (conditions[pair[0]] !== undefined) validateIdList(conditions[pair[0]], at + '.' + pair[0], pair[1]);
+      });
+      if (conditions.supportBelow !== undefined && (!finiteNumber(conditions.supportBelow) ||
+          conditions.supportBelow < -100 || conditions.supportBelow > 100))
+        fail(at + '.supportBelow', 'must be a support value from -100 to 100.');
+      if (conditions.atWar !== undefined && typeof conditions.atWar !== 'boolean')
+        fail(at + '.atWar', 'must be true or false.');
+    }
+    if (!finiteNumber(row.chance) || row.chance <= 0 || row.chance > 1)
+      fail(path + '.chance', 'must be a yearly chance above 0 and at most 1.');
+    var leader = row.leader;
+    onlyFields(leader, { generate:true, characterId:true }, path + '.leader');
+    if ((leader.generate === undefined) === (leader.characterId === undefined))
+      fail(path + '.leader', 'needs exactly one of generate or characterId.');
+    if (leader.generate !== undefined) {
+      var made = leader.generate, madeAt = path + '.leader.generate';
+      onlyFields(made, { culture:true, faith:true, sex:true }, madeAt);
+      if (!own(FBDATA.cultures, made.culture)) fail(madeAt + '.culture', 'names no culture.');
+      if (!own(FBDATA.religions, made.faith)) fail(madeAt + '.faith', 'names no faith.');
+      if (made.sex !== undefined && made.sex !== 'm' && made.sex !== 'f') fail(madeAt + '.sex', 'must be m or f.');
+    } else if (typeof leader.characterId !== 'string' || !leader.characterId) {
+      fail(path + '.leader.characterId', 'must be a character or bookmark actor id.');
+    }
+    if (row.storyFoundation !== undefined) {
+      var story = (FBDATA.storyInstances || {})[row.storyFoundation] ||
+        (FBDATA.storyFoundations || {})[row.storyFoundation];
+      if (!story || story.type !== 'polity_foundation')
+        fail(path + '.storyFoundation', 'names no polity foundation.');
+    }
+  }
   function applyHistoricalUprisings(mod) {
+    if (!own(mod, 'historicalUprisings')) return mod;
+    FBDATA.historicalUprisings = combinedTable(FBDATA.historicalUprisings,
+      mod.historicalUprisings, 'historicalUprisings');
+    FB.registerUprisingMessages(mod.historicalUprisings);
     return mod;
   }
   /* ===== end historical uprising validator ===== */
