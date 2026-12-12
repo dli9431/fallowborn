@@ -15,12 +15,20 @@
    (wars, hosts, samples). The numbers are printed on one "EC01 baseline" line per
    start and attached as JSON, for comparison by the later measured-budget card on
    the same CI runner type. Nightly season medians come from the nightly
-   season-timing report (tests/e2e/measure/season-timing.js), not from this spec. */
+   season-timing report (tests/e2e/measure/season-timing.js), not from this spec.
+
+   Measured budget: each case also compares its medians with the recorded
+   baseline medians below (same spec, same repeats, same CI runner type) and
+   prints one "Economy budget" line per start with the ratio, the run's own
+   noise (interquartile range over the median) and whether the metric is within
+   max(1.05, 1 + noise) of its baseline. The comparison is reported, not
+   asserted: single CI runs are too noisy for a hard timing gate. */
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'js/armies.js', 'js/logistics.js', 'js/market.js', 'js/treasury.js', 'js/actions.js', 'js/wars.js',
   'js/main.js', 'js/day_phases.js', 'js/civic_transactions.js', 'js/story_opening_goals.js',
-  'js/station.js', 'js/modifiers.js', 'js/economy.js', 'data/economy.js', 'data/markets.js'
+  'js/station.js', 'js/modifiers.js', 'js/economy.js', 'data/economy.js', 'data/markets.js',
+  'js/fiscal.js', 'js/government_revenue.js', 'data/supply_traditions.js', 'data/tax_sources.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { startParityGame, FRESH_JOURNEYS } = require('../support/game/parity');
@@ -33,7 +41,24 @@ const STARTS = [
   { label:'867', bookmark:'867', scenario:'baron' },
   { label:'1066', bookmark:'1066', scenario:'baron' }
 ];
-const REPEATS = { supply:5, supplyDays:6, season:9, tax:12, taxBatch:5 };
+const REPEATS = { supply:5, supplyDays:6, season:9, tax:12, taxBatch:5, fineBatch:100 };
+/* Baseline medians in ms, recorded by this spec before the economy data
+   systems landed (https://github.com/dli9431/fallowborn/actions/runs/48912664392). */
+const BASELINE = {
+  '476':  { supplyPerHostDay:0.075, marketSeason:9.6,  treasurySeason:90.8, playerTaxParts:0.29 },
+  '867':  { supplyPerHostDay:0.106, marketSeason:13.6, treasurySeason:52.7, playerTaxParts:0.16 },
+  '1066': { supplyPerHostDay:0.078, marketSeason:8.0,  treasurySeason:44.2, playerTaxParts:0.17 }
+};
+const BUDGET_RATIO = 1.05;
+
+function budgetRow(base, current) {
+  if (!current || current.median === null || !base) return { base:base, median:null, ratio:null, noise:null, within:null };
+  const ratio = current.median / base;
+  const noise = current.median > 0 && current.q3 !== null ? (current.q3 - current.q1) / current.median : 0;
+  const limit = Math.max(BUDGET_RATIO, 1 + noise);
+  const r = function (n) { return Math.round(n * 1000) / 1000; };
+  return { base:base, median:current.median, ratio:r(ratio), noise:r(noise), limit:r(limit), within:ratio <= limit };
+}
 
 for (const start of STARTS) {
   test('economy baseline: ' + start.label, async function ({ page }, testInfo) {
@@ -56,7 +81,14 @@ for (const start of STARTS) {
       function stats(values) {
         return { n:values.length, median:round(median(values)),
           min:values.length ? round(Math.min.apply(null, values)) : null,
-          max:values.length ? round(Math.max.apply(null, values)) : null };
+          max:values.length ? round(Math.max.apply(null, values)) : null,
+          q1:quartile(values, 0.25), q3:quartile(values, 0.75) };
+      }
+      function quartile(values, at) {
+        if (!values.length) return null;
+        const sorted = values.slice().sort(function (a, b) { return a - b; });
+        const pos = (sorted.length - 1) * at, lo = Math.floor(pos), hi = Math.ceil(pos);
+        return round(sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo));
       }
       const errors = [];
       function note(where, error) {
@@ -193,6 +225,30 @@ for (const start of STARTS) {
           taxMs.push((now() - t0) / opts.taxBatch);
         } catch (error) { note('playerTaxParts', error); break; }
       }
+      /* The baseline tax figure sits near the timer's resolution, so the same
+         call is also timed in larger batches, beside the typed tax source pass
+         it now includes (FB.taxSourceRevenue with the call's shared settlement
+         context) and the customary settlement assessment it starts from. */
+      const fine = { tax:[], typed:[], customary:[] };
+      let typedLines = null;
+      if (FB.taxSourceRevenue && FB.settlementActorFiscal) {
+        try {
+          const context = {};
+          const customary = FB.settlementActorFiscal(s, 'player', context).tax;
+          typedLines = FB.taxSourceRevenue(s, 'player', customary, context).lines.map(function (line) { return line.id; });
+          for (let r = 0; r < opts.tax; r++) {
+            let t0 = now();
+            for (let k = 0; k < opts.fineBatch; k++) FB.playerTaxParts(s);
+            fine.tax.push((now() - t0) / opts.fineBatch);
+            t0 = now();
+            for (let k = 0; k < opts.fineBatch; k++) FB.taxSourceRevenue(s, 'player', customary, context);
+            fine.typed.push((now() - t0) / opts.fineBatch);
+            t0 = now();
+            for (let k = 0; k < opts.fineBatch; k++) FB.settlementActorFiscal(s, 'player', {});
+            fine.customary.push((now() - t0) / opts.fineBatch);
+          }
+        } catch (error) { note('fine tax timing', error); }
+      }
 
       return {
         workload:{ realms:Object.keys(s.realms).length, wars:wars.length, stagedHosts:stagedHosts,
@@ -202,6 +258,8 @@ for (const start of STARTS) {
           armyTickDayMs:stats(armyTickDay), hostDays:hostDays,
           aggregatePerHostDayMs:hostDays ? round(supplyMs / hostDays) : null },
         marketSeasonMs:stats(marketMs), treasurySeasonMs:stats(treasuryMs), playerTaxPartsMs:stats(taxMs),
+        fineTax:{ batch:opts.fineBatch, playerTaxPartsMs:stats(fine.tax), taxSourceRevenueMs:stats(fine.typed),
+          settlementActorFiscalMs:stats(fine.customary), typedLines:typedLines },
         errors:errors
       };
     }, REPEATS);
@@ -212,6 +270,19 @@ for (const start of STARTS) {
     await testInfo.attach('economy-baseline-' + start.bookmark + '.json', {
       body:Buffer.from(JSON.stringify(summary, null, 2), 'utf8'), contentType:'application/json'
     });
+    const base = BASELINE[start.bookmark];
+    const budget = { start:start.label, limitRatio:BUDGET_RATIO,
+      supplyPerHostDay:budgetRow(base.supplyPerHostDay, result.supply.perHostDayMs),
+      marketSeason:budgetRow(base.marketSeason, result.marketSeasonMs),
+      treasurySeason:budgetRow(base.treasurySeason, result.treasurySeasonMs),
+      playerTaxParts:budgetRow(base.playerTaxParts, result.playerTaxPartsMs),
+      fineTax:{ playerTaxParts:result.fineTax.playerTaxPartsMs.median,
+        taxSourceRevenue:result.fineTax.taxSourceRevenueMs.median,
+        settlementActorFiscal:result.fineTax.settlementActorFiscalMs.median,
+        typedShare:result.fineTax.playerTaxPartsMs.median && result.fineTax.taxSourceRevenueMs.median !== null
+          ? Math.round(result.fineTax.taxSourceRevenueMs.median / result.fineTax.playerTaxPartsMs.median * 1000) / 1000 : null } };
+    console.log('Economy budget ' + JSON.stringify(budget));
+    testInfo.annotations.push({ type:'economy-budget', description:JSON.stringify(budget) });
 
     expect(result.workload.wars, 'Staged wars').toBeGreaterThan(0);
     expect(result.workload.stagedHosts, 'Staged hosts').toBeGreaterThanOrEqual(4);
