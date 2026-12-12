@@ -32,19 +32,24 @@ dependsOnRuntime(__filename,['index.html','data/bookmark_manifest.js','js/bookma
 
 // Predecessor sources receive every later implemented native contribution from
 // fixtures/bookmark-composition/native-later-contributions.json, so only unreviewed drift differs.
-async function catalogue(page) {
+// signatureOnly stops after the whole-projection fingerprint. The per-root,
+// story, world and revision validation report costs several seconds per page,
+// so only the caller that compares that report builds it.
+async function catalogue(page,signatureOnly) {
   return page.evaluate(function (input) {
     const projected = {};
     input.roots.forEach(function (key) { if (Object.prototype.hasOwnProperty.call(FBDATA,key)) projected[key] = FBDATA[key]; });
+    const signature = FB.mods.fingerprint(projected);
+    if (input.signatureOnly) return {signature:signature};
     const roots = {};
     Object.keys(projected).forEach(function (key) { roots[key] = FB.mods.fingerprint({value:projected[key]}); });
-    return {signature:FB.mods.fingerprint(projected),roots:roots,starts:FBDATA.startScenarios.map(function (row) { return row.id; }),
+    return {signature:signature,roots:roots,starts:FBDATA.startScenarios.map(function (row) { return row.id; }),
       declarations:Object.keys(FBDATA.storyInstances),registry:FB.stories.list().map(function (row) { return row.id; }),
       stories:Object.keys(FBDATA.storyInstances).map(function (id) { return {id:id,fingerprint:FB.mods.fingerprint(FBDATA.storyInstances[id])}; }),
       worlds:input.ids.map(function (id) { if (!projected.bookmarks[id]) return {id:id,missing:true}; return {id:id,raw:FB.mods.fingerprint(projected.bookmarks[id]),
         revisions:FB.bookmarkRevisions(id,projected.bookmarks[id]).map(function (world) { return world.revision; }),
         faults:FB.bookmarkRevisions(id,projected.bookmarks[id]).map(function (world) { return FB.validateBookmark(world); })}; })};
-  },{ids:allWorlds,roots:publicRoots});
+  },{ids:allWorlds,roots:publicRoots,signatureOnly:!!signatureOnly});
 }
 async function withLegacy(browser,fn) {
   const context = await browser.newContext(), page = await context.newPage(), guard = installPageGuards(page);
@@ -189,7 +194,8 @@ for (const id of remaining) for (const retained of [false,true]) {
     test.skip(!info.project.name.endsWith('-served'),'Pinned source interception requires a served origin.');
     await withLegacy(browser,async function (oldPage) {
       await Promise.all([openGame(page,info),openGame(oldPage,info)]);
-      expect((await catalogue(page)).signature).toBe((await catalogue(oldPage)).signature);
+      const catalogues = await Promise.all([catalogue(page,true),catalogue(oldPage,true)]);
+      expect(catalogues[0].signature).toBe(catalogues[1].signature);
       if (retained) await oldPage.evaluate(function (id) {
         if (FBDATA.bookmarks[id].revisions && FBDATA.bookmarks[id].revisions.baseline) FBDATA.bookmarks[id].revision = 'baseline';
       },id);

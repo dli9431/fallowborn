@@ -48,10 +48,12 @@ test('shared 634 boot preserves the former catalogue fingerprint and restores an
   try {
     await installLegacy568(oldPage);
     await installLegacy634(oldPage,legacy);
-    await openGame(oldPage,info);
-    await openGame(page,info);
+    // The two pages share nothing, so boot and fingerprint them together; each
+    // full content preparation takes many seconds on a loaded runner.
+    await Promise.all([openGame(oldPage,info),openGame(page,info)]);
     await assertLegacy634(oldPage);
-    expect(await catalogue(page)).toEqual(await catalogue(oldPage));
+    const catalogues = await Promise.all([catalogue(page),catalogue(oldPage)]);
+    expect(catalogues[0]).toEqual(catalogues[1]);
     await oldPage.evaluate(function () { FBDATA.bookmarks['634'].revision = 'baseline'; });
     await beginBookmarkFromTitle(oldPage,'634','farmer_634');
     await oldPage.evaluate(function () { FB.state.player.gold -= 3; });
