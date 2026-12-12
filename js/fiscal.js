@@ -17,7 +17,12 @@
     return FB.treasuryPreserved(state,'player') ? FB.treasuryDynasticBudget(state) :
       FB.playerCivilianBudget(state,economy,ignoreAssignments);
   }
-  function rules() { return FBDATA.balance.fiscalCrisis; }
+  /* Economy as data: typed taxes and levies. The crisis stages and their
+     costs (fiscalCrisis, data/map_data.js) and the event customs a settlement
+     or land sale restricts (data/tax_sources.js) are balance keys read through
+     FB.balanceFor with the player's realm as the subject. Stage consequences
+     as a data list extend this region. */
+  function rules(state) { return FB.balanceFor(state, 'player', 'fiscalCrisis'); }
   function count(key) {
     const timing = FB.game && FB.game._fastForwardTiming;
     if (timing) timing.count('Fiscal ' + key);
@@ -25,7 +30,7 @@
   function record(state) { return state && state.fiscalCrisis; }
   function ensure(state) {
     if (!state.fiscalCrisis) state.fiscalCrisis = {
-      basis:Math.max(rules().minimumIncome, budget(state,null,true).receipts), stage:0, since:null, lowSince:null,
+      basis:Math.max(rules(state).minimumIncome, budget(state,null,true).receipts), stage:0, since:null, lowSince:null,
       active:false, recovering:false, lastSeason:Math.floor(state.turn / 90), nextChange:null,
       settlement:null, nextSettlement:0
     };
@@ -46,20 +51,20 @@
   FB.fiscalSupport = function (state, pid) {
     const r = record(state);
     return r && FB.station.isLanded(state.player, state) && state.holder && state.holder[pid] === 'player'
-      ? -r.stage * rules().supportStep : 0;
+      ? -r.stage * rules(state).supportStep : 0;
   };
   FB.fiscalStanding = function (state, rid) {
     const r = record(state), realm = state.realms && state.realms[rid];
     return r && FB.station.isLanded(state.player, state) && rid !== 'player' &&
       (rid === state.player.liege || realm && realm.liege === 'player')
-      ? -r.stage * rules().standingStep : 0;
+      ? -r.stage * rules(state).standingStep : 0;
   };
   FB.fiscalAuthority = function (state) {
     const r = record(state);
-    return r && FB.station.mayHoldCouncil(state.player, state) ? -r.stage * rules().authorityStep : 0;
+    return r && FB.station.mayHoldCouncil(state.player, state) ? -r.stage * rules(state).authorityStep : 0;
   };
   FB.fiscalCrisisQuote = function (state) {
-    const r = record(state), b = rules(), debt = Math.max(0, -purse(state).gold);
+    const r = record(state), b = rules(state), debt = Math.max(0, -purse(state).gold);
     const basis = r ? r.basis : b.minimumIncome;
     return { debt:debt, basis:basis, stage:r ? r.stage : 0,
       active:!!(r && r.active), recovering:!!(r && r.recovering),
@@ -85,7 +90,7 @@
       return;
     }
     r = r || ensure(state);
-    const b = rules(), debt = Math.max(0, -purse(state).gold);
+    const b = rules(state), debt = Math.max(0, -purse(state).gold);
     if (!r.active) {
       if (debt > r.basis * b.entrySeasons) {
         if (r.since === null) {
@@ -109,7 +114,7 @@
   };
   FB.fiscalSeason = function (state, economy) {
     if (!FB.station.isLanded(state.player, state)) { FB.fiscalDay(state); return; }
-    const r = ensure(state), b = rules();
+    const r = ensure(state), b = rules(state);
     const season = Math.floor(state.turn / 90);
     if (r.lastSeason === season) return;
     r.lastSeason = season;
@@ -148,7 +153,7 @@
     }
   };
   FB.fiscalSettlementQuote = function (state) {
-    const q = FB.fiscalCrisisQuote(state), b = rules();
+    const q = FB.fiscalCrisisQuote(state), b = rules(state);
     return { ready:q.canSettle, amount:q.debt, turn:state.turn,
       endTurn:state.turn + b.settlementSeasons * 90,
       nextSettlement:state.turn + b.cooldownSeasons * 90,
@@ -160,7 +165,7 @@
     const r = ensure(state);
     const paidLimits = FB.playerComposition(state);
     r.settlement = { paidLimits:paidLimits, remaining:q.amount, original:q.amount, endTurn:q.endTurn,
-      acceptedTurn:state.turn, recoveryLimit:r.basis * rules().recoverySeasons,
+      acceptedTurn:state.turn, recoveryLimit:r.basis * rules(state).recoverySeasons,
       lastPayment:0, closed:false };
     r.nextSettlement = q.nextSettlement;
     purse(state).gold = 0;
@@ -174,7 +179,7 @@
   FB.fiscalAssignedIncome = function (state, surplus) {
     const r = record(state);
     return FB.fiscalSettlementActive(state)
-      ? Math.min(r.settlement.remaining, Math.max(0, surplus) * rules().assignmentShare) : 0;
+      ? Math.min(r.settlement.remaining, Math.max(0, surplus) * rules(state).assignmentShare) : 0;
   };
   function normalTax(state, pid) {
     return FB.countyTaxBase(state, pid, FBDATA.balance.taxPerDev || 1.5, 0);
@@ -210,7 +215,7 @@
         !state.treasuryAccounting || state.treasuryAccounting.mode !== 'active') return out;
     const reserves = FB.treasuryConstructionReserves(state);
     const taxes = {};
-    for (const pid of state.player.provs) if (saleCountyEligible(state, pid)) taxes[pid] = Math.ceil(normalTax(state, pid) * rules().saleSeasons);
+    for (const pid of state.player.provs) if (saleCountyEligible(state, pid)) taxes[pid] = Math.ceil(normalTax(state, pid) * rules(state).saleSeasons);
     for (const rid of FB.playerVassals(state)) {
       if (!saleBuyerEligible(state, rid)) continue;
       count('buyer budget projections');
@@ -225,7 +230,7 @@
   FB.fiscalLandSaleQuote = function (state, pid, rid) {
     if (!saleEligible(state, pid, rid) || !state.treasuryAccounting ||
         state.treasuryAccounting.mode !== 'active') return null;
-    const base = normalTax(state, pid), price = Math.ceil(base * rules().saleSeasons);
+    const base = normalTax(state, pid), price = Math.ceil(base * rules(state).saleSeasons);
     const reserves = FB.treasuryConstructionReserves(state);
     if (price <= 0 || FB.treasuryAvailable(state, rid) - (reserves[rid] || 0) < price) return null;
     const contract = FB.feudalContractOf(state, rid), charter = FB.feudalCharterDef(contract.charterId);
@@ -243,7 +248,7 @@
     FB.treasuryTransfer(state, q.rid, 'player', q.price, false);
     if (!state.fiscalLandSales) state.fiscalLandSales = {};
     state.fiscalLandSales[q.pid] = { rid:q.rid, price:q.price,
-      resaleAfter:state.turn + rules().cooldownSeasons * 90, refunded:false };
+      resaleAfter:state.turn + rules(state).cooldownSeasons * 90, refunded:false };
     FB.fiscalDay(state);
     FB.news(state, FB.msg('news.fiscal.land_sale',
       'You receive {money:price} for a hereditary grant of {province}. Its lord remains your {term:vassal}.',
@@ -274,15 +279,17 @@
   FB.fiscalEventRestriction = function (state, option, ctx) {
     if (!FB.fiscalSettlementActive(state) && !state.fiscalLandSales) return null;
     const effects = [option.effects, option.success && option.success.effects, option.failure && option.failure.effects];
+    const revocation = FB.balanceFor(state, 'player', 'fiscalCrisisRevocationCustoms');
+    const recruitment = FB.balanceFor(state, 'player', 'fiscalCrisisRecruitCustoms');
     for (const fx of effects) {
       if (!fx) continue;
       const customs = Array.isArray(fx.custom) ? fx.custom : [fx.custom];
       for (const id of customs) {
-        if (id === 'vassal_reclaim' || id === 'vassal_refuse') {
+        if (revocation.indexOf(id) >= 0) {
           const reason = FB.fiscalRevocationReason(state, state.player.revokeRid || ctx.rid);
           if (reason) return reason;
         }
-        if (['war_mercs', 'ghw_recruit_mercenaries', 'ghw_recruit_knights', 'ghw_recruit_adventurers'].indexOf(id) >= 0 && FB.fiscalRestriction(state))
+        if (recruitment.indexOf(id) >= 0 && FB.fiscalRestriction(state))
           return FB.fiscalRestriction(state);
       }
     }

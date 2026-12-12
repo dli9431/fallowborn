@@ -392,6 +392,29 @@ a second screen. Resolve everything skips the additional presentation.
 Peace-term lists reserve an inset for bullets within the content column, with
 wrapped lines aligned beneath each item's text in both outcomes and campaign reports.
 
+## Economy as data
+
+### Supply traditions
+
+Automatic provisioning's reserve targets (85 for AI hosts, 75 when the
+player's automation target is unset, clamped from 25 to 100), the regional
+purchase depth (2 safe overland steps), the purchase dues split (0.8 to the
+direct holder and 0.2 to the sovereign when they differ), the requisition
+consequences (a food shock of the taken share of demand, at most 0.35, severe
+from 0.2, for 2 seasons; Popular support and a forced holder's Standing fall
+by the taken share times 40, at most 2, with that Standing dropping to at most
+-25) and the automatic resupply search (60 counties) are balance keys in
+data/supply_traditions.js. js/logistics.js reads them through FB.balanceFor
+with the host's realm as the subject, and the forced-supply explanation shows
+the Standing ceiling it applies. With today's values supply plays as before.
+FB.supplyBalanceFaults checks a mod's values. The daily drain and purchase
+keys stay in data/map_data.js. The older distance drain and friendly-ground
+recovery in js/armies.js remain as the fallback for a build without
+js/logistics.js; the daily path never reaches them while provisioning loads.
+Supply traditions (supplyTraditions, with the default row customary_supply)
+and depots (supplyDepots) are reserved and unread. Keys, ranges and shapes:
+docs/MODDING.md (Economy as data). Technology impact: none for this move.
+
 ## Causes and defensive alliances
 
 Player offensive wars require a semantic cause. `FB.warCauses(state)` returns cause

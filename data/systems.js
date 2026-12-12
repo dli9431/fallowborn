@@ -55,3 +55,17 @@ FBDATA.systems = {
   royal_council:{ id:'royal_council', desc:'Great officers and royal council decisions.', defaultEnabled:true, modules:['council','institutions'] },
   estates:{ id:'estates', desc:'The assembly of sworn lords and its motions.', defaultEnabled:true, modules:['parliament'] }
 };
+
+/* Economy as data: period council and assembly availability. A row makes a
+   period council or assembly (FBDATA.periodCouncils, FBDATA.periodAssemblies)
+   available for the player's realm by date, faith, culture or government
+   form; the royal_council and estates systems above keep today's council and
+   Estates. Each region keeps one block. Empty and unread until a region's rows
+   are authored; docs/MODDING.md (Economy as data) records the row shape. */
+FBDATA.institutionAvailability = {
+  /* West: councils and assemblies of data/councils_west.js. */
+
+  /* East: councils and assemblies of data/councils_east.js. */
+
+  /* South: councils and assemblies of data/councils_south.js. */
+};

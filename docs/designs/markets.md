@@ -465,6 +465,12 @@ Typed material exchanges and producer diversion
 
 Optional production exchange profiles quote actual source market prices for already-existing exact material lots, with explicit finite source ownership, buyer demand/budget and actual cash. One county or one existing adjacent market edge is supported; intercounty exchange blocks while either realm is at war. The transaction never fills lots from the broad commodity baskets. At the actual seasonal market boundary, declared typed output from an actually staffed household enterprise can be diverted to its existing lawful production asset. marketEnterpriseOutput excludes that exact physical share, ordinary household income excludes its corresponding proceeds, and armyProducerSnapshot excludes the same income base. All other output, price, army allocation, wages and broad county stocks retain their canonical owners. Receipts and typed inventory live solely in state.production. finite_production_exchange is none because ordinary exchange and allocation need no discovery; recipe gates remain separate. See docs/designs/production.md for the exact accounting equations and independent ordinary JSON examples.
 
+## Economy as data
+
+### Market profiles
+
+The terrain output table (with hills as the fallback row and 0.1 for a good a row omits), the demand ratios (wares 0.28, materials 0.22, transport 0.18, luxuries 0.045 plus development times 0.006 up to 0.075 more, 0.1 for other goods), the building, trade technology, coastal and development production terms (0.012 per building, 0.35, 0.08 food and 0.05 transport on the coast, 0.86 plus development times 0.025), the war disruption shock (-0.25 production, +0.12 demand, -0.35 flow for 2 seasons), the crisis ratio (0.25) and the seasonal price smoothing (0.5) are balance keys in data/market_profiles.js. js/market.js reads them through FB.balanceFor with the county's owner as the subject; a market season compiles one profile per realm, so the county loops stay constant time. With today's values stocks, prices and flows are unchanged. FB.marketProfileBalanceFaults checks a mod's values. The settlement weights of the county base are not part of this move. Terrain rows (marketTerrainOutput), demand profiles by culture and faith (marketDemandProfiles, with the default row customary_demand) and declared shocks (marketShocks) are reserved and unread. Keys, ranges and shapes: docs/MODDING.md (Economy as data). Technology impact: none.
+
 ## Presentation
 
 ### Market lens and sheet

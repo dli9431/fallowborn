@@ -728,6 +728,26 @@ Focus and deed variants
 
 A period, culture or role that does the same kind of work with its own wording, symbol, scene or numbers is a variant under the existing focus or deed id, not a new id; a different role doing different work gets its own id. Variants are read through one pure resolver in js/actions.js: the first variant whose selector (the shared context fields plus rolesAny and rolesNone) the player meets supplies its fields, otherwise the base record applies. Preview, tick, run, the Deeds panel, the Play button scene and shortcut labels all read the resolved record, so never read a focus or deed's numbers from FBDATA directly where a variant could apply. Nothing about a variant is saved. Dated authoring goes in data/actions_<date>.js (one FBDATA.datedActions table per bookmark date, merged once in load order before the first catalogue) and the events those records queue in data/events_actions_<date>.js, so each date can be authored without touching shared files. A record whose work still runs in the engine accepts only label, desc, icon and art variants until its work becomes a data routine. The independent action-variants-psalter.json (by bookmark) and action-variants-vigils.json (by culture) imports vary the same focus's wording and numbers, and the psalter import also varies a deed's label and cost; a malformed variant rejects the whole import before any catalogue changes. Exact fields are in docs/MODDING.md (Focus and deed variants). Technology impact is none: variants change how existing work is described and priced, not who may do it.
 
+## Economy as data
+
+The council and Estates, taxes and the treasury, county markets and field supply keep their tuning in data. Each system's constants are balance keys in its own data file (data/institution_rules.js, data/tax_sources.js, data/market_profiles.js, data/supply_traditions.js) with the values the engine used before, read through FB.balanceFor, so tune them by era, government form, bookmark or mod balance rather than by editing engine code. Change a key in the layer that owns the difference: a government form for its own realms, a bookmark for one start, a mod for a whole campaign. An object or list key is replaced whole, so restate every row you keep. Typed tables for each system are reserved, empty and not yet read; regional rows go in their region's file and join the shared table at load, rejecting an id another file declares. Exact keys, values, ranges, reserved shapes and the protected default row ids are in docs/MODDING.md (Economy as data). Technology impact is none: the move changes no eligibility.
+
+### Council and Estates
+
+Authority, its drift, the seat and temper thresholds, every Standing and authority delta, the Estates vote weights and the motion length are balance keys in data/institution_rules.js. Period councils and assemblies are reserved for data/councils_west.js, data/councils_east.js and data/councils_south.js, each with one availability block in data/systems.js; the royal council and the Estates stay player-only.
+
+### Typed taxes and levies
+
+The castellany rent, the host upkeep goods and base basket and the event customs a fiscal settlement restricts are balance keys in data/tax_sources.js. Tax sources and extraordinary levies are reserved for data/taxes_west.js, data/taxes_east.js and data/taxes_south.js.
+
+### Market profiles
+
+The terrain output table, demand ratios, coastal, building and development terms, the war shock, the crisis ratio and price smoothing are balance keys in data/market_profiles.js. Terrain rows, demand profiles and declared shocks are reserved for its default and content blocks.
+
+### Supply traditions
+
+The reserve targets, regional depth, dues split, requisition consequences and resupply search limit are balance keys in data/supply_traditions.js. Supply traditions and depots are reserved for its default and content blocks.
+
 ## Local life as data
 
 Local life numbers are balance keys: yearly county support retention, the size, ages, livelihoods and stations of settlement households, the local activity wait and each settlement kind's market weight. Tune them in the balance object of an era, government form, bookmark or mod, never in js/modifiers.js, js/localfolk.js or js/market.js. Each key is checked beyond its type (ranges, [fewest, most] pairs, the exact fields of a household table, settlement kind maps and career role pools) in the local life region of js/balance.js, so every layer rejects the same faults. A layer replaces a table key whole, so repeat every kind or field you keep. The defaults reproduce the former engine constants exactly, and the household draws keep their seeded order, so changing a default changes every start that does not override it. local-life-setup.spec.js imports a JSON mod that overrides every key and compares seeded 867 and 1066 starts, seasons and years with the former engine. Exact keys are in docs/MODDING.md (Local life as data). Technology impact is none: the move gates nothing.
