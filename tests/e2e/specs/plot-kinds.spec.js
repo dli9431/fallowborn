@@ -15,6 +15,7 @@ dependsOnRuntime(__filename, [
   'data/traits.js'
 ]);
 const { test, expect } = require('../support/fixture');
+const { installPageGuards } = require('../support/page-contract');
 const { openGame } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
@@ -38,7 +39,11 @@ function measuredByPlayer(plot, target, dead, captive, leverage, hearing, offens
 
 /* Values measured in CI with the engine as it was before plot rows declared
    their own outcomes, severities, limits and AI weights (base 01d7a3ab), by
-   these same staged scenarios. */
+   these same staged scenarios. The whole-state hash of the plot scenarios is
+   compared with the same scenario on the plot data in its older shape
+   (olderPlotSources), so changes elsewhere in the saved state do not move
+   it; the season and year passes keep the hashes the other court life
+   specs share. */
 const ABBASID = 'ro_abbasid_g1_ruler', ABYSSINIA = 'ro_abyssinia_g1_ruler';
 const TODAY = {
   plots:{
@@ -59,8 +64,7 @@ const TODAY = {
       measuredByPlayer('fabricated_charge', 'ro_d_essex_g1_ruler', false, false, true, 3, [2], 997862563),
       measuredByPlayer('sabotage', 'bath', false, false, true, 1, [1], 174203302)
     ],
-    rng:174203302, uid:1574, stateBytes:1994120,
-    sha256:'b1e5dd2435e3796feba8609eb851d28169f9c8d356afe19f258d0a2d431a3f0a'
+    rng:174203302, uid:1574
   },
   ai:{
     started:[
@@ -71,10 +75,8 @@ const TODAY = {
       ['assassination', 'ro_asturias_g1_ruler', 'ro_c_santander_g1_child2', 'forceful', true, false],
       ['assassination', 'ro_crete_g1_ruler', 'ro_crete_g1_child2', 'bought', true, false]
     ],
-    schemes:0, rng:2490554981, uid:1574, stateBytes:1985044,
-    sha256:'adcb246cc6592df6b08c74791b4da13dbff7efec3024cef387cd421118e41db5'
+    schemes:0, rng:2490554981, uid:1574
   },
-  signature:'effective-1-877d44689a55587c464058766af30f5a0d0f0ba29769961a177c7e64712d9ae8',
   parity:{
     '867':[
       { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 },
@@ -200,24 +202,100 @@ function playAiYears() {
     state:JSON.stringify(s), rng:FB.getRngState() >>> 0, uid:FB.getUidCounter() };
 }
 
+const gameRoot = path.resolve(__dirname, '..', '..', '..');
+function shippedSource(file) {
+  return fs.readFileSync(path.join(gameRoot, file), 'utf8').replace(/\r\n/g, '\n');
+}
+
+/* The shipped plot data rewritten to the shape it had before rows declared
+   their kinds: string outcomes, no severity, flags, limits or weights, and no
+   plot kind review. With otherConstants the foothold constants also hold
+   other values. */
+function olderPlotSources(otherConstants) {
+  let intrigue = shippedSource('data/intrigue.js'), technology = shippedSource('data/technology.js');
+  const rows = [
+    ["outcome:{ kind:'death' }", "outcome:'death'"],
+    ["outcome:{ kind:'captive' }", "outcome:'captive'"],
+    ["outcome:{ kind:'leverage' }", "outcome:'leverage'"],
+    ["outcome:{ kind:'foothold', favorLoss:25, standingLoss:25 }", "outcome:'foothold'"],
+    ["outcome:{ kind:'countyModifier', modifier:'covert_sabotage' }", "outcome:'covert_sabotage'"]
+  ];
+  if (otherConstants) {
+    rows.push(["footholdKinds:['restoration', 'office', 'council', 'landed', 'claim'],\n  footholdFavorLoss:25",
+      "footholdKinds:['claim', 'landed', 'council', 'office', 'restoration'],\n  footholdFavorLoss:40"]);
+  }
+  rows.forEach(function (row) {
+    expect(intrigue.split(row[0]).length, row[0]).toBe(2);
+    intrigue = intrigue.replace(row[0], row[1]);
+  });
+  const fields = /\n {2}\],\n {2}severity:[^;]*?ai:\{ weight:\d+ \}\n\};/g;
+  expect((intrigue.match(fields) || []).length).toBe(5);
+  intrigue = intrigue.replace(fields, '\n  ]\n};');
+  const review = /\n {6}\/\* ----- Court life as data: plot kind review ----- \*\/[\s\S]*?\/\* ----- end court life plot kind review ----- \*\//;
+  expect(review.test(technology)).toBe(true);
+  technology = technology.replace(review, '');
+  return { 'data/intrigue.js':intrigue, 'data/technology.js':technology };
+}
+
+async function serveSources(page, sources) {
+  for (const file of Object.keys(sources)) {
+    await page.route('**/' + file, function (route) {
+      return route.fulfill({ contentType:'application/javascript', body:sources[file] });
+    });
+  }
+}
+
+/* One load on the shipped sources and one, in a second browser context, on the
+   plot data in its older shape. Both loads run side by side, so the pair
+   costs about one boot. */
+async function shippedAndOlder(page, browser, otherConstants, load) {
+  const context = await browser.newContext({ viewport:{ width:1280, height:800 }, locale:'en-US', timezoneId:'UTC' });
+  try {
+    const older = await context.newPage(), guard = installPageGuards(older);
+    await serveSources(older, olderPlotSources(otherConstants));
+    const results = await Promise.all([load(page), load(older)]);
+    expect(guard.faults, 'older shape page').toEqual([]);
+    return { shipped:results[0], older:results[1] };
+  } finally {
+    await context.close();
+  }
+}
+
+/* One staged scenario from the same seeded start on both shapes. */
+async function playShippedAndOlder(page, browser, testInfo, play, arg) {
+  const runs = await shippedAndOlder(page, browser, false, async function (target) {
+    await openGame(target, testInfo);
+    await startDeterministicGame(target);
+    const outcome = await target.evaluate(function () { return FBDATA.plots.assassination.outcome; });
+    return { outcome:outcome, run:fingerprint(await target.evaluate(play, arg)) };
+  });
+  expect([runs.shipped.outcome, runs.older.outcome]).toEqual([{ kind:'death' }, 'death']);
+  return { shipped:runs.shipped.run, older:runs.older.run };
+}
+
+function withoutState(run) {
+  const out = Object.assign({}, run);
+  delete out.stateBytes;
+  delete out.sha256;
+  return out;
+}
+
 test('the five default plots reproduce today’s outcomes and sentences on fixed scenarios',
-  async function ({ page }, testInfo) {
-    await openGame(page, testInfo);
-    await startDeterministicGame(page);
-    const run = fingerprint(await page.evaluate(playDefaultPlots, DEFAULT_PLOTS));
-    await testInfo.attach('default-plots', { body:JSON.stringify(run, null, 2), contentType:'application/json' });
-    expect(run.rows.filter(function (row) { return row.missing; })).toEqual([]);
-    expect(run).toEqual(TODAY.plots);
+  async function ({ page, browser }, testInfo) {
+    const runs = await playShippedAndOlder(page, browser, testInfo, playDefaultPlots, DEFAULT_PLOTS);
+    await testInfo.attach('default-plots', { body:JSON.stringify(runs, null, 2), contentType:'application/json' });
+    expect(runs.shipped.rows.filter(function (row) { return row.missing; })).toEqual([]);
+    expect(withoutState(runs.shipped)).toEqual(TODAY.plots);
+    expect(runs.older).toEqual(runs.shipped);
   });
 
 test('AI scheme choice and seasonal resolution reproduce today’s yearly passes',
-  async function ({ page }, testInfo) {
-    await openGame(page, testInfo);
-    await startDeterministicGame(page);
-    const run = fingerprint(await page.evaluate(playAiYears));
-    await testInfo.attach('ai-years', { body:JSON.stringify(run, null, 2), contentType:'application/json' });
-    expect(run.started.length).toBeGreaterThan(0);
-    expect(run).toEqual(TODAY.ai);
+  async function ({ page, browser }, testInfo) {
+    const runs = await playShippedAndOlder(page, browser, testInfo, playAiYears);
+    await testInfo.attach('ai-years', { body:JSON.stringify(runs, null, 2), contentType:'application/json' });
+    expect(runs.shipped.started.length).toBeGreaterThan(0);
+    expect(withoutState(runs.shipped)).toEqual(TODAY.ai);
+    expect(runs.older).toEqual(runs.shipped);
   });
 
 /* Older stacks: an intrigue tuning and a whole hostile row in the former shape. */
@@ -236,19 +314,69 @@ const OLDER_MODS = [
   } } }
 ];
 
-test('an older mod stack keeps today’s signature', async function ({ page }, testInfo) {
-  await openGameWithMods(page, testInfo, OLDER_MODS);
-  const signature = await page.evaluate(function () {
-    FB.mods.assertReady();
-    return { count:FB.mods.count(), signature:FB.mods.sig(),
-      sabotage:FB.intriguePlotKind('sabotage') };
+/* A stack that authors a plot kind field: one shipped row in the newer shape
+   with its own AI weight. */
+const AUTHORED_MODS = [
+  { name:'Authored blackmail weight', plots:{ blackmail:{
+    name:'Blackmail', icon:'✉', need:12,
+    desc:'Gather exact leverage over a person with something to lose.',
+    hostile:true, scope:'character_same_sovereign', offense:'blackmail',
+    target:'intrigue_character', accomplice:true, outcome:{ kind:'leverage' }, baseChance:0.35,
+    methods:[
+      { id:'careful', name:'Stolen Letters', profile:'careful' },
+      { id:'bought', name:'Bribed Servant', profile:'bought_access' },
+      { id:'forceful', name:'Close Surveillance', profile:'forceful' }
+    ],
+    severity:{ failed:1, successful:1 }, ai:{ weight:25 }
+  } } }
+];
+
+function readSignature() {
+  FB.mods.assertReady();
+  const plots = FBDATA.plots;
+  return { count:FB.mods.count(), signature:FB.mods.sig(),
+    shape:[plots.assassination.outcome, plots.fabricated_charge.outcome, plots.abduction.severity || null,
+      FBDATA.intrigue.footholdFavorLoss, !!FBDATA.techImpactReviews.features.plot_kinds] };
+}
+
+/* The stack's signature on the shipped catalogue and on the same catalogue
+   with the plot data in its older shape and other foothold constants. */
+function signaturesOf(page, browser, testInfo, mods) {
+  return shippedAndOlder(page, browser, true, async function (target) {
+    await openGameWithMods(target, testInfo, mods);
+    return target.evaluate(readSignature);
   });
-  expect(signature.count).toBe(2);
-  expect(signature.signature).toBe(TODAY.signature);
-  expect(signature.sabotage).toEqual({ id:'sabotage',
-    outcome:{ kind:'countyModifier', modifier:'covert_sabotage' },
-    severity:{ failed:1, successful:1 }, violent:true, warning:false, onePerTarget:false, weight:10 });
-});
+}
+
+/* The plot kind fields, the foothold constants and the plot kind review stay
+   out of an older stack's signature: the shipped catalogue and the same
+   catalogue in the older shape give that stack one signature. */
+test('an older mod stack keeps its signature whether or not plot rows declare their kinds',
+  async function ({ page, browser }, testInfo) {
+    const runs = await signaturesOf(page, browser, testInfo, OLDER_MODS);
+    const shipped = runs.shipped, older = runs.older;
+    const sabotage = await page.evaluate(function () { return FB.intriguePlotKind('sabotage'); });
+    expect(shipped.count).toBe(2);
+    expect(older.count).toBe(2);
+    expect(shipped.shape).toEqual([{ kind:'death' }, { kind:'foothold', favorLoss:25, standingLoss:25 },
+      { failed:2, successful:2 }, 25, true]);
+    expect(older.shape).toEqual(['death', 'foothold', null, 40, false]);
+    expect(shipped.signature).toMatch(/^effective-1-/);
+    expect(older.signature).toBe(shipped.signature);
+    expect(sabotage).toEqual({ id:'sabotage',
+      outcome:{ kind:'countyModifier', modifier:'covert_sabotage' },
+      severity:{ failed:1, successful:1 }, violent:true, warning:false, onePerTarget:false, weight:10 });
+  });
+
+test('a mod stack that authors a plot kind field binds the plot rows to its signature',
+  async function ({ page, browser }, testInfo) {
+    const runs = await signaturesOf(page, browser, testInfo, AUTHORED_MODS);
+    const shipped = runs.shipped, older = runs.older;
+    expect([shipped.count, older.count]).toEqual([1, 1]);
+    expect(older.shape).toEqual(['death', 'foothold', null, 40, false]);
+    expect(shipped.signature).toMatch(/^effective-1-/);
+    expect(older.signature).not.toBe(shipped.signature);
+  });
 
 /* Seeded starts pass a season boundary and a year boundary, staged directly
    as the daily-phase guard does, and fingerprint the complete state. */

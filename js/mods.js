@@ -2337,10 +2337,10 @@ window.FBMODS = window.FBMODS || [];
       requiredText(def.desc, path + '.desc');
       requiredText(def.icon, path + '.icon');
       if (def.icon.length > 16) fail(path + '.icon', 'must be at most 16 characters.');
-      if (typeof def.bonusKey !== 'string' ||
-          !/^[a-z][a-z0-9_]*$/.test(def.bonusKey)) {
-        fail(path + '.bonusKey', 'must be a lowercase bonus key.');
-      }
+      /* Economy as data: a council bonus key with its own consumer, or a
+         realm-scope key of the effect key registry. */
+      const bonusFault = FB.councilBonusKeyFault(def.bonusKey, FBDATA);
+      if (bonusFault) fail(path + '.bonusKey', bonusFault);
       if (!finiteNumber(def.bonusAmount) || def.bonusAmount < 0 ||
           def.bonusAmount > 100) {
         fail(path + '.bonusAmount', 'must be a number from 0 to 100.');
@@ -2350,8 +2350,9 @@ window.FBMODS = window.FBMODS || [];
       if (def.tierMin !== undefined) integerRange(def.tierMin, 0, 7, path + '.tierMin');
       if (def.station === undefined && def.tierMin === undefined)
         fail(path, 'needs station or tierMin.');
-      if (def.holderEligibility !== 'direct_vassal') {
-        fail(path + '.holderEligibility', 'must be direct_vassal.');
+      if (typeof def.holderEligibility !== 'string' ||
+          !own(FBDATA.councilEligibility || {}, def.holderEligibility)) {
+        fail(path + '.holderEligibility', 'must name a councilEligibility kind.');
       }
     }
     for (const seatId of BASELINE_COUNCIL_SEATS) {
@@ -3248,6 +3249,9 @@ window.FBMODS = window.FBMODS || [];
     validateFiguresAndGarments(mod);
     validateRevoltsAndDescent(mod);
     validateTypedTaxes(mod);
+    validateInstitutionVocabulary(mod);
+    validateSupplyTraditions(mod);
+    validateMarketContent(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -4082,6 +4086,9 @@ window.FBMODS = window.FBMODS || [];
     }
     applyRevoltsAndDescent(mod);
     applyTypedTaxes(mod);
+    applyInstitutionVocabulary(mod);
+    applySupplyTraditions(mod);
+    applyMarketContent(mod);
     if (mod.seasonKinds) mergeTable(FBDATA.seasonKinds, mod.seasonKinds);
     if (mod.climateZones) mergeTable(FBDATA.climateZones, mod.climateZones);
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
@@ -4621,6 +4628,129 @@ window.FBMODS = window.FBMODS || [];
     return mod;
   }
   /* ===== end typed tax source and levy validator ===== */
+
+  /* ===== Economy as data: council and Estates vocabulary validator =====
+     Mods may add or replace rule rows per government form or culture
+     (institutionRules), council holder eligibility kinds
+     (councilEligibility), motion and agenda effects (institutionEffects),
+     period councils and assemblies (periodCouncils, periodAssemblies) and
+     their availability rows (institutionAvailability), merged by id; a row
+     the mod names replaces the one before it whole, and no row can be
+     removed. The roots stay out of the effective catalogue fingerprint until
+     a mod authors them. validateBeforeApply calls
+     validateInstitutionVocabulary after typed taxes, on the staged
+     catalogue, so a row may name a government form, culture, faith, bloc,
+     modifier, privilege, policy or agenda the same mod adds; M.apply calls
+     applyInstitutionVocabulary after typed taxes. Applying replaces each
+     table, which is what refreshes the compiled indexes (js/council.js) and
+     registers each effect's handler as an event custom effect
+     (js/parliament.js). */
+  var INSTITUTION_ROOTS = ['institutionRules', 'councilEligibility', 'institutionEffects',
+    'periodCouncils', 'periodAssemblies', 'institutionAvailability'];
+  INSTITUTION_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
+  function validateInstitutionVocabulary(mod) {
+    var touched = INSTITUTION_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length && !own(mod, 'councilSeats')) return mod;
+    var faults = FB.institutionRuleFaults(FBDATA)
+      .concat(FB.councilEligibilityFaults(FBDATA), FB.periodInstitutionFaults(FBDATA));
+    var effects = FBDATA.institutionEffects || {}, owners = {};
+    Object.keys(effects).forEach(function (id) {
+      var row = effects[id];
+      var name = plainObject(row) && typeof row.handler === 'string' ? row.handler : id;
+      if (!own(owners, name)) owners[name] = id;
+      faults.push.apply(faults, FB.institutionEffectFaults(id, row, FBDATA, owners));
+    });
+    if (faults.length) fail(touched[0] || 'councilSeats', faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applyInstitutionVocabulary(mod) {
+    var touched = INSTITUTION_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      FBDATA[key] = combinedTable(FBDATA[key], mod[key], key);
+    });
+    if (!touched.length && !own(mod, 'councilSeats')) return mod;
+    if (FB.institutionVocabularyChanged) FB.institutionVocabularyChanged();
+    if (FB.institutionEffectsChanged) FB.institutionEffectsChanged();
+    return mod;
+  }
+  /* ===== end council and Estates vocabulary validator ===== */
+
+  /* ===== Economy as data: supply tradition validator =====
+     Mods may add or replace supply traditions (supplyTraditions) and depots
+     (supplyDepots), merged by id; a row the mod names replaces the one
+     before it whole, so the default customary_supply row can be retuned
+     but never removed. A supply train is an ordinary unitClasses row with
+     the supply_train role and supplyDays, checked with the unit classes.
+     validateBeforeApply calls validateSupplyTraditions after the council
+     and Estates vocabulary, on the staged catalogue, so a row may name a
+     culture, faith or government form the same mod adds; M.apply calls
+     applySupplyTraditions after applyInstitutionVocabulary. Applying replaces each table, and it also refreshes
+     the compiled tables (js/logistics.js) because the same mod may have
+     changed unit classes or buildings in place. */
+  var SUPPLY_ROOTS = ['supplyTraditions', 'supplyDepots'];
+  SUPPLY_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
+  function validateSupplyTraditions(mod) {
+    var touched = SUPPLY_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    var faults = FB.supplyTraditionFaults(FBDATA);
+    if (faults.length) fail(touched[0], faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applySupplyTraditions(mod) {
+    SUPPLY_ROOTS.forEach(function (key) {
+      if (own(mod, key)) FBDATA[key] = combinedTable(FBDATA[key], mod[key], key);
+    });
+    if (FB.invalidateSupplyTraditions) FB.invalidateSupplyTraditions();
+    return mod;
+  }
+  /* ===== end supply tradition validator ===== */
+
+  /* ===== Economy as data: typed market table validator =====
+     Mods may add or replace terrain output rows (marketTerrainOutput),
+     demand profiles (marketDemandProfiles), declared shocks (marketShocks)
+     and bookmark world endowment tables (marketEndowmentWorlds), merged by
+     id; a row the mod names replaces the one before it whole. The roots stay
+     out of the effective catalogue fingerprint until a mod authors them.
+     validateBeforeApply calls validateMarketContent after the supply
+     traditions, on the staged catalogue, so a row may name a good, culture,
+     faith, climate zone or endowment the same mod adds; only the mod's own
+     rows are checked. M.apply calls applyMarketContent after the supply
+     traditions and replaces each table, which refreshes the compiled demand
+     profiles. */
+  var MARKET_ROOTS = ['marketTerrainOutput', 'marketDemandProfiles', 'marketShocks', 'marketEndowmentWorlds'];
+  MARKET_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
+  function validateMarketContent(mod) {
+    var touched = MARKET_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    var faults = FB.marketContentFaults(FBDATA, mod);
+    if (faults.length) fail(touched[0], faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applyMarketContent(mod) {
+    MARKET_ROOTS.forEach(function (key) {
+      if (own(mod, key)) FBDATA[key] = combinedTable(FBDATA[key], mod[key], key);
+    });
+    return mod;
+  }
+  /* ===== end typed market table validator ===== */
 
   /* Period appearance. validateBeforeApply calls validatePeriodAppearance
      after content periods; M.apply calls applyPeriodAppearance after it

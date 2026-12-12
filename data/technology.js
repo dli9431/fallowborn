@@ -376,6 +376,17 @@ window.FBDATA = window.FBDATA || {};
       typed_tax_sources:{ mode:'none', rationale:'How a realm assesses its tax, by land, people, a faith or culture community, trade or tribute, follows its government, culture, faith and era. Every realm keeps its customary revenue, and no discovery grants or ends a tax.' },
       extraordinary_levies:{ mode:'none', rationale:'A ruler may ask for an extraordinary levy with the consent its council or Estates require. Consent, Standing and popular support govern it; no discovery grants or blocks the asking.' },
       /* ----- end typed taxes and levies reviews ----- */
+      /* ----- Economy as data: council and Estates vocabulary reviews ----- */
+      council_estates_vocabulary:{ mode:'none', rationale:'Who may hold a great office, what a seat grants, how authority drifts, how heavily each bloc counts in the Estates and what a motion or agenda changes follow the government, culture and period of the realm, not a discovery. The customary council and Estates keep their terms in every era, and a period council or assembly opens by date, faith, culture or government alone.' },
+      /* ----- end council and Estates vocabulary reviews ----- */
+      /* ----- Economy as data: supply traditions reviews ----- */
+      supply_traditions:{ mode:'none', rationale:'How a host forages, pastures its horses, raids for food and what its requisitions cost follows its culture, faith, government form and arms, not a discovery. Every host keeps the customary supply, and existing supply technology still reduces consumption and improves loading.' },
+      supply_depots:{ mode:'none', rationale:'A depot is a duty of an existing building role: the building keeps its own construction and technology gates, and a depot only refills hosts in range from the finite stock of its county.' },
+      supply_trains:{ mode:'none', rationale:'A supply train is a unit class of the supply_train role; any technology or culture it needs is the class’s own requiresTech or culture gate. The role itself grants nothing, and no shipped class has it.' },
+      /* ----- end supply traditions reviews ----- */
+      /* ----- Economy as data: market profiles review ----- */
+      market_profiles:{ mode:'none', rationale:'What a county produces, asks for and suffers follows its land, weather, communities and dated events. Good roles, demand profiles, declared shocks and endowment tables describe those circumstances; no discovery grants or blocks them, and every county keeps its market.' },
+      /* ----- end market profiles review ----- */
       /* ----- Local life: technology impact reviews ----- */
       conditional_modifiers:{
         mode:'none',

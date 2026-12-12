@@ -4032,10 +4032,14 @@ record: when supplied, it replaces the complete effective record after validatio
 }
 ```
 
-Seat ids and `bonusKey` values are lowercase stable ids. `name`, `icon`, and `desc`
-are required display fields; `bonusAmount` is a number from 0 through 100, and
-`tierMin` is an integer player tier from 0 through 7. The first schema supports only
-`holderEligibility:"direct_vassal"`. The rules record supports only
+Seat ids are lowercase stable ids. `name`, `icon`, and `desc` are required display
+fields; `bonusAmount` is a number from 0 through 100, and `tierMin` is an integer
+player tier from 0 through 7. `bonusKey` is one of the council bonus keys with their
+own consumers (`FBDATA.councilBonusConsumers`: `tax`, `levy`, `build`, `piety`,
+`plot`) or any effect key of `FBDATA.fxKeys` whose scopes include `realm`; the council
+adds such a seat's bonus to the player's realm effects, so every consumer of that key
+reads it. `holderEligibility` names a `FBDATA.councilEligibility` kind (Economy as
+data, Council and Estates), including one the same mod adds. The rules record supports only
 `schemerTraits`, an id list resolved against the effective trait table, including traits
 declared by the same mod. Unknown fields, references, or enum values reject the whole mod
 before mutation.
@@ -5540,12 +5544,12 @@ data in two forms.
   type, and an object or list key is replaced whole. A mod is also rejected
   when a key below leaves its range; the check reads the balance table the mod
   composes over the active one, so paired limits are checked together.
-- Reserved tables. The typed tables below are declared, empty and unread, and
-  a mod cannot add to them yet. Their record shapes are fixed here so the
-  regional files can be authored against them. A regional table joins its
-  shared table at load, and an id another file already declares stops the
-  load with an error. The tax source and extraordinary levy tables are live
-  (Typed taxes and levies below).
+- Typed tables. The council and Estates tables (Council and Estates below),
+  the tax source and extraordinary levy tables (Typed taxes and levies below),
+  the market tables (Market profiles below) and the supply tradition and depot
+  tables (Supply traditions below) are live. A regional table joins its shared
+  table at load, and an id another file already declares stops the load with
+  an error.
 
 Protected default row ids: `customary_council` and `customary_estates`
 (`institutionRules`), `customary_revenue` (`taxSources`), `customary_demand`
@@ -5617,27 +5621,101 @@ to 1000000; `parliamentVoteMin` and `parliamentVoteMax` 0 to 1 with the
 minimum not above the maximum; `parliamentMotionDays` a whole number 1 to
 3600.
 
-Reserved tables (`data/institution_rules.js`, regional rows in
+Tables (`data/institution_rules.js`, regional rows in
 `data/councils_west.js`, `data/councils_east.js` and `data/councils_south.js`
-as `FBDATA.councils_<region>` and `FBDATA.assemblies_<region>`):
+as `FBDATA.councils_<region>` and `FBDATA.assemblies_<region>`). A mod may add
+rows to `institutionRules`, `councilEligibility`, `institutionEffects`,
+`periodCouncils`, `periodAssemblies` and `institutionAvailability`, or replace a
+same-id row whole; no row can be removed. Every row is checked against the
+catalogue the mod composes, so it may name a government form, culture, faith,
+bloc, modifier, privilege, policy or agenda the same mod adds; one fault
+rejects the whole mod before mutation. The royal council and the Estates
+remain player-only.
 
 - `FBDATA.institutionRules[id]`: `{ institution:'council'|'estates',
-  governmentForms?, cultures?, balance:{ <council or Estates key>:value } }`.
-  The first matching row's values apply over the balance keys for the realm
-  the system reads; the default rows match every realm and name no keys.
-- `FBDATA.institutionEffects[id]`: one motion or agenda effect,
-  `{ kind:'aid'|'scutage'|'standing'|'authority'|'add_modifier'|'remove_modifier'|'grant_privilege'|'set_law',
-  target?:'liege'|'member'|'seat'|'board'|'vassals', amount?, modifier?,
-  privilege?, law? }`, naming only existing data ids.
-- `FBDATA.periodCouncils[id]`: `{ name, seats:{ <seatId>:{ name, bonusKey,
-  bonusAmount, holderEligibility } }, rules? }`, where `rules` names an
-  `institutionRules` row.
+  governmentForms?, cultures?, balance?:{ <council or Estates key>:value },
+  blocWeights? }`. The council reads the player's realm and the Estates the
+  liege's realm. The first row in table order whose `governmentForms` and
+  `cultures` lists (one to 64 known ids each) both match applies; otherwise
+  the first row without conditions (`customary_council`, `customary_estates`)
+  does, and each institution needs one. A row's `balance` values (only keys
+  starting `council` or `parliament`, keeping the type of their default and
+  the ranges above) replace the layered balance value for that realm; keys it
+  does not name keep the layered value. `blocWeights` (Estates rows only)
+  maps `politicalBlocs` ids to weights from 0 to 100: when the row in force
+  declares weights, a called vote multiplies each sitting bloc's influence by
+  its archetype's weight (archetypes not named keep weight 1) and carries
+  when the weighted support exceeds half the weighted influence. The default rows name no values, so start authority, drift,
+  thresholds, vote weights, the aid curve, motion length and every Standing
+  and authority amount stay as the balance keys above.
+- `FBDATA.councilEligibility[id]`: a council holder kind, `{ governmentForms?,
+  cultures?, faiths?, sameCulture?, sameFaith?, householdOffice?,
+  officeHolder? }`. Every kind admits only living realms sworn directly to the
+  player; each field narrows that: the holder realm's government form,
+  culture or faith in the lists, the same culture or faith as the player,
+  a ruler holding one of the player's household offices (`householdOffice`),
+  or one holding a household office or a public office of the player's realm
+  (`officeHolder`). Shipped kinds: `direct_vassal` (no narrowing, every core
+  seat), `household_officer`, `clerical_vassal` (ecclesiastical principality
+  vassals), `culture_match`, `faith_match` and `office_holder`. Vacancies fill
+  only from eligible vassals.
+- `FBDATA.councilBonusConsumers`: the seat bonus keys with their own
+  consumers (`FB.councilBonus`); any other seat key must be a realm-scope
+  effect key.
+- `FBDATA.institutionEffects[id]`: one motion, agenda or council outcome,
+  `{ institution:'council'|'estates', handler?, steps:[step],
+  requiresSystem?, ensureCouncil?, finishMotion? }`. The handler name (else
+  the id, lowercase) becomes an event custom effect, so an event option names
+  it in `effects.custom`; it may not reuse an engine effect or another row's
+  handler. The shipped rows are the outcomes the engine applied before, under
+  their former names (for example `parliament_aid_up`,
+  `parliament_redress_won`, `parliament_scutage_pass`,
+  `parliament_motion_done`, `council_pet_grant`, `council_charter_seal`).
+  With `requiresSystem` the row does nothing while that system is off;
+  `ensureCouncil` forms the council first and stops if none forms;
+  `finishMotion` closes the pending Estates motion after the steps. At most
+  16 steps run in order; a step with `required:true` that finds no terms of
+  service stops the row, and `when:'motion_customary_law'` runs a step only
+  when customary law held at the motion's start. Amounts are numbers from
+  -100000 to 100000 or numeric balance key names. Step kinds:
+  - `aid` (Estates): `step:1|-1` moves the aid one step, or `delta` adds an
+    amount within the aid bounds.
+  - `scutage` (Estates): `value` true or false.
+  - `set_term` (Estates): `term:'revocationConsent'`, `value` true or false.
+  - `standing`: `amount`, optional lowercase `source`, and `target`:
+    `liege` (Estates); for the council `member` (the sycophant, else a
+    random member), `random_member`, `schemer`, `seat` (with a seat `role`),
+    `board`, `board_first` (with a `count`), `vassals` or
+    `unseated_schemer`.
+  - `authority` (council) and `prestige`: `amount`.
+  - `add_modifier`, `remove_modifier`: a `modifiers` id and
+    `at:'location'|'location_or_home'` (default: the event's county, else the
+    player's seat).
+  - `grant_privilege`: a `privileges` id and `sourceId` (`sourceType`
+    defaults to `charter`).
+  - `set_law`: `law` and `level` naming a level of a stored royal policy.
+  - `clear_flag`: a lowercase player `flag`.
+  - `news`: `message` one of `aid_up`, `aid_down`, `trade_redress`,
+    `scutage`, `levy_relief`, `revocation_consent` (the aid messages say
+    nothing when no aid step ran) or `charter_sealed`.
+- `FBDATA.periodCouncils[id]`: `{ name, seats:{ <seatId>:{ name, desc?,
+  icon?, bonusKey, bonusAmount, holderEligibility, roles?, station?,
+  tierMin? } }, rules? }` (one to 16 seats, checked as catalogue seats),
+  where `rules` names a council `institutionRules` row.
 - `FBDATA.periodAssemblies[id]`: `{ name, tiers:[tier], rules?, agendas? }`,
-  where `agendas` lists `parliamentAgendas` ids.
+  where `tiers` are the player tiers that sit, `rules` names an Estates
+  `institutionRules` row and `agendas` lists the `parliamentAgendas` ids a
+  session may raise.
 - `FBDATA.institutionAvailability[id]` (`data/systems.js`, one block per
   region): `{ institution:<periodCouncils or periodAssemblies id>,
   kind:'council'|'assembly', yearMin?, yearMax?, faiths?, cultures?,
-  governmentForms? }`. The royal council and the Estates remain player-only.
+  governmentForms? }`. The first row in table order whose conditions match
+  the player's realm (a council) or the liege's realm (an assembly) opens
+  that period council or assembly in place of the royal council's seats or
+  the Estates' tiers and agendas; its `rules` row then applies. Without a
+  matching row the royal council and the Estates play as above. The yearly
+  and seasonal council and Estates passes still run only while the
+  `royal_council` and `estates` systems are on.
 
 ### Typed taxes and levies
 
@@ -5753,18 +5831,58 @@ terrain must be a row; the shock terms -1 to 10 and its seasons a whole number
 1 to 40; `marketPriceSmoothing` 0 to 1; the other numbers from zero (coastal
 terms from -1).
 
-Reserved tables (`data/market_profiles.js`, a default block and a content
-block):
+Typed tables (`data/market_profiles.js`, a default block and a content block).
+JSON mods use the same top-level keys, merged by id: a row the mod names
+replaces the one before it whole. Only the rows a mod supplies are checked,
+against the catalogue it composes; a mod with a bad row is rejected before
+anything changes.
 
-- `FBDATA.marketTerrainOutput[terrainId]`: `{ <goodId>:output }`, a row over
-  `marketTerrainBaseOutput`.
-- `FBDATA.marketDemandProfiles[id]`: `{ cultures?, faiths?, goods:{
-  <goodId>:multiplier } }`, weighted by the county's community shares and
-  compiled when those communities change. The default row multiplies every
-  good by 1.
-- `FBDATA.marketShocks[id]`: `{ kind:'dated'|'seasonal'|'climate', yearMin?,
-  yearMax?, seasons?, climateZones?, goods?, production?, demand?, flow?,
-  duration }`.
+- `marketTerrainOutput[terrainId]`: `{ <goodId>:output }`, outputs from 0 to
+  100 that override `marketTerrainBaseOutput` for the goods named. A terrain
+  the balance table lacks gets this row. None by default.
+- `marketDemandProfiles[id]`: `{ cultures?, faiths?, seasons?, goods:{
+  <goodId>:multiplier } }`, multipliers from 0 to 100 on civilian demand.
+  `cultures` and `faiths` cover descendants; a row with both needs both, and a
+  row with neither covers everyone. `seasons` lists calendar seasons 0 (Spring)
+  to 3 (Winter). Matching rows multiply for one community, and a county weights
+  the results by its communities' live counts, counting an uncovered community
+  as 1. The player household's own demand is not scaled. The default row
+  `customary_demand` multiplies every good by 1.
+- `marketShocks[id]`: `{ name, kind, duration, yearMin?, yearMax?, seasons?,
+  climateZones?, places?, goods?, production?, demand?, flow?, severe? }`.
+  `kind` is `dated` (needs `yearMin`; `yearMax` defaults to it), `seasonal`
+  (needs `seasons`) or `climate` (needs `climateZones`). The shock begins in
+  every season its years and calendar seasons admit and lasts `duration`
+  seasons (1 to 40) from each. `places` lists county ids or `d_`, `k_` and
+  `e_` title ids, and `goods` the goods touched; omitting either means all.
+  `production`, `demand` and `flow` are fractions from -1 to 2 that add to
+  other shocks, and `severe` puts the county's prices in the crisis band. At
+  least one of the four is required. A place the running world lacks is inert.
+  Declared shocks are read from the date and never saved. They act on markets
+  and show in the county Market sheet under `name`; they are not devastation
+  for settlements and have no population effect.
+- `marketEndowmentWorlds[bookmarkId]`: `{ duchies?:{ <duchyId>:[typeId] },
+  counties?:{ <countyId>:{ add?, suppress? } } }`, the endowments of one
+  bookmark world. An entry replaces the `marketEndowments` entry of the same
+  duchy or county in that world only; an empty list clears a duchy.
+
+```json
+{
+  "marketShocks": {
+    "irish_harvest_failure": {
+      "name": "Harvest failure", "kind": "dated", "yearMin": 1066,
+      "seasons": [2], "duration": 4, "places": ["k_ireland"],
+      "goods": ["provisions"], "production": -0.4, "severe": true
+    }
+  },
+  "marketDemandProfiles": {
+    "norse_timber": {
+      "cultures": ["norse"], "goods": { "materials": 1.2, "luxuries": 0.9 }
+    }
+  }
+}
+```
+
 
 ### Supply traditions
 
@@ -5786,16 +5904,65 @@ severe burden 0 to 1; the shock seasons a whole number 1 to 40; the loss
 factor 0 to 1000 and its cap 0 to 100; the Standing ceiling -100 to 100; the
 search limit a whole number 1 to 1000.
 
-Reserved tables (`data/supply_traditions.js`, a default block and a content
-block):
+Devastation keys, used only by a tradition that names a devastation chance:
+`supplyDevastationDevLoss` 1 (development lost, never below 1; a whole number
+0 to 10), `supplyDevastationProductionShock` -0.2 and
+`supplyDevastationFlowShock` -0.25 (-1 to 0), `supplyDevastationDemandShock`
+0.15 (0 to 2) and `supplyDevastationShockSeasons` 4 (a whole number 1 to 40),
+a severe market shock on the county with the source `army_devastation`.
+
+Tables (`data/supply_traditions.js`, a default block and a content block).
+A mod's `supplyTraditions` and `supplyDepots` objects add or replace rows by
+id; a named row replaces the earlier one whole, so `customary_supply` can be
+retuned but not removed. Rows are checked on the staged catalogue by
+`FB.supplyTraditionFaults`, so they may name a culture, faith or government
+form the same mod adds.
 
 - `FBDATA.supplyTraditions[id]`: `{ cultures?, faiths?, governmentForms?,
-  unitRoles?, forage?:{ <terrain>:{ <season>:share } }, pasture?:{ terrains,
-  mountedShare }, raidForage?:{ share, devastationChance }, drainMultiplier?,
-  requisition?:{ standing?, support?, devastation? } }`, resolved when a host
-  musters or changes owner, culture or composition and cached on the host.
-  The default row reproduces today's drain, purchase and requisition.
-- `FBDATA.supplyDepots[id]`: `{ buildingRole, capacity, range }`.
+  unitRoles?, priority?, forage?:{ <terrain>:{ <season kind or any>:share } },
+  pasture?:{ terrains, mountedShare }, raidForage?:{ share,
+  devastationChance }, drainMultiplier?, requisition?:{ standing?, support?,
+  devastation? } }`.
+  - Selectors: `cultures`, `faiths` and `governmentForms` list known ids and
+    `unitRoles` known unit roles, each once. A row applies to a host when
+    every selector it names matches the host's realm (its ruler's culture
+    and faith, the realm's government form) and the host's leading role (the
+    role with most men). Of the matching rows the highest `priority` (a
+    whole number -1000 to 1000, default 0) wins, ties by id;
+    `customary_supply` covers every other host and takes no selector or
+    priority.
+  - `drainMultiplier` 0.1 to 5 multiplies the daily use.
+  - `forage` maps up to 32 terrain ids to season kinds (`FBDATA.seasonKinds`
+    ids, read as the county's local season) or `any`, each a share from 0 to
+    0.9 of the daily use the host forages for free there.
+  - `pasture` lists distinct terrains on which the mounted men's horses
+    graze: the use falls by `mountedShare` (0 to 1) of the mounted share of
+    the host's mouths (a mounted man eats as two).
+  - `raidForage`: on hostile ground a host also strips `share` (0 to 1) of
+    its daily use from the county's stock beyond the daily loading limit
+    (fort protection still guards the reserve), and devastates the county
+    with `devastationChance` (0 to 1) each day.
+  - `requisition`: `standing` and `support` (0 to 10) multiply the Standing
+    and Popular support losses of requisition, and `devastation` (0 to 1) is
+    the daily chance a requisition devastates the county.
+- `FBDATA.supplyDepots[id]`: `{ buildingRole, capacity, range }`. A county
+  with a standing building of `buildingRole` (a known building role), held by
+  a host's sovereign and neither occupied nor besieged, is a depot. Each day
+  it refills each host within `range` overland steps (a whole number 0 to 6)
+  towards the host's reserve target by up to `capacity` supply points (0.1
+  to 100), taken from the depot county's provisions stock without coin. A
+  host uses the first depot row by id that has a depot in range, the nearest
+  county first.
+- Supply trains: a `unitClasses` row with the `supply_train` role may set
+  `supplyDays` (above 0 to 365), the days of provisions a hundred men of the
+  class carry. A host's trains carry the men times `supplyDays` divided by
+  the host's men (at least 100) extra days: its carried 100 supply points
+  last that many days longer. No shipped class has the role.
+
+A host's tradition is resolved when it musters or changes owner or leading
+role, and again each season, and cached on the host outside the save. With
+only `customary_supply`, no depot and no train class, supply is exactly as
+before. `FB.armySupplyTradition(state, host)` returns the id in use.
 
 ## County commodity markets
 
@@ -5830,6 +5997,17 @@ top-level keys. Each supplied table is a **complete atomic replacement**, not a 
 
 - Goods ids are the saved vector identities. `order` determines mechanical and UI
   vector order; `name` and `desc` are structured localized data fields.
+- A good may declare `role`. `"food"` makes its civilian demand and output
+  follow county population, with spoilage, the coastal food bonus
+  (`marketCoastalProvisions`), county food modifiers (`marketProvisions`) and
+  unrounded stock. `"carriage"` gives it the coastal transport bonus
+  (`marketCoastalTransport`). `foodShare` (above 0, at most 10; default 1)
+  scales one food good's population demand and output, so a second food good
+  can carry part of a diet. The first food good in `order` is the staple:
+  households eat it, armies draw on it and their concentrations raise its
+  price. A table in which no good declares `food` keeps `provisions` as food,
+  and one with no `carriage` good keeps `transport`, unless that good declares
+  another role.
 - An endowment type may define finite `production` and `flow` fractions from 0 through 2,
   keyed by goods id. Regional rows use stable duchy/county ids and known endowment ids.
   Duchy tags apply first; a county's `suppress` removes them and `add` then contributes

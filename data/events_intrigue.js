@@ -85,6 +85,48 @@ FBDATA.events.push(
   ] }
 );
 
+  /* ----- CT05: West court intrigue ----- */
+FBDATA.events.push(
+{ id:'west_shorn_claimant', title:'A Shorn Head at the Gate',
+  trigger:{ tierMin:3, cultureLineage:['frankish'], yearMin:481, yearMax:987, chance:0.08 },
+  weight:4, cooldown:40,
+  text:'A young man with freshly cropped hair comes to your gate after dark. His kinsmen cut it to bar him from their inheritance, and he asks to be hidden until it grows again.',
+  options:[
+    { label:'Shelter him.', desc:'Mercy is remembered, and so is defiance of his kin.', effects:{ piety:10, prestige:-5 } },
+    { label:'Send him back under escort.', desc:'His kin will count you a friend.', effects:{ prestige:8, piety:-5 } },
+    { label:'Give him silver for the road. ({money:10})', require:{ goldMin:10 }, desc:'Help him on his way without keeping him.', effects:{ gold:-10, piety:5 } }
+  ] },
+{ id:'west_mayors_men', title:'Officers of the Palace',
+  trigger:{ tierMin:4, cultureLineage:['frankish'], yearMin:600, yearMax:751, chance:0.1 },
+  weight:4, cooldown:40,
+  text:'The mayor’s men arrive with polite words and a long memory. They wish to know whose orders you will follow when the king and the mayor disagree.',
+  options:[
+    { label:'Stand with the mayor.', desc:'Power lies where the offices are.', effects:{ prestige:8, piety:-5 } },
+    { label:'Stand with the king.', desc:'An old line still commands old loyalty.', effects:{ piety:8, prestige:-5 } },
+    { label:'Send gifts and promise nothing. ({money:20})', require:{ goldMin:20 }, desc:'Buy time from both.', effects:{ gold:-20, prestige:3 } }
+  ] },
+{ id:'west_burned_hall', title:'Smoke over the Next Hall',
+  trigger:{ tierMin:2, cultureLineage:['norse'], yearMax:1300, chance:0.06 },
+  weight:4, cooldown:40,
+  text:'A neighboring hall burned in the night with its doors held shut. Survivors in scorched cloaks ask for a roof, and the burners will hear who gave one.',
+  options:[
+    { label:'Take them in. ({money:10})', require:{ goldMin:10 }, desc:'Feed and clothe them in front of everyone.', effects:{ gold:-10, prestige:10, piety:3 } },
+    { label:'Turn them away.', desc:'Their feud is not yours.', effects:{ prestige:-6 } },
+    { label:'Post a night watch on your own hall. ({money:5})', require:{ goldMin:5 }, desc:'Make sure no one can bar your doors unseen.', effects:{ gold:-5, prestige:2 } }
+  ] },
+{ id:'west_cupbearer', title:'The Cupbearer Falls Ill',
+  trigger:{ tierMin:3, cultureLineage:['roman', 'gothic', 'frankish', 'german', 'english',
+    'norman', 'italian', 'lombard', 'occitan', 'iberian'], chance:0.03 },
+  weight:3, cooldown:40,
+  text:'Your cupbearer doubles over after tasting the wine at supper. Half the hall looks toward the guest who brought the cask.',
+  options:[
+    { label:'Question the guest before the hall.', desc:'Sharp questions teach you much and offend many.', effects:{ prestige:-5, skills:{ int:1 } } },
+    { label:'Hire a taster and new kitchen hands. ({money:12})', require:{ goldMin:12 }, desc:'Make the next attempt harder.', effects:{ gold:-12, prestige:3 } },
+    { label:'Give thanks and drink water.', desc:'Accuse no one without proof.', effects:{ piety:4 } }
+  ] }
+);
+  /* ----- end CT05 West court intrigue ----- */
+
 /* ----- Court life as data: East plot court events -----
    Household moments beside the East plots of data/plots_east.js, kept to the
    same cultures and dates. */
@@ -145,7 +187,6 @@ FBDATA.events.push(
   ] }
 );
 /* ----- end east plot court events ----- */
-
 
   /* Pack membership is metadata, never a display-field rewrite. */
   for (var i = firstEvent; i < FBDATA.events.length; i++) {
