@@ -2063,9 +2063,10 @@ labelled block per region or part: `data/revolt_kinds.js`
 (`FBDATA.revoltKinds`), `data/uprisings.js` (`FBDATA.historicalUprisings`),
 `data/breakaway_profiles.js` (`FBDATA.breakawayProfiles`),
 `data/descent_paths.js` (`FBDATA.descentPaths`) and
-`data/captivity_profiles.js` (`FBDATA.captivityProfiles`). The tables load empty,
-nothing reads them yet and none is a mod key: every revolt, breakaway and fall
-still behaves as this document and descent.md describe. This section fixes the
+`data/captivity_profiles.js` (`FBDATA.captivityProfiles`). Revolt kinds are
+read and are a mod key (Revolt kinds below). The other four tables load empty,
+nothing reads them yet and none is a mod key: every breakaway and fall still
+behaves as this document and descent.md describe. This section fixes the
 record shapes, default row ids and public functions the revolt, uprising and
 breakaway contracts implement; descent.md holds descent paths and captivity
 profiles. Labelled regions mark where each contract reads its table:
@@ -2120,55 +2121,141 @@ target realm. The scan cadence is realm-free. Values are unchanged:
 
 `revoltCooldownDays` (720) and the commons uprising's own
 `commonsUprisingCooldownDays` (1080) stay separate keys with their earlier
-values. The AI's even choice between talks and suppression, the rebel muster
-fraction and the rebel and independent realm colours remain in js/rebellions.js
-until the revolt kind contract carries them as default row fields.
+values. The AI's choice between talks and suppression and the rebel and
+independent realm colours are fields of the revolt kind (`responses.ai`,
+`rebelRealm`); the rebel muster fraction remains in js/rebellions.js.
 
 ### Revolt kinds
 
-`FBDATA.revoltKinds` is keyed by permanent kind id. A record:
+A revolt kind says why subjects rise against a holder, what they demand, the
+realm they form and the answers open to each side. `FBDATA.revoltKinds`
+(data/revolt_kinds.js) is keyed by permanent kind id and is a mod key
+(docs/MODDING.md, Revolt kinds). js/rebellions.js compiles the table into an
+index when it loads and again when a mod changes it, so the daily and monthly
+passes read a kind in constant time. A record; every field but `name` is
+optional:
 
-- `name`, `desc`, and `news` (`warning`, `muster`, `occupied`, `independence`,
-  `ended`): routed display text with the named placeholders `{county}`,
-  `{counties}`, `{men}` and `{realm}`.
-- `grievance`: `support` (`county`: county popular support is the threshold
-  source), `demand` (`{kind, id}` with kind `privilege`, `office`, `law`,
-  `claimant` or `toleration`), `mismatch` (`faith`, `culture` or null: the
-  holder against the county majority) and `taxBurden` (boolean).
-- `eligibility`: `eras`, `yearMin`, `yearMax`, `cultures` and `faiths` (a listed
-  parent covers its lineage), `governments` (form ids) and `systems` (system ids
-  that must be available).
+- `name` and `desc`: display text (`FB.revoltKindName`).
+- `grievance`:
+  - `support`: `county`, the county's Popular support, which every threshold
+    reads. It is the only source.
+  - `demand`: `{kind, id, level}`, what the rebels ask and what a concession
+    or settlement grants in each county. `privilege` names a privilege whose
+    effect is a county modifier: the player is granted the privilege, an AI
+    holder takes its modifier. `toleration` names a county modifier, which is
+    added. A won modifier may not be one a royal policy level maintains, since
+    the royal policy upkeep (`FB.realmPolicySync`) removes such a modifier
+    from every county its proclaimed level does not cover. `law` names a
+    royal policy `id` with `states: 'levels'` (not a war law) and one of its
+    `level` ids: the player's royal policy
+    moves to that level at no cost and without its enactment effects
+    (`FB.realmPolicyDecree`); an AI holder keeps no royal policy, so a law
+    won from one grants nothing. `office` names an authority office held over a county or a realm;
+    the revolt's leader, else its claimant, is appointed to it in the
+    holder's court. `claimant` and `independence` grant nothing short of
+    victory. Null asks for nothing beyond the settlement.
+  - `mismatch`: `faith` or `culture`: the county majority's faith or culture
+    must differ from the holder's own. Faiths in one fold and cultures of one
+    lineage do not count. Null for none.
+  - `taxBurden`: true when the revolt is also a strike on collection and
+    muster: its counties carry the `commons_uprising` modifier while active.
+  - `exempt`: privilege ids; a county holding one has no grievance of this
+    kind.
+- `eligibility`: `eras` (the campaign era), `yearMin`, `yearMax`, `governments`
+  (the holder's form) and `systems` (each must be available) are read once
+  per holder in each scan. `cultures` and `faiths` match the county majority's
+  culture or faith or any of its parents.
 - `warningDays`, `activeDays`, `discoverySupport`, `musterSupport`,
-  `recoverySupport` and `cooldownDays`, each optional and falling back to the
-  revolt balance keys above.
-- `spread`: `{adjacent, support}`, the neighbouring counties a won siege opens
-  and the support they need.
-- `rebelRealm`: `government` (form id or null), `culture` and `faith` (each
-  `county` majority, `leader` or `claimant`) and `color`.
-- `victory`: `{kind, id}` with kind `independence`, `privilege`, `claimant`
-  (installed on the title), `toleration` or `office`.
-- `defeat`: `supportChange` and `cooldownDays`.
-- `responses`: `player`, a list of `{id, cost, chance}` with id `concede`,
-  `negotiate` or `suppress`, and `ai`, data weights `{negotiate, suppress}`.
-- `events`: event ids by moment (`warning`, `muster`, `response`, `ended`); a
-  missing id uses the generic commons uprising events.
+  `recoverySupport` and `cooldownDays`: the kind's own numbers. Each left out
+  reads its revolt balance key (`revoltWarningDays`, `revoltActiveDays`,
+  `revoltDiscoverySupport`, `revoltArmedSupport`, `revoltRecoverySupport`,
+  `revoltCooldownDays`). The player's commons uprising reads `warningDays` for
+  its warning, else `commonsUprisingWarningDays`.
+- `spread`: `{adjacent, support}`. With `adjacent`, a won siege brings in the
+  neighbouring counties of the same target whose support is below `support`
+  and, for a kind with a mismatch, that share it. They join unarmed and muster
+  after the warning days.
+- `rebelRealm`: `government` (the form an independent realm takes; null keeps
+  the default form), `culture` and `faith` (`county` majority, `leader` or
+  `claimant`; a missing leader or claimant reads the county; null keeps the
+  earlier behaviour: the rebel faction has the county's faith and the new
+  ruler is generated from the capital), `color` (the rebel faction) and
+  `independentColor` (the independent realm).
+- `victory`: `{kind, id, level}` as for a demand. `independence`, the default,
+  makes each connected group of won counties a realm, after any linked story
+  foundation. `claimant` passes the won counties to the realm the claimant
+  rules when that realm is alive and is not the one the rebels fought;
+  otherwise they become independent under the template. A grant outcome is
+  granted in every won county, which stays with its holder under a
+  settlement.
+- `defeat`: `supportChange` (added to each county's support when the revolt
+  is defeated) and `cooldownDays` (the cooldown after a defeat).
+- `responses`: `player`, a list of answers `{id, cost, chance}` with id
+  `concede`, `negotiate` or `suppress`. An answer missing from a listed set is
+  not offered to the player; `cost` multiplies its gold price (default 1) and
+  `chance` adds to its odds (default 0). `ai`: weights `{negotiate, suppress,
+  concede}` (defaults 1, 1 and 0). An AI holder answers an armed revolt once,
+  with one draw from these weights: a concession grants the demand at the
+  concession expense, while talks and force roll their odds. Talks over a
+  warning run only when `negotiate` is above 0; with every weight 0 the
+  holder never answers.
+- `events`: the event ids the player's commons uprising queues at `warning`,
+  `begins` and `spread`. A moment left out uses the shared commons uprising
+  event; a kind's event receives the same context.
+- `news`: text for `warning`, `ai_settlement`, `muster`, `occupied`,
+  `independence`, `installed`, `granted` and `ended`, with the placeholders
+  of the shared messages (`{county}`, `{counties}`, `{men}`, `{realm}`,
+  `{reason}`). A moment left out uses the shared message. Saved news keeps
+  only the message key and parameters.
 
-The default row is `commons_tax`, today's revolt over a tax privilege: demand
-`tax_concession`, exemption by the `confirmed_custom` privilege, AI weights
-1 and 1, rebel colour `#a94032` and independent colour `#a96f42`. A revolt
-record stores its kind id; an older record restores as `commons_tax`.
+A kind starts in three ways. The monthly scan offers each AI-held county that
+passes the shared checks (no warning, revolt, cooldown or settlement) the other
+kinds in id order, then the default kind; the first whose grievance holds and
+whose discovery threshold the county's support meets opens the warning. A
+commons petition takes the first other kind, in id order, that demands the
+petitioned privilege and has its grievance in the county; otherwise the default
+kind. `FB.startRevolt` starts any kind. A kind that needs a claimant (a
+`claimant` victory or demand, or a `claimant` template source) or a leader (an
+`office` outcome) starts only through `FB.startRevolt`, which must name one.
+Revolts of different kinds, or with different claimants, against the same
+target stay separate. Only a privilege demand opens the commons uprising row for
+a revolt against the player; other kinds against the player are fought with
+hosts.
+
+A revolt record (an armed revolt, an AI county warning or the commons uprising
+row) stores its kind id in `kind`. The default kind is stored by leaving the
+field out, so an older record and every default record keep their saved shape;
+restore removes a default id or one the catalogue no longer has, and the record
+reads as `commons_tax`. A revolt started through `FB.startRevolt` may also store
+`leaderId`, `claimantId` and `uprisingId`.
+
+The default row is `commons_tax`, the commons revolt over tax: demand
+`tax_concession`, exemption by the `confirmed_custom` privilege, a tax burden,
+adjacent spread below support 0, AI weights 1, 1 and 0 (the same single draw as
+the earlier even choice), rebel colour `#a94032` and independent colour
+`#a96f42`. Its numbers read the revolt balance keys, so 867 and 1066 play as
+before with the same draws.
 
 Public functions:
 
-- `FB.revoltKind(kindId)` returns the kind row, or `commons_tax` for a missing or
-  unknown id.
+- `FB.revoltKind(kindId)` returns the kind row, or the `commons_tax` row for a
+  missing or unknown id. `FB.revoltKindOf(record)` returns a record's kind id.
 - `FB.startRevolt(state, kindId, counties, options)` starts, or joins, an armed
-  revolt of that kind in the listed counties and returns its revolt record, or
-  null when the kind's eligibility or thresholds refuse. `options`:
-  `leaderId` (an existing character), `claimantId`, `uprisingId` (the historical
-  uprising that started it) and `silent` (no news). The state comes first, as
-  in every engine call. `FB.startOpenRevolt(state, pid)` remains the
+  revolt of that kind in the listed counties whose grievance holds and whose
+  support is at or below the kind's muster threshold, and returns its revolt
+  record, or null when none rose. `options`: `leaderId` and `claimantId`
+  (living characters), `uprisingId` (the historical uprising that started it)
+  and `silent` (no muster news). `FB.startOpenRevolt(state, pid)` remains the
   `commons_tax` entry.
+- `FB.revoltKindEligible(state, kindId, holder, pid)` answers whether the
+  county has the kind's grievance against the holder, apart from support.
+- `FB.revoltKindFaults(id, row, data)` is the pure row validator the mod loader
+  runs against the staged catalogue.
+- `FB.revoltKindsChanged()` recompiles the index after a table change.
+
+Technology impact is none (`revolt_kinds` in `FBDATA.techImpactReviews`):
+revolts are consequences of rule, not researched capabilities, so no kind waits
+on technology, and the commons revolt over tax keeps its earlier terms.
 
 ### Historical uprisings
 

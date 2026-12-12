@@ -3887,8 +3887,8 @@ window.FBMODS = window.FBMODS || [];
      after figures and garments; M.apply calls applyRevoltsAndDescent after
      the mod balance layer. Each labelled region below owns one table: revolt
      kinds, historical uprisings, breakaway profiles, descent paths and
-     captivity profiles. They are currently inert: none of these tables is a
-     mod key yet, so a mod naming one is still refused as unsupported. */
+     captivity profiles. Revolt kinds are a mod key; the other four tables
+     are not yet, so a mod naming one is still refused as unsupported. */
   function validateRevoltsAndDescent(mod) {
     validateRevoltKinds(mod);
     validateHistoricalUprisings(mod);
@@ -3904,11 +3904,36 @@ window.FBMODS = window.FBMODS || [];
     applyCaptivityProfiles(mod);
   }
 
-  /* ===== Revolts and descent: revolt kind validator ===== */
+  /* ===== Revolts and descent: revolt kind validator =====
+     Mods may add or replace revolt kinds (revoltKinds), merged by kind id; a
+     kind the mod names replaces the one before it whole. The root stays out
+     of the effective catalogue fingerprint until a mod authors it. Each row
+     is checked by FB.revoltKindFaults (js/rebellions.js) against the staged
+     catalogue, so it may name a privilege, modifier, office or event the
+     same mod adds, and the default kind cannot be removed. Validation writes
+     nothing; applying the rows has the engine recompile its kind index. */
+  var REVOLT_KINDS_ROOT = 'revoltKinds';
+  PUBLIC_KEYS[REVOLT_KINDS_ROOT] = true;
+  if (authoringRoots.indexOf(REVOLT_KINDS_ROOT) < 0) authoringRoots.push(REVOLT_KINDS_ROOT);
   function validateRevoltKinds(mod) {
+    if (!own(mod, REVOLT_KINDS_ROOT)) return mod;
+    var rows = mod[REVOLT_KINDS_ROOT];
+    if (!plainObject(rows)) fail(REVOLT_KINDS_ROOT, 'must be an object keyed by id.');
+    if (!FB.revoltKindFaults) fail(REVOLT_KINDS_ROOT, 'needs the revolt engine, which is not loaded.');
+    var staged = FBDATA[REVOLT_KINDS_ROOT] || {}, fallback = FB.revoltKindDefault();
+    if (!plainObject(staged[fallback])) fail(REVOLT_KINDS_ROOT + '.' + fallback, 'is the default revolt kind and cannot be removed.');
+    var faults = [];
+    Object.keys(rows).forEach(function (id) {
+      faults.push.apply(faults, FB.revoltKindFaults(id, rows[id], FBDATA));
+    });
+    if (faults.length) fail(REVOLT_KINDS_ROOT, faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyRevoltKinds(mod) {
+    if (!own(mod, REVOLT_KINDS_ROOT) || !plainObject(mod[REVOLT_KINDS_ROOT])) return mod;
+    if (!plainObject(FBDATA[REVOLT_KINDS_ROOT])) FBDATA[REVOLT_KINDS_ROOT] = {};
+    mergeTable(FBDATA[REVOLT_KINDS_ROOT], mod[REVOLT_KINDS_ROOT]);
+    if (FB.revoltKindsChanged) FB.revoltKindsChanged();
     return mod;
   }
   /* ===== end revolt kind validator ===== */
