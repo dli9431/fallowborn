@@ -64,7 +64,8 @@ FBDATA.plots_west = {
     severity:{ failed:2, successful:2 }, violent:true, warning:true,
     targetLimits:{ onePerTarget:true }, ai:{ weight:42 },
     eligibility:{ eras:['late_antique', 'early_medieval'],
-      cultures:['frankish', 'gothic', 'lombard', 'english', 'gaelic', 'brezhon', 'norse'] }
+      cultures:['frankish', 'gothic', 'lombard', 'langobard_568', 'english', 'gaelic', 'brezhon',
+        'norse'] }
   },
 
   /* Hall burning, Norse: attested from the legendary age into the
@@ -97,7 +98,7 @@ FBDATA.plots_west = {
     severity:{ failed:3, successful:4 }, violent:true, warning:true,
     targetLimits:{ onePerTarget:true }, ai:{ weight:45 },
     eligibility:{ cultures:['roman', 'gothic', 'frankish', 'german', 'english', 'norman',
-      'italian', 'lombard', 'occitan', 'iberian'] }
+      'italian', 'lombard', 'langobard_568', 'occitan', 'iberian'] }
   },
 
   /* Framing for treason: the target loses their good name, and a ruler's
@@ -116,7 +117,7 @@ FBDATA.plots_west = {
     severity:{ failed:2, successful:3 }, violent:false, warning:false,
     ai:{ weight:35 },
     eligibility:{ cultures:['roman', 'gothic', 'frankish', 'german', 'english', 'norman',
-      'italian', 'lombard', 'occitan', 'iberian'] }
+      'italian', 'lombard', 'langobard_568', 'occitan', 'iberian'] }
   }
   /* ----- end west plots ----- */
 };
