@@ -7,6 +7,8 @@ dependsOnRuntime(__filename, [
   'js/tournaments.js', 'js/ui_tournaments.js', 'js/lexicon.js', 'js/i18n.js', 'js/systems.js', 'js/events.js',
   'js/population.js', 'js/model.js', 'js/station.js', 'js/world.js', 'js/travel.js', 'js/mods.js', 'js/main.js'
 ]);
+dependsOnRuntime(__filename, ['data/gatherings_west.js', 'data/gatherings_east.js',
+  'data/gatherings_south.js', 'js/agency.js']);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { startParityGame } = require('../support/game/parity');
@@ -16,6 +18,17 @@ const { startDeterministicGame } = require('../support/game/start');
 
 // Every worded screen below must avoid these.
 const MEDIEVAL = /joust|herald|knight|melee|tourn|furusiyya|\bgentry\b|\blists\b/i;
+
+/* Regional gathering programmes the hosting form lists after the five shared
+   ones, in table order. The form keeps those a venue cannot hold, disabled.
+   West: Marchfield to 987, Thing to 1300, Óenach to 1168, feast at any date.
+   East: hippodrome 451 to 1204; the rest at any date. South: Nowruz and
+   Mihragan to 651, Eid from 624, poetry fair 540 to 747; the rest at any date. */
+const WEST = ['Marchfield assembly', 'Thing gathering', 'Óenach fair', 'Court feast'];
+const EAST = ['Hippodrome races of the Blues', 'Hippodrome races of the Greens', 'Banquet in the imperial manner',
+  'Slavic summer festival', 'Steppe games', 'Kurultai'];
+const SASANIAN = ['Polo and open games', 'Nowruz festival', 'Mihragan festival'];
+const CHURCHES = ['Coptic saint’s mulid', 'Timkat festival'];
 
 /* Stages a peaceful ruler at the start's own county, beside one independent
    ruler elsewhere who can pay for games. */
@@ -81,11 +94,14 @@ test('games open in every late antique start, stay closed in 711 and keep their 
 
 for (const row of [
   { bookmark:'476', programme:'circus_races', headline:'chariot_race',
+    // Circus games are late antique, to 549.
+    regional:['Circus games and largesse'].concat(WEST, EAST, SASANIAN, CHURCHES),
     start:function (page, info) {
       return startParityGame(page, info, { bookmark:'476',
         code:'PERIOD-476-federate_476-ravenna-m-Marcus-standard-0-gothic.homoian' });
     } },
   { bookmark:'634', programme:'horse_races', headline:'horse_race',
+    regional:WEST.concat(EAST, SASANIAN, ['Eid feast', 'Arabian poetry fair'], CHURCHES),
     start:function (page, info) { return beginBookmark(page, info, '634', 'frontier_household_634'); } }
 ]) {
   test(row.bookmark + ' hosts games from the calendar in period words', async function ({ page }, testInfo) {
@@ -95,7 +111,7 @@ for (const row of [
     const programmes = page.locator('#games-programmes');
     await expect(programmes).toHaveValue(row.programme);
     expect(await programmes.locator('option').allTextContents()).toEqual(['Martial games', 'Mounted martial games',
-      'Foot races and mock battles', 'Horse races and open contests', 'Circus races and shows']);
+      'Foot races and mock battles', 'Horse races and open contests', 'Circus races and shows'].concat(row.regional));
     expect(await sheet(page)).not.toMatch(MEDIEVAL);
     await page.locator('#games-review').click();
     await expect(page.locator('#games-fund')).toBeVisible();
@@ -247,9 +263,14 @@ test('476 circus races need a city that kept a circus, and AI hosts choose perio
     }, ids);
     expect(result).toMatchObject({ city:true, gothic:'foot_races',
       reasons:['This settlement cannot hold the chosen programme.'],
-      options:{ value:'foot_races', blocked:['circus_races'] } });
+      // A Gothic county holds none of these; the court feast it can hold stays open.
+      options:{ value:'foot_races', blocked:['circus_races', 'west_circus_games', 'west_marchfield',
+        'west_thing', 'west_oenach', 'east_hippodrome_blues', 'east_hippodrome_greens', 'east_imperial_banquet',
+        'east_slavic_summer', 'east_steppe_games', 'east_kurultai', 'chovgan_games', 'nowruz_festival',
+        'mihragan_festival', 'coptic_mulid', 'ethiopian_timkat'] } });
     expect(result.programmes.length).toBeGreaterThan(0);
-    for (const id of result.programmes) expect(['foot_races', 'horse_races', 'circus_races']).toContain(id);
+    const periodGames = ['foot_races', 'horse_races', 'circus_races'];
+    expect(result.programmes.filter(function (id) { return periodGames.indexOf(id) < 0; })).toEqual([]);
   });
 
 test('a JSON mod adds its own place-bound race without battle equipment', async function ({ page }, testInfo) {
