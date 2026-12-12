@@ -1368,6 +1368,21 @@ FBDATA.balance = {
   revoltArmedSupport:-50,
   revoltConcessionGold:180, revoltNegotiationGold:120, revoltSuppressionGold:150,
   revoltGoldShare:0.20, revoltPrestigeShare:0.10,
+  /* ----- Revolts and descent: armed revolt timing and odds -----
+     js/rebellions.js reads these through FB.balanceFor (docs/MODDING.md,
+     Revolts and descent as data). The commons uprising's own keys follow;
+     revoltCooldownDays (720) and commonsUprisingCooldownDays (1080) are
+     separate on purpose. */
+  revoltDiscoverySupport:-20, revoltRecoverySupport:-10,
+  revoltWarningDays:90, revoltActiveDays:180, revoltCooldownDays:720,
+  revoltScanDays:30, revoltResponseDelayDays:30, revoltSiegePulseDays:30,
+  revoltSeveritySupport:-20, revoltSeverityStep:20, revoltSeverityPenalty:0.05,
+  revoltNegotiationBase:0.30, revoltNegotiationDiplomacy:0.04, revoltNegotiationCap:0.9,
+  revoltSuppressionBase:0.65, revoltChanceFloor:0.1,
+  revoltSuppressionSupport:-20, revoltSuppressionFailedSupport:-30,
+  revoltAiExpenseDays:360, revoltAiConcessionExpenseFactor:1.5, revoltAiExpenseMaxDays:3600,
+  revoltIndependentRank:1, revoltIndependentMultiCountyRank:2, revoltIndependentAggression:0.5,
+  /* ----- end revolts and descent balance ----- */
   commonsUprisingMaxCounties:3,
   commonsUprisingSpreadDays:30,
   commonsUprisingLocalNegotiationDays:30,
@@ -1406,6 +1421,20 @@ FBDATA.balance = {
   followerGiftMost: 20, followerGiftFade: 2, // goodwill from gifts, and how much is forgotten each season
   followerGrief: 25, followerStay: 5, // loyalty lost when the head changes; followers an heir needs where a path gives no number
   settlementFoundingSeasons: 4,
+  /* Local life as data (docs/MODDING.md). Yearly county support
+     (js/modifiers.js), settlement households (js/localfolk.js) and each
+     settlement's weight in its county market (js/market.js). */
+  countySupportYearlyRetention: 0.85, // share of base county support kept each New Year, rounded toward zero
+  localFolkHouseholds: 3, localFolkFamilyHouseholds: 2, // households in an active county; the first ones are couples with children, the rest adult siblings
+  localFolkSettlementSlots: 3, // households spread over this many leading settlement slots
+  localFolkHouseholdAges: { head:[24, 50], spouseOffset:[-6, 5], spouse:[20, 48], childMax:15, parentAtBirth:17, sibling:[18, 48] },
+  localFolkHouseholdSizes: { children:[1, 2], siblings:[1, 2] }, // [fewest, most]
+  localFolkAdultAge: 16, // a resident child takes up an adult career rank at this age
+  localFolkProfessionPools: { village:['labor', 'labor', 'craft'], town:['craft', 'trading', 'labor'], city:['trading', 'craft', 'learned'] }, // career roles in turn; another kind uses village
+  localFolkUnfreeLabourChance: 0.6, // a labouring resident is unfree
+  localFolkTraderStationChance: { city:0.25 }, // a trading resident of that settlement kind is gentry (station 2)
+  localFolkActivityCooldownDays: 30, // days before the same resident can share another local activity
+  settlementMarketWeights: { city:1.6, town:1.25, castle:0.9 }, settlementMarketWeightDefault: 0.55, // market stock each settlement adds by kind
   militaryBaronyMartial: 12, militaryBaronyPrestige: 120, // founder's exceptional field-command gate
   taxPerDev: 1.5, levyPerDev: 90,
   levyPerMartial: 0.02, // player levy grows this fraction per point of martial

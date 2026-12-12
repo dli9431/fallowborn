@@ -1979,6 +1979,11 @@ window.FB = window.FB || {};
     return !(store && (store.uprising || state.turn < store.uprisingCooldownUntil));
   };
 
+  /* ===== Revolts and descent: commons uprising revolt kind =====
+     The commons uprising reads its revolt kind (FBDATA.revoltKinds, default
+     commons_tax) here, where the incident record is made; docs/designs/war.md
+     (Revolts and descent as data) gives the shape. Nothing reads it yet. */
+  /* ===== end commons uprising revolt kind ===== */
   function startUprisingWarning(state, pending) {
     var store = demandStore(state, true), flags = state.player.flags || {};
     var support = FB.countyPopularSupport(state, pending.scopeId);

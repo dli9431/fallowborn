@@ -2467,6 +2467,54 @@ window.FBMODS = window.FBMODS || [];
     }
   }
 
+  /* ===== Local life as data: validators =====
+     validateBeforeApply calls validateLocalLife after the county community
+     policies; M.apply calls applyLocalLife after it merges modifiers. Each
+     labelled region below owns one part. None of their tables is a mod key
+     yet, so a mod naming fxKeys, localFolkProfiles, localFolkVenues or
+     settlementKinds is rejected as unsupported and these regions change
+     nothing. The moved local life balance keys are checked with every
+     balance layer in js/balance.js. Design: docs/MODDING.md (Local life as
+     data). */
+  function validateLocalLife(mod) {
+    validateConditionalModifiers(mod);
+    validateLocalFolkProfiles(mod);
+    validateSettlementKinds(mod);
+  }
+  function applyLocalLife(mod) {
+    applyConditionalModifiers(mod);
+    applyLocalFolkProfiles(mod);
+    applySettlementKinds(mod);
+  }
+
+  /* ===== Local life: conditional modifier and effect key validator ===== */
+  function validateConditionalModifiers(mod) {
+    return mod;
+  }
+  function applyConditionalModifiers(mod) {
+    return mod;
+  }
+  /* ===== end conditional modifier and effect key validator ===== */
+
+  /* ===== Local life: local folk profile and venue validator ===== */
+  function validateLocalFolkProfiles(mod) {
+    return mod;
+  }
+  function applyLocalFolkProfiles(mod) {
+    return mod;
+  }
+  /* ===== end local folk profile and venue validator ===== */
+
+  /* ===== Local life: settlement kind validator ===== */
+  function validateSettlementKinds(mod) {
+    return mod;
+  }
+  function applySettlementKinds(mod) {
+    return mod;
+  }
+  /* ===== end settlement kind validator ===== */
+  /* ===== end local life validators ===== */
+
   /* Mod buildings merge by id, so check the composed table: known roles,
      fort set exactly for the fortification role, and still exactly one
      fortification. The complete bookmark gate additionally requires an
@@ -2890,6 +2938,7 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'capabilities') || own(mod, 'tech')) validateCapabilities(mod);
     validateRemainingAuthoring(mod);
     validateCommunityPolicies(mod);
+    validateLocalLife(mod);
     validateCommunityEvents(mod);
     validateSerfFreedomEventEffects(mod);
     validateEventParticipants(mod);
@@ -2897,6 +2946,7 @@ window.FBMODS = window.FBMODS || [];
     validateContentPeriods(mod);
     validatePeriodAppearance(mod);
     validateFiguresAndGarments(mod);
+    validateRevoltsAndDescent(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -3560,6 +3610,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.traits) mergeTable(FBDATA.traits, mod.traits);
     if (mod.ailments) mergeTable(FBDATA.ailments, mod.ailments);
     if (mod.modifiers) mergeTable(FBDATA.modifiers, mod.modifiers);
+    applyLocalLife(mod);
     if (mod.buildings) mergeTable(FBDATA.buildings, mod.buildings);
     if (mod.forts) {
       const modFortLevels = mod.forts.levels;
@@ -3716,6 +3767,7 @@ window.FBMODS = window.FBMODS || [];
       FB.balanceLayers.applyMod(k, mod.balance[k],
         k === 'countyCommunityProjectPolicies' && plainObject(mod.balance[k]));
     }
+    applyRevoltsAndDescent(mod);
     if (mod.seasonKinds) mergeTable(FBDATA.seasonKinds, mod.seasonKinds);
     if (mod.climateZones) mergeTable(FBDATA.climateZones, mod.climateZones);
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
@@ -3900,6 +3952,72 @@ window.FBMODS = window.FBMODS || [];
       );
     }
   }
+
+  /* Revolts and descent. validateBeforeApply calls validateRevoltsAndDescent
+     after figures and garments; M.apply calls applyRevoltsAndDescent after
+     the mod balance layer. Each labelled region below owns one table: revolt
+     kinds, historical uprisings, breakaway profiles, descent paths and
+     captivity profiles. They are currently inert: none of these tables is a
+     mod key yet, so a mod naming one is still refused as unsupported. */
+  function validateRevoltsAndDescent(mod) {
+    validateRevoltKinds(mod);
+    validateHistoricalUprisings(mod);
+    validateBreakawayProfiles(mod);
+    validateDescentPaths(mod);
+    validateCaptivityProfiles(mod);
+  }
+  function applyRevoltsAndDescent(mod) {
+    applyRevoltKinds(mod);
+    applyHistoricalUprisings(mod);
+    applyBreakawayProfiles(mod);
+    applyDescentPaths(mod);
+    applyCaptivityProfiles(mod);
+  }
+
+  /* ===== Revolts and descent: revolt kind validator ===== */
+  function validateRevoltKinds(mod) {
+    return mod;
+  }
+  function applyRevoltKinds(mod) {
+    return mod;
+  }
+  /* ===== end revolt kind validator ===== */
+
+  /* ===== Revolts and descent: historical uprising validator ===== */
+  function validateHistoricalUprisings(mod) {
+    return mod;
+  }
+  function applyHistoricalUprisings(mod) {
+    return mod;
+  }
+  /* ===== end historical uprising validator ===== */
+
+  /* ===== Revolts and descent: breakaway profile validator ===== */
+  function validateBreakawayProfiles(mod) {
+    return mod;
+  }
+  function applyBreakawayProfiles(mod) {
+    return mod;
+  }
+  /* ===== end breakaway profile validator ===== */
+
+  /* ===== Revolts and descent: descent path validator ===== */
+  function validateDescentPaths(mod) {
+    return mod;
+  }
+  function applyDescentPaths(mod) {
+    return mod;
+  }
+  /* ===== end descent path validator ===== */
+
+  /* ===== Revolts and descent: captivity profile validator ===== */
+  function validateCaptivityProfiles(mod) {
+    return mod;
+  }
+  function applyCaptivityProfiles(mod) {
+    return mod;
+  }
+  /* ===== end captivity profile validator ===== */
 
   /* Period appearance. validateBeforeApply calls validatePeriodAppearance
      after content periods; M.apply calls applyPeriodAppearance after it

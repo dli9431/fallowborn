@@ -144,15 +144,27 @@
     return profile.terrain[terrain] || profile.terrain[profile.terrainFallback];
   }
 
+  /* ===== Local life: settlement market weight =====
+     Each visible settlement adds its kind's weight to the county's market
+     stock: balance settlementMarketWeights by kind, and
+     settlementMarketWeightDefault for a kind it does not list. The
+     settlement kinds registry (FBDATA.settlementKinds) is reserved to
+     supply these weights here; nothing reads it yet. Read only. */
+  function settlementMarketWeight(kind) {
+    const weights = DATA.balance.settlementMarketWeights;
+    return Object.prototype.hasOwnProperty.call(weights, kind)
+      ? weights[kind] : DATA.balance.settlementMarketWeightDefault;
+  }
+  FB.settlementMarketWeight = settlementMarketWeight;
+  /* ===== end settlement market weight ===== */
+
   function countyBase(state, pid) {
     const pr = FB.world.byId[pid];
     const dev = Math.max(1, Number(state.dev && state.dev[pid]) || pr.dev0 || pr.dev || 1);
     const sites = FB.settlementsOf ? FB.settlementsOf(state, pid) : [];
     let settlementWeight = 0;
     for (let i = 0; i < sites.length; i++) {
-      settlementWeight += sites[i].kind === 'city' ? 1.6 :
-        sites[i].kind === 'town' ? 1.25 :
-        sites[i].kind === 'castle' ? 0.9 : 0.55;
+      settlementWeight += settlementMarketWeight(sites[i].kind);
     }
     const scale = balance('marketStockScale', 12);
     return {

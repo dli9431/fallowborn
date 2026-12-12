@@ -4247,6 +4247,120 @@ omitting the record projects base effects. `FB.addModifier` accepts an absolute
 `options.supportStacks` value. War records retain `aggressionSequence` and realm
 records retain `aggressionDeclarations`, so escalation survives history trimming.
 
+## Local life as data
+
+Local life is the everyday life of a county: its resident households, the places the
+player meets them, the kinds of settlement they live in, the market stock those
+settlements add, and the yearly fall of county support. Its numbers are
+`FBDATA.balance` keys, so every balance layer (era, government form, bookmark and mod;
+see Layered balance) can tune them. With the default values every start generates the
+same households and plays exactly as before these keys existed.
+
+Four tables are declared for later local life data and are empty today:
+`FBDATA.fxKeys` (`data/fx_keys.js`), `FBDATA.localFolkProfiles` and
+`FBDATA.localFolkVenues` (`data/local_folk.js`, joined by `data/local_folk_west.js`,
+`data/local_folk_east.js` and `data/local_folk_south.js`) and `FBDATA.settlementKinds`
+(`data/settlement_kinds.js`). `data/modifiers_conditional.js` joins its rows into
+`FBDATA.modifiers`. Each joining file rejects an id that already exists. None of the
+four tables is a mod key yet: an import naming `fxKeys`, `localFolkProfiles`,
+`localFolkVenues` or `settlementKinds` is rejected as an unsupported top-level key. Their
+reserved record shapes are in the Local life as data sections of
+`docs/designs/modifiers.md`, `docs/designs/characters.md` and
+`docs/designs/provinces.md`.
+
+### Local life balance keys
+
+| Key | Default | Meaning | Accepted values |
+|---|---|---|---|
+| `countySupportYearlyRetention` | `0.85` | Share of each county's base Popular support kept at New Year, rounded toward zero | number from 0 to 1 |
+| `localFolkHouseholds` | `3` | Households generated in an active county | whole number from 0 to 12 |
+| `localFolkFamilyHouseholds` | `2` | How many of those households, counted first, are couples with children; the rest are adult siblings | whole number from 0 to 12 |
+| `localFolkSettlementSlots` | `3` | Households are placed in turn over this many leading settlement slots | whole number from 1 to 8 |
+| `localFolkHouseholdAges` | `{ "head":[24, 50], "spouseOffset":[-6, 5], "spouse":[20, 48], "childMax":15, "parentAtBirth":17, "sibling":[18, 48] }` | Ages in a new household, below | exactly these six fields |
+| `localFolkHouseholdSizes` | `{ "children":[1, 2], "siblings":[1, 2] }` | Children of each couple, and adults in each sibling household | exactly these two fields |
+| `localFolkAdultAge` | `16` | A resident child takes up an adult career rank at this age, when generated and at New Year | whole number from 1 to 120 |
+| `localFolkProfessionPools` | `{ "village":["labor", "labor", "craft"], "town":["craft", "trading", "labor"], "city":["trading", "craft", "learned"] }` | Career roles the residents of each settlement kind take in turn; each role gives its default career | settlement kind id to a non-empty list of career roles; `village` is required |
+| `localFolkUnfreeLabourChance` | `0.6` | Chance that a labouring resident is unfree rather than a freeholder | number from 0 to 1 |
+| `localFolkTraderStationChance` | `{ "city":0.25 }` | Per settlement kind, the chance that a trading resident is gentry | settlement kind id to a number from 0 to 1 |
+| `localFolkActivityCooldownDays` | `30` | Days before the player can share another local activity with the same resident | whole number from 0 to 3600 |
+| `settlementMarketWeights` | `{ "city":1.6, "town":1.25, "castle":0.9 }` | Market stock each visible settlement of that kind adds to its county | settlement kind id to a number from 0 to 100 |
+| `settlementMarketWeightDefault` | `0.55` | Weight of a settlement kind `settlementMarketWeights` does not list | number from 0 to 100 |
+
+Household ages: the head of a couple is `head` years old; the spouse differs by
+`spouseOffset` and is then held within `spouse`. Each child is at most `childMax` years
+old and at most the younger parent's age less `parentAtBirth`. Each adult sibling is
+`sibling` years old. Every pair is `[fewest, most]` in whole numbers, fewest first:
+`head`, `spouse` and `sibling` from 0 to 120, `spouseOffset` from -120 to 120; `childMax`
+and `parentAtBirth` are whole numbers from 0 to 120. The size pairs run from 0 to 12 for
+`children` and from 1 to 12 for `siblings`.
+
+A settlement kind id is lower case: a letter, then letters, digits or underscores. A
+settlement kind with no profession pool uses the `village` pool. A career role is one
+that some career takes as its primary role, such as `labor`, `craft`, `trading` or
+`learned`.
+
+A layer replaces the whole value of each key it names, so an override of a table key
+repeats every field or kind it keeps. Every layer is checked the same way: a fault in an
+era, government form or bookmark blocks activation, and a fault in a mod rejects the
+whole import before anything changes, with messages such as `Balance key
+localFolkHouseholds must be a whole number from 0 to 12.`
+
+Household numbers apply to households generated from then on. A lower
+`localFolkHouseholds` does not remove a county's existing households; a higher one adds
+households at the next arrival, New Year or household change in that county.
+
+```json
+{
+  "name": "Busy market towns",
+  "balance": {
+    "localFolkHouseholds": 4,
+    "localFolkProfessionPools": {
+      "village": ["labor", "labor", "craft"],
+      "town": ["trading", "craft", "trading"],
+      "city": ["trading", "craft", "learned"]
+    },
+    "localFolkTraderStationChance": { "town": 0.1, "city": 0.25 },
+    "settlementMarketWeights": { "city": 1.8, "town": 1.4, "castle": 0.9 }
+  }
+}
+```
+
+### Local life default rows
+
+Engine code names no local life content id except these default rows. Later local life
+data keeps them:
+
+- settlement kinds `village`, `town` and `city`, the kinds settlement promotion
+  produces; `village` is also the fallback profession pool;
+- the local folk profile `default`, which is the `localFolk*` balance keys above;
+- the local folk venues `commons`, `work`, `worship` and `hospitality`, which queue the
+  events `local_folk_commons`, `local_folk_work`, `local_folk_worship` and
+  `local_folk_hospitality`;
+- the modifier effect keys listed under Temporary modifiers.
+
+### Conditional modifiers
+
+`data/modifiers_conditional.js` holds a contract rows block and a content block. Its rows
+use the ordinary modifier record shape and join `FBDATA.modifiers` at load; an id that
+already exists is a load error. Nothing evaluates attach conditions yet, so a row there
+would act as an ordinary modifier. Mods keep adding modifiers under the `modifiers` key.
+
+### Effect key registry
+
+`FBDATA.fxKeys` (`data/fx_keys.js`) is the registry of modifier effect keys and the code
+that reads each one. It is empty, and modifier validation does not read it yet; the
+supported keys remain those listed under Temporary modifiers.
+
+### Local folk profiles and venues
+
+`FBDATA.localFolkProfiles` and `FBDATA.localFolkVenues` are empty. Every county uses the
+default profile (the balance keys above) and the four default venues.
+
+### Settlement kinds
+
+`FBDATA.settlementKinds` is empty. Settlement promotion still uses the thresholds in
+Settlements, and settlement market weight uses the balance keys above.
+
 ## Buildings
 
 Construction applicability
@@ -7347,6 +7461,75 @@ and chance. `FB.commonsUprisingLocalContext(state)` captures player terms and
 from their first county's involvement. AI uses actual ruler Diplomacy, the same
 concession burden, and no player treasury debit. One saved attempt per holder prevents
 repeated daily or reload rolls. Technology impact is `local_commons_settlements: none`.
+
+## Revolts and descent as data
+
+Five tables load empty after `data/political_institutions.js`:
+`FBDATA.revoltKinds` (`data/revolt_kinds.js`), `FBDATA.historicalUprisings`
+(`data/uprisings.js`), `FBDATA.breakawayProfiles`
+(`data/breakaway_profiles.js`), `FBDATA.descentPaths` (`data/descent_paths.js`)
+and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). Nothing reads them
+yet and none is a mod key, so a mod naming one is refused as an unsupported key.
+[designs/war.md](designs/war.md#revolts-and-descent-as-data) and
+[designs/descent.md](designs/descent.md#revolts-and-descent-as-data) give the
+record shapes each table will accept. The protected default row ids, the only
+row ids engine code may name, are `commons_tax` (revolt kinds), `default`
+(breakaway and captivity profiles) and `default_lapse`, `default_submission`,
+`default_attainder`, `default_distraint`, `default_devastation` and
+`default_land_loss` (descent paths).
+
+### Revolt balance keys
+
+The armed revolt numbers are ordinary balance keys, read through
+`FB.balanceFor`, so an era, government form, bookmark or mod `balance` layer
+retunes them: `revoltDiscoverySupport` (-20), `revoltRecoverySupport` (-10),
+`revoltWarningDays` (90), `revoltActiveDays` (180), `revoltCooldownDays` (720),
+`revoltScanDays` (30), `revoltResponseDelayDays` (30), `revoltSiegePulseDays`
+(30), `revoltSeveritySupport` (-20), `revoltSeverityStep` (20),
+`revoltSeverityPenalty` (0.05), `revoltNegotiationBase` (0.30),
+`revoltNegotiationDiplomacy` (0.04), `revoltNegotiationCap` (0.9),
+`revoltSuppressionBase` (0.65), `revoltChanceFloor` (0.1),
+`revoltSuppressionSupport` (-20), `revoltSuppressionFailedSupport` (-30),
+`revoltAiExpenseDays` (360), `revoltAiConcessionExpenseFactor` (1.5),
+`revoltAiExpenseMaxDays` (3600), `revoltIndependentRank` (1),
+`revoltIndependentMultiCountyRank` (2) and `revoltIndependentAggression` (0.5).
+A government form's value applies to the county's holder for warnings,
+thresholds and talks, and to the revolt's target realm for an armed revolt's
+timing, response, cooldown and independent realm. Each value must be a finite
+number. The meanings are in designs/war.md (Revolt balance); the earlier keys of
+[Armed revolt balance](#armed-revolt-balance) are read the same way.
+`revoltCooldownDays` and `commonsUprisingCooldownDays` are separate keys.
+
+```json
+{
+  "name": "Slower revolts",
+  "balance": { "revoltWarningDays": 120, "revoltNegotiationBase": 0.4 }
+}
+```
+
+### Revolt kinds
+
+Not yet a mod key. Shape: designs/war.md (Revolt kinds). Default row
+`commons_tax`.
+
+### Historical uprisings
+
+Not yet a mod key. Shape: designs/war.md (Historical uprisings). No default row.
+
+### Breakaway profiles
+
+Not yet a mod key. Shape: designs/war.md (Breakaway profiles). Default row
+`default`.
+
+### Descent paths
+
+Not yet a mod key. Shape: designs/descent.md (Descent paths). One default row
+per step.
+
+### Captivity profiles
+
+Not yet a mod key. Shape: designs/descent.md (Captivity profiles). Default row
+`default`.
 
 ## Ordinary campaigns and sovereign war laws
 

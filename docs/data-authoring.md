@@ -748,6 +748,40 @@ The terrain output table, demand ratios, coastal, building and development terms
 
 The reserve targets, regional depth, dues split, requisition consequences and resupply search limit are balance keys in data/supply_traditions.js. Supply traditions and depots are reserved for its default and content blocks.
 
+## Local life as data
+
+Local life numbers are balance keys: yearly county support retention, the size, ages, livelihoods and stations of settlement households, the local activity wait and each settlement kind's market weight. Tune them in the balance object of an era, government form, bookmark or mod, never in js/modifiers.js, js/localfolk.js or js/market.js. Each key is checked beyond its type (ranges, [fewest, most] pairs, the exact fields of a household table, settlement kind maps and career role pools) in the local life region of js/balance.js, so every layer rejects the same faults. A layer replaces a table key whole, so repeat every kind or field you keep. The defaults reproduce the former engine constants exactly, and the household draws keep their seeded order, so changing a default changes every start that does not override it. local-life-setup.spec.js imports a JSON mod that overrides every key and compares seeded 867 and 1066 starts, seasons and years with the former engine. Exact keys are in docs/MODDING.md (Local life as data). Technology impact is none: the move gates nothing.
+
+Later local life data has its own files and labelled blocks, so each part can be authored without editing shared tables: data/modifiers_conditional.js (conditional modifier contract rows and content, joined into FBDATA.modifiers), data/fx_keys.js (the effect key registry), data/local_folk.js with data/local_folk_west.js, data/local_folk_east.js and data/local_folk_south.js (local folk profiles and venues by region) and data/settlement_kinds.js (default and period settlement kinds). All of them are empty today and nothing reads them; none is a mod key yet. Each regional file declares one literal table per kind of record and joins it at load, rejecting an id that already exists. The engine keeps one labelled region for each reader: conditional modifiers in js/modifiers.js, local folk profiles in js/localfolk.js, settlement market weight in js/market.js and the local life validators in js/mods.js. The reserved record shapes are in the Local life as data sections of docs/designs/modifiers.md, docs/designs/characters.md and docs/designs/provinces.md. Engine code names no local life content id except the default rows listed in docs/MODDING.md.
+
+## Revolts and descent as data
+
+Revolt kinds, historical uprisings, breakaway profiles, descent paths and captivity profiles each have one data file and table, loaded empty after data/political_institutions.js (docs/MODDING.md, Revolts and descent as data; the record shapes are in docs/designs/war.md and docs/designs/descent.md). Nothing reads them yet and none is a mod key. When a contract lands, author rows only inside the labelled block of the owning file (the default block, or the West, East or South block of data/revolt_kinds.js and data/uprisings.js, or the by-government or by-tradition block of the profile and path files), name places by title and county id so the title id aliases follow each bookmark world, and keep the default rows' numbers so 867 and 1066 play as before. Prove each behaviour with two independent configurations, one of them a real JSON import.
+
+### Revolt balance keys
+
+The armed revolt numbers are balance keys in data/map_data.js (Revolts and descent block), read through FB.balanceFor. Retune them through an era, government form, bookmark or mod balance layer, not by editing js/rebellions.js; the default values are the earlier constants.
+
+### Revolt kinds
+
+Reserved for the revolt kind contract: rows go in the default, West, East and South blocks of data/revolt_kinds.js. The default row is commons_tax.
+
+### Historical uprisings
+
+Reserved for the historical uprising contract: rows go in the West, East and South blocks of data/uprisings.js, each naming a revolt kind, a date window and places per bookmark world.
+
+### Breakaway profiles
+
+Reserved for the breakaway profile contract: the default profile goes in the default block of data/breakaway_profiles.js and each government form's profile in the by-government block.
+
+### Descent paths
+
+Reserved for the descent path contract: one default row per step in the default block of data/descent_paths.js, and tradition, government, culture or era rows in the other block.
+
+### Captivity profiles
+
+Reserved for the captivity profile contract: the default profile in the default block of data/captivity_profiles.js and one profile per legal tradition in the other block.
+
 ## Period appearance
 
 Period appearance is presentation only. Its data lives in its own files so that each part can be authored without editing shared tables: data/looks.js (labelled blocks in FBDATA.looks, culture profiles in FBDATA.lookCultures), data/looks_<region>.js, data/wardrobes_<region>.js, data/item_art_<region>.js and data/items_<region>.js for the West, East and South regions. Each regional file declares one literal table and joins it to its shared table at load, rejecting an id that already exists. Grooming, dress and item art share one resolution chain (the culture's profile for the year, its nearest dated profile, lookFrom cultures, parent cultures, tradition, then the general look, with the faith layer on top), so the same authoring habits apply to all three: date every entry, give it a basis, cover a culture's years without a gap, and let the chain approximate a culture you have no evidence for instead of copying another's tables. Looks are derived on every paint and never saved; only the item origin is saved, and it is written by the engine, not authored. Engine code names no culture, faith, trait, tradition, bookmark or style, so every period difference belongs in data. Technology impact is none for appearance, which gates nothing; new items use the existing item technology fields. Exact fields are in docs/MODDING.md (Period appearance).
