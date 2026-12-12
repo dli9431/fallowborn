@@ -2054,6 +2054,154 @@ Unconfirmed aggression requests return before campaign-state repair, preserving
 the read-only review contract. After a law is proclaimed, the law sheet restores
 its disclosure, scroll position, and section focus after modal autofocus.
 
+## Revolts and descent as data
+
+Revolts, dated uprisings, breakaways and the falls of descent.md are being moved
+from engine branches into typed tables. Five data files load after
+`data/political_institutions.js` in index.html, each declaring one table with a
+labelled block per region or part: `data/revolt_kinds.js`
+(`FBDATA.revoltKinds`), `data/uprisings.js` (`FBDATA.historicalUprisings`),
+`data/breakaway_profiles.js` (`FBDATA.breakawayProfiles`),
+`data/descent_paths.js` (`FBDATA.descentPaths`) and
+`data/captivity_profiles.js` (`FBDATA.captivityProfiles`). The tables load empty,
+nothing reads them yet and none is a mod key: every revolt, breakaway and fall
+still behaves as this document and descent.md describe. This section fixes the
+record shapes, default row ids and public functions the revolt, uprising and
+breakaway contracts implement; descent.md holds descent paths and captivity
+profiles. Labelled regions mark where each contract reads its table:
+js/rebellions.js (revolt kinds, historical uprisings), js/institutions.js (the
+commons uprising's kind), js/justice.js (breakaway profiles, at
+`FB.vassalRises`), js/story_polity_foundation.js (an uprising's foundation),
+js/wars.js (descent steps and captivity, over the exported js/world.js
+functions), js/economy.js (distraint) and js/mods.js (one validator per table).
+
+Every contract keeps these rules. Engine code names no culture, faith,
+government, legal tradition, privilege, revolt kind or event id except the
+protected default row ids listed in docs/MODDING.md. Each table is compiled
+into an index at load and again only on a mod reload or revision change, so the
+daily and monthly passes read it in constant time per county or realm; no
+generic condition is matched inside `FB.rebellionsAfterArmies` or another
+per-county daily loop. Default rows keep today's numbers and today's draw order
+through `FB.rng`. Saved state gains only a revolt record's kind id, the fired
+uprising ids and a captivity or descent record's profile or path id; restore
+maps a missing id to the default row, without a save version change. Display
+text is routed through the rows' display fields with named placeholders. A row
+naming a place a start lacks is inert there, never an error. Systems that are
+player-only today stay player-only, but no record assumes the player.
+
+### Revolt balance
+
+The armed revolt numbers of js/rebellions.js are balance keys
+(`data/map_data.js`), read through `FB.balanceFor`. A county's warning,
+discovery, recovery, armed-support and severity thresholds and its holder's
+talks read the county's holder (`state.holder`, else `state.owner`); an armed
+revolt's timing, response, cooldown and independent realm read the revolt's
+target realm. The scan cadence is realm-free. Values are unchanged:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `revoltDiscoverySupport` | -20 | AI county support at or below which the monthly scan opens a warning |
+| `revoltRecoverySupport` | -10 | support above which a warning lapses |
+| `revoltWarningDays` | 90 | warning before the commons act; also the wait before a joined county musters |
+| `revoltActiveDays` | 180 | active resistance after the warning |
+| `revoltCooldownDays` | 720 | no new revolt in a county after its revolt ends |
+| `revoltScanDays` | 30 | cadence of the discovery scan and the warning talks pass |
+| `revoltResponseDelayDays` | 30 | days before an AI holder tries talks or answers an armed revolt |
+| `revoltSiegePulseDays` | 30 | rebel siege and recovery pulse |
+| `revoltSeveritySupport`, `revoltSeverityStep` | -20, 20 | severity is 1 + max(0, start - support) / step per county |
+| `revoltSeverityPenalty` | 0.05 | chance lost per severity unit above one |
+| `revoltNegotiationBase`, `revoltNegotiationDiplomacy`, `revoltNegotiationCap` | 0.30, 0.04, 0.9 | talks chance and its cap |
+| `revoltSuppressionBase` | 0.65 | suppression chance, also its cap |
+| `revoltChanceFloor` | 0.1 | floor of both chances |
+| `revoltSuppressionSupport`, `revoltSuppressionFailedSupport` | -20, -30 | support change after suppression succeeds or fails |
+| `revoltAiExpenseDays`, `revoltAiConcessionExpenseFactor`, `revoltAiExpenseMaxDays` | 360, 1.5, 3600 | AI fiscal response length per severity unit |
+| `revoltIndependentRank`, `revoltIndependentMultiCountyRank` | 1, 2 | rank of a one-county and a larger independent realm |
+| `revoltIndependentAggression` | 0.5 | aggression of the new independent realm |
+
+`revoltCooldownDays` (720) and the commons uprising's own
+`commonsUprisingCooldownDays` (1080) stay separate keys with their earlier
+values. The AI's even choice between talks and suppression, the rebel muster
+fraction and the rebel and independent realm colours remain in js/rebellions.js
+until the revolt kind contract carries them as default row fields.
+
+### Revolt kinds
+
+`FBDATA.revoltKinds` is keyed by permanent kind id. A record:
+
+- `name`, `desc`, and `news` (`warning`, `muster`, `occupied`, `independence`,
+  `ended`): routed display text with the named placeholders `{county}`,
+  `{counties}`, `{men}` and `{realm}`.
+- `grievance`: `support` (`county`: county popular support is the threshold
+  source), `demand` (`{kind, id}` with kind `privilege`, `office`, `law`,
+  `claimant` or `toleration`), `mismatch` (`faith`, `culture` or null: the
+  holder against the county majority) and `taxBurden` (boolean).
+- `eligibility`: `eras`, `yearMin`, `yearMax`, `cultures` and `faiths` (a listed
+  parent covers its lineage), `governments` (form ids) and `systems` (system ids
+  that must be available).
+- `warningDays`, `activeDays`, `discoverySupport`, `musterSupport`,
+  `recoverySupport` and `cooldownDays`, each optional and falling back to the
+  revolt balance keys above.
+- `spread`: `{adjacent, support}`, the neighbouring counties a won siege opens
+  and the support they need.
+- `rebelRealm`: `government` (form id or null), `culture` and `faith` (each
+  `county` majority, `leader` or `claimant`) and `color`.
+- `victory`: `{kind, id}` with kind `independence`, `privilege`, `claimant`
+  (installed on the title), `toleration` or `office`.
+- `defeat`: `supportChange` and `cooldownDays`.
+- `responses`: `player`, a list of `{id, cost, chance}` with id `concede`,
+  `negotiate` or `suppress`, and `ai`, data weights `{negotiate, suppress}`.
+- `events`: event ids by moment (`warning`, `muster`, `response`, `ended`); a
+  missing id uses the generic commons uprising events.
+
+The default row is `commons_tax`, today's revolt over a tax privilege: demand
+`tax_concession`, exemption by the `confirmed_custom` privilege, AI weights
+1 and 1, rebel colour `#a94032` and independent colour `#a96f42`. A revolt
+record stores its kind id; an older record restores as `commons_tax`.
+
+Public functions:
+
+- `FB.revoltKind(kindId)` returns the kind row, or `commons_tax` for a missing or
+  unknown id.
+- `FB.startRevolt(state, kindId, counties, options)` starts, or joins, an armed
+  revolt of that kind in the listed counties and returns its revolt record, or
+  null when the kind's eligibility or thresholds refuse. `options`:
+  `leaderId` (an existing character), `claimantId`, `uprisingId` (the historical
+  uprising that started it) and `silent` (no news). The state comes first, as
+  in every engine call. `FB.startOpenRevolt(state, pid)` remains the
+  `commons_tax` entry.
+
+### Historical uprisings
+
+`FBDATA.historicalUprisings` is keyed by permanent uprising id. A record:
+`name` and `news` (routed display text), `kind` (a revolt kind id), `window`
+(`{yearMin, yearMax}`), `places` (bookmark id to county or title ids, followed
+through title id aliases), `conditions` (`holderFaiths`, `holderCultures`,
+`supportBelow`, `atWar`, `governments`), `chance` (yearly, inside the window),
+`leader` (`{generate:{culture, faith}}` or `{characterId}`) and an optional
+`storyFoundation` (an `FBDATA.storyFoundations` id, so a won uprising founds its
+polity through the existing `foundRevolt` hook). A yearly pass reads only the
+rows compiled for the current bookmark world and year and starts each through
+`FB.startRevolt`. An uprising fires at most once per campaign and only inside
+its window; the fired ids are saved. It never replaces a story that already
+scripts the same event. There is no default row.
+
+### Breakaway profiles
+
+`FBDATA.breakawayProfiles` is keyed by government form id, with the default
+profile under `default`. A record: `chanceMultiplier`, `conditions`
+(`capitalDistance`, `liegeWeakness`, `legitimacy`, `mismatch` of faith or
+culture, `dynasticTie`), `mode` (`independence_war`, `tributary_secession`
+leaving for a tribute obligation, `fission` splitting a mobile or lineage realm
+among kin, or `usurpation` claiming the liege's title), `events` (its own event
+ids where `vassal_revolt` is gated off) and `overrides`, a list of
+`{cultures, faiths, eras}` matches with replacement fields. The `default`
+profile is today's independence war at `breakawayChance` with the feudal
+service charter multiplier.
+
+`FB.breakawayProfileFor(state, realmId)` returns the profile of the realm's
+government form with its first matching override applied, or `default`. The
+yearly breakaway in js/world.js and `FB.vassalRises` read it.
+
 ## Shared daily field expense accounting
 
 `fieldNonFoodCostMultiplier` defaults to 3 for field camp and unit non-food upkeep.

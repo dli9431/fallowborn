@@ -1368,6 +1368,21 @@ FBDATA.balance = {
   revoltArmedSupport:-50,
   revoltConcessionGold:180, revoltNegotiationGold:120, revoltSuppressionGold:150,
   revoltGoldShare:0.20, revoltPrestigeShare:0.10,
+  /* ----- Revolts and descent: armed revolt timing and odds -----
+     js/rebellions.js reads these through FB.balanceFor (docs/MODDING.md,
+     Revolts and descent as data). The commons uprising's own keys follow;
+     revoltCooldownDays (720) and commonsUprisingCooldownDays (1080) are
+     separate on purpose. */
+  revoltDiscoverySupport:-20, revoltRecoverySupport:-10,
+  revoltWarningDays:90, revoltActiveDays:180, revoltCooldownDays:720,
+  revoltScanDays:30, revoltResponseDelayDays:30, revoltSiegePulseDays:30,
+  revoltSeveritySupport:-20, revoltSeverityStep:20, revoltSeverityPenalty:0.05,
+  revoltNegotiationBase:0.30, revoltNegotiationDiplomacy:0.04, revoltNegotiationCap:0.9,
+  revoltSuppressionBase:0.65, revoltChanceFloor:0.1,
+  revoltSuppressionSupport:-20, revoltSuppressionFailedSupport:-30,
+  revoltAiExpenseDays:360, revoltAiConcessionExpenseFactor:1.5, revoltAiExpenseMaxDays:3600,
+  revoltIndependentRank:1, revoltIndependentMultiCountyRank:2, revoltIndependentAggression:0.5,
+  /* ----- end revolts and descent balance ----- */
   commonsUprisingMaxCounties:3,
   commonsUprisingSpreadDays:30,
   commonsUprisingLocalNegotiationDays:30,

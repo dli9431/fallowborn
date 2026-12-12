@@ -2946,6 +2946,7 @@ window.FBMODS = window.FBMODS || [];
     validateContentPeriods(mod);
     validatePeriodAppearance(mod);
     validateFiguresAndGarments(mod);
+    validateRevoltsAndDescent(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -3746,6 +3747,7 @@ window.FBMODS = window.FBMODS || [];
       FB.balanceLayers.applyMod(k, mod.balance[k],
         k === 'countyCommunityProjectPolicies' && plainObject(mod.balance[k]));
     }
+    applyRevoltsAndDescent(mod);
     if (mod.seasonKinds) mergeTable(FBDATA.seasonKinds, mod.seasonKinds);
     if (mod.climateZones) mergeTable(FBDATA.climateZones, mod.climateZones);
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
@@ -3930,6 +3932,72 @@ window.FBMODS = window.FBMODS || [];
       );
     }
   }
+
+  /* Revolts and descent. validateBeforeApply calls validateRevoltsAndDescent
+     after figures and garments; M.apply calls applyRevoltsAndDescent after
+     the mod balance layer. Each labelled region below owns one table: revolt
+     kinds, historical uprisings, breakaway profiles, descent paths and
+     captivity profiles. They are currently inert: none of these tables is a
+     mod key yet, so a mod naming one is still refused as unsupported. */
+  function validateRevoltsAndDescent(mod) {
+    validateRevoltKinds(mod);
+    validateHistoricalUprisings(mod);
+    validateBreakawayProfiles(mod);
+    validateDescentPaths(mod);
+    validateCaptivityProfiles(mod);
+  }
+  function applyRevoltsAndDescent(mod) {
+    applyRevoltKinds(mod);
+    applyHistoricalUprisings(mod);
+    applyBreakawayProfiles(mod);
+    applyDescentPaths(mod);
+    applyCaptivityProfiles(mod);
+  }
+
+  /* ===== Revolts and descent: revolt kind validator ===== */
+  function validateRevoltKinds(mod) {
+    return mod;
+  }
+  function applyRevoltKinds(mod) {
+    return mod;
+  }
+  /* ===== end revolt kind validator ===== */
+
+  /* ===== Revolts and descent: historical uprising validator ===== */
+  function validateHistoricalUprisings(mod) {
+    return mod;
+  }
+  function applyHistoricalUprisings(mod) {
+    return mod;
+  }
+  /* ===== end historical uprising validator ===== */
+
+  /* ===== Revolts and descent: breakaway profile validator ===== */
+  function validateBreakawayProfiles(mod) {
+    return mod;
+  }
+  function applyBreakawayProfiles(mod) {
+    return mod;
+  }
+  /* ===== end breakaway profile validator ===== */
+
+  /* ===== Revolts and descent: descent path validator ===== */
+  function validateDescentPaths(mod) {
+    return mod;
+  }
+  function applyDescentPaths(mod) {
+    return mod;
+  }
+  /* ===== end descent path validator ===== */
+
+  /* ===== Revolts and descent: captivity profile validator ===== */
+  function validateCaptivityProfiles(mod) {
+    return mod;
+  }
+  function applyCaptivityProfiles(mod) {
+    return mod;
+  }
+  /* ===== end captivity profile validator ===== */
 
   /* Period appearance. validateBeforeApply calls validatePeriodAppearance
      after content periods; M.apply calls applyPeriodAppearance after it

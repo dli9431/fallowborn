@@ -372,6 +372,13 @@
     row.sentenceIds = [];
     return row;
   }
+  /* ===== Revolts and descent: breakaway profiles =====
+     FB.breakawayProfileFor reads FBDATA.breakawayProfiles
+     (data/breakaway_profiles.js) here: FB.vassalRises below and the yearly
+     breakaway in js/world.js, which reaches its odds through the exported
+     FB.vassalBreakawayChance, take the realm's profile. docs/designs/war.md
+     (Revolts and descent as data) gives the shape. Nothing reads it yet. */
+  /* ===== end breakaway profiles ===== */
   /* A vassal realm renounces its lords and fights the sovereign for its
      independence. The caller gives the reason and records the offense. */
   FB.vassalRises = function (s, rid, rebelId) {
