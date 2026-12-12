@@ -118,6 +118,36 @@ window.FB = window.FB || {};
     return out;
   };
 
+  /* Economy as data: range faults for typed balance keys. specs maps a key
+     to { min, max, integer, list, length }; a list key holds at most length
+     numbers that each meet the range. A key the table lacks is skipped. Pure:
+     reads only its arguments and returns worded faults. */
+  L.rangeFaults = function (table, specs) {
+    var out = [];
+    if (!plainObject(table) || !plainObject(specs)) return out;
+    for (var key in specs) if (own(specs, key) && own(table, key)) {
+      var spec = specs[key], value = table[key];
+      if (spec.list && (!Array.isArray(value) || value.length > spec.length)) {
+        out.push(FB.T('Balance key {key} must be a list of at most {count} numbers.',
+          { key:key, count:spec.length }));
+        continue;
+      }
+      var values = spec.list ? value : [value];
+      for (var i = 0; i < values.length; i++) {
+        var n = values[i];
+        if (typeof n === 'number' && isFinite(n) && n >= spec.min && n <= spec.max &&
+            (!spec.integer || Math.floor(n) === n)) continue;
+        out.push(spec.integer
+          ? FB.T('Balance key {key} must be a whole number from {min} to {max}.',
+            { key:key, min:spec.min, max:spec.max })
+          : FB.T('Balance key {key} must be a number from {min} to {max}.',
+            { key:key, min:spec.min, max:spec.max }));
+        break;
+      }
+    }
+    return out;
+  };
+
   /* ===== Local life as data: balance key checks =====
      The local life keys (docs/MODDING.md, Local life as data) keep more
      than the type of their default: ranges, [fewest, most] pairs, the

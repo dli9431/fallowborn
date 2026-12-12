@@ -151,6 +151,12 @@
     return best;
   }
   FB.justiceOffenseFor = caseFor;
+  /* ===== Court life as data: plot kinds =====
+     Reserved for the plot kind contract (docs/MODDING.md, Court life as
+     data). The offense kinds and severities below, and their repair in
+     FB.ensureJustice, stay fixed to the default plot ids until each plot
+     row's severity is read here and by js/intrigue.js from one table. */
+  /* ===== end court life plot kinds ===== */
   FB.justiceRecordOffense = function (s, actor, target, kind, evidence, successful, victimId, sourceId) {
     if (kind === 'industry_violation' && (!FB.industryLaws ||
         !FB.industryLaws.offenseSource(s, sourceId, actor, target) || evidence !== 'material' || !successful || victimId)) return null;

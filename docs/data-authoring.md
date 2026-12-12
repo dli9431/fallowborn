@@ -728,6 +728,46 @@ Focus and deed variants
 
 A period, culture or role that does the same kind of work with its own wording, symbol, scene or numbers is a variant under the existing focus or deed id, not a new id; a different role doing different work gets its own id. Variants are read through one pure resolver in js/actions.js: the first variant whose selector (the shared context fields plus rolesAny and rolesNone) the player meets supplies its fields, otherwise the base record applies. Preview, tick, run, the Deeds panel, the Play button scene and shortcut labels all read the resolved record, so never read a focus or deed's numbers from FBDATA directly where a variant could apply. Nothing about a variant is saved. Dated authoring goes in data/actions_<date>.js (one FBDATA.datedActions table per bookmark date, merged once in load order before the first catalogue) and the events those records queue in data/events_actions_<date>.js, so each date can be authored without touching shared files. A record whose work still runs in the engine accepts only label, desc, icon and art variants until its work becomes a data routine. The independent action-variants-psalter.json (by bookmark) and action-variants-vigils.json (by culture) imports vary the same focus's wording and numbers, and the psalter import also varies a deed's label and cost; a malformed variant rejects the whole import before any catalogue changes. Exact fields are in docs/MODDING.md (Focus and deed variants). Technology impact is none: variants change how existing work is described and priced, not who may do it.
 
+## Court life as data
+
+Plots, scheduled gatherings and historical ambitions are authored in regional files so that each region can be written without editing a shared table: data/plots_<region>.js, data/gatherings_<region>.js and data/ambitions_<region>.js for the West, East and South, and data/circus_factions.js for gathering factions. Each regional file declares one literal staging table, holds a labelled block per table and joins its shared table at load, rejecting an id that already exists. Mods keep using the plots, intrigue, tournaments, tournamentRules and historicalAmbitions roots. Exact fields are in docs/MODDING.md (Court life as data).
+
+### Scheme and gathering constants
+
+The odds, progress, exposure, AI accomplice, AI seasonal progress, captive escape and sacred-offense numbers of hostile intrigue are groups in FBDATA.intrigue; the AI hosting, funding split, staff, contest power and odds, elite fee and incident-day numbers of scheduled games are groups in FBDATA.tournamentRules. Their defaults are the former engine values, so the shipped game is unchanged. Tune a number by changing the group field, never by adding an engine branch; a mod may supply one field of a group and keep the rest. Player text that states a number (eight entrants, three rounds, the elite entry requirements and the budget step of 25) stays an engine rule, so do not move those without the text.
+
+### Plot kinds
+
+Add a period plot to the labelled block of its region's plots file with the existing plot fields. Until the plot kind contract lands, a new plot is not hostile and has no engine outcome, so author only non-hostile plots there; the five default hostile plots stay in data/intrigue.js.
+
+### Gatherings
+
+Add a period programme or activity to its region's gatherings file together with its same-id rule row, using the existing tournaments and tournamentRules fields, era and venue gates and an existing technology capability where a gate applies. Gathering factions wait for the gathering contract, which reads FBDATA.gatheringFactions.
+
+### Historical ambitions
+
+Add a period ambition to its region's ambitions file with the existing historicalAmbitions fields; the existing validator checks it against every bookmark world's titles. Until the historical ambition contract lands, every ambition follows today's AI rule, so a new row is founded free by the first eligible AI realm.
+
+## Economy as data
+
+The council and Estates, taxes and the treasury, county markets and field supply keep their tuning in data. Each system's constants are balance keys in its own data file (data/institution_rules.js, data/tax_sources.js, data/market_profiles.js, data/supply_traditions.js) with the values the engine used before, read through FB.balanceFor, so tune them by era, government form, bookmark or mod balance rather than by editing engine code. Change a key in the layer that owns the difference: a government form for its own realms, a bookmark for one start, a mod for a whole campaign. An object or list key is replaced whole, so restate every row you keep. Typed tables for each system are reserved, empty and not yet read; regional rows go in their region's file and join the shared table at load, rejecting an id another file declares. Exact keys, values, ranges, reserved shapes and the protected default row ids are in docs/MODDING.md (Economy as data). Technology impact is none: the move changes no eligibility.
+
+### Council and Estates
+
+Authority, its drift, the seat and temper thresholds, every Standing and authority delta, the Estates vote weights and the motion length are balance keys in data/institution_rules.js. Period councils and assemblies are reserved for data/councils_west.js, data/councils_east.js and data/councils_south.js, each with one availability block in data/systems.js; the royal council and the Estates stay player-only.
+
+### Typed taxes and levies
+
+The castellany rent, the host upkeep goods and base basket and the event customs a fiscal settlement restricts are balance keys in data/tax_sources.js. Tax sources and extraordinary levies are reserved for data/taxes_west.js, data/taxes_east.js and data/taxes_south.js.
+
+### Market profiles
+
+The terrain output table, demand ratios, coastal, building and development terms, the war shock, the crisis ratio and price smoothing are balance keys in data/market_profiles.js. Terrain rows, demand profiles and declared shocks are reserved for its default and content blocks.
+
+### Supply traditions
+
+The reserve targets, regional depth, dues split, requisition consequences and resupply search limit are balance keys in data/supply_traditions.js. Supply traditions and depots are reserved for its default and content blocks.
+
 ## Local life as data
 
 Local life numbers are balance keys: yearly county support retention, the size, ages, livelihoods and stations of settlement households, the local activity wait and each settlement kind's market weight. Tune them in the balance object of an era, government form, bookmark or mod, never in js/modifiers.js, js/localfolk.js or js/market.js. Each key is checked beyond its type (ranges, [fewest, most] pairs, the exact fields of a household table, settlement kind maps and career role pools) in the local life region of js/balance.js, so every layer rejects the same faults. A layer replaces a table key whole, so repeat every kind or field you keep. The defaults reproduce the former engine constants exactly, and the household draws keep their seeded order, so changing a default changes every start that does not override it. local-life-setup.spec.js imports a JSON mod that overrides every key and compares seeded 867 and 1066 starts, seasons and years with the former engine. Exact keys are in docs/MODDING.md (Local life as data). Technology impact is none: the move gates nothing.
@@ -736,7 +776,7 @@ Later local life data has its own files and labelled blocks, so each part can be
 
 ## Revolts and descent as data
 
-Revolt kinds, historical uprisings, breakaway profiles, descent paths and captivity profiles each have one data file and table, loaded empty after data/political_institutions.js (docs/MODDING.md, Revolts and descent as data; the record shapes are in docs/designs/war.md and docs/designs/descent.md). Nothing reads them yet and none is a mod key. When a contract lands, author rows only inside the labelled block of the owning file (the default block, or the West, East or South block of data/revolt_kinds.js and data/uprisings.js, or the by-government or by-tradition block of the profile and path files), name places by title and county id so the title id aliases follow each bookmark world, and keep the default rows' numbers so 867 and 1066 play as before. Prove each behaviour with two independent configurations, one of them a real JSON import.
+Revolt kinds, historical uprisings, breakaway profiles, descent paths and captivity profiles each have one data file and table, loaded after data/political_institutions.js (docs/MODDING.md, Revolts and descent as data; the record shapes are in docs/designs/war.md and docs/designs/descent.md). `historicalUprisings` and `captivityProfiles` are read and are mod keys; a table whose contract is not yet in place is read by nothing and is not a mod key. When a contract lands, author rows only inside the labelled block of the owning file (the default block, or the West, East or South block of data/revolt_kinds.js and data/uprisings.js, or the by-government or by-tradition block of the profile and path files), name places by title and county id so the title id aliases follow each bookmark world, and keep the default rows' numbers so 867 and 1066 play as before. Prove each behaviour with two independent configurations, one of them a real JSON import.
 
 ### Revolt balance keys
 
@@ -760,7 +800,7 @@ Reserved for the descent path contract: one default row per step in the default 
 
 ### Captivity profiles
 
-Reserved for the captivity profile contract: the default profile in the default block of data/captivity_profiles.js and one profile per legal tradition in the other block.
+The default profile is in the default block of data/captivity_profiles.js; author one profile per legal tradition, and culture defaults for peoples without their own tradition, in the other block. State only what differs from the default row. A tradition row always wins over a culture default, so a culture default applies only where the captor's tradition has no row. Give each profile that changes the settlement or adds a treatment its own events, using the prison_* conditions and effects (docs/MODDING.md, Captivity profiles). Capture odds, ransom prices and the seasonal release chance left out of every row stay balance keys. FB.captivityProfileFor is the only reader other systems should use. Technology impact is none.
 
 ## Period appearance
 

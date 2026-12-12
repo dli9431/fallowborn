@@ -1510,6 +1510,25 @@ window.FB = window.FB || {};
     }
   }
 
+  /* ===== Court life as data: AI use =====
+     One region per court life contract; each stays inert until its
+     contract lands (docs/MODDING.md, Court life as data). Today the yearly
+     AI scheme pool runs through FB.intrigueAgencyYearly below, AI hosting
+     through FB.tournaments.season and AI ambitions through
+     FB.historicalAmbitionsSeason. */
+  /* ----- Court life as data: AI plot choice -----
+     Reserved: per-plot AI weights read when an AI ruler chooses a scheme. */
+  /* ----- end court life AI plot choice ----- */
+  /* ----- Court life as data: AI gatherings -----
+     Reserved: AI hosting weights per government form or culture and AI
+     competitors drawn from the host and invited courts. */
+  /* ----- end court life AI gatherings ----- */
+  /* ----- Court life as data: AI ambition pursuit -----
+     Reserved: AI pursuit chance and cost per ambition row or government
+     form, defaulting to today's first eligible realm, free. */
+  /* ----- end court life AI ambition pursuit ----- */
+  /* ===== end court life AI use ===== */
+
   FB.rulerAgencyYearly = function (state, familyLinks) {
     var family = FB.agencyFamilyMembers(state,
       familyLinks && familyLinks.kin);

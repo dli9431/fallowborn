@@ -342,9 +342,17 @@ window.FBDATA = window.FBDATA || {};
       /* ----- Revolts and descent: technology impact reviews -----
          The revolt kind, historical uprising, breakaway profile, descent
          path and captivity profile contracts record their reviews here. */
+      historical_uprisings:{
+        mode:'none',
+        rationale:'A dated uprising is a consequence of its place and time that befalls rulers, not a capability anyone chooses. It starts an ordinary revolt, so the baseline responses stay available without research.'
+      },
       breakaway_profiles:{
         mode:'none',
         rationale:'How a subject leaves its liege is a consequence of weak rule and local custom. Secession for tribute, a division among kin and a claim on the title need no research, and every government keeps a breakaway rule.'
+      },
+      captivity_profiles:{
+        mode:'none',
+        rationale:'Capture, ransom, release and treatment are what befalls a beaten leader under the captor court’s law, not a capability a household researches. Profiles change the terms only, and a captive without a matching profile keeps the default terms.'
       },
       /* ----- end revolts and descent reviews ----- */
       equipment_mail_chausses:{

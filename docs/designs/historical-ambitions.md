@@ -117,6 +117,14 @@ Optional opening goals
 
 Opening-profile goals are personal scenario objectives exposed through the shared story surface. Their capped work counters, savings thresholds, observed public decisions and fixed named-person links belong to opening_profile records. They do not alter the regional foundation catalogue, its AI, relevance, title recognition or rewards, or managed-family ambitions. Technology impact is none for the separate opening_goals and opening_contacts capabilities; underlying transactions keep their existing gates.
 
+## Court life as data
+
+Historical ambitions are moving to data one contract at a time. The shared setup changes no start: data/ambitions_west.js, ambitions_east.js and ambitions_south.js follow data/ambitions.js, append their records to FBDATA.historicalAmbitions in order, reject an id that already exists, and add no rows yet. Their records use today's schema and checks.
+
+### Court life as data: historical ambitions
+
+Reserved. The historical ambition contract adds a requirement vocabulary (culture and faiths with lineage, eras, yearMin, yearMax, government forms, a named holy site or landmark, a building role, at least a number of vassals and a treasury amount, beside today's checks), a reward vocabulary (today's tax or levy bonus, a county or realm modifier id, legitimacy, a law or tradition unlock where a data id exists, a title restyle and prestige), tiers 4 to 7, and an AI pursuit chance and cost per row or government form. The default rows normandy, norway, england and sicily reproduce today and keep today's AI rule, in which the first eligible realm in sorted order founds an ambition free. Labelled regions in js/ambitions.js, js/modifiers.js (where the timed bonus is summed), js/agency.js and js/mods.js mark where the contract is read. Fields: docs/MODDING.md (Court life as data).
+
 ## Presentation
 
 ### Historical ambitions
