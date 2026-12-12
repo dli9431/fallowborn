@@ -428,8 +428,10 @@ each day a host within its range, whose sovereign holds the depot county,
 is refilled towards its reserve target by up to the depot's capacity from
 that county's stock, without coin. Supply trains are unit classes of the
 supply_train role with supplyDays; they lengthen how long the host's
-carried supply lasts. No shipped tradition, depot or train changes play;
-JSON mods add them. Keys, ranges and shapes: docs/MODDING.md (Economy as
+carried supply lasts. The shipped traditions and depots
+(data/supply_traditions.js) change drain, raiding, requisition and resupply
+for the hosts and buildings they select; no shipped train does. JSON mods add
+or replace rows. Keys, ranges and shapes: docs/MODDING.md (Economy as
 data). The supplyUse effect key's registered consumer is js/logistics.js.
 
 Technology impact: none for supply traditions (a host's customs, not a
