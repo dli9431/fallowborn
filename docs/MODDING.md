@@ -2818,10 +2818,10 @@ complete and do not merge.
 
 The bundled `data/ambitions.js` defines `FBDATA.historicalAmbitions`, an ordered
 array. Each record has a stable `id`, localizable `name`/`desc`, de jure `region`,
-target player `tier` (5 duchy, 6 kingdom), `share` of counties required, one-time
-prestige, bonus (tax or levy), fractional amount, duration days, and foundedYear. The default established state compares the campaign's start.year to foundedYear. An explicitly present legacy established array of bookmark IDs overrides that default, including an empty array. Existing saved records take precedence; crossing foundedYear during play does not complete an ambition. Optional culture, capital, island duchy and mainland duchy IDs add requirements. These are bundled source definitions, not
-a new JSON-mod merge surface. Adding a new foundation also requires its semantic
-Chronicle message and technology-impact review; do not rename saved IDs.
+target `tier` (4 to 7), `share` of counties required, one-time
+prestige, bonus (tax or levy), fractional amount, duration days, and foundedYear. The default established state compares the campaign's start.year to foundedYear. An explicitly present legacy established array of bookmark IDs overrides that default, including an empty array. Existing saved records take precedence; crossing foundedYear during play does not complete an ambition. Optional culture, capital, island duchy and mainland duchy IDs add requirements. JSON mods replace or append
+records by id; the further fields are under Court life as data: historical ambitions.
+Each record's `news` text is its Chronicle message; do not rename saved IDs.
 
 `FB.historicalAmbitionRelevant(state,id,realmId)` is the inexpensive list filter.
 `FB.historicalAmbitionStatus(state,id,realmId)` returns requirements, recognition
@@ -6494,19 +6494,104 @@ programme ids are `martial`, `mounted`, `lists`, `foot_races`, `horse_races` and
 
 ### Court life as data: historical ambitions
 
-Reserved for the historical ambition contract; the engine reads none of these fields
-yet. The default rows are `normandy`, `norway`, `england` and `sicily`, which keep
-today's AI rule: the first eligible realm in sorted order founds an ambition free. The
-contract adds:
+A `historicalAmbitions` record names its `region` in the catalogue of its `tier`:
 
-- `requirements`: culture and faiths with lineage, `eras`, `yearMin`, `yearMax`,
-  `governmentForms`, a named holy site or landmark, a building role, at least a number
-  of vassals and a treasury amount, beside today's checks.
-- `rewards`: today's tax or levy bonus, a county or realm modifier id, legitimacy, a law
-  or tradition unlock where a data id exists, a title restyle and prestige.
-- `tier` from 4 to 7.
-- `ai`: `{ chance, cost }` per row or government form; a row without it keeps the
-  default rule.
+| `tier` | Title | `region` | Counties the `share` is taken from |
+| --- | --- | --- | --- |
+| 4 | count | a county id | that county |
+| 5 | duke | a duchy id | the duchy, and at least two counties |
+| 6 | king | a kingdom id | the kingdom |
+| 7 | emperor | an empire id, written without an `e_` prefix | every county of its kingdoms |
+
+Every record keeps today's checks: count rank or higher, `culture`, the county share,
+`capital`, `island` and `mainland`, peace, and independence for a king or emperor (a duke
+may also serve a king or emperor). A player below the row's rank pays the ordinary price
+of recognition. An imperial crown follows the ordinary emperor recognition (a sovereign
+holding the majority of two kingdoms), and the foundation then titles the row's empire. A
+county foundation gives the realm the plain realm name of that county. Where a kingdom id
+is also a duchy id (`sicily`, `brittany`, `aquitaine`, `burgundy`), recognition reads the
+duchy, so a player below king cannot buy the crown through a tier 6 row there and must
+already be king.
+
+`prestige`, `bonus`, `amount` and `days` remain required. An `amount` of 0 grants no
+county bonus. Row ids must not be `tax_reward`, `levy_reward`, `prestige_reward`,
+`modifier_reward`, `legitimacy_reward`, `technology_reward` or `tradition_reward`.
+
+`requirements`, `rewards` and `ai` are optional. Each must be a non-empty object with
+known fields and ids, or the whole import is rejected with a message that starts with
+`historicalAmbitions.<id>`.
+
+#### Requirements
+
+All declared requirements apply together with the checks above.
+
+| Field | Value | Meaning |
+| --- | --- | --- |
+| `cultures` | 1-64 unique culture ids | The ruler's culture is one of them or descends from one. |
+| `faiths` | 1-64 unique faith ids | The ruler's faith is one of them or descends from one. |
+| `eras` | 1-64 unique era ids | The campaign's era, which is fixed by its start. |
+| `yearMin`, `yearMax` | integers 1-10000, `yearMin` not above `yearMax` | Compared with the current year. |
+| `governmentForms`, `governmentLabel` | unique government form ids and a text of at most 2000 characters, always together | The realm uses one of the forms. The card shows the label. |
+| `holySite` | a `travelSites` id restricted by `religions` or `religionGroups` | The founder, or a subordinate, holds its county. |
+| `landmark` | a building id with `landmark` | The founder, or a subordinate, holds its county and the building stands there. |
+| `buildingRole` | a building role | The player owns such a building; an AI realm has one standing in a county it holds itself. |
+| `vassals` | integer 1-1000 | Living direct vassals. |
+| `treasury` | 1-10000000 | Available treasury. It is checked, not spent. |
+
+A ruler whose culture, faith or era does not fit, or for whom `yearMax` has passed, is
+not shown the card.
+
+#### Rewards
+
+Rewards come with the top-level prestige and county bonus.
+
+| Field | Value | Effect at completion |
+| --- | --- | --- |
+| `modifiers` | 1-8 rows `{ id, on }` with a county-scope modifier id | `on:"capital"` marks the row's `capital` if held, else the founder's seat, else a held county of the region. `"region"` marks every held county of the region, `"held"` every county the founder holds. The modifier keeps its own duration. |
+| `legitimacy` | a legitimacy source that a county or a realm can issue and that is not institutional | Records recognition of the founder's realm, issued by the reward county where the source allows a county, otherwise by the living liege or the realm itself. |
+| `technology` | a technology id | The founder's sovereign realm gains it as completed knowledge. |
+| `tradition` | a `techTraditions` id | Added to the sovereign realm's learning traditions. |
+| `title` | `true` (default) or `false` | `false` leaves the realm's name as it is. A player who is raised to duke or king by the foundation is still titled for the claimed region. |
+
+Recognition, knowledge and modifiers are ordinary records of their own systems, so saves,
+expiry and later rules treat them like any other.
+
+#### AI pursuit
+
+`ai` holds `chance` (0-1), `cost` (0-10000000) and `governmentForms`, an object keyed by
+government form id whose entries hold `chance` and `cost`. An entry for the realm's form
+replaces the row's `chance` and `cost` as a whole. A missing `chance` is 1 and a missing
+`cost` is 0. Each season, in sorted realm order, every realm that could complete the
+ambition now tries once; the first success founds it and pays `cost` from its treasury.
+The player never pays `cost`.
+
+A row without terms for a realm keeps the default rule: the first eligible realm in
+sorted order founds the ambition free. The default rows `normandy`, `norway`, `england`
+and `sicily` declare none of the three fields.
+
+```json
+{
+  "name": "Judah restored",
+  "modifiers": {
+    "pilgrim_peace": {
+      "name": "Pilgrim Peace", "icon": "✡", "desc": "Pilgrims keep the roads open.",
+      "scope": "county", "days": 720, "fx": { "commonVoice": 5 }
+    }
+  },
+  "historicalAmbitions": [{
+    "id": "restore_judah", "name": "Restore Judah",
+    "desc": "Gather the hill country beneath one court.", "news": "{realm} restores Judah.",
+    "region": "jerusalem", "tier": 5, "capital": "jerusalem", "share": 0.5,
+    "prestige": 90, "bonus": "tax", "amount": 0, "days": 360,
+    "requirements": { "faiths": ["jewish"], "holySite": "pilgrim_jerusalem_jewish" },
+    "rewards": {
+      "modifiers": [{ "id": "pilgrim_peace", "on": "capital" }],
+      "legitimacy": "civic_acceptance"
+    },
+    "ai": { "chance": 0.5, "cost": 100 }
+  }]
+}
+```
 
 ## Technology
 
@@ -9593,7 +9678,7 @@ freedomTerms replaces or appends complete stable-id bands in order, up to 32 eff
 
 Regional foundations and federate terms
 
-historicalAmbitions accepts up to 128 complete records replaced or appended by unique id. Each declares name, desc and news (bounded English text), region and tier (duchy 5 or kingdom 6), share in (0,1], prestige 0-10000, bonus tax or levy, amount 0-1 and days 1-36000. Optional culture, capital, foundedYear, established bookmark ids and island/mainland duchies constrain the same canonical foundation checks. References resolve against the effective candidate catalogue. The declaration controls both player and seasonal AI completion. News registers at publication as news.ambition.<id>; tax_reward and levy_reward are reserved message ids. Save records retain the declaration id and original completion/expiry turns. Repeat completion does not repeat rewards or title changes.
+historicalAmbitions accepts up to 128 complete records replaced or appended by unique id. Each declares name, desc and news (bounded English text), region and tier (county 4, duchy 5, kingdom 6 or empire 7), share in (0,1], prestige 0-10000, bonus tax or levy, amount 0-1 and days 1-36000. Optional culture, capital, foundedYear, established bookmark ids and island/mainland duchies constrain the same canonical foundation checks. Optional requirements, rewards and ai objects are described under Court life as data: historical ambitions. References resolve against the effective candidate catalogue. The declaration controls both player and seasonal AI completion. News registers at publication as news.ambition.<id>; the reward message ids are reserved. Save records retain the declaration id and original completion/expiry turns. Repeat completion does not repeat rewards or title changes.
 
 federateContractTerms contains at most 128 complete templates. payPerSeason is 0-10000, initialPay is 0-100000, durationDays is 1-36000 and renewWindowDays is a nonnegative integer below durationDays. service, land, recognition and autoRenew retain the modes described above. Shared term expansion, current actor checks, separate consent, initial payment, renewal and service ledgers remain authoritative. New template ids can be referenced by imported story parameters. Opening helper tables remain internal source organization; author new openings through storyInstances and bookmarks.
 

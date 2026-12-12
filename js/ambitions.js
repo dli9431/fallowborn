@@ -6,26 +6,32 @@ window.FB = window.FB || {};
     definitions().forEach(function (d) { FB.registerMessage('news.ambition.' + d.id, { text:d.news }); });
   };
   FB.validateHistoricalAmbitions = function (rows) {
-    const errors = [], seen = {}, titles = { duchies:{}, kingdoms:{} }, provinces = {};
+    const errors = [], seen = {}, titles = { duchies:{}, kingdoms:{}, empires:{} }, provinces = {};
     if (!Array.isArray(rows) || rows.length > 128) return ['historicalAmbitions must contain at most 128 records.'];
     Object.keys(FBDATA.bookmarks || {}).forEach(function (id) {
       FB.bookmarkRevisions(id).forEach(function (bm) {
         Object.assign(titles.duchies, bm.duchies); Object.assign(titles.kingdoms, bm.kingdoms);
+        Object.assign(titles.empires, bm.empires);
         Object.keys(bm.provinces || {}).forEach(function (key) { const row = bm.provinces[key]; provinces[row.id || key] = true; });
       });
     });
     Object.assign(titles.duchies, FBDATA.duchies); Object.assign(titles.kingdoms, FBDATA.kingdoms);
+    Object.assign(titles.empires, FBDATA.empires);
     (FBDATA.provinces || []).forEach(function (p) { provinces[p.id] = true; });
+    /* Each tier names its region in its own catalogue: a county id, or a
+       duchy, kingdom or empire title id. */
+    const regions = { 4:provinces, 5:titles['duchies'], 6:titles['kingdoms'], 7:titles.empires };
     rows.forEach(function (d) {
       if (!d || typeof d !== 'object' || Array.isArray(d)) { errors.push('historicalAmbitions requires records.'); return; }
       const path = 'historicalAmbitions.' + d.id;
-      if (typeof d.id !== 'string' || !/^[a-z][a-z0-9_]*$/.test(d.id) || seen[d.id] || ['tax_reward','levy_reward'].indexOf(d.id) >= 0) errors.push(path + ' needs a unique stable id.');
+      if (typeof d.id !== 'string' || !/^[a-z][a-z0-9_]*$/.test(d.id) || seen[d.id] || RESERVED_IDS.indexOf(d.id) >= 0) errors.push(path + ' needs a unique stable id.');
       seen[d.id] = true;
       Object.keys(d).forEach(function (key) {
-        if (['id','name','desc','news','region','tier','culture','capital','share','prestige','bonus','amount','days','foundedYear','established','island','mainland'].indexOf(key) < 0) errors.push(path + '.' + key + ' is unsupported.');
+        if (['id','name','desc','news','region','tier','culture','capital','share','prestige','bonus','amount','days','foundedYear','established','island','mainland','requirements','rewards','ai'].indexOf(key) < 0) errors.push(path + '.' + key + ' is unsupported.');
       });
       ['name','desc','news'].forEach(function (key) { if (typeof d[key] !== 'string' || !d[key] || d[key].length > 2000) errors.push(path + '.' + key + ' needs bounded text.'); });
-      if ([5,6].indexOf(d.tier) < 0 || !Object.prototype.hasOwnProperty.call(titles[d.tier === 5 ? 'duchies' : 'kingdoms'], d.region)) errors.push(path + '.region needs a title of the declared tier.');
+      if (!Number.isInteger(d.tier) || !Object.prototype.hasOwnProperty.call(regions, d.tier) ||
+          !Object.prototype.hasOwnProperty.call(regions[d.tier], d.region)) errors.push(path + '.region needs a title of the declared tier.');
       if (d.culture !== undefined && !FBDATA.cultures[d.culture]) errors.push(path + '.culture is unknown.');
       if (d.capital !== undefined && !provinces[d.capital]) errors.push(path + '.capital is unknown.');
       if (typeof d.share !== 'number' || !isFinite(d.share) || d.share <= 0 || d.share > 1) errors.push(path + '.share must be in (0,1].');
@@ -35,6 +41,7 @@ window.FB = window.FB || {};
       if (d.island !== undefined || d.mainland !== undefined) {
         if (!titles.duchies[d.island] || !Array.isArray(d.mainland) || !d.mainland.length || d.mainland.length > 32 || d.mainland.some(function (id, i) { return !titles.duchies[id] || d.mainland.indexOf(id) !== i; })) errors.push(path + ' needs an island duchy and unique mainland duchies.');
       }
+      errors.push.apply(errors, FB.historicalAmbitionContractFaults(d, path));
     });
     return errors;
   };
@@ -44,12 +51,41 @@ window.FB = window.FB || {};
     levy:FB.msg('news.ambition.levy_reward',
       'The foundation grants {prestige} prestige and +{percent}% county levy capacity in controlled {region} counties for {days} days. Recognition costs {money:gold}, {paidPrestige} prestige, and {piety} piety.')
   };
+  /* A row whose amount is zero grants no timed county bonus. */
+  const prestigeMessage = FB.msg('news.ambition.prestige_reward',
+    'The foundation grants {prestige} prestige. Recognition costs {money:gold}, {paidPrestige} prestige, and {piety} piety.');
+  /* Row ids share the news.ambition namespace with the reward messages. */
+  const RESERVED_IDS = ['tax_reward','levy_reward','prestige_reward','modifier_reward',
+    'legitimacy_reward','technology_reward','tradition_reward'];
   function definitions() { return FBDATA.historicalAmbitions || []; }
   function definition(id) {
     return definitions().filter(function (d) { return d.id === id; })[0] || null;
   }
   function regionCounties(d) {
-    return FB.station.isDuke(d) ? FB.duchyCounties(d.region) : FB.kingdomCounties(d.region);
+    if (FB.station.isCount(d)) {
+      const county = FB.world.byId[d.region];
+      return county && !county.wasteland ? [d.region] : [];
+    }
+    if (FB.station.isDuke(d)) return FB.duchyCounties(d.region);
+    if (FB.station.isKing(d)) return FB.kingdomCounties(d.region);
+    return FB.empireKingdoms(d.region).reduce(function (all, kid) {
+      return all.concat(FB.kingdomCounties(kid));
+    }, []);
+  }
+  function inRegion(state, d, pid) {
+    if (FB.station.isCount(d, state)) return pid === d.region;
+    const jure = FB.dejureOf(pid);
+    return (FB.station.isDuke(d, state) ? jure.duchy :
+      FB.station.isKing(d, state) ? jure.kingdom : jure.empire) === d.region;
+  }
+  function regionName(state, d) {
+    if (FB.station.isCount(d, state)) return countyName(d.region);
+    const table = FB.station.isDuke(d, state) ? FBDATA.duchies :
+      FB.station.isKing(d, state) ? FBDATA.kingdoms : FBDATA.empires;
+    return table[d.region].name;
+  }
+  function countyName(pid) {
+    return FB.world.byId[pid] && FB.world.byId[pid].name || pid;
   }
   function holds(state, rid, pid) {
     let holder = state.holder && state.holder[pid] || state.owner[pid];
@@ -90,8 +126,204 @@ window.FB = window.FB || {};
     const r = state.realms[rid];
     return r && r.ruler && r.ruler.culture || r && r.culture;
   }
+  function faith(state, rid) {
+    if (rid === 'player') {
+      const c = state.chars[state.player.charId];
+      return c && c.religion;
+    }
+    const r = state.realms[rid];
+    return r && r.ruler && r.ruler.religion || r && r.religion;
+  }
   function atWar(state, rid) {
     return FB.isRealmAtWar(state, rid) || FB.isRealmAtWar(state, FB.topRealm(state, rid));
+  }
+  function descends(line, wanted) {
+    return wanted.some(function (id) { return line.indexOf(id) >= 0; });
+  }
+  function cultureFits(state, req, rid) {
+    return !req.cultures || descends(FB.cultureLineage(culture(state, rid), state), req.cultures);
+  }
+  function faithFits(state, req, rid) {
+    return !req.faiths || descends(FB.faithLineage(faith(state, rid), state), req.faiths);
+  }
+  function eraFits(state, req) {
+    return !req.eras || req.eras.indexOf(FB.campaignEra(state)) >= 0;
+  }
+  /* The player owns a role in the demesne; an AI realm through a standing
+     building in a county it holds itself. */
+  function ownsRole(state, rid, role) {
+    if (rid === 'player') return FB.hasBuildingRole(state, role);
+    const ids = Object.keys(FBDATA.buildings).filter(function (id) { return FB.buildingRole(id) === role; });
+    return FB.realmHeldCounties(state, rid).some(function (pid) {
+      return ids.some(function (id) { return FB.buildingCountIn(state, pid, id) > 0; });
+    });
+  }
+  function holySite(id) {
+    return (FBDATA.travelSites || []).filter(function (site) { return site.id === id; })[0] || null;
+  }
+  function roleName(role) {
+    const names = {
+      fortification:FB.T('a fortification'), milling:FB.T('a mill'),
+      food_store:FB.T('a food store'), crossing:FB.T('a river crossing'),
+      marketplace:FB.T('a market place'), worship:FB.T('a house of prayer'),
+      port:FB.T('a harbor'), shipyard:FB.T('a shipbuilding yard'),
+      scholarship:FB.T('a place of learning'), stronghold:FB.T('a fortified seat'),
+      garrison:FB.T('a garrison quarter'), training:FB.T('a drill ground'),
+      civic:FB.T('a public work'), industry:FB.T('a productive work'),
+      care:FB.T('a house of healing'), banking:FB.T('a banking house')
+    };
+    return names[role] || role;
+  }
+  /* The translated names of data ids, for one requirement or reward line. */
+  function dataNames(state, kind, table, ids) {
+    return ids.map(function (id) {
+      const def = table[id];
+      return def ? FB.dataText(state, null, kind, id, def, 'name', {}) : id;
+    }).join(', ');
+  }
+  function cultureNames(state, ids) {
+    return dataNames(state, 'culture', FBDATA.cultures, ids);
+  }
+  function faithNames(state, ids) {
+    return ids.map(function (id) {
+      const def = FB.religionOf(id, state);
+      return def ? FB.dataText(state, null, 'religion', id, def, 'name', {}) : id;
+    }).join(', ');
+  }
+  /* The declared requirements beyond today's checks, in a fixed order. */
+  function requirementChecks(state, d, rid, check) {
+    const req = d.requirements;
+    if (!req) return;
+    if (req.cultures) check(FB.T('Ruler of culture: {cultures}',
+      { cultures:cultureNames(state, req.cultures) }), cultureFits(state, req, rid));
+    if (req.faiths) check(FB.T('Ruler of faith: {faiths}',
+      { faiths:faithNames(state, req.faiths) }), faithFits(state, req, rid));
+    if (req.eras) check(FB.T('Historical era: {eras}', { eras:req.eras.map(function (id) {
+      return FB.T('{from} to {to}', { from:FBDATA.eras[id].from, to:FBDATA.eras[id].to });
+    }).join(', ') }), eraFits(state, req));
+    if (req.yearMin !== undefined) check(FB.T('The year {year} or later', { year:req.yearMin }),
+      state.date.year >= req.yearMin);
+    if (req.yearMax !== undefined) check(FB.T('The year {year} or earlier', { year:req.yearMax }),
+      state.date.year <= req.yearMax);
+    if (req.governmentForms) {
+      const form = FB.governments.forRealm(state, rid);
+      check(FB.dataText(state, null, 'ambition', d.id, d, 'requirements.governmentLabel', {}),
+        !!form && req.governmentForms.indexOf(form.id) >= 0);
+    }
+    if (req.holySite) {
+      const site = holySite(req.holySite), pid = site && site.provinceId;
+      check(FB.T('Control the holy site in {county}', { county:countyName(pid) }),
+        !!FB.world.byId[pid] && holds(state, rid, pid));
+    }
+    if (req.landmark) {
+      const def = FBDATA.buildings[req.landmark], pid = def && def.landmark && def.landmark.county;
+      check(FB.T('Hold the completed {building} in {county}', {
+        building:dataNames(state, 'building', FBDATA.buildings, [req.landmark]), county:countyName(pid)
+      }), !!FB.world.byId[pid] && holds(state, rid, pid) &&
+        FB.buildingCountIn(state, pid, req.landmark) > 0);
+    }
+    if (req.buildingRole) check(FB.T('Own a building that serves as {role}',
+      { role:roleName(req.buildingRole) }), ownsRole(state, rid, req.buildingRole));
+    if (req.vassals !== undefined) {
+      const have = FB.realmDirectVassals(state, rid).filter(function (id) {
+        return state.realms[id] && state.realms[id].alive;
+      }).length;
+      check(FB.T('Direct {term:vassal.other}: {have}/{need}', { have:have, need:req.vassals }),
+        have >= req.vassals, true);
+    }
+    if (req.treasury !== undefined) check(FB.T('Treasury of at least {money:gold}', { gold:req.treasury }),
+      FB.treasuryAvailable(state, rid) >= req.treasury);
+  }
+  /* The county of a capital reward: the declared capital, else the founder's
+     seat, else the first county of the region the founder holds. */
+  function rewardCounty(state, d, rid) {
+    const seat = rid === 'player' ? state.player.provinceId :
+      state.realms[rid] && state.realms[rid].capital;
+    return [d.capital, seat].concat(regionCounties(d)).filter(function (pid) {
+      return !!FB.world.byId[pid] && holds(state, rid, pid);
+    })[0] || null;
+  }
+  /* Player-facing lines for the rewards beyond prestige and the bonus. */
+  function rewardLines(state, d, rid) {
+    const rewards = d.rewards || {}, lines = [];
+    (rewards.modifiers || []).forEach(function (row) {
+      const name = dataNames(state, 'modifier', FBDATA.modifiers, [row.id]);
+      if (row.on === 'capital') lines.push(FB.T('{modifier} in {county}',
+        { modifier:name, county:countyName(rewardCounty(state, d, rid) || d.capital || d.region) }));
+      else if (row.on === 'region') lines.push(FB.T('{modifier} in each county you hold in {region}',
+        { modifier:name, region:regionName(state, d) }));
+      else lines.push(FB.T('{modifier} in every county of your realm', { modifier:name }));
+    });
+    if (rewards.legitimacy) lines.push(FB.T('Recognition as {source}',
+      { source:FB.legitimacySourceName(state, rewards.legitimacy) }));
+    if (rewards.technology) lines.push(FB.T('Knowledge of {technology}',
+      { technology:dataNames(state, 'tech', FBDATA.tech, [rewards.technology]) }));
+    if (rewards.tradition) lines.push(FB.T('The {tradition} learning tradition',
+      { tradition:dataNames(state, 'techTradition', FBDATA.techTraditions, [rewards.tradition]) }));
+    return lines;
+  }
+  /* Recognition, knowledge and county modifiers go through their ordinary
+     owners, so saves, expiry and readers need no ambition records of their own. */
+  function grantRewards(state, d, rid) {
+    const rewards = d.rewards, player = rid === 'player';
+    if (!rewards) return;
+    if (rewards.legitimacy) {
+      const source = FBDATA.legitimacySources[rewards.legitimacy];
+      const county = rewardCounty(state, d, rid);
+      const liege = player ? state.player.liege : state.realms[rid].liege;
+      const issuer = county && source.issuerKinds.indexOf('county') >= 0 ? { kind:'county', id:county } :
+        FB.political.realmReference(liege && state.realms[liege] && state.realms[liege].alive ? liege : rid);
+      if (FB.authorityRecognize(state, { source:rewards.legitimacy, issuer:issuer,
+        subject:FB.political.realmReference(rid) }) && player) {
+        FB.news(state, FB.msg('news.ambition.legitimacy_reward',
+          'The foundation wins formal recognition for your realm.'));
+      }
+    }
+    if (rewards.technology) {
+      const record = FB.realmTechRecord(state, rid), id = rewards.technology;
+      if (record.completed.indexOf(id) < 0) {
+        record.completed.push(id);
+        if (record.exposed.indexOf(id) < 0) record.exposed.push(id);
+        const active = record.active.indexOf(id);
+        if (active >= 0) record.active.splice(active, 1);
+        delete record.progress[id];
+        delete record.priorities[id];
+        FB.invalidateTechBonuses();
+        if (player) FB.news(state, FB.msg('news.ambition.technology_reward',
+          'The foundation brings knowledge of {technology}.', { technology:FB.dataParam('tech', id) }));
+      }
+    }
+    if (rewards.tradition) {
+      const sovereign = FB.techRealmId(state, rid), holder = state.realms[sovereign];
+      const known = FB.techTraditionsForRealm(state, sovereign);
+      if (holder && known.indexOf(rewards.tradition) < 0) {
+        holder.techTraditions = known.concat([rewards.tradition]);
+        FB.invalidateTechBonuses();
+        if (player) FB.news(state, FB.msg('news.ambition.tradition_reward',
+          'The foundation opens the {tradition} learning tradition.',
+          { tradition:FB.dataParam('techTradition', rewards.tradition) }));
+      }
+    }
+    (rewards.modifiers || []).forEach(function (row) {
+      let counties;
+      if (row.on === 'capital') {
+        const seat = rewardCounty(state, d, rid);
+        counties = seat ? [seat] : [];
+      } else {
+        counties = (row.on === 'region' ? regionCounties(d) : Object.keys(FB.world.byId))
+          .filter(function (pid) { return !!FB.world.byId[pid] && holds(state, rid, pid); });
+      }
+      /* One county keeps the ordinary gain notice; a wider grant reports once. */
+      const single = player && counties.length === 1;
+      counties.forEach(function (pid) {
+        FB.addModifier(state, row.id, pid, { silent:!single });
+      });
+      if (player && counties.length > 1) {
+        FB.news(state, FB.msg('news.ambition.modifier_reward',
+          '◈ {modifier} takes hold in {count} counties.',
+          { modifier:FB.dataParam('modifier', row.id), count:counties.length }));
+      }
+    });
   }
   FB.historicalAmbitionRelevant = function (state, id, rid) {
     rid = rid || 'player';
@@ -101,6 +333,9 @@ window.FB = window.FB || {};
     const done = record(state, d);
     if (done && done.realmId === rid) return true;
     if (d.culture && culture(state, rid) !== d.culture) return false;
+    const req = d.requirements;
+    if (req && (!cultureFits(state, req, rid) || !faithFits(state, req, rid) || !eraFits(state, req) ||
+        req.yearMax !== undefined && state.date.year > req.yearMax)) return false;
     return regionCounties(d).some(function (pid) { return holds(state, rid, pid); });
   };
   FB.historicalAmbitionStatus = function (state, id, rid) {
@@ -116,10 +351,10 @@ window.FB = window.FB || {};
     const checks = [];
     function check(label, met, progress) { checks.push({ label:label, met:!!met, progress:!!progress }); }
     check(FB.T('Count rank or higher'), FB.station.rulesRealm({ tier:tier, realmId:rid }, state));
-    if (d.culture) check(FB.T('{culture} ruler', { culture:FB.dataText(state, null, 'culture', d.culture, FBDATA.cultures[d.culture], 'name', {}) }), culture(state, rid) === d.culture);
+    if (d.culture) check(FB.T('{culture} ruler', { culture:cultureNames(state, [d.culture]) }), culture(state, rid) === d.culture);
     check(FB.T('Regional counties: {have}/{need}', { have:have, need:need }),
       counties.length > 0 && have >= need, true);
-    if (d.capital) check(FB.T('Control {county}', { county:FB.world.byId[d.capital] && FB.world.byId[d.capital].name || d.capital }), holds(state, rid, d.capital));
+    if (d.capital) check(FB.T('Control {county}', { county:countyName(d.capital) }), holds(state, rid, d.capital));
     if (d.island) {
       const island = FB.duchyCounties(d.island);
       const islandHave = island.filter(function (pid) { return holds(state, rid, pid); }).length;
@@ -131,42 +366,73 @@ window.FB = window.FB || {};
       }));
     }
     check(FB.T('At peace'), !atWar(state, rid));
-    if (FB.station.isKing(d, state)) check(FB.T('Independent ruler'), !liegeId);
+    if (FB.station.isKing(d, state) || FB.station.isEmperor(d, state)) check(FB.T('Independent ruler'), !liegeId);
     if (FB.station.isDuke(d, state)) check(FB.T('Independent or sworn to a {term:king} or {term:emperor}'),
       !liegeId || state.realms[liegeId] && state.realms[liegeId].alive && FB.realmRank.isRoyal(state.realms[liegeId], state));
-    let elevation = null, cost = { gold:0, prestige:0, piety:0 };
+    requirementChecks(state, d, rid, check);
+    let elevation = null, claim = null, cost = { gold:0, prestige:0, piety:0 };
     if (player) {
       const c = state.chars[p.charId];
       check(FB.T('Adult ruler, alive and at home'), c && !c.dead && !p.dead &&
         FB.ageOf(c, state.date.year) >= 16 && !p.travel);
       check(FB.T('Free from captivity'), !(p.flags && p.flags.in_prison) && !p.captive && !(c && c.captive));
       if (FB.station.above(d, tier, state)) {
-        elevation = FB.rankElevationStatus(state, d.tier, { route:'higher', region:d.region });
-        cost = elevation.cost;
-        check(elevation.ready ? FB.T('Title recognition requirements met') :
-          elevation.reason || FB.T('Title recognition requirements unmet'), elevation.ready);
+        /* An imperial crown follows the ordinary emperor recognition; lower
+           titles are claimed for this region. */
+        const emperor = FB.station.isEmperor(d, state), terms = { route:'higher' };
+        if (!emperor) terms.region = d.region;
+        claim = elevation = FB.rankElevationStatus(state, d.tier, terms);
+        /* The shown title names this region's empire; the claim keeps the
+           reviewed quote. */
+        if (emperor && claim.titleData && restyles(d) && FB.titleLevels.has('empire', d.region)) {
+          elevation = Object.assign({}, claim, {
+            titleData:FB.rankTitleSnapshot(state, d.tier, regionName(state, d)) });
+        }
+        cost = claim.cost;
+        check(claim.ready ? FB.T('Title recognition requirements met') :
+          claim.reason || FB.T('Title recognition requirements unmet'), claim.ready);
       }
-    } else check(FB.T('Living ruler'), r && r.alive);
+    } else {
+      check(FB.T('Living ruler'), r && r.alive);
+      const pursuit = d.ai && r && FB.agencyAmbitionTerms(state, d, rid);
+      if (pursuit && pursuit.cost > 0) {
+        cost = { gold:pursuit.cost, prestige:0, piety:0 };
+        check(FB.T('Treasury of at least {money:gold}', { gold:pursuit.cost }),
+          FB.treasuryAvailable(state, rid) >= pursuit.cost);
+      }
+    }
     const completed = record(state, d);
-    return { definition:d, realmId:rid, checks:checks, cost:cost, elevation:elevation,
-      completed:completed, ready:!completed && checks.every(function (c) { return c.met; }),
-      have:have, need:need };
+    const ready = !completed && checks.every(function (c) { return c.met; });
+    const rewards = player && d.rewards ? rewardLines(state, d, rid) : [];
+    /* The shared card lists these beside the prerequisites before completion. */
+    rewards.forEach(function (line) { check(FB.T('Also grants {reward}', { reward:line }), true, true); });
+    return { definition:d, realmId:rid, checks:checks, cost:cost, elevation:elevation, claim:claim,
+      rewards:rewards, completed:completed, ready:ready, have:have, need:need };
   };
   FB.completeHistoricalAmbition = function (state, id, rid) {
     rid = rid || 'player';
     const status = FB.historicalAmbitionStatus(state, id, rid);
     if (!status || !status.ready || !rewardMessages[status.definition.bonus]) return null;
     const d = status.definition, player = rid === 'player';
-    if (player && status.elevation && !FB.claimRankElevation(state,
-        FB.rankElevationContext(state, status.elevation), { combinedResult:true })) return null;
+    if (player && status.claim && !FB.claimRankElevation(state,
+        FB.rankElevationContext(state, status.claim), { combinedResult:true })) return null;
     FB.ensureHistoricalAmbitions(state);
     if (player && (!state.realms.player || !state.realms.player.alive)) FB.foundPlayerRealm(state);
     const r = state.realms[rid];
     if (!r) return null;
+    /* A declared AI cost is paid from the realm treasury before anything changes. */
+    if (!player && status.cost.gold > 0 &&
+        !FB.treasurySpendOptional(state, rid, status.cost.gold, 0)) return null;
     if (!player && FB.realmRank.above(FB.station.realmRank(d, state), r, state)) r.rank = FB.station.realmRank(d, state);
-    if ((player ? state.player.tier : FB.realmRank.tier(r, state)) === d.tier) {
-      r.ambitionTitleRegion = d.region;
-      FB.setRealmTitle(state, r, FB.station.isDuke(d, state) ? 'duchy' : 'kingdom', d.region);
+    if (restyles(d) && (player ? state.player.tier : FB.realmRank.tier(r, state)) === d.tier) {
+      /* A county foundation takes the plain realm name style, for its county. */
+      if (FB.station.isCount(d, state)) FB.setRealmTitle(state, r,
+        FB.political.realmReference(rid).kind, null, countyName(d.region));
+      else {
+        r.ambitionTitleRegion = d.region;
+        FB.setRealmTitle(state, r, FB.station.isDuke(d, state) ? 'duchy' :
+          FB.station.isKing(d, state) ? 'kingdom' : 'empire', d.region);
+      }
     }
     const result = { realmId:rid, turn:state.turn, endTurn:state.turn + d.days,
       cost:status.cost, prestige:player ? d.prestige : 0 };
@@ -179,6 +445,7 @@ window.FB = window.FB || {};
     }
     if (player) state.player.prestige += d.prestige;
     FB.invalidateRealmCache();
+    grantRewards(state, d, rid);
     if (player && FB.notePlayerStatus) FB.notePlayerStatus(state);
     // Keep the legacy parameter name so saved messages and catalogs remain compatible.
     // Snapshot the founder, rather than looking up a later ruler when rendering history.
@@ -189,22 +456,22 @@ window.FB = window.FB || {};
       const rewardParams = { prestige:d.prestige, gold:status.cost.gold,
         paidPrestige:status.cost.prestige, piety:status.cost.piety,
         percent:d.amount * 100, days:d.days,
-        region:(FBDATA.duchies[d.region] || FBDATA.kingdoms[d.region]).name };
-      FB.news(state, FB.message(rewardMessages[d.bonus].key, rewardParams));
+        region:regionName(state, d) };
+      FB.news(state, FB.message((d.amount > 0 ? rewardMessages[d.bonus] : prestigeMessage).key, rewardParams));
     }
     if (FB.ui && FB.ui.mapDirty) FB.ui.mapDirty();
     if (player && FB.ui && FB.ui.refresh) FB.ui.refresh();
     return result;
   };
   /* ===== Court life as data: historical ambitions =====
-     Reserved for the historical ambition contract (docs/MODDING.md, Court
-     life as data): the requirement and reward vocabularies, tiers 4 to 7
-     and AI pursuit chance and cost per row or government form. Until it
-     lands, the schema keys, check list and tax or levy bonus of this file
-     stay as they are, and the seasonal AI keeps the default rule (the first
-     eligible realm in sorted order founds an ambition free).
-     data/ambitions_west.js, ambitions_east.js and ambitions_south.js join
-     FBDATA.historicalAmbitions and add no rows yet. */
+     The historical ambition contract (docs/MODDING.md, Court life as data)
+     is implemented above: requirement and reward vocabularies, tiers 4 to 7
+     and AI pursuit terms per row or government form (js/agency.js). A row
+     without them, including the four defaults, behaves as before: the first
+     eligible realm in sorted order founds it free. */
+  function restyles(d) {
+    return !d.rewards || d.rewards.title !== false;
+  }
   /* ===== end court life historical ambitions ===== */
   FB.historicalAmbitionBonus = function (state, pid, key) {
     let sum = 0;
@@ -213,8 +480,7 @@ window.FB = window.FB || {};
       const rec = state.historicalAmbitions && state.historicalAmbitions[d.id];
       const r = rec && state.realms[rec.realmId];
       if (!rec || rec.established || !(state.turn < rec.endTurn) || !r || !r.alive ||
-          FB.dejureOf(pid)[FB.station.isDuke(d, state) ? 'duchy' : 'kingdom'] !== d.region ||
-          !holds(state, rec.realmId, pid)) return;
+          !inRegion(state, d, pid) || !holds(state, rec.realmId, pid)) return;
       sum += d.amount;
     });
     return sum;
@@ -245,6 +511,11 @@ window.FB = window.FB || {};
         const rid = realms[i];
         if (rid === 'player' || !state.realms[rid].alive ||
             !FB.historicalAmbitionRelevant(state, d.id, rid)) continue;
+        /* Declared terms roll a chance for each realm that could complete it
+           now; without them no chance is drawn. */
+        const terms = d.ai ? FB.agencyAmbitionTerms(state, d, rid) : null;
+        if (terms && (!FB.historicalAmbitionStatus(state, d.id, rid).ready ||
+            !FB.agencyAmbitionPursues(terms))) continue;
         if (FB.completeHistoricalAmbition(state, d.id, rid)) break;
       }
     });

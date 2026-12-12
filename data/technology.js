@@ -331,6 +331,7 @@ window.FBDATA = window.FBDATA || {};
       historical_norway:{ mode:'none', rationale:'Recognizing Norwegian unification is baseline political progression, not a researched capability.' },
       historical_england:{ mode:'none', rationale:'Recognizing English unification is baseline political progression, not a researched capability.' },
       historical_sicily:{ mode:'none', rationale:'Recognizing a Sicilian island and mainland crown is baseline political progression, not a researched capability.' },
+      historical_ambition_contract:{ mode:'none', rationale:'Court life: an ambition’s requirements and rewards are political recognition of what a ruler already holds. A row may require a building, faith or government, and the technology behind those keeps its own gate; no discovery opens the ambition list.' },
       local_commons_uprisings:{
         mode:'none',
         rationale:'Local grievances, armed county revolts, rebel independence, AI responses, and overlord-backed concession, negotiation, or suppression are baseline ruler responsibilities. Recovery remains available without research; a previously demanded privilege retains its approved terms.'

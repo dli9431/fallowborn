@@ -746,7 +746,7 @@ Add a period programme or activity to its region's gatherings file together with
 
 ### Historical ambitions
 
-Add a period ambition to its region's ambitions file with the existing historicalAmbitions fields; the existing validator checks it against every bookmark world's titles. Until the historical ambition contract lands, every ambition follows today's AI rule, so a new row is founded free by the first eligible AI realm.
+Add a period ambition to its region's ambitions file as one historicalAmbitions row; the validator checks it against every bookmark world's titles. Declare what it asks for in requirements, what it gives beyond prestige and the county bonus in rewards, and how AI rulers pursue it in ai (chance and treasury cost, per row or government form). A row without ai terms is founded free by the first eligible AI realm, so give any easily met or generously rewarded ambition a chance and a cost. Reward modifiers, recognition sources, technologies and traditions must be existing data ids; a mod may add its own modifier beside the row. Never add an engine branch for one ambition. Exact fields and bounds are in docs/MODDING.md (Court life as data: historical ambitions). Technology impact is none for the contract itself: a required building, faith or government keeps its own gate.
 
 ## Economy as data
 
