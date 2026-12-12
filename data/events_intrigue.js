@@ -9,6 +9,61 @@ FBDATA.events = FBDATA.events || [];
   FBDATA.eventPacks = FBDATA.eventPacks || {};
   FBDATA.eventPacks.intrigue = { eras:['late_antique','early_medieval','high_medieval'] };
 
+/* ----- CT07: South court intrigue ----- */
+FBDATA.events.push(
+{ id:'south_court_taster', title:'The Taster Falls Ill',
+  trigger:{ tierMin:4, minAge:16, religionGroups:['muslim'], yearMin:661,
+    cultureLineage:['arabic','persian','turkic','berber','andalusi'], chance:0.08 },
+  weight:5, cooldown:24,
+  text:'The servant who tastes your dishes has taken to bed after the evening meal. The cooks swear to spoiled lamb. Others at your table are not so sure.',
+  options:[
+    { label:'Pay a physician and a second taster. ({money:15})', require:{ goldMin:15 }, desc:'Spend to make the table safe and to show the court that it is watched.', effects:{ gold:-15, prestige:4 } },
+    { label:'Put the cooks to the question.', desc:'The court sees a suspicious master.', effects:{ prestige:2, piety:-4 } },
+    { label:'Eat as before.', desc:'Show no fear and trust to God.', effects:{ piety:4, prestige:-2 } }
+  ] },
+{ id:'south_guard_arrears', title:'The Guard Asks for Arrears',
+  trigger:{ tierMin:4, minAge:16, religionGroups:['muslim'], yearMin:833,
+    cultureLineage:['arabic','persian','turkic','berber','andalusi'], chance:0.08 },
+  weight:5, cooldown:24,
+  text:'The captains of your slave-soldiers stand waiting in the outer court. Their pay is late, and they remind you politely of other masters who let it run later.',
+  options:[
+    { label:'Pay what is owed. ({money:30})', require:{ goldMin:30 }, desc:'The guard goes away content.', effects:{ gold:-30, prestige:5 } },
+    { label:'Promise payment after the harvest.', desc:'They accept the promise without warmth.', effects:{ prestige:-6 } },
+    { label:'Break the loudest captain to the ranks.', desc:'A hard answer that your rivals notice and your clergy dislike.', effects:{ prestige:4, piety:-6 } }
+  ] },
+{ id:'south_household_heir', title:'Whispers from the Inner Rooms',
+  trigger:{ tierMin:3, minAge:16, hasChildren:true,
+    cultureLineage:['arabic','persian','turkic','berber','andalusi','coptic','nubian','abyssinian'], chance:0.08 },
+  weight:5, cooldown:28,
+  text:'Each faction in your household has a child it wishes to see follow you, and each brings you stories about the others.',
+  options:[
+    { label:'Hear them all and promise nothing.', desc:'Patience keeps every faction hoping.', effects:{ prestige:2 } },
+    { label:'Quiet them with gifts. ({money:15})', require:{ goldMin:15 }, desc:'Buy peace in the household for a season.', effects:{ gold:-15, prestige:5 } },
+    { label:'Forbid the talk.', desc:'The whispers stop where you can hear them.', effects:{ prestige:-3 } }
+  ] },
+{ id:'south_mountain_dagger', title:'A Dagger by the Bed',
+  trigger:{ tierMin:3, minAge:16, religionGroups:['muslim'], yearMin:1096, yearMax:1273,
+    cultureLineage:['arabic','persian','turkic','syriac'], chance:0.06 },
+  weight:4, cooldown:32,
+  text:'You wake to find a dagger laid beside your bed, and no guard saw anyone pass. The household says it is a greeting from the mountain castles.',
+  options:[
+    { label:'Send a discreet gift to the castles. ({money:25})', require:{ goldMin:25 }, desc:'Buy a quieter sleep, at some cost to your name if it is known.', effects:{ gold:-25, prestige:-5 } },
+    { label:'Change the guard and the sleeping place.', desc:'Take care without speaking of it.', effects:{ prestige:-2 } },
+    { label:'Show the dagger in open court and laugh.', desc:'Courage is admired, whatever it may cost.', effects:{ prestige:8 } }
+  ] },
+{ id:'south_unbelief_charge', title:'A Charge of Unbelief',
+  trigger:{ tierMin:3, minAge:16, religionGroups:['muslim'], yearMin:779,
+    cultureLineage:['arabic','persian','turkic','berber','andalusi'], chance:0.06 },
+  weight:4, cooldown:32,
+  text:'Someone has carried your words to a judge, trimmed and rearranged until they sound like unbelief.',
+  options:[
+    { label:'Profess the faith before witnesses.', desc:'A public answer settles the judge, though some will remember that you had to give one.', effects:{ piety:6, prestige:-4 } },
+    { label:'Endow a teacher of the law. ({money:20})', require:{ goldMin:20 }, desc:'Open generosity makes the charge hard to believe.', effects:{ gold:-20, piety:10 } },
+    { label:'Dismiss it as court gossip.', desc:'The learned do not care to be dismissed.', effects:{ piety:-8 } }
+  ] }
+);
+/* ----- end CT07 South court intrigue ----- */
+
 FBDATA.events.push(
 { id:'justice_arrest', title:'An Order for Your Arrest',
   trigger:{ never:true }, contextValidator:'justice_response_valid',
