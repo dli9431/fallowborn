@@ -367,6 +367,9 @@ window.FBDATA = window.FBDATA || {};
       typed_tax_sources:{ mode:'none', rationale:'How a realm assesses its tax, by land, people, a faith or culture community, trade or tribute, follows its government, culture, faith and era. Every realm keeps its customary revenue, and no discovery grants or ends a tax.' },
       extraordinary_levies:{ mode:'none', rationale:'A ruler may ask for an extraordinary levy with the consent its council or Estates require. Consent, Standing and popular support govern it; no discovery grants or blocks the asking.' },
       /* ----- end typed taxes and levies reviews ----- */
+      /* ----- Economy as data: market profiles review ----- */
+      market_profiles:{ mode:'none', rationale:'What a county produces, asks for and suffers follows its land, weather, communities and dated events. Good roles, demand profiles, declared shocks and endowment tables describe those circumstances; no discovery grants or blocks them, and every county keeps its market.' },
+      /* ----- end market profiles review ----- */
       /* ----- Local life: technology impact reviews ----- */
       conditional_modifiers:{
         mode:'none',

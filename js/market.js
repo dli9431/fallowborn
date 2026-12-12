@@ -21,6 +21,11 @@
     return isFinite(value) ? value : fallback;
   }
 
+  /* Selected-date activation and catalogue publication replace window.FBDATA
+     with a copy, and mods replace whole tables on it, so market content is
+     read from the live object rather than the one captured at load. */
+  function content() { return window.FBDATA; }
+
   /* ---------- Economy as data: market profiles ----------
      The terrain output table, the demand ratios, the coastal, building and
      development production terms, the war shock, the crisis ratio and the
@@ -29,12 +34,26 @@
      context compiles one profile per realm, so the per-county loops read it
      in constant time; a call without a context reads the keys directly.
      FB.marketProfileBalanceFaults checks the keys of a composed balance
-     table. Demand profiles by culture and faith, declared shocks and good
-     roles extend this region. */
+     table. FBDATA.marketTerrainOutput rows override the balance table's
+     output for the terrains and goods they name. Good roles, demand
+     profiles by culture and faith, declared shocks and the endowment tables
+     of bookmark worlds follow below; with only the default rows they leave
+     every figure as the balance keys give it. */
+  function ownRow(table, key) {
+    return !!table && Object.prototype.hasOwnProperty.call(table, key);
+  }
+  function terrainRows(base) {
+    const rows = content().marketTerrainOutput;
+    const ids = rows ? Object.keys(rows) : [];
+    if (!ids.length) return base;
+    const out = Object.assign({}, base);
+    for (const id of ids) out[id] = Object.assign({}, out[id], rows[id]);
+    return out;
+  }
   function readMarketProfile(state, rid) {
     function read(key) { return FB.balanceFor(state, rid, key); }
     return {
-      terrain:read('marketTerrainBaseOutput'),
+      terrain:terrainRows(read('marketTerrainBaseOutput')),
       terrainFallback:read('marketTerrainFallback'),
       terrainGoodFallback:read('marketTerrainGoodFallback'),
       ratios:read('marketDemandRatios'),
@@ -105,11 +124,346 @@
     return out;
   };
 
+  /* Good roles. A market good may declare role 'food' (demand and output
+     follow population, with spoilage, the coastal food bonus and unrounded
+     stock) or 'carriage' (the coastal transport bonus). foodShare scales one
+     food good's population demand and output. The first food good in market
+     order is the staple that households eat and armies draw on. A goods
+     table written before roles keeps provisions as food and transport as
+     carriage. */
+  const GOOD_ROLES = ['food', 'carriage'];
+  function goodRoles() {
+    const goods = content().marketGoods || {};
+    const ids = goodIds();
+    const roles = { food:Object.create(null), carriage:Object.create(null), staple:null };
+    let carriage = false;
+    for (let i = 0; i < ids.length; i++) {
+      const good = goods[ids[i]];
+      if (good.role === 'food') {
+        roles.food[ids[i]] = typeof good.foodShare === 'number' ? good.foodShare : 1;
+        if (roles.staple === null) roles.staple = ids[i];
+      } else if (good.role === 'carriage') {
+        roles.carriage[ids[i]] = true;
+        carriage = true;
+      }
+    }
+    if (roles.staple === null && goods.provisions && goods.provisions.role === undefined) {
+      roles.food.provisions = 1;
+      roles.staple = 'provisions';
+    }
+    if (!carriage && goods.transport && goods.transport.role === undefined) {
+      roles.carriage.transport = true;
+    }
+    return roles;
+  }
+  FB.marketGoodRoles = function () {
+    const roles = goodRoles();
+    return { food:Object.assign({}, roles.food), carriage:Object.keys(roles.carriage), staple:roles.staple };
+  };
+
+  /* Demand profiles (FBDATA.marketDemandProfiles). The rows in force in a
+     calendar season are compiled once per campaign, table and season, and
+     their multipliers once per culture and faith pair. A county weights the
+     pairs by its live community counts each time its demand is read, so a
+     change of communities takes effect at the next reading. A community no
+     row covers counts as 1, and a table that only multiplies by 1 does
+     nothing at all. */
+  let demandCache = null;
+  function demandCompiler(state, ids) {
+    const table = content().marketDemandProfiles;
+    if (!table) return null;
+    const season = state.date ? state.date.season : 0;
+    const goods = ids.join('|');
+    if (!demandCache || demandCache.state !== state || demandCache.table !== table ||
+        demandCache.season !== season || demandCache.goods !== goods) {
+      const rows = Object.keys(table).sort().map(function (id) { return table[id]; }).filter(function (row) {
+        return !!row && !!row.goods && (!row.seasons || row.seasons.indexOf(season) >= 0) &&
+          ids.some(function (id) { return typeof row.goods[id] === 'number' && row.goods[id] !== 1; });
+      });
+      demandCache = { state:state, table:table, season:season, goods:goods, ids:ids.slice(),
+        rows:rows, pairs:Object.create(null) };
+    }
+    return demandCache.rows.length ? demandCache : null;
+  }
+
+  function pairDemand(compiled, state, culture, faith) {
+    const key = culture + '|' + faith;
+    let out = compiled.pairs[key];
+    if (out !== undefined) return out;
+    out = null;
+    for (const row of compiled.rows) {
+      if (row.cultures && !row.cultures.some(function (id) {
+        return culture === id || !!FB.cultureIsA && FB.cultureIsA(culture, id, state);
+      })) continue;
+      if (row.faiths && !row.faiths.some(function (id) {
+        return faith === id || !!FB.faithIsA && FB.faithIsA(faith, id, state);
+      })) continue;
+      out = out || emptyVector(compiled.ids, 1);
+      for (let i = 0; i < compiled.ids.length; i++) {
+        const value = row.goods[compiled.ids[i]];
+        if (typeof value === 'number' && isFinite(value) && value >= 0) out[i] *= value;
+      }
+    }
+    compiled.pairs[key] = out;
+    return out;
+  }
+
+  /* A county's demand multipliers in compiled good order, or null when no
+     community there is covered. */
+  function countyDemandMultipliers(state, pid, compiled) {
+    if (!compiled) return null;
+    const record = state.population && state.population.counties && state.population.counties[pid];
+    const list = record && Array.isArray(record.communities) && record.communities.length ?
+      record.communities : FB.countyCommunities ? FB.countyCommunities(state, pid) : [];
+    let total = 0;
+    for (const community of list) total += Math.max(0, Number(community.count) || 0);
+    if (!total) return null;
+    let out = null;
+    for (const community of list) {
+      const weight = Math.max(0, Number(community.count) || 0) / total;
+      if (!weight) continue;
+      const pair = pairDemand(compiled, state, community.culture, community.religion);
+      if (!pair) continue;
+      out = out || emptyVector(compiled.ids, 1);
+      for (let i = 0; i < out.length; i++) out[i] += weight * (pair[i] - 1);
+    }
+    if (out) for (let i = 0; i < out.length; i++) out[i] = Math.max(0, out[i]);
+    return out;
+  }
+  FB.marketDemandMultipliers = function (state, pid) {
+    const ids = goodIds();
+    const values = countyDemandMultipliers(state, pid, demandCompiler(state, ids));
+    if (!values) return null;
+    const out = {};
+    for (let i = 0; i < ids.length; i++) out[ids[i]] = values[i];
+    return out;
+  };
+
+  /* Declared shocks (FBDATA.marketShocks) are read from the date and the
+     county alone and never saved. A row begins in each season that its years
+     and calendar seasons admit, lasts duration seasons from there, and covers
+     the counties its places and climate zones name, or every county. */
+  const SHOCK_KINDS = ['dated', 'seasonal', 'climate'];
+  function shockBegins(row, at) {
+    const year = Math.floor(at / 4);
+    if (typeof row.yearMin === 'number' && year < row.yearMin) return false;
+    const last = typeof row.yearMax === 'number' ? row.yearMax :
+      row.kind === 'dated' ? row.yearMin : null;
+    if (typeof last === 'number' && year > last) return false;
+    return !Array.isArray(row.seasons) || row.seasons.indexOf(at - year * 4) >= 0;
+  }
+  /* Seasons the shock still lasts, counting this one; 0 when not in force. */
+  function shockRemaining(row, at) {
+    const duration = Math.max(1, Math.floor(Number(row.duration) || 1));
+    for (let back = 0; back < duration; back++) {
+      if (shockBegins(row, at - back)) return duration - back;
+    }
+    return 0;
+  }
+  /* County ids, or d_, k_ and e_ title ids of the running world; a place
+     this world lacks names nothing. */
+  function placeCounties(places) {
+    const out = Object.create(null);
+    for (const place of places) {
+      const rank = { d_:'duchy', k_:'kingdom', e_:'empire' }[String(place).slice(0, 2)];
+      if (!rank) {
+        out[place] = true;
+        continue;
+      }
+      const title = FB.titleIds && FB.titleIds.resolve(rank, place);
+      if (!title) continue;
+      const list = rank === 'duchy' ? FB.duchyCounties(title)
+        : rank === 'kingdom' ? FB.kingdomCounties(title)
+        : FB.empireKingdoms(title).reduce(function (all, id) { return all.concat(FB.kingdomCounties(id)); }, []);
+      for (const pid of list) out[pid] = true;
+    }
+    return out;
+  }
+  function declaredShocks(state) {
+    const table = content().marketShocks;
+    const out = [];
+    if (!table || !state.date) return out;
+    const at = state.date.year * 4 + state.date.season;
+    for (const id of Object.keys(table).sort()) {
+      const row = table[id];
+      const remaining = row ? shockRemaining(row, at) : 0;
+      if (remaining) out.push({ id:id, row:row, remaining:remaining,
+        places:Array.isArray(row.places) ? placeCounties(row.places) : null });
+    }
+    return out;
+  }
+  function declaredCovers(entry, pid) {
+    if (entry.places && !entry.places[pid]) return false;
+    const zones = entry.row.climateZones;
+    return !Array.isArray(zones) || !!FB.climateZoneOf && zones.indexOf(FB.climateZoneOf(pid)) >= 0;
+  }
+  /* One record per named good, or a single record for every good. */
+  function declaredRecords(entry) {
+    const row = entry.row;
+    function part(value) { return Math.max(-1, Math.min(2, Number(value) || 0)); }
+    return (Array.isArray(row.goods) ? row.goods : [null]).map(function (goodId) {
+      return {
+        id:'declared:' + entry.id + (goodId ? ':' + goodId : ''), declared:entry.id,
+        provinceId:null, goodId:goodId, production:part(row.production), demand:part(row.demand),
+        flow:part(row.flow), severe:row.severe === true, remaining:entry.remaining
+      };
+    });
+  }
+  FB.declaredMarketShocks = function (state, pid) {
+    let out = [];
+    for (const entry of declaredShocks(state)) {
+      if (declaredCovers(entry, pid)) out = out.concat(declaredRecords(entry));
+    }
+    return out;
+  };
+  function addShock(total, shock) {
+    total.production += shock.production || 0;
+    total.demand += shock.demand || 0;
+    total.flow += shock.flow || 0;
+    total.severe = total.severe || shock.severe;
+    total.records.push(shock);
+  }
+
+  /* The endowment table of the campaign's bookmark world, if it has one
+     (FBDATA.marketEndowmentWorlds). Its duchy and county entries replace the
+     entries of FBDATA.marketEndowments they name. */
+  function worldEndowments(state) {
+    const worlds = content().marketEndowmentWorlds;
+    const id = state && state.start && state.start.id || FB.activeBookmarkId;
+    return id && ownRow(worlds, id) ? worlds[id] : null;
+  }
+
+  /* Pure checks of the typed market tables against a composed catalogue.
+     rows holds the tables to check, so a mod is judged on the rows it
+     authors; it defaults to the catalogue's own tables. A place or title a
+     world lacks is inert and is not an error. */
+  const MARKET_ID = /^[a-z][a-z0-9_]*$/;
+  const PROFILE_FIELDS = { cultures:true, faiths:true, seasons:true, goods:true };
+  const SHOCK_FIELDS = { name:true, kind:true, yearMin:true, yearMax:true, seasons:true, climateZones:true,
+    places:true, goods:true, production:true, demand:true, flow:true, severe:true, duration:true };
+  FB.marketContentFaults = function (data, rows) {
+    data = data || content();
+    rows = rows || data;
+    const out = [];
+    const goods = data.marketGoods || {};
+    function plain(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+    function number(value, low, high) { return typeof value === 'number' && isFinite(value) && value >= low && value <= high; }
+    function whole(value, low, high) { return number(value, low, high) && Math.floor(value) === value; }
+    function fields(value, allowed, path) {
+      for (const key of Object.keys(value)) {
+        if (!ownRow(allowed, key)) out.push(FB.T('{path}.{field} is not recognized.', { path:path, field:key }));
+      }
+    }
+    function list(value, path, field, test) {
+      if (value === undefined) return;
+      if (!Array.isArray(value) || !value.length || value.length > 256 || value.some(function (entry, i) {
+        return !test(entry) || value.indexOf(entry) !== i;
+      })) out.push(FB.T('{path}.{field} must list known values, each once.', { path:path, field:field }));
+    }
+    function known(table) {
+      return function (id) { return typeof id === 'string' && ownRow(table || {}, id); };
+    }
+    function goodValues(value, path) {
+      if (!plain(value) || !Object.keys(value).length || Object.keys(value).some(function (id) {
+        return !ownRow(goods, id) || !number(value[id], 0, 100);
+      })) out.push(FB.T('{path} must map known market goods to numbers from 0 to 100.', { path:path }));
+    }
+    function each(name, check) {
+      const table = rows[name];
+      if (table === undefined) return;
+      if (!plain(table) || Object.keys(table).length > 512) {
+        out.push(FB.T('{path} must be an object of at most {count} rows keyed by id.', { path:name, count:512 }));
+        return;
+      }
+      for (const id of Object.keys(table)) {
+        const path = name + '.' + id;
+        if (!MARKET_ID.test(id)) out.push(FB.T('{path} needs a lowercase id.', { path:path }));
+        else if (!plain(table[id])) out.push(FB.T('{path} must be an object.', { path:path }));
+        else check(table[id], path, id);
+      }
+    }
+    each('marketTerrainOutput', goodValues);
+    each('marketDemandProfiles', function (row, path) {
+      fields(row, PROFILE_FIELDS, path);
+      list(row.cultures, path, 'cultures', known(data.cultures));
+      list(row.faiths, path, 'faiths', known(data.religions));
+      list(row.seasons, path, 'seasons', function (season) { return whole(season, 0, 3); });
+      goodValues(row.goods, path + '.goods');
+    });
+    each('marketShocks', function (row, path) {
+      fields(row, SHOCK_FIELDS, path);
+      if (typeof row.name !== 'string' || !row.name.trim() || row.name.length > 120)
+        out.push(FB.T('{path}.name needs a name of at most 120 characters.', { path:path }));
+      if (SHOCK_KINDS.indexOf(row.kind) < 0) out.push(FB.T('{path}.kind must be dated, seasonal or climate.', { path:path }));
+      for (const field of ['yearMin', 'yearMax']) {
+        if (row[field] !== undefined && !whole(row[field], -10000, 10000))
+          out.push(FB.T('{path}.{field} must be a whole year.', { path:path, field:field }));
+      }
+      if (row.yearMax < row.yearMin) out.push(FB.T('{path}.yearMax must not precede yearMin.', { path:path }));
+      if (row.kind === 'dated' && row.yearMin === undefined ||
+          row.kind === 'seasonal' && row.seasons === undefined ||
+          row.kind === 'climate' && row.climateZones === undefined) {
+        out.push(FB.T('{path} lacks the window its kind needs: yearMin for dated, seasons for seasonal, climateZones for climate.',
+          { path:path }));
+      }
+      list(row.seasons, path, 'seasons', function (season) { return whole(season, 0, 3); });
+      list(row.climateZones, path, 'climateZones', known(data.climateZones));
+      list(row.places, path, 'places', function (place) { return typeof place === 'string' && MARKET_ID.test(place); });
+      list(row.goods, path, 'goods', known(goods));
+      for (const field of ['production', 'demand', 'flow']) {
+        if (row[field] !== undefined && !number(row[field], -1, 2))
+          out.push(FB.T('{path}.{field} must be a number from -1 to 2.', { path:path, field:field }));
+      }
+      if (row.severe !== undefined && typeof row.severe !== 'boolean')
+        out.push(FB.T('{path}.severe must be true or false.', { path:path }));
+      if (!row.production && !row.demand && !row.flow && !row.severe)
+        out.push(FB.T('{path} needs a production, demand or flow change, or severe.', { path:path }));
+      if (!whole(row.duration, 1, 40))
+        out.push(FB.T('{path}.duration must be a whole number of seasons from 1 to 40.', { path:path }));
+    });
+    const types = data.marketEndowmentTypes || {};
+    function tags(value, path) {
+      if (!Array.isArray(value) || value.some(function (id) { return !ownRow(types, id); }))
+        out.push(FB.T('{path} must list known endowments.', { path:path }));
+    }
+    function places(value, path, check) {
+      if (value === undefined) return;
+      if (!plain(value)) {
+        out.push(FB.T('{path} must be an object.', { path:path }));
+        return;
+      }
+      for (const place of Object.keys(value)) check(value[place], path + '.' + place);
+    }
+    const worlds = rows.marketEndowmentWorlds;
+    if (worlds !== undefined && !plain(worlds)) {
+      out.push(FB.T('{path} must be an object.', { path:'marketEndowmentWorlds' }));
+    } else for (const id of Object.keys(worlds || {})) {
+      const row = worlds[id], path = 'marketEndowmentWorlds.' + id;
+      if (!ownRow(data.bookmarks || {}, id)) out.push(FB.T('{path} does not name a bookmark.', { path:path }));
+      else if (!plain(row)) out.push(FB.T('{path} must be an object.', { path:path }));
+      else {
+        fields(row, { duchies:true, counties:true }, path);
+        places(row.duchies, path + '.duchies', tags);
+        places(row.counties, path + '.counties', function (value, at) {
+          if (!plain(value)) {
+            out.push(FB.T('{path} must be an object.', { path:at }));
+            return;
+          }
+          fields(value, { add:true, suppress:true }, at);
+          if (value.add !== undefined) tags(value.add, at + '.add');
+          if (value.suppress !== undefined) tags(value.suppress, at + '.suppress');
+        });
+      }
+    }
+    return out;
+  };
+
   function goodIds() {
-    const ids = Object.keys(DATA.marketGoods || {});
+    const table = content().marketGoods || {};
+    const ids = Object.keys(table);
     ids.sort(function (a, b) {
-      const ao = Number(DATA.marketGoods[a].order) || 0;
-      const bo = Number(DATA.marketGoods[b].order) || 0;
+      const ao = Number(table[a].order) || 0;
+      const bo = Number(table[b].order) || 0;
       return ao - bo || (a < b ? -1 : a > b ? 1 : 0);
     });
     return ids;
@@ -891,6 +1245,7 @@
     };
   }
 
+  /* Civilian demand, before shocks and the player household. */
   function baseDemand(state, pid, ids, context) {
     const base = context && context.counties[pid]
       ? context.counties[pid].base : countyBase(state, pid);
@@ -905,9 +1260,13 @@
     const population = state.population && state.population.counties && state.population.counties[pid];
     const people = population && isFinite(Number(population.count)) ? Math.max(0, Number(population.count)) :
       (FB.countyPopulationBaseline ? FB.countyPopulationBaseline(state, pid) : base.amount * 40);
-    for (let i = 0; i < ids.length; i++) out.push(ids[i] === 'provisions'
-      ? people / Math.max(1, balance('marketFoodPeoplePerUnit', 40))
+    const roles = context ? context.roles : goodRoles();
+    for (let i = 0; i < ids.length; i++) out.push(roles.food[ids[i]] !== undefined
+      ? people / Math.max(1, balance('marketFoodPeoplePerUnit', 40)) * roles.food[ids[i]]
       : base.amount * clampedPopFactor * (ratios[ids[i]] || profile.demandFallback));
+    const multipliers = countyDemandMultipliers(state, pid,
+      context ? context.demand : demandCompiler(state, ids));
+    if (multipliers) for (let i = 0; i < out.length; i++) out[i] *= multipliers[i];
     return out;
   }
 
@@ -951,6 +1310,14 @@
     return amount;
   };
 
+  /* A good's role and food share (see Good roles above). */
+  function goodRoleFaulty(good) {
+    if (good.role !== undefined && GOOD_ROLES.indexOf(good.role) < 0) return true;
+    const share = good.foodShare;
+    return share !== undefined && !(good.role === 'food' && typeof share === 'number' &&
+      share > 0 && share <= 10);
+  }
+
   FB.validateMarketData = function (goods, types, endowments, geography) {
     const faults = [];
     if (!goods || typeof goods !== 'object' || Array.isArray(goods)) {
@@ -973,6 +1340,8 @@
           (good.order !== undefined &&
            (typeof good.order !== 'number' || !isFinite(good.order)))) {
         faults.push('market good ' + ids[i] + ' is malformed.');
+      } else if (goodRoleFaulty(good)) {
+        faults.push('market good ' + ids[i] + ' has an invalid role or foodShare.');
       }
     }
     function validateBonuses(typeId, field, bonuses) {
@@ -1040,12 +1409,15 @@
 
   FB.marketEndowments = function (state, pid) {
     const pr = FB.world && FB.world.byId && FB.world.byId[pid];
-    const defs = DATA.marketEndowments || {};
+    const defs = content().marketEndowments || {};
     const tags = [];
-    if (pr && defs.duchies && Array.isArray(defs.duchies[pr.duchy])) {
-      for (let i = 0; i < defs.duchies[pr.duchy].length; i++) tags.push(defs.duchies[pr.duchy][i]);
-    }
-    const county = defs.counties && defs.counties[pid];
+    const world = worldEndowments(state);
+    const duchies = world && world.duchies;
+    const duchy = pr && (duchies && (duchies[pr.duchy] || duchies['d_' + pr.duchy]) ||
+      defs.duchies && defs.duchies[pr.duchy]);
+    if (Array.isArray(duchy)) for (let i = 0; i < duchy.length; i++) tags.push(duchy[i]);
+    const county = world && world.counties && world.counties[pid] ||
+      defs.counties && defs.counties[pid];
     const suppress = county && Array.isArray(county.suppress) ? county.suppress : [];
     for (let i = tags.length - 1; i >= 0; i--) {
       if (suppress.indexOf(tags[i]) >= 0) tags.splice(i, 1);
@@ -1057,8 +1429,9 @@
     const flow = {};
     const entries = [];
     const cap = balance('marketProductionBonusCap', 0.4);
+    const types = content().marketEndowmentTypes;
     for (let i = 0; i < tags.length; i++) {
-      const def = DATA.marketEndowmentTypes && DATA.marketEndowmentTypes[tags[i]];
+      const def = types && types[tags[i]];
       if (!def) continue;
       entries.push({ id:tags[i], name:def.name, icon:def.icon, desc:def.desc });
       for (const id in (def.production || {})) {
@@ -1087,6 +1460,7 @@
     const oldIds = Array.isArray(old.goods) ? old.goods.slice() : ids.slice();
     const counties = {};
     const pids = provinceIds();
+    const food = goodRoles().food;
     for (let p = 0; p < pids.length; p++) {
       const pid = pids[p];
       const existing = old.counties && old.counties[pid];
@@ -1099,7 +1473,7 @@
       const price = arrayMap(oldIds, existing[1], ids, function () { return 1; });
       const flow = arrayMap(oldIds, existing[2], ids, function () { return 0; });
       for (let i = 0; i < ids.length; i++) {
-        stock[i] = ids[i] === 'provisions' ? Math.max(0, Number(stock[i]) || 0) : stockNumber(stock[i]);
+        stock[i] = food[ids[i]] !== undefined ? Math.max(0, Number(stock[i]) || 0) : stockNumber(stock[i]);
         price[i] = priceNumber(price[i]);
         flow[i] = Math.round((Number(flow[i]) || 0) * 10) / 10;
       }
@@ -1193,6 +1567,12 @@
     demand.provisions += retainers.length * 4;
     demand.wares += retainers.length * 0.65;
     demand.transport += retainers.length * 0.25;
+    // The household's food is the staple's, whatever a goods table calls it.
+    const staple = goodRoles().staple;
+    if (staple && staple !== 'provisions') {
+      demand[staple] = (demand[staple] || 0) + demand.provisions;
+      demand.provisions = 0;
+    }
     return demand;
   };
 
@@ -1251,6 +1631,9 @@
       out.flow += shock.flow || 0;
       out.severe = out.severe || shock.severe;
       out.records.push(shock);
+    }
+    for (const shock of FB.declaredMarketShocks(state, pid)) {
+      if (!shock.goodId || shock.goodId === goodId) addShock(out, shock);
     }
     return out;
   }
@@ -1337,7 +1720,7 @@
   function quotedMarketPrice(state, market, pid, at) {
     const row = market.counties[pid];
     const base = row[1][at];
-    if (market.goods[at] !== 'provisions') return priceNumber(base);
+    if (market.goods[at] !== goodRoles().staple) return priceNumber(base);
     const pressure = liveArmyPressure(state).pressure[pid] || 0;
     if (!pressure) return priceNumber(base);
     const demand = baseDemand(state, pid, market.goods)[at];
@@ -1436,6 +1819,8 @@
     const context = {
       counties:Object.create(null),
       profiles:Object.create(null),
+      roles:goodRoles(),
+      demand:demandCompiler(state, ids),
       modifiers:modifierBonusIndex(state),
       merchant:merchantCapacityIndex(state),
       enterprises:enterpriseOutputIndex(state),
@@ -1460,6 +1845,16 @@
         out.flow += shock.flow || 0;
         out.severe = out.severe || shock.severe;
         out.records.push(shock);
+      }
+    }
+    for (const entry of declaredShocks(state)) {
+      const records = declaredRecords(entry);
+      for (const pid of pids) {
+        if (!declaredCovers(entry, pid)) continue;
+        for (const shock of records) for (const id of shock.goodId ? [shock.goodId] : ids) {
+          const out = shockIndex[pid][id];
+          if (out) addShock(out, shock);
+        }
       }
     }
     for (let p = 0; p < pids.length; p++) {
@@ -1533,28 +1928,31 @@
       }
     }
     const out = [];
+    const roles = context ? context.roles : goodRoles();
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
+      const food = roles.food[id] !== undefined;
       let modifier = 1 + (endowment.production[id] || 0) + tech * profile.techWeight + building;
       if (context) {
         modifier += context.modifiers[pid]
           ? context.modifiers[pid].production : 0;
-        if (id === 'provisions' && context.modifiers[pid]) {
+        if (food && context.modifiers[pid]) {
           modifier += context.modifiers[pid].provisions;
         }
       } else if (FB.modBonus) {
         modifier += FB.modBonus(state, 'marketProduction', pid);
-        if (id === 'provisions') {
+        if (food) {
           modifier += FB.modBonus(state, 'marketProvisions', pid);
         }
       }
-      if (pr.coastal && id === 'provisions') modifier += profile.coastalProvisions;
-      if (pr.coastal && id === 'transport') modifier += profile.coastalTransport;
+      if (pr.coastal && food) modifier += profile.coastalProvisions;
+      if (pr.coastal && roles.carriage[id]) modifier += profile.coastalTransport;
       const shock = cached ? cached.shocks[id] : shocksFor(state, pid, id);
       modifier *= Math.max(0, 1 + shock.production);
       const terrainAmount = terrain[id] === undefined ? profile.terrainGoodFallback : terrain[id];
-      const outputBase = id === 'provisions' && FB.countyPopulationBaseline
-        ? FB.countyPopulationBaseline(state, pid) / Math.max(1, balance('marketFoodPeoplePerUnit', 40))
+      const outputBase = food && FB.countyPopulationBaseline
+        ? FB.countyPopulationBaseline(state, pid) / Math.max(1, balance('marketFoodPeoplePerUnit', 40)) *
+          roles.food[id]
         : base.amount;
       out.push(Math.max(0, outputBase * terrainAmount *
         (profile.devBase + base.dev * profile.devStep) * modifier));
@@ -1741,14 +2139,17 @@
     const armyPressure = FB.marketArmyPressure(state);
     const household = FB.marketHouseholdDemand(state);
     const home = state.player.provinceId;
+    const food = context.roles.food;
+    const staple = context.roles.staple;
     for (let p = 0; p < pids.length; p++) {
       const pid = pids[p];
       const demand = baseDemand(state, pid, ids, context);
-      const civilianFood = demand[ids.indexOf('provisions')] || 0;
+      const civilian = demand.slice();
       const report = {
         production:emptyVector(ids, 0), demand:emptyVector(ids, 0),
         imports:emptyVector(ids, 0), exports:emptyVector(ids, 0),
         enterprise:emptyVector(ids, 0), household:emptyVector(ids, 0),
+        spoilage:emptyVector(ids, 0),
         severe:emptyVector(ids, 0), priorPrice:market.counties[pid][1].slice(),
         playerEnterprise:0
       };
@@ -1767,19 +2168,18 @@
       report.demand = demand.slice();
       reportByPid[pid] = report;
       for (let g = 0; g < ids.length; g++) {
-        if (ids[g] === 'provisions') {
+        if (food[ids[g]] !== undefined) {
           const stock = market.counties[pid][0][g];
-          const normalReserve = civilianFood * balance('marketReserveSeasons', 2);
-          report.spoilage = Math.min(stock, stock * Math.min(1, Math.max(0, balance('marketFoodSpoilage', 0.05))) +
+          const normalReserve = civilian[g] * balance('marketReserveSeasons', 2);
+          report.spoilage[g] = Math.min(stock, stock * Math.min(1, Math.max(0, balance('marketFoodSpoilage', 0.05))) +
             Math.max(0, stock - normalReserve) * Math.min(1, Math.max(0, balance('marketFoodExcessSpoilage', 0.20))));
-          report.civilianFood = civilianFood;
-          market.counties[pid][0][g] -= report.spoilage;
+          market.counties[pid][0][g] -= report.spoilage[g];
         }
         market.counties[pid][0][g] = Math.max(0,
           market.counties[pid][0][g] + production[pid][g] - demand[g]);
         // Actual withdrawals and anticipated regional competition share one
         // reserve-pressure floor; neither subtracts physical food a second time.
-        if (ids[g] === 'provisions') {
+        if (ids[g] === staple) {
           demand[g] += Math.max(context.armies[pid] || 0, armyPressure[pid] || 0);
           report.demand[g] = demand[g];
           report.military = context.armies[pid] || 0;
@@ -1829,7 +2229,7 @@
   let provisionTurn = null, provisionDemand = {};
   FB.marketProvisionSource = function (state, pid) {
     const market = FB.ensureMarket(state);
-    const at = market && market.goods.indexOf('provisions');
+    const at = market && market.goods.indexOf(goodRoles().staple);
     const row = market && market.counties[pid];
     if (!row || at < 0) return null;
     if (provisionState !== state || provisionMarket !== market ||
@@ -1846,12 +2246,12 @@
   };
   /* Political review must not initialize or repair the market. */
   FB.marketProvisionSnapshot = function (state, pid) {
-    const market = state && state.market, at = market && market.goods.indexOf('provisions');
+    const market = state && state.market, at = market && market.goods.indexOf(goodRoles().staple);
     const row = market && market.counties[pid];
     return row && at >= 0 ? {stock:row[0][at],price:quotedMarketPrice(state,market,pid,at)} : null;
   };
   FB.marketWithdrawProvisions = function (state, pid, amount) {
-    const market = FB.ensureMarket(state), at = market.goods.indexOf('provisions');
+    const market = FB.ensureMarket(state), at = market.goods.indexOf(goodRoles().staple);
     const row = market.counties[pid];
     if (!row || at < 0 || amount < 0 || row[0][at] < amount) return false;
     row[0][at] = Math.max(0, row[0][at] - amount);
@@ -1870,8 +2270,9 @@
     if (!basket || typeof basket !== 'object') return value;
     let total = 0;
     let weight = 0;
+    const table = content().marketGoods;
     for (const id in basket) {
-      if (!DATA.marketGoods || !DATA.marketGoods[id]) continue;
+      if (!table || !table[id]) continue;
       const part = Math.max(0, Number(basket[id]) || 0);
       if (!part) continue;
       total += part * FB.marketPrice(state, pid || state.player.provinceId, id);
@@ -1889,11 +2290,12 @@
     const ids = market.goods;
     const report = reportState === state && reports[pid] ? reports[pid] : null;
     const goods = {};
+    const food = goodRoles().food;
     for (let i = 0; i < ids.length; i++) {
       goods[ids[i]] = {
         stock:record[0][i], price:quotedMarketPrice(state, market, pid, i),
-        civilianFood:ids[i] === 'provisions' ? baseDemand(state, pid, ids)[i] : null,
-        spoilage:ids[i] === 'provisions' && report ? report.spoilage : null,
+        civilianFood:food[ids[i]] !== undefined ? baseDemand(state, pid, ids)[i] : null,
+        spoilage:food[ids[i]] !== undefined && report ? report.spoilage[i] : null,
         trend:report ? record[1][i] - report.priorPrice[i] : 0,
         netFlow:record[2][i],
         production:report ? report.production[i] : null,
@@ -1907,6 +2309,12 @@
     const shocks = [];
     for (let i = 0; i < market.shocks.length; i++) {
       if (!market.shocks[i].provinceId || market.shocks[i].provinceId === pid) shocks.push(market.shocks[i]);
+    }
+    // Declared shocks join the view under their authored name.
+    for (const shock of FB.declaredMarketShocks(state, pid)) {
+      shock.source = FB.dataText(state, null, 'marketShock', shock.declared,
+        content().marketShocks[shock.declared], 'name', {});
+      shocks.push(shock);
     }
     return { pid:pid, goods:goods, endowments:FB.marketEndowments(state, pid), shocks:shocks };
   };
@@ -2028,7 +2436,7 @@
     if (!market || market.goods.indexOf(goodId) < 0) return null;
     const key = String(market.lastTurn) + ':' + goodId + ':' +
       FB.world.W + 'x' + FB.world.H + ':' + state.turn + ':' +
-      (goodId === 'provisions' ? liveArmyPressure(state).signature + ':' +
+      (goodId === goodRoles().staple ? liveArmyPressure(state).signature + ':' +
         FB.militaryInputRevision + ':' +
         Object.keys(market.counties).map(function (pid) { return market.counties[pid][0][market.goods.indexOf(goodId)]; }).join(',') : '');
     if (overlayWorld === FB.world && overlayState === state &&

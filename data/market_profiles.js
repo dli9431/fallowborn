@@ -8,13 +8,13 @@
    a market season compiles one profile per realm. These values are today's
    markets.
 
-   The tables after the balance keys are reserved for typed rows: terrain
-   output rows (marketTerrainOutput), demand profiles by culture and faith
-   (marketDemandProfiles) and declared shocks (marketShocks). The default
-   block will hold the rows that reproduce the balance keys; the content
-   block, the authored profiles and shocks. They are empty, nothing reads
-   them yet, and a mod cannot add to them yet. docs/MODDING.md (Economy as
-   data) records their shapes and the default row ids. */
+   The tables after the balance keys hold typed rows, all read by
+   js/market.js and all open to JSON mods: terrain output rows over the
+   balance table (marketTerrainOutput), demand profiles by culture and faith
+   (marketDemandProfiles), declared shocks (marketShocks) and the endowment
+   tables of single bookmark worlds (marketEndowmentWorlds). The default
+   block holds the rows that reproduce the balance keys; the content block,
+   the authored rows. docs/MODDING.md (Market profiles) records the fields. */
 window.FBDATA = window.FBDATA || {};
 
 Object.assign(FBDATA.balance, {
@@ -65,10 +65,17 @@ Object.assign(FBDATA.balance, {
   marketPriceSmoothing:0.5
 });
 
-/* Default block: rows that reproduce the balance keys above. Empty. */
+/* Default block: rows that reproduce the balance keys above. The balance
+   table is the default terrain output, so no terrain row is needed; no
+   shock is declared and every world uses data/markets.js endowments. */
 FBDATA.marketTerrainOutput = {};
-FBDATA.marketDemandProfiles = {};
+FBDATA.marketDemandProfiles = {
+  customary_demand:{
+    goods:{ provisions:1, wares:1, materials:1, transport:1, luxuries:1 }
+  }
+};
 FBDATA.marketShocks = {};
+FBDATA.marketEndowmentWorlds = {};
 
-/* Content block: authored demand profiles and declared shocks join here.
-   Empty. */
+/* Content block: authored demand profiles, declared shocks and endowment
+   tables join here. Empty. */

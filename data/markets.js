@@ -8,14 +8,17 @@
    ========================================================================= */
 window.FBDATA = window.FBDATA || {};
 
+/* role 'food' marks a good whose demand and output follow population, with
+   spoilage and the coastal food bonus; 'carriage', a good that takes the
+   coastal transport bonus. The first food good is the staple armies draw on. */
 FBDATA.marketGoods = {
-  provisions:{ name:'Provisions', icon:'🍞', order:0,
+  provisions:{ name:'Provisions', icon:'🍞', order:0, role:'food',
     desc:'Grain, fish, livestock products, oil, and ordinary drink.' },
   wares:{ name:'Wares', icon:'🧺', order:1,
     desc:'Cloth, pottery, leatherwork, vessels, and household furnishings.' },
   materials:{ name:'Materials', icon:'⚒', order:2,
     desc:'Timber, worked metal, stone, lime, and construction supplies.' },
-  transport:{ name:'Transport', icon:'🐴', order:3,
+  transport:{ name:'Transport', icon:'🐴', order:3, role:'carriage',
     desc:'Draft animals, remounts, carts, barrels, rope, and carriage.' },
   luxuries:{ name:'Luxuries', icon:'✨', order:4,
     desc:'Fine cloth, wine, spices, plate, pigments, and prestigious imports.' }

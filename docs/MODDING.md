@@ -5434,12 +5434,13 @@ data in two forms.
   type, and an object or list key is replaced whole. A mod is also rejected
   when a key below leaves its range; the check reads the balance table the mod
   composes over the active one, so paired limits are checked together.
-- Reserved tables. The typed tables below are declared, empty and unread, and
-  a mod cannot add to them yet. Their record shapes are fixed here so the
-  regional files can be authored against them. A regional table joins its
-  shared table at load, and an id another file already declares stops the
-  load with an error. The tax source and extraordinary levy tables are live
-  (Typed taxes and levies below).
+- Typed tables. The market tables (Market profiles below) and the tax source
+  and extraordinary levy tables (Typed taxes and levies below) are live. The
+  other typed tables below are reserved: declared, empty and unread, and a mod
+  cannot add to them yet. Their record shapes are fixed here so the regional
+  files can be authored against them. A regional table joins its shared table
+  at load, and an id another file already declares stops the load with an
+  error.
 
 Protected default row ids: `customary_council` and `customary_estates`
 (`institutionRules`), `customary_revenue` (`taxSources`), `customary_demand`
@@ -5647,18 +5648,58 @@ terrain must be a row; the shock terms -1 to 10 and its seasons a whole number
 1 to 40; `marketPriceSmoothing` 0 to 1; the other numbers from zero (coastal
 terms from -1).
 
-Reserved tables (`data/market_profiles.js`, a default block and a content
-block):
+Typed tables (`data/market_profiles.js`, a default block and a content block).
+JSON mods use the same top-level keys, merged by id: a row the mod names
+replaces the one before it whole. Only the rows a mod supplies are checked,
+against the catalogue it composes; a mod with a bad row is rejected before
+anything changes.
 
-- `FBDATA.marketTerrainOutput[terrainId]`: `{ <goodId>:output }`, a row over
-  `marketTerrainBaseOutput`.
-- `FBDATA.marketDemandProfiles[id]`: `{ cultures?, faiths?, goods:{
-  <goodId>:multiplier } }`, weighted by the county's community shares and
-  compiled when those communities change. The default row multiplies every
-  good by 1.
-- `FBDATA.marketShocks[id]`: `{ kind:'dated'|'seasonal'|'climate', yearMin?,
-  yearMax?, seasons?, climateZones?, goods?, production?, demand?, flow?,
-  duration }`.
+- `marketTerrainOutput[terrainId]`: `{ <goodId>:output }`, outputs from 0 to
+  100 that override `marketTerrainBaseOutput` for the goods named. A terrain
+  the balance table lacks gets this row. None by default.
+- `marketDemandProfiles[id]`: `{ cultures?, faiths?, seasons?, goods:{
+  <goodId>:multiplier } }`, multipliers from 0 to 100 on civilian demand.
+  `cultures` and `faiths` cover descendants; a row with both needs both, and a
+  row with neither covers everyone. `seasons` lists calendar seasons 0 (Spring)
+  to 3 (Winter). Matching rows multiply for one community, and a county weights
+  the results by its communities' live counts, counting an uncovered community
+  as 1. The player household's own demand is not scaled. The default row
+  `customary_demand` multiplies every good by 1.
+- `marketShocks[id]`: `{ name, kind, duration, yearMin?, yearMax?, seasons?,
+  climateZones?, places?, goods?, production?, demand?, flow?, severe? }`.
+  `kind` is `dated` (needs `yearMin`; `yearMax` defaults to it), `seasonal`
+  (needs `seasons`) or `climate` (needs `climateZones`). The shock begins in
+  every season its years and calendar seasons admit and lasts `duration`
+  seasons (1 to 40) from each. `places` lists county ids or `d_`, `k_` and
+  `e_` title ids, and `goods` the goods touched; omitting either means all.
+  `production`, `demand` and `flow` are fractions from -1 to 2 that add to
+  other shocks, and `severe` puts the county's prices in the crisis band. At
+  least one of the four is required. A place the running world lacks is inert.
+  Declared shocks are read from the date and never saved. They act on markets
+  and show in the county Market sheet under `name`; they are not devastation
+  for settlements and have no population effect.
+- `marketEndowmentWorlds[bookmarkId]`: `{ duchies?:{ <duchyId>:[typeId] },
+  counties?:{ <countyId>:{ add?, suppress? } } }`, the endowments of one
+  bookmark world. An entry replaces the `marketEndowments` entry of the same
+  duchy or county in that world only; an empty list clears a duchy.
+
+```json
+{
+  "marketShocks": {
+    "irish_harvest_failure": {
+      "name": "Harvest failure", "kind": "dated", "yearMin": 1066,
+      "seasons": [2], "duration": 4, "places": ["k_ireland"],
+      "goods": ["provisions"], "production": -0.4, "severe": true
+    }
+  },
+  "marketDemandProfiles": {
+    "norse_timber": {
+      "cultures": ["norse"], "goods": { "materials": 1.2, "luxuries": 0.9 }
+    }
+  }
+}
+```
+
 
 ### Supply traditions
 
@@ -5724,6 +5765,17 @@ top-level keys. Each supplied table is a **complete atomic replacement**, not a 
 
 - Goods ids are the saved vector identities. `order` determines mechanical and UI
   vector order; `name` and `desc` are structured localized data fields.
+- A good may declare `role`. `"food"` makes its civilian demand and output
+  follow county population, with spoilage, the coastal food bonus
+  (`marketCoastalProvisions`), county food modifiers (`marketProvisions`) and
+  unrounded stock. `"carriage"` gives it the coastal transport bonus
+  (`marketCoastalTransport`). `foodShare` (above 0, at most 10; default 1)
+  scales one food good's population demand and output, so a second food good
+  can carry part of a diet. The first food good in `order` is the staple:
+  households eat it, armies draw on it and their concentrations raise its
+  price. A table in which no good declares `food` keeps `provisions` as food,
+  and one with no `carriage` good keeps `transport`, unless that good declares
+  another role.
 - An endowment type may define finite `production` and `flow` fractions from 0 through 2,
   keyed by goods id. Regional rows use stable duchy/county ids and known endowment ids.
   Duchy tags apply first; a county's `suppress` removes them and `add` then contributes
