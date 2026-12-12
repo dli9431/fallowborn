@@ -3,6 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['js/justice.js', 'js/wars.js', 'js/world.js',
   'js/model.js', 'js/save.js', 'js/save_v4.js', 'js/fortifications.js', 'js/treasury.js', 'js/intrigue.js',
   'data/map_data.js']);
+dependsOnRuntime(__filename, ['js/authority.js', 'data/breakaway_profiles.js']);
 const { test, expect } = require('../support/fixture');
 const { startWarSafety } = require('../support/game/war-safety');
 
@@ -24,6 +25,12 @@ test.beforeEach(async function ({ page }, testInfo) {
     FB.invalidateRealmCache();
     FB.realmTerritory(s, lord).forEach(function (pid) { s.owner[pid] = crown; });
     FB.invalidateRealmCache();
+    /* A rising follows the rebel government's breakaway profile, and some
+       leave for tribute without a war. These cases need a campaign. */
+    FB.authoritySetGovernment(s, rebel, 'territorial');
+    if (FB.breakawayProfileFor(s, rebel).mode !== 'independence_war') {
+      throw new Error('AI rebellion fixture needs a rebel that fights for independence');
+    }
     const actor = FB.materializeRealmRuler(s, lord);
     const ruler = FB.materializeRealmRuler(s, crown);
     const target = FB.materializeRealmRuler(s, rebel);

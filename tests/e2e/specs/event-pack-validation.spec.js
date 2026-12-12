@@ -12,6 +12,7 @@ const runtimeInputs=['js/events.js','js/schema.js','js/mods.js','js/systems.js',
   'js/religious_institutions.js','js/industry_laws.js','js/episcopal_claims.js',
   'js/religious_cases.js','js/story_track.js','data/systems.js'];
 dependsOnRuntime(__filename,['js/ui_modals.js','js/world.js']);
+dependsOnRuntime(__filename,['data/events_actions_451.js','data/events_actions_568.js','data/events_actions_634.js','data/events_actions_1241.js']);
 
 // Append fixture registrations here; the discovery assertion prevents silent omissions.
 const fixtureFiles = [
@@ -48,13 +49,17 @@ test('every event pack and registered semantic fixture has a valid declaration',
   const fixtures = fixtureFiles.map(function (entry) {return require(path.join(directory,entry.file));});
   const result = await page.evaluate(function (fixtures) {
     const faults = [], ids = new Set(), packs = FBDATA.eventPacks;
+    // Only a dated deed queues these, so they carry no pack (era-content-gating.spec.js).
+    const deedEvents = ['curial_tax_quota','federate_muster','saint_shrine_568','frankish_pleas_568','roman_petitions_568',
+      'persian_audience_568','campaign_supplies_634','mosque_judgment_634','wartime_petitions_634','steppe_shamans_1241'];
     const rows = fixtures.reduce(function (out,f) {return out.concat(f.rows);},[]);
     Object.keys(packs).forEach(function (id) {
       const p = packs[id], fault = FB.contentPeriodFault(p);
       if (fault || !Array.isArray(p.eras) || !p.eras.length) faults.push(id + ': ' + fault);
     });
     FBDATA.events.forEach(function (ev) {
-      if (ids.has(ev.id) || !packs[ev.pack]) faults.push(ev.id + ': duplicate or unregistered pack');
+      const deedOnly = ev.pack === undefined && deedEvents.indexOf(ev.id) >= 0 && !!ev.trigger && ev.trigger.never === true;
+      if (ids.has(ev.id) || (!packs[ev.pack] && !deedOnly)) faults.push(ev.id + ': duplicate or unregistered pack');
       ids.add(ev.id);
       const fault = FB.validateEventPeriod(ev,packs);
       if (fault) faults.push(ev.id + ': ' + fault);

@@ -50,6 +50,15 @@ const DEFAULT_ROWS = {
   default_devastation:'devastation',
   default_land_loss:'land_loss'
 };
+/* The shipped rows for other traditions and governments, whose behaviour
+   descent-paths-content.spec.js covers. */
+const TRADITION_ROWS = [
+  'rd11_byzantine_land_loss', 'rd11_byzantine_lapse', 'rd11_custom_attainder',
+  'rd11_custom_submission', 'rd11_late_roman_attainder', 'rd11_late_roman_distraint',
+  'rd11_mobile_submission', 'rd11_muslim_attainder', 'rd11_muslim_distraint',
+  'rd11_roman_civic_distraint', 'rd11_steppe_clientage', 'rd11_steppe_tribute'
+];
+const SHIPPED_ROWS = Object.keys(DEFAULT_ROWS).concat(TRADITION_ROWS).sort();
 
 /* The sources as they were before the descent paths were read, rebuilt from
    the current files. Each span runs from its start anchor (unique in the
@@ -557,7 +566,7 @@ async function runSteps(page, testInfo, code, earlier) {
   await testInfo.attach((earlier ? 'earlier' : 'current') + '-descent-steps', {
     body:JSON.stringify(run, null, 2), contentType:'application/json'
   });
-  expect(run.sources).toEqual(earlier ? { rows:0, reader:false } : { rows:6, reader:true });
+  expect(run.sources).toEqual(earlier ? { rows:0, reader:false } : { rows:SHIPPED_ROWS.length, reader:true });
   delete run.sources;
   return run;
 }
@@ -654,7 +663,7 @@ test('the descent path validator refuses malformed rows without touching the cat
     });
     expect(result.accepted).toEqual([]);
     expect(result.pure, 'validation leaves the catalogue, RNG and uid untouched').toBe(true);
-    expect(result.rows).toEqual(Object.keys(DEFAULT_ROWS).sort());
+    expect(result.rows).toEqual(SHIPPED_ROWS);
   });
 
 const SEASONS = { '867':'DESCENT-867-farmer-london-f-Ada', '1066':'DESCENT-1066-farmer-london-f-Ada' };
