@@ -4032,10 +4032,14 @@ record: when supplied, it replaces the complete effective record after validatio
 }
 ```
 
-Seat ids and `bonusKey` values are lowercase stable ids. `name`, `icon`, and `desc`
-are required display fields; `bonusAmount` is a number from 0 through 100, and
-`tierMin` is an integer player tier from 0 through 7. The first schema supports only
-`holderEligibility:"direct_vassal"`. The rules record supports only
+Seat ids are lowercase stable ids. `name`, `icon`, and `desc` are required display
+fields; `bonusAmount` is a number from 0 through 100, and `tierMin` is an integer
+player tier from 0 through 7. `bonusKey` is one of the council bonus keys with their
+own consumers (`FBDATA.councilBonusConsumers`: `tax`, `levy`, `build`, `piety`,
+`plot`) or any effect key of `FBDATA.fxKeys` whose scopes include `realm`; the council
+adds such a seat's bonus to the player's realm effects, so every consumer of that key
+reads it. `holderEligibility` names a `FBDATA.councilEligibility` kind (Economy as
+data, Council and Estates), including one the same mod adds. The rules record supports only
 `schemerTraits`, an id list resolved against the effective trait table, including traits
 declared by the same mod. Unknown fields, references, or enum values reject the whole mod
 before mutation.
@@ -5545,8 +5549,9 @@ data in two forms.
   regional files can be authored against them. A regional table joins its
   shared table at load, and an id another file already declares stops the
   load with an error. The tax source and extraordinary levy tables are live
-  (Typed taxes and levies below), and so are the supply tradition and depot
-  tables (Supply traditions below).
+  (Typed taxes and levies below), and so are the council and Estates tables
+  (Council and Estates below) and the supply tradition and depot tables
+  (Supply traditions below).
 
 Protected default row ids: `customary_council` and `customary_estates`
 (`institutionRules`), `customary_revenue` (`taxSources`), `customary_demand`
@@ -5618,27 +5623,101 @@ to 1000000; `parliamentVoteMin` and `parliamentVoteMax` 0 to 1 with the
 minimum not above the maximum; `parliamentMotionDays` a whole number 1 to
 3600.
 
-Reserved tables (`data/institution_rules.js`, regional rows in
+Tables (`data/institution_rules.js`, regional rows in
 `data/councils_west.js`, `data/councils_east.js` and `data/councils_south.js`
-as `FBDATA.councils_<region>` and `FBDATA.assemblies_<region>`):
+as `FBDATA.councils_<region>` and `FBDATA.assemblies_<region>`). A mod may add
+rows to `institutionRules`, `councilEligibility`, `institutionEffects`,
+`periodCouncils`, `periodAssemblies` and `institutionAvailability`, or replace a
+same-id row whole; no row can be removed. Every row is checked against the
+catalogue the mod composes, so it may name a government form, culture, faith,
+bloc, modifier, privilege, policy or agenda the same mod adds; one fault
+rejects the whole mod before mutation. The royal council and the Estates
+remain player-only.
 
 - `FBDATA.institutionRules[id]`: `{ institution:'council'|'estates',
-  governmentForms?, cultures?, balance:{ <council or Estates key>:value } }`.
-  The first matching row's values apply over the balance keys for the realm
-  the system reads; the default rows match every realm and name no keys.
-- `FBDATA.institutionEffects[id]`: one motion or agenda effect,
-  `{ kind:'aid'|'scutage'|'standing'|'authority'|'add_modifier'|'remove_modifier'|'grant_privilege'|'set_law',
-  target?:'liege'|'member'|'seat'|'board'|'vassals', amount?, modifier?,
-  privilege?, law? }`, naming only existing data ids.
-- `FBDATA.periodCouncils[id]`: `{ name, seats:{ <seatId>:{ name, bonusKey,
-  bonusAmount, holderEligibility } }, rules? }`, where `rules` names an
-  `institutionRules` row.
+  governmentForms?, cultures?, balance?:{ <council or Estates key>:value },
+  blocWeights? }`. The council reads the player's realm and the Estates the
+  liege's realm. The first row in table order whose `governmentForms` and
+  `cultures` lists (one to 64 known ids each) both match applies; otherwise
+  the first row without conditions (`customary_council`, `customary_estates`)
+  does, and each institution needs one. A row's `balance` values (only keys
+  starting `council` or `parliament`, keeping the type of their default and
+  the ranges above) replace the layered balance value for that realm; keys it
+  does not name keep the layered value. `blocWeights` (Estates rows only)
+  maps `politicalBlocs` ids to weights from 0 to 100: when the row in force
+  declares weights, a called vote multiplies each sitting bloc's influence by
+  its archetype's weight (archetypes not named keep weight 1) and carries
+  when the weighted support exceeds half the weighted influence. The default rows name no values, so start authority, drift,
+  thresholds, vote weights, the aid curve, motion length and every Standing
+  and authority amount stay as the balance keys above.
+- `FBDATA.councilEligibility[id]`: a council holder kind, `{ governmentForms?,
+  cultures?, faiths?, sameCulture?, sameFaith?, householdOffice?,
+  officeHolder? }`. Every kind admits only living realms sworn directly to the
+  player; each field narrows that: the holder realm's government form,
+  culture or faith in the lists, the same culture or faith as the player,
+  a ruler holding one of the player's household offices (`householdOffice`),
+  or one holding a household office or a public office of the player's realm
+  (`officeHolder`). Shipped kinds: `direct_vassal` (no narrowing, every core
+  seat), `household_officer`, `clerical_vassal` (ecclesiastical principality
+  vassals), `culture_match`, `faith_match` and `office_holder`. Vacancies fill
+  only from eligible vassals.
+- `FBDATA.councilBonusConsumers`: the seat bonus keys with their own
+  consumers (`FB.councilBonus`); any other seat key must be a realm-scope
+  effect key.
+- `FBDATA.institutionEffects[id]`: one motion, agenda or council outcome,
+  `{ institution:'council'|'estates', handler?, steps:[step],
+  requiresSystem?, ensureCouncil?, finishMotion? }`. The handler name (else
+  the id, lowercase) becomes an event custom effect, so an event option names
+  it in `effects.custom`; it may not reuse an engine effect or another row's
+  handler. The shipped rows are the outcomes the engine applied before, under
+  their former names (for example `parliament_aid_up`,
+  `parliament_redress_won`, `parliament_scutage_pass`,
+  `parliament_motion_done`, `council_pet_grant`, `council_charter_seal`).
+  With `requiresSystem` the row does nothing while that system is off;
+  `ensureCouncil` forms the council first and stops if none forms;
+  `finishMotion` closes the pending Estates motion after the steps. At most
+  16 steps run in order; a step with `required:true` that finds no terms of
+  service stops the row, and `when:'motion_customary_law'` runs a step only
+  when customary law held at the motion's start. Amounts are numbers from
+  -100000 to 100000 or numeric balance key names. Step kinds:
+  - `aid` (Estates): `step:1|-1` moves the aid one step, or `delta` adds an
+    amount within the aid bounds.
+  - `scutage` (Estates): `value` true or false.
+  - `set_term` (Estates): `term:'revocationConsent'`, `value` true or false.
+  - `standing`: `amount`, optional lowercase `source`, and `target`:
+    `liege` (Estates); for the council `member` (the sycophant, else a
+    random member), `random_member`, `schemer`, `seat` (with a seat `role`),
+    `board`, `board_first` (with a `count`), `vassals` or
+    `unseated_schemer`.
+  - `authority` (council) and `prestige`: `amount`.
+  - `add_modifier`, `remove_modifier`: a `modifiers` id and
+    `at:'location'|'location_or_home'` (default: the event's county, else the
+    player's seat).
+  - `grant_privilege`: a `privileges` id and `sourceId` (`sourceType`
+    defaults to `charter`).
+  - `set_law`: `law` and `level` naming a level of a stored royal policy.
+  - `clear_flag`: a lowercase player `flag`.
+  - `news`: `message` one of `aid_up`, `aid_down`, `trade_redress`,
+    `scutage`, `levy_relief`, `revocation_consent` (the aid messages say
+    nothing when no aid step ran) or `charter_sealed`.
+- `FBDATA.periodCouncils[id]`: `{ name, seats:{ <seatId>:{ name, desc?,
+  icon?, bonusKey, bonusAmount, holderEligibility, roles?, station?,
+  tierMin? } }, rules? }` (one to 16 seats, checked as catalogue seats),
+  where `rules` names a council `institutionRules` row.
 - `FBDATA.periodAssemblies[id]`: `{ name, tiers:[tier], rules?, agendas? }`,
-  where `agendas` lists `parliamentAgendas` ids.
+  where `tiers` are the player tiers that sit, `rules` names an Estates
+  `institutionRules` row and `agendas` lists the `parliamentAgendas` ids a
+  session may raise.
 - `FBDATA.institutionAvailability[id]` (`data/systems.js`, one block per
   region): `{ institution:<periodCouncils or periodAssemblies id>,
   kind:'council'|'assembly', yearMin?, yearMax?, faiths?, cultures?,
-  governmentForms? }`. The royal council and the Estates remain player-only.
+  governmentForms? }`. The first row in table order whose conditions match
+  the player's realm (a council) or the liege's realm (an assembly) opens
+  that period council or assembly in place of the royal council's seats or
+  the Estates' tiers and agendas; its `rules` row then applies. Without a
+  matching row the royal council and the Estates play as above. The yearly
+  and seasonal council and Estates passes still run only while the
+  `royal_council` and `estates` systems are on.
 
 ### Typed taxes and levies
 
