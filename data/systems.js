@@ -64,7 +64,81 @@ FBDATA.systems = {
    opens the first matching row; none ships yet, and docs/MODDING.md (Economy
    as data) records the row shape. */
 FBDATA.institutionAvailability = {
-  /* West: councils and assemblies of data/councils_west.js. */
+  /* West: councils and assemblies of data/councils_west.js. The first matching
+     row of a kind wins, so the narrower dates and peoples come first. Council
+     rows name the government forms that keep the royal council. Assembly rows
+     name only the territorial form of 711 and later (and the assembly polity
+     for the Althing): late antique realms seat no one in the Estates, and a
+     motion begun by a lord their ladder does not seat is dropped. From 650,
+     Anglo-Saxon, Norse and Celtic crowns keep the customary royal council;
+     from 867 to 1095 the Latin and English assemblies keep the customary
+     vote. */
+  west_late_roman_court_row:{ institution:'west_late_roman_court', kind:'council', yearMax:649,
+    cultures:['roman', 'gallo_roman', 'hispano_roman'],
+    governmentForms:['territorial', 'regnum', 'roman_civic', 'federate_polity'] },
+  west_successor_palace_row:{ institution:'west_successor_palace', kind:'council', yearMax:866,
+    cultures:['gothic', 'vandal', 'burgundian', 'suevic', 'rugian', 'gepid', 'lombard', 'langobard_568'],
+    governmentForms:['territorial', 'regnum', 'roman_civic', 'federate_polity'] },
+  west_asturian_palace_row:{ institution:'west_successor_palace', kind:'council', yearMax:999,
+    cultures:['iberian', 'basque'],
+    governmentForms:['territorial', 'regnum', 'roman_civic', 'federate_polity'] },
+  west_royal_hall_row:{ institution:'west_royal_hall', kind:'council', yearMax:649,
+    cultures:['english', 'saxon_476', 'frisian_476', 'norse', 'north_germanic_476', 'gaelic',
+      'brezhon', 'brittonic', 'pictish_476', 'northern_british_867'],
+    governmentForms:['territorial', 'regnum', 'roman_civic', 'federate_polity'] },
+  west_imperial_household_row:{ institution:'west_imperial_household', kind:'council', yearMin:1000,
+    cultures:['german'],
+    governmentForms:['territorial', 'regnum', 'roman_civic', 'federate_polity'] },
+  west_iberian_household_row:{ institution:'west_iberian_household', kind:'council', yearMin:1000,
+    cultures:['iberian', 'basque'],
+    governmentForms:['territorial', 'regnum', 'roman_civic', 'federate_polity'] },
+  west_high_household_row:{ institution:'west_high_household', kind:'council', yearMin:1000,
+    cultures:['frankish', 'norman', 'occitan', 'italian'],
+    governmentForms:['territorial', 'regnum', 'roman_civic', 'federate_polity'] },
+  west_frankish_palace_row:{ institution:'west_frankish_palace', kind:'council', yearMax:999,
+    cultures:['frankish', 'alamannic', 'elbegermanic_476', 'german', 'occitan', 'italian', 'norman',
+      'ashkenazi'],
+    governmentForms:['territorial', 'regnum', 'roman_civic', 'federate_polity'] },
+
+  west_althing_row:{ institution:'west_althing', kind:'assembly', yearMin:930,
+    cultures:['norse', 'north_germanic_476'], governmentForms:['assembly_polity'] },
+  west_thing_row:{ institution:'west_thing', kind:'assembly',
+    cultures:['norse', 'north_germanic_476'], governmentForms:['territorial'] },
+  west_oenach_row:{ institution:'west_oenach', kind:'assembly',
+    cultures:['gaelic', 'brezhon', 'brittonic', 'pictish_476', 'northern_british_867'],
+    governmentForms:['territorial'] },
+  west_wiec_row:{ institution:'west_wiec', kind:'assembly',
+    cultures:['slavic'], faiths:['catholic'], governmentForms:['territorial'] },
+  west_golden_bull_row:{ institution:'west_golden_bull_diet', kind:'assembly', yearMin:1222,
+    cultures:['magyar'], faiths:['catholic'], governmentForms:['territorial'] },
+  west_hungarian_council_row:{ institution:'west_hungarian_council', kind:'assembly', yearMax:1221,
+    cultures:['magyar'], faiths:['catholic'], governmentForms:['territorial'] },
+  west_cortes_row:{ institution:'west_cortes', kind:'assembly', yearMin:1188,
+    cultures:['iberian', 'basque'], governmentForms:['territorial'] },
+  west_great_council_row:{ institution:'west_great_council', kind:'assembly', yearMin:1096,
+    cultures:['english', 'saxon_476', 'frisian_476'], governmentForms:['territorial'] },
+  west_imperial_diet_row:{ institution:'west_imperial_diet', kind:'assembly', yearMin:1096,
+    cultures:['german'], governmentForms:['territorial'] },
+  west_parlamento_row:{ institution:'west_parlamento', kind:'assembly', yearMin:1096,
+    cultures:['italian'], governmentForms:['territorial'] },
+  west_royal_court_row:{ institution:'west_royal_court', kind:'assembly', yearMin:1096,
+    cultures:['frankish', 'alamannic', 'elbegermanic_476', 'norman', 'occitan', 'iberian', 'basque',
+      'ashkenazi'],
+    governmentForms:['territorial'] },
+  west_field_assembly_row:{ institution:'west_field_assembly', kind:'assembly', yearMax:866,
+    cultures:['frankish', 'alamannic', 'elbegermanic_476'], governmentForms:['territorial'] },
+  west_host_assembly_row:{ institution:'west_host_assembly', kind:'assembly', yearMax:866,
+    cultures:['gothic', 'vandal', 'burgundian', 'suevic', 'rugian', 'gepid', 'lombard', 'langobard_568'],
+    governmentForms:['territorial'] },
+  west_early_witan_row:{ institution:'west_early_witan', kind:'assembly', yearMax:866,
+    cultures:['english', 'saxon_476', 'frisian_476'], governmentForms:['territorial'] },
+  west_witan_row:{ institution:'west_witan', kind:'assembly', yearMax:1095,
+    cultures:['english', 'saxon_476', 'frisian_476'], governmentForms:['territorial'] },
+  west_placitum_row:{ institution:'west_placitum', kind:'assembly',
+    cultures:['roman', 'gallo_roman', 'hispano_roman', 'gothic', 'vandal', 'burgundian', 'suevic',
+      'rugian', 'gepid', 'lombard', 'langobard_568', 'frankish', 'alamannic', 'elbegermanic_476',
+      'german', 'norman', 'occitan', 'italian', 'iberian', 'basque', 'ashkenazi'],
+    governmentForms:['territorial'] },
 
   /* East: councils and assemblies of data/councils_east.js. */
 
