@@ -20,9 +20,63 @@
   /* Economy as data: typed taxes and levies. The crisis stages and their
      costs (fiscalCrisis, data/map_data.js) and the event customs a settlement
      or land sale restricts (data/tax_sources.js) are balance keys read through
-     FB.balanceFor with the player's realm as the subject. Stage consequences
-     as a data list extend this region. */
+     FB.balanceFor with the player's realm as the subject. What a stage costs
+     is the data list fiscalCrisisConsequences (data/tax_sources.js): each
+     entry names an effect below and, for Standing, the targets it reaches.
+     Support and Standing also carry the typed tax sources' and extraordinary
+     levies' costs (js/treasury.js), added only when there are any. */
   function rules(state) { return FB.balanceFor(state, 'player', 'fiscalCrisis'); }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  const CRISIS_EFFECTS = {
+    support:{ step:function (b) { return b.supportStep; } },
+    standing:{ step:function (b) { return b.standingStep; }, targets:true },
+    authority:{ step:function (b) { return b.authorityStep; } }
+  };
+  const STANDING_TARGETS = {
+    liege:function (state, rid) { return rid === state.player.liege; },
+    vassals:function (state, rid, realm) { return !!realm && realm.liege === 'player'; }
+  };
+  const CONSEQUENCE_FIELDS = { effect:true, perStage:true, fromStage:true, targets:true };
+  /* One effect's cost at the record's stage: the sum of its entries that
+     the stage has reached (fromStage), each perStage (or minus the matching
+     step) times the stage. Stage zero costs nothing, keeping the signed zero
+     of the step. */
+  function crisisCost(state, r, effect, rid, realm) {
+    const b = rules(state);
+    if (!r.stage) return -r.stage * effect.step(b);
+    let total = 0, found = false;
+    for (const entry of FB.balanceFor(state, 'player', 'fiscalCrisisConsequences') || []) {
+      if (!entry || !own(CRISIS_EFFECTS, entry.effect) || CRISIS_EFFECTS[entry.effect] !== effect ||
+          r.stage < (entry.fromStage || 0)) continue;
+      if (effect.targets && !(entry.targets || []).some(function (target) {
+        return own(STANDING_TARGETS, target) && STANDING_TARGETS[target](state, rid, realm);
+      })) continue;
+      const value = typeof entry.perStage === 'number' ? entry.perStage * r.stage : -r.stage * effect.step(b);
+      total = found ? total + value : value;
+      found = true;
+    }
+    return total;
+  }
+  /* A pure check of a composed fiscalCrisisConsequences list (called by
+     FB.revenueBalanceFaults). */
+  FB.fiscalCrisisConsequenceFaults = function (list) {
+    if (list === undefined) return [];
+    const valid = Array.isArray(list) && list.length <= 16 && list.every(function (entry) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry) || !own(CRISIS_EFFECTS, entry.effect) ||
+          Object.keys(entry).some(function (key) { return !own(CONSEQUENCE_FIELDS, key); })) return false;
+      const effect = CRISIS_EFFECTS[entry.effect];
+      if (entry.perStage !== undefined && !(typeof entry.perStage === 'number' && isFinite(entry.perStage) &&
+          entry.perStage >= -100 && entry.perStage <= 100)) return false;
+      if (entry.fromStage !== undefined && !(Number.isSafeInteger(entry.fromStage) &&
+          entry.fromStage >= 0 && entry.fromStage <= 20)) return false;
+      if (!effect.targets) return entry.targets === undefined;
+      return Array.isArray(entry.targets) && entry.targets.length > 0 && entry.targets.every(function (target, i) {
+        return own(STANDING_TARGETS, target) && entry.targets.indexOf(target) === i;
+      });
+    });
+    return valid ? [] : [FB.T('Balance key {key} must list at most {count} fiscal crisis consequences, each with a known effect, an optional perStage from -100 to 100, an optional whole fromStage from 0 to 20 and, for Standing only, the known targets it reaches.',
+      { key:'fiscalCrisisConsequences', count:16 })];
+  };
   function count(key) {
     const timing = FB.game && FB.game._fastForwardTiming;
     if (timing) timing.count('Fiscal ' + key);
@@ -50,18 +104,24 @@
   };
   FB.fiscalSupport = function (state, pid) {
     const r = record(state);
-    return r && FB.station.isLanded(state.player, state) && state.holder && state.holder[pid] === 'player'
-      ? -r.stage * rules(state).supportStep : 0;
+    let out = r && FB.station.isLanded(state.player, state) && state.holder && state.holder[pid] === 'player'
+      ? crisisCost(state, r, CRISIS_EFFECTS.support) : 0;
+    const typed = FB.taxSourceSupport ? FB.taxSourceSupport(state, pid) : 0;
+    if (typed) out += typed;
+    return out;
   };
   FB.fiscalStanding = function (state, rid) {
     const r = record(state), realm = state.realms && state.realms[rid];
-    return r && FB.station.isLanded(state.player, state) && rid !== 'player' &&
+    let out = r && FB.station.isLanded(state.player, state) && rid !== 'player' &&
       (rid === state.player.liege || realm && realm.liege === 'player')
-      ? -r.stage * rules(state).standingStep : 0;
+      ? crisisCost(state, r, CRISIS_EFFECTS.standing, rid, realm) : 0;
+    const typed = FB.taxSourceStanding ? FB.taxSourceStanding(state, rid) : 0;
+    if (typed) out += typed;
+    return out;
   };
   FB.fiscalAuthority = function (state) {
     const r = record(state);
-    return r && FB.station.mayHoldCouncil(state.player, state) ? -r.stage * rules(state).authorityStep : 0;
+    return r && FB.station.mayHoldCouncil(state.player, state) ? crisisCost(state, r, CRISIS_EFFECTS.authority) : 0;
   };
   FB.fiscalCrisisQuote = function (state) {
     const r = record(state), b = rules(state), debt = Math.max(0, -purse(state).gold);
@@ -78,6 +138,7 @@
         !FB.fiscalSettlementActive(state) && state.turn >= r.nextSettlement) };
   };
   FB.fiscalDay = function (state) {
+    if (FB.expireExtraordinaryLevies) FB.expireExtraordinaryLevies(state);
     let r = record(state);
     if (!FB.station.isLanded(state.player, state)) {
       if (r && (r.active || r.settlement && !r.settlement.closed)) {

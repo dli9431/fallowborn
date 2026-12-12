@@ -155,6 +155,165 @@ FBDATA.events.push(
 
 );
 
+/* ----- RD07 West revolt kind events ----- */
+/* The "begins" event of each West revolt kind (data/revolt_kinds.js), with
+   the answers of commons_uprising_begins. The kinds' other moments use the
+   shared commons uprising events. */
+FBDATA.events.push(
+
+{ id:'bagaudae_begins', title:'The Bagaudae take the hills',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'Country people around {county} have driven off the collectors and call themselves Bagaudae. They demand {privilege}. {Term:county} tax and {term:levy.other} are down {reduction}% for up to {uprisingDays} days. Concessions or successful suppression settle all affected {term:county.other}. Armed bands fight on and can win independence by occupying the {term:county.other} that join them.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Negotiate a settlement. ({money:revoltNegotiationGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltNegotiationChance}% chance to settle all affected {term:county.other} with five-year concessions. Costs are spent even on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_negotiation' }, chance:'revolt_negotiation',
+      success:{ text:'The delegates accept the concession and call their neighbors home.',
+        effects:{ custom:'commons_uprising_concede' } },
+      failure:{ text:'The delegates reject the talks. Collection and muster remain disrupted until the rising disperses.',
+        effects:{ custom:'commons_uprising_endure' } } },
+    { label:'Send the {term:county} officers. ({money:revoltSuppressionGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltSuppressionChance}% chance to end the uprising. Costs are spent even on failure. Every affected {term:county} loses 20 Popular support on success or 30 on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_suppression' }, chance:'revolt_suppression',
+      success:{ text:'The officers reopen the roads and scatter the gatherings. The commons remember the force used.',
+        effects:{ custom:'commons_uprising_suppress' } },
+      failure:{ text:'The officers withdraw before the crowds. The failed suppression deepens resentment.',
+        effects:{ custom:'commons_uprising_suppression_failed' } } },
+    { label:'Endure the disruption.',
+      effects:{ custom:'commons_uprising_endure' } }
+  ]},
+
+{ id:'commune_begins', title:'The town swears a commune',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The townspeople of {county} have sworn an oath to one another and barred the gates to your officers. They demand {privilege}. {Term:county} tax and {term:levy.other} are down {reduction}% for up to {uprisingDays} days. Concessions or successful suppression settle all affected {term:county.other}. An armed commune that holds the {term:county} wins its charter.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Negotiate a settlement. ({money:revoltNegotiationGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltNegotiationChance}% chance to settle all affected {term:county.other} with five-year concessions. Costs are spent even on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_negotiation' }, chance:'revolt_negotiation',
+      success:{ text:'The delegates accept the concession and call their neighbors home.',
+        effects:{ custom:'commons_uprising_concede' } },
+      failure:{ text:'The delegates reject the talks. Collection and muster remain disrupted until the rising disperses.',
+        effects:{ custom:'commons_uprising_endure' } } },
+    { label:'Send the {term:county} officers. ({money:revoltSuppressionGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltSuppressionChance}% chance to end the uprising. Costs are spent even on failure. Every affected {term:county} loses 20 Popular support on success or 30 on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_suppression' }, chance:'revolt_suppression',
+      success:{ text:'The officers reopen the roads and scatter the gatherings. The commons remember the force used.',
+        effects:{ custom:'commons_uprising_suppress' } },
+      failure:{ text:'The officers withdraw before the crowds. The failed suppression deepens resentment.',
+        effects:{ custom:'commons_uprising_suppression_failed' } } },
+    { label:'Endure the disruption.',
+      effects:{ custom:'commons_uprising_endure' } }
+  ]},
+
+{ id:'folk_rising_begins', title:'The villages take up arms',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The free people of {county} have met at their old assembly place and renounced the new dues. They demand {privilege}. {Term:county} tax and {term:levy.other} are down {reduction}% for up to {uprisingDays} days. Concessions or successful suppression settle all affected {term:county.other}. Armed rebels fight on and can win independence by occupying the {term:county.other} that join them.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Negotiate a settlement. ({money:revoltNegotiationGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltNegotiationChance}% chance to settle all affected {term:county.other} with five-year concessions. Costs are spent even on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_negotiation' }, chance:'revolt_negotiation',
+      success:{ text:'The delegates accept the concession and call their neighbors home.',
+        effects:{ custom:'commons_uprising_concede' } },
+      failure:{ text:'The delegates reject the talks. Collection and muster remain disrupted until the rising disperses.',
+        effects:{ custom:'commons_uprising_endure' } } },
+    { label:'Send the {term:county} officers. ({money:revoltSuppressionGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltSuppressionChance}% chance to end the uprising. Costs are spent even on failure. Every affected {term:county} loses 20 Popular support on success or 30 on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_suppression' }, chance:'revolt_suppression',
+      success:{ text:'The officers reopen the roads and scatter the gatherings. The commons remember the force used.',
+        effects:{ custom:'commons_uprising_suppress' } },
+      failure:{ text:'The officers withdraw before the crowds. The failed suppression deepens resentment.',
+        effects:{ custom:'commons_uprising_suppression_failed' } } },
+    { label:'Endure the disruption.',
+      effects:{ custom:'commons_uprising_endure' } }
+  ]},
+
+{ id:'heretic_begins', title:'The towns shelter the Good Men',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The people of {county} refuse to give up the Good Men and have turned on those sent to seize them. They demand {privilege}. {Term:county} tax and {term:levy.other} are down {reduction}% for up to {uprisingDays} days. Concessions or successful suppression settle all affected {term:county.other}. Armed rebels fight on and can win independence by occupying the {term:county.other} that join them.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Negotiate a settlement. ({money:revoltNegotiationGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltNegotiationChance}% chance to settle all affected {term:county.other} with five-year concessions. Costs are spent even on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_negotiation' }, chance:'revolt_negotiation',
+      success:{ text:'The delegates accept the concession and call their neighbors home.',
+        effects:{ custom:'commons_uprising_concede' } },
+      failure:{ text:'The delegates reject the talks. Collection and muster remain disrupted until the rising disperses.',
+        effects:{ custom:'commons_uprising_endure' } } },
+    { label:'Send the {term:county} officers. ({money:revoltSuppressionGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltSuppressionChance}% chance to end the uprising. Costs are spent even on failure. Every affected {term:county} loses 20 Popular support on success or 30 on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_suppression' }, chance:'revolt_suppression',
+      success:{ text:'The officers reopen the roads and scatter the gatherings. The commons remember the force used.',
+        effects:{ custom:'commons_uprising_suppress' } },
+      failure:{ text:'The officers withdraw before the crowds. The failed suppression deepens resentment.',
+        effects:{ custom:'commons_uprising_suppression_failed' } } },
+    { label:'Endure the disruption.',
+      effects:{ custom:'commons_uprising_endure' } }
+  ]},
+
+{ id:'jarl_begins', title:'The jarls close their halls',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The jarls and great farmers of {county} have sent your messengers home without tribute. They demand {privilege}. {Term:county} tax and {term:levy.other} are down {reduction}% for up to {uprisingDays} days. Concessions or successful suppression settle all affected {term:county.other}. Armed followers fight on and can win independence by occupying the {term:county.other} that join them.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Negotiate a settlement. ({money:revoltNegotiationGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltNegotiationChance}% chance to settle all affected {term:county.other} with five-year concessions. Costs are spent even on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_negotiation' }, chance:'revolt_negotiation',
+      success:{ text:'The delegates accept the concession and call their neighbors home.',
+        effects:{ custom:'commons_uprising_concede' } },
+      failure:{ text:'The delegates reject the talks. Collection and muster remain disrupted until the rising disperses.',
+        effects:{ custom:'commons_uprising_endure' } } },
+    { label:'Send the {term:county} officers. ({money:revoltSuppressionGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltSuppressionChance}% chance to end the uprising. Costs are spent even on failure. Every affected {term:county} loses 20 Popular support on success or 30 on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_suppression' }, chance:'revolt_suppression',
+      success:{ text:'The officers reopen the roads and scatter the gatherings. The commons remember the force used.',
+        effects:{ custom:'commons_uprising_suppress' } },
+      failure:{ text:'The officers withdraw before the crowds. The failed suppression deepens resentment.',
+        effects:{ custom:'commons_uprising_suppression_failed' } } },
+    { label:'Endure the disruption.',
+      effects:{ custom:'commons_uprising_endure' } }
+  ]},
+
+{ id:'magnate_begins', title:'The great men withdraw their service',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'A great man of {county} has gathered clients and neighbors and refuses your summons. The rebels demand {privilege}. {Term:county} tax and {term:levy.other} are down {reduction}% for up to {uprisingDays} days. Concessions or successful suppression settle all affected {term:county.other}. If armed rebels occupy the {term:county.other} that join them, their leader wins office and favour.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Negotiate a settlement. ({money:revoltNegotiationGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltNegotiationChance}% chance to settle all affected {term:county.other} with five-year concessions. Costs are spent even on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_negotiation' }, chance:'revolt_negotiation',
+      success:{ text:'The delegates accept the concession and call their neighbors home.',
+        effects:{ custom:'commons_uprising_concede' } },
+      failure:{ text:'The delegates reject the talks. Collection and muster remain disrupted until the rising disperses.',
+        effects:{ custom:'commons_uprising_endure' } } },
+    { label:'Send the {term:county} officers. ({money:revoltSuppressionGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltSuppressionChance}% chance to end the uprising. Costs are spent even on failure. Every affected {term:county} loses 20 Popular support on success or 30 on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_suppression' }, chance:'revolt_suppression',
+      success:{ text:'The officers reopen the roads and scatter the gatherings. The commons remember the force used.',
+        effects:{ custom:'commons_uprising_suppress' } },
+      failure:{ text:'The officers withdraw before the crowds. The failed suppression deepens resentment.',
+        effects:{ custom:'commons_uprising_suppression_failed' } } },
+    { label:'Endure the disruption.',
+      effects:{ custom:'commons_uprising_endure' } }
+  ]}
+
+);
+/* ----- end RD07 West revolt kind events ----- */
+
   /* ----- RD08: East revolt events -----
      The warning and rising of the East kind east_ancestral_custom
      (data/revolt_kinds.js). Their answers are the shared commons uprising

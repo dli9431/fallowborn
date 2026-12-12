@@ -1766,6 +1766,10 @@ window.FB = window.FB || {};
     if (FB.ensureMarket) restoreRepair('market state', function () {
       FB.ensureMarket(FB.state);
     });
+    // Economy as data: the extraordinary levies whose support cost lasts.
+    if (FB.ensureExtraordinaryLevies) restoreRepair('extraordinary levies', function () {
+      FB.ensureExtraordinaryLevies(FB.state);
+    });
     if (FB.ensureEducationPolicy) restoreRepair('education policy', function () {
       FB.ensureEducationPolicy(FB.state, true);
     });

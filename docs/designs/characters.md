@@ -1502,41 +1502,62 @@ the household count and how many are couples, the leading settlement slots house
 are spread over, household ages and sizes, the adult age, the career role pools of each
 settlement kind, the unfree labour and gentry trader chances, and the wait between
 local activities with one resident. Every layer can tune them, and each is checked for
-its range or shape. `js/localfolk.js` reads them through its region "Local life: local
-folk profiles", which today returns the default profile, `FBDATA.balance`. Household
-generation draws the same values in the same seeded order, so every start keeps the
-same households. Exact keys are in `docs/MODDING.md` (Local life as data).
+its range or shape. `js/localfolk.js` reads them, with the two tables below, in its region
+"Local life: local folk profiles". With no matching profile row, household generation
+draws the same values in the same seeded order, so every start keeps the same
+households. Exact keys and field rules are in `docs/MODDING.md` (Local life as data).
 
 ### Local folk profiles
 
-Reserved. `FBDATA.localFolkProfiles` (`data/local_folk.js`, joined by
-`data/local_folk_west.js`, `data/local_folk_east.js` and `data/local_folk_south.js`) will
-hold household profiles by settlement kind, era, culture and faith. The tables are empty
-and nothing reads them. A profile row has a `match` record and any of the household
-fields:
+`FBDATA.localFolkProfiles` (`data/local_folk.js`, joined by `data/local_folk_west.js`,
+`data/local_folk_east.js` and `data/local_folk_south.js`) holds household profiles by
+settlement kind, era, culture and faith, which mods extend with the `localFolkProfiles`
+key. A row has a `match` record naming at least one of `kinds`, `eras`, `cultures` and
+`faiths`, and any of `households`, `familyHouseholds`, `settlementSlots`, `adultAge`,
+`ages`, `sizes`, `professions`, `unfreeLabourChance`, `traderStationChance`, `rankNames`
+and `requests`. A field a row omits keeps its balance key.
 
-| Field | Meaning |
-|---|---|
-| `match.kinds`, `match.eras`, `match.cultures`, `match.faiths` | Lists the county's head settlement kind, campaign era, and household culture and faith must be in; an omitted list matches any |
-| `households`, `familyHouseholds`, `settlementSlots`, `adultAge` | As the balance keys `localFolkHouseholds`, `localFolkFamilyHouseholds`, `localFolkSettlementSlots`, `localFolkAdultAge` |
-| `ages`, `sizes` | As `localFolkHouseholdAges` and `localFolkHouseholdSizes` |
-| `professions` | A list of career roles taken in turn, as one `localFolkProfessionPools` entry |
-| `unfreeLabourChance`, `traderStationChance` | As `localFolkUnfreeLabourChance` and one `localFolkTraderStationChance` entry |
+The default profile is the balance keys themselves, so `data/local_folk.js` holds no row
+for it: it applies where no row matches. Among matching rows the one naming the most
+`match` lists applies, then the one naming the culture nearest the household's own. Two
+rows naming the same number of lists that can match one household are a fault. A
+settlement kind that no matching row names counts as the village, town or city of its
+rank. The kind is that of the county's first settlement. The household count, family
+count and settlement slots follow the county's main culture and faith; every other field
+follows each household's own, so a minority household can live by its own profile.
 
-A field a profile omits falls back to its balance key. The default profile, id `default`,
-is the balance keys themselves and matches every county. The most specific matching
-profile (the one naming the most `match` lists) applies; two equally specific profiles
-that can match the same county are a validation fault. A settlement kind without a
-profile of its own falls back by rank to the `village`, `town` or `city` profile.
+A county's households keep what they were generated with. A later change of profile, by
+era, promotion or conversion, shapes new households; adult age, rank names and requests
+are read live.
+
+`professions` replaces the settlement kind pools for the whole county: a list is taken in
+turn, and a role-to-weight record is drawn from the household's own seeded stream. Its
+children also grow into those livelihoods. `rankNames` replaces the career's rank title
+for a resident, but not a specialist or religious post title; the saved rank stays
+`apprentice`, `journeyman` or `master`. `requests` names, by career role, an event a
+resident brings after a shared activity, optionally by chance. A request stays pending
+only while the player is in the resident's county.
 
 ### Local folk venues
 
-Reserved. `FBDATA.localFolkVenues` will hold the places the player meets residents. The
-default venues `commons`, `work`, `worship` and `hospitality` are built into
-`js/localfolk.js` today and queue `local_folk_<venue>` events. A venue row has a routed
-`label`, the `event` it queues, optional `kinds`, `cultures` and `faiths` lists that gate
-where it is offered, and an optional `cooldownDays` that replaces
-`localFolkActivityCooldownDays` for that venue.
+The four default venues `commons`, `work`, `worship` and `hospitality` are built into
+`js/localfolk.js`, queue the `local_folk_<venue>` events and are offered everywhere.
+`FBDATA.localFolkVenues`, which mods extend with the `localFolkVenues` key, adds venues:
+a `label`, the `event` queued, optional `kinds`, `cultures` and `faiths` gates read
+against the resident and their settlement, and an optional `cooldownDays`. A row under a
+default venue's id may replace its label, event or wait but not gate it. The wait is
+still one per resident: a venue's `cooldownDays` is how long since the last shared
+activity with that person before this venue is open.
+
+### Presentation
+
+The character sheet offers the four default venues. A profile's rank names appear
+wherever a resident's occupation is shown. A registry venue has no sheet button yet; the
+engine lists it through `FB.localFolkVenueIds` and runs it through
+`FB.beginLocalFolkActivity`.
+
+Technology impact: `local_folk_profiles` is `none`. Households, rank names and meeting
+places describe a place and period, not a researched capability.
 
 ## Family personal names
 
