@@ -15,6 +15,7 @@ test.describe.configure({ mode:'parallel' });
 
 dependsOnRuntime(__filename, [
   'index.html','data/religious_cases.js','data/bookmark_1204.js','data/technology.js',
+  'data/bookmark_church_rulers.js',
   'js/religious_cases.js','js/episcopal_claims.js','js/government_ecclesiastical.js',
   'js/justice.js','js/authority.js','js/treasury.js','js/mods.js','js/save.js','js/save_v4.js'
 ]);
@@ -130,7 +131,8 @@ test('enactment requires current local authority and detached saves reject alter
       function (t) { t.chars[x.bishopId].captive = true; },
       function (t) { t.holder.roma = 'france_1204'; },
       function (t) { t.date.year = 1217; },
-      function (t) { t.start.id = '1066'; },
+      // Another date carries its own world revision; 1204's is not one of 1066's.
+      function (t) { t.start.id = '1066'; t.start.revision = FB.bookmark('1066').revision; },
       function (t) { t.realms.papacy_1204.ruler.generation = x.bishopGeneration + 1; }
     ].map(function (mutate) {
       const t = JSON.parse(baseline);
