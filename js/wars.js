@@ -457,7 +457,10 @@
       try { return oldEnd(state, invalid); }
       finally {
         if (otherCaptive) flags.in_prison = captive;
-        else if (!flags.in_prison) delete state.player.captiveWarId;
+        else if (!flags.in_prison) {
+          delete state.player.captiveWarId;
+          delete state.player.captivityProfileId;
+        }
         FB.assignCampaignHosts(state);
       }
     });
@@ -1369,10 +1372,311 @@
   };
   /* ===== Revolts and descent: captivity profiles =====
      FB.captivityProfileFor reads FBDATA.captivityProfiles
-     (data/captivity_profiles.js) for the capture and captivity rules of
-     js/world.js, which this file reaches through the exported
-     FB.maybeCapturePlayer and FB.warCaptivityTick. docs/designs/descent.md
-     (Revolts and descent as data) gives the shape. Nothing reads it yet. */
+     (data/captivity_profiles.js): the captor court's legal tradition, else the
+     captor's culture, else the default row. This region owns the capture,
+     seasonal captivity and ransom rules declared in js/world.js and replaces
+     them here; docs/designs/descent.md (Revolts and descent as data) gives the
+     record shape. A captive saves the row id only when it is not the default,
+     and a missing or unknown id reads the default row. */
+  const CAPTIVITY = 'captivity';
+  const ROW_GROUPS = { capture:1, escape:1, release:1, health:1, events:1 };
+  let captivityIndex = null;
+  FB.invalidateCaptivityProfiles = function () { captivityIndex = null; };
+  function profileIndex() {
+    const table = FBDATA.captivityProfiles || {};
+    if (captivityIndex && captivityIndex.table === table) return captivityIndex;
+    const base = table.default || {};
+    const index = { table:table, rows:Object.create(null), cultures:Object.create(null), fallback:null };
+    Object.keys(table).forEach(function (id) {
+      const row = table[id], merged = Object.assign({}, base, row);
+      Object.keys(ROW_GROUPS).forEach(function (key) {
+        merged[key] = Object.assign({}, base[key], row[key]);
+      });
+      merged.id = id;
+      merged.cultures = row.cultures || [];
+      merged.cultures.forEach(function (culture) {
+        if (!index.cultures[culture]) index.cultures[culture] = id;
+      });
+      index.rows[id] = merged;
+      if (row === table.default) index.fallback = merged;
+    });
+    if (!index.fallback) index.fallback = { capture:{}, escape:{}, release:{}, health:{}, events:{} };
+    captivityIndex = index;
+    return index;
+  }
+  /* One row's effective terms, as a fresh record the caller may keep. */
+  function captivityTerms(state, rowId, captorRealmId) {
+    const index = profileIndex(), row = index.rows[rowId] || index.fallback;
+    function balance(key) { return FB.balanceFor(state, captorRealmId, key); }
+    const capture = Object.assign({}, row.capture), release = Object.assign({}, row.release);
+    if (capture.base === undefined) {
+      const base = balance('captureChanceBase');
+      capture.base = base === undefined ? 0.35 : base;
+    }
+    if (capture.encircled === undefined) {
+      const encircled = balance('captureChanceEncircled');
+      capture.encircled = encircled === undefined ? 0.6 : encircled;
+    }
+    if (release.seasonChance === undefined) {
+      release.seasonChance = balance('ransomSeasonReleaseChance') || 0.2;
+    }
+    return { id:row.id, cultures:(row.cultures || []).slice(), capture:capture,
+      escape:Object.assign({}, row.escape),
+      ransomByTier:(row.ransomByTier || balance('ransomByTier') || []).slice(),
+      release:release, health:Object.assign({}, row.health), authorityLoss:row.authorityLoss,
+      hostageAge:row.hostageAge, settlement:(row.settlement || []).slice(),
+      treatments:(row.treatments || []).map(function (entry) { return Object.assign({}, entry); }),
+      events:Object.assign({}, row.events) };
+  }
+  /* The legal tradition of a captor court. A materialized ruler answers through
+     FB.justiceTradition. A court without one is read from the realm's records,
+     in the same order, so asking never creates a person or draws a number. */
+  function captorTradition(state, rid, ruler, culture, captive) {
+    if (ruler) {
+      return FB.justiceTradition(state, ruler.id, null, { accusedId:captive && captive.id }).id;
+    }
+    const changing = FB.courtChanges && FB.courtChanges.lawFaith(state, rid);
+    const faith = changing || FB.realmReligionId(state, rid);
+    let id = FB.faithValue(state, faith, 'legalTradition').value ||
+      FBDATA.faithDefaults.legalTradition;
+    const government = FB.political &&
+      FB.political.government(state, FB.political.realmReference(rid));
+    const form = government && FBDATA.governmentForms[government.formId];
+    const declared = form && form.legalTradition;
+    const secular = typeof declared === 'string' ? declared : declared &&
+      (declared.realms && declared.realms[rid] || declared.cultures && declared.cultures[culture] ||
+       declared.default);
+    if (secular && FBDATA.legalTraditions[secular]) id = secular;
+    const identity = FB.political && FB.political.governingIdentity(state, rid);
+    if (identity && identity.legalIdentityId) {
+      id = identity.legalIdentityId;
+      const law = FBDATA.legalTraditions[id], jurisdiction = law && law.jurisdiction;
+      if (jurisdiction && captive && identity.justicePolicy !== 'elite') {
+        id = jurisdiction.cultures[captive.culture] || id;
+      }
+    }
+    return id;
+  }
+  function captivityRowId(state, captorRealmId, captiveCharId) {
+    const index = profileIndex();
+    const realm = captorRealmId && state.realms && state.realms[captorRealmId];
+    if (!realm) return index.fallback.id;
+    const ruler = captorRealmId === 'player' ? state.chars[state.player.charId] :
+      FB.realmRulerCharacterSnapshot(state, captorRealmId);
+    const capital = FB.world.byId[realm.capital];
+    const culture = ruler ? ruler.culture :
+      realm.ruler && realm.ruler.culture || capital && capital.culture;
+    const tradition = captorTradition(state, captorRealmId, ruler, culture,
+      state.chars[captiveCharId]);
+    if (tradition && index.rows[tradition]) return tradition;
+    return index.cultures[culture] || index.fallback.id;
+  }
+  FB.captivityProfileFor = function (state, captorRealmId, captiveCharId) {
+    return captivityTerms(state, captivityRowId(state, captorRealmId, captiveCharId), captorRealmId);
+  };
+  /* The terms of the player's own captivity, under the row fixed at capture. */
+  function heldTerms(state) {
+    const p = state.player;
+    return captivityTerms(state, p.captivityProfileId, p.war && p.war.enemy);
+  }
+  function endCaptivity(state) {
+    delete state.player.flags.in_prison;
+    delete state.player.captivityProfileId;
+  }
+  function captivitySale(state, raidProfile) {
+    return raidProfile && FB.risePaths && FB.risePaths.captiveSale
+      ? FB.risePaths.captiveSale(state, raidProfile) : null;
+  }
+
+  FB.maybeCapturePlayer = function (state, encircled) {
+    const p = state.player, w = p.war;
+    if (!w || !FB.station.isLanded(p, state) || !p.flags || p.flags.in_prison) return;
+    const me = state.chars[p.charId];
+    const terms = FB.captivityProfileFor(state, w.enemy, p.charId);
+    /* a host shattered while cut off surrenders its leader far more often —
+       there is no rout to slip away in */
+    const base = encircled ? terms.capture.encircled : terms.capture.base;
+    const escape = Math.min(terms.escape.cap,
+      ((me ? FB.skillOf(me, 'mar') : 0) + (me ? FB.skillOf(me, 'int') : 0)) / terms.escape.divisor);
+    if (!FB.chance(Math.max(terms.escape.floor, base - escape))) return;
+    p.flags.in_prison = 1;
+    if (terms.id !== profileIndex().fallback.id) p.captivityProfileId = terms.id;
+    else delete p.captivityProfileId;
+    FB.news(state, FB.msg('news.war.captured',
+      '⛓ Taken in the rout! You are a prisoner of {enemy}.',
+      { enemy: state.realms[w.enemy] ? FB.realmNameParam(state, state.realms[w.enemy]) : '' }));
+    if (FB.noteLifeEvent) FB.noteLifeEvent(state, p.charId, CAPTIVITY, {});
+    FB.queueWarEvent(state, terms.events.ransom, {});
+    /* The captor may also choose one treatment, tried in the row's order. A
+       sale is tried only where the existing captive sale would take them. */
+    for (const entry of terms.treatments) {
+      if (entry.raidProfile && !captivitySale(state, entry.raidProfile)) continue;
+      if (!FB.chance(entry.chance)) continue;
+      FB.queueWarEvent(state, entry.event,
+        { treatmentId:entry.id, raidProfile:entry.raidProfile || null });
+      break;
+    }
+  };
+
+  FB.warCaptivityTick = function (state) {
+    const p = state.player, w = p.war;
+    if (!w || !p.flags || !p.flags.in_prison ||
+        p.flags.intrigue_captive || p.flags.intrigue_legal_custody ||
+        (p.captiveWarId && p.captiveWarId !== w.id) || p.captivitySeasonTurn === state.turn) return;
+    p.captivitySeasonTurn = state.turn;
+    const terms = heldTerms(state);
+    const enemy = state.realms[w.enemy];
+    const me = state.chars[p.charId];
+    const health = terms.health;
+    if (me && !me.dead && FB.chance(health.chance)) {
+      me.health = Math.max(health.floor > 1 ? Math.min(health.floor, me.health) : health.floor,
+        me.health - health.loss);
+    }
+    if (state.council && state.council.authority !== undefined) {
+      state.council.authority = Math.max(0, state.council.authority - terms.authorityLoss);
+    }
+    const relChance = Math.min(terms.release.cap, terms.release.seasonChance +
+      (me ? FB.skillOf(me, 'int') : 0) / terms.release.intrigueDivisor);
+    if (FB.chance(relChance)) {
+      endCaptivity(state);
+      FB.news(state, FB.msg('news.war.prison_escaped',
+        '⛓ A bribed gaoler, a moonless night, a swift horse — you are free of {enemy}.',
+        { enemy: enemy ? FB.realmNameParam(state, enemy) : '' }));
+      if (terms.events.release) FB.queueWarEvent(state, terms.events.release, {});
+    }
+    if (!p.flags.in_prison) delete p.captiveWarId;
+  };
+
+  function ransomPrice(state) {
+    return heldTerms(state).ransomByTier[state.player.tier] || 30;
+  }
+  function offers(state, form) {
+    return heldTerms(state).settlement.indexOf(form) >= 0;
+  }
+  FB.fns.prison_can_pay = function (state) {
+    return FB.fns.prison_still(state) && offers(state, 'coin') &&
+      state.player.gold >= ransomPrice(state);
+  };
+  FB.fns.prison_pay = function (state) {
+    const p = state.player;
+    if (!FB.fns.prison_still(state) || !offers(state, 'coin')) return false;
+    const ransom = ransomPrice(state);
+    if (p.gold < ransom) return false;
+    /* the same record the option previewed, read while the terms still stand */
+    const paid = FB.eventImpactAdapters.prison_pay.preview(state);
+    if (!FB.treasuryTransfer(state, 'player', FB.treasuryCounterparty(state, p.war.enemy), ransom)) return false;
+    endCaptivity(state);
+    FB.news(state, FB.msg('news.war.prison_ransomed',
+      '⛓ The ransom is counted out — you ride home poorer, and free.', {}), {
+        outcomeImpacts:paid
+      });
+  };
+  const canCede = FB.fns.prison_can_cede, cedeLand = FB.fns.prison_cede_land;
+  FB.fns.prison_can_cede = function (state) {
+    return canCede(state) && offers(state, 'land');
+  };
+  FB.fns.prison_cede_land = function (state) {
+    if (!FB.fns.prison_still(state) || !offers(state, 'land')) return;
+    cedeLand(state);
+    if (!state.player.flags.in_prison) delete state.player.captivityProfileId;
+  };
+
+  /* The youngest living child old enough to be given, or null. */
+  function hostageFor(state) {
+    const me = state.chars[state.player.charId], youngest = heldTerms(state).hostageAge || 0;
+    let pick = null;
+    ((me && me.childrenIds) || []).forEach(function (id) {
+      const c = state.chars[id];
+      if (!c || c.dead || c.captive || c.unfree || c.imprisoned || c.prisonerOf || c.exiled ||
+          FB.ageOf(c, state.date.year) < youngest || FB.intrigueCaptivityOf(state, id)) return;
+      if (!pick || c.born > pick.born || c.born === pick.born && c.id < pick.id) pick = c;
+    });
+    return pick;
+  }
+  FB.fns.prison_can_hostage = function (state, ctx) {
+    return FB.fns.prison_still(state, ctx) && offers(state, 'hostages') && !!hostageFor(state) &&
+      !!FB.realmRulerCharacterSnapshot(state, state.player.war.enemy);
+  };
+  /* The hostage is an ordinary intrigue captive, so the captor's death or
+     succession sends them home. */
+  FB.fns.prison_give_hostage = function (state, ctx) {
+    if (!FB.fns.prison_can_hostage(state, ctx)) return false;
+    const rid = state.player.war.enemy, child = hostageFor(state);
+    const captor = FB.realmRulerCharacterSnapshot(state, rid);
+    if (!FB.captureIntrigue(state, captor.id, child.id, 'hostage', rid)) return false;
+    endCaptivity(state);
+    FB.news(state, FB.msg('news.war.prison_hostage',
+      '⛓ {name} stays behind as a hostage for your word, and you ride home free.',
+      { name:child.name }));
+    return true;
+  };
+  /* Freedom without a ransom, for parole, vows and other treatment events. */
+  FB.fns.prison_release = function (state, ctx) {
+    if (!FB.fns.prison_still(state, ctx)) return false;
+    endCaptivity(state);
+    FB.news(state, FB.msg('news.war.prison_paroled',
+      '⛓ Your captor sets you free without a ransom.', {}));
+    return true;
+  };
+  FB.fns.prison_sale_open = function (state, ctx) {
+    return FB.fns.prison_still(state, ctx) && !!captivitySale(state, ctx && ctx.raidProfile);
+  };
+  /* Every holding is lost first, then the existing captive sale takes the
+     household as it takes one carried off by raiders. */
+  FB.fns.prison_sell = function (state, ctx) {
+    if (!FB.fns.prison_sale_open(state, ctx)) return false;
+    const sale = captivitySale(state, ctx.raidProfile);
+    endCaptivity(state);
+    FB.loseAllLand(state);
+    return FB.fns.captive_sold(state, { protagonistId:state.player.charId,
+      raidProfile:ctx.raidProfile, destinationId:sale.destinationId });
+  };
+
+  /* Each settlement option previews its exact price before it is taken. */
+  const ransomAdapter = FB.eventImpactAdapters.prison_pay;
+  FB.eventImpactAdapters.prison_pay = {
+    preview:function (state) {
+      return ransomAdapter.preview.apply(this, arguments).map(function (record) {
+        return record.amount < 0 ? Object.assign({}, record, { amount:-ransomPrice(state) }) : record;
+      });
+    },
+    report:ransomAdapter.report
+  };
+  function captivityAdapter(action, details) {
+    function record(state, ctx) {
+      return Object.assign({ type:CAPTIVITY, action:action }, details(state, ctx));
+    }
+    return {
+      preview:function (state, ctx) { return [record(state, ctx)]; },
+      capture:record,
+      report:function (state, before) {
+        return before && !state.player.flags.in_prison ? [before] : [];
+      }
+    };
+  }
+  function noDetails() { return {}; }
+  FB.eventImpactAdapters.prison_release = captivityAdapter('freed', noDetails);
+  FB.eventImpactAdapters.prison_give_hostage = captivityAdapter('hostage', function (state) {
+    const child = hostageFor(state);
+    return { name:child ? child.name : '' };
+  });
+  FB.eventImpactAdapters.prison_sell = captivityAdapter('sold', function (state, ctx) {
+    const sale = captivitySale(state, ctx && ctx.raidProfile);
+    const county = sale && FB.world.byId[sale.destinationId];
+    return { county:county ? county.name : '' };
+  });
+  const captivityImpactText = FB.eventImpactText;
+  FB.eventImpactText = function (state, record) {
+    if (!record || record.type !== CAPTIVITY) return captivityImpactText.apply(FB, arguments);
+    if (record.action === 'hostage') {
+      return record.name ? FB.T('{name} stays with your captor as a hostage', { name:record.name })
+        : FB.T('A child stays with your captor as a hostage');
+    }
+    if (record.action === 'sold') {
+      return FB.T('All land is lost and you are sold into service in {county}', { county:record.county });
+    }
+    return FB.T('Go free without a ransom');
+  };
   /* ===== end captivity profiles ===== */
   const capturePlayer = FB.maybeCapturePlayer;
   if (capturePlayer) FB.maybeCapturePlayer = function (state) {
@@ -1504,11 +1808,653 @@
   /* ===== Revolts and descent: descent steps =====
      FB.descentPathFor reads FBDATA.descentPaths (data/descent_paths.js) for
      the descent steps of js/world.js: submission (FB.maybeOfferSubmission,
-     called below), attainder (the attainder_* handlers in FB.fns),
-     devastation (FB.devastationSeason), loss of all land (FB.loseAllLand)
-     and the title lapse (FB.checkTierPromotions). Distraint has its own
-     region in js/economy.js. docs/designs/descent.md (Revolts and descent as
-     data) gives the shape. Nothing reads it yet. */
+     called below, FB.submissionOfferEligible and FB.fns.war_submit),
+     attainder (the attainder_* handlers in FB.fns), devastation
+     (FB.devastationSeason and FB.fns.devastation_commend), loss of all land
+     (FB.loseAllLand) and the title lapse (FB.checkTierPromotions). Distraint
+     has its own region in js/economy.js. docs/designs/descent.md (Revolts and
+     descent as data) gives the shape. The table is compiled once per table
+     and mod revision; a step with no matching row resolves its default row
+     without reading the person. Each row's trigger numbers stand in for the
+     step's balance keys while the step runs; every other field is applied
+     around the world.js step, so the default rows leave it exactly as it was.
+     Descent stays player-only, but a row names no player. */
+  /* Per step: the balance keys its trigger numbers stand in for, its other
+     trigger numbers, its event moments (2 marks the last-claim list), its
+     ladder forms, its consequence fields and its alternative falls. */
+  const DESCENT_STEPS = {
+    lapse:{ balance:{ warnDays:'titleLapseWarnDays', demoteDays:'titleLapseDemoteDays',
+      prestigeCost:'titleLapsePrestigeCost' }, trigger:{}, events:{ warning:1, fall:1 },
+      ladder:{ rankDown:1, station:1, risePathStep:1 }, consequences:{ prestigeMultiplier:1, flags:1 }, alternatives:{} },
+    submission:{ balance:{ strengthRatio:'submissionStrengthRatio' }, trigger:{ siegeClock:1, defeatsFromBreak:1 },
+      events:{ offer:1, fall:1 }, ladder:{ rankDown:1, station:1, risePathStep:1 },
+      consequences:{ prestigeMultiplier:1, flags:1 }, alternatives:{ clientage:1, tribute:1 } },
+    attainder:{ balance:{ standingGate:'attainderStandingGate' }, trigger:{}, events:{ fall:1 },
+      ladder:{ rankDown:1, station:1, risePathStep:1 }, consequences:{ prestigeMultiplier:1, flags:1 },
+      alternatives:{ court_exile:1, tax_farm_forfeiture:1 } },
+    distraint:{ balance:{}, trigger:{}, events:{ lastClaim:2, fall:1 },
+      ladder:{ rankDown:1, station:1, risePathStep:1 }, consequences:{ prestigeMultiplier:1, flags:1, seizureOrder:1 },
+      alternatives:{ tax_farm_forfeiture:1, colonate_bondage:1 } },
+    devastation:{ balance:{ chance:'devastationChance' }, trigger:{}, events:{ fall:1 }, ladder:{},
+      consequences:{ prestigeMultiplier:1, flags:1 }, alternatives:{} },
+    land_loss:{ balance:{}, trigger:{}, events:{ fall:1 }, ladder:{ station:1, risePathStep:1 },
+      consequences:{ prestigeMultiplier:1, fleePrestigeMultiplier:1, flags:1 }, alternatives:{ court_exile:1 } }
+  };
+  /* The fields each alternative fall accepts besides its kind. */
+  const DESCENT_ALTERNATIVE_FIELDS = {
+    clientage:{ prestigeCost:1 },
+    tribute:{ perRank:1, prestigeCost:1 },
+    tax_farm_forfeiture:{ assets:1, coinShare:1 },
+    colonate_bondage:{},
+    court_exile:{}
+  };
+  const DESCENT_ASSETS = { holdings:1, herds:1, plots:1 };
+  /* What a row's match lists are checked against, read only when a row asks. */
+  const DESCENT_FACTS = {
+    governments:function (state, c) { return [FB.station.context(c, state).formId]; },
+    legalTraditions:function (state, c) {
+      const law = FB.justiceTradition ? FB.justiceTradition(state, c.id) : null;
+      return [law && law.id];
+    },
+    cultures:function (state, c) { return FB.cultureLineage(c.culture, state); },
+    eras:function (state, c) { return [FB.station.context(c, state).era]; }
+  };
+  const DESCENT_MATCH_TABLES = {
+    governments:function (data) { return data.governmentForms; },
+    legalTraditions:function (data) { return data.legalTraditions; },
+    cultures:function (data) { return data.cultures; },
+    eras:function (data) { return data.eras; }
+  };
+  function descentOwn(o, k) { return !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k); }
+  function descentPlain(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  let descentCompiled = null, descentRevision = 0;
+  function descentMerge(base, row) {
+    if (!descentPlain(base)) return row;
+    if (!descentPlain(row)) return base;
+    return Object.assign({}, base, row);
+  }
+  /* Rows by step: the default row, and the matching rows most specific first
+     (more match lists), table order breaking a tie. A row inherits each
+     trigger, event and consequence field and the ladder of its step's
+     default row unless it sets them. */
+  function descentIndex() {
+    const table = FBDATA.descentPaths;
+    if (descentCompiled && descentCompiled.table === table && descentCompiled.revision === descentRevision) {
+      return descentCompiled.steps;
+    }
+    const steps = {}, rows = descentPlain(table) ? Object.keys(table) : [];
+    Object.keys(DESCENT_STEPS).forEach(function (step) { steps[step] = { fallback:null, matched:[] }; });
+    rows.forEach(function (id) {
+      const row = table[id];
+      if (descentPlain(row) && descentOwn(steps, row.step) && id === 'default_' + row.step) {
+        steps[row.step].fallback = Object.assign({ id:id }, row);
+      }
+    });
+    rows.forEach(function (id, order) {
+      const row = table[id];
+      if (!descentPlain(row) || !descentOwn(steps, row.step) || !descentPlain(row.match) ||
+          id === 'default_' + row.step) return;
+      const base = steps[row.step].fallback || {};
+      steps[row.step].matched.push(Object.assign({ id:id }, row, {
+        trigger:descentMerge(base.trigger, row.trigger),
+        events:descentMerge(base.events, row.events),
+        consequences:descentMerge(base.consequences, row.consequences),
+        ladder:row.ladder || base.ladder,
+        alternative:row.alternative || null,
+        score:Object.keys(DESCENT_FACTS).filter(function (field) {
+          return Array.isArray(row.match[field]) && row.match[field].length;
+        }).length,
+        order:order
+      }));
+    });
+    Object.keys(steps).forEach(function (step) {
+      steps[step].matched.sort(function (a, b) { return b.score - a.score || a.order - b.order; });
+    });
+    descentCompiled = { table:table, revision:descentRevision, steps:steps };
+    return steps;
+  }
+  function descentMatches(state, c, match, facts) {
+    for (const field in DESCENT_FACTS) {
+      if (!descentOwn(DESCENT_FACTS, field) || !Array.isArray(match[field]) || !match[field].length) continue;
+      if (!descentOwn(facts, field)) facts[field] = DESCENT_FACTS[field](state, c) || [];
+      const have = facts[field];
+      if (!match[field].some(function (id) { return have.indexOf(id) >= 0; })) return false;
+    }
+    return true;
+  }
+  /* The descent path of one step for one person: the most specific row
+     whose every match list names the person's government form, legal
+     tradition, culture (with its parents) or era, else the step's default
+     row; null for an unknown step. Pure; do not change the returned row. */
+  FB.descentPathFor = function (state, step, charId) {
+    const index = descentIndex();
+    if (!descentOwn(index, step)) return null;
+    const rows = index[step];
+    const c = rows.matched.length && state && state.chars && descentOwn(state.chars, charId) ? state.chars[charId] : null;
+    if (c) {
+      const facts = {};
+      for (let i = 0; i < rows.matched.length; i++) {
+        if (descentMatches(state, c, rows.matched[i].match, facts)) return rows.matched[i];
+      }
+    }
+    return rows.fallback;
+  };
+  function descentPlayerPath(state, step) {
+    return state && state.player ? FB.descentPathFor(state, step, state.player.charId) : null;
+  }
+  /* The trigger numbers of a row stand in for the step's balance keys while
+     the world.js step runs, and the keys are restored after it. */
+  function descentWithTrigger(path, step, run) {
+    const fields = DESCENT_STEPS[step].balance, trigger = path && path.trigger, B = FBDATA.balance, saved = [];
+    if (descentPlain(trigger)) {
+      Object.keys(fields).forEach(function (field) {
+        if (!descentOwn(trigger, field)) return;
+        saved.push({ key:fields[field], had:descentOwn(B, fields[field]), value:B[fields[field]] });
+        B[fields[field]] = trigger[field];
+      });
+    }
+    if (!saved.length) return run();
+    try { return run(); } finally {
+      for (let i = saved.length - 1; i >= 0; i--) {
+        if (saved[i].had) B[saved[i].key] = saved[i].value;
+        else delete B[saved[i].key];
+      }
+    }
+  }
+  /* Ladder: rankDown walks the station's previous rungs, station and
+     risePathStep name a band (a rise path names bands 0 to 3). keep says
+     which rungs the fall may reach. A ladder never raises a house. */
+  function descentWalk(state, from, steps, keep) {
+    let tier = from;
+    for (let i = 0; i < steps; i++) {
+      const prior = FB.station.previous(tier, state);
+      if (prior === null || prior === undefined || prior === tier || keep && !keep(prior)) break;
+      tier = prior;
+    }
+    return tier;
+  }
+  function descentLadderTier(state, ladder, from, keep) {
+    if (!descentPlain(ladder)) return from;
+    if (ladder.rankDown !== undefined) return descentWalk(state, from, ladder.rankDown, keep);
+    const goal = ladder.station !== undefined ? ladder.station : ladder.risePathStep;
+    if (!Number.isInteger(goal) || !FB.station.above(from, goal, state)) return from;
+    return keep && !keep(goal) ? descentWalk(state, from, FB.station.bandCount, keep) : goal;
+  }
+  function descentFlags(p, flags) {
+    if (!descentPlain(flags)) return;
+    if (p.flags) (flags.clear || []).forEach(function (id) { delete p.flags[id]; });
+    if (!Array.isArray(flags.set) || !flags.set.length) return;
+    p.flags = p.flags || {};
+    flags.set.forEach(function (id) { p.flags[id] = 1; });
+  }
+  function descentConsequences(state, path) {
+    const c = path.consequences, p = state.player;
+    if (!descentPlain(c)) return;
+    if (typeof c.prestigeMultiplier === 'number') {
+      p.prestige = Math.max(0, Math.round(p.prestige * c.prestigeMultiplier));
+    }
+    descentFlags(p, c.flags);
+  }
+  function descentQueue(state, path) {
+    const id = path.events && path.events.fall;
+    if (typeof id === 'string') FB.queueEvent(state, id, {});
+  }
+  function descentFall(state, path, keep, tenure) {
+    const p = state.player, target = descentLadderTier(state, path.ladder, p.tier, keep);
+    if (!FB.station.above(p.tier, target, state)) return false;
+    if (FB.station.isGentle(p.tier, state) && !FB.station.isGentle(target, state)) p.manor = null;
+    FB.setPlayerTier(state, target, { attachLiege:false, tenureFormationReason:tenure || undefined });
+    return true;
+  }
+  /* The household goes to the nearest court that did not cast it down: the
+     capital of a sovereign realm, found by walking the county map. */
+  function descentCourt(state) {
+    const p = state.player, start = p.provinceId;
+    if (!start || !FB.world.byId[start]) return null;
+    const home = state.holder[start] || state.owner[start];
+    const cast = home && home !== 'player' && state.realms[home] ? FB.topRealm(state, home) : null;
+    const seen = {}, queue = [start];
+    seen[start] = 1;
+    for (let i = 0; i < queue.length; i++) {
+      const pid = queue[i], rid = state.owner[pid], realm = rid && state.realms[rid];
+      if (realm && realm.alive && rid !== 'player' && rid !== cast && !realm.liege &&
+          !realm.rebelFaction && realm.capital === pid) return pid;
+      Object.keys(FB.world.adj[pid] || {}).sort().forEach(function (next) {
+        if (!seen[next] && FB.world.byId[next] && !FB.world.byId[next].wasteland) {
+          seen[next] = 1;
+          queue.push(next);
+        }
+      });
+    }
+    return null;
+  }
+  function descentExile(state) {
+    const p = state.player, dest = descentCourt(state);
+    if (!dest) return false;
+    const court = state.realms[state.owner[dest]];
+    p.travel = null;
+    p.provinceId = dest;
+    if (FB.localCouncilValidate) FB.localCouncilValidate(state, false);
+    if (state.roles) {
+      delete state.roles.lord;
+      delete state.roles.steward;
+      delete state.roles.priest;
+      delete state.roles.friend;
+      delete state.roles.rival;
+      delete state.roles.notable;
+    }
+    FB.changePlayerLiege(state, null, 'descent:court_exile');
+    if (FB.invalidateGuildMonopolies) FB.invalidateGuildMonopolies(state);
+    if (FB.enterpriseList) FB.enterpriseList(state);
+    if (FB.localFolkArrive) FB.localFolkArrive(state, dest);
+    FB.news(state, FB.msg('news.descent.court_exile',
+      '🧭 The household goes into exile at the court of {realm}, in {province}.',
+      { realm:FB.realmNameParam(state, court), province:FB.world.byId[dest].name }));
+    if (FB.map) { FB.map.playerProv = dest; FB.map.request(); }
+    return true;
+  }
+  /* Alternative falls that follow a step's own fall. */
+  const DESCENT_AFTER = {
+    court_exile:function (state) { return descentExile(state); },
+    tax_farm_forfeiture:function (state, alt) { return FB.descentForfeit ? FB.descentForfeit(state, alt) : null; }
+  };
+  /* After a step's fall: the ladder, consequences, an alternative fall that
+     follows it, then the fall event. */
+  function descentAfter(state, path, opts) {
+    if (!path) return;
+    opts = opts || {};
+    if (opts.ladder !== false && path.ladder) descentFall(state, path, opts.keep, opts.tenure);
+    if (opts.consequences !== false) descentConsequences(state, path);
+    const alt = path.alternative;
+    if (opts.alternative !== false && alt && descentOwn(DESCENT_AFTER, alt.kind)) DESCENT_AFTER[alt.kind](state, alt);
+    descentQueue(state, path);
+  }
+  function descentRebellion(state, w) {
+    return !!(w && FB.independenceReturnLiege && FB.independenceReturnLiege(state, w));
+  }
+  function descentClientCost(alt) {
+    return typeof alt.prestigeCost === 'number' ? alt.prestigeCost : 15;
+  }
+  function descentTributePrice(state, alt, enemy) {
+    const p = state.player;
+    return Math.max(0, Math.min(Math.floor(Math.max(0, p.gold)), (alt.perRank || 0) * ((enemy && enemy.rank) || 1)));
+  }
+  /* Clientage or tribute in place of homage: the war ends, every acre and
+     the house's own banner stay, so no title lapse follows. A rebel's war
+     keeps the ordinary kneel, which returns the rebel to the renounced lord. */
+  const DESCENT_SUBMISSION = {
+    clientage:function (state, alt) {
+      const p = state.player, w = p.war, enemy = w && state.realms[w.enemy];
+      if (!enemy || !enemy.alive || !FB.fns.war_submission_valid(state)) return false;
+      const cost = Math.min(Math.max(0, p.prestige), descentClientCost(alt));
+      FB.endPlayerWar(state);
+      p.prestige = Math.max(0, p.prestige - cost);
+      FB.news(state, FB.msg('news.descent.clientage',
+        '🤝 You enter the clientage of {enemy}. The war is over; your lands and your own banner remain.',
+        { enemy:FB.realmNameParam(state, enemy) }));
+      if (FB.ui && FB.ui.mapDirty) FB.ui.mapDirty();
+      return true;
+    },
+    tribute:function (state, alt) {
+      const p = state.player, w = p.war, enemy = w && state.realms[w.enemy];
+      if (!enemy || !enemy.alive || !FB.fns.war_submission_valid(state)) return false;
+      const price = descentTributePrice(state, alt, enemy);
+      if (price > 0 && !FB.treasuryTransfer(state, 'player', FB.treasuryCounterparty(state, w.enemy), price)) return false;
+      p.prestige = Math.max(0, p.prestige - Math.min(Math.max(0, p.prestige), alt.prestigeCost || 0));
+      FB.news(state, FB.msg('news.descent.tribute',
+        '🕊 Tribute in place of homage: {money:price} to {enemy}. The war is over; your house keeps its own banner.',
+        { price:price, enemy:FB.realmNameParam(state, enemy) }));
+      FB.endPlayerWar(state);
+      return true;
+    }
+  };
+  function descentSubmissionPreview(state, alt) {
+    const p = state.player, enemy = state.realms[p.war.enemy], out = [];
+    if (alt.kind === 'tribute') out.push({ type:'gold', amount:-descentTributePrice(state, alt, enemy) });
+    const cost = alt.kind === 'tribute' ? alt.prestigeCost || 0 : descentClientCost(alt);
+    if (cost) out.push({ type:'prestige', amount:-Math.min(Math.max(0, p.prestige), cost) });
+    out.push({ type:'system', system:'war', action:'ended', preview:true });
+    return out;
+  }
+
+  /* FB.descent: the shared parts the distraint region of js/economy.js and
+     the descent path validator of js/mods.js use. */
+  FB.descent = {
+    steps:function () { return Object.keys(DESCENT_STEPS); },
+    invalidate:function () { descentRevision++; descentCompiled = null; },
+    ladderTier:function (state, ladder, from) { return descentLadderTier(state, ladder, from, null); },
+    lowestTier:function (state, from) { return descentWalk(state, from, FB.station.bandCount, null); },
+    after:descentAfter,
+    /* Pure check of a whole catalogue's descent paths; returns messages. */
+    catalogFaults:function (data) {
+      const out = [], table = data && data.descentPaths, defaults = {};
+      if (!descentPlain(table)) return ['descentPaths must be an object keyed by path id.'];
+      const events = {};
+      (Array.isArray(data.events) ? data.events : []).forEach(function (ev) {
+        if (ev && typeof ev.id === 'string') events[ev.id] = 1;
+      });
+      const flagId = /^[a-z][a-z0-9_]*$/, meanings = FB.station.meanings || [];
+      function only(value, allowed, at) {
+        Object.keys(value).forEach(function (key) {
+          if (!descentOwn(allowed, key)) out.push(at + '.' + key + ' is not recognized.');
+        });
+      }
+      function eventKnown(id, at) {
+        if (typeof id !== 'string' || !descentOwn(events, id)) out.push(at + ' must name a known event.');
+      }
+      function idList(list, at, known) {
+        if (!Array.isArray(list) || !list.length || list.some(function (id, i) {
+          return typeof id !== 'string' || !id || list.indexOf(id) !== i;
+        })) { out.push(at + ' must be a non-empty list of distinct ids.'); return; }
+        if (known) list.forEach(function (id) {
+          if (!descentOwn(known, id)) out.push(at + ' names unknown ' + id + '.');
+        });
+      }
+      function share(value, at) {
+        if (typeof value !== 'number' || !isFinite(value) || value < 0 || value > 1) out.push(at + ' must be a number from 0 to 1.');
+      }
+      function whole(value, at, min, max) {
+        if (!Number.isInteger(value) || value < min || value > max) out.push(at + ' must be a whole number from ' + min + ' to ' + max + '.');
+      }
+      const TRIGGERS = {
+        warnDays:function (v, at) { whole(v, at, 1, 36000); },
+        demoteDays:function (v, at) { whole(v, at, 1, 36000); },
+        prestigeCost:function (v, at) { whole(v, at, 1, 1000); },
+        strengthRatio:function (v, at) {
+          if (typeof v !== 'number' || !isFinite(v) || v <= 0 || v > 100) out.push(at + ' must be a number above 0 and at most 100.');
+        },
+        siegeClock:function (v, at) { whole(v, at, 0, 100); },
+        defeatsFromBreak:function (v, at) { whole(v, at, 0, 100); },
+        standingGate:function (v, at) { whole(v, at, -100, 100); },
+        chance:function (v, at) {
+          if (typeof v !== 'number' || !isFinite(v) || v <= 0 || v > 1) out.push(at + ' must be a number above 0 and at most 1.');
+        }
+      };
+      Object.keys(table).forEach(function (id) {
+        const row = table[id], at = 'descentPaths.' + id;
+        if (!flagId.test(id)) { out.push(at + ' needs a lowercase id.'); return; }
+        if (!descentPlain(row)) { out.push(at + ' must be an object.'); return; }
+        only(row, { step:1, match:1, trigger:1, ladder:1, events:1, consequences:1, alternative:1 }, at);
+        if (!descentOwn(DESCENT_STEPS, row.step)) {
+          out.push(at + '.step must be one of ' + Object.keys(DESCENT_STEPS).join(', ') + '.');
+          return;
+        }
+        const step = DESCENT_STEPS[row.step], isDefault = id === 'default_' + row.step;
+        if (isDefault) defaults[row.step] = 1;
+        if (row.match !== undefined) {
+          if (isDefault) out.push(at + '.match is not allowed on a default row.');
+          else if (!descentPlain(row.match)) out.push(at + '.match must be an object.');
+          else {
+            only(row.match, DESCENT_MATCH_TABLES, at + '.match');
+            const lists = Object.keys(DESCENT_MATCH_TABLES).filter(function (field) { return descentOwn(row.match, field); });
+            if (!lists.length) out.push(at + '.match must name governments, legalTraditions, cultures or eras.');
+            lists.forEach(function (field) {
+              idList(row.match[field], at + '.match.' + field, DESCENT_MATCH_TABLES[field](data) || {});
+            });
+          }
+        } else if (!isDefault) {
+          out.push(at + '.match is required; only default_' + row.step + ' matches everyone.');
+        }
+        const trigger = row.trigger;
+        if (trigger !== undefined) {
+          if (!descentPlain(trigger)) out.push(at + '.trigger must be an object.');
+          else {
+            Object.keys(trigger).forEach(function (field) {
+              if (!descentOwn(step.balance, field) && !descentOwn(step.trigger, field)) {
+                out.push(at + '.trigger.' + field + ' is not a trigger of ' + row.step + '.');
+              } else TRIGGERS[field](trigger[field], at + '.trigger.' + field);
+            });
+            if (Number.isInteger(trigger.warnDays) && Number.isInteger(trigger.demoteDays) &&
+                trigger.warnDays >= trigger.demoteDays) out.push(at + '.trigger.warnDays must be below demoteDays.');
+          }
+        }
+        const ladder = row.ladder;
+        if (ladder !== undefined) {
+          const keys = descentPlain(ladder) ? Object.keys(ladder) : [];
+          if (keys.length !== 1 || !descentOwn(step.ladder, keys[0])) {
+            out.push(at + '.ladder must be one of ' + (Object.keys(step.ladder).join(', ') || 'nothing') + ' for ' + row.step + '.');
+          } else if (ladder.rankDown !== undefined) whole(ladder.rankDown, at + '.ladder.rankDown', 1, 7);
+          else if (ladder.station !== undefined) whole(ladder.station, at + '.ladder.station', 0, 7);
+          else whole(ladder.risePathStep, at + '.ladder.risePathStep', 0, 3);
+        }
+        const events = row.events;
+        if (events !== undefined) {
+          if (!descentPlain(events)) out.push(at + '.events must be an object.');
+          else Object.keys(events).forEach(function (moment) {
+            const where = at + '.events.' + moment, value = events[moment];
+            if (!descentOwn(step.events, moment)) out.push(where + ' is not a moment of ' + row.step + '.');
+            else if (step.events[moment] !== 2) eventKnown(value, where);
+            else if (!Array.isArray(value) || !value.length) out.push(where + ' must be a non-empty list.');
+            else value.forEach(function (entry, i) {
+              const one = where + '.' + i;
+              if (!descentPlain(entry)) { out.push(one + ' must be an object.'); return; }
+              only(entry, { station:1, event:1 }, one);
+              eventKnown(entry.event, one + '.event');
+              if (entry.station !== undefined && meanings.indexOf(entry.station) < 0) {
+                out.push(one + '.station must be a station meaning such as isGentry.');
+              }
+              if (i === value.length - 1 && entry.station !== undefined) {
+                out.push(one + ' is the last claim for everyone else and takes no station.');
+              }
+            });
+          });
+        }
+        const c = row.consequences;
+        if (c !== undefined) {
+          if (!descentPlain(c)) out.push(at + '.consequences must be an object.');
+          else {
+            only(c, step.consequences, at + '.consequences');
+            if (c.prestigeMultiplier !== undefined) share(c.prestigeMultiplier, at + '.consequences.prestigeMultiplier');
+            if (c.fleePrestigeMultiplier !== undefined) share(c.fleePrestigeMultiplier, at + '.consequences.fleePrestigeMultiplier');
+            if (c.seizureOrder !== undefined) idList(c.seizureOrder, at + '.consequences.seizureOrder', DESCENT_ASSETS);
+            const flags = c.flags;
+            if (flags !== undefined) {
+              if (!descentPlain(flags)) out.push(at + '.consequences.flags must be an object.');
+              else {
+                only(flags, { set:1, clear:1 }, at + '.consequences.flags');
+                [flags.set, flags.clear].forEach(function (list) {
+                  if (list === undefined) return;
+                  if (!Array.isArray(list) || list.some(function (flag, i) {
+                    return typeof flag !== 'string' || !flagId.test(flag) || list.indexOf(flag) !== i;
+                  })) out.push(at + '.consequences.flags lists must hold distinct lowercase flag ids.');
+                });
+              }
+            }
+          }
+        }
+        const alt = row.alternative;
+        if (alt !== undefined && alt !== null) {
+          const where = at + '.alternative';
+          if (!descentPlain(alt)) out.push(where + ' must be null or an object.');
+          else if (!descentOwn(step.alternatives, alt.kind)) {
+            out.push(where + '.kind must be one of ' + (Object.keys(step.alternatives).join(', ') || 'nothing') + ' for ' + row.step + '.');
+          } else {
+            only(alt, Object.assign({ kind:1 }, DESCENT_ALTERNATIVE_FIELDS[alt.kind]), where);
+            if (alt.prestigeCost !== undefined) whole(alt.prestigeCost, where + '.prestigeCost', 0, 1000);
+            if (alt.perRank !== undefined) whole(alt.perRank, where + '.perRank', 0, 10000);
+            if (alt.coinShare !== undefined) share(alt.coinShare, where + '.coinShare');
+            if (alt.assets !== undefined) idList(alt.assets, where + '.assets', DESCENT_ASSETS);
+          }
+        }
+      });
+      Object.keys(DESCENT_STEPS).forEach(function (step) {
+        if (!defaults[step]) out.push('descentPaths.default_' + step + ' is missing; every step keeps its default row.');
+      });
+      return out;
+    }
+  };
+  /* The lapse window a house's path gives, read by the daily deadline check
+     in js/main.js. */
+  FB.descentLapseWindow = function (state) {
+    const B = FBDATA.balance, p = state && state.player;
+    const path = p && p.titleLapse ? descentPlayerPath(state, 'lapse') : null, t = path && path.trigger || {};
+    return { warnDays:typeof t.warnDays === 'number' ? t.warnDays : B.titleLapseWarnDays || 180,
+      demoteDays:typeof t.demoteDays === 'number' ? t.demoteDays : B.titleLapseDemoteDays || 540 };
+  };
+
+  /* Title lapse: the path's days and prestige cost stand in while the check
+     runs; its warning event replaces the one world.js queues, which the
+     shipped default row names; after the one-rung fall its ladder may take
+     the style further while the house still rules. */
+  const descentNativeWarning = (function () {
+    const row = descentIndex().lapse.fallback;
+    return row && row.events && typeof row.events.warning === 'string' ? row.events.warning : null;
+  })();
+  const checkTierPromotions = FB.checkTierPromotions;
+  FB.checkTierPromotions = function (state) {
+    const p = state && state.player, lapse = p && p.titleLapse, args = arguments, self = this;
+    if (!lapse) return checkTierPromotions.apply(self, args);
+    const path = descentPlayerPath(state, 'lapse');
+    const tier = p.tier, warned = !!lapse.warned, queued = (state.eventQueue || []).length;
+    const result = descentWithTrigger(path, 'lapse', function () { return checkTierPromotions.apply(self, args); });
+    if (!path) return result;
+    if (p.titleLapse === lapse && lapse.warned && !warned) {
+      const wanted = path.events && path.events.warning, list = state.eventQueue || [];
+      if (typeof wanted === 'string' && wanted !== descentNativeWarning) {
+        for (let i = list.length - 1; i >= queued; i--) {
+          if (list[i] && list[i].id === descentNativeWarning) { list.splice(i, 1); break; }
+        }
+        FB.queueEvent(state, wanted, {});
+      }
+    } else if (!p.titleLapse && lapse.tier === tier && FB.station.above(tier, p.tier, state)) {
+      const fallen = p.tier, target = descentLadderTier(state, path.ladder, tier, function (rung) {
+        return FB.station.rulesRealm(rung, state);
+      });
+      if (FB.station.above(fallen, target, state)) {
+        FB.setPlayerTier(state, target, { attachLiege:false });
+        const newRank = Math.max(1, FB.station.realmRank(target, state));
+        for (const vid of FB.playerVassals(state)) {
+          const v = state.realms[vid];
+          if (!v || !v.alive || !FB.realmRank.above(v, newRank, state) && !FB.realmRank.same(v, newRank)) continue;
+          v.liege = p.liege || null;
+          FB.news(state, FB.msg('news.world.vassal_loosed',
+            '🕊 {realm} no longer kneels to a house of equal dignity.',
+            { realm:FB.realmNameParam(state, v) }));
+        }
+        FB.foundPlayerRealm(state);
+        FB.news(state, FB.msg('news.descent.lapse_further',
+          '⬇ The style keeps falling: the world names you lower still.', {}), {
+          outcomeImpacts:[{ type:'rank', action:'changed', before:fallen, after:target, permanent:true }]
+        });
+        FB.invalidateRealmCache();
+      }
+      descentConsequences(state, path);
+      descentQueue(state, path);
+    }
+    return result;
+  };
+
+  /* Submission: the path's strength ratio stands in for eligibility, its
+     siege clock and defeats from breaking time the offer, and its offer event
+     is queued. Clientage or tribute takes the place of the kneel. */
+  const submissionOfferEligible = FB.submissionOfferEligible;
+  FB.submissionOfferEligible = function (state, playerInitiated) {
+    const args = arguments, self = this;
+    return descentWithTrigger(descentPlayerPath(state, 'submission'), 'submission', function () {
+      return submissionOfferEligible.apply(self, args);
+    });
+  };
+  const maybeOfferSubmission = FB.maybeOfferSubmission;
+  FB.maybeOfferSubmission = function (state) {
+    const path = descentPlayerPath(state, 'submission');
+    if (!path) return maybeOfferSubmission.apply(this, arguments);
+    const w = state.player.war;
+    if (!FB.submissionOfferEligible(state)) return;
+    const trigger = path.trigger || {}, offer = path.events && path.events.offer;
+    const need = FBDATA.balance.warWinsToTakeProvince;
+    const siege = typeof trigger.siegeClock === 'number' ? trigger.siegeClock : 2;
+    const breaking = typeof trigger.defeatsFromBreak === 'number' ? trigger.defeatsFromBreak : 1;
+    if ((w.enemySiege || 0) < siege && (w.losses || 0) < need - breaking) return;
+    if (typeof offer !== 'string') return;
+    w.submissionOffered = 1;
+    FB.queueWarEvent(state, offer, {});
+  };
+  const warSubmit = FB.fns.war_submit;
+  FB.fns.war_submit = function (state) {
+    const p = state.player, w = p.war, path = descentPlayerPath(state, 'submission');
+    const alt = path && path.alternative;
+    const result = alt && descentOwn(DESCENT_SUBMISSION, alt.kind) && !descentRebellion(state, w)
+      ? DESCENT_SUBMISSION[alt.kind](state, alt) : warSubmit.apply(this, arguments);
+    if (path && w && p.war !== w) {
+      descentAfter(state, path, { alternative:false, keep:function (rung) { return FB.station.rulesRealm(rung, state); } });
+    }
+    return result;
+  };
+  const submitAdapter = FB.eventImpactAdapters && FB.eventImpactAdapters.war_submit;
+  if (submitAdapter && typeof submitAdapter.preview === 'function') {
+    const kneelPreview = submitAdapter.preview;
+    FB.eventImpactAdapters.war_submit = Object.assign({}, submitAdapter, {
+      preview:function (state) {
+        const path = descentPlayerPath(state, 'submission'), alt = path && path.alternative;
+        const w = state.player.war;
+        if (!alt || !w || !descentOwn(DESCENT_SUBMISSION, alt.kind) || descentRebellion(state, w)) {
+          return kneelPreview.apply(this, arguments);
+        }
+        return descentSubmissionPreview(state, alt);
+      }
+    });
+  }
+
+  /* Attainder: the path's Standing gate decides the prosecution; after the
+     yield (which falls through the loss of all land) come its ladder,
+     consequences, alternative fall and fall event. */
+  const attainderRisk = FB.fns.attainder_risk;
+  FB.fns.attainder_risk = function (state) {
+    const args = arguments, self = this;
+    return descentWithTrigger(descentPlayerPath(state, 'attainder'), 'attainder', function () {
+      return attainderRisk.apply(self, args);
+    });
+  };
+  const attainderYield = FB.fns.attainder_yield;
+  FB.fns.attainder_yield = function (state) {
+    const path = descentPlayerPath(state, 'attainder');
+    const result = attainderYield.apply(this, arguments);
+    descentAfter(state, path);
+    return result;
+  };
+
+  /* Devastation: the path's chance stands in for the season's roll; its
+     consequences and fall event follow a commendation. */
+  const devastationSeason = FB.devastationSeason;
+  FB.devastationSeason = function (state) {
+    const args = arguments, self = this;
+    return descentWithTrigger(descentPlayerPath(state, 'devastation'), 'devastation', function () {
+      return devastationSeason.apply(self, args);
+    });
+  };
+  const devastationCommend = FB.fns.devastation_commend;
+  FB.fns.devastation_commend = function (state) {
+    const path = descentPlayerPath(state, 'devastation');
+    const result = devastationCommend.apply(this, arguments);
+    descentAfter(state, path, { ladder:false, alternative:false });
+    return result;
+  };
+
+  /* Loss of all land: the path's prestige share replaces the 0.4 (0.6 after
+     flight) of FB.loseAllLand, its station replaces landless gentry where it
+     is lower and holds no land, then its flags, alternative fall and fall
+     event. A papal transition is not a fall and keeps its own rule. */
+  const loseAllLand = FB.loseAllLand;
+  FB.loseAllLand = function (state, opts) {
+    const options = opts || {}, p = state.player;
+    if (options.papalTransition) return loseAllLand.apply(this, arguments);
+    const path = descentPlayerPath(state, 'land_loss'), before = p.prestige;
+    const result = loseAllLand.apply(this, arguments);
+    if (!path) return result;
+    const c = descentPlain(path.consequences) ? path.consequences : {};
+    const builtIn = options.flee ? 0.6 : 0.4, kept = options.flee ? c.fleePrestigeMultiplier : c.prestigeMultiplier;
+    if (typeof kept === 'number' && kept !== builtIn) {
+      p.prestige = Math.max(0, Math.round(Math.round(before * builtIn) === p.prestige
+        ? before * kept : p.prestige * kept / builtIn));
+    }
+    const target = descentLadderTier(state, path.ladder, p.tier, null);
+    if (FB.station.above(p.tier, target, state) && !FB.station.isLanded(target, state)) {
+      FB.setPlayerTier(state, target, { attachLiege:false });
+    }
+    descentFlags(p, c.flags);
+    descentAfter(state, path, { ladder:false, consequences:false });
+    return result;
+  };
   /* ===== end descent steps ===== */
   const outcome = FB.warOutcome;
   FB.warOutcome = function (state) {

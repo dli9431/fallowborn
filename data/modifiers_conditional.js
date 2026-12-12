@@ -1,10 +1,10 @@
 /* Conditional modifiers: records that attach and detach from data
    conditions. They use the FBDATA.modifiers record shape plus the attach
    fields in docs/designs/modifiers.md (Local life as data), and join
-   FBDATA.modifiers at load. Nothing evaluates attach conditions yet, so a
-   row here would act only as an ordinary modifier. An id that already
-   exists in FBDATA.modifiers is an error, never a replacement. Keep each
-   definition a literal object so the translation extractor can read it. */
+   FBDATA.modifiers at load. The evaluator in js/modifiers.js attaches and
+   detaches them each season. An id that already exists in
+   FBDATA.modifiers is an error, never a replacement. Keep each definition
+   a literal object so the translation extractor can read it. */
 window.FBDATA = window.FBDATA || {};
 
 FBDATA.modifiers_conditional = {

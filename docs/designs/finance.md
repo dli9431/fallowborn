@@ -677,6 +677,20 @@ Split public purchases
 
 FB.treasuryPurchase(state,payer,recipient,spent,payment) validates two distinct existing public accounts, finite nonnegative costs, the complete available-funds requirement and the seller's finite balance. It debits spent+payment from the payer once and credits payment to the seller. Accrued military bills remain unavailable. No tolerance permits a real shortfall, and rejected purchases change neither account. This is the atomic accounting owner for expedition training plus finite food purchases; existing ordinary transfers retain their strict affordability checks.
 
+## Economy as data
+
+### Typed taxes and levies
+
+A baron's castellany rent (6 a season, scaled by the home county's tax modifiers), the goods the daily host upkeep quote prices (materials, transport, wares and luxuries) and every host's base basket (materials 0.25, transport 0.2), and the event customs a fiscal settlement or land sale checks (the revocation customs for the purchased-land refund, the hiring customs for the hiring restriction) are balance keys in data/tax_sources.js. FB.playerTaxParts and js/fiscal.js read them with the player's realm as the subject; the host upkeep quote reads its goods and basket once per supply pass for the whole campaign, because a county's quoted baskets serve every realm's hosts there. The fiscal crisis stages keep their fiscalCrisis key, now also read through FB.balanceFor. With today's values revenue, upkeep and crises are unchanged. FB.revenueBalanceFaults checks a mod's values. Keys, ranges and shapes: docs/MODDING.md (Economy as data).
+
+Tax sources. A realm's seasonal tax is the sum of its tax sources (FBDATA.taxSources, joined from data/taxes_west.js, data/taxes_east.js and data/taxes_south.js). Each row assesses a basis (development: the customary settlement assessment; population; a faith or culture community, optionally only where its faith is the same as or other than the realm's; market flow; land; or tribute from direct subjects) at a rate, less a collection cost, and applies to the government forms, cultures, faiths and eras its eligibility lists. js/treasury.js compiles the rows once per catalogue (a mod reload rebuilds it) and caches one table per combination of the identity fields some row reads, so the default row, which reads none, is a single table shared by every realm and each realm's lookup is constant-time. FB.taxSourceRevenue gives a realm's lines and total. The AI fiscal snapshot takes a realm's tax from it and passes the lines to the government realmIncome hook as sources; FB.vassalTaxContribution remits a direct vassal's total; FB.playerTaxParts takes the player's rents from it and keeps the lines as a non-enumerable breakdown (parts.sources). Player and AI totals therefore come from the same rows. A subject owes tribute rows at its liege's rate on its own customary assessment: it is added to an AI subject's dues out and to the player's liege cut (parts.tributeDues when there is any). The default row customary_revenue is the customary assessment at rate 1, and a total starts from its first line, so the default total is exactly the customary tax and 867 and 1066 play as before. A row's support changes popular support in the collector's directly held counties (a community row by that community's share of each county) and its Standing changes the player's Standing with each direct vassal while the player's realm collects it; both join the fiscal crisis contributions (FB.fiscalSupport, FB.fiscalStanding) only when nonzero.
+
+Extraordinary levies. FBDATA.extraordinaryLevies rows have a duration, a yield, Standing and support costs, consent and eligibility. FB.extraordinaryLevyQuote prices one for a realm: yield times its seasonal tax from its sources, rounded up, with the first blocker (unavailable, no land, already in force, a fiscal settlement, the council's refusal while crown authority is too weak, the Estates' refusal while their vote chance is below extraordinaryLevyEstatesConsent, no receiving treasury, nothing to collect). Council and Estates consent apply to the player only. FB.imposeExtraordinaryLevy applies a reviewed quote: the treasury receives the sum, the player's direct vassals lose its Standing once, and its support cost lasts its days, recorded as state.extraordinaryLevies[realm][levy] = { start, end } and cleared daily by FB.fiscalDay when it ends. The player reaches a levy through a declarative deed whose routine runs the extraordinary_levy operation; the base game authors none, and demand_taxes keeps its own transaction.
+
+Crisis consequences. What a crisis stage costs is the balance list fiscalCrisisConsequences: entries for popular support, Standing (with the liege and/or direct vassals) and crown authority, each perStage per stage from fromStage, defaulting to the fiscalCrisis steps. The default list reproduces the costs above.
+
+Technology impact: none for the moved keys, typed_tax_sources and extraordinary_levies. A realm's taxes follow its government, culture, faith and era, and a levy follows consent, Standing and support; no discovery grants or ends either.
+
 ## Presentation
 
 Venture and return-cargo stake pickers expose a larger treasury-scaled amount alongside
@@ -695,6 +709,17 @@ existing label/value rows, money formatting and modal Back/Close behavior, with 
 new navigation or daily UI work. Reads do not settle, initialize or pay accounts.
 Network > Trade & Guild > Finance remains available to serfs with saved army-trade
 settlement history. Opening that history does not unlock restricted finance actions.
+
+The gold income breakdown lists the player's tax by source. The first source
+keeps the existing **Rents from your lands** (or castellan's stipend) label and
+any castellany rent; every further source is its own line under its data
+name, and the county and settlement capacity penalties stay separate lines,
+scaled by the sources' parts of the customary assessment. With the default
+row alone the breakdown is unchanged. An extraordinary levy deed shows the
+levy's first blocker on its face, and its Details list what it collects now,
+its Standing cost with each direct vassal, its support cost and days, and
+the consent it needs. The county sheet's **Fiscal hardship** line includes
+tax source and levy support costs.
 
 The Deeds panel offers **Attend auction…** only when a
 town/city market can present one valid bounded lot. At title-owning station its description

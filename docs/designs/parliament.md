@@ -371,6 +371,12 @@ policyGovernance supplies crown-level tolerance and community conversion adjustm
 
 Motion posture comes from the policy definition, then authoringDefaults.motionPostures. The declared fallback preserves legacy complete replacements that omitted posture, without retaining a historical motion/trait table in the engine. An explicitly empty posture disables those contributions.
 
+## Economy as data
+
+### Council and Estates
+
+The player's voice in the hall (base 0.30, a rank weight by tier of 0.05, 0.12 and 0.20 for baron, count and duke, diplomacy times 0.02, prestige over 1200, Standing with the liege over 400 and 0.15 for obligation-plot evidence, clamped from 0.1 to 0.85), the 90-day motion campaign, the aid scutage adds (0.02) and every Standing and prestige amount of the Estates outcomes are balance keys in data/institution_rules.js. js/parliament.js reads them, and the existing aid, session, subsidy and motion cost keys, through FB.balanceFor with the liege's realm as the subject, so an era, the liege's government form, a bookmark or a mod can tune them; with today's values the Estates play as before. Typed rules (institutionRules), the motion and agenda effect vocabulary (institutionEffects) and period assemblies (periodAssemblies, joined from data/councils_west.js, data/councils_east.js and data/councils_south.js) are reserved and unread. Keys, ranges and shapes: docs/MODDING.md (Economy as data). Technology impact: none.
+
 ## Presentation
 
 ### Estates chamber

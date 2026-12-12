@@ -76,7 +76,29 @@ FBDATA.intrigue = {
     bought_access:{ progress:1.2, success:0.05, discovery:0,
       stationCost:true },
     forceful:{ progress:1.5, success:-0.05, discovery:10, martial:true }
-  }
+  },
+  /* ----- Court life as data: scheme constants -----
+     Values js/intrigue.js formerly fixed, unchanged. maxAiSchemes,
+     aiStartsPerYear and aiPlayerFacingPerYear above are now the only AI
+     pool limits. schemeOdds feeds the shared preview (FB.intriguePreview)
+     that player and AI schemes both read; aiAccompliceChance and
+     aiSeasonProgressDays govern the seasonal AI pool; captiveEscape is the
+     seasonal escape roll of a secret captive; sacredOffense is the hearing
+     penalty for an offense against clergy. A runtime mod merges each group
+     field by field. Schema: docs/MODDING.md (Court life as data). */
+  schemeOdds:{
+    baseChance:0.25, actorIntrigue:0.035, targetIntrigue:0.02, standingDivisor:500,
+    accompliceBase:0.05, accompliceIntrigue:0.01, accompliceMax:0.10,
+    successMin:0.05, successMax:0.90,
+    progressBase:2, progressSkillDivisor:3, progressDays:90, sameResidenceProgress:1.25,
+    exposureBase:12, compelledExposure:10, exposureMin:0, exposureMax:95,
+    paidAccompliceCost:10
+  },
+  aiAccompliceChance:0.40,
+  aiSeasonProgressDays:90,
+  captiveEscape:{ base:0.08, captiveIntrigue:0.01, captorIntrigue:0.005, min:0.03, max:0.25 },
+  sacredOffense:{ pietyLoss:20, papalSeverity:3 }
+  /* ----- end court life scheme constants ----- */
 };
 
 FBDATA.plots.assassination = {

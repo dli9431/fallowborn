@@ -1911,6 +1911,7 @@ window.FB = window.FB || {};
     var row = store.uprising;
     if (row && !uprisingValid(state, row)) endUprising(state, null);
     else if (row) {
+      if (FB.normalizeRevoltKind) FB.normalizeRevoltKind(row);
       normalizeUprisingCounties(state, row);
       var before = uprisingCounties(row);
       var kept = before.filter(function (pid, index) {
@@ -1940,7 +1941,7 @@ window.FB = window.FB || {};
       countyIds:uprisingCounties(row).slice(), uprisingStamp:uprisingStamp(row),
       privilegeId:row.privilegeId,
       privilege:FB.dataParam('privilege', row.privilegeId, 'name'),
-      warningDays:uprisingBalance('commonsUprisingWarningDays', 90),
+      warningDays:uprisingWarningDays(row),
       recoverySupport:uprisingBalance('commonsUprisingRecoverySupport', -10),
       uprisingDays:FBDATA.modifiers.commons_uprising.days,
       spreadDays:uprisingBalance('commonsUprisingSpreadDays', 30),
@@ -1960,7 +1961,7 @@ window.FB = window.FB || {};
       return { id:pid, phase:entry.phase,
         support:FB.countyPopularSupport(state, pid),
         reduction:Math.round(FB.commonsUprisingReduction(state, pid) * 100),
-        days:entry.phase === 'petition' ? uprisingBalance('commonsUprisingWarningDays', 90)
+        days:entry.phase === 'petition' ? uprisingWarningDays(row)
           : Math.max(0, entry.dueTurn - state.turn) };
     });
     return { id:row.id, stage:row.stage, scopeId:row.scopeId, countyIds:counties,
@@ -1970,7 +1971,7 @@ window.FB = window.FB || {};
         FB.countyPopularSupport(state, pid) <= uprisingBalance('commonsUprisingSupportThreshold', -20); }),
       privilegeId:row.privilegeId,
       reduction:Math.round(FB.commonsUprisingReduction(state, row.scopeId) * 100),
-      days:row.stage === 'petition' ? uprisingBalance('commonsUprisingWarningDays', 90)
+      days:row.stage === 'petition' ? uprisingWarningDays(row)
         : Math.max(0, (uprisingNextDue(row) || state.turn) - state.turn) };
   };
 
@@ -1980,9 +1981,20 @@ window.FB = window.FB || {};
   };
 
   /* ===== Revolts and descent: commons uprising revolt kind =====
-     The commons uprising reads its revolt kind (FBDATA.revoltKinds, default
-     commons_tax) here, where the incident record is made; docs/designs/war.md
-     (Revolts and descent as data) gives the shape. Nothing reads it yet. */
+     The commons uprising reads its revolt kind (FBDATA.revoltKinds) through
+     js/rebellions.js. A petition takes the first other kind, in id order,
+     that demands the petitioned privilege and has its grievance in the
+     county; otherwise the default kind, which the row stores by leaving
+     `kind` out. The kind names the event queued at each moment, with the
+     shared event as fallback, its warning days and the terms of local
+     talks. docs/designs/war.md (Revolt kinds) gives the shape. */
+  function uprisingEvent(row, moment, fallback) {
+    return FB.revoltKindEvent ? FB.revoltKindEvent(row, moment, fallback) : fallback;
+  }
+  function uprisingWarningDays(row) {
+    var days = FB.revoltKindWarningDays ? FB.revoltKindWarningDays(row) : null;
+    return days === null ? uprisingBalance('commonsUprisingWarningDays', 90) : days;
+  }
   /* ===== end commons uprising revolt kind ===== */
   function startUprisingWarning(state, pending) {
     var store = demandStore(state, true), flags = state.player.flags || {};
@@ -1998,10 +2010,12 @@ window.FB = window.FB || {};
       countyIds:[pending.scopeId],
       protagonistId:state.player.charId, liegeId:state.player.liege || null,
       startedTurn:state.turn };
+    var kind = FB.revoltKindForDemand ? FB.revoltKindForDemand(state, 'player', pending.scopeId, pending.privilegeId) : null;
+    if (kind) row.kind = kind;
     if (!uprisingValid(state, row)) return false;
     normalizeUprisingCounties(state, row);
     store.uprising = row;
-    FB.queueEvent(state, 'commons_uprising_warning', uprisingContext(state, row));
+    FB.queueEvent(state, uprisingEvent(row, 'warning', 'commons_uprising_warning'), uprisingContext(state, row));
     return true;
   }
 
@@ -2040,7 +2054,7 @@ window.FB = window.FB || {};
     });
     if (!counties.length) return null;
     var attempted = !!(row.localNegotiations && row.localNegotiations[rid]);
-    var quote = FB.revoltResponseTerms && FB.revoltResponseTerms(state, counties, rid);
+    var quote = FB.revoltResponseTerms && FB.revoltResponseTerms(state, counties, rid, FB.revoltKindOf(row));
     var allowed = !FB.localRevoltResponseAllowed || FB.localRevoltResponseAllowed(state, counties);
     var diplomacy = FB.skillSnapshot ? FB.skillSnapshot(state, ruler, 'dip') : FB.skillOf(ruler, 'dip');
     return { uprisingId:row.id, rulerId:rid, rulerCharId:ruler.id, countyIds:counties,
@@ -2176,10 +2190,10 @@ window.FB = window.FB || {};
           FB.fns.commons_uprising_valid(state, item.ctx);
       })) FB.queueEvent(state, id, ctx);
     }
-    if (row.stage === 'petition') queue('commons_uprising_warning');
-    if (row.stage === 'active') queue('commons_uprising_begins');
+    if (row.stage === 'petition') queue(uprisingEvent(row, 'warning', 'commons_uprising_warning'));
+    if (row.stage === 'active') queue(uprisingEvent(row, 'begins', 'commons_uprising_begins'));
     if (row.stage !== 'petition') uprisingCounties(row).forEach(function (pid) {
-      if (row.countyStates[pid].phase === 'petition') queue('commons_uprising_spread', pid);
+      if (row.countyStates[pid].phase === 'petition') queue(uprisingEvent(row, 'spread', 'commons_uprising_spread'), pid);
     });
     delete row.refreshEvent;
   };
@@ -2254,7 +2268,7 @@ window.FB = window.FB || {};
     if (!FB.fns.commons_uprising_valid(state, ctx) || ctx.uprisingStage !== 'petition' || ctx.spreadCountyId) return false;
     var row = state.collectiveDemands.uprising;
     row.stage = 'warning';
-    row.dueTurn = state.turn + uprisingBalance('commonsUprisingWarningDays', 90);
+    row.dueTurn = state.turn + uprisingWarningDays(row);
     uprisingCounties(row).forEach(function (pid) {
       row.countyStates[pid].phase = 'warning';
       row.countyStates[pid].dueTurn = row.dueTurn;
@@ -2266,7 +2280,7 @@ window.FB = window.FB || {};
     if (!ctx || !ctx.spreadCountyId || !FB.fns.commons_uprising_valid(state, ctx)) return false;
     var row = state.collectiveDemands.uprising, entry = row.countyStates[ctx.spreadCountyId];
     entry.phase = 'warning';
-    entry.dueTurn = state.turn + uprisingBalance('commonsUprisingWarningDays', 90);
+    entry.dueTurn = state.turn + uprisingWarningDays(row);
     row.dueTurn = uprisingNextDue(row);
     FB.restoreCommonsUprising(state);
     return true;
@@ -2325,15 +2339,19 @@ window.FB = window.FB || {};
      proclamation never rewrites a county's faith or moves a population
      record. See docs/designs/council.md. */
 
+  function realmPolicyRoyal(def) {
+    return !!def && typeof def === 'object' && !Array.isArray(def) &&
+      def.institution === 'crown' &&
+      Array.isArray(def.levels) && def.levels.length > 0;
+  }
+
   function realmPolicyEntryList(state) {
     var out = [];
     var defs = FBDATA.policies || {};
     for (var id in defs) {
       if (!own(defs, id)) continue;
       var def = defs[id];
-      if (!def || typeof def !== 'object' || Array.isArray(def) ||
-          def.institution !== 'crown' ||
-          !Array.isArray(def.levels) || !def.levels.length) continue;
+      if (!realmPolicyRoyal(def)) continue;
       if (state && !FB.systemContentEnabled(state, def)) continue;
       out.push({ id:id, def:def });
     }
@@ -2352,6 +2370,33 @@ window.FB = window.FB || {};
     }
     return null;
   }
+
+  /* A royal policy whose level this store keeps (`states:'levels'`); the
+     war laws keep theirs in state.warLaws (js/wars.js). */
+  function realmPolicyStored(def) {
+    return realmPolicyRoyal(def) && def.states === 'levels';
+  }
+
+  /* Catalogue reads for revolt kinds (js/rebellions.js), taken from the
+     policy table being validated: a staged mod catalogue or FBDATA. A won
+     law names a level of a stored royal policy; a won county modifier must
+     not be one this upkeep owns, since the sync below removes it from every
+     county the proclaimed level does not cover. */
+  FB.realmPolicyRoyalLevel = function (policies, policyId, levelId) {
+    var def = typeof policyId === 'string' && own(policies, policyId) ?
+      policies[policyId] : null;
+    return realmPolicyStored(def) ? realmPolicyLevelDef(def, levelId) : null;
+  };
+  FB.realmPolicyOwnsModifier = function (policies, modifierId) {
+    for (var id in policies || {}) {
+      if (!own(policies, id) || !realmPolicyRoyal(policies[id])) continue;
+      var levels = policies[id].levels;
+      for (var i = 0; i < levels.length; i++) {
+        if (levels[i] && levels[i].modifier === modifierId) return true;
+      }
+    }
+    return false;
+  };
 
   function realmPolicyLevelIndex(def, levelId) {
     var levels = def && Array.isArray(def.levels) ? def.levels : [];
@@ -2745,6 +2790,25 @@ window.FB = window.FB || {};
         level:FB.dataParam('policy', policyId,
           'levels.' + realmPolicyLevelIndex(def, levelId) + '.name')
       }));
+    return true;
+  };
+
+  /* A level the crown must concede: a revolt won for a law. The policy moves
+     to the level with no cost, readiness or enactment effects (the revolt's
+     own notice reports it), and its county effects follow at once. Returns
+     false for a policy or level the realm does not keep. */
+  FB.realmPolicyDecree = function (state, policyId, levelId) {
+    var entries = realmPolicyEntryList(state), def = null;
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].id === policyId) def = entries[i].def;
+    }
+    if (!realmPolicyStored(def) || !realmPolicyLevelDef(def, levelId)) return false;
+    var store = repairRealmPolicies(state);
+    if (store[policyId] && store[policyId].level === levelId) return true;
+    store[policyId] = {
+      level:levelId, setTurn:state.turn, setYear:state.date.year
+    };
+    FB.realmPolicySync(state);
     return true;
   };
 

@@ -1,9 +1,9 @@
 # Temporary modifiers
 
-Temporary modifiers are data-defined, save-safe effects attached either to a county or to
-the protagonist's participation in the one active great holy war. The first version does
-not provide realm, route, AI-participant, or ordinary-war scopes, and campaign records do
-not persist into a later campaign.
+Temporary modifiers are data-defined, save-safe effects attached to a county, to the
+protagonist's participation in the one active great holy war, or to a realm or a living
+character (see Local life as data). There are no route, AI-participant or ordinary-war
+scopes, and campaign records do not persist into a later campaign.
 
 ## Catalog and storage
 
@@ -28,7 +28,13 @@ optional `sourceEventId` is a locale-neutral pointer to the granting event; it l
 and Governance name a surviving story source without saving rendered prose. Campaign
 instances are stored as
 `state.greatHolyWar.modifiers = [{id,endTurn?,sourceEventId?}]`; they affect only the
-protagonist's valid vow in that campaign.
+protagonist's valid vow in that campaign. Realm and character instances are stored as
+`state.modifiers.realm[realmId]` and `state.modifiers.character[charId]`, lists of the
+same records. Each store exists only while it holds a record, so a campaign without
+them saves as before, and repair drops the records of a fallen realm or a dead
+character. A record may also carry `stacks` (a whole number above 1, for a row with
+`maxStacks`) and `sourceCondition` (the condition type that attached it; see Local life
+as data).
 
 `FB.ensureModifiers(state)` lazily creates the county container, repairs both scopes,
 discards unknown ids, invalid shapes, and invalid county ids, and collapses duplicate ids.
@@ -136,6 +142,15 @@ or the crown lapses.
   from `FB.modifierCounties` (see *Whose counties* below).
 - `FB.modifierRemainingDays(state,record)` returns an integer or `null` for an untimed
   record.
+- `FB.realmModifierRecords(state,realmId)` and `FB.characterModifierRecords(state,charId)`
+  return active realm and character records; `FB.realmModBonus(state,key,realmId)`,
+  `FB.characterModBonus(state,key,charId)` and `FB.countyRealmModBonus(state,key,pid)`
+  (the county's holder and every liege above it) sum their effects. For realm and
+  character scope, `pid` in the mutating calls is the realm or character id.
+- `FB.modifierCatalogFaults(data?)`, `FB.modifierKeyInUse(key)`,
+  `FB.evaluateConditionalModifiers(state,options?)`, `FB.conditionalModifierIndex()` and
+  `FB.invalidateModifierCatalogue()` belong to conditional modifiers and the effect key
+  registry (Local life as data).
 - `FB.countyPopularSupport(state,pid)` adds that county's active `commonVoice`
   effects to `state.countySupport[pid]` (default zero). `FB.popEffective` remains
   a compatibility query for the current county, with no personal score.
@@ -162,6 +177,9 @@ Supported county keys are:
   of whether its ruler is the player or AI.
 - Event tags such as `famine` and `unrest`: fractional scaling of harmful tagged-event
   outcomes in the event's snapshotted county.
+- `populationGrowth`: fractional adjustment to the county's natural growth rate in the
+  annual population pass while the county is below its capacity; decline above capacity
+  is unchanged. Realm records of the county's holder and every liege above it add to it.
 
 County upkeep is charged only while the county is one of `FB.modifierCounties`. It feeds
 seasonal settlement, reliable income, and the localized income ledger. County-local
@@ -297,57 +315,111 @@ keys and checks are in `docs/MODDING.md` (Local life as data).
 
 ### Conditional modifiers
 
-Reserved. Conditional modifiers attach to and detach from a county, realm or character
-because of data conditions rather than an event or action. Their rows go in the contract
-rows and content blocks of `data/modifiers_conditional.js` and join `FBDATA.modifiers`
-at load, rejecting an id that already exists. The region "Local life: conditional
-modifiers" in `js/modifiers.js` is reserved for their evaluator; nothing evaluates them
-yet, so a row there acts only as an ordinary modifier.
+Conditional modifiers attach to and detach from a county, realm or character because of
+data conditions rather than an event or action. Their rows go in the contract rows and
+content blocks of `data/modifiers_conditional.js` and join `FBDATA.modifiers` at load,
+rejecting an id that already exists; a JSON mod adds them through its ordinary
+`modifiers` table. The region "Local life: conditional modifiers" in `js/modifiers.js`
+holds the evaluator.
 
 A conditional row is an ordinary modifier record (`name`, `icon`, `desc`, `scope`, `fx`,
-optional `days` and `upkeep`) with these reserved fields:
+optional `days` and `upkeep`) with these fields:
 
 | Field | Meaning |
 |---|---|
 | `scope` | `county`, `realm` or `character` |
-| `attach` | Conditions that must all hold for the modifier to attach |
+| `attach` | Conditions that must all hold for the modifier to attach; at least one |
 | `attach.terrain`, `attach.climate`, `attach.seasonKind` | Lists of terrain ids, climate zone ids and local season kinds |
-| `attach.war` | `county` while the county is a war objective or occupied, `realm` while its realm is at war |
-| `attach.holderDiffers` | `culture` and/or `faith`: the holder differs from the county majority |
-| `attach.minorityShare` | `[least, most]` share of the county's largest minority |
+| `attach.war` | `county` while the county is a war objective or occupied in an active war, `realm` while its realm or that realm's sovereign is at war |
+| `attach.holderDiffers` | `culture`, `faith` or a list of both: the holder differs from the county majority on any listed axis |
+| `attach.minorityShare` | `[least, most]`, from 0 to 1: share of the county's people in its second-largest community |
 | `attach.development` | `[least, most]` county development band |
 | `attach.settlementKind` | Settlement kind ids of the county's head settlement |
-| `attach.years` | `[first, last]` year window |
-| `attach.near` | A holy site or landmark id and the greatest distance in counties |
-| `detach` | `conditions`: leaves when a condition fails; `expiry`: stays until `days` run out |
-| `maxStacks`, `stackDecay` | Stack limit and the stacks lost per interval, generalising `supportPerStack` |
-| `source` | The condition named as the record's source in presentation |
+| `attach.years` | `[first, last]` whole-year window |
+| `attach.near` | `{ holySite }` (a pilgrimage travel site id) or `{ landmark }` (a landmark building id), with optional `within`, 0 to 10 counties of land adjacency (default 0, the site's own county); a landmark must be standing |
+| `detach` | `conditions` (default): leaves at the first season boundary its conditions fail; `expiry`: each season the conditions hold renews `days`, and the record ends when they run out |
+| `days` | Required with `detach: 'expiry'`, a whole number of at least 1; not allowed otherwise |
+| `maxStacks` | 1 to 100: each further season the conditions hold adds one stack, and every effect is multiplied by the stack count |
+| `stackDecay` | 1 to `maxStacks`: the stacks lost each season the conditions fail; the record leaves when no stack remains |
+| `source` | The attach condition recorded as the record's `sourceCondition`; default the first condition in the order of the table above |
 
-Conditions are compiled once at load into an index by condition type. The evaluator runs
-once a season and on the events that change a condition's input, such as a war, a holder
-change or a settlement promotion, never daily per county. Instances use the ordinary
-saved instance records, so the conditions themselves are never saved.
+Bounds are inclusive. Every condition except `years` reads a county: a county reads
+itself and its holder; a realm reads its capital (the player's realm falls back to the
+player's county); a character reads the capital of the realm they rule, and the player
+character reads their home county with the player's realm while it stands, otherwise
+that county's holder. The player's culture is the player character's. Candidates are
+every playable county, every living realm, the player character and the materialized
+ruler of every living realm.
+
+`maxStacks` generalises `supportPerStack`: a granted record of a row with `maxStacks`
+also gains a stack when granted again while active, unless `options.stacks` sets the
+count. A row cannot combine `maxStacks` with `supportPerStack` or `recoverSupport`, and
+`detach`, `source` and `stackDecay` need `attach`.
+
+Rows are compiled into an index keyed by condition type, rebuilt only when
+`FBDATA.modifiers` or `FBDATA.fxKeys` is replaced or `FB.invalidateModifierCatalogue()`
+runs (a JSON mod's apply calls it). Terrain, climate zone and nearness narrow a
+county row's candidates once per world and bookmark. `FB.modifierTick` calls the
+evaluator first each day: on the first day of a season it evaluates every row; on other
+days it re-evaluates only the rows reading `war` or `holderDiffers`, and only when the
+active wars or the realm holdings and lieges have changed since its last look. No county
+is tested daily otherwise. `FB.evaluateConditionalModifiers(state, { types, ids })`
+re-evaluates at once, optionally limited to rows using the listed condition types or to
+the listed rows. The first attachments of a new campaign come at its first season
+boundary.
+
+The evaluator attaches with `FB.addModifier(state, id, target, { sourceCondition })`, so
+records use the ordinary saved instance shape plus `sourceCondition`; the conditions
+themselves are never saved. A record without `sourceCondition` was granted by an event or
+code: the evaluator never removes or duplicates it, and granting an id the evaluator
+attached removes `sourceCondition`, handing the record to the grant. A record whose row
+no longer declares `attach` is removed at the next season boundary. A row with faults is
+never evaluated; bookmark validation reports it.
+
+Technology impact: `none` (`FBDATA.techImpactReviews.features.conditional_modifiers`).
+Conditions describe local circumstances rather than a learned capability, and the new
+population growth and research speed effects stack on the existing rates.
+
+### Realm and character effects
+
+- `populationGrowth` at realm scope adds to the county key of every county the realm or
+  a vassal below it holds (`FB.countyRealmModBonus`).
+- `researchSpeed`, at realm and character scope: fractional adjustment to
+  `FB.techResearchRate` of the researching sovereign realm, from that realm's records and
+  those of its ruler (the player character for the player's realm, otherwise the
+  materialized AI ruler). The rate is multiplied by `max(0, 1 + sum)` after the existing
+  policy factor.
+
+Both consumers skip their sums entirely while no modifier row names the key
+(`FB.modifierKeyInUse`).
 
 ### Effect key registry
 
-Reserved. `FBDATA.fxKeys` (`data/fx_keys.js`, block "registered effect keys") will list
-every modifier effect key and the code that reads it, so validation can reject an
-unknown key and present it with a routed label. Nothing reads the registry yet. A row
-is keyed by the effect key:
+`FBDATA.fxKeys` (`data/fx_keys.js`, block "registered effect keys") lists every modifier
+effect key and the code that reads it. `FB.modifierCatalogFaults(data)` checks the
+registry and every modifier row: an fx key missing from the registry, a key whose
+`scopes` exclude the row's scope, a non-numeric effect, an unknown scope, upkeep at realm
+or character scope, and malformed conditional fields or unknown terrain, climate zone,
+season kind, settlement kind, holy site or landmark references. Each fault makes every
+bookmark invalid through `FB.validateBookmark`, and a JSON mod whose composed catalogue
+has one is rejected before it changes anything. The registry is not a mod key: a new key
+needs engine code to read it. A row is keyed by the effect key:
 
 | Field | Meaning |
 |---|---|
 | `scopes` | Scopes the key applies in: `county`, `campaign`, `realm`, `character` |
 | `unit` | `fraction` (added to 1 and multiplied) or `flat` (added) |
-| `consumer` | The module that reads the key through `FB.modBonus`, `FB.campaignModBonus` or `FB.eventTagBonus` |
+| `consumer` | The module that reads the key, such as `js/modifiers.js`, through `FB.modBonus`, `FB.campaignModBonus`, `FB.eventTagBonus`, `FB.realmModBonus`, `FB.characterModBonus` or `FB.countyRealmModBonus` |
 | `eventTag` | `true` when the key scales harmful outcomes of events with that tag |
-| `label` | Routed display text for effect lines |
+| `label` | Optional routed display text for effect lines; no effect line reads it yet |
 
-The default rows are today's supported keys, listed in County effects and Campaign
-effects: county `tax`, `levy`, `buildingCost`, `marketProduction`, `marketProvisions` and
-`marketFlow` (fraction), `commonVoice` (flat) and the event tags `famine` and `unrest`
-(fraction, `eventTag`); campaign `supplyUse`, `contribution`, `withdrawalPenalty`,
-`marchSpeed`, `battleOdds` and `desertion`.
+No other field is allowed. The default rows are the supported keys, listed in County
+effects, Campaign effects and Realm and character effects: county `tax`, `levy`,
+`buildingCost`, `marketProduction`, `marketProvisions` and `marketFlow` (fraction),
+`commonVoice` (flat) and the event tags `famine` and `unrest` (fraction, `eventTag`);
+`populationGrowth` (county and realm, fraction); `researchSpeed` (realm and character,
+fraction); campaign `supplyUse`, `contribution`, `withdrawalPenalty`, `marchSpeed`,
+`battleOdds` and `desertion`.
 
 ## Presentation
 
@@ -361,3 +433,12 @@ carry a consequence alone. County transfer automatically removes
 the record from Governance while Land continues to show it on the selected county.
 
 County-modifier outcome and Chronicle chips contain one short fact apiece, sized for a single line in ordinary narrow cards. Wrap whole chips between rows; do not turn one pill into a paragraph or truncate numerical effects. Separate the name, county, duration, upkeep when nonzero, transfer persistence, and individual effects.
+
+Conditional records reach the Chronicle only where the player feels them: gains and
+losses in one of `FB.modifierCounties`, in the player's realm ("◈ {modifier} takes hold
+in your realm.", "◇ {modifier} no longer shapes your realm.") or on the player character
+("◈ {modifier} now shapes your life.", "◇ {modifier} no longer shapes your life."). Other
+targets change quietly, including a conditional record expiring in another county. A
+conditional county record shows in Land and Governance like any other record. Realm and
+character records, `sourceCondition` and the registry `label` have no panel or effect
+line yet.

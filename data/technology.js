@@ -342,7 +342,37 @@ window.FBDATA = window.FBDATA || {};
       /* ----- Revolts and descent: technology impact reviews -----
          The revolt kind, historical uprising, breakaway profile, descent
          path and captivity profile contracts record their reviews here. */
+      revolt_kinds:{
+        mode:'none',
+        rationale:'A revolt kind describes why and how subjects rise against a holder: their grievance, demands, rebel realm and the answers open to each side. Revolts are consequences of rule, not researched capabilities, so no kind waits on technology; the commons revolt over tax keeps its earlier terms.'
+      },
+      historical_uprisings:{
+        mode:'none',
+        rationale:'A dated uprising is a consequence of its place and time that befalls rulers, not a capability anyone chooses. It starts an ordinary revolt, so the baseline responses stay available without research.'
+      },
+      breakaway_profiles:{
+        mode:'none',
+        rationale:'How a subject leaves its liege is a consequence of weak rule and local custom. Secession for tribute, a division among kin and a claim on the title need no research, and every government keeps a breakaway rule.'
+      },
+      descent_paths:{
+        mode:'none',
+        rationale:'Descent paths describe how a house falls, not a capability it gains: the lapse, submission, attainder, distraint, devastation and loss of all land apply in every era without research, and the clientage, tribute, tax-farm, colonate and exile falls a path names are consequences, not options to unlock.'
+      },
+      captivity_profiles:{
+        mode:'none',
+        rationale:'Capture, ransom, release and treatment are what befalls a beaten leader under the captor court’s law, not a capability a household researches. Profiles change the terms only, and a captive without a matching profile keeps the default terms.'
+      },
       /* ----- end revolts and descent reviews ----- */
+      /* ----- Economy as data: typed taxes and levies reviews ----- */
+      typed_tax_sources:{ mode:'none', rationale:'How a realm assesses its tax, by land, people, a faith or culture community, trade or tribute, follows its government, culture, faith and era. Every realm keeps its customary revenue, and no discovery grants or ends a tax.' },
+      extraordinary_levies:{ mode:'none', rationale:'A ruler may ask for an extraordinary levy with the consent its council or Estates require. Consent, Standing and popular support govern it; no discovery grants or blocks the asking.' },
+      /* ----- end typed taxes and levies reviews ----- */
+      /* ----- Local life: technology impact reviews ----- */
+      conditional_modifiers:{
+        mode:'none',
+        rationale:'Conditions of land, climate, season, war, holder identity, communities, development, settlement, date and nearby sites attach and detach their modifiers without research. They describe local circumstances rather than a learned capability, and their population growth and research speed effects stack on the existing rates.'
+      },
+      /* ----- end local life reviews ----- */
       /* ----- Local life: settlement kinds technology impact review ----- */
       settlement_kinds:{
         mode:'none',

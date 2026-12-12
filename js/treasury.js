@@ -371,7 +371,6 @@
         const row = rows[rid];
         if (!row) continue;
         const localFiscal = FB.settlementActorFiscal(state, rid, settlementContext);
-        row.tax = localFiscal.tax;
         row.buildings = localFiscal.tolls;
         row.upkeep += localFiscal.upkeep;
         row.duesIn += localFiscal.duesIn;
@@ -382,12 +381,17 @@
           tech[sovereign] = FB.techBonus(state, 'tax', sovereign);
         }
         const government = FB.governments.forRealm(state, rid);
+        // Economy as data: the realm's tax is its typed tax sources' total.
+        const typed = FB.taxSourceRevenue(state, rid, localFiscal.tax, settlementContext, government);
+        row.tax = typed.total;
         row.income = FB.governments.call(state, rid, 'revenue', 'realmIncome', {
-          tax:row.tax, buildings:row.buildings, technology:tech[sovereign]
+          tax:row.tax, buildings:row.buildings, technology:tech[sovereign], sources:typed.lines
         }, government);
         const liege = realms[rid].liege;
         if (!liege || liege === rid || (!rows[liege] && liege !== 'player')) continue;
         count('liege edges');
+        // Tribute the liege's tax sources assess on this realm.
+        if (typed.tributeOut) row.duesOut += typed.tributeOut;
         const contract = FB.feudalContractOf(state, rid);
         const charter = FB.feudalCharterDef(contract.charterId);
         const dues = FB.governments.call(state, rid, 'revenue', 'remittance', { amount:row.tax, share:Math.max(0, numeric(charter.taxShare)), recipientId:liege, kind:'realm' }, government);
@@ -778,6 +782,460 @@
         FB.unitRoleMen(FB.hostUnits(host), 'mercenary');
     }
   }
+  /* Economy as data: typed taxes and levies. A pure check of the revenue keys
+     of a composed balance table (data/tax_sources.js) against the market
+     goods. */
+  FB.revenueBalanceFaults = function (table, goods) {
+    const out = FB.balanceLayers.rangeFaults(table, { castellanyRent:{ min:0, max:100000 },
+      extraordinaryLevyEstatesConsent:{ min:0, max:1 } });
+    if (!table) return out;
+    if (FB.fiscalCrisisConsequenceFaults)
+      out.push.apply(out, FB.fiscalCrisisConsequenceFaults(table.fiscalCrisisConsequences));
+    function known(id) { return !!goods && Object.prototype.hasOwnProperty.call(goods, id); }
+    const list = table.hostUpkeepPricedGoods;
+    if (list !== undefined && (!Array.isArray(list) || list.length > 32 ||
+        list.some(function (id) { return !known(id); }))) {
+      out.push(FB.T('Balance key {key} must list known market goods.', { key:'hostUpkeepPricedGoods' }));
+    }
+    const basket = table.hostUpkeepBaseBasket;
+    if (basket !== undefined && (!basket || typeof basket !== 'object' || Array.isArray(basket) ||
+        Object.keys(basket).some(function (id) {
+          const value = basket[id];
+          return !known(id) || typeof value !== 'number' || !isFinite(value) || value < 0;
+        }))) {
+      out.push(FB.T('Balance key {key} must map known market goods to shares of zero or more.',
+        { key:'hostUpkeepBaseBasket' }));
+    }
+    ['fiscalCrisisRevocationCustoms', 'fiscalCrisisRecruitCustoms'].forEach(function (key) {
+      const ids = table[key];
+      if (ids !== undefined && (!Array.isArray(ids) || ids.length > 32 ||
+          ids.some(function (id) { return typeof id !== 'string' || !id; }))) {
+        out.push(FB.T('Balance key {key} must list event custom ids.', { key:key }));
+      }
+    });
+    return out;
+  };
+
+  /* ===== Economy as data: typed taxes and levies =====
+     FBDATA.taxSources rows say how a realm assesses its seasonal tax. One
+     table per realm, compiled from the rows its government form, culture,
+     faith and era admit, feeds the AI fiscal snapshot (FB.treasurySnapshot),
+     a direct vassal's dues (FB.vassalTaxContribution) and the player's tax
+     (FB.playerTaxParts), so player and AI totals come from the same rows.
+     The compiled catalogue is rebuilt only when a mod replaces either table;
+     a realm's table is cached by the identity fields some row reads, so the
+     default row, which reads none, is one shared table. The default row is
+     the customary settlement assessment at rate 1: its line is the
+     customary tax itself, and the total starts from the first line, so the
+     default total is exactly the customary tax.
+     FBDATA.extraordinaryLevies rows are one-off collections a ruler imposes
+     (FB.imposeExtraordinaryLevy, reached through the extraordinary_levy deed
+     routine operation in js/actions.js). The only saved state is
+     state.extraordinaryLevies[realm][levy] = { start, end } while a levy's
+     support cost lasts. */
+  FB.msg('news.fiscal.levy', 'Extraordinary taxes bring in {money:amount}.');
+  const TAX_BASES = {
+    /* The customary settlement assessment (FB.settlementActorFiscal):
+       development, settlements and population at the county tax rates. */
+    development:{ assessment:true, amount:function (q) { return q.customary; } },
+    /* Thousands of people in the counties the realm holds directly. */
+    population:{ amount:function (q) { return taxPeople(q, null); } },
+    /* Thousands of people there of the row's faith or culture community. */
+    community:{ community:true, amount:function (q, entry) { return taxPeople(q, entry); } },
+    /* Goods carried into and out of those counties last season. */
+    market_flow:{ amount:function (q) { return taxMarketFlow(q.state, q.rid); } },
+    /* One for each county the realm holds directly. */
+    land:{ amount:function (q) { return FB.realmHeldCounties(q.state, q.rid).length; } },
+    /* The customary assessment of the realm's direct subjects. A subject
+       pays its liege's tribute rate on its own customary assessment. */
+    tribute:{ subjects:true, amount:function (q) { return taxSubjectAssessment(q); } }
+  };
+  // A community row may compare the collector's faith with each community's.
+  const HOLDER_FAITH = {
+    same:function (holder, faith) { return faith === holder; },
+    other:function (holder, faith) { return faith !== holder; }
+  };
+  const TAX_SOURCE_FIELDS = { name:true, basis:true, rate:true, community:true, eligibility:true,
+    standing:true, support:true, collectionCost:true };
+  const LEVY_FIELDS = { name:true, days:true, yield:true, standing:true, support:true, consent:true,
+    eligibility:true };
+  const COMMUNITY_FIELDS = { faith:true, culture:true };
+  /* Each eligibility list names the catalogue its ids belong to. */
+  const ELIGIBILITY_LISTS = { governmentForms:'governmentForms', cultures:'cultures', faiths:'religions',
+    eras:'eras' };
+  /* Consent a levy may need: the first blocker, or null. Only the player's
+     council and Estates give consent. */
+  const LEVY_CONSENT = {
+    council:function (state) { return FB.councilConsentReason ? FB.councilConsentReason(state) : null; },
+    estates:function (state) {
+      if (!FB.parliamentActive || !FB.parliamentActive(state)) return null;
+      const chance = FB.parliamentVoteChance(state);
+      const needed = FB.balanceFor(state, 'player', 'extraordinaryLevyEstatesConsent');
+      return chance < needed ? FB.T('The {term:estates.title} will not consent: their vote chance is {chance}%, below the {needed}% this needs.',
+        { chance:Math.round(chance * 100), needed:Math.round(needed * 100) }) : null;
+    }
+  };
+  function taxList(value) { return Array.isArray(value) && value.length ? value : null; }
+  function taxRule(row) {
+    const e = row.eligibility && typeof row.eligibility === 'object' ? row.eligibility : {};
+    return { forms:taxList(e.governmentForms), cultures:taxList(e.cultures), faiths:taxList(e.faiths),
+      eras:taxList(e.eras), holderFaith:own(HOLDER_FAITH, e.holderFaith) ? HOLDER_FAITH[e.holderFaith] : null };
+  }
+  let taxCatalogue = null;
+  function compiledTaxes() {
+    const sources = FBDATA.taxSources || {}, levies = FBDATA.extraordinaryLevies || {};
+    if (taxCatalogue && taxCatalogue.sources === sources && taxCatalogue.levies === levies) return taxCatalogue;
+    const c = { sources:sources, levies:levies, rows:[], levyRows:Object.create(null),
+      needs:{ form:false, culture:false, faith:false, era:false },
+      support:false, standing:false, tribute:false, levySupport:false, tables:new WeakMap() };
+    for (const id of Object.keys(sources)) {
+      const row = sources[id];
+      if (!row || typeof row !== 'object' || !own(TAX_BASES, row.basis)) continue;
+      const rule = taxRule(row), community = row.community && typeof row.community === 'object' ? row.community : {};
+      if (rule.forms) c.needs.form = true;
+      if (rule.cultures) c.needs.culture = true;
+      if (rule.faiths || rule.holderFaith) c.needs.faith = true;
+      if (rule.eras) c.needs.era = true;
+      const entry = { id:id, base:TAX_BASES[row.basis], rule:rule, rate:numeric(row.rate),
+        keep:row.collectionCost ? 1 - numeric(row.collectionCost) : 1,
+        faith:typeof community.faith === 'string' ? community.faith : null,
+        culture:typeof community.culture === 'string' ? community.culture : null,
+        standing:numeric(row.standing), support:numeric(row.support) };
+      if (entry.support) c.support = true;
+      if (entry.standing) c.standing = true;
+      if (entry.base.subjects) c.tribute = true;
+      c.rows.push(entry);
+    }
+    for (const id of Object.keys(levies)) {
+      const row = levies[id];
+      if (!row || typeof row !== 'object') continue;
+      c.levyRows[id] = { row:row, rule:taxRule(row), support:numeric(row.support) };
+      if (c.levyRows[id].support) c.levySupport = true;
+    }
+    taxCatalogue = c;
+    return c;
+  }
+  function taxIdentity(state, rid, needs, form) {
+    if (!needs.form && !needs.culture && !needs.faith && !needs.era) return null;
+    const government = needs.form ? form || FB.governments.forRealm(state, rid) : null;
+    return { form:government ? government.id : null,
+      culture:needs.culture ? FB.realmCultureId(state, rid) : null,
+      faith:needs.faith ? FB.realmReligionId(state, rid) : null,
+      era:needs.era ? FB.campaignEra(state) : null };
+  }
+  function taxAdmits(rule, who) {
+    return (!rule.forms || !!who && rule.forms.indexOf(who.form) >= 0) &&
+      (!rule.cultures || !!who && rule.cultures.indexOf(who.culture) >= 0) &&
+      (!rule.faiths || !!who && rule.faiths.indexOf(who.faith) >= 0) &&
+      (!rule.eras || !!who && rule.eras.indexOf(who.era) >= 0);
+  }
+  function realmTaxTable(state, rid, c, form) {
+    const who = taxIdentity(state, rid, c.needs, form);
+    const key = who ? who.form + '|' + who.culture + '|' + who.faith + '|' + who.era : '';
+    let tables = c.tables.get(state);
+    if (!tables) { tables = Object.create(null); c.tables.set(state, tables); }
+    if (tables[key]) return tables[key];
+    const table = { entries:[], standing:0, support:0, community:[], tributeRate:0 };
+    for (const row of c.rows) {
+      if (!taxAdmits(row.rule, who)) continue;
+      const entry = { id:row.id, base:row.base, rate:row.rate, keep:row.keep, faith:row.faith,
+        culture:row.culture, holderFaith:row.rule.holderFaith, holder:who ? who.faith : null,
+        support:row.support };
+      table.entries.push(entry);
+      table.standing += row.standing;
+      if (row.support && row.base.community) table.community.push(entry);
+      else table.support += row.support;
+      if (row.base.subjects) table.tributeRate += row.rate;
+    }
+    return (tables[key] = table);
+  }
+  function taxCommunityMatches(entry, community) {
+    return (!entry.faith || community.religion === entry.faith) &&
+      (!entry.culture || community.culture === entry.culture) &&
+      (!entry.holderFaith || entry.holderFaith(entry.holder, community.religion));
+  }
+  function taxPeople(q, entry) {
+    let sum = 0;
+    for (const pid of FB.realmHeldCounties(q.state, q.rid)) {
+      for (const community of FB.countyCommunities(q.state, pid)) {
+        if (!entry || taxCommunityMatches(entry, community)) sum += community.count;
+      }
+    }
+    return sum / 1000;
+  }
+  function taxMarketFlow(state, rid) {
+    const counties = state.market && state.market.counties;
+    let sum = 0;
+    if (!counties) return sum;
+    for (const pid of FB.realmHeldCounties(state, rid)) {
+      const record = own(counties, pid) ? counties[pid] : null, flow = Array.isArray(record) ? record[2] : null;
+      if (Array.isArray(flow)) for (const amount of flow) sum += Math.abs(numeric(amount));
+    }
+    return sum;
+  }
+  function taxSubjectAssessment(q) {
+    let sum = 0;
+    q.context = q.context || {};
+    for (const vid of FB.realmDirectVassals(q.state, q.rid))
+      sum += FB.settlementActorFiscal(q.state, vid, q.context).tax;
+    return sum;
+  }
+  /* A realm's seasonal tax by source. customary is the realm's customary
+     settlement assessment, FB.settlementActorFiscal(...).tax; context, when
+     given, shares that call's settlement quotes. Returns the total, one line
+     per admitted source ({ id, amount, share }, share being the line's part
+     of the customary assessment) and the tribute the realm owes its liege. */
+  FB.taxSourceRevenue = function (state, rid, customary, context, form) {
+    const c = compiledTaxes(), table = realmTaxTable(state, rid, c, form);
+    const q = { state:state, rid:rid, customary:customary, context:context }, lines = [];
+    let total = 0;
+    for (let i = 0; i < table.entries.length; i++) {
+      const entry = table.entries[i];
+      let amount = entry.base.amount(q, entry) * entry.rate;
+      if (entry.keep !== 1) amount *= entry.keep;
+      lines.push({ id:entry.id, amount:amount, share:entry.base.assessment ? entry.rate * entry.keep : 0 });
+      total = i ? total + amount : amount;
+    }
+    let tributeOut = 0;
+    if (c.tribute) {
+      const realm = state.realms && state.realms[rid], liege = realm && realm.liege;
+      const lord = liege && liege !== rid && state.realms[liege];
+      if (lord && lord.alive) tributeOut = customary * realmTaxTable(state, liege, c).tributeRate;
+    }
+    return { total:total, lines:lines, tributeOut:tributeOut };
+  };
+  /* The support a county's direct holder's tax sources and extraordinary
+     levies add to its popular support (js/fiscal.js adds it to the fiscal
+     crisis cost). A community row weighs its support by that community's
+     share of the county. Zero at once unless some row costs support. */
+  FB.taxSourceSupport = function (state, pid) {
+    const c = compiledTaxes(), levies = c.levySupport ? state.extraordinaryLevies : null;
+    if (!c.support && !levies) return 0;
+    const rid = state.holder && state.holder[pid], realm = rid && state.realms && state.realms[rid];
+    if (!realm || !realm.alive) return 0;
+    let total = 0;
+    if (c.support) {
+      const table = realmTaxTable(state, rid, c);
+      total += table.support;
+      if (table.community.length) {
+        const communities = FB.countyCommunities(state, pid);
+        let all = 0;
+        for (const community of communities) all += community.count;
+        if (all > 0) for (const entry of table.community) {
+          let part = 0;
+          for (const community of communities) if (taxCommunityMatches(entry, community)) part += community.count;
+          total += entry.support * part / all;
+        }
+      }
+    }
+    const active = levies && own(levies, rid) ? levies[rid] : null;
+    if (active) for (const id of Object.keys(active)) {
+      const record = active[id];
+      if (record && state.turn < record.end && c.levyRows[id]) total += c.levyRows[id].support;
+    }
+    return total;
+  };
+  /* The Standing the player's own tax sources cost with each direct vassal
+     (js/fiscal.js adds it to the fiscal crisis cost). */
+  FB.taxSourceStanding = function (state, rid) {
+    const c = compiledTaxes();
+    if (!c.standing) return 0;
+    const realm = state.realms && state.realms[rid];
+    if (!realm || rid === 'player' || realm.liege !== 'player' || !FB.station.isLanded(state.player, state)) return 0;
+    return realmTaxTable(state, 'player', c).standing;
+  };
+  /* A pure check of the tax source and extraordinary levy tables of a
+     composed catalogue (data, FBDATA by default). */
+  FB.taxSourceFaults = function (data) {
+    data = data || FBDATA;
+    const out = [];
+    function plain(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+    function number(value, low, high) { return typeof value === 'number' && isFinite(value) && value >= low && value <= high; }
+    function fields(value, allowed, path) {
+      for (const key of Object.keys(value)) {
+        if (!own(allowed, key)) out.push(FB.T('{path}.{field} is not recognized.', { path:path, field:key }));
+      }
+    }
+    function eligibility(value, path, community) {
+      if (value === undefined) return;
+      if (!plain(value)) { out.push(FB.T('{path} must be an object.', { path:path })); return; }
+      for (const key of Object.keys(value)) {
+        if (own(ELIGIBILITY_LISTS, key)) {
+          const known = data[ELIGIBILITY_LISTS[key]] || {}, ids = value[key];
+          if (!Array.isArray(ids) || !ids.length || ids.length > 64 || ids.some(function (id, i) {
+            return typeof id !== 'string' || !own(known, id) || ids.indexOf(id) !== i;
+          })) out.push(FB.T('{path}.{field} must list known ids, each once.', { path:path, field:key }));
+        } else if (key === 'holderFaith') {
+          if (!community || !own(HOLDER_FAITH, value[key]))
+            out.push(FB.T('{path}.holderFaith must be same or other, and only on a community basis.', { path:path }));
+        } else out.push(FB.T('{path}.{field} is not recognized.', { path:path, field:key }));
+      }
+    }
+    function common(row, path) {
+      if (typeof row.name !== 'string' || !row.name.trim() || row.name.length > 120)
+        out.push(FB.T('{path}.name needs a name of at most 120 characters.', { path:path }));
+      if (row.standing !== undefined && !number(row.standing, -100, 100))
+        out.push(FB.T('{path}.standing must be a number from -100 to 100.', { path:path }));
+      if (row.support !== undefined && !number(row.support, -100, 100))
+        out.push(FB.T('{path}.support must be a number from -100 to 100.', { path:path }));
+    }
+    function table(value, path, limit) {
+      if (value === undefined) return [];
+      if (plain(value) && Object.keys(value).length <= limit) return Object.keys(value);
+      out.push(FB.T('{path} must be an object of at most {count} rows keyed by id.', { path:path, count:limit }));
+      return [];
+    }
+    function row(value, path, id) {
+      if (!/^[a-z][a-z0-9_]*$/.test(id)) out.push(FB.T('{path} needs a lowercase id.', { path:path }));
+      if (plain(value)) return true;
+      out.push(FB.T('{path} must be an object.', { path:path }));
+      return false;
+    }
+    const sources = data.taxSources, levies = data.extraordinaryLevies;
+    for (const id of table(sources, 'taxSources', 256)) {
+      const source = sources[id], path = 'taxSources.' + id;
+      if (!row(source, path, id)) continue;
+      fields(source, TAX_SOURCE_FIELDS, path);
+      common(source, path);
+      if (!own(TAX_BASES, source.basis)) out.push(FB.T('{path}.basis is not a known basis.', { path:path }));
+      if (!number(source.rate, 0, 1000)) out.push(FB.T('{path}.rate must be a number from 0 to 1000.', { path:path }));
+      if (source.collectionCost !== undefined && !number(source.collectionCost, 0, 0.95))
+        out.push(FB.T('{path}.collectionCost must be a number from 0 to 0.95.', { path:path }));
+      const communityBasis = own(TAX_BASES, source.basis) && !!TAX_BASES[source.basis].community;
+      if (communityBasis !== (source.community !== undefined)) {
+        out.push(FB.T('{path}.community is needed by a community basis and by no other.', { path:path }));
+      } else if (communityBasis) {
+        const community = source.community;
+        if (!plain(community) || !Object.keys(community).length) {
+          out.push(FB.T('{path}.community must name a faith or a culture.', { path:path }));
+        } else {
+          fields(community, COMMUNITY_FIELDS, path + '.community');
+          if (community.faith !== undefined && !own(data.religions || {}, community.faith))
+            out.push(FB.T('{path}.community.faith is not a known faith.', { path:path }));
+          if (community.culture !== undefined && !own(data.cultures || {}, community.culture))
+            out.push(FB.T('{path}.community.culture is not a known culture.', { path:path }));
+        }
+      }
+      eligibility(source.eligibility, path + '.eligibility', communityBasis);
+    }
+    for (const id of table(levies, 'extraordinaryLevies', 64)) {
+      const levy = levies[id], path = 'extraordinaryLevies.' + id;
+      if (!row(levy, path, id)) continue;
+      fields(levy, LEVY_FIELDS, path);
+      common(levy, path);
+      if (!Number.isSafeInteger(levy.days) || levy.days < 1 || levy.days > 3600)
+        out.push(FB.T('{path}.days must be a whole number from 1 to 3600.', { path:path }));
+      if (!number(levy.yield, 0, 20) || !(levy.yield > 0))
+        out.push(FB.T('{path}.yield must be a number above 0 and at most 20.', { path:path }));
+      if (levy.consent !== undefined && !own(LEVY_CONSENT, levy.consent))
+        out.push(FB.T('{path}.consent is not a known consent.', { path:path }));
+      eligibility(levy.eligibility, path + '.eligibility', false);
+    }
+    return out;
+  };
+  /* Extraordinary levies. A quote is the reviewed terms of one levy for one
+     realm: what it collects now (yield times the realm's seasonal tax from
+     its sources), for how long its support cost lasts, and the first
+     blocker, if any (reason). */
+  function levyRecord(state, rid, id) {
+    const all = state.extraordinaryLevies, realm = all && own(all, rid) ? all[rid] : null;
+    return realm && own(realm, id) ? realm[id] : null;
+  }
+  FB.extraordinaryLevyQuote = function (state, rid, id) {
+    const c = compiledTaxes(), entry = typeof id === 'string' && own(c.levyRows, id) ? c.levyRows[id] : null;
+    const row = entry && entry.row, realm = state.realms && own(state.realms, rid) ? state.realms[rid] : null;
+    const q = { id:id, realmId:rid, turn:state.turn, amount:0, days:0, end:state.turn, standing:0, support:0,
+      reason:null };
+    function blocked(reason) { q.reason = reason; return q; }
+    if (!row || !realm || !realm.alive || !taxAdmits(entry.rule, taxIdentity(state, rid, {
+      form:!!entry.rule.forms, culture:!!entry.rule.cultures, faith:!!entry.rule.faiths, era:!!entry.rule.eras
+    }))) return blocked(FB.T('This extraordinary tax is not available.'));
+    q.days = row.days; q.end = state.turn + row.days;
+    q.standing = numeric(row.standing); q.support = entry.support;
+    if (!FB.realmHeldCounties(state, rid).length) return blocked(FB.T('There is no land to tax.'));
+    const record = levyRecord(state, rid, id);
+    if (record && state.turn < record.end)
+      return blocked(FB.T('It is already being collected for {days} more days.', { days:record.end - state.turn }));
+    if (rid === 'player') {
+      const restriction = FB.fiscalRestriction && FB.fiscalRestriction(state);
+      if (restriction) return blocked(restriction);
+      const refusal = own(LEVY_CONSENT, row.consent) ? LEVY_CONSENT[row.consent](state) : null;
+      if (refusal) return blocked(refusal);
+    }
+    if (!receivingAccount(state, rid, true)) return blocked(FB.T('No treasury can receive it.'));
+    const customary = FB.settlementActorFiscal(state, rid).tax;
+    q.amount = Math.ceil(numeric(row.yield) * FB.taxSourceRevenue(state, rid, customary).total);
+    if (!(q.amount > 0)) return blocked(FB.T('There is nothing to collect.'));
+    return q;
+  };
+  /* The levy's terms as Details lines for its deed. */
+  FB.extraordinaryLevyNotes = function (state, q) {
+    const out = [], entry = q && own(compiledTaxes().levyRows, q.id) ? compiledTaxes().levyRows[q.id] : null;
+    if (!entry) return out;
+    if (q.amount > 0) out.push(FB.T('Collects {money:amount} now: {percent}% of a season’s tax.',
+      { amount:q.amount, percent:Math.round(numeric(entry.row.yield) * 100) }));
+    if (q.standing && q.realmId === 'player') out.push(FB.T('Standing with each of your {term:vassal.other}: {amount}.',
+      { amount:(q.standing > 0 ? '+' : '') + q.standing }));
+    if (q.support) out.push(FB.T('Popular support in your {term:county.other}: {amount} for {days} days.',
+      { amount:(q.support > 0 ? '+' : '') + q.support, days:q.days }));
+    if (entry.row.consent && own(LEVY_CONSENT, entry.row.consent) && LEVY_CONSENT[entry.row.consent] === LEVY_CONSENT.council)
+      out.push(FB.T('Needs the consent of your {term:council}.'));
+    else if (entry.row.consent && own(LEVY_CONSENT, entry.row.consent))
+      out.push(FB.T('Needs the consent of the {term:estates.title} you sit in.'));
+    return out;
+  };
+  /* Imposes a reviewed quote: the collection is credited to the realm's
+     receiving account at once, the player's direct vassals lose its
+     Standing once, and its support cost lasts its days. */
+  FB.imposeExtraordinaryLevy = function (state, rid, id, reviewed) {
+    const q = FB.extraordinaryLevyQuote(state, rid, id);
+    if (q.reason || !reviewed || JSON.stringify(q) !== JSON.stringify(reviewed)) return false;
+    receivingAccount(state, rid, true).gold += q.amount;
+    const all = state.extraordinaryLevies || (state.extraordinaryLevies = {});
+    (own(all, rid) ? all[rid] : (all[rid] = {}))[id] = { start:state.turn, end:q.end };
+    if (rid === 'player' && q.standing) for (const vid of FB.playerVassals(state))
+      FB.adjustStanding(state, FB.political.realmReference(vid), q.standing, 'fiscal:' + id);
+    if (q.support && FB.invalidateFiscalSupport) FB.invalidateFiscalSupport();
+    if (rid === 'player') FB.news(state, FB.message('news.fiscal.levy', { amount:q.amount }));
+    return true;
+  };
+  // Daily (FB.fiscalDay): drops the levies whose support cost has ended.
+  FB.expireExtraordinaryLevies = function (state) {
+    const all = state.extraordinaryLevies;
+    if (!all) return;
+    let ended = false;
+    for (const rid of Object.keys(all)) {
+      for (const id of Object.keys(all[rid])) {
+        if (state.turn >= all[rid][id].end) { delete all[rid][id]; ended = true; }
+      }
+      if (!Object.keys(all[rid]).length) delete all[rid];
+    }
+    if (!Object.keys(all).length) delete state.extraordinaryLevies;
+    if (ended && FB.invalidateFiscalSupport) FB.invalidateFiscalSupport();
+  };
+  /* Restore (js/save.js): keeps well-formed records of living realm ids.
+     A record whose levy row a mod no longer has stays inert until it ends. */
+  FB.ensureExtraordinaryLevies = function (state) {
+    const all = state.extraordinaryLevies;
+    if (all === undefined) return;
+    if (!all || typeof all !== 'object' || Array.isArray(all)) { delete state.extraordinaryLevies; return; }
+    for (const rid of Object.keys(all)) {
+      const realm = all[rid];
+      if (!realm || typeof realm !== 'object' || Array.isArray(realm) || !state.realms || !own(state.realms, rid)) {
+        delete all[rid]; continue;
+      }
+      for (const id of Object.keys(realm)) {
+        const r = realm[id];
+        if (!r || typeof r !== 'object' || !Number.isSafeInteger(r.start) || !Number.isSafeInteger(r.end) || r.end <= r.start)
+          delete realm[id];
+        else realm[id] = { start:r.start, end:r.end };
+      }
+      if (!Object.keys(realm).length) delete all[rid];
+    }
+    if (!Object.keys(all).length) delete state.extraordinaryLevies;
+  };
+  /* ===== end typed taxes and levies ===== */
+
   FB.hostFieldUpkeepParts = function (state, host, batch) {
     batch = batch || { prices:Object.create(null), baskets:Object.create(null) };
     count('host reads');
@@ -789,17 +1247,26 @@
       batch.classes = Object.keys(batch.rates.byClass);
       count('military rate snapshots');
     }
+    /* Economy as data: typed taxes and levies. The priced goods and the base
+       basket are balance keys (data/tax_sources.js) read through
+       FB.balanceFor once per batch for the whole campaign, since a county's
+       quoted baskets serve every realm's hosts there. A typed upkeep basket
+       extends this region. */
+    if (!batch.upkeepGoods) {
+      batch.upkeepGoods = FB.balanceFor(state, null, 'hostUpkeepPricedGoods');
+      batch.upkeepBasket = FB.balanceFor(state, null, 'hostUpkeepBaseBasket');
+    }
     const parts = batch.rates, units = FB.hostUnits(host);
     const pid = host.at;
     let prices = batch.prices[pid];
     if (!prices) {
       prices = batch.prices[pid] = {};
-      for (const good of ['materials', 'transport', 'wares', 'luxuries']) {
+      for (const good of batch.upkeepGoods) {
         prices[good] = FB.marketPrice(state, pid, good);
         count('military price reads');
       }
       const baskets = batch.baskets[pid] = { byClass:Object.create(null),
-        base:basketQuote({ materials:0.25, transport:0.2 }, prices) };
+        base:basketQuote(batch.upkeepBasket, prices) };
       for (const id of batch.classes) {
         baskets.byClass[id] = basketQuote(FBDATA.unitClasses[id].basket || {}, prices);
       }

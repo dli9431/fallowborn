@@ -81,9 +81,31 @@
   }
   /* ===== Revolts and descent: historical uprising foundation =====
      A won historical uprising whose row in FBDATA.historicalUprisings names
-     a storyFoundation is matched to this story's foundation here, through
-     the existing foundRevolt hook; docs/designs/war.md (Revolts and descent
-     as data) gives the shape. Nothing reads it yet. */
+     a storyFoundation founds that polity, reached through the existing
+     foundRevolt hook (js/stories.js). The row's own conditions gated the
+     uprising, so the story's collapse, community and date rules do not apply.
+     A campaign carrying that story keeps the story's rules instead. */
+  FB.foundUprisingPolity = function (s, group, counties) {
+    var fired = s.rebellions && s.rebellions.fired;
+    if (!fired) return null;
+    var ids = Object.keys(fired).sort();
+    for (var i = 0; i < ids.length; i++) {
+      if (fired[ids[i]] !== group.id) continue;
+      var row = (FBDATA.historicalUprisings || {})[ids[i]], storyId = row && row.storyFoundation;
+      if (!storyId || FB.stories.record(s, storyId)) continue;
+      var def = (FBDATA.storyInstances || {})[storyId] || (FBDATA.storyFoundations || {})[storyId];
+      if (!def || def.type !== 'polity_foundation') continue;
+      def = FB.stories.definition(s, def);
+      if (counties.indexOf(def.realm.capital) < 0 ||
+          counties.some(function (pid) { return protectedCounty(s, pid); })) continue;
+      var realm = FB.foundPolity(s, def.realm, counties, group.target);
+      if (!realm) continue;
+      var message = def.news && def.news.founded;
+      if (message) FB.news(s, FB.msg(message.key, message.text, {}));
+      return realm;
+    }
+    return null;
+  };
   /* ===== end historical uprising foundation ===== */
   function foundRevolt(s, rec, def, group, counties) {
     if (rec.phase === 'resolved' || s.date.year < def.firstYear ||
