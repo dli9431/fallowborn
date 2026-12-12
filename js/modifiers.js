@@ -397,7 +397,12 @@ window.FB = window.FB || {};
     if (FB.settlementCommunityProjectModifierBonus) {
       sum += FB.settlementCommunityProjectModifierBonus(state, pid, key);
     }
+    /* ===== Court life as data: historical ambitions =====
+       Reserved for the historical ambition contract (docs/MODDING.md, Court
+       life as data): reward kinds beyond the tax or levy bonus are read
+       here. Today only that bonus is summed. */
     if (FB.historicalAmbitionBonus) sum += FB.historicalAmbitionBonus(state, pid, key);
+    /* ===== end court life historical ambitions ===== */
     if (key === 'tax' || key === 'levy') {
       if (support === undefined) support = FB.countyPopularSupport(state, pid);
       sum = Math.max(0, 1 + sum) * FB.clamp(1 + support / 100, 0, 2) - 1;

@@ -728,6 +728,26 @@ Focus and deed variants
 
 A period, culture or role that does the same kind of work with its own wording, symbol, scene or numbers is a variant under the existing focus or deed id, not a new id; a different role doing different work gets its own id. Variants are read through one pure resolver in js/actions.js: the first variant whose selector (the shared context fields plus rolesAny and rolesNone) the player meets supplies its fields, otherwise the base record applies. Preview, tick, run, the Deeds panel, the Play button scene and shortcut labels all read the resolved record, so never read a focus or deed's numbers from FBDATA directly where a variant could apply. Nothing about a variant is saved. Dated authoring goes in data/actions_<date>.js (one FBDATA.datedActions table per bookmark date, merged once in load order before the first catalogue) and the events those records queue in data/events_actions_<date>.js, so each date can be authored without touching shared files. A record whose work still runs in the engine accepts only label, desc, icon and art variants until its work becomes a data routine. The independent action-variants-psalter.json (by bookmark) and action-variants-vigils.json (by culture) imports vary the same focus's wording and numbers, and the psalter import also varies a deed's label and cost; a malformed variant rejects the whole import before any catalogue changes. Exact fields are in docs/MODDING.md (Focus and deed variants). Technology impact is none: variants change how existing work is described and priced, not who may do it.
 
+## Court life as data
+
+Plots, scheduled gatherings and historical ambitions are authored in regional files so that each region can be written without editing a shared table: data/plots_<region>.js, data/gatherings_<region>.js and data/ambitions_<region>.js for the West, East and South, and data/circus_factions.js for gathering factions. Each regional file declares one literal staging table, holds a labelled block per table and joins its shared table at load, rejecting an id that already exists. Mods keep using the plots, intrigue, tournaments, tournamentRules and historicalAmbitions roots. Exact fields are in docs/MODDING.md (Court life as data).
+
+### Scheme and gathering constants
+
+The odds, progress, exposure, AI accomplice, AI seasonal progress, captive escape and sacred-offense numbers of hostile intrigue are groups in FBDATA.intrigue; the AI hosting, funding split, staff, contest power and odds, elite fee and incident-day numbers of scheduled games are groups in FBDATA.tournamentRules. Their defaults are the former engine values, so the shipped game is unchanged. Tune a number by changing the group field, never by adding an engine branch; a mod may supply one field of a group and keep the rest. Player text that states a number (eight entrants, three rounds, the elite entry requirements and the budget step of 25) stays an engine rule, so do not move those without the text.
+
+### Plot kinds
+
+Add a period plot to the labelled block of its region's plots file with the existing plot fields. Until the plot kind contract lands, a new plot is not hostile and has no engine outcome, so author only non-hostile plots there; the five default hostile plots stay in data/intrigue.js.
+
+### Gatherings
+
+Add a period programme or activity to its region's gatherings file together with its same-id rule row, using the existing tournaments and tournamentRules fields, era and venue gates and an existing technology capability where a gate applies. Gathering factions wait for the gathering contract, which reads FBDATA.gatheringFactions.
+
+### Historical ambitions
+
+Add a period ambition to its region's ambitions file with the existing historicalAmbitions fields; the existing validator checks it against every bookmark world's titles. Until the historical ambition contract lands, every ambition follows today's AI rule, so a new row is founded free by the first eligible AI realm.
+
 ## Period appearance
 
 Period appearance is presentation only. Its data lives in its own files so that each part can be authored without editing shared tables: data/looks.js (labelled blocks in FBDATA.looks, culture profiles in FBDATA.lookCultures), data/looks_<region>.js, data/wardrobes_<region>.js, data/item_art_<region>.js and data/items_<region>.js for the West, East and South regions. Each regional file declares one literal table and joins it to its shared table at load, rejecting an id that already exists. Grooming, dress and item art share one resolution chain (the culture's profile for the year, its nearest dated profile, lookFrom cultures, parent cultures, tradition, then the general look, with the faith layer on top), so the same authoring habits apply to all three: date every entry, give it a basis, cover a culture's years without a gap, and let the chain approximate a culture you have no evidence for instead of copying another's tables. Looks are derived on every paint and never saved; only the item origin is saved, and it is written by the engine, not authored. Engine code names no culture, faith, trait, tradition, bookmark or style, so every period difference belongs in data. Technology impact is none for appearance, which gates nothing; new items use the existing item technology fields. Exact fields are in docs/MODDING.md (Period appearance).

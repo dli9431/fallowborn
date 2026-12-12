@@ -251,8 +251,9 @@ and [Cambridge on qisas and diya](https://assets.cambridge.org/97805217/92264/ex
 They inform names and sentencing forms; the bounded severity ladder remains the shared
 game mechanic.
 
-AI rulers receive the same odds and outcomes through a six-record bounded seasonal pool.
-Annual agency starts no more than two, no more than one player-facing, with one scheme per
+AI rulers receive the same odds and outcomes through a bounded seasonal pool of six records
+by default. Annual agency starts no more than two by default, no more than one
+player-facing, with one scheme per
 actor, no duplicate lethal/abduction target, and a four-year actor cooldown. A murder or
 abduction attempt against the protagonist or managed household always pauses at a clue
 event before final resolution. Investigation, paid security, and a counter-trap can
@@ -263,7 +264,42 @@ profiles live in `FBDATA.intrigue`. Runtime mods merge the scalar fields and mer
 profiles by id only after validating their bounded types and every hostile method's
 profile reference. No sequencing moved into data: yearly candidate ordering, target
 validation, preview math, resolution, repair, and all RNG calls remain in
-`js/intrigue.js`, and no saved field was added.
+`js/intrigue.js`, and no saved field was added. The configured pool limits are the
+limits themselves; the numbers of the preview math and the seasonal AI pass are data
+groups described under Court life as data below.
+
+## Court life as data
+
+Hostile plots are moving to data one contract at a time. The shared setup changes no
+start: every number below keeps its former value, and the regional plot files are empty.
+
+### Court life as data: scheme constants
+
+`FBDATA.intrigue.schemeOdds` holds the base chance, Intrigue weights, Standing divisor,
+accomplice bonus, success clamp, progress formula, same-residence multiplier, exposure
+base and clamp, compelled exposure and paid-accomplice cost that `FB.intriguePreview`
+reads for both the player and AI schemes. `aiAccompliceChance` (0.40) is the chance an AI
+scheme seeks an accomplice; `aiSeasonProgressDays` (90) is the daily progress an AI
+scheme gains each season; `captiveEscape` is the seasonal escape roll of a secret
+captive (0.08 plus 0.01 per captive Intrigue less 0.005 per captor Intrigue, between
+0.03 and 0.25); `sacredOffense` is the 20 piety loss and severity-3 excommunication
+under a papal faith for an offense against clergy. The AI pool limits `maxAiSchemes`,
+`aiStartsPerYear` and `aiPlayerFacingPerYear` (6, 2 and 1) are now the only limits;
+mods may set them up to 24, 12 and 12. `FB.intrigueConstantFaults` checks the groups and
+`js/mods.js` merges them field by field. Fields and bounds: docs/MODDING.md (Court life
+as data).
+
+### Court life as data: plot kinds
+
+Reserved. Today hostility, outcomes, offense severity, conduct and the one lethal or
+abduction scheme per target are engine rules keyed to the five default plot ids
+`assassination`, `abduction`, `blackmail`, `fabricated_charge` and `sabotage`, in
+js/intrigue.js and js/justice.js (labelled regions mark them). The contract moves each
+into the plot row (`hostile`, `outcome`, `severity`, `eligibility`, `methods`,
+`targetLimits` and `ai`) read from one table by both intrigue and justice, with the five
+default rows reproducing today. data/plots_west.js, plots_east.js and plots_south.js
+join `FBDATA.plots` and add no rows yet. AI plot choice will read per-row weights in the
+labelled region of js/agency.js.
 
 Raid eligibility is likewise one validated configuration record rather than duplicated
 culture and faith literals. `FBDATA.raidingTraditions` owns ordered culture, exact-faith,
