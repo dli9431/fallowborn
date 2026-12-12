@@ -6733,14 +6733,14 @@ so unchanged older stacks keep their signatures.
 | File | Joins | Rule |
 | --- | --- | --- |
 | data/plots_west.js, plots_east.js, plots_south.js | `FBDATA.plots` (after data/intrigue.js) | Each declares `FBDATA.plots_<region>`, a table of plot records keyed by id. |
-| data/gatherings_west.js, gatherings_east.js, gatherings_south.js | `FBDATA.tournaments.programmes` and `.tracks`, `FBDATA.tournamentRules.programmes` and `.tracks` (after data/tournaments.js) | Each declares `FBDATA.gatherings_<region>` with `region` and the tables `programmes`, `tracks`, `programmeRules` and `trackRules`; a programme or track needs its same-id rule row. Every table is checked before any row joins. |
+| data/gatherings_west.js, gatherings_east.js, gatherings_south.js | `FBDATA.tournaments.programmes` and `.tracks`, `FBDATA.tournamentRules.programmes`, `.tracks` and `.hostingProfiles` (after data/tournaments.js) | Each declares `FBDATA.gatherings_<region>` with `region` and the tables `programmes`, `tracks`, `programmeRules`, `trackRules` and `hostingProfiles`; a programme or track needs its same-id rule row. Every table is checked before any row joins. |
 | data/ambitions_west.js, ambitions_east.js, ambitions_south.js | `FBDATA.historicalAmbitions` (after data/ambitions.js) | Each declares the list `FBDATA.ambitions_<region>`, appended in order. |
-| data/circus_factions.js | declares `FBDATA.gatheringFactions` | Gathering factions keyed by id (Court life as data: gatherings). Ships empty. |
+| data/circus_factions.js | declares `FBDATA.gatheringFactions` | Gathering factions keyed by id (Court life as data: gatherings). Ships the Blues and Greens circus factions (`blues`, `greens`). |
 
 An id that already exists in the joined table stops loading with a `Duplicate <region> ...`
 error; a regional file never replaces a record. Each file holds one labelled block per
-table, currently empty. Rows follow the existing record schemas of their tables until
-the contracts below add fields.
+table with the shipped regional content (West, East and South plots, gatherings, hosting
+profiles and ambitions) and uses the record schemas documented below.
 
 ### Court life as data: scheme constants
 
@@ -6960,8 +6960,8 @@ Programme rules (`tournamentRules.programmes.<id>`):
 | `incidents.<kind>` | `null`, or `{ day, event }` with day an integer 0-360 and event a known event id | `kind` is a key of `incidentDays`. `null` skips that incident; `day` moves it; `event` queues that event instead of the default `scheduled_games_<kind>` one, with the same context, so it may use `scheduled_games_valid` and the existing choice functions. |
 | `competitors` | `{ host, invited, places, purse }`; weights 0-100 with one above 0, places an integer 1-7, purse boolean | Real AI characters take up to `places` places in each contest when the edition is booked. Characters residing at the host's seat draw with weight `host`, those at the seats of the host realm's liege and direct vassals with weight `invited`; the host, the player and the household never compete, and each character enters one contest at most. A competitor must be an adult able to attend, of the track's sex, with Health 3 (5 and Gentry rank and Martial 5 for an elite contest). Generated entrants fill the other places. Competitors gain no prestige, injuries or circuit results; their purse leaves the edition like a generated entrant's unless `purse` is true, which pays it to their own account. Not allowed with `resolution: none`. |
 
-Hosting profiles (`tournamentRules.hostingProfiles.<id>`), a table merged by id that ships
-empty:
+Hosting profiles (`tournamentRules.hostingProfiles.<id>`), a table merged by id (the
+regional gathering files ship Western, Eastern and Southern court profiles):
 
 | Field | Values | Meaning |
 | --- | --- | --- |
@@ -6974,8 +6974,8 @@ empty:
 A profile needs `governmentForms` or `cultures`; when it lists both, both must match.
 Without a matching profile, AI hosting uses `aiHosting` with the same draws as before.
 
-Gathering factions (`gatheringFactions.<id>`, the new mod root, merged by id over the
-empty data/circus_factions.js table, at most 64):
+Gathering factions (`gatheringFactions.<id>`, the new mod root, merged by id over
+data/circus_factions.js, at most 64):
 
 | Field | Values | Meaning |
 | --- | --- | --- |
@@ -7022,15 +7022,18 @@ A `historicalAmbitions` record names its `region` in the catalogue of its `tier`
 | 6 | king | a kingdom id | the kingdom |
 | 7 | emperor | an empire id, written without an `e_` prefix | every county of its kingdoms |
 
+Because every bookmark world validates the whole table, rows in the shared or regional
+files must name base-world title, county and culture ids.
+
 Every record keeps today's checks: count rank or higher, `culture`, the county share,
 `capital`, `island` and `mainland`, peace, and independence for a king or emperor (a duke
 may also serve a king or emperor). A player below the row's rank pays the ordinary price
 of recognition. An imperial crown follows the ordinary emperor recognition (a sovereign
 holding the majority of two kingdoms), and the foundation then titles the row's empire. A
 county foundation gives the realm the plain realm name of that county. Where a kingdom id
-is also a duchy id (`sicily`, `brittany`, `aquitaine`, `burgundy`), recognition reads the
-duchy, so a player below king cannot buy the crown through a tier 6 row there and must
-already be king.
+is also a duchy id (`sicily`, `brittany`, `aquitaine`, `burgundy`, `alba`, `asturias`,
+`poland`), recognition reads the duchy, so a player below king cannot buy the crown
+through a tier 6 row there and must already be king.
 
 `prestige`, `bonus`, `amount` and `days` remain required. An `amount` of 0 grants no
 county bonus. Row ids must not be `tax_reward`, `levy_reward`, `prestige_reward`,

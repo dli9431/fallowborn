@@ -270,11 +270,6 @@ groups described under Court life as data below.
 
 ## Court life as data
 
-Hostile plots are moving to data one contract at a time. The shared setup changes no
-start: every number below keeps its former value, and the regional plot files are empty.
-
-### Court life as data: scheme constants
-
 `FBDATA.intrigue.schemeOdds` holds the base chance, Intrigue weights, Standing divisor,
 accomplice bonus, success clamp, progress formula, same-residence multiplier, exposure
 base and clamp, compelled exposure and paid-accomplice cost that `FB.intriguePreview`
@@ -284,12 +279,10 @@ scheme gains each season; `captiveEscape` is the seasonal escape roll of a secre
 captive (0.08 plus 0.01 per captive Intrigue less 0.005 per captor Intrigue, between
 0.03 and 0.25); `sacredOffense` is the 20 piety loss and severity-3 excommunication
 under a papal faith for an offense against clergy. The AI pool limits `maxAiSchemes`,
-`aiStartsPerYear` and `aiPlayerFacingPerYear` (6, 2 and 1) are now the only limits;
+`aiStartsPerYear` and `aiPlayerFacingPerYear` (6, 2 and 1) are the only limits;
 mods may set them up to 24, 12 and 12. `FB.intrigueConstantFaults` checks the groups and
 `js/mods.js` merges them field by field. Fields and bounds: docs/MODDING.md (Court life
 as data).
-
-### Court life as data: plot kinds
 
 Every `FBDATA.plots` row with `hostile:true` is a hostile plot; no engine list of plot
 ids remains. The row declares its outcome, its hearing severity for a failed and a
@@ -326,10 +319,19 @@ without a weight, severity or flag takes the value its outcome kind had before r
 declared it, so older mod rows behave as before.
 
 The five default rows reproduce the former outcomes, hearing severities, offense
-severities, sentences, conduct and AI choice exactly. data/plots_west.js, plots_east.js
-and plots_south.js join `FBDATA.plots` and add no rows yet. Technology impact is none
-(`plot_kinds`): a plot is people, money and opportunity at a court, and its own
-eligibility places it in time and culture.
+severities, sentences, conduct and AI choice exactly. Regional plot tables join
+`FBDATA.plots` after `data/intrigue.js` with matching household court events in
+`data/events_intrigue.js`: `data/plots_west.js` adds six Western period plots
+(`forced_tonsure`, `palace_coup`, `suitors_raid`, `hall_burning`, `court_poisoning` and
+`treason_framing`, including Langobard courts in the last three and `suitors_raid`),
+`data/plots_east.js` adds six Eastern period plots (`byzantine_tonsure`,
+`palace_guard_coup`, `byzantine_blinding`, `circus_incitement`, `steppe_feast_murder`
+and `boyar_conspiracy`), and `data/plots_south.js` adds five Southern period plots
+(`court_poison`, `guard_coup`, `household_succession`, `fidai_strike` and
+`heresy_denunciation`, with `court_poison` and `fidai_strike` also registered in Islamic
+law blood-money and retaliation lists). Technology impact is none (`plot_kinds`): a plot
+is people, money and opportunity at a court, and its own eligibility places it in time
+and culture.
 
 Raid eligibility is likewise one validated configuration record rather than duplicated
 culture and faith literals. `FBDATA.raidingTraditions` owns ordered culture, exact-faith,

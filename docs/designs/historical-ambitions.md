@@ -120,21 +120,59 @@ Opening-profile goals are personal scenario objectives exposed through the share
 
 ## Court life as data
 
-Historical ambitions are moving to data one contract at a time. The shared setup changes no start: data/ambitions_west.js, ambitions_east.js and ambitions_south.js follow data/ambitions.js, append their records to FBDATA.historicalAmbitions in order, reject an id that already exists, and add no rows yet. Their records use the same schema and checks as data/ambitions.js.
+`data/ambitions_west.js`, `data/ambitions_east.js` and `data/ambitions_south.js` follow
+`data/ambitions.js`, append their records to `FBDATA.historicalAmbitions` in order and
+reject an id that already exists. Their records use the same schema and checks as
+`data/ambitions.js`.
 
-### Court life as data: historical ambitions
+A row may ask for more than territory and may give more than a timed county bonus.
+Requirements cover culture and faith with their ancestry, the campaign era, a year
+window (`yearMin`, `yearMax`, allowing foundations to expire after a set date),
+government forms, a holy site or landmark, a building role, a number of direct vassals
+and an available treasury amount. Rewards cover county modifiers, recognition by a
+legitimacy source, a technology, a learning tradition and whether the realm is retitled.
+Tiers run from count to emperor. Exact fields are in docs/MODDING.md (Court life as
+data).
 
-A row may ask for more than territory and may give more than a timed county bonus. Requirements cover culture and faith with their ancestry, the campaign era, a year window, government forms, a holy site or landmark, a building role, a number of direct vassals and an available treasury amount. Rewards cover county modifiers, recognition by a legitimacy source, a technology, a learning tradition and whether the realm is retitled. Tiers run from count to emperor. Exact fields are in docs/MODDING.md (Court life as data).
+Each reward is written through its owning system (the county modifier ledger, authority
+recognitions, the sovereign's knowledge record and traditions), so no ambition keeps a
+second copy and the save format is unchanged. Modifier definitions are county scoped;
+a realm-wide reward marks every held county.
 
-Each reward is written through its owning system (the county modifier ledger, authority recognitions, the sovereign's knowledge record and traditions), so no ambition keeps a second copy and the save format is unchanged. Modifier definitions are county scoped; a realm-wide reward marks every held county.
+AI pursuit is declared per row or government form. A realm that could complete the
+ambition tries its chance once a season in sorted order, and pays the cost from its
+treasury when it founds. A certain or impossible chance draws no random number. Rows
+without terms, including `normandy`, `norway`, `england` and `sicily`, keep the default
+rule, in which the first eligible realm in sorted order founds the ambition free, and add
+no random draws.
 
-AI pursuit is declared per row or government form. A realm that could complete the ambition tries its chance once a season in sorted order, and pays the cost from its treasury when it founds. A certain or impossible chance draws no random number. Rows without terms, including normandy, norway, england and sicily, keep the default rule, in which the first eligible realm in sorted order founds the ambition free, and add no random draws.
+A player claim below emperor names the row's region. An emperor claim uses the ordinary
+emperor recognition, and the foundation then titles the row's empire. A claim region is
+read as a duchy before a kingdom, so where the two share an id (as for `sicily`, `alba`,
+`asturias` and `poland`), a player below king cannot yet buy the crown through the
+foundation and must already be king.
 
-A player claim below emperor names the row's region. An emperor claim uses the ordinary emperor recognition, and the foundation then titles the row's empire. A claim region is read as a duchy before a kingdom, so where the two share an id, as for sicily, a player below king cannot yet buy the crown through the foundation and must already be king.
+Regional content adds 41 period ambitions with requirements, rewards and AI chance and
+cost across all twelve start dates: twelve in `data/ambitions_west.js` (`gothic_toledo`,
+`gothic_italy`, `frankish_reunion`, `english_overlordship`, `lombard_italy`,
+`western_empire`, `leon`, `alba`, `irish_high_kingship`, `castile_leon`, `guadalquivir`
+and `portugal`), twelve in `data/ambitions_east.js` (`bulgar_khanate`, `iberian_union`,
+`armenian_house`, `early_khaganate`, `bulgarian_tsardom`, `kievan_rus`,
+`hungarian_crown`, `polish_crown`, `serbian_crown`, `bagratid_georgia`,
+`armenia_restored` and `great_khaganate`), and seventeen in `data/ambitions_south.js`
+(`aksum_red_sea`, `zagwe_lalibela`, `makuria_dongola`, `himyar_sanaa`,
+`moorish_carthage`, `andalus_emirate`, `cordoba_caliphate`, `granada_emirate`,
+`aghlabid_ifriqiya`, `idrisid_maghreb`, `almohad_caliphate`, `hafsid_tunis`,
+`fatimid_egypt`, `ayyubid_sultanate`, `mamluk_egypt`, `syrian_sultanate` and
+`seljuk_sultanate`).
 
-Technology impact is **none** (`historical_ambition_contract`): recognition of what a ruler holds is political progression. A required building, faith or government keeps its own gate, and a row's technology reward is a gift of knowledge, not a gate.
+Technology impact is **none** (`historical_ambition_contract`): recognition of what a
+ruler holds is political progression. A required building, faith or government keeps its
+own gate, and a row's technology reward is a gift of knowledge, not a gate.
 
-The labelled regions in js/ambitions.js (title restyle), js/modifiers.js (where the timed bonus is summed), js/agency.js (pursuit terms) and js/mods.js (field validation) belong to this contract.
+The labelled regions in js/ambitions.js (title restyle), js/modifiers.js (where the timed
+bonus is summed), js/agency.js (pursuit terms) and js/mods.js (field validation) belong
+to this contract.
 
 ## Presentation
 
