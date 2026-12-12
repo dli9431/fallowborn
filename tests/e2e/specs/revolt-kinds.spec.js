@@ -390,6 +390,19 @@ async function installPageHelpers(page) {
   }, { counties:revoltCounties.toString(), support:setPopularSupport.toString(), news:newsDuring.toString() });
 }
 
+/* Every revolt kind the game ships: the default commons_tax and the
+   historical, western, eastern and southern kinds. */
+const SHIPPED_KINDS = [
+  'bagaudae', 'commons_tax', 'commune_rising', 'east_ancestral_custom',
+  'east_army_proclamation', 'east_boyar_rising', 'east_faction_riot',
+  'east_highland_princes', 'east_native_rising', 'east_old_rites', 'east_steppe_clans',
+  'east_town_assembly', 'folk_rising', 'heretic_rising', 'jarl_rising',
+  'magnate_rising', 'south_alid_rising', 'south_andalusi_rising', 'south_army_mutiny',
+  'south_berber_rising', 'south_homeland_rising', 'south_kharijite_rising',
+  'south_nile_rising', 'south_persian_rising', 'south_syrian_rising',
+  'south_teaching_rising', 'south_zanj_rising'
+];
+
 test('the shipped default revolt kind is valid and stands for every record without a kind',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
@@ -411,7 +424,7 @@ test('the shipped default revolt kind is valid and stands for every record witho
         mismatches:FB.revoltKindMismatches().sort()
       };
     });
-    expect(result.ids).toEqual(['commons_tax']);
+    expect(result.ids).toEqual(SHIPPED_KINDS);
     expect(result.faults).toEqual([]);
     expect(result.fallback).toBe('commons_tax');
     expect(result.read).toEqual(['commons_tax', 'commons_tax', 'commons_tax', 'commons_tax']);

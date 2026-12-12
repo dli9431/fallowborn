@@ -7,6 +7,7 @@ dependsOnRuntime(__filename, [
   'js/ui_modals.js', 'js/ui_misc.js', 'js/ui_panels.js', 'js/keys.js', 'js/portrait.js', 'data/intrigue.js', 'data/events_intrigue.js',
   'data/technology.js', 'data/political_institutions.js', 'data/cultures.js',
   'js/station.js', 'js/governments.js', 'js/lexicon.js', 'js/agency.js', 'css/style.css']);
+dependsOnRuntime(__filename, ['data/breakaway_profiles.js']);
 const { test, expect } = require('../support/fixture');
 const { startWarSafety } = require('../support/game/war-safety');
 
@@ -213,6 +214,12 @@ test('failed arrest of a vassal starts a rebellion that peace settles without su
     const territory = FB.realmTerritory(s, rid).slice();
     territory.forEach(function (pid) { s.owner[pid] = 'player'; });
     FB.invalidateRealmCache();
+    /* A rising follows the rebel government's breakaway profile, and some
+       leave for tribute without a war. This case needs a campaign. */
+    FB.authoritySetGovernment(s, rid, 'territorial');
+    if (FB.breakawayProfileFor(s, rid).mode !== 'independence_war') {
+      throw new Error('Justice fixture needs a vassal that fights for independence');
+    }
     const target = FB.materializeRealmRuler(s, rid), old = FB.chance;
     let attempt;
     try { FB.chance = function () { return false; }; attempt = FB.justiceAttemptArrest(s, f.actor, target.id); }
