@@ -471,7 +471,7 @@ Optional production exchange profiles quote actual source market prices for alre
 
 The terrain output table (with hills as the fallback row and 0.1 for a good a row omits), the demand ratios (wares 0.28, materials 0.22, transport 0.18, luxuries 0.045 plus development times 0.006 up to 0.075 more, 0.1 for other goods), the building, trade technology, coastal and development production terms (0.012 per building, 0.35, 0.08 food and 0.05 transport on the coast, 0.86 plus development times 0.025), the war disruption shock (-0.25 production, +0.12 demand, -0.35 flow for 2 seasons), the crisis ratio (0.25) and the seasonal price smoothing (0.5) are balance keys in data/market_profiles.js. js/market.js reads them through FB.balanceFor with the county's owner as the subject; a market season compiles one profile per realm, so the county loops stay constant time. With today's values stocks, prices and flows are unchanged. FB.marketProfileBalanceFaults checks a mod's values. The settlement weights of the county base are not part of this move.
 
-Typed rows in data/market_profiles.js, open to JSON mods, extend those keys. With only the default rows they change nothing, so 867 and 1066 trade as before.
+Typed rows in data/market_profiles.js, open to JSON mods, extend those keys. With only the default rows they change nothing; the authored rows below also reach 867 and 1066.
 
 - Terrain rows (marketTerrainOutput) override single goods of the balance table for a terrain.
 - Good roles on marketGoods rows replace the fixed provisions and transport cases. A food good follows population demand and output, spoils, takes the coastal food bonus and county food modifiers and keeps unrounded stock; the first food good in order is the staple that households eat and armies draw on and bid up. A carriage good takes the coastal transport bonus. foodShare splits a diet between food goods.
@@ -479,7 +479,7 @@ Typed rows in data/market_profiles.js, open to JSON mods, extend those keys. Wit
 - Declared shocks (marketShocks) are dated, seasonal or climate-zone rows with places, goods and a duration. They add to saved shocks in the season that reads them, are derived from the date and never saved, and do not count as settlement devastation or move population.
 - Endowment tables (marketEndowmentWorlds) replace the duchy and county entries of data/markets.js they name in one bookmark world.
 
-FB.marketContentFaults checks the rows. No content rows ship yet. Fields and ranges: docs/MODDING.md (Market profiles). Technology impact: none (market_profiles).
+FB.marketContentFaults checks the rows. The content block ships demand profiles by faith and culture, harvest failures, plague windows and fair seasons by county, and county endowments for the 451 to 711 worlds. Fields and ranges: docs/MODDING.md (Market profiles). Technology impact: none (market_profiles).
 
 ## Presentation
 
