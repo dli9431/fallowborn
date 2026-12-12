@@ -342,6 +342,10 @@ window.FBDATA = window.FBDATA || {};
       /* ----- Revolts and descent: technology impact reviews -----
          The revolt kind, historical uprising, breakaway profile, descent
          path and captivity profile contracts record their reviews here. */
+      revolt_kinds:{
+        mode:'none',
+        rationale:'A revolt kind describes why and how subjects rise against a holder: their grievance, demands, rebel realm and the answers open to each side. Revolts are consequences of rule, not researched capabilities, so no kind waits on technology; the commons revolt over tax keeps its earlier terms.'
+      },
       historical_uprisings:{
         mode:'none',
         rationale:'A dated uprising is a consequence of its place and time that befalls rulers, not a capability anyone chooses. It starts an ordinary revolt, so the baseline responses stay available without research.'

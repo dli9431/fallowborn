@@ -7628,9 +7628,8 @@ Five tables load after `data/political_institutions.js`:
 `FBDATA.revoltKinds` (`data/revolt_kinds.js`), `FBDATA.historicalUprisings`
 (`data/uprisings.js`), `FBDATA.breakawayProfiles`
 (`data/breakaway_profiles.js`), `FBDATA.descentPaths` (`data/descent_paths.js`)
-and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). A table is a mod
-key once its subsection below says so; until then nothing reads it and a mod
-naming it is refused as an unsupported key.
+and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). Each table is
+read by the engine and is a mod key; its subsection below gives the fields.
 [designs/war.md](designs/war.md#revolts-and-descent-as-data) and
 [designs/descent.md](designs/descent.md#revolts-and-descent-as-data) give the
 record shapes each table will accept. The protected default row ids, the only
@@ -7670,8 +7669,82 @@ number. The meanings are in designs/war.md (Revolt balance); the earlier keys of
 
 ### Revolt kinds
 
-Not yet a mod key. Shape: designs/war.md (Revolt kinds). Default row
-`commons_tax`.
+`revoltKinds` is an object keyed by snake_case kind id, merged by id: a row the
+mod names replaces the row before it whole. The default row `commons_tax`, the
+commons revolt over tax, may be replaced but not removed. A record:
+
+| Field | Value |
+|---|---|
+| `name` | required display text |
+| `desc` | optional display text |
+| `grievance.support` | `county`, the only threshold source |
+| `grievance.demand` | `{kind, id, level}` or null. `kind`: `privilege` (`id` a privilege whose effect is a county modifier), `toleration` (`id` a county modifier), `law` (`id` a royal policy with `states: "levels"`, not a war law, `level` one of its level ids; a won law moves the player's royal policy to that level, and grants nothing against an AI holder), `office` (`id` an authority office held over a county or a realm), `claimant` or `independence` (no `id`). A privilege's or toleration's modifier may not be one a royal policy level maintains, such as `tolerated_minorities`, since the royal policy upkeep would remove it |
+| `grievance.mismatch` | `faith`, `culture` or null |
+| `grievance.taxBurden` | true or false: the revolt also withholds collection and muster |
+| `grievance.exempt` | privilege ids whose holders have no grievance |
+| `eligibility` | `eras` (era ids), `yearMin`, `yearMax` (whole years), `cultures` and `faiths` (ids; a parent covers its lineage), `governments` (government form ids), `systems` (system ids that must be available); each list non-empty |
+| `warningDays`, `activeDays` | whole numbers 1 to 3600 |
+| `cooldownDays` | whole number 0 to 7200 |
+| `discoverySupport`, `musterSupport`, `recoverySupport` | numbers -100 to 100 |
+| `spread` | `{adjacent: true or false, support: -100 to 100}` |
+| `rebelRealm` | `government` (a government form id or null), `culture` and `faith` (`county`, `leader`, `claimant` or null), `color` and `independentColor` (`#rrggbb`) |
+| `victory` | `{kind, id, level}` as for a demand, or null for `independence` |
+| `defeat` | `supportChange` (-100 to 100) and `cooldownDays` (0 to 7200) |
+| `responses.player` | a list of `{id, cost, chance}`: `id` one of `concede`, `negotiate`, `suppress`, each at most once; `cost` 0 to 10 multiplies the gold price; `chance` -1 to 1 adds to the odds. An answer missing from a listed set is not offered |
+| `responses.ai` | weights `negotiate`, `suppress`, `concede`, each 0 to 100 (defaults 1, 1, 0) |
+| `events` | event ids for the commons uprising's `warning`, `begins` and `spread` moments |
+| `news` | text, or a `{forms}` record, for `warning`, `ai_settlement`, `muster`, `occupied`, `independence`, `installed`, `granted` and `ended`, with the placeholders `{county}`, `{counties}`, `{men}`, `{realm}` and `{reason}` |
+
+Every other field is refused. A number left out reads the revolt balance key
+(designs/war.md, Revolt kinds), so retuning a balance key still retunes every
+kind that does not set its own. A row is checked against the catalogue the mod
+produces, so it may name a privilege, modifier, policy, office, government form
+or event the same mod adds; a faulty row refuses the whole mod before anything
+changes. A kind with a `claimant` outcome or template source, or an `office`
+outcome, never starts from the monthly scan; it starts only through
+`FB.startRevolt` with a claimant or leader. Saves store a non-default kind id on
+the revolt record. A save whose kind is no longer in the catalogue restores the
+revolt as `commons_tax`.
+
+```json
+{
+  "name": "Revolts of faith and claim",
+  "modifiers": {
+    "granted_worship": {
+      "name": "Granted Worship", "icon": "🕊", "scope": "county",
+      "desc": "The holder has conceded this county’s worship to the rebels.",
+      "fx": { "unrest": -0.05, "commonVoice": 2 }
+    }
+  },
+  "revoltKinds": {
+    "faith_toleration": {
+      "name": "Rising for toleration",
+      "desc": "A county of another faith rises to keep its worship.",
+      "grievance": { "support": "county", "mismatch": "faith",
+        "demand": { "kind": "toleration", "id": "granted_worship" } },
+      "discoverySupport": -10,
+      "warningDays": 60,
+      "spread": { "adjacent": true, "support": -10 },
+      "rebelRealm": { "culture": "county", "faith": "county", "color": "#4a6fa5", "independentColor": "#3f5f8f" },
+      "victory": { "kind": "toleration", "id": "granted_worship" },
+      "defeat": { "supportChange": -10, "cooldownDays": 1080 },
+      "responses": {
+        "player": [ { "id": "concede", "cost": 0.5 }, { "id": "negotiate", "chance": 0.1 } ],
+        "ai": { "negotiate": 3, "suppress": 1 }
+      },
+      "news": { "warning": "The faithful of {county} demand the right to keep their worship." }
+    },
+    "claimant_rising": {
+      "name": "Rising for a claimant",
+      "grievance": { "support": "county", "demand": { "kind": "claimant" } },
+      "rebelRealm": { "government": "lineage_kingship", "culture": "claimant", "faith": "claimant" },
+      "victory": { "kind": "claimant" },
+      "responses": { "ai": { "negotiate": 0, "suppress": 1 } },
+      "news": { "installed": "The counties of {counties} pass to {realm}, the claimant’s realm." }
+    }
+  }
+}
+```
 
 ### Historical uprisings
 
