@@ -9,7 +9,10 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, [
+const {
+  DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
+} = require('../support/data-system-defaults');
+dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'index.html',
   'js/balance.js',
   'js/council.js',
@@ -35,7 +38,7 @@ dependsOnRuntime(__filename, [
   'data/taxes_south.js',
   'data/market_profiles.js',
   'data/supply_traditions.js'
-]);
+]));
 const { test, expect } = require('../support/fixture');
 const { openGame, openTitle } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
@@ -238,12 +241,25 @@ test('every new economy file loads in order and joins its table',
         ? Object.keys(FBDATA.institutionAvailability).length : 'missing';
       return out;
     }, ECONOMY_FILES);
-    const empty = { institutionAvailability:0 };
+    /* Content cards ship rows into these tables, so each table has to load
+       and each regional table has to join its shared one; the counts are
+       whatever ships. */
+    const joined = { institutionAvailability:'number' }, kinds = {};
     ECONOMY_FILES.forEach(function (row) {
-      row.tables.forEach(function (name) { empty[name] = 0; });
-      row.joins.forEach(function (pair) { empty[pair[0]] = 0; });
+      row.tables.forEach(function (name) { joined[name] = 'number'; });
+      row.joins.forEach(function (pair) { joined[pair[0]] = 'number'; });
     });
-    expect(loaded, 'every table loads empty and inert').toEqual(empty);
+    Object.keys(loaded).forEach(function (name) { kinds[name] = typeof loaded[name]; });
+    expect(kinds, 'every table loads and every regional table joins: ' + JSON.stringify(loaded))
+      .toEqual(joined);
+    /* The protected default rows always ship. */
+    expect(await page.evaluate(function () {
+      return [FBDATA.institutionRules.customary_council, FBDATA.institutionRules.customary_estates,
+        FBDATA.taxSources.customary_revenue, FBDATA.marketDemandProfiles.customary_demand,
+        FBDATA.supplyTraditions.customary_supply].map(function (row) {
+        return !!row && Object.prototype.toString.call(row) === '[object Object]';
+      });
+    }), 'the protected default rows are present').toEqual([true, true, true, true, true]);
 
     /* Each regional file run detached: a probe entry joins its shared table
        beside an existing one, and an id the shared table already holds is
@@ -262,7 +278,9 @@ test('every new economy file loads in order and joins its table',
         if (row.text.split(anchor).length !== 2) return { table:row.table, anchor:false };
         const text = row.text.split(anchor).join(anchor + ' probe_join_entry:{ probe:true },');
         function run(seed) {
-          const data = {};
+          /* The shipped regional rows also add levy deeds and technology
+             reviews, so the detached run carries those tables too. */
+          const data = { deeds:[], deedRoutines:{}, techImpactReviews:{ features:{} } };
           row.targets.forEach(function (name) { data[name] = {}; });
           Object.assign(data[row.target], seed);
           new Function('window', 'FBDATA', text)({ FBDATA:data }, data);
@@ -287,10 +305,19 @@ test('every new economy file loads in order and joins its table',
 
 test('every moved economy constant keeps today’s value and is read through FB.balanceFor',
   async function ({ page }, testInfo) {
+    /* The council and Estates now read most of their Standing and authority
+       amounts through the motion and agenda effect rows of
+       data/institution_rules.js, which name the balance key the engine
+       reads; the in-page check below reads every key through
+       FB.balanceFor. */
+    const effectRows = source('data/institution_rules.js');
+    const READ_THROUGH = { 'js/council.js':effectRows, 'js/parliament.js':effectRows };
     Object.keys(MOVED).forEach(function (file) {
-      const text = source(file);
+      const text = source(file), rows = READ_THROUGH[file] || '';
       Object.keys(MOVED[file]).forEach(function (key) {
-        expect(text.indexOf('\'' + key + '\''), file + ' reads ' + key).toBeGreaterThanOrEqual(0);
+        const quoted = '\'' + key + '\'';
+        expect(text.indexOf(quoted) >= 0 || rows.indexOf(quoted) >= 0,
+          file + ' reads ' + key).toBe(true);
       });
     });
     expect(source('js/market.js').indexOf('TERRAIN_OUTPUT'), 'the engine terrain table is gone').toBe(-1);
@@ -419,6 +446,8 @@ const AUTOMATION = {
 async function startRuler(page, testInfo, season) {
   await useReleasedStartRules(page);
   await openGame(page, testInfo);
+  /* The recorded values hold with only the data-systems default rows. */
+  await keepDataSystemDefaults(page);
   const full = page.locator('#btn-choose-beginning');
   if (await full.isVisible()) await full.click();
   else await page.getByRole('button', { name:'New Game', exact:true }).click();
@@ -438,6 +467,7 @@ async function startRuler(page, testInfo, season) {
     if (FB.state.player.flags) delete FB.state.player.flags.tutorial;
     return { bookmark:FB.state.start.id, seed:FB.state.seed };
   }, AUTOMATION)).toEqual({ bookmark:season.id, seed:season.code });
+  expect(await dataSystemContentRows(page), 'the start kept the default rows').toEqual([]);
 }
 
 /* Runs in the page. Stages the wars, the institution and the date, passes

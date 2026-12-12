@@ -3,7 +3,10 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, [
+const {
+  DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
+} = require('../support/data-system-defaults');
+dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'index.html',
   'js/schema.js',
   'js/intrigue.js',
@@ -27,12 +30,12 @@ dependsOnRuntime(__filename, [
   'data/ambitions_east.js',
   'data/ambitions_south.js',
   'data/circus_factions.js'
-]);
+]));
 const { test, expect } = require('../support/fixture');
 const { openTitle, openGame, prepareGameContent } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
-const { FRESH_JOURNEYS, startParityGame } = require('../support/game/parity');
+const { FRESH_JOURNEYS, startPreparedParityGame } = require('../support/game/parity');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -215,13 +218,20 @@ test('every court life file loads after the file it extends, joins its table and
         const gatherFile = input.files['data/gatherings_' + id + '.js'];
         const ambitionFile = input.files['data/ambitions_' + id + '.js'];
         const gathering = FBDATA['gatherings_' + id];
+        /* Content cards ship rows into the staging tables; each still has
+           its shape, and the gathering tables may add hosting profiles. */
+        const gatheringKeys = plain(gathering) ? Object.keys(gathering).join(',') : '';
         out.live[id] = {
-          plots:empty(FBDATA['plots_' + id]),
+          plots:plain(FBDATA['plots_' + id]),
           gatherings:plain(gathering) && gathering.region === name &&
-            Object.keys(gathering).join(',') === 'region,programmes,tracks,programmeRules,trackRules' &&
-            ['programmes', 'tracks', 'programmeRules', 'trackRules'].every(function (key) { return empty(gathering[key]); }),
-          ambitions:Array.isArray(FBDATA['ambitions_' + id]) && FBDATA['ambitions_' + id].length === 0
+            (gatheringKeys === 'region,programmes,tracks,programmeRules,trackRules' ||
+              gatheringKeys === 'region,programmes,tracks,programmeRules,trackRules,hostingProfiles') &&
+            ['programmes', 'tracks', 'programmeRules', 'trackRules'].every(function (key) { return plain(gathering[key]); }),
+          ambitions:Array.isArray(FBDATA['ambitions_' + id])
         };
+        out.shippedAmbitions = out.shippedAmbitions || {};
+        out.shippedAmbitions[id] = Array.isArray(FBDATA['ambitions_' + id])
+          ? FBDATA['ambitions_' + id].map(function (row) { return row.id; }) : [];
 
         /* Plots join FBDATA.plots; an existing id stops loading and replaces nothing. */
         const existingPlot = { name:'Existing' };
@@ -278,11 +288,13 @@ test('every court life file loads after the file it extends, joins its table and
       });
       const factionsFile = input.files['data/circus_factions.js'];
       const factions = run(inject(factionsFile, 'gathering factions', "probe_faction:{ name:'Probe' },"), {});
+      /* The shipped factions follow the probe at the top of the block. */
       out.factions = {
-        live:empty(FBDATA.gatheringFactions),
+        live:plain(FBDATA.gatheringFactions),
         roots:Object.keys(run(factionsFile, {})).join(','),
         declared:Object.keys(factions).join(',') + ':' + Object.keys(factions.gatheringFactions).join(',')
       };
+      out.shippedFactions = plain(FBDATA.gatheringFactions) ? Object.keys(FBDATA.gatheringFactions) : [];
       return out;
     }, { files:files, regions:REGIONS });
 
@@ -291,7 +303,7 @@ test('every court life file loads after the file it extends, joins its table and
     expect(result.loaded).toEqual(loaded);
     REGIONS.forEach(function (row) {
       const name = row[0], id = row[1];
-      expect(result.live[id], id + ' staging tables are empty').toEqual({ plots:true, gatherings:true, ambitions:true });
+      expect(result.live[id], id + ' staging tables keep their shape').toEqual({ plots:true, gatherings:true, ambitions:true });
       expect(result.plots[id]).toEqual({
         roots:'plots,plots_' + id, joined:true,
         duplicate:'Duplicate ' + name + ' plot: existing_plot', kept:true
@@ -301,13 +313,15 @@ test('every court life file loads after the file it extends, joins its table and
         duplicate:'Duplicate ' + name + ' activity rule: melee', atomic:true
       });
       expect(result.ambitions[id]).toEqual({
-        roots:'ambitions_' + id + ',historicalAmbitions', ids:'normandy,probe_ambition', joined:true,
+        roots:'ambitions_' + id + ',historicalAmbitions',
+        ids:['normandy', 'probe_ambition'].concat(result.shippedAmbitions[id]).join(','), joined:true,
         duplicate:'Duplicate ' + name + ' ambition: normandy',
         repeated:'Duplicate ' + name + ' ambition: probe_ambition', atomic:true
       });
     });
     expect(result.factions).toEqual({
-      live:true, roots:'gatheringFactions', declared:'gatheringFactions:probe_faction'
+      live:true, roots:'gatheringFactions',
+      declared:'gatheringFactions:' + ['probe_faction'].concat(result.shippedFactions).join(',')
     });
   });
 
@@ -565,7 +579,11 @@ test('a mod stack that authors a moved constant binds the whole group to its sig
     async function ({ page }, testInfo) {
       test.skip(testInfo.project.name !== 'chromium-served', 'The fork fingerprints were captured on one browser target.');
       const journey = FRESH_JOURNEYS.filter(function (row) { return row.id === 'fresh-' + bookmark + '-farmer'; })[0];
-      await startParityGame(page, testInfo, journey);
+      /* The recorded values hold with only the data-systems default rows. */
+      await openGame(page, testInfo);
+      await keepDataSystemDefaults(page);
+      await startPreparedParityGame(page, journey);
+      expect(await dataSystemContentRows(page), 'the start kept the default rows').toEqual([]);
       const captures = await page.evaluate(function () {
         const G = FB.game, s = FB.state, year = s.date.year;
         G.setPaused(true);

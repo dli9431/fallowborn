@@ -8,7 +8,10 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, [
+const {
+  DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
+} = require('../support/data-system-defaults');
+dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'index.html',
   'js/market.js',
   'js/mods.js',
@@ -19,7 +22,7 @@ dependsOnRuntime(__filename, [
   'data/market_profiles.js',
   'data/technology.js',
   'data/climate.js'
-]);
+]));
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
@@ -130,6 +133,8 @@ const AUTOMATION = {
 async function startRuler(page, testInfo, season) {
   await useReleasedStartRules(page);
   await openGame(page, testInfo);
+  /* The recorded values hold with only the data-systems default rows. */
+  await keepDataSystemDefaults(page);
   const full = page.locator('#btn-choose-beginning');
   if (await full.isVisible()) await full.click();
   else await page.getByRole('button', { name:'New Game', exact:true }).click();
@@ -149,6 +154,7 @@ async function startRuler(page, testInfo, season) {
     if (FB.state.player.flags) delete FB.state.player.flags.tutorial;
     return { bookmark:FB.state.start.id, seed:FB.state.seed };
   }, AUTOMATION)).toEqual({ bookmark:season.id, seed:season.code });
+  expect(await dataSystemContentRows(page), 'the start kept the default rows').toEqual([]);
 }
 
 /* Runs in the page. Wars raise hosts and twelve days carry the campaign over
@@ -262,6 +268,8 @@ test('a demand profile shifts demand in its communities and a declared shock kee
   async function ({ page }, testInfo) {
     test.skip(!testInfo.project.name.endsWith('-served'), 'One served browser checks the contract.');
     await openGame(page, testInfo);
+    /* The seeded opening market holds only the default rows. */
+    await keepDataSystemDefaults(page);
     await startDeterministicGame(page);
     const result = await page.evaluate(function () {
       const s = FB.state, pid = 'winchester';
@@ -402,6 +410,7 @@ test('a JSON mod adds a second food good, a dated shock and demand by culture an
     test.skip(!testInfo.project.name.endsWith('-served'), 'One served browser checks the contract.');
     await useReleasedStartRules(page);
     await openGameWithMods(page, testInfo, [JSON.stringify(FISH_MOD)]);
+    await keepDataSystemDefaults(page);
     await startDeterministicGame(page);
     const result = await page.evaluate(function () {
       const s = FB.state, pid = 'winchester';
@@ -484,6 +493,8 @@ test('a JSON mod adds a carriage good, terrain rows, a climate shock and world e
     test.skip(!testInfo.project.name.endsWith('-served'), 'One served browser checks the contract.');
     await useReleasedStartRules(page);
     await openGameWithMods(page, testInfo, [JSON.stringify(COLD_MOD)]);
+    await keepDataSystemDefaults(page, { keepIds:Object.keys(COLD_MOD.marketTerrainOutput)
+      .concat(Object.keys(COLD_MOD.marketEndowmentWorlds)) });
     await startDeterministicGame(page);
     const result = await page.evaluate(function () {
       const s = FB.state, pid = 'winchester';
@@ -546,6 +557,8 @@ test('default market rows are inert and bad rows are rejected without changing t
   async function ({ page }, testInfo) {
     test.skip(!testInfo.project.name.endsWith('-served'), 'One served browser checks the contract.');
     await openGame(page, testInfo);
+    /* Only the default rows: the shipped content rows have their own spec. */
+    await keepDataSystemDefaults(page);
     const result = await page.evaluate(function (goods) {
       const out = { tables:{
         terrain:FBDATA.marketTerrainOutput, demand:FBDATA.marketDemandProfiles,

@@ -5,6 +5,7 @@ const { test, expect } = require('../support/fixture');
 const { dependsOnFixtureGuard } = require('../support/runtime-dependencies');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
+const { dataSystemContentRows, keepDataSystemDefaults } = require('../support/data-system-defaults');
 
 dependsOnFixtureGuard(__filename);
 
@@ -52,7 +53,10 @@ function withSortedKeys(value) {
   test(mode + ' daily, seasonal and annual passes retain their fixed-seed fingerprints',
     async function ({ page }, testInfo) {
       await openTitle(page, testInfo);
+      /* The baseline holds with only the data-systems default rows. */
+      await keepDataSystemDefaults(page);
       await startDeterministicGame(page);
+      expect(await dataSystemContentRows(page), 'the start kept the default rows').toEqual([]);
       const captures = await page.evaluate(function (mode) {
         const G = FB.game;
         if (mode === 'observe') {

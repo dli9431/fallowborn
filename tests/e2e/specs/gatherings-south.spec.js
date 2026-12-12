@@ -1,7 +1,10 @@
 'use strict';
 const crypto = require('crypto');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, [
+const {
+  DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
+} = require('../support/data-system-defaults');
+dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'index.html',
   'data/gatherings_south.js',
   'data/tournaments.js',
@@ -11,10 +14,11 @@ dependsOnRuntime(__filename, [
   'data/bookmark_476_wider_identities.js',
   'js/tournaments.js',
   'js/agency.js'
-]);
+]));
 const { test, expect } = require('../support/fixture');
 const { beginBookmark } = require('../support/game/bookmark-acceptance');
-const { FRESH_JOURNEYS, startParityGame } = require('../support/game/parity');
+const { FRESH_JOURNEYS, startPreparedParityGame } = require('../support/game/parity');
+const { openGame } = require('../support/game/navigation');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -255,7 +259,10 @@ test('AI courts of the South draw by their profile weights and book what the dat
       moorish:'south_berber_courts', coptic:'south_coptic_courts', abyssinian:'south_ethiopian_courts',
       aksumite_476:'south_ethiopian_courts', arabian_476:'south_arab_courts', frankish:null };
     Object.keys(result.matched).forEach(function (id) {
-      expect(result.matched[id], id).toBe(expected[id]);
+      /* Another region's shipped profile may host the Franks; no South
+         profile does. */
+      if (id === 'frankish') expect(SOUTH.profiles, id).not.toContain(result.matched[id]);
+      else expect(result.matched[id], id).toBe(expected[id]);
     });
     ['persian', 'arabic', 'berber', 'coptic', 'abyssinian', 'frankish'].forEach(function (id) {
       expect(Object.keys(result.matched), note).toContain(id);
@@ -302,7 +309,13 @@ const FINGERPRINTS = {
     async function ({ page }, testInfo) {
       test.skip(testInfo.project.name !== 'chromium-served', 'Fingerprints were captured on one browser target.');
       const journey = FRESH_JOURNEYS.filter(function (row) { return row.id === 'fresh-' + bookmark + '-farmer'; })[0];
-      await startParityGame(page, testInfo, journey);
+      /* The recorded values hold with only the data-systems default rows; the
+         South gatherings stay, since this case proves them additive. */
+      await openGame(page, testInfo);
+      await keepDataSystemDefaults(page, { keepSources:['gatherings_south'] });
+      await startPreparedParityGame(page, journey);
+      expect(await dataSystemContentRows(page, { keepSources:['gatherings_south'] }),
+        'the start kept the default rows').toEqual([]);
       const captures = await page.evaluate(function (ids) {
         const G = FB.game, s = FB.state, year = s.date.year;
         const loaded = ids.filter(function (id) { return !!FBDATA.tournaments.programmes[id]; });
