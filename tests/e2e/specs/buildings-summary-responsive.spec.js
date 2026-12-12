@@ -152,6 +152,60 @@ test('matrix follows the actual container width while retaining keyboard targets
   await expect(summary.locator('.bldprov').nth(2)).toBeFocused();
 });
 
+test('a held landmark is named on its own row only, without a column, count or missing cell',
+  async function ({ page }) {
+    await page.setViewportSize({ width:1280, height:900 });
+    const setup = await stageSummary(page, false);
+    const slot = setup.sites[2].settlement;
+    const name = 'Great Summary Hall of the Old Harbour Quarter';
+    await page.evaluate(function (input) {
+      FBDATA.buildings.summary_landmark = { name:input.name, icon:'🏛', role:'civic', cost:500,
+        landmark:{ county:input.pid, tierMin:5 } };
+      FB.state.buildings[input.pid].push({ s:input.slot, id:'summary_landmark' });
+      FB.invalidateBuildingIndex(FB.state, input.pid);
+      FB.ui.refresh();
+    }, { pid:setup.pid, slot:slot, name:name });
+    const summary = page.locator('.bldsummary');
+    const row = summary.locator('[data-bldsett="' + slot + '"]');
+    const landmark = row.locator('.bldlandmark');
+    async function mentions() {
+      return (await summary.textContent()).split(name).length - 1;
+    }
+    async function fits() {
+      return summary.evaluate(function (node) {
+        const label = node.querySelector('.bldlandmark').getBoundingClientRect();
+        const box = node.querySelector('.bldlandmark').parentNode.getBoundingClientRect();
+        return node.scrollWidth <= node.clientWidth + 1 && label.width > 0 &&
+          label.left >= box.left && label.right <= box.right + 1;
+      });
+    }
+    await expect(summary.locator('.bldcolhead')).toHaveText(['Watermill']);
+    await expect(summary.locator('.bldlandmark')).toHaveCount(1);
+    await expect(landmark).toHaveText('🏛 ' + name);
+    await expect(summary).not.toContainText('No ' + name);
+    // Its holder has no ordinary works, yet the row is not reported as empty.
+    await expect(row.locator('.bldempty')).toHaveCount(0);
+    expect(await mentions()).toBe(1);
+
+    // It spans the matrix row instead of adding or widening a column.
+    await summary.evaluate(function (node) { node.style.width = '1100px'; });
+    await expect(summary).toHaveClass(/bldmatrix/);
+    expect(await fits()).toBe(true);
+    await summary.evaluate(function (node) { node.style.width = '180px'; });
+    await expect(summary).not.toHaveClass(/bldmatrix/);
+    expect(await fits()).toBe(true);
+
+    await page.evaluate(function (pid) {
+      FB.state.buildings[pid].filter(function (r) { return r.id === 'summary_landmark'; })[0].ruined = true;
+      FB.invalidateBuildingIndex(FB.state, pid);
+      FB.ui.refresh();
+    }, setup.pid);
+    await expect(landmark).toHaveText('🏛 Ruins of ' + name);
+    await expect(landmark).toHaveClass(/bldruined/);
+    await expect(summary).not.toContainText('No ' + name);
+    expect(await mentions()).toBe(1);
+  });
+
 test('all-empty holdings show only their localized empty summary', async function ({ page }) {
   const setup = await stageSummary(page, false);
   await page.evaluate(function (pid) {

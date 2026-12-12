@@ -362,6 +362,8 @@ test('deeds building summary includes every held settlement including empty site
       state.buildings[other] = [
         { s:0, id:'mill', ruined:true }, { s:0, id:'market' }
       ];
+      // One held landmark: named on its own row, never a column or a count.
+      state.buildings[other].push({ s:0, id:'hagia_sophia' });
       const record = FB.realmTechRecord(state);
       for (const id in FBDATA.buildings) {
         const requirement = FBDATA.buildings[id].requiresTech;
@@ -378,6 +380,7 @@ test('deeds building summary includes every held settlement including empty site
         home:FB.world.byId[home].name,
         held:FB.directSettlements(state).length, homeId:home,
         other:FB.world.byId[other].name,
+        otherId:other,
         homeSettlement:FB.settlementsOf(state, home)[0].name
       };
     });
@@ -411,6 +414,13 @@ test('deeds building summary includes every held settlement including empty site
       .toHaveCount(names.held - 1);
     await expect(grid.locator('.bldstanding').filter({ hasText:'Market Square ×1' }))
       .toHaveCount(1);
+
+    // The landmark appears once, on its holder's row, with no count or No cell.
+    await expect(grid.locator('.bldlandmark')).toHaveCount(1);
+    await expect(grid.locator('[data-bldprov="' + names.otherId + '"][data-bldsett="0"] .bldlandmark'))
+      .toHaveText('⛪ Hagia Sophia');
+    await expect(grid).not.toContainText('No Hagia Sophia');
+    await expect(grid).not.toContainText('Hagia Sophia ×');
 
     // clicking a county name opens its head settlement's sheet
     await grid.locator('[data-bldprov="' + names.homeId + '"][data-bldsett="0"]').click();

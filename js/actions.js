@@ -12933,6 +12933,43 @@ window.FB = window.FB || {};
     return open;
   };
 
+  /* A landmark is one of a kind among inherited works too:
+     openingInfrastructure may place it once. openingLandmarks already refuses
+     its own repeats and any building those works place. */
+  function repeatedLandmarkPlacements(rows) {
+    const seen = Object.create(null), errors = [];
+    (Array.isArray(rows) ? rows : []).forEach(function (row, index) {
+      const id = row && row.buildingId;
+      const def = typeof id === 'string' && Object.prototype.hasOwnProperty.call(FBDATA.buildings, id)
+        ? FBDATA.buildings[id] : null;
+      if (!def || !def.landmark) return;
+      if (seen[id]) errors.push('openingInfrastructure: placement ' + index +
+        ' repeats a landmark; only one can exist in the world.');
+      seen[id] = true;
+    });
+    return errors;
+  }
+
+  const compileWorksAllowingRepeats = FB.compileOpeningInfrastructure;
+  FB.compileOpeningInfrastructure = function (definition) {
+    const plan = compileWorksAllowingRepeats(definition);
+    const repeats = repeatedLandmarkPlacements(plan.placements);
+    // As for any other fault, no part of the inventory is applied.
+    return repeats.length
+      ? { explicit:plan.explicit, placements:[], errors:plan.errors.concat(repeats) } : plan;
+  };
+
+  const validateBookmarkAllowingRepeats = FB.validateBookmark;
+  FB.validateBookmark = function (definition, resolvedRevision, storyContext, worldOnly) {
+    const errors = validateBookmarkAllowingRepeats(definition, resolvedRevision, storyContext, worldOnly);
+    const works = definition && definition.openingInfrastructure;
+    if (!works || definition.revisions !== undefined && !resolvedRevision) return errors;
+    const label = definition.id ? definition.id : '?';
+    return errors.concat(repeatedLandmarkPlacements(works.placements).map(function (error) {
+      return 'Bookmark ' + label + ': ' + error;
+    }));
+  };
+
   /* anything raisable in any settlement of the county (deed/picker gates) */
   FB.anyBuildable = function (state, pid) {
     const context = FB.buildingContext(state, pid);
