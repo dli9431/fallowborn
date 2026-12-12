@@ -155,6 +155,51 @@ FBDATA.events.push(
 
 );
 
+  /* ----- RD08: East revolt events -----
+     The warning and rising of the East kind east_ancestral_custom
+     (data/revolt_kinds.js). Their answers are the shared commons uprising
+     answers, so costs, odds and settlements follow the revolt's kind. */
+FBDATA.events.push(
+
+{ id:'east_custom_warning', title:'The custom of the fathers',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The people of {county}, who do not share your faith, demand {privilege}. You have {warningDays} days to confirm it or restore Popular support above {recoverySupport}. Otherwise, {term:county} tax and {term:levy.other} fall by 25 to 100%. At -50 support or worse, rebels muster after the warning and fight for independence. Peace costs include 20% of your gold and 10% of your prestige; unjust-war penalties remain.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Hear their elders later.',
+      effects:{ custom:'commons_uprising_defer' } }
+  ]},
+
+{ id:'east_custom_begins', title:'They take up arms for their custom',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The elders of {county} answer your refusal of {privilege} with their sworn men. {Term:county} tax and {term:levy.other} are down {reduction}% for up to {uprisingDays} days. Unrest can spread every {spreadDays} days. Concessions or successful suppression settle all affected {term:county.other}. Armed rebels continue beyond ordinary disruption deadlines and can win independence by occupying the {term:county.other} that join them.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Negotiate a settlement. ({money:revoltNegotiationGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltNegotiationChance}% chance to settle all affected {term:county.other} with five-year concessions. Costs are spent even on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_negotiation' }, chance:'revolt_negotiation',
+      success:{ text:'The elders take your oath to their custom and send their men home.',
+        effects:{ custom:'commons_uprising_concede' } },
+      failure:{ text:'The elders will not trust your word. Collection and muster remain disrupted until the rising disperses.',
+        effects:{ custom:'commons_uprising_endure' } } },
+    { label:'Send the {term:county} officers. ({money:revoltSuppressionGold}; -{revoltPrestige} prestige)',
+      desc:'{revoltSuppressionChance}% chance to end the uprising. Costs are spent even on failure. Every affected {term:county} loses 20 Popular support on success or 30 on failure. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_pay_suppression' }, chance:'revolt_suppression',
+      success:{ text:'The officers break up the sworn bands. The families remember who sent them.',
+        effects:{ custom:'commons_uprising_suppress' } },
+      failure:{ text:'The officers are driven back to the road. Their failure hardens the county against you.',
+        effects:{ custom:'commons_uprising_suppression_failed' } } },
+    { label:'Endure the disruption.',
+      effects:{ custom:'commons_uprising_endure' } }
+  ]}
+
+);
+  /* ----- end RD08: East revolt events ----- */
+
 
   /* Pack membership is metadata, never a display-field rewrite. */
   for (var i = firstEvent; i < FBDATA.events.length; i++) {
