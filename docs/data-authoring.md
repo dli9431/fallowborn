@@ -738,7 +738,7 @@ The odds, progress, exposure, AI accomplice, AI seasonal progress, captive escap
 
 ### Plot kinds
 
-Add a period plot to the labelled block of its region's plots file with the existing plot fields. Until the plot kind contract lands, a new plot is not hostile and has no engine outcome, so author only non-hostile plots there; the five default hostile plots stay in data/intrigue.js.
+Add a period plot to the labelled block of its region's plots file. A hostile plot declares its whole kind on its row: an outcome object choosing one engine outcome kind (death, captive, leverage, foothold, countyModifier, opinion, trait, exile, deposition or disgrace) with that kind's fields, its failed and successful hearing severity (read by both intrigue and justice), whether it is violent or warns the protagonist, its one-per-target limit, its AI weight and, for a period plot, its eligibility (eras, years, cultures and faiths with their lineages, government forms and systems). Give a new effect its own outcome kind's fields rather than reusing a default plot id; the engine keys nothing to plot ids. Reuse a trait, county modifier or captivity profile that already exists before adding one, and add the trait or modifier in its own table. Foothold kinds are FBDATA.intrigue.footholdKinds. Weight 0 keeps a plot for the player only. The five default hostile plots stay in data/intrigue.js. Exact fields are in docs/MODDING.md (Court life as data: plot kinds). Technology impact is none: a plot is people, money and opportunity, and its own eligibility places it in time and culture.
 
 ### Gatherings
 

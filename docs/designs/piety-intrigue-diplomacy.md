@@ -291,15 +291,45 @@ as data).
 
 ### Court life as data: plot kinds
 
-Reserved. Today hostility, outcomes, offense severity, conduct and the one lethal or
-abduction scheme per target are engine rules keyed to the five default plot ids
-`assassination`, `abduction`, `blackmail`, `fabricated_charge` and `sabotage`, in
-js/intrigue.js and js/justice.js (labelled regions mark them). The contract moves each
-into the plot row (`hostile`, `outcome`, `severity`, `eligibility`, `methods`,
-`targetLimits` and `ai`) read from one table by both intrigue and justice, with the five
-default rows reproducing today. data/plots_west.js, plots_east.js and plots_south.js
-join `FBDATA.plots` and add no rows yet. AI plot choice will read per-row weights in the
-labelled region of js/agency.js.
+Every `FBDATA.plots` row with `hostile:true` is a hostile plot; no engine list of plot
+ids remains. The row declares its outcome, its hearing severity for a failed and a
+successful attempt, whether it is violent or warns the protagonist, its target limits,
+its AI weight and its eligibility. The labelled region of js/intrigue.js reads them
+(`FB.intriguePlotKind`, `FB.intriguePlotEligible`, `FB.intrigueAiPlotRanking`) and the
+region of js/justice.js reads the same row for offense kinds and severities, so a
+hearing and a court never disagree.
+
+Outcome kinds are engine rules the row selects and parameterizes: `death` (kinslayer as
+before), `captive` (a secret captivity under the captor court's captivity profile, see
+Captivity profiles in docs/designs/descent.md: a profile other than the default is kept
+on the captive and its own ransom price replaces the intrigue ransom), `leverage`,
+`foothold` (strikes one of the declared foothold kinds, with liege favor and Standing
+fallbacks), `countyModifier`, `opinion`, `trait` (for example blinding), `exile` (the
+justice exile record, out of the sovereign realm's counties for five years), `deposition`
+(the realm passes to its heir as at an abdication; never the protagonist's realm) and
+`disgrace` (prestige, and liege favor for a vassal ruler as the measure of legitimacy).
+Foothold kinds (`restoration`, `office`, `council`, `landed`, `claim`) are the ordered
+list `FBDATA.intrigue.footholdKinds`; each id is an engine rule. Hearing severity is the
+row's severity plus the existing raise for a ruler, clergy or heir target, at most 4;
+justice records the plot id as the offense kind with the row's severity at most 3. A
+proven successful death marks a murderer and a captive outcome an abductor. The one
+lethal or abduction AI scheme per target is `targetLimits.onePerTarget`.
+
+Eligibility (eras, years, cultures and faiths with their lineages, the plotting sovereign
+realm's government form, systems) gates the target lists, the player's start and AI
+choice; a plot under way runs on. AI plot choice lives in the labelled region of
+js/agency.js (`FB.aiPlotOrder`): an intrigue decision policy's `schemeOrder` stands alone,
+otherwise the ruler's trait order comes first and the remaining plots follow by
+`ai.weight`, ties in table order, weight 0 never chosen. The order is a deterministic
+ranking with no random draw, so the seeded stream of a campaign is unchanged; a row
+without a weight, severity or flag takes the value its outcome kind had before rows
+declared it, so older mod rows behave as before.
+
+The five default rows reproduce the former outcomes, hearing severities, offense
+severities, sentences, conduct and AI choice exactly. data/plots_west.js, plots_east.js
+and plots_south.js join `FBDATA.plots` and add no rows yet. Technology impact is none
+(`plot_kinds`): a plot is people, money and opportunity at a court, and its own
+eligibility places it in time and culture.
 
 Raid eligibility is likewise one validated configuration record rather than duplicated
 culture and faith literals. `FBDATA.raidingTraditions` owns ordered culture, exact-faith,

@@ -351,6 +351,12 @@ window.FBDATA = window.FBDATA || {};
         rationale:'Capture, ransom, release and treatment are what befalls a beaten leader under the captor court’s law, not a capability a household researches. Profiles change the terms only, and a captive without a matching profile keeps the default terms.'
       },
       /* ----- end revolts and descent reviews ----- */
+      /* ----- Court life as data: plot kind review ----- */
+      plot_kinds:{
+        mode:'none',
+        rationale:'A hostile plot is a matter of people, money, nerve and opportunity at a court, not of research. Its outcome, severity and limits come from its row, and the eras, places and faiths it belongs to are its own eligibility.'
+      },
+      /* ----- end court life plot kind review ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],
         fallback:'Turnshoe Boots and Nasal Helm remain available without technology.',

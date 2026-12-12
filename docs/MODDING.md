@@ -6145,8 +6145,11 @@ add the following optional schema:
 }
 ```
 
-Core hostile outcomes are `death`, `captive`, `leverage`, `foothold`, and
-`covert_sabotage`. Core scopes are same-sovereign named characters and own/adjacent
+This older string form of `outcome` still reads: `death`, `captive`, `leverage` and
+`foothold` name those outcome kinds, and on a county plot any other string names a county
+modifier (the core sabotage plot used `covert_sabotage`). The default rows now declare
+`outcome` as an object with their severity, limits and AI weight; see Court life as data:
+plot kinds. Core scopes are same-sovereign named characters and own/adjacent
 foreign-border counties. `hidden:true` keeps a definition resolvable for an old active
 save but removes it from new setup. Hostile resolution is engine-owned: do not add an
 `event` or `plot_end` effect. Exact target, ruler generation, method, accomplice, and
@@ -6211,9 +6214,10 @@ attack the player and cannot be declared on.
 Plots, scheduled gatherings and historical ambitions share one layout. Regional data files
 join the existing tables at load, the numbers the intrigue and tournament engines used to
 fix are data with unchanged defaults, and labelled regions in the engine files mark where
-each later contract is read. Nothing in this section adds a mod root or saved field; mods
-keep using `plots`, `intrigue`, `tournaments`, `tournamentRules` and
-`historicalAmbitions`. The moved constant fields join a mod stack's signature only once a
+each later contract is read. Nothing in this section adds a mod root; mods keep using
+`plots`, `intrigue`, `tournaments`, `tournamentRules` and `historicalAmbitions`. The only
+saved addition is the optional `profileId` of an intrigue captive held under a captivity
+profile other than `default`. The moved constant fields join a mod stack's signature only once a
 mod authors one of them in the same root, so unchanged older stacks keep their
 signatures.
 
@@ -6303,26 +6307,112 @@ step of 25 stay fixed engine rules because player text states them.
 
 ### Court life as data: plot kinds
 
-Reserved for the plot kind contract; the engine reads none of these fields yet. Today
-the five default plots `assassination`, `abduction`, `blackmail`, `fabricated_charge`
-and `sabotage` are hostile by engine list, and their outcomes, offense severity, conduct
-and one-lethal-scheme-per-target rule are keyed to those ids. The contract moves each
-into the plot row, and the five default rows reproduce today's behaviour:
+Every row of `plots` with `hostile:true` is a hostile plot: the player can start it,
+AI rulers can start it and justice tries it. Its row declares what it does. An object
+`outcome` makes the row a full plot kind, checked whole; a row with the older string
+outcome has only the fields below that it sets checked. A rejected import changes
+nothing.
 
-- `hostile`: true for a hostile plot, replacing the engine list.
-- `outcome`: `{ kind, ... }` with kind `death`, `captive` (through the captivity
-  profile), `leverage`, `foothold` (with a declared foothold kind), `countyModifier`
-  (with a modifier id), `opinion` (with a change), `trait` (with a trait id such as
-  blinded or maimed), `exile`, `deposition` (with a named claimant) or `disgrace`
-  (prestige and legitimacy loss).
-- `severity`: `{ failed, successful }`, hearing severities 1-4 read by both intrigue and
-  justice; the existing raise for a ruler, clergy or heir target stays.
-- `eligibility`: `eras`, `yearMin`, `yearMax`, `cultures` and `faiths` (with lineage),
-  `governmentForms` and `systems`.
-- `methods`: the existing method list.
-- `targetLimits`: `{ onePerTarget }`, replacing the one lethal or abduction scheme per
-  target rule.
-- `ai`: `{ weight }`, the chance weight of AI scheme choice.
+| Field | Value |
+| --- | --- |
+| `hostile` | `true` |
+| `target` | `intrigue_county` for a `countyModifier` outcome, otherwise `intrigue_character` |
+| `need`, `baseChance`, `methods` | as above; `need` above 0, `baseChance` 0-1, 1-8 methods with unique ids |
+| `outcome` | `{kind, ...}`, one of the kinds below |
+| `severity` | `{failed, successful}`, integers 1-4: the hearing severity of a failed and of a successful attempt |
+| `violent` | `true` adds 1 cruelty to the plotter's and accomplice's conduct, as an attempt or a leak |
+| `warning` | `true` warns the protagonist when an AI plot of this kind targets them or their household |
+| `targetLimits` | `{onePerTarget}`: running AI plots whose rows set it share one plot per target |
+| `ai` | `{weight}`, 0-1000: the order of AI plot choice; 0 leaves the plot to the player |
+| `eligibility` | optional, at least one of the fields below |
+
+| Outcome kind | Fields | Effect of a success |
+| --- | --- | --- |
+| `death` | | The target dies; a plotter who kills close kin becomes a Kinslayer. |
+| `captive` | | The plotter holds the target in secret captivity (one captive at a time). The captor court's captivity profile is read as in Captivity profiles: a profile other than `default` is kept on the captive record, and its own `ransomByTier` price for the captive's station (0-4), when above 0, replaces the `captiveRansoms` demand. |
+| `leverage` | | The plotter holds leverage over the target for `leverageDays` (one at a time). |
+| `foothold` | `footholds` (optional list of foothold kinds), `favorLoss`, `standingLoss` (0-100) | Only targets holding a foothold, among `footholds` when given, are offered. The plot strikes it; a struck landed foothold costs its realm `favorLoss` liege favor. When nothing can be struck, a vassal ruler target loses `favorLoss` liege favor, or else `standingLoss` Standing. |
+| `countyModifier` | `modifier`, a county modifier id | The county gains the modifier. |
+| `opinion` | `change`, an integer from -100 to 100, not 0 | The target's regard for the plotter moves by `change`: Standing toward the protagonist, regard between two rulers, or the target's personal opinion. |
+| `trait` | `trait`, a trait id | The target gains the trait; someone who already has it is not offered. |
+| `exile` | | A target who rules nothing, is not the protagonist and is not held captive leaves the counties of the sovereign realm for the nearest county outside them, loses any office and is recorded as exiled for five years, as with a sentence of exile. |
+| `deposition` | `claimant`: `heir` | The target's realm passes to its heir under its succession law as at an abdication; the target lives. The protagonist and the protagonist's realm are never targets. |
+| `disgrace` | `prestige` (0-10000), `legitimacy` (0-100), at least one above 0 | The target loses `prestige`; a vassal ruler target also loses `legitimacy` points of liege favor. |
+
+The hearing severity of an exposed attempt is the row's `severity`, raised by one when
+the target rules, serves the church or has a royal line or claim, at most 4. Justice
+records the offense under the plot id with the same row severity, at most 3, and a proven
+killing outranks other cases of equal severity. A proven successful `death` plot marks the
+plotter and accomplice as murderers and a `captive` plot as abductors.
+
+A row that leaves out `severity`, `violent`, `warning`, `targetLimits` or `ai` takes what
+its outcome kind had before rows declared them, so an older mod row keeps its behaviour:
+
+| Outcome kind | `severity` | `violent`, `warning`, `onePerTarget` | `ai.weight` |
+| --- | --- | --- | --- |
+| `death` | 3, 4 | all true | 50 |
+| `captive` | 2, 2 | all true | 40 |
+| `leverage` | 1, 1 | false | 30 |
+| `foothold` | 2, 2 | false | 20 |
+| `countyModifier` | 1, 1 | `violent` only | 10 |
+| any other | 1, 1 | false | 1 |
+
+`eligibility` gates starting a plot: the target lists, the player's start and AI choice.
+A plot already under way runs on.
+
+| Field | Value |
+| --- | --- |
+| `eras` | era ids; the campaign's era must be listed |
+| `yearMin`, `yearMax` | integers; the current year must lie between them |
+| `cultures`, `faiths` | ids; the plotter's culture or faith, or one it descends from, must be listed |
+| `governmentForms` | government form ids; the government form of the sovereign realm the plotter acts for must be listed |
+| `systems` | system ids; each must be enabled for the plotter |
+
+When an AI ruler starts its yearly plot, an `aiDecisionPolicies` intrigue policy's
+`schemeOrder` stands alone. Otherwise the ruler's trait scheme order comes first and
+every other hostile plot follows by `ai.weight`, highest first and ties in table order;
+plots weighted 0 and plots the ruler is not eligible for are left out. The ruler starts
+the first plot in that order that has a target. The order is a ranking, not a draw.
+
+`intrigue.footholdKinds` lists the political footholds a charge can strike and blackmail
+can expose, in the order a person's foothold is read: any of `restoration` (a
+restoration right), `office` (a court office), `council` (a council seat), `landed` (a
+realm) and `claim`. `intrigue.footholdFavorLoss` (0-100, default 25) is the liege favor a
+landed foothold costs when blackmail exposes it, and the loss of an older string
+`foothold` row.
+
+The defaults are assassination (`death`, severity 3/4, violent, warning, one per target,
+weight 50), abduction (`captive`, 2/2, violent, warning, one per target, 40), blackmail
+(`leverage`, 1/1, 30), fabricated charge (`foothold`, favor and Standing loss 25, 2/2, 20)
+and sabotage (`countyModifier` `covert_sabotage`, 1/1, violent, 10). The newer row fields,
+object outcomes and foothold constants join a mod stack's signature only once a mod
+authors one of them, so unchanged older stacks keep their signatures.
+
+```json
+{
+  "name": "Blinding plots",
+  "traits": {
+    "blinded": { "name": "Blinded", "icon": "🕶", "class": "condition",
+      "desc": "Robbed of sight.", "mar": -3, "inherit": 0, "noRandom": true }
+  },
+  "plots": {
+    "blinding": {
+      "name": "Blinding", "icon": "🕶", "need": 12,
+      "desc": "Have a rival blinded so that they can no longer lead.",
+      "hostile": true, "scope": "character_same_sovereign", "offense": "blinding",
+      "target": "intrigue_character", "accomplice": true, "baseChance": 0.3,
+      "outcome": { "kind": "trait", "trait": "blinded" },
+      "methods": [
+        { "id": "careful", "name": "Hired Knife", "profile": "careful" },
+        { "id": "forceful", "name": "Ambush", "profile": "forceful" }
+      ],
+      "severity": { "failed": 2, "successful": 3 }, "violent": true,
+      "targetLimits": { "onePerTarget": true }, "ai": { "weight": 35 },
+      "eligibility": { "eras": ["early_medieval", "high_medieval"] }
+    }
+  }
+}
+```
 
 ### Court life as data: gatherings
 
