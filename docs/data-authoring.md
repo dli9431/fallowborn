@@ -477,7 +477,7 @@ permission with an independently registered household decision.
 
 Lifecycle and tournament authoring
 
-eventSubscriptions and tournamentRules are public behaviour catalogues. The former binds existing or same-import events to typed simulation moments. The latter supplies tournament resolution, participation, capability, prize routing, team support and AI/default selection alongside the existing tournament content tables. The harbor-contracts.json and dune-contracts.json subsystem fixtures add different subscriptions, contest rules, tactics, programmes and scales. Definitions are validated against their effective counterpart tables before application. Detailed fields and limits are in docs/MODDING.md.
+eventSubscriptions and tournamentRules are public behaviour catalogues. The former binds existing or same-import events to typed simulation moments. The latter supplies tournament resolution, participation, capability, prize routing, team support, programme outcomes, incident schedules, real competitors and AI/default selection, including hosting profiles by government form or culture, alongside the existing tournament content tables. The harbor-contracts.json and dune-contracts.json subsystem fixtures add different subscriptions, contest rules, tactics, programmes and scales. Definitions are validated against their effective counterpart tables before application. Detailed fields and limits are in docs/MODDING.md.
 
 traitMechanics is also a public behaviour root. Its supported channels include tournamentPower and tournamentElitePenalty (0-100) in addition to the documented family, religious, intrigue, justice and ruler preference channels. The strongest value on the character applies for each tournament channel; the elite penalty applies only to an elite track.
 
@@ -730,7 +730,7 @@ A period, culture or role that does the same kind of work with its own wording, 
 
 ## Court life as data
 
-Plots, scheduled gatherings and historical ambitions are authored in regional files so that each region can be written without editing a shared table: data/plots_<region>.js, data/gatherings_<region>.js and data/ambitions_<region>.js for the West, East and South, and data/circus_factions.js for gathering factions. Each regional file declares one literal staging table, holds a labelled block per table and joins its shared table at load, rejecting an id that already exists. Mods keep using the plots, intrigue, tournaments, tournamentRules and historicalAmbitions roots. Exact fields are in docs/MODDING.md (Court life as data).
+Plots, scheduled gatherings and historical ambitions are authored in regional files so that each region can be written without editing a shared table: data/plots_<region>.js, data/gatherings_<region>.js and data/ambitions_<region>.js for the West, East and South, and data/circus_factions.js for gathering factions. Each regional file declares one literal staging table, holds a labelled block per table and joins its shared table at load, rejecting an id that already exists. Mods keep using the plots, intrigue, tournaments, tournamentRules and historicalAmbitions roots, and add gathering factions through the gatheringFactions root. Exact fields are in docs/MODDING.md (Court life as data).
 
 ### Scheme and gathering constants
 
@@ -742,7 +742,7 @@ Add a period plot to the labelled block of its region's plots file. A hostile pl
 
 ### Gatherings
 
-Add a period programme or activity to its region's gatherings file together with its same-id rule row, using the existing tournaments and tournamentRules fields, era and venue gates and an existing technology capability where a gate applies. Gathering factions wait for the gathering contract, which reads FBDATA.gatheringFactions.
+Add a period programme or activity to its region's gatherings file together with its same-id rule row, using the tournaments and tournamentRules fields, era and venue gates and an existing technology capability where a gate applies. A programme is data, not an engine branch: choose a track resolution (duel, team, score, ranking with place shares, or wager with stake and payout), or resolution none with no contests for a feast, assembly, fair or festival of jobs and spectating; declare what a completed edition changes in outcomes (host and guest Standing, venue county modifiers, gathering faction standing, the traded good); move, skip or replace incidents in incidents; let real AI characters compete through competitors; and rename editions by faith or culture tradition or period through presentation variants. AI hosting terms and programme choice per government form or culture go in tournamentRules.hostingProfiles, never in an engine branch. Gathering factions are rows of data/circus_factions.js (or the gatheringFactions mod root) with their own standing bounds; they are groups, not realms or characters. The independent imports in tests/e2e/specs/gatherings.spec.js, a feast-and-fair configuration and a circus configuration with a wager race, a ranking and real competitors, exercise every field through the ordinary JSON import. Exact fields are in docs/MODDING.md (Court life as data: gatherings). Technology impact is none (gathering_programmes): each programme keeps its own period and technology requirement.
 
 ### Historical ambitions
 
