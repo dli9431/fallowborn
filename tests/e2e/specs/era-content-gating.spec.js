@@ -18,12 +18,47 @@ dependsOnRuntime(__filename, [
 ]);
 dependsOnRuntime(__filename, ['data/events_household_life.js', 'data/events_faith_life.js',
   'data/events_public_life.js', 'js/bookmark_sources.js', 'data/bookmark_manifest.js']);
+dependsOnRuntime(__filename, ['data/rise_insular.js', 'data/events_rise_insular.js',
+  'data/events_church_rulers.js', 'data/actions_451.js', 'data/events_actions_451.js',
+  'data/events_actions_568.js', 'data/events_actions_634.js', 'data/events_actions_1241.js',
+  'data/gatherings_west.js', 'data/gatherings_east.js', 'data/gatherings_south.js']);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { startParityGame } = require('../support/game/parity');
 const { startGames, bookGames } = require('../support/game/tournaments');
+
+// Pack rise_after_conquest opens in 1067, with the path for the English after the conquest.
+const AFTER_CONQUEST_EVENTS = ['rise_conquest_new_lords', 'rise_conquest_buy_back', 'rise_conquest_inquest',
+  'rise_conquest_lords_war'];
+// Pack church_rulers is high medieval from 1070.
+const CHURCH_RULER_EVENTS = ['church_rulers_protector_stays', 'church_rulers_fugitive_altar',
+  'church_rulers_relics', 'church_rulers_chapter_split', 'church_rulers_town_charter',
+  'church_rulers_hard_winter', 'church_rulers_peace_oath', 'church_rulers_protector_men',
+  'church_rulers_altar_refuge', 'church_rulers_pilgrims_pass', 'church_rulers_canons_vote',
+  'church_rulers_charter_meeting', 'church_rulers_church_grain', 'church_rulers_new_tenant'];
+/* Events without a pack that only a dated deed queues. The two from the 451
+   action list are late antique; the others carry years or bookmarks of their
+   own that close them in 476. */
+const DEED_EVENTS_OPEN_476 = ['curial_tax_quota', 'federate_muster'];
+const DEED_EVENTS = DEED_EVENTS_OPEN_476.concat(['saint_shrine_568', 'frankish_pleas_568',
+  'roman_petitions_568', 'persian_audience_568', 'campaign_supplies_634', 'mosque_judgment_634',
+  'wartime_petitions_634', 'steppe_shamans_1241']);
+/* Regional gathering programmes open in 867. Closed by then or not yet open:
+   circus games (late antique), Champagne fair (from 1096), Nowruz and Mihragan
+   (to 651) and the Arabian poetry fair (to 747). */
+const GATHERINGS_867 = [
+  'west_marchfield', // to 987
+  'west_thing', // to 1300
+  'west_oenach', // to 1168
+  'west_feast', // any date
+  'east_hippodrome_blues', 'east_hippodrome_greens', // 451 to 1204
+  'east_imperial_banquet', 'east_slavic_summer', 'east_steppe_games', 'east_kurultai', // any date
+  'chovgan_games', // any date
+  'eid_feast', // from 624
+  'coptic_mulid', 'ethiopian_timkat' // any date
+];
 
 for (const bookmark of ['867', '1066']) {
   test(bookmark + ' retains every original event, ambition defaults and papal seeds', async function ({ page }, testInfo) {
@@ -60,6 +95,9 @@ for (const bookmark of ['867', '1066']) {
     }
     // The later-start life pack is closed as a whole, with or without readers.
     expected.push(...result.laterLife);
+    expected.push(...AFTER_CONQUEST_EVENTS);
+    // The church rulers pack is not an early medieval one, so 867 never lists it.
+    if (bookmark === '1066') expected.push(...CHURCH_RULER_EVENTS);
     // A pack fixture can exercise several choices on one event.
     expect(result.excluded.sort()).toEqual(Array.from(new Set(expected)).sort());
     expect(result.medievalLifeReaders).toEqual([]);
@@ -120,9 +158,13 @@ test('476 packs explicitly declare membership and reject medieval direct and que
     });
     s.eventQueue = [{ id:'caravan_factor_guard_contract', ctx:{} }]; s.slotDays = [];
     const queued = FB.pickDailyEvents(s).map(function (ev) { return ev.id; });
-    return { untagged:untagged, blocked:blocked, shared:shared, pure:pure, queued:queued };
+    const untaggedOpen = untagged.filter(function (id) { return FB.eventPeriodEnabled(s, FB.eventById(id)); });
+    const untaggedRandom = untagged.filter(function (id) { return !(FB.eventById(id).trigger || {}).never; });
+    return { untagged:untagged.sort(), untaggedOpen:untaggedOpen.sort(), untaggedRandom:untaggedRandom,
+      blocked:blocked, shared:shared, pure:pure, queued:queued };
   });
-  expect(result).toEqual({ untagged:[], blocked:[true,true,true,true,true],
+  expect(result).toEqual({ untagged:DEED_EVENTS.slice().sort(), untaggedOpen:DEED_EVENTS_OPEN_476,
+    untaggedRandom:[], blocked:[true,true,true,true,true],
     shared:Array(14).fill(true), pure:true, queued:[] });
 });
 
@@ -426,12 +468,12 @@ test('the hosting form shows only programmes in the authored period', async func
       return rows.map(function (row) { return row.value; });
     });
   };
-  expect(await values()).toEqual(['martial','mounted']);
+  expect(await values()).toEqual(['martial','mounted'].concat(GATHERINGS_867));
   await page.evaluate(function () {
     FBDATA.tournaments.programmes.lists.yearMin = FB.state.date.year;
     FB.ui.showHostGames();
   });
-  expect(await values()).toEqual(['martial','mounted','lists']);
+  expect(await values()).toEqual(['martial','mounted','lists'].concat(GATHERINGS_867));
 });
 
 test('the papal College label follows institution data in an unchanged campaign year', async function ({ page }, testInfo) {
