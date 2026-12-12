@@ -7414,9 +7414,58 @@ window.FB = window.FB || {};
   FB.fns = FB.fns || {};
   /* ===== Revolts and descent: distraint descent path =====
      The distraint step reads its descent path (FBDATA.descentPaths, default
-     row default_distraint) here: the seizure order and the last-claim event
-     by station in FB.fns.distraint_seize. docs/designs/descent.md (Revolts
-     and descent as data) gives the shape. Nothing reads it yet. */
+     row default_distraint, resolved by FB.descentPathFor in js/wars.js):
+     the seizure order of FB.fns.distraint_seize and distraint_yield_one,
+     the last-claim event by station, the fall of FB.fns.bondage_submit
+     (a ladder or colonate bondage in place of the station scenes) and
+     tax-farm forfeiture in place of the bailiffs. docs/designs/descent.md
+     (Revolts and descent as data) gives the shape. */
+  const DISTRAINT_ORDER = ['holdings', 'herds', 'plots'];
+  function distraintPath(state) {
+    const p = state && state.player;
+    return p && FB.descentPathFor ? FB.descentPathFor(state, 'distraint', p.charId) : null;
+  }
+  function seizureOrder(path) {
+    const c = path && path.consequences;
+    return c && Array.isArray(c.seizureOrder) && c.seizureOrder.length ? c.seizureOrder : DISTRAINT_ORDER;
+  }
+  function distraintAlternative(path, kind) {
+    return path && path.alternative && path.alternative.kind === kind ? path.alternative : null;
+  }
+  /* The last claim the path names for the family's station: the first entry
+     whose station meaning the family has, the station-free last entry
+     otherwise. */
+  function lastClaimEvent(state, path) {
+    const list = path && path.events && path.events.lastClaim, p = state.player;
+    if (!Array.isArray(list)) return null;
+    for (const entry of list) {
+      if (!entry.station || FB.station.has(p, entry.station, state)) return entry.event;
+    }
+    return null;
+  }
+  /* Tax-farm forfeiture: the farm goes back whole in place of the bailiffs
+     or the sentence. The named assets (holdings and herds unless the path
+     says otherwise) and the path's share of the coin are forfeit. */
+  FB.descentForfeit = function (state, alt) {
+    const p = state.player;
+    const assets = alt && Array.isArray(alt.assets) && alt.assets.length ? alt.assets : DISTRAINT_ORDER.slice(0, 2);
+    if (assets.indexOf('holdings') >= 0) {
+      const holdings = FB.holdingList(state);
+      holdings.splice(0, holdings.length);
+    }
+    if (assets.indexOf('herds') >= 0 && FB.riseHerds.total(state)) delete p.riseHerds;
+    if (assets.indexOf('plots') >= 0) {
+      const plots = FB.landPlots(state);
+      plots.splice(0, plots.length);
+    }
+    const share = alt && typeof alt.coinShare === 'number' ? alt.coinShare : 0;
+    const coin = Math.floor(Math.max(0, p.gold) * share);
+    p.gold -= coin;
+    FB.news(state, FB.msg('news.descent.tax_farm_forfeit',
+      '📜 The tax farm is forfeit: what the household farmed goes back to the treasury, with {money:coin}.',
+      { coin:coin }));
+    return true;
+  };
   /* ===== end distraint descent path ===== */
   function defaultedLoans(state) {
     const out = [];
@@ -7466,14 +7515,11 @@ window.FB = window.FB || {};
       loan.face = 0;
     }
   }
-  /* take one asset — the cheapest holding, else animals up to the sum owed,
-     else one land plot — against the open defaults; returns the gold value
-     applied, 0 when nothing is left */
-  function seizeOneAsset(state) {
-    const holdings = FB.holdingList(state);
-    const plots = FB.landPlots(state);
-    let value = 0;
-    if (holdings.length) {
+  /* Each kind of asset the bailiffs may take: the gold value taken, or null
+     when the family has none of it. */
+  const DISTRAINT_TAKE = {
+    holdings:function (state, holdings) {
+      if (!holdings.length) return null;
       let bestId = null, bestCost = Infinity;
       for (const id of holdings) {
         const def = FBDATA.holdings[id];
@@ -7481,20 +7527,36 @@ window.FB = window.FB || {};
         if (cost < bestCost) { bestCost = cost; bestId = id; }
       }
       holdings.splice(holdings.indexOf(bestId), 1);
-      value = bestCost;
       FB.news(state, FB.msg('news.finance.distraint_holding',
         '⚖ The bailiffs take {asset} against the debt.',
         { asset: FB.dataParam('holding', bestId) }));
-    } else if (FB.riseHerds.total(state)) {
-      value = FB.riseHerds.seize(state, totalDefaultDue(state));
-    } else if (plots.length) {
+      return bestCost;
+    },
+    herds:function (state) {
+      return FB.riseHerds.total(state) ? FB.riseHerds.seize(state, totalDefaultDue(state)) : null;
+    },
+    plots:function (state, holdings, plots) {
+      if (!plots.length) return null;
       plots.splice(0, 1);
-      value = FB.landPlotCost ? FB.landPlotCost() : 120;
+      const value = FB.landPlotCost ? FB.landPlotCost() : 120;
       FB.news(state, FB.msg('news.finance.distraint_plot',
         '⚖ The bailiffs mark off a family plot against the debt.', {}));
-    } else {
-      return 0;
+      return value;
     }
+  };
+  /* take one asset in the path's seizure order (by default the cheapest
+     holding, else animals up to the sum owed, else one land plot) against
+     the open defaults; returns the gold value applied, 0 when nothing is
+     left */
+  function seizeOneAsset(state, order) {
+    const holdings = FB.holdingList(state);
+    const plots = FB.landPlots(state);
+    let value = null;
+    for (const kind of order || DISTRAINT_ORDER) {
+      value = DISTRAINT_TAKE[kind](state, holdings, plots);
+      if (value !== null) break;
+    }
+    if (value === null) return 0;
     let remaining = value;
     for (const loan of defaultedLoans(state)) {
       if (remaining <= 0) break;
@@ -7520,13 +7582,15 @@ window.FB = window.FB || {};
     return FB.settleFinanceDefault(state);
   };
   FB.fns.distraint_can_yield = function (state) {
-    return FB.holdingList(state).length > 0 || FB.landPlots(state).length > 0 ||
-      FB.riseHerds.total(state) > 0;
+    const order = seizureOrder(distraintPath(state));
+    return order.indexOf('holdings') >= 0 && FB.holdingList(state).length > 0 ||
+      order.indexOf('plots') >= 0 && FB.landPlots(state).length > 0 ||
+      order.indexOf('herds') >= 0 && FB.riseHerds.total(state) > 0;
   };
   /* the voluntary version: one asset handed over quietly, no writ served */
   FB.fns.distraint_yield_one = function (state) {
     if (!FB.fns.distraint_can_yield(state)) return;
-    seizeOneAsset(state);
+    seizeOneAsset(state, seizureOrder(distraintPath(state)));
     if (totalDefaultDue(state) <= 0.01) {
       FB.news(state, FB.msg('news.finance.distraint_cleared',
         '⚖ The distraint is satisfied; what is left is yours again.', {}));
@@ -7535,28 +7599,52 @@ window.FB = window.FB || {};
   /* the sentence served: bailiffs take what they find until the book-debt is
      covered — and if nothing is left to take, the bondage court sits next */
   FB.fns.distraint_seize = function (state) {
-    const p = state.player;
+    const p = state.player, path = distraintPath(state);
     delete p.flags.debt_distraint;
+    /* tax-farm forfeiture: the farm is forfeit in place of the bailiffs and
+       the debt is extinguished with it; the path's fall follows */
+    if (distraintAlternative(path, 'tax_farm_forfeiture')) {
+      for (const loan of defaultedLoans(state)) { loan.status = 'settled'; loan.face = 0; }
+      FB.descent.after(state, path);
+      return;
+    }
+    const order = seizureOrder(path);
     let guard = 0;
     while (totalDefaultDue(state) > 0.01 && guard++ < 50) {
-      if (!seizeOneAsset(state)) break;
+      if (!seizeOneAsset(state, order)) break;
     }
     if (totalDefaultDue(state) <= 0.01) {
       FB.news(state, FB.msg('news.finance.distraint_cleared',
         '⚖ The distraint is satisfied; what is left is yours again.', {}));
     } else {
-      const eventId = FB.station.isGentry(p, state) ? 'manor_forfeit' :
-        (FB.station.isFreeholder(p, state) ? 'bondage_sentence' : 'debt_labor_sentence');
-      FB.queueEvent(state, eventId, {});
+      const eventId = lastClaimEvent(state, path);
+      if (eventId) FB.queueEvent(state, eventId, {});
     }
   };
   /* One settlement handler, three station-specific scenes: manor forfeiture,
-     enserfment, or extraordinary labor at the serf floor. */
+     enserfment, or extraordinary labor at the serf floor. A path's ladder,
+     or colonate bondage to the lowest rung, takes the place of the scenes;
+     its consequences and fall event follow. */
   FB.fns.bondage_submit = function (state) {
-    const p = state.player;
+    const p = state.player, path = distraintPath(state);
     for (const loan of defaultedLoans(state)) { loan.status = 'settled'; loan.face = 0; }
     delete p.flags.debt_distraint;
-    if (FB.station.isGentry(p, state)) {
+    const colonate = distraintAlternative(path, 'colonate_bondage');
+    const target = colonate ? FB.descent.lowestTier(state, p.tier)
+      : path && path.ladder ? FB.descent.ladderTier(state, path.ladder, p.tier) : null;
+    const scenes = target === null;
+    if (!scenes && FB.station.above(p.tier, target, state)) {
+      const before = p.tier;
+      if (FB.station.isGentle(p, state) && !FB.station.isGentle(target, state)) p.manor = null;
+      FB.setPlayerTier(state, target, { tenureFormationReason: 'debt_bondage' });
+      FB.news(state, colonate
+        ? FB.msg('news.descent.colonate_bondage',
+          '⛓ The court binds the household to the soil it works, as coloni of the creditor. The debt is cleared.', {})
+        : FB.msg('news.descent.distraint_fall',
+          '⛓ The court clears the debt against the family’s station; the household falls in rank.', {}), {
+        outcomeImpacts:[{ type:'rank', action:'changed', before:before, after:target, permanent:true }]
+      });
+    } else if (scenes && FB.station.isGentry(p, state)) {
       p.manor = null;
       FB.setPlayerTier(state, 1);
       const rank = FB.risePaths.title(state, 1);
@@ -7564,7 +7652,7 @@ window.FB = window.FB || {};
         '⛓ Your recognized land passes to the creditor. The debt is cleared, and the family falls to the rank of {rank}.', { rank:rank })
         : FB.msg('news.economy.bondage_gentry',
           '⛓ The {term:manor} passes to the creditor. The debt is extinguished, and the family falls to freeholder.', {}));
-    } else if (FB.station.isFreeholder(p, state)) {
+    } else if (scenes && FB.station.isFreeholder(p, state)) {
       FB.setPlayerTier(state, 0, { tenureFormationReason: 'debt_bondage' });
       FB.news(state, FB.msg('news.economy.bondage',
         '⛓ The court binds your family to the land for the debt. You are the lord’s now, body and plow.', {}));
@@ -7573,6 +7661,7 @@ window.FB = window.FB || {};
       FB.news(state, FB.msg('news.economy.bondage_serf',
         '⛓ Extraordinary labor in the lord’s fields clears the debt without changing the family’s station.', {}));
     }
+    if (path && FB.descent) FB.descent.after(state, path, { ladder:false, alternative:false });
   };
   /* flight preserves freedom and tier — but the debt and the default travel
      with the family, and the lenders have long memories */

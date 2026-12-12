@@ -137,6 +137,8 @@ stands — the war drifts without orders — while health bleeds (never below
 (`ransomSeasonReleaseChance` 0.2, plus Intrigue). Peace opens the cell too:
 `FB.endPlayerWar` frees the prisoner with a notice. Commoners are robbed,
 not ransomed — the mechanic stays tier ≥3, as it was in the chronicles.
+These are the terms of the default captivity profile; the captor court's law
+may set others ([Captivity profiles](#captivity-profiles)).
 
 ## Distraint & debt bondage (commoners, tiers 0–2)
 
@@ -238,85 +240,206 @@ Final downfall aftermaths briefly distinguish retaining rule, fleeing after defe
 The falls above and capture and ransom are being moved into typed tables beside
 the revolt tables of [war.md](war.md#revolts-and-descent-as-data), which also
 gives the shared rules (load order, compiled indexes, saved ids, protected
-default ids). `data/descent_paths.js` (`FBDATA.descentPaths`) and
-`data/captivity_profiles.js` (`FBDATA.captivityProfiles`) load empty and
-nothing reads them yet: every step still behaves as described above. Their
-labelled regions are js/wars.js (the descent steps and captivity of
-js/world.js, reached through the exported functions named below) and
-js/economy.js (distraint). Descent stays player-only, but no record assumes the
-player.
+default ids). `data/descent_paths.js` (`FBDATA.descentPaths`) holds the descent
+paths below, and the descent steps read them; with the default rows every step
+behaves as described above. `data/captivity_profiles.js`
+(`FBDATA.captivityProfiles`) holds the default captivity profile, read by the
+capture and ransom rules. Their labelled regions are js/wars.js (the descent
+steps and captivity of js/world.js, reached through the exported functions named
+below) and js/economy.js (distraint). Descent stays player-only, but no record
+assumes the player.
 
 ### Descent paths
 
 `FBDATA.descentPaths` is keyed by permanent path id; each row serves one step.
-A record:
+Mods add or replace rows by id with the `descentPaths` key (MODDING.md,
+Descent paths). A record:
 
 - `step`: `lapse`, `submission`, `attainder`, `distraint`, `devastation` or
   `land_loss`.
-- `match`: `governments` (form ids), `legalTraditions`, `cultures` and `eras`;
-  a default row has none.
-- `trigger`: the step's entry condition (for example the strength ratio and
-  siege or defeat state of a submission, or the Standing gate of attainder).
-- `ladder`: the fall, `{rankDown:n}`, `{station:id}` or `{risePathStep:id}`.
-- `events`: event ids by moment.
-- `consequences`: `prestigeMultiplier`, `seizureOrder` (for example holdings,
-  herds, plots) and `flags` set or cleared.
-- `alternative`: null, or another fall in place of the feudal one:
-  `clientage` or `tribute` instead of homage, `tax_farm_forfeiture`,
-  `colonate_bondage` or `exile` to another court.
+- `match`: lists of `governments` (government form ids), `legalTraditions`,
+  `cultures` (a culture also matches its parent cultures) and `eras`. A row
+  matches when every list it gives names one of the person's. Every row needs
+  a `match` except the step's default row, `default_<step>`, which has none.
+- `trigger`: the step's entry numbers. Lapse: `warnDays`, `demoteDays` and
+  `prestigeCost`, standing in for `titleLapseWarnDays`, `titleLapseDemoteDays`
+  and `titleLapsePrestigeCost`. Submission: `strengthRatio` (for
+  `submissionStrengthRatio`), `siegeClock` and `defeatsFromBreak`. Attainder:
+  `standingGate` (for `attainderStandingGate`). Devastation: `chance` (for
+  `devastationChance`). Distraint and land loss take none. A number a row
+  does not set keeps its balance value, so era, government form, bookmark and
+  mod balance layers still apply.
+- `ladder`: exactly one of `{rankDown:n}` (1 to 7 rungs down the house's own
+  ladder), `{station:n}` (band 0 to 7) or `{risePathStep:n}` (a rise path's
+  band 0 to 3). Devastation takes none and land loss takes only `station` or
+  `risePathStep`. A ladder never raises a house.
+- `events`: event ids by moment. Lapse: `warning` and `fall`. Submission:
+  `offer` and `fall`. Distraint: `lastClaim`, a list of `{station, event}`
+  entries (the first whose station meaning, such as `isGentry`, the family
+  holds is queued; the last entry has no station and serves everyone else),
+  and `fall`. Every other step: `fall`.
+- `consequences`: `prestigeMultiplier` (0 to 1) and `flags` (`set` and
+  `clear` lists of flag ids); `seizureOrder` for distraint (from `holdings`,
+  `herds` and `plots`); `fleePrestigeMultiplier` for land loss.
+- `alternative`: null, or a fall in place of the feudal one. Submission:
+  `clientage` (`prestigeCost`, 0 to 1000, default 15) or `tribute` (`perRank`
+  coin times the victor's rank, `prestigeCost`). Attainder: `court_exile` or
+  `tax_farm_forfeiture`. Distraint: `tax_farm_forfeiture` or
+  `colonate_bondage`. Land loss: `court_exile`. `tax_farm_forfeiture` takes
+  `assets` (from `holdings`, `herds` and `plots`; holdings and herds when
+  omitted) and `coinShare` (0 to 1, none when omitted).
 
-The default rows reproduce today: `default_lapse` (one rung after
-`titleLapseDemoteDays`), `default_submission` (`war_submission_offer` once the
-enemy is `submissionStrengthRatio` times stronger and its siege clock reaches 2
-or the defender is one defeat from breaking), `default_attainder`
-(`felony_mark`, `attainderStandingGate`, `attainder_summons` and
-`attainder_sentence`), `default_distraint` (holdings, family herds, then land
-plots, cheapest first; the last claim `manor_forfeit`, `bondage_sentence` or
-`debt_labor_sentence` by station), `default_devastation` (`devastationChance`,
-`home_burned`, `home_burned2` and `lord_protection`) and `default_land_loss`
-(`FB.loseAllLand`: tier 2, prestige times 0.4, or 0.6 after flight, and the
-`df_*` slide cleared).
+A row inherits each `trigger`, `events` and `consequences` field it leaves out,
+and its `ladder`, from its step's default row.
+
+The default rows reproduce the behaviour above: `default_lapse` (the
+`hc_hollow_crown` warning, then one rung down), `default_submission`
+(`war_submission_offer` at siege clock 2 or one defeat from breaking),
+`default_attainder` (the yield clears `felony_mark` and `felony_doom`),
+`default_distraint` (holdings, family herds, then land plots, cheapest first;
+the last claim `manor_forfeit`, `bondage_sentence` or `debt_labor_sentence` by
+station), `default_devastation` (the raid and protection scenes stay lifecycle
+subscriptions) and `default_land_loss` (landless gentry, band 2, prestige times
+0.4, or 0.6 after flight, and the `df_*` slide cleared). Their trigger numbers
+are the balance keys named above.
 
 `FB.descentPathFor(state, step, charId)` returns the most specific row of that
-step matching the character's government form, legal tradition, culture and
-era, or the step's default row. The descent code of js/world.js
-(`FB.checkTierPromotions` for the lapse, `FB.maybeOfferSubmission`, the
-`attainder_*` handlers, `FB.devastationSeason`, `FB.loseAllLand`) and
-`FB.fns.distraint_seize` in js/economy.js read it.
+step matching the character's government form, legal tradition
+(`FB.justiceTradition`), culture and era (more match lists first, then table
+order), or the step's default row. It is pure and reads the person only when a
+matching row exists. The table is compiled into a per-step index once and
+rebuilt only when a mod is applied or the table is replaced. Nothing new is
+saved: the path is resolved for the player's head of house each time a step
+runs, so older saves need no change. `FB.descent.catalogFaults(data)` is the
+pure check the mod validator and the spec use.
+
+How each step reads its path:
+
+- Lapse: `FB.checkTierPromotions` runs with the row's numbers in place of the
+  balance keys, and the daily deadline check in js/main.js reads the same
+  window (`FB.descentLapseWindow`). The row's warning event replaces
+  `hc_hollow_crown`. After the one-rung fall a longer `ladder` takes the style
+  further while each rung still rules a realm, loosing vassals of equal rank;
+  then come `consequences` and the `fall` event.
+- Submission: eligibility uses `strengthRatio`; the offer comes at
+  `siegeClock` or `defeatsFromBreak` and queues the `offer` event.
+  `FB.fns.war_submit` kneels as before unless the row names an alternative.
+  Clientage ends the war for `prestigeCost` prestige: no new liege, every
+  county and the house's own banner stay. Tribute pays `perRank` times the
+  victor's rank in coin (at most the coin held) and `prestigeCost`, and ends
+  the war. A rebel's war keeps the ordinary kneel, which returns the rebel to
+  the renounced lord. Once the war has ended the ladder (only to rungs that
+  still rule a realm), consequences and fall event follow.
+- Attainder: `FB.fns.attainder_risk` reads `standingGate`; after
+  `FB.fns.attainder_yield` (which loses all land) come the ladder,
+  consequences, alternative and fall event.
+- Distraint: the bailiffs take assets in `seizureOrder`, and an asset the order
+  leaves out is never taken (`distraint_can_yield` follows it). The last claim
+  follows the station entries. `FB.fns.bondage_submit` falls by the row's
+  ladder, or to the lowest rung for colonate bondage (tenure formation
+  `debt_bondage`), in place of the station scenes; a family already at the
+  bottom works the debt off for 5 prestige. Then come consequences and the
+  fall event. Tax-farm forfeiture replaces the bailiffs: the defaulted loans
+  are settled, the named assets and `coinShare` of the coin are forfeit, then
+  come the ladder, consequences and fall event.
+- Devastation: `FB.devastationSeason` reads `chance`; consequences and the
+  fall event follow a commendation.
+- Land loss: `FB.loseAllLand` (but not a papal transition) uses the row's
+  prestige multipliers in place of 0.4 and 0.6 and a ladder band below landless
+  gentry when that band holds no land, then flags, court exile and the fall
+  event.
+
+Court exile moves the household to the nearest capital of a living sovereign
+realm other than the one that cast it down, found by walking the county map
+from home. The house leaves its liege and its local roles; with no such court
+in reach it stays where it is.
+
+Technology impact: none (`descent_paths` in `FBDATA.techImpactReviews`). Paths
+describe how a house falls, in every era and without research; the alternative
+falls are consequences, not options to unlock.
+
+#### Presentation
+
+The offer, warning, last-claim and fall events are ordinary events, so their
+options show the usual costs. A clientage or tribute path changes the preview of
+the kneel option (`war_submit`) to the coin, the prestige and the war's end it
+will cost. News reports each alternative fall (`news.descent.clientage`,
+`news.descent.tribute`, `news.descent.court_exile`,
+`news.descent.tax_farm_forfeit`, `news.descent.colonate_bondage`) and a
+ladder's fall (`news.descent.lapse_further`, `news.descent.distraint_fall`, the
+latter two with the rank change chip). The distraint writ panel and the preview
+of handing over one asset still describe the default seizure order.
 
 ### Captivity profiles
 
 `FBDATA.captivityProfiles` is keyed by legal tradition id, with the global
-default under `default`. A record:
+default under `default`. A row keyed by any other id is a culture default and
+lists its `cultures`. A record:
 
 - `cultures`: optional culture ids for which the profile is the culture default.
 - `capture`: `base` and `encircled` odds.
 - `escape`: `cap`, `divisor` and `floor` of the (Martial + Intrigue) escape.
-- `ransomByTier`: the captor's price by the prisoner's tier.
+- `ransomByTier`: the captor's price by the prisoner's tier; a missing or zero
+  price is 30.
 - `release`: `seasonChance`, `intrigueDivisor` and `cap` of the seasonal release.
 - `health` (`chance`, `loss`, `floor`) and `authorityLoss`, each season.
+- `hostageAge`: the youngest age a child may be given as a hostage.
 - `settlement`: ransom forms offered, from `coin`, `land` and `hostages`.
-- `treatments`: `{id, event}` options (`custody`, `cloister`, `mutilation`
-  where a tradition practised it, or `sale` through the existing captive sale).
-- `events`: event ids by moment; the default uses `prison_ransom`.
+- `treatments`: `{id, event, chance, raidProfile?}` rows (`custody`, `cloister`,
+  `mutilation` where a tradition practised it, or `sale` through the existing
+  captive sale).
+- `events`: event ids by moment, `ransom` (at capture) and optionally `release`
+  (after a seasonal escape).
+
+A row's omitted fields take the default row's; `capture`, `escape`, `release`,
+`health` and `events` are merged field by field.
 
 The `default` profile reproduces today: capture `captureChanceBase` (0.35) or
 `captureChanceEncircled` (0.6), escape (Martial + Intrigue) / 200 capped at 0.3
 with odds never below 0.05, `ransomByTier`, release
 `ransomSeasonReleaseChance` (0.2) plus Intrigue / 200 capped at 0.5, a 0.3
 chance of losing 1 health (never below 1) and 2 crown authority each season,
-and ransom paid in coin or a border county.
+ransom paid in coin or a border county, no treatment, and `prison_ransom`. It
+leaves the capture odds, the prices and the release chance out, so those stay
+the balance keys, read through `FB.balanceFor` for the captor's realm.
 
 `FB.captivityProfileFor(state, captorRealmId, captiveCharId)` returns the row of
-the captor court's legal tradition (`FB.justiceTradition`), else the first row
-whose `cultures` lists the captor's culture, else `default`. Capture and
-captivity in js/world.js (`FB.maybeCapturePlayer`, `FB.warCaptivityTick`) read
-it.
+the captor court's legal tradition, else the first row whose `cultures` lists
+the captor ruler's culture, else `default`, with every field resolved. The
+tradition is `FB.justiceTradition` for a ruler who exists as a person. For any
+other court it is read from the realm's faith, government and legal identity, so
+asking creates nobody and draws no number. A row for the tradition therefore
+always wins over a culture default.
 
-The escape, release, health and authority constants and the submission trigger
-are still literals in js/world.js, and the loss of all land multipliers and tier
-are literals in `FB.loseAllLand`; the descent path and captivity contracts move
-them into these default rows.
+js/wars.js replaces `FB.maybeCapturePlayer`, `FB.warCaptivityTick` and the
+`prison_*` handlers of js/world.js with rules that read the row. The row is
+fixed at capture: `player.captivityProfileId` is saved only when it is not the
+default, and a missing or unknown id reads the default row. Without treatments
+the draws are the same as before.
+
+After a capture the treatments are tried in order, each by its `chance`, and the
+first that succeeds queues its event. A treatment's consequences are the event's
+options. The handlers an event may use are:
+
+| Condition | Effect | Result |
+| --- | --- | --- |
+| `prison_can_pay` | `prison_pay` | Pay the row's price (needs `coin`). |
+| `prison_can_cede` | `prison_cede_land` | Sign over a county (needs `land`). |
+| `prison_can_hostage` | `prison_give_hostage` | Go free; the youngest living child of `hostageAge` or more stays as an intrigue captive until the captor dies or is succeeded (needs `hostages`). |
+| (context only) | `prison_release` | Go free without a ransom. |
+| `prison_sale_open` | `prison_sell` | Lose every holding and be taken by the existing captive sale, under the treatment's `raidProfile`. |
+
+A sale treatment is tried only while that sale would take the protagonist.
+
+### Presentation
+
+Captivity is presented by its events. Each settlement or treatment option shows
+its consequence before it is taken: the exact ransom, the hostage's name, the
+county of a sale, or freedom without payment. An option whose form the row does
+not offer is unavailable. There is no separate screen.
+
+The submission trigger and the loss of all land multipliers and band are named
+by the default descent paths, which the descent steps read.
 
 ## Breaking the sovereign peace
 

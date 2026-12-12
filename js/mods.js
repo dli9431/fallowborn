@@ -36,6 +36,7 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('actionRoles');
   authoringRoots.push('focusDefaults');
   authoringRoots.push('focusSuccessors');
+  authoringRoots.push('captivityProfiles');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
   let installedCatalogues = null;
@@ -298,6 +299,7 @@ window.FBMODS = window.FBMODS || [];
       delete features.synodal_settlement_fee;
       effective.techImpactReviews = Object.assign({},effective.techImpactReviews,{features:features});
     }
+    if (roots) courtLifeSignatureView(effective, roots);
     return effective;
   }
   // Native authoring evidence for roots deliberately omitted from effective-1
@@ -484,6 +486,7 @@ window.FBMODS = window.FBMODS || [];
         window.FBDATA = sameDefinition(mod,normalized) ? prepared.data : prepareRequirements(normalized).data;
         mod = normalized;
         authoringRoots.forEach(function (key) { if (own(mod,key)) roots[key] = true; });
+        noteCourtLifeAuthoring(mod, roots);
         // A former policy record now sets its deed or focus routine, so the routine is authored.
         var legacyPolicies = own(mod,'actionPolicies') && FB.legacyActionPolicyRoutines ?
           FB.legacyActionPolicyRoutines(mod.actionPolicies,FBDATA.deedRoutines,FBDATA.focusRoutines) : null;
@@ -814,7 +817,8 @@ window.FBMODS = window.FBMODS || [];
     rulerConversionTargets:true,
     courtChanges:true,
     governmentPowers:true,
-    herdKinds:true, herdPerils:true
+    herdKinds:true, herdPerils:true,
+    captivityProfiles:true
   };
 
   function plainObject(value) {
@@ -1709,6 +1713,50 @@ window.FBMODS = window.FBMODS || [];
     }
   }
 
+  /* ===== Court life as data: validators =====
+     One region per court life contract (docs/MODDING.md, Court life as
+     data). The constant groups moved out of js/intrigue.js and
+     js/tournaments.js merge field by field over the live group, so a mod
+     may change one number; the owning engine file checks the merged group. */
+  const COURT_LIFE_INTRIGUE_GROUPS = ['schemeOdds','captiveEscape','sacredOffense'];
+  /* Every moved field. They stay out of the effective catalogue fingerprint
+     until a mod authors one of the same root, so unchanged older stacks
+     keep their signatures. */
+  const COURT_LIFE_INTRIGUE_FIELDS = COURT_LIFE_INTRIGUE_GROUPS.concat(['aiAccompliceChance','aiSeasonProgressDays']);
+  function courtLifeFields(root) {
+    return root === 'intrigue' ? COURT_LIFE_INTRIGUE_FIELDS : FB.tournaments.constantGroups();
+  }
+  function noteCourtLifeAuthoring(mod, roots) {
+    [['intrigue','courtLifeIntrigue'],['tournamentRules','courtLifeGatherings']].forEach(function (row) {
+      const patch = mod && mod[row[0]];
+      if (plainObject(patch) && courtLifeFields(row[0]).some(function (key) { return own(patch, key); })) roots[row[1]] = true;
+    });
+  }
+  function courtLifeSignatureView(effective, roots) {
+    [['intrigue','courtLifeIntrigue'],['tournamentRules','courtLifeGatherings']].forEach(function (row) {
+      if (!plainObject(effective[row[0]]) || roots[row[1]]) return;
+      const view = Object.assign({}, effective[row[0]]);
+      courtLifeFields(row[0]).forEach(function (key) { delete view[key]; });
+      effective[row[0]] = view;
+    });
+  }
+  function courtLifeGroup(base, patch, path) {
+    return plainObject(base) && plainObject(patch) ? combinedTable(base, patch, path) : patch;
+  }
+  /* ----- Court life as data: plot kind validators -----
+     Reserved for the plot kind contract; validateIntrigue below keeps the
+     current plot and intrigue checks. */
+  /* ----- end court life plot kind validators ----- */
+  /* ----- Court life as data: gathering validators -----
+     Reserved for the gathering contract; FB.tournaments.validateData keeps
+     the current programme, track and constant checks. */
+  /* ----- end court life gathering validators ----- */
+  /* ----- Court life as data: historical ambition validators -----
+     Reserved for the historical ambition contract;
+     FB.validateHistoricalAmbitions keeps the current checks. */
+  /* ----- end court life historical ambition validators ----- */
+  /* ===== end court life validators ===== */
+
   function mergedIntrigue(additions) {
     const base = FBDATA.intrigue || {};
     const out = {};
@@ -1719,7 +1767,8 @@ window.FBMODS = window.FBMODS || [];
     if (additions) {
       for (const key in additions) {
         if (own(additions, key) && key !== 'methodProfiles') {
-          out[key] = additions[key];
+          out[key] = COURT_LIFE_INTRIGUE_GROUPS.indexOf(key) >= 0
+            ? courtLifeGroup(out[key], additions[key], 'intrigue.' + key) : additions[key];
         }
       }
     }
@@ -1732,15 +1781,17 @@ window.FBMODS = window.FBMODS || [];
       onlyFields(additions, {
         maxAiSchemes:true, aiStartsPerYear:true,
         aiPlayerFacingPerYear:true, aiActorCooldownYears:true,
-        leverageDays:true, captiveRansoms:true, methodProfiles:true
+        leverageDays:true, captiveRansoms:true, methodProfiles:true,
+        schemeOdds:true, aiAccompliceChance:true, aiSeasonProgressDays:true,
+        captiveEscape:true, sacredOffense:true
       }, 'intrigue');
     } else if (own(mod, 'intrigue')) {
       fail('intrigue', 'must be an object.');
     }
     const effective = mergedIntrigue(additions);
-    const boundedIntegers = {
-      maxAiSchemes:6, aiStartsPerYear:2, aiPlayerFacingPerYear:1
-    };
+    const constantFaults = FB.intrigueConstantFaults(effective);
+    if (constantFaults.length) fail('intrigue', constantFaults.join(' '));
+    const boundedIntegers = FB.intriguePoolLimitMaximum();
     for (const key in boundedIntegers) {
       const value = effective[key];
       if (!finiteNumber(value) || Math.floor(value) !== value || value < 0 ||
@@ -2472,8 +2523,9 @@ window.FBMODS = window.FBMODS || [];
      policies; M.apply calls applyLocalLife after it merges modifiers. Each
      labelled region below owns one part. None of their tables is a mod key
      yet, so a mod naming fxKeys, localFolkProfiles, localFolkVenues or
-     settlementKinds is rejected as unsupported and these regions change
-     nothing. The moved local life balance keys are checked with every
+     settlementKinds is rejected as unsupported. The conditional modifier
+     region checks every mod's composed modifier catalogue; the others
+     change nothing yet. The moved local life balance keys are checked with every
      balance layer in js/balance.js. Design: docs/MODDING.md (Local life as
      data). */
   function validateLocalLife(mod) {
@@ -2488,10 +2540,23 @@ window.FBMODS = window.FBMODS || [];
   }
 
   /* ===== Local life: conditional modifier and effect key validator ===== */
+  /* FBDATA here is the mod's staged composition, so the whole modifier
+     catalogue is checked as it would run: every fx key registered in
+     FBDATA.fxKeys for the row's scope, and well-formed attach conditions
+     naming known terrains, climate zones, season kinds, settlement kinds,
+     holy sites and landmarks. A mod changing those references is checked
+     too. fxKeys itself is not a mod key: a key needs engine code to read
+     it. */
   function validateConditionalModifiers(mod) {
+    if (!FB.modifierCatalogFaults) return mod;
+    if (own(mod, 'modifiers') && !plainObject(mod.modifiers)) fail('modifiers', 'must be an object keyed by id.');
+    const faults = FB.modifierCatalogFaults(FBDATA);
+    if (faults.length) fail('modifiers', faults[0]);
     return mod;
   }
+  // Merged rows change FBDATA.modifiers in place; recompile the index.
   function applyConditionalModifiers(mod) {
+    if (FB.invalidateModifierCatalogue) FB.invalidateModifierCatalogue();
     return mod;
   }
   /* ===== end conditional modifier and effect key validator ===== */
@@ -3203,8 +3268,13 @@ window.FBMODS = window.FBMODS || [];
       staged.rulerFaithTargets = mod.rulerFaithTargets.slice();
     }
     if (mod.rulerTraits) staged.rulerTraits = mod.rulerTraits.slice();
-    if (mod.intrigue) staged.intrigue = Object.assign({}, live.intrigue, mod.intrigue,
-      { methodProfiles:combinedTable(live.intrigue.methodProfiles, mod.intrigue.methodProfiles, 'intrigue.methodProfiles') });
+    if (mod.intrigue) {
+      staged.intrigue = Object.assign({}, live.intrigue, mod.intrigue,
+        { methodProfiles:combinedTable(live.intrigue.methodProfiles, mod.intrigue.methodProfiles, 'intrigue.methodProfiles') });
+      COURT_LIFE_INTRIGUE_GROUPS.forEach(function (group) {
+        if (own(mod.intrigue, group)) staged.intrigue[group] = courtLifeGroup(live.intrigue[group], mod.intrigue[group], 'intrigue.' + group);
+      });
+    }
     if (mod.tournaments) {
       staged.tournaments = JSON.parse(JSON.stringify(live.tournaments));
       ['scales','programmes','tracks','tactics'].forEach(function (group) {
@@ -3231,6 +3301,9 @@ window.FBMODS = window.FBMODS || [];
       staged.tournamentRules = Object.assign({}, staged.tournamentRules, mod.tournamentRules);
       ['scales','programmes','tracks','tactics'].forEach(function (group) {
         staged.tournamentRules[group] = combinedTable(priorRules[group], mod.tournamentRules[group], 'tournamentRules.' + group);
+      });
+      FB.tournaments.constantGroups().forEach(function (group) {
+        if (own(mod.tournamentRules, group)) staged.tournamentRules[group] = courtLifeGroup(priorRules[group], mod.tournamentRules[group], 'tournamentRules.' + group);
       });
     }
     if (own(mod, 'currency')) staged.currency = mod.currency;
@@ -3714,6 +3787,9 @@ window.FBMODS = window.FBMODS || [];
         if (key === 'methodProfiles') {
           mergeTable(FBDATA.intrigue.methodProfiles,
             mod.intrigue.methodProfiles);
+        } else if (COURT_LIFE_INTRIGUE_GROUPS.indexOf(key) >= 0) {
+          FBDATA.intrigue[key] = courtLifeGroup(FBDATA.intrigue[key],
+            mod.intrigue[key], 'intrigue.' + key);
         } else {
           FBDATA.intrigue[key] = mod.intrigue[key];
         }
@@ -3883,6 +3959,7 @@ window.FBMODS = window.FBMODS || [];
       Object.keys(mod.religiousCases || {}).forEach(function (id) { authoredRoots.religiousProfiles[id] = true; });
     }
     if (own(mod.techImpactReviews && mod.techImpactReviews.features || {},'synodal_settlement_fee')) authoredRoots.synodalFeeImpact = true;
+    noteCourtLifeAuthoring(mod, authoredRoots);
     // Newly exposed roots join the fingerprint only when authored. Otherwise
     // exposing an existing engine table would invalidate unchanged older mods.
     // Bind to the definitions actually installed, including inherited defaults
@@ -3959,8 +4036,7 @@ window.FBMODS = window.FBMODS || [];
      after figures and garments; M.apply calls applyRevoltsAndDescent after
      the mod balance layer. Each labelled region below owns one table: revolt
      kinds, historical uprisings, breakaway profiles, descent paths and
-     captivity profiles. They are currently inert: none of these tables is a
-     mod key yet, so a mod naming one is still refused as unsupported. */
+     captivity profiles. Each of the five tables is a mod key. */
   function validateRevoltsAndDescent(mod) {
     validateRevoltKinds(mod);
     validateHistoricalUprisings(mod);
@@ -3976,47 +4052,301 @@ window.FBMODS = window.FBMODS || [];
     applyCaptivityProfiles(mod);
   }
 
-  /* ===== Revolts and descent: revolt kind validator ===== */
+  /* ===== Revolts and descent: revolt kind validator =====
+     Mods may add or replace revolt kinds (revoltKinds), merged by kind id; a
+     kind the mod names replaces the one before it whole. The root stays out
+     of the effective catalogue fingerprint until a mod authors it. Each row
+     is checked by FB.revoltKindFaults (js/rebellions.js) against the staged
+     catalogue, so it may name a privilege, modifier, office or event the
+     same mod adds, and the default kind cannot be removed. Validation writes
+     nothing; applying the rows has the engine recompile its kind index. */
+  var REVOLT_KINDS_ROOT = 'revoltKinds';
+  PUBLIC_KEYS[REVOLT_KINDS_ROOT] = true;
+  if (authoringRoots.indexOf(REVOLT_KINDS_ROOT) < 0) authoringRoots.push(REVOLT_KINDS_ROOT);
   function validateRevoltKinds(mod) {
+    if (!own(mod, REVOLT_KINDS_ROOT)) return mod;
+    var rows = mod[REVOLT_KINDS_ROOT];
+    if (!plainObject(rows)) fail(REVOLT_KINDS_ROOT, 'must be an object keyed by id.');
+    if (!FB.revoltKindFaults) fail(REVOLT_KINDS_ROOT, 'needs the revolt engine, which is not loaded.');
+    var staged = FBDATA[REVOLT_KINDS_ROOT] || {}, fallback = FB.revoltKindDefault();
+    if (!plainObject(staged[fallback])) fail(REVOLT_KINDS_ROOT + '.' + fallback, 'is the default revolt kind and cannot be removed.');
+    var faults = [];
+    Object.keys(rows).forEach(function (id) {
+      faults.push.apply(faults, FB.revoltKindFaults(id, rows[id], FBDATA));
+    });
+    if (faults.length) fail(REVOLT_KINDS_ROOT, faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyRevoltKinds(mod) {
+    if (!own(mod, REVOLT_KINDS_ROOT) || !plainObject(mod[REVOLT_KINDS_ROOT])) return mod;
+    if (!plainObject(FBDATA[REVOLT_KINDS_ROOT])) FBDATA[REVOLT_KINDS_ROOT] = {};
+    mergeTable(FBDATA[REVOLT_KINDS_ROOT], mod[REVOLT_KINDS_ROOT]);
+    if (FB.revoltKindsChanged) FB.revoltKindsChanged();
     return mod;
   }
   /* ===== end revolt kind validator ===== */
 
-  /* ===== Revolts and descent: historical uprising validator ===== */
+  /* ===== Revolts and descent: historical uprising validator =====
+     historicalUprisings rows are added or replaced by id. The root stays out
+     of the effective catalogue fingerprint until a mod authors it. A row may
+     name a bookmark or place a campaign lacks; it is inert there. */
+  PUBLIC_KEYS.historicalUprisings = true;
+  authoringRoots.push('historicalUprisings');
   function validateHistoricalUprisings(mod) {
+    if (!own(mod, 'historicalUprisings')) return mod;
+    if (!plainObject(mod.historicalUprisings)) fail('historicalUprisings', 'must be an object keyed by id.');
+    Object.keys(mod.historicalUprisings).forEach(function (id) {
+      validateUprisingRow(mod.historicalUprisings[id], id, 'historicalUprisings.' + id);
+    });
     return mod;
   }
+  function validateUprisingRow(row, id, path) {
+    if (!/^[a-z][a-z0-9_]*$/.test(id)) fail(path, 'needs a lower case id.');
+    onlyFields(row, { name:true, news:true, kind:true, window:true, places:true, conditions:true,
+      chance:true, leader:true, storyFoundation:true }, path);
+    ['name', 'news'].forEach(function (key) {
+      if (typeof row[key] !== 'string' || !row[key].trim()) fail(path + '.' + key, 'must be non-empty text.');
+    });
+    // The default revolt kind is a shipped row no mod may remove.
+    if (typeof row.kind !== 'string' || !own(FBDATA.revoltKinds || {}, row.kind))
+      fail(path + '.kind', 'names no revolt kind.');
+    onlyFields(row.window, { yearMin:true, yearMax:true }, path + '.window');
+    var from = row.window.yearMin, to = row.window.yearMax;
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to - from > 500)
+      fail(path + '.window', 'needs whole years with yearMin no later than yearMax, at most 500 apart.');
+    if (!plainObject(row.places) || !Object.keys(row.places).length)
+      fail(path + '.places', 'must list county or title ids by bookmark id.');
+    Object.keys(row.places).forEach(function (bookmark) {
+      var list = row.places[bookmark];
+      validateIdList(list, path + '.places.' + bookmark);
+      if (list.some(function (place) { return !/^[a-z0-9_]+$/.test(place); }))
+        fail(path + '.places.' + bookmark, 'holds a value that is not a county or title id.');
+    });
+    if (row.conditions !== undefined) {
+      var conditions = row.conditions, at = path + '.conditions';
+      onlyFields(conditions, { holderFaiths:true, holderCultures:true, supportBelow:true,
+        atWar:true, governments:true }, at);
+      [['holderFaiths', FBDATA.religions], ['holderCultures', FBDATA.cultures],
+        ['governments', FBDATA.governmentForms]].forEach(function (pair) {
+        if (conditions[pair[0]] !== undefined) validateIdList(conditions[pair[0]], at + '.' + pair[0], pair[1]);
+      });
+      if (conditions.supportBelow !== undefined && (!finiteNumber(conditions.supportBelow) ||
+          conditions.supportBelow < -100 || conditions.supportBelow > 100))
+        fail(at + '.supportBelow', 'must be a support value from -100 to 100.');
+      if (conditions.atWar !== undefined && typeof conditions.atWar !== 'boolean')
+        fail(at + '.atWar', 'must be true or false.');
+    }
+    if (!finiteNumber(row.chance) || row.chance <= 0 || row.chance > 1)
+      fail(path + '.chance', 'must be a yearly chance above 0 and at most 1.');
+    var leader = row.leader;
+    onlyFields(leader, { generate:true, characterId:true }, path + '.leader');
+    if ((leader.generate === undefined) === (leader.characterId === undefined))
+      fail(path + '.leader', 'needs exactly one of generate or characterId.');
+    if (leader.generate !== undefined) {
+      var made = leader.generate, madeAt = path + '.leader.generate';
+      onlyFields(made, { culture:true, faith:true, sex:true }, madeAt);
+      if (!own(FBDATA.cultures, made.culture)) fail(madeAt + '.culture', 'names no culture.');
+      if (!own(FBDATA.religions, made.faith)) fail(madeAt + '.faith', 'names no faith.');
+      if (made.sex !== undefined && made.sex !== 'm' && made.sex !== 'f') fail(madeAt + '.sex', 'must be m or f.');
+    } else if (typeof leader.characterId !== 'string' || !leader.characterId) {
+      fail(path + '.leader.characterId', 'must be a character or bookmark actor id.');
+    }
+    if (row.storyFoundation !== undefined) {
+      var story = (FBDATA.storyInstances || {})[row.storyFoundation] ||
+        (FBDATA.storyFoundations || {})[row.storyFoundation];
+      if (!story || story.type !== 'polity_foundation')
+        fail(path + '.storyFoundation', 'names no polity foundation.');
+    }
+  }
   function applyHistoricalUprisings(mod) {
+    if (!own(mod, 'historicalUprisings')) return mod;
+    FBDATA.historicalUprisings = combinedTable(FBDATA.historicalUprisings,
+      mod.historicalUprisings, 'historicalUprisings');
+    FB.registerUprisingMessages(mod.historicalUprisings);
     return mod;
   }
   /* ===== end historical uprising validator ===== */
 
   /* ===== Revolts and descent: breakaway profile validator ===== */
+  /* breakawayProfiles rows are keyed by government form id or default, and a
+     mod row replaces the whole row. The root stays out of the effective
+     catalogue fingerprint until a mod authors it. */
+  var BREAKAWAY_ROOT = 'breakawayProfiles';
+  PUBLIC_KEYS[BREAKAWAY_ROOT] = true;
+  if (authoringRoots.indexOf(BREAKAWAY_ROOT) < 0) authoringRoots.push(BREAKAWAY_ROOT);
   function validateBreakawayProfiles(mod) {
+    if (!own(mod, BREAKAWAY_ROOT)) return mod;
+    if (!plainObject(mod[BREAKAWAY_ROOT])) fail(BREAKAWAY_ROOT, 'must be an object keyed by government form id or default.');
+    // Only the mod's own rows are checked, against the staged catalogue, so a
+    // row may name a form, culture, faith, era or event the same mod adds.
+    var faults = FB.breakawayProfileFaults(mod[BREAKAWAY_ROOT], FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyBreakawayProfiles(mod) {
+    if (!own(mod, BREAKAWAY_ROOT)) return mod;
+    if (!plainObject(FBDATA[BREAKAWAY_ROOT])) FBDATA[BREAKAWAY_ROOT] = {};
+    mergeTable(FBDATA[BREAKAWAY_ROOT], mod[BREAKAWAY_ROOT]);
+    FB.breakawayProfilesReset();
     return mod;
   }
   /* ===== end breakaway profile validator ===== */
 
-  /* ===== Revolts and descent: descent path validator ===== */
+  /* ===== Revolts and descent: descent path validator =====
+     Mods may add or replace descent paths (descentPaths), merged by path
+     id. The root stays out of the effective catalogue fingerprint until a
+     mod authors it. Validation reads the staged catalogue, so a path may
+     name an event, government form, legal tradition, culture or era the
+     same mod adds; FB.descent.catalogFaults (js/wars.js) is pure, and
+     nothing is written before every check passes. Applying recompiles the
+     path index. */
+  PUBLIC_KEYS.descentPaths = true;
+  if (authoringRoots.indexOf('descentPaths') < 0) authoringRoots.push('descentPaths');
   function validateDescentPaths(mod) {
+    if (!own(mod, 'descentPaths')) return mod;
+    if (!plainObject(mod.descentPaths)) fail('descentPaths', 'must be an object keyed by path id.');
+    if (!FB.descent || typeof FB.descent.catalogFaults !== 'function') {
+      fail('descentPaths', 'needs the descent path resolver, which is not loaded.');
+    }
+    var faults = FB.descent.catalogFaults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyDescentPaths(mod) {
+    if (!own(mod, 'descentPaths')) return mod;
+    if (!plainObject(FBDATA.descentPaths)) FBDATA.descentPaths = {};
+    mergeTable(FBDATA.descentPaths, mod.descentPaths);
+    FB.descent.invalidate();
     return mod;
   }
   /* ===== end descent path validator ===== */
 
   /* ===== Revolts and descent: captivity profile validator ===== */
   function validateCaptivityProfiles(mod) {
+    if (!own(mod, 'captivityProfiles')) return mod;
+    const additions = mod.captivityProfiles;
+    const table = combinedTable(FBDATA.captivityProfiles, additions, 'captivityProfiles');
+    const traditions = combinedTable(FBDATA.legalTraditions, mod.legalTraditions, 'legalTraditions');
+    const raids = mod.raidingTraditions && mod.raidingTraditions.profiles ||
+      (FBDATA.raidingTraditions || {}).profiles || {};
+    const events = Object.create(null);
+    [FBDATA.events, mod.events].forEach(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (ev) {
+        if (ev && typeof ev.id === 'string') events[ev.id] = true;
+      });
+    });
+    const forms = { coin:true, land:true, hostages:true };
+    function number(value, min, max, path) {
+      if (!finiteNumber(value) || value < min || value > max) {
+        fail(path, 'must be a number from ' + min + ' to ' + max + '.');
+      }
+    }
+    function group(value, ranges, path) {
+      onlyFields(value, ranges, path);
+      for (const key in value) if (own(value, key)) {
+        number(value[key], ranges[key][0], ranges[key][1], path + '.' + key);
+      }
+    }
+    function eventId(id, path) {
+      if (typeof id !== 'string' || !events[id]) fail(path, 'must name an existing event.');
+    }
+    function row(value, path) {
+      onlyFields(value, { cultures:true, capture:true, escape:true, ransomByTier:true, release:true,
+        health:true, authorityLoss:true, hostageAge:true, settlement:true, treatments:true,
+        events:true }, path);
+      if (own(value, 'capture')) group(value.capture, { base:[0, 1], encircled:[0, 1] }, path + '.capture');
+      if (own(value, 'escape')) group(value.escape, { cap:[0, 1], divisor:[1, 100000], floor:[0, 1] },
+        path + '.escape');
+      if (value.release !== undefined) group(value.release,
+        { seasonChance:[0, 1], intrigueDivisor:[1, 100000], cap:[0, 1] }, path + '.release');
+      if (own(value, 'health')) group(value.health, { chance:[0, 1], loss:[0, 100], floor:[1, 100] },
+        path + '.health');
+      if (own(value, 'authorityLoss')) number(value.authorityLoss, 0, 100, path + '.authorityLoss');
+      if (own(value, 'hostageAge')) number(value.hostageAge, 0, 100, path + '.hostageAge');
+      if (own(value, 'ransomByTier')) {
+        const prices = value.ransomByTier;
+        if (!Array.isArray(prices) || !prices.length || prices.length > 8) {
+          fail(path + '.ransomByTier', 'must be an array of 1 to 8 prices.');
+        }
+        prices.forEach(function (price, i) {
+          number(price, 0, 1000000, path + '.ransomByTier[' + i + ']');
+        });
+      }
+      if (own(value, 'settlement')) {
+        const list = value.settlement;
+        if (!Array.isArray(list) || !list.length || list.some(function (form, i) {
+          return !own(forms, form) || list.indexOf(form) !== i;
+        })) fail(path + '.settlement', 'must list coin, land or hostages once each.');
+      }
+      if (own(value, 'treatments')) {
+        const list = value.treatments, seen = Object.create(null);
+        if (!Array.isArray(list) || list.length > 8) {
+          fail(path + '.treatments', 'must be an array of at most 8 treatments.');
+        }
+        list.forEach(function (entry, i) {
+          const at = path + '.treatments[' + i + ']';
+          onlyFields(entry, { id:true, event:true, chance:true, raidProfile:true }, at);
+          if (typeof entry.id !== 'string' || !/^[a-z][a-z0-9_]*$/.test(entry.id) || seen[entry.id]) {
+            fail(at + '.id', 'needs a unique snake_case id.');
+          }
+          seen[entry.id] = true;
+          eventId(entry.event, at + '.event');
+          number(entry.chance, 0, 1, at + '.chance');
+          if (own(entry, 'raidProfile') && (typeof entry.raidProfile !== 'string' ||
+              !own(raids, entry.raidProfile))) {
+            fail(at + '.raidProfile', 'must name a raid profile.');
+          }
+        });
+      }
+      if (own(value, 'events')) {
+        onlyFields(value.events, { ransom:true, release:true }, path + '.events');
+        for (const moment in value.events) if (own(value.events, moment)) {
+          eventId(value.events[moment], path + '.events.' + moment);
+        }
+      }
+    }
+    const listed = Object.create(null);
+    for (const id in table) if (own(table, id)) {
+      const value = table[id], path = 'captivityProfiles.' + id;
+      const isDefault = value === table.default;
+      if (own(additions, id)) {
+        if (!/^[a-z][a-z0-9_]*$/.test(id)) fail(path, 'needs a snake_case id.');
+        row(value, path);
+        if (isDefault && own(value, 'cultures')) fail(path + '.cultures', 'is not used by the default row.');
+        if (!isDefault && !own(traditions, id) && !own(value, 'cultures')) {
+          fail(path, 'must be keyed by a legal tradition or list cultures.');
+        }
+      }
+      if (!own(value, 'cultures')) continue;
+      if (!Array.isArray(value.cultures) || !value.cultures.length) {
+        fail(path + '.cultures', 'must be a non-empty array of culture ids.');
+      }
+      value.cultures.forEach(function (culture, i) {
+        if (typeof culture !== 'string' || !/^[a-z][a-z0-9_]*$/.test(culture) || listed[culture]) {
+          fail(path + '.cultures[' + i + ']', 'must be a culture id listed by one row only.');
+        }
+        listed[culture] = true;
+      });
+    }
+    /* A mod may replace the default row, which every other row falls back on. */
+    const base = table.default;
+    if (!base || !base.escape || base.escape.cap === undefined || base.escape.divisor === undefined ||
+        base.escape.floor === undefined || !base.release || base.release.intrigueDivisor === undefined ||
+        base.release.cap === undefined || !base.health || base.health.chance === undefined ||
+        base.health.loss === undefined || base.health.floor === undefined ||
+        base.authorityLoss === undefined || base.hostageAge === undefined || !base.settlement ||
+        !base.events || !base.events.ransom) {
+      fail('captivityProfiles.default', 'must keep escape, release, health, authorityLoss, ' +
+        'hostageAge, settlement and a ransom event.');
+    }
     return mod;
   }
   function applyCaptivityProfiles(mod) {
+    if (mod.captivityProfiles) {
+      FBDATA.captivityProfiles = FBDATA.captivityProfiles || {};
+      mergeTable(FBDATA.captivityProfiles, mod.captivityProfiles);
+    }
+    if (FB.invalidateCaptivityProfiles) FB.invalidateCaptivityProfiles();
     return mod;
   }
   /* ===== end captivity profile validator ===== */

@@ -196,6 +196,16 @@ window.FB = window.FB || {};
     if (player && FB.ui && FB.ui.refresh) FB.ui.refresh();
     return result;
   };
+  /* ===== Court life as data: historical ambitions =====
+     Reserved for the historical ambition contract (docs/MODDING.md, Court
+     life as data): the requirement and reward vocabularies, tiers 4 to 7
+     and AI pursuit chance and cost per row or government form. Until it
+     lands, the schema keys, check list and tax or levy bonus of this file
+     stay as they are, and the seasonal AI keeps the default rule (the first
+     eligible realm in sorted order founds an ambition free).
+     data/ambitions_west.js, ambitions_east.js and ambitions_south.js join
+     FBDATA.historicalAmbitions and add no rows yet. */
+  /* ===== end court life historical ambitions ===== */
   FB.historicalAmbitionBonus = function (state, pid, key) {
     let sum = 0;
     definitions().forEach(function (d) {
