@@ -4,8 +4,10 @@
    already exists is an error, never a replacement. Keep each definition a
    literal object so the translation extractor can read it.
 
-   Every row names South cultures (Moorish descends from Berber and
-   Chorasmian from Persian), so no row reaches another region's households.
+   Every row names South cultures, and cultures descended from them (Moorish
+   from Berber, Chorasmian from Persian and so on) take the rows too. Alans
+   also descend from Persian, but the East rows name them and the nearer
+   culture wins: only the South venues and the Muslim quarters reach Alans.
    The village rows cover each South culture in every era once. A county
    headed by a town or city takes a town or city row; households of a Muslim
    faith there take the Muslim quarters, and the others (under Muslim rule,
