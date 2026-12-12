@@ -3887,8 +3887,8 @@ window.FBMODS = window.FBMODS || [];
      after figures and garments; M.apply calls applyRevoltsAndDescent after
      the mod balance layer. Each labelled region below owns one table: revolt
      kinds, historical uprisings, breakaway profiles, descent paths and
-     captivity profiles. They are currently inert: none of these tables is a
-     mod key yet, so a mod naming one is still refused as unsupported. */
+     captivity profiles. Only descentPaths is a mod key so far; a mod naming
+     one of the other tables is still refused as unsupported. */
   function validateRevoltsAndDescent(mod) {
     validateRevoltKinds(mod);
     validateHistoricalUprisings(mod);
@@ -3931,11 +3931,31 @@ window.FBMODS = window.FBMODS || [];
   }
   /* ===== end breakaway profile validator ===== */
 
-  /* ===== Revolts and descent: descent path validator ===== */
+  /* ===== Revolts and descent: descent path validator =====
+     Mods may add or replace descent paths (descentPaths), merged by path
+     id. The root stays out of the effective catalogue fingerprint until a
+     mod authors it. Validation reads the staged catalogue, so a path may
+     name an event, government form, legal tradition, culture or era the
+     same mod adds; FB.descent.catalogFaults (js/wars.js) is pure, and
+     nothing is written before every check passes. Applying recompiles the
+     path index. */
+  PUBLIC_KEYS.descentPaths = true;
+  if (authoringRoots.indexOf('descentPaths') < 0) authoringRoots.push('descentPaths');
   function validateDescentPaths(mod) {
+    if (!own(mod, 'descentPaths')) return mod;
+    if (!plainObject(mod.descentPaths)) fail('descentPaths', 'must be an object keyed by path id.');
+    if (!FB.descent || typeof FB.descent.catalogFaults !== 'function') {
+      fail('descentPaths', 'needs the descent path resolver, which is not loaded.');
+    }
+    var faults = FB.descent.catalogFaults(FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyDescentPaths(mod) {
+    if (!own(mod, 'descentPaths')) return mod;
+    if (!plainObject(FBDATA.descentPaths)) FBDATA.descentPaths = {};
+    mergeTable(FBDATA.descentPaths, mod.descentPaths);
+    FB.descent.invalidate();
     return mod;
   }
   /* ===== end descent path validator ===== */

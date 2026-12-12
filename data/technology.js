@@ -342,6 +342,10 @@ window.FBDATA = window.FBDATA || {};
       /* ----- Revolts and descent: technology impact reviews -----
          The revolt kind, historical uprising, breakaway profile, descent
          path and captivity profile contracts record their reviews here. */
+      descent_paths:{
+        mode:'none',
+        rationale:'Descent paths describe how a house falls, not a capability it gains: the lapse, submission, attainder, distraint, devastation and loss of all land apply in every era without research, and the clientage, tribute, tax-farm, colonate and exile falls a path names are consequences, not options to unlock.'
+      },
       /* ----- end revolts and descent reviews ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],

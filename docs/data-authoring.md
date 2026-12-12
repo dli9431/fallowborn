@@ -730,7 +730,7 @@ A period, culture or role that does the same kind of work with its own wording, 
 
 ## Revolts and descent as data
 
-Revolt kinds, historical uprisings, breakaway profiles, descent paths and captivity profiles each have one data file and table, loaded empty after data/political_institutions.js (docs/MODDING.md, Revolts and descent as data; the record shapes are in docs/designs/war.md and docs/designs/descent.md). Nothing reads them yet and none is a mod key. When a contract lands, author rows only inside the labelled block of the owning file (the default block, or the West, East or South block of data/revolt_kinds.js and data/uprisings.js, or the by-government or by-tradition block of the profile and path files), name places by title and county id so the title id aliases follow each bookmark world, and keep the default rows' numbers so 867 and 1066 play as before. Prove each behaviour with two independent configurations, one of them a real JSON import.
+Revolt kinds, historical uprisings, breakaway profiles, descent paths and captivity profiles each have one data file and table, loaded after data/political_institutions.js (docs/MODDING.md, Revolts and descent as data; the record shapes are in docs/designs/war.md and docs/designs/descent.md). Descent paths are read and are a mod key; the other four load empty and are not mod keys yet. When a contract lands, author rows only inside the labelled block of the owning file (the default block, or the West, East or South block of data/revolt_kinds.js and data/uprisings.js, or the by-government or by-tradition block of the profile and path files), name places by title and county id so the title id aliases follow each bookmark world, and keep the default rows' numbers so 867 and 1066 play as before. Prove each behaviour with two independent configurations, one of them a real JSON import.
 
 ### Revolt balance keys
 
@@ -750,7 +750,7 @@ Reserved for the breakaway profile contract: the default profile goes in the def
 
 ### Descent paths
 
-Reserved for the descent path contract: one default row per step in the default block of data/descent_paths.js, and tradition, government, culture or era rows in the other block.
+Each descent step (title lapse, submission, attainder, distraint, devastation and loss of all land) reads one row of data/descent_paths.js through FB.descentPathFor, so a government, legal tradition, culture or era that falls differently is a row, not engine code. The default block holds one row per step, default_<step>, which names the events and numbers the step used before it became data; keep them so 867 and 1066 play as before. Put matched rows in the by-tradition-and-government block: give each a match, set only the fields that differ (the rest come from the step's default row) and name a fall the step accepts as its alternative: clientage or tribute in place of homage, court exile, tax-farm forfeiture or colonate bondage. Every row is checked by FB.descent.catalogFaults at mod load. Nothing is saved, and the paths stay player-only, so a row never names the player. Technology impact is none: a fall is a consequence, not a capability. Exact fields and an example import are in docs/MODDING.md (Descent paths); the step-by-step reading is in docs/designs/descent.md (Descent paths).
 
 ### Captivity profiles
 
