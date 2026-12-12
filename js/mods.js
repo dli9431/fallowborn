@@ -2627,13 +2627,13 @@ window.FBMODS = window.FBMODS || [];
   /* ===== Local life as data: validators =====
      validateBeforeApply calls validateLocalLife after the county community
      policies; M.apply calls applyLocalLife after it merges modifiers. Each
-     labelled region below owns one part. settlementKinds and
-     settlementKindWorlds are mod keys; fxKeys, localFolkProfiles and
-     localFolkVenues are not yet, so a mod naming them is rejected as
-     unsupported. The conditional modifier region checks every mod's
-     composed modifier catalogue, the settlement kind region checks and
-     merges the settlement kind tables a mod names, and the local folk
-     region changes nothing yet. The moved local life balance keys are
+     labelled region below owns one part. localFolkProfiles,
+     localFolkVenues, settlementKinds and settlementKindWorlds are mod keys;
+     fxKeys is not, so a mod naming it is refused as unsupported. The
+     conditional modifier region checks every mod's composed modifier
+     catalogue, the local folk region checks a mod's own profile and venue
+     rows, and the settlement kind region checks and merges the settlement
+     kind tables a mod names. The moved local life balance keys are
      checked with every balance layer in js/balance.js. Design:
      docs/MODDING.md (Local life as data). */
   function validateLocalLife(mod) {
@@ -2670,10 +2670,32 @@ window.FBMODS = window.FBMODS || [];
   /* ===== end conditional modifier and effect key validator ===== */
 
   /* ===== Local life: local folk profile and venue validator ===== */
+  /* localFolkProfiles and localFolkVenues are mod keys: rows are added or
+     replaced by id, and each root stays out of the effective catalogue
+     fingerprint until a mod authors it. Validation reads the staged
+     catalogue, so a row may name a culture, faith, era or event the same
+     mod adds; FB.localFolkFaults (js/localfolk.js) is pure. */
+  var LOCAL_FOLK_ROOTS = ['localFolkProfiles', 'localFolkVenues'];
+  LOCAL_FOLK_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
   function validateLocalFolkProfiles(mod) {
+    var keys = LOCAL_FOLK_ROOTS.filter(function (key) { return own(mod, key); });
+    if (!keys.length) return mod;
+    keys.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    var faults = FB.localFolkFaults(FBDATA, mod);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyLocalFolkProfiles(mod) {
+    LOCAL_FOLK_ROOTS.forEach(function (key) {
+      if (!own(mod, key)) return;
+      if (!plainObject(FBDATA[key])) FBDATA[key] = {};
+      mergeTable(FBDATA[key], mod[key]);
+    });
     return mod;
   }
   /* ===== end local folk profile and venue validator ===== */

@@ -4268,14 +4268,15 @@ same households and plays exactly as before these keys existed.
 Local life data has its own tables: `FBDATA.fxKeys` (`data/fx_keys.js`, the effect
 key registry below); `FBDATA.localFolkProfiles` and `FBDATA.localFolkVenues`
 (`data/local_folk.js`, joined by `data/local_folk_west.js`, `data/local_folk_east.js`
-and `data/local_folk_south.js`), empty today; and `FBDATA.settlementKinds` with
-`FBDATA.settlementKindWorlds` (`data/settlement_kinds.js`).
+and `data/local_folk_south.js`; see Local folk profiles and venues below); and
+`FBDATA.settlementKinds` with `FBDATA.settlementKindWorlds`
+(`data/settlement_kinds.js`; see Settlement kinds below).
 `data/modifiers_conditional.js` joins its rows into `FBDATA.modifiers`. Each joining
-file rejects an id that already exists. `fxKeys`, `localFolkProfiles` and
-`localFolkVenues` are not mod keys yet: an import naming one of them is rejected as an
-unsupported top-level key. `settlementKinds` and `settlementKindWorlds` are mod keys;
-see Settlement kinds below. The record shapes are in the Local life as data sections
-of `docs/designs/modifiers.md`, `docs/designs/characters.md` and
+file rejects an id that already exists. `localFolkProfiles`, `localFolkVenues`,
+`settlementKinds` and `settlementKindWorlds` are mod keys. `fxKeys` is not, so an import
+naming it is rejected as an unsupported top-level key. The record shapes are in the
+Local life as data sections of `docs/designs/modifiers.md`,
+`docs/designs/characters.md` and
 `docs/designs/provinces.md`.
 
 ### Local life balance keys
@@ -4440,8 +4441,113 @@ invalid. `fxKeys` is not a mod key, because a new key needs engine code to read 
 
 ### Local folk profiles and venues
 
-`FBDATA.localFolkProfiles` and `FBDATA.localFolkVenues` are empty. Every county uses the
-default profile (the balance keys above) and the four default venues.
+The `localFolkProfiles` and `localFolkVenues` mod keys change who lives in a county's
+households and where the player can meet them. Each is an object keyed by id; an id is
+lower case (a letter, then letters, digits or underscores). A mod row is added, or
+replaces the whole row of the same id. With no rows every county keeps the default
+profile (the balance keys above) and the four default venues.
+
+#### Profiles
+
+A profile has a `match` record naming at least one list, and any of the other fields. A
+field it omits keeps its balance key.
+
+| Field | Meaning | Accepted values |
+|---|---|---|
+| `match.kinds` | The kind of the county's first settlement, as it stands now | settlement kind ids |
+| `match.eras` | The campaign era | era ids |
+| `match.cultures` | The household's culture or one of its ancestors | culture ids |
+| `match.faiths` | The household's faith | faith ids |
+| `households`, `familyHouseholds`, `settlementSlots`, `adultAge` | As `localFolkHouseholds`, `localFolkFamilyHouseholds`, `localFolkSettlementSlots`, `localFolkAdultAge` | as those keys |
+| `ages`, `sizes` | Household shape, as `localFolkHouseholdAges` and `localFolkHouseholdSizes` | as those keys |
+| `professions` | Career roles of the residents, for every settlement in the county | a non-empty list, taken in turn, or a role-to-weight object with weights above 0, drawn at random |
+| `unfreeLabourChance` | As `localFolkUnfreeLabourChance` | number from 0 to 1 |
+| `traderStationChance` | Chance that a trading resident is gentry | number from 0 to 1 |
+| `rankNames` | Text shown for a resident's rank in place of the career's title | object with any of `apprentice`, `journeyman`, `master` |
+| `requests` | An event a resident brings after a shared activity, by the resident's career role | role to `{ "event": id, "chance": number above 0 and at most 1 }`; `chance` is optional |
+
+One profile applies to a household: the one whose `match` names the most lists, and
+among equals the one naming the nearer culture. A settlement kind that no matching
+profile names counts as the `village`, `town` or `city` of its rank. Two profiles with
+the same number of lists must differ in at least one list both name (no id in common);
+otherwise the import is rejected. `households`, `familyHouseholds` and
+`settlementSlots` are chosen by the county's main culture and faith, the other fields by
+each household's own. Household fields apply to households generated from then on;
+`adultAge`, `rankNames` and `requests` also apply to residents already there.
+
+A request event needs `"contextValidator": "local_folk_request_valid"` and a `resident`
+participant taken from context. It may follow every shared activity with such a
+resident, so the activity wait also spaces requests.
+
+#### Venues
+
+| Field | Meaning |
+|---|---|
+| `label` | The venue's name. Required for a new venue |
+| `event` | The event a meeting queues. Required for a new venue. It needs `"contextValidator": "local_folk_activity_valid"`, and each option should run `"custom": "local_folk_activity_resolve"` to start the wait |
+| `kinds` | Offered only for residents of these settlement kinds; a kind also counts as the village, town or city of its rank |
+| `cultures`, `faiths` | Offered only for residents of these cultures (ancestors included) and faiths |
+| `cooldownDays` | Days since the last activity with that resident before this venue is open, in place of `localFolkActivityCooldownDays` |
+
+The default venues `commons`, `work`, `worship` and `hospitality` may replace `label`,
+`event` and `cooldownDays`; they are offered everywhere, so they take no gates. The
+character sheet lists those four. A new venue is available to
+`FB.localFolkVenueIds(state, characterId)`, `FB.localFolkActivityStatus` and
+`FB.beginLocalFolkActivity`, and has no button on the sheet.
+
+```json
+{
+  "name": "Norse households and the ale house",
+  "localFolkProfiles": {
+    "norse_villages": {
+      "match": { "kinds": ["village"], "cultures": ["norse"] },
+      "professions": { "labor": 3, "craft": 1 },
+      "unfreeLabourChance": 0.2,
+      "households": 4,
+      "familyHouseholds": 3,
+      "sizes": { "children": [2, 3], "siblings": [1, 2] },
+      "rankNames": { "journeyman": "Householder" },
+      "requests": { "craft": { "event": "local_folk_norse_iron", "chance": 0.5 } }
+    }
+  },
+  "localFolkVenues": {
+    "ale_house": {
+      "label": "The ale house",
+      "event": "local_folk_ale_house",
+      "cultures": ["norse"],
+      "cooldownDays": 45
+    }
+  },
+  "events": [
+    {
+      "id": "local_folk_ale_house",
+      "title": "A Shared Horn",
+      "trigger": { "never": true },
+      "contextValidator": "local_folk_activity_valid",
+      "participants": [{ "slot": "resident", "source": "context", "required": true }],
+      "text": "{resident} makes room on the bench.",
+      "options": [
+        { "label": "Drink with them.", "effects": {
+          "standingCharacter": { "participant": "resident", "amt": 4 },
+          "custom": "local_folk_activity_resolve" } }
+      ]
+    },
+    {
+      "id": "local_folk_norse_iron",
+      "title": "Iron for the Forge",
+      "trigger": { "never": true },
+      "contextValidator": "local_folk_request_valid",
+      "participants": [{ "slot": "resident", "source": "context", "required": true }],
+      "text": "{resident} asks for help to buy iron.",
+      "options": [
+        { "label": "Lend the price.", "require": { "goldMin": 3 }, "effects": {
+          "gold": -3, "standingCharacter": { "participant": "resident", "amt": 8 } } },
+        { "label": "Not this season.", "effects": {} }
+      ]
+    }
+  ]
+}
+```
 
 ### Settlement kinds
 

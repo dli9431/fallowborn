@@ -331,6 +331,7 @@ window.FBDATA = window.FBDATA || {};
       historical_norway:{ mode:'none', rationale:'Recognizing Norwegian unification is baseline political progression, not a researched capability.' },
       historical_england:{ mode:'none', rationale:'Recognizing English unification is baseline political progression, not a researched capability.' },
       historical_sicily:{ mode:'none', rationale:'Recognizing a Sicilian island and mainland crown is baseline political progression, not a researched capability.' },
+      local_folk_profiles:{ mode:'none', rationale:'Who lives in a settlement’s households, what they are called and where a neighbor can be met describe a place and its period, not a capability a household researches. Every county keeps the default households and the four default meetings without research.' },
       historical_ambition_contract:{ mode:'none', rationale:'Court life: an ambition’s requirements and rewards are political recognition of what a ruler already holds. A row may require a building, faith or government, and the technology behind those keeps its own gate; no discovery opens the ambition list.' },
       local_commons_uprisings:{
         mode:'none',
