@@ -1752,8 +1752,114 @@ window.FBMODS = window.FBMODS || [];
      the current programme, track and constant checks. */
   /* ----- end court life gathering validators ----- */
   /* ----- Court life as data: historical ambition validators -----
-     Reserved for the historical ambition contract;
-     FB.validateHistoricalAmbitions keeps the current checks. */
+     The requirement, reward and AI pursuit fields of one ambition record.
+     FB.validateHistoricalAmbitions calls this against the complete candidate
+     catalogue; it reads FBDATA and changes nothing. The key tables below
+     name schema fields, not content. */
+  const AMBITION_REQUIREMENTS = { cultures:1, faiths:1, eras:1, yearMin:1, yearMax:1,
+    governmentForms:1, governmentLabel:1, holySite:1, landmark:1, buildingRole:1,
+    vassals:1, treasury:1 };
+  const AMBITION_REWARDS = { modifiers:1, legitimacy:1, technology:1, tradition:1, title:1 };
+  const AMBITION_MODIFIER = { id:1, on:1 };
+  const AMBITION_TARGETS = { capital:1, region:1, held:1 };
+  const AMBITION_PURSUIT = { chance:1, cost:1 };
+  const AMBITION_AI = { chance:1, cost:1, governmentForms:1 };
+  function ambitionObject(value, keys, path, errors) {
+    if (!plainObject(value) || !Object.keys(value).length) {
+      errors.push(path + ' requires a non-empty object.');
+      return false;
+    }
+    Object.keys(value).forEach(function (key) {
+      if (!own(keys, key)) errors.push(path + '.' + key + ' is unsupported.');
+    });
+    return true;
+  }
+  function ambitionId(value, table, path, errors) {
+    if (typeof value !== 'string' || !table || !own(table, value)) errors.push(path + ' is unknown.');
+  }
+  function ambitionIds(value, table, path, errors) {
+    if (!Array.isArray(value) || !value.length || value.length > 64 || value.some(function (id, i) {
+      return typeof id !== 'string' || !table || !own(table, id) || value.indexOf(id) !== i;
+    })) errors.push(path + ' needs unique known ids.');
+  }
+  function ambitionNumber(value, min, max, whole, path, errors) {
+    if (typeof value !== 'number' || !isFinite(value) || value < min || value > max ||
+        whole && !Number.isInteger(value)) errors.push(path + ' is out of bounds.');
+  }
+  function ambitionPursuit(value, keys, path, errors) {
+    if (!ambitionObject(value, keys, path, errors)) return;
+    if (value.chance !== undefined) ambitionNumber(value.chance, 0, 1, false, path + '.chance', errors);
+    if (value.cost !== undefined) ambitionNumber(value.cost, 0, 10000000, false, path + '.cost', errors);
+  }
+  function ambitionRequirements(req, path, errors) {
+    if (!ambitionObject(req, AMBITION_REQUIREMENTS, path, errors)) return;
+    if (req.cultures !== undefined) ambitionIds(req.cultures, FBDATA.cultures, path + '.cultures', errors);
+    if (req.faiths !== undefined) ambitionIds(req.faiths, FBDATA.religions, path + '.faiths', errors);
+    if (req.eras !== undefined) ambitionIds(req.eras, FBDATA.eras, path + '.eras', errors);
+    ['yearMin','yearMax'].forEach(function (key) {
+      if (req[key] !== undefined) ambitionNumber(req[key], 1, 10000, true, path + '.' + key, errors);
+    });
+    if (req.yearMin > req.yearMax) errors.push(path + '.yearMin must not exceed yearMax.');
+    if (req.governmentForms !== undefined || req.governmentLabel !== undefined) {
+      ambitionIds(req.governmentForms, FBDATA.governmentForms, path + '.governmentForms', errors);
+      if (typeof req.governmentLabel !== 'string' || !req.governmentLabel || req.governmentLabel.length > 2000)
+        errors.push(path + '.governmentLabel needs bounded text.');
+    }
+    if (req.holySite !== undefined && !(FBDATA.travelSites || []).some(function (site) {
+      return site.id === req.holySite && !!(site.religions || site.religionGroups);
+    })) errors.push(path + '.holySite needs a travel site restricted to its faiths.');
+    if (req.landmark !== undefined) {
+      const known = typeof req.landmark === 'string' && own(FBDATA.buildings, req.landmark);
+      if (!known || !FBDATA.buildings[req.landmark].landmark) errors.push(path + '.landmark needs a landmark building.');
+    }
+    if (req.buildingRole !== undefined) ambitionId(req.buildingRole, FB.BUILDING_ROLES, path + '.buildingRole', errors);
+    if (req.vassals !== undefined) ambitionNumber(req.vassals, 1, 1000, true, path + '.vassals', errors);
+    if (req.treasury !== undefined) ambitionNumber(req.treasury, 1, 10000000, false, path + '.treasury', errors);
+  }
+  /* A recognition source an ambition may grant: one a county or a realm issues. */
+  function ambitionSource(id) {
+    const source = typeof id === 'string' && own(FBDATA.legitimacySources, id) && FBDATA.legitimacySources[id];
+    const realmKind = FB.political.realmReference('').kind;
+    return !!source && !source.institutional && Array.isArray(source.issuerKinds) &&
+      source.issuerKinds.some(function (kind) { return kind === 'county' || kind === realmKind; });
+  }
+  function ambitionRewards(rewards, path, errors) {
+    if (!ambitionObject(rewards, AMBITION_REWARDS, path, errors)) return;
+    if (rewards.modifiers !== undefined) {
+      const rows = rewards.modifiers;
+      if (!Array.isArray(rows) || !rows.length || rows.length > 8) errors.push(path + '.modifiers needs one to eight rows.');
+      else rows.forEach(function (row, index) {
+        const at = path + '.modifiers[' + index + ']';
+        if (!ambitionObject(row, AMBITION_MODIFIER, at, errors)) return;
+        const known = typeof row.id === 'string' && own(FBDATA.modifiers, row.id);
+        if (!known || FBDATA.modifiers[row.id].scope !== 'county') errors.push(at + '.id needs a county modifier.');
+        if (!own(AMBITION_TARGETS, row.on)) errors.push(at + '.on must be capital, region or held.');
+      });
+    }
+    if (rewards.legitimacy !== undefined && !ambitionSource(rewards.legitimacy))
+      errors.push(path + '.legitimacy needs a source a county or realm can issue.');
+    if (rewards.technology !== undefined) ambitionId(rewards.technology, FBDATA.tech, path + '.technology', errors);
+    if (rewards.tradition !== undefined) ambitionId(rewards.tradition, FBDATA.techTraditions, path + '.tradition', errors);
+    if (rewards.title !== undefined && typeof rewards.title !== 'boolean') errors.push(path + '.title must be true or false.');
+  }
+  FB.historicalAmbitionContractFaults = function (row, path) {
+    const errors = [];
+    if (row.requirements !== undefined) ambitionRequirements(row.requirements, path + '.requirements', errors);
+    if (row.rewards !== undefined) ambitionRewards(row.rewards, path + '.rewards', errors);
+    if (row.ai !== undefined) {
+      const at = path + '.ai';
+      ambitionPursuit(row.ai, AMBITION_AI, at, errors);
+      const forms = plainObject(row.ai) ? row.ai.governmentForms : undefined;
+      if (forms !== undefined) {
+        if (!plainObject(forms) || !Object.keys(forms).length) errors.push(at + '.governmentForms requires a non-empty object.');
+        else Object.keys(forms).forEach(function (id) {
+          if (!own(FBDATA.governmentForms || {}, id)) errors.push(at + '.governmentForms.' + id + ' is unknown.');
+          ambitionPursuit(forms[id], AMBITION_PURSUIT, at + '.governmentForms.' + id, errors);
+        });
+      }
+    }
+    return errors;
+  };
   /* ----- end court life historical ambition validators ----- */
   /* ===== end court life validators ===== */
 
