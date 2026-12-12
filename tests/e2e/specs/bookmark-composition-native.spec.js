@@ -108,6 +108,13 @@ test('every retained native world, start and story keeps its former complete pro
         .filter(function (file) { return files.indexOf(file) >= 0; });
     },lazyFiles)).toEqual(lazyFiles);
     await assertLegacy634(oldPage);
+    // The former page builds the action catalogue before 634 publishes; a deed
+    // dated 634 still validates, so the consumers defined after it exist.
+    expect(await oldPage.evaluate(function () {
+      const deed = FBDATA.deeds.find(function (row) { return row.id === 'west_levy_church_tithe'; });
+      return {dates:deed.visibility.bookmarksAny.indexOf('634') >= 0,
+        consumers:['domainCountyLevyBase','playerTaxParts','warCauses','aiCanBuildAt'].filter(function (name) { return typeof FB[name] !== 'function'; })};
+    })).toEqual({dates:true,consumers:[]});
     expect(await page.evaluate(function () { return FBDATA.bookmarks['634'].hidden; })).toBeUndefined();
     const actual = await catalogue(page), former = await catalogue(oldPage);
     const sources = await oldPage.evaluate(function () { return FB.bookmarkCompositions.sourceReports(); });

@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const nativeSourceFiles = require('../../fixtures/bookmark-composition/native-before-shared/sources.json');
-const {routeEagerDocument} = require('../../fixtures/bookmark-manifest/eager-document');
+const {routeEagerDocument,manifestRuns} = require('../../fixtures/bookmark-manifest/eager-document');
 const {expect} = require('../fixture');
 const corrections = require('../../fixtures/634-scenery-revisions/merged-corrections.json');
 const fixtureRoot = path.resolve(__dirname,'../../fixtures/bookmark-composition/native-before-shared');
@@ -146,9 +146,21 @@ async function installNativeLegacy(page) {
   // document positions before executing any immutable source replacements.
   await routeEagerDocument(page);
   await installLegacyEventReferences(page);
+  // The eager document loads every manifest date, but 568 and 634 publish only
+  // after the action catalogue validates. Report the manifest date ids that
+  // the current adapter reports, so date-gated deeds such as the period levies
+  // know the same dates on both sides. The report is inspection only.
+  const dates = [];
+  manifestRuns(fs.readFileSync(path.join(gameRoot,'data/bookmark_manifest.js'),'utf8')).forEach(function (run) {
+    run.files.forEach(function (row) {
+      row.dates.forEach(function (id) { if (dates.indexOf(id) < 0) dates.push(id); });
+    });
+  });
+  expect(dates).toEqual(expect.arrayContaining(['568','634']));
+  const report = JSON.stringify({registered:true,dates:dates.map(function (id) { return {id:id}; }),files:[],faults:[],publicFaults:[]});
   await page.route('**/js/bookmark_sources.js',function (route) {
     return route.fulfill({contentType:'application/javascript',body:
-      'FB.bookmarkSources={current:function(){return null;},ready:function(){return false;},owns:function(){return false;},reports:function(){return [];},unreviewedReference:function(){return false;},hasRetainedCatalogueTransitions:function(){return false;},finish:function(){},eventBoundary:function(){},eventPack:function(source,fn){fn(FBDATA);},stage:function(spec,fn){fn(FBDATA);},scope:function(id,fn){return fn();}};'});
+      'FB.bookmarkSources={manifestReport:function(){return JSON.parse(' + JSON.stringify(report) + ');},current:function(){return null;},ready:function(){return false;},owns:function(){return false;},reports:function(){return [];},unreviewedReference:function(){return false;},hasRetainedCatalogueTransitions:function(){return false;},finish:function(){},eventBoundary:function(){},eventPack:function(source,fn){fn(FBDATA);},stage:function(spec,fn){fn(FBDATA);},scope:function(id,fn){return fn();}};'});
   });
   for (const file of nativeSourceFiles) {
     if (file.indexOf('_634') >= 0) continue;
