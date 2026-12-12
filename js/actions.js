@@ -5534,18 +5534,39 @@ window.FB = window.FB || {};
     can:fiscalCan,
     run:function (s) { FB.fns.war_mercs(s); }
   });
+  // The council's refusal of extraordinary taxes, or null.
+  FB.councilConsentReason = function (s) {
+    return FB.councilNeedsConsent && FB.councilNeedsConsent(s)
+      ? FB.T('Your council will not suffer it — {term:crown_authority} is too weak ({authority}/100). Win their support, or let the crown’s rights mend with time.',
+        { authority: Math.round(FB.effectiveCrownAuthority(s)) }) : null;
+  };
   deedOperation('extraordinary_taxes', {
     guard:vassalsGuard,
     can:function (s) {
       const fiscal = fiscalCan(s);
       if (fiscal !== true) return fiscal;
-      if (FB.councilNeedsConsent && FB.councilNeedsConsent(s)) {
-        return FB.T('Your council will not suffer it — {term:crown_authority} is too weak ({authority}/100). Win their support, or let the crown’s rights mend with time.',
-          { authority: Math.round(FB.effectiveCrownAuthority(s)) });
-      }
-      return true;
+      return FB.councilConsentReason(s) || true;
     },
     run:function (s) { FB.demandTaxes(s); }
+  });
+  /* Economy as data: an extraordinary levy (FBDATA.extraordinaryLevies)
+     named by the routine's extraordinaryLevy field. The quote in
+     js/treasury.js gives the first blocker and its terms; the levy is listed
+     only while its row admits the player's realm. */
+  const LEVY_OPERATION = 'extraordinary_levy';
+  function levyQuote(s, routine) {
+    return FB.extraordinaryLevyQuote(s, 'player', routine && routine.extraordinaryLevy);
+  }
+  deedOperation(LEVY_OPERATION, {
+    guard:function (s, routine) {
+      return FB.station.isLanded(s.player, s) && levyQuote(s, routine).days > 0;
+    },
+    can:function (s, routine) { return levyQuote(s, routine).reason || true; },
+    notes:function (s, routine) { return FB.extraordinaryLevyNotes(s, levyQuote(s, routine)); },
+    run:function (s, routine) {
+      const quote = levyQuote(s, routine);
+      FB.imposeExtraordinaryLevy(s, 'player', quote.id, quote);
+    }
   });
   deedOperation('castellan_renewal', {
     guard:function (s) { return FB.castellanRenewalStatus(s).visible; },
@@ -5674,9 +5695,13 @@ window.FB = window.FB || {};
       const d = table[id], def = deeds[id], handler = def && DEED_HANDLER_BY_ID[def.handler], path = 'deedRoutines.' + id;
       if (!def || !handler || def.handler !== 'declarative_deed' && typeof handler.run === 'function' || (refs.deedEvents || FBDATA.deedEvents)[id]) errors.push(path + ' needs an action with shared transaction dispatch.');
       if (!object(d)) { errors.push(path + ' must be a record.'); continue; }
-      fields(d, ['costs','effects','queueEvent','operation','income','message','chance','success','failure','policyFields'], path);
+      fields(d, ['costs','effects','queueEvent','operation','income','message','chance','success','failure','policyFields','extraordinaryLevy'], path);
       if (d.costs !== undefined) validateDeclarativeResourceMap(d.costs,path + '.costs',errors,true);
       if (d.operation !== undefined && (typeof d.operation !== 'string' || !Object.prototype.hasOwnProperty.call(DEED_OPERATIONS, d.operation))) errors.push(path + '.operation is unknown.');
+      // The extraordinary levy operation names its FBDATA.extraordinaryLevies row.
+      if ((d.operation === LEVY_OPERATION) !== (d.extraordinaryLevy !== undefined)) errors.push(path + '.extraordinaryLevy is needed by the ' + LEVY_OPERATION + ' operation and by no other.');
+      else if (d.extraordinaryLevy !== undefined && (typeof d.extraordinaryLevy !== 'string' ||
+          !Object.prototype.hasOwnProperty.call(refs.extraordinaryLevies || FBDATA.extraordinaryLevies || {}, d.extraordinaryLevy))) errors.push(path + '.extraordinaryLevy is unknown.');
       if (d.chance !== undefined || d.success !== undefined || d.failure !== undefined) {
         if (d.effects !== undefined || d.queueEvent !== undefined || d.operation !== undefined || d.income !== undefined || d.message !== undefined) errors.push(path + ' keeps its effects, events and news on its success and failure branches.');
         chance(d.chance,path + '.chance');
@@ -5844,6 +5869,9 @@ window.FB = window.FB || {};
     }
     const out = declarativeDeedPreview(state,{costs:routine.costs,queueEvent:routine.queueEvent},!def.noConsume);
     if (routine.effects) out.effects = FB.previewEventOption(state,{id:def.id},{effects:deedRoutineEffects(state,routine)},{}).sections.reduce(function (rows,section) { return rows.concat(section.impacts); },[]);
+    // An operation may describe its terms as Details lines.
+    const operation = routine.operation ? DEED_OPERATIONS[routine.operation] : null;
+    if (operation && operation.notes) out.notes = (out.notes || []).concat(operation.notes(state, routine));
     return out;
   }
   /* The training roll is drawn before the effects apply, and a missed roll
@@ -5866,14 +5894,14 @@ window.FB = window.FB || {};
   function runDeedRoutine(state, id, routine, eventContext) {
     // An operation's guard and can are checked again before anything is paid.
     const operation = routine.operation ? DEED_OPERATIONS[routine.operation] : null;
-    if (operation && (operation.guard && !operation.guard(state) || operation.can && operation.can(state) !== true)) return false;
+    if (operation && (operation.guard && !operation.guard(state, routine) || operation.can && operation.can(state, routine) !== true)) return false;
     if (!declarativeCostStatus(state,routine).ready) return false;
     for (const resource of Object.keys(routine.costs || {})) state.player[resource] -= routine.costs[resource];
     if (routine.chance) {
       runDeedRoutineBranch(state,id,routine,FB.chance(deedRoutineChance(state,routine)) ? routine.success : routine.failure,eventContext);
       return true;
     }
-    if (operation) operation.run(state);
+    if (operation) operation.run(state, routine);
     if (routine.effects) FB.applyEffects(state,deedRoutineEffects(state,routine));
     if (routine.queueEvent) FB.queueEvent(state,routine.queueEvent,eventContext ? eventContext(state,routine) : {});
     if (routine.message) FB.news(state,deedRoutineMessage(state,routine.message));
@@ -6895,11 +6923,11 @@ window.FB = window.FB || {};
       const operation = routine.operation ? DEED_OPERATIONS[routine.operation] : null;
       if (operation && operation.guard) {
         const routineShow = out.show;
-        out.show = function (state) { return !!routineShow(state) && !!operation.guard(state); };
+        out.show = function (state) { return !!routineShow(state) && !!operation.guard(state, routine); };
       }
       out.can = function (state) {
         const guarded = originalCan ? originalCan(state) : true; if (guarded !== true) return guarded;
-        const ready = operation && operation.can ? operation.can(state) : true; if (ready !== true) return ready;
+        const ready = operation && operation.can ? operation.can(state, routine) : true; if (ready !== true) return ready;
         const cost = declarativeCostStatus(state,work(state).deedRoutine); return cost.ready ? true : cost.reason;
       };
       out.preview = function (state) { return deedRoutinePreview(state,out,work(state).deedRoutine); };
@@ -7891,22 +7919,30 @@ window.FB = window.FB || {};
     if (!realm || !realm.alive || realm.liege !== 'player') return 0;
     const contract = FB.feudalContractOf(state, rid);
     const charter = FB.feudalCharterDef(contract.charterId);
-    const fiscal = FB.settlementActorFiscal(state, rid);
-    const total = FB.governments.call(state, rid, 'revenue', 'remittance', { amount:fiscal.tax, share:charter.taxShare, recipientId:realm.liege, kind:'realm' });
+    const context = {};
+    const fiscal = FB.settlementActorFiscal(state, rid, context);
+    // Economy as data: the vassal's tax is its typed tax sources' total.
+    const taxed = FB.taxSourceRevenue(state, rid, fiscal.tax, context).total;
+    const total = FB.governments.call(state, rid, 'revenue', 'remittance', { amount:taxed, share:charter.taxShare, recipientId:realm.liege, kind:'realm' });
     return total;
   };
 
   /* One calculation feeds settlement, reliable income, and the displayed
      ledger. County rates are applied before domain and national modifiers.
      Economy as data: typed taxes and levies. The castellany rent is a balance
-     key (data/tax_sources.js) read through FB.balanceFor; typed tax sources
-     extend this calculation as a breakdown by source. */
+     key (data/tax_sources.js) read through FB.balanceFor. The rents are the
+     player's typed tax sources (FB.taxSourceRevenue in js/treasury.js), the
+     same rows every AI realm's snapshot totals; parts.sources, which is not
+     enumerable, lists them by source ({ id, amount, share }). Tribute the
+     liege's sources assess on the player joins the liege's cut and, when
+     there is any, parts.tributeDues. */
   FB.playerTaxParts = function (state) {
     const B = FBDATA.balance;
     const p = state.player;
     const context = {};
     const fiscal = FB.settlementActorFiscal(state, 'player', context);
-    let rents = fiscal.tax;
+    const typed = FB.taxSourceRevenue(state, 'player', fiscal.tax, context);
+    let rents = typed.total;
     if (FB.station.isBaron(p, state) && FB.castellanyOf && FB.castellanyOf(state)) {
       rents += FB.balanceFor(state, 'player', 'castellanyRent') *
         Math.max(0, 1 + FB.modBonus(state, 'tax', p.provinceId));
@@ -7944,7 +7980,8 @@ window.FB = window.FB || {};
         amount:taxable + national + council + positions + monopoly + papacy + bishopric,
         share:FB.parliamentAid ? FB.parliamentAid(state) : 0.25, recipientId:p.liege, kind:'realm'
       }) : 0;
-    const liege = countyLiege - fiscal.duesOut;
+    let liege = countyLiege - fiscal.duesOut;
+    if (typed.tributeOut) liege -= typed.tributeOut;
     const parts = {
       rents:rents, rentBase:rentBase, rentTraits:rentTraits,
       countyLoss:fiscal.countyLoss, settlementLoss:fiscal.settlementLoss,
@@ -7953,6 +7990,8 @@ window.FB = window.FB || {};
       monopoly:monopoly, papacy:papacy, bishopric:bishopric, abbey:abbey,
       liege:liege, countyLiege:countyLiege, settlementDues:fiscal.duesOut, total:beforeLiege + liege
     };
+    if (typed.tributeOut) parts.tributeDues = typed.tributeOut;
+    Object.defineProperty(parts, 'sources', { value:typed.lines, enumerable:false });
     // The county that has the ruler's court feeds it instead of paying tax.
     // The lines above still count that county, and these two correct them.
     const host = FB.courtTravel.host(state);
@@ -8475,6 +8514,10 @@ window.FB = window.FB || {};
       if (!amount) return; // a dry source is no line at all
       lines[stat].push({ label: label, amount: amount, group:stat === 'gold' ? goldGroup : undefined });
     }
+    function taxSourceName(s, id) {
+      const def = FBDATA.taxSources && Object.prototype.hasOwnProperty.call(FBDATA.taxSources, id) ? FBDATA.taxSources[id] : null;
+      return def ? FB.dataText(s, p.charId, 'taxSource', id, def, 'name') : id;
+    }
     function dataName(kind, id, def) {
       return def.icon + ' ' + FB.dataText(state, p.charId, kind, id, def, 'name');
     }
@@ -8500,11 +8543,29 @@ window.FB = window.FB || {};
        cut by a liege */
     if (FB.station.isLanded(p, state) && !publicCrown) {
       const tax = FB.playerTaxParts(state);
-      add('gold', FB.castellanyOf && FB.castellanyOf(state)
-        ? FB.T('Castellan’s stipend and revenues')
-        : FB.T('Rents from your lands'), tax.rentBase - tax.countyLoss - tax.settlementLoss);
-      add('gold', FB.T('County capacity penalty'), tax.countyLoss);
-      add('gold', FB.T('Settlement capacity penalty'), tax.settlementLoss);
+      /* Economy as data: one line per typed tax source. The first carries
+         the customary label and any castellany rent; each source's part of
+         the customary assessment (its share) is shown before the capacity
+         penalties, which are scaled by the shares together. */
+      const sources = tax.sources || [];
+      let others = 0, shares = sources.length ? 0 : 1;
+      for (let i = 0; i < sources.length; i++) {
+        if (i) others += sources[i].amount;
+        shares += sources[i].share;
+      }
+      const castellan = FB.castellanyOf && FB.castellanyOf(state);
+      const sourceLines = [{ label:castellan || !sources.length || sources[0].share
+        ? (castellan ? FB.T('Castellan’s stipend and revenues') : FB.T('Rents from your lands'))
+        : taxSourceName(state, sources[0].id),
+      amount:tax.rentBase - others - tax.countyLoss * (sources.length ? sources[0].share : 1) -
+        tax.settlementLoss * (sources.length ? sources[0].share : 1) }];
+      for (let i = 1; i < sources.length; i++) {
+        sourceLines.push({ label:taxSourceName(state, sources[i].id),
+          amount:sources[i].amount - (tax.countyLoss + tax.settlementLoss) * sources[i].share });
+      }
+      for (const line of sourceLines) add('gold', line.label, line.amount);
+      add('gold', FB.T('County capacity penalty'), tax.countyLoss * shares);
+      add('gold', FB.T('Settlement capacity penalty'), tax.settlementLoss * shares);
       for (const source of tax.rentTraits) {
         const trait = FBDATA.traits[source.id];
         if (!trait) continue;

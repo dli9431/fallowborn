@@ -750,7 +750,7 @@ Add a period ambition to its region's ambitions file with the existing historica
 
 ## Economy as data
 
-The council and Estates, taxes and the treasury, county markets and field supply keep their tuning in data. Each system's constants are balance keys in its own data file (data/institution_rules.js, data/tax_sources.js, data/market_profiles.js, data/supply_traditions.js) with the values the engine used before, read through FB.balanceFor, so tune them by era, government form, bookmark or mod balance rather than by editing engine code. Change a key in the layer that owns the difference: a government form for its own realms, a bookmark for one start, a mod for a whole campaign. An object or list key is replaced whole, so restate every row you keep. Typed tables for each system are reserved, empty and not yet read; regional rows go in their region's file and join the shared table at load, rejecting an id another file declares. Exact keys, values, ranges, reserved shapes and the protected default row ids are in docs/MODDING.md (Economy as data). Technology impact is none: the move changes no eligibility.
+The council and Estates, taxes and the treasury, county markets and field supply keep their tuning in data. Each system's constants are balance keys in its own data file (data/institution_rules.js, data/tax_sources.js, data/market_profiles.js, data/supply_traditions.js) with the values the engine used before, read through FB.balanceFor, so tune them by era, government form, bookmark or mod balance rather than by editing engine code. Change a key in the layer that owns the difference: a government form for its own realms, a bookmark for one start, a mod for a whole campaign. An object or list key is replaced whole, so restate every row you keep. Typed tables for each system are reserved, empty and not yet read, except the tax sources and levies below; regional rows go in their region's file and join the shared table at load, rejecting an id another file declares. Exact keys, values, ranges, reserved shapes and the protected default row ids are in docs/MODDING.md (Economy as data). Technology impact is none: the move changes no eligibility.
 
 ### Council and Estates
 
@@ -758,7 +758,13 @@ Authority, its drift, the seat and temper thresholds, every Standing and authori
 
 ### Typed taxes and levies
 
-The castellany rent, the host upkeep goods and base basket and the event customs a fiscal settlement restricts are balance keys in data/tax_sources.js. Tax sources and extraordinary levies are reserved for data/taxes_west.js, data/taxes_east.js and data/taxes_south.js.
+The castellany rent, the host upkeep goods and base basket, the event customs a fiscal settlement restricts, the fiscal crisis consequences and the Estates consent threshold for levies are balance keys in data/tax_sources.js.
+
+A realm's seasonal tax is the sum of its tax sources (FBDATA.taxSources): each row names a basis (the customary settlement assessment, population, a faith or culture community, market flow, land, or tribute from its direct subjects), a rate, the government forms, cultures, faiths and eras it applies to, and its Standing, support and collection costs. js/treasury.js compiles one table per realm from the rows that admit it, and the same table gives the AI treasury, a vassal's dues and the player's tax, so never compute a realm's tax beside it. The default row customary_revenue is the customary assessment at rate 1; keep it, retune it by replacing the whole row, and add regional rows to data/taxes_west.js, data/taxes_east.js or data/taxes_south.js. A row naming a faith, culture, form or era a world lacks is inert there.
+
+Extraordinary levies (FBDATA.extraordinaryLevies) collect a multiple of a season's tax at once, cost Standing once and support for their days, and may need council or Estates consent. A player reaches one through a declarative deed whose routine runs the extraordinary_levy operation and names the levy. Crisis consequences are the fiscalCrisisConsequences list, one entry per effect (support, Standing with listed targets, crown authority) per stage.
+
+typed-taxes.spec.js compares seeded 867 and 1066 seasons with the code before tax sources, and imports two independent JSON mods: a community tithe with a council-consent levy and a revised crisis list, and a retuned default with era-limited, market and tribute sources and an Estates-consent levy. Exact fields and ranges are in docs/MODDING.md (Typed taxes and levies). Technology impact is none: no discovery grants or ends a tax or a levy.
 
 ### Market profiles
 
