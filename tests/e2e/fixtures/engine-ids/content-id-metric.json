@@ -1,7 +1,7 @@
 {
-  "total": 5332,
+  "total": 5328,
   "categories": {
-    "builtin_content_binding": 148,
+    "builtin_content_binding": 144,
     "builtin_event": 220,
     "builtin_handler": 695,
     "builtin_strategy": 1,

@@ -677,6 +677,12 @@ Split public purchases
 
 FB.treasuryPurchase(state,payer,recipient,spent,payment) validates two distinct existing public accounts, finite nonnegative costs, the complete available-funds requirement and the seller's finite balance. It debits spent+payment from the payer once and credits payment to the seller. Accrued military bills remain unavailable. No tolerance permits a real shortfall, and rejected purchases change neither account. This is the atomic accounting owner for expedition training plus finite food purchases; existing ordinary transfers retain their strict affordability checks.
 
+## Economy as data
+
+### Typed taxes and levies
+
+A baron's castellany rent (6 a season, scaled by the home county's tax modifiers), the goods the daily host upkeep quote prices (materials, transport, wares and luxuries) and every host's base basket (materials 0.25, transport 0.2), and the event customs a fiscal settlement or land sale checks (the revocation customs for the purchased-land refund, the hiring customs for the hiring restriction) are balance keys in data/tax_sources.js. FB.playerTaxParts and js/fiscal.js read them with the player's realm as the subject; the host upkeep quote reads its goods and basket once per supply pass for the whole campaign, because a county's quoted baskets serve every realm's hosts there. The fiscal crisis stages keep their fiscalCrisis key, now also read through FB.balanceFor. With today's values revenue, upkeep and crises are unchanged. FB.revenueBalanceFaults checks a mod's values. Tax sources (taxSources, with the default row customary_revenue) and extraordinary levies (extraordinaryLevies), joined from data/taxes_west.js, data/taxes_east.js and data/taxes_south.js, are reserved and unread, as are the government revenue hooks' typed sources. Keys, ranges and shapes: docs/MODDING.md (Economy as data). Technology impact: none.
+
 ## Presentation
 
 Venture and return-cargo stake pickers expose a larger treasury-scaled amount alongside

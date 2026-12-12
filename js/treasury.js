@@ -778,6 +778,36 @@
         FB.unitRoleMen(FB.hostUnits(host), 'mercenary');
     }
   }
+  /* Economy as data: typed taxes and levies. A pure check of the revenue keys
+     of a composed balance table (data/tax_sources.js) against the market
+     goods. */
+  FB.revenueBalanceFaults = function (table, goods) {
+    const out = FB.balanceLayers.rangeFaults(table, { castellanyRent:{ min:0, max:100000 } });
+    if (!table) return out;
+    function known(id) { return !!goods && Object.prototype.hasOwnProperty.call(goods, id); }
+    const list = table.hostUpkeepPricedGoods;
+    if (list !== undefined && (!Array.isArray(list) || list.length > 32 ||
+        list.some(function (id) { return !known(id); }))) {
+      out.push(FB.T('Balance key {key} must list known market goods.', { key:'hostUpkeepPricedGoods' }));
+    }
+    const basket = table.hostUpkeepBaseBasket;
+    if (basket !== undefined && (!basket || typeof basket !== 'object' || Array.isArray(basket) ||
+        Object.keys(basket).some(function (id) {
+          const value = basket[id];
+          return !known(id) || typeof value !== 'number' || !isFinite(value) || value < 0;
+        }))) {
+      out.push(FB.T('Balance key {key} must map known market goods to shares of zero or more.',
+        { key:'hostUpkeepBaseBasket' }));
+    }
+    ['fiscalCrisisRevocationCustoms', 'fiscalCrisisRecruitCustoms'].forEach(function (key) {
+      const ids = table[key];
+      if (ids !== undefined && (!Array.isArray(ids) || ids.length > 32 ||
+          ids.some(function (id) { return typeof id !== 'string' || !id; }))) {
+        out.push(FB.T('Balance key {key} must list event custom ids.', { key:key }));
+      }
+    });
+    return out;
+  };
   FB.hostFieldUpkeepParts = function (state, host, batch) {
     batch = batch || { prices:Object.create(null), baskets:Object.create(null) };
     count('host reads');
@@ -789,17 +819,26 @@
       batch.classes = Object.keys(batch.rates.byClass);
       count('military rate snapshots');
     }
+    /* Economy as data: typed taxes and levies. The priced goods and the base
+       basket are balance keys (data/tax_sources.js) read through
+       FB.balanceFor once per batch for the whole campaign, since a county's
+       quoted baskets serve every realm's hosts there. A typed upkeep basket
+       extends this region. */
+    if (!batch.upkeepGoods) {
+      batch.upkeepGoods = FB.balanceFor(state, null, 'hostUpkeepPricedGoods');
+      batch.upkeepBasket = FB.balanceFor(state, null, 'hostUpkeepBaseBasket');
+    }
     const parts = batch.rates, units = FB.hostUnits(host);
     const pid = host.at;
     let prices = batch.prices[pid];
     if (!prices) {
       prices = batch.prices[pid] = {};
-      for (const good of ['materials', 'transport', 'wares', 'luxuries']) {
+      for (const good of batch.upkeepGoods) {
         prices[good] = FB.marketPrice(state, pid, good);
         count('military price reads');
       }
       const baskets = batch.baskets[pid] = { byClass:Object.create(null),
-        base:basketQuote({ materials:0.25, transport:0.2 }, prices) };
+        base:basketQuote(batch.upkeepBasket, prices) };
       for (const id of batch.classes) {
         baskets.byClass[id] = basketQuote(FBDATA.unitClasses[id].basket || {}, prices);
       }

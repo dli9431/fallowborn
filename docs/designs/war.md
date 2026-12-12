@@ -392,6 +392,29 @@ a second screen. Resolve everything skips the additional presentation.
 Peace-term lists reserve an inset for bullets within the content column, with
 wrapped lines aligned beneath each item's text in both outcomes and campaign reports.
 
+## Economy as data
+
+### Supply traditions
+
+Automatic provisioning's reserve targets (85 for AI hosts, 75 when the
+player's automation target is unset, clamped from 25 to 100), the regional
+purchase depth (2 safe overland steps), the purchase dues split (0.8 to the
+direct holder and 0.2 to the sovereign when they differ), the requisition
+consequences (a food shock of the taken share of demand, at most 0.35, severe
+from 0.2, for 2 seasons; Popular support and a forced holder's Standing fall
+by the taken share times 40, at most 2, with that Standing dropping to at most
+-25) and the automatic resupply search (60 counties) are balance keys in
+data/supply_traditions.js. js/logistics.js reads them through FB.balanceFor
+with the host's realm as the subject, and the forced-supply explanation shows
+the Standing ceiling it applies. With today's values supply plays as before.
+FB.supplyBalanceFaults checks a mod's values. The daily drain and purchase
+keys stay in data/map_data.js. The older distance drain and friendly-ground
+recovery in js/armies.js remain as the fallback for a build without
+js/logistics.js; the daily path never reaches them while provisioning loads.
+Supply traditions (supplyTraditions, with the default row customary_supply)
+and depots (supplyDepots) are reserved and unread. Keys, ranges and shapes:
+docs/MODDING.md (Economy as data). Technology impact: none for this move.
+
 ## Causes and defensive alliances
 
 Player offensive wars require a semantic cause. `FB.warCauses(state)` returns cause
@@ -2063,9 +2086,10 @@ labelled block per region or part: `data/revolt_kinds.js`
 (`FBDATA.revoltKinds`), `data/uprisings.js` (`FBDATA.historicalUprisings`),
 `data/breakaway_profiles.js` (`FBDATA.breakawayProfiles`),
 `data/descent_paths.js` (`FBDATA.descentPaths`) and
-`data/captivity_profiles.js` (`FBDATA.captivityProfiles`). The tables load empty,
-nothing reads them yet and none is a mod key: every revolt, breakaway and fall
-still behaves as this document and descent.md describe. This section fixes the
+`data/captivity_profiles.js` (`FBDATA.captivityProfiles`). The tables load empty.
+A table whose contract is not yet in place is read by nothing and is not a mod
+key, so revolts, breakaways and falls behave as this document and descent.md
+describe; historical uprisings are read (below). This section fixes the
 record shapes, default row ids and public functions the revolt, uprising and
 breakaway contracts implement; descent.md holds descent paths and captivity
 profiles. Labelled regions mark where each contract reads its table:
@@ -2177,30 +2201,132 @@ Public functions:
 (`{yearMin, yearMax}`), `places` (bookmark id to county or title ids, followed
 through title id aliases), `conditions` (`holderFaiths`, `holderCultures`,
 `supportBelow`, `atWar`, `governments`), `chance` (yearly, inside the window),
-`leader` (`{generate:{culture, faith}}` or `{characterId}`) and an optional
-`storyFoundation` (an `FBDATA.storyFoundations` id, so a won uprising founds its
-polity through the existing `foundRevolt` hook). A yearly pass reads only the
-rows compiled for the current bookmark world and year and starts each through
-`FB.startRevolt`. An uprising fires at most once per campaign and only inside
-its window; the fired ids are saved. It never replaces a story that already
-scripts the same event. There is no default row.
+`leader` (`{generate:{culture, faith, sex}}` or `{characterId}`) and an optional
+`storyFoundation` (an `FBDATA.storyFoundations` id, or the id of any
+`polity_foundation` story instance). There is no default row.
+
+The yearly pass (`FB.historicalUprisingsYear`, js/rebellions.js) runs from
+`FB.stories.year` after the attached stories, in ordinary and observer play. It
+reads only the rows compiled for the current bookmark world under the new year,
+in row id order, so a campaign's first chance is the new year after it starts.
+
+- **Places.** A county id, or a title id with its `d_`, `k_` or `e_` prefix,
+  which names every county of that title in the current world. An id the world
+  lacks names nothing; a row with no county for the current bookmark is ignored.
+- **Conditions.** Each applies to each named county on its own: county popular
+  support strictly below `supportBelow`, the holder at war (or at peace, with
+  `atWar` false), the holder's government form, and the faith and culture of
+  the holder's ruler, where a listed parent covers its lineage. A county already
+  in open revolt, or whose revolt target is not alive, is left out. Where the
+  remaining counties answer to several revolt targets, the target with the most
+  counties rises (ties by realm id).
+- **Chance and leader.** `chance` is drawn once a year, only for a row with an
+  eligible county. A `characterId` is a character id or a bookmark opening actor
+  id and must name a living person, or the row waits. A generated leader has the
+  row's culture and faith (male unless `sex` says otherwise).
+- **Start.** The row starts through
+  `FB.startRevolt(state, kind, counties, {leaderId, uprisingId})`, and the pass
+  does nothing until that function exists. A refused start (null) fires nothing,
+  keeps no generated leader and is tried again in a later year of the window.
+- **Once.** A started uprising is saved in `state.rebellions.fired`, mapping its
+  id to the revolt record it raised, and never fires again in that campaign.
+- **Foundation.** When rebels win a revolt raised by a row with a
+  `storyFoundation`, the existing `foundRevolt` hook founds that definition's
+  polity over the connected counties that include its capital. The row's own
+  conditions gated the revolt, so the story's collapse, community and date rules
+  do not apply. An existing realm of that id, a county of the player's, or a
+  component without the capital leaves the ordinary independent realm.
+- **Scripted events.** A row whose `storyFoundation` is a story the campaign
+  carries (the 711 Asturias foundation) never fires: that story scripts the
+  event and keeps its own rules.
+
+Technology impact `historical_uprisings` is **none**: an uprising is a
+consequence of its place and time, not a capability anyone chooses, and the
+ordinary revolt responses need no research.
+
+Presentation: no screen of its own. A started uprising writes its `news` line to
+the Chronicle beside the revolt's ordinary news, as realm news wherever it
+rises, so the default filters show it. `news` may use `{uprising}` (the row's name), `{county}`, `{counties}`, `{leader}` and
+`{realm}`.
 
 ### Breakaway profiles
 
-`FBDATA.breakawayProfiles` is keyed by government form id, with the default
-profile under `default`. A record: `chanceMultiplier`, `conditions`
-(`capitalDistance`, `liegeWeakness`, `legitimacy`, `mismatch` of faith or
-culture, `dynasticTie`), `mode` (`independence_war`, `tributary_secession`
-leaving for a tribute obligation, `fission` splitting a mobile or lineage realm
-among kin, or `usurpation` claiming the liege's title), `events` (its own event
-ids where `vassal_revolt` is gated off) and `overrides`, a list of
-`{cultures, faiths, eras}` matches with replacement fields. The `default`
-profile is today's independence war at `breakawayChance` with the feudal
-service charter multiplier.
+`FBDATA.breakawayProfiles` (`data/breakaway_profiles.js`) is keyed by government
+form id, with the default profile under `default`. js/justice.js reads it. The
+breakaway contract is in force; the statements above that nothing reads these
+tables do not apply to this one, which is also a mod key.
 
-`FB.breakawayProfileFor(state, realmId)` returns the profile of the realm's
-government form with its first matching override applied, or `default`. The
-yearly breakaway in js/world.js and `FB.vassalRises` read it.
+| Field | Meaning |
+|---|---|
+| `mode` | `independence_war` (default), `tributary_secession`, `fission` or `usurpation` |
+| `chanceMultiplier` | scales the yearly chance, 0 to 100, default 1 |
+| `conditions` | rules that scale or forbid the yearly chance (below) |
+| `events` | event ids that stand in for the revolt event where its systems gate it off |
+| `tribute` | `{ perCounty, years }`, default 2 and 10, for tributary secession |
+| `fission` | `{ share }` of the counties that leaves, 0.05 to 0.95, default 0.5 |
+| `overrides` | list of matches by `cultures`, `faiths` and `eras`, each with replacement fields |
+| `revoltEvent` | `default` row only: the event that `events` stand in for, `vassal_revolt` |
+
+The `default` profile is today's independence war at `breakawayChance` with the
+feudal service charter multiplier. A table holding only that plain row changes
+no odds, draw or outcome.
+
+`FB.breakawayProfileFor(state, realmId)` returns the row of the realm's
+government form, or `default`, with that row's first matching override applied.
+An override matches when the realm ruler's culture, the realm's faith and the
+campaign era are each in the list it gives. The record must not be changed.
+
+Each condition may set `chanceMultiplier` (applied while it holds) and
+`required` (no breakaway while it does not hold):
+
+| Condition | Holds when |
+|---|---|
+| `capitalDistance { min }` | the sovereign's capital is at least `min` county steps from the realm's |
+| `liegeWeakness { maxStrengthRatio }` | sovereign strength is at most this multiple of the realm's |
+| `legitimacy { maxSources }` | the sovereign and its ruler hold at most this many distinct recognition sources |
+| `mismatch { faith, culture }` | a compared identity differs from the sovereign's |
+| `dynasticTie { tied }` | the two rulers share a dynasty name (`tied:false`: do not) |
+
+`FB.breakawayChanceFor(state, realmId)` is the yearly chance under the profile.
+The yearly pass in js/world.js fights only independence wars, so
+`FB.vassalBreakawayChance` returns 0 for a realm whose profile has another mode.
+`FB.breakawayYear(state)` handles those realms after the world year, behind the
+same gates: a sworn realm, no captive ruler, a sovereign at peace, no truce, the
+chance, at least three counties and a sovereign strength of 8.
+
+The modes:
+
+- `independence_war` is the war described above.
+- `tributary_secession` leaves without a war. The realm owes its former
+  sovereign `perCounty` coin per county each season for `years`, with a truce
+  for the term. The obligation is an ordinary service contract record, with the
+  departing realm as payer, so it is saved, paid, breached when unpaid and
+  lapses at either ruler's death like other contracts. Its ending notices use
+  the service contract wording.
+- `fission` gives the outlying `share` of the counties to an adult kinsman of
+  the ruler, who rules them as an independent realm with the parent's government.
+  The rest stays with its ruler and liege. It needs an eligible kinsman and a
+  directly held county outside the capital. Which governments split this way is
+  the table's choice; no form is named in code.
+- `usurpation` is a war in which the rebel attacks its sovereign for the seat of
+  the title. A won war (`victory`) puts the sovereign, its direct subjects and
+  its land under the rebel, who takes the sovereign's title and rank. A
+  stalemate or a defeated claim returns the rebel to fealty and records a
+  rebellion offence. The player as sovereign fights it as a territorial war; a
+  player who loses the title becomes the rebel's vassal.
+
+`FB.vassalRises` (arrest resistance, court changes, passed-over heirs and
+followers who turn on the player) follows the profile for tributary secession
+and usurpation, and falls back to the independence war when either cannot start.
+A rising answers an act against that realm, so a `fission` profile still fights
+there.
+
+Some events report a subject's renunciation through the feudal event
+`vassal_revolt`. Where that event is gated off, the subject's profile queues the
+first of its `events` instead; `subject_renounces` is the general one.
+
+The technology impact review `breakaway_profiles` is `none`: a breakaway is a
+consequence, not a researched capability.
 
 ## Shared daily field expense accounting
 

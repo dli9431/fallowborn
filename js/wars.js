@@ -457,7 +457,10 @@
       try { return oldEnd(state, invalid); }
       finally {
         if (otherCaptive) flags.in_prison = captive;
-        else if (!flags.in_prison) delete state.player.captiveWarId;
+        else if (!flags.in_prison) {
+          delete state.player.captiveWarId;
+          delete state.player.captivityProfileId;
+        }
         FB.assignCampaignHosts(state);
       }
     });
@@ -1369,10 +1372,311 @@
   };
   /* ===== Revolts and descent: captivity profiles =====
      FB.captivityProfileFor reads FBDATA.captivityProfiles
-     (data/captivity_profiles.js) for the capture and captivity rules of
-     js/world.js, which this file reaches through the exported
-     FB.maybeCapturePlayer and FB.warCaptivityTick. docs/designs/descent.md
-     (Revolts and descent as data) gives the shape. Nothing reads it yet. */
+     (data/captivity_profiles.js): the captor court's legal tradition, else the
+     captor's culture, else the default row. This region owns the capture,
+     seasonal captivity and ransom rules declared in js/world.js and replaces
+     them here; docs/designs/descent.md (Revolts and descent as data) gives the
+     record shape. A captive saves the row id only when it is not the default,
+     and a missing or unknown id reads the default row. */
+  const CAPTIVITY = 'captivity';
+  const ROW_GROUPS = { capture:1, escape:1, release:1, health:1, events:1 };
+  let captivityIndex = null;
+  FB.invalidateCaptivityProfiles = function () { captivityIndex = null; };
+  function profileIndex() {
+    const table = FBDATA.captivityProfiles || {};
+    if (captivityIndex && captivityIndex.table === table) return captivityIndex;
+    const base = table.default || {};
+    const index = { table:table, rows:Object.create(null), cultures:Object.create(null), fallback:null };
+    Object.keys(table).forEach(function (id) {
+      const row = table[id], merged = Object.assign({}, base, row);
+      Object.keys(ROW_GROUPS).forEach(function (key) {
+        merged[key] = Object.assign({}, base[key], row[key]);
+      });
+      merged.id = id;
+      merged.cultures = row.cultures || [];
+      merged.cultures.forEach(function (culture) {
+        if (!index.cultures[culture]) index.cultures[culture] = id;
+      });
+      index.rows[id] = merged;
+      if (row === table.default) index.fallback = merged;
+    });
+    if (!index.fallback) index.fallback = { capture:{}, escape:{}, release:{}, health:{}, events:{} };
+    captivityIndex = index;
+    return index;
+  }
+  /* One row's effective terms, as a fresh record the caller may keep. */
+  function captivityTerms(state, rowId, captorRealmId) {
+    const index = profileIndex(), row = index.rows[rowId] || index.fallback;
+    function balance(key) { return FB.balanceFor(state, captorRealmId, key); }
+    const capture = Object.assign({}, row.capture), release = Object.assign({}, row.release);
+    if (capture.base === undefined) {
+      const base = balance('captureChanceBase');
+      capture.base = base === undefined ? 0.35 : base;
+    }
+    if (capture.encircled === undefined) {
+      const encircled = balance('captureChanceEncircled');
+      capture.encircled = encircled === undefined ? 0.6 : encircled;
+    }
+    if (release.seasonChance === undefined) {
+      release.seasonChance = balance('ransomSeasonReleaseChance') || 0.2;
+    }
+    return { id:row.id, cultures:(row.cultures || []).slice(), capture:capture,
+      escape:Object.assign({}, row.escape),
+      ransomByTier:(row.ransomByTier || balance('ransomByTier') || []).slice(),
+      release:release, health:Object.assign({}, row.health), authorityLoss:row.authorityLoss,
+      hostageAge:row.hostageAge, settlement:(row.settlement || []).slice(),
+      treatments:(row.treatments || []).map(function (entry) { return Object.assign({}, entry); }),
+      events:Object.assign({}, row.events) };
+  }
+  /* The legal tradition of a captor court. A materialized ruler answers through
+     FB.justiceTradition. A court without one is read from the realm's records,
+     in the same order, so asking never creates a person or draws a number. */
+  function captorTradition(state, rid, ruler, culture, captive) {
+    if (ruler) {
+      return FB.justiceTradition(state, ruler.id, null, { accusedId:captive && captive.id }).id;
+    }
+    const changing = FB.courtChanges && FB.courtChanges.lawFaith(state, rid);
+    const faith = changing || FB.realmReligionId(state, rid);
+    let id = FB.faithValue(state, faith, 'legalTradition').value ||
+      FBDATA.faithDefaults.legalTradition;
+    const government = FB.political &&
+      FB.political.government(state, FB.political.realmReference(rid));
+    const form = government && FBDATA.governmentForms[government.formId];
+    const declared = form && form.legalTradition;
+    const secular = typeof declared === 'string' ? declared : declared &&
+      (declared.realms && declared.realms[rid] || declared.cultures && declared.cultures[culture] ||
+       declared.default);
+    if (secular && FBDATA.legalTraditions[secular]) id = secular;
+    const identity = FB.political && FB.political.governingIdentity(state, rid);
+    if (identity && identity.legalIdentityId) {
+      id = identity.legalIdentityId;
+      const law = FBDATA.legalTraditions[id], jurisdiction = law && law.jurisdiction;
+      if (jurisdiction && captive && identity.justicePolicy !== 'elite') {
+        id = jurisdiction.cultures[captive.culture] || id;
+      }
+    }
+    return id;
+  }
+  function captivityRowId(state, captorRealmId, captiveCharId) {
+    const index = profileIndex();
+    const realm = captorRealmId && state.realms && state.realms[captorRealmId];
+    if (!realm) return index.fallback.id;
+    const ruler = captorRealmId === 'player' ? state.chars[state.player.charId] :
+      FB.realmRulerCharacterSnapshot(state, captorRealmId);
+    const capital = FB.world.byId[realm.capital];
+    const culture = ruler ? ruler.culture :
+      realm.ruler && realm.ruler.culture || capital && capital.culture;
+    const tradition = captorTradition(state, captorRealmId, ruler, culture,
+      state.chars[captiveCharId]);
+    if (tradition && index.rows[tradition]) return tradition;
+    return index.cultures[culture] || index.fallback.id;
+  }
+  FB.captivityProfileFor = function (state, captorRealmId, captiveCharId) {
+    return captivityTerms(state, captivityRowId(state, captorRealmId, captiveCharId), captorRealmId);
+  };
+  /* The terms of the player's own captivity, under the row fixed at capture. */
+  function heldTerms(state) {
+    const p = state.player;
+    return captivityTerms(state, p.captivityProfileId, p.war && p.war.enemy);
+  }
+  function endCaptivity(state) {
+    delete state.player.flags.in_prison;
+    delete state.player.captivityProfileId;
+  }
+  function captivitySale(state, raidProfile) {
+    return raidProfile && FB.risePaths && FB.risePaths.captiveSale
+      ? FB.risePaths.captiveSale(state, raidProfile) : null;
+  }
+
+  FB.maybeCapturePlayer = function (state, encircled) {
+    const p = state.player, w = p.war;
+    if (!w || !FB.station.isLanded(p, state) || !p.flags || p.flags.in_prison) return;
+    const me = state.chars[p.charId];
+    const terms = FB.captivityProfileFor(state, w.enemy, p.charId);
+    /* a host shattered while cut off surrenders its leader far more often —
+       there is no rout to slip away in */
+    const base = encircled ? terms.capture.encircled : terms.capture.base;
+    const escape = Math.min(terms.escape.cap,
+      ((me ? FB.skillOf(me, 'mar') : 0) + (me ? FB.skillOf(me, 'int') : 0)) / terms.escape.divisor);
+    if (!FB.chance(Math.max(terms.escape.floor, base - escape))) return;
+    p.flags.in_prison = 1;
+    if (terms.id !== profileIndex().fallback.id) p.captivityProfileId = terms.id;
+    else delete p.captivityProfileId;
+    FB.news(state, FB.msg('news.war.captured',
+      '⛓ Taken in the rout! You are a prisoner of {enemy}.',
+      { enemy: state.realms[w.enemy] ? FB.realmNameParam(state, state.realms[w.enemy]) : '' }));
+    if (FB.noteLifeEvent) FB.noteLifeEvent(state, p.charId, CAPTIVITY, {});
+    FB.queueWarEvent(state, terms.events.ransom, {});
+    /* The captor may also choose one treatment, tried in the row's order. A
+       sale is tried only where the existing captive sale would take them. */
+    for (const entry of terms.treatments) {
+      if (entry.raidProfile && !captivitySale(state, entry.raidProfile)) continue;
+      if (!FB.chance(entry.chance)) continue;
+      FB.queueWarEvent(state, entry.event,
+        { treatmentId:entry.id, raidProfile:entry.raidProfile || null });
+      break;
+    }
+  };
+
+  FB.warCaptivityTick = function (state) {
+    const p = state.player, w = p.war;
+    if (!w || !p.flags || !p.flags.in_prison ||
+        p.flags.intrigue_captive || p.flags.intrigue_legal_custody ||
+        (p.captiveWarId && p.captiveWarId !== w.id) || p.captivitySeasonTurn === state.turn) return;
+    p.captivitySeasonTurn = state.turn;
+    const terms = heldTerms(state);
+    const enemy = state.realms[w.enemy];
+    const me = state.chars[p.charId];
+    const health = terms.health;
+    if (me && !me.dead && FB.chance(health.chance)) {
+      me.health = Math.max(health.floor > 1 ? Math.min(health.floor, me.health) : health.floor,
+        me.health - health.loss);
+    }
+    if (state.council && state.council.authority !== undefined) {
+      state.council.authority = Math.max(0, state.council.authority - terms.authorityLoss);
+    }
+    const relChance = Math.min(terms.release.cap, terms.release.seasonChance +
+      (me ? FB.skillOf(me, 'int') : 0) / terms.release.intrigueDivisor);
+    if (FB.chance(relChance)) {
+      endCaptivity(state);
+      FB.news(state, FB.msg('news.war.prison_escaped',
+        '⛓ A bribed gaoler, a moonless night, a swift horse — you are free of {enemy}.',
+        { enemy: enemy ? FB.realmNameParam(state, enemy) : '' }));
+      if (terms.events.release) FB.queueWarEvent(state, terms.events.release, {});
+    }
+    if (!p.flags.in_prison) delete p.captiveWarId;
+  };
+
+  function ransomPrice(state) {
+    return heldTerms(state).ransomByTier[state.player.tier] || 30;
+  }
+  function offers(state, form) {
+    return heldTerms(state).settlement.indexOf(form) >= 0;
+  }
+  FB.fns.prison_can_pay = function (state) {
+    return FB.fns.prison_still(state) && offers(state, 'coin') &&
+      state.player.gold >= ransomPrice(state);
+  };
+  FB.fns.prison_pay = function (state) {
+    const p = state.player;
+    if (!FB.fns.prison_still(state) || !offers(state, 'coin')) return false;
+    const ransom = ransomPrice(state);
+    if (p.gold < ransom) return false;
+    /* the same record the option previewed, read while the terms still stand */
+    const paid = FB.eventImpactAdapters.prison_pay.preview(state);
+    if (!FB.treasuryTransfer(state, 'player', FB.treasuryCounterparty(state, p.war.enemy), ransom)) return false;
+    endCaptivity(state);
+    FB.news(state, FB.msg('news.war.prison_ransomed',
+      '⛓ The ransom is counted out — you ride home poorer, and free.', {}), {
+        outcomeImpacts:paid
+      });
+  };
+  const canCede = FB.fns.prison_can_cede, cedeLand = FB.fns.prison_cede_land;
+  FB.fns.prison_can_cede = function (state) {
+    return canCede(state) && offers(state, 'land');
+  };
+  FB.fns.prison_cede_land = function (state) {
+    if (!FB.fns.prison_still(state) || !offers(state, 'land')) return;
+    cedeLand(state);
+    if (!state.player.flags.in_prison) delete state.player.captivityProfileId;
+  };
+
+  /* The youngest living child old enough to be given, or null. */
+  function hostageFor(state) {
+    const me = state.chars[state.player.charId], youngest = heldTerms(state).hostageAge || 0;
+    let pick = null;
+    ((me && me.childrenIds) || []).forEach(function (id) {
+      const c = state.chars[id];
+      if (!c || c.dead || c.captive || c.unfree || c.imprisoned || c.prisonerOf || c.exiled ||
+          FB.ageOf(c, state.date.year) < youngest || FB.intrigueCaptivityOf(state, id)) return;
+      if (!pick || c.born > pick.born || c.born === pick.born && c.id < pick.id) pick = c;
+    });
+    return pick;
+  }
+  FB.fns.prison_can_hostage = function (state, ctx) {
+    return FB.fns.prison_still(state, ctx) && offers(state, 'hostages') && !!hostageFor(state) &&
+      !!FB.realmRulerCharacterSnapshot(state, state.player.war.enemy);
+  };
+  /* The hostage is an ordinary intrigue captive, so the captor's death or
+     succession sends them home. */
+  FB.fns.prison_give_hostage = function (state, ctx) {
+    if (!FB.fns.prison_can_hostage(state, ctx)) return false;
+    const rid = state.player.war.enemy, child = hostageFor(state);
+    const captor = FB.realmRulerCharacterSnapshot(state, rid);
+    if (!FB.captureIntrigue(state, captor.id, child.id, 'hostage', rid)) return false;
+    endCaptivity(state);
+    FB.news(state, FB.msg('news.war.prison_hostage',
+      '⛓ {name} stays behind as a hostage for your word, and you ride home free.',
+      { name:child.name }));
+    return true;
+  };
+  /* Freedom without a ransom, for parole, vows and other treatment events. */
+  FB.fns.prison_release = function (state, ctx) {
+    if (!FB.fns.prison_still(state, ctx)) return false;
+    endCaptivity(state);
+    FB.news(state, FB.msg('news.war.prison_paroled',
+      '⛓ Your captor sets you free without a ransom.', {}));
+    return true;
+  };
+  FB.fns.prison_sale_open = function (state, ctx) {
+    return FB.fns.prison_still(state, ctx) && !!captivitySale(state, ctx && ctx.raidProfile);
+  };
+  /* Every holding is lost first, then the existing captive sale takes the
+     household as it takes one carried off by raiders. */
+  FB.fns.prison_sell = function (state, ctx) {
+    if (!FB.fns.prison_sale_open(state, ctx)) return false;
+    const sale = captivitySale(state, ctx.raidProfile);
+    endCaptivity(state);
+    FB.loseAllLand(state);
+    return FB.fns.captive_sold(state, { protagonistId:state.player.charId,
+      raidProfile:ctx.raidProfile, destinationId:sale.destinationId });
+  };
+
+  /* Each settlement option previews its exact price before it is taken. */
+  const ransomAdapter = FB.eventImpactAdapters.prison_pay;
+  FB.eventImpactAdapters.prison_pay = {
+    preview:function (state) {
+      return ransomAdapter.preview.apply(this, arguments).map(function (record) {
+        return record.amount < 0 ? Object.assign({}, record, { amount:-ransomPrice(state) }) : record;
+      });
+    },
+    report:ransomAdapter.report
+  };
+  function captivityAdapter(action, details) {
+    function record(state, ctx) {
+      return Object.assign({ type:CAPTIVITY, action:action }, details(state, ctx));
+    }
+    return {
+      preview:function (state, ctx) { return [record(state, ctx)]; },
+      capture:record,
+      report:function (state, before) {
+        return before && !state.player.flags.in_prison ? [before] : [];
+      }
+    };
+  }
+  function noDetails() { return {}; }
+  FB.eventImpactAdapters.prison_release = captivityAdapter('freed', noDetails);
+  FB.eventImpactAdapters.prison_give_hostage = captivityAdapter('hostage', function (state) {
+    const child = hostageFor(state);
+    return { name:child ? child.name : '' };
+  });
+  FB.eventImpactAdapters.prison_sell = captivityAdapter('sold', function (state, ctx) {
+    const sale = captivitySale(state, ctx && ctx.raidProfile);
+    const county = sale && FB.world.byId[sale.destinationId];
+    return { county:county ? county.name : '' };
+  });
+  const captivityImpactText = FB.eventImpactText;
+  FB.eventImpactText = function (state, record) {
+    if (!record || record.type !== CAPTIVITY) return captivityImpactText.apply(FB, arguments);
+    if (record.action === 'hostage') {
+      return record.name ? FB.T('{name} stays with your captor as a hostage', { name:record.name })
+        : FB.T('A child stays with your captor as a hostage');
+    }
+    if (record.action === 'sold') {
+      return FB.T('All land is lost and you are sold into service in {county}', { county:record.county });
+    }
+    return FB.T('Go free without a ransom');
+  };
   /* ===== end captivity profiles ===== */
   const capturePlayer = FB.maybeCapturePlayer;
   if (capturePlayer) FB.maybeCapturePlayer = function (state) {

@@ -397,7 +397,12 @@ window.FB = window.FB || {};
     if (FB.settlementCommunityProjectModifierBonus) {
       sum += FB.settlementCommunityProjectModifierBonus(state, pid, key);
     }
+    /* ===== Court life as data: historical ambitions =====
+       Reserved for the historical ambition contract (docs/MODDING.md, Court
+       life as data): reward kinds beyond the tax or levy bonus are read
+       here. Today only that bonus is summed. */
     if (FB.historicalAmbitionBonus) sum += FB.historicalAmbitionBonus(state, pid, key);
+    /* ===== end court life historical ambitions ===== */
     if (key === 'tax' || key === 'levy') {
       if (support === undefined) support = FB.countyPopularSupport(state, pid);
       sum = Math.max(0, 1 + sum) * FB.clamp(1 + support / 100, 0, 2) - 1;
@@ -533,9 +538,12 @@ window.FB = window.FB || {};
       delete state.player.pop;
     }
   };
+  /* Each New Year every county keeps balance countySupportYearlyRetention
+     of its base support, rounded toward zero. */
   FB.countySupportYear = function (state) {
     FB.ensureCountySupport(state);
-    for (const pid in state.countySupport) state.countySupport[pid] = Math.sign(state.countySupport[pid]) * Math.floor(Math.abs(state.countySupport[pid]) * 0.85);
+    const retention = FBDATA.balance.countySupportYearlyRetention;
+    for (const pid in state.countySupport) state.countySupport[pid] = Math.sign(state.countySupport[pid]) * Math.floor(Math.abs(state.countySupport[pid]) * retention);
     noteModifierMutation();
   };
 
@@ -607,6 +615,16 @@ window.FB = window.FB || {};
     rememberTickState(state);
     return storage;
   };
+
+  /* ===== Local life: conditional modifiers =====
+     Reserved for modifiers that attach and detach from data conditions, at
+     county, realm and character scope, evaluated once a season from an
+     index compiled by condition type and on the events that change a
+     condition's input, never daily per county. Their rows join
+     FBDATA.modifiers from data/modifiers_conditional.js, and the effect key
+     registry is FBDATA.fxKeys (data/fx_keys.js). Nothing is evaluated yet.
+     Record shapes: docs/designs/modifiers.md (Local life as data). */
+  /* ===== end conditional modifiers ===== */
 
   FB.modifierTick = function (state) {
     if (tickCacheCurrent(state) && state.turn < tickNextExpiry) return;

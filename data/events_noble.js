@@ -362,6 +362,14 @@ FBDATA.events.push(
     { label:'Let him go in peace.', desc:'Lose a {term:vassal} quietly, keep the rest calm.', effects:{ custom:'vassal_release', prestige:-10 } },
     { label:'Answer rebellion with iron.', desc:'Broken oaths are answered at sword-point.', effects:{ custom:'vassal_crush' } }
   ]},
+/* A subject's renunciation for courts without feudal service. Never fires on
+   its own: a breakaway profile names it to stand in for vassal_revolt. */
+{ id:'subject_renounces', title:'A Subject Turns Away', trigger:{ never:true },
+  text:'{rulername} of {rname} returns your gifts and will answer your summons no more. Their warriors are gathering.',
+  options:[
+    { label:'Let them go in peace.', desc:'Lose a subject quietly, and keep the rest calm.', effects:{ custom:'vassal_release', prestige:-10 } },
+    { label:'Bring them back by force.', desc:'Broken promises are answered at sword-point.', effects:{ custom:'vassal_crush' } }
+  ]},
 /* ---- the hollow crown (docs/designs/descent.md): queued by the title-lapse
    machinery in checkTierPromotions when a tier-5+ dignity has rested below
    its de jure substance (or its independence) for titleLapseWarnDays. The

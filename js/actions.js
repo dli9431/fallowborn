@@ -7897,7 +7897,10 @@ window.FB = window.FB || {};
   };
 
   /* One calculation feeds settlement, reliable income, and the displayed
-     ledger. County rates are applied before domain and national modifiers. */
+     ledger. County rates are applied before domain and national modifiers.
+     Economy as data: typed taxes and levies. The castellany rent is a balance
+     key (data/tax_sources.js) read through FB.balanceFor; typed tax sources
+     extend this calculation as a breakdown by source. */
   FB.playerTaxParts = function (state) {
     const B = FBDATA.balance;
     const p = state.player;
@@ -7905,7 +7908,8 @@ window.FB = window.FB || {};
     const fiscal = FB.settlementActorFiscal(state, 'player', context);
     let rents = fiscal.tax;
     if (FB.station.isBaron(p, state) && FB.castellanyOf && FB.castellanyOf(state)) {
-      rents += 6 * Math.max(0, 1 + FB.modBonus(state, 'tax', p.provinceId));
+      rents += FB.balanceFor(state, 'player', 'castellanyRent') *
+        Math.max(0, 1 + FB.modBonus(state, 'tax', p.provinceId));
     }
     const bishopric = FB.bishopricIncome ? FB.bishopricIncome(state) : 0;
     const abbey = FB.abbeyIncome ? FB.abbeyIncome(state) : 0;
