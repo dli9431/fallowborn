@@ -37,7 +37,12 @@
     supplyRequisitionLossFactor:{ min:0, max:1000 },
     supplyRequisitionLossCap:{ min:0, max:100 },
     supplyForcedStandingCeiling:{ min:-100, max:100 },
-    supplyResupplySearchLimit:{ min:1, max:1000, integer:true }
+    supplyResupplySearchLimit:{ min:1, max:1000, integer:true },
+    supplyDevastationDevLoss:{ min:0, max:10, integer:true },
+    supplyDevastationProductionShock:{ min:-1, max:0 },
+    supplyDevastationDemandShock:{ min:0, max:2 },
+    supplyDevastationFlowShock:{ min:-1, max:0 },
+    supplyDevastationShockSeasons:{ min:1, max:40, integer:true }
   };
   FB.supplyBalanceFaults = function (table) {
     const out = FB.balanceLayers.rangeFaults(table, SUPPLY_RANGES);
@@ -48,6 +53,359 @@
     }
     return out;
   };
+  /* Supply traditions, depots and supply trains (data/supply_traditions.js,
+     docs/MODDING.md Economy as data). The tables compile once per catalogue:
+     traditions in priority order, depots with their building ids, and the
+     supply train classes. A host's tradition is resolved when it musters
+     (a new host has no cache), changes owner or, where a row selects by unit
+     role, changes its leading role, and again each season, which is when a
+     changed culture, faith or government form is read; the result is cached
+     on the host as a property no save or hash sees. The daily pass reads the
+     cached row and its compiled terrain and season table in constant time.
+     With only the default row, no depot and no train class, every path below
+     returns at once and supply plays exactly as before. */
+  const SUPPLY_DEFAULT = 'customary_supply';
+  const TRADITION_FIELDS = { cultures:1, faiths:1, governmentForms:1, unitRoles:1, priority:1,
+    forage:1, pasture:1, raidForage:1, drainMultiplier:1, requisition:1 };
+  const SELECTOR_TABLES = { cultures:'cultures', faiths:'religions', governmentForms:'governmentForms' };
+  const DEPOT_FIELDS = { buildingRole:1, capacity:1, range:1 };
+  let supplyCompiled = null, supplyRevision = 0;
+  function own(object, key) { return !!object && Object.prototype.hasOwnProperty.call(object, key); }
+  function idSet(list) {
+    if (!Array.isArray(list)) return null;
+    const out = Object.create(null);
+    list.forEach(function (id) { out[id] = true; });
+    return out;
+  }
+  function compileTradition(id, row) {
+    row = row || {};
+    const req = row.requisition || {};
+    const out = { id:id, priority:Number(row.priority) || 0,
+      cultures:idSet(row.cultures), faiths:idSet(row.faiths), forms:idSet(row.governmentForms),
+      roles:idSet(row.unitRoles),
+      drain:typeof row.drainMultiplier === 'number' ? row.drainMultiplier : 1,
+      forage:null, pasture:null, raid:null,
+      requisition:{ standing:typeof req.standing === 'number' ? req.standing : 1,
+        support:typeof req.support === 'number' ? req.support : 1,
+        devastation:typeof req.devastation === 'number' ? req.devastation : 0 } };
+    if (row.forage) {
+      out.forage = Object.create(null);
+      Object.keys(row.forage).forEach(function (terrain) {
+        const seasons = row.forage[terrain] || {}, cell = Object.create(null);
+        Object.keys(seasons).forEach(function (kind) { cell[kind] = Number(seasons[kind]) || 0; });
+        out.forage[terrain] = cell;
+      });
+    }
+    if (row.pasture) out.pasture = { terrains:idSet(row.pasture.terrains) || {},
+      share:Number(row.pasture.mountedShare) || 0 };
+    if (row.raidForage) out.raid = { share:Number(row.raidForage.share) || 0,
+      chance:Number(row.raidForage.devastationChance) || 0 };
+    out.plain = out.drain === 1 && !out.forage && !out.pasture && !out.raid;
+    return out;
+  }
+  function compiledSupply() {
+    const traditions = FBDATA.supplyTraditions || {}, depots = FBDATA.supplyDepots || {};
+    const classes = FBDATA.unitClasses || {}, buildings = FBDATA.buildings || {};
+    const c = supplyCompiled;
+    if (c && c.traditions === traditions && c.depotTable === depots && c.classes === classes &&
+        c.buildings === buildings) return c;
+    const rows = Object.keys(traditions).sort().filter(function (id) {
+      return id !== SUPPLY_DEFAULT;
+    }).map(function (id) { return compileTradition(id, traditions[id]); });
+    rows.sort(function (a, b) { return b.priority - a.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+    const trains = Object.create(null);
+    let anyTrain = false;
+    Object.keys(classes).forEach(function (id) {
+      const def = classes[id];
+      const role = def && FB.unitClassRole(id);
+      if (role && FB.UNIT_ROLES[role].train && number(def.supplyDays) > 0) {
+        trains[id] = number(def.supplyDays); anyTrain = true;
+      }
+    });
+    const depotRows = Object.keys(depots).sort().map(function (id) {
+      const row = depots[id] || {};
+      return { id:id, capacity:number(row.capacity), range:Math.floor(number(row.range)),
+        buildings:Object.keys(buildings).filter(function (bid) {
+          return FB.buildingRole(bid) === row.buildingRole;
+        }).sort() };
+    }).filter(function (row) { return row.capacity > 0 && row.buildings.length; });
+    supplyCompiled = { traditions:traditions, depotTable:depots, classes:classes, buildings:buildings,
+      revision:++supplyRevision, rows:rows,
+      fallback:compileTradition(SUPPLY_DEFAULT, traditions[SUPPLY_DEFAULT]),
+      roles:rows.some(function (row) { return !!row.roles; }),
+      trains:trains, anyTrain:anyTrain, depots:depotRows, depotDay:null };
+    return supplyCompiled;
+  }
+  /* Call after changing the tradition, depot, unit class or building tables
+     in place; replacing a table refreshes the compiled form by itself. */
+  FB.invalidateSupplyTraditions = function () { supplyCompiled = null; };
+  /* Faults of the supply tradition and depot tables of a catalogue (an
+     empty list when valid). Pure: it reads data and changes nothing. */
+  FB.supplyTraditionFaults = function (data) {
+    data = data || FBDATA;
+    const out = [];
+    function plain(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+    function inRange(value, low, high) { return typeof value === 'number' && isFinite(value) && value >= low && value <= high; }
+    function slug(id) { return typeof id === 'string' && /^[a-z][a-z0-9_]*$/.test(id); }
+    function fields(value, allowed, path) {
+      Object.keys(value).forEach(function (key) {
+        if (!own(allowed, key)) out.push(FB.T('{path}.{field} is not recognized.', { path:path, field:key }));
+      });
+    }
+    function idList(value, known, path, field) {
+      if (!Array.isArray(value) || !value.length || value.length > 64 || value.some(function (id, i) {
+        return typeof id !== 'string' || !own(known, id) || value.indexOf(id) !== i;
+      })) out.push(FB.T('{path}.{field} must list known ids, each once.', { path:path, field:field }));
+    }
+    function table(value, path, limit) {
+      if (value === undefined) return [];
+      if (plain(value) && Object.keys(value).length <= limit) return Object.keys(value);
+      out.push(FB.T('{path} must be an object of at most {count} rows keyed by id.', { path:path, count:limit }));
+      return [];
+    }
+    const traditions = data.supplyTraditions, seasons = data.seasonKinds || {};
+    if (!plain(traditions) || !plain(traditions[SUPPLY_DEFAULT]))
+      out.push(FB.T('supplyTraditions needs the default row {id}.', { id:SUPPLY_DEFAULT }));
+    for (const id of table(traditions, 'supplyTraditions', 256)) {
+      const row = traditions[id], path = 'supplyTraditions.' + id;
+      if (!slug(id)) out.push(FB.T('{path} needs a lowercase id.', { path:path }));
+      if (!plain(row)) { out.push(FB.T('{path} must be an object.', { path:path })); continue; }
+      fields(row, TRADITION_FIELDS, path);
+      Object.keys(SELECTOR_TABLES).forEach(function (key) {
+        if (row[key] !== undefined) idList(row[key], data[SELECTOR_TABLES[key]] || {}, path, key);
+      });
+      if (row.unitRoles !== undefined) idList(row.unitRoles, FB.UNIT_ROLES || {}, path, 'unitRoles');
+      if (id === SUPPLY_DEFAULT && ['cultures', 'faiths', 'governmentForms', 'unitRoles', 'priority'].some(function (key) {
+        return row[key] !== undefined;
+      })) out.push(FB.T('{path} covers every host and takes no selector or priority.', { path:path }));
+      if (row.priority !== undefined && !(Number.isInteger(row.priority) && row.priority >= -1000 && row.priority <= 1000))
+        out.push(FB.T('{path}.priority must be a whole number from -1000 to 1000.', { path:path }));
+      if (row.drainMultiplier !== undefined && !inRange(row.drainMultiplier, 0.1, 5))
+        out.push(FB.T('{path}.drainMultiplier must be a number from 0.1 to 5.', { path:path }));
+      if (row.forage !== undefined) {
+        if (!plain(row.forage) || !Object.keys(row.forage).length || Object.keys(row.forage).length > 32) {
+          out.push(FB.T('{path}.forage must map up to 32 terrains to season shares.', { path:path }));
+        } else Object.keys(row.forage).forEach(function (terrain) {
+          const cell = row.forage[terrain];
+          if (!slug(terrain) || !plain(cell) || !Object.keys(cell).length || Object.keys(cell).some(function (kind) {
+            return (kind !== 'any' && !own(seasons, kind)) || !inRange(cell[kind], 0, 0.9);
+          })) out.push(FB.T('{path}.forage.{terrain} must map season kinds or any to shares from 0 to 0.9.',
+            { path:path, terrain:String(terrain) }));
+        });
+      }
+      if (row.pasture !== undefined) {
+        const pasture = row.pasture;
+        if (!plain(pasture) || !Array.isArray(pasture.terrains) || !pasture.terrains.length ||
+            pasture.terrains.length > 32 || pasture.terrains.some(function (t, i) {
+              return !slug(t) || pasture.terrains.indexOf(t) !== i;
+            }) || !inRange(pasture.mountedShare, 0, 1)) {
+          out.push(FB.T('{path}.pasture needs distinct terrains and a mountedShare from 0 to 1.', { path:path }));
+        } else fields(pasture, { terrains:1, mountedShare:1 }, path + '.pasture');
+      }
+      if (row.raidForage !== undefined) {
+        const raid = row.raidForage;
+        if (!plain(raid) || !inRange(raid.share, 0, 1) || !inRange(raid.devastationChance, 0, 1)) {
+          out.push(FB.T('{path}.raidForage needs a share and a devastationChance from 0 to 1.', { path:path }));
+        } else fields(raid, { share:1, devastationChance:1 }, path + '.raidForage');
+      }
+      if (row.requisition !== undefined) {
+        const req = row.requisition;
+        if (!plain(req) || !Object.keys(req).length) {
+          out.push(FB.T('{path}.requisition must be an object.', { path:path }));
+        } else {
+          fields(req, { standing:1, support:1, devastation:1 }, path + '.requisition');
+          ['standing', 'support'].forEach(function (key) {
+            if (req[key] !== undefined && !inRange(req[key], 0, 10))
+              out.push(FB.T('{path}.requisition.{field} must be a multiplier from 0 to 10.', { path:path, field:key }));
+          });
+          if (req.devastation !== undefined && !inRange(req.devastation, 0, 1))
+            out.push(FB.T('{path}.requisition.devastation must be a chance from 0 to 1.', { path:path }));
+        }
+      }
+    }
+    const depots = data.supplyDepots, roles = FB.BUILDING_ROLES || {};
+    if (depots !== undefined && !plain(depots)) out.push(FB.T('supplyDepots must be an object keyed by id.'));
+    for (const id of plain(depots) ? table(depots, 'supplyDepots', 64) : []) {
+      const row = depots[id], path = 'supplyDepots.' + id;
+      if (!slug(id)) out.push(FB.T('{path} needs a lowercase id.', { path:path }));
+      if (!plain(row)) { out.push(FB.T('{path} must be an object.', { path:path })); continue; }
+      fields(row, DEPOT_FIELDS, path);
+      if (typeof row.buildingRole !== 'string' || !own(roles, row.buildingRole))
+        out.push(FB.T('{path}.buildingRole must be a known building role.', { path:path }));
+      if (!inRange(row.capacity, 0.1, 100))
+        out.push(FB.T('{path}.capacity must be a number from 0.1 to 100 supply points a day.', { path:path }));
+      if (!(Number.isInteger(row.range) && row.range >= 0 && row.range <= 6))
+        out.push(FB.T('{path}.range must be a whole number from 0 to 6.', { path:path }));
+    }
+    return out;
+  };
+  function leadingRole(army) {
+    const units = army.units || {}, men = Object.create(null);
+    let best = null;
+    for (const id in units) {
+      if (id === 'total') continue;
+      const role = FB.unitClassRole(id);
+      if (!role) continue;
+      men[role] = (men[role] || 0) + number(units[id]);
+      if (!best || men[role] > men[best]) best = role;
+    }
+    return best || '';
+  }
+  function hostCulture(state, rid) {
+    const culture = FB.realmCultureId ? FB.realmCultureId(state, rid) : null;
+    if (culture || rid !== 'player') return culture;
+    const me = state.chars && state.player && state.chars[state.player.charId];
+    return me ? me.culture || null : null;
+  }
+  function traditionMatches(row, culture, faith, form, role) {
+    return (!row.cultures || (!!culture && row.cultures[culture] === true)) &&
+      (!row.faiths || (!!faith && row.faiths[faith] === true)) &&
+      (!row.forms || (!!form && row.forms[form] === true)) &&
+      (!row.roles || (!!role && row.roles[role] === true));
+  }
+  /* The compiled tradition row of a host. */
+  function hostTradition(state, army, c) {
+    if (!c.rows.length || !army || !state) return c.fallback;
+    const season = Math.floor((Number(state.turn) || 0) / 90);
+    const role = c.roles ? leadingRole(army) : '';
+    const cached = army.supplyTraditionCache;
+    if (cached && cached.revision === c.revision && cached.realm === army.realm &&
+        cached.season === season && cached.role === role && cached.state === state) return cached.row;
+    const rid = army.realm;
+    const culture = hostCulture(state, rid);
+    const faith = FB.realmReligionId ? FB.realmReligionId(state, rid) : null;
+    const government = FB.governments && FB.governments.forRealm ? FB.governments.forRealm(state, rid) : null;
+    const form = government ? government.id : null;
+    let row = c.fallback;
+    for (let i = 0; i < c.rows.length; i++) {
+      if (traditionMatches(c.rows[i], culture, faith, form, role)) { row = c.rows[i]; break; }
+    }
+    const value = { revision:c.revision, realm:army.realm, season:season, role:role, state:state, row:row };
+    if (own(army, 'supplyTraditionCache')) army.supplyTraditionCache = value;
+    else Object.defineProperty(army, 'supplyTraditionCache', { value:value, writable:true,
+      configurable:true, enumerable:false });
+    return row;
+  }
+  /* The tradition id a host provisions under. */
+  FB.armySupplyTradition = function (state, army) {
+    return hostTradition(state, army, compiledSupply()).id;
+  };
+  /* Mounted men and the days of supply its trains carry. */
+  function hostComposition(army, c) {
+    const units = army.units || {};
+    let mounted = 0, carried = 0;
+    for (const id in units) {
+      if (id === 'total') continue;
+      const men = number(units[id]);
+      if (c.trains[id]) carried += men * c.trains[id];
+      else if (FB.unitClassMounted(id)) mounted += men;
+    }
+    const total = number(army.men);
+    return { mounted:mounted, mouths:total + mounted, days:carried / Math.max(100, total) };
+  }
+  /* The tradition's share of today's use: drain multiplier, forage by
+     terrain and local season, pasture for mounted men, then the days its
+     supply trains carry. */
+  function traditionUse(state, army, pid, use, c) {
+    const row = hostTradition(state, army, c);
+    if (row.plain && !c.anyTrain) return use;
+    let factor = row.drain;
+    const pr = FB.world.byId[pid] || {};
+    const forage = row.forage && row.forage[pr.terrain];
+    if (forage) {
+      const kind = FB.localSeason ? FB.localSeason(state, pid) : null;
+      const share = kind && forage[kind] !== undefined ? forage[kind] : forage.any;
+      if (share) factor *= 1 - share;
+    }
+    const parts = (row.pasture && row.pasture.terrains[pr.terrain]) || c.anyTrain ? hostComposition(army, c) : null;
+    if (row.pasture && row.pasture.terrains[pr.terrain] && parts.mouths > 0)
+      factor *= 1 - row.pasture.share * parts.mounted / parts.mouths;
+    let out = use * Math.max(0, factor);
+    if (parts && parts.days > 0) out = out * 100 / (100 + parts.days * out);
+    return out;
+  }
+  /* Devastation by raid foraging or requisition. */
+  function devastate(state, pid, rid) {
+    const loss = rule(state, rid, 'supplyDevastationDevLoss');
+    if (loss > 0 && state.dev && state.dev[pid] > 1) {
+      state.dev[pid] = Math.max(1, state.dev[pid] - loss);
+      if (FB.reconcileSettlementCommunities) FB.reconcileSettlementCommunities(state, pid);
+    }
+    FB.addMarketShock(state, { id:'supply_devastation:' + pid, source:'army_devastation', provinceId:pid,
+      production:rule(state, rid, 'supplyDevastationProductionShock'),
+      demand:rule(state, rid, 'supplyDevastationDemandShock'),
+      flow:rule(state, rid, 'supplyDevastationFlowShock'),
+      remaining:rule(state, rid, 'supplyDevastationShockSeasons'), severe:true });
+  }
+  /* Raid foraging: a host on hostile ground also strips a share of its use
+     from the county's stock beyond the loading limit (fort protection still
+     guards the reserve), with a chance of devastating the county. */
+  function raidForage(state, army, q, row, data) {
+    const pid = army.at, source = FB.marketProvisionSource(state, pid), perPoint = unitsPerPoint(army);
+    if (!source || !perPoint) return;
+    const available = Math.max(0, source.stock - source.reserve * q.protection);
+    const units = Math.min(row.raid.share * q.use * perPoint, available);
+    if (units > 0 && FB.marketWithdrawProvisions(state, pid, units)) {
+      const county = data.counties[pid] = data.counties[pid] || emptyCounty();
+      if (county.day !== state.turn) { county.day = state.turn; county.used = 0; }
+      county.taken += units;
+      q.units += units; q.points = q.units / perPoint; q.net = q.points - q.use; q.raided = units;
+    }
+    if (row.raid.chance > 0 && FB.rng() < row.raid.chance) { devastate(state, pid, army.realm); q.devastated = pid; }
+  }
+  /* The nearest depot county within a row's range of a county, held by the
+     host's sovereign and neither occupied nor besieged; overland steps only.
+     Answers are kept for the day. */
+  function depotFor(state, army, c) {
+    const sovereign = army.realm === 'player' ? FB.playerRealmId(state) || 'player' : FB.topRealm(state, army.realm);
+    if (!c.depotDay || c.depotDay.turn !== state.turn || c.depotDay.state !== state)
+      c.depotDay = { turn:state.turn, state:state, answers:Object.create(null) };
+    const key = army.at + '|' + sovereign;
+    if (own(c.depotDay.answers, key)) return c.depotDay.answers[key];
+    function holds(pid, depot) {
+      const holder = (state.holder || {})[pid] || (state.owner || {})[pid];
+      const top = holder === 'player' ? FB.playerRealmId(state) || 'player' : holder && FB.topRealm(state, holder);
+      if (!top || top !== sovereign) return false;
+      if (FB.countyOccupiedOrBesieged && FB.countyOccupiedOrBesieged(state, pid)) return false;
+      return depot.buildings.some(function (bid) { return FB.hasBuildingIn(state, pid, bid); });
+    }
+    let found = null;
+    for (const depot of c.depots) {
+      const queue = [{ pid:army.at, depth:0 }], seen = {};
+      seen[army.at] = true;
+      for (let i = 0; i < queue.length && !found; i++) {
+        const current = queue[i], pr = FB.world.byId[current.pid];
+        if (!pr || pr.wasteland) continue;
+        if (holds(current.pid, depot)) { found = { pid:current.pid, depot:depot }; break; }
+        if (current.depth >= depot.range) continue;
+        Object.keys(FB.world.adj[current.pid] || {}).sort().forEach(function (next) {
+          if (seen[next] || FB.waterCrossing(current.pid, next)) return;
+          seen[next] = true;
+          queue.push({ pid:next, depth:current.depth + 1 });
+        });
+      }
+      if (found) break;
+    }
+    c.depotDay.answers[key] = found;
+    return found;
+  }
+  /* A depot in range refills a host towards its reserve target by up to the
+     depot's capacity in supply points a day, from the depot county's stock
+     and without coin. */
+  function depotResupply(state, army, c) {
+    if (!c.depots.length || !army.men || army.rebellionId || army.mobileFollowing) return null;
+    const target = FB.armyProvisionTarget(army, state), need = target - number(army.supply);
+    if (need <= 0) return null;
+    const found = depotFor(state, army, c);
+    if (!found) return null;
+    const source = FB.marketProvisionSource(state, found.pid), perPoint = unitsPerPoint(army);
+    if (!source || !perPoint) return null;
+    const units = Math.min(Math.min(need, found.depot.capacity) * perPoint, number(source.stock));
+    if (!(units > 0) || !FB.marketWithdrawProvisions(state, found.pid, units)) return null;
+    const points = units / perPoint;
+    army.supply = FB.clamp(number(army.supply) + points, 0, 100);
+    return { id:found.depot.id, pid:found.pid, units:units, points:points };
+  }
   /* The reserve a host refills towards. state defaults to the running
      campaign for callers that pass only the host. */
   FB.armyProvisionTarget = function (army, state) {
@@ -171,8 +529,9 @@
       ? B('supplyWinterDrainMult', 1.5) : 1;
     const campaign = army.realm === 'player' && army.warId === 'holy' && FB.campaignHostModBonus
       ? Math.max(0.1, 1 + FB.campaignHostModBonus(state, 'supplyUse')) : 1;
-    return B('supplyDrainBase', 1.2) * (terrain[pr.terrain] || 1) * winter *
+    const use = B('supplyDrainBase', 1.2) * (terrain[pr.terrain] || 1) * winter *
       Math.max(0.1, 1 - (supplyTech === undefined ? FB.techBonus(state, 'supply', army.realm) : supplyTech)) * campaign;
+    return traditionUse(state, army, pid || army.at, use, compiledSupply());
   };
   FB.armyProvisionCommitment = function (state, army, seasons) {
     return unitsPerPoint(army) * (FB.armyProvisionUse(state, army) * 90 * seasons +
@@ -283,6 +642,8 @@
     if (army.rebellionId) return null;
     const q = FB.armyProvisionQuote(state, army);
     const data = ensure(state);
+    const supply = compiledSupply(), tradition = hostTradition(state, army, supply);
+    const requisition = tradition.requisition;
     (q.sources || []).forEach(function (purchase) {
       const row = data.counties[purchase.pid] = data.counties[purchase.pid] || emptyCounty();
       if (row.day !== state.turn) { row.day = state.turn; row.used = 0; }
@@ -317,24 +678,37 @@
             severe:burden >= rule(state, army.realm, 'supplyRequisitionSevereBurden') });
           const lossCap = rule(state, army.realm, 'supplyRequisitionLossCap');
           const lossFactor = rule(state, army.realm, 'supplyRequisitionLossFactor');
+          /* The host's tradition scales the support and Standing losses
+             (1 for the default row) and may devastate the county. */
           if (FB.adjustCountySupport) FB.adjustCountySupport(state, purchase.pid,
-            -Math.min(lossCap, purchase.units / Math.max(1, source.demand) * lossFactor));
+            -Math.min(lossCap, purchase.units / Math.max(1, source.demand) * lossFactor) * requisition.support);
           if (q.forced) {
             const holder = (state.holder || {})[purchase.pid] || (state.owner || {})[purchase.pid];
             if (holder && holder !== army.realm && FB.adjustStanding) {
               const target = { kind:'realm', id:holder };
               const standing = FB.standingOf(state, target);
-              const loss = Math.min(lossCap, purchase.units / Math.max(1, source.demand) * lossFactor);
+              const loss = Math.min(lossCap, purchase.units / Math.max(1, source.demand) * lossFactor) *
+                requisition.standing;
               FB.adjustStanding(state, target, Math.min(rule(state, army.realm, 'supplyForcedStandingCeiling'),
                 standing - loss) - standing, 'army:forced_provisions');
             }
           }
+          if (requisition.devastation > 0 && FB.rng() < requisition.devastation) {
+            devastate(state, purchase.pid, army.realm);
+            q.devastated = purchase.pid;
+          }
         }
       }
     });
+    if (tradition.raid && q.mode === 'requisition' && control(state, army, army.at).hostile && q.use > 0 &&
+        FB.marketProvisionSource(state, army.at)) raidForage(state, army, q, tradition, data);
     army.supply = FB.clamp(number(army.supply) - q.use + q.points, 0, 100);
+    const depot = depotResupply(state, army, supply);
     army.provisioning = { turn:state.turn, pid:army.at, mode:q.mode, cost:q.cost,
       units:q.units, net:q.net, protection:q.protection, reason:q.reason };
+    if (q.raided) army.provisioning.raided = q.raided;
+    if (q.devastated) army.provisioning.devastated = q.devastated;
+    if (depot) army.provisioning.depot = depot;
     const timing = FB.game._fastForwardTiming;
     if (timing) {
       timing.count('Provisioning hosts');

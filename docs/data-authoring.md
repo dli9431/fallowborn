@@ -772,7 +772,7 @@ The terrain output table, demand ratios, coastal, building and development terms
 
 ### Supply traditions
 
-The reserve targets, regional depth, dues split, requisition consequences and resupply search limit are balance keys in data/supply_traditions.js. Supply traditions and depots are reserved for its default and content blocks.
+The reserve targets, regional depth, dues split, requisition consequences, resupply search limit and devastation terms are balance keys in data/supply_traditions.js. Supply traditions (FBDATA.supplyTraditions) select hosts by culture, faith, government form or leading unit role and set forage by terrain and season, pasture for mounted men, raid foraging, a drain multiplier and requisition consequences; the default row customary_supply reproduces today's supply for every other host. Depots (FBDATA.supplyDepots) name a building role, a daily capacity and a range. A supply train is a unit class with the supply_train role and supplyDays. Add rows in the content block or in a JSON mod's supplyTraditions, supplyDepots and unitClasses; the engine never names a culture, faith or building. supply-traditions.spec.js keeps seeded 867 and 1066 seasons identical with the default and imports independent JSON mods. Exact fields and ranges are in docs/MODDING.md (Supply traditions). Technology impact is none for traditions, depots and trains.
 
 ## Local life as data
 
