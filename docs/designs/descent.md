@@ -137,6 +137,8 @@ stands — the war drifts without orders — while health bleeds (never below
 (`ransomSeasonReleaseChance` 0.2, plus Intrigue). Peace opens the cell too:
 `FB.endPlayerWar` frees the prisoner with a notice. Commoners are robbed,
 not ransomed — the mechanic stays tier ≥3, as it was in the chronicles.
+These are the terms of the default captivity profile; the captor court's law
+may set others ([Captivity profiles](#captivity-profiles)).
 
 ## Distraint & debt bondage (commoners, tiers 0–2)
 
@@ -238,13 +240,13 @@ Final downfall aftermaths briefly distinguish retaining rule, fleeing after defe
 The falls above and capture and ransom are being moved into typed tables beside
 the revolt tables of [war.md](war.md#revolts-and-descent-as-data), which also
 gives the shared rules (load order, compiled indexes, saved ids, protected
-default ids). `data/descent_paths.js` (`FBDATA.descentPaths`) and
-`data/captivity_profiles.js` (`FBDATA.captivityProfiles`) load empty and
-nothing reads them yet: every step still behaves as described above. Their
-labelled regions are js/wars.js (the descent steps and captivity of
-js/world.js, reached through the exported functions named below) and
-js/economy.js (distraint). Descent stays player-only, but no record assumes the
-player.
+default ids). `data/descent_paths.js` (`FBDATA.descentPaths`) loads empty and
+nothing reads it yet: every descent step still behaves as described above.
+`data/captivity_profiles.js` (`FBDATA.captivityProfiles`) holds the default
+captivity profile, read by the capture and ransom rules. Their labelled regions
+are js/wars.js (the descent steps and captivity of js/world.js, reached through
+the exported functions named below) and js/economy.js (distraint). Descent
+stays player-only, but no record assumes the player.
 
 ### Descent paths
 
@@ -287,36 +289,74 @@ era, or the step's default row. The descent code of js/world.js
 ### Captivity profiles
 
 `FBDATA.captivityProfiles` is keyed by legal tradition id, with the global
-default under `default`. A record:
+default under `default`. A row keyed by any other id is a culture default and
+lists its `cultures`. A record:
 
 - `cultures`: optional culture ids for which the profile is the culture default.
 - `capture`: `base` and `encircled` odds.
 - `escape`: `cap`, `divisor` and `floor` of the (Martial + Intrigue) escape.
-- `ransomByTier`: the captor's price by the prisoner's tier.
+- `ransomByTier`: the captor's price by the prisoner's tier; a missing or zero
+  price is 30.
 - `release`: `seasonChance`, `intrigueDivisor` and `cap` of the seasonal release.
 - `health` (`chance`, `loss`, `floor`) and `authorityLoss`, each season.
+- `hostageAge`: the youngest age a child may be given as a hostage.
 - `settlement`: ransom forms offered, from `coin`, `land` and `hostages`.
-- `treatments`: `{id, event}` options (`custody`, `cloister`, `mutilation`
-  where a tradition practised it, or `sale` through the existing captive sale).
-- `events`: event ids by moment; the default uses `prison_ransom`.
+- `treatments`: `{id, event, chance, raidProfile?}` rows (`custody`, `cloister`,
+  `mutilation` where a tradition practised it, or `sale` through the existing
+  captive sale).
+- `events`: event ids by moment, `ransom` (at capture) and optionally `release`
+  (after a seasonal escape).
+
+A row's omitted fields take the default row's; `capture`, `escape`, `release`,
+`health` and `events` are merged field by field.
 
 The `default` profile reproduces today: capture `captureChanceBase` (0.35) or
 `captureChanceEncircled` (0.6), escape (Martial + Intrigue) / 200 capped at 0.3
 with odds never below 0.05, `ransomByTier`, release
 `ransomSeasonReleaseChance` (0.2) plus Intrigue / 200 capped at 0.5, a 0.3
 chance of losing 1 health (never below 1) and 2 crown authority each season,
-and ransom paid in coin or a border county.
+ransom paid in coin or a border county, no treatment, and `prison_ransom`. It
+leaves the capture odds, the prices and the release chance out, so those stay
+the balance keys, read through `FB.balanceFor` for the captor's realm.
 
 `FB.captivityProfileFor(state, captorRealmId, captiveCharId)` returns the row of
-the captor court's legal tradition (`FB.justiceTradition`), else the first row
-whose `cultures` lists the captor's culture, else `default`. Capture and
-captivity in js/world.js (`FB.maybeCapturePlayer`, `FB.warCaptivityTick`) read
-it.
+the captor court's legal tradition, else the first row whose `cultures` lists
+the captor ruler's culture, else `default`, with every field resolved. The
+tradition is `FB.justiceTradition` for a ruler who exists as a person. For any
+other court it is read from the realm's faith, government and legal identity, so
+asking creates nobody and draws no number. A row for the tradition therefore
+always wins over a culture default.
 
-The escape, release, health and authority constants and the submission trigger
-are still literals in js/world.js, and the loss of all land multipliers and tier
-are literals in `FB.loseAllLand`; the descent path and captivity contracts move
-them into these default rows.
+js/wars.js replaces `FB.maybeCapturePlayer`, `FB.warCaptivityTick` and the
+`prison_*` handlers of js/world.js with rules that read the row. The row is
+fixed at capture: `player.captivityProfileId` is saved only when it is not the
+default, and a missing or unknown id reads the default row. Without treatments
+the draws are the same as before.
+
+After a capture the treatments are tried in order, each by its `chance`, and the
+first that succeeds queues its event. A treatment's consequences are the event's
+options. The handlers an event may use are:
+
+| Condition | Effect | Result |
+| --- | --- | --- |
+| `prison_can_pay` | `prison_pay` | Pay the row's price (needs `coin`). |
+| `prison_can_cede` | `prison_cede_land` | Sign over a county (needs `land`). |
+| `prison_can_hostage` | `prison_give_hostage` | Go free; the youngest living child of `hostageAge` or more stays as an intrigue captive until the captor dies or is succeeded (needs `hostages`). |
+| (context only) | `prison_release` | Go free without a ransom. |
+| `prison_sale_open` | `prison_sell` | Lose every holding and be taken by the existing captive sale, under the treatment's `raidProfile`. |
+
+A sale treatment is tried only while that sale would take the protagonist.
+
+### Presentation
+
+Captivity is presented by its events. Each settlement or treatment option shows
+its consequence before it is taken: the exact ransom, the hostage's name, the
+county of a sale, or freedom without payment. An option whose form the row does
+not offer is unavailable. There is no separate screen.
+
+The submission trigger is still a literal in js/world.js, and the loss of all
+land multipliers and tier are literals in `FB.loseAllLand`; the descent path
+contract moves them into its default rows.
 
 ## Breaking the sovereign peace
 

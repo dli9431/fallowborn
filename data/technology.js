@@ -342,6 +342,10 @@ window.FBDATA = window.FBDATA || {};
       /* ----- Revolts and descent: technology impact reviews -----
          The revolt kind, historical uprising, breakaway profile, descent
          path and captivity profile contracts record their reviews here. */
+      captivity_profiles:{
+        mode:'none',
+        rationale:'Capture, ransom, release and treatment are what befalls a beaten leader under the captor court’s law, not a capability a household researches. Profiles change the terms only, and a captive without a matching profile keeps the default terms.'
+      },
       /* ----- end revolts and descent reviews ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],

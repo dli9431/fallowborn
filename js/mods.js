@@ -36,6 +36,7 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('actionRoles');
   authoringRoots.push('focusDefaults');
   authoringRoots.push('focusSuccessors');
+  authoringRoots.push('captivityProfiles');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
   let installedCatalogues = null;
@@ -814,7 +815,8 @@ window.FBMODS = window.FBMODS || [];
     rulerConversionTargets:true,
     courtChanges:true,
     governmentPowers:true,
-    herdKinds:true, herdPerils:true
+    herdKinds:true, herdPerils:true,
+    captivityProfiles:true
   };
 
   function plainObject(value) {
@@ -3887,8 +3889,8 @@ window.FBMODS = window.FBMODS || [];
      after figures and garments; M.apply calls applyRevoltsAndDescent after
      the mod balance layer. Each labelled region below owns one table: revolt
      kinds, historical uprisings, breakaway profiles, descent paths and
-     captivity profiles. They are currently inert: none of these tables is a
-     mod key yet, so a mod naming one is still refused as unsupported. */
+     captivity profiles. A table is a mod key once its contract lands; until
+     then a mod naming it is refused as unsupported. */
   function validateRevoltsAndDescent(mod) {
     validateRevoltKinds(mod);
     validateHistoricalUprisings(mod);
@@ -3942,9 +3944,130 @@ window.FBMODS = window.FBMODS || [];
 
   /* ===== Revolts and descent: captivity profile validator ===== */
   function validateCaptivityProfiles(mod) {
+    if (!own(mod, 'captivityProfiles')) return mod;
+    const additions = mod.captivityProfiles;
+    const table = combinedTable(FBDATA.captivityProfiles, additions, 'captivityProfiles');
+    const traditions = combinedTable(FBDATA.legalTraditions, mod.legalTraditions, 'legalTraditions');
+    const raids = mod.raidingTraditions && mod.raidingTraditions.profiles ||
+      (FBDATA.raidingTraditions || {}).profiles || {};
+    const events = Object.create(null);
+    [FBDATA.events, mod.events].forEach(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (ev) {
+        if (ev && typeof ev.id === 'string') events[ev.id] = true;
+      });
+    });
+    const forms = { coin:true, land:true, hostages:true };
+    function number(value, min, max, path) {
+      if (!finiteNumber(value) || value < min || value > max) {
+        fail(path, 'must be a number from ' + min + ' to ' + max + '.');
+      }
+    }
+    function group(value, ranges, path) {
+      onlyFields(value, ranges, path);
+      for (const key in value) if (own(value, key)) {
+        number(value[key], ranges[key][0], ranges[key][1], path + '.' + key);
+      }
+    }
+    function eventId(id, path) {
+      if (typeof id !== 'string' || !events[id]) fail(path, 'must name an existing event.');
+    }
+    function row(value, path) {
+      onlyFields(value, { cultures:true, capture:true, escape:true, ransomByTier:true, release:true,
+        health:true, authorityLoss:true, hostageAge:true, settlement:true, treatments:true,
+        events:true }, path);
+      if (own(value, 'capture')) group(value.capture, { base:[0, 1], encircled:[0, 1] }, path + '.capture');
+      if (own(value, 'escape')) group(value.escape, { cap:[0, 1], divisor:[1, 100000], floor:[0, 1] },
+        path + '.escape');
+      if (value.release !== undefined) group(value.release,
+        { seasonChance:[0, 1], intrigueDivisor:[1, 100000], cap:[0, 1] }, path + '.release');
+      if (own(value, 'health')) group(value.health, { chance:[0, 1], loss:[0, 100], floor:[1, 100] },
+        path + '.health');
+      if (own(value, 'authorityLoss')) number(value.authorityLoss, 0, 100, path + '.authorityLoss');
+      if (own(value, 'hostageAge')) number(value.hostageAge, 0, 100, path + '.hostageAge');
+      if (own(value, 'ransomByTier')) {
+        const prices = value.ransomByTier;
+        if (!Array.isArray(prices) || !prices.length || prices.length > 8) {
+          fail(path + '.ransomByTier', 'must be an array of 1 to 8 prices.');
+        }
+        prices.forEach(function (price, i) {
+          number(price, 0, 1000000, path + '.ransomByTier[' + i + ']');
+        });
+      }
+      if (own(value, 'settlement')) {
+        const list = value.settlement;
+        if (!Array.isArray(list) || !list.length || list.some(function (form, i) {
+          return !own(forms, form) || list.indexOf(form) !== i;
+        })) fail(path + '.settlement', 'must list coin, land or hostages once each.');
+      }
+      if (own(value, 'treatments')) {
+        const list = value.treatments, seen = Object.create(null);
+        if (!Array.isArray(list) || list.length > 8) {
+          fail(path + '.treatments', 'must be an array of at most 8 treatments.');
+        }
+        list.forEach(function (entry, i) {
+          const at = path + '.treatments[' + i + ']';
+          onlyFields(entry, { id:true, event:true, chance:true, raidProfile:true }, at);
+          if (typeof entry.id !== 'string' || !/^[a-z][a-z0-9_]*$/.test(entry.id) || seen[entry.id]) {
+            fail(at + '.id', 'needs a unique snake_case id.');
+          }
+          seen[entry.id] = true;
+          eventId(entry.event, at + '.event');
+          number(entry.chance, 0, 1, at + '.chance');
+          if (own(entry, 'raidProfile') && (typeof entry.raidProfile !== 'string' ||
+              !own(raids, entry.raidProfile))) {
+            fail(at + '.raidProfile', 'must name a raid profile.');
+          }
+        });
+      }
+      if (own(value, 'events')) {
+        onlyFields(value.events, { ransom:true, release:true }, path + '.events');
+        for (const moment in value.events) if (own(value.events, moment)) {
+          eventId(value.events[moment], path + '.events.' + moment);
+        }
+      }
+    }
+    const listed = Object.create(null);
+    for (const id in table) if (own(table, id)) {
+      const value = table[id], path = 'captivityProfiles.' + id;
+      const isDefault = value === table.default;
+      if (own(additions, id)) {
+        if (!/^[a-z][a-z0-9_]*$/.test(id)) fail(path, 'needs a snake_case id.');
+        row(value, path);
+        if (isDefault && own(value, 'cultures')) fail(path + '.cultures', 'is not used by the default row.');
+        if (!isDefault && !own(traditions, id) && !own(value, 'cultures')) {
+          fail(path, 'must be keyed by a legal tradition or list cultures.');
+        }
+      }
+      if (!own(value, 'cultures')) continue;
+      if (!Array.isArray(value.cultures) || !value.cultures.length) {
+        fail(path + '.cultures', 'must be a non-empty array of culture ids.');
+      }
+      value.cultures.forEach(function (culture, i) {
+        if (typeof culture !== 'string' || !/^[a-z][a-z0-9_]*$/.test(culture) || listed[culture]) {
+          fail(path + '.cultures[' + i + ']', 'must be a culture id listed by one row only.');
+        }
+        listed[culture] = true;
+      });
+    }
+    /* A mod may replace the default row, which every other row falls back on. */
+    const base = table.default;
+    if (!base || !base.escape || base.escape.cap === undefined || base.escape.divisor === undefined ||
+        base.escape.floor === undefined || !base.release || base.release.intrigueDivisor === undefined ||
+        base.release.cap === undefined || !base.health || base.health.chance === undefined ||
+        base.health.loss === undefined || base.health.floor === undefined ||
+        base.authorityLoss === undefined || base.hostageAge === undefined || !base.settlement ||
+        !base.events || !base.events.ransom) {
+      fail('captivityProfiles.default', 'must keep escape, release, health, authorityLoss, ' +
+        'hostageAge, settlement and a ransom event.');
+    }
     return mod;
   }
   function applyCaptivityProfiles(mod) {
+    if (mod.captivityProfiles) {
+      FBDATA.captivityProfiles = FBDATA.captivityProfiles || {};
+      mergeTable(FBDATA.captivityProfiles, mod.captivityProfiles);
+    }
+    if (FB.invalidateCaptivityProfiles) FB.invalidateCaptivityProfiles();
     return mod;
   }
   /* ===== end captivity profile validator ===== */
