@@ -2947,6 +2947,7 @@ window.FBMODS = window.FBMODS || [];
     validatePeriodAppearance(mod);
     validateFiguresAndGarments(mod);
     validateRevoltsAndDescent(mod);
+    validateTypedTaxes(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -3768,6 +3769,7 @@ window.FBMODS = window.FBMODS || [];
         k === 'countyCommunityProjectPolicies' && plainObject(mod.balance[k]));
     }
     applyRevoltsAndDescent(mod);
+    applyTypedTaxes(mod);
     if (mod.seasonKinds) mergeTable(FBDATA.seasonKinds, mod.seasonKinds);
     if (mod.climateZones) mergeTable(FBDATA.climateZones, mod.climateZones);
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
@@ -4018,6 +4020,40 @@ window.FBMODS = window.FBMODS || [];
     return mod;
   }
   /* ===== end captivity profile validator ===== */
+
+  /* ===== Economy as data: typed tax source and levy validator =====
+     Mods may add or replace tax sources (taxSources) and extraordinary
+     levies (extraordinaryLevies), merged by id; a row the mod names
+     replaces the one before it whole, so the default customary_revenue row
+     can be retuned but never removed. The roots stay out of the effective
+     catalogue fingerprint until a mod authors them. validateBeforeApply
+     calls validateTypedTaxes after revolts and descent, on the staged
+     catalogue, so a row may name a faith, culture, government form or era
+     the same mod adds; M.apply calls applyTypedTaxes after the mod balance
+     layer. Applying replaces each table rather than changing it in place,
+     which is what refreshes the compiled tables (js/treasury.js). */
+  var TAX_ROOTS = ['taxSources', 'extraordinaryLevies'];
+  TAX_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
+  function validateTypedTaxes(mod) {
+    var touched = TAX_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    var faults = FB.taxSourceFaults(FBDATA);
+    if (faults.length) fail(touched[0], faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applyTypedTaxes(mod) {
+    TAX_ROOTS.forEach(function (key) {
+      if (own(mod, key)) FBDATA[key] = combinedTable(FBDATA[key], mod[key], key);
+    });
+    return mod;
+  }
+  /* ===== end typed tax source and levy validator ===== */
 
   /* Period appearance. validateBeforeApply calls validatePeriodAppearance
      after content periods; M.apply calls applyPeriodAppearance after it

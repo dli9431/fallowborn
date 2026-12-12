@@ -5278,7 +5278,8 @@ data in two forms.
   a mod cannot add to them yet. Their record shapes are fixed here so the
   regional files can be authored against them. A regional table joins its
   shared table at load, and an id another file already declares stops the
-  load with an error.
+  load with an error. The tax source and extraordinary levy tables are live
+  (Typed taxes and levies below).
 
 Protected default row ids: `customary_council` and `customary_estates`
 (`institutionRules`), `customary_revenue` (`taxSources`), `customary_demand`
@@ -5390,17 +5391,78 @@ through `FB.balanceFor` with the player's realm as the subject. Ranges:
 the basket known market goods to shares of zero or more; each custom list at
 most 32 non-empty ids.
 
-Reserved tables (`data/tax_sources.js`, regional rows in `data/taxes_west.js`,
+Fiscal crisis consequences are the balance key `fiscalCrisisConsequences`, a
+list of at most 16 entries `{ effect:'support'|'standing'|'authority',
+perStage?, fromStage?, targets? }`. Once the crisis stage reaches
+`fromStage` (a whole number from 0 to 20; default 0), an entry changes its
+effect by `perStage` (-100 to 100) times the stage. Without `perStage` it
+costs the matching `fiscalCrisis` step (`supportStep`, `standingStep` or
+`authorityStep`) times the stage. `support` is popular support in the
+counties the player holds directly, `authority` is crown authority, and
+`standing` is Standing with the `targets` it names, at least one of
+`liege` and `vassals` (the player's direct vassals); only `standing` takes
+targets. Entries of one effect add up. The default list is one entry per
+effect with standing reaching both targets, which is the crisis cost before
+the list existed. `extraordinaryLevyEstatesConsent` 0.5 (0 to 1) is the vote
+chance the Estates need to consent to a levy (below).
+
+Tax tables (`data/tax_sources.js`, regional rows in `data/taxes_west.js`,
 `data/taxes_east.js` and `data/taxes_south.js` as `FBDATA.taxes_<region>` and
-`FBDATA.levies_<region>`):
+`FBDATA.levies_<region>`). A mod may add or replace rows of `taxSources` and
+`extraordinaryLevies` by id; a replaced row is replaced whole and no row can be
+removed. Ids are lowercase letters, digits and underscores. A mod naming
+either table is rejected unless every row of the composed table passes the
+checks below, so a row may name a faith, culture, government form or era the
+same mod adds.
 
 - `FBDATA.taxSources[id]`: `{ name, basis:'development'|'population'|'community'|'market_flow'|'land'|'tribute',
   rate, community?:{ faith?, culture? }, eligibility?:{ governmentForms?,
   cultures?, faiths?, eras?, holderFaith?:'same'|'other' }, standing?,
-  support?, collectionCost? }`. The default row reproduces today's county,
-  settlement and dues income for the player and every AI realm.
+  support?, collectionCost? }`. A realm's seasonal tax is the sum of one line
+  per row its eligibility admits: the row's basis times `rate` (0 to 1000),
+  less `collectionCost` (0 to 0.95) as a share. The bases are `development`
+  (the customary settlement assessment: county development, settlements and
+  population at the county tax rates), `population` (thousands of people in
+  the counties the realm holds directly), `community` (thousands of people
+  there of the row's `community` faith and/or culture, which such a row must
+  name and no other row may), `market_flow` (the goods carried into and out of
+  those counties last season), `land` (one per directly held county) and
+  `tribute` (the customary assessment of the realm's direct subjects; each
+  subject pays its liege that rate on its own assessment, and the liege
+  collects it less the collection cost). Eligibility lists name known
+  government forms, cultures, faiths and eras; the realm's government form,
+  ruler's culture, realm faith and campaign era must each be listed where a
+  list is given, so a row naming a place or people a world lacks is simply
+  inert. `holderFaith`, on community rows only, counts only communities whose
+  faith is the `same` as the realm's, or `other`. `support` (-100 to 100)
+  changes popular support in the counties the collecting realm holds directly
+  while the row applies, a community row in proportion to that community's
+  share of each county; `standing` (-100 to 100) changes the player's
+  Standing with each direct vassal while the player's own realm collects the
+  row. The same rows give the player's tax and every AI realm's, and a direct
+  vassal's dues are its liege's share of its own total. The protected default
+  row `customary_revenue` is `{ name:'Customary revenue', basis:'development',
+  rate:1 }`; it reproduces the customary tax exactly.
 - `FBDATA.extraordinaryLevies[id]`: `{ name, days, yield, standing?, support?,
-  consent?:'council'|'estates' }`.
+  consent?:'council'|'estates', eligibility? }`. Imposing a levy collects
+  `yield` (above 0, at most 20) times the realm's seasonal tax from its
+  sources, rounded up, into its treasury at once; the player's direct
+  vassals lose `standing` once; and `support` applies in the realm's directly
+  held counties for `days` (1 to 3600), during which the levy cannot be
+  imposed again. `consent` asks the player's council (refused while crown
+  authority is too weak) or the Estates the player sits in (refused while
+  their vote chance is below `extraordinaryLevyEstatesConsent`); where the
+  player has no council or Estates, it needs none. `eligibility` takes the
+  tax source lists except `holderFaith`. A fiscal settlement also forbids
+  levies. Only `{ start, end }` per levy and realm is saved while its support
+  lasts; a saved levy whose row a mod no longer has is inert until it ends.
+  A levy reaches the player through a deed routine: a declarative deed whose
+  `deedRoutines` record is `{ operation:'extraordinary_levy',
+  extraordinaryLevy:<levy id>, costs? }`. The deed is listed while the levy's
+  eligibility admits the player's landed realm, its first blocker is the
+  levy's, and its Details list what it collects, its Standing and support
+  costs and the consent it needs. `extraordinaryLevy` is required by that
+  operation and allowed with no other.
 
 ### Market profiles
 
@@ -9039,6 +9101,7 @@ Routine operations. `operation` names one trusted engine transaction from the de
 | contingent_command | a ruler's contingent the player may take and does not yet lead | the command status | the player takes the contingent |
 | host_demobilization | the player's own war and field host, not a great holy war host | none | the host is sent home |
 | claim_renunciation | a fabricated claim | none | the claim is renounced |
+| extraordinary_levy | a landed player whose realm the named levy's eligibility admits | the levy quote's first blocker (no land, already in force, a fiscal settlement, withheld council or Estates consent, no receiving treasury, nothing to collect) | the extraordinary levy named by the routine's extraordinaryLevy field (Economy as data, Typed taxes and levies) |
 
 The built-in hire_mercs (15 gold), demand_taxes, renew_castellany, resign_castellany, seek_field_command, demuster_host and abandon_claim run from such routines with the outcomes and draw order of their former handlers. Hiring a company shows its gold cost in the Deeds details, and a short purse now reads with the shared cost wording.
 
