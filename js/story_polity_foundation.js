@@ -79,6 +79,12 @@
     rec.phase = 'rebelling'; rec.rebellionId = revolt.id; rec.formerOwnerId = owner;
     rec.startedTurn = s.turn; rec.deadline = s.turn + def.durationDays;
   }
+  /* ===== Revolts and descent: historical uprising foundation =====
+     A won historical uprising whose row in FBDATA.historicalUprisings names
+     a storyFoundation is matched to this story's foundation here, through
+     the existing foundRevolt hook; docs/designs/war.md (Revolts and descent
+     as data) gives the shape. Nothing reads it yet. */
+  /* ===== end historical uprising foundation ===== */
   function foundRevolt(s, rec, def, group, counties) {
     if (rec.phase === 'resolved' || s.date.year < def.firstYear ||
         FB.rebellionById(s, group.id) !== group ||

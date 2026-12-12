@@ -7412,6 +7412,12 @@ window.FB = window.FB || {};
      land — the historical slide from freeholder into serfdom. Items are
      never distrained: personal treasures stay sacred, as in loseAllLand. */
   FB.fns = FB.fns || {};
+  /* ===== Revolts and descent: distraint descent path =====
+     The distraint step reads its descent path (FBDATA.descentPaths, default
+     row default_distraint) here: the seizure order and the last-claim event
+     by station in FB.fns.distraint_seize. docs/designs/descent.md (Revolts
+     and descent as data) gives the shape. Nothing reads it yet. */
+  /* ===== end distraint descent path ===== */
   function defaultedLoans(state) {
     const out = [];
     const loans = FB.financeActiveLoans ? FB.financeActiveLoans(state) : [];

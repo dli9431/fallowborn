@@ -233,6 +233,91 @@ defaults), [holdings.md](holdings.md) (commoner property),
 
 Final downfall aftermaths briefly distinguish retaining rule, fleeing after defeat, and surviving an attack while losing the seat; exact land and station losses remain in the outcome chips.
 
+## Revolts and descent as data
+
+The falls above and capture and ransom are being moved into typed tables beside
+the revolt tables of [war.md](war.md#revolts-and-descent-as-data), which also
+gives the shared rules (load order, compiled indexes, saved ids, protected
+default ids). `data/descent_paths.js` (`FBDATA.descentPaths`) and
+`data/captivity_profiles.js` (`FBDATA.captivityProfiles`) load empty and
+nothing reads them yet: every step still behaves as described above. Their
+labelled regions are js/wars.js (the descent steps and captivity of
+js/world.js, reached through the exported functions named below) and
+js/economy.js (distraint). Descent stays player-only, but no record assumes the
+player.
+
+### Descent paths
+
+`FBDATA.descentPaths` is keyed by permanent path id; each row serves one step.
+A record:
+
+- `step`: `lapse`, `submission`, `attainder`, `distraint`, `devastation` or
+  `land_loss`.
+- `match`: `governments` (form ids), `legalTraditions`, `cultures` and `eras`;
+  a default row has none.
+- `trigger`: the step's entry condition (for example the strength ratio and
+  siege or defeat state of a submission, or the Standing gate of attainder).
+- `ladder`: the fall, `{rankDown:n}`, `{station:id}` or `{risePathStep:id}`.
+- `events`: event ids by moment.
+- `consequences`: `prestigeMultiplier`, `seizureOrder` (for example holdings,
+  herds, plots) and `flags` set or cleared.
+- `alternative`: null, or another fall in place of the feudal one:
+  `clientage` or `tribute` instead of homage, `tax_farm_forfeiture`,
+  `colonate_bondage` or `exile` to another court.
+
+The default rows reproduce today: `default_lapse` (one rung after
+`titleLapseDemoteDays`), `default_submission` (`war_submission_offer` once the
+enemy is `submissionStrengthRatio` times stronger and its siege clock reaches 2
+or the defender is one defeat from breaking), `default_attainder`
+(`felony_mark`, `attainderStandingGate`, `attainder_summons` and
+`attainder_sentence`), `default_distraint` (holdings, family herds, then land
+plots, cheapest first; the last claim `manor_forfeit`, `bondage_sentence` or
+`debt_labor_sentence` by station), `default_devastation` (`devastationChance`,
+`home_burned`, `home_burned2` and `lord_protection`) and `default_land_loss`
+(`FB.loseAllLand`: tier 2, prestige times 0.4, or 0.6 after flight, and the
+`df_*` slide cleared).
+
+`FB.descentPathFor(state, step, charId)` returns the most specific row of that
+step matching the character's government form, legal tradition, culture and
+era, or the step's default row. The descent code of js/world.js
+(`FB.checkTierPromotions` for the lapse, `FB.maybeOfferSubmission`, the
+`attainder_*` handlers, `FB.devastationSeason`, `FB.loseAllLand`) and
+`FB.fns.distraint_seize` in js/economy.js read it.
+
+### Captivity profiles
+
+`FBDATA.captivityProfiles` is keyed by legal tradition id, with the global
+default under `default`. A record:
+
+- `cultures`: optional culture ids for which the profile is the culture default.
+- `capture`: `base` and `encircled` odds.
+- `escape`: `cap`, `divisor` and `floor` of the (Martial + Intrigue) escape.
+- `ransomByTier`: the captor's price by the prisoner's tier.
+- `release`: `seasonChance`, `intrigueDivisor` and `cap` of the seasonal release.
+- `health` (`chance`, `loss`, `floor`) and `authorityLoss`, each season.
+- `settlement`: ransom forms offered, from `coin`, `land` and `hostages`.
+- `treatments`: `{id, event}` options (`custody`, `cloister`, `mutilation`
+  where a tradition practised it, or `sale` through the existing captive sale).
+- `events`: event ids by moment; the default uses `prison_ransom`.
+
+The `default` profile reproduces today: capture `captureChanceBase` (0.35) or
+`captureChanceEncircled` (0.6), escape (Martial + Intrigue) / 200 capped at 0.3
+with odds never below 0.05, `ransomByTier`, release
+`ransomSeasonReleaseChance` (0.2) plus Intrigue / 200 capped at 0.5, a 0.3
+chance of losing 1 health (never below 1) and 2 crown authority each season,
+and ransom paid in coin or a border county.
+
+`FB.captivityProfileFor(state, captorRealmId, captiveCharId)` returns the row of
+the captor court's legal tradition (`FB.justiceTradition`), else the first row
+whose `cultures` lists the captor's culture, else `default`. Capture and
+captivity in js/world.js (`FB.maybeCapturePlayer`, `FB.warCaptivityTick`) read
+it.
+
+The escape, release, health and authority constants and the submission trigger
+are still literals in js/world.js, and the loss of all land multipliers and tier
+are literals in `FB.loseAllLand`; the descent path and captivity contracts move
+them into these default rows.
+
 ## Breaking the sovereign peace
 
 An unlawful vassal campaign costs 20 Standing with the enforcing liege and creates
