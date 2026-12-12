@@ -2187,20 +2187,82 @@ scripts the same event. There is no default row.
 
 ### Breakaway profiles
 
-`FBDATA.breakawayProfiles` is keyed by government form id, with the default
-profile under `default`. A record: `chanceMultiplier`, `conditions`
-(`capitalDistance`, `liegeWeakness`, `legitimacy`, `mismatch` of faith or
-culture, `dynasticTie`), `mode` (`independence_war`, `tributary_secession`
-leaving for a tribute obligation, `fission` splitting a mobile or lineage realm
-among kin, or `usurpation` claiming the liege's title), `events` (its own event
-ids where `vassal_revolt` is gated off) and `overrides`, a list of
-`{cultures, faiths, eras}` matches with replacement fields. The `default`
-profile is today's independence war at `breakawayChance` with the feudal
-service charter multiplier.
+`FBDATA.breakawayProfiles` (`data/breakaway_profiles.js`) is keyed by government
+form id, with the default profile under `default`. js/justice.js reads it. The
+breakaway contract is in force; the statements above that nothing reads these
+tables do not apply to this one, which is also a mod key.
 
-`FB.breakawayProfileFor(state, realmId)` returns the profile of the realm's
-government form with its first matching override applied, or `default`. The
-yearly breakaway in js/world.js and `FB.vassalRises` read it.
+| Field | Meaning |
+|---|---|
+| `mode` | `independence_war` (default), `tributary_secession`, `fission` or `usurpation` |
+| `chanceMultiplier` | scales the yearly chance, 0 to 100, default 1 |
+| `conditions` | rules that scale or forbid the yearly chance (below) |
+| `events` | event ids that stand in for the revolt event where its systems gate it off |
+| `tribute` | `{ perCounty, years }`, default 2 and 10, for tributary secession |
+| `fission` | `{ share }` of the counties that leaves, 0.05 to 0.95, default 0.5 |
+| `overrides` | list of matches by `cultures`, `faiths` and `eras`, each with replacement fields |
+| `revoltEvent` | `default` row only: the event that `events` stand in for, `vassal_revolt` |
+
+The `default` profile is today's independence war at `breakawayChance` with the
+feudal service charter multiplier. A table holding only that plain row changes
+no odds, draw or outcome.
+
+`FB.breakawayProfileFor(state, realmId)` returns the row of the realm's
+government form, or `default`, with that row's first matching override applied.
+An override matches when the realm ruler's culture, the realm's faith and the
+campaign era are each in the list it gives. The record must not be changed.
+
+Each condition may set `chanceMultiplier` (applied while it holds) and
+`required` (no breakaway while it does not hold):
+
+| Condition | Holds when |
+|---|---|
+| `capitalDistance { min }` | the sovereign's capital is at least `min` county steps from the realm's |
+| `liegeWeakness { maxStrengthRatio }` | sovereign strength is at most this multiple of the realm's |
+| `legitimacy { maxSources }` | the sovereign and its ruler hold at most this many distinct recognition sources |
+| `mismatch { faith, culture }` | a compared identity differs from the sovereign's |
+| `dynasticTie { tied }` | the two rulers share a dynasty name (`tied:false`: do not) |
+
+`FB.breakawayChanceFor(state, realmId)` is the yearly chance under the profile.
+The yearly pass in js/world.js fights only independence wars, so
+`FB.vassalBreakawayChance` returns 0 for a realm whose profile has another mode.
+`FB.breakawayYear(state)` handles those realms after the world year, behind the
+same gates: a sworn realm, no captive ruler, a sovereign at peace, no truce, the
+chance, at least three counties and a sovereign strength of 8.
+
+The modes:
+
+- `independence_war` is the war described above.
+- `tributary_secession` leaves without a war. The realm owes its former
+  sovereign `perCounty` coin per county each season for `years`, with a truce
+  for the term. The obligation is an ordinary service contract record, with the
+  departing realm as payer, so it is saved, paid, breached when unpaid and
+  lapses at either ruler's death like other contracts. Its ending notices use
+  the service contract wording.
+- `fission` gives the outlying `share` of the counties to an adult kinsman of
+  the ruler, who rules them as an independent realm with the parent's government.
+  The rest stays with its ruler and liege. It needs an eligible kinsman and a
+  directly held county outside the capital. Which governments split this way is
+  the table's choice; no form is named in code.
+- `usurpation` is a war in which the rebel attacks its sovereign for the seat of
+  the title. A won war (`victory`) puts the sovereign, its direct subjects and
+  its land under the rebel, who takes the sovereign's title and rank. A
+  stalemate or a defeated claim returns the rebel to fealty and records a
+  rebellion offence. The player as sovereign fights it as a territorial war; a
+  player who loses the title becomes the rebel's vassal.
+
+`FB.vassalRises` (arrest resistance, court changes, passed-over heirs and
+followers who turn on the player) follows the profile for tributary secession
+and usurpation, and falls back to the independence war when either cannot start.
+A rising answers an act against that realm, so a `fission` profile still fights
+there.
+
+Some events report a subject's renunciation through the feudal event
+`vassal_revolt`. Where that event is gated off, the subject's profile queues the
+first of its `events` instead; `subject_renounces` is the general one.
+
+The technology impact review `breakaway_profiles` is `none`: a breakaway is a
+consequence, not a researched capability.
 
 ## Shared daily field expense accounting
 

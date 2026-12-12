@@ -7307,8 +7307,44 @@ Not yet a mod key. Shape: designs/war.md (Historical uprisings). No default row.
 
 ### Breakaway profiles
 
-Not yet a mod key. Shape: designs/war.md (Breakaway profiles). Default row
-`default`.
+The `breakawayProfiles` mod key sets how a subject realm leaves its liege, keyed
+by government form id or `default` (the protected default row). A mod row
+replaces the whole row of that key, and each row is optional. Fields:
+
+- `mode`: `independence_war` (default), `tributary_secession`, `fission` or
+  `usurpation`.
+- `chanceMultiplier`: 0 to 100, default 1.
+- `conditions`: any of `capitalDistance { min }` (1 to 1000 county steps),
+  `liegeWeakness { maxStrengthRatio }` (0 to 1000), `legitimacy { maxSources }`
+  (0 to 100), `mismatch { faith, culture }` (at least one true) and
+  `dynasticTie { tied }`. Each may also set `chanceMultiplier` (0 to 100) and
+  `required`.
+- `events`: known event ids that stand in for the revolt event when its systems
+  gate it off.
+- `tribute`: `{ "perCounty": 2, "years": 10 }` (0 to 1000 coin per county each
+  season; 1 to 100 whole years).
+- `fission`: `{ "share": 0.5 }` (0.05 to 0.95).
+- `overrides`: a list of `{ "cultures": [], "faiths": [], "eras": [] }` matches,
+  each naming at least one list, with any of the fields above as replacements.
+  The first match applies.
+- `revoltEvent` (`default` row only): the event id that `events` replace. A mod
+  that replaces the `default` row keeps it only by naming it again.
+
+designs/war.md (Breakaway profiles) says what each mode and condition does.
+
+```json
+{
+  "name": "Distant subjects drift away",
+  "breakawayProfiles": {
+    "territorial": {
+      "mode": "tributary_secession",
+      "conditions": { "capitalDistance": { "min": 4, "chanceMultiplier": 2 } },
+      "tribute": { "perCounty": 3, "years": 15 },
+      "overrides": [ { "cultures": ["norse"], "mode": "usurpation" } ]
+    }
+  }
+}
+```
 
 ### Descent paths
 

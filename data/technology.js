@@ -342,6 +342,10 @@ window.FBDATA = window.FBDATA || {};
       /* ----- Revolts and descent: technology impact reviews -----
          The revolt kind, historical uprising, breakaway profile, descent
          path and captivity profile contracts record their reviews here. */
+      breakaway_profiles:{
+        mode:'none',
+        rationale:'How a subject leaves its liege is a consequence of weak rule and local custom. Secession for tribute, a division among kin and a claim on the title need no research, and every government keeps a breakaway rule.'
+      },
       /* ----- end revolts and descent reviews ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],

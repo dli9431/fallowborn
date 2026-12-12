@@ -3973,10 +3973,26 @@ window.FBMODS = window.FBMODS || [];
   /* ===== end historical uprising validator ===== */
 
   /* ===== Revolts and descent: breakaway profile validator ===== */
+  /* breakawayProfiles rows are keyed by government form id or default, and a
+     mod row replaces the whole row. The root stays out of the effective
+     catalogue fingerprint until a mod authors it. */
+  var BREAKAWAY_ROOT = 'breakawayProfiles';
+  PUBLIC_KEYS[BREAKAWAY_ROOT] = true;
+  if (authoringRoots.indexOf(BREAKAWAY_ROOT) < 0) authoringRoots.push(BREAKAWAY_ROOT);
   function validateBreakawayProfiles(mod) {
+    if (!own(mod, BREAKAWAY_ROOT)) return mod;
+    if (!plainObject(mod[BREAKAWAY_ROOT])) fail(BREAKAWAY_ROOT, 'must be an object keyed by government form id or default.');
+    // Only the mod's own rows are checked, against the staged catalogue, so a
+    // row may name a form, culture, faith, era or event the same mod adds.
+    var faults = FB.breakawayProfileFaults(mod[BREAKAWAY_ROOT], FBDATA);
+    if (faults.length) throw new Error('Mod data ' + faults.slice(0, 6).join(' '));
     return mod;
   }
   function applyBreakawayProfiles(mod) {
+    if (!own(mod, BREAKAWAY_ROOT)) return mod;
+    if (!plainObject(FBDATA[BREAKAWAY_ROOT])) FBDATA[BREAKAWAY_ROOT] = {};
+    mergeTable(FBDATA[BREAKAWAY_ROOT], mod[BREAKAWAY_ROOT]);
+    FB.breakawayProfilesReset();
     return mod;
   }
   /* ===== end breakaway profile validator ===== */

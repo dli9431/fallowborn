@@ -752,7 +752,7 @@ Reserved for the historical uprising contract: rows go in the West, East and Sou
 
 ### Breakaway profiles
 
-Reserved for the breakaway profile contract: the default profile goes in the default block of data/breakaway_profiles.js and each government form's profile in the by-government block.
+The breakaway profile contract is in force (docs/designs/war.md, Breakaway profiles; docs/MODDING.md gives the fields). The default profile stays in the default block of data/breakaway_profiles.js and keeps the plain independence war, so 867 and 1066 play as before; each government form's profile goes in the by-government block, keyed by its `governmentForms` id, with culture, faith or era differences as `overrides`. A profile for a court without feudal service names `events`, such as `subject_renounces`, or a new event with `trigger:{ never:true }` that reads the subject as `rid`. Never name a form, culture, faith or event in engine code.
 
 ### Descent paths
 
