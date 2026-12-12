@@ -47,8 +47,12 @@ async function nativeSources(page, mods, collision) {
       });
       window.__legalUnpublished = !FBDATA.legalTraditions.harbor_law && !FBDATA.legalTraditions.dune_law;
     }
-    const body = '(' + stage.toString() + ')(' + JSON.stringify(mods) + ',' + !!collision + ');\n' +
-      (await response.text()).replace("'1241'","'1241','harbor_world','dune_world'");
+    // Only the explicit date declaration gains the synthetic worlds; the
+    // per-date tables earlier in the file also use '1241' as a key.
+    const source = await response.text();
+    const declared = source.replace(/(FB\.bookmarkSources\.finish\(\[[^\]]*'1241')/,"$1,'harbor_world','dune_world'");
+    if (declared === source) throw new Error('Native date declaration not found');
+    const body = '(' + stage.toString() + ')(' + JSON.stringify(mods) + ',' + !!collision + ');\n' + declared;
     await route.fulfill({response:response,body:body});
   });
 }

@@ -16,6 +16,7 @@ dependsOnRuntime(__filename,[
   'data/bookmark_800_expansion.js','data/bookmark_867_expansion.js',
   'data/bookmark_1066_inhabited.js','data/bookmark_1204.js','data/bookmark_1204_terrain.js',
   'data/government_rollout.js','data/starts.js','data/eras.js','data/geographies.js',
+  'data/bookmark_sources.js',
   'js/model.js','js/world.js','js/religion.js','js/events.js','js/papacy.js',
   'js/institutions.js','js/population.js','js/bookmark_setup.js','js/main.js',
   'js/save.js','js/save_v4.js','js/mods.js','js/technology.js',
@@ -252,7 +253,11 @@ test('dated fresh rollout selects only accepted worlds and preserves mixed popul
         });
         const a = Object.assign({},previous), b = Object.assign({},fresh);
         ['realms','provinces','localInstitutions','revision'].forEach(function (key) { delete a[key]; delete b[key]; });
-        return fresh.revision === selected[id] && JSON.stringify(fresh.realms) === JSON.stringify(expectedCourts) &&
+        // Opening landmarks are placed only on each date's fresh revision.
+        const landmarks = JSON.stringify(previous.openingLandmarks) === JSON.stringify(fresh.openingLandmarks) ||
+          fresh.revision === FBDATA.bookmarks[id].revision;
+        delete a.openingLandmarks; delete b.openingLandmarks;
+        return fresh.revision === selected[id] && landmarks && JSON.stringify(fresh.realms) === JSON.stringify(expectedCourts) &&
           JSON.stringify(fresh.provinces) === JSON.stringify(expectedProvinces) && JSON.stringify(a) === JSON.stringify(b) &&
           Object.keys(previous.localInstitutions || {}).every(function (iid) {
             return JSON.stringify(fresh.localInstitutions[iid]) === JSON.stringify(previous.localInstitutions[iid]);
@@ -490,7 +495,11 @@ test('two city-level circles validate in composed revisions without changing any
         const source = FB.bookmark('1066',id.replace(/_institutions_v1$/,''));
         const revised = FB.bookmark('1066',id), a = Object.assign({},source), b = Object.assign({},revised);
         delete a.localInstitutions; delete b.localInstitutions; delete a.revision; delete b.revision;
-        return JSON.stringify(a) === JSON.stringify(b) && !FB.validateBookmark(revised).length &&
+        // Opening landmarks are placed only on the date's fresh revision.
+        const landmarks = JSON.stringify(a.openingLandmarks) === JSON.stringify(b.openingLandmarks) ||
+          id === raw.revision;
+        delete a.openingLandmarks; delete b.openingLandmarks;
+        return landmarks && JSON.stringify(a) === JSON.stringify(b) && !FB.validateBookmark(revised).length &&
           rows.every(function (r) {
             const def = revised.localInstitutions[r.institution];
             return def && def.site === r.province && def.provinceId === r.province && def.vacant &&

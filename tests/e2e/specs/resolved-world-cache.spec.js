@@ -13,14 +13,24 @@ dependsOnRuntime(__filename, ['js/world.js', 'js/systems.js', 'js/mods.js',
   'js/bookmark_composition.js', 'js/bookmark_sources.js', 'js/title_ids.js',
   'js/model.js', 'js/authority.js', 'js/politics.js', 'data/systems.js',
   'data/eras.js', 'data/political_institutions.js',
-  'js/main.js', 'js/save.js', 'js/save_v4.js', 'data/bookmarks.js']);
+  'js/main.js', 'js/save.js', 'js/save_v4.js', 'data/bookmarks.js',
+  'data/bookmark_sources.js']);
 const oracle = path.resolve(__dirname, '../fixtures/resolved-world-cache/uncached-bookmark.js');
+// The retained oracle predates opening landmarks, which the current resolver
+// accepts as a whole world field; only that list entry is brought forward.
+const oracleSource = (function () {
+  const text = fs.readFileSync(oracle, 'utf8');
+  if (text.indexOf("'openingLandmarks'") >= 0) return text;
+  const current = text.replace("'openingInfrastructure',", "'openingInfrastructure','openingLandmarks',");
+  if (current === text) throw new Error('Resolver oracle field list not found');
+  return current;
+}());
 const proofMod = fs.readFileSync(path.resolve(__dirname, '../fixtures/authoring/revision-ruler-government-estuary.json'), 'utf8');
 
 test('availability revalidates same-turn world mutations and exact revision failures against the uncached resolver',
   async function ({ page }, info) {
     await openGame(page, info);
-    await page.addScriptTag({path:oracle});
+    await page.addScriptTag({content:oracleSource});
     const cases = await page.evaluate(function () {
       const live = FBDATA, lookup = FB.bookmark, active = FB.activeBookmark;
       const installedData = JSON.stringify(live);
@@ -164,7 +174,7 @@ test('availability revalidates same-turn world mutations and exact revision fail
 test('availability follows staged JSON validation and installed replacement',
   async function ({ page }, info) {
     await openGame(page, info);
-    await page.addScriptTag({path:oracle});
+    await page.addScriptTag({content:oracleSource});
     const result = await page.evaluate(function (text) {
       const mod = JSON.parse(text), id = Object.keys(mod.bookmarks)[0], lookup = FB.bookmark;
       const state = {start:{id:id, revision:'constitution'}, realms:{}, faiths:{}};
@@ -210,7 +220,7 @@ test('availability follows the stored replacement through boot and ordinary mod 
     expect(await page.evaluate(id => FB.systemAvailable({start:{id:id, revision:'constitution'}}, 'royal_council'), id)).toBe(true);
     await reloadModAction(page, function () { return page.evaluate(function () { FB.mods.removeAt(0); }); });
     expect(await page.evaluate(id => FB.bookmark(id), id)).toBeNull();
-    await page.addScriptTag({path:oracle});
+    await page.addScriptTag({content:oracleSource});
     expect(await page.evaluate(function (id) {
       const state = {start:{id:id, revision:'constitution'}}, lookup = FB.bookmark;
       const value = FB.systemAvailable(state, 'royal_council');
@@ -222,7 +232,7 @@ test('availability follows the stored replacement through boot and ordinary mod 
 
 test('resolved worlds reuse exact inputs and preserve revision errors and detached scopes', async function ({ page }, info) {
   await openGame(page, info);
-  await page.addScriptTag({ path:oracle });
+  await page.addScriptTag({ content:oracleSource });
   const result = await page.evaluate(function () {
     const live = FBDATA, checks = [];
     const base = { id:'cache_probe', revision:'current', name:'Probe', opening:'first',
@@ -323,7 +333,7 @@ test('a stored JSON replacement resolves on boot and its removal restores the in
 
 async function campaign(page, info, cached) {
   await openTitle(page, info);
-  await page.addScriptTag({ path:oracle });
+  await page.addScriptTag({ content:oracleSource });
   await page.evaluate(function (cached) {
     const lookup = cached ? FB.bookmark : uncachedBookmark;
     // Fail immediately if any consumer writes a formerly disposable wrapper.

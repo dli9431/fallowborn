@@ -19,6 +19,7 @@ dependsOnRuntime(__filename,[
   'data/geographies.js','data/geography_expansion.js','data/settlements.js',
   'data/bookmark_476.js','data/bookmark_493.js','data/bookmark_711.js','data/bookmark_800.js',
   'data/bookmark_1204.js',
+  'data/bookmark_sources.js',
   'js/model.js','js/world.js','js/economy.js','js/population.js',
   'js/bookmark_setup.js','js/government_lineage.js','js/religion.js',
   'js/mods.js','js/save.js','js/save_v4.js','js/main.js',
@@ -586,6 +587,11 @@ test('seven African review openings preserve complete earlier worlds and validat
           const prior = FB.bookmark(row.id,id.replace(/_african_v1$/,'')), next = FB.bookmark(row.id,id);
           const a = Object.assign({},prior), b = Object.assign({},next);
           delete a.revision; delete b.revision; delete a.localInstitutions; delete b.localInstitutions;
+          // Opening landmarks are placed only on the date's fresh revision.
+          const landmarks = JSON.stringify(a.openingLandmarks) === JSON.stringify(b.openingLandmarks) ||
+            prior.revision === raw.revision;
+          delete a.openingLandmarks; delete b.openingLandmarks;
+          if (!landmarks) return false;
           // a world without its own table starts empty, never with the legacy 476 catalogue
           const existing = prior.localInstitutions || {};
           const unchanged = Object.assign({},next.localInstitutions); delete unchanged[row.iid];

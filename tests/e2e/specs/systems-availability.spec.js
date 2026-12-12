@@ -1,9 +1,11 @@
 'use strict';
 const path = require('path');
+const fs = require('fs');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html', 'data/systems.js', 'data/eras.js', 'data/bookmarks.js',
   'data/bookmark_476.js',
+  'data/bookmark_sources.js',
   'data/bookmark_1096.js', 'data/bookmark_1204.js',
   'data/bookmark_476_italy.js', 'data/bookmark_476_dalmatia_east.js',
   'data/bookmark_476_gaul_iberia.js', 'data/bookmark_476_africa.js', 'data/cultures.js', 'data/political_institutions.js',
@@ -207,6 +209,16 @@ test('availability retains every ' + part.name + ' scoped evaluation and short c
     });
   });
 
+// The retained resolver oracle predates opening landmarks, which the current
+// resolver accepts as a whole world field; only that list entry is brought forward.
+function uncachedOracle() {
+  const text = fs.readFileSync(path.resolve(__dirname, '../fixtures/resolved-world-cache/uncached-bookmark.js'), 'utf8');
+  if (text.indexOf("'openingLandmarks'") >= 0) return text;
+  const current = text.replace("'openingInfrastructure',", "'openingInfrastructure','openingLandmarks',");
+  if (current === text) throw new Error('Resolver oracle field list not found');
+  return current;
+}
+
 // The retained campaign dates and the missing, live and restored campaigns
 // each have their own fresh page and nine comparisons.
 for (const part of [{name:'retained campaigns and active dates', retained:true},
@@ -215,7 +227,7 @@ test('availability matches the original search for ' + part.name,
   async function ({ page }, info) {
     await openGame(page, info);
     await installAvailabilityReference(page);
-    await page.addScriptTag({path:path.resolve(__dirname, '../fixtures/resolved-world-cache/uncached-bookmark.js')});
+    await page.addScriptTag({content:uncachedOracle()});
     await startDeterministicGame(page);
     const result = await page.evaluate(function (retained) {
       const lookup = FB.bookmark, active = FB.activeBookmark, rows = [];
