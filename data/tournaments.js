@@ -8,9 +8,14 @@ FBDATA.tournaments = {
     regional:{ name:'Regional games', tier:4, minimum:2500, multiplier:4, difficulty:5, prestige:18 },
     grand:{ name:'Grand games', tier:6, minimum:10000, multiplier:8, difficulty:7, prestige:35 }
   },
+  /* A programme's variants rename one edition: the first variant whose
+     conditions the host meets (faithTraditions, cultureTraditions) or whose
+     whileUnavailable programme is outside the current period. */
   programmes:{
-    martial:{ name:'Martial games', headline:'melee' },
-    mounted:{ name:'Mounted martial games', headline:'melee' },
+    martial:{ name:'Martial games', headline:'melee',
+      variants:[{ name:'Martial exercises and open games', whileUnavailable:'lists' }] },
+    mounted:{ name:'Mounted martial games', headline:'melee',
+      variants:[{ name:'Furusiyya and open games', faithTraditions:['furusiyya'] }] },
     lists:{ name:'Tournament lists', headline:'joust', yearMin:1100, requiresTech:'cavalry_lances' },
     foot_races:{ name:'Foot races and mock battles', headline:'melee', eras:['late_antique'] },
     horse_races:{ name:'Horse races and open contests', headline:'horse_race', eras:['late_antique'] },
@@ -96,6 +101,15 @@ FBDATA.tournamentRules = {
     gearMax:3, gearBattle:20, gearSponsored:1 },
   odds:{ base:0.5, spread:24, min:0.08, max:0.92, injuryMax:0.6, injuryFatigue:10 },
   fees:{ min:2, max:25, fundingDivisor:500 },
-  incidentDays:{ field:0, security:3, preparation:2, result:3, offer:4, celebration:6 }
+  incidentDays:{ field:0, security:3, preparation:2, result:3, offer:4, celebration:6 },
   /* ----- end court life gathering constants ----- */
+  /* ----- Court life as data: AI hosting profiles -----
+     AI hosting terms by government form or culture (with lineage). The
+     highest priority profile matching an AI host replaces the aiHosting
+     fields it names and may weight the programmes it books; a host no
+     profile matches keeps aiHosting and the default programme. Schema:
+     docs/MODDING.md (Court life as data: gatherings). */
+  hostingProfiles:{
+  }
+  /* ----- end AI hosting profiles ----- */
 };

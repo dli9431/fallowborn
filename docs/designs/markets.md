@@ -469,7 +469,17 @@ Optional production exchange profiles quote actual source market prices for alre
 
 ### Market profiles
 
-The terrain output table (with hills as the fallback row and 0.1 for a good a row omits), the demand ratios (wares 0.28, materials 0.22, transport 0.18, luxuries 0.045 plus development times 0.006 up to 0.075 more, 0.1 for other goods), the building, trade technology, coastal and development production terms (0.012 per building, 0.35, 0.08 food and 0.05 transport on the coast, 0.86 plus development times 0.025), the war disruption shock (-0.25 production, +0.12 demand, -0.35 flow for 2 seasons), the crisis ratio (0.25) and the seasonal price smoothing (0.5) are balance keys in data/market_profiles.js. js/market.js reads them through FB.balanceFor with the county's owner as the subject; a market season compiles one profile per realm, so the county loops stay constant time. With today's values stocks, prices and flows are unchanged. FB.marketProfileBalanceFaults checks a mod's values. The settlement weights of the county base are not part of this move. Terrain rows (marketTerrainOutput), demand profiles by culture and faith (marketDemandProfiles, with the default row customary_demand) and declared shocks (marketShocks) are reserved and unread. Keys, ranges and shapes: docs/MODDING.md (Economy as data). Technology impact: none.
+The terrain output table (with hills as the fallback row and 0.1 for a good a row omits), the demand ratios (wares 0.28, materials 0.22, transport 0.18, luxuries 0.045 plus development times 0.006 up to 0.075 more, 0.1 for other goods), the building, trade technology, coastal and development production terms (0.012 per building, 0.35, 0.08 food and 0.05 transport on the coast, 0.86 plus development times 0.025), the war disruption shock (-0.25 production, +0.12 demand, -0.35 flow for 2 seasons), the crisis ratio (0.25) and the seasonal price smoothing (0.5) are balance keys in data/market_profiles.js. js/market.js reads them through FB.balanceFor with the county's owner as the subject; a market season compiles one profile per realm, so the county loops stay constant time. With today's values stocks, prices and flows are unchanged. FB.marketProfileBalanceFaults checks a mod's values. The settlement weights of the county base are not part of this move.
+
+Typed rows in data/market_profiles.js, open to JSON mods, extend those keys. With only the default rows they change nothing, so 867 and 1066 trade as before.
+
+- Terrain rows (marketTerrainOutput) override single goods of the balance table for a terrain.
+- Good roles on marketGoods rows replace the fixed provisions and transport cases. A food good follows population demand and output, spoils, takes the coastal food bonus and county food modifiers and keeps unrounded stock; the first food good in order is the staple that households eat and armies draw on and bid up. A carriage good takes the coastal transport bonus. foodShare splits a diet between food goods.
+- Demand profiles (marketDemandProfiles) multiply civilian demand by culture and faith, optionally in named calendar seasons. Multipliers are compiled once per culture and faith pair and weighted by the county's live community counts whenever its demand is read. The default row customary_demand multiplies by 1. The household's own demand is not scaled.
+- Declared shocks (marketShocks) are dated, seasonal or climate-zone rows with places, goods and a duration. They add to saved shocks in the season that reads them, are derived from the date and never saved, and do not count as settlement devastation or move population.
+- Endowment tables (marketEndowmentWorlds) replace the duchy and county entries of data/markets.js they name in one bookmark world.
+
+FB.marketContentFaults checks the rows. No content rows ship yet. Fields and ranges: docs/MODDING.md (Market profiles). Technology impact: none (market_profiles).
 
 ## Presentation
 
@@ -510,7 +520,11 @@ update.
 
 County provisions sheets show current civilian food consumption per season and
 food spoiled in the latest seasonal report; uncomputed spoilage uses the existing
-Updates next season placeholder. These numeric rows remain visible.
+Updates next season placeholder. These numeric rows remain visible for every food
+good.
+
+A declared shock appears in the county sheet's disruption list beside saved
+shocks, under its authored name, with its effects and the seasons left.
 
 The Market sheet's selector, textual trend, stock and seasonal report, named endowments, disruptions,
 ventures, charters, and hardship duplicate every canvas meaning for keyboard, touch,

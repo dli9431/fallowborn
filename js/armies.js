@@ -169,7 +169,10 @@ window.FB = window.FB || {};
     cavalry:{ core:true, mounted:true },
     horse_archer:{ mounted:true },
     heavy_cavalry:{ mounted:true },
-    mercenary:{ core:true, hired:true }
+    mercenary:{ core:true, hired:true },
+    /* Economy as data: a supply train carries supplyDays of provisions for
+       its host (js/logistics.js). No shipped class has this role. */
+    supply_train:{ train:true }
   };
 
   function knownUnitRole(role) {
@@ -257,6 +260,11 @@ window.FB = window.FB || {};
       if (periodFault) errors.push('Unit class ' + id + ': ' + periodFault + '.');
       if (def.role !== undefined && !!def.hired !== !!FB.UNIT_ROLES[role].hired) {
         errors.push('Unit class ' + id + ' must set hired exactly when its role is mercenary.');
+      }
+      if (def.supplyDays !== undefined && !(role && FB.UNIT_ROLES[role].train &&
+          typeof def.supplyDays === 'number' && isFinite(def.supplyDays) &&
+          def.supplyDays > 0 && def.supplyDays <= 365)) {
+        errors.push('Unit class ' + id + ' may set supplyDays, from above 0 to 365, only with the supply_train role.');
       }
       if (role && !roles[role]) roles[role] = id;
     }

@@ -13,9 +13,9 @@ window.FB = window.FB || {};
   /* ===== Court life as data: gathering constants =====
      Numbers this file formerly fixed now come from FBDATA.tournamentRules
      (data/tournaments.js) with unchanged values. The prize accounts remain
-     the four retained escrow accounts; eight entrants, three rounds every
-     two days and the elite entry gates stay fixed because translated
-     player text states them. */
+     the four retained escrow accounts, and funding.prizeAccounts may
+     declare more; eight entrants, three rounds every two days and the elite
+     entry gates stay fixed because translated player text states them. */
   var PRIZE_ACCOUNTS = ['headline','archery','wrestling','perform'];
   function specShare() { return { type:'number', min:0, max:1 }; }
   function specRange(min, max) { return { type:'number', min:min, max:max }; }
@@ -27,7 +27,8 @@ window.FB = window.FB || {};
     funding:{ type:'object', fields:{ prizeShare:specShare(), servicesShare:specShare(),
       prizeAccounts:{ type:'object', values:specShare(), test:function (v) {
         var keys = Object.keys(v);
-        return keys.length === PRIZE_ACCOUNTS.length && PRIZE_ACCOUNTS.every(function (id) { return own(v, id); }) &&
+        return keys.length <= 8 && PRIZE_ACCOUNTS.every(function (id) { return own(v, id); }) &&
+          keys.every(function (id) { return /^[a-z][a-z0-9_]*$/.test(id); }) &&
           keys.reduce(function (sum, id) { return sum + v[id]; }, 0) <= 1;
       } } }, test:function (v) { return v.prizeShare + v.servicesShare <= 1; } },
     staff:{ type:'object', fields:{ wageUnit:specPositive(1000), dailyShare:specShare(), days:specPositive(360) } },
@@ -53,13 +54,122 @@ window.FB = window.FB || {};
   }
   /* ===== end court life gathering constants ===== */
   /* ===== Court life as data: gatherings =====
-     Reserved for the gathering contract (docs/MODDING.md, Court life as
-     data): resolution kinds and prize accounts as data, programme outcomes,
-     incident schedules, AI hosting by government form or culture and real
-     AI competitors. data/gatherings_west.js, gatherings_east.js and
-     gatherings_south.js join the programme and track tables and add no
-     rows yet; FBDATA.gatheringFactions (data/circus_factions.js) is empty
-     and unread. */
+     The gathering contract (docs/MODDING.md, Court life as data:
+     gatherings). A contest track resolves by duel, team or score as before,
+     or by ranking (the purse split among the top places) or wager (the purse
+     is a bank for entrants' stakes). A programme with no contests declares
+     resolution none and offers only jobs, trading and spectating. Prize
+     accounts are the keys of funding.prizeAccounts. Programme rules may
+     declare closing outcomes, an incident schedule and real AI competitors;
+     tournamentRules.hostingProfiles sets AI hosting terms by government
+     form or culture (js/agency.js, AI gatherings). A programme without these
+     fields behaves exactly as before, with the same seeded draws. */
+  var CONTEST_RESOLUTIONS = ['duel','team','score','ranking','wager'];
+  function resolutionOf(track) { return trackRule(track).resolution; }
+  function scoredResolution(kind) { return kind === 'score' || kind === 'ranking' || kind === 'wager'; }
+  T.resolutions = function () { return CONTEST_RESOLUTIONS.concat(['none']); };
+  /* False for a programme of jobs and spectating only. */
+  T.competitive = function (programme) { return programmeRule(programme).resolution !== 'none'; };
+  function prizeAccountIds(policies) {
+    var accounts = policies && policies.funding && policies.funding.prizeAccounts;
+    return accounts && typeof accounts === 'object' ? Object.keys(accounts) : PRIZE_ACCOUNTS;
+  }
+  /* The day and event id of one incident kind (a key of incidentDays) in a
+     programme's schedule; null when the programme skips that incident. A
+     null event means the default event of the kind. */
+  function incidentAt(programme, kind) {
+    var plan = programmeRule(programme).incidents, row = plan && own(plan, kind) ? plan[kind] : undefined;
+    if (row === null) return null;
+    return { day:row && row.day !== undefined ? row.day : rules().incidentDays[kind], event:row && row.event || null };
+  }
+  T.incidentSchedule = function (programme) {
+    var out = {};
+    Object.keys(rules().incidentDays).forEach(function (kind) { out[kind] = incidentAt(programme, kind); });
+    return out;
+  };
+  /* A programme's closing outcomes with every field present, for engine and review. */
+  T.outcomes = function (programme) {
+    var out = programmeRule(programme).outcomes || {}, opinion = out.opinion || {};
+    return { opinion:{ host:num(opinion.host), guests:num(opinion.guests) },
+      countyModifiers:(out.countyModifiers || []).slice(),
+      factions:Object.keys(out.factions || {}).sort().map(function (id) { return { id:id, change:out.factions[id] }; }),
+      tradeGood:out.tradeGood || null };
+  };
+  /* The player household's standing with a gathering faction, or null for an unknown faction. */
+  T.factionStanding = function (s, id) {
+    var faction = FBDATA.gatheringFactions && FBDATA.gatheringFactions[id];
+    if (!faction) return null;
+    var saved = s.tournaments && s.tournaments.factions;
+    return saved && own(saved, id) ? num(saved[id]) : faction.standing.start;
+  };
+  /* Factions whose standing the household has changed, in id order. */
+  T.factionStandings = function (s) {
+    var saved = s.tournaments && s.tournaments.factions || {};
+    return Object.keys(saved).sort().filter(function (id) {
+      return FBDATA.gatheringFactions && own(FBDATA.gatheringFactions, id);
+    }).map(function (id) { return { id:id, standing:T.factionStanding(s, id) }; });
+  };
+  function adjustFaction(s, id, change) {
+    var faction = FBDATA.gatheringFactions && FBDATA.gatheringFactions[id];
+    if (!faction) return;
+    var r = T.ensure(s);
+    if (!r.factions) r.factions = {};
+    r.factions[id] = FB.clamp(T.factionStanding(s, id) + change, faction.standing.min, faction.standing.max);
+  }
+  /* Completed editions apply their programme's outcomes once: the venue
+     county takes its modifiers, and a player host or a player who attended
+     (present on at least one festival day) gains the declared Standing and
+     faction standing. */
+  function applyOutcomes(s, e, attended) {
+    if (!programmeRule(e.programme).outcomes) return;
+    var out = T.outcomes(e.programme), hosted = player(s, e.hostId);
+    out.countyModifiers.forEach(function (id) { FB.addModifier(s, id, e.provinceId); });
+    if (!hosted && !attended) return;
+    if (attended && !hosted && out.opinion.host) FB.adjustStanding(s, { kind:'character', id:e.hostId }, out.opinion.host);
+    if (hosted && out.opinion.guests) (e.guests || []).forEach(function (id) {
+      if (T.eligibility(s, id, e).ok) FB.adjustStanding(s, { kind:'character', id:id }, out.opinion.guests);
+    });
+    out.factions.forEach(function (row) { adjustFaction(s, row.id, row.change); });
+  }
+  /* The first presentation variant naming this edition, or -1. */
+  T.programmeVariant = function (s, programme, hostId) {
+    var list = D.programmes[programme] && D.programmes[programme].variants || [];
+    var host = character(s, hostId), religion = host && FB.religionOf(host.religion, s), culture = host && FBDATA.cultures[host.culture];
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      if (v.faithTraditions && !(religion && v.faithTraditions.indexOf(religion.tournamentTradition) >= 0)) continue;
+      if (v.cultureTraditions && !(culture && v.cultureTraditions.indexOf(culture.tradition) >= 0)) continue;
+      if (v.whileUnavailable && FB.contentPeriodEnabled(s, D.programmes[v.whileUnavailable])) continue;
+      return i;
+    }
+    return -1;
+  };
+  /* A venue can hold a programme now: its period, the venue sovereign's
+     technology and the venue's kind and culture. */
+  T.programmeOpen = function (s, programme, venue) {
+    return !!D.programmes[programme] && FB.contentPeriodEnabled(s, D.programmes[programme]) &&
+      tech(s, venue, programmeRule(programme).capability) && T.venueSupports(s, programme, venue);
+  };
+  /* A real AI character may take a place in a contest: a living adult of
+     the track's sex and health, of rank and Martial for an elite contest,
+     outside the player's household and able to attend this edition. */
+  T.competitorReady = function (s, e, track, id) {
+    var c = character(s, id), d = D.tracks[track];
+    if (!c || c.dead || player(s, id) || !d || !d.contest) return false;
+    if (FB.isHouseholdCharacter && FB.isHouseholdCharacter(s, id)) return false;
+    if (d.male && c.sex !== 'm') return false;
+    if (c.health < (d.elite ? 5 : 3)) return false;
+    if (d.elite && (tier(s, id) < 2 || FB.skillSnapshot(s, c, 'mar') < 5)) return false;
+    return T.eligibility(s, id, e).ok;
+  };
+  function competing(s, c) {
+    return !!c && !c.dead && c.health > 0 && !(FB.intrigueCaptivityOf && FB.intrigueCaptivityOf(s, c.id)) &&
+      !(FB.justiceCustodyOf && FB.justiceCustodyOf(s, c.id));
+  }
+  function competitorRow(e, track, id) {
+    var f = e.contests[track], row = f && f.entrants.filter(function (r) { return r.id === id; })[0];
+    return row && row.competitor ? row : null;
+  }
   /* ===== end court life gatherings ===== */
   T.validateData = function (data, policies) {
     var errors = [], groups = ['scales','programmes','tracks','tactics'];
@@ -78,10 +188,86 @@ window.FB = window.FB || {};
       })) { errors.push(path + ' contains invalid or repeated references.'); return false; }
       return true;
     }
+    function integer(value, min, max, path) {
+      if (!Number.isInteger(value) || value < min || value > max) errors.push(path + ' must be an integer from ' + min + ' to ' + max + '.');
+    }
     if (!object(data)) return ['tournaments must be an object.'];
-    if (!fields(policies, groups.concat(['legacyProgrammeCapability','defaultTactic','unattendedTactic','defaultScale','spectatorTrack'], T.constantGroups()), 'tournamentRules')) return errors;
+    if (!fields(policies, groups.concat(['legacyProgrammeCapability','defaultTactic','unattendedTactic','defaultScale','spectatorTrack','hostingProfiles'], T.constantGroups()), 'tournamentRules')) return errors;
     if (!own(FBDATA.capabilities, policies.legacyProgrammeCapability)) errors.push('tournamentRules.legacyProgrammeCapability is unknown.');
-    errors.push.apply(errors, FB.schema.faults(policies, CONSTANT_SPEC, 'tournamentRules'));
+    var constantFaults = FB.schema.faults(policies, CONSTANT_SPEC, 'tournamentRules');
+    errors.push.apply(errors, constantFaults);
+    // An invalid constant group reports once; tracks are then checked against the retained accounts.
+    var accounts = constantFaults.length ? PRIZE_ACCOUNTS : prizeAccountIds(policies);
+    var incidentKinds = !constantFaults.length && object(policies.incidentDays) ? Object.keys(policies.incidentDays) : [];
+    var eventIds = null;
+    function knownEvent(id) {
+      if (!eventIds) {
+        eventIds = {};
+        (Array.isArray(FBDATA.events) ? FBDATA.events : []).forEach(function (ev) { if (ev && typeof ev.id === 'string') eventIds[ev.id] = true; });
+      }
+      return typeof id === 'string' && own(eventIds, id);
+    }
+    var factions = FBDATA.gatheringFactions;
+    if (factions !== undefined && !object(factions)) errors.push('gatheringFactions must be a table.');
+    else Object.keys(factions || {}).forEach(function (id) {
+      var f = factions[id], path = 'gatheringFactions.' + id;
+      if (!/^[a-z][a-z0-9_]*$/.test(id) || !fields(f, ['name','desc','standing'], path)) { errors.push(path + ' is malformed.'); return; }
+      if (typeof f.name !== 'string' || !f.name.length) errors.push(path + ' needs a name.');
+      if (f.desc !== undefined && typeof f.desc !== 'string') errors.push(path + '.desc must be text.');
+      if (!fields(f.standing, ['min','max','start'], path + '.standing')) return;
+      integer(f.standing.min, -1000, 1000, path + '.standing.min'); integer(f.standing.max, -1000, 1000, path + '.standing.max');
+      integer(f.standing.start, -1000, 1000, path + '.standing.start');
+      if (!(f.standing.min <= f.standing.start && f.standing.start <= f.standing.max)) errors.push(path + '.standing needs min <= start <= max.');
+    });
+    if (Object.keys(factions || {}).length > 64) errors.push('gatheringFactions exceeds 64 records.');
+    function outcomes(out, path) {
+      if (!fields(out, ['opinion','countyModifiers','factions','tradeGood'], path)) return;
+      if (out.opinion !== undefined && fields(out.opinion, ['host','guests'], path + '.opinion')) {
+        if (out.opinion.host !== undefined) integer(out.opinion.host, -100, 100, path + '.opinion.host');
+        if (out.opinion.guests !== undefined) integer(out.opinion.guests, -100, 100, path + '.opinion.guests');
+      }
+      if (out.countyModifiers !== undefined && ids(out.countyModifiers, null, 8, path + '.countyModifiers')) out.countyModifiers.forEach(function (id) {
+        if (!FBDATA.modifiers || !own(FBDATA.modifiers, id) || FBDATA.modifiers[id].scope !== 'county') errors.push(path + '.countyModifiers needs county modifiers: ' + id + '.');
+      });
+      if (out.factions !== undefined && fields(out.factions, Object.keys(factions || {}), path + '.factions')) Object.keys(out.factions).forEach(function (id) {
+        integer(out.factions[id], -100, 100, path + '.factions.' + id);
+      });
+      if (out.tradeGood !== undefined && !(FBDATA.marketGoods && own(FBDATA.marketGoods, out.tradeGood))) errors.push(path + '.tradeGood is not a market good.');
+    }
+    function incidents(plan, path) {
+      if (!fields(plan, incidentKinds, path)) return;
+      Object.keys(plan).forEach(function (kind) {
+        var row = plan[kind];
+        if (row === null) return;
+        if (!fields(row, ['day','event'], path + '.' + kind)) return;
+        if (row.day !== undefined) integer(row.day, 0, 360, path + '.' + kind + '.day');
+        if (row.event !== undefined && !knownEvent(row.event)) errors.push(path + '.' + kind + '.event is not a known event.');
+      });
+    }
+    if (policies.hostingProfiles !== undefined) {
+      if (!object(policies.hostingProfiles)) errors.push('tournamentRules.hostingProfiles must be a table.');
+      else {
+        if (Object.keys(policies.hostingProfiles).length > 64) errors.push('tournamentRules.hostingProfiles exceeds 64 records.');
+        Object.keys(policies.hostingProfiles).forEach(function (id) {
+          var p = policies.hostingProfiles[id], path = 'tournamentRules.hostingProfiles.' + id;
+          if (!/^[a-z][a-z0-9_]*$/.test(id)) errors.push(path + ' is malformed.');
+          if (!fields(p, ['governmentForms','cultures','chance','reserveMinimum','reserveIncome','reserveMargin','priority','programmes'], path)) return;
+          if (p.governmentForms === undefined && p.cultures === undefined) errors.push(path + ' needs governmentForms or cultures.');
+          if (p.governmentForms !== undefined) ids(p.governmentForms, FBDATA.governmentForms, 32, path + '.governmentForms');
+          if (p.cultures !== undefined) ids(p.cultures, FBDATA.cultures, 32, path + '.cultures');
+          if (p.chance !== undefined) number(p.chance, 0, 1, path + '.chance');
+          if (p.reserveMinimum !== undefined) number(p.reserveMinimum, 0, 1000000, path + '.reserveMinimum');
+          if (p.reserveIncome !== undefined) number(p.reserveIncome, 0, 100, path + '.reserveIncome');
+          if (p.reserveMargin !== undefined) number(p.reserveMargin, 0, 1000000, path + '.reserveMargin');
+          if (p.priority !== undefined) number(p.priority, 0, 1000, path + '.priority');
+          if (p.programmes !== undefined && fields(p.programmes, Object.keys(data.programmes || {}), path + '.programmes')) {
+            var weights = Object.keys(p.programmes);
+            weights.forEach(function (programme) { number(p.programmes[programme], 0, 1000, path + '.programmes.' + programme); });
+            if (!weights.some(function (programme) { return p.programmes[programme] > 0; })) errors.push(path + '.programmes needs a positive weight.');
+          }
+        });
+      }
+    }
     groups.forEach(function (group) {
       if (!object(data[group]) || !object(policies[group])) { errors.push('tournamentRules.' + group + ' must be a table.'); return; }
       if (Object.keys(data[group]).length > 64) errors.push('tournaments.' + group + ' exceeds 64 records.');
@@ -92,28 +278,62 @@ window.FB = window.FB || {};
         if (!object(d) || !object(r)) { errors.push(path + ' needs a behaviour record.'); return; }
         if (group === 'tracks') {
           fields(d, ['name','contest','elite','male','skill','injury','severe','career','wage'], 'tournaments.tracks.' + id);
-          fields(r, ['resolution','prize','capability','loseForfeit','serf','openVictory','averageSkills','stake','equipment'], path);
+          fields(r, ['resolution','prize','capability','loseForfeit','serf','openVictory','averageSkills','stake','equipment','places','wager'], path);
           if (['mar','dip','int','ste','lea'].indexOf(d.skill) < 0) errors.push(path + ' needs a known skill.');
           ['contest','elite','male'].forEach(function (key) { if (d[key] !== undefined && typeof d[key] !== 'boolean') errors.push(path + '.' + key + ' must be boolean.'); });
           ['loseForfeit','serf','openVictory','equipment'].forEach(function (key) { if (r[key] !== undefined && typeof r[key] !== 'boolean') errors.push(path + '.' + key + ' must be boolean.'); });
           if (r.equipment !== undefined && !d.elite) errors.push(path + '.equipment applies only to an elite contest.');
           if (d.contest) {
-            if (['duel','team','score'].indexOf(r.resolution) < 0 || PRIZE_ACCOUNTS.indexOf(r.prize) < 0) errors.push(path + ' needs a resolution policy and prize account.');
+            if (CONTEST_RESOLUTIONS.indexOf(r.resolution) < 0 || accounts.indexOf(r.prize) < 0) errors.push(path + ' needs a resolution policy and prize account.');
             number(d.injury, 0, 1, path + '.injury'); number(d.severe, 0, d.injury, path + '.severe');
-          } else if (r.resolution || r.prize || r.loseForfeit || r.openVictory) errors.push(path + ' has contest rules on a non-contest.');
+          } else if (r.resolution || r.prize || r.loseForfeit || r.openVictory || r.places || r.wager) errors.push(path + ' has contest rules on a non-contest.');
           if (r.loseForfeit && r.resolution !== 'duel') errors.push(path + '.loseForfeit requires paired elimination.');
+          if (r.resolution === 'ranking') {
+            if (!Array.isArray(r.places) || !r.places.length || r.places.length > 8 ||
+                r.places.some(function (share) { return typeof share !== 'number' || !isFinite(share) || share < 0 || share > 1; }) ||
+                r.places.reduce(function (sum, share) { return sum + share; }, 0) > 1.000001) errors.push(path + '.places needs one to eight prize shares totalling at most 1.');
+          } else if (r.places !== undefined) errors.push(path + '.places applies only to a ranking.');
+          if (r.resolution === 'wager') {
+            if (fields(r.wager, ['stake','payout'], path + '.wager')) {
+              integer(r.wager.stake, 1, 1000, path + '.wager.stake'); number(r.wager.payout, 0, 100, path + '.wager.payout');
+            }
+          } else if (r.wager !== undefined) errors.push(path + '.wager applies only to a wager.');
           if (r.averageSkills) ids(r.averageSkills, { mar:1,dip:1,int:1,ste:1,lea:1 }, 5, path + '.averageSkills');
           if (r.stake !== undefined) { number(r.stake, 1, 1000, path + '.stake'); if (d.contest || d.wage) errors.push(path + ' cannot combine a trade stake with a contest or wage.'); }
           if (d.wage !== undefined) number(d.wage, 0.01, 1000, path + '.wage');
           if (d.career !== undefined && !own(FBDATA.careers, d.career)) errors.push(path + '.career is unknown.');
         } else if (group === 'programmes') {
-          fields(d, ['name','headline','eras','yearMin','yearMax','requiresTech'], 'tournaments.programmes.' + id);
+          fields(d, ['name','headline','eras','yearMin','yearMax','requiresTech','variants'], 'tournaments.programmes.' + id);
           var periodFault = FB.contentPeriodFault(d);
           if (periodFault) errors.push(path + ' ' + periodFault);
-          fields(r, ['contests','priority','capability','faithTraditions','cultureTraditions','venueKinds','venueCultures'], path);
+          if (d.variants !== undefined) {
+            if (!Array.isArray(d.variants) || d.variants.length > 8) errors.push('tournaments.programmes.' + id + '.variants must be a list of at most 8.');
+            else d.variants.forEach(function (v, i) {
+              var vpath = 'tournaments.programmes.' + id + '.variants.' + i;
+              if (!fields(v, ['name','faithTraditions','cultureTraditions','whileUnavailable'], vpath)) return;
+              if (typeof v.name !== 'string' || !v.name.length) errors.push(vpath + ' needs a name.');
+              if (v.faithTraditions !== undefined) ids(v.faithTraditions, null, 16, vpath + '.faithTraditions');
+              if (v.cultureTraditions !== undefined) ids(v.cultureTraditions, FBDATA.cultureTraditions, 16, vpath + '.cultureTraditions');
+              if (v.whileUnavailable !== undefined && (v.whileUnavailable === id || !own(data.programmes, v.whileUnavailable))) errors.push(vpath + '.whileUnavailable must name another programme.');
+              if (v.faithTraditions === undefined && v.cultureTraditions === undefined && v.whileUnavailable === undefined) errors.push(vpath + ' needs a condition.');
+            });
+          }
+          fields(r, ['contests','priority','capability','faithTraditions','cultureTraditions','venueKinds','venueCultures','resolution','outcomes','incidents','competitors'], path);
           number(r.priority, 0, 1000, path + '.priority');
+          if (r.outcomes !== undefined) outcomes(r.outcomes, path + '.outcomes');
+          if (r.incidents !== undefined) incidents(r.incidents, path + '.incidents');
+          if (r.competitors !== undefined && fields(r.competitors, ['host','invited','places','purse'], path + '.competitors')) {
+            if (r.competitors.purse !== undefined && typeof r.competitors.purse !== 'boolean') errors.push(path + '.competitors.purse must be boolean.');
+            number(r.competitors.host === undefined ? 0 : r.competitors.host, 0, 100, path + '.competitors.host');
+            number(r.competitors.invited === undefined ? 0 : r.competitors.invited, 0, 100, path + '.competitors.invited');
+            integer(r.competitors.places, 1, 7, path + '.competitors.places');
+            if (!(num(r.competitors.host) + num(r.competitors.invited) > 0)) errors.push(path + '.competitors needs a positive host or invited weight.');
+            if (r.resolution === 'none') errors.push(path + '.competitors needs contests.');
+          }
           var prizes = {};
-          if (ids(r.contests, data.tracks, 4, path + '.contests')) r.contests.forEach(function (track) {
+          if (r.resolution !== undefined) {
+            if (r.resolution !== 'none' || !Array.isArray(r.contests) || r.contests.length) errors.push(path + '.resolution none needs an empty contest list.');
+          } else if (ids(r.contests, data.tracks, 4, path + '.contests')) r.contests.forEach(function (track) {
             var policy = policies.tracks && policies.tracks[track];
             if (!data.tracks[track].contest || !policy || prizes[policy.prize]) errors.push(path + ' needs contests with distinct prize accounts.');
             if (policy) prizes[policy.prize] = true;
@@ -134,7 +354,7 @@ window.FB = window.FB || {};
         } else {
           fields(d, ['name','power','fatigue','risk'], 'tournaments.tactics.' + id);
           fields(r, ['resolutions','teamPower'], path);
-          if (r.resolutions) ids(r.resolutions, { duel:1,team:1,score:1 }, 3, path + '.resolutions');
+          if (r.resolutions) ids(r.resolutions, { duel:1,team:1,score:1,ranking:1,wager:1 }, 5, path + '.resolutions');
           if (r.teamPower !== undefined) number(r.teamPower, -10, 10, path + '.teamPower');
           number(d.power, -10, 10, path + '.power'); number(d.fatigue, 0, 10, path + '.fatigue'); number(d.risk, 0, 5, path + '.risk');
         }
@@ -251,7 +471,7 @@ window.FB = window.FB || {};
     var chosen = null, priority = -Infinity;
     Object.keys(D.programmes).forEach(function (id) {
       var policy = programmeRule(id);
-      if (!FB.contentPeriodEnabled(s, D.programmes[id]) || !tech(s, venue, policy.capability) || !T.venueSupports(s, id, venue)) return;
+      if (!T.programmeOpen(s, id, venue)) return;
       if ((policy.faithTraditions || policy.cultureTraditions) &&
           !(religion && (policy.faithTraditions || []).indexOf(religion.tournamentTradition) >= 0) &&
           !(culture && (policy.cultureTraditions || []).indexOf(culture.tradition) >= 0)) return;
@@ -266,6 +486,8 @@ window.FB = window.FB || {};
     r.nextId = Math.max(1, num(r.nextId));
     ['events','annual','summaries'].forEach(function (key) { if (!Array.isArray(r[key])) r[key] = []; });
     ['samples','starts','cursors'].forEach(function (key) { if (!r[key]) r[key] = {}; });
+    // Gathering faction standing is created by the first outcome that moves it.
+    if (r.factions !== undefined && (!r.factions || typeof r.factions !== 'object' || Array.isArray(r.factions))) delete r.factions;
     if (!s.player.circuit || s.player.circuit.charId !== s.player.charId) {
       s.player.circuit = { charId:s.player.charId, victories:0, openWins:0, earnings:0, reputation:0, contacts:[] };
     }
@@ -444,12 +666,17 @@ window.FB = window.FB || {};
     return { id:e.id + ':' + track + ':entrant:' + i, name:FB.pick(names), ability:Math.max(2, strength(e) + FB.ri(-2, 5)), health:FB.ri(7, 10), culture:c.culture };
   }
   function field(s, e) {
-    var tracks = programmeRule(e.programme).contests, used = {};
+    var policy = programmeRule(e.programme), tracks = policy.contests, used = {};
+    // Real AI competitors take the last places; generated entrants fill the rest.
+    var real = policy.competitors && FB.gatheringCompetitors ? FB.gatheringCompetitors(s, e, policy) : null;
     tracks.forEach(function (track) {
-      var entrants = [];
-      for (var i = 0; i < 8; i++) {
+      var entrants = [], named = real && real[track] || [];
+      for (var i = 0; i < 8 - named.length; i++) {
         var row = entrant(s,e,track,i,used); entrants.push(row); used[row.id] = true;
       }
+      named.forEach(function (id) {
+        entrants.push({ id:id, charId:id, name:FB.fullName(character(s, id)), competitor:true });
+      });
       e.contests[track] = { entrants:entrants, active:entrants.map(function (c) { return c.id; }), round:0, scores:{}, results:[], winner:null };
     });
   }
@@ -592,7 +819,13 @@ window.FB = window.FB || {};
       if (e.services - e.serviceCommitted < terms.contract) reasons.push(FB.T('All remaining service funds are contracted.'));
     }
     terms.stake = trackRule(track).stake || 0;
-    if (available(s, id) < terms.fee + terms.forfeit + terms.stake) reasons.push(FB.T('You cannot cover the entry, forfeit reserve and trade stake.'));
+    if (d && d.contest && resolutionOf(track) === 'wager') {
+      // A wager contest escrows each real entrant's stake; faiths that abstain from gambling stay out.
+      terms.wager = trackRule(track).wager.stake;
+      var abstains = c && FB.faithValue(s, c.religion, 'abstentions').value;
+      if (Array.isArray(abstains) && abstains.indexOf('gambling') >= 0) reasons.push(FB.T('Your faith forbids wagering on games.'));
+      if (available(s, id) < terms.fee + terms.forfeit + terms.wager) reasons.push(FB.T('You cannot cover the entry, forfeit reserve and wager.'));
+    } else if (available(s, id) < terms.fee + terms.forfeit + terms.stake) reasons.push(FB.T('You cannot cover the entry, forfeit reserve and trade stake.'));
     return { ok:!reasons.length, reasons:reasons, terms:terms, sponsored:d && d.elite && sponsorship(s, id, e),
       present:present(s, id, e), eventId:eventId, charId:id, track:track,
       signature:JSON.stringify([eventId,id,track,terms,!!(d && d.elite && sponsorship(s, id, e)),s.turn]) };
@@ -601,12 +834,13 @@ window.FB = window.FB || {};
     var q = T.entry(s, reviewed.eventId, reviewed.charId, reviewed.track);
     if (!q.ok || q.signature !== reviewed.signature) return false;
     var e = T.get(s, q.eventId), d = D.tracks[q.track];
-    if (!pay(s, q.charId, -(q.terms.fee + q.terms.forfeit + q.terms.stake))) return false;
+    if (!pay(s, q.charId, -(q.terms.fee + q.terms.forfeit + q.terms.stake + (q.terms.wager || 0)))) return false;
     T.ensure(s);
     var p = { charId:q.charId, household:player(s,q.charId), track:q.track, status:'active', joinedTurn:s.turn,
       terms:copy(q.terms), feeUnused:q.terms.fee, forfeit:q.terms.forfeit, tradeStake:q.terms.stake,
       sponsored:q.sponsored, techAccepted:!!trackRule(q.track).capability, round:0, fatigue:0, preparation:0, prepared:false,
       score:0, paid:0, workDays:0, lastWork:null, social:{}, incident:null, skillAwarded:false };
+    if (q.terms.wager) p.wager = q.terms.wager;
     e.participants.push(p);
     if (d.wage) e.serviceCommitted += p.terms.contract;
     if (d.contest) {
@@ -646,16 +880,17 @@ window.FB = window.FB || {};
     var weights = rules().power;
     if (!row.charId) return row.ability + (row.health - weights.healthPivot) * weights.entrantHealth -
       num(row.fatigue) * weights.fatigue;
-    var c = character(s, row.charId), p = T.participant(e, row.charId);
-    if (!c || c.dead || !p || p.status !== 'active' || p.missed) return -100;
+    // A real AI competitor has no participant record: no preparation or sponsorship, fatigue on its row.
+    var c = character(s, row.charId), p = row.competitor ? null : T.participant(e, row.charId);
+    if (row.competitor ? !competing(s, c) : !c || c.dead || !p || p.status !== 'active' || p.missed) return -100;
     var skill = FB.skillSnapshot(s,c, D.tracks[track].skill);
     if (trackRule(track).averageSkills) skill = trackRule(track).averageSkills.reduce(function (total, id) { return total + FB.skillSnapshot(s,c,id); }, 0) / trackRule(track).averageSkills.length;
     var traits = FB.traitMechanic(c, 'tournamentPower');
     if (D.tracks[track].elite) traits -= FB.traitMechanic(c, 'tournamentElitePenalty');
     var gear = D.tracks[track].elite && trackRule(track).equipment !== false ? Math.min(weights.gearMax,
-      FB.itemBonusReadOnly(s, 'battle', c.id) * weights.gearBattle + (p.sponsored ? weights.gearSponsored : 0)) : 0;
-    return skill + traits + gear + (c.health - weights.healthPivot) * weights.characterHealth + p.preparation -
-      p.fatigue * weights.fatigue;
+      FB.itemBonusReadOnly(s, 'battle', c.id) * weights.gearBattle + (p && p.sponsored ? weights.gearSponsored : 0)) : 0;
+    return skill + traits + gear + (c.health - weights.healthPivot) * weights.characterHealth + (p ? p.preparation : 0) -
+      (p ? p.fatigue : num(row.fatigue)) * weights.fatigue;
   }
   T.roundPreview = function (s, eventId, id, tactic) {
     var e = T.get(s, eventId), p = T.participant(e, id), t = D.tactics[tactic];
@@ -679,7 +914,7 @@ window.FB = window.FB || {};
     var ok = el.ok && present(s, id, e) && !p.missed && f.round < 3 && p.round === f.round &&
       s.turn >= due && s.turn < e.closeTurn && index >= 0;
     return { ok:ok, reason:!el.ok ? el.reason : !present(s, id, e) ? FB.T('Reach the venue first.') : !ok ? FB.T('The next round is not ready.') : '',
-      eventId:eventId, charId:id, track:p.track, round:f.round, tactic:tactic, power:a, chance:chance, scored:trackRule(p.track).resolution === 'score',
+      eventId:eventId, charId:id, track:p.track, round:f.round, tactic:tactic, power:a, chance:chance, scored:scoredResolution(resolutionOf(p.track)),
       opponent:opponent, injury:injury, severe:d.severe * t.risk, fatigue:t.fatigue, dueTurn:due,
       signature:JSON.stringify([eventId,id,p.track,f.round,tactic,a,b,chance,injury,p.fatigue,p.preparation,s.turn]) };
   };
@@ -692,16 +927,28 @@ window.FB = window.FB || {};
     else { p.preparation += 1; p.fatigue++; }
     return true;
   };
-  function win(s, e, track, id) {
-    var f = e.contests[track], candidate = T.participant(e, id);
-    var p = candidate && candidate.status === 'active' && !candidate.missed && character(s,id) && !character(s,id).dead && character(s,id).health > 0 ? candidate : null;
+  /* An active, present participant who can still collect a result. */
+  function collecting(s, e, id) {
+    var candidate = T.participant(e, id);
+    return candidate && candidate.status === 'active' && !candidate.missed && character(s,id) && !character(s,id).dead && character(s,id).health > 0 ? candidate : null;
+  }
+  /* A participant's prize goes to them. A generated entrant's leaves the
+     edition, and so does a real AI competitor's unless the programme's
+     competitors rule routes purses to a competitor's own account. */
+  function payeeOf(s, e, track, p, id) {
+    if (p) return p.charId;
+    var rule = programmeRule(e.programme).competitors, a = competitorRow(e, track, id) && rule && rule.purse && account(s, id);
+    return a && !a.retired ? id : null;
+  }
+  function win(s, e, track, id, amount) {
+    var f = e.contests[track], p = collecting(s, e, id), payee = payeeOf(s, e, track, p, id);
     f.winner = id;
-    var purse = e.remaining[bucket(track)];
-    if (trackRule(track).resolution === 'team' && p) {
+    var purse = amount === undefined ? e.remaining[bucket(track)] : amount;
+    if (trackRule(track).resolution === 'team' && payee) {
       var share = Math.floor(purse / 4);
-      if (credit(s,e,'prize:' + track,p.charId,bucket(track),share)) p.prizePaid = share;
+      if (credit(s,e,'prize:' + track,payee,bucket(track),share) && p) p.prizePaid = share;
       credit(s,e,'prize:' + track + ':teammates',null,bucket(track),purse-share);
-    } else if (credit(s, e, 'prize:' + track, p && p.charId, bucket(track), purse) && p) p.prizePaid = purse;
+    } else if (credit(s, e, 'prize:' + track, payee, bucket(track), purse) && p) p.prizePaid = purse;
     if (p) {
       p.won = true;
       if (player(s, id)) {
@@ -724,8 +971,9 @@ window.FB = window.FB || {};
         // Missing the opening round forfeits the field, not the unspent escrow.
         // The visitor may still arrive for the remaining social festivities.
         p.missed = true; p.eliminated = true;
-        pay(s,p.household ? s.player.charId : id,p.feeUnused + p.forfeit);
+        pay(s,p.household ? s.player.charId : id,p.feeUnused + p.forfeit + (p.wager || 0));
         p.feeUnused = 0; p.forfeit = 0;
+        if (p.wager) p.wager = 0;
       }
       var t = D.tactics[tactic], base = power(s, e, track, id) + t.power;
       if (p && !attending) base = -100;
@@ -772,13 +1020,42 @@ window.FB = window.FB || {};
     if (f.round === 3) {
       var finalIds = f.active.slice().sort(function (a, b) { return num(f.scores[b]) - num(f.scores[a]) || (a < b ? -1 : 1); });
       if (finalIds.length) {
-        if (trackRule(track).resolution === 'team') {
+        var kind = trackRule(track).resolution;
+        if (kind === 'team') {
           var team = f.active.indexOf(finalIds[0]) < 4 ? f.active.slice(0, 4) : f.active.slice(4);
           var member = team.filter(function (id) { var p = T.participant(e,id); return p && p.status === 'active' && !p.missed; })[0];
           win(s, e, track, member || finalIds[0]);
-        } else win(s, e, track, finalIds[0]);
+        } else if (kind === 'ranking') rank(s, e, track, finalIds);
+        else if (kind === 'wager') settleWagers(s, e, track, finalIds[0]);
+        else win(s, e, track, finalIds[0]);
       }
     }
+  }
+  /* Ranking: the purse divides among the top places by the track's shares. */
+  function rank(s, e, track, order) {
+    var shares = trackRule(track).places, purse = e.remaining[bucket(track)];
+    var amounts = shares.map(function (share) { return Math.floor(purse * share); });
+    win(s, e, track, order[0], amounts[0]);
+    for (var i = 1; i < shares.length && i < order.length; i++) {
+      var p = collecting(s, e, order[i]), payee = payeeOf(s, e, track, p, order[i]);
+      if (credit(s, e, 'prize:' + track + ':place' + (i + 1), payee, bucket(track), amounts[i]) && p) p.prizePaid = num(p.prizePaid) + amounts[i];
+    }
+  }
+  /* Wager: no purse is awarded. A winning participant's stake returns with
+     stake times payout from the contest's account as bank; other stakes go
+     to the host. Unclaimed bank money returns to the host at closing. */
+  function settleWagers(s, e, track, winnerId) {
+    var terms = trackRule(track).wager, winner = collecting(s, e, winnerId);
+    win(s, e, track, winnerId, 0);
+    e.participants.forEach(function (p) {
+      if (p.track !== track || !p.wager) return;
+      var stake = p.wager, payee = p.household ? s.player.charId : p.charId;
+      p.wager = 0;
+      if (p !== winner) { pay(s, e.hostId, stake); return; }
+      pay(s, payee, stake);
+      var won = Math.min(stake * terms.payout, e.remaining[bucket(track)]);
+      if (credit(s, e, 'wager:' + track, payee, bucket(track), Math.floor(won))) p.prizePaid = num(p.prizePaid) + Math.floor(won);
+    });
   }
   T.resolveRound = function (s, reviewed) {
     if (!reviewed) return false;
@@ -797,8 +1074,9 @@ window.FB = window.FB || {};
     if (!p || p.status !== 'active') return false;
     p.status = forced ? 'interrupted' : 'withdrawn'; p.incident = null;
     clearContexts(s, eventId, id);
-    pay(s, p.household ? s.player.charId : id, p.feeUnused + p.forfeit + p.tradeStake);
+    pay(s, p.household ? s.player.charId : id, p.feeUnused + p.forfeit + p.tradeStake + (p.wager || 0));
     p.feeUnused = 0; p.forfeit = 0; p.tradeStake = 0;
+    if (p.wager) p.wager = 0;
     e.serviceCommitted = Math.max(0, e.serviceCommitted - Math.max(0, p.terms.contract - p.paid));
     if (player(s, id) && !forced) s.player.circuit.reputation = Math.max(0, s.player.circuit.reputation - 1);
     if (player(s, id) && s.player.travel && s.player.travel.tournamentId === eventId && forced === true) T.returnHome(s, true);
@@ -808,6 +1086,8 @@ window.FB = window.FB || {};
     if (!live(e)) return false;
     e.status = cancelled ? 'cancelled' : 'completed'; e.finishedTurn = s.turn;
     clearContexts(s, e.id);
+    // Attended: still entered at closing and present on at least one festival day.
+    var attendee = T.participant(e, s.player.charId), attended = !!attendee && attendee.status === 'active' && attendee.lastWork !== null && attendee.lastWork !== undefined;
     e.participants.forEach(function (p) {
       if (p.status === 'active') {
         if (!cancelled && (p.round === 3 || p.workDays === 7) && !p.skillAwarded && player(s, p.charId)) {
@@ -832,6 +1112,7 @@ window.FB = window.FB || {};
         if (T.eligibility(s,id,e).ok) FB.adjustStanding(s,{kind:'character',id:id},FB.clamp(2 + e.quality,1,8));
       });
       if (FB.noteLifeEvent) FB.noteLifeEvent(s, e.hostId, 'games_hosted', { venue:T.venueName(s, e) });
+      applyOutcomes(s, e, attended);
     }
     if (player(s, e.hostId) || T.participant(e, s.player.charId)) notify(s, cancelled ? 'cancelled' : 'closed',
       cancelled ? 'The games at {venue} are cancelled. Unspent funds return to the host.' : 'The games at {venue} close. Unspent funds return to the host.', { venue:T.venueName(s, e) });
@@ -846,7 +1127,10 @@ window.FB = window.FB || {};
     return e && e.hostId === hostId ? close(s, e, true) : false;
   };
   T.referencesCharacter = function (s, id) {
-    return T.active(s).some(function (e) { return e.hostId === id || (e.guests || []).indexOf(id) >= 0 || e.participants.some(function (p) { return p.charId === id && p.status === 'active'; }); });
+    return T.active(s).some(function (e) {
+      return e.hostId === id || (e.guests || []).indexOf(id) >= 0 || e.participants.some(function (p) { return p.charId === id && p.status === 'active'; }) ||
+        Object.keys(e.contests).some(function (track) { return !!competitorRow(e, track, id); });
+    });
   };
   T.reconcile = function (s) {
     if (!FB.systemAvailable(s, 'tournaments')) return;
@@ -947,7 +1231,8 @@ window.FB = window.FB || {};
       for (var i = 0; i < list.length; i++) {
         var candidate = list[(start + i) % list.length], id = candidate.id, dates = T.dates(s, id, candidate.site.provinceId);
         if (!dates.length || !T.eligibility(s, id).ok || T.active(s).some(function (e) { return e.hostId === id; })) continue;
-        var hosting = rules().aiHosting;
+        // A hosting profile for the host's government form or culture replaces the default terms.
+        var hosting = FB.gatheringHostingTerms ? FB.gatheringHostingTerms(s, id) : rules().aiHosting;
         var reserve = Math.max(hosting.reserveMinimum, Math.max(0, nets[id]) * hosting.reserveIncome,
           num(account(s, id) && account(s, id).reserveTarget));
         if (available(s, id) < reserve + hosting.reserveMargin) continue;
@@ -956,6 +1241,7 @@ window.FB = window.FB || {};
         spec.programme = T.defaultProgramme(s,id,spec);
         if (!T.capacity(s, spec.provinceId, spec.scale).ok) continue;
         if (FB.rng() >= hosting.chance) continue;
+        if (hosting.programmes && FB.gatheringAiProgramme) spec.programme = FB.gatheringAiProgramme(s, spec, hosting.programmes) || spec.programme;
         spec.startTurn = dates[FB.ri(0, dates.length - 1)];
         var q = T.quote(s, spec, fiscal);
         Object.keys(D.scales).filter(function (id) { return scaleRule(id).aiPriority > scaleRule(rules().defaultScale).aiPriority; }).sort(function (a,b) { return scaleRule(b).aiPriority - scaleRule(a).aiPriority; }).some(function (scale) {
@@ -985,10 +1271,10 @@ window.FB = window.FB || {};
       if (s.turn < e.startTurn) return;
       e.status = 'running';
       if (s.turn >= e.closeTurn) { close(s, e, false); return; }
-      var day = s.turn - e.startTurn, incidentDays = rules().incidentDays;
-      if (player(s, e.hostId) && !e.incidents.pending && (day === incidentDays.field || day === incidentDays.security)) {
+      var day = s.turn - e.startTurn, fieldIncident = incidentToday(e, 'field', day), hostIncident = fieldIncident || incidentToday(e, 'security', day);
+      if (player(s, e.hostId) && !e.incidents.pending && hostIncident) {
         e.incidents.pending = day + 2;
-        FB.queueEvent(s, day === incidentDays.field ? 'scheduled_games_field' : 'scheduled_games_security',
+        FB.queueEvent(s, hostIncident.event || (fieldIncident ? 'scheduled_games_field' : 'scheduled_games_security'),
           context(s, e, e.hostId, 'host', e.incidents.pending, 'host'));
       }
       credit(s, e, 'staff:' + day, null, 'services', Math.min(e.staffDaily, Math.max(0, e.services - e.serviceCommitted)));
@@ -1133,7 +1419,9 @@ window.FB = window.FB || {};
     }
     if (trackRule(p.track).stake && p.tradeStake > 0 && s.turn >= e.closeTurn - 1) {
       // Existing merchant skill/chance and the local commodity stock are authoritative.
-      var goods = Object.keys(FBDATA.marketGoods || {}).sort(), good = goods[0];
+      // A programme may name the good its fair trades; otherwise the first market good.
+      var named = T.outcomes(e.programme).tradeGood, goods = Object.keys(FBDATA.marketGoods || {}).sort();
+      var good = named && own(FBDATA.marketGoods, named) ? named : goods[0];
       if (good) {
         var price = FB.marketPrice(s, e.provinceId, good), quantity = p.tradeStake / price;
         if (FB.marketTakeStock(s, e.provinceId, good, quantity)) {
@@ -1151,12 +1439,17 @@ window.FB = window.FB || {};
       p.introduced = true;
       queueIncident(s, e, p, 'rival');
     } else if (player(s, p.charId) && !p.incident) {
-      var day = s.turn - e.startTurn, incidentDays = rules().incidentDays;
-      if (day === incidentDays.preparation) queueIncident(s, e, p, d.elite ? 'equipment' : 'recruitment');
-      if (day === incidentDays.result && d.contest) queueIncident(s, e, p, 'result');
-      if (day === incidentDays.offer) queueIncident(s, e, p, d.wage ? 'commission' : 'patron');
-      if (day === incidentDays.celebration) queueIncident(s, e, p, 'celebration');
+      var day = s.turn - e.startTurn, now;
+      if ((now = incidentToday(e, 'preparation', day))) queueIncident(s, e, p, d.elite ? 'equipment' : 'recruitment', now.event);
+      if (d.contest && (now = incidentToday(e, 'result', day))) queueIncident(s, e, p, 'result', now.event);
+      if ((now = incidentToday(e, 'offer', day))) queueIncident(s, e, p, d.wage ? 'commission' : 'patron', now.event);
+      if ((now = incidentToday(e, 'celebration', day))) queueIncident(s, e, p, 'celebration', now.event);
     }
+  }
+  /* The programme's incident of this kind when it falls on this festival day. */
+  function incidentToday(e, kind, day) {
+    var row = incidentAt(e.programme, kind);
+    return row && row.day === day ? row : null;
   }
   function context(s, e, id, track, round, kind) {
     return { tournamentId:e.id, tournamentCharId:id, tournamentTrack:track, tournamentRound:round, locationId:e.provinceId,
@@ -1169,11 +1462,11 @@ window.FB = window.FB || {};
     ctx.roundNumber = round + 1;
     FB.queueEvent(s, 'scheduled_games_round', ctx);
   }
-  function queueIncident(s, e, p, kind) {
+  function queueIncident(s, e, p, kind, event) {
     if (p.incident) return;
     p.incident = { kind:kind, serial:(p.incidentSerial || 0) + 1 };
     p.incidentSerial = p.incident.serial;
-    FB.queueEvent(s, 'scheduled_games_' + kind, context(s, e, p.charId, p.track, p.incident.serial, kind));
+    FB.queueEvent(s, event || 'scheduled_games_' + kind, context(s, e, p.charId, p.track, p.incident.serial, kind));
   }
   T.contextValid = function (s, ctx) {
     var e = T.get(s, ctx.tournamentId), id = ctx.tournamentCharId, p = T.participant(e, id);
@@ -1240,7 +1533,7 @@ window.FB = window.FB || {};
         if (ctx.tournamentKind === 'host' && kind !== 'leave') return [{ type:'commonVoice', amount:kind === 'care' ? 2 : -2, provinceId:T.get(s, ctx.tournamentId).provinceId }];
         if (kind === 'withdraw') {
           var p = T.participant(T.get(s, ctx.tournamentId), ctx.tournamentCharId);
-          return [{type:'gold',amount:p.feeUnused + p.forfeit + p.tradeStake}];
+          return [{type:'gold',amount:p.feeUnused + p.forfeit + p.tradeStake + (p.wager || 0)}];
         }
         if (kind === 'care') {
           var resting = T.participant(T.get(s,ctx.tournamentId),ctx.tournamentCharId);

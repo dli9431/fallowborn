@@ -1,0 +1,86 @@
+{
+  "name": "Blinding plots",
+  "traits": {
+    "blinded": {
+      "name": "Blinded",
+      "icon": "🕶",
+      "class": "condition",
+      "desc": "Robbed of sight.",
+      "mar": -3,
+      "opinion": -3,
+      "inherit": 0,
+      "noRandom": true
+    }
+  },
+  "plots": {
+    "blinding": {
+      "name": "Blinding",
+      "icon": "🕯",
+      "need": 14,
+      "desc": "Have one person blinded by a hidden hand.",
+      "hostile": true,
+      "scope": "character_same_sovereign",
+      "offense": "blinding",
+      "target": "intrigue_character",
+      "accomplice": true,
+      "outcome": { "kind": "trait", "trait": "blinded" },
+      "baseChance": 0.25,
+      "methods": [
+        { "id": "careful", "name": "Drugged Cup", "profile": "careful" },
+        { "id": "forceful", "name": "Road Seizure", "profile": "forceful" }
+      ],
+      "severity": { "failed": 2, "successful": 3 },
+      "violent": true,
+      "warning": true,
+      "targetLimits": { "onePerTarget": true },
+      "ai": { "weight": 35 },
+      "eligibility": { "eras": ["early_medieval", "high_medieval"] }
+    },
+    "old_rite_blinding": {
+      "name": "Old Rite Blinding",
+      "icon": "🕯",
+      "need": 14,
+      "desc": "Have one person blinded after the old imperial custom.",
+      "hostile": true,
+      "scope": "character_same_sovereign",
+      "offense": "blinding",
+      "target": "intrigue_character",
+      "accomplice": true,
+      "outcome": { "kind": "trait", "trait": "blinded" },
+      "baseChance": 0.25,
+      "methods": [
+        { "id": "careful", "name": "Drugged Cup", "profile": "careful" },
+        { "id": "forceful", "name": "Road Seizure", "profile": "forceful" }
+      ],
+      "severity": { "failed": 2, "successful": 3 },
+      "violent": true,
+      "warning": true,
+      "targetLimits": { "onePerTarget": true },
+      "ai": { "weight": 60 },
+      "eligibility": { "eras": ["late_antique"] }
+    },
+    "late_blinding": {
+      "name": "Late Blinding",
+      "icon": "🕯",
+      "need": 14,
+      "desc": "Have one person blinded, as later courts did.",
+      "hostile": true,
+      "scope": "character_same_sovereign",
+      "offense": "blinding",
+      "target": "intrigue_character",
+      "accomplice": true,
+      "outcome": { "kind": "trait", "trait": "blinded" },
+      "baseChance": 0.25,
+      "methods": [
+        { "id": "careful", "name": "Drugged Cup", "profile": "careful" },
+        { "id": "forceful", "name": "Road Seizure", "profile": "forceful" }
+      ],
+      "severity": { "failed": 2, "successful": 3 },
+      "violent": true,
+      "warning": true,
+      "targetLimits": { "onePerTarget": true },
+      "ai": { "weight": 70 },
+      "eligibility": { "yearMin": 1000 }
+    }
+  }
+}

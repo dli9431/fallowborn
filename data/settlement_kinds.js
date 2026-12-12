@@ -30,6 +30,85 @@ FBDATA.settlementKinds = {
   /* ----- end default kinds ----- */
 
   /* ----- period kinds ----- */
+  /* The sites of data/bookmark_settlement_kinds.js were plain villages before
+     these kinds, and several services read only the ids town and city. So a
+     kind of rank 0 grows exactly as a village does, to town, and a kind of
+     rank 1 becomes a city at development 4: a tagged site never offers less
+     than the village did. A promotion into a rank 1 kind happens at
+     development 3, below the village's own first promotion. */
+
+  /* A late Roman city territory and its seat. War and devastation reduce a
+     western one that has not grown into a city to its walls. */
+  civitas:{
+    name:'Civitas', rank:1, marketWeight:1,
+    promote:[{ slot:0, dev:4, to:'city' }],
+    decline:[{ devastated:true, to:'castrum' }, { warDays:360, to:'castrum' }],
+    founding:[3, 5, 7, 9]
+  },
+  /* A walled Roman fort or refuge. The culture limit keeps the decline of a
+     civitas to the West. */
+  castrum:{
+    name:'Castrum', rank:0, marketWeight:0.7,
+    promote:[{ slot:0, dev:3, to:'burh' }, { slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
+    eligible:{ cultures:['roman', 'gallo_roman', 'hispano_roman', 'brittonic', 'gothic', 'vandal',
+      'burgundian', 'suevic', 'frankish', 'alamannic', 'german', 'saxon_476', 'elbegermanic_476',
+      'frisian_476', 'english', 'brezhon', 'italian', 'lombard', 'langobard_568', 'occitan',
+      'iberian', 'basque', 'norman', 'moorish'] },
+    founding:[3, 5, 7, 9]
+  },
+  minster:{
+    name:'Monastery', rank:0, marketWeight:0.7,
+    promote:[{ slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
+    founding:[3, 5, 7, 9]
+  },
+  stronghold:{
+    name:'Castle', rank:0, marketWeight:0.9,
+    promote:[{ slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
+    founding:[3, 5, 7, 9]
+  },
+  /* A landing place. Among the northern seafaring and trading peoples of the
+     early medieval era it grows into an emporium. */
+  harbor:{
+    name:'Port', rank:0, marketWeight:0.8,
+    promote:[{ slot:0, dev:3, to:'emporium' }, { slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
+    founding:[3, 5, 7, 9]
+  },
+  /* A northern trading town. Raids and long wars send its traders back to a
+     bare landing place. */
+  emporium:{
+    name:'Emporium', rank:1, marketWeight:1.25,
+    promote:[{ slot:0, dev:4, to:'city' }],
+    decline:[{ devastated:true, to:'harbor' }, { warDays:360, to:'harbor' }],
+    eligible:{ eras:['early_medieval'], cultures:['english', 'saxon_476', 'frisian_476', 'frankish', 'norse'] },
+    founding:[3, 5, 7, 9]
+  },
+  /* An English fortified borough, often inside older walls. */
+  burh:{
+    name:'Burh', rank:1, marketWeight:1,
+    promote:[{ slot:0, dev:4, to:'city' }],
+    eligible:{ eras:['early_medieval'], cultures:['english', 'saxon_476'] },
+    founding:[3, 5, 7, 9]
+  },
+  ribat:{
+    name:'Ribat', rank:0, marketWeight:0.6,
+    promote:[{ slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
+    founding:[3, 5, 7, 9]
+  },
+  madina:{
+    name:'Madina', rank:1, marketWeight:1.25,
+    promote:[{ slot:0, dev:4, to:'city' }],
+    // A faith limit matches exact ids, so each dated Muslim community is named.
+    eligible:{ faiths:['muslim', 'sunni', 'shia', 'ibadi', 'zaydi', 'ismaili_fatimid',
+      'early_islam_634', 'umayyad_sunni_711'] },
+    founding:[3, 5, 7, 9]
+  },
+  /* A moving camp of herders or soldiers. Where Islam prevails a growing one
+     settles as a garrison city, elsewhere as a town. */
+  encampment:{
+    name:'Camp', rank:0, marketWeight:0.45,
+    promote:[{ slot:0, dev:3, to:'madina' }, { slot:0, dev:4, to:'town' }, { slot:1, dev:6, to:'town' }],
+    founding:[3, 5, 7, 9]
+  }
   /* ----- end period kinds ----- */
 };
 
