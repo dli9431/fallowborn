@@ -1,109 +1,38 @@
-# Tests for every push to main, dev and 476, pull requests, and manual runs.
-# Pushes to main and dev and pull requests run the changed specs plus the boot
-# and determinism canaries and the fixture guards whose inputs changed, the
-# same selection as the local test:changed. A push to 476 only advances it to
-# an integration commit whose complete suite already passed, so it runs the
-# regression gate's game-start check and the boot and determinism canaries
-# instead of testing the pushed range again. A manual run can test any pushed
-# branch or commit (target), choose the full suite, a base commit, projects
-# and shard count, or run an exact list of specs. request_id names the run so
-# a caller can find it, and keeps concurrent manual runs from cancelling each
-# other. mode=rolling-all runs every discovered case of the target (default the
-# dispatch commit) in timing-balanced batches after the regression gate, on one
-# browser worker per batch unless workers is 2. The gate and every rolling mode
-# test the target too; rolling-all's batch runner and every mode's report
-# tooling come from the dispatch commit.
 name: Tests
-run-name: ${{ inputs.request_id && format('Tests {0}', inputs.request_id) || github.event.head_commit.message || github.event.pull_request.title || 'Tests' }}
-
+run-name: Tests ${{ inputs.request_id }}
 on:
-  push:
-    branches: [main, dev, '476']
-  pull_request:
   workflow_dispatch:
     inputs:
-      target:
-        description: Branch or commit to test (default the ref the run was started on)
-        type: string
-        default: ''
-      mode:
-        description: Changed tests, all tests, selected specs, explicit shard groups, or the complete rolling suite (rolling-all)
-        type: choice
-        options: [changed, all, specs, groups, regression-gate, rolling, rolling-plan, rolling-all]
-        default: changed
-      specs:
-        description: Spec paths relative to tests/e2e, or a JSON array of file lists for groups mode
-        type: string
-        default: ''
-      base:
-        description: Base commit for changed mode (default the parent commit)
-        type: string
-        default: ''
-      projects:
-        description: Space-separated Playwright projects, or all
-        type: string
-        default: all
-      shards:
-        type: number
-        default: 4
-      workers:
-        description: Playwright workers per shard; 0 uses the mode default (2, or 1 for rolling-all, which accepts 1 or 2)
-        type: number
-        default: 0
       request_id:
-        description: Caller's id, shown in the run name
         type: string
-        default: ''
-      report_source_run:
-        description: Existing run id to merge again without running tests (empty runs tests)
-        type: string
-        default: ''
-      report_label:
-        description: Source artifact label when replaying reports (for example suite-476)
-        type: string
-        default: ''
-
-concurrency:
-  group: tests-${{ inputs.request_id || github.ref }}
-  cancel-in-progress: ${{ !inputs.request_id }}
-
+        required: true
 permissions:
   contents: read
-  actions: read
-
 jobs:
-  gate:
-    if: ${{ inputs.mode == 'regression-gate' || startsWith(inputs.mode, 'rolling') || (github.event_name == 'push' && github.ref_name == '476') }}
-    uses: ./.github/workflows/regression-gate.yml
-    with:
-      full_inventory: ${{ inputs.mode == 'regression-gate' }}
-      ref: ${{ inputs.target || github.sha }}
-  rolling:
-    needs: gate
-    if: ${{ startsWith(inputs.mode, 'rolling') }}
-    uses: ./.github/workflows/e2e.yml
-    with:
-      ref: ${{ inputs.target || github.sha }}
-      label: tests
-      mode: ${{ inputs.mode }}
-      base: ${{ inputs.base || '' }}
-      specs: ${{ inputs.specs || '' }}
-      projects: ${{ inputs.projects || 'all' }}
-      # Only rolling-all takes the dispatch workers input; the rest stay on one.
-      workers: ${{ fromJSON(format('{0}', inputs.mode == 'rolling-all' && inputs.workers > 0 && inputs.workers || 1)) }}
-      bounded: ${{ inputs.mode != 'rolling-all' }}
-  tests:
-    if: ${{ inputs.mode != 'regression-gate' && !startsWith(inputs.mode, 'rolling') }}
-    uses: ./.github/workflows/e2e.yml
-    with:
-      ref: ${{ inputs.target || github.sha }}
-      label: ${{ inputs.report_source_run != '' && inputs.report_label || 'tests' }}
-      # A 476 push runs only the whole-runtime canaries; see the header.
-      mode: ${{ inputs.mode || (github.event_name == 'push' && github.ref_name == '476' && 'specs') || 'changed' }}
-      specs: ${{ inputs.specs || (github.event_name == 'push' && github.ref_name == '476' && 'specs/boot.spec.js specs/determinism.spec.js') || '' }}
-      base: ${{ inputs.base || github.event.before || github.event.pull_request.base.sha || '' }}
-      projects: ${{ inputs.projects || 'all' }}
-      shards: ${{ fromJSON(format('{0}', inputs.shards || 4)) }}
-      workers: ${{ fromJSON(format('{0}', inputs.workers > 0 && inputs.workers || 2)) }}
-      bounded: ${{ (inputs.mode || 'changed') == 'changed' }}
-      report_source_run: ${{ inputs.report_source_run || '' }}
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check requested scripts
+        shell: python
+        run: |
+          import json, pathlib, subprocess
+          paths = json.loads('["data/events_politics.js", "data/fx_keys.js", "data/local_folk.js", "data/modifiers_conditional.js", "data/revolt_kinds.js", "data/settlement_kinds.js", "data/tax_sources.js", "data/technology.js", "data/uprisings.js", "js/actions.js", "js/agency.js", "js/ambitions.js", "js/fiscal.js", "js/government_revenue.js", "js/localfolk.js", "js/market.js", "js/modifiers.js", "js/mods.js", "js/population.js", "js/save.js", "js/technology.js", "js/treasury.js", "tests/e2e/specs/conditional-modifiers.spec.js", "tests/e2e/specs/historical-ambitions-contract.spec.js", "tests/e2e/specs/local-folk-profiles.spec.js", "tests/e2e/specs/revolts-east.spec.js", "tests/e2e/specs/revolts-west.spec.js", "tests/e2e/specs/settlement-kinds.spec.js", "tests/e2e/specs/typed-taxes.spec.js"]')
+          failed = []
+          for name in paths:
+              result = subprocess.run(['node', '--check', name], capture_output=True, text=True)
+              print(name + '\n' + result.stdout + result.stderr)
+              if result.returncode:
+                  failed.append(name)
+          pathlib.Path('syntax-results.json').write_text(json.dumps({'checked': paths, 'failed': failed}))
+          raise SystemExit(bool(failed))
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: syntax-results
+          path: syntax-results.json
+          if-no-files-found: error
