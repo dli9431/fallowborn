@@ -17,7 +17,7 @@ dependsOnRuntime(__filename, ['data/industry_laws.js','data/economy.js','data/te
 // content-id-ratchet.spec.js alone compares the whole catalogue with content-id-metric.json.
 test('changed law, account and presentation owners retain exact reviewed content spellings', function () {
   const root = path.resolve(__dirname,'../../..');
-  const files = ['js/actions.js','js/economy.js','js/industry_laws.js','js/institutions.js','js/treasury.js','js/ui_modals.js','js/ui_panels.js','js/world.js'];
+  const files = ['js/actions.js','js/economy.js','js/industry_laws.js','js/institutions.js','js/justice.js','js/treasury.js','js/ui_modals.js','js/ui_panels.js','js/world.js'];
   const hooks = require('../fixtures/engine-ids/content-id-allowlist.json').hooks;
   const counts = quotedCounts(files.map(function (file) { return {file:file,scan:scanSource(fs.readFileSync(path.join(root,file),'utf8'))}; }));
   const differences = [];

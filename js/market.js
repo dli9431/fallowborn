@@ -618,7 +618,7 @@
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i], row = table[id];
       // Rank is the tier the map marker, settlement taxes and lordships read.
-      if (!kindRecord(row) || !(row.rank === 0 || row.rank === 1 || row.rank === 2) ||
+      if (!kindRecord(row) || !wholeIn(row.rank, 0, 2) ||
           (limit && limit.indexOf(id) < 0)) continue;
       const eligible = kindRecord(row.eligible) ? row.eligible : null;
       const founding = Array.isArray(row.founding) ? row.founding : [];
@@ -968,10 +968,10 @@
      already describe it (the head to rank 1 or 2, the second site to rank
      1), else by slot and kind id. */
   function promotionChange(slot, kind) {
-    if (slot === 0 && kind.rank === 2) return 'head_city';
-    if (slot === 0 && kind.rank === 1) return 'head_town';
-    if (slot === 1 && kind.rank === 1) return 'second_town';
-    return (slot === 0 ? 'head_' : slot === 1 ? 'second_' : 'site_' + (slot + 1) + '_') + kind.id;
+    // Keys are the site slot and the settlement rank reached.
+    const named = { '0:2':'head_city', '0:1':'head_town', '1:1':'second_town' };
+    return named[slot + ':' + kind.rank] ||
+      (slot === 0 ? 'head_' : slot === 1 ? 'second_' : 'site_' + (slot + 1) + '_') + kind.id;
   }
   /* The next development level that changes something in this county: a
      promotion of a site (head first) or a further founding slot. Decline

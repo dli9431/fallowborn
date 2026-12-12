@@ -355,7 +355,7 @@ test('compact reviews disclose guild and office terms, suspension deadlines and 
 // Reviewed counts and category totals live in fixtures/engine-ids/content-id-allowlist.json and content-id-metric.json; change them with the source.
 test('changed engine files retain exact reviewed content spelling counts', function () {
   const root = path.resolve(__dirname,'../../..');
-  const changed = ['js/industry_laws.js','js/justice.js','js/ui_modals.js'];
+  const changed = ['js/industry_laws.js','js/actions.js','js/justice.js','js/ui_modals.js'];
   const hooks = JSON.parse(fs.readFileSync(path.join(root,'tests/e2e/fixtures/engine-ids/content-id-allowlist.json'),'utf8')).hooks;
   const sources = changed.map(function (file) { return {file:file,scan:scanSource(fs.readFileSync(path.join(root,file),'utf8'))}; });
   const counts = quotedCounts(sources);

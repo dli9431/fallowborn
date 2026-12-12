@@ -197,6 +197,38 @@ test('station and realm rank queries give the feudal ladder answers',
       answers.push(S.rulerRealm(household));
       if (answers.join() !== 'player,liege,holder,owner') out.push('rulerRealm ' + answers);
 
+      /* A rank held without land (player.landlessRank) is the person's own and
+         counts only while the landed rank is below it. */
+      function holder(tier, row) {
+        return { player:{ charId:'holder', tier:tier, landlessRank:row }, chars:{ holder:{} },
+          realms:{}, start:{} };
+      }
+      const held = holder(1, { tier:4, charId:'holder' });
+      const stored = JSON.stringify(held);
+      const rank = S.personalRank(held);
+      if (!rank || rank.tier !== 4 || rank.realmId !== null) out.push('personalRank held ' + JSON.stringify(rank));
+      if (S.personalSubject(held).tier !== 4 || S.personalSubject(held) === held.player)
+        out.push('personalSubject held');
+      if (S.personalTier(held) !== 4) out.push('personalTier held');
+      if (JSON.stringify(held) !== stored) out.push('personal rank queries changed the state');
+      [ holder(1), holder(4, { tier:4, charId:'holder' }), holder(5, { tier:4, charId:'holder' }),
+        holder(1, { tier:'4', charId:'holder' }), holder(1, { tier:4, charId:'former' }) ].forEach(function (s, i) {
+        if (S.personalRank(s) !== null) out.push('personalRank without a rank ' + i);
+        if (S.personalSubject(s) !== s.player) out.push('personalSubject without a rank ' + i);
+        if (S.personalTier(s) !== s.player.tier) out.push('personalTier without a rank ' + i);
+      });
+      /* An heir holds it only while heading the following it names. */
+      const headed = FB.mobile.headedFollowing;
+      try {
+        const heir = holder(1, { tier:4, charId:'former', realmId:'band' });
+        FB.mobile.headedFollowing = function () { return 'band'; };
+        const inherited = S.personalRank(heir);
+        if (!inherited || inherited.realmId !== 'band' || S.personalTier(heir) !== 4) out.push('personalRank heir');
+        FB.mobile.headedFollowing = function () { return 'other'; };
+        if (S.personalRank(heir) !== null || S.personalTier(heir) !== 1) out.push('personalRank other following');
+      } finally { FB.mobile.headedFollowing = headed; }
+      tierHelpers.push('personalRank', 'personalSubject', 'personalTier');
+
       Object.keys(S).forEach(function (name) {
         if (!tierRules[name] && tierHelpers.indexOf(name) < 0) out.push('untested station query ' + name);
       });

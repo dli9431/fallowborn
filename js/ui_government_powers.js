@@ -56,7 +56,7 @@
 
   function brothers(s, card) {
     var realms = FB.realmDivision.brotherKings(s, ME);
-    return part('brothers', FB.T('Brother kings'), realms.map(function (old) {
+    return part('brothers', FB.T('Brother {term:king.other}'), realms.map(function (old) {
       return row(FB.L(old.name), FB.T('You hold {n} of {total} shares', { n:old.gathered, total:old.shares })) +
         old.kings.map(function (king) {
           return row(king.name, FB.L(s.realms[king.realmId].name)) + line([
@@ -67,7 +67,7 @@
           ].filter(Boolean).join(' '));
         }).join('');
     }).join('') || line(FB.T('No other ruler shares an old realm with your family.')),
-    realms.length ? card('kingdom-brothers', FB.T('Deal with the brother kings'),
+    realms.length ? card('kingdom-brothers', FB.T('Deal with the brother {term:king.other}'),
       FB.T('Make a pact, protect a child or claim a share.'), UI.showBrotherKings) : '');
   }
 
@@ -83,7 +83,7 @@
       open[id] = show;
       return SH.reviewActionCardHtml({ id:id, label:label, note:note });
     }
-    UI.openModal(FB.T('Your kingdom'), '<div class="gm-body-text" data-kingdom>' + warband(s, card) + court(s, card) +
+    UI.openModal(FB.T('Your {term:kingdom}'), '<div class="gm-body-text" data-kingdom>' + warband(s, card) + court(s, card) +
       shares(s, card) + brothers(s, card) + '</div><div class="gm-footer"><button type="button" class="btn" id="kingdom-close">' +
       esc(FB.T('Close')) + '</button></div>', { modalClass:'fullsheet-modal', historyView:true, noFocus:!!view });
     body = SH.$('gm-body');

@@ -208,7 +208,7 @@ FBDATA.events.push(
   text:'A man who was shorn and sent to a monastery against his will asks you to carry a letter to his family.',
   options:[
     { label:'Carry the letter.', desc:'A kindness, though his enemies may hear of it.', effects:{ piety:4, prestige:-2 } },
-    { label:'Hand it to the abbot.', desc:'You stay clear of the quarrel.', effects:{ prestige:1 } }
+    { label:'Hand it to the head of the monastery.', desc:'You stay clear of the quarrel.', effects:{ prestige:1 } }
   ] },
 { id:'east_plot_guard_talk', title:'Guardroom Talk',
   trigger:{ minAge:16, tierMin:3, cultureLineage:['greek'] },
