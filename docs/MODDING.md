@@ -7624,7 +7624,7 @@ repeated daily or reload rolls. Technology impact is `local_commons_settlements:
 
 ## Revolts and descent as data
 
-Five tables load empty after `data/political_institutions.js`:
+Five tables load after `data/political_institutions.js`:
 `FBDATA.revoltKinds` (`data/revolt_kinds.js`), `FBDATA.historicalUprisings`
 (`data/uprisings.js`), `FBDATA.breakawayProfiles`
 (`data/breakaway_profiles.js`), `FBDATA.descentPaths` (`data/descent_paths.js`)
@@ -7728,8 +7728,68 @@ per step.
 
 ### Captivity profiles
 
-Not yet a mod key. Shape: designs/descent.md (Captivity profiles). Default row
-`default`.
+`captivityProfiles` is a mod key: an object of rows, each replacing the row of
+the same id. `default` is the global row. Any other id is a legal tradition id
+(`latin`, `byzantine`, `muslim`, `customary`, `late_roman`, `gothic_custom` or
+one the mod declares), or any snake_case id that lists `cultures`. The captor
+court's tradition row is read first, then the first row listing the captor's
+culture, then `default`; an omitted field takes the default row's value. Design
+and defaults: [designs/descent.md](designs/descent.md#captivity-profiles).
+
+| Field | Value |
+| --- | --- |
+| `cultures` | non-empty list of culture ids, each listed by one row only; not on `default`; an id absent from a start is inert |
+| `capture` | `{base, encircled}`, odds from 0 to 1 |
+| `escape` | `{cap, floor}` from 0 to 1, `divisor` 1 or more |
+| `ransomByTier` | 1 to 8 prices, 0 or more; a missing or zero price is 30 |
+| `release` | `{seasonChance, cap}` from 0 to 1, `intrigueDivisor` 1 or more |
+| `health` | `{chance}` from 0 to 1, `loss` 0 to 100, `floor` 1 to 100 |
+| `authorityLoss` | 0 to 100 each season |
+| `hostageAge` | 0 to 100 |
+| `settlement` | non-empty list from `coin`, `land`, `hostages` |
+| `treatments` | up to 8 `{id, event, chance, raidProfile?}` |
+| `events` | `{ransom, release}`, existing event ids |
+
+A replaced `default` row must keep `escape`, `release.intrigueDivisor`,
+`release.cap`, `health`, `authorityLoss`, `hostageAge`, `settlement` and
+`events.ransom`. The capture odds, `ransomByTier` and `release.seasonChance` may
+be left out of it, so the balance keys `captureChanceBase`,
+`captureChanceEncircled`, `ransomByTier` and `ransomSeasonReleaseChance` apply.
+
+The `ransom` event is queued at capture and offers the settlement. Write it like
+`prison_ransom`: `"trigger": {"never": true}`, `wartime`, `warStatus` and
+`"contextValidator": "prison_still"`. Its options use the conditions and effects
+listed in the design doc: `prison_can_pay` with `prison_pay`, `prison_can_cede`
+with `prison_cede_land`, `prison_can_hostage` with `prison_give_hostage`, and
+`prison_release`. A treatment event may also use `prison_sale_open` with
+`prison_sell`; its row names the `raidProfile` whose captive sale applies. A
+`release` event follows a seasonal escape, so it takes no `prison_still`
+validator.
+
+```json
+{
+  "name": "Hostage custom",
+  "events": [{
+    "id": "mod_hostage_terms", "title": "Terms Among Kin", "trigger": {"never": true},
+    "wartime": true, "warStatus": true, "contextValidator": "prison_still",
+    "text": "{enemy} will take silver, or a child of your house against your word.",
+    "options": [
+      {"label": "Pay the price.", "require": {"custom": "prison_can_pay"},
+        "effects": {"custom": "prison_pay"}},
+      {"label": "Leave a hostage.", "require": {"custom": "prison_can_hostage"},
+        "effects": {"custom": "prison_give_hostage"}},
+      {"label": "Wait.", "effects": {"prestige": -2}}
+    ]
+  }],
+  "captivityProfiles": {
+    "customary": {
+      "settlement": ["coin", "hostages"],
+      "release": {"seasonChance": 0.1},
+      "events": {"ransom": "mod_hostage_terms"}
+    }
+  }
+}
+```
 
 ## Ordinary campaigns and sovereign war laws
 
