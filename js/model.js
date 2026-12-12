@@ -109,6 +109,26 @@ window.FB = window.FB || {};
     return null;
   };
 
+  /* nameFaiths: faith id -> male, female and optional family lists that
+     people of that faith draw instead of the culture's own. */
+  FB.cultureNameFaithsFault = function (def) {
+    if (def.nameFaiths === undefined) return null;
+    if (!plainObject(def.nameFaiths)) return 'nameFaiths must be an object.';
+    for (const faith in def.nameFaiths) {
+      if (!/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(faith) || !plainObject(def.nameFaiths[faith])) {
+        return 'nameFaiths must name faith ids.';
+      }
+      const names = def.nameFaiths[faith];
+      for (const key in names) {
+        if (key !== 'male' && key !== 'female' && key !== 'family') return 'nameFaiths accepts only male, female and family lists.';
+        if (!Array.isArray(names[key]) || !names[key].length || names[key].some(function (name) {
+          return typeof name !== 'string' || !name.trim();
+        })) return 'nameFaiths lists must contain nonempty names.';
+      }
+    }
+    return null;
+  };
+
   function cultureDefaults(id) {
     const table = FBDATA.cultureDoctrineDefaults || {};
     const out = cloneFaithValue(table.default || {});
@@ -352,7 +372,7 @@ window.FB = window.FB || {};
       const culture = resolved[id];
       if (!slug.test(id)) fault(id, 'id must use lowercase letters, numbers, and underscores.');
       if (!culture.name) fault(id, 'requires a name.');
-      const nameFault = FB.cultureNameErasFault(culture);
+      const nameFault = FB.cultureNameErasFault(culture) || FB.cultureNameFaithsFault(culture);
       if (nameFault) fault(id, nameFault);
       if (!own(traditions, culture.tradition)) {
         errors.push('Culture data: culture ' + id +
@@ -2366,16 +2386,27 @@ window.FB = window.FB || {};
 
   /* avoid (optional): a plain object used as a set of lowercase names,
      e.g. { louis: true } — when provided, re-rolls up to 8 times to dodge
-     a collision, then accepts the last roll regardless */
-  FB.cultureNamePool = function (cultureId, sex, state) {
+     a collision, then accepts the last roll regardless.
+     faithId (optional): the person's faith. A culture's nameFaiths list for
+     that faith, or for its nearest ancestor faith, comes before the era's
+     list and the culture's own. Choosing a pool draws nothing, so a faith
+     changes which name a draw lands on but never how many draws it takes. */
+  FB.cultureNamePool = function (cultureId, sex, state, faithId) {
     const c = FB.cultureOf(cultureId, state);
+    const key = sex === 'family' ? 'family' : sex === 'f' ? 'female' : 'male';
+    if (faithId && c.nameFaiths) {
+      const lineage = FB.faithLineage(faithId, state);
+      for (let i = 0; i < lineage.length; i++) {
+        const byFaith = c.nameFaiths[lineage[i]];
+        if (byFaith && byFaith[key] && byFaith[key].length) return byFaith[key];
+      }
+    }
     const era = state ? FB.campaignEra(state) : FB.activeEra;
     const variant = c.nameEras && c.nameEras[era];
-    const key = sex === 'family' ? 'family' : sex === 'f' ? 'female' : 'male';
     return variant && variant[key] && variant[key].length ? variant[key] : c[key];
   };
-  FB.randomName = function (cultureId, sex, avoid, state) {
-    const pool = FB.cultureNamePool(cultureId, sex, state);
+  FB.randomName = function (cultureId, sex, avoid, state, faithId) {
+    const pool = FB.cultureNamePool(cultureId, sex, state, faithId);
     let name = FB.pick(pool);
     if (avoid) {
       for (let tries = 0; tries < 8 && avoid[name.toLowerCase()]; tries++) {
@@ -2522,7 +2553,7 @@ window.FB = window.FB || {};
     const c = {
       id: opts.id || FB.uid(),
       name: opts.name || FB.randomName(opts.culture, sex,
-        opts.dyn ? FB.dynastyNameSet(state, opts.dyn) : null, state),
+        opts.dyn ? FB.dynastyNameSet(state, opts.dyn) : null, state, opts.religion),
       sex: sex,
       culture: opts.culture,
       religion: opts.religion,

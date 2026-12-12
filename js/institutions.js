@@ -3205,7 +3205,7 @@ window.FB = window.FB || {};
     // Someone who holds an office, or speaks for its chapter, can hold it.
     var office = def.officeId ? def : served(s, def), fit = office && office.officeProfile || {};
     var sex = profile.sex || fit.holderSex || 'm';
-    var c = FB.makeCharacter(s, { name:name || FB.randomName(def.culture, sex, null, s),
+    var c = FB.makeCharacter(s, { name:name || FB.randomName(def.culture, sex, null, s, def.religion),
       sex:sex, culture:def.culture, religion:def.religion,
       born:profile.born === undefined ? s.date.year - 48 : profile.born,
       station:profile.station === undefined ? church(def) ? 3 : 2 : profile.station,

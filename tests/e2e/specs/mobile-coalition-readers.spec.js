@@ -10,11 +10,21 @@ dependsOnRuntime(__filename,['js/mobile_confederations.js','js/mobile_columns.js
   'js/main.js','js/mods.js','js/governments.js','js/government_selection.js','js/authority.js',
   'data/events_mobile_life.js','data/mobile_confederations.js',
   'data/starts_mobile_leaders.js','data/bookmark_1204_terrain.js','data/systems.js']);
+// The native leader's name in the code comes from the culture's name pools.
+dependsOnRuntime(__filename,['data/cultures.js']);
 
 async function begin(page,info,kind,role) {
   if (kind==='native') {
+    // A following's leader has no fixed name: the seeded stream of the 1204
+    // world names him from his culture and faith, so this canonical code
+    // changes with that world. The begun code's name is the leader's own.
     await startHistoricalGame(page,info,{bookmark:'1204',
-      code:'CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri'});
+      code:'CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri'});
+    expect(await page.evaluate(function () {
+      const me=FB.state.chars[FB.state.player.charId];
+      return {named:FB.state.seed.split('-')[5]===me.name,faith:me.religion,
+        steppe:FB.cultureNamePool('turkic','m',FB.state,me.religion).indexOf(me.name)>=0};
+    })).toEqual({named:true,faith:'tengri',steppe:true});
     return;
   }
   await openGameWithMods(page,info,example);

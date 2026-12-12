@@ -3067,11 +3067,11 @@ FB.CHANGELOG = [
     });
     $('cg-reroll').addEventListener('click', function () {
       const sex = document.querySelector('input[name=cg-sex]:checked').value;
-      $('cg-name').value = FB.randomName(G.pending.culture, sex);
+      $('cg-name').value = FB.randomName(G.pending.culture, sex, null, undefined, G.pending.religion);
     });
     document.querySelectorAll('input[name=cg-sex]').forEach(function (r) {
       r.addEventListener('change', function () {
-        $('cg-name').value = FB.randomName(G.pending.culture, r.value);
+        $('cg-name').value = FB.randomName(G.pending.culture, r.value, null, undefined, G.pending.religion);
         updateCgStation();
       });
     });
@@ -3925,7 +3925,7 @@ FB.CHANGELOG = [
     }
     const sex = document.querySelector('input[name=cg-sex]:checked').value;
     $('cg-name').value = G.pending.scenario.characterName || (G.pending.scenario.mobilePrincipal
-      ? FB.T('Your place in the following') : G.pending.name || FB.randomName(G.pending.culture, sex));
+      ? FB.T('Your place in the following') : G.pending.name || FB.randomName(G.pending.culture, sex, null, undefined, G.pending.religion));
     /* An existing court or office fixes who you are, so its name and sex
        read as a summary instead of controls that cannot change. */
     $('cg-name-field').classList.toggle('hidden', !!fixedIdentity);
@@ -3999,7 +3999,7 @@ FB.CHANGELOG = [
           G.pending.culture = selected.culture;
           G.pending.religion = selected.religion;
           const selectedSex = document.querySelector('input[name=cg-sex]:checked').value;
-          $('cg-name').value = FB.randomName(selected.culture, selectedSex);
+          $('cg-name').value = FB.randomName(selected.culture, selectedSex, null, undefined, selected.religion);
           G.pending.name = null;
           updateCgSummary();
         });
@@ -4216,7 +4216,7 @@ FB.CHANGELOG = [
     const cultureId = community.culture;
     const religionId = community.religion;
     const sex = sc.sex || document.querySelector('input[name=cg-sex]:checked').value;
-    const name = sc.characterName || (sc.mobilePrincipal ? '' : ($('cg-name').value || '').trim() || FB.randomName(cultureId, sex));
+    const name = sc.characterName || (sc.mobilePrincipal ? '' : ($('cg-name').value || '').trim() || FB.randomName(cultureId, sex, null, undefined, religionId));
     const preset = selectedFamilyPreset();
     G.pending.name = null; G.pending.sex = null; // a shared code's pre-fill is spent
     G.pending.familyPreset = null;
@@ -4753,7 +4753,7 @@ FB.CHANGELOG = [
     if (bookmark.openingInfrastructure === undefined) FB.scriptedTick(state);
     // a placeholder soul, never shown — some panels dereference it blindly
     const me = FB.makeCharacter(state, {
-      name: FB.randomName(home.culture, 'm'), sex: 'm',
+      name: FB.randomName(home.culture, 'm', null, undefined, home.religion), sex: 'm',
       culture: home.culture, religion: home.religion,
       born: start.year - 30, quality: 0, traitsN: 0, station:0, unfree:true
     });

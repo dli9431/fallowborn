@@ -3005,7 +3005,8 @@ window.FBMODS = window.FBMODS || [];
     }
     for (const id in mod.cultures || {}) {
       if (!plainObject(mod.cultures[id])) fail('cultures.' + id, 'must be an object.');
-      const fault = FB.cultureNameErasFault(mod.cultures[id]);
+      const fault = FB.cultureNameErasFault(mod.cultures[id]) ||
+        FB.cultureNameFaithsFault(mod.cultures[id]);
       if (fault) fail('cultures.' + id, fault);
     }
     for (const id in mod.items || {}) {

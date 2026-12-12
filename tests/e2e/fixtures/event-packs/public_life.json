@@ -157,7 +157,7 @@
       {"expected":true},
       {"expected":false,"patches":[{"path":["authority","governments","pontic_following_476","mobile","leaderId"],"value":"another_principal"}]}
     ]},
-    {"eventId":"later_camp_pasture_quarrel","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
+    {"eventId":"later_camp_pasture_quarrel","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
       {"expected":true},
       {"expected":false,"patches":[{"path":["authority","governments","qipchaq_following_1204","mobile","leaderId"],"value":"another_principal"}]}
     ]},
@@ -165,7 +165,7 @@
       {"expected":true},
       {"expected":false,"patches":[{"path":["authority","governments","pontic_following_476","mobile","leaderId"],"value":"another_principal"}]}
     ]},
-    {"eventId":"later_camp_welcome_thin","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
+    {"eventId":"later_camp_welcome_thin","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
       {"expected":true},
       {"expected":false,"patches":[{"path":["authority","governments","qipchaq_following_1204","mobile","leaderId"],"value":"another_principal"}]}
     ]},
@@ -173,7 +173,7 @@
       {"expected":true,"patches":[{"path":["authority","governments","pontic_following_476","mobile","leaderId"],"value":"another_principal"}]},
       {"expected":false}
     ]},
-    {"eventId":"later_camp_beasts_missing","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
+    {"eventId":"later_camp_beasts_missing","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri","readers":["mobile_role"],"cases":[
       {"expected":true,"patches":[{"path":["authority","governments","qipchaq_following_1204","mobile","leaderId"],"value":"another_principal"}]},
       {"expected":false}
     ]},
@@ -181,7 +181,7 @@
       {"expected":true},
       {"expected":false,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":450,"sex":"f","culture":"turkic","religion":"tengri"}}]}
     ]},
-    {"eventId":"later_camp_trampled_crop","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_coalition_member"],"cases":[
+    {"eventId":"later_camp_trampled_crop","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri","readers":["mobile_coalition_member"],"cases":[
       {"expected":true},
       {"expected":false,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":1180,"sex":"f","culture":"turkic","religion":"tengri"}}]}
     ]},
@@ -190,7 +190,7 @@
       {"expected":false,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":450,"sex":"f","culture":"turkic","religion":"tengri"}},{"path":["authority","governments","pontic_following_476","mobile","food"],"value":1000000000}]},
       {"expected":false,"patches":[{"path":["authority","governments","pontic_following_476","mobile","food"],"value":0}]}
     ]},
-    {"eventId":"later_camp_lean_season","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_camp_household","mobile_scarcity"],"cases":[
+    {"eventId":"later_camp_lean_season","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri","readers":["mobile_camp_household","mobile_scarcity"],"cases":[
       {"expected":true,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":1180,"sex":"f","culture":"turkic","religion":"tengri"}},{"path":["authority","governments","qipchaq_following_1204","mobile","food"],"value":0}]},
       {"expected":false,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":1180,"sex":"f","culture":"turkic","religion":"tengri"}},{"path":["authority","governments","qipchaq_following_1204","mobile","food"],"value":1000000000}]},
       {"expected":false,"patches":[{"path":["authority","governments","qipchaq_following_1204","mobile","food"],"value":0}]}
@@ -199,7 +199,7 @@
       {"expected":true,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":450,"sex":"f","culture":"turkic","religion":"tengri"}}]},
       {"expected":false}
     ]},
-    {"eventId":"later_camp_neighbor_herd","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Busir-standard-0-turkic.tengri","readers":["mobile_camp_household"],"cases":[
+    {"eventId":"later_camp_neighbor_herd","bookmark":"1204","code":"CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri","readers":["mobile_camp_household"],"cases":[
       {"expected":true,"patches":[{"path":["player","charId"],"value":"camp_household"},{"path":["chars","camp_household"],"value":{"id":"camp_household","name":"Camp resident","born":1180,"sex":"f","culture":"turkic","religion":"tengri"}}]},
       {"expected":false}
     ]},

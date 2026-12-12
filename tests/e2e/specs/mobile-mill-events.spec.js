@@ -8,6 +8,8 @@ const {dependsOnRuntime} = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename,['data/events_peasant.js','data/political_institutions.js','data/mobile_confederations.js',
   'data/starts_mobile_leaders.js','data/bookmark_1204_terrain.js','data/bookmark_476_italy.js','data/starts.js',
   'js/events.js','js/governments.js','js/mobile_confederations.js','js/starts.js','js/climate.js','js/world.js']);
+// The following leader's name in the code comes from the culture's name pools.
+dependsOnRuntime(__filename,['data/cultures.js','js/model.js']);
 test.describe.configure({mode:'parallel'});
 
 /* Reads the watermill opening in each calendar season, with and without its
@@ -54,8 +56,13 @@ test('a settled household still meets the stopped mill and its reckoning', async
 });
 
 test('a mobile following does not meet the stopped mill', async function ({page},info) {
+  // The leader's name comes from the 1204 world's seeded stream, so this
+  // canonical code changes with that world; the begun code names him.
   await startHistoricalGame(page,info,{bookmark:'1204',
-    code:'MILL-1204-qipchaq_leader_1204-lower_syr_darya-m-Tarkhan-standard-0-turkic.tengri'});
+    code:'MILL-1204-qipchaq_leader_1204-lower_syr_darya-m-Bilig-standard-0-turkic.tengri'});
+  expect(await page.evaluate(function () {
+    return FB.state.seed.split('-')[5] === FB.state.chars[FB.state.player.charId].name;
+  })).toBe(true);
   const result = await page.evaluate(millSeasons);
   expect(result.territory).toBe('coalition_court');
   expect(result.ungated).toContain(true);
