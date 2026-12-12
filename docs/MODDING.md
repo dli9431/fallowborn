@@ -7143,8 +7143,9 @@ Five tables load empty after `data/political_institutions.js`:
 `FBDATA.revoltKinds` (`data/revolt_kinds.js`), `FBDATA.historicalUprisings`
 (`data/uprisings.js`), `FBDATA.breakawayProfiles`
 (`data/breakaway_profiles.js`), `FBDATA.descentPaths` (`data/descent_paths.js`)
-and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). Nothing reads them
-yet and none is a mod key, so a mod naming one is refused as an unsupported key.
+and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). A table is a mod
+key once its subsection below says so; until then nothing reads it and a mod
+naming it is refused as an unsupported key.
 [designs/war.md](designs/war.md#revolts-and-descent-as-data) and
 [designs/descent.md](designs/descent.md#revolts-and-descent-as-data) give the
 record shapes each table will accept. The protected default row ids, the only
@@ -7189,7 +7190,46 @@ Not yet a mod key. Shape: designs/war.md (Revolt kinds). Default row
 
 ### Historical uprisings
 
-Not yet a mod key. Shape: designs/war.md (Historical uprisings). No default row.
+`historicalUprisings` is an object keyed by permanent uprising id. A mod adds a
+row, or replaces one with the same id. No row ships. A row starts one armed
+revolt once per campaign, in its window and place; the rules are in
+[designs/war.md](designs/war.md#historical-uprisings).
+
+| Field | Required | Value |
+|---|---|---|
+| `name` | yes | text |
+| `news` | yes | Chronicle line; may use `{uprising}`, `{county}`, `{counties}`, `{leader}`, `{realm}` |
+| `kind` | yes | `commons_tax` or another revolt kind id in the catalogue |
+| `window` | yes | `{ "yearMin": 870, "yearMax": 880 }`, whole years, at most 500 apart |
+| `places` | yes | bookmark id to a list of county ids or `d_`, `k_`, `e_` title ids |
+| `chance` | yes | yearly chance inside the window, above 0 and at most 1 |
+| `leader` | yes | `{ "generate": { "culture": id, "faith": id, "sex": "m" or "f" } }` (`sex` optional) or `{ "characterId": id }` (a character or bookmark actor id) |
+| `conditions` | no | `holderFaiths`, `holderCultures`, `governments` (id lists), `supportBelow` (-100 to 100), `atWar` (boolean) |
+| `storyFoundation` | no | a `polity_foundation` story id whose polity a won uprising founds |
+
+Unknown fields and unknown culture, faith, government, revolt kind or foundation
+ids are refused. A bookmark or place id that a campaign lacks is not an error:
+the row is inert there. `storyFoundation` may name a foundation the same mod adds
+under `storyInstances`; a foundation listed in a bookmark's `stories` keeps its
+own rules, and the uprising row naming it never fires there.
+
+```json
+{
+  "name": "Marcher rising",
+  "historicalUprisings": {
+    "marcher_rising": {
+      "name": "The Marcher Rising",
+      "news": "{leader} leads {county} against {realm}.",
+      "kind": "commons_tax",
+      "window": { "yearMin": 870, "yearMax": 880 },
+      "places": { "867": ["d_anjou"] },
+      "conditions": { "supportBelow": -20 },
+      "chance": 0.25,
+      "leader": { "generate": { "culture": "frankish", "faith": "catholic" } }
+    }
+  }
+}
+```
 
 ### Breakaway profiles
 
