@@ -641,7 +641,7 @@ window.FB = window.FB || {};
         me && me.culture;
       const religion = identity && identity.religion || pr && pr.religion ||
         me && me.religion;
-      const kind = settlement && settlement.kind || 'village';
+      const kind = settlement && settlement.kind || RANK_KINDS[0];
       /* This household's own culture and faith pick its profile. */
       const tables = folkTables(state, pid, culture, religion);
       const ages = tables.ages, sizes = tables.sizes;
@@ -949,8 +949,8 @@ window.FB = window.FB || {};
         temple:c && FB.templeWord
           ? FB.templeWord(c.religion, state) : FB.T('worship place')
       }),
-      hospitality:settlement && (settlement.kind === 'town' ||
-        settlement.kind === 'city' || record.settlement === 0)
+      hospitality:settlement && (settlement.kind === RANK_KINDS[1] ||
+        settlement.kind === RANK_KINDS[2] || record.settlement === 0)
         ? FB.T('Market and hospitality') : FB.T('Hearth and hospitality')
     };
     return {
