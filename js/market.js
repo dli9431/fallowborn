@@ -608,7 +608,8 @@
     const table = data && data.settlementKinds;
     const out = {
       data:data, table:table, worlds:data && data.settlementKindWorlds, world:definition,
-      revision:kindRevision, byId:Object.create(null), lowest:null, thresholds:[], abandons:false
+      revision:kindRevision, byId:Object.create(null), lowest:null, thresholds:[],
+      abandons:false, allLegacyFounding:true, maxSlot:1
     };
     if (!kindRecord(table)) return out;
     const limit = worldKindLimit(data, definition);
@@ -620,9 +621,13 @@
       if (!kindRecord(row) || !(row.rank === 0 || row.rank === 1 || row.rank === 2) ||
           (limit && limit.indexOf(id) < 0)) continue;
       const eligible = kindRecord(row.eligible) ? row.eligible : null;
+      const founding = Array.isArray(row.founding) ? row.founding : [];
+      const legacyFounding = founding.length === 4 && founding[0] === 3 &&
+        founding[1] === 5 && founding[2] === 7 && founding[3] === 9;
+      if (!legacyFounding) out.allLegacyFounding = false;
       const kind = {
         id:id, row:row, rank:row.rank, promote:[], decline:[],
-        founding:Array.isArray(row.founding) ? row.founding : [],
+        founding:founding, legacyFounding:legacyFounding, flatPromote:null,
         abandon:kindRecord(row.abandon) ? kindConditions(row.abandon) : null,
         // An era limit is fixed for the whole world, so it is settled here.
         reachable:!eligible || !Array.isArray(eligible.eras) || eligible.eras.indexOf(era) >= 0,
@@ -633,17 +638,58 @@
       if (!out.lowest || kind.rank < out.lowest.rank) out.lowest = kind;
     }
     const seen = Object.create(null);
+    let maxSlot = 1;
     for (const id in out.byId) {
       const kind = out.byId[id];
       kind.promote = kindSteps(kind.row.promote, out.byId, kind.rank, 1);
       kind.decline = kindSteps(kind.row.decline, out.byId, kind.rank, -1);
       for (let i = 0; i < kind.promote.length; i++) {
+        if (kind.promote[i].slot > maxSlot) maxSlot = kind.promote[i].slot;
         if (seen[kind.promote[i].dev]) continue;
         seen[kind.promote[i].dev] = true;
         out.thresholds.push(kind.promote[i].dev);
       }
     }
     out.thresholds.sort(function (a, b) { return a - b; });
+    out.maxSlot = maxSlot;
+    for (const id in out.byId) {
+      const root = out.byId[id];
+      let hasLocal = false;
+      const stack = [root], visited = Object.create(null);
+      while (stack.length && !hasLocal) {
+        const cur = stack.pop();
+        if (visited[cur.id]) continue;
+        visited[cur.id] = true;
+        for (let i = 0; i < cur.promote.length; i++) {
+          const to = cur.promote[i].to;
+          if (to.local) { hasLocal = true; break; }
+          if (!visited[to.id]) stack.push(to);
+        }
+      }
+      if (hasLocal) continue;
+      const tableBySlot = new Array(maxSlot + 2);
+      for (let s = 0; s <= maxSlot + 1; s++) {
+        const steps = [];
+        let prev = root;
+        for (let t = 0; t < out.thresholds.length; t++) {
+          const dev = out.thresholds[t];
+          let cur = root;
+          for (let i = 0; i < cur.promote.length; i++) {
+            const step = cur.promote[i];
+            if ((step.slot < 0 || step.slot === s) && dev >= step.dev) {
+              cur = step.to;
+              i = -1;
+            }
+          }
+          if (cur !== prev) {
+            steps.push({ dev:dev, to:cur });
+            prev = cur;
+          }
+        }
+        tableBySlot[s] = steps.length ? steps.reverse() : null;
+      }
+      root.flatPromote = tableBySlot;
+    }
     return out;
   }
   function settlementKinds() {
@@ -728,15 +774,25 @@
 
   function liveKind(c, state, pid, slot, baseId, dev, promotionsOnly) {
     let kind = c.byId[baseId] || c.lowest, place = null;
-    for (let i = 0; i < kind.promote.length; i++) {
-      const step = kind.promote[i];
-      if ((step.slot < 0 || step.slot === slot) && dev >= step.dev &&
-          (!step.to.local || kindFits(step.to, place || (place = kindPlace(state, pid))))) {
-        kind = step.to;
-        i = -1;
+    if (kind.flatPromote) {
+      const steps = kind.flatPromote[slot <= c.maxSlot ? slot : c.maxSlot + 1];
+      if (steps) {
+        for (let i = 0; i < steps.length; i++) {
+          if (dev >= steps[i].dev) { kind = steps[i].to; break; }
+        }
       }
+      if (promotionsOnly || !kind.decline.length) return kind;
+    } else {
+      for (let i = 0; i < kind.promote.length; i++) {
+        const step = kind.promote[i];
+        if ((step.slot < 0 || step.slot === slot) && dev >= step.dev &&
+            (!step.to.local || kindFits(step.to, place || (place = kindPlace(state, pid))))) {
+          kind = step.to;
+          i = -1;
+        }
+      }
+      if (promotionsOnly || !kind.decline.length) return kind;
     }
-    if (promotionsOnly) return kind;
     for (let i = 0; i < kind.decline.length; i++) {
       const step = kind.decline[i];
       if (conditionsHold(step.cond, state, pid, dev) &&
@@ -818,7 +874,7 @@
     kindRank:FB.settlementKindRank, siteKindRank:FB.siteKindRank,
     settlementsOf:FB.settlementsOf, capacity:FB.settlementCapacity,
     visibleCount:FB.settlementVisibleCount, development:FB.settlementDevelopment,
-    name:FB.settlementName, validate:FB.validateBookmark
+    name:FB.settlementName, displayName:FB.settlementDisplayName, validate:FB.validateBookmark
   };
 
   FB.settlementKindRank = function (kind) {
@@ -837,18 +893,24 @@
     const info = countySites(pid);
     if (!info) return [];
     const dev = kindDevelopment(state, pid);
-    const n = FB.settlementVisibleCount(state, pid);
-    const out = [];
+    const n = FB.settlementVisibleCount === ourVisibleCount
+      ? visibleCountWith(c, state, pid, undefined, info)
+      : FB.settlementVisibleCount(state, pid);
+    const inlineName = FB.settlementDisplayName === nativeSettlement.displayName;
+    const names = inlineName && state ? state.settlementNames : null;
+    const out = new Array(n);
     for (let i = 0; i < n; i++) {
       const rec = info.list[i];
-      out.push({
+      out[i] = {
         site:rec.site,
-        name:FB.settlementDisplayName(state, pid, i),
+        name:inlineName
+          ? (names && kindOwn(names, rec.site) && typeof names[rec.site] === 'string' ? names[rec.site] : rec.name)
+          : FB.settlementDisplayName(state, pid, i),
         kind:liveKind(c, state, pid, rec.index, rec.kind, dev).id,
         x:rec.x,
         y:rec.y,
         authored:rec.authored
-      });
+      };
     }
     return out;
   };
@@ -889,14 +951,19 @@
     }
     return count;
   }
-  FB.settlementVisibleCount = function (state, pid, buildingFloor) {
-    const visible = nativeSettlement.visibleCount.apply(this, arguments);
-    const c = settlementKinds();
-    const info = c.lowest ? countySites(pid) : null;
-    if (!info) return visible;
-    const count = foundedCount(c, state, pid, buildingFloor, info, visible);
-    return c.abandons && state ? withoutAbandoned(c, state, pid, buildingFloor, info, count) : count;
+  function visibleCountWith(c, state, pid, buildingFloor, info) {
+    const visible = nativeSettlement.visibleCount(state, pid, buildingFloor);
+    const sites = info || (c.lowest ? countySites(pid) : null);
+    if (!sites) return visible;
+    if (c.allLegacyFounding && (!c.abandons || !state)) return visible;
+    const head = sites.list[0] && c.byId[sites.list[0].kind] || c.lowest;
+    const count = head.legacyFounding ? visible : foundedCount(c, state, pid, buildingFloor, sites, visible);
+    return c.abandons && state ? withoutAbandoned(c, state, pid, buildingFloor, sites, count) : count;
+  }
+  const ourVisibleCount = function (state, pid, buildingFloor) {
+    return visibleCountWith(settlementKinds(), state, pid, buildingFloor);
   };
+  FB.settlementVisibleCount = ourVisibleCount;
   /* A promotion is named by the tier it reaches where the settlement panels
      already describe it (the head to rank 1 or 2, the second site to rank
      1), else by slot and kind id. */
