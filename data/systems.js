@@ -66,7 +66,60 @@ FBDATA.systems = {
 FBDATA.institutionAvailability = {
   /* West: councils and assemblies of data/councils_west.js. */
 
-  /* East: councils and assemblies of data/councils_east.js. */
+  /* East: councils and assemblies of data/councils_east.js. A council row
+     reads the player's realm and an assembly row the liege's. The first match
+     wins. Assemblies start at 650, when the Estates themselves do. Muslim
+     rulers are left to other rows. */
+  east_greek_consistory:{ institution:'east_consistory', kind:'council', yearMax:649,
+    cultures:['greek'], faiths:['chalcedonian', 'nicene', 'miaphysite', 'orthodox', 'eastern'] },
+  east_greek_court:{ institution:'east_byzantine_court', kind:'council', yearMin:650,
+    cultures:['greek'], faiths:['chalcedonian', 'nicene', 'miaphysite', 'orthodox', 'eastern'] },
+  east_georgian_eristavis:{ institution:'east_eristavi_council', kind:'council', yearMax:799,
+    cultures:['georgian'] },
+  east_georgian_darbazi_court:{ institution:'east_darbazi', kind:'council', yearMin:800,
+    cultures:['georgian'] },
+  east_armenian_council:{ institution:'east_nakharar_council', kind:'council', cultures:['armenian'] },
+  east_rus_council:{ institution:'east_prince_council', kind:'council', cultures:['rus'] },
+  east_varangian_council:{ institution:'east_prince_council', kind:'council', yearMax:1099,
+    cultures:['norse'], faiths:['slavic_pagan', 'orthodox'] },
+  east_slavic_early_council:{ institution:'east_prince_council', kind:'council', yearMax:649,
+    cultures:['slavic'] },
+  east_slavic_boyar_council:{ institution:'east_boyar_council', kind:'council',
+    cultures:['slavic'], faiths:['orthodox'] },
+  east_slavic_pagan_council:{ institution:'east_prince_council', kind:'council',
+    cultures:['slavic'], faiths:['slavic_pagan'] },
+  east_slavic_ducal_council:{ institution:'east_ducal_council', kind:'council',
+    cultures:['slavic'], faiths:['catholic'] },
+  east_northern_chiefs:{ institution:'east_chiefs_council', kind:'council',
+    cultures:['baltic', 'finnic', 'sami'] },
+  /* Sky worship is the steppe's own, whatever the ruler's culture. */
+  east_steppe_sky_council:{ institution:'east_kurultai', kind:'council', faiths:['tengri'] },
+  east_steppe_early_council:{ institution:'east_kurultai', kind:'council', yearMax:899,
+    cultures:['turkic', 'khazar'] },
+  east_steppe_later_council:{ institution:'east_kurultai', kind:'council',
+    cultures:['turkic', 'khazar'], faiths:['jewish', 'orthodox'] },
+
+  east_darbazi_sitting:{ institution:'east_darbazi_assembly', kind:'assembly', yearMin:650,
+    cultures:['georgian'] },
+  east_armenian_assembly:{ institution:'east_nakharar_assembly', kind:'assembly', yearMin:650,
+    cultures:['armenian'] },
+  east_rus_veche:{ institution:'east_veche', kind:'assembly', yearMin:650, cultures:['rus'] },
+  east_varangian_veche:{ institution:'east_veche', kind:'assembly', yearMin:650, yearMax:1099,
+    cultures:['norse'], faiths:['slavic_pagan', 'orthodox'] },
+  east_slavic_boyar_assembly:{ institution:'east_boyar_assembly', kind:'assembly', yearMin:650,
+    cultures:['slavic'], faiths:['orthodox'] },
+  east_slavic_veche:{ institution:'east_veche', kind:'assembly', yearMin:650,
+    cultures:['slavic'], faiths:['slavic_pagan'] },
+  east_slavic_wiec:{ institution:'east_wiec', kind:'assembly', yearMin:650,
+    cultures:['slavic'], faiths:['catholic'] },
+  east_northern_assembly:{ institution:'east_folk_assembly', kind:'assembly', yearMin:650,
+    cultures:['baltic', 'finnic', 'sami'] },
+  east_steppe_sky_assembly:{ institution:'east_kurultai_assembly', kind:'assembly', yearMin:650,
+    faiths:['tengri'] },
+  east_steppe_early_assembly:{ institution:'east_kurultai_assembly', kind:'assembly', yearMin:650,
+    yearMax:899, cultures:['turkic', 'khazar'] },
+  east_steppe_later_assembly:{ institution:'east_kurultai_assembly', kind:'assembly', yearMin:650,
+    cultures:['turkic', 'khazar'], faiths:['jewish', 'orthodox'] },
 
   /* South: councils and assemblies of data/councils_south.js. Muslim rulers of
      any people read the diwan and the majlis (the Fatimid offices come first
