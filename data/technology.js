@@ -280,6 +280,7 @@ window.FBDATA = window.FBDATA || {};
       late_antique_games:{ mode:'none', rationale:'Foot, horse and chariot races, wrestling, archery and mock battles rest on long-standing practice. Circus races need a city that keeps a circus, not a discovery.' },
       tournament_sponsorship:{ mode:'none', rationale:'Event-specific backing for a trained commoner is social patronage, not a research unlock or promotion.' },
       festival_livelihoods:{ mode:'none', rationale:'Performance, festival contracts, market trading and patronage reuse existing personal skills and career restrictions.' },
+      gathering_programmes:{ mode:'none', rationale:'Feasts, fairs, assemblies, ranked races and wagers, their closing outcomes, circus faction standing and real competitors are forms of an existing gathering, not discoveries. Each programme keeps its own period and technology requirement, and the shipped programmes keep their games and gates unchanged.' },
       abbey_appointments:{ mode:'none', rationale:'Religious elections depend on competence, service and community support, without a research gate.' },
       abbey_foundations:{ mode:'none', rationale:'Founding a religious community is baseline patronage funded by private resources.' },
       abbey_endowments:{ mode:'none', rationale:'Donating owned unpledged property is baseline institutional patronage; property acquisition retains its gates.' },

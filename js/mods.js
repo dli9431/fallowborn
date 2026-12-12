@@ -37,6 +37,7 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('focusDefaults');
   authoringRoots.push('focusSuccessors');
   authoringRoots.push('captivityProfiles');
+  authoringRoots.push('gatheringFactions');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
   let installedCatalogues = null;
@@ -818,7 +819,8 @@ window.FBMODS = window.FBMODS || [];
     courtChanges:true,
     governmentPowers:true,
     herdKinds:true, herdPerils:true,
-    captivityProfiles:true
+    captivityProfiles:true,
+    gatheringFactions:true
   };
 
   function plainObject(value) {
@@ -1724,7 +1726,7 @@ window.FBMODS = window.FBMODS || [];
      keep their signatures. */
   const COURT_LIFE_INTRIGUE_FIELDS = COURT_LIFE_INTRIGUE_GROUPS.concat(['aiAccompliceChance','aiSeasonProgressDays']);
   function courtLifeFields(root) {
-    return root === 'intrigue' ? COURT_LIFE_INTRIGUE_FIELDS : FB.tournaments.constantGroups();
+    return root === 'intrigue' ? COURT_LIFE_INTRIGUE_FIELDS : FB.tournaments.constantGroups().concat(['hostingProfiles']);
   }
   function noteCourtLifeAuthoring(mod, roots) {
     [['intrigue','courtLifeIntrigue'],['tournamentRules','courtLifeGatherings']].forEach(function (row) {
@@ -1748,8 +1750,12 @@ window.FBMODS = window.FBMODS || [];
      current plot and intrigue checks. */
   /* ----- end court life plot kind validators ----- */
   /* ----- Court life as data: gathering validators -----
-     Reserved for the gathering contract; FB.tournaments.validateData keeps
-     the current programme, track and constant checks. */
+     FB.tournaments.validateData checks the gathering contract on the staged
+     catalogue: resolutions, prize accounts, programme outcomes, incident
+     schedules, competitors, label variants, tournamentRules.hostingProfiles
+     and the gatheringFactions root. The gatheringFactions root and
+     tournamentRules.hostingProfiles stay out of the effective catalogue
+     fingerprint until a mod authors them. */
   /* ----- end court life gathering validators ----- */
   /* ----- Court life as data: historical ambition validators -----
      The requirement, reward and AI pursuit fields of one ambition record.
@@ -3352,6 +3358,7 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'holyWarCauses') && !plainObject(mod.holyWarCauses)) fail('holyWarCauses', 'must be an object keyed by id.');
     if (own(mod, 'risePaths') && !plainObject(mod.risePaths)) fail('risePaths', 'must be an object keyed by id.');
     if (own(mod, 'herdKinds') && !plainObject(mod.herdKinds)) fail('herdKinds', 'must be an object keyed by id.');
+    if (own(mod, 'gatheringFactions') && !plainObject(mod.gatheringFactions)) fail('gatheringFactions', 'must be an object keyed by id.');
     if (own(mod, 'herdPerils') && !plainObject(mod.herdPerils)) fail('herdPerils', 'must be an object keyed by id.');
     if (own(mod, 'freedomRoutes') && !Array.isArray(mod.freedomRoutes)) fail('freedomRoutes', 'must be an array.');
     if (own(mod, 'governmentLadders') && !plainObject(mod.governmentLadders)) fail('governmentLadders', 'must be an object keyed by id.');
@@ -3458,7 +3465,7 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'tournamentRules')) {
       var priorRules = staged.tournamentRules;
       staged.tournamentRules = Object.assign({}, staged.tournamentRules, mod.tournamentRules);
-      ['scales','programmes','tracks','tactics'].forEach(function (group) {
+      ['scales','programmes','tracks','tactics','hostingProfiles'].forEach(function (group) {
         staged.tournamentRules[group] = combinedTable(priorRules[group], mod.tournamentRules[group], 'tournamentRules.' + group);
       });
       FB.tournaments.constantGroups().forEach(function (group) {
@@ -4093,6 +4100,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.aiDecisionPolicies) mergeTable(FBDATA.aiDecisionPolicies,mod.aiDecisionPolicies);
     FB.aiDecisions.invalidate();
     if (mod.tournaments || mod.tournamentRules) Object.assign(FBDATA.tournamentRules, prepared.data.tournamentRules);
+    if (mod.gatheringFactions) mergeTable(FBDATA.gatheringFactions, mod.gatheringFactions);
     if (mod.agencyRules) mergeTable(FBDATA.agencyRules, mod.agencyRules);
     if (mod.parliamentAgendas) mergeTable(FBDATA.parliamentAgendas, mod.parliamentAgendas);
     if (mod.travelRules) mergeTable(FBDATA.travelRules, mod.travelRules);
