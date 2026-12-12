@@ -98,8 +98,9 @@ FBDATA.settlementKinds = {
     name:'Madina', rank:1, marketWeight:1.25,
     promote:[{ slot:0, dev:4, to:'city' }],
     // A faith limit matches exact ids, so each dated Muslim community is named.
-    eligible:{ faiths:['muslim', 'sunni', 'shia', 'ibadi', 'zaydi', 'ismaili_fatimid',
-      'early_islam_634', 'umayyad_sunni_711'] },
+    eligible:{ faiths:['muslim', 'sunni', 'ashari', 'maturidi', 'shia', 'ibadi', 'zaydi',
+      'imami_pre_occultation', 'imami_twelver', 'ismaili_fatimid', 'ismaili_nizari_1204',
+      'ismaili_tayyibi_1204', 'early_islam_634', 'medinan_court_634', 'umayyad_sunni_711'] },
     founding:[3, 5, 7, 9]
   },
   /* A moving camp of herders or soldiers. Where Islam prevails a growing one

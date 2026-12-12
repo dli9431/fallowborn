@@ -134,8 +134,8 @@ FBDATA.localFolkVenues_south = {
     event:'local_folk_south_church',
     cultures:['arabic', 'persian', 'syriac', 'berber', 'andalusi', 'coptic', 'nubian', 'abyssinian'],
     faiths:['christian', 'nicene', 'homoian', 'chalcedonian', 'miaphysite', 'catholic', 'orthodox', 'eastern',
-      'east_syriac', 'aksumite_christian_476', 'alexandria_imperial_chalcedonian_634', 'chalcedonian_local_634',
-      'east_syriac_local_634', 'west_syriac_lay_634']
+      'east_syriac', 'caucasian_christian_476', 'aksumite_christian_476', 'alexandria_imperial_chalcedonian_634',
+      'chalcedonian_local_634', 'east_syriac_local_634', 'west_syriac_lay_634']
   },
   south_fire_temple: {
     label:'The fire temple court',

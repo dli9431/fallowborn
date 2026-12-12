@@ -211,8 +211,10 @@ FBDATA.localFolkVenues_east = {
     cultures:['greek', 'armenian', 'georgian', 'slavic', 'rus', 'vistula_476',
       'dnieper_476', 'baltic', 'finnic', 'sami', 'magyar', 'turkic', 'khazar',
       'alan_476', 'oghuric_476', 'central_steppe_476'],
-    faiths:['chalcedonian', 'orthodox', 'catholic', 'miaphysite', 'nicene',
-      'homoian', 'eastern', 'caucasian_christian_476']
+    faiths:['christian', 'chalcedonian', 'orthodox', 'catholic', 'miaphysite',
+      'nicene', 'homoian', 'eastern', 'east_syriac', 'caucasian_christian_476',
+      'aksumite_christian_476', 'alexandria_imperial_chalcedonian_634',
+      'chalcedonian_local_634', 'east_syriac_local_634', 'west_syriac_lay_634']
   },
   east_public_bath:{
     label:'The public bath',
