@@ -68,5 +68,33 @@ FBDATA.institutionAvailability = {
 
   /* East: councils and assemblies of data/councils_east.js. */
 
-  /* South: councils and assemblies of data/councils_south.js. */
+  /* South: councils and assemblies of data/councils_south.js. Muslim rulers of
+     any people read the diwan and the majlis (the Fatimid offices come first
+     for their own imams, and from 1096, a date that records the Fatimid
+     caliphate only as Shia, for Arab Shia courts until the dynasty ends in
+     1171); Zoroastrian Persian kings keep the Sasanian offices and great
+     houses; Ethiopian rulers of another faith than Islam hold their own court.
+     Faiths are matched by exact id, so every dated variant is listed. */
+  south_fatimid_council:{ institution:'fatimid_diwan', kind:'council',
+    faiths:['ismaili_fatimid'], yearMin:909, yearMax:1171 },
+  south_fatimid_shia_council:{ institution:'fatimid_diwan', kind:'council',
+    faiths:['shia'], cultures:['arabic'], yearMin:1096, yearMax:1171 },
+  south_diwan_council:{ institution:'islamic_diwan', kind:'council',
+    faiths:['muslim', 'sunni', 'ashari', 'maturidi', 'shia', 'ibadi', 'zaydi',
+      'imami_pre_occultation', 'imami_twelver', 'ismaili_fatimid', 'ismaili_nizari_1204',
+      'ismaili_tayyibi_1204', 'umayyad_sunni_711', 'early_islam_634', 'medinan_court_634'] },
+  south_sasanian_council:{ institution:'sasanian_offices', kind:'council',
+    faiths:['zoroastrian', 'zoroastrian_sasanian_476', 'zoroastrian_sasanian_scaffold_451',
+      'zoroastrian_sasanian_634'], cultures:['persian'] },
+  south_ethiopian_council:{ institution:'ethiopian_court', kind:'council',
+    cultures:['abyssinian', 'aksumite_476'] },
+  south_majlis_assembly:{ institution:'islamic_majlis', kind:'assembly',
+    faiths:['muslim', 'sunni', 'ashari', 'maturidi', 'shia', 'ibadi', 'zaydi',
+      'imami_pre_occultation', 'imami_twelver', 'ismaili_fatimid', 'ismaili_nizari_1204',
+      'ismaili_tayyibi_1204', 'umayyad_sunni_711', 'early_islam_634', 'medinan_court_634'] },
+  south_sasanian_assembly:{ institution:'sasanian_grandees', kind:'assembly',
+    faiths:['zoroastrian', 'zoroastrian_sasanian_476', 'zoroastrian_sasanian_scaffold_451',
+      'zoroastrian_sasanian_634'], cultures:['persian'] },
+  south_ethiopian_assembly:{ institution:'ethiopian_gathering', kind:'assembly',
+    cultures:['abyssinian', 'aksumite_476'] }
 };
