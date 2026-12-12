@@ -7137,6 +7137,75 @@ from their first county's involvement. AI uses actual ruler Diplomacy, the same
 concession burden, and no player treasury debit. One saved attempt per holder prevents
 repeated daily or reload rolls. Technology impact is `local_commons_settlements: none`.
 
+## Revolts and descent as data
+
+Five tables load empty after `data/political_institutions.js`:
+`FBDATA.revoltKinds` (`data/revolt_kinds.js`), `FBDATA.historicalUprisings`
+(`data/uprisings.js`), `FBDATA.breakawayProfiles`
+(`data/breakaway_profiles.js`), `FBDATA.descentPaths` (`data/descent_paths.js`)
+and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). Nothing reads them
+yet and none is a mod key, so a mod naming one is refused as an unsupported key.
+[designs/war.md](designs/war.md#revolts-and-descent-as-data) and
+[designs/descent.md](designs/descent.md#revolts-and-descent-as-data) give the
+record shapes each table will accept. The protected default row ids, the only
+row ids engine code may name, are `commons_tax` (revolt kinds), `default`
+(breakaway and captivity profiles) and `default_lapse`, `default_submission`,
+`default_attainder`, `default_distraint`, `default_devastation` and
+`default_land_loss` (descent paths).
+
+### Revolt balance keys
+
+The armed revolt numbers are ordinary balance keys, read through
+`FB.balanceFor`, so an era, government form, bookmark or mod `balance` layer
+retunes them: `revoltDiscoverySupport` (-20), `revoltRecoverySupport` (-10),
+`revoltWarningDays` (90), `revoltActiveDays` (180), `revoltCooldownDays` (720),
+`revoltScanDays` (30), `revoltResponseDelayDays` (30), `revoltSiegePulseDays`
+(30), `revoltSeveritySupport` (-20), `revoltSeverityStep` (20),
+`revoltSeverityPenalty` (0.05), `revoltNegotiationBase` (0.30),
+`revoltNegotiationDiplomacy` (0.04), `revoltNegotiationCap` (0.9),
+`revoltSuppressionBase` (0.65), `revoltChanceFloor` (0.1),
+`revoltSuppressionSupport` (-20), `revoltSuppressionFailedSupport` (-30),
+`revoltAiExpenseDays` (360), `revoltAiConcessionExpenseFactor` (1.5),
+`revoltAiExpenseMaxDays` (3600), `revoltIndependentRank` (1),
+`revoltIndependentMultiCountyRank` (2) and `revoltIndependentAggression` (0.5).
+A government form's value applies to the county's holder for warnings,
+thresholds and talks, and to the revolt's target realm for an armed revolt's
+timing, response, cooldown and independent realm. Each value must be a finite
+number. The meanings are in designs/war.md (Revolt balance); the earlier keys of
+[Armed revolt balance](#armed-revolt-balance) are read the same way.
+`revoltCooldownDays` and `commonsUprisingCooldownDays` are separate keys.
+
+```json
+{
+  "name": "Slower revolts",
+  "balance": { "revoltWarningDays": 120, "revoltNegotiationBase": 0.4 }
+}
+```
+
+### Revolt kinds
+
+Not yet a mod key. Shape: designs/war.md (Revolt kinds). Default row
+`commons_tax`.
+
+### Historical uprisings
+
+Not yet a mod key. Shape: designs/war.md (Historical uprisings). No default row.
+
+### Breakaway profiles
+
+Not yet a mod key. Shape: designs/war.md (Breakaway profiles). Default row
+`default`.
+
+### Descent paths
+
+Not yet a mod key. Shape: designs/descent.md (Descent paths). One default row
+per step.
+
+### Captivity profiles
+
+Not yet a mod key. Shape: designs/descent.md (Captivity profiles). Default row
+`default`.
+
 ## Ordinary campaigns and sovereign war laws
 
 `state.wars[id]` stores `{id, attacker, defender, legacyOwner, enemy, defending,

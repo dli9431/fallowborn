@@ -339,6 +339,10 @@ window.FBDATA = window.FBDATA || {};
         mode:'none',
         rationale:'A direct holder can negotiate customary relief in their own counties without an overlord or research gate. Local recovery keeps the original demanded privilege available and does not bind other holders.'
       },
+      /* ----- Revolts and descent: technology impact reviews -----
+         The revolt kind, historical uprising, breakaway profile, descent
+         path and captivity profile contracts record their reviews here. */
+      /* ----- end revolts and descent reviews ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],
         fallback:'Turnshoe Boots and Nasal Helm remain available without technology.',

@@ -728,6 +728,34 @@ Focus and deed variants
 
 A period, culture or role that does the same kind of work with its own wording, symbol, scene or numbers is a variant under the existing focus or deed id, not a new id; a different role doing different work gets its own id. Variants are read through one pure resolver in js/actions.js: the first variant whose selector (the shared context fields plus rolesAny and rolesNone) the player meets supplies its fields, otherwise the base record applies. Preview, tick, run, the Deeds panel, the Play button scene and shortcut labels all read the resolved record, so never read a focus or deed's numbers from FBDATA directly where a variant could apply. Nothing about a variant is saved. Dated authoring goes in data/actions_<date>.js (one FBDATA.datedActions table per bookmark date, merged once in load order before the first catalogue) and the events those records queue in data/events_actions_<date>.js, so each date can be authored without touching shared files. A record whose work still runs in the engine accepts only label, desc, icon and art variants until its work becomes a data routine. The independent action-variants-psalter.json (by bookmark) and action-variants-vigils.json (by culture) imports vary the same focus's wording and numbers, and the psalter import also varies a deed's label and cost; a malformed variant rejects the whole import before any catalogue changes. Exact fields are in docs/MODDING.md (Focus and deed variants). Technology impact is none: variants change how existing work is described and priced, not who may do it.
 
+## Revolts and descent as data
+
+Revolt kinds, historical uprisings, breakaway profiles, descent paths and captivity profiles each have one data file and table, loaded empty after data/political_institutions.js (docs/MODDING.md, Revolts and descent as data; the record shapes are in docs/designs/war.md and docs/designs/descent.md). Nothing reads them yet and none is a mod key. When a contract lands, author rows only inside the labelled block of the owning file (the default block, or the West, East or South block of data/revolt_kinds.js and data/uprisings.js, or the by-government or by-tradition block of the profile and path files), name places by title and county id so the title id aliases follow each bookmark world, and keep the default rows' numbers so 867 and 1066 play as before. Prove each behaviour with two independent configurations, one of them a real JSON import.
+
+### Revolt balance keys
+
+The armed revolt numbers are balance keys in data/map_data.js (Revolts and descent block), read through FB.balanceFor. Retune them through an era, government form, bookmark or mod balance layer, not by editing js/rebellions.js; the default values are the earlier constants.
+
+### Revolt kinds
+
+Reserved for the revolt kind contract: rows go in the default, West, East and South blocks of data/revolt_kinds.js. The default row is commons_tax.
+
+### Historical uprisings
+
+Reserved for the historical uprising contract: rows go in the West, East and South blocks of data/uprisings.js, each naming a revolt kind, a date window and places per bookmark world.
+
+### Breakaway profiles
+
+Reserved for the breakaway profile contract: the default profile goes in the default block of data/breakaway_profiles.js and each government form's profile in the by-government block.
+
+### Descent paths
+
+Reserved for the descent path contract: one default row per step in the default block of data/descent_paths.js, and tradition, government, culture or era rows in the other block.
+
+### Captivity profiles
+
+Reserved for the captivity profile contract: the default profile in the default block of data/captivity_profiles.js and one profile per legal tradition in the other block.
+
 ## Period appearance
 
 Period appearance is presentation only. Its data lives in its own files so that each part can be authored without editing shared tables: data/looks.js (labelled blocks in FBDATA.looks, culture profiles in FBDATA.lookCultures), data/looks_<region>.js, data/wardrobes_<region>.js, data/item_art_<region>.js and data/items_<region>.js for the West, East and South regions. Each regional file declares one literal table and joins it to its shared table at load, rejecting an id that already exists. Grooming, dress and item art share one resolution chain (the culture's profile for the year, its nearest dated profile, lookFrom cultures, parent cultures, tradition, then the general look, with the faith layer on top), so the same authoring habits apply to all three: date every entry, give it a basis, cover a culture's years without a gap, and let the chain approximate a culture you have no evidence for instead of copying another's tables. Looks are derived on every paint and never saved; only the item origin is saved, and it is written by the engine, not authored. Engine code names no culture, faith, trait, tradition, bookmark or style, so every period difference belongs in data. Technology impact is none for appearance, which gates nothing; new items use the existing item technology fields. Exact fields are in docs/MODDING.md (Period appearance).
