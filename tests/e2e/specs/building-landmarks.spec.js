@@ -1,6 +1,9 @@
 'use strict';
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
+const { prepareGameContent } = require('../support/game/navigation');
+const { useReleasedStartRules } = require('../support/game/released-starts');
+const valleyMod = require('../fixtures/authoring/opening-landmarks-valley.json');
 const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
@@ -14,7 +17,10 @@ dependsOnRuntime(__filename, [
   'js/fortifications.js', 'js/actions.js', 'js/building_operations.js', 'js/station.js',
   'js/lordships.js', 'js/messages.js', 'js/mods.js', 'js/save.js', 'js/save_v4.js',
   'js/treasury.js', 'js/technology.js', 'js/ui_modals.js', 'js/world.js',
-  'data/map_data.js', 'data/eras.js', 'data/settlements.js', 'data/technology.js'
+  'data/map_data.js', 'data/eras.js', 'data/settlements.js', 'data/technology.js',
+  'js/ui_panels.js', 'js/ui_misc.js', 'css/style.css',
+  'data/bookmark_568.js', 'data/starts_rulers_568_east.js', 'data/bookmark_sources.js',
+  'data/buildings_landmarks.js'
 ]);
 
 const COPY_REASON = 'This landmark already exists, standing or in ruins. Only one can exist in the world.';
@@ -403,4 +409,117 @@ test('a landmark whose county is missing from the map is unavailable everywhere 
     await page.evaluate(function () { FB.ui.showBuildings(FB.state.player.provinceId); });
     await expect(page.locator('#gm-body')).toBeVisible();
     await expect(page.locator('.settcard').filter({ hasText:'Landmark Test Lost Hall' })).toHaveCount(0);
+  });
+
+test('Justin II’s 568 summary names Hagia Sophia once, on Constantinople, and Building Works says where it stands',
+  async function ({ page }, info) {
+    await useReleasedStartRules(page);
+    await openGame(page, info);
+    await page.evaluate(function () { FB.startProgression.noteTier(3); });
+    const full = page.locator('#btn-choose-beginning');
+    if (await full.isVisible()) await full.click();
+    else await page.getByRole('button', { name:'New Game', exact:true }).click();
+    await page.locator('#bookmarklist [data-bookmark="568"]').click();
+    await page.locator('[data-scenario="justin_568"]').click();
+    await page.getByRole('button', { name:'Begin Your Story', exact:true }).click();
+    await page.getByRole('button', { name:'Begin', exact:true }).click();
+    const held = await page.evaluate(function () {
+      FB.game.setPaused(true);
+      FB.ui.refresh();
+      FB.ui.showTab('actions', { history:false });
+      return { rows:FB.directSettlements(FB.state).length,
+        copies:FB.buildingWorldCount(FB.state, 'hagia_sophia') };
+    });
+    expect(held.copies).toBe(1);
+    expect(held.rows).toBeGreaterThan(1);
+    const summary = page.locator('#tab-actions .bldsummary');
+    const home = summary.locator('[data-bldprov="constantinople"][data-bldsett="0"] .bldlandmark')
+      .filter({ hasText:'Hagia Sophia' });
+    async function mentions() {
+      return (await summary.textContent()).split('Hagia Sophia').length - 1;
+    }
+    await expect(summary.locator('.bldprov')).toHaveCount(held.rows);
+    await expect(home).toHaveText('⛪ Hagia Sophia');
+    expect(await mentions()).toBe(1);
+    await expect(summary).not.toContainText('No Hagia Sophia');
+    await expect(summary.locator('.bldcolhead').filter({ hasText:'Hagia Sophia' })).toHaveCount(0);
+
+    await page.evaluate(function () { FB.ui.showBuildings('constantinople'); });
+    const card = page.locator('[data-building-card="hagia_sophia"]');
+    await expect(card).toContainText('Standing in Constantinople');
+    await expect(card).not.toContainText('built in this county');
+    await expect(card).not.toContainText('First copy');
+    await expect(card).not.toContainText('Repeat copy');
+
+    // A ruined landmark says so on the same row and on its card.
+    await page.evaluate(function () {
+      FB.ui.closeModal();
+      FB.state.buildings.constantinople.filter(function (r) { return r.id === 'hagia_sophia'; })[0].ruined = true;
+      FB.invalidateBuildingIndex(FB.state, 'constantinople');
+      FB.ui.refresh();
+    });
+    await expect(home).toHaveText('⛪ Ruins of Hagia Sophia');
+    expect(await mentions()).toBe(1);
+    await page.evaluate(function () { FB.ui.showBuildings('constantinople'); });
+    await expect(card).toContainText('In ruins in Constantinople');
+    await expect(card).not.toContainText('built in this county');
+    await expect(card).not.toContainText('Repeat copy');
+  });
+
+test('a mod that places one landmark twice through inherited works is refused without side effects',
+  async function ({ page }, info) {
+    await openGame(page, info);
+    const result = await page.evaluate(function (mod) {
+      const before = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
+      const bridge = { countyId:'lm_ford', siteId:'lm_ford_bridge', buildingId:'lm_valley_bridge',
+        condition:'standing' };
+      function review(rows) {
+        const copy = JSON.parse(JSON.stringify(mod));
+        delete copy.bookmarks.lm_valley.openingLandmarks;
+        const placements = copy.bookmarks.lm_valley.revisions.works.openingInfrastructure.placements;
+        rows.forEach(function (row) { placements.push(row); });
+        return FB.mods.validate(copy);
+      }
+      const once = review([bridge]);
+      const twice = review([bridge, Object.assign({}, bridge,
+        { countyId:'lm_meadow', siteId:'lm_meadow_hall' })]).join('\n');
+      return { once:once, twice:twice,
+        pure:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter() };
+    }, valleyMod);
+    expect(result.once).toEqual([]);
+    // Two counties, so no county construction limit would have refused it.
+    expect(result.twice).toContain('Bookmark lm_valley: openingInfrastructure: placement 3 repeats a landmark; ' +
+      'only one can exist in the world.');
+    expect(result.pure).toBe(true);
+  });
+
+test('the compiled inherited inventory of an imported world applies no part of a repeated landmark',
+  async function ({ page }, info) {
+    await openGameWithMods(page, info, [valleyMod]);
+    await prepareGameContent(page);
+    const result = await page.evaluate(function () {
+      const world = JSON.parse(JSON.stringify(FB.bookmark('lm_valley')));
+      delete world.revisions;
+      delete world.openingLandmarks;
+      const bridge = { countyId:'lm_ford', siteId:'lm_ford_bridge', buildingId:'lm_valley_bridge',
+        condition:'standing' };
+      const shrine = { countyId:'lm_heights', siteId:'lm_heights_hall', buildingId:'lm_valley_shrine',
+        condition:'ruined' };
+      function elsewhere(row) {
+        return Object.assign({}, row, { countyId:'lm_meadow', siteId:'lm_meadow_hall' });
+      }
+      function compile(rows) {
+        world.openingInfrastructure = { version:1, placements:rows };
+        const plan = FB.compileOpeningInfrastructure(world);
+        return { placed:plan.placements.map(function (row) { return row.countyId + ':' + row.buildingId; }),
+          errors:plan.errors };
+      }
+      return { once:compile([bridge, shrine]),
+        twice:compile([bridge, elsewhere(bridge), shrine, elsewhere(shrine)]) };
+    });
+    expect(result.once).toEqual({ placed:['lm_ford:lm_valley_bridge', 'lm_heights:lm_valley_shrine'], errors:[] });
+    expect(result.twice).toEqual({ placed:[], errors:[
+      'openingInfrastructure: placement 1 repeats a landmark; only one can exist in the world.',
+      'openingInfrastructure: placement 3 repeats a landmark; only one can exist in the world.'
+    ] });
   });

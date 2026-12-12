@@ -1481,21 +1481,26 @@ window.FB = window.FB || {};
           (settlementCap.over ? ' &middot; ' + esc(FB.T('Settlement income and levy reduced by {percent}%', {
             percent:Math.round((1 - settlementCap.multiplier) * 100)
           })) : '') + '</div>';
-        // One row per direct holding, including settlements without buildings.
+        /* One row per direct holding, including settlements without buildings.
+           A landmark is one of a kind, so it is named on its own row and is
+           never a column, a count or a missing cell elsewhere. */
         const bldByProv = {};
+        const bldLandmarks = {};
         const bldTypes = {};
         const bldSites = FB.directSettlements(s);
         for (const site of bldSites) {
-          const bp = site.provinceId, cells = {};
+          const bp = site.provinceId, cells = {}, landmarks = [];
           for (const e of FB.builtIn(s, bp)) {
             if (e.s !== site.settlement || !FBDATA.buildings[e.id]) continue;
             if (FB.isFortificationBuilding(e.id) && !FB.canManageCountyBuildings(s, bp)) continue;
+            if (FBDATA.buildings[e.id].landmark) { landmarks.push(e); continue; }
             if (!cells[e.id]) cells[e.id] = { count:0, ruins:0 };
             if (e.ruined) cells[e.id].ruins++;
             else cells[e.id].count++;
             bldTypes[e.id] = true;
           }
           bldByProv[bp + ':' + site.settlement] = cells;
+          bldLandmarks[bp + ':' + site.settlement] = landmarks;
         }
         const bldCols = [];
         for (const id in FBDATA.buildings) if (bldTypes[id]) bldCols.push(id);
@@ -1515,6 +1520,7 @@ window.FB = window.FB || {};
             const bp = site.provinceId;
             const settlement = FB.settlementsOf(s, bp)[site.settlement];
             const cells = bldByProv[bp + ':' + site.settlement];
+            const landmarks = bldLandmarks[bp + ':' + site.settlement];
             grid += '<button type="button" class="bldprov" id="bldsite-' +
               esc(bp) + '-' + site.settlement + '" data-bldprov="' +
               esc(bp) + '" data-bldsett="' + site.settlement + '" title="' +
@@ -1541,7 +1547,14 @@ window.FB = window.FB || {};
               }
             }
             grid += '</span>';
-            if (!Object.keys(cells).length) grid += '<span class="bldempty">' +
+            for (const e of landmarks) {
+              const d = FBDATA.buildings[e.id];
+              const name = dt(s, 'building', e.id, d, 'name');
+              grid += '<span class="bldlandmark' + (e.ruined ? ' bldruined' : '') +
+                '"><span aria-hidden="true">' + esc(d.icon) + '</span> ' +
+                esc(e.ruined ? FB.T('Ruins of {building}', { building:name }) : name) + '</span>';
+            }
+            if (!Object.keys(cells).length && !landmarks.length) grid += '<span class="bldempty">' +
               esc(FB.T('No buildings')) + '</span>';
             grid += '</button>';
           }

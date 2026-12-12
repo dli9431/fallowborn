@@ -10353,16 +10353,30 @@ window.FB = window.FB || {};
         if (d.maxDemesne) remaining = Math.min(remaining, Math.max(0, d.maxDemesne - demesneStanding));
         const group = FB.buildingConstructionGroupStatus(s, pid, id);
         if (group.limit !== null) remaining = Math.min(remaining, group.remaining);
-        let capacity = FB.T('{standing} built in this county · {remaining} more can be raised now', {
-          standing:standing, remaining:remaining
-        });
-        if (d.maxCounty) capacity += ' · ' + FB.T('County limit: {count}', { count:d.maxCounty });
-        if (group.limit !== null) capacity += ' · ' + FB.T('Construction group: {count}/{limit} occupied, including ruins', {
-          count:group.count, limit:group.limit
-        });
-        if (d.maxDemesne) capacity += ' · ' + FB.T('Across your counties: {built}/{limit}', {
-          built:demesneStanding, limit:d.maxDemesne
-        });
+        let capacity = '';
+        if (d.landmark) {
+          // One of a kind: say where it stands, never how many there are.
+          const record = countyLandmarkRecords(s, pid).filter(function (r) {
+            return r.id === id && !!sts[r.s];
+          })[0];
+          if (record) {
+            const place = { settlement:sts[record.s].name };
+            capacity = record.ruined ? FB.T('In ruins in {settlement}', place)
+              : FB.T('Standing in {settlement}', place);
+          }
+        } else {
+          capacity = FB.T('{standing} built in this county · {remaining} more can be raised now', {
+            standing:standing, remaining:remaining
+          });
+          if (d.maxCounty) capacity += ' · ' + FB.T('County limit: {count}', { count:d.maxCounty });
+          if (group.limit !== null) capacity += ' · ' + FB.T('Construction group: {count}/{limit} occupied, including ruins', {
+            count:group.count, limit:group.limit
+          });
+          if (d.maxDemesne) capacity += ' · ' + FB.T('Across your counties: {built}/{limit}', {
+            built:demesneStanding, limit:d.maxDemesne
+          });
+        }
+        const capacityLine = capacity ? '\n' + capacity : '';
 
         const copies = FB.buildingCountIn(s, pid, id, true);
         const cost = FB.buildCost(s, pid, id);
@@ -10371,7 +10385,8 @@ window.FB = window.FB || {};
         const short = worksFunds < cost;
         const costInfo = assetMoneyCost(cost, !short);
         const costText = typeof costInfo === 'object' ? costInfo.text : costInfo;
-        const repeat = copies
+        // A landmark has no copies, so there is no repeat price to explain.
+        const repeat = d.landmark ? '' : copies
           ? FB.T('Repeat copy {number}: its price has risen to {money:cost}.',
             { number: copies + 1, cost: cost })
           : FB.T('First copy in this county: {money:cost}.', { cost: cost });
@@ -10380,7 +10395,7 @@ window.FB = window.FB || {};
         const blocker = slots.length ? null : buildingBlocker(s, pid, id, d);
         if (slots.length) {
           meta = {
-            text: costText + '\n' + capacity + '\n' + FB.T('Next in {settlement}.', {
+            text: costText + capacityLine + '\n' + FB.T('Next in {settlement}.', {
               settlement: sts[slots[0]].name
             }),
             tone: short ? 'unaffordable' : 'cost'
@@ -10397,7 +10412,7 @@ window.FB = window.FB || {};
             esc(dt(s, 'building', id, d, 'desc')) + ' ' + esc(repeat) + '</div>';
         } else {
           meta = {
-            text: costText + '\n' + capacity + '\n' + blocker.reason,
+            text: costText + capacityLine + '\n' + blocker.reason,
             tone: 'unavailable'
           };
           details = assetEffectSummary({
@@ -10502,7 +10517,7 @@ window.FB = window.FB || {};
     for (const b of FB.buildable(s, pid, idx, buildingContext)) {
       const short = worksFunds < b.cost;
       const copies = FB.buildingCountIn(s, pid, b.id, true);
-      const repeat = copies
+      const repeat = b.def.landmark ? '' : copies
         ? FB.T('Repeat copy {number}: its price has risen to {money:cost}.',
           { number: copies + 1, cost: b.cost })
         : FB.T('First copy in this county: {money:cost}.', { cost: b.cost });

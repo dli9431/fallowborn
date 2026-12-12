@@ -2741,6 +2741,8 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
 .bldsummary .bldmiss { display: none; }
 .bldsummary .bldassets:empty { display: none; }
 .bldsummary .bldruined { font-style: italic; }
+/* A landmark spans its row, below any columns, and never sizes them. */
+.bldsummary .bldlandmark { grid-column: 1 / -1; min-width: 0; line-height: 1.4; color: var(--helper-text-color); }
 .bldmatrix .bldprov, .bldmatrix .bldheaders,
 .bldmeasuring .bldprov, .bldmeasuring .bldheaders {
   display: grid; grid-template-columns: var(--building-columns); align-items: center;
@@ -2751,6 +2753,7 @@ button.linklike { background: none; border: 0; padding: 0; font: inherit; color:
 .bldmatrix .bldmiss, .bldmeasuring .bldmiss { display: block; }
 .bldmatrix .bldempty, .bldmeasuring .bldempty { display: none; }
 .bldmeasuring .bldgrid { width: max-content; }
+.bldmeasuring .bldlandmark { display: none; }
 .bldmeasuring .bldname, .bldmeasuring .bldcell { white-space: nowrap; }
 .warnote { border-color: #8a4030; }
 .character-war-campaign {
