@@ -2105,8 +2105,8 @@ its disclosure, scroll position, and section focus after modal autofocus.
 
 ## Revolts and descent as data
 
-Revolts, dated uprisings, breakaways and the falls of descent.md are being moved
-from engine branches into typed tables. Five data files load after
+Revolts, dated uprisings, breakaways and the falls of descent.md are driven by
+typed data tables. Five data files load after
 `data/political_institutions.js` in index.html, each declaring one table with a
 labelled block per region or part: `data/revolt_kinds.js`
 (`FBDATA.revoltKinds`), `data/uprisings.js` (`FBDATA.historicalUprisings`),
@@ -2114,10 +2114,10 @@ labelled block per region or part: `data/revolt_kinds.js`
 `data/descent_paths.js` (`FBDATA.descentPaths`) and
 `data/captivity_profiles.js` (`FBDATA.captivityProfiles`). Each table is read
 and is a mod key: revolt kinds, historical uprisings and breakaway profiles
-below, descent paths and captivity profiles in descent.md. This section fixes the
-record shapes, default row ids and public functions the revolt, uprising and
-breakaway contracts implement; descent.md holds descent paths and captivity
-profiles. Labelled regions mark where each contract reads its table:
+below, descent paths and captivity profiles in descent.md. This section defines
+the record shapes, default row ids, public functions and shipped content for the
+revolt, uprising and breakaway contracts; descent.md holds descent paths and
+captivity profiles. Labelled regions mark where each contract reads its table:
 js/rebellions.js (revolt kinds, historical uprisings), js/institutions.js (the
 commons uprising's kind), js/justice.js (breakaway profiles, at
 `FB.vassalRises`), js/story_polity_foundation.js (an uprising's foundation),
@@ -2284,6 +2284,14 @@ the earlier even choice), rebel colour `#a94032` and independent colour
 `#a96f42`. Its numbers read the revolt balance keys, so 867 and 1066 play as
 before with the same draws.
 
+Alongside `commons_tax`, `data/revolt_kinds.js` ships regional revolt kinds for
+the West (Bagaudae, urban communes, folk, Good Men, jarls and magnates), East
+(army proclamation, circus factions, highland princes, boyars, town assembly,
+steppe clans, old gods, rising against foreign masters and ancestral custom)
+and South (Berber, Nile/highland, Andalusi, Iranian and Arab/Syriac community
+grievances, plus leader-led old lords, new teaching, Kharijite, Prophetic
+lineage, bondsmen and soldiers' mutiny risings).
+
 Public functions:
 
 - `FB.revoltKind(kindId)` returns the kind row, or the `commons_tax` row for a
@@ -2314,7 +2322,8 @@ through title id aliases), `conditions` (`holderFaiths`, `holderCultures`,
 `supportBelow`, `atWar`, `governments`), `chance` (yearly, inside the window),
 `leader` (`{generate:{culture, faith, sex}}` or `{characterId}`) and an optional
 `storyFoundation` (an `FBDATA.storyFoundations` id, or the id of any
-`polity_foundation` story instance). There is no default row.
+`polity_foundation` story instance). There is no default row; West, East and
+South uprisings ship in `data/uprisings.js` covering all twelve start dates.
 
 The yearly pass (`FB.historicalUprisingsYear`, js/rebellions.js) runs from
 `FB.stories.year` after the attached stories, in ordinary and observer play. It
@@ -2336,9 +2345,9 @@ in row id order, so a campaign's first chance is the new year after it starts.
   id and must name a living person, or the row waits. A generated leader has the
   row's culture and faith (male unless `sex` says otherwise).
 - **Start.** The row starts through
-  `FB.startRevolt(state, kind, counties, {leaderId, uprisingId})`, and the pass
-  does nothing until that function exists. A refused start (null) fires nothing,
-  keeps no generated leader and is tried again in a later year of the window.
+  `FB.startRevolt(state, kind, counties, {leaderId, uprisingId})`. A refused
+  start (null) fires nothing, keeps no generated leader and is tried again in a
+  later year of the window.
 - **Once.** A started uprising is saved in `state.rebellions.fired`, mapping its
   id to the revolt record it raised, and never fires again in that campaign.
 - **Foundation.** When rebels win a revolt raised by a row with a
@@ -2379,7 +2388,10 @@ it is a mod key.
 
 The `default` profile is today's independence war at `breakawayChance` with the
 feudal service charter multiplier. A table holding only that plain row changes
-no odds, draw or outcome.
+no odds, draw or outcome. Shipped content covers the 13 shared non-feudal
+government forms using `independence_war`, `tributary_secession` (including
+Muslim administrative governors) and `usurpation`; `territorial` and the two 634
+Medinan selection forms use `default`, and no shipped row uses `fission`.
 
 `FB.breakawayProfileFor(state, realmId)` returns the row of the realm's
 government form, or `default`, with that row's first matching override applied.

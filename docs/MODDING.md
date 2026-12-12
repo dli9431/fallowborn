@@ -8382,7 +8382,7 @@ and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). Each table is
 read by the engine and is a mod key; its subsection below gives the fields.
 [designs/war.md](designs/war.md#revolts-and-descent-as-data) and
 [designs/descent.md](designs/descent.md#revolts-and-descent-as-data) give the
-record shapes each table will accept. The protected default row ids, the only
+record shapes and engine rules. The protected default row ids, the only
 row ids engine code may name, are `commons_tax` (revolt kinds), `default`
 (breakaway and captivity profiles) and `default_lapse`, `default_submission`,
 `default_attainder`, `default_distraint`, `default_devastation` and
@@ -8421,7 +8421,8 @@ number. The meanings are in designs/war.md (Revolt balance); the earlier keys of
 
 `revoltKinds` is an object keyed by snake_case kind id, merged by id: a row the
 mod names replaces the row before it whole. The default row `commons_tax`, the
-commons revolt over tax, may be replaced but not removed. A record:
+commons revolt over tax, may be replaced but not removed; regional kinds for
+West, East and South ship in `data/revolt_kinds.js`. A record:
 
 | Field | Value |
 |---|---|
@@ -8499,7 +8500,8 @@ revolt as `commons_tax`.
 ### Historical uprisings
 
 `historicalUprisings` is an object keyed by permanent uprising id. A mod adds a
-row, or replaces one with the same id. No row ships. A row starts one armed
+row, or replaces one with the same id. West, East and South uprisings ship in
+`data/uprisings.js` across all twelve start dates. A row starts one armed
 revolt once per campaign, in its window and place; the rules are in
 [designs/war.md](designs/war.md#historical-uprisings).
 
@@ -8542,7 +8544,9 @@ own rules, and the uprising row naming it never fires there.
 ### Breakaway profiles
 
 The `breakawayProfiles` mod key sets how a subject realm leaves its liege, keyed
-by government form id or `default` (the protected default row). A mod row
+by government form id or `default` (the protected default row). `data/breakaway_profiles.js`
+ships profiles for the 13 shared non-feudal government forms; `territorial` and
+the two 634 Medinan selection forms use `default`. A mod row
 replaces the whole row of that key, and each row is optional. Fields:
 
 - `mode`: `independence_war` (default), `tributary_secession`, `fission` or
@@ -8583,7 +8587,9 @@ designs/war.md (Breakaway profiles) says what each mode and condition does.
 ### Descent paths
 
 `descentPaths` is an object keyed by permanent path id; a mod adds rows or
-replaces whole rows by id. Each row serves one `step` (`lapse`, `submission`,
+replaces whole rows by id. `data/descent_paths.js` ships paths for Islamic,
+Byzantine, late Roman, mobile/steppe and Norse/Slavic customary courts, while
+Latin law and unlisted forms or steps keep `default_<step>`. Each row serves one `step` (`lapse`, `submission`,
 `attainder`, `distraint`, `devastation` or `land_loss`); the record fields,
 what each step reads and the default rows are in
 [designs/descent.md](designs/descent.md#descent-paths). In short:
@@ -8657,7 +8663,9 @@ farm instead of facing the bailiffs:
 ### Captivity profiles
 
 `captivityProfiles` is a mod key: an object of rows, each replacing the row of
-the same id. `default` is the global row. Any other id is a legal tradition id
+the same id. `default` is the global row. `data/captivity_profiles.js` ships
+profiles for every legal tradition (with `latin` using `default`) and a
+`steppe` culture default. Any other id is a legal tradition id
 (`latin`, `byzantine`, `muslim`, `customary`, `late_roman`, `gothic_custom` or
 one the mod declares), or any snake_case id that lists `cultures`. The captor
 court's tradition row is read first, then the first row listing the captor's
