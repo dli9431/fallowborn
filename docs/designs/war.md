@@ -394,8 +394,6 @@ wrapped lines aligned beneath each item's text in both outcomes and campaign rep
 
 ## Economy as data
 
-### Supply traditions
-
 Automatic provisioning's reserve targets (85 for AI hosts, 75 when the
 player's automation target is unset, clamped from 25 to 100), the regional
 purchase depth (2 safe overland steps), the purchase dues split (0.8 to the

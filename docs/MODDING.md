@@ -5715,7 +5715,10 @@ remain player-only.
   the Estates' tiers and agendas; its `rules` row then applies. Without a
   matching row the royal council and the Estates play as above. The yearly
   and seasonal council and Estates passes still run only while the
-  `royal_council` and `estates` systems are on.
+  `royal_council` and `estates` systems are on. `data/councils_west.js`,
+  `data/councils_east.js` and `data/councils_south.js` ship regional period
+  councils, assemblies and vote weightings with their availability rows in
+  `data/systems.js`.
 
 ### Typed taxes and levies
 
@@ -5754,7 +5757,9 @@ Tax tables (`data/tax_sources.js`, regional rows in `data/taxes_west.js`,
 `data/taxes_east.js` and `data/taxes_south.js` as `FBDATA.taxes_<region>` and
 `FBDATA.levies_<region>`). A mod may add or replace rows of `taxSources` and
 `extraordinaryLevies` by id; a replaced row is replaced whole and no row can be
-removed. Ids are lowercase letters, digits and underscores. A mod naming
+removed. `data/taxes_west.js`, `data/taxes_east.js` and
+`data/taxes_south.js` ship regional standing sources, extraordinary levies
+and levy deeds. Ids are lowercase letters, digits and underscores. A mod naming
 either table is rejected unless every row of the composed table passes the
 checks below, so a row may name a faith, culture, government form or era the
 same mod adds.
@@ -5960,9 +5965,11 @@ form the same mod adds.
   last that many days longer. No shipped class has the role.
 
 A host's tradition is resolved when it musters or changes owner or leading
-role, and again each season, and cached on the host outside the save. With
-only `customary_supply`, no depot and no train class, supply is exactly as
-before. `FB.armySupplyTradition(state, host)` returns the id in use.
+role, and again each season, and cached on the host outside the save.
+`data/supply_traditions.js` ships regional traditions and depot rows in its
+content block, while no shipped unit class has the `supply_train` role; with
+only `customary_supply`, no depot and no train class, supply is as before.
+`FB.armySupplyTradition(state, host)` returns the id in use.
 
 ## County commodity markets
 

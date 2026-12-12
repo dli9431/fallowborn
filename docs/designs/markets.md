@@ -467,8 +467,6 @@ Optional production exchange profiles quote actual source market prices for alre
 
 ## Economy as data
 
-### Market profiles
-
 The terrain output table (with hills as the fallback row and 0.1 for a good a row omits), the demand ratios (wares 0.28, materials 0.22, transport 0.18, luxuries 0.045 plus development times 0.006 up to 0.075 more, 0.1 for other goods), the building, trade technology, coastal and development production terms (0.012 per building, 0.35, 0.08 food and 0.05 transport on the coast, 0.86 plus development times 0.025), the war disruption shock (-0.25 production, +0.12 demand, -0.35 flow for 2 seasons), the crisis ratio (0.25) and the seasonal price smoothing (0.5) are balance keys in data/market_profiles.js. js/market.js reads them through FB.balanceFor with the county's owner as the subject; a market season compiles one profile per realm, so the county loops stay constant time. With today's values stocks, prices and flows are unchanged. FB.marketProfileBalanceFaults checks a mod's values. The settlement weights of the county base are not part of this move.
 
 Typed rows in data/market_profiles.js, open to JSON mods, extend those keys. With only the default rows they change nothing; the authored rows below also reach 867 and 1066.
