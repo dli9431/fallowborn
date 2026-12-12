@@ -79,5 +79,23 @@ FBDATA.tournamentRules = {
   },
   tactics:{
     conservative:{}, balanced:{}, aggressive:{}, assist:{ resolutions:['team'], teamPower:2 }
-  }
+  },
+  /* ----- Court life as data: gathering constants -----
+     Values js/tournaments.js formerly fixed, unchanged. aiHosting is the
+     seasonal AI hosting roll and reserve; funding splits an edition's
+     budget, prizeAccounts dividing the prize half among the four retained
+     escrow accounts; staff sizes the reserved workforce; power, odds and
+     fees are the contest formulas and elite entry fee; incidentDays are the
+     edition days of host and participant incidents. A runtime mod merges
+     each group field by field. Schema: docs/MODDING.md (Court life as data). */
+  aiHosting:{ chance:0.12, reserveMinimum:500, reserveIncome:4, reserveMargin:500 },
+  funding:{ prizeShare:0.5, servicesShare:0.3,
+    prizeAccounts:{ headline:0.5, archery:0.125, wrestling:0.125, perform:0.25 } },
+  staff:{ wageUnit:4, dailyShare:0.6, days:7 },
+  power:{ healthPivot:7, entrantHealth:0.3, characterHealth:0.4, fatigue:0.65,
+    gearMax:3, gearBattle:20, gearSponsored:1 },
+  odds:{ base:0.5, spread:24, min:0.08, max:0.92, injuryMax:0.6, injuryFatigue:10 },
+  fees:{ min:2, max:25, fundingDivisor:500 },
+  incidentDays:{ field:0, security:3, preparation:2, result:3, offer:4, celebration:6 }
+  /* ----- end court life gathering constants ----- */
 };

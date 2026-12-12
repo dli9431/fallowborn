@@ -1495,6 +1495,49 @@ Prospective heirs are not marked. Missing records or collapsed played cards brea
 the highlight. Connector colors refresh after branch changes and resizing; ordinary
 ancestry layout, keyboard navigation and saved tree position remain intact.
 
+## Local life as data
+
+The settlement folk numbers above are the default values of `localFolk*` balance keys:
+the household count and how many are couples, the leading settlement slots households
+are spread over, household ages and sizes, the adult age, the career role pools of each
+settlement kind, the unfree labour and gentry trader chances, and the wait between
+local activities with one resident. Every layer can tune them, and each is checked for
+its range or shape. `js/localfolk.js` reads them through its region "Local life: local
+folk profiles", which today returns the default profile, `FBDATA.balance`. Household
+generation draws the same values in the same seeded order, so every start keeps the
+same households. Exact keys are in `docs/MODDING.md` (Local life as data).
+
+### Local folk profiles
+
+Reserved. `FBDATA.localFolkProfiles` (`data/local_folk.js`, joined by
+`data/local_folk_west.js`, `data/local_folk_east.js` and `data/local_folk_south.js`) will
+hold household profiles by settlement kind, era, culture and faith. The tables are empty
+and nothing reads them. A profile row has a `match` record and any of the household
+fields:
+
+| Field | Meaning |
+|---|---|
+| `match.kinds`, `match.eras`, `match.cultures`, `match.faiths` | Lists the county's head settlement kind, campaign era, and household culture and faith must be in; an omitted list matches any |
+| `households`, `familyHouseholds`, `settlementSlots`, `adultAge` | As the balance keys `localFolkHouseholds`, `localFolkFamilyHouseholds`, `localFolkSettlementSlots`, `localFolkAdultAge` |
+| `ages`, `sizes` | As `localFolkHouseholdAges` and `localFolkHouseholdSizes` |
+| `professions` | A list of career roles taken in turn, as one `localFolkProfessionPools` entry |
+| `unfreeLabourChance`, `traderStationChance` | As `localFolkUnfreeLabourChance` and one `localFolkTraderStationChance` entry |
+
+A field a profile omits falls back to its balance key. The default profile, id `default`,
+is the balance keys themselves and matches every county. The most specific matching
+profile (the one naming the most `match` lists) applies; two equally specific profiles
+that can match the same county are a validation fault. A settlement kind without a
+profile of its own falls back by rank to the `village`, `town` or `city` profile.
+
+### Local folk venues
+
+Reserved. `FBDATA.localFolkVenues` will hold the places the player meets residents. The
+default venues `commons`, `work`, `worship` and `hospitality` are built into
+`js/localfolk.js` today and queue `local_folk_<venue>` events. A venue row has a routed
+`label`, the `event` it queues, optional `kinds`, `cultures` and `faiths` lists that gate
+where it is offered, and an optional `cooldownDays` that replaces
+`localFolkActivityCooldownDays` for that venue.
+
 ## Family personal names
 
 The character sheet offers a small pencil beneath the portrait for the living

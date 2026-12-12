@@ -15,21 +15,95 @@
   let overlayState = null;
   let ensuredState = null;
   let ensuredMarket = null;
-  const TERRAIN_OUTPUT = {
-    farmland:{ provisions:1.20, wares:0.34, materials:0.34, transport:0.36, luxuries:0.10 },
-    forest:{ provisions:0.76, wares:0.34, materials:1.12, transport:0.68, luxuries:0.07 },
-    hills:{ provisions:0.84, wares:0.43, materials:0.83, transport:0.80, luxuries:0.09 },
-    mountains:{ provisions:0.54, wares:0.29, materials:0.93, transport:0.79, luxuries:0.07 },
-    desert:{ provisions:0.34, wares:0.24, materials:0.34, transport:0.81, luxuries:0.11 },
-    steppe:{ provisions:0.74, wares:0.25, materials:0.34, transport:1.22, luxuries:0.05 },
-    marsh:{ provisions:0.79, wares:0.30, materials:0.64, transport:0.46, luxuries:0.05 },
-    tundra:{ provisions:0.44, wares:0.24, materials:0.74, transport:0.55, luxuries:0.04 }
-  };
 
   function balance(key, fallback) {
     const value = Number(DATA.balance && DATA.balance[key]);
     return isFinite(value) ? value : fallback;
   }
+
+  /* ---------- Economy as data: market profiles ----------
+     The terrain output table, the demand ratios, the coastal, building and
+     development production terms, the war shock, the crisis ratio and the
+     seasonal price smoothing are balance keys (data/market_profiles.js) read
+     through FB.balanceFor with the county's owner as the subject. A season
+     context compiles one profile per realm, so the per-county loops read it
+     in constant time; a call without a context reads the keys directly.
+     FB.marketProfileBalanceFaults checks the keys of a composed balance
+     table. Demand profiles by culture and faith, declared shocks and good
+     roles extend this region. */
+  function readMarketProfile(state, rid) {
+    function read(key) { return FB.balanceFor(state, rid, key); }
+    return {
+      terrain:read('marketTerrainBaseOutput'),
+      terrainFallback:read('marketTerrainFallback'),
+      terrainGoodFallback:read('marketTerrainGoodFallback'),
+      ratios:read('marketDemandRatios'),
+      luxuryBase:read('marketLuxuryDemandBase'),
+      luxuryPerDev:read('marketLuxuryDemandPerDev'),
+      luxuryCap:read('marketLuxuryDemandCap'),
+      demandFallback:read('marketDemandFallbackRatio'),
+      buildingStep:read('marketBuildingOutputStep'),
+      techWeight:read('marketTradeTechWeight'),
+      coastalProvisions:read('marketCoastalProvisions'),
+      coastalTransport:read('marketCoastalTransport'),
+      devBase:read('marketDevOutputBase'),
+      devStep:read('marketDevOutputStep'),
+      crisisRatio:read('marketCrisisRatio'),
+      smoothing:read('marketPriceSmoothing')
+    };
+  }
+  function marketProfile(state, pid, context) {
+    const owner = state.owner && state.owner[pid] || null;
+    if (!context || !context.profiles) return readMarketProfile(state, owner);
+    const key = owner === null ? '' : owner;
+    return context.profiles[key] || (context.profiles[key] = readMarketProfile(state, owner));
+  }
+  const PROFILE_RANGES = {
+    marketTerrainGoodFallback:{ min:0, max:100 },
+    marketLuxuryDemandBase:{ min:0, max:100 },
+    marketLuxuryDemandPerDev:{ min:0, max:100 },
+    marketLuxuryDemandCap:{ min:0, max:100 },
+    marketDemandFallbackRatio:{ min:0, max:100 },
+    marketBuildingOutputStep:{ min:0, max:10 },
+    marketTradeTechWeight:{ min:0, max:10 },
+    marketCoastalProvisions:{ min:-1, max:10 },
+    marketCoastalTransport:{ min:-1, max:10 },
+    marketDevOutputBase:{ min:0, max:10 },
+    marketDevOutputStep:{ min:0, max:10 },
+    marketWarShockProduction:{ min:-1, max:10 },
+    marketWarShockDemand:{ min:-1, max:10 },
+    marketWarShockFlow:{ min:-1, max:10 },
+    marketWarShockSeasons:{ min:1, max:40, integer:true },
+    marketCrisisRatio:{ min:0, max:100 },
+    marketPriceSmoothing:{ min:0, max:1 }
+  };
+  function shareTableFault(table, goods) {
+    if (!table || typeof table !== 'object' || Array.isArray(table)) return true;
+    return Object.keys(table).some(function (id) {
+      const value = table[id];
+      return !Object.prototype.hasOwnProperty.call(goods || {}, id) ||
+        typeof value !== 'number' || !isFinite(value) || value < 0;
+    });
+  }
+  FB.marketProfileBalanceFaults = function (table, goods) {
+    const out = FB.balanceLayers.rangeFaults(table, PROFILE_RANGES);
+    if (!table) return out;
+    const terrain = table.marketTerrainBaseOutput;
+    if (terrain !== undefined && (!terrain || typeof terrain !== 'object' || Array.isArray(terrain) ||
+        Object.keys(terrain).some(function (id) { return shareTableFault(terrain[id], goods); }))) {
+      out.push(FB.T('Balance key {key} must map each terrain to known market goods and outputs of zero or more.',
+        { key:'marketTerrainBaseOutput' }));
+    } else if (terrain !== undefined && table.marketTerrainFallback !== undefined &&
+        !Object.prototype.hasOwnProperty.call(terrain, table.marketTerrainFallback)) {
+      out.push(FB.T('Balance key {key} must name a terrain of {table}.',
+        { key:'marketTerrainFallback', table:'marketTerrainBaseOutput' }));
+    }
+    if (table.marketDemandRatios !== undefined && shareTableFault(table.marketDemandRatios, goods)) {
+      out.push(FB.T('Balance key {key} must map known market goods to shares of zero or more.',
+        { key:'marketDemandRatios' }));
+    }
+    return out;
+  };
 
   function goodIds() {
     const ids = Object.keys(DATA.marketGoods || {});
@@ -66,9 +140,23 @@
     return stableProvinceIds;
   }
 
-  function terrainOutput(terrain) {
-    return TERRAIN_OUTPUT[terrain] || TERRAIN_OUTPUT.hills;
+  function terrainOutput(profile, terrain) {
+    return profile.terrain[terrain] || profile.terrain[profile.terrainFallback];
   }
+
+  /* ===== Local life: settlement market weight =====
+     Each visible settlement adds its kind's weight to the county's market
+     stock: balance settlementMarketWeights by kind, and
+     settlementMarketWeightDefault for a kind it does not list. The
+     settlement kinds registry (FBDATA.settlementKinds) is reserved to
+     supply these weights here; nothing reads it yet. Read only. */
+  function settlementMarketWeight(kind) {
+    const weights = DATA.balance.settlementMarketWeights;
+    return Object.prototype.hasOwnProperty.call(weights, kind)
+      ? weights[kind] : DATA.balance.settlementMarketWeightDefault;
+  }
+  FB.settlementMarketWeight = settlementMarketWeight;
+  /* ===== end settlement market weight ===== */
 
   function countyBase(state, pid) {
     const pr = FB.world.byId[pid];
@@ -76,9 +164,7 @@
     const sites = FB.settlementsOf ? FB.settlementsOf(state, pid) : [];
     let settlementWeight = 0;
     for (let i = 0; i < sites.length; i++) {
-      settlementWeight += sites[i].kind === 'city' ? 1.6 :
-        sites[i].kind === 'town' ? 1.25 :
-        sites[i].kind === 'castle' ? 0.9 : 0.55;
+      settlementWeight += settlementMarketWeight(sites[i].kind);
     }
     const scale = balance('marketStockScale', 12);
     return {
@@ -95,21 +181,16 @@
     const minDemandFactor = balance('populationDemandFactorMin', 0.60);
     const maxDemandFactor = balance('populationDemandFactorMax', 1.60);
     const clampedPopFactor = FB.clamp(popFactor, minDemandFactor, maxDemandFactor);
-    const luxury = 0.045 + Math.min(0.075, base.dev * 0.006);
-    const ratios = {
-      provisions:1,
-      wares:0.28,
-      materials:0.22,
-      transport:0.18,
-      luxuries:luxury
-    };
+    const profile = marketProfile(state, pid, context);
+    const luxury = profile.luxuryBase + Math.min(profile.luxuryCap, base.dev * profile.luxuryPerDev);
+    const ratios = Object.assign({}, profile.ratios, { luxuries:luxury });
     const out = [];
     const population = state.population && state.population.counties && state.population.counties[pid];
     const people = population && isFinite(Number(population.count)) ? Math.max(0, Number(population.count)) :
       (FB.countyPopulationBaseline ? FB.countyPopulationBaseline(state, pid) : base.amount * 40);
     for (let i = 0; i < ids.length; i++) out.push(ids[i] === 'provisions'
       ? people / Math.max(1, balance('marketFoodPeoplePerUnit', 40))
-      : base.amount * clampedPopFactor * (ratios[ids[i]] || 0.1));
+      : base.amount * clampedPopFactor * (ratios[ids[i]] || profile.demandFallback));
     return out;
   }
 
@@ -637,6 +718,7 @@
   function seasonContext(state, ids, pids) {
     const context = {
       counties:Object.create(null),
+      profiles:Object.create(null),
       modifiers:modifierBonusIndex(state),
       merchant:merchantCapacityIndex(state),
       enterprises:enterpriseOutputIndex(state),
@@ -698,9 +780,13 @@
           FB.armiesHostile(state, army, { realm:state.owner[pid] })) affected[pid] = 1;
     }
     for (const pid in affected) {
+      const owner = state.owner[pid];
       FB.addMarketShock(state, {
         id:'war:' + pid, source:'war_disruption', provinceId:pid,
-        production:-0.25, demand:0.12, flow:-0.35, severe:true, remaining:2
+        production:FB.balanceFor(state, owner, 'marketWarShockProduction'),
+        demand:FB.balanceFor(state, owner, 'marketWarShockDemand'),
+        flow:FB.balanceFor(state, owner, 'marketWarShockFlow'), severe:true,
+        remaining:FB.balanceFor(state, owner, 'marketWarShockSeasons')
       });
     }
   }
@@ -709,28 +795,30 @@
     const pr = FB.world.byId[pid];
     const cached = context && context.counties[pid];
     const base = cached ? cached.base : countyBase(state, pid);
-    const terrain = terrainOutput(pr.terrain);
+    const profile = marketProfile(state, pid, context);
+    const terrain = terrainOutput(profile, pr.terrain);
     const endowment = cached
       ? cached.endowments : FB.marketEndowments(state, pid);
     const owner = state.owner && state.owner[pid];
     const tech = cached ? cached.tradeTech :
       (FB.techBonus ? Math.max(0,
         Number(FB.techBonus(state, 'trade', owner)) || 0) : 0);
+    const step = profile.buildingStep;
     let building = 0;
     if (FB.standingBuildingCountIn) {
-      building = FB.standingBuildingCountIn(state, pid) * 0.012;
+      building = FB.standingBuildingCountIn(state, pid) * step;
     } else {
       const buildings = state.buildings && state.buildings[pid] || [];
       for (let i = 0; i < buildings.length; i++) {
         const entry = buildings[i];
-        if (typeof entry === 'string') building += FB.isFortificationBuilding(entry) ? 0 : 0.012;
-        else if (entry && !entry.ruined && !FB.isFortificationBuilding(entry.id)) building += 0.012;
+        if (typeof entry === 'string') building += FB.isFortificationBuilding(entry) ? 0 : step;
+        else if (entry && !entry.ruined && !FB.isFortificationBuilding(entry.id)) building += step;
       }
     }
     const out = [];
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
-      let modifier = 1 + (endowment.production[id] || 0) + tech * 0.35 + building;
+      let modifier = 1 + (endowment.production[id] || 0) + tech * profile.techWeight + building;
       if (context) {
         modifier += context.modifiers[pid]
           ? context.modifiers[pid].production : 0;
@@ -743,16 +831,16 @@
           modifier += FB.modBonus(state, 'marketProvisions', pid);
         }
       }
-      if (pr.coastal && id === 'provisions') modifier += 0.08;
-      if (pr.coastal && id === 'transport') modifier += 0.05;
+      if (pr.coastal && id === 'provisions') modifier += profile.coastalProvisions;
+      if (pr.coastal && id === 'transport') modifier += profile.coastalTransport;
       const shock = cached ? cached.shocks[id] : shocksFor(state, pid, id);
       modifier *= Math.max(0, 1 + shock.production);
-      const terrainAmount = terrain[id] === undefined ? 0.1 : terrain[id];
+      const terrainAmount = terrain[id] === undefined ? profile.terrainGoodFallback : terrain[id];
       const outputBase = id === 'provisions' && FB.countyPopulationBaseline
         ? FB.countyPopulationBaseline(state, pid) / Math.max(1, balance('marketFoodPeoplePerUnit', 40))
         : base.amount;
       out.push(Math.max(0, outputBase * terrainAmount *
-        (0.86 + base.dev * 0.025) * modifier));
+        (profile.devBase + base.dev * profile.devStep) * modifier));
       report.severe[i] = shock.severe;
     }
     let playerOutput = 0;
@@ -988,16 +1076,17 @@
     for (let p = 0; p < pids.length; p++) {
       const pid = pids[p];
       const record = market.counties[pid];
+      const profile = marketProfile(state, pid, context);
       for (let g = 0; g < ids.length; g++) {
         const stock = Math.max(0, record[0][g]);
         const reserve = Math.max(0.01, demands[pid][g] * balance('marketReserveSeasons', 2));
         const ratio = stock / reserve;
-        const crisis = ratio < 0.25 || reportByPid[pid].severe[g];
+        const crisis = ratio < profile.crisisRatio || reportByPid[pid].severe[g];
         const low = crisis ? balance('marketPriceCrisisMin', 0.5) : balance('marketPriceNormalMin', 0.75);
         const high = crisis ? balance('marketPriceCrisisMax', 2.5) : balance('marketPriceNormalMax', 1.5);
         const desired = Math.max(low, Math.min(high, 1 / Math.sqrt(Math.max(0.01, ratio))));
         const prior = Math.max(0.01, record[1][g] || 1);
-        const smoothed = prior + (desired - prior) * 0.5;
+        const smoothed = prior + (desired - prior) * profile.smoothing;
         const move = balance('marketPriceSeasonMove', 0.2);
         record[0][g] = stockNumber(stock);
         record[1][g] = priceNumber(Math.max(prior * (1 - move), Math.min(prior * (1 + move), smoothed)));

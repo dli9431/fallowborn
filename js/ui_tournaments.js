@@ -180,6 +180,14 @@
         returnTo(self), function () { return T.returnHome(FB.state, false); });
     });
   };
+  /* ===== Court life as data: gatherings =====
+     Reserved for the gathering contract (docs/MODDING.md, Court life as
+     data): programme labels, resolution and prize presentation and
+     non-competitive programmes read from data. Until then the furusiyya and
+     martial-exercise labels below stay keyed to the default programme ids,
+     and the field size, round count and funding step shown on this surface
+     match the fixed rules of js/tournaments.js. */
+  /* ===== end court life gatherings ===== */
   function programme(e) {
     var host = FB.state.chars[e.hostId], religion = host && FB.religionOf(host.religion, FB.state);
     if (e.programme === 'mounted' && religion && religion.tournamentTradition === 'furusiyya') return FB.T('Furusiyya and open games');

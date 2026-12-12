@@ -34,6 +34,18 @@ window.FB = window.FB || {};
     }, amount, 'parliament:' + source);
   }
 
+  /* ---------- Economy as data: council and Estates ----------
+     The aid curve, the vote weights, the motion length and every Standing
+     and prestige amount are balance keys (data/map_data.js and
+     data/institution_rules.js) read through FB.balanceFor with the liege's
+     realm, whose Estates sit, as the subject. js/council.js checks them
+     (FB.institutionBalanceFaults). Typed rules per government form or
+     culture and the motion and agenda effect vocabulary extend this
+     region. */
+  function rule(state, key) {
+    return FB.balanceFor(state, state && state.player && state.player.liege || 'player', key);
+  }
+
   /* the estates sit for sworn lords below the crown: baron, count, duke */
   FB.parliamentActive = function (state) {
     if (!FB.systemEnabled(state, 'estates')) return false;
@@ -48,8 +60,8 @@ window.FB = window.FB || {};
   FB.parliamentEnsure = function (state) {
     if (!FB.parliamentActive(state)) return null;
     const liege = state.realms[state.player.liege];
-    if (!liege.obl) liege.obl = { aid: FBDATA.balance.parliamentAidBase || 0.25, scutage: false };
-    if (liege.obl.aid === undefined) liege.obl.aid = FBDATA.balance.parliamentAidBase || 0.25;
+    if (!liege.obl) liege.obl = { aid: rule(state, 'parliamentAidBase') || 0.25, scutage: false };
+    if (liege.obl.aid === undefined) liege.obl.aid = rule(state, 'parliamentAidBase') || 0.25;
     /* Per-family motion cooldowns (data/policies.js families). A legacy save
        with only the single yearly `lastMotion` stamp is treated as having used
        every family for the remainder of that year. */
@@ -96,7 +108,7 @@ window.FB = window.FB || {};
     }
     return {
       aid:stored && stored.aid !== undefined
-        ? stored.aid : (FBDATA.balance.parliamentAidBase || 0.25),
+        ? stored.aid : (rule(state, 'parliamentAidBase') || 0.25),
       scutage:FB.systemEnabled(state, 'scutage', { standing:true }) && !!(stored && stored.scutage),
       lastMotion:stored && stored.lastMotion !== undefined
         ? stored.lastMotion : null,
@@ -122,23 +134,24 @@ window.FB = window.FB || {};
     const p = state.player;
     const me = state.chars[p.charId];
     const evidence = p.flags && p.flags.plot_obligation_evidence;
+    const ranks = rule(state, 'parliamentVoteRankByTier');
     const out = {
-      base:0.30,
-      rank:([0, 0, 0, 0.05, 0.12, 0.20][p.tier] || 0),
+      base:rule(state, 'parliamentVoteBase'),
+      rank:(ranks[p.tier] || 0),
       diplomacy:(FB.skillSnapshot
         ? FB.skillSnapshot(state, me, 'dip')
-        : FB.skillOf(me, 'dip')) * 0.02,
-      prestige:p.prestige / 1200,
-      standing:liegeStanding(state) / 400,
+        : FB.skillOf(me, 'dip')) * rule(state, 'parliamentVoteDiplomacyPer'),
+      prestige:p.prestige / rule(state, 'parliamentVotePrestigeDivisor'),
+      standing:liegeStanding(state) / rule(state, 'parliamentVoteStandingDivisor'),
       traits:FB.traitBonus
         ? FB.traitBonus(me, 'assembly', 'voteChance') : 0,
       evidence:redress && evidence && evidence.realmId === p.liege &&
         evidence.institution === 'estates' && evidence.contractId === 'obl'
-        ? 0.15 : 0
+        ? rule(state, 'parliamentVoteEvidence') : 0
     };
     out.raw = out.base + out.rank + out.diplomacy + out.prestige +
       out.standing + out.traits + out.evidence;
-    out.total = FB.clamp(out.raw, 0.1, 0.85);
+    out.total = FB.clamp(out.raw, rule(state, 'parliamentVoteMin'), rule(state, 'parliamentVoteMax'));
     return out;
   };
 
@@ -164,8 +177,8 @@ window.FB = window.FB || {};
       scutage:terms.scutage,
       lastMotion:terms.lastMotion,
       motionUsed:terms.lastMotion === state.date.year,
-      motionCost:FBDATA.balance.parliamentMotionCost || 15,
-      sessionChance:FBDATA.balance.parliamentSessionChance || 0.5,
+      motionCost:rule(state, 'parliamentMotionCost') || 15,
+      sessionChance:rule(state, 'parliamentSessionChance') || 0.5,
       pendingEventIds:pending,
       vote:FB.parliamentVoteBreakdown(state),
       redressVote:FB.parliamentVoteBreakdown(state, true),
@@ -238,7 +251,7 @@ window.FB = window.FB || {};
     }
     const terms = FB.parliamentTerms(state);
     const cost = isFinite(Number(def.cost))
-      ? Number(def.cost) : (FBDATA.balance.parliamentMotionCost || 15);
+      ? Number(def.cost) : (rule(state, 'parliamentMotionCost') || 15);
     /* A policy's own gate returns true, or the exact localized block reason.
        Boolean gates from older data get a generic reason. The gate answers
        before the cooldown: 'your county already holds the charter' is more
@@ -285,7 +298,7 @@ window.FB = window.FB || {};
     const terms = FB.parliamentEnsure(state);
     if (!terms) return false;
     const cost = isFinite(Number(def.cost))
-      ? Number(def.cost) : (FBDATA.balance.parliamentMotionCost || 15);
+      ? Number(def.cost) : (rule(state, 'parliamentMotionCost') || 15);
     state.player.gold -= cost;
     terms.lastMotion = state.date.year;
     if (def.family) terms.motionYears[def.family] = state.date.year;
@@ -297,7 +310,7 @@ window.FB = window.FB || {};
       polityId:politics.polityId,
       proposerHouseId:'player',
       startedTurn:state.turn,
-      expiresTurn:state.turn + 90,
+      expiresTurn:state.turn + rule(state, 'parliamentMotionDays'),
       locationId:state.player.provinceId,
       pledges:{},
       lobby:{ used:false, blocId:null, success:null },
@@ -422,10 +435,9 @@ window.FB = window.FB || {};
   FB.parliamentAidAdjust = function (state, dir) {
     const obl = FB.parliamentEnsure(state);
     if (!obl) return null;
-    const B = FBDATA.balance;
     obl.aid = FB.clamp(
-      Math.round((obl.aid + dir * (B.parliamentAidStep || 0.05)) * 100) / 100,
-      B.parliamentAidMin || 0.10, B.parliamentAidMax || 0.40);
+      Math.round((obl.aid + dir * (rule(state, 'parliamentAidStep') || 0.05)) * 100) / 100,
+      rule(state, 'parliamentAidMin') || 0.10, rule(state, 'parliamentAidMax') || 0.40);
     return obl.aid;
   };
 
@@ -451,14 +463,15 @@ window.FB = window.FB || {};
   };
   FB.parliamentSessionCandidates = function (state) {
     if (!FB.parliamentActive(state)) return [];
-    const B = FBDATA.balance, terms = FB.parliamentTerms(state), pid = state.player.provinceId;
+    const terms = FB.parliamentTerms(state), pid = state.player.provinceId;
+    const aidMax = rule(state, 'parliamentAidMax') || .40;
     const has = function (id) { return !!(pid && FB.hasModifier && FB.hasModifier(state, id, pid)); };
     const war = FB.isRealmAtWar(state, state.player.liege), table = FBDATA.parliamentAgendas;
     const ids = Object.keys(table), out = [];
     ids.slice().sort(function (a,b) { return table[a].order - table[b].order || ids.indexOf(a) - ids.indexOf(b); }).forEach(function (id) {
       const d = table[id];
       if (d.war !== undefined && !!war !== d.war) return;
-      if (d.aidRoom !== undefined && (terms.aid < (B.parliamentAidMax || .40) - .001) !== d.aidRoom) return;
+      if (d.aidRoom !== undefined && (terms.aid < aidMax - .001) !== d.aidRoom) return;
       if (d.revocationConsent !== undefined && !!terms.revocationConsent !== d.revocationConsent) return;
       if ((d.capabilities || []).some(function (key) { return FB.hasCapability && !FB.hasCapability(state,key); })) return;
       if ((d.notModifiers || []).some(has)) return;
@@ -472,8 +485,7 @@ window.FB = window.FB || {};
      unchanged; the expanded candidate pool supplies the authored agenda. */
   FB.parliamentYearly = function (state) {
     if (!FB.parliamentActive(state)) return;
-    const B = FBDATA.balance;
-    if (!FB.chance(B.parliamentSessionChance || 0.5)) return;
+    if (!FB.chance(rule(state, 'parliamentSessionChance') || 0.5)) return;
     FB.parliamentEnsure(state);
     const candidates = FB.parliamentSessionCandidates(state);
     /* Name the county explicitly. The agenda above is chosen by reading the
@@ -529,11 +541,11 @@ window.FB = window.FB || {};
   /* triggers (also usable as option `require` gates) */
   FB.fns.parliament_has_scutage = function (state) { return FB.parliamentScutage(state); };
   FB.fns.parliament_redress_possible = function (state) {
-    return FB.parliamentAid(state) > (FBDATA.balance.parliamentAidMin || 0.10) + 0.001;
+    return FB.parliamentAid(state) > (rule(state, 'parliamentAidMin') || 0.10) + 0.001;
   };
   FB.fns.parliament_aid_can_rise = function (state) {
     return FB.parliamentAid(state) <
-      (FBDATA.balance.parliamentAidMax || 0.40) - 0.001;
+      (rule(state, 'parliamentAidMax') || 0.40) - 0.001;
   };
   FB.fns.parliament_scutage_possible = function (state) { return !FB.parliamentScutage(state); };
 
@@ -547,7 +559,7 @@ window.FB = window.FB || {};
   };
   FB.fns.parliament_aid_hike_rebuff = function (state) {
     // the hall refuses the crown's demand; the crown remembers the ringleader
-    adjustLiegeStanding(state, -12, 'aid_hike_rebuff');
+    adjustLiegeStanding(state, rule(state, 'parliamentAidHikeRebuffStanding'), 'aid_hike_rebuff');
   };
   FB.fns.parliament_redress_won = function (state, ctx, ev) {
     const pending = state.politics && state.politics.pendingMotion;
@@ -567,7 +579,7 @@ window.FB = window.FB || {};
       });
     }
     // the liege is bound by the vote — and displeased with its author
-    adjustLiegeStanding(state, -5, 'redress_won');
+    adjustLiegeStanding(state, rule(state, 'parliamentRedressWonStanding'), 'redress_won');
     FB.news(state, FB.msg('news.parliament.aid_down',
       '⚖ The estates vote redress — {liege}’s cut of your revenue falls to {pct}%.',
       { liege: FB.realmNameParam(state, state.realms[state.player.liege]), pct: Math.round(aid * 100) }));
@@ -575,13 +587,13 @@ window.FB = window.FB || {};
   };
   FB.fns.parliament_redress_lost = function (state, ctx) {
     delete state.player.flags.plot_obligation_evidence;
-    adjustLiegeStanding(state, -8, 'redress_lost');
+    adjustLiegeStanding(state, rule(state, 'parliamentRedressLostStanding'), 'redress_lost');
     finishPendingMotion(state, ctx || {});
   };
   FB.fns.parliament_trade_redress = function (state) {
     const aid = FB.parliamentAidAdjust(state, -1);
     if (aid === null) return;
-    adjustLiegeStanding(state, -5, 'trade_redress');
+    adjustLiegeStanding(state, rule(state, 'parliamentTradeRedressStanding'), 'trade_redress');
     FB.news(state, FB.msg('news.parliament.trade_redress',
       '⚖ The estates bind market charter and redress together — {liege}’s aid falls to {pct}%.',
       {
@@ -598,10 +610,9 @@ window.FB = window.FB || {};
     }
     obl.scutage = true;
     // the crown takes its pound in coin instead: a small standing rise in the aid
-    const B = FBDATA.balance;
-    obl.aid = FB.clamp(Math.round((obl.aid + 0.02) * 100) / 100,
-      B.parliamentAidMin || 0.10, B.parliamentAidMax || 0.40);
-    adjustLiegeStanding(state, 5, 'scutage_pass');
+    obl.aid = FB.clamp(Math.round((obl.aid + rule(state, 'parliamentScutageAidRise')) * 100) / 100,
+      rule(state, 'parliamentAidMin') || 0.10, rule(state, 'parliamentAidMax') || 0.40);
+    adjustLiegeStanding(state, rule(state, 'parliamentScutagePassStanding'), 'scutage_pass');
     FB.news(state, FB.msg('news.parliament.scutage',
       '🛡 The estates vote scutage — silver, not spears, when {liege} calls the banners (the aid rises to {pct}%).',
       { liege: FB.realmNameParam(state, state.realms[state.player.liege]), pct: Math.round(obl.aid * 100) }));
@@ -612,11 +623,11 @@ window.FB = window.FB || {};
   };
   FB.fns.parliament_subsidy_pay = function (state, ctx) {
     const p = state.player;
-    const gold = FBDATA.balance.parliamentSubsidyGold || 20;
+    const gold = rule(state, 'parliamentSubsidyGold') || 20;
     if (p.gold < gold || (ctx && ctx.treasuryPaid)) return false;
     if (!FB.treasuryTransfer(state, 'player', FB.treasuryCounterparty(state, p.liege), gold)) return false;
     if (ctx) ctx.treasuryPaid = true;
-    adjustLiegeStanding(state, 12, 'subsidy_pay');
+    adjustLiegeStanding(state, rule(state, 'parliamentSubsidyPayStanding'), 'subsidy_pay');
     FB.news(state, FB.msg('news.parliament.subsidy',
       '💰 The estates vote {liege} a war subsidy of {money:gold} — your name was spoken warmly in the hall.',
       { liege: FB.realmNameParam(state, state.realms[state.player.liege]), gold: gold }));
@@ -638,8 +649,8 @@ window.FB = window.FB || {};
     if (!FB.isRealmAtWar(state, state.player.liege)) {
       return FB.T('An emergency subsidy can only be moved while the {term:liege} is at war.');
     }
-    const gold = (FBDATA.balance.parliamentMotionCost || 15) +
-      (FBDATA.balance.parliamentSubsidyGold || 20);
+    const gold = (rule(state, 'parliamentMotionCost') || 15) +
+      (rule(state, 'parliamentSubsidyGold') || 20);
     if (state.player.gold < gold) {
       return FB.T('Requires {money:cost} for the motion and the subsidy; you have {money:current}.', {
         cost:gold, current:Math.floor(state.player.gold)
@@ -743,7 +754,7 @@ window.FB = window.FB || {};
       institution:ctx.institution,
       contractId:ctx.contractId
     };
-    state.player.prestige += 5;
+    state.player.prestige += rule(state, 'parliamentPlotEvidencePrestige');
     FB.news(state, FB.msg('news.parliament.plot_evidence',
       '⚖ Sealed tallies give your next motion for redress greater weight in the estates.',
       {}));
@@ -759,7 +770,7 @@ window.FB = window.FB || {};
       return false;
     }
     const aid = FB.parliamentAidAdjust(state, -1);
-    adjustLiegeStanding(state, -12, 'plot_relief');
+    adjustLiegeStanding(state, rule(state, 'parliamentPlotReliefStanding'), 'plot_relief');
     FB.news(state, FB.msg('news.parliament.plot_relief',
       '⚖ Altered service rolls reduce the aid to {pct}%, but the {term:liege} knows whose seal is missing.',
       { pct:Math.round(aid * 100) }));
@@ -771,7 +782,7 @@ window.FB = window.FB || {};
     const valid = obligationPlotValid(state, ctx);
     if (valid) {
       FB.parliamentAidAdjust(state, 1);
-      adjustLiegeStanding(state, -12, 'plot_failure');
+      adjustLiegeStanding(state, rule(state, 'parliamentPlotFailureStanding'), 'plot_failure');
     }
     FB.fns.plot_end(state);
     return valid;

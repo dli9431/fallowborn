@@ -4,8 +4,6 @@ window.FB = window.FB || {};
 (function () {
   'use strict';
 
-  const HOUSEHOLD_TARGET = 3;
-  const ACTIVITY_COOLDOWN = 30;
   const VENUES = ['commons', 'work', 'worship', 'hospitality'];
 
   function own(obj, key) {
@@ -142,20 +140,34 @@ window.FB = window.FB || {};
       (state.roles.friend === cid || state.roles.rival === cid));
   };
 
-  /* Local households follow the default career of each role in the pool. */
+  /* ===== Local life: local folk profiles =====
+     Household tables come from one profile. Every county uses the default
+     profile, the FBDATA.balance localFolk* keys. Profiles by settlement
+     kind, era, culture and faith (FBDATA.localFolkProfiles) and the venue
+     registry (FBDATA.localFolkVenues) are reserved to resolve here; nothing
+     reads them yet. Record shapes: docs/designs/characters.md (Local life
+     as data). */
+  function folkTables() {
+    return FBDATA.balance;
+  }
+  /* ===== end local folk profiles ===== */
+
+  /* Local households follow the default career of each role in the pool,
+     in turn; a settlement kind without a pool uses the village pool. */
   function professionFor(kind, generation, householdIndex, memberIndex) {
-    const pools = {
-      village:['labor', 'labor', 'craft'],
-      town:['craft', 'trading', 'labor'],
-      city:['trading', 'craft', 'learned']
-    };
-    const pool = pools[kind] || pools.village;
+    const pools = folkTables().localFolkProfessionPools;
+    const pool = own(pools, kind) ? pools[kind] : pools.village;
     return FB.roleCareer(pool[(generation + householdIndex + memberIndex) % pool.length]);
   }
 
   function stationFor(profession, kind) {
-    if (FB.professionHasRole(profession, 'labor')) return FB.chance(0.6) ? 0 : 1;
-    if (FB.professionHasRole(profession, 'trading') && kind === 'city' && FB.chance(0.25)) {
+    const tables = folkTables();
+    if (FB.professionHasRole(profession, 'labor')) {
+      return FB.chance(tables.localFolkUnfreeLabourChance) ? 0 : 1;
+    }
+    const traders = tables.localFolkTraderStationChance;
+    if (FB.professionHasRole(profession, 'trading') && own(traders, kind) &&
+        FB.chance(traders[kind])) {
       return 2;
     }
     return 1;
@@ -199,16 +211,19 @@ window.FB = window.FB || {};
       role:role
     };
     installCareer(state, c, spec.profession || FB.roleCareer('labor'),
-      FB.ageOf(c, state.date.year) >= 16);
+      FB.ageOf(c, state.date.year) >= folkTables().localFolkAdultAge);
     household.memberIds.push(c.id);
     return c;
   }
 
   function createHousehold(state, pid, generation, householdIndex) {
     const pr = FB.world && FB.world.byId && FB.world.byId[pid];
+    const tables = folkTables();
+    const ages = tables.localFolkHouseholdAges;
+    const sizes = tables.localFolkHouseholdSizes;
     const settlements = FB.settlementsOf(state, pid);
     const settlementIndex = householdIndex % Math.max(1,
-      Math.min(3, settlements.length));
+      Math.min(tables.localFolkSettlementSlots, settlements.length));
     const settlement = settlements[settlementIndex] || settlements[0];
     const me = state.chars[state.player.charId];
     const household = {
@@ -229,9 +244,11 @@ window.FB = window.FB || {};
       const religion = identity && identity.religion || pr && pr.religion ||
         me && me.religion;
       const kind = settlement && settlement.kind || 'village';
-      if (householdIndex < 2) {
-        const fatherAge = FB.ri(24, 50);
-        const motherAge = FB.clamp(fatherAge + FB.ri(-6, 5), 20, 48);
+      if (householdIndex < tables.localFolkFamilyHouseholds) {
+        const fatherAge = FB.ri(ages.head[0], ages.head[1]);
+        const motherAge = FB.clamp(fatherAge +
+          FB.ri(ages.spouseOffset[0], ages.spouseOffset[1]),
+          ages.spouse[0], ages.spouse[1]);
         const fatherProfession = professionFor(kind, generation,
           householdIndex, 0);
         const fatherStation = stationFor(fatherProfession, kind);
@@ -257,9 +274,9 @@ window.FB = window.FB || {};
         mother.spouseId = father.id;
         FB.sealMarriageLineage(state, father, mother,
           FB.preferredMarriageLineage(state, father, mother));
-        const childCount = FB.ri(1, 2);
-        const oldest = Math.max(0, Math.min(15,
-          Math.min(fatherAge, motherAge) - 17));
+        const childCount = FB.ri(sizes.children[0], sizes.children[1]);
+        const oldest = Math.max(0, Math.min(ages.childMax,
+          Math.min(fatherAge, motherAge) - ages.parentAtBirth));
         for (let childIndex = 0; childIndex < childCount; childIndex++) {
           const age = oldest ? FB.ri(0, oldest) : 0;
           const child = newPerson(state, {
@@ -275,7 +292,7 @@ window.FB = window.FB || {};
           mother.childrenIds.push(child.id);
         }
       } else {
-        const adultCount = FB.ri(1, 2);
+        const adultCount = FB.ri(sizes.siblings[0], sizes.siblings[1]);
         let dynasty = null;
         for (let adultIndex = 0; adultIndex < adultCount; adultIndex++) {
           const profession = professionFor(kind, generation,
@@ -283,7 +300,7 @@ window.FB = window.FB || {};
           const station = stationFor(profession, kind);
           const adult = newPerson(state, {
             culture:culture, religion:religion,
-            born:state.date.year - FB.ri(18, 48),
+            born:state.date.year - FB.ri(ages.sibling[0], ages.sibling[1]),
             dyn:dynasty,
             station:station, unfree:station === 0,
             profession:profession
@@ -333,7 +350,8 @@ window.FB = window.FB || {};
         county.nextGeneration = generation + 1;
       }
     }
-    while (county.households.length < HOUSEHOLD_TARGET) {
+    const target = folkTables().localFolkHouseholds;
+    while (county.households.length < target) {
       const generation = county.nextGeneration++;
       county.households.push(createHousehold(state, pid, generation,
         county.households.length));
@@ -476,6 +494,7 @@ window.FB = window.FB || {};
     if (currentId && currentId !== state.player.provinceId) {
       FB.localFolkEnsure(state, currentId);
     }
+    const adultAge = folkTables().localFolkAdultAge;
     for (const pid in state.localFolk) if (own(state.localFolk, pid)) {
       const county = readCounty(state, pid);
       if (!county) continue;
@@ -485,7 +504,7 @@ window.FB = window.FB || {};
         for (let memberIndex = 0; memberIndex < members.length; memberIndex++) {
           const c = members[memberIndex];
           if (c.dead || !c.localFolk || c.localFolk.role !== 'child' ||
-              FB.ageOf(c, state.date.year) < 16) continue;
+              FB.ageOf(c, state.date.year) < adultAge) continue;
           c.localFolk.role = 'adult';
           if (c.career) {
             c.career.rank = 'journeyman';
@@ -529,11 +548,12 @@ window.FB = window.FB || {};
     const lastTurn = turns && typeof turns === 'object' &&
       !Array.isArray(turns) && isFinite(Number(turns[cid]))
       ? Number(turns[cid]) : null;
+    const cooldown = folkTables().localFolkActivityCooldownDays;
     const remaining = lastTurn === null ? 0 : Math.max(0,
-      ACTIVITY_COOLDOWN - (state.turn - lastTurn));
+      cooldown - (state.turn - lastTurn));
     const status = {
       ready:false, relevant:!!record, known:FB.localFolkKnown(state, cid),
-      remaining:remaining, cooldown:ACTIVITY_COOLDOWN,
+      remaining:remaining, cooldown:cooldown,
       venue:venueRecord, reason:'', character:c
     };
     if (!record || !c || c.dead || !venueRecord) {

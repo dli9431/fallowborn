@@ -10,6 +10,57 @@ window.FB = window.FB || {};
   function tacticRule(id) { return rules().tactics[id] || {}; }
   T.trackPolicy = trackRule;
   T.defaultTactic = function () { return rules().defaultTactic; };
+  /* ===== Court life as data: gathering constants =====
+     Numbers this file formerly fixed now come from FBDATA.tournamentRules
+     (data/tournaments.js) with unchanged values. The prize accounts remain
+     the four retained escrow accounts; eight entrants, three rounds every
+     two days and the elite entry gates stay fixed because translated
+     player text states them. */
+  var PRIZE_ACCOUNTS = ['headline','archery','wrestling','perform'];
+  function specShare() { return { type:'number', min:0, max:1 }; }
+  function specRange(min, max) { return { type:'number', min:min, max:max }; }
+  function specPositive(max) { return { type:'number', exclusiveMin:0, max:max }; }
+  function specDay() { return { type:'integer', min:0, max:360 }; }
+  var CONSTANT_SPEC = { type:'object', additional:true, fields:{
+    aiHosting:{ type:'object', fields:{ chance:specShare(), reserveMinimum:specRange(0, 1000000),
+      reserveIncome:specRange(0, 100), reserveMargin:specRange(0, 1000000) } },
+    funding:{ type:'object', fields:{ prizeShare:specShare(), servicesShare:specShare(),
+      prizeAccounts:{ type:'object', values:specShare(), test:function (v) {
+        var keys = Object.keys(v);
+        return keys.length === PRIZE_ACCOUNTS.length && PRIZE_ACCOUNTS.every(function (id) { return own(v, id); }) &&
+          keys.reduce(function (sum, id) { return sum + v[id]; }, 0) <= 1;
+      } } }, test:function (v) { return v.prizeShare + v.servicesShare <= 1; } },
+    staff:{ type:'object', fields:{ wageUnit:specPositive(1000), dailyShare:specShare(), days:specPositive(360) } },
+    power:{ type:'object', fields:{ healthPivot:specRange(0, 10), entrantHealth:specRange(-10, 10),
+      characterHealth:specRange(-10, 10), fatigue:specRange(0, 10), gearMax:specRange(0, 20),
+      gearBattle:specRange(0, 1000), gearSponsored:specRange(0, 20) } },
+    odds:{ type:'object', fields:{ base:specShare(), spread:specPositive(1000), min:specShare(), max:specShare(),
+      injuryMax:specShare(), injuryFatigue:specPositive(1000) }, test:function (v) { return v.min <= v.max; } },
+    fees:{ type:'object', fields:{ min:{ type:'integer', min:0, max:100000 }, max:{ type:'integer', min:0, max:100000 },
+      fundingDivisor:specPositive(1000000) }, test:function (v) { return v.min <= v.max; } },
+    incidentDays:{ type:'object', fields:{ field:specDay(), security:specDay(),
+      preparation:specDay(), result:specDay(), offer:specDay(), celebration:specDay() } }
+  } };
+  /* The constant groups of tournamentRules; a runtime mod merges each field by field. */
+  T.constantGroups = function () { return Object.keys(CONSTANT_SPEC.fields); };
+  function pairChance(a, b) {
+    var o = rules().odds;
+    return FB.clamp(o.base + (a - b) / o.spread, o.min, o.max);
+  }
+  function injuryRisk(track, tactic, fatigue) {
+    var o = rules().odds;
+    return Math.min(o.injuryMax, track.injury * tactic.risk * (1 + fatigue / o.injuryFatigue));
+  }
+  /* ===== end court life gathering constants ===== */
+  /* ===== Court life as data: gatherings =====
+     Reserved for the gathering contract (docs/MODDING.md, Court life as
+     data): resolution kinds and prize accounts as data, programme outcomes,
+     incident schedules, AI hosting by government form or culture and real
+     AI competitors. data/gatherings_west.js, gatherings_east.js and
+     gatherings_south.js join the programme and track tables and add no
+     rows yet; FBDATA.gatheringFactions (data/circus_factions.js) is empty
+     and unread. */
+  /* ===== end court life gatherings ===== */
   T.validateData = function (data, policies) {
     var errors = [], groups = ['scales','programmes','tracks','tactics'];
     function object(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
@@ -28,8 +79,9 @@ window.FB = window.FB || {};
       return true;
     }
     if (!object(data)) return ['tournaments must be an object.'];
-    if (!fields(policies, groups.concat(['legacyProgrammeCapability','defaultTactic','unattendedTactic','defaultScale','spectatorTrack']), 'tournamentRules')) return errors;
+    if (!fields(policies, groups.concat(['legacyProgrammeCapability','defaultTactic','unattendedTactic','defaultScale','spectatorTrack'], T.constantGroups()), 'tournamentRules')) return errors;
     if (!own(FBDATA.capabilities, policies.legacyProgrammeCapability)) errors.push('tournamentRules.legacyProgrammeCapability is unknown.');
+    errors.push.apply(errors, FB.schema.faults(policies, CONSTANT_SPEC, 'tournamentRules'));
     groups.forEach(function (group) {
       if (!object(data[group]) || !object(policies[group])) { errors.push('tournamentRules.' + group + ' must be a table.'); return; }
       if (Object.keys(data[group]).length > 64) errors.push('tournaments.' + group + ' exceeds 64 records.');
@@ -46,7 +98,7 @@ window.FB = window.FB || {};
           ['loseForfeit','serf','openVictory','equipment'].forEach(function (key) { if (r[key] !== undefined && typeof r[key] !== 'boolean') errors.push(path + '.' + key + ' must be boolean.'); });
           if (r.equipment !== undefined && !d.elite) errors.push(path + '.equipment applies only to an elite contest.');
           if (d.contest) {
-            if (['duel','team','score'].indexOf(r.resolution) < 0 || ['headline','archery','wrestling','perform'].indexOf(r.prize) < 0) errors.push(path + ' needs a resolution policy and prize account.');
+            if (['duel','team','score'].indexOf(r.resolution) < 0 || PRIZE_ACCOUNTS.indexOf(r.prize) < 0) errors.push(path + ' needs a resolution policy and prize account.');
             number(d.injury, 0, 1, path + '.injury'); number(d.severe, 0, d.injury, path + '.severe');
           } else if (r.resolution || r.prize || r.loseForfeit || r.openVictory) errors.push(path + ' has contest rules on a non-contest.');
           if (r.loseForfeit && r.resolution !== 'duel') errors.push(path + '.loseForfeit requires paired elimination.');
@@ -325,9 +377,13 @@ window.FB = window.FB || {};
     var d = D.scales[scale];
     if (!d) return null;
     var total = Math.ceil(Math.max(d.minimum, d.multiplier * Math.max(0, num(reference))) / 25) * 25;
-    var prize = Math.floor(total / 2), services = Math.floor(total * 0.3);
-    var prizes = { headline:Math.floor(prize / 2), archery:Math.floor(prize / 8), wrestling:Math.floor(prize / 8), perform:Math.floor(prize / 4) };
-    var sum = prizes.headline + prizes.archery + prizes.wrestling + prizes.perform;
+    var split = rules().funding, accounts = split.prizeAccounts;
+    var prize = Math.floor(total * split.prizeShare), services = Math.floor(total * split.servicesShare);
+    var prizes = {}, sum = 0;
+    Object.keys(accounts).forEach(function (account) {
+      prizes[account] = Math.floor(prize * accounts[account]);
+      sum += prizes[account];
+    });
     return { total:total, prizes:prizes, services:services, preparation:total - sum - services };
   };
   function dayOfYear(s, turn) { return ((s.date.season * 90 + s.date.day - 1 + turn - s.turn) % 360 + 360) % 360; }
@@ -413,8 +469,9 @@ window.FB = window.FB || {};
       return id !== e.hostId && home(s,id) === e.provinceId && T.eligibility(s,id,e).ok;
     }).slice(0,3);
     // Reserve anonymous workforce contracts as a whole; unused capacity remains refundable.
-    e.staffCount = Math.floor(q.funding.services / 4);
-    e.staffDaily = Math.floor(q.funding.services * 0.6 / 7);
+    var staff = rules().staff;
+    e.staffCount = Math.floor(q.funding.services / staff.wageUnit);
+    e.staffDaily = Math.floor(q.funding.services * staff.dailyShare / staff.days);
     if (q.annual) {
       r.annual = r.annual.filter(function (row) { return row.hostId !== q.hostId; });
       r.annual.push({ hostId:q.hostId, household:player(s,q.hostId), provinceId:q.provinceId, settlement:q.settlement,
@@ -512,7 +569,8 @@ window.FB = window.FB || {};
       if (tier(s, id) < 2 && !sponsorship(s, id, e)) reasons.push(T.periodText(s, 'elite_entry', FB.T('Elite entry requires Gentry rank, or Soldiering training, Martial 8 and an open victory or 40 Standing with this host.')));
       if (!c || FB.skillSnapshot(s,c, 'mar') < 5 || c.health < 5) reasons.push(FB.T('Elite contests require Martial 5 and Health 5.'));
       if (c && trackRule(track).equipment !== false && !sponsorship(s, id, e) && FB.itemBonusReadOnly(s, 'battle', id) <= 0) reasons.push(FB.T('Wear battle equipment before elite entry.'));
-      terms.fee = Math.min(25, Math.max(2, Math.floor(e.funding.total / 500)));
+      var fees = rules().fees;
+      terms.fee = Math.min(fees.max, Math.max(fees.min, Math.floor(e.funding.total / fees.fundingDivisor)));
       terms.forfeit = terms.fee;
     }
     if (d && d.career) {
@@ -585,15 +643,19 @@ window.FB = window.FB || {};
   function power(s, e, track, entrantId) {
     var f = e.contests[track], row = f.entrants.filter(function (r) { return r.id === entrantId; })[0];
     if (!row) return 0;
-    if (!row.charId) return row.ability + (row.health - 7) * 0.3 - num(row.fatigue) * 0.65;
+    var weights = rules().power;
+    if (!row.charId) return row.ability + (row.health - weights.healthPivot) * weights.entrantHealth -
+      num(row.fatigue) * weights.fatigue;
     var c = character(s, row.charId), p = T.participant(e, row.charId);
     if (!c || c.dead || !p || p.status !== 'active' || p.missed) return -100;
     var skill = FB.skillSnapshot(s,c, D.tracks[track].skill);
     if (trackRule(track).averageSkills) skill = trackRule(track).averageSkills.reduce(function (total, id) { return total + FB.skillSnapshot(s,c,id); }, 0) / trackRule(track).averageSkills.length;
     var traits = FB.traitMechanic(c, 'tournamentPower');
     if (D.tracks[track].elite) traits -= FB.traitMechanic(c, 'tournamentElitePenalty');
-    var gear = D.tracks[track].elite && trackRule(track).equipment !== false ? Math.min(3, FB.itemBonusReadOnly(s, 'battle', c.id) * 20 + (p.sponsored ? 1 : 0)) : 0;
-    return skill + traits + gear + (c.health - 7) * 0.4 + p.preparation - p.fatigue * 0.65;
+    var gear = D.tracks[track].elite && trackRule(track).equipment !== false ? Math.min(weights.gearMax,
+      FB.itemBonusReadOnly(s, 'battle', c.id) * weights.gearBattle + (p.sponsored ? weights.gearSponsored : 0)) : 0;
+    return skill + traits + gear + (c.health - weights.healthPivot) * weights.characterHealth + p.preparation -
+      p.fatigue * weights.fatigue;
   }
   T.roundPreview = function (s, eventId, id, tactic) {
     var e = T.get(s, eventId), p = T.participant(e, id), t = D.tactics[tactic];
@@ -611,8 +673,8 @@ window.FB = window.FB || {};
         if ((i < 4) === (index < 4)) a += value / 4; else b += value / 4;
       });
     }
-    var chance = FB.clamp(0.5 + (a - b) / 24, 0.08, 0.92);
-    var injury = Math.min(0.6, d.injury * t.risk * (1 + p.fatigue / 10));
+    var chance = pairChance(a, b);
+    var injury = injuryRisk(d, t, p.fatigue);
     var due = e.startTurn + 1 + f.round * 2;
     var ok = el.ok && present(s, id, e) && !p.missed && f.round < 3 && p.round === f.round &&
       s.turn >= due && s.turn < e.closeTurn && index >= 0;
@@ -673,7 +735,7 @@ window.FB = window.FB || {};
       if (attending) {
         if (p.feeUnused) { pay(s, e.hostId, p.feeUnused); p.feeUnused = 0; }
         p.round = round + 1; p.prepared = false; p.preparation = 0;
-        var risk = Math.min(0.6, d.injury * t.risk * (1 + p.fatigue / 10)), roll = FB.rng();
+        var risk = injuryRisk(d, t, p.fatigue), roll = FB.rng();
         p.fatigue += t.fatigue;
         if (roll < risk && player(s, id)) {
           FB.applyEffects(s, { health:roll < d.severe * t.risk ? -6 : -1 }, {}, null);
@@ -689,7 +751,7 @@ window.FB = window.FB || {};
     if (trackRule(track).resolution === 'duel') {
       for (var i = 0; i < old.length; i += 2) {
         var chance = bases[old[i]] <= -100 ? 0 : bases[old[i + 1]] <= -100 ? 1 :
-          FB.clamp(0.5 + (bases[old[i]] - bases[old[i + 1]]) / 24, 0.08, 0.92);
+          pairChance(bases[old[i]], bases[old[i + 1]]);
         var winner = FB.rng() < chance ? old[i] : old[i + 1];
         var loser = winner === old[i] ? old[i + 1] : old[i];
         next.push(winner);
@@ -703,7 +765,7 @@ window.FB = window.FB || {};
     } else if (trackRule(track).resolution === 'team') {
       var left = 0, right = 0;
       old.forEach(function (id, i) { if (i < 4) left += bases[id] / 4; else right += bases[id] / 4; });
-      var leftWon = FB.rng() < FB.clamp(0.5 + (left - right) / 24, 0.08, 0.92);
+      var leftWon = FB.rng() < pairChance(left, right);
       old.forEach(function (id, i) { f.scores[id] = num(f.scores[id]) + ((i < 4) === leftWon ? 10 : 0); });
     } else old.forEach(function (id) { f.scores[id] = num(f.scores[id]) + Math.max(0, scores[id]); });
     f.results.push({ round:round, scores:scores, survivors:f.active.slice() }); f.round++;
@@ -885,13 +947,15 @@ window.FB = window.FB || {};
       for (var i = 0; i < list.length; i++) {
         var candidate = list[(start + i) % list.length], id = candidate.id, dates = T.dates(s, id, candidate.site.provinceId);
         if (!dates.length || !T.eligibility(s, id).ok || T.active(s).some(function (e) { return e.hostId === id; })) continue;
-        var reserve = Math.max(500, Math.max(0, nets[id]) * 4, num(account(s, id) && account(s, id).reserveTarget));
-        if (available(s, id) < reserve + 500) continue;
+        var hosting = rules().aiHosting;
+        var reserve = Math.max(hosting.reserveMinimum, Math.max(0, nets[id]) * hosting.reserveIncome,
+          num(account(s, id) && account(s, id).reserveTarget));
+        if (available(s, id) < reserve + hosting.reserveMargin) continue;
         var spec = { hostId:id, provinceId:candidate.site.provinceId, settlement:candidate.site.settlement,
           scale:rules().defaultScale, programme:null, startTurn:dates[0] };
         spec.programme = T.defaultProgramme(s,id,spec);
         if (!T.capacity(s, spec.provinceId, spec.scale).ok) continue;
-        if (FB.rng() >= 0.12) continue;
+        if (FB.rng() >= hosting.chance) continue;
         spec.startTurn = dates[FB.ri(0, dates.length - 1)];
         var q = T.quote(s, spec, fiscal);
         Object.keys(D.scales).filter(function (id) { return scaleRule(id).aiPriority > scaleRule(rules().defaultScale).aiPriority; }).sort(function (a,b) { return scaleRule(b).aiPriority - scaleRule(a).aiPriority; }).some(function (scale) {
@@ -921,10 +985,10 @@ window.FB = window.FB || {};
       if (s.turn < e.startTurn) return;
       e.status = 'running';
       if (s.turn >= e.closeTurn) { close(s, e, false); return; }
-      var day = s.turn - e.startTurn;
-      if (player(s, e.hostId) && !e.incidents.pending && (day === 0 || day === 3)) {
+      var day = s.turn - e.startTurn, incidentDays = rules().incidentDays;
+      if (player(s, e.hostId) && !e.incidents.pending && (day === incidentDays.field || day === incidentDays.security)) {
         e.incidents.pending = day + 2;
-        FB.queueEvent(s, day === 0 ? 'scheduled_games_field' : 'scheduled_games_security',
+        FB.queueEvent(s, day === incidentDays.field ? 'scheduled_games_field' : 'scheduled_games_security',
           context(s, e, e.hostId, 'host', e.incidents.pending, 'host'));
       }
       credit(s, e, 'staff:' + day, null, 'services', Math.min(e.staffDaily, Math.max(0, e.services - e.serviceCommitted)));
@@ -1087,11 +1151,11 @@ window.FB = window.FB || {};
       p.introduced = true;
       queueIncident(s, e, p, 'rival');
     } else if (player(s, p.charId) && !p.incident) {
-      var day = s.turn - e.startTurn;
-      if (day === 2) queueIncident(s, e, p, d.elite ? 'equipment' : 'recruitment');
-      if (day === 3 && d.contest) queueIncident(s, e, p, 'result');
-      if (day === 4) queueIncident(s, e, p, d.wage ? 'commission' : 'patron');
-      if (day === 6) queueIncident(s, e, p, 'celebration');
+      var day = s.turn - e.startTurn, incidentDays = rules().incidentDays;
+      if (day === incidentDays.preparation) queueIncident(s, e, p, d.elite ? 'equipment' : 'recruitment');
+      if (day === incidentDays.result && d.contest) queueIncident(s, e, p, 'result');
+      if (day === incidentDays.offer) queueIncident(s, e, p, d.wage ? 'commission' : 'patron');
+      if (day === incidentDays.celebration) queueIncident(s, e, p, 'celebration');
     }
   }
   function context(s, e, id, track, round, kind) {
