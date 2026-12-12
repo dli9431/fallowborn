@@ -376,6 +376,20 @@ attached removes `sourceCondition`, handing the record to the grant. A record wh
 no longer declares `attach` is removed at the next season boundary. A row with faults is
 never evaluated; bookmark validation reports it.
 
+The content block of `data/modifiers_conditional.js` ships 26 county rows: religious
+minority tension (`local_religious_tension`: another-faith ruler and a 10–50% second
+community), frontier march (`local_frontier_march`: development 0–2 under a ruler of
+another culture), steppe raiding (`local_steppe_raiding`: steppe terrain), four dated
+plague windows (`local_plague_first` 541–544, `local_plague_return` 558–561,
+`local_plague_later` 664–666, `local_plague_black_death` 1347–1352, for development 2 or
+more), arid drought (`local_drought`: arid climate in `hot_dry`, so it never attaches in
+867 which has no authored climate zones), 15 holy-site pilgrimage seasons (within 1 step
+of a pilgrimage site, several with historical year windows), fair season
+(`local_fair_season`: autumn in counties headed by a `town` or `city`), war devastation
+(`local_war_devastation`: `war: 'county'` with `detach: 'expiry'` and `days: 360`,
+avoiding stack drift on off-season war/holding checks) and winter isolation
+(`local_winter_isolation`).
+
 Technology impact: `none` (`FBDATA.techImpactReviews.features.conditional_modifiers`).
 Conditions describe local circumstances rather than a learned capability, and the new
 population growth and research speed effects stack on the existing rates.

@@ -1538,6 +1538,21 @@ for a resident, but not a specialist or religious post title; the saved rank sta
 resident brings after a shared activity, optionally by chance. A request stays pending
 only while the player is in the resident's county.
 
+The regional files add period profiles without changing the `867` and `1066` English
+serf and freeholder defaults:
+
+- `data/local_folk_west.js`: late Roman countryside and towns, Gothic and Frankish
+  households, Norse farmsteads and towns, English villages, ports and boroughs, and high
+  medieval guild towns.
+- `data/local_folk_east.js`: 22 period profiles for Byzantine villages and city guilds,
+  Caucasus villages and towns, Slavic communes and towns, Baltic, Finnic and Sámi
+  households, and steppe camps and towns (Hunnic and Avar court cultures keep the
+  default profile).
+- `data/local_folk_south.js`: 13 period profiles for Berber and Arab camps, Coptic,
+  Nubian, Ethiopian and other villages, late antique towns and cities, and later town
+  and city quarters for artisans, traders, scholars and protected communities, with no
+  serfdom from the early medieval era (Sahelian cultures keep the default profile).
+
 ### Local folk venues
 
 The four default venues `commons`, `work`, `worship` and `hospitality` are built into
@@ -1548,6 +1563,11 @@ against the resident and their settlement, and an optional `cooldownDays`. A row
 default venue's id may replace its label, event or wait but not gate it. The wait is
 still one per resident: a venue's `cooldownDays` is how long since the last shared
 activity with that person before this venue is open.
+
+Regional venues and their three-option scenes in `data/events_settlements.js` cover
+the West (such as the bathhouse, thing site, moot and guild hall), East (9 venues
+including the church porch, public bath and market) and South (mosque, synagogue,
+church, fire temple, hammam, bazaar and caravanserai).
 
 ### Presentation
 
