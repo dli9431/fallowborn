@@ -730,7 +730,7 @@ A period, culture or role that does the same kind of work with its own wording, 
 
 ## Revolts and descent as data
 
-Revolt kinds, historical uprisings, breakaway profiles, descent paths and captivity profiles each have one data file and table, loaded empty after data/political_institutions.js (docs/MODDING.md, Revolts and descent as data; the record shapes are in docs/designs/war.md and docs/designs/descent.md). Nothing reads them yet and none is a mod key. When a contract lands, author rows only inside the labelled block of the owning file (the default block, or the West, East or South block of data/revolt_kinds.js and data/uprisings.js, or the by-government or by-tradition block of the profile and path files), name places by title and county id so the title id aliases follow each bookmark world, and keep the default rows' numbers so 867 and 1066 play as before. Prove each behaviour with two independent configurations, one of them a real JSON import.
+Revolt kinds, historical uprisings, breakaway profiles, descent paths and captivity profiles each have one data file and table, loaded after data/political_institutions.js (docs/MODDING.md, Revolts and descent as data; the record shapes are in docs/designs/war.md and docs/designs/descent.md). A table is read and is a mod key once its contract lands. When a contract lands, author rows only inside the labelled block of the owning file (the default block, or the West, East or South block of data/revolt_kinds.js and data/uprisings.js, or the by-government or by-tradition block of the profile and path files), name places by title and county id so the title id aliases follow each bookmark world, and keep the default rows' numbers so 867 and 1066 play as before. Prove each behaviour with two independent configurations, one of them a real JSON import.
 
 ### Revolt balance keys
 
@@ -754,7 +754,7 @@ Reserved for the descent path contract: one default row per step in the default 
 
 ### Captivity profiles
 
-Reserved for the captivity profile contract: the default profile in the default block of data/captivity_profiles.js and one profile per legal tradition in the other block.
+The default profile is in the default block of data/captivity_profiles.js; author one profile per legal tradition, and culture defaults for peoples without their own tradition, in the other block. State only what differs from the default row. A tradition row always wins over a culture default, so a culture default applies only where the captor's tradition has no row. Give each profile that changes the settlement or adds a treatment its own events, using the prison_* conditions and effects (docs/MODDING.md, Captivity profiles). Capture odds, ransom prices and the seasonal release chance left out of every row stay balance keys. FB.captivityProfileFor is the only reader other systems should use. Technology impact is none.
 
 ## Period appearance
 
