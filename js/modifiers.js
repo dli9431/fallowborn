@@ -13,7 +13,8 @@ window.FB = window.FB || {};
   let tickCampaign = null;
   let tickCampaignModifiers = null;
   let tickNextExpiry = -Infinity;
-  let tickTargetStores = null;
+  let tickTargetRealm = null;
+  let tickTargetChar = null;
   let modifierRevision = 0;
 
   function own(obj, key) {
@@ -49,21 +50,22 @@ window.FB = window.FB || {};
 
   function repairList(list, scope) {
     if (!Array.isArray(list)) return [];
+    if (!list.length) return list;
     /* fast path: a list whose records are all already valid, dedup-free and
        normalized (only the canonical keys, a usable sourceEventId) survives
        untouched — the daily repair passes then validate instead of
        reallocating every record */
-    const seenIds = Object.create(null);
+    const seenIds = list.length > 1 ? Object.create(null) : null;
     let canonical = true;
     for (let i = 0; i < list.length; i++) {
       const raw = list[i];
       if (!raw || typeof raw !== 'object' || Array.isArray(raw) ||
           typeof raw.id !== 'string' || !definition(raw.id, scope) ||
-          !validEnd(raw) || seenIds[raw.id]) { canonical = false; break; }
+          !validEnd(raw) || (seenIds && seenIds[raw.id])) { canonical = false; break; }
       if (own(raw, 'supportStacks') && (!Number.isSafeInteger(raw.supportStacks) || raw.supportStacks < 0)) { canonical = false; break; }
       if ((own(raw, 'supportDebt') && (typeof raw.supportDebt !== 'number' || !isFinite(raw.supportDebt) || raw.supportDebt < 0)) ||
           (own(raw, 'supportSince') && (typeof raw.supportSince !== 'number' || !isFinite(raw.supportSince)))) { canonical = false; break; }
-      seenIds[raw.id] = true;
+      if (seenIds) seenIds[raw.id] = true;
       for (const key in raw) {
         if (key !== 'id' && key !== 'endTurn' && key !== 'sourceEventId' && key !== 'supportStacks' && key !== 'supportDebt' && key !== 'supportSince' &&
             !(key === 'stacks' && Number.isSafeInteger(raw.stacks) && raw.stacks >= 1) &&
@@ -234,7 +236,8 @@ window.FB = window.FB || {};
     tickCampaign = null;
     tickCampaignModifiers = null;
     tickNextExpiry = -Infinity;
-    tickTargetStores = null;
+    tickTargetRealm = null;
+    tickTargetChar = null;
   }
 
   function noteModifierMutation() {
@@ -262,7 +265,7 @@ window.FB = window.FB || {};
         if (own(list[i], 'endTurn') && list[i].endTurn < tickNextExpiry) {
           tickNextExpiry = list[i].endTurn;
         }
-        const def = definition(list[i].id);
+        const def = FBDATA.modifiers && FBDATA.modifiers[list[i].id];
         if (def && def.recoverSupport && own(list[i], 'endTurn') && state.turn < list[i].endTurn) {
           const since = list[i].supportSince === undefined ? list[i].endTurn - def.days : list[i].supportSince;
           const nextYear = since + (Math.max(0, Math.floor((state.turn - since) / 360)) + 1) * 360;
@@ -277,10 +280,10 @@ window.FB = window.FB || {};
         tickNextExpiry = campaign[i].endTurn;
       }
     }
-    tickTargetStores = {};
+    tickTargetRealm = state.modifiers.realm || null;
+    tickTargetChar = state.modifiers.character || null;
     for (const name in TARGET_SCOPES) {
       const store = state.modifiers[name] || null;
-      tickTargetStores[name] = store;
       if (!store) continue;
       for (const key in store) {
         const list = own(store, key) && Array.isArray(store[key]) ? store[key] : [];
@@ -293,14 +296,13 @@ window.FB = window.FB || {};
 
   function tickCacheCurrent(state) {
     const campaign = state.greatHolyWar || null;
-    if (!(tickState === state && tickStorage === state.modifiers &&
-      tickCounty === (state.modifiers && state.modifiers.county) &&
+    const mods = state.modifiers;
+    return tickState === state && tickStorage === mods &&
+      tickCounty === (mods && mods.county) &&
       tickCampaign === campaign &&
-      tickCampaignModifiers === (campaign && campaign.modifiers || null))) return false;
-    for (const name in TARGET_SCOPES) {
-      if (!tickTargetStores || tickTargetStores[name] !== (state.modifiers[name] || null)) return false;
-    }
-    return true;
+      tickCampaignModifiers === (campaign && campaign.modifiers || null) &&
+      tickTargetRealm === (mods && mods.realm || null) &&
+      tickTargetChar === (mods && mods.character || null);
   }
 
   function listFor(state, scope, pid, create) {
@@ -382,10 +384,20 @@ window.FB = window.FB || {};
     }
   }
 
-  FB.countyModifierRecords = function (state, pid) {
+  function rawCountyList(state, pid) {
+    if (!pid || !FB.world.byId[pid]) return null;
+    const store = state && state.modifiers;
+    const county = store && typeof store === 'object' && !Array.isArray(store) ? store.county : null;
+    if (!county || typeof county !== 'object' || Array.isArray(county) || !own(county, pid)) return null;
+    county[pid] = repairList(county[pid], 'county');
+    return county[pid];
+  }
+
+  function nativeCountyModifierRecords(state, pid) {
     const list = listFor(state, 'county', pid, false) || [];
     return list.filter(function (record) { return active(record, state); });
-  };
+  }
+  FB.countyModifierRecords = nativeCountyModifierRecords;
   /* Read-only projection for overview surfaces whose open/navigation contract
      must not repair or create save state. Simulation and Land retain the
      authoritative repairing reader above. */
@@ -571,15 +583,28 @@ window.FB = window.FB || {};
 
   FB.modBonus = function (state, key, pid, support, records) {
     let sum = 0, uprising = false;
-    const list = records || FB.countyModifierRecords(state, pid);
-    for (let i = 0; i < list.length; i++) {
-      const def = definition(list[i].id, 'county');
-      if (list[i].id === 'commons_uprising' && (key === 'tax' || key === 'levy')) {
-        uprising = true;
-        continue;
+    const customReader = !records && FB.countyModifierRecords !== nativeCountyModifierRecords;
+    const list = records || (customReader ? FB.countyModifierRecords(state, pid) : rawCountyList(state, pid));
+    let activeRecords = records;
+    if (list && list.length) {
+      const checkActive = !records && !customReader;
+      let allActive = true;
+      for (let i = 0; i < list.length; i++) {
+        const record = list[i];
+        if (checkActive && !active(record, state)) { allActive = false; continue; }
+        const def = definition(record.id, 'county');
+        if (record.id === 'commons_uprising' && (key === 'tax' || key === 'levy')) {
+          uprising = true;
+          continue;
+        }
+        if (key === 'commonVoice' && def && def.fx && (def.fx.commonVoice || def.supportPerStack || def.recoverSupport)) sum += Number(FB.modifierEffects(state, record.id, record).commonVoice) || 0;
+        else if (def && def.fx && typeof def.fx[key] === 'number') sum += record.stacks > 1 ? def.fx[key] * record.stacks : def.fx[key];
       }
-      if (key === 'commonVoice' && def && def.fx && (def.fx.commonVoice || def.supportPerStack || def.recoverSupport)) sum += Number(FB.modifierEffects(state, list[i].id, list[i]).commonVoice) || 0;
-      else if (def && def.fx && typeof def.fx[key] === 'number') sum += list[i].stacks > 1 ? def.fx[key] * list[i].stacks : def.fx[key];
+      if (!records && (key === 'tax' || key === 'levy') && support === undefined) {
+        activeRecords = allActive ? list : list.filter(function (record) { return active(record, state); });
+      }
+    } else if (!records && (key === 'tax' || key === 'levy') && support === undefined) {
+      activeRecords = [];
     }
     if (FB.settlementCommunityProjectModifierBonus) {
       sum += FB.settlementCommunityProjectModifierBonus(state, pid, key);
@@ -591,7 +616,7 @@ window.FB = window.FB || {};
     if (FB.historicalAmbitionBonus) sum += FB.historicalAmbitionBonus(state, pid, key);
     /* ===== end court life historical ambitions ===== */
     if (key === 'tax' || key === 'levy') {
-      if (support === undefined) support = FB.countyPopularSupport(state, pid);
+      if (support === undefined) support = FB.countyPopularSupport(state, pid, activeRecords);
       sum = Math.max(0, 1 + sum) * FB.clamp(1 + support / 100, 0, 2) - 1;
     }
     // Apply resistance after ordinary county bonuses so complete refusal
@@ -857,7 +882,8 @@ window.FB = window.FB || {};
   let seasonState = null;
   let seasonTurn = null;
   let watchState = null;
-  let watchWars = '';
+  let watchWarSet = Object.create(null);
+  let watchWarCount = 0;
   let watchRevision = null;
   let watchHoldings = '';
 
@@ -1152,7 +1178,11 @@ window.FB = window.FB || {};
       context:function (state, pid) {
         return knownCounty(pid) ? { state:state, pid:pid, rid:holderOf(state, pid) } : null;
       },
-      announce:function (state, pid) { return FB.modifierCounties(state).indexOf(pid) >= 0; }
+      announce:function (state, pid) {
+        const p = state && state.player;
+        if (!p) return false;
+        return p.provs && p.provs.length ? p.provs.indexOf(pid) >= 0 : p.provinceId === pid;
+      }
     },
     realm:{
       candidates:function (state) {
@@ -1312,7 +1342,9 @@ window.FB = window.FB || {};
       leaves:detach.leaves,
       renews:detach.renews,
       maxStacks:def.maxStacks || 0,
-      stackDecay:def.stackDecay || 0
+      stackDecay:def.stackDecay || 0,
+      years:Array.isArray(def.attach.years) ? def.attach.years : null,
+      warCounty:def.attach.war === 'county'
     };
   }
 
@@ -1368,12 +1400,27 @@ window.FB = window.FB || {};
         if (rule.prepare) prepared[condition.type] = rule.prepare(condition.spec);
         if (rule.place) places.push(condition);
       }
-      const narrowed = row.scope === 'county' && places.length ? counties.filter(function (pid) {
-        return places.every(function (condition) {
-          return CONDITIONS[condition.type].place(pid, condition.spec, prepared[condition.type]);
-        });
-      }) : null;
-      rows[row.id] = { counties:narrowed, prepared:prepared };
+      let narrowed = null, countySet = null;
+      if (row.scope === 'county' && places.length) {
+        narrowed = [];
+        countySet = Object.create(null);
+        for (let i = 0; i < counties.length; i++) {
+          const pid = counties[i];
+          let ok = true;
+          for (let j = 0; j < places.length; j++) {
+            const condition = places[j];
+            if (!CONDITIONS[condition.type].place(pid, condition.spec, prepared[condition.type])) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) {
+            narrowed.push(pid);
+            countySet[pid] = true;
+          }
+        }
+      }
+      rows[row.id] = { counties:narrowed, countySet:countySet, prepared:prepared };
     }
     staticCache = { catalogue:catalogue, world:world, bookmark:bookmark, counties:counties, rows:rows };
     return rows;
@@ -1398,21 +1445,44 @@ window.FB = window.FB || {};
     return null;
   }
 
-  // Targets that already hold an evaluator record of the row, by key.
-  function heldKeys(state, row) {
-    const store = state.modifiers && state.modifiers[row.scope];
-    if (!plainRow(store)) return [];
-    return Object.keys(store).sort().filter(function (key) {
-      const record = storedRecord(state, row.scope, key, row.id);
-      return !!record && typeof record.sourceCondition === 'string';
-    });
+  function buildHeldIndex(state, rows) {
+    const index = Object.create(null);
+    const stores = state.modifiers;
+    if (!plainRow(stores)) return index;
+    const needed = Object.create(null);
+    for (const row of rows) needed[row.scope] = true;
+    for (const scopeName in needed) {
+      const store = stores[scopeName];
+      if (!plainRow(store)) continue;
+      const keys = Object.keys(store).sort();
+      for (let k = 0; k < keys.length; k++) {
+        const key = keys[k];
+        const list = Array.isArray(store[key]) ? store[key] : null;
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const record = list[i];
+          if (record && typeof record.sourceCondition === 'string') {
+            (index[record.id] || (index[record.id] = [])).push(key);
+          }
+        }
+      }
+    }
+    return index;
   }
 
-  function settle(state, row, scope, key, statics, pass) {
+  function settle(state, row, scope, key, statics, pass, reusableCtx) {
     const record = storedRecord(state, row.scope, key, row.id);
     // A copy granted by an event or code is never duplicated or removed here.
     if (record && typeof record.sourceCondition !== 'string') return 0;
-    const ctx = scope.context(state, key, pass);
+    let ctx;
+    if (reusableCtx) {
+      if (!knownCounty(key)) return 0;
+      reusableCtx.pid = key;
+      reusableCtx.rid = holderOf(state, key);
+      ctx = reusableCtx;
+    } else {
+      ctx = scope.context(state, key, pass);
+    }
     if (ctx && conditionsHold(row, ctx, statics, pass)) {
       if (!record || !active(record, state)) {
         return FB.addModifier(state, row.id, key, {
@@ -1439,15 +1509,53 @@ window.FB = window.FB || {};
   function evaluate(state, catalogue, rows) {
     const statics = staticIndex(catalogue);
     const pass = { warCounties:null, characters:null };
+    const heldByRow = buildHeldIndex(state, rows);
+    const countyCtx = { state:state, pid:null, rid:null };
+    const year = state.date && state.date.year;
     let changes = 0;
     for (const row of rows) {
       const scope = CONDITIONAL_SCOPES[row.scope];
+      const rowStatics = statics[row.id];
+      const held = heldByRow[row.id] || [];
+      const reuse = row.scope === 'county' ? countyCtx : null;
+      if (row.years && !(year >= row.years[0] && year <= row.years[1])) {
+        for (let i = 0; i < held.length; i++) {
+          changes += settle(state, row, scope, held[i], rowStatics, pass, reuse);
+        }
+        continue;
+      }
+      let cands;
+      if (row.scope === 'county' && row.warCounty) {
+        const wc = warCounties(state, pass);
+        cands = [];
+        for (const pid in wc) {
+          if (knownCounty(pid) && !FB.world.byId[pid].wasteland &&
+              (!rowStatics.countySet || own(rowStatics.countySet, pid))) {
+            cands.push(pid);
+          }
+        }
+        cands.sort();
+      } else {
+        cands = scope.candidates(state, rowStatics, pass);
+      }
+      if (!held.length) {
+        for (let i = 0; i < cands.length; i++) {
+          changes += settle(state, row, scope, cands[i], rowStatics, pass, reuse);
+        }
+        continue;
+      }
       const seen = Object.create(null);
-      const keys = scope.candidates(state, statics[row.id], pass).concat(heldKeys(state, row));
-      for (const key of keys) {
+      for (let i = 0; i < cands.length; i++) {
+        const key = cands[i];
         if (seen[key]) continue;
         seen[key] = true;
-        changes += settle(state, row, scope, key, statics[row.id], pass);
+        changes += settle(state, row, scope, key, rowStatics, pass, reuse);
+      }
+      for (let i = 0; i < held.length; i++) {
+        const key = held[i];
+        if (seen[key]) continue;
+        seen[key] = true;
+        changes += settle(state, row, scope, key, rowStatics, pass, reuse);
       }
     }
     return changes;
@@ -1475,11 +1583,33 @@ window.FB = window.FB || {};
   }
 
   /* ---------- war and holding changes ---------- */
-  function warSignature(state) {
-    const wars = state.wars && FB.ordinaryWars ? FB.ordinaryWars(state) : [];
-    let out = '';
-    for (const war of wars) out += war.id + ';';
-    return out;
+  function rememberWars(state) {
+    watchWarSet = Object.create(null);
+    watchWarCount = 0;
+    const wars = state.wars;
+    if (!wars) return;
+    for (const id in wars) {
+      if (!own(wars, id)) continue;
+      const war = wars[id];
+      if (war && war.status === 'active') {
+        watchWarSet[id] = true;
+        watchWarCount++;
+      }
+    }
+  }
+  function warsChanged(state) {
+    const wars = state.wars;
+    if (!wars) return watchWarCount !== 0;
+    let seen = 0;
+    for (const id in wars) {
+      if (!own(wars, id)) continue;
+      const war = wars[id];
+      if (war && war.status === 'active') {
+        if (!watchWarSet[id]) return true;
+        seen++;
+      }
+    }
+    return seen !== watchWarCount;
   }
   function holdingSignature(state) {
     let out = '';
@@ -1499,7 +1629,11 @@ window.FB = window.FB || {};
   function rememberWatch(state, catalogue) {
     watchState = state;
     const watched = watchedRows(catalogue) > 0;
-    watchWars = watched && catalogue.byType.war ? warSignature(state) : '';
+    if (watched && catalogue.byType.war) rememberWars(state);
+    else {
+      watchWarSet = Object.create(null);
+      watchWarCount = 0;
+    }
     watchRevision = FB.realmStateRevision ? FB.realmStateRevision() : null;
     watchHoldings = watched ? holdingSignature(state) : '';
   }
@@ -1509,13 +1643,10 @@ window.FB = window.FB || {};
       rememberWatch(state, catalogue);
       return 0;
     }
-    const changed = Object.create(null);
-    if (catalogue.byType.war) {
-      const wars = warSignature(state);
-      if (wars !== watchWars) {
-        watchWars = wars;
-        changed.war = true;
-      }
+    let warChanged = false, holdingChanged = false;
+    if (catalogue.byType.war && warsChanged(state)) {
+      rememberWars(state);
+      warChanged = true;
     }
     const revision = FB.realmStateRevision ? FB.realmStateRevision() : null;
     if (revision !== watchRevision) {
@@ -1523,12 +1654,16 @@ window.FB = window.FB || {};
       const holdings = holdingSignature(state);
       if (holdings !== watchHoldings) {
         watchHoldings = holdings;
-        changed.war = true;
-        changed.holderDiffers = true;
+        warChanged = true;
+        holdingChanged = true;
       }
     }
+    if (!warChanged && !holdingChanged) return 0;
     const rows = catalogue.rows.filter(function (row) {
-      return row.conditions.some(function (condition) { return !!changed[condition.type]; });
+      return row.conditions.some(function (condition) {
+        return (condition.type === 'war' && warChanged) ||
+          (condition.type === 'holderDiffers' && holdingChanged);
+      });
     });
     return rows.length ? evaluate(state, catalogue, rows) : 0;
   }
