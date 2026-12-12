@@ -1,7 +1,9 @@
 'use strict';
 // Performance diagnosis, not a regression gate. It times the court-life seasonal
-// and yearly passes on three starts and prints the medians for a baseline. The
-// assertions only prove that every pass ran and was measured; no threshold is set.
+// and yearly passes on three starts and prints the medians for comparison against
+// the initial baseline (476: 148.6/77.6/1.2 ms, 867: 201.0/118.6/14.7 ms,
+// 1066: 176.7/128.5/3.3 ms). The assertions only prove that every pass ran and
+// was measured; no threshold is set.
 const { test, expect } = require('../support/fixture');
 const { beginBookmark } = require('../support/game/bookmark-acceptance');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');

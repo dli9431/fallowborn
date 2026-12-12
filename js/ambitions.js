@@ -59,7 +59,11 @@ window.FB = window.FB || {};
     'legitimacy_reward','technology_reward','tradition_reward'];
   function definitions() { return FBDATA.historicalAmbitions || []; }
   function definition(id) {
-    return definitions().filter(function (d) { return d.id === id; })[0] || null;
+    const list = definitions();
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === id) return list[i];
+    }
+    return null;
   }
   function regionCounties(d) {
     if (FB.station.isCount(d)) {
@@ -474,15 +478,18 @@ window.FB = window.FB || {};
   }
   /* ===== end court life historical ambitions ===== */
   FB.historicalAmbitionBonus = function (state, pid, key) {
+    const records = state && state.historicalAmbitions;
+    if (!records) return 0;
     let sum = 0;
-    definitions().forEach(function (d) {
-      if (d.bonus !== key) return;
-      const rec = state.historicalAmbitions && state.historicalAmbitions[d.id];
-      const r = rec && state.realms[rec.realmId];
-      if (!rec || rec.established || !(state.turn < rec.endTurn) || !r || !r.alive ||
-          !inRegion(state, d, pid) || !holds(state, rec.realmId, pid)) return;
+    for (const id in records) {
+      const rec = records[id];
+      if (!rec || rec.established || !(state.turn < rec.endTurn)) continue;
+      const r = state.realms[rec.realmId];
+      if (!r || !r.alive) continue;
+      const d = definition(id);
+      if (!d || d.bonus !== key || !inRegion(state, d, pid) || !holds(state, rec.realmId, pid)) continue;
       sum += d.amount;
-    });
+    }
     return sum;
   };
   FB.historicalAmbitionRealmEnded = function (state, rid) {
@@ -499,26 +506,170 @@ window.FB = window.FB || {};
       if (records[id] && records[id].realmId === from) records[id].realmId = to;
     });
   };
+  function countyHolds(countyHolders, pid, rid) {
+    const list = countyHolders[pid];
+    return !!list && list.indexOf(rid) >= 0;
+  }
+  function seasonDuchyHolds(countyHolders, did, rid) {
+    const counties = FB.duchyCounties(did);
+    for (let i = 0; i < counties.length; i++) {
+      if (countyHolds(countyHolders, counties[i], rid)) return true;
+    }
+    return false;
+  }
+  function aiSeasonReady(state, d, rid, info, countyHolders) {
+    const r = info.realm;
+    if (d.culture && info.culture !== d.culture) return false;
+    const req = d.requirements;
+    if (req) {
+      if (req.cultures) {
+        if (!info.cultureLineage) info.cultureLineage = FB.cultureLineage(info.culture, state);
+        if (!descends(info.cultureLineage, req.cultures)) return false;
+      }
+      if (req.faiths) {
+        if (!info.faithLineage) info.faithLineage = FB.faithLineage(info.faith, state);
+        if (!descends(info.faithLineage, req.faiths)) return false;
+      }
+      if (req.governmentForms) {
+        if (info.form === undefined) info.form = FB.governments.forRealm(state, rid);
+        if (!info.form || req.governmentForms.indexOf(info.form.id) < 0) return false;
+      }
+    }
+    if (d.capital && !countyHolds(countyHolders, d.capital, rid)) return false;
+    if (d.island) {
+      const island = FB.duchyCounties(d.island);
+      let islandHave = 0;
+      for (let i = 0; i < island.length; i++) {
+        if (countyHolds(countyHolders, island[i], rid)) islandHave++;
+      }
+      if (islandHave < Math.max(1, Math.ceil(island.length / 2))) return false;
+      let mainlandOk = false;
+      for (let i = 0; i < d.mainland.length; i++) {
+        if (seasonDuchyHolds(countyHolders, d.mainland[i], rid)) { mainlandOk = true; break; }
+      }
+      if (!mainlandOk) return false;
+    }
+    const liegeId = r.liege;
+    if ((FB.station.isKing(d, state) || FB.station.isEmperor(d, state)) && liegeId) return false;
+    if (FB.station.isDuke(d, state) && liegeId &&
+        !(state.realms[liegeId] && state.realms[liegeId].alive &&
+          FB.realmRank.isRoyal(state.realms[liegeId], state))) return false;
+    if (req) {
+      if (req.holySite) {
+        const site = holySite(req.holySite), pid = site && site.provinceId;
+        if (!pid || !FB.world.byId[pid] || !countyHolds(countyHolders, pid, rid)) return false;
+      }
+      if (req.landmark) {
+        const bdef = FBDATA.buildings[req.landmark], lpid = bdef && bdef.landmark && bdef.landmark.county;
+        if (!lpid || !FB.world.byId[lpid] || !countyHolds(countyHolders, lpid, rid)) return false;
+      }
+      if (req.vassals !== undefined) {
+        const vassals = FB.realmDirectVassals(state, rid);
+        let have = 0;
+        for (let i = 0; i < vassals.length; i++) {
+          if (state.realms[vassals[i]] && state.realms[vassals[i]].alive) have++;
+        }
+        if (have < req.vassals) return false;
+      }
+      if (req.treasury !== undefined) {
+        if (info.available === undefined) info.available = FB.treasuryAvailable(state, rid);
+        if (info.available < req.treasury) return false;
+      }
+    }
+    if (atWar(state, rid)) return false;
+    if (req && req.buildingRole && !ownsRole(state, rid, req.buildingRole)) return false;
+    return true;
+  }
   FB.historicalAmbitionsSeason = function (state) {
     FB.ensureHistoricalAmbitions(state);
     const season = Math.floor((state.date.year * 360 + state.date.season * 90 + state.date.day - 1) / 90);
     if (state.historicalAmbitionSeason === season) return;
     state.historicalAmbitionSeason = season;
+    const defs = definitions(), open = [];
+    for (let i = 0; i < defs.length; i++) {
+      const d = defs[i];
+      if (record(state, d)) continue;
+      const req = d.requirements;
+      if (req) {
+        if (!eraFits(state, req)) continue;
+        if (req.yearMax !== undefined && state.date.year > req.yearMax) continue;
+        if (req.yearMin !== undefined && state.date.year < req.yearMin) continue;
+        if (req.holySite) {
+          const site = holySite(req.holySite);
+          if (!site || !FB.world.byId[site.provinceId]) continue;
+        }
+        if (req.landmark) {
+          const bdef = FBDATA.buildings[req.landmark], lpid = bdef && bdef.landmark && bdef.landmark.county;
+          if (!lpid || !FB.world.byId[lpid] || FB.buildingCountIn(state, lpid, req.landmark) <= 0) continue;
+        }
+      }
+      if (d.capital && !FB.world.byId[d.capital]) continue;
+      const counties = regionCounties(d);
+      if (!counties.length) continue;
+      if (d.island && !FB.duchyCounties(d.island).length) continue;
+      open.push({ d:d, counties:counties });
+    }
+    if (!open.length) return;
     const realms = Object.keys(state.realms).sort();
-    definitions().forEach(function (d) {
-      if (record(state, d)) return;
-      for (let i = 0; i < realms.length; i++) {
-        const rid = realms[i];
-        if (rid === 'player' || !state.realms[rid].alive ||
-            !FB.historicalAmbitionRelevant(state, d.id, rid)) continue;
+    const eligible = Object.create(null);
+    for (let i = 0; i < realms.length; i++) {
+      const rid = realms[i], r = state.realms[rid];
+      if (rid === 'player' || !r || !r.alive) continue;
+      const tier = FB.realmRank.tier(r, state);
+      if (!tier || !FB.station.rulesRealm({ tier:tier, realmId:rid }, state)) continue;
+      eligible[rid] = { index:i, realm:r, culture:culture(state, rid), faith:faith(state, rid),
+        cultureLineage:null, faithLineage:null, form:undefined, available:undefined };
+    }
+    const countyHolders = Object.create(null), byId = FB.world.byId;
+    for (const pid in byId) {
+      let holder = (state.holder && state.holder[pid]) || state.owner[pid];
+      const seen = {};
+      let list = null;
+      while (holder && !seen[holder]) {
+        seen[holder] = true;
+        if (eligible[holder]) {
+          if (!list) list = [];
+          list.push(holder);
+        }
+        holder = holder === 'player' ? state.player.liege :
+          state.realms[holder] && state.realms[holder].liege;
+      }
+      if (list) countyHolders[pid] = list;
+    }
+    for (let oi = 0; oi < open.length; oi++) {
+      const d = open[oi].d, counties = open[oi].counties;
+      const counts = Object.create(null);
+      for (let ci = 0; ci < counties.length; ci++) {
+        const list = countyHolders[counties[ci]];
+        if (!list) continue;
+        for (let li = 0; li < list.length; li++) {
+          const rid = list[li];
+          counts[rid] = (counts[rid] || 0) + 1;
+        }
+      }
+      const need = Math.max(FB.station.isDuke(d, state) ? 2 : 1, Math.ceil(counties.length * d.share));
+      const candidates = [];
+      for (const rid in counts) {
+        if (counts[rid] >= need) candidates.push(rid);
+      }
+      if (!candidates.length) continue;
+      if (candidates.length > 1) candidates.sort(function (a, b) { return eligible[a].index - eligible[b].index; });
+      for (let ci = 0; ci < candidates.length; ci++) {
+        const rid = candidates[ci], info = eligible[rid];
+        if (!aiSeasonReady(state, d, rid, info, countyHolders)) continue;
         /* Declared terms roll a chance for each realm that could complete it
            now; without them no chance is drawn. */
         const terms = d.ai ? FB.agencyAmbitionTerms(state, d, rid) : null;
-        if (terms && (!FB.historicalAmbitionStatus(state, d.id, rid).ready ||
-            !FB.agencyAmbitionPursues(terms))) continue;
-        if (FB.completeHistoricalAmbition(state, d.id, rid)) break;
+        if (terms) {
+          if (terms.cost > 0) {
+            if (info.available === undefined) info.available = FB.treasuryAvailable(state, rid);
+            if (info.available < terms.cost) continue;
+          }
+          if (!FB.agencyAmbitionPursues(terms)) continue;
+        }
+        if (FB.completeHistoricalAmbition(state, d.id, rid)) { info.available = undefined; break; }
       }
-    });
+    }
   };
   FB.registerAmbitionMessages();
 })();

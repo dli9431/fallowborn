@@ -468,16 +468,20 @@ window.FB = window.FB || {};
   };
   T.defaultProgramme = function (s, id, venue) {
     var c = character(s,id), religion = c && FB.religionOf(c.religion, s), culture = c && FBDATA.cultures[c.culture];
-    var chosen = null, priority = -Infinity;
-    Object.keys(D.programmes).forEach(function (id) {
-      var policy = programmeRule(id);
-      if (!T.programmeOpen(s, id, venue)) return;
+    var keys = Object.keys(D.programmes), entries = [];
+    for (var i = 0; i < keys.length; i++) {
+      var pid = keys[i], policy = programmeRule(pid);
+      if (typeof policy.priority !== 'number' || !isFinite(policy.priority)) continue;
       if ((policy.faithTraditions || policy.cultureTraditions) &&
-          !(religion && (policy.faithTraditions || []).indexOf(religion.tournamentTradition) >= 0) &&
-          !(culture && (policy.cultureTraditions || []).indexOf(culture.tradition) >= 0)) return;
-      if (policy.priority > priority) { chosen = id; priority = policy.priority; }
-    });
-    return chosen;
+          !(religion && policy.faithTraditions && policy.faithTraditions.indexOf(religion.tournamentTradition) >= 0) &&
+          !(culture && policy.cultureTraditions && policy.cultureTraditions.indexOf(culture.tradition) >= 0)) continue;
+      entries.push({ id:pid, priority:policy.priority, index:i });
+    }
+    entries.sort(function (a, b) { return (b.priority - a.priority) || (a.index - b.index); });
+    for (var j = 0; j < entries.length; j++) {
+      if (T.programmeOpen(s, entries[j].id, venue)) return entries[j].id;
+    }
+    return null;
   };
   T.ensure = function (s) {
     if (!FB.systemAvailable(s, 'tournaments')) return null;
@@ -499,12 +503,26 @@ window.FB = window.FB || {};
     var pr = FB.world.byId[pid], duchy = pr && FBDATA.duchies[pr.duchy];
     return duchy && FBDATA.kingdoms[duchy.kingdom] ? duchy.kingdom : null;
   }
-  T.capacity = function (s, pid, scale) {
-    var k = kingdom(pid), count = 0, events = T.active(s), occupants = [], county = [];
-    Object.keys(FB.world.byId).forEach(function (id) {
-      var p = FB.world.byId[id];
-      if (!p.wasteland && p.culture && p.religion && kingdom(id) === k) count++;
-    });
+  var capWorld = null, capDuchies = null, capKingdoms = null, capCounts = null;
+  function kingdomProvinceCount(k) {
+    if (!k) return 0;
+    if (capWorld !== FB.world.byId || capDuchies !== FBDATA.duchies || capKingdoms !== FBDATA.kingdoms) {
+      capWorld = FB.world.byId;
+      capDuchies = FBDATA.duchies;
+      capKingdoms = FBDATA.kingdoms;
+      capCounts = Object.create(null);
+      for (var id in capWorld) {
+        var p = capWorld[id];
+        if (p && !p.wasteland && p.culture && p.religion) {
+          var pk = kingdom(id);
+          if (pk) capCounts[pk] = (capCounts[pk] || 0) + 1;
+        }
+      }
+    }
+    return capCounts[k] || 0;
+  }
+  T.capacity = function (s, pid, scale, activeEvents) {
+    var k = kingdom(pid), count = kingdomProvinceCount(k), events = activeEvents || T.active(s), occupants = [], county = [];
     var limits = k ? [Math.max(1, Math.floor(count / 5)), Math.max(1, Math.floor(count / 10)), Math.max(1, Math.floor(count / 15))] : [2, 0, 0];
     var used = [0, 0, 0];
     events.forEach(function (e) {
@@ -520,9 +538,13 @@ window.FB = window.FB || {};
         (scaleRule(scale).capacityBand === 0 || used[1] < limits[1]) && (scaleRule(scale).capacityBand !== 2 || used[2] < limits[2]),
       county:county, world:events.length };
   };
-  function chainWar(s, rid) {
-    var seen = {}, rebels = {};
-    if (FB.rebellionWarringRealms) FB.rebellionWarringRealms(s, rebels);
+  function chainWar(s, rid, rebels) {
+    if (!rid) return null;
+    var seen = {};
+    if (!rebels) {
+      rebels = {};
+      if (FB.rebellionWarringRealms) FB.rebellionWarringRealms(s, rebels);
+    }
     while (rid && !seen[rid]) {
       seen[rid] = true;
       var ordinary = s.wars && FB.realmWars ? FB.realmWars(s,rid).length > 0 :
@@ -556,7 +578,9 @@ window.FB = window.FB || {};
         s.player.militaryService || (s.player.travel && s.player.travel.contract))) {
       return status(false, FB.T('War or military service prevents festival attendance.'));
     }
-    if (chainWar(s, realm(s, id)) || chainWar(s, holder(s, home(s, id)))) {
+    var rebels = {};
+    if (FB.rebellionWarringRealms) FB.rebellionWarringRealms(s, rebels);
+    if (chainWar(s, realm(s, id), rebels) || chainWar(s, holder(s, home(s, id)), rebels)) {
       return status(false, FB.T('Your home realm or ruling chain is at war.'));
     }
     if (e) {
@@ -568,8 +592,8 @@ window.FB = window.FB || {};
           !FB.settlementConstructionAuthority(s,e.provinceId,e.settlement,actor(s,e.hostId)).direct)) {
         return status(false,FB.T('The host no longer qualifies or directly owns the venue.'));
       }
-      if (chainWar(s, realm(s, e.hostId))) return status(false, FB.T('The host’s ruling chain is at war.'));
-      if (chainWar(s, holder(s, e.provinceId))) return status(false, FB.T('The venue’s governing chain is at war.'));
+      if (chainWar(s, realm(s, e.hostId), rebels)) return status(false, FB.T('The host’s ruling chain is at war.'));
+      if (chainWar(s, holder(s, e.provinceId), rebels)) return status(false, FB.T('The venue’s governing chain is at war.'));
       if (venueConflict(s, e.provinceId)) return status(false, FB.T('The venue is besieged or occupied.'));
     }
     return status(true);
@@ -619,9 +643,16 @@ window.FB = window.FB || {};
   };
   T.dates = function (s, id, provinceId) {
     var out = [], last = root(s).starts[id];
+    var minTurn = last === undefined ? -Infinity : last + D.spacing;
+    var base = s.date.season * 90 + s.date.day - 1;
+    var seasonOk = [null, null, null, null];
     for (var d = D.noticeMin; d <= D.noticeMax; d++) {
       var turn = s.turn + d;
-      if (fairWeather(s, turn, provinceId) && (last === undefined || turn - last >= D.spacing)) out.push(turn);
+      if (turn < minTurn) continue;
+      var seasonIdx = Math.floor((((base + d) % 360) + 360) % 360 / 90);
+      var ok = seasonOk[seasonIdx];
+      if (ok === null) ok = seasonOk[seasonIdx] = FB.seasonKindHasAt(provinceId, seasonIdx, 'fairWeather');
+      if (ok) out.push(turn);
     }
     return out;
   };
@@ -1200,15 +1231,21 @@ window.FB = window.FB || {};
     var r = T.ensure(s), period = Math.floor(s.turn / 90);
     if (r.lastSeason === period) return;
     r.lastSeason = period;
-    var ids = [s.player.charId], fiscal = FB.treasurySnapshot(s);
+    var ids = [s.player.charId], seen = Object.create(null), fiscal = FB.treasurySnapshot(s);
+    seen[s.player.charId] = true;
     Object.keys(s.realms).sort().forEach(function (rid) {
       var c = FB.realmRulerCharacterSnapshot(s, rid);
-      if (c && ids.indexOf(c.id) < 0) ids.push(c.id);
+      if (c && !seen[c.id]) { seen[c.id] = true; ids.push(c.id); }
     });
     Object.keys(s.settlementLordships && s.settlementLordships.accounts || {}).sort().forEach(function (id) {
-      if (character(s, id) && !character(s, id).dead && ids.indexOf(id) < 0) ids.push(id);
+      if (character(s, id) && !character(s, id).dead && !seen[id]) { seen[id] = true; ids.push(id); }
     });
-    ids = ids.filter(function (id) { return FB.systemEnabled(s, 'tournaments', { character:id }); });
+    var enabled = Object.create(null);
+    ids = ids.filter(function (id) {
+      if (!FB.systemEnabled(s, 'tournaments', { character:id })) return false;
+      enabled[id] = true;
+      return true;
+    });
     var nets = {};
     ids.forEach(function (id) {
       nets[id] = T.projection(s, id, fiscal);
@@ -1216,8 +1253,8 @@ window.FB = window.FB || {};
       if (!rows.length || rows[rows.length - 1].season !== period) rows.push({ season:period, net:nets[id] });
       r.samples[id] = rows.slice(-4);
     });
-    Object.keys(r.samples).forEach(function (id) { if (ids.indexOf(id) < 0 && !T.referencesCharacter(s, id)) { delete r.samples[id]; delete r.starts[id]; } });
-    Object.keys(r.starts).forEach(function (id) { if (ids.indexOf(id) < 0 && !T.referencesCharacter(s,id)) delete r.starts[id]; });
+    Object.keys(r.samples).forEach(function (id) { if (!enabled[id] && !T.referencesCharacter(s, id)) { delete r.samples[id]; delete r.starts[id]; } });
+    Object.keys(r.starts).forEach(function (id) { if (!enabled[id] && !T.referencesCharacter(s,id)) delete r.starts[id]; });
     var groups = {};
     ids.filter(function (id) { return id !== s.player.charId && tier(s, id) >= 3; }).sort().forEach(function (id) {
       var sites = FB.directSettlements(s, actor(s, id));
@@ -1225,12 +1262,19 @@ window.FB = window.FB || {};
       var site = sites[0], key = kingdom(site.provinceId) || 'frontier';
       (groups[key] || (groups[key] = [])).push({ id:id, site:site });
     });
+    var activeEvents = T.active(s), activeHosts = Object.create(null);
+    activeEvents.forEach(function (e) { activeHosts[e.hostId] = true; });
+    var defaultPriority = scaleRule(rules().defaultScale).aiPriority;
+    var higherScales = Object.keys(D.scales).filter(function (id) { return scaleRule(id).aiPriority > defaultPriority; })
+      .sort(function (a, b) { return scaleRule(b).aiPriority - scaleRule(a).aiPriority; });
     Object.keys(groups).sort().forEach(function (key) {
       var list = groups[key], start = num(r.cursors[key]) % list.length;
       r.cursors[key] = (start + 1) % list.length;
       for (var i = 0; i < list.length; i++) {
-        var candidate = list[(start + i) % list.length], id = candidate.id, dates = T.dates(s, id, candidate.site.provinceId);
-        if (!dates.length || !T.eligibility(s, id).ok || T.active(s).some(function (e) { return e.hostId === id; })) continue;
+        var candidate = list[(start + i) % list.length], id = candidate.id;
+        if (activeHosts[id]) continue;
+        var dates = T.dates(s, id, candidate.site.provinceId);
+        if (!dates.length || !T.eligibility(s, id).ok) continue;
         // A hosting profile for the host's government form or culture replaces the default terms.
         var hosting = FB.gatheringHostingTerms ? FB.gatheringHostingTerms(s, id) : rules().aiHosting;
         var reserve = Math.max(hosting.reserveMinimum, Math.max(0, nets[id]) * hosting.reserveIncome,
@@ -1239,17 +1283,20 @@ window.FB = window.FB || {};
         var spec = { hostId:id, provinceId:candidate.site.provinceId, settlement:candidate.site.settlement,
           scale:rules().defaultScale, programme:null, startTurn:dates[0] };
         spec.programme = T.defaultProgramme(s,id,spec);
-        if (!T.capacity(s, spec.provinceId, spec.scale).ok) continue;
+        if (!T.capacity(s, spec.provinceId, spec.scale, activeEvents).ok) continue;
         if (FB.rng() >= hosting.chance) continue;
         if (hosting.programmes && FB.gatheringAiProgramme) spec.programme = FB.gatheringAiProgramme(s, spec, hosting.programmes) || spec.programme;
         spec.startTurn = dates[FB.ri(0, dates.length - 1)];
         var q = T.quote(s, spec, fiscal);
-        Object.keys(D.scales).filter(function (id) { return scaleRule(id).aiPriority > scaleRule(rules().defaultScale).aiPriority; }).sort(function (a,b) { return scaleRule(b).aiPriority - scaleRule(a).aiPriority; }).some(function (scale) {
+        higherScales.some(function (scale) {
           var larger = T.quote(s,Object.assign({},spec,{scale:scale}),fiscal);
           if (!larger.ok || larger.available - larger.funding.total < reserve) return false;
           q = larger; return true;
         });
-        if (q.ok && q.available - q.funding.total >= reserve) T.book(s, q, fiscal);
+        if (q.ok && q.available - q.funding.total >= reserve && T.book(s, q, fiscal)) {
+          activeEvents = T.active(s);
+          activeHosts[id] = true;
+        }
       }
     });
   };
