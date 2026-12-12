@@ -2691,6 +2691,15 @@ window.FB = window.FB || {};
 
   var populationTiming = null;
 
+  /* populationGrowth modifiers on the county and on its holder's realm and
+     every liege above scale the natural growth rate of a county below its
+     capacity. Decline above capacity is unchanged. */
+  function populationGrowthFactor(state, pid) {
+    var bonus = FB.modBonus(state, 'populationGrowth', pid) +
+      (FB.countyRealmModBonus ? FB.countyRealmModBonus(state, 'populationGrowth', pid) : 0);
+    return Math.max(0, 1 + bonus);
+  }
+
   /* Annual population tick */
   FB.populationYear = function (state) {
     if (!state) return;
@@ -2729,6 +2738,7 @@ window.FB = window.FB || {};
       var enterpriseEffectsByCounty = FB.enterpriseUpgradeEffectsByCounty
         ? FB.enterpriseUpgradeEffectsByCounty(state) : null;
       var noEnterpriseEffects = {};
+      var growthModifiers = !!(FB.modifierKeyInUse && FB.modifierKeyInUse('populationGrowth'));
       if (timing) { timing.leave(phase); phase = timing.enter('Population annual phase: growth capacity and attraction'); }
       /* Stage 1: Natural growth & capacity */
       for (var i = 0; i < provs.length; i++) {
@@ -2740,7 +2750,8 @@ window.FB = window.FB || {};
         var countyEnterpriseEffects = enterpriseEffectsByCounty ? (enterpriseEffectsByCounty[pid] || noEnterpriseEffects) : null;
         var K = FB.countyPopulationCapacity(state, pid, countyEnterpriseEffects);
         var pressure = FB.clamp(1 - (P / Math.max(1, K)), -0.50, 1.00);
-        var natural = Math.round(P * rGrowth * pressure);
+        var natural = Math.round(P * (growthModifiers && pressure > 0
+          ? rGrowth * populationGrowthFactor(state, pid) : rGrowth) * pressure);
         natural = FB.clamp(natural, -Math.round(P * 0.01), Math.round(P * 0.02));
         if (natural < 0) natural = -Math.min(-natural, Math.max(0, P - floor));
         var naturalResult = applyCommunityDelta(

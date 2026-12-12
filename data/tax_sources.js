@@ -7,12 +7,18 @@
    today's customary revenue; the fiscal crisis stages keep their own
    fiscalCrisis key in data/map_data.js.
 
-   FBDATA.taxSources and FBDATA.extraordinaryLevies are reserved for typed
-   rows: tax sources by basis and eligibility, and extraordinary levies with
-   their consent. The regional files data/taxes_west.js, data/taxes_east.js
-   and data/taxes_south.js join them. They are empty, nothing reads them yet,
-   and a mod cannot add to them yet. docs/MODDING.md (Economy as data)
-   records their shapes and the default row ids. */
+   FBDATA.taxSources rows say how a realm assesses its seasonal tax: a basis,
+   a rate, who may levy it, and its Standing, support and collection costs.
+   js/treasury.js compiles one table per realm from the rows its government
+   form, culture, faith and era admit; that table feeds the AI fiscal
+   snapshot, a direct vassal's dues and the player's tax alike. The default
+   row customary_revenue is the settlement assessment at rate 1, so it
+   reproduces the customary tax exactly. FBDATA.extraordinaryLevies rows are
+   one-off collections a ruler imposes through a deed routine
+   (operation extraordinary_levy); the base game authors none. The regional
+   files data/taxes_west.js, data/taxes_east.js and data/taxes_south.js join
+   further rows. docs/MODDING.md (Typed taxes and levies) records the
+   shapes. */
 window.FBDATA = window.FBDATA || {};
 
 Object.assign(FBDATA.balance, {
@@ -28,8 +34,27 @@ Object.assign(FBDATA.balance, {
      check the revocation refund, and these the hiring restriction. */
   fiscalCrisisRevocationCustoms:['vassal_reclaim', 'vassal_refuse'],
   fiscalCrisisRecruitCustoms:['war_mercs', 'ghw_recruit_mercenaries', 'ghw_recruit_knights',
-    'ghw_recruit_adventurers']
+    'ghw_recruit_adventurers'],
+  /* What each fiscal crisis stage costs. An entry's effect is support
+     (popular support in the counties the player holds), standing (with the
+     targets listed: the liege and the player's direct vassals) or authority
+     (crown authority). Once the stage reaches fromStage (default 0), an
+     entry changes its effect by perStage times the stage; without perStage
+     it costs the matching fiscalCrisis step (supportStep, standingStep or
+     authorityStep) times the stage. This default list is that cost. */
+  fiscalCrisisConsequences:[
+    { effect:'support' },
+    { effect:'standing', targets:['liege', 'vassals'] },
+    { effect:'authority' }
+  ],
+  /* An extraordinary levy that needs the consent of the Estates the player
+     sits in is refused while their vote chance is below this share. */
+  extraordinaryLevyEstatesConsent:0.5
 });
 
-FBDATA.taxSources = {};
+FBDATA.taxSources = {
+  /* The customary settlement assessment: development, settlements and
+     population at the county tax rates (FB.settlementActorFiscal). */
+  customary_revenue:{ name:'Customary revenue', basis:'development', rate:1 }
+};
 FBDATA.extraordinaryLevies = {};

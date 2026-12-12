@@ -1113,8 +1113,22 @@ window.FB = window.FB || {};
     if (FB.realmPolicyResearchFactor) {
       rate *= Math.max(0, 1 + FB.realmPolicyResearchFactor(state, rid));
     }
+    if (FB.modifierKeyInUse && FB.modifierKeyInUse('researchSpeed')) {
+      rate *= researchSpeedFactor(state, rid);
+    }
     return rate;
   };
+
+  /* researchSpeed modifiers on the researching realm and on its ruler: the
+     player character for the player's realm, otherwise the AI ruler. */
+  function researchSpeedFactor(state, rid) {
+    var bonus = FB.realmModBonus ? FB.realmModBonus(state, 'researchSpeed', rid) : 0;
+    var ruler = rid === 'player'
+      ? state.player && state.player.charId
+      : FB.realmRulerCharacterSnapshot && (FB.realmRulerCharacterSnapshot(state, rid) || {}).id;
+    if (ruler && FB.characterModBonus) bonus += FB.characterModBonus(state, 'researchSpeed', ruler);
+    return Math.max(0, 1 + bonus);
+  }
 
   function realmCoastal(state, rid) {
     if (!FB.realmProvinces || !FB.world) return false;

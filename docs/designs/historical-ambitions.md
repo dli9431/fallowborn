@@ -80,9 +80,10 @@ revive an old reward. Conquest does not transfer the foundation reward.
 
 AI checks relevant foundations once per season in authored ambition order and
 sorted realm-ID order, including Observe mode. The first eligible ruler completes
-the foundation. Territorial, cultural, peace, and liege rules are shared. AI uses
-its existing realm rank model rather than introducing player-style treasury,
-prestige, or piety accounts. It receives the regional bonus and world news, with
+the foundation, unless the row declares pursuit terms (see Court life as data).
+Territorial, cultural, peace, and liege rules are shared. AI uses
+its existing realm rank model and, for a declared cost, its realm treasury; it
+keeps no player-style prestige or piety account. It receives the regional bonus and world news, with
 no player success interruption. AI levy bonuses feed its ordinary host projection;
 AI tax bonuses use the county tax path wherever income is distributed.
 
@@ -119,11 +120,21 @@ Opening-profile goals are personal scenario objectives exposed through the share
 
 ## Court life as data
 
-Historical ambitions are moving to data one contract at a time. The shared setup changes no start: data/ambitions_west.js, ambitions_east.js and ambitions_south.js follow data/ambitions.js, append their records to FBDATA.historicalAmbitions in order, reject an id that already exists, and add no rows yet. Their records use today's schema and checks.
+Historical ambitions are moving to data one contract at a time. The shared setup changes no start: data/ambitions_west.js, ambitions_east.js and ambitions_south.js follow data/ambitions.js, append their records to FBDATA.historicalAmbitions in order, reject an id that already exists, and add no rows yet. Their records use the same schema and checks as data/ambitions.js.
 
 ### Court life as data: historical ambitions
 
-Reserved. The historical ambition contract adds a requirement vocabulary (culture and faiths with lineage, eras, yearMin, yearMax, government forms, a named holy site or landmark, a building role, at least a number of vassals and a treasury amount, beside today's checks), a reward vocabulary (today's tax or levy bonus, a county or realm modifier id, legitimacy, a law or tradition unlock where a data id exists, a title restyle and prestige), tiers 4 to 7, and an AI pursuit chance and cost per row or government form. The default rows normandy, norway, england and sicily reproduce today and keep today's AI rule, in which the first eligible realm in sorted order founds an ambition free. Labelled regions in js/ambitions.js, js/modifiers.js (where the timed bonus is summed), js/agency.js and js/mods.js mark where the contract is read. Fields: docs/MODDING.md (Court life as data).
+A row may ask for more than territory and may give more than a timed county bonus. Requirements cover culture and faith with their ancestry, the campaign era, a year window, government forms, a holy site or landmark, a building role, a number of direct vassals and an available treasury amount. Rewards cover county modifiers, recognition by a legitimacy source, a technology, a learning tradition and whether the realm is retitled. Tiers run from count to emperor. Exact fields are in docs/MODDING.md (Court life as data).
+
+Each reward is written through its owning system (the county modifier ledger, authority recognitions, the sovereign's knowledge record and traditions), so no ambition keeps a second copy and the save format is unchanged. Modifier definitions are county scoped; a realm-wide reward marks every held county.
+
+AI pursuit is declared per row or government form. A realm that could complete the ambition tries its chance once a season in sorted order, and pays the cost from its treasury when it founds. A certain or impossible chance draws no random number. Rows without terms, including normandy, norway, england and sicily, keep the default rule, in which the first eligible realm in sorted order founds the ambition free, and add no random draws.
+
+A player claim below emperor names the row's region. An emperor claim uses the ordinary emperor recognition, and the foundation then titles the row's empire. A claim region is read as a duchy before a kingdom, so where the two share an id, as for sicily, a player below king cannot yet buy the crown through the foundation and must already be king.
+
+Technology impact is **none** (`historical_ambition_contract`): recognition of what a ruler holds is political progression. A required building, faith or government keeps its own gate, and a row's technology reward is a gift of knowledge, not a gate.
+
+The labelled regions in js/ambitions.js (title restyle), js/modifiers.js (where the timed bonus is summed), js/agency.js (pursuit terms) and js/mods.js (field validation) belong to this contract.
 
 ## Presentation
 
@@ -139,3 +150,9 @@ evaluated only on opening/refresh and activation; no background readiness badge
 is maintained. Descriptions and satisfied prerequisite checks use shared card
 disclosures; county progress and unmet requirements remain visible. Title details
 explain deadline and bonus-scope rules. Expanded disclosures survive completion.
+
+Declared requirements are ordinary checklist lines: unmet ones stay on the card
+and every one is listed in the disclosure. Each further reward is shown on the
+card as an "Also grants" line in the same list, before completion. An AI cost
+never appears to the player. Tests use `data-ambition-card`,
+`data-ambition-complete` and `.ambition-requirements`.

@@ -1,7 +1,8 @@
 /* Government receipts retain one canonical calculation per source.
-   Economy as data: typed taxes and levies. These rules are the customary
-   revenue; typed tax sources (FBDATA.taxSources, reserved and unread) extend
-   this region. */
+   Economy as data: typed taxes and levies. A realm's tax (c.tax) is the
+   total of its typed tax sources (FB.taxSourceRevenue in js/treasury.js),
+   and realmIncome also receives those lines as c.sources; the default row
+   customary_revenue keeps c.tax the customary assessment. */
 (function () {
   'use strict';
   var G = FB.governments;

@@ -332,6 +332,7 @@ window.FBDATA = window.FBDATA || {};
       historical_england:{ mode:'none', rationale:'Recognizing English unification is baseline political progression, not a researched capability.' },
       historical_sicily:{ mode:'none', rationale:'Recognizing a Sicilian island and mainland crown is baseline political progression, not a researched capability.' },
       local_folk_profiles:{ mode:'none', rationale:'Who lives in a settlement’s households, what they are called and where a neighbor can be met describe a place and its period, not a capability a household researches. Every county keeps the default households and the four default meetings without research.' },
+      historical_ambition_contract:{ mode:'none', rationale:'Court life: an ambition’s requirements and rewards are political recognition of what a ruler already holds. A row may require a building, faith or government, and the technology behind those keeps its own gate; no discovery opens the ambition list.' },
       local_commons_uprisings:{
         mode:'none',
         rationale:'Local grievances, armed county revolts, rebel independence, AI responses, and overlord-backed concession, negotiation, or suppression are baseline ruler responsibilities. Recovery remains available without research; a previously demanded privilege retains its approved terms.'
@@ -343,6 +344,10 @@ window.FBDATA = window.FBDATA || {};
       /* ----- Revolts and descent: technology impact reviews -----
          The revolt kind, historical uprising, breakaway profile, descent
          path and captivity profile contracts record their reviews here. */
+      revolt_kinds:{
+        mode:'none',
+        rationale:'A revolt kind describes why and how subjects rise against a holder: their grievance, demands, rebel realm and the answers open to each side. Revolts are consequences of rule, not researched capabilities, so no kind waits on technology; the commons revolt over tax keeps its earlier terms.'
+      },
       historical_uprisings:{
         mode:'none',
         rationale:'A dated uprising is a consequence of its place and time that befalls rulers, not a capability anyone chooses. It starts an ordinary revolt, so the baseline responses stay available without research.'
@@ -360,6 +365,16 @@ window.FBDATA = window.FBDATA || {};
         rationale:'Capture, ransom, release and treatment are what befalls a beaten leader under the captor court’s law, not a capability a household researches. Profiles change the terms only, and a captive without a matching profile keeps the default terms.'
       },
       /* ----- end revolts and descent reviews ----- */
+      /* ----- Economy as data: typed taxes and levies reviews ----- */
+      typed_tax_sources:{ mode:'none', rationale:'How a realm assesses its tax, by land, people, a faith or culture community, trade or tribute, follows its government, culture, faith and era. Every realm keeps its customary revenue, and no discovery grants or ends a tax.' },
+      extraordinary_levies:{ mode:'none', rationale:'A ruler may ask for an extraordinary levy with the consent its council or Estates require. Consent, Standing and popular support govern it; no discovery grants or blocks the asking.' },
+      /* ----- end typed taxes and levies reviews ----- */
+      /* ----- Local life: technology impact reviews ----- */
+      conditional_modifiers:{
+        mode:'none',
+        rationale:'Conditions of land, climate, season, war, holder identity, communities, development, settlement, date and nearby sites attach and detach their modifiers without research. They describe local circumstances rather than a learned capability, and their population growth and research speed effects stack on the existing rates.'
+      },
+      /* ----- end local life reviews ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],
         fallback:'Turnshoe Boots and Nasal Helm remain available without technology.',

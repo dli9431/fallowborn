@@ -2818,10 +2818,10 @@ complete and do not merge.
 
 The bundled `data/ambitions.js` defines `FBDATA.historicalAmbitions`, an ordered
 array. Each record has a stable `id`, localizable `name`/`desc`, de jure `region`,
-target player `tier` (5 duchy, 6 kingdom), `share` of counties required, one-time
-prestige, bonus (tax or levy), fractional amount, duration days, and foundedYear. The default established state compares the campaign's start.year to foundedYear. An explicitly present legacy established array of bookmark IDs overrides that default, including an empty array. Existing saved records take precedence; crossing foundedYear during play does not complete an ambition. Optional culture, capital, island duchy and mainland duchy IDs add requirements. These are bundled source definitions, not
-a new JSON-mod merge surface. Adding a new foundation also requires its semantic
-Chronicle message and technology-impact review; do not rename saved IDs.
+target `tier` (4 to 7), `share` of counties required, one-time
+prestige, bonus (tax or levy), fractional amount, duration days, and foundedYear. The default established state compares the campaign's start.year to foundedYear. An explicitly present legacy established array of bookmark IDs overrides that default, including an empty array. Existing saved records take precedence; crossing foundedYear during play does not complete an ambition. Optional culture, capital, island duchy and mainland duchy IDs add requirements. JSON mods replace or append
+records by id; the further fields are under Court life as data: historical ambitions.
+Each record's `news` text is its Chronicle message; do not rename saved IDs.
 
 `FB.historicalAmbitionRelevant(state,id,realmId)` is the inexpensive list filter.
 `FB.historicalAmbitionStatus(state,id,realmId)` returns requirements, recognition
@@ -4195,7 +4195,9 @@ Runtime mods may add or replace complete records under the top-level `modifiers`
 ```
 
 `name`, `icon`, `desc`, `scope`, and `fx` are required by convention. `scope` is
-`"county"` or `"campaign"`. `days` is an optional positive day duration; omitting it
+`"county"`, `"campaign"`, `"realm"` or `"character"`; realm and character records
+attach to a living realm or character (see Conditional modifiers under Local life as
+data). `days` is an optional positive day duration; omitting it
 creates a record with no fixed turn expiry. `upkeep.gold` is an optional seasonal charge
 and is paid only while the affected county is directly held. A later mod replaces a
 same-id definition as one atomic record.
@@ -4203,11 +4205,14 @@ same-id definition as one atomic record.
 Supported county `fx` keys are fractional `tax`, `levy`, and `buildingCost`; flat
 `commonVoice`; fractional `marketFlow`, `marketProduction`, and
 `marketProvisions` for the commodity-market model; and fractional event-tag
-keys such as `famine` and `unrest`. Supported
+keys such as `famine` and `unrest`, and fractional `populationGrowth`. Supported
 campaign keys are fractional `supplyUse`, `contribution`, `withdrawalPenalty`,
 `marchSpeed`, `battleOdds`, and seasonal `desertion`. Campaign values affect only the
 protagonist's valid participation in the active great holy war—never AI parties or an
-ordinary-war modifier array.
+ordinary-war modifier array. Realm records support fractional `populationGrowth` and
+`researchSpeed`, character records fractional `researchSpeed`. Every key must be
+registered for the record's scope in the effect key registry (below, under Local life as
+data); a mod naming any other key, or a key outside its scope, is rejected.
 
 County instances are saved as
 `state.modifiers.county[provinceId] =
@@ -4223,10 +4228,14 @@ rendered source title. Do not write these arrays directly. Use:
 - `FB.countyModifierRecords(state,pid)` / `FB.campaignModifierRecords(state)`;
   read-only overview code may use `FB.countyModifierSnapshot(state,pid)`
 - `FB.modBonus(state,key,pid)` / `FB.campaignModBonus(state,key)`
+- `FB.realmModifierRecords(state,realmId)` / `FB.characterModifierRecords(state,charId)`
+  and `FB.realmModBonus(state,key,realmId)` / `FB.characterModBonus(state,key,charId)`;
+  for these scopes `pid` in the calls above is the realm or character id
 - `FB.modifierUpkeep(state,key?)`, `FB.modifierRemainingDays(state,record)`, and
   `FB.popEffective(state)`
 
-Re-adding an id refreshes its catalog duration and semantic source without stacking.
+Re-adding an id refreshes its catalog duration and semantic source without stacking,
+unless its definition sets `maxStacks` (see Conditional modifiers).
 County records remain with the county when ownership changes. Unknown saved ids and
 malformed records are removed by additive save repair. Core definitions and the full
 lifecycle are documented in `docs/designs/modifiers.md`.
@@ -4256,15 +4265,15 @@ settlements add, and the yearly fall of county support. Its numbers are
 see Layered balance) can tune them. With the default values every start generates the
 same households and plays exactly as before these keys existed.
 
-`FBDATA.localFolkProfiles` and `FBDATA.localFolkVenues` (`data/local_folk.js`, joined by
-`data/local_folk_west.js`, `data/local_folk_east.js` and `data/local_folk_south.js`) are
-read and are mod keys (Local folk profiles and venues, below). Two further tables are
-declared for later local life data and are empty today: `FBDATA.fxKeys`
-(`data/fx_keys.js`) and `FBDATA.settlementKinds` (`data/settlement_kinds.js`); an import
-naming either is rejected as an unsupported top-level key.
-`data/modifiers_conditional.js` joins its rows into `FBDATA.modifiers`. Each joining file
-rejects an id that already exists. The record shapes are in the Local life as data
-sections of
+Four tables are declared for local life data. `FBDATA.localFolkProfiles` and
+`FBDATA.localFolkVenues` (`data/local_folk.js`, joined by `data/local_folk_west.js`,
+`data/local_folk_east.js` and `data/local_folk_south.js`) are read and are mod keys
+(Local folk profiles and venues, below). `FBDATA.fxKeys` (`data/fx_keys.js`) is the
+effect key registry below, and `FBDATA.settlementKinds` (`data/settlement_kinds.js`) is
+empty today; neither is a mod key, so an import naming `fxKeys` or `settlementKinds` is
+rejected as an unsupported top-level key. `data/modifiers_conditional.js` joins its rows
+into `FBDATA.modifiers`. Each joining file rejects an id that already exists. The record
+shapes are in the Local life as data sections of
 `docs/designs/modifiers.md`, `docs/designs/characters.md` and
 `docs/designs/provinces.md`.
 
@@ -4340,16 +4349,91 @@ data keeps them:
 
 ### Conditional modifiers
 
-`data/modifiers_conditional.js` holds a contract rows block and a content block. Its rows
-use the ordinary modifier record shape and join `FBDATA.modifiers` at load; an id that
-already exists is a load error. Nothing evaluates attach conditions yet, so a row there
-would act as an ordinary modifier. Mods keep adding modifiers under the `modifiers` key.
+A modifier with `attach` conditions joins and leaves its counties, realms or characters
+by itself. Native rows go in the contract rows and content blocks of
+`data/modifiers_conditional.js`, which join `FBDATA.modifiers` at load (an id that
+already exists is a load error); mods add them under the ordinary `modifiers` key:
+
+```json
+{
+  "name": "Fenland and frontier modifiers",
+  "modifiers": {
+    "fen_fowling": {
+      "name": "Fen Fowling", "icon": "🦆",
+      "desc": "Wildfowl and eels feed the fen villages.",
+      "scope": "county",
+      "fx": { "populationGrowth": 0.25, "famine": -0.10 },
+      "attach": { "terrain": ["marsh"], "development": [1, 4] }
+    },
+    "contested_marches": {
+      "name": "Contested Marches", "icon": "⚔",
+      "desc": "A ruler of another faith holds a county at war.",
+      "scope": "county",
+      "fx": { "unrest": 0.15 },
+      "attach": { "war": "county", "holderDiffers": ["faith"] },
+      "source": "war"
+    },
+    "scholars_patronage": {
+      "name": "Scholars' Patronage", "icon": "📚",
+      "desc": "Scholars gather at a court near a great shrine.",
+      "scope": "realm",
+      "fx": { "researchSpeed": 0.10 },
+      "attach": { "near": { "holySite": "pilgrim_roma", "within": 2 } },
+      "detach": "expiry", "days": 360, "maxStacks": 3, "stackDecay": 1
+    }
+  }
+}
+```
+
+The fields beyond the ordinary record:
+
+| Field | Value |
+|---|---|
+| `scope` | `county`, `realm` or `character` |
+| `attach` | Object of conditions, at least one; all must hold |
+| `attach.terrain` | List of terrain ids (`balance.terrainMarchMult` keys) |
+| `attach.climate` | List of `FBDATA.climateZones` ids |
+| `attach.seasonKind` | List of `FBDATA.seasonKinds` ids: the county's season kind now |
+| `attach.war` | `"county"`: the county is an objective of an active war or occupied in one; `"realm"`: the holder realm or its sovereign is at war |
+| `attach.holderDiffers` | `"culture"`, `"faith"` or a list of both: the holder's differs from the county majority's on any listed axis |
+| `attach.minorityShare` | `[least, most]` from 0 to 1: the share of the county's people in its second-largest community |
+| `attach.development` | `[least, most]` county development |
+| `attach.settlementKind` | List of settlement kind ids (`village`, `town`, `city` or an `FBDATA.settlementKinds` id) for the county's head settlement |
+| `attach.years` | `[first, last]` whole years |
+| `attach.near` | `{ "holySite": id }` (a `travelSites` id whose purpose is `pilgrimage`) or `{ "landmark": id }` (a building with `landmark.county`, standing), with optional `"within"`: 0 to 10 counties of land adjacency, default 0 |
+| `detach` | `"conditions"` (default): leaves at the first season boundary its conditions fail; `"expiry"`: each season they hold renews `days`, and the record ends when they run out |
+| `days` | Required with `"expiry"` (a whole number of at least 1); not allowed with `"conditions"` |
+| `maxStacks` | 1 to 100: each further season the conditions hold adds a stack; effects multiply by the stack count. Not with `supportPerStack` or `recoverSupport` |
+| `stackDecay` | 1 to `maxStacks`: stacks lost each season the conditions fail; the record leaves with its last stack |
+| `source` | One of the `attach` keys, recorded as the record's `sourceCondition`; default the first in this table's order |
+
+Bounds are inclusive. Every condition but `years` reads a county: a county record reads
+itself and its holder realm; a realm record reads its capital; a character record reads
+the realm the character rules and its capital, and the player character reads their home
+county with the player's realm (or that county's holder when the player rules none).
+
+Conditions are evaluated on the first day of every season, and on other days only for
+rows using `war` or `holderDiffers`, after a war starts or ends or holdings change. A
+new campaign's first attachments therefore come at its first season boundary. Records
+attached this way carry `sourceCondition`. A record of the same id granted by an event or
+code (`addModifier`) has no `sourceCondition`; the evaluator never duplicates or removes
+it. After changing `FBDATA.modifiers` or its references in place outside a mod import,
+call `FB.invalidateModifierCatalogue()`; `FB.evaluateConditionalModifiers(state,
+{ types:[...], ids:[...] })` re-evaluates at once. A malformed row, or a reference to an
+unknown terrain, climate zone, season kind, settlement kind, holy site or landmark,
+rejects the mod, for example `Mod data modifiers Modifier fen_fowling: attach.terrain
+names an unknown terrain id fen.`
 
 ### Effect key registry
 
-`FBDATA.fxKeys` (`data/fx_keys.js`) is the registry of modifier effect keys and the code
-that reads each one. It is empty, and modifier validation does not read it yet; the
-supported keys remain those listed under Temporary modifiers.
+`FBDATA.fxKeys` (`data/fx_keys.js`) lists every modifier effect key with the scopes it
+applies in, its unit (`fraction` or `flat`), the engine module that reads it, an
+optional `eventTag` flag and an optional routed `label`. The rows are those listed under
+Temporary modifiers. Every modifier row, bundled or from a mod, may name only registered
+keys valid for its scope: `Mod data modifiers Modifier x: effect key bogus is not
+registered in FBDATA.fxKeys.` and `... effect key researchSpeed does not apply at county
+scope.` reject the mod before anything changes, and a bundled fault makes every bookmark
+invalid. `fxKeys` is not a mod key, because a new key needs engine code to read it.
 
 ### Local folk profiles and venues
 
@@ -5383,7 +5467,8 @@ data in two forms.
   a mod cannot add to them yet. Their record shapes are fixed here so the
   regional files can be authored against them. A regional table joins its
   shared table at load, and an id another file already declares stops the
-  load with an error.
+  load with an error. The tax source and extraordinary levy tables are live
+  (Typed taxes and levies below).
 
 Protected default row ids: `customary_council` and `customary_estates`
 (`institutionRules`), `customary_revenue` (`taxSources`), `customary_demand`
@@ -5495,17 +5580,78 @@ through `FB.balanceFor` with the player's realm as the subject. Ranges:
 the basket known market goods to shares of zero or more; each custom list at
 most 32 non-empty ids.
 
-Reserved tables (`data/tax_sources.js`, regional rows in `data/taxes_west.js`,
+Fiscal crisis consequences are the balance key `fiscalCrisisConsequences`, a
+list of at most 16 entries `{ effect:'support'|'standing'|'authority',
+perStage?, fromStage?, targets? }`. Once the crisis stage reaches
+`fromStage` (a whole number from 0 to 20; default 0), an entry changes its
+effect by `perStage` (-100 to 100) times the stage. Without `perStage` it
+costs the matching `fiscalCrisis` step (`supportStep`, `standingStep` or
+`authorityStep`) times the stage. `support` is popular support in the
+counties the player holds directly, `authority` is crown authority, and
+`standing` is Standing with the `targets` it names, at least one of
+`liege` and `vassals` (the player's direct vassals); only `standing` takes
+targets. Entries of one effect add up. The default list is one entry per
+effect with standing reaching both targets, which is the crisis cost before
+the list existed. `extraordinaryLevyEstatesConsent` 0.5 (0 to 1) is the vote
+chance the Estates need to consent to a levy (below).
+
+Tax tables (`data/tax_sources.js`, regional rows in `data/taxes_west.js`,
 `data/taxes_east.js` and `data/taxes_south.js` as `FBDATA.taxes_<region>` and
-`FBDATA.levies_<region>`):
+`FBDATA.levies_<region>`). A mod may add or replace rows of `taxSources` and
+`extraordinaryLevies` by id; a replaced row is replaced whole and no row can be
+removed. Ids are lowercase letters, digits and underscores. A mod naming
+either table is rejected unless every row of the composed table passes the
+checks below, so a row may name a faith, culture, government form or era the
+same mod adds.
 
 - `FBDATA.taxSources[id]`: `{ name, basis:'development'|'population'|'community'|'market_flow'|'land'|'tribute',
   rate, community?:{ faith?, culture? }, eligibility?:{ governmentForms?,
   cultures?, faiths?, eras?, holderFaith?:'same'|'other' }, standing?,
-  support?, collectionCost? }`. The default row reproduces today's county,
-  settlement and dues income for the player and every AI realm.
+  support?, collectionCost? }`. A realm's seasonal tax is the sum of one line
+  per row its eligibility admits: the row's basis times `rate` (0 to 1000),
+  less `collectionCost` (0 to 0.95) as a share. The bases are `development`
+  (the customary settlement assessment: county development, settlements and
+  population at the county tax rates), `population` (thousands of people in
+  the counties the realm holds directly), `community` (thousands of people
+  there of the row's `community` faith and/or culture, which such a row must
+  name and no other row may), `market_flow` (the goods carried into and out of
+  those counties last season), `land` (one per directly held county) and
+  `tribute` (the customary assessment of the realm's direct subjects; each
+  subject pays its liege that rate on its own assessment, and the liege
+  collects it less the collection cost). Eligibility lists name known
+  government forms, cultures, faiths and eras; the realm's government form,
+  ruler's culture, realm faith and campaign era must each be listed where a
+  list is given, so a row naming a place or people a world lacks is simply
+  inert. `holderFaith`, on community rows only, counts only communities whose
+  faith is the `same` as the realm's, or `other`. `support` (-100 to 100)
+  changes popular support in the counties the collecting realm holds directly
+  while the row applies, a community row in proportion to that community's
+  share of each county; `standing` (-100 to 100) changes the player's
+  Standing with each direct vassal while the player's own realm collects the
+  row. The same rows give the player's tax and every AI realm's, and a direct
+  vassal's dues are its liege's share of its own total. The protected default
+  row `customary_revenue` is `{ name:'Customary revenue', basis:'development',
+  rate:1 }`; it reproduces the customary tax exactly.
 - `FBDATA.extraordinaryLevies[id]`: `{ name, days, yield, standing?, support?,
-  consent?:'council'|'estates' }`.
+  consent?:'council'|'estates', eligibility? }`. Imposing a levy collects
+  `yield` (above 0, at most 20) times the realm's seasonal tax from its
+  sources, rounded up, into its treasury at once; the player's direct
+  vassals lose `standing` once; and `support` applies in the realm's directly
+  held counties for `days` (1 to 3600), during which the levy cannot be
+  imposed again. `consent` asks the player's council (refused while crown
+  authority is too weak) or the Estates the player sits in (refused while
+  their vote chance is below `extraordinaryLevyEstatesConsent`); where the
+  player has no council or Estates, it needs none. `eligibility` takes the
+  tax source lists except `holderFaith`. A fiscal settlement also forbids
+  levies. Only `{ start, end }` per levy and realm is saved while its support
+  lasts; a saved levy whose row a mod no longer has is inert until it ends.
+  A levy reaches the player through a deed routine: a declarative deed whose
+  `deedRoutines` record is `{ operation:'extraordinary_levy',
+  extraordinaryLevy:<levy id>, costs? }`. The deed is listed while the levy's
+  eligibility admits the player's landed realm, its first blocker is the
+  levy's, and its Details list what it collects, its Standing and support
+  costs and the consent it needs. `extraordinaryLevy` is required by that
+  operation and allowed with no other.
 
 ### Market profiles
 
@@ -6453,19 +6599,104 @@ programme ids are `martial`, `mounted`, `lists`, `foot_races`, `horse_races` and
 
 ### Court life as data: historical ambitions
 
-Reserved for the historical ambition contract; the engine reads none of these fields
-yet. The default rows are `normandy`, `norway`, `england` and `sicily`, which keep
-today's AI rule: the first eligible realm in sorted order founds an ambition free. The
-contract adds:
+A `historicalAmbitions` record names its `region` in the catalogue of its `tier`:
 
-- `requirements`: culture and faiths with lineage, `eras`, `yearMin`, `yearMax`,
-  `governmentForms`, a named holy site or landmark, a building role, at least a number
-  of vassals and a treasury amount, beside today's checks.
-- `rewards`: today's tax or levy bonus, a county or realm modifier id, legitimacy, a law
-  or tradition unlock where a data id exists, a title restyle and prestige.
-- `tier` from 4 to 7.
-- `ai`: `{ chance, cost }` per row or government form; a row without it keeps the
-  default rule.
+| `tier` | Title | `region` | Counties the `share` is taken from |
+| --- | --- | --- | --- |
+| 4 | count | a county id | that county |
+| 5 | duke | a duchy id | the duchy, and at least two counties |
+| 6 | king | a kingdom id | the kingdom |
+| 7 | emperor | an empire id, written without an `e_` prefix | every county of its kingdoms |
+
+Every record keeps today's checks: count rank or higher, `culture`, the county share,
+`capital`, `island` and `mainland`, peace, and independence for a king or emperor (a duke
+may also serve a king or emperor). A player below the row's rank pays the ordinary price
+of recognition. An imperial crown follows the ordinary emperor recognition (a sovereign
+holding the majority of two kingdoms), and the foundation then titles the row's empire. A
+county foundation gives the realm the plain realm name of that county. Where a kingdom id
+is also a duchy id (`sicily`, `brittany`, `aquitaine`, `burgundy`), recognition reads the
+duchy, so a player below king cannot buy the crown through a tier 6 row there and must
+already be king.
+
+`prestige`, `bonus`, `amount` and `days` remain required. An `amount` of 0 grants no
+county bonus. Row ids must not be `tax_reward`, `levy_reward`, `prestige_reward`,
+`modifier_reward`, `legitimacy_reward`, `technology_reward` or `tradition_reward`.
+
+`requirements`, `rewards` and `ai` are optional. Each must be a non-empty object with
+known fields and ids, or the whole import is rejected with a message that starts with
+`historicalAmbitions.<id>`.
+
+#### Requirements
+
+All declared requirements apply together with the checks above.
+
+| Field | Value | Meaning |
+| --- | --- | --- |
+| `cultures` | 1-64 unique culture ids | The ruler's culture is one of them or descends from one. |
+| `faiths` | 1-64 unique faith ids | The ruler's faith is one of them or descends from one. |
+| `eras` | 1-64 unique era ids | The campaign's era, which is fixed by its start. |
+| `yearMin`, `yearMax` | integers 1-10000, `yearMin` not above `yearMax` | Compared with the current year. |
+| `governmentForms`, `governmentLabel` | unique government form ids and a text of at most 2000 characters, always together | The realm uses one of the forms. The card shows the label. |
+| `holySite` | a `travelSites` id restricted by `religions` or `religionGroups` | The founder, or a subordinate, holds its county. |
+| `landmark` | a building id with `landmark` | The founder, or a subordinate, holds its county and the building stands there. |
+| `buildingRole` | a building role | The player owns such a building; an AI realm has one standing in a county it holds itself. |
+| `vassals` | integer 1-1000 | Living direct vassals. |
+| `treasury` | 1-10000000 | Available treasury. It is checked, not spent. |
+
+A ruler whose culture, faith or era does not fit, or for whom `yearMax` has passed, is
+not shown the card.
+
+#### Rewards
+
+Rewards come with the top-level prestige and county bonus.
+
+| Field | Value | Effect at completion |
+| --- | --- | --- |
+| `modifiers` | 1-8 rows `{ id, on }` with a county-scope modifier id | `on:"capital"` marks the row's `capital` if held, else the founder's seat, else a held county of the region. `"region"` marks every held county of the region, `"held"` every county the founder holds. The modifier keeps its own duration. |
+| `legitimacy` | a legitimacy source that a county or a realm can issue and that is not institutional | Records recognition of the founder's realm, issued by the reward county where the source allows a county, otherwise by the living liege or the realm itself. |
+| `technology` | a technology id | The founder's sovereign realm gains it as completed knowledge. |
+| `tradition` | a `techTraditions` id | Added to the sovereign realm's learning traditions. |
+| `title` | `true` (default) or `false` | `false` leaves the realm's name as it is. A player who is raised to duke or king by the foundation is still titled for the claimed region. |
+
+Recognition, knowledge and modifiers are ordinary records of their own systems, so saves,
+expiry and later rules treat them like any other.
+
+#### AI pursuit
+
+`ai` holds `chance` (0-1), `cost` (0-10000000) and `governmentForms`, an object keyed by
+government form id whose entries hold `chance` and `cost`. An entry for the realm's form
+replaces the row's `chance` and `cost` as a whole. A missing `chance` is 1 and a missing
+`cost` is 0. Each season, in sorted realm order, every realm that could complete the
+ambition now tries once; the first success founds it and pays `cost` from its treasury.
+The player never pays `cost`.
+
+A row without terms for a realm keeps the default rule: the first eligible realm in
+sorted order founds the ambition free. The default rows `normandy`, `norway`, `england`
+and `sicily` declare none of the three fields.
+
+```json
+{
+  "name": "Judah restored",
+  "modifiers": {
+    "pilgrim_peace": {
+      "name": "Pilgrim Peace", "icon": "✡", "desc": "Pilgrims keep the roads open.",
+      "scope": "county", "days": 720, "fx": { "commonVoice": 5 }
+    }
+  },
+  "historicalAmbitions": [{
+    "id": "restore_judah", "name": "Restore Judah",
+    "desc": "Gather the hill country beneath one court.", "news": "{realm} restores Judah.",
+    "region": "jerusalem", "tier": 5, "capital": "jerusalem", "share": 0.5,
+    "prestige": 90, "bonus": "tax", "amount": 0, "days": 360,
+    "requirements": { "faiths": ["jewish"], "holySite": "pilgrim_jerusalem_jewish" },
+    "rewards": {
+      "modifiers": [{ "id": "pilgrim_peace", "on": "capital" }],
+      "legitimacy": "civic_acceptance"
+    },
+    "ai": { "chance": 0.5, "cost": 100 }
+  }]
+}
+```
 
 ## Technology
 
@@ -7733,9 +7964,8 @@ Five tables load after `data/political_institutions.js`:
 `FBDATA.revoltKinds` (`data/revolt_kinds.js`), `FBDATA.historicalUprisings`
 (`data/uprisings.js`), `FBDATA.breakawayProfiles`
 (`data/breakaway_profiles.js`), `FBDATA.descentPaths` (`data/descent_paths.js`)
-and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). A table is a mod
-key once its subsection below says so; until then nothing reads it and a mod
-naming it is refused as an unsupported key.
+and `FBDATA.captivityProfiles` (`data/captivity_profiles.js`). Each table is
+read by the engine and is a mod key; its subsection below gives the fields.
 [designs/war.md](designs/war.md#revolts-and-descent-as-data) and
 [designs/descent.md](designs/descent.md#revolts-and-descent-as-data) give the
 record shapes each table will accept. The protected default row ids, the only
@@ -7775,8 +8005,82 @@ number. The meanings are in designs/war.md (Revolt balance); the earlier keys of
 
 ### Revolt kinds
 
-Not yet a mod key. Shape: designs/war.md (Revolt kinds). Default row
-`commons_tax`.
+`revoltKinds` is an object keyed by snake_case kind id, merged by id: a row the
+mod names replaces the row before it whole. The default row `commons_tax`, the
+commons revolt over tax, may be replaced but not removed. A record:
+
+| Field | Value |
+|---|---|
+| `name` | required display text |
+| `desc` | optional display text |
+| `grievance.support` | `county`, the only threshold source |
+| `grievance.demand` | `{kind, id, level}` or null. `kind`: `privilege` (`id` a privilege whose effect is a county modifier), `toleration` (`id` a county modifier), `law` (`id` a royal policy with `states: "levels"`, not a war law, `level` one of its level ids; a won law moves the player's royal policy to that level, and grants nothing against an AI holder), `office` (`id` an authority office held over a county or a realm), `claimant` or `independence` (no `id`). A privilege's or toleration's modifier may not be one a royal policy level maintains, such as `tolerated_minorities`, since the royal policy upkeep would remove it |
+| `grievance.mismatch` | `faith`, `culture` or null |
+| `grievance.taxBurden` | true or false: the revolt also withholds collection and muster |
+| `grievance.exempt` | privilege ids whose holders have no grievance |
+| `eligibility` | `eras` (era ids), `yearMin`, `yearMax` (whole years), `cultures` and `faiths` (ids; a parent covers its lineage), `governments` (government form ids), `systems` (system ids that must be available); each list non-empty |
+| `warningDays`, `activeDays` | whole numbers 1 to 3600 |
+| `cooldownDays` | whole number 0 to 7200 |
+| `discoverySupport`, `musterSupport`, `recoverySupport` | numbers -100 to 100 |
+| `spread` | `{adjacent: true or false, support: -100 to 100}` |
+| `rebelRealm` | `government` (a government form id or null), `culture` and `faith` (`county`, `leader`, `claimant` or null), `color` and `independentColor` (`#rrggbb`) |
+| `victory` | `{kind, id, level}` as for a demand, or null for `independence` |
+| `defeat` | `supportChange` (-100 to 100) and `cooldownDays` (0 to 7200) |
+| `responses.player` | a list of `{id, cost, chance}`: `id` one of `concede`, `negotiate`, `suppress`, each at most once; `cost` 0 to 10 multiplies the gold price; `chance` -1 to 1 adds to the odds. An answer missing from a listed set is not offered |
+| `responses.ai` | weights `negotiate`, `suppress`, `concede`, each 0 to 100 (defaults 1, 1, 0) |
+| `events` | event ids for the commons uprising's `warning`, `begins` and `spread` moments |
+| `news` | text, or a `{forms}` record, for `warning`, `ai_settlement`, `muster`, `occupied`, `independence`, `installed`, `granted` and `ended`, with the placeholders `{county}`, `{counties}`, `{men}`, `{realm}` and `{reason}` |
+
+Every other field is refused. A number left out reads the revolt balance key
+(designs/war.md, Revolt kinds), so retuning a balance key still retunes every
+kind that does not set its own. A row is checked against the catalogue the mod
+produces, so it may name a privilege, modifier, policy, office, government form
+or event the same mod adds; a faulty row refuses the whole mod before anything
+changes. A kind with a `claimant` outcome or template source, or an `office`
+outcome, never starts from the monthly scan; it starts only through
+`FB.startRevolt` with a claimant or leader. Saves store a non-default kind id on
+the revolt record. A save whose kind is no longer in the catalogue restores the
+revolt as `commons_tax`.
+
+```json
+{
+  "name": "Revolts of faith and claim",
+  "modifiers": {
+    "granted_worship": {
+      "name": "Granted Worship", "icon": "🕊", "scope": "county",
+      "desc": "The holder has conceded this county’s worship to the rebels.",
+      "fx": { "unrest": -0.05, "commonVoice": 2 }
+    }
+  },
+  "revoltKinds": {
+    "faith_toleration": {
+      "name": "Rising for toleration",
+      "desc": "A county of another faith rises to keep its worship.",
+      "grievance": { "support": "county", "mismatch": "faith",
+        "demand": { "kind": "toleration", "id": "granted_worship" } },
+      "discoverySupport": -10,
+      "warningDays": 60,
+      "spread": { "adjacent": true, "support": -10 },
+      "rebelRealm": { "culture": "county", "faith": "county", "color": "#4a6fa5", "independentColor": "#3f5f8f" },
+      "victory": { "kind": "toleration", "id": "granted_worship" },
+      "defeat": { "supportChange": -10, "cooldownDays": 1080 },
+      "responses": {
+        "player": [ { "id": "concede", "cost": 0.5 }, { "id": "negotiate", "chance": 0.1 } ],
+        "ai": { "negotiate": 3, "suppress": 1 }
+      },
+      "news": { "warning": "The faithful of {county} demand the right to keep their worship." }
+    },
+    "claimant_rising": {
+      "name": "Rising for a claimant",
+      "grievance": { "support": "county", "demand": { "kind": "claimant" } },
+      "rebelRealm": { "government": "lineage_kingship", "culture": "claimant", "faith": "claimant" },
+      "victory": { "kind": "claimant" },
+      "responses": { "ai": { "negotiate": 0, "suppress": 1 } },
+      "news": { "installed": "The counties of {counties} pass to {realm}, the claimant’s realm." }
+    }
+  }
+}
+```
 
 ### Historical uprisings
 
@@ -9479,7 +9783,7 @@ freedomTerms replaces or appends complete stable-id bands in order, up to 32 eff
 
 Regional foundations and federate terms
 
-historicalAmbitions accepts up to 128 complete records replaced or appended by unique id. Each declares name, desc and news (bounded English text), region and tier (duchy 5 or kingdom 6), share in (0,1], prestige 0-10000, bonus tax or levy, amount 0-1 and days 1-36000. Optional culture, capital, foundedYear, established bookmark ids and island/mainland duchies constrain the same canonical foundation checks. References resolve against the effective candidate catalogue. The declaration controls both player and seasonal AI completion. News registers at publication as news.ambition.<id>; tax_reward and levy_reward are reserved message ids. Save records retain the declaration id and original completion/expiry turns. Repeat completion does not repeat rewards or title changes.
+historicalAmbitions accepts up to 128 complete records replaced or appended by unique id. Each declares name, desc and news (bounded English text), region and tier (county 4, duchy 5, kingdom 6 or empire 7), share in (0,1], prestige 0-10000, bonus tax or levy, amount 0-1 and days 1-36000. Optional culture, capital, foundedYear, established bookmark ids and island/mainland duchies constrain the same canonical foundation checks. Optional requirements, rewards and ai objects are described under Court life as data: historical ambitions. References resolve against the effective candidate catalogue. The declaration controls both player and seasonal AI completion. News registers at publication as news.ambition.<id>; the reward message ids are reserved. Save records retain the declaration id and original completion/expiry turns. Repeat completion does not repeat rewards or title changes.
 
 federateContractTerms contains at most 128 complete templates. payPerSeason is 0-10000, initialPay is 0-100000, durationDays is 1-36000 and renewWindowDays is a nonnegative integer below durationDays. service, land, recognition and autoRenew retain the modes described above. Shared term expansion, current actor checks, separate consent, initial payment, renewal and service ledgers remain authoritative. New template ids can be referenced by imported story parameters. Opening helper tables remain internal source organization; author new openings through storyInstances and bookmarks.
 
@@ -9509,6 +9813,7 @@ Routine operations. `operation` names one trusted engine transaction from the de
 | contingent_command | a ruler's contingent the player may take and does not yet lead | the command status | the player takes the contingent |
 | host_demobilization | the player's own war and field host, not a great holy war host | none | the host is sent home |
 | claim_renunciation | a fabricated claim | none | the claim is renounced |
+| extraordinary_levy | a landed player whose realm the named levy's eligibility admits | the levy quote's first blocker (no land, already in force, a fiscal settlement, withheld council or Estates consent, no receiving treasury, nothing to collect) | the extraordinary levy named by the routine's extraordinaryLevy field (Economy as data, Typed taxes and levies) |
 
 The built-in hire_mercs (15 gold), demand_taxes, renew_castellany, resign_castellany, seek_field_command, demuster_host and abandon_claim run from such routines with the outcomes and draw order of their former handlers. Hiring a company shows its gold cost in the Deeds details, and a short purse now reads with the shared cost wording.
 
