@@ -363,6 +363,12 @@ window.FBDATA = window.FBDATA || {};
         rationale:'Capture, ransom, release and treatment are what befalls a beaten leader under the captor court’s law, not a capability a household researches. Profiles change the terms only, and a captive without a matching profile keeps the default terms.'
       },
       /* ----- end revolts and descent reviews ----- */
+      /* ----- Local life: technology impact reviews ----- */
+      conditional_modifiers:{
+        mode:'none',
+        rationale:'Conditions of land, climate, season, war, holder identity, communities, development, settlement, date and nearby sites attach and detach their modifiers without research. They describe local circumstances rather than a learned capability, and their population growth and research speed effects stack on the existing rates.'
+      },
+      /* ----- end local life reviews ----- */
       equipment_mail_chausses:{
         mode:'hard', tech:['mail_hauberks'],
         fallback:'Turnshoe Boots and Nasal Helm remain available without technology.',

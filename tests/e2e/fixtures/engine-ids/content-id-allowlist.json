@@ -29,6 +29,10 @@
     {
       "table": "itemCarry",
       "reason": "Carried-item placements keyed by item art kind, the same namespace as the built-in item art kinds the painter already draws; presentation only, never content records or gameplay identities."
+    },
+    {
+      "table": "fxKeys",
+      "reason": "Effect key registry: each key names the modifier effect field its engine consumer already reads (tax, levy, commonVoice and the like), with scopes, unit and consumer for validation; schema field names, never content records or gameplay identities."
     }
   ],
   "hooks": [
