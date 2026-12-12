@@ -750,7 +750,7 @@ Add a period ambition to its region's ambitions file as one historicalAmbitions 
 
 ## Economy as data
 
-The council and Estates, taxes and the treasury, county markets and field supply keep their tuning in data. Each system's constants are balance keys in its own data file (data/institution_rules.js, data/tax_sources.js, data/market_profiles.js, data/supply_traditions.js) with the values the engine used before, read through FB.balanceFor, so tune them by era, government form, bookmark or mod balance rather than by editing engine code. Change a key in the layer that owns the difference: a government form for its own realms, a bookmark for one start, a mod for a whole campaign. An object or list key is replaced whole, so restate every row you keep. Typed tables for each system are reserved, empty and not yet read, except the council and Estates tables and the tax sources and levies below; regional rows go in their region's file and join the shared table at load, rejecting an id another file declares. Exact keys, values, ranges, reserved shapes and the protected default row ids are in docs/MODDING.md (Economy as data). Technology impact is none: the move changes no eligibility.
+The council and Estates, taxes and the treasury, county markets and field supply keep their tuning in data. Each system's constants are balance keys in its own data file (data/institution_rules.js, data/tax_sources.js, data/market_profiles.js, data/supply_traditions.js) with the values the engine used before, read through FB.balanceFor, so tune them by era, government form, bookmark or mod balance rather than by editing engine code. Change a key in the layer that owns the difference: a government form for its own realms, a bookmark for one start, a mod for a whole campaign. An object or list key is replaced whole, so restate every row you keep. Each system also has live typed tables, described below; regional rows go in their region's file and join the shared table at load, rejecting an id another file declares. Exact keys, values, ranges, shapes and the protected default row ids are in docs/MODDING.md (Economy as data). Technology impact is none: the move changes no eligibility.
 
 ### Council and Estates
 
@@ -770,7 +770,15 @@ typed-taxes.spec.js compares seeded 867 and 1066 seasons with the code before ta
 
 ### Market profiles
 
-The terrain output table, demand ratios, coastal, building and development terms, the war shock, the crisis ratio and price smoothing are balance keys in data/market_profiles.js. Terrain rows, demand profiles and declared shocks are reserved for its default and content blocks.
+The terrain output table, demand ratios, coastal, building and development terms, the war shock, the crisis ratio and price smoothing are balance keys in data/market_profiles.js. Author the rest as rows in that file's content block, or under the same keys in a JSON mod; keep the default block's customary_demand row.
+
+- A regional or cultural taste (wine and its abstention, a fast, a luxury habit) is a marketDemandProfiles row: cultures, faiths, optional calendar seasons and a multiplier per good. The county's live community shares weight it, so never write it per county.
+- A harvest failure, fair season or plague is a marketShocks row: dated, seasonal or by climate zone, with places named by county or title id and a duration in seasons. It is read from the date, needs no event and saves nothing; use an event's market shock only for what a choice causes.
+- A regional advantage in one bookmark world, where the duchy ids of data/markets.js do not reach, is a marketEndowmentWorlds entry for that bookmark.
+- A terrain's output changes through the balance table for an era or government form, or a marketTerrainOutput row for a mod that retunes single goods.
+- A new food or carriage good declares role on its marketGoods row (a second food good takes a foodShare); never test a good's id in engine code. A mod replaces marketGoods whole.
+
+A row naming a place, culture or faith a world lacks is inert there. market-profiles.spec.js compares seeded 867 and 1066 seasons with the code before these tables and imports two independent JSON mods: a second food good with a dated shock and a faith demand profile, and terrain, climate shock and bookmark endowment rows. Exact fields and ranges are in docs/MODDING.md (Market profiles). Technology impact is none (market_profiles).
 
 ### Supply traditions
 

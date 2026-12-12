@@ -3251,6 +3251,7 @@ window.FBMODS = window.FBMODS || [];
     validateTypedTaxes(mod);
     validateInstitutionVocabulary(mod);
     validateSupplyTraditions(mod);
+    validateMarketContent(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -4087,6 +4088,7 @@ window.FBMODS = window.FBMODS || [];
     applyTypedTaxes(mod);
     applyInstitutionVocabulary(mod);
     applySupplyTraditions(mod);
+    applyMarketContent(mod);
     if (mod.seasonKinds) mergeTable(FBDATA.seasonKinds, mod.seasonKinds);
     if (mod.climateZones) mergeTable(FBDATA.climateZones, mod.climateZones);
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
@@ -4714,6 +4716,41 @@ window.FBMODS = window.FBMODS || [];
     return mod;
   }
   /* ===== end supply tradition validator ===== */
+
+  /* ===== Economy as data: typed market table validator =====
+     Mods may add or replace terrain output rows (marketTerrainOutput),
+     demand profiles (marketDemandProfiles), declared shocks (marketShocks)
+     and bookmark world endowment tables (marketEndowmentWorlds), merged by
+     id; a row the mod names replaces the one before it whole. The roots stay
+     out of the effective catalogue fingerprint until a mod authors them.
+     validateBeforeApply calls validateMarketContent after the supply
+     traditions, on the staged catalogue, so a row may name a good, culture,
+     faith, climate zone or endowment the same mod adds; only the mod's own
+     rows are checked. M.apply calls applyMarketContent after the supply
+     traditions and replaces each table, which refreshes the compiled demand
+     profiles. */
+  var MARKET_ROOTS = ['marketTerrainOutput', 'marketDemandProfiles', 'marketShocks', 'marketEndowmentWorlds'];
+  MARKET_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
+  function validateMarketContent(mod) {
+    var touched = MARKET_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    var faults = FB.marketContentFaults(FBDATA, mod);
+    if (faults.length) fail(touched[0], faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applyMarketContent(mod) {
+    MARKET_ROOTS.forEach(function (key) {
+      if (own(mod, key)) FBDATA[key] = combinedTable(FBDATA[key], mod[key], key);
+    });
+    return mod;
+  }
+  /* ===== end typed market table validator ===== */
 
   /* Period appearance. validateBeforeApply calls validatePeriodAppearance
      after content periods; M.apply calls applyPeriodAppearance after it

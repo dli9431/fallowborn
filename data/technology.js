@@ -384,6 +384,9 @@ window.FBDATA = window.FBDATA || {};
       supply_depots:{ mode:'none', rationale:'A depot is a duty of an existing building role: the building keeps its own construction and technology gates, and a depot only refills hosts in range from the finite stock of its county.' },
       supply_trains:{ mode:'none', rationale:'A supply train is a unit class of the supply_train role; any technology or culture it needs is the class’s own requiresTech or culture gate. The role itself grants nothing, and no shipped class has it.' },
       /* ----- end supply traditions reviews ----- */
+      /* ----- Economy as data: market profiles review ----- */
+      market_profiles:{ mode:'none', rationale:'What a county produces, asks for and suffers follows its land, weather, communities and dated events. Good roles, demand profiles, declared shocks and endowment tables describe those circumstances; no discovery grants or blocks them, and every county keeps its market.' },
+      /* ----- end market profiles review ----- */
       /* ----- Local life: technology impact reviews ----- */
       conditional_modifiers:{
         mode:'none',
