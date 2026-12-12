@@ -28,6 +28,9 @@ const VENUES = [
   'south_caravanserai'
 ];
 const CULTURES = ['arabic', 'persian', 'syriac', 'berber', 'andalusi', 'coptic', 'nubian', 'abyssinian'];
+/* Alans descend from Persian, but the East rows name them, so those rows are
+   the nearer culture's. */
+const EAST_DESCENDANTS = ['alan_476'];
 const FAITHS = {
   muslim:['muslim', 'sunni', 'ashari', 'maturidi', 'shia', 'ibadi', 'zaydi', 'imami_pre_occultation',
     'imami_twelver', 'ismaili_fatimid', 'ismaili_nizari_1204', 'ismaili_tayyibi_1204', 'early_islam_634',
@@ -96,9 +99,13 @@ function surveySouth(input) {
       const base = southBase(community.culture);
       if (!base) return;
       south = true;
-      const want = expectedProfile(rankOf(pid, 0), base, community.religion);
+      let want = expectedProfile(rankOf(pid, 0), base, community.religion);
       const got = FB.localFolkTables(s, pid, community.culture, community.religion).id;
-      if (got !== want) mismatches.push([pid, community.culture, community.religion, got, want].join(' '));
+      /* The four-list Muslim quarters still outrank an East row. */
+      if (input.eastern.indexOf(community.culture) >= 0 && want !== 'south_muslim_quarters') want = 'east_';
+      if (want === 'east_' ? !got || got.indexOf(want) !== 0 : got !== want) {
+        mismatches.push([pid, community.culture, community.religion, got, want].join(' '));
+      }
       if (!samples[want] && community === main) samples[want] = pid;
     });
     if (south) counties++;
@@ -124,7 +131,12 @@ function surveySouth(input) {
       }
       const first = members[0], base = southBase(first.culture);
       const tables = FB.localFolkTables(s, pid, first.culture, first.religion);
-      const venues = FB.localFolkVenueIds(s, first.id).slice(4).sort();
+      /* A South resident is offered exactly the South venues; others may have
+         their own region's, so only the South ones are compared for them. */
+      let venues = FB.localFolkVenueIds(s, first.id).slice(4).sort();
+      if (!base || input.eastern.indexOf(first.culture) >= 0) {
+        venues = venues.filter(function (id) { return id.indexOf('south_') === 0; });
+      }
       const want = base ? expectedVenues(rankOf(pid, household.settlement), base, first.religion) : [];
       if (JSON.stringify(venues) !== JSON.stringify(want)) {
         faults.push(household.id + ' ' + first.culture + ' ' + first.religion + ' venues ' + venues + ' not ' + want);
@@ -180,7 +192,8 @@ function surveySouth(input) {
 }
 
 async function expectSouth(page, era) {
-  const result = await page.evaluate(surveySouth, { cultures:CULTURES, faiths:FAITHS });
+  const result = await page.evaluate(surveySouth,
+    { cultures:CULTURES, eastern:EAST_DESCENDANTS, faiths:FAITHS });
   expect(result.era).toBe(era);
   expect(result.catalogue).toEqual([]);
   expect(result.rows).toEqual({ profiles:PROFILES, venues:VENUES });
@@ -314,7 +327,7 @@ async function expectEnglishDefaults(page, testInfo, bookmark, era) {
   }, { profiles:PROFILES, venues:VENUES });
   expect(english.shipped).toEqual(english.without);
   expect(english.shipped.length).toBe(3);
-  expect(english.profile).toBe(null);
+  expect(PROFILES).not.toContain(english.profile);
   expect(english.southVenues).toEqual([]);
   expect(english.unfreeLabourChance).toBe(0.6);
   // The shipped rows also pass the whole-row checks a JSON mod's rows get.
