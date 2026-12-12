@@ -4256,17 +4256,17 @@ settlements add, and the yearly fall of county support. Its numbers are
 see Layered balance) can tune them. With the default values every start generates the
 same households and plays exactly as before these keys existed.
 
-Four tables are declared for later local life data and are empty today:
+Three tables are declared for later local life data and are empty today:
 `FBDATA.fxKeys` (`data/fx_keys.js`), `FBDATA.localFolkProfiles` and
 `FBDATA.localFolkVenues` (`data/local_folk.js`, joined by `data/local_folk_west.js`,
-`data/local_folk_east.js` and `data/local_folk_south.js`) and `FBDATA.settlementKinds`
-(`data/settlement_kinds.js`). `data/modifiers_conditional.js` joins its rows into
-`FBDATA.modifiers`. Each joining file rejects an id that already exists. None of the
-four tables is a mod key yet: an import naming `fxKeys`, `localFolkProfiles`,
-`localFolkVenues` or `settlementKinds` is rejected as an unsupported top-level key. Their
-reserved record shapes are in the Local life as data sections of
-`docs/designs/modifiers.md`, `docs/designs/characters.md` and
-`docs/designs/provinces.md`.
+`data/local_folk_east.js` and `data/local_folk_south.js`).
+`data/modifiers_conditional.js` joins its rows into `FBDATA.modifiers`. Each joining
+file rejects an id that already exists. None of the three tables is a mod key yet: an
+import naming `fxKeys`, `localFolkProfiles` or `localFolkVenues` is rejected as an
+unsupported top-level key. Their reserved record shapes are in the Local life as data
+sections of `docs/designs/modifiers.md` and `docs/designs/characters.md`. Settlement
+kinds (`FBDATA.settlementKinds` and `FBDATA.settlementKindWorlds`, in
+`data/settlement_kinds.js`) are mod keys; see Settlement kinds below.
 
 ### Local life balance keys
 
@@ -4284,7 +4284,7 @@ reserved record shapes are in the Local life as data sections of
 | `localFolkTraderStationChance` | `{ "city":0.25 }` | Per settlement kind, the chance that a trading resident is gentry | settlement kind id to a number from 0 to 1 |
 | `localFolkActivityCooldownDays` | `30` | Days before the player can share another local activity with the same resident | whole number from 0 to 3600 |
 | `settlementMarketWeights` | `{ "city":1.6, "town":1.25, "castle":0.9 }` | Market stock each visible settlement of that kind adds to its county | settlement kind id to a number from 0 to 100 |
-| `settlementMarketWeightDefault` | `0.55` | Weight of a settlement kind `settlementMarketWeights` does not list | number from 0 to 100 |
+| `settlementMarketWeightDefault` | `0.55` | Weight of a settlement kind that `settlementMarketWeights` does not list and whose kind row declares no `marketWeight` | number from 0 to 100 |
 
 Household ages: the head of a couple is `head` years old; the spouse differs by
 `spouseOffset` and is then held within `spouse`. Each child is at most `childMax` years
@@ -4330,8 +4330,10 @@ households at the next arrival, New Year or household change in that county.
 Engine code names no local life content id except these default rows. Later local life
 data keeps them:
 
-- settlement kinds `village`, `town` and `city`, the kinds settlement promotion
-  produces; `village` is also the fallback profession pool;
+- settlement kinds `village`, `town` and `city`, the rows of
+  `data/settlement_kinds.js` that the released 867 and 1066 worlds keep; `village` is
+  also the fallback profession pool, and a generated site without a former kind
+  starts as a `village`;
 - the local folk profile `default`, which is the `localFolk*` balance keys above;
 - the local folk venues `commons`, `work`, `worship` and `hospitality`, which queue the
   events `local_folk_commons`, `local_folk_work`, `local_folk_worship` and
@@ -4358,8 +4360,81 @@ default profile (the balance keys above) and the four default venues.
 
 ### Settlement kinds
 
-`FBDATA.settlementKinds` is empty. Settlement promotion still uses the thresholds in
-Settlements, and settlement market weight uses the balance keys above.
+`FBDATA.settlementKinds` (`data/settlement_kinds.js`) lists the kinds of settlement:
+how a site of each kind is promoted, declines or is abandoned, how many settlements a
+county headed by it can found, and the market stock it adds. Its default rows are
+`village`, `town` and `city`. A mod adds or replaces whole rows by id under the
+`settlementKinds` key, and a settlement layout (`settlementLayouts`) may then give a
+site the new kind. The full rules are in `docs/designs/provinces.md` (Settlement
+kinds).
+
+| Field | Required | Meaning | Accepted values |
+|---|---|---|---|
+| `name` | yes | Display name | non-empty text |
+| `rank` | yes | Tier for the map marker, settlement taxes and lordships: village 0, town 1, city 2 | 0, 1 or 2 |
+| `promote` | no | Steps tried in order: `to` a kind of higher rank at development `dev`, for slot `slot` only when given (0 is the head) | 1 to 16 steps; `dev` whole from 1 to 100, `slot` whole from 0 to 7 |
+| `decline` | no | Steps tried after promotion: `to` a kind of lower rank while every condition given holds | 1 to 16 steps, each with at least one of `below` (development under this, whole from 1 to 100), `devastated` (`true`: a severe market shock in the county) and `warDays` (a war of the county's holder or a liege has lasted this many days, whole from 1 to 36000) |
+| `abandon` | no | A generated site of this kind at the end of the county's list drops out of sight while every condition holds, unless something anchors it | object with at least one of `below`, `devastated` and `warDays`, as for `decline` |
+| `founding` | no | Development levels at which a county whose head site has this kind gains founding capacity | at most 8 rising whole numbers from 1 to 100 |
+| `marketWeight` | no | Market stock a settlement of this kind adds, when the balance key `settlementMarketWeights` does not list the kind | number from 0 to 100 |
+| `folk` | no | Career roles of its residents, when `localFolkProfessionPools` does not list the kind; local folk generation does not read it yet | non-empty list of career roles |
+| `buildingRoles` | no | Building roles the kind favours; building choice does not read them yet | non-empty list of distinct roles that buildings use |
+| `eligible` | no | Where a site can be promoted or declined into this kind | object with at least one of `eras` (era ids), `cultures`, `faiths` and `terrain` (non-empty lists of distinct lower-case ids) and `coastal` (`true` or `false`) |
+| `names` | no | The `settlementNames` pool that generated sites are named from, when this is the lowest kind | a `settlementNames` id with `pre` and `suf` text lists |
+| `requiresTech` | no | Technology the county's realm must have completed before a site can be promoted or declined into this kind | technology id |
+
+A culture in `eligible.cultures` also matches the cultures descended from it. A step
+whose target does not fit the county is skipped, and so is a step to a kind the world
+does not use. A kind without a row, or one the world does not use, counts as the
+lowest-ranked kind.
+
+`FBDATA.settlementKindWorlds` names the kinds a bookmark's worlds use: a bookmark id
+maps to `null` (every kind) or to `{ "kinds": [...], "revisions": { ... } }`, where
+`kinds` is a non-empty list of distinct kinds with rows and `revisions` may give a world
+revision its own list, or `null` for every kind. A bookmark it does not list uses every
+kind. The released `867` and `1066` bookmarks keep `village`, `town` and `city`; a mod
+that wants a new kind there replaces their entry. A mod adds or replaces entries by
+bookmark id under the `settlementKindWorlds` key.
+
+Both keys are checked against the whole catalogue the mod produces, so a row may name a
+technology, era, name pool or kind the same mod adds. Faults reject the import before
+anything changes, with messages such as `Mod data settlementKinds.burh.rank must be 0,
+1 or 2.` or `Mod data settlementKinds.burh.promote[0].to must name a kind of higher
+rank.`. World validation reports a layout site of a kind the world does not use, such
+as `Bookmark 867: province york settlement 0 has kind burh, which this world does not
+use.`. Kinds are worked out on every read and never saved, so adding, changing or
+removing a kind changes existing campaigns at once and leaves their saves loadable.
+
+```json
+{
+  "name": "Market burhs",
+  "settlementKinds": {
+    "burh": {
+      "name": "Burh",
+      "rank": 1,
+      "marketWeight": 1.4,
+      "founding": [3, 5, 7, 9],
+      "promote": [{ "slot": 0, "dev": 7, "to": "city" }],
+      "decline": [{ "below": 3, "to": "village" }, { "warDays": 360, "to": "village" }],
+      "eligible": { "eras": ["early_medieval", "high_medieval"] }
+    },
+    "village": {
+      "name": "Village",
+      "rank": 0,
+      "founding": [3, 5, 7, 9],
+      "promote": [
+        { "slot": 0, "dev": 4, "to": "burh" },
+        { "slot": 0, "dev": 4, "to": "town" },
+        { "slot": 1, "dev": 6, "to": "town" }
+      ]
+    }
+  }
+}
+```
+
+Here a village head becomes a burh at development 4 in every world that uses burhs,
+and a burh becomes a city at 7. In 867 and 1066, which do not use burhs, the burh step
+is skipped and the head becomes a town as before.
 
 ## Buildings
 
