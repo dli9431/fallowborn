@@ -7759,8 +7759,77 @@ designs/war.md (Breakaway profiles) says what each mode and condition does.
 
 ### Descent paths
 
-Not yet a mod key. Shape: designs/descent.md (Descent paths). One default row
-per step.
+`descentPaths` is an object keyed by permanent path id; a mod adds rows or
+replaces whole rows by id. Each row serves one `step` (`lapse`, `submission`,
+`attainder`, `distraint`, `devastation` or `land_loss`); the record fields,
+what each step reads and the default rows are in
+[designs/descent.md](designs/descent.md#descent-paths). In short:
+
+- Every step keeps its default row, `default_<step>`, which has no `match`.
+  A mod may replace a default row (keep its events unless you mean to change
+  them); it cannot remove one.
+- Every other row needs `match` with at least one non-empty list of
+  `governments`, `legalTraditions`, `cultures` or `eras` ids. The most
+  specific matching row wins (more lists first, then table order); a culture
+  also matches its parent cultures.
+- `trigger`, `events`, `consequences` and `ladder` default to the step's
+  default row, field by field for the first three.
+- `alternative` names a fall the step accepts: `clientage` or `tribute` for
+  submission, `court_exile` or `tax_farm_forfeiture` for attainder,
+  `tax_farm_forfeiture` or `colonate_bondage` for distraint and `court_exile`
+  for land loss.
+
+Validation reads the staged catalogue, so a row may name an event, government
+form, legal tradition, culture or era the same mod adds. It refuses an unknown
+step, field, moment, alternative or id; a `match` on a default row or none on
+another row; a missing default row; more than one ladder form; numbers out of
+range (days 1 to 36000 with `warnDays` below `demoteDays`, `prestigeCost` 1 to
+1000 in a trigger and 0 to 1000 in an alternative, `strengthRatio` above 0 and
+at most 100, `siegeClock` and `defeatsFromBreak` 0 to 100, `standingGate` -100 to
+100, `chance` above 0 and at most 1, shares 0 to 1, `perRank` 0 to 10000,
+`rankDown` 1 to 7, `station` 0 to 7, `risePathStep` 0 to 3); and a `lastClaim`
+list whose entries name unknown station meanings or whose last entry names one.
+Nothing is written before every check passes. Paths are player-only and
+nothing new is saved: the path is resolved each time a step runs.
+
+This mod lets a house under the `regnum` government enter clientage instead of
+kneeling, and lets a household under `administrative_monarchy` forfeit its tax
+farm instead of facing the bailiffs:
+
+```json
+{
+  "name": "Clientage and tax farms",
+  "events": [
+    { "id": "example_clientage_offer", "title": "Terms of Clientage",
+      "trigger": { "never": true }, "wartime": true, "warStatus": true,
+      "contextValidator": "war_submission_valid",
+      "text": "The victor’s envoy offers peace: no oaths, only a client’s respect.",
+      "options": [
+        { "label": "Accept clientage.", "confirm": "war_end", "effects": { "custom": "war_submit" } },
+        { "label": "Fight on.", "effects": {} }
+      ] },
+    { "id": "example_tax_farm_lost", "title": "The Farm Revoked", "trigger": { "never": true },
+      "text": "The treasury takes back the farm of the revenues.",
+      "options": [ { "label": "So be it.", "effects": {} } ] }
+  ],
+  "descentPaths": {
+    "example_regnum_clientage": {
+      "step": "submission",
+      "match": { "governments": ["regnum"] },
+      "events": { "offer": "example_clientage_offer" },
+      "consequences": { "flags": { "set": ["example_client_house"] } },
+      "alternative": { "kind": "clientage", "prestigeCost": 12 }
+    },
+    "example_public_tax_farm": {
+      "step": "distraint",
+      "match": { "governments": ["administrative_monarchy"] },
+      "events": { "fall": "example_tax_farm_lost" },
+      "consequences": { "prestigeMultiplier": 0.5 },
+      "alternative": { "kind": "tax_farm_forfeiture", "assets": ["holdings", "herds"], "coinShare": 0.5 }
+    }
+  }
+}
+```
 
 ### Captivity profiles
 
