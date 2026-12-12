@@ -9,6 +9,61 @@ FBDATA.events = FBDATA.events || [];
   FBDATA.eventPacks = FBDATA.eventPacks || {};
   FBDATA.eventPacks.intrigue = { eras:['late_antique','early_medieval','high_medieval'] };
 
+/* ----- CT07: South court intrigue ----- */
+FBDATA.events.push(
+{ id:'south_court_taster', title:'The Taster Falls Ill',
+  trigger:{ tierMin:4, minAge:16, religionGroups:['muslim'], yearMin:661,
+    cultureLineage:['arabic','persian','turkic','berber','andalusi'], chance:0.08 },
+  weight:5, cooldown:24,
+  text:'The servant who tastes your dishes has taken to bed after the evening meal. The cooks swear to spoiled lamb. Others at your table are not so sure.',
+  options:[
+    { label:'Pay a physician and a second taster. ({money:15})', require:{ goldMin:15 }, desc:'Spend to make the table safe and to show the court that it is watched.', effects:{ gold:-15, prestige:4 } },
+    { label:'Put the cooks to the question.', desc:'The court sees a suspicious master.', effects:{ prestige:2, piety:-4 } },
+    { label:'Eat as before.', desc:'Show no fear and trust to God.', effects:{ piety:4, prestige:-2 } }
+  ] },
+{ id:'south_guard_arrears', title:'The Guard Asks for Arrears',
+  trigger:{ tierMin:4, minAge:16, religionGroups:['muslim'], yearMin:833,
+    cultureLineage:['arabic','persian','turkic','berber','andalusi'], chance:0.08 },
+  weight:5, cooldown:24,
+  text:'The captains of your slave-soldiers stand waiting in the outer court. Their pay is late, and they remind you politely of other masters who let it run later.',
+  options:[
+    { label:'Pay what is owed. ({money:30})', require:{ goldMin:30 }, desc:'The guard goes away content.', effects:{ gold:-30, prestige:5 } },
+    { label:'Promise payment after the harvest.', desc:'They accept the promise without warmth.', effects:{ prestige:-6 } },
+    { label:'Break the loudest captain to the ranks.', desc:'A hard answer that your rivals notice and your clergy dislike.', effects:{ prestige:4, piety:-6 } }
+  ] },
+{ id:'south_household_heir', title:'Whispers from the Inner Rooms',
+  trigger:{ tierMin:3, minAge:16, hasChildren:true,
+    cultureLineage:['arabic','persian','turkic','berber','andalusi','coptic','nubian','abyssinian'], chance:0.08 },
+  weight:5, cooldown:28,
+  text:'Each faction in your household has a child it wishes to see follow you, and each brings you stories about the others.',
+  options:[
+    { label:'Hear them all and promise nothing.', desc:'Patience keeps every faction hoping.', effects:{ prestige:2 } },
+    { label:'Quiet them with gifts. ({money:15})', require:{ goldMin:15 }, desc:'Buy peace in the household for a season.', effects:{ gold:-15, prestige:5 } },
+    { label:'Forbid the talk.', desc:'The whispers stop where you can hear them.', effects:{ prestige:-3 } }
+  ] },
+{ id:'south_mountain_dagger', title:'A Dagger by the Bed',
+  trigger:{ tierMin:3, minAge:16, religionGroups:['muslim'], yearMin:1096, yearMax:1273,
+    cultureLineage:['arabic','persian','turkic','syriac'], chance:0.06 },
+  weight:4, cooldown:32,
+  text:'You wake to find a dagger laid beside your bed, and no guard saw anyone pass. The household says it is a greeting from the mountain castles.',
+  options:[
+    { label:'Send a discreet gift to the castles. ({money:25})', require:{ goldMin:25 }, desc:'Buy a quieter sleep, at some cost to your name if it is known.', effects:{ gold:-25, prestige:-5 } },
+    { label:'Change the guard and the sleeping place.', desc:'Take care without speaking of it.', effects:{ prestige:-2 } },
+    { label:'Show the dagger in open court and laugh.', desc:'Courage is admired, whatever it may cost.', effects:{ prestige:8 } }
+  ] },
+{ id:'south_unbelief_charge', title:'A Charge of Unbelief',
+  trigger:{ tierMin:3, minAge:16, religionGroups:['muslim'], yearMin:779,
+    cultureLineage:['arabic','persian','turkic','berber','andalusi'], chance:0.06 },
+  weight:4, cooldown:32,
+  text:'Someone has carried your words to a judge, trimmed and rearranged until they sound like unbelief.',
+  options:[
+    { label:'Profess the faith before witnesses.', desc:'A public answer settles the judge, though some will remember that you had to give one.', effects:{ piety:6, prestige:-4 } },
+    { label:'Endow a teacher of the law. ({money:20})', require:{ goldMin:20 }, desc:'Open generosity makes the charge hard to believe.', effects:{ gold:-20, piety:10 } },
+    { label:'Dismiss it as court gossip.', desc:'The learned do not care to be dismissed.', effects:{ piety:-8 } }
+  ] }
+);
+/* ----- end CT07 South court intrigue ----- */
+
 FBDATA.events.push(
 { id:'justice_arrest', title:'An Order for Your Arrest',
   trigger:{ never:true }, contextValidator:'justice_response_valid',
@@ -85,6 +140,108 @@ FBDATA.events.push(
   ] }
 );
 
+  /* ----- CT05: West court intrigue ----- */
+FBDATA.events.push(
+{ id:'west_shorn_claimant', title:'A Shorn Head at the Gate',
+  trigger:{ tierMin:3, cultureLineage:['frankish'], yearMin:481, yearMax:987, chance:0.08 },
+  weight:4, cooldown:40,
+  text:'A young man with freshly cropped hair comes to your gate after dark. His kinsmen cut it to bar him from their inheritance, and he asks to be hidden until it grows again.',
+  options:[
+    { label:'Shelter him.', desc:'Mercy is remembered, and so is defiance of his kin.', effects:{ piety:10, prestige:-5 } },
+    { label:'Send him back under escort.', desc:'His kin will count you a friend.', effects:{ prestige:8, piety:-5 } },
+    { label:'Give him silver for the road. ({money:10})', require:{ goldMin:10 }, desc:'Help him on his way without keeping him.', effects:{ gold:-10, piety:5 } }
+  ] },
+{ id:'west_mayors_men', title:'Officers of the Palace',
+  trigger:{ tierMin:4, cultureLineage:['frankish'], yearMin:600, yearMax:751, chance:0.1 },
+  weight:4, cooldown:40,
+  text:'The mayor’s men arrive with polite words and a long memory. They wish to know whose orders you will follow when the king and the mayor disagree.',
+  options:[
+    { label:'Stand with the mayor.', desc:'Power lies where the offices are.', effects:{ prestige:8, piety:-5 } },
+    { label:'Stand with the king.', desc:'An old line still commands old loyalty.', effects:{ piety:8, prestige:-5 } },
+    { label:'Send gifts and promise nothing. ({money:20})', require:{ goldMin:20 }, desc:'Buy time from both.', effects:{ gold:-20, prestige:3 } }
+  ] },
+{ id:'west_burned_hall', title:'Smoke over the Next Hall',
+  trigger:{ tierMin:2, cultureLineage:['norse'], yearMax:1300, chance:0.06 },
+  weight:4, cooldown:40,
+  text:'A neighboring hall burned in the night with its doors held shut. Survivors in scorched cloaks ask for a roof, and the burners will hear who gave one.',
+  options:[
+    { label:'Take them in. ({money:10})', require:{ goldMin:10 }, desc:'Feed and clothe them in front of everyone.', effects:{ gold:-10, prestige:10, piety:3 } },
+    { label:'Turn them away.', desc:'Their feud is not yours.', effects:{ prestige:-6 } },
+    { label:'Post a night watch on your own hall. ({money:5})', require:{ goldMin:5 }, desc:'Make sure no one can bar your doors unseen.', effects:{ gold:-5, prestige:2 } }
+  ] },
+{ id:'west_cupbearer', title:'The Cupbearer Falls Ill',
+  trigger:{ tierMin:3, cultureLineage:['roman', 'gothic', 'frankish', 'german', 'english',
+    'norman', 'italian', 'lombard', 'occitan', 'iberian'], chance:0.03 },
+  weight:3, cooldown:40,
+  text:'Your cupbearer doubles over after tasting the wine at supper. Half the hall looks toward the guest who brought the cask.',
+  options:[
+    { label:'Question the guest before the hall.', desc:'Sharp questions teach you much and offend many.', effects:{ prestige:-5, skills:{ int:1 } } },
+    { label:'Hire a taster and new kitchen hands. ({money:12})', require:{ goldMin:12 }, desc:'Make the next attempt harder.', effects:{ gold:-12, prestige:3 } },
+    { label:'Give thanks and drink water.', desc:'Accuse no one without proof.', effects:{ piety:4 } }
+  ] }
+);
+  /* ----- end CT05 West court intrigue ----- */
+
+/* ----- Court life as data: East plot court events -----
+   Household moments beside the East plots of data/plots_east.js, kept to the
+   same cultures and dates. */
+FBDATA.events.push(
+{ id:'east_plot_faction_chant', title:'Blue Against Green',
+  trigger:{ minAge:16, cultureLineage:['greek'], yearMax:700 },
+  weight:4, cooldown:12,
+  text:'The Blues and the Greens are shouting each other down in the street. A man with a blue scarf asks your house to stand with his side.',
+  options:[
+    { label:'Pay for their banners. ({money:5})', desc:'Pay {money:5}. The faction cheers your name.', require:{ goldMin:5 }, effects:{ gold:-5, prestige:4 } },
+    { label:'Keep your shutters closed.', desc:'You take no side.', effects:{} }
+  ] },
+{ id:'east_plot_blind_beggar', title:'The Man Without Eyes',
+  trigger:{ minAge:16, cultureLineage:['greek'], yearMin:630 },
+  weight:3, cooldown:16,
+  text:'A blind man asks for bread at your door. He says he once commanded soldiers, until a rival had his eyes put out.',
+  options:[
+    { label:'Feed him and give him a coin. ({money:2})', desc:'Pay {money:2}. Charity to the fallen is remembered.', require:{ goldMin:2 }, effects:{ gold:-2, piety:4 } },
+    { label:'Send him on his way.', desc:'You want nothing of another man’s enemies.', effects:{ piety:-2 } }
+  ] },
+{ id:'east_plot_new_monk', title:'A Habit Not Chosen',
+  trigger:{ minAge:16, tierMin:2, cultureLineage:['greek'], religionGroup:'christian' },
+  weight:3, cooldown:16,
+  text:'A man who was shorn and sent to a monastery against his will asks you to carry a letter to his family.',
+  options:[
+    { label:'Carry the letter.', desc:'A kindness, though his enemies may hear of it.', effects:{ piety:4, prestige:-2 } },
+    { label:'Hand it to the abbot.', desc:'You stay clear of the quarrel.', effects:{ prestige:1 } }
+  ] },
+{ id:'east_plot_guard_talk', title:'Guardroom Talk',
+  trigger:{ minAge:16, tierMin:3, cultureLineage:['greek'] },
+  weight:3, cooldown:16,
+  text:'An officer of the palace guard drinks at your table and speaks too freely about who might wear the crown next.',
+  options:[
+    { label:'Report what he said.', desc:'Loyalty is noticed, but his friends will not forgive it.', effects:{ prestige:4, piety:-2 } },
+    { label:'Fill his cup and change the subject. ({money:3})', desc:'Pay {money:3}. No one can say you took part.', require:{ goldMin:3 }, effects:{ gold:-3 } }
+  ] },
+{ id:'east_plot_strange_cup', title:'A Cup Set Apart',
+  trigger:{ minAge:16,
+    cultureLineage:['turkic', 'khazar', 'magyar', 'hunnic_451', 'avar_568', 'oghuric_476', 'central_steppe_476'] },
+  weight:3, cooldown:16,
+  text:'At a great feast a cup is set before you that no one else has drunk from. Your host smiles and waits.',
+  options:[
+    { label:'Drink it down.', desc:'Trust your host before the whole company. If the trust is misplaced, you will suffer for it.', chance:0.85,
+      success:{ text:'It is only the best of the mare’s milk. The company cheers your nerve.', effects:{ prestige:4 } },
+      failure:{ text:'By morning you cannot stand, and you never learn who wished it.', effects:{ health:-2 } } },
+    { label:'Offer it back to your host.', desc:'You live by caution, and the company sees it.', effects:{ prestige:-2 } }
+  ] },
+{ id:'east_plot_night_oath', title:'An Oath by Night',
+  trigger:{ minAge:16, tierMin:3, isVassal:true, cultureLineage:['rus', 'slavic'],
+    religionGroups:['orthodox', 'slavic_pagan', 'tengri'], yearMin:800 },
+  weight:3, cooldown:16,
+  text:'A few boyars meet after dark and ask you to swear with them against the man your lord now favors.',
+  options:[
+    { label:'Swear the oath.', desc:'If the boyars prevail, your name rises. If they are found out, it costs you.', chance:0.5,
+      success:{ text:'The favorite is sent away, and the boyars remember who stood with them.', effects:{ prestige:6 } },
+      failure:{ text:'Someone talks. Your lord hears every name, yours among them.', effects:{ prestige:-4, opinion:{role:'lord', amt:-10} } } },
+    { label:'Warn your lord.', desc:'Your lord thanks you. The boyars will not.', effects:{ prestige:-2, opinion:{role:'lord', amt:8} } }
+  ] }
+);
+/* ----- end east plot court events ----- */
 
   /* Pack membership is metadata, never a display-field rewrite. */
   for (var i = firstEvent; i < FBDATA.events.length; i++) {

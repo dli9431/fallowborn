@@ -145,31 +145,77 @@
       var evidence = law && law.justification && law.justification.evidence || [];
       if (evidence.indexOf(row.evidence) < 0) continue;
       if (!best || row.severity > best.severity || row.severity === best.severity &&
-          row.kind === 'assassination' && row.successful &&
-          !(best.kind === 'assassination' && best.successful)) best = row;
+          lethalCase(row) && !lethalCase(best)) best = row;
     }
     return best;
   }
   FB.justiceOffenseFor = caseFor;
   /* ===== Court life as data: plot kinds =====
-     Reserved for the plot kind contract (docs/MODDING.md, Court life as
-     data). The offense kinds and severities below, and their repair in
-     FB.ensureJustice, stay fixed to the default plot ids until each plot
-     row's severity is read here and by js/intrigue.js from one table. */
+     A hostile plot's offense kind is its plot id (docs/MODDING.md, Court
+     life as data: plot kinds). Its severity is the plot row's severity for
+     the attempt, the table js/intrigue.js reads for hearings, held here to
+     at most 3. A proven killing outranks other cases of equal severity.
+     Rebellion and industry violations stay engine offenses. */
+  var ENGINE_OFFENSES = { rebellion:3, industry_violation:1 };
+  function plotOffense(kind) {
+    return typeof kind === 'string' && FB.intriguePlotKind ? FB.intriguePlotKind(kind) : null;
+  }
+  function offenseKind(kind) {
+    return typeof kind === 'string' && (Object.prototype.hasOwnProperty.call(ENGINE_OFFENSES, kind) ||
+      !!plotOffense(kind));
+  }
+  function offenseSeverity(kind, successful) {
+    if (Object.prototype.hasOwnProperty.call(ENGINE_OFFENSES, kind)) return ENGINE_OFFENSES[kind];
+    var plot = plotOffense(kind);
+    return plot ? Math.min(3, plot.severity[successful ? 'successful' : 'failed']) : 1;
+  }
+  function plotConduct(kind, successful) {
+    var outcome = successful && plotOffense(kind);
+    outcome = outcome && outcome.outcome;
+    return { murderer:!!outcome && outcome.kind === 'death',
+      abductor:!!outcome && outcome.kind === 'captive' };
+  }
+  function lethalCase(row) {
+    return !!row && plotConduct(row.kind, row.successful).murderer;
+  }
+  /* A plot's exile outcome: a living character who rules nothing leaves
+     the counties of realm rid for the nearest county outside them, under
+     the same five-year record as a sentence of exile. False when no
+     county lies outside. */
+  FB.justiceExileFromRealm = function (s, rid, targetId) {
+    var c = person(s, targetId);
+    if (!c || c.dead || targetId === s.player.charId || realmOf(s, targetId) ||
+        !rid || !s.realms[rid]) return false;
+    var counties = FB.realmTerritory(s, rid).slice();
+    var destination = counties.length && exileDestination(s, counties, location(s, targetId));
+    if (!destination) return false;
+    removeOffices(s, targetId);
+    if (s.provChars) Object.keys(s.provChars).forEach(function (pid) {
+      s.provChars[pid] = s.provChars[pid].filter(function (id) { return id !== c.id; });
+    });
+    c.homeProvinceId = destination;
+    if (s.provChars) {
+      if (!s.provChars[destination]) s.provChars[destination] = [];
+      s.provChars[destination].push(c.id);
+    }
+    ensure(s).exiles[c.id] = { counties:counties, destination:destination, endTurn:s.turn + 1800 };
+    if (FB.noteLifeEvent) FB.noteLifeEvent(s, c.id, 'exile', {});
+    if (FB.invalidateSocialVisit) FB.invalidateSocialVisit(s, c.id);
+    return true;
+  };
   /* ===== end court life plot kinds ===== */
   FB.justiceRecordOffense = function (s, actor, target, kind, evidence, successful, victimId, sourceId) {
     if (kind === 'industry_violation' && (!FB.industryLaws ||
         !FB.industryLaws.offenseSource(s, sourceId, actor, target) || evidence !== 'material' || !successful || victimId)) return null;
     if (!FB.justiceRulerEligible(s, actor) || !live(s, target) || actor === target ||
-        ['assassination','abduction','fabricated_charge','sabotage','blackmail','rebellion','industry_violation'].indexOf(kind) < 0 ||
+        !offenseKind(kind) ||
         ['testimony', 'material', 'redhanded'].indexOf(evidence) < 0) return null;
     var j = ensure(s), key = authorityKey(s, actor);
     var source = sourceId || kind + ':' + target + ':' + (victimId || '') + ':' + s.turn;
     for (var i = 0; i < j.offenses.length; i++) {
       if (j.offenses[i].sourceId === source && j.offenses[i].authority === key) return j.offenses[i];
     }
-    var severity = kind === 'assassination' || kind === 'rebellion' ? 3 :
-      kind === 'abduction' || kind === 'fabricated_charge' ? 2 : 1;
+    var severity = offenseSeverity(kind, successful);
     var row = { id:'justice-' + j.nextId++, sourceId:source, authority:key,
       actorId:actor, accusedId:target, victimId:victimId || null, kind:kind,
       evidence:evidence, successful:!!successful, severity:severity, turn:s.turn, closed:false };
@@ -195,15 +241,15 @@
     var offense = FB.justiceRecordOffense(s, actor.id, scheme.actorId || s.player.charId,
       scheme.id, evidence, successful, victim && victim.id,
       scheme.recordId || null);
+    var proven = plotConduct(scheme.id, successful);
     if (offense) FB.noteConduct(s, offense.accusedId, { public:true,
-      murderer:successful && scheme.id === 'assassination',
-      abductor:successful && scheme.id === 'abduction' });
+      murderer:proven.murderer, abductor:proven.abductor });
     var accomplice = scheme.accomplice && scheme.accomplice.characterId;
     if (offense && live(s, accomplice)) {
       FB.justiceRecordOffense(s, actor.id, accomplice, scheme.id, evidence, successful,
         victim && victim.id, offense.sourceId + ':accomplice');
       FB.noteConduct(s, accomplice, { public:true,
-        murderer:successful && scheme.id === 'assassination', abductor:successful && scheme.id === 'abduction' });
+        murderer:proven.murderer, abductor:proven.abductor });
     }
     return offense;
   };
@@ -1055,7 +1101,7 @@
             rule.successful !== undefined && typeof rule.successful !== 'boolean' ||
             rule.offenseKinds !== undefined && (!Array.isArray(rule.offenseKinds) || !rule.offenseKinds.length ||
               rule.offenseKinds.some(function (value) {
-                return ['assassination','abduction','fabricated_charge','sabotage','blackmail','rebellion','industry_violation'].indexOf(value) < 0;
+                return !offenseKind(value);
               }))) fault(id + '.justification.' + sid);
       });
       ['minor','serious','severe','arbitrary','excessive'].forEach(function (band) {
@@ -1413,10 +1459,9 @@
           !(FB.religiousCases && FB.religiousCases.referencesOffense(s,o.id)) ||
           typeof o.authority !== 'string' || !o.authority ||
           ['testimony','material','redhanded'].indexOf(o.evidence) < 0 ||
-          ['assassination','abduction','fabricated_charge','sabotage','blackmail','rebellion','industry_violation'].indexOf(o.kind) < 0) return false;
+          !offenseKind(o.kind)) return false;
       seen[o.id] = true;
-      o.severity = o.kind === 'assassination' || o.kind === 'rebellion' ? 3 :
-        o.kind === 'abduction' || o.kind === 'fabricated_charge' ? 2 : 1;
+      o.severity = offenseSeverity(o.kind, o.successful);
       o.turn = Math.max(0, num(o.turn, s.turn)); o.closed = !!o.closed;
       return true;
     });

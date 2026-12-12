@@ -97,68 +97,92 @@ FBDATA.intrigue = {
   aiAccompliceChance:0.40,
   aiSeasonProgressDays:90,
   captiveEscape:{ base:0.08, captiveIntrigue:0.01, captorIntrigue:0.005, min:0.03, max:0.25 },
-  sacredOffense:{ pietyLoss:20, papalSeverity:3 }
+  sacredOffense:{ pietyLoss:20, papalSeverity:3 },
   /* ----- end court life scheme constants ----- */
+  /* ----- Court life as data: foothold kinds -----
+     The political footholds a charge can strike and blackmail can expose,
+     in the order a person's foothold is read. Each id names an engine rule:
+     a restoration right, a court office, a council seat, a landed realm or
+     a claim. footholdFavorLoss is the liege favor a struck landed foothold
+     costs its realm. Schema: docs/MODDING.md (Court life as data). */
+  footholdKinds:['restoration', 'office', 'council', 'landed', 'claim'],
+  footholdFavorLoss:25
+  /* ----- end court life foothold kinds ----- */
 };
+
+/* Each hostile plot row declares its outcome, its hearing severity when it
+   fails and when it succeeds (intrigue and justice both read it), whether
+   it is violent, whether it warns the protagonist's household, its target
+   limits, its AI weight and, optionally, its eligibility. Schema:
+   docs/MODDING.md (Court life as data: plot kinds). */
 
 FBDATA.plots.assassination = {
   name:'Assassination', icon:'🗡', need:16,
   desc:'Arrange a death inside your sovereign realm.',
   hostile:true, scope:'character_same_sovereign', offense:'attempted_murder',
-  target:'intrigue_character', accomplice:true, outcome:'death', baseChance:0.20,
+  target:'intrigue_character', accomplice:true, outcome:{ kind:'death' }, baseChance:0.20,
   methods:[
     { id:'careful', name:'Poison', profile:'careful' },
     { id:'bought', name:'Staged Accident', profile:'bought_access' },
     { id:'forceful', name:'Ambush', profile:'forceful' }
-  ]
+  ],
+  severity:{ failed:3, successful:4 }, violent:true, warning:true,
+  targetLimits:{ onePerTarget:true }, ai:{ weight:50 }
 };
 
 FBDATA.plots.abduction = {
   name:'Abduction', icon:'⛓', need:14,
   desc:'Seize one person and hold them in secret captivity.',
   hostile:true, scope:'character_same_sovereign', offense:'abduction',
-  target:'intrigue_character', accomplice:true, outcome:'captive', baseChance:0.25,
+  target:'intrigue_character', accomplice:true, outcome:{ kind:'captive' }, baseChance:0.25,
   methods:[
     { id:'careful', name:'False Summons', profile:'careful' },
     { id:'bought', name:'Bribed Guards', profile:'bought_access' },
     { id:'forceful', name:'Road Seizure', profile:'forceful' }
-  ]
+  ],
+  severity:{ failed:2, successful:2 }, violent:true, warning:true,
+  targetLimits:{ onePerTarget:true }, ai:{ weight:40 }
 };
 
 FBDATA.plots.blackmail = {
   name:'Blackmail', icon:'✉', need:12,
   desc:'Gather exact leverage over a person with something to lose.',
   hostile:true, scope:'character_same_sovereign', offense:'blackmail',
-  target:'intrigue_character', accomplice:true, outcome:'leverage', baseChance:0.35,
+  target:'intrigue_character', accomplice:true, outcome:{ kind:'leverage' }, baseChance:0.35,
   methods:[
     { id:'careful', name:'Stolen Letters', profile:'careful' },
     { id:'bought', name:'Bribed Servant', profile:'bought_access' },
     { id:'forceful', name:'Close Surveillance', profile:'forceful' }
-  ]
+  ],
+  severity:{ failed:1, successful:1 }, ai:{ weight:30 }
 };
 
 FBDATA.plots.fabricated_charge = {
   name:'Fabricated Charge', icon:'📜', need:14,
   desc:'Manufacture a case against a political foothold.',
   hostile:true, scope:'character_same_sovereign', offense:'false_charge',
-  target:'intrigue_character', accomplice:true, outcome:'foothold', baseChance:0.30,
+  target:'intrigue_character', accomplice:true,
+  outcome:{ kind:'foothold', favorLoss:25, standingLoss:25 }, baseChance:0.30,
   methods:[
     { id:'careful', name:'Forged Record', profile:'careful' },
     { id:'bought', name:'Suborned Witnesses', profile:'bought_access' },
     { id:'forceful', name:'Planted Evidence', profile:'forceful' }
-  ]
+  ],
+  severity:{ failed:2, successful:2 }, ai:{ weight:20 }
 };
 
 FBDATA.plots.sabotage = {
   name:'Sabotage', icon:'🔥', need:10,
   desc:'Damage a county at home or immediately across a sovereign border.',
   hostile:true, scope:'county_or_adjacent_foreign_border', offense:'sabotage',
-  target:'intrigue_county', accomplice:true, outcome:'covert_sabotage', baseChance:0.35,
+  target:'intrigue_county', accomplice:true,
+  outcome:{ kind:'countyModifier', modifier:'covert_sabotage' }, baseChance:0.35,
   methods:[
     { id:'careful', name:'Corrupt Stores', profile:'careful' },
     { id:'bought', name:'Bribe Workers', profile:'bought_access' },
     { id:'forceful', name:'Night Arson', profile:'forceful' }
-  ]
+  ],
+  severity:{ failed:1, successful:1 }, violent:true, ai:{ weight:10 }
 };
 
 /* Old version-3 lives can finish this plot. New setup uses Assassination. */

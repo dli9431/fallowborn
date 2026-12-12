@@ -335,7 +335,7 @@ const FOLK_MOD = {
   name:'Local folk probe',
   localFolkProfiles:{
     probe_english_crafts:{
-      match:{ eras:['high_medieval'], cultures:['english'] },
+      match:{ kinds:['city'], eras:['high_medieval'], cultures:['english'] },
       households:2, familyHouseholds:0, sizes:{ children:[1, 1], siblings:[2, 2] },
       professions:['craft'], rankNames:{ journeyman:'Burgess' },
       requests:{ craft:{ event:'local_folk_probe_request' } }
@@ -384,7 +384,7 @@ test('a JSON mod adds a profile and a venue that a new campaign plays with',
       return [['sibling', 'craft', 'journeyman'], ['sibling', 'craft', 'journeyman']];
     }));
     expect(result.titles).toEqual(['Burgess', 'Burgess']);
-    expect(result.ids).toEqual(BUILT_IN.concat(['probe_guildhall']));
+    expect(result.ids).toEqual(BUILT_IN.concat(['probe_guildhall', 'west_moot']));
     expect(result.begun).toBe(true);
     expect(result.meeting).toBe('local_folk_probe_hall');
     expect(result.waits).toEqual([30, 10]);

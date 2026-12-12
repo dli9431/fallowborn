@@ -124,7 +124,8 @@
     var eligibility = T.eligibility(s, s.player.charId, e), p = T.participant(e, s.player.charId), host = s.chars[e.hostId];
     var state = e.hostId === s.player.charId ? FB.T('You host') : p ? FB.T('Entered: {activity}', {activity:label('tracks', p.track)}) :
       !eligibility.ok ? eligibility.reason : distance(s, e, legDays);
-    var note = [date(e.startTurn), label('scales', e.scale), FB.T('Headline purse {money:prize}', {prize:e.funding.prizes.headline}), state].join(' · ');
+    var purse = T.competitive(e.programme) ? FB.T('Headline purse {money:prize}', {prize:e.funding.prizes.headline}) : FB.T('Jobs and spectating only');
+    var note = [date(e.startTurn), label('scales', e.scale), purse, state].join(' · ');
     var details = (host ? SH.reviewPeopleHtml(SH.reviewPersonHtml(host, FB.T('Host'))) : '') + fact(FB.T('Programme'), programme(e)) +
       fact(FB.T('Closing'), date(e.closeTurn)) + fact(FB.T('Funding paid'), money(e.funding.total));
     return SH.reviewActionCardHtml({ id:'games-' + e.id, label:T.venueName(s, e), note:note, details:details, warn:!eligibility.ok });
@@ -154,6 +155,8 @@
       h += people(FB.T('Circuit contacts'), known);
       if (named.length) h += fact(known ? FB.T('Other competitors met') : FB.T('Competitors met'), named.join(', '));
     }
+    var factions = T.factionStandings(s).map(function (row) { return fact(factionName(row.id), row.standing); }).join('');
+    if (factions) h += SH.reviewFactsCard(FB.T('Gathering factions'), factions);
     var legDays = FB.travelLegDaysSnapshot(s), cards = '';
     rows.forEach(function (e) { cards += gameCard(s, e, legDays); });
     h += cards ? SH.reviewActionsHtml(cards) : text(FB.T('No funded games match this view.'));
@@ -181,19 +184,52 @@
     });
   };
   /* ===== Court life as data: gatherings =====
-     Reserved for the gathering contract (docs/MODDING.md, Court life as
-     data): programme labels, resolution and prize presentation and
-     non-competitive programmes read from data. Until then the furusiyya and
-     martial-exercise labels below stay keyed to the default programme ids,
-     and the field size, round count and funding step shown on this surface
-     match the fixed rules of js/tournaments.js. */
-  /* ===== end court life gatherings ===== */
+     The gathering contract (docs/MODDING.md, Court life as data:
+     gatherings): programme labels and their variants, ranking and wager
+     terms, programmes of jobs and spectating only, closing outcomes and
+     gathering faction standing read from data. The field size, round count
+     and funding step shown on this surface match js/tournaments.js. */
   function programme(e) {
-    var host = FB.state.chars[e.hostId], religion = host && FB.religionOf(host.religion, FB.state);
-    if (e.programme === 'mounted' && religion && religion.tournamentTradition === 'furusiyya') return FB.T('Furusiyya and open games');
-    if (e.programme === 'martial' && !FB.contentPeriodEnabled(FB.state, D.programmes.lists)) return FB.T('Martial exercises and open games');
+    var i = T.programmeVariant(FB.state, e.programme, e.hostId), d = D.programmes[e.programme];
+    if (i >= 0) return FB.dataText(FB.state, FB.state.player.charId, 'tournament_programmes', e.programme, d, 'variants.' + i + '.name', {});
     return label('programmes', e.programme);
   }
+  function factionName(id) {
+    var d = FBDATA.gatheringFactions && FBDATA.gatheringFactions[id];
+    return d ? FB.dataText(FB.state, FB.state.player.charId, 'gathering_faction', id, d, 'name', {}) : id;
+  }
+  function modifierName(id) {
+    var d = FBDATA.modifiers[id];
+    return d ? FB.dataText(FB.state, FB.state.player.charId, 'modifier', id, d, 'name', {}) : id;
+  }
+  function goodName(id) {
+    var d = FBDATA.marketGoods && FBDATA.marketGoods[id];
+    return d ? FB.dataText(FB.state, FB.state.player.charId, 'marketGood', id, d, 'name', {}) : id;
+  }
+  /* What a completed edition of this programme changes, as fact rows. */
+  function outcomeFacts(id) {
+    var out = T.outcomes(id), h = '';
+    if (out.opinion.host) h += fact(FB.T('Host Standing for attending'), SH.signedNumber(out.opinion.host));
+    if (out.opinion.guests) h += fact(FB.T('Local guests’ Standing with you as host'), SH.signedNumber(out.opinion.guests));
+    if (out.countyModifiers.length) h += fact(FB.T('Venue county'), out.countyModifiers.map(modifierName).join(', '));
+    out.factions.forEach(function (row) { h += fact(FB.T('{faction} standing', { faction:factionName(row.id) }), SH.signedNumber(row.change)); });
+    if (out.tradeGood) h += fact(FB.T('Traded good'), goodName(out.tradeGood));
+    return h ? SH.reviewFactsCard(FB.T('When the games close'), h) : '';
+  }
+  /* Ranking and wager terms for one contest's details. */
+  function resolutionText(e, track) {
+    var policy = T.trackPolicy(track), purse = e.funding.prizes[policy.prize];
+    if (policy.resolution === 'ranking') {
+      return text(FB.T('The purse is divided among the top {count} places.', { count:policy.places.length })) +
+        policy.places.map(function (share, i) { return fact(FB.T('Place {place}', { place:i + 1 }), money(Math.floor(purse * share))); }).join('');
+    }
+    if (policy.resolution === 'wager') {
+      return text(FB.T('No purse is awarded. Each named entrant stakes {money:stake}; a winning entrant’s stake returns with {payout} times the stake from this purse, and losing stakes go to the host.',
+        { stake:policy.wager.stake, payout:policy.wager.payout }));
+    }
+    return '';
+  }
+  /* ===== end court life gatherings ===== */
   function entrantsHtml(s, f, track) {
     var rows = '', names = [];
     f.entrants.forEach(function (c) {
@@ -224,10 +260,13 @@
       }).join(''));
     }
     if (!eligible.ok) h += text(eligible.reason);
+    if (!T.competitive(e.programme)) h += text(FB.T('This programme holds no competitions: jobs, trading and spectating only. The prize share of the funding returns to the host at closing.'));
+    h += outcomeFacts(e.programme);
     Object.keys(e.contests).forEach(function (track) {
       var f = e.contests[track], purse = T.trackPolicy(track).prize, risk = riskText(track);
       var details = text(FB.T('Eight named entrants; three rounds. Skill, equipment, health, preparation and fatigue decide individual performance.'));
       if (T.trackPolicy(track).resolution === 'team') details += text(FB.T('The winning team shares the headline purse equally among four teammates.'));
+      details += resolutionText(e, track);
       details += entrantsHtml(s, f, track);
       h += infoCard('games-field-' + track, label('tracks', track),
         FB.T('Promised purse {money:prize} · {rounds}/3 rounds completed', {prize:e.funding.prizes[purse],rounds:f.round}) + (risk ? ' · ' + risk : ''), details);
@@ -278,7 +317,8 @@
     bind('games-withdraw', function () {
       confirmation(FB.T('Withdraw'), fact(FB.T('Primary activity'), label('tracks', p.track)) + fact(FB.T('Payments earned'), money(p.paid + (p.prizePaid || 0))),
         { label:FB.T('Withdraw from this edition'), danger:true,
-          note:FB.T('Unused entry payments, forfeit reserve and unspent trade capital return. Earned rewards stay. Circuit reputation -1.') },
+          note:p.wager ? FB.T('Unused entry payments, forfeit reserve and the unsettled wager return. Earned rewards stay. Circuit reputation -1.') :
+            FB.T('Unused entry payments, forfeit reserve and unspent trade capital return. Earned rewards stay. Circuit reputation -1.') },
         returnTo(self), function () { return T.withdraw(FB.state,id,FB.state.player.charId,false); });
     });
     bind('games-cancel', function () {
@@ -298,7 +338,8 @@
     Object.keys(D.tracks).forEach(function (track) {
       if (D.tracks[track].contest && !e.contests[track]) return;
       var q = T.entry(s,id,s.player.charId,track), risk = riskText(track); quotes.push(q);
-      var terms = FB.T('Entry {money:fee} · forfeit reserve {money:forfeit} · trade stake {money:stake} · work contract {money:contract}', q.terms);
+      var terms = q.terms.wager ? FB.T('Entry {money:fee} · forfeit reserve {money:forfeit} · wager {money:wager}', q.terms) :
+        FB.T('Entry {money:fee} · forfeit reserve {money:forfeit} · trade stake {money:stake} · work contract {money:contract}', q.terms);
       var details = text(terms) + text(FB.T('One primary activity per edition. Earned payments are retained if war interrupts. Local {term:serf} duties continue.'));
       if (q.reasons.length > 1) details += text(q.reasons.join(' '));
       if (q.sponsored) details += text(FB.T('Event-specific sponsorship provides backing and equipment access without changing rank.'));
@@ -309,9 +350,10 @@
     bind('games-activity-return', function () { UI.backModal(); });
     quotes.forEach(function (q) { bind('games-enter-' + q.track,function () {
       if (!q.ok) return;
-      var cost = q.terms.fee + q.terms.forfeit + q.terms.stake, risk = riskText(q.track);
+      var cost = q.terms.fee + q.terms.forfeit + q.terms.stake + (q.terms.wager || 0), risk = riskText(q.track);
       confirmation(label('tracks',q.track),fact(FB.T('Entry payment'),money(q.terms.fee)) + fact(FB.T('Reserved monetary forfeit'),money(q.terms.forfeit)) +
-        fact(FB.T('Trade capital at risk'),money(q.terms.stake)) + fact(FB.T('Full service contract'),money(q.terms.contract)),
+        (q.terms.wager ? fact(FB.T('Wager at risk'),money(q.terms.wager)) : fact(FB.T('Trade capital at risk'),money(q.terms.stake))) +
+        fact(FB.T('Full service contract'),money(q.terms.contract)),
         { label:FB.T('Enter and pay {money:cost}', {cost:cost}), danger:!!risk, note:risk || FB.T('One primary activity per edition.') },
         returnTo(self), function () { return !!T.enter(FB.state,q); });
     }); });
@@ -422,11 +464,15 @@
     if (f) {
       h += fact(FB.T('Funding due now'),money(f.total));
       const programme = FBDATA.tournamentRules.programmes[q.programme];
-      for (const track of programme.contests) {
+      for (const track of programme ? programme.contests : []) {
         const rule = FBDATA.tournamentRules.tracks[track];
         h += fact(FB.T('{contest} prize', { contest:label('tracks', track) }), money(f.prizes[rule.prize]));
       }
+      if (programme && !T.competitive(q.programme)) {
+        h += fact(FB.T('Prize share returned at closing'), money(Object.keys(f.prizes).reduce(function (sum, key) { return sum + f.prizes[key]; }, 0)));
+      }
       h += fact(FB.T('Workforce and entertainment'),money(f.services)) + fact(FB.T('Preparation and hospitality'),money(f.preparation)) + fact(FB.T('Treasury remaining'),money(q.treasury-f.total));
+      h += outcomeFacts(q.programme);
     }
     if (f && q.available !== q.treasury) h += fact(FB.T('Uncommitted treasury remaining'),money(q.available-f.total));
     var details = text(FB.T('The reference is the greatest of zero, current recurring net and up to four seasonal samples. Daily focus, campaign spending and one-time transactions are excluded.')) +
