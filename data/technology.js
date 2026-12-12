@@ -369,6 +369,11 @@ window.FBDATA = window.FBDATA || {};
       typed_tax_sources:{ mode:'none', rationale:'How a realm assesses its tax, by land, people, a faith or culture community, trade or tribute, follows its government, culture, faith and era. Every realm keeps its customary revenue, and no discovery grants or ends a tax.' },
       extraordinary_levies:{ mode:'none', rationale:'A ruler may ask for an extraordinary levy with the consent its council or Estates require. Consent, Standing and popular support govern it; no discovery grants or blocks the asking.' },
       /* ----- end typed taxes and levies reviews ----- */
+      /* ----- Economy as data: supply traditions reviews ----- */
+      supply_traditions:{ mode:'none', rationale:'How a host forages, pastures its horses, raids for food and what its requisitions cost follows its culture, faith, government form and arms, not a discovery. Every host keeps the customary supply, and existing supply technology still reduces consumption and improves loading.' },
+      supply_depots:{ mode:'none', rationale:'A depot is a duty of an existing building role: the building keeps its own construction and technology gates, and a depot only refills hosts in range from the finite stock of its county.' },
+      supply_trains:{ mode:'none', rationale:'A supply train is a unit class of the supply_train role; any technology or culture it needs is the class’s own requiresTech or culture gate. The role itself grants nothing, and no shipped class has it.' },
+      /* ----- end supply traditions reviews ----- */
       /* ----- Local life: technology impact reviews ----- */
       conditional_modifiers:{
         mode:'none',

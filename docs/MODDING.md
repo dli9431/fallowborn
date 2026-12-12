@@ -5545,7 +5545,8 @@ data in two forms.
   regional files can be authored against them. A regional table joins its
   shared table at load, and an id another file already declares stops the
   load with an error. The tax source and extraordinary levy tables are live
-  (Typed taxes and levies below).
+  (Typed taxes and levies below), and so are the supply tradition and depot
+  tables (Supply traditions below).
 
 Protected default row ids: `customary_council` and `customary_estates`
 (`institutionRules`), `customary_revenue` (`taxSources`), `customary_demand`
@@ -5786,16 +5787,65 @@ severe burden 0 to 1; the shock seasons a whole number 1 to 40; the loss
 factor 0 to 1000 and its cap 0 to 100; the Standing ceiling -100 to 100; the
 search limit a whole number 1 to 1000.
 
-Reserved tables (`data/supply_traditions.js`, a default block and a content
-block):
+Devastation keys, used only by a tradition that names a devastation chance:
+`supplyDevastationDevLoss` 1 (development lost, never below 1; a whole number
+0 to 10), `supplyDevastationProductionShock` -0.2 and
+`supplyDevastationFlowShock` -0.25 (-1 to 0), `supplyDevastationDemandShock`
+0.15 (0 to 2) and `supplyDevastationShockSeasons` 4 (a whole number 1 to 40),
+a severe market shock on the county with the source `army_devastation`.
+
+Tables (`data/supply_traditions.js`, a default block and a content block).
+A mod's `supplyTraditions` and `supplyDepots` objects add or replace rows by
+id; a named row replaces the earlier one whole, so `customary_supply` can be
+retuned but not removed. Rows are checked on the staged catalogue by
+`FB.supplyTraditionFaults`, so they may name a culture, faith or government
+form the same mod adds.
 
 - `FBDATA.supplyTraditions[id]`: `{ cultures?, faiths?, governmentForms?,
-  unitRoles?, forage?:{ <terrain>:{ <season>:share } }, pasture?:{ terrains,
-  mountedShare }, raidForage?:{ share, devastationChance }, drainMultiplier?,
-  requisition?:{ standing?, support?, devastation? } }`, resolved when a host
-  musters or changes owner, culture or composition and cached on the host.
-  The default row reproduces today's drain, purchase and requisition.
-- `FBDATA.supplyDepots[id]`: `{ buildingRole, capacity, range }`.
+  unitRoles?, priority?, forage?:{ <terrain>:{ <season kind or any>:share } },
+  pasture?:{ terrains, mountedShare }, raidForage?:{ share,
+  devastationChance }, drainMultiplier?, requisition?:{ standing?, support?,
+  devastation? } }`.
+  - Selectors: `cultures`, `faiths` and `governmentForms` list known ids and
+    `unitRoles` known unit roles, each once. A row applies to a host when
+    every selector it names matches the host's realm (its ruler's culture
+    and faith, the realm's government form) and the host's leading role (the
+    role with most men). Of the matching rows the highest `priority` (a
+    whole number -1000 to 1000, default 0) wins, ties by id;
+    `customary_supply` covers every other host and takes no selector or
+    priority.
+  - `drainMultiplier` 0.1 to 5 multiplies the daily use.
+  - `forage` maps up to 32 terrain ids to season kinds (`FBDATA.seasonKinds`
+    ids, read as the county's local season) or `any`, each a share from 0 to
+    0.9 of the daily use the host forages for free there.
+  - `pasture` lists distinct terrains on which the mounted men's horses
+    graze: the use falls by `mountedShare` (0 to 1) of the mounted share of
+    the host's mouths (a mounted man eats as two).
+  - `raidForage`: on hostile ground a host also strips `share` (0 to 1) of
+    its daily use from the county's stock beyond the daily loading limit
+    (fort protection still guards the reserve), and devastates the county
+    with `devastationChance` (0 to 1) each day.
+  - `requisition`: `standing` and `support` (0 to 10) multiply the Standing
+    and Popular support losses of requisition, and `devastation` (0 to 1) is
+    the daily chance a requisition devastates the county.
+- `FBDATA.supplyDepots[id]`: `{ buildingRole, capacity, range }`. A county
+  with a standing building of `buildingRole` (a known building role), held by
+  a host's sovereign and neither occupied nor besieged, is a depot. Each day
+  it refills each host within `range` overland steps (a whole number 0 to 6)
+  towards the host's reserve target by up to `capacity` supply points (0.1
+  to 100), taken from the depot county's provisions stock without coin. A
+  host uses the first depot row by id that has a depot in range, the nearest
+  county first.
+- Supply trains: a `unitClasses` row with the `supply_train` role may set
+  `supplyDays` (above 0 to 365), the days of provisions a hundred men of the
+  class carry. A host's trains carry the men times `supplyDays` divided by
+  the host's men (at least 100) extra days: its carried 100 supply points
+  last that many days longer. No shipped class has the role.
+
+A host's tradition is resolved when it musters or changes owner or leading
+role, and again each season, and cached on the host outside the save. With
+only `customary_supply`, no depot and no train class, supply is exactly as
+before. `FB.armySupplyTradition(state, host)` returns the id in use.
 
 ## County commodity markets
 

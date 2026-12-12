@@ -3172,6 +3172,7 @@ window.FBMODS = window.FBMODS || [];
     validateFiguresAndGarments(mod);
     validateRevoltsAndDescent(mod);
     validateTypedTaxes(mod);
+    validateSupplyTraditions(mod);
     for (const ev of FBDATA.events) {
       const faults = FB.validateEventStateConditions(ev,{data:FBDATA});
       if (faults.length) fail('events',faults.join(' '));
@@ -4005,6 +4006,7 @@ window.FBMODS = window.FBMODS || [];
     }
     applyRevoltsAndDescent(mod);
     applyTypedTaxes(mod);
+    applySupplyTraditions(mod);
     if (mod.seasonKinds) mergeTable(FBDATA.seasonKinds, mod.seasonKinds);
     if (mod.climateZones) mergeTable(FBDATA.climateZones, mod.climateZones);
     if (mod.eras) mergeTable(FBDATA.eras, mod.eras);
@@ -4543,6 +4545,42 @@ window.FBMODS = window.FBMODS || [];
     return mod;
   }
   /* ===== end typed tax source and levy validator ===== */
+
+  /* ===== Economy as data: supply tradition validator =====
+     Mods may add or replace supply traditions (supplyTraditions) and depots
+     (supplyDepots), merged by id; a row the mod names replaces the one
+     before it whole, so the default customary_supply row can be retuned
+     but never removed. A supply train is an ordinary unitClasses row with
+     the supply_train role and supplyDays, checked with the unit classes.
+     validateBeforeApply calls validateSupplyTraditions after typed taxes,
+     on the staged catalogue, so a row may name a culture, faith or
+     government form the same mod adds; M.apply calls applySupplyTraditions
+     after typed taxes. Applying replaces each table, and it also refreshes
+     the compiled tables (js/logistics.js) because the same mod may have
+     changed unit classes or buildings in place. */
+  var SUPPLY_ROOTS = ['supplyTraditions', 'supplyDepots'];
+  SUPPLY_ROOTS.forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
+  function validateSupplyTraditions(mod) {
+    var touched = SUPPLY_ROOTS.filter(function (key) { return own(mod, key); });
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    var faults = FB.supplyTraditionFaults(FBDATA);
+    if (faults.length) fail(touched[0], faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applySupplyTraditions(mod) {
+    SUPPLY_ROOTS.forEach(function (key) {
+      if (own(mod, key)) FBDATA[key] = combinedTable(FBDATA[key], mod[key], key);
+    });
+    if (FB.invalidateSupplyTraditions) FB.invalidateSupplyTraditions();
+    return mod;
+  }
+  /* ===== end supply tradition validator ===== */
 
   /* Period appearance. validateBeforeApply calls validatePeriodAppearance
      after content periods; M.apply calls applyPeriodAppearance after it

@@ -411,9 +411,33 @@ FB.supplyBalanceFaults checks a mod's values. The daily drain and purchase
 keys stay in data/map_data.js. The older distance drain and friendly-ground
 recovery in js/armies.js remain as the fallback for a build without
 js/logistics.js; the daily path never reaches them while provisioning loads.
-Supply traditions (supplyTraditions, with the default row customary_supply)
-and depots (supplyDepots) are reserved and unread. Keys, ranges and shapes:
-docs/MODDING.md (Economy as data). Technology impact: none for this move.
+Supply traditions (supplyTraditions) select by culture, faith, government
+form or a host's leading unit role, in priority order, and give a drain
+multiplier, forage shares by terrain and local season, pasture for mounted
+men on listed terrains, raid foraging on hostile ground (stock taken beyond
+the loading limit, with a daily devastation chance) and requisition
+consequences (multipliers on the Popular support and Standing losses and a
+devastation chance). Devastation costs the county development and gives it
+a severe market shock (balance keys supplyDevastation...). A host's
+tradition is resolved when it musters or changes owner or leading role, and
+each season, and is cached on the host outside the save, so the daily pass
+reads one row and its terrain and season table. The default row
+customary_supply covers every other host and reproduces the drain, purchase
+and requisition above. Depots (supplyDepots) make a building role a depot:
+each day a host within its range, whose sovereign holds the depot county,
+is refilled towards its reserve target by up to the depot's capacity from
+that county's stock, without coin. Supply trains are unit classes of the
+supply_train role with supplyDays; they lengthen how long the host's
+carried supply lasts. No shipped tradition, depot or train changes play;
+JSON mods add them. Keys, ranges and shapes: docs/MODDING.md (Economy as
+data). The supplyUse effect key's registered consumer is js/logistics.js.
+
+Technology impact: none for supply traditions (a host's customs, not a
+discovery; supply technology still reduces use), none for depots (the
+building keeps its own gates) and none for supply trains (a class's own
+requiresTech or culture gates apply). supply-traditions.spec.js compares
+seeded 867 and 1066 seasons with the recorded fingerprints and imports JSON
+mods with a steppe tradition, a depot and a supply train.
 
 ## Causes and defensive alliances
 
