@@ -288,6 +288,67 @@ the existing modifier revision and the military county signature includes the
 contribution. Emergency extraction uses the ordinary fixed-duration
 `fiscal_extraction` county modifier and existing refresh/expiry behavior.
 
+## Local life as data
+
+Each New Year `FB.countySupportYear` keeps `balance.countySupportYearlyRetention`
+(default 0.85) of every county's base Popular support, rounded toward zero. Era,
+government form, bookmark and mod layers may set it to any number from 0 to 1. Exact
+keys and checks are in `docs/MODDING.md` (Local life as data).
+
+### Conditional modifiers
+
+Reserved. Conditional modifiers attach to and detach from a county, realm or character
+because of data conditions rather than an event or action. Their rows go in the contract
+rows and content blocks of `data/modifiers_conditional.js` and join `FBDATA.modifiers`
+at load, rejecting an id that already exists. The region "Local life: conditional
+modifiers" in `js/modifiers.js` is reserved for their evaluator; nothing evaluates them
+yet, so a row there acts only as an ordinary modifier.
+
+A conditional row is an ordinary modifier record (`name`, `icon`, `desc`, `scope`, `fx`,
+optional `days` and `upkeep`) with these reserved fields:
+
+| Field | Meaning |
+|---|---|
+| `scope` | `county`, `realm` or `character` |
+| `attach` | Conditions that must all hold for the modifier to attach |
+| `attach.terrain`, `attach.climate`, `attach.seasonKind` | Lists of terrain ids, climate zone ids and local season kinds |
+| `attach.war` | `county` while the county is a war objective or occupied, `realm` while its realm is at war |
+| `attach.holderDiffers` | `culture` and/or `faith`: the holder differs from the county majority |
+| `attach.minorityShare` | `[least, most]` share of the county's largest minority |
+| `attach.development` | `[least, most]` county development band |
+| `attach.settlementKind` | Settlement kind ids of the county's head settlement |
+| `attach.years` | `[first, last]` year window |
+| `attach.near` | A holy site or landmark id and the greatest distance in counties |
+| `detach` | `conditions`: leaves when a condition fails; `expiry`: stays until `days` run out |
+| `maxStacks`, `stackDecay` | Stack limit and the stacks lost per interval, generalising `supportPerStack` |
+| `source` | The condition named as the record's source in presentation |
+
+Conditions are compiled once at load into an index by condition type. The evaluator runs
+once a season and on the events that change a condition's input, such as a war, a holder
+change or a settlement promotion, never daily per county. Instances use the ordinary
+saved instance records, so the conditions themselves are never saved.
+
+### Effect key registry
+
+Reserved. `FBDATA.fxKeys` (`data/fx_keys.js`, block "registered effect keys") will list
+every modifier effect key and the code that reads it, so validation can reject an
+unknown key and present it with a routed label. Nothing reads the registry yet. A row
+is keyed by the effect key:
+
+| Field | Meaning |
+|---|---|
+| `scopes` | Scopes the key applies in: `county`, `campaign`, `realm`, `character` |
+| `unit` | `fraction` (added to 1 and multiplied) or `flat` (added) |
+| `consumer` | The module that reads the key through `FB.modBonus`, `FB.campaignModBonus` or `FB.eventTagBonus` |
+| `eventTag` | `true` when the key scales harmful outcomes of events with that tag |
+| `label` | Routed display text for effect lines |
+
+The default rows are today's supported keys, listed in County effects and Campaign
+effects: county `tax`, `levy`, `buildingCost`, `marketProduction`, `marketProvisions` and
+`marketFlow` (fraction), `commonVoice` (flat) and the event tags `famine` and `unrest`
+(fraction, `eventTag`); campaign `supplyUse`, `contribution`, `withdrawalPenalty`,
+`marchSpeed`, `battleOdds` and `desertion`.
+
 ## Presentation
 
 Governance's Institution section also repeats every active modifier record from the

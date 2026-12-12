@@ -509,7 +509,11 @@
     },
     day:function (s) { run(s, 'day'); },
     season:function (s) { run(s, 'season'); },
-    year:function (s) { run(s, 'year'); },
+    year:function (s) {
+      run(s, 'year');
+      // Dated uprisings follow the stories, which keep the events they script.
+      if (FB.historicalUprisingsYear) FB.historicalUprisingsYear(s);
+    },
     restore:function (s) { run(s, 'restore'); },
     /* Called only by the revolt settlement after actual rebel occupation.
        The first attached story accepting this component owns its foundation;
@@ -521,7 +525,8 @@
         var realm = list[i].foundRevolt(s, record(s, list[i].id), group, counties);
         if (realm) return realm;
       }
-      return null;
+      // Then the foundation a historical uprising behind this revolt names.
+      return FB.foundUprisingPolity ? FB.foundUprisingPolity(s, group, counties) : null;
     },
     /* Save migration on the detached copy, before validation. */
     migrate:function (state) {

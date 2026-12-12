@@ -151,6 +151,12 @@
     return best;
   }
   FB.justiceOffenseFor = caseFor;
+  /* ===== Court life as data: plot kinds =====
+     Reserved for the plot kind contract (docs/MODDING.md, Court life as
+     data). The offense kinds and severities below, and their repair in
+     FB.ensureJustice, stay fixed to the default plot ids until each plot
+     row's severity is read here and by js/intrigue.js from one table. */
+  /* ===== end court life plot kinds ===== */
   FB.justiceRecordOffense = function (s, actor, target, kind, evidence, successful, victimId, sourceId) {
     if (kind === 'industry_violation' && (!FB.industryLaws ||
         !FB.industryLaws.offenseSource(s, sourceId, actor, target) || evidence !== 'material' || !successful || victimId)) return null;
@@ -373,18 +379,511 @@
     return row;
   }
   /* ===== Revolts and descent: breakaway profiles =====
-     FB.breakawayProfileFor reads FBDATA.breakawayProfiles
-     (data/breakaway_profiles.js) here: FB.vassalRises below and the yearly
-     breakaway in js/world.js, which reaches its odds through the exported
-     FB.vassalBreakawayChance, take the realm's profile. docs/designs/war.md
-     (Revolts and descent as data) gives the shape. Nothing reads it yet. */
-  /* ===== end breakaway profiles ===== */
+     FBDATA.breakawayProfiles (data/breakaway_profiles.js), keyed by
+     government form id with the row default, says how a subject realm leaves
+     its liege. docs/designs/war.md (Revolts and descent as data) gives the
+     record shape. The table is compiled once per catalogue, and a table that
+     holds only the plain default row changes nothing. FB.vassalRises and the
+     yearly breakaway read the realm's profile: the yearly independence war
+     stays in js/world.js, which asks FB.vassalBreakawayChance, and the other
+     modes run after the world year. */
+  var BREAKAWAY_MODES = ['independence_war', 'tributary_secession', 'fission', 'usurpation'];
+  var breakawayIndex = null;
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function plainRecord(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function merged(base, patch) {
+    var out = {}, k;
+    for (k in base) if (has(base, k)) out[k] = base[k];
+    for (k in patch) if (has(patch, k)) out[k] = patch[k];
+    return out;
+  }
+  function countyName(pid) { return FB.world.byId[pid] ? FB.world.byId[pid].name : pid; }
+  function countySteps(from) {
+    var steps = {}, queue = [from], i, near, at;
+    steps[from] = 0;
+    for (i = 0; i < queue.length; i++) {
+      at = queue[i];
+      for (near in FB.world.adj[at] || {}) {
+        if (steps[near] === undefined) { steps[near] = steps[at] + 1; queue.push(near); }
+      }
+    }
+    return steps;
+  }
+  function breakawayRuler(s, rid) {
+    var r = s.realms[rid], line = r && r.succession;
+    var c = rid === 'player' ? person(s, s.player.charId) : FB.realmRulerCharacterSnapshot(s, rid);
+    var member = line && line.members && line.members[line.rulerMemberId];
+    return { charId:c && c.id || null,
+      culture:c && c.culture || r && r.ruler && r.ruler.culture || null,
+      dynasty:c && c.dyn || member && member.dyn || null };
+  }
+  function recognitionSources(s, rid) {
+    var seen = [], chief = breakawayRuler(s, rid);
+    var subjects = [{ kind:'realm', id:rid }];
+    if (chief.charId) subjects.push({ kind:'character', id:chief.charId });
+    subjects.forEach(function (subject) {
+      FB.political.legitimacy(s, subject).forEach(function (row) {
+        if (seen.indexOf(row.source) < 0) seen.push(row.source);
+      });
+    });
+    return seen.length;
+  }
+  /* Each condition names its own fields, their bounds and its test. c holds
+     the subject realm (rid) and its sovereign (top). */
+  var BREAKAWAY_CONDITIONS = {
+    capitalDistance:{ fields:{ min:[1, 1000] }, test:function (s, c, rule) {
+      var steps = countySteps(s.realms[c.top].capital)[s.realms[c.rid].capital];
+      return steps === undefined || steps >= rule.min;
+    } },
+    liegeWeakness:{ fields:{ maxStrengthRatio:[0, 1000] }, test:function (s, c, rule) {
+      return FB.realmStrength(s, c.top) <= rule.maxStrengthRatio * FB.realmStrength(s, c.rid);
+    } },
+    legitimacy:{ fields:{ maxSources:[0, 100] }, test:function (s, c, rule) {
+      return recognitionSources(s, c.top) <= rule.maxSources;
+    } },
+    mismatch:{ flags:['faith', 'culture'], test:function (s, c, rule) {
+      return !!(rule.faith && FB.realmReligionId(s, c.rid) !== FB.realmReligionId(s, c.top) ||
+        rule.culture && breakawayRuler(s, c.rid).culture !== breakawayRuler(s, c.top).culture);
+    } },
+    dynasticTie:{ flags:['tied'], test:function (s, c, rule) {
+      var own = breakawayRuler(s, c.rid).dynasty;
+      return (!!own && own === breakawayRuler(s, c.top).dynasty) === (rule.tied !== false);
+    } }
+  };
+  function breakawayRow(id, def) {
+    var row = { rowId:id, mode:def.mode || 'independence_war',
+      chanceMultiplier:num(def.chanceMultiplier, 1), conditions:def.conditions || {},
+      events:def.events || [], tribute:merged({ perCounty:2, years:10 }, def.tribute),
+      fission:merged({ share:0.5 }, def.fission) };
+    row.plain = row.mode === 'independence_war' && row.chanceMultiplier === 1 &&
+      !Object.keys(row.conditions).length;
+    return row;
+  }
+  function compileBreakaways() {
+    var table = FBDATA.breakawayProfiles || null;
+    if (breakawayIndex && breakawayIndex.table === table) return breakawayIndex;
+    var index = { table:table, rows:{}, custom:false, yearly:false,
+      revoltEvent:table && table['default'] && table['default'].revoltEvent || null };
+    function note(row) {
+      if (!row.plain || row.events.length) index.custom = true;
+      if (row.mode !== 'independence_war') index.yearly = true;
+      return row;
+    }
+    Object.keys(table || {}).forEach(function (id) {
+      var def = table[id];
+      index.rows[id] = { row:note(breakawayRow(id, def)),
+        overrides:(def.overrides || []).map(function (match) {
+          return { match:match, row:note(breakawayRow(id, merged(def, match))) };
+        }) };
+      if (id !== 'default' || index.rows[id].overrides.length) index.custom = true;
+    });
+    if (!index.rows['default']) index.rows['default'] = { row:breakawayRow('default', {}), overrides:[] };
+    breakawayIndex = index;
+    return index;
+  }
+  FB.breakawayProfilesReset = function () { breakawayIndex = null; };
+
+  /* The profile of the realm's government form with its first matching
+     override, or the default row's. Callers must not change the record. */
+  FB.breakawayProfileFor = function (s, rid) {
+    var index = compileBreakaways(), entry = index.rows['default'];
+    if (!index.custom || !s || !s.realms || !s.realms[rid]) return entry.row;
+    var form = FB.governments.forRealm(s, rid);
+    if (form && has(index.rows, form.id)) entry = index.rows[form.id];
+    if (!entry.overrides.length) return entry.row;
+    var culture = breakawayRuler(s, rid).culture, faith = FB.realmReligionId(s, rid),
+      era = FB.campaignEra(s);
+    for (var i = 0; i < entry.overrides.length; i++) {
+      var match = entry.overrides[i].match;
+      if ((!match.cultures || match.cultures.indexOf(culture) >= 0) &&
+          (!match.faiths || match.faiths.indexOf(faith) >= 0) &&
+          (!match.eras || match.eras.indexOf(era) >= 0)) return entry.overrides[i].row;
+    }
+    return entry.row;
+  };
+
+  /* Pure checks of profile rows against a catalogue. */
+  FB.breakawayProfileFaults = function (table, data) {
+    var out = [], events = {};
+    (data.events || []).forEach(function (ev) { events[ev.id] = true; });
+    function bad(path, message) { out.push('breakawayProfiles.' + path + ' ' + message); }
+    function fields(value, allowed, path) {
+      if (!plainRecord(value)) { bad(path, 'must be an object.'); return false; }
+      Object.keys(value).forEach(function (key) {
+        if (allowed.indexOf(key) < 0) bad(path + '.' + key, 'is not a supported field.');
+      });
+      return true;
+    }
+    function ids(value, path, known) {
+      if (!Array.isArray(value) || !value.length || value.some(function (id, i) {
+        return typeof id !== 'string' || !has(known, id) || value.indexOf(id) !== i;
+      })) bad(path, 'must list known ids, each once.');
+    }
+    function number(value, path, min, max) {
+      if (typeof value !== 'number' || !(value >= min && value <= max))
+        bad(path, 'must be a number from ' + min + ' to ' + max + '.');
+    }
+    function conditions(value, path) {
+      if (!fields(value, Object.keys(BREAKAWAY_CONDITIONS), path)) return;
+      Object.keys(value).forEach(function (id) {
+        if (!has(BREAKAWAY_CONDITIONS, id)) return;
+        var spec = BREAKAWAY_CONDITIONS[id], rule = value[id], at = path + '.' + id;
+        var own = Object.keys(spec.fields || {}), flags = spec.flags || [];
+        if (!fields(rule, own.concat(flags, ['chanceMultiplier', 'required']), at)) return;
+        own.forEach(function (key) {
+          number(rule[key], at + '.' + key, spec.fields[key][0], spec.fields[key][1]);
+        });
+        flags.concat(['required']).forEach(function (key) {
+          if (rule[key] !== undefined && typeof rule[key] !== 'boolean')
+            bad(at + '.' + key, 'must be true or false.');
+        });
+        if (id === 'mismatch' && !rule.faith && !rule.culture) bad(at, 'must compare faith or culture.');
+        if (rule.chanceMultiplier !== undefined)
+          number(rule.chanceMultiplier, at + '.chanceMultiplier', 0, 100);
+      });
+    }
+    var SHARED = ['mode', 'chanceMultiplier', 'conditions', 'events', 'tribute', 'fission'];
+    function row(value, path) {
+      if (value.mode !== undefined && BREAKAWAY_MODES.indexOf(value.mode) < 0)
+        bad(path + '.mode', 'must be one of ' + BREAKAWAY_MODES.join(', ') + '.');
+      if (value.chanceMultiplier !== undefined)
+        number(value.chanceMultiplier, path + '.chanceMultiplier', 0, 100);
+      if (value.conditions !== undefined) conditions(value.conditions, path + '.conditions');
+      if (value.events !== undefined) ids(value.events, path + '.events', events);
+      if (value.tribute !== undefined && fields(value.tribute, ['perCounty', 'years'], path + '.tribute')) {
+        if (value.tribute.perCounty !== undefined)
+          number(value.tribute.perCounty, path + '.tribute.perCounty', 0, 1000);
+        var years = value.tribute.years;
+        if (years !== undefined && !(Number.isInteger(years) && years >= 1 && years <= 100))
+          bad(path + '.tribute.years', 'must be a whole number from 1 to 100.');
+      }
+      if (value.fission !== undefined && fields(value.fission, ['share'], path + '.fission'))
+        number(value.fission.share, path + '.fission.share', 0.05, 0.95);
+    }
+    if (!plainRecord(table)) return ['breakawayProfiles must be an object.'];
+    Object.keys(table).forEach(function (id) {
+      var value = table[id];
+      if (id !== 'default' && !has(data.governmentForms || {}, id))
+        bad(id, 'must be default or a government form id.');
+      if (!fields(value, SHARED.concat(['overrides'], id === 'default' ? ['revoltEvent'] : []), id)) return;
+      row(value, id);
+      if (value.revoltEvent !== undefined && !has(events, value.revoltEvent))
+        bad(id + '.revoltEvent', 'must be a known event id.');
+      if (value.overrides === undefined) return;
+      if (!Array.isArray(value.overrides)) { bad(id + '.overrides', 'must be a list.'); return; }
+      value.overrides.forEach(function (match, i) {
+        var at = id + '.overrides.' + i;
+        if (!fields(match, SHARED.concat(['cultures', 'faiths', 'eras']), at)) return;
+        if (!match.cultures && !match.faiths && !match.eras) bad(at, 'must name cultures, faiths or eras.');
+        if (match.cultures !== undefined) ids(match.cultures, at + '.cultures', data.cultures || {});
+        if (match.faiths !== undefined) ids(match.faiths, at + '.faiths', data.religions || {});
+        if (match.eras !== undefined) ids(match.eras, at + '.eras', data.eras || {});
+        row(match, at);
+      });
+    });
+    return out;
+  };
+
+  var ordinaryBreakawayChance = FB.vassalBreakawayChance;
+  /* The yearly chance this subject realm leaves, whatever its profile's mode. */
+  FB.breakawayChanceFor = function (s, rid) {
+    var base = ordinaryBreakawayChance(s, rid), profile = FB.breakawayProfileFor(s, rid);
+    var r = s && s.realms && s.realms[rid];
+    if (profile.plain || !r || !r.alive || !r.liege) return base;
+    var c = { rid:rid, top:FB.topRealm(s, rid) }, factor = profile.chanceMultiplier;
+    if (!s.realms[c.top] || c.top === rid) return base;
+    for (var id in profile.conditions) {
+      var rule = profile.conditions[id];
+      if (BREAKAWAY_CONDITIONS[id].test(s, c, rule)) factor *= num(rule.chanceMultiplier, 1);
+      else if (rule.required) return 0;
+    }
+    return FB.clamp(base * factor, 0, 1);
+  };
+  // js/world.js fights only independence wars, so other modes never pass there.
+  FB.vassalBreakawayChance = function (s, rid) {
+    return FB.breakawayProfileFor(s, rid).mode === 'independence_war'
+      ? FB.breakawayChanceFor(s, rid) : 0;
+  };
+
+  function leaveLiege(s, rid, top, territory) {
+    s.realms[rid].liege = null;
+    territory.forEach(function (pid) { s.owner[pid] = rid; });
+    FB.invalidateRealmCache();
+    if (FB.mergeRealmTech) FB.mergeRealmTech(s, rid, top);
+  }
+  function rejoinLiege(s, rid, liege, top) {
+    s.realms[rid].liege = liege;
+    for (var pid in s.owner) if (s.owner[pid] === rid) s.owner[pid] = top;
+    FB.invalidateRealmCache();
+  }
+  function breakawayNews(s, rid, top, message) {
+    if (top === FB.playerRealmId(s) || rid === s.player.liege || FB.game.observe) FB.news(s, message);
+    if (FB.ui && FB.ui.mapDirty) FB.ui.mapDirty();
+  }
+
+  /* The subject leaves in peace and owes a seasonal payment, held in the
+     ordinary service contract ledger: it is paid each season, lapses at
+     either ruler's death and is breached when it cannot be paid. */
+  function tributarySecession(s, rid, profile) {
+    var top = FB.topRealm(s, rid), territory = FB.realmTerritory(s, rid).slice();
+    if (!s.authority || !s.authority.contracts) return false;
+    var years = profile.tribute.years;
+    var terms = { patronRealmId:rid, federateRealmId:top,
+      payPerSeason:Math.round(profile.tribute.perCounty * territory.length),
+      endTurn:s.turn + years * 360 };
+    if (!FB.political.contractQuote(s, terms).allowed) return false;
+    leaveLiege(s, rid, top, territory);
+    var offer = FB.authorityOfferContract(s, terms);
+    if (offer) {
+      FB.authorityConsentContract(s, offer.id, rid);
+      FB.authorityConsentContract(s, offer.id, top);
+    }
+    s.truces = s.truces || {};
+    var key = JSON.stringify([rid, top].sort());
+    s.truces[key] = Math.max(Number(s.truces[key]) || 0, terms.endTurn);
+    breakawayNews(s, rid, top, FB.msg('news.world.tribute_secession',
+      '🕊 {realm} leaves {liege} and owes {money:amount} each season in tribute for {years} years.',
+      { realm:FB.realmNameParam(s, s.realms[rid]), liege:FB.realmNameParam(s, s.realms[top]),
+        amount:terms.payPerSeason, years:years }));
+    return true;
+  }
+
+  /* A kinsman of the ruler takes the outlying share of the realm and goes his
+     own way. The rest stays with its ruler and liege. */
+  function fissionShare(s, rid, share) {
+    var r = s.realms[rid], top = FB.topRealm(s, rid), steps = countySteps(r.capital);
+    function far(unit) {
+      return unit.counties.reduce(function (best, pid) {
+        return Math.max(best, steps[pid] === undefined ? 100000 : steps[pid]);
+      }, 0);
+    }
+    function outward(a, b) { return far(b) - far(a) || (a.id < b.id ? -1 : 1); }
+    var direct = FB.realmHeldCounties(s, rid).filter(function (pid) {
+      return pid !== r.capital && s.owner[pid] === top;
+    }).map(function (pid) { return { id:pid, county:pid, counties:[pid] }; }).sort(outward);
+    if (!direct.length) return null;
+    var subjects = FB.realmDirectVassals(s, rid).filter(function (vid) { return vid !== 'player'; })
+      .map(function (vid) {
+        return { id:vid, vassal:vid, counties:FB.realmTerritory(s, vid).slice() };
+      }).filter(function (unit) {
+        return unit.counties.length && unit.counties.indexOf(r.capital) < 0;
+      });
+    var want = Math.max(1, Math.floor(FB.realmTerritory(s, rid).length * share));
+    var taken = [direct[0]], count = 1;
+    direct.slice(1).concat(subjects).sort(outward).forEach(function (unit) {
+      if (count + unit.counties.length > want) return;
+      taken.push(unit);
+      count += unit.counties.length;
+    });
+    return { seat:direct[0].county, units:taken };
+  }
+  function fissionKin(s, rid) {
+    var family = FB.ensureRealmSuccession(s, rid);
+    var order = family && family.order || [];
+    for (var i = 0; i < order.length; i++) {
+      var member = family.members[order[i]], c = member && member.charId && s.chars[member.charId];
+      if (!member || member.alive === false || member.branchRef ||
+          order[i] === family.rulerMemberId || s.date.year - member.born < 16) continue;
+      if (c && (c.dead || c.id === s.player.charId || FB.isReigningRealmRuler(s, c))) continue;
+      return order[i];
+    }
+    return null;
+  }
+  function realmFission(s, rid, profile) {
+    var r = s.realms[rid], top = FB.topRealm(s, rid);
+    var plan = fissionShare(s, rid, profile.fission.share);
+    var memberId = plan && fissionKin(s, rid);
+    var c = memberId && FB.materializeRoyalMember(s, rid, memberId);
+    if (!c || c.dead) return false;
+    var n = 1;
+    while (s.realms['kin_' + rid + '_' + n]) n++;
+    var id = 'kin_' + rid + '_' + n, rank = Math.max(1, (r.rank || 1) - 1);
+    var spec = { id:id, capital:plan.seat, rank:rank, liege:r.liege,
+      culture:c.culture, religion:c.religion };
+    if (rank > 1) spec.nameStyle = { kind:'duchy', place:countyName(plan.seat) };
+    else spec.name = countyName(plan.seat);
+    var made = FB.makeVassalRealm(s, spec);
+    FB.assignRealmRulerCharacter(s, id, c.id);
+    var identity = FB.political.governingIdentity(s, rid);
+    if (identity) {
+      FB.authoritySetGovernment(s, id, identity.formId);
+      if (identity.declared) FB.authoritySetIdentity(s, id, identity);
+    }
+    var home = false;
+    plan.units.forEach(function (unit) {
+      if (unit.vassal) s.realms[unit.vassal].liege = id;
+      else s.holder[unit.county] = id;
+      unit.counties.forEach(function (pid) {
+        s.owner[pid] = id;
+        if (pid === s.player.provinceId) home = true;
+      });
+    });
+    made.liege = null;
+    FB.invalidateRealmCache();
+    if (FB.mergeRealmTech) FB.mergeRealmTech(s, id, top);
+    if (home && s.player.liege === rid) FB.changePlayerLiege(s, id, 'realm:fission');
+    if (home) FB.syncHomeCountyLord(s);
+    breakawayNews(s, rid, top, FB.msg('news.world.fission',
+      '🌿 {name} takes a share of {realm} and goes their own way.',
+      { name:c.name, realm:FB.realmNameParam(s, r) }));
+    return true;
+  }
+
+  /* The rebel claims the sovereign's title and marches on the seat. A won war
+     makes the sovereign and its direct subjects answer to the rebel; a failed
+     claim returns the rebel to fealty. */
+  function usurpation(s, rid, rebelId) {
+    var r = s.realms[rid], top = FB.topRealm(s, rid), formerLiege = r.liege;
+    if (!s.realms[top]) return false;
+    leaveLiege(s, rid, top, FB.realmTerritory(s, rid).slice());
+    var seat = s.realms[top].capital;
+    if (s.owner[seat] !== top) seat = Object.keys(s.owner).filter(function (pid) {
+      return s.owner[pid] === top;
+    }).sort()[0];
+    var cause = { type:'claims', target:seat, usurpation:{ claimant:rid, liege:top,
+      from:formerLiege, rebelCharId:rebelId || null } };
+    var war = null;
+    if (seat && top === 'player') {
+      war = FB.registerOrdinaryWar(s, 'player', { enemy:rid, target:seat, wins:0, losses:0,
+        seasons:0, defending:true, legacy:false, casus:cause });
+      if (war) FB.withOrdinaryWar(s, war.id, function () {
+        FB.warFooting(s);
+        FB.announcePlayerDefense(s);
+      });
+    } else if (seat) {
+      war = FB.registerOrdinaryWar(s, rid, { enemy:top, target:seat, years:0, captures:0,
+        casus:cause });
+    }
+    if (!war) { rejoinLiege(s, rid, formerLiege, top); return false; }
+    breakawayNews(s, rid, top, FB.msg('news.world.usurpation',
+      '⚔ {realm} claims the title of {liege} and marches on {county}.',
+      { realm:FB.realmNameParam(s, r), liege:FB.realmNameParam(s, s.realms[top]),
+        county:countyName(seat) }));
+    return true;
+  }
+  function passTitle(s, old, realm) {
+    var style = old.nameStyle;
+    if (old.titleKind) {
+      realm.titleKind = old.titleKind; realm.titleId = old.titleId;
+      delete old.titleKind; delete old.titleId;
+    }
+    if (style) {
+      realm.nameStyle = { kind:style.kind, place:style.place };
+      FB.bindRealmName(s, realm);
+    } else realm.name = old.name;
+    old.nameStyle = { kind:'duchy', place:countyName(old.capital) };
+    FB.bindRealmName(s, old);
+  }
+  function takeTitle(s, claim) {
+    var winner = claim.claimant, loser = claim.liege;
+    var realm = s.realms[winner], old = s.realms[loser];
+    Object.keys(s.realms).forEach(function (id) {
+      var subject = s.realms[id];
+      if (id !== winner && id !== 'player' && subject.alive && subject.liege === loser) subject.liege = winner;
+    });
+    if (s.player.liege === loser) FB.changePlayerLiege(s, winner, 'war:usurpation');
+    for (var pid in s.owner) if (s.owner[pid] === loser) s.owner[pid] = winner;
+    if (old && old.alive) {
+      if (loser === 'player') FB.changePlayerLiege(s, winner, 'war:usurpation');
+      else {
+        var rank = Math.max(old.rank || 1, realm.rank || 1);
+        passTitle(s, old, realm);
+        realm.rank = rank;
+        old.rank = Math.max(1, rank - 1);
+        old.liege = winner;
+      }
+    }
+    FB.invalidateRealmCache();
+    if (FB.mergeRealmTech) FB.mergeRealmTech(s, winner, loser);
+    if (old) breakawayNews(s, winner, loser, FB.msg('news.world.usurpation_won',
+      '👑 {realm} takes the title from {liege}, who now answers to it.',
+      { realm:FB.realmNameParam(s, realm), liege:FB.realmNameParam(s, old) }));
+  }
+  function failTitle(s, claim) {
+    var rid = claim.claimant, top = claim.liege, sovereign = s.realms[top];
+    if (!sovereign || !sovereign.alive || sovereign.liege) return;
+    var back = claim.from && s.realms[claim.from] && s.realms[claim.from].alive &&
+      FB.topRealm(s, claim.from) === top ? claim.from : top;
+    rejoinLiege(s, rid, back, top);
+    if (claim.rebelCharId && FB.justiceRecordRebellion)
+      FB.justiceRecordRebellion(s, top, claim.rebelCharId, 'usurpation:' + rid + ':' + s.turn);
+    breakawayNews(s, rid, top, FB.msg('news.world.usurpation_failed',
+      '🛡 The claim of {realm} against {liege} fails, and it returns to fealty.',
+      { realm:FB.realmNameParam(s, s.realms[rid]), liege:FB.realmNameParam(s, sovereign) }));
+  }
+  var concludeBreakawayWar = FB.concludeOrdinaryWar;
+  FB.concludeOrdinaryWar = function (s, owner, war, invalid) {
+    var result = concludeBreakawayWar.apply(this, arguments);
+    var claim = war && war.casus && war.casus.usurpation;
+    if (claim && !claim.settled) {
+      claim.settled = true;
+      var rebel = s.realms[claim.claimant];
+      if (!invalid && rebel && rebel.alive && !rebel.liege && war.attacker === claim.claimant) {
+        if (war.result === 'victory') takeTitle(s, claim);
+        else if (war.result === 'white_peace' || war.result === 'defeat') failTitle(s, claim);
+      }
+    }
+    return result;
+  };
+
+  function breakAway(s, rid, profile, rebelId) {
+    if (profile.mode === 'tributary_secession') return tributarySecession(s, rid, profile);
+    if (profile.mode === 'fission') return realmFission(s, rid, profile);
+    if (profile.mode === 'usurpation') return usurpation(s, rid, rebelId);
+    return false;
+  }
+  /* The yearly pass for the modes that are not an independence war, behind
+     the same gates as the one in js/world.js. Returns how many left. */
+  FB.breakawayYear = function (s) {
+    if (!compileBreakaways().yearly) return 0;
+    var done = 0;
+    Object.keys(s.realms).forEach(function (rid) {
+      var r = s.realms[rid];
+      if (!r || !r.alive || !r.liege || rid === 'player') return;
+      var profile = FB.breakawayProfileFor(s, rid);
+      if (profile.mode === 'independence_war') return;
+      if (FB.intrigueRealmRulerCaptive && FB.intrigueRealmRulerCaptive(s, rid)) return;
+      var top = FB.topRealm(s, rid);
+      if (top === rid || FB.isRealmAtWar(s, top)) return;
+      if (FB.truceExpiry(s, rid, top) || FB.truceExpiry(s, rid, r.liege)) return;
+      if (!FB.chance(FB.breakawayChanceFor(s, rid))) return;
+      if (FB.realmTerritory(s, rid).length < 3 || FB.realmStrength(s, top) < 8) return;
+      var rebel = profile.mode === 'usurpation' &&
+        (FB.realmRulerCharacterSnapshot(s, rid) || FB.materializeRealmRuler(s, rid));
+      if (breakAway(s, rid, profile, rebel && rebel.id)) done++;
+    });
+    return done;
+  };
+  var breakawayWorldYear = FB.worldTick;
+  FB.worldTick = function (s) {
+    var result = breakawayWorldYear.apply(this, arguments);
+    FB.breakawayYear(s);
+    return result;
+  };
+
+  /* Where the default row's revolt event is gated off, the subject's own
+     profile supplies the event. */
+  var queueBreakawayEvent = FB.queueEvent;
+  FB.queueEvent = function (s, id, ctx) {
+    var item = queueBreakawayEvent.apply(this, arguments);
+    if (item || !ctx || !ctx.rid || id !== compileBreakaways().revoltEvent) return item;
+    var events = FB.breakawayProfileFor(s, ctx.rid).events;
+    for (var i = 0; i < events.length && !item; i++) item = queueBreakawayEvent.call(this, s, events[i], ctx);
+    return item;
+  };
+
   /* A vassal realm renounces its lords and fights the sovereign for its
-     independence. The caller gives the reason and records the offense. */
+     independence. The caller gives the reason and records the offense. A
+     profile may instead secede for tribute or claim the sovereign's title; a
+     rising answers an act against this realm, so a fission profile still
+     fights. */
   FB.vassalRises = function (s, rid, rebelId) {
     var r = s.realms[rid], territory = FB.realmTerritory(s, rid).slice();
     var top = FB.topRealm(s, rid), formerLiege = r.liege;
     if (FB.ordinaryWarBetween(s, rid, top)) return false;
+    var profile = FB.breakawayProfileFor(s, rid);
+    if (formerLiege && (profile.mode === 'tributary_secession' || profile.mode === 'usurpation') &&
+        breakAway(s, rid, profile, rebelId)) return true;
     r.liege = null;
     territory.forEach(function (pid) { s.owner[pid] = rid; });
     FB.invalidateRealmCache();
@@ -401,6 +900,7 @@
     }
     return true;
   };
+  /* ===== end breakaway profiles ===== */
   function resist(s, p) {
     if (!p.resistance) return;
     var rid = realmOf(s, p.targetId), arid = realmOf(s, p.actorId);

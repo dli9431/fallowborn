@@ -5763,10 +5763,11 @@ FB.CHANGELOG = [
     const lapse = s.player.titleLapse;
     if (!lapse) return false;
     if (!isFinite(Number(lapse.since))) return true;
-    const B = FBDATA.balance;
+    // The house's lapse descent path may set its own window.
+    const limits = FB.descentLapseWindow(s);
     const days = s.turn - lapse.since;
-    if (days >= (B.titleLapseDemoteDays || 540)) return true;
-    return !lapse.warned && days >= (B.titleLapseWarnDays || 180);
+    if (days >= limits.demoteDays) return true;
+    return !lapse.warned && days >= limits.warnDays;
   }
 
   function checkPromotionsWhenChanged(s, force) {

@@ -1,4 +1,7 @@
-/* Government receipts retain one canonical calculation per source. */
+/* Government receipts retain one canonical calculation per source.
+   Economy as data: typed taxes and levies. These rules are the customary
+   revenue; typed tax sources (FBDATA.taxSources, reserved and unread) extend
+   this region. */
 (function () {
   'use strict';
   var G = FB.governments;
