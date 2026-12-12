@@ -237,17 +237,18 @@ Final downfall aftermaths briefly distinguish retaining rule, fleeing after defe
 
 ## Revolts and descent as data
 
-The falls above and capture and ransom are being moved into typed tables beside
+The falls above and capture and ransom are driven by typed tables beside
 the revolt tables of [war.md](war.md#revolts-and-descent-as-data), which also
 gives the shared rules (load order, compiled indexes, saved ids, protected
 default ids). `data/descent_paths.js` (`FBDATA.descentPaths`) holds the descent
 paths below, and the descent steps read them; with the default rows every step
 behaves as described above. `data/captivity_profiles.js`
-(`FBDATA.captivityProfiles`) holds the default captivity profile, read by the
-capture and ransom rules. Their labelled regions are js/wars.js (the descent
-steps and captivity of js/world.js, reached through the exported functions named
-below) and js/economy.js (distraint). Descent stays player-only, but no record
-assumes the player.
+(`FBDATA.captivityProfiles`) holds the default captivity profile and
+per-tradition and steppe culture profiles, read by the capture and ransom rules.
+Their labelled regions are js/wars.js (the descent steps and captivity of
+js/world.js, reached through the exported functions named below) and
+js/economy.js (distraint). Descent stays player-only, but no record assumes
+the player.
 
 ### Descent paths
 
@@ -302,6 +303,15 @@ station), `default_devastation` (the raid and protection scenes stay lifecycle
 subscriptions) and `default_land_loss` (landless gentry, band 2, prestige times
 0.4, or 0.6 after flight, and the `df_*` slide cleared). Their trigger numbers
 are the balance keys named above.
+
+Alongside the default rows, `data/descent_paths.js` ships paths for Islamic
+courts (confiscation on attainder and tax-farm forfeiture on distraint),
+Byzantine law (cloister offer on lapse and exile on loss of all land), late
+Roman courts (proscription on attainder and colonate bondage on distraint,
+including commoners under `roman_civic`), mobile and steppe customary houses
+(clientage or tribute in place of homage) and Norse and Slavic customary law
+(outlawry on attainder and wergild in place of homage). Latin law, devastation
+and unlisted forms or steps keep their default row.
 
 `FB.descentPathFor(state, step, charId)` returns the most specific row of that
 step matching the character's government form, legal tradition
@@ -358,18 +368,6 @@ Technology impact: none (`descent_paths` in `FBDATA.techImpactReviews`). Paths
 describe how a house falls, in every era and without research; the alternative
 falls are consequences, not options to unlock.
 
-#### Presentation
-
-The offer, warning, last-claim and fall events are ordinary events, so their
-options show the usual costs. A clientage or tribute path changes the preview of
-the kneel option (`war_submit`) to the coin, the prestige and the war's end it
-will cost. News reports each alternative fall (`news.descent.clientage`,
-`news.descent.tribute`, `news.descent.court_exile`,
-`news.descent.tax_farm_forfeit`, `news.descent.colonate_bondage`) and a
-ladder's fall (`news.descent.lapse_further`, `news.descent.distraint_fall`, the
-latter two with the rank change chip). The distraint writ panel and the preview
-of handing over one asset still describe the default seizure order.
-
 ### Captivity profiles
 
 `FBDATA.captivityProfiles` is keyed by legal tradition id, with the global
@@ -402,6 +400,10 @@ chance of losing 1 health (never below 1) and 2 crown authority each season,
 ransom paid in coin or a border county, no treatment, and `prison_ransom`. It
 leaves the capture odds, the prices and the release chance out, so those stay
 the balance keys, read through `FB.balanceFor` for the captor's realm.
+Shipped content adds profiles for `byzantine`, `muslim`, `customary`,
+`late_roman`, `gothic_custom` and the other shipped legal traditions, plus the
+`steppe` culture default; `latin` uses `default` to preserve 867 and 1066
+parity.
 
 `FB.captivityProfileFor(state, captorRealmId, captiveCharId)` returns the row of
 the captor court's legal tradition, else the first row whose `cultures` lists
@@ -433,13 +435,19 @@ A sale treatment is tried only while that sale would take the protagonist.
 
 ### Presentation
 
-Captivity is presented by its events. Each settlement or treatment option shows
-its consequence before it is taken: the exact ransom, the hostage's name, the
-county of a sale, or freedom without payment. An option whose form the row does
-not offer is unavailable. There is no separate screen.
-
-The submission trigger and the loss of all land multipliers and band are named
-by the default descent paths, which the descent steps read.
+Descent paths and captivity profiles are presented by their events. Each offer,
+warning, last-claim, fall, settlement or treatment option shows its consequence
+before it is taken: the exact ransom, the hostage's name, the county of a sale,
+or freedom without payment. A clientage or tribute path changes the preview of
+the kneel option (`war_submit`) to the coin, the prestige and the war's end it
+will cost. News reports each alternative fall (`news.descent.clientage`,
+`news.descent.tribute`, `news.descent.court_exile`,
+`news.descent.tax_farm_forfeit`, `news.descent.colonate_bondage`) and a
+ladder's fall (`news.descent.lapse_further`, `news.descent.distraint_fall`, the
+latter two with the rank change chip). The distraint writ panel and the preview
+of handing over one asset still describe the default seizure order. An option
+whose settlement form a captivity profile does not offer is unavailable. There
+is no separate screen.
 
 ## Breaking the sovereign peace
 
