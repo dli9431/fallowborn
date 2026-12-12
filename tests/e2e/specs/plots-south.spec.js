@@ -1,7 +1,10 @@
 'use strict';
 const crypto = require('crypto');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, [
+const {
+  DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
+} = require('../support/data-system-defaults');
+dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'data/plots_south.js',
   'data/events_intrigue.js',
   'data/intrigue.js',
@@ -9,12 +12,12 @@ dependsOnRuntime(__filename, [
   'js/justice.js',
   'js/agency.js',
   'js/events.js'
-]);
+]));
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { beginBookmark } = require('../support/game/bookmark-acceptance');
-const { FRESH_JOURNEYS, startParityGame } = require('../support/game/parity');
+const { FRESH_JOURNEYS, startPreparedParityGame } = require('../support/game/parity');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -23,6 +26,10 @@ const SOUTH = ['court_poison', 'guard_coup', 'household_succession', 'fidai_stri
   'heresy_denunciation'];
 const EVENTS = ['south_court_taster', 'south_guard_arrears', 'south_household_heir',
   'south_mountain_dagger', 'south_unbelief_charge'];
+/* Cases that compare AI choices or seeded values load the data-systems
+   default rows, with or without these rows, so later content rows elsewhere
+   do not move them. */
+const WITH_SOUTH = { keepSources:['plots_south'] };
 const CORE = ['arabic', 'persian', 'turkic', 'berber', 'andalusi'];
 const WINDOWS = {
   court_poison:{ yearMin:661, yearMax:null, muslim:true, cultures:CORE },
@@ -235,8 +242,10 @@ test('each South plot and its court event open only in their years, cultures and
 test('AI courts of the South take their weighted plots and other courts do not',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
+    await keepDataSystemDefaults(page, WITH_SOUTH);
     await startDeterministicGame(page);
-    const result = await page.evaluate(function (ids) {
+    expect(await dataSystemContentRows(page, WITH_SOUTH)).toEqual([]);
+    const result =await page.evaluate(function (ids) {
       const s = FB.state, year = s.date.year;
       FB.game.setPaused(true);
       FB.seedRng(8670303);
@@ -455,18 +464,6 @@ Object.keys(DATES).forEach(function (bookmark) {
     });
 });
 
-/* Removes the South rows and their law entries, leaving the catalogue as it
-   was without them. Runs inside the page. */
-function removeSouthRows(ids) {
-  ids.forEach(function (id) { delete FBDATA.plots[id]; });
-  const law = FBDATA.legalTraditions.muslim.justification.sentences;
-  ['diya', 'qisas'].forEach(function (key) {
-    law[key].offenseKinds = law[key].offenseKinds.filter(function (id) {
-      return ids.indexOf(id) < 0;
-    });
-  });
-}
-
 /* The three seeded yearly AI passes of plot-kinds.spec.js, run with and
    without the South rows. Only Muslim courts change which killing they start. */
 function playAiYears() {
@@ -497,9 +494,11 @@ test('the seeded 867 AI years change only which killing a Muslim court starts',
   async function ({ page }, testInfo) {
     test.skip(testInfo.project.name !== 'chromium-served', 'The fingerprints are compared on one browser target.');
     async function run(withRows) {
+      const rows = withRows ? WITH_SOUTH : undefined;
       await openGame(page, testInfo);
+      await keepDataSystemDefaults(page, rows);
       await startDeterministicGame(page);
-      if (!withRows) await page.evaluate(removeSouthRows, SOUTH);
+      expect(await dataSystemContentRows(page, rows)).toEqual([]);
       return page.evaluate(playAiYears);
     }
     const without = await run(false);
@@ -551,9 +550,12 @@ Object.keys(PASSES).forEach(function (bookmark) {
       ' the South rows', async function ({ page }, testInfo) {
       test.skip(testInfo.project.name !== 'chromium-served', 'The fingerprints were measured on one browser target.');
       const journey = FRESH_JOURNEYS.filter(function (row) { return row.id === 'fresh-' + bookmark + '-farmer'; })[0];
-      await startParityGame(page, testInfo, journey);
-      if (!withRows) await page.evaluate(removeSouthRows, SOUTH);
-      const captures = await page.evaluate(function (input) {
+      const rows = withRows ? WITH_SOUTH : undefined;
+      await openGame(page, testInfo);
+      await keepDataSystemDefaults(page, rows);
+      await startPreparedParityGame(page, journey);
+      expect(await dataSystemContentRows(page, rows), 'the start kept these rows').toEqual([]);
+      const captures =await page.evaluate(function (input) {
         const G = FB.game, s = FB.state, year = s.date.year;
         G.setPaused(true);
         G.auto.all = true; G.auto.style = 'first';
