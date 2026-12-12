@@ -502,7 +502,141 @@ FBDATA.events.push(
           deathProvenance:{ kind:'battle', province:'player' } } } },
     { label:'Remain with the baggage.', desc:'Safe service is service nonetheless.',
       effects:{ custom:'ghw_service_safe', piety:1 } }
+  ]},
+
+/* ----- RD12: captivity profile events ----- */
+{ id:'prison_ransom_byzantine', title:'The Imperial Cage', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'{enemy} holds you under guard while imperial clerks weigh your rank against the border truces. Gold, a border {term:county}, or a child sent as surety may open the gate.',
+  options:[
+    { label:'Pay the ransom.', require:{ custom:'prison_can_pay' }, desc:'Coin buys your freedom at the court’s fixed tariff.',
+      effects:{ custom:'prison_pay', log:'Paid an imperial war ransom.' } },
+    { label:'Give a child as hostage.', require:{ custom:'prison_can_hostage' }, desc:'Your youngest eligible child stays at the captor’s court as surety.',
+      effects:{ custom:'prison_give_hostage', log:'Left a child as hostage for release.' } },
+    { label:'Cede a border county.', require:{ custom:'prison_can_cede' }, desc:'Sign over a frontier {term:county} to buy your liberty.',
+      effects:{ custom:'prison_cede_land', log:'Ceded a {term:county} for freedom.' } },
+    { label:'Endure the cell.', desc:'Wait out the war and watch for an exchange.',
+      effects:{ prestige:-2, log:'Endured imperial captivity.' } }
+  ]},
+{ id:'prison_treatment_cloister', title:'The Tonsure Offered', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'Envoys from {enemy} bring a quiet offer: lay down your claim to arms, take a monk’s vow, and walk out of the prison gate.',
+  options:[
+    { label:'Take the vows and go free.', desc:'Quit captivity without paying coin, at the cost of your standing.',
+      effects:{ custom:'prison_release', prestige:-8, piety:4, log:'Took monastic vows to leave captivity.' } },
+    { label:'Refuse the cowl.', desc:'Remain a prisoner of war rather than bow to the cloister.',
+      effects:{ prestige:2, log:'Refused monastic confinement.' } }
+  ]},
+{ id:'prison_treatment_mutilation', title:'The Emperor’s Mark', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'Guards enter your cell with iron and brazier. {enemy} intends to make sure you never again command a rival host.',
+  options:[
+    { label:'Endure the blade.', desc:'Survive the punishment and keep your life.',
+      effects:{ health:-2, prestige:-10, addTrait:'scarred', log:'Suffered mutilation in captivity.' } }
+  ]},
+{ id:'prison_ransom_muslim', title:'The Ransom Roll', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'{enemy} keeps you in honorable custody while envoys negotiate an exchange. Silver, a child of your house as surety, or a border {term:county} will settle the account.',
+  options:[
+    { label:'Pay the ransom.', require:{ custom:'prison_can_pay' }, desc:'Count out the silver agreed for your station.',
+      effects:{ custom:'prison_pay', log:'Paid ransom for release.' } },
+    { label:'Send a hostage.', require:{ custom:'prison_can_hostage' }, desc:'Leave a child as pledge while truces are sworn.',
+      effects:{ custom:'prison_give_hostage', log:'Gave a hostage for release.' } },
+    { label:'Cede a border county.', require:{ custom:'prison_can_cede' }, desc:'Yield a {term:county} to close the account.',
+      effects:{ custom:'prison_cede_land', log:'Ceded a {term:county} as ransom.' } },
+    { label:'Wait for the exchange.', desc:'Trust to seasonal prisoner exchanges and redemption.',
+      effects:{ prestige:-1, log:'Awaited prisoner exchange.' } }
+  ]},
+{ id:'prison_treatment_redemption', title:'The Mediators of Redemption', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'Merchants and pious mediators arrive at {enemy}’s camp with funds raised for the redemption of captives. They offer to include your name in the exchange.',
+  options:[
+    { label:'Accept redemption and ride home.', desc:'Leave captivity free without paying from your own chest.',
+      effects:{ custom:'prison_release', log:'Redeemed from captivity through mediators.' } },
+    { label:'Decline and wait on your own house.', desc:'Refuse charity and remain under guard.',
+      effects:{ prestige:2, log:'Refused charitable redemption.' } }
+  ]},
+{ id:'prison_release_exchange', title:'A Truce on the Frontier', trigger:{ never:true }, wartime:true,
+  text:'Messengers ride in under white banners: your name has been called in a seasonal exchange of captives, and the gate stands open.',
+  options:[
+    { label:'Return to your banners.', desc:'Take the road home.',
+      effects:{ prestige:1, log:'Returned home in a prisoner exchange.' } }
+  ]},
+{ id:'prison_ransom_customary', title:'Wergild and Surety', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'{enemy}’s elders and war-leaders name the price of your blood and liberty: silver, a child kept as surety for your oath, or border land.',
+  options:[
+    { label:'Pay the wergild.', require:{ custom:'prison_can_pay' }, desc:'Settle the captor’s price in coin.',
+      effects:{ custom:'prison_pay', log:'Paid wergild for release.' } },
+    { label:'Give a child as surety.', require:{ custom:'prison_can_hostage' }, desc:'Your youngest eligible child stays until the peace holds.',
+      effects:{ custom:'prison_give_hostage', log:'Gave a hostage as surety.' } },
+    { label:'Yield a border county.', require:{ custom:'prison_can_cede' }, desc:'Surrender a {term:county} to satisfy the kin-price.',
+      effects:{ custom:'prison_cede_land', log:'Ceded a {term:county} as surety.' } },
+    { label:'Bide your time.', desc:'Endure the hall’s watch and wait for an opening.',
+      effects:{ prestige:-2, log:'Endured captivity.' } }
+  ]},
+{ id:'prison_ransom_steppe', title:'Herds and Tribute', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'At {enemy}’s camp the khagan’s stewards reckon your worth in tribute, horses, and oaths. Pay the equivalent in silver, leave a child as hostage, or yield border grazing.',
+  options:[
+    { label:'Pay the tribute in silver.', require:{ custom:'prison_can_pay' }, desc:'Settle the tribute owed for herds and liberty.',
+      effects:{ custom:'prison_pay', log:'Paid tribute for release.' } },
+    { label:'Leave a child as hostage.', require:{ custom:'prison_can_hostage' }, desc:'Send a child to the camp as surety for your word.',
+      effects:{ custom:'prison_give_hostage', log:'Left a hostage at the steppe camp.' } },
+    { label:'Cede a border county.', require:{ custom:'prison_can_cede' }, desc:'Yield a {term:county} as tribute.',
+      effects:{ custom:'prison_cede_land', log:'Ceded a {term:county} as tribute.' } },
+    { label:'Wait for a chance to slip away.', desc:'Watch the horse lines for a moonless night.',
+      effects:{ prestige:-2, log:'Endured captivity in the camp.' } }
+  ]},
+{ id:'prison_treatment_sale', title:'The Slave Dealers', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'Traders bound for distant garrisons inspect the captives in {enemy}’s camp. Without kin or household to stand for you, they bid for your service.',
+  options:[
+    { label:'Be led away with the coffle.', require:{ custom:'prison_sale_open' }, desc:'Lose your holdings and enter service abroad.',
+      effects:{ custom:'prison_sell', log:'Sold from war captivity into distant service.' } },
+    { label:'Refuse and endure the irons.', desc:'Remain in the camp’s custody.',
+      effects:{ health:-1, prestige:-3, log:'Refused sale and endured captivity.' } }
+  ]},
+{ id:'prison_ransom_late_roman', title:'The Commander’s Surety', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'{enemy} holds you under military guard. Their officers demand coin for your ransom, a child as hostage for the peace, or a frontier {term:county}.',
+  options:[
+    { label:'Pay the ransom.', require:{ custom:'prison_can_pay' }, desc:'Pay the fixed sum for your release.',
+      effects:{ custom:'prison_pay', log:'Paid military ransom.' } },
+    { label:'Deliver a hostage.', require:{ custom:'prison_can_hostage' }, desc:'Leave a child as surety for the peace.',
+      effects:{ custom:'prison_give_hostage', log:'Delivered a hostage for release.' } },
+    { label:'Cede a border county.', require:{ custom:'prison_can_cede' }, desc:'Sign over a frontier {term:county}.',
+      effects:{ custom:'prison_cede_land', log:'Ceded a {term:county} for release.' } },
+    { label:'Wait under guard.', desc:'Endure custody and await exchange or escape.',
+      effects:{ prestige:-2, log:'Endured military custody.' } }
+  ]},
+{ id:'prison_ransom_gothic', title:'Oath and Kin-Price', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'{enemy}’s court demands a formal composition: silver for your freedom, a child of your blood as hostage, or a border {term:county}.',
+  options:[
+    { label:'Pay the composition.', require:{ custom:'prison_can_pay' }, desc:'Pay the price set by custom.',
+      effects:{ custom:'prison_pay', log:'Paid composition for release.' } },
+    { label:'Give a child as hostage.', require:{ custom:'prison_can_hostage' }, desc:'Your child remains as surety for your oath.',
+      effects:{ custom:'prison_give_hostage', log:'Gave a hostage for release.' } },
+    { label:'Cede a border county.', require:{ custom:'prison_can_cede' }, desc:'Yield a {term:county} to settle the claim.',
+      effects:{ custom:'prison_cede_land', log:'Ceded a {term:county} as composition.' } },
+    { label:'Wait out the war.', desc:'Endure the hall’s custody.',
+      effects:{ prestige:-2, log:'Endured captivity.' } }
+  ]},
+{ id:'prison_ransom_sasanian', title:'The Shah’s Ward', trigger:{ never:true }, wartime:true, warStatus:true,
+  contextValidator:'prison_still',
+  text:'{enemy}’s officials keep you in guarded quarters while envoys settle your worth. Gold, a child as surety, or a frontier {term:county} will secure your release.',
+  options:[
+    { label:'Pay the ransom.', require:{ custom:'prison_can_pay' }, desc:'Pay the court’s assessed ransom.',
+      effects:{ custom:'prison_pay', log:'Paid ransom to the court.' } },
+    { label:'Leave a child as hostage.', require:{ custom:'prison_can_hostage' }, desc:'Your child stays at court as surety.',
+      effects:{ custom:'prison_give_hostage', log:'Left a child as hostage.' } },
+    { label:'Cede a border county.', require:{ custom:'prison_can_cede' }, desc:'Yield a frontier {term:county}.',
+      effects:{ custom:'prison_cede_land', log:'Ceded a {term:county} for freedom.' } },
+    { label:'Wait in custody.', desc:'Endure guarded confinement until peace or exchange.',
+      effects:{ prestige:-2, log:'Endured guarded confinement.' } }
   ]}
+/* ----- end RD12 ----- */
 );
 
 
