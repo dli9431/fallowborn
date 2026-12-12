@@ -118,6 +118,108 @@ window.FB = window.FB || {};
     return out;
   };
 
+  /* ===== Local life as data: balance key checks =====
+     The local life keys (docs/MODDING.md, Local life as data) keep more
+     than the type of their default: ranges, [fewest, most] pairs, the
+     exact fields of a household table, settlement kind maps and career
+     role pools. Era, government, bookmark and mod layers all pass through
+     L.problems, so every layer is checked here. Pure: reads its table and
+     the career roles only. */
+  var LOCAL_LIFE_SCALARS = {
+    countySupportYearlyRetention:{ whole:false, range:[0, 1] },
+    localFolkHouseholds:{ whole:true, range:[0, 12] },
+    localFolkFamilyHouseholds:{ whole:true, range:[0, 12] },
+    localFolkSettlementSlots:{ whole:true, range:[1, 8] },
+    localFolkAdultAge:{ whole:true, range:[1, 120] },
+    localFolkUnfreeLabourChance:{ whole:false, range:[0, 1] },
+    localFolkActivityCooldownDays:{ whole:true, range:[0, 3600] },
+    settlementMarketWeightDefault:{ whole:false, range:[0, 100] }
+  };
+  var LOCAL_LIFE_KIND_MAPS = {
+    localFolkTraderStationChance:[0, 1],
+    settlementMarketWeights:[0, 100]
+  };
+  /* Household tables: each field is a [fewest, most] pair or one whole
+     number, within its range. */
+  var LOCAL_LIFE_TABLES = {
+    localFolkHouseholdAges:{
+      head:{ pair:[0, 120] }, spouseOffset:{ pair:[-120, 120] }, spouse:{ pair:[0, 120] },
+      sibling:{ pair:[0, 120] }, childMax:{ whole:[0, 120] }, parentAtBirth:{ whole:[0, 120] }
+    },
+    localFolkHouseholdSizes:{ children:{ pair:[0, 12] }, siblings:{ pair:[1, 12] } }
+  };
+  var LOCAL_LIFE_KIND = /^[a-z][a-z0-9_]*$/;
+
+  function wholeIn(value, range) {
+    return typeof value === 'number' && Math.floor(value) === value &&
+      value >= range[0] && value <= range[1];
+  }
+  function pairIn(value, range) {
+    return Array.isArray(value) && value.length === 2 && wholeIn(value[0], range) &&
+      wholeIn(value[1], range) && value[0] <= value[1];
+  }
+  function careerRole(role) {
+    return typeof role === 'string' && own(FB.CAREER_ROLES, role) &&
+      !!(FB.roleCareer && FB.roleCareer(role));
+  }
+  function localLifeFaults(key, value) {
+    var out = [], range, field, kind;
+    if (own(LOCAL_LIFE_SCALARS, key)) {
+      var rule = LOCAL_LIFE_SCALARS[key];
+      range = rule.range;
+      if (typeof value === 'number' && isFinite(value) &&
+          (rule.whole ? !wholeIn(value, range) : value < range[0] || value > range[1])) {
+        out.push({ rule:rule.whole ? 'whole' : 'number', key:key, min:range[0], max:range[1] });
+      }
+    } else if (own(LOCAL_LIFE_KIND_MAPS, key) && plainObject(value)) {
+      range = LOCAL_LIFE_KIND_MAPS[key];
+      for (kind in value) if (own(value, kind) && (!LOCAL_LIFE_KIND.test(kind) ||
+          typeof value[kind] !== 'number' || !(value[kind] >= range[0] && value[kind] <= range[1]))) {
+        out.push({ rule:'kinds', key:key, min:range[0], max:range[1] });
+        break;
+      }
+    } else if (own(LOCAL_LIFE_TABLES, key) && plainObject(value)) {
+      var fields = LOCAL_LIFE_TABLES[key], names = Object.keys(fields);
+      var exact = Object.keys(value).length === names.length &&
+        names.every(function (name) { return own(value, name); });
+      if (!exact) out.push({ rule:'fields', key:key, fields:names.join(', ') });
+      else for (field in fields) {
+        var pair = !!fields[field].pair;
+        range = pair ? fields[field].pair : fields[field].whole;
+        if (pair ? !pairIn(value[field], range) : !wholeIn(value[field], range)) {
+          out.push({ rule:pair ? 'pair' : 'whole', key:key + '.' + field, min:range[0], max:range[1] });
+        }
+      }
+    } else if (key === 'localFolkProfessionPools' && plainObject(value)) {
+      var pools = own(value, 'village');
+      for (kind in value) if (own(value, kind) && (!LOCAL_LIFE_KIND.test(kind) ||
+          !Array.isArray(value[kind]) || !value[kind].length || !value[kind].every(careerRole))) pools = false;
+      if (!pools) out.push({ rule:'pools', key:key });
+    }
+    return out;
+  }
+
+  var baseProblems = L.problems, baseDescribe = L.describe;
+  L.problems = function (table) {
+    var out = baseProblems(table);
+    if (!plainObject(table)) return out;
+    for (var key in table) if (own(table, key)) out.push.apply(out, localLifeFaults(key, table[key]));
+    return out;
+  };
+  L.describe = function (problem) {
+    if (problem.rule === 'number') return FB.T('Balance key {key} must be a number from {min} to {max}.', problem);
+    if (problem.rule === 'whole') return FB.T('Balance key {key} must be a whole number from {min} to {max}.', problem);
+    if (problem.rule === 'pair')
+      return FB.T('Balance key {key} must be a [fewest, most] pair of whole numbers from {min} to {max}.', problem);
+    if (problem.rule === 'fields') return FB.T('Balance key {key} must have exactly the fields {fields}.', problem);
+    if (problem.rule === 'kinds')
+      return FB.T('Balance key {key} must map settlement kind ids to numbers from {min} to {max}.', problem);
+    if (problem.rule === 'pools')
+      return FB.T('Balance key {key} must map settlement kind ids, village included, to lists of career roles.', problem);
+    return baseDescribe(problem);
+  };
+  /* ===== end local life balance key checks ===== */
+
   function layerInto(target, table) {
     if (!plainObject(table)) return;
     for (var key in table) if (own(table, key) && reference(key)) target[key] = table[key];
