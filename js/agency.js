@@ -1548,16 +1548,34 @@ window.FB = window.FB || {};
      rule, FB.tournaments.season uses tournamentRules.aiHosting and generated
      entrants exactly as before, with the same draws. */
   function gatheringRules() { return FBDATA.tournamentRules; }
+  var hostingCache = null;
+  function sortedHostingProfiles(profiles) {
+    if (!profiles) return null;
+    var ids = Object.keys(profiles);
+    if (!ids.length) return null;
+    if (hostingCache && hostingCache.profiles === profiles && hostingCache.count === ids.length) {
+      return hostingCache;
+    }
+    var needsForm = false, needsCulture = false;
+    ids.sort(function (a, b) { return (profiles[b].priority || 0) - (profiles[a].priority || 0) || (a < b ? -1 : 1); });
+    for (var i = 0; i < ids.length; i++) {
+      var p = profiles[ids[i]];
+      if (p.governmentForms) needsForm = true;
+      if (p.cultures) needsCulture = true;
+    }
+    hostingCache = { profiles:profiles, count:ids.length, ids:ids, needsForm:needsForm, needsCulture:needsCulture };
+    return hostingCache;
+  }
   /* The hosting terms for one AI host: the highest-priority profile whose
      listed government forms and cultures all match, else aiHosting. */
   FB.gatheringHostingTerms = function (state, hostId) {
     var rules = gatheringRules(), base = rules.aiHosting, profiles = rules.hostingProfiles || {};
-    var ids = Object.keys(profiles);
-    if (!ids.length) return base;
-    var c = state.chars[hostId], rid = c && FB.realmIdForRulerCharacter(state, c);
-    var form = rid && FB.governments && FB.governments.forRealm(state, rid);
-    var lineage = c && c.culture ? FB.cultureLineage(c.culture, state) : [];
-    ids.sort(function (a, b) { return (profiles[b].priority || 0) - (profiles[a].priority || 0) || (a < b ? -1 : 1); });
+    var cached = sortedHostingProfiles(profiles);
+    if (!cached) return base;
+    var ids = cached.ids, c = state.chars[hostId];
+    var rid = cached.needsForm && c ? FB.realmIdForRulerCharacter(state, c) : null;
+    var form = rid && FB.governments ? FB.governments.forRealm(state, rid) : null;
+    var lineage = cached.needsCulture && c && c.culture ? FB.cultureLineage(c.culture, state) : [];
     for (var i = 0; i < ids.length; i++) {
       var p = profiles[ids[i]];
       if (p.governmentForms && !(form && p.governmentForms.indexOf(form.id) >= 0)) continue;
@@ -1605,14 +1623,16 @@ window.FB = window.FB || {};
         if (seat && seat !== hostSeat) seats[seat] = true;
       });
     }
-    var pool = [];
-    Object.keys(state.chars).sort().forEach(function (id) {
+    var pool = [], hostWeight = rule.host || 0, invitedWeight = rule.invited || 0;
+    for (var id in state.chars) {
       var c = state.chars[id];
-      if (!c || c.dead || id === e.hostId) return;
+      if (!c || c.dead || id === e.hostId || !(c.health >= 3) || id === state.player.charId) continue;
+      if (FB.isHouseholdCharacter && FB.isHouseholdCharacter(state, id)) continue;
       var seat = FB.characterResidence(state, c);
-      var weight = seat && seat === hostSeat ? rule.host || 0 : seat && seats[seat] ? rule.invited || 0 : 0;
+      var weight = seat && seat === hostSeat ? hostWeight : seat && seats[seat] ? invitedWeight : 0;
       if (weight > 0) pool.push({ id:id, weight:weight });
-    });
+    }
+    pool.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
     policy.contests.forEach(function (track) {
       var ready = pool.filter(function (row) { return !used[row.id] && FB.tournaments.competitorReady(state, e, track, row.id); });
       var named = [];
