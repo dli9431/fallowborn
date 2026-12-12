@@ -331,6 +331,7 @@ window.FBDATA = window.FBDATA || {};
       historical_norway:{ mode:'none', rationale:'Recognizing Norwegian unification is baseline political progression, not a researched capability.' },
       historical_england:{ mode:'none', rationale:'Recognizing English unification is baseline political progression, not a researched capability.' },
       historical_sicily:{ mode:'none', rationale:'Recognizing a Sicilian island and mainland crown is baseline political progression, not a researched capability.' },
+      local_folk_profiles:{ mode:'none', rationale:'Who lives in a settlement’s households, what they are called and where a neighbor can be met describe a place and its period, not a capability a household researches. Every county keeps the default households and the four default meetings without research.' },
       local_commons_uprisings:{
         mode:'none',
         rationale:'Local grievances, armed county revolts, rebel independence, AI responses, and overlord-backed concession, negotiation, or suppression are baseline ruler responsibilities. Recovery remains available without research; a previously demanded privilege retains its approved terms.'
