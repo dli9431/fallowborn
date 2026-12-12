@@ -73,6 +73,64 @@ FBDATA.events.push(
       effects:{ custom:'commons_uprising_endure' } }
   ]},
 
+/* ----- RD09 South revolt warnings ----- */
+/* The warning each South county grievance (data/revolt_kinds.js) queues in
+   place of the shared final petition; the answers are the shared ones. */
+{ id:'south_berber_warning', title:'The Clans Send Word',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The chiefs of {county} will not be taxed as a conquered people. They demand {privilege}. You have {warningDays} days to grant it or restore Popular support above {recoverySupport}. Otherwise, {term:county} tax and {term:levy.other} fall by 25 to 100%. At -50 support or worse, the clans muster after the warning and fight for independence. Peace costs include 20% of your gold and 10% of your prestige; unjust-war penalties remain.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Keep their envoys waiting.',
+      effects:{ custom:'commons_uprising_defer' } }
+  ]},
+
+{ id:'south_nile_warning', title:'The Villages Withhold Their Dues',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The villagers of {county} say your collectors take more than the fields yield, from people who do not share your faith. They demand {privilege}. You have {warningDays} days to grant it or restore Popular support above {recoverySupport}. Otherwise, {term:county} tax and {term:levy.other} fall by 25 to 100%. At -50 support or worse, rebels muster after the warning and fight for independence. Peace costs include 20% of your gold and 10% of your prestige; unjust-war penalties remain.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Send word that the dues stand for now.',
+      effects:{ custom:'commons_uprising_defer' } }
+  ]},
+
+{ id:'south_andalusi_warning', title:'The Town Elders’ Petition',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The elders of {county} remind you that their custom was older than your rule. They demand {privilege}. You have {warningDays} days to grant it or restore Popular support above {recoverySupport}. Otherwise, {term:county} tax and {term:levy.other} fall by 25 to 100%. At -50 support or worse, rebels muster after the warning and fight for independence. Peace costs include 20% of your gold and 10% of your prestige; unjust-war penalties remain.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Defer the petition.',
+      effects:{ custom:'commons_uprising_defer' } }
+  ]},
+
+{ id:'south_persian_warning', title:'The Landholders’ Complaint',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'The landholders of {county} say your governors know neither their speech nor their custom. They demand {privilege}. You have {warningDays} days to grant it or restore Popular support above {recoverySupport}. Otherwise, {term:county} tax and {term:levy.other} fall by 25 to 100%. At -50 support or worse, rebels muster after the warning and fight for independence. Peace costs include 20% of your gold and 10% of your prestige; unjust-war penalties remain.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Leave the complaint with your clerks.',
+      effects:{ custom:'commons_uprising_defer' } }
+  ]},
+
+{ id:'south_syrian_warning', title:'A Delegation of Elders',
+  trigger:{ never:true }, contextValidator:'commons_uprising_valid',
+  text:'Elders of {county} come before you: you do not pray as they do, and they will not trust their custom to your goodwill. They demand {privilege}. You have {warningDays} days to grant it or restore Popular support above {recoverySupport}. Otherwise, {term:county} tax and {term:levy.other} fall by 25 to 100%. At -50 support or worse, rebels muster after the warning and fight for independence. Peace costs include 20% of your gold and 10% of your prestige; unjust-war penalties remain.',
+  options:[
+    { label:'Grant {privilege}. ({money:revoltConcessionGold}; -{revoltPrestige} prestige)',
+      desc:'Settle every affected {term:county}. Five years of concessions reduce {term:county} tax and {term:levy} by 25% and give +10 Popular support. Unjust-war penalties remain.',
+      effects:{ custom:'commons_uprising_buy_concession' } },
+    { label:'Give them no answer yet.',
+      effects:{ custom:'commons_uprising_defer' } }
+  ]},
+/* ----- end RD09 South revolt warnings ----- */
 
 { id:'collective_privilege_demand', title:'A Demand for {privilege}',
   trigger:{ never:true }, contextValidator:'collective_demand_valid',
