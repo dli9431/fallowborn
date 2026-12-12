@@ -2908,6 +2908,26 @@ window.FBMODS = window.FBMODS || [];
         { provinces:FBDATA.provinces, duchies:FBDATA.duchies });
       if (marketFaults.length) fail('market', marketFaults.join(' '));
     }
+    /* Economy as data: one validator region per contract. Each is a pure
+       check of the balance table this mod composes over the active one, so
+       an override is checked together with the keys it leaves alone. */
+    if (own(mod, 'balance') && plainObject(mod.balance)) {
+      const economyBalance = Object.assign({}, FBDATA.balance, mod.balance);
+      const economyGoods = Object.assign({}, FBDATA.marketGoods,
+        plainObject(mod.marketGoods) ? mod.marketGoods : {});
+      /* Council and Estates (js/council.js). */
+      const institutionFaults = FB.institutionBalanceFaults(economyBalance);
+      if (institutionFaults.length) fail('balance', institutionFaults.join(' '));
+      /* Typed taxes and levies (js/treasury.js). */
+      const revenueFaults = FB.revenueBalanceFaults(economyBalance, economyGoods);
+      if (revenueFaults.length) fail('balance', revenueFaults.join(' '));
+      /* Market profiles (js/market.js). */
+      const profileFaults = FB.marketProfileBalanceFaults(economyBalance, economyGoods);
+      if (profileFaults.length) fail('balance', profileFaults.join(' '));
+      /* Supply traditions (js/logistics.js). */
+      const supplyFaults = FB.supplyBalanceFaults(economyBalance);
+      if (supplyFaults.length) fail('balance', supplyFaults.join(' '));
+    }
     const rankFaults = FB.validateRankPrestige(FBDATA.rankPrestigeYearly);
     if (rankFaults.length) fail('rankPrestigeYearly', rankFaults.join(' '));
     const ambitionFaults = FB.validateHistoricalAmbitions(FBDATA.historicalAmbitions);

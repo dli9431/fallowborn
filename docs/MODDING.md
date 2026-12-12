@@ -5144,6 +5144,217 @@ The bundled Fishing Boat keeps fishing_boat_business and its ordered saved upgra
   `no_eligible_worker`, `eligible_workers_locked`, or `allocated_higher_yield`.
   Applying a preview requires its current signature and therefore rejects stale plans.
 
+## Economy as data
+
+The royal council, the Estates, the player's tax, the daily host upkeep quote,
+fiscal crises, county markets and field provisioning read their tuning from
+data in two forms.
+
+- Balance keys. The constants these systems used are keys of `FBDATA.balance`,
+  added by `data/institution_rules.js`, `data/tax_sources.js`,
+  `data/market_profiles.js` and `data/supply_traditions.js` with the values the
+  engine used before, so play is unchanged. Each is read through
+  `FB.balanceFor` (see Layered balance), so an era, a government form for its
+  own realms, a bookmark or a mod's `balance` object can change it, in
+  addition to the sites Layered balance lists. A value must keep its default's
+  type, and an object or list key is replaced whole. A mod is also rejected
+  when a key below leaves its range; the check reads the balance table the mod
+  composes over the active one, so paired limits are checked together.
+- Reserved tables. The typed tables below are declared, empty and unread, and
+  a mod cannot add to them yet. Their record shapes are fixed here so the
+  regional files can be authored against them. A regional table joins its
+  shared table at load, and an id another file already declares stops the
+  load with an error.
+
+Protected default row ids: `customary_council` and `customary_estates`
+(`institutionRules`), `customary_revenue` (`taxSources`), `customary_demand`
+(`marketDemandProfiles`) and `customary_supply` (`supplyTraditions`). Each
+reproduces the balance keys of its system, and the engine may name these ids.
+
+### Council and Estates
+
+Balance keys (`data/institution_rules.js`), read with the player's realm as
+the subject for the council and the liege's realm for the Estates:
+
+- Authority: `councilAuthorityStart` 60 (a new council, and the reading before
+  one forms), `councilAuthorityRest` 50, `councilAuthorityYearlyFall` 2 and
+  `councilAuthorityYearlyRise` 1 (the yearly drift towards rest).
+- Thresholds: `councilSeatEffectiveAbove` -50 (a seat grants its bonus while
+  its holder's Standing is above this), `councilSchemerStandingAtMost` -1,
+  `councilSycophantStandingFrom` 20, `councilCharterStandingBelow` -5 (with
+  `councilCharterAbove` authority).
+- Appointment and dismissal: `councilAppointStanding` 10,
+  `councilAppointReplacedStanding` -8, `councilAppointAuthority` -2,
+  `councilDismissStanding` -15, `councilDismissAuthority` 4.
+- Council event outcomes (Standing for the named member or members, authority
+  for the crown): `councilFlatterKindStanding` 8, `councilFlatterColdStanding`
+  -8, `councilFlatterColdAuthority` 2, `councilPetGrantStanding` 12,
+  `councilPetDenyStanding` -8, `councilSeatDemandYesStanding` 5,
+  `councilSeatDemandYesAuthority` -1, `councilSeatDemandNoStanding` -12,
+  `councilSeatDemandNoAuthority` 2, `councilSchemePunishStanding` -10,
+  `councilSchemePunishAuthority` 3, `councilSchemeMercyStanding` 12,
+  `councilSchemeFestStanding` -10, `councilCharterSealAuthority` -25,
+  `councilCharterSealStanding` 15, `councilDefyHoldAuthority` 5,
+  `councilDefyHoldStanding` -5, `councilDefyFailStanding` -25,
+  `councilGiftTakeGold` 20, `councilGiftTakeStanding` 5,
+  `councilGiftWaveStanding` -3, `councilFeudSideStanding` 10 (the other member
+  loses it), `councilFeudMembers` 3, `councilFeudPeaceStanding` 8,
+  `councilFeudFailStanding` -6.
+- Council counter-plot: `councilPlotExposeStanding` -10,
+  `councilPlotExposeAuthority` 3, `councilPlotMercyStanding` 12,
+  `councilPlotMercyAuthority` -6, `councilPlotManufacturePrestige` 5,
+  `councilPlotFailureStanding` -10, `councilPlotFailureAuthority` 6,
+  `councilPlotDiscoveryStanding` -6, `councilPlotDiscoveryAuthority` 4.
+- Seat and board decisions, as authority then Standing:
+  `councilMarketConcession...` -3 and 5, `councilMarketPrerogative...` 4 and 8,
+  `councilTollRefusal...` 2 and -5, `councilMusterImpose...` 3 and 6,
+  `councilMusterConcede...` -4 and -6, `councilMusterSupply...` -1 and 2,
+  `councilDomainPrepare...` -4 and 3, `councilDomainCustom...` -2 and 1,
+  `councilDomainRefuse...` 4 and -5, `councilSanctuaryConfirm...` -3 and 6,
+  `councilSanctuaryTax...` 3 and -8, `councilSanctuaryRelief...` -1 and 4,
+  each key ending in `Authority` or `Standing`; `councilWarChestGold` 10 (per
+  member), `councilWarChestAuthority` -6, `councilWarChestStanding` -5.
+- Estates vote: `parliamentVoteBase` 0.30, `parliamentVoteRankByTier`
+  [0, 0, 0, 0.05, 0.12, 0.20] (indexed by the player's tier),
+  `parliamentVoteDiplomacyPer` 0.02, `parliamentVotePrestigeDivisor` 1200,
+  `parliamentVoteStandingDivisor` 400, `parliamentVoteEvidence` 0.15,
+  `parliamentVoteMin` 0.1, `parliamentVoteMax` 0.85.
+- Estates outcomes: `parliamentMotionDays` 90, `parliamentScutageAidRise`
+  0.02, `parliamentAidHikeRebuffStanding` -12, `parliamentRedressWonStanding`
+  -5, `parliamentRedressLostStanding` -8, `parliamentTradeRedressStanding` -5,
+  `parliamentScutagePassStanding` 5, `parliamentSubsidyPayStanding` 12,
+  `parliamentPlotEvidencePrestige` 5, `parliamentPlotReliefStanding` -12,
+  `parliamentPlotFailureStanding` -12.
+
+The existing `councilConsentBelow`, `councilCharterAbove`, `parliamentAid...`,
+`parliamentSessionChance`, `parliamentSubsidyGold` and `parliamentMotionCost`
+keys are read the same way. Ranges: `councilAuthorityStart`,
+`councilAuthorityRest` and the two drift keys 0 to 100; `councilFeudMembers` a
+whole number 0 to 64; the two gold keys 0 to 100000;
+`parliamentVoteRankByTier` at most 16 numbers from -1 to 1; the two divisors 1
+to 1000000; `parliamentVoteMin` and `parliamentVoteMax` 0 to 1 with the
+minimum not above the maximum; `parliamentMotionDays` a whole number 1 to
+3600.
+
+Reserved tables (`data/institution_rules.js`, regional rows in
+`data/councils_west.js`, `data/councils_east.js` and `data/councils_south.js`
+as `FBDATA.councils_<region>` and `FBDATA.assemblies_<region>`):
+
+- `FBDATA.institutionRules[id]`: `{ institution:'council'|'estates',
+  governmentForms?, cultures?, balance:{ <council or Estates key>:value } }`.
+  The first matching row's values apply over the balance keys for the realm
+  the system reads; the default rows match every realm and name no keys.
+- `FBDATA.institutionEffects[id]`: one motion or agenda effect,
+  `{ kind:'aid'|'scutage'|'standing'|'authority'|'add_modifier'|'remove_modifier'|'grant_privilege'|'set_law',
+  target?:'liege'|'member'|'seat'|'board'|'vassals', amount?, modifier?,
+  privilege?, law? }`, naming only existing data ids.
+- `FBDATA.periodCouncils[id]`: `{ name, seats:{ <seatId>:{ name, bonusKey,
+  bonusAmount, holderEligibility } }, rules? }`, where `rules` names an
+  `institutionRules` row.
+- `FBDATA.periodAssemblies[id]`: `{ name, tiers:[tier], rules?, agendas? }`,
+  where `agendas` lists `parliamentAgendas` ids.
+- `FBDATA.institutionAvailability[id]` (`data/systems.js`, one block per
+  region): `{ institution:<periodCouncils or periodAssemblies id>,
+  kind:'council'|'assembly', yearMin?, yearMax?, faiths?, cultures?,
+  governmentForms? }`. The royal council and the Estates remain player-only.
+
+### Typed taxes and levies
+
+Balance keys (`data/tax_sources.js`): `castellanyRent` 6 (a baron's seasonal
+castellany rent, scaled by the home county's tax modifiers);
+`hostUpkeepPricedGoods` ["materials", "transport", "wares", "luxuries"] (the
+goods the daily host upkeep quote prices at the host's county; others price at
+1) and `hostUpkeepBaseBasket` { materials:0.25, transport:0.2 } (each host's
+base basket, goods to shares), both read once per supply pass for the
+campaign; `fiscalCrisisRevocationCustoms` ["vassal_reclaim", "vassal_refuse"]
+and `fiscalCrisisRecruitCustoms` ["war_mercs", "ghw_recruit_mercenaries",
+"ghw_recruit_knights", "ghw_recruit_adventurers"] (the event customs a fiscal
+settlement or land sale checks for the revocation refund and the hiring
+restriction). The fiscal crisis stages keep their `fiscalCrisis` key, now read
+through `FB.balanceFor` with the player's realm as the subject. Ranges:
+`castellanyRent` 0 to 100000; the priced goods at most 32 known market goods;
+the basket known market goods to shares of zero or more; each custom list at
+most 32 non-empty ids.
+
+Reserved tables (`data/tax_sources.js`, regional rows in `data/taxes_west.js`,
+`data/taxes_east.js` and `data/taxes_south.js` as `FBDATA.taxes_<region>` and
+`FBDATA.levies_<region>`):
+
+- `FBDATA.taxSources[id]`: `{ name, basis:'development'|'population'|'community'|'market_flow'|'land'|'tribute',
+  rate, community?:{ faith?, culture? }, eligibility?:{ governmentForms?,
+  cultures?, faiths?, eras?, holderFaith?:'same'|'other' }, standing?,
+  support?, collectionCost? }`. The default row reproduces today's county,
+  settlement and dues income for the player and every AI realm.
+- `FBDATA.extraordinaryLevies[id]`: `{ name, days, yield, standing?, support?,
+  consent?:'council'|'estates' }`.
+
+### Market profiles
+
+Balance keys (`data/market_profiles.js`), read with the county's owner as the
+subject and compiled once per realm each market season:
+`marketTerrainBaseOutput` (output per good for each terrain: farmland, forest,
+hills, mountains, desert, steppe, marsh and tundra, with today's figures),
+`marketTerrainFallback` "hills" (the row for a terrain with none),
+`marketTerrainGoodFallback` 0.1, `marketDemandRatios` { wares:0.28,
+materials:0.22, transport:0.18 }, `marketLuxuryDemandBase` 0.045,
+`marketLuxuryDemandPerDev` 0.006, `marketLuxuryDemandCap` 0.075 (luxury demand
+is the base plus development times the step, at most the cap more),
+`marketDemandFallbackRatio` 0.1, `marketBuildingOutputStep` 0.012 (per
+standing non-fort building), `marketTradeTechWeight` 0.35,
+`marketCoastalProvisions` 0.08, `marketCoastalTransport` 0.05,
+`marketDevOutputBase` 0.86, `marketDevOutputStep` 0.025, the war disruption
+shock `marketWarShockProduction` -0.25, `marketWarShockDemand` 0.12,
+`marketWarShockFlow` -0.35 and `marketWarShockSeasons` 2, `marketCrisisRatio`
+0.25 and `marketPriceSmoothing` 0.5. Ranges: every terrain row and the demand
+ratios map known market goods to values of zero or more, and the fallback
+terrain must be a row; the shock terms -1 to 10 and its seasons a whole number
+1 to 40; `marketPriceSmoothing` 0 to 1; the other numbers from zero (coastal
+terms from -1).
+
+Reserved tables (`data/market_profiles.js`, a default block and a content
+block):
+
+- `FBDATA.marketTerrainOutput[terrainId]`: `{ <goodId>:output }`, a row over
+  `marketTerrainBaseOutput`.
+- `FBDATA.marketDemandProfiles[id]`: `{ cultures?, faiths?, goods:{
+  <goodId>:multiplier } }`, weighted by the county's community shares and
+  compiled when those communities change. The default row multiplies every
+  good by 1.
+- `FBDATA.marketShocks[id]`: `{ kind:'dated'|'seasonal'|'climate', yearMin?,
+  yearMax?, seasons?, climateZones?, goods?, production?, demand?, flow?,
+  duration }`.
+
+### Supply traditions
+
+Balance keys (`data/supply_traditions.js`), read with the host's realm as the
+subject: `supplyAITarget` 85, `supplyPlayerTargetFallback` 75 (when the
+automation target is unset), `supplyTargetMin` 25 and `supplyTargetMax` 100
+(the refill target's clamp), `supplyRegionalDepth` 2 (safe overland steps a
+host at rest buys from), `supplyDuesHolderShare` 0.8 and
+`supplyDuesSovereignShare` 0.2 (purchase dues when holder and sovereign
+differ), `supplyRequisitionBurdenCap` 0.35, `supplyRequisitionSevereBurden`
+0.2, `supplyRequisitionShockSeasons` 2, `supplyRequisitionLossFactor` 40,
+`supplyRequisitionLossCap` 2, `supplyForcedStandingCeiling` -25 (shown in the
+forced-supply explanation) and `supplyResupplySearchLimit` 60 (counties
+automatic resupply examines). The daily drain (`supplyDrainBase`,
+`supplyDrainTerrain`, `supplyWinterDrainMult`) and purchase keys stay in
+`data/map_data.js`. Ranges: the targets 0 to 100 with the minimum not above the
+maximum; the depth a whole number 0 to 6; the shares, the burden cap and the
+severe burden 0 to 1; the shock seasons a whole number 1 to 40; the loss
+factor 0 to 1000 and its cap 0 to 100; the Standing ceiling -100 to 100; the
+search limit a whole number 1 to 1000.
+
+Reserved tables (`data/supply_traditions.js`, a default block and a content
+block):
+
+- `FBDATA.supplyTraditions[id]`: `{ cultures?, faiths?, governmentForms?,
+  unitRoles?, forage?:{ <terrain>:{ <season>:share } }, pasture?:{ terrains,
+  mountedShare }, raidForage?:{ share, devastationChance }, drainMultiplier?,
+  requisition?:{ standing?, support?, devastation? } }`, resolved when a host
+  musters or changes owner, culture or composition and cached on the host.
+  The default row reproduces today's drain, purchase and requisition.
+- `FBDATA.supplyDepots[id]`: `{ buildingRole, capacity, range }`.
+
 ## County commodity markets
 
 `FBDATA.marketGoods`, `FBDATA.marketEndowmentTypes`, and
