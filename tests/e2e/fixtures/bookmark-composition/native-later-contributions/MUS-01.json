@@ -70,6 +70,18 @@
       "file": "data/identities_1241.js",
       "before": "name:'Sahelian local practices',\n    properties:{head:null,legalTradition:'customary',holyWarTradition:null,\n      clergyMarriage:true,",
       "after": "name:'Sahelian local practices',\n    properties:{head:null,legalTradition:'customary',holyWarTradition:null,\n      music:{lineage:['pagan'],fallback:'pagan'},\n      clergyMarriage:true,"
+    },
+    {
+      "file": "data/bookmark_711.js",
+      "current": "data/bookmark_711_identities.js",
+      "before": "\"name\":\"Buddhist communities\",\"icon\":\"☸\",\"properties\":{\"legalTradition\"",
+      "after": "\"name\":\"Buddhist communities\",\"icon\":\"☸\",\"properties\":{\"music\":{\"lineage\":[\"muslim\"],\"fallback\":\"muslim\"},\"legalTradition\""
+    },
+    {
+      "file": "data/bookmark_711.js",
+      "current": "data/bookmark_711_identities.js",
+      "before": "\"name\":\"Hindu communities\",\"icon\":\"🕉\",\"properties\":{\"legalTradition\"",
+      "after": "\"name\":\"Hindu communities\",\"icon\":\"🕉\",\"properties\":{\"music\":{\"lineage\":[\"muslim\"],\"fallback\":\"muslim\"},\"legalTradition\""
     }
   ]
 }

@@ -20,7 +20,8 @@ const laterContributions = fs.readdirSync(contributionRoot)
 function applyLaterContributions(file,body) {
   laterContributions.filter(function (change) { return change.file === file; }).forEach(function (change) {
     expect(body.split(change.before)).toHaveLength(2);
-    expect(fs.readFileSync(path.join(gameRoot,file),'utf8').split(change.after)).toHaveLength(2);
+    // A definition that moved files since the frozen copy names its current file.
+    expect(fs.readFileSync(path.join(gameRoot,change.current || file),'utf8').split(change.after)).toHaveLength(2);
     body = body.replace(change.before,change.after);
   });
   return body;

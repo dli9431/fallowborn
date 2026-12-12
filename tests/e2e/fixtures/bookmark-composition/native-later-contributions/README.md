@@ -8,11 +8,13 @@ Each .json file in this directory has this shape:
 
 {"description": "What changed.", "changes": [{"file": "data/example.js", "before": "frozen text", "after": "current text"}]}
 
+An entry may also carry "current": the repository path of the game file that holds after today. Use it to record a change to a definition that has moved to another file since the frozen copy, so file names the frozen copy and current names where the changed text now lives. Without it, current is file.
+
 support/game/bookmark-sources-legacy.js builds one list: the entries of ../native-later-contributions.json first, then the entries of every .json file here in filename order. Entries for one file apply in list order, each to the body left by the entries before it. A directory without .json files adds nothing.
 
 Exactly-once rule
 
-before must occur exactly once in the frozen body and after must occur exactly once in the current game file. The oracle then replaces before with after. A missing or repeated match fails the spec.
+before must occur exactly once in the frozen body and after must occur exactly once in the current game file, which is the file named by current when the entry has one and file otherwise. The oracle then replaces before with after. A missing or repeated match fails the spec.
 
 The data scripts in 568-before-shared/ also have copies in native-before-shared/. support/game/bookmark-composition-legacy.js layers the native copies first and then serves the 568 copies over them. Both receive the same list, so before must occur exactly once in each copy.
 
