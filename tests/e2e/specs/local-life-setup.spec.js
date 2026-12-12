@@ -354,7 +354,7 @@ test('every new local life file loads in order, declares its table and joins its
       }),
       conditional:withRow(source('data/modifiers_conditional.js'),
         '/* ----- conditional modifier contract rows ----- */',
-        "local_life_probe:{ name:'Local life probe', icon:'?', scope:'county', fx:{} },"),
+        "probe_modifier:{ name:'Local life probe', icon:'?', scope:'county', fx:{} },"),
       regions:REGIONAL.map(function (region) {
         let text = withRow(source(region.file), '/* ----- ' + region.label + ' profiles ----- */',
           'probe_profile_' + region.id + ":{ kinds:['village'] },");
@@ -392,10 +392,11 @@ test('every new local life file loads in order, declares its table and joins its
       const base = { kept_modifier:{ name:'Kept' } };
       const joined = run(input.conditional, { modifiers:base });
       const missing = {};
+      // The shipped conditional rows join too; only the kept and probe ids are listed.
       const conditional = {
-        keys:Object.keys(joined.modifiers).sort(),
-        same:joined.modifiers.local_life_probe === joined.modifiers_conditional.local_life_probe,
-        duplicate:thrown(input.conditional, { modifiers:table('local_life_probe') }),
+        keys:Object.keys(joined.modifiers).filter(function (id) { return /^(kept|probe)_/.test(id); }).sort(),
+        same:joined.modifiers.probe_modifier === joined.modifiers_conditional.probe_modifier,
+        duplicate:thrown(input.conditional, { modifiers:table('probe_modifier') }),
         missingBase:thrown(input.conditional, missing),
         createdBase:Object.prototype.hasOwnProperty.call(missing, 'modifiers')
       };
@@ -418,8 +419,8 @@ test('every new local life file loads in order, declares its table and joins its
     expect(result.live).toEqual({ faults:[], tables:[], unjoined:[] });
     expect(result.declaring).toEqual(input.declaring.map(function (row) { return [row.file, []]; }));
     expect(result.conditional).toEqual({
-      keys:['kept_modifier', 'local_life_probe'], same:true,
-      duplicate:'Duplicate conditional modifier: local_life_probe', missingBase:'', createdBase:false
+      keys:['kept_modifier', 'probe_modifier'], same:true,
+      duplicate:'Duplicate conditional modifier: probe_modifier', missingBase:'', createdBase:false
     });
     expect(result.regions).toEqual(REGIONAL.map(function (region) {
       return {
