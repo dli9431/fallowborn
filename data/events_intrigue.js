@@ -171,7 +171,7 @@ FBDATA.events.push(
   ] },
 { id:'west_cupbearer', title:'The Cupbearer Falls Ill',
   trigger:{ tierMin:3, cultureLineage:['roman', 'gothic', 'frankish', 'german', 'english',
-    'norman', 'italian', 'lombard', 'occitan', 'iberian'], chance:0.03 },
+    'norman', 'italian', 'lombard', 'langobard_568', 'occitan', 'iberian'], chance:0.03 },
   weight:3, cooldown:40,
   text:'Your cupbearer doubles over after tasting the wine at supper. Half the hall looks toward the guest who brought the cask.',
   options:[
