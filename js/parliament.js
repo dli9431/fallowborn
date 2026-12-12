@@ -37,17 +37,39 @@ window.FB = window.FB || {};
   /* ---------- Economy as data: council and Estates ----------
      The aid curve, the vote weights, the motion length and every Standing
      and prestige amount are balance keys (data/map_data.js and
-     data/institution_rules.js) read through FB.balanceFor with the liege's
-     realm, whose Estates sit, as the subject. js/council.js checks them
-     (FB.institutionBalanceFaults). Typed rules per government form or
-     culture and the motion and agenda effect vocabulary extend this
-     region. */
+     data/institution_rules.js) read through FB.institutionValue with the
+     liege's realm, whose Estates sit, as the subject, so the first
+     institutionRules row matching the liege's government form and ruler
+     culture applies over FB.balanceFor. js/council.js checks the keys
+     (FB.institutionBalanceFaults). An Estates rule row's blocWeights weigh
+     the tally of a called vote, a period assembly that an availability row
+     opens sets the tiers that sit and the agenda pool, and the motion and
+     agenda effect vocabulary (FBDATA.institutionEffects) runs below. */
+  // The institution id of the Estates' rule rows and effect rows.
+  const ESTATES = 'estates';
   function rule(state, key) {
-    return FB.balanceFor(state, state && state.player && state.player.liege || 'player', key);
+    return FB.institutionValue(state, ESTATES,
+      state && state.player && state.player.liege || 'player', key);
+  }
+  function own(object, key) {
+    return !!object && Object.prototype.hasOwnProperty.call(object, key);
+  }
+  function plainRow(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+  /* The period assembly an availability row opens over the liege's realm. */
+  function periodAssembly(state) {
+    return FB.periodInstitution ? FB.periodInstitution(state, 'assembly') : null;
   }
 
-  /* the estates sit for sworn lords below the crown: baron, count, duke */
+  /* the estates sit for sworn lords below the crown: baron, count, duke;
+     a period assembly seats the tiers it lists */
   FB.parliamentActive = function (state) {
+    const period = periodAssembly(state);
+    if (period) {
+      const tiers = period.def.tiers;
+      return Array.isArray(tiers) && tiers.indexOf(state.player.tier) >= 0;
+    }
     if (!FB.systemEnabled(state, 'estates')) return false;
     const p = state.player;
     if (!FB.station.sitsInEstates(p, state) || !p.liege) return false;
@@ -408,8 +430,10 @@ window.FB = window.FB || {};
     };
     const resultForecast = FB.politicalMotionForecast(
       state, pending.motionId);
-    pending.result.passed =
-      resultForecast.supportInfluence >= resultForecast.majority;
+    const tally = FB.parliamentWeightedTally(state, resultForecast);
+    pending.result.passed = tally
+      ? tally.supportWeight > tally.totalWeight / 2
+      : resultForecast.supportInfluence >= resultForecast.majority;
     const def = FB.policyDef ? FB.policyDef(pending.motionId) : null;
     const resultEvent = def && typeof def.resultEvent === 'string'
       ? def.resultEvent : 'parliament_' + pending.motionId;
@@ -421,6 +445,32 @@ window.FB = window.FB || {};
       politicsResult:pending.result.passed ? 'pass' : 'fail'
     });
     return resultForecast;
+  };
+
+  /* Estates vote weights. An Estates rule row's blocWeights multiply each
+     bloc archetype's influence (an archetype it does not name keeps weight
+     1). Without weights the customary tally applies and this returns null;
+     with them, a motion passes when its weighted support is more than half
+     the weighted influence. Pure: reads the forecast it is given. */
+  FB.parliamentBlocWeights = function (state) {
+    const entry = FB.institutionRule && state && state.player
+      ? FB.institutionRule(state, ESTATES, state.player.liege) : null;
+    const weights = entry && entry.row.blocWeights;
+    return plainRow(weights) && Object.keys(weights).length ? weights : null;
+  };
+  FB.parliamentWeightedTally = function (state, forecast) {
+    const weights = FB.parliamentBlocWeights(state);
+    if (!weights || !forecast) return null;
+    let support = 0, total = 0;
+    const blocs = [];
+    for (const bloc of forecast.blocs) {
+      const weight = own(weights, bloc.archetypeId) ? weights[bloc.archetypeId] : 1;
+      const influence = bloc.influence * weight;
+      total += influence;
+      if (bloc.posture === 'support') support += influence;
+      blocs.push({ id:bloc.id, archetypeId:bloc.archetypeId, weight:weight, influence:influence });
+    }
+    return { supportWeight:support, totalWeight:total, blocs:blocs };
   };
 
   FB.parliamentWithdrawMotion = function (state) {
@@ -467,7 +517,12 @@ window.FB = window.FB || {};
     const aidMax = rule(state, 'parliamentAidMax') || .40;
     const has = function (id) { return !!(pid && FB.hasModifier && FB.hasModifier(state, id, pid)); };
     const war = FB.isRealmAtWar(state, state.player.liege), table = FBDATA.parliamentAgendas;
-    const ids = Object.keys(table), out = [];
+    // A period assembly hears only the agendas it lists.
+    const period = periodAssembly(state);
+    const heard = period && Array.isArray(period.def.agendas) ? period.def.agendas : null;
+    const ids = Object.keys(table).filter(function (id) {
+      return !heard || heard.indexOf(id) >= 0;
+    }), out = [];
     ids.slice().sort(function (a,b) { return table[a].order - table[b].order || ids.indexOf(a) - ids.indexOf(b); }).forEach(function (id) {
       const d = table[id];
       if (d.war !== undefined && !!war !== d.war) return;
@@ -549,78 +604,320 @@ window.FB = window.FB || {};
   };
   FB.fns.parliament_scutage_possible = function (state) { return !FB.parliamentScutage(state); };
 
-  /* effects */
-  FB.fns.parliament_aid_up = function (state) {
-    const aid = FB.parliamentAidAdjust(state, 1);
-    if (aid === null) return;
-    FB.news(state, FB.msg('news.parliament.aid_up',
-      '⚖ The estates grant the aid — {liege}’s cut of your revenue rises to {pct}%.',
-      { liege: FB.realmNameParam(state, state.realms[state.player.liege]), pct: Math.round(aid * 100) }));
-  };
-  FB.fns.parliament_aid_hike_rebuff = function (state) {
-    // the hall refuses the crown's demand; the crown remembers the ringleader
-    adjustLiegeStanding(state, rule(state, 'parliamentAidHikeRebuffStanding'), 'aid_hike_rebuff');
-  };
-  FB.fns.parliament_redress_won = function (state, ctx, ev) {
-    const pending = state.politics && state.politics.pendingMotion;
-    const aid = FB.parliamentAidAdjust(state, -1);
-    if (aid === null) {
-      finishPendingMotion(state, ctx || {});
-      return;
+  /* ---------- Economy as data: the motion and agenda effect vocabulary ----------
+     Each FBDATA.institutionEffects row is one effect. Its handler name (or
+     its id) is registered in FB.fns, so an event option names it as a
+     custom effect; the row's steps then run in order. The default rows are
+     the outcomes the engine applied before (the aid granted or refused,
+     redress, scutage, levy relief, revocation consent and the council's
+     flattery, favour, scheme, charter, feud and seat and board decisions),
+     with the same targets, draw order and amounts. A row with requiresSystem
+     does nothing and answers false while that system is off; finishMotion
+     closes the pending Estates motion at the end, also after a required aid,
+     scutage or term step finds no terms of service. */
+  function liegeParams(state, result) {
+    return {
+      liege:FB.realmNameParam(state, state.realms[state.player.liege]),
+      pct:Math.round(result.aid * 100)
+    };
+  }
+  const EFFECT_NEWS = {
+    aid_up:function (state, result) {
+      FB.news(state, FB.msg('news.parliament.aid_up',
+        '⚖ The estates grant the aid — {liege}’s cut of your revenue rises to {pct}%.',
+        liegeParams(state, result)));
+    },
+    aid_down:function (state, result) {
+      FB.news(state, FB.msg('news.parliament.aid_down',
+        '⚖ The estates vote redress — {liege}’s cut of your revenue falls to {pct}%.',
+        liegeParams(state, result)));
+    },
+    trade_redress:function (state, result) {
+      FB.news(state, FB.msg('news.parliament.trade_redress',
+        '⚖ The estates bind market charter and redress together — {liege}’s aid falls to {pct}%.',
+        liegeParams(state, result)));
+    },
+    scutage:function (state, result) {
+      FB.news(state, FB.msg('news.parliament.scutage',
+        '🛡 The estates vote scutage — silver, not spears, when {liege} calls the banners (the aid rises to {pct}%).',
+        liegeParams(state, result)));
+    },
+    levy_relief:function (state, result) {
+      FB.news(state, FB.msg('news.parliament.levy_relief',
+        '🌾 The estates free your county from the levy — the aid rises to {pct}% in exchange.',
+        { pct:Math.round(result.aid * 100) }));
+    },
+    revocation_consent:function (state) {
+      FB.news(state, FB.msg('news.parliament.revocation_consent',
+        '🗳 The estates bind {liege} to seek their consent before any new aid.',
+        { liege:FB.realmNameParam(state, state.realms[state.player.liege]) }));
     }
-    delete state.player.flags.plot_obligation_evidence;
-    /* Redress itself is foundational and remains available. Written local
-       confirmation is the optional advanced result. Old pending campaigns
-       predate the snapshot and are grandfathered. */
-    if (pending && pending.customaryLawAtStart !== false &&
-        ctx && ctx.locationId && FB.addModifier) {
-      FB.addModifier(state, 'custom_confirmed', ctx.locationId, {
-        sourceEventId:ev && ev.id
-      });
+  };
+  /* Messages that report the aid say nothing when no aid step ran. */
+  const AID_NEWS = { aid_up:true, aid_down:true, trade_redress:true, scutage:true, levy_relief:true };
+  function effectNews(id) {
+    if (own(EFFECT_NEWS, id)) return EFFECT_NEWS[id];
+    const council = FB.councilEffectNews || {};
+    return own(council, id) ? council[id] : null;
+  }
+  /* The terms of service a set_term step may change. */
+  const EFFECT_TERMS = { revocationConsent:true };
+  /* The Estates target; council targets come from js/council.js. */
+  const ESTATES_TARGETS = { liege:true };
+  /* Counties a modifier step names: the event's location, or that location
+     with the player's seat as a fallback. */
+  const EFFECT_PLACES = {
+    location:function (state, ctx) { return ctx && ctx.locationId || null; },
+    location_or_home:function (state, ctx) { return ctx && ctx.locationId || state.player.provinceId || null; }
+  };
+  /* Conditions a step may require. */
+  const EFFECT_WHEN = {
+    motion_customary_law:function (state, run) {
+      return !!run.pending && run.pending.customaryLawAtStart !== false;
     }
-    // the liege is bound by the vote — and displeased with its author
-    adjustLiegeStanding(state, rule(state, 'parliamentRedressWonStanding'), 'redress_won');
-    FB.news(state, FB.msg('news.parliament.aid_down',
-      '⚖ The estates vote redress — {liege}’s cut of your revenue falls to {pct}%.',
-      { liege: FB.realmNameParam(state, state.realms[state.player.liege]), pct: Math.round(aid * 100) }));
-    finishPendingMotion(state, ctx || {});
   };
-  FB.fns.parliament_redress_lost = function (state, ctx) {
-    delete state.player.flags.plot_obligation_evidence;
-    adjustLiegeStanding(state, rule(state, 'parliamentRedressLostStanding'), 'redress_lost');
-    finishPendingMotion(state, ctx || {});
-  };
-  FB.fns.parliament_trade_redress = function (state) {
-    const aid = FB.parliamentAidAdjust(state, -1);
-    if (aid === null) return;
-    adjustLiegeStanding(state, rule(state, 'parliamentTradeRedressStanding'), 'trade_redress');
-    FB.news(state, FB.msg('news.parliament.trade_redress',
-      '⚖ The estates bind market charter and redress together — {liege}’s aid falls to {pct}%.',
-      {
-        liege:FB.realmNameParam(state, state.realms[state.player.liege]),
-        pct:Math.round(aid * 100)
-      }));
-  };
-  FB.fns.parliament_scutage_pass = function (state, ctx) {
-    if (!FB.systemEnabled(state, 'scutage')) return false;
-    const obl = FB.parliamentEnsure(state);
-    if (!obl) {
-      finishPendingMotion(state, ctx || {});
-      return;
+
+  function effectAmount(state, institution, value) {
+    if (typeof value === 'number') return value;
+    if (typeof value !== 'string') return 0;
+    return institution === ESTATES ? rule(state, value) : FB.councilRule(state, value);
+  }
+  function aidBounds(state) {
+    return [rule(state, 'parliamentAidMin') || 0.10, rule(state, 'parliamentAidMax') || 0.40];
+  }
+
+  /* One step kind each. A step returns false to stop the row. */
+  const EFFECT_STEPS = {
+    aid:function (state, step, run) {
+      if (step.step !== undefined) {
+        run.result.aid = FB.parliamentAidAdjust(state, step.step);
+      } else {
+        const obl = FB.parliamentEnsure(state);
+        const bounds = aidBounds(state);
+        run.result.aid = obl ? (obl.aid = FB.clamp(Math.round((obl.aid +
+          effectAmount(state, run.institution, step.delta)) * 100) / 100, bounds[0], bounds[1])) : null;
+      }
+      return !(step.required && run.result.aid === null);
+    },
+    scutage:function (state, step) {
+      const obl = FB.parliamentEnsure(state);
+      if (obl) obl.scutage = step.value !== false;
+      return !(step.required && !obl);
+    },
+    set_term:function (state, step) {
+      const obl = FB.parliamentEnsure(state);
+      if (obl && own(EFFECT_TERMS, step.term)) obl[step.term] = step.value;
+      return !(step.required && !obl);
+    },
+    standing:function (state, step, run) {
+      const amount = effectAmount(state, run.institution, step.amount);
+      if (own(ESTATES_TARGETS, step.target)) {
+        if (state.player.liege) adjustLiegeStanding(state, amount, step.source || run.id);
+        return true;
+      }
+      const targets = FB.councilEffectTargets || {};
+      const select = own(targets, step.target) ? targets[step.target] : null;
+      if (!select) return true;
+      const count = select.counted ? effectAmount(state, run.institution, step.count) : undefined;
+      const realms = select(state, step, count);
+      if (!amount && select.skipZero) return true;
+      for (const rid of realms) FB.councilAdjustStanding(state, rid, amount, step.source || run.id);
+      return true;
+    },
+    authority:function (state, step, run) {
+      if (FB.councilAuthority) FB.councilAuthority(state, effectAmount(state, run.institution, step.amount));
+      return true;
+    },
+    prestige:function (state, step, run) {
+      state.player.prestige += effectAmount(state, run.institution, step.amount);
+      return true;
+    },
+    add_modifier:function (state, step, run, ctx, ev) {
+      const pid = (own(EFFECT_PLACES, step.at) ? EFFECT_PLACES[step.at] : EFFECT_PLACES.location_or_home)(state, ctx);
+      if (pid && FB.addModifier) FB.addModifier(state, step.modifier, pid, { sourceEventId:ev && ev.id });
+      return true;
+    },
+    remove_modifier:function (state, step, run, ctx) {
+      const pid = (own(EFFECT_PLACES, step.at) ? EFFECT_PLACES[step.at] : EFFECT_PLACES.location_or_home)(state, ctx);
+      if (pid && FB.removeModifier && FB.hasModifier && FB.hasModifier(state, step.modifier, pid)) {
+        FB.removeModifier(state, step.modifier, pid);
+      }
+      return true;
+    },
+    grant_privilege:function (state, step) {
+      if (FB.grantPrivilege) {
+        FB.grantPrivilege(state, step.privilege, {
+          sourceType:step.sourceType || 'charter', sourceId:step.sourceId,
+          grantorType:FB.political.realmReference('player').kind, grantorId:'player'
+        });
+      }
+      return true;
+    },
+    set_law:function (state, step) {
+      if (FB.realmPolicyDecree) FB.realmPolicyDecree(state, step.law, step.level);
+      return true;
+    },
+    clear_flag:function (state, step) {
+      if (state.player.flags) delete state.player.flags[step.flag];
+      return true;
+    },
+    news:function (state, step, run) {
+      const write = effectNews(step.message);
+      if (write && !(own(AID_NEWS, step.message) && (run.result.aid === null || run.result.aid === undefined))) {
+        write(state, run.result);
+      }
+      return true;
     }
-    obl.scutage = true;
-    // the crown takes its pound in coin instead: a small standing rise in the aid
-    obl.aid = FB.clamp(Math.round((obl.aid + rule(state, 'parliamentScutageAidRise')) * 100) / 100,
-      rule(state, 'parliamentAidMin') || 0.10, rule(state, 'parliamentAidMax') || 0.40);
-    adjustLiegeStanding(state, rule(state, 'parliamentScutagePassStanding'), 'scutage_pass');
-    FB.news(state, FB.msg('news.parliament.scutage',
-      '🛡 The estates vote scutage — silver, not spears, when {liege} calls the banners (the aid rises to {pct}%).',
-      { liege: FB.realmNameParam(state, state.realms[state.player.liege]), pct: Math.round(obl.aid * 100) }));
-    finishPendingMotion(state, ctx || {});
   };
-  FB.fns.parliament_scutage_lost = function (state, ctx) {
-    finishPendingMotion(state, ctx || {});
+
+  /* Run one effect row. Returns false when its system is off, else
+     undefined, as the handlers it replaced did. */
+  FB.institutionEffect = function (state, id, ctx, ev) {
+    const table = FBDATA.institutionEffects || {};
+    const row = own(table, id) && plainRow(table[id]) ? table[id] : null;
+    if (!row || !state || !state.player) return false;
+    if (row.requiresSystem && !FB.systemEnabled(state, row.requiresSystem)) return false;
+    if (row.ensureCouncil && !FB.councilEnsure(state)) return undefined;
+    const run = {
+      id:id, institution:row.institution, result:{ aid:undefined },
+      pending:state.politics && state.politics.pendingMotion || null
+    };
+    for (const step of Array.isArray(row.steps) ? row.steps : []) {
+      const kind = step && own(EFFECT_STEPS, step.kind) ? EFFECT_STEPS[step.kind] : null;
+      if (!kind) continue;
+      if (step.when && !(own(EFFECT_WHEN, step.when) && EFFECT_WHEN[step.when](state, run, ctx))) continue;
+      if (kind(state, step, run, ctx, ev) === false) break;
+    }
+    if (row.finishMotion) finishPendingMotion(state, ctx || {});
+    return undefined;
   };
+
+  /* Register every row's handler (or id) in FB.fns. A name a row held
+     before and no longer holds is released. Called at load and after a mod
+     changes the table. */
+  let effectNames = {};
+  FB.institutionEffectsChanged = function () {
+    const table = FBDATA.institutionEffects || {};
+    const next = {};
+    for (const id in table) {
+      if (!own(table, id) || !plainRow(table[id])) continue;
+      const name = typeof table[id].handler === 'string' ? table[id].handler : id;
+      next[name] = id;
+      FB.fns[name] = (function (rowId) {
+        return function (state, ctx, ev) { return FB.institutionEffect(state, rowId, ctx, ev); };
+      })(id);
+    }
+    for (const name in effectNames) {
+      if (own(effectNames, name) && !own(next, name)) delete FB.fns[name];
+    }
+    effectNames = next;
+  };
+  FB.institutionEffectHandler = function (name) {
+    return own(effectNames, name) ? effectNames[name] : null;
+  };
+
+  /* Pure check of one effect row against a data catalogue. handlerOwners
+     maps each handler name some other row already holds. */
+  const EFFECT_KINDS_FOR = {
+    estates:{ aid:true, scutage:true, set_term:true, standing:true, prestige:true, add_modifier:true,
+      remove_modifier:true, grant_privilege:true, set_law:true, clear_flag:true, news:true },
+    council:{ standing:true, authority:true, prestige:true, add_modifier:true, remove_modifier:true,
+      grant_privilege:true, set_law:true, clear_flag:true, news:true }
+  };
+  FB.institutionEffectFaults = function (id, row, data, handlerOwners) {
+    const out = [];
+    const at = 'institutionEffects.' + id;
+    function fault(text) { out.push(at + ' ' + text); }
+    if (!/^[a-z][a-z0-9_]*$/.test(id)) fault('needs a lowercase id.');
+    if (!plainRow(row)) { fault('must be an object.'); return out; }
+    const allowed = { institution:true, handler:true, steps:true, finishMotion:true, requiresSystem:true, ensureCouncil:true };
+    for (const key in row) if (own(row, key) && !own(allowed, key)) fault('has unsupported field ' + key + '.');
+    const kinds = own(EFFECT_KINDS_FOR, row.institution) ? EFFECT_KINDS_FOR[row.institution] : null;
+    if (!kinds) fault('institution must be council or estates.');
+    if (row.handler !== undefined && (typeof row.handler !== 'string' || !/^[a-z][a-z0-9_]*$/.test(row.handler))) {
+      fault('handler must be a lowercase effect name.');
+    }
+    const name = typeof row.handler === 'string' ? row.handler : id;
+    if (handlerOwners && own(handlerOwners, name) && handlerOwners[name] !== id) {
+      fault('handler ' + name + ' is already held by ' + handlerOwners[name] + '.');
+    } else if (FB.fns && typeof FB.fns[name] === 'function' && !own(effectNames, name)) {
+      fault('handler ' + name + ' is an engine effect and cannot be replaced.');
+    }
+    ['finishMotion', 'ensureCouncil'].forEach(function (flag) {
+      if (row[flag] !== undefined && typeof row[flag] !== 'boolean') fault(flag + ' must be true or false.');
+    });
+    if (row.requiresSystem !== undefined && !own(data.systems, row.requiresSystem)) fault('requiresSystem names an unknown system.');
+    if (!Array.isArray(row.steps) || row.steps.length > 16) { fault('steps must be a list of at most 16 steps.'); return out; }
+    const council = FB.councilEffectTargets || {};
+    const balance = data.balance || {};
+    function amount(value, label) {
+      if (typeof value === 'number') {
+        if (!isFinite(value) || Math.abs(value) > 100000) fault(label + ' must be a number from -100000 to 100000.');
+      } else if (typeof value !== 'string' || typeof balance[value] !== 'number') {
+        fault(label + ' must be a number or a numeric balance key.');
+      }
+    }
+    function flagValue(step, label) {
+      if (typeof step.value !== 'boolean') fault(label + ' value must be true or false.');
+    }
+    function place(step, label) {
+      if (!own(data.modifiers, step.modifier)) fault(label + ' names an unknown modifier.');
+      if (step.at !== undefined && !own(EFFECT_PLACES, step.at)) fault(label + ' at names an unknown place.');
+    }
+    const checks = {
+      aid:function (step, label) {
+        if (step.step !== undefined ? step.step !== 1 && step.step !== -1 : step.delta === undefined) {
+          fault(label + ' needs step 1 or -1, or a delta.');
+        }
+        if (step.delta !== undefined) amount(step.delta, label + ' delta');
+      },
+      scutage:flagValue,
+      set_term:function (step, label) {
+        flagValue(step, label);
+        if (!own(EFFECT_TERMS, step.term)) fault(label + ' term names an unknown term of service.');
+      },
+      standing:function (step, label) {
+        const select = row.institution === ESTATES ? null : own(council, step.target) ? council[step.target] : null;
+        if (row.institution === ESTATES ? !own(ESTATES_TARGETS, step.target) : !select) {
+          fault(label + ' target is not a target of this institution.');
+        }
+        if (select && select.counted) amount(step.count, label + ' count');
+        if (select === council.seat && select && typeof step.role !== 'string') fault(label + ' needs a seat role.');
+        if (step.source !== undefined && (typeof step.source !== 'string' || !/^[a-z][a-z0-9_]*$/.test(step.source))) {
+          fault(label + ' source must be a lowercase id.');
+        }
+        amount(step.amount, label + ' amount');
+      },
+      authority:function (step, label) { amount(step.amount, label + ' amount'); },
+      prestige:function (step, label) { amount(step.amount, label + ' amount'); },
+      add_modifier:place,
+      remove_modifier:place,
+      grant_privilege:function (step, label) {
+        if (!own(data.privileges, step.privilege)) fault(label + ' names an unknown privilege.');
+        if (typeof step.sourceId !== 'string' || !step.sourceId) fault(label + ' needs a sourceId.');
+      },
+      set_law:function (step, label) {
+        if (!FB.realmPolicyRoyalLevel || !FB.realmPolicyRoyalLevel(data.policies, step.law, step.level)) {
+          fault(label + ' must name a level of a stored royal policy.');
+        }
+      },
+      clear_flag:function (step, label) {
+        if (typeof step.flag !== 'string' || !/^[a-z][a-z0-9_]*$/.test(step.flag)) fault(label + ' needs a lowercase flag.');
+      },
+      news:function (step, label) {
+        if (!effectNews(step.message)) fault(label + ' names an unknown message.');
+      }
+    };
+    row.steps.forEach(function (step, i) {
+      const label = 'step ' + i;
+      if (!plainRow(step) || !kinds || !own(kinds, step.kind)) { fault(label + ' has an unsupported kind.'); return; }
+      if (step.when !== undefined && !own(EFFECT_WHEN, step.when)) fault(label + ' when names an unknown condition.');
+      if (step.required !== undefined && typeof step.required !== 'boolean') fault(label + ' required must be true or false.');
+      checks[step.kind](step, label);
+    });
+    return out;
+  };
+
   FB.fns.parliament_subsidy_pay = function (state, ctx) {
     const p = state.player;
     const gold = rule(state, 'parliamentSubsidyGold') || 20;
@@ -703,34 +1000,10 @@ window.FB = window.FB || {};
 
   /* ---------- policy catalog effects ----------
      Every result-event option ends the pending campaign; declarative-only
-     options use the generic parliament_motion_done. */
-  FB.fns.parliament_motion_done = function (state, ctx) {
-    finishPendingMotion(state, ctx || {});
-  };
+     options use the generic parliament_motion_done, a row of the effect
+     vocabulary like the levy relief and revocation consent outcomes. */
   FB.fns.parliament_emergency_subsidy_won = function (state, ctx) {
     FB.fns.parliament_subsidy_pay(state, ctx);
-    finishPendingMotion(state, ctx || {});
-  };
-  FB.fns.parliament_levy_relief_won = function (state, ctx, ev) {
-    const pid = ctx && ctx.locationId || state.player.provinceId;
-    if (pid) {
-      FB.addModifier(state, 'levy_exemption', pid,
-        { sourceEventId:ev && ev.id });
-    }
-    const aid = FB.parliamentAidAdjust(state, 1);
-    if (aid !== null) {
-      FB.news(state, FB.msg('news.parliament.levy_relief',
-        '🌾 The estates free your county from the levy — the aid rises to {pct}% in exchange.',
-        { pct:Math.round(aid * 100) }));
-    }
-    finishPendingMotion(state, ctx || {});
-  };
-  FB.fns.parliament_revocation_consent_pass = function (state, ctx) {
-    const obl = FB.parliamentEnsure(state);
-    if (obl) obl.revocationConsent = true;
-    FB.news(state, FB.msg('news.parliament.revocation_consent',
-      '🗳 The estates bind {liege} to seek their consent before any new aid.',
-      { liege:FB.realmNameParam(state, state.realms[state.player.liege]) }));
     finishPendingMotion(state, ctx || {});
   };
 
@@ -787,4 +1060,7 @@ window.FB = window.FB || {};
     FB.fns.plot_end(state);
     return valid;
   };
+
+  // The shipped effect rows become event custom effects at load.
+  FB.institutionEffectsChanged();
 })();

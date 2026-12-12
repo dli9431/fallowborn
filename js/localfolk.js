@@ -141,34 +141,434 @@ window.FB = window.FB || {};
   };
 
   /* ===== Local life: local folk profiles =====
-     Household tables come from one profile. Every county uses the default
-     profile, the FBDATA.balance localFolk* keys. Profiles by settlement
-     kind, era, culture and faith (FBDATA.localFolkProfiles) and the venue
-     registry (FBDATA.localFolkVenues) are reserved to resolve here; nothing
-     reads them yet. Record shapes: docs/designs/characters.md (Local life
-     as data). */
-  function folkTables() {
-    return FBDATA.balance;
+     Household tables come from one profile: the most specific row of
+     FBDATA.localFolkProfiles that matches the county's head settlement
+     kind, the campaign era and a culture and faith, or else the default,
+     the FBDATA.balance localFolk* keys. FBDATA.localFolkVenues adds places
+     to the four built-in venues. Both tables are read live and hold no
+     saved state. Record shapes: docs/designs/characters.md (Local life as
+     data). */
+  const RANK_KINDS = ['village', 'town', 'city'];
+  const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
+  const MATCH_FIELDS = ['kinds', 'eras', 'cultures', 'faiths'];
+  /* Career ranks a profile may rename. */
+  const NAMED_RANKS = { apprentice:1, journeyman:1, master:1 };
+  /* Profile fields that are one balance key's value, with that key. */
+  const BALANCE_FIELDS = {
+    households:'localFolkHouseholds',
+    familyHouseholds:'localFolkFamilyHouseholds',
+    settlementSlots:'localFolkSettlementSlots',
+    adultAge:'localFolkAdultAge',
+    ages:'localFolkHouseholdAges',
+    sizes:'localFolkHouseholdSizes',
+    unfreeLabourChance:'localFolkUnfreeLabourChance'
+  };
+
+  function rankKind(kind) {
+    return RANK_KINDS[FB.settlementKindRank(kind)] || RANK_KINDS[0];
   }
+
+  /* The culture and its ancestors, nearest first. */
+  function cultureLine(state, culture) {
+    const line = FB.cultureLineage ? FB.cultureLineage(culture, state) : [];
+    return line.length ? line : [culture];
+  }
+
+  function profileIds() {
+    const table = FBDATA.localFolkProfiles || {};
+    return Object.keys(table).filter(function (id) {
+      return table[id] && table[id].match;
+    }).sort();
+  }
+
+  /* null when the match lists do not fit, else how far up the culture line
+     the nearest listed culture sits. */
+  function matchDepth(match, kind, query) {
+    if (match.kinds && match.kinds.indexOf(kind) < 0) return null;
+    if (match.eras && match.eras.indexOf(query.era) < 0) return null;
+    if (match.faiths && match.faiths.indexOf(query.faith) < 0) return null;
+    if (!match.cultures) return 0;
+    for (let i = 0; i < query.line.length; i++) {
+      if (match.cultures.indexOf(query.line[i]) >= 0) return i;
+    }
+    return null;
+  }
+
+  /* The matching row naming the most lists, then the nearest culture. A
+     settlement kind no matching row names falls back to the village, town
+     or city of its rank. */
+  function resolveProfile(state, pid, culture, faith) {
+    const ids = profileIds();
+    if (!ids.length) return null;
+    const table = FBDATA.localFolkProfiles;
+    const sites = FB.settlementsOf(state, pid);
+    const head = sites[0] && sites[0].kind || RANK_KINDS[0];
+    const query = {
+      era:FB.campaignEra(state), faith:faith, line:cultureLine(state, culture)
+    };
+    const named = ids.some(function (id) {
+      const match = table[id].match;
+      return !!(match.kinds && match.kinds.indexOf(head) >= 0 &&
+        matchDepth(match, head, query) !== null);
+    });
+    const kind = named ? head : rankKind(head);
+    let best = null, bestScore = 0, bestDepth = 0;
+    for (let i = 0; i < ids.length; i++) {
+      const match = table[ids[i]].match;
+      const depth = matchDepth(match, kind, query);
+      if (depth === null) continue;
+      const score = Object.keys(match).length;
+      if (!best || score > bestScore ||
+          score === bestScore && depth < bestDepth) {
+        best = { id:ids[i], row:table[ids[i]] };
+        bestScore = score;
+        bestDepth = depth;
+      }
+    }
+    return best;
+  }
+
+  /* One household's tables; a field the profile omits keeps its balance
+     key. `id` is null for the default profile. */
+  function folkTables(state, pid, culture, faith) {
+    const found = resolveProfile(state, pid, culture, faith);
+    const row = found ? found.row : {};
+    const balance = FBDATA.balance;
+    const tables = {
+      id:found ? found.id : null,
+      professions:row.professions || null,
+      professionPools:balance.localFolkProfessionPools,
+      traderStationChance:row.traderStationChance,
+      traderStationByKind:balance.localFolkTraderStationChance,
+      rankNames:row.rankNames || null,
+      requests:row.requests || null
+    };
+    for (const field in BALANCE_FIELDS) {
+      tables[field] = row[field] !== undefined
+        ? row[field] : balance[BALANCE_FIELDS[field]];
+    }
+    return tables;
+  }
+  FB.localFolkTables = folkTables;
+
+  /* The household count, family count and settlement slots follow the
+     county's own culture and faith, before any household has its own. */
+  function countyTables(state, pid) {
+    if (!profileIds().length) return folkTables(state, pid);
+    const pr = FB.world.byId[pid];
+    return folkTables(state, pid,
+      FB.countyCulture(state, pid) || pr && pr.culture,
+      FB.countyReligion(state, pid) || pr && pr.religion);
+  }
+
+  /* A list is taken in turn, as the balance pools are; a role-to-weight
+     record is drawn from the household's own seeded stream. */
+  function weightedRole(weights) {
+    const roles = Object.keys(weights).sort();
+    let total = 0;
+    for (let i = 0; i < roles.length; i++) total += weights[roles[i]];
+    let roll = FB.rng() * total;
+    for (let i = 0; i < roles.length; i++) {
+      if (roll < weights[roles[i]]) return roles[i];
+      roll -= weights[roles[i]];
+    }
+    return roles[roles.length - 1];
+  }
+
+  /* A venue row's kind, culture and faith gates, against the resident. */
+  function venueGated(state, record, row) {
+    if (!row.kinds && !row.cultures && !row.faiths) return true;
+    const c = record && record.character;
+    if (!c) return false;
+    if (row.kinds) {
+      const site = FB.settlementsOf(state, record.provinceId)[record.settlement];
+      const kind = site && site.kind || RANK_KINDS[0];
+      if (row.kinds.indexOf(kind) < 0 &&
+          row.kinds.indexOf(rankKind(kind)) < 0) return false;
+    }
+    if (row.faiths && row.faiths.indexOf(c.religion) < 0) return false;
+    return !row.cultures || cultureLine(state, c.culture).some(function (id) {
+      return row.cultures.indexOf(id) >= 0;
+    });
+  }
+
+  function venueRow(id) {
+    const table = FBDATA.localFolkVenues;
+    return table && own(table, id) ? table[id] : null;
+  }
+
+  /* The queued context of a resident's scene; `venue` for a shared activity. */
+  function residentContext(state, record, venue) {
+    const settlement =
+      FB.settlementsOf(state, record.provinceId)[record.settlement];
+    const cid = record.character.id;
+    const context = { localFolkId:cid };
+    if (venue) context.localFolkVenue = venue;
+    context.localFolkProvinceId = record.provinceId;
+    context.localFolkSettlement = record.settlement;
+    context.settlement = settlement ? settlement.name : record.provinceId;
+    context.participants = { resident:cid };
+    context.participantKinds = { resident:'contact' };
+    return context;
+  }
+
+  /* A profile may name, per career role, an event its residents bring after
+     a shared activity. */
+  function queueRequest(state, record) {
+    const c = record.character;
+    const requests = folkTables(state, record.provinceId,
+      c.culture, c.religion).requests;
+    const role = requests && c.career &&
+      FB.professionRole(c.career.profession);
+    if (!role || !own(requests, role) || !FB.queueEvent) return;
+    const request = requests[role];
+    if (request.chance !== undefined && !FB.chance(request.chance)) return;
+    FB.queueEvent(state, request.event, residentContext(state, record));
+  }
+
+  FB.localFolkRequestContextValid = function (state, ctx) {
+    const cid = ctx && ctx.localFolkId;
+    const record = cid ? FB.localFolkRecord(state, cid) : null;
+    return !!(record && !record.character.dead && ctx.participants &&
+      ctx.participants.resident === cid &&
+      ctx.localFolkProvinceId === record.provinceId &&
+      currentLocationId(state) === record.provinceId);
+  };
+  FB.fns = FB.fns || {};
+  FB.fns.local_folk_request_valid = function (state, ctx) {
+    return FB.localFolkRequestContextValid(state, ctx);
+  };
+
+  /* A resident's rank takes the profile's period name, where it has one. */
+  function localRankName(state, c) {
+    const local = c && c.localFolk, career = c && c.career;
+    if (!local || !career || career.specialization || !profileIds().length) {
+      return null;
+    }
+    if (FB.religiousInstitutionCareerTitle &&
+        FB.religiousInstitutionCareerTitle(state, c, career.profession)) {
+      return null;
+    }
+    const found = resolveProfile(state, local.provinceId,
+      c.culture, c.religion);
+    const names = found && found.row.rankNames;
+    if (!names || !own(names, career.rank)) return null;
+    return FB.dataText(state, state.player.charId, 'localFolkProfile',
+      found.id, found.row, 'rankNames.' + career.rank, {});
+  }
+  const careerTitle = FB.careerTitle;
+  FB.careerTitle = function (state, c) {
+    const title = careerTitle.apply(this, arguments);
+    const named = localRankName(state, c);
+    return named === null ? title : named;
+  };
+
+  /* Pure checks of the two tables. `data` is the whole catalogue with any
+     candidate rows merged in; `rows` holds only the rows to check in full
+     (the catalogue itself checks every row). */
+  FB.localFolkFaults = function (data, rows) {
+    const out = [];
+    const profiles = data.localFolkProfiles || {};
+    const venues = data.localFolkVenues || {};
+    const checkedProfiles = (rows || data).localFolkProfiles || {};
+    const checkedVenues = (rows || data).localFolkVenues || {};
+
+    function record(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+    function only(value, allowed, path) {
+      if (!record(value)) {
+        out.push(path + ' must be an object.');
+        return false;
+      }
+      Object.keys(value).forEach(function (key) {
+        if (allowed.indexOf(key) < 0) {
+          out.push(path + '.' + key + ' is not recognized.');
+        }
+      });
+      return true;
+    }
+    function balanceValue(key, value, path) {
+      const table = {};
+      table[key] = value;
+      FB.balanceLayers.problems(table).forEach(function (problem) {
+        out.push(path + ': ' + FB.balanceLayers.describe(problem));
+      });
+    }
+    function list(values, known, path) {
+      if (!Array.isArray(values) || !values.length ||
+          !values.every(function (value, i) {
+            return typeof value === 'string' && values.indexOf(value) === i;
+          })) {
+        out.push(path + ' must be a non-empty list of different ids.');
+        return;
+      }
+      values.forEach(function (value) {
+        if (known ? !own(known, value) : !ID_PATTERN.test(value)) {
+          out.push(path + ' names an unknown id ' + value + '.');
+        }
+      });
+    }
+    function gates(row, path) {
+      if (row.kinds !== undefined) list(row.kinds, null, path + '.kinds');
+      if (row.eras !== undefined) {
+        list(row.eras, data.eras || {}, path + '.eras');
+      }
+      if (row.cultures !== undefined) {
+        list(row.cultures, data.cultures || {}, path + '.cultures');
+      }
+      if (row.faiths !== undefined) {
+        list(row.faiths, data.religions || {}, path + '.faiths');
+      }
+    }
+    function eventWith(id, validator, path) {
+      const found = (data.events || []).filter(function (ev) {
+        return ev && ev.id === id;
+      })[0];
+      if (!found) out.push(path + ' names no event.');
+      else if (found.contextValidator !== validator) {
+        out.push(path + ' needs an event whose contextValidator is ' +
+          validator + '.');
+      }
+    }
+    function chance(value) {
+      return typeof value === 'number' && value > 0 && value <= 1;
+    }
+
+    Object.keys(checkedProfiles).forEach(function (id) {
+      const row = checkedProfiles[id], path = 'localFolkProfiles.' + id;
+      if (!ID_PATTERN.test(id)) out.push(path + ' needs a lower case id.');
+      if (!only(row, Object.keys(BALANCE_FIELDS).concat(['match',
+          'professions', 'traderStationChance', 'rankNames', 'requests']),
+          path)) return;
+      if (only(row.match, MATCH_FIELDS, path + '.match')) {
+        if (!Object.keys(row.match).length) {
+          out.push(path + '.match needs at least one list; the localFolk* ' +
+            'balance keys are the profile for every county.');
+        }
+        gates(row.match, path + '.match');
+      }
+      Object.keys(BALANCE_FIELDS).forEach(function (field) {
+        if (row[field] !== undefined) {
+          balanceValue(BALANCE_FIELDS[field], row[field], path + '.' + field);
+        }
+      });
+      if (row.traderStationChance !== undefined) {
+        balanceValue('localFolkTraderStationChance',
+          { village:row.traderStationChance }, path + '.traderStationChance');
+      }
+      const work = row.professions;
+      if (Array.isArray(work)) {
+        balanceValue('localFolkProfessionPools', { village:work },
+          path + '.professions');
+      } else if (work !== undefined) {
+        if (!record(work) || !Object.keys(work).length ||
+            !Object.keys(work).every(function (role) {
+              return own(FB.CAREER_ROLES, role) && !!FB.roleCareer(role) &&
+                typeof work[role] === 'number' && isFinite(work[role]) &&
+                work[role] > 0;
+            })) {
+          out.push(path + '.professions must be a list of career roles or ' +
+            'map career roles to weights above 0.');
+        }
+      }
+      if (row.rankNames !== undefined && only(row.rankNames,
+          Object.keys(NAMED_RANKS), path + '.rankNames')) {
+        Object.keys(row.rankNames).forEach(function (rank) {
+          const name = row.rankNames[rank];
+          if (typeof name !== 'string' || !name.trim()) {
+            out.push(path + '.rankNames.' + rank + ' must be non-empty text.');
+          }
+        });
+      }
+      if (row.requests !== undefined) {
+        if (!record(row.requests)) {
+          out.push(path + '.requests must map career roles to requests.');
+        } else Object.keys(row.requests).forEach(function (role) {
+          const request = row.requests[role], at = path + '.requests.' + role;
+          if (!own(FB.CAREER_ROLES, role)) {
+            out.push(at + ' names no career role.');
+          }
+          if (!only(request, ['event', 'chance'], at)) return;
+          eventWith(request.event, 'local_folk_request_valid', at + '.event');
+          if (request.chance !== undefined && !chance(request.chance)) {
+            out.push(at + '.chance must be above 0 and at most 1.');
+          }
+        });
+      }
+    });
+
+    /* Two equally specific rows that can match one household are a fault.
+       Different cultures on one line are told apart by the nearer one. */
+    const ids = Object.keys(profiles).filter(function (id) {
+      return record(profiles[id]) && record(profiles[id].match);
+    }).sort();
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = profiles[ids[i]].match, b = profiles[ids[j]].match;
+        if (!own(checkedProfiles, ids[i]) && !own(checkedProfiles, ids[j])) continue;
+        if (Object.keys(a).length !== Object.keys(b).length) continue;
+        if (MATCH_FIELDS.every(function (field) {
+          return !a[field] || !b[field] || [].concat(a[field]).some(function (value) {
+            return [].concat(b[field]).indexOf(value) >= 0;
+          });
+        })) {
+          out.push('localFolkProfiles.' + ids[j] + '.match is as specific as ' +
+            ids[i] + ' and can match the same households.');
+        }
+      }
+    }
+
+    Object.keys(checkedVenues).forEach(function (id) {
+      const row = checkedVenues[id], path = 'localFolkVenues.' + id;
+      const builtIn = VENUES.indexOf(id) >= 0;
+      if (!ID_PATTERN.test(id)) out.push(path + ' needs a lower case id.');
+      if (!only(row, ['label', 'event', 'kinds', 'cultures', 'faiths',
+          'cooldownDays'], path)) return;
+      /* The character sheet always offers the built-in venues. */
+      if (builtIn && (row.kinds || row.cultures || row.faiths)) {
+        out.push(path + ' is offered everywhere and cannot be gated.');
+      }
+      gates(row, path);
+      if ((!builtIn || row.label !== undefined) &&
+          (typeof row.label !== 'string' || !row.label.trim())) {
+        out.push(path + '.label must be non-empty text.');
+      }
+      if (!builtIn || row.event !== undefined) {
+        eventWith(row.event, 'local_folk_activity_valid', path + '.event');
+      }
+      if (row.cooldownDays !== undefined) {
+        balanceValue('localFolkActivityCooldownDays', row.cooldownDays,
+          path + '.cooldownDays');
+      }
+    });
+    return out;
+  };
   /* ===== end local folk profiles ===== */
 
-  /* Local households follow the default career of each role in the pool,
-     in turn; a settlement kind without a pool uses the village pool. */
-  function professionFor(kind, generation, householdIndex, memberIndex) {
-    const pools = folkTables().localFolkProfessionPools;
-    const pool = own(pools, kind) ? pools[kind] : pools.village;
+  /* Local households follow the default career of each role in the profile's
+     professions, else in the settlement kind's pool; a kind without a pool
+     uses the village pool. */
+  function professionFor(tables, kind, generation, householdIndex, memberIndex) {
+    const listed = tables.professions;
+    if (listed && !Array.isArray(listed)) {
+      return FB.roleCareer(weightedRole(listed));
+    }
+    const pools = tables.professionPools;
+    const pool = listed || (own(pools, kind) ? pools[kind] : pools.village);
     return FB.roleCareer(pool[(generation + householdIndex + memberIndex) % pool.length]);
   }
 
-  function stationFor(profession, kind) {
-    const tables = folkTables();
+  function stationFor(tables, profession, kind) {
     if (FB.professionHasRole(profession, 'labor')) {
-      return FB.chance(tables.localFolkUnfreeLabourChance) ? 0 : 1;
+      return FB.chance(tables.unfreeLabourChance) ? 0 : 1;
     }
-    const traders = tables.localFolkTraderStationChance;
-    if (FB.professionHasRole(profession, 'trading') && own(traders, kind) &&
-        FB.chance(traders[kind])) {
-      return 2;
+    if (FB.professionHasRole(profession, 'trading')) {
+      const traders = tables.traderStationByKind;
+      const odds = tables.traderStationChance !== undefined
+        ? tables.traderStationChance
+        : own(traders, kind) ? traders[kind] : undefined;
+      if (odds !== undefined && FB.chance(odds)) return 2;
     }
     return 1;
   }
@@ -211,19 +611,17 @@ window.FB = window.FB || {};
       role:role
     };
     installCareer(state, c, spec.profession || FB.roleCareer('labor'),
-      FB.ageOf(c, state.date.year) >= folkTables().localFolkAdultAge);
+      FB.ageOf(c, state.date.year) >= spec.adultAge);
     household.memberIds.push(c.id);
     return c;
   }
 
   function createHousehold(state, pid, generation, householdIndex) {
     const pr = FB.world && FB.world.byId && FB.world.byId[pid];
-    const tables = folkTables();
-    const ages = tables.localFolkHouseholdAges;
-    const sizes = tables.localFolkHouseholdSizes;
+    const county = countyTables(state, pid);
     const settlements = FB.settlementsOf(state, pid);
     const settlementIndex = householdIndex % Math.max(1,
-      Math.min(tables.localFolkSettlementSlots, settlements.length));
+      Math.min(county.settlementSlots, settlements.length));
     const settlement = settlements[settlementIndex] || settlements[0];
     const me = state.chars[state.player.charId];
     const household = {
@@ -244,31 +642,35 @@ window.FB = window.FB || {};
       const religion = identity && identity.religion || pr && pr.religion ||
         me && me.religion;
       const kind = settlement && settlement.kind || 'village';
-      if (householdIndex < tables.localFolkFamilyHouseholds) {
+      /* This household's own culture and faith pick its profile. */
+      const tables = folkTables(state, pid, culture, religion);
+      const ages = tables.ages, sizes = tables.sizes;
+      const adultAge = tables.adultAge;
+      if (householdIndex < county.familyHouseholds) {
         const fatherAge = FB.ri(ages.head[0], ages.head[1]);
         const motherAge = FB.clamp(fatherAge +
           FB.ri(ages.spouseOffset[0], ages.spouseOffset[1]),
           ages.spouse[0], ages.spouse[1]);
-        const fatherProfession = professionFor(kind, generation,
+        const fatherProfession = professionFor(tables, kind, generation,
           householdIndex, 0);
-        const fatherStation = stationFor(fatherProfession, kind);
+        const fatherStation = stationFor(tables, fatherProfession, kind);
         const father = newPerson(state, {
           sex:'m', culture:culture, religion:religion,
           born:state.date.year - fatherAge,
           station:fatherStation, unfree:fatherStation === 0,
-          profession:fatherProfession
+          profession:fatherProfession, adultAge:adultAge
         }, household, 'adult', 0);
         father.dyn = FB.dynastyName(culture, father.name,
           pr ? pr.name : pid, father.sex, state);
-        const motherProfession = professionFor(kind, generation,
+        const motherProfession = professionFor(tables, kind, generation,
           householdIndex, 1);
-        const motherStation = stationFor(motherProfession, kind);
+        const motherStation = stationFor(tables, motherProfession, kind);
         const mother = newPerson(state, {
           sex:'f', culture:culture, religion:religion,
           born:state.date.year - motherAge,
           dyn:father.dyn,
           station:motherStation, unfree:motherStation === 0,
-          profession:motherProfession
+          profession:motherProfession, adultAge:adultAge
         }, household, 'adult', 1);
         father.spouseId = mother.id;
         mother.spouseId = father.id;
@@ -286,7 +688,12 @@ window.FB = window.FB || {};
             fatherId:father.id, motherId:mother.id,
             station:Math.max(fatherStation, motherStation),
             unfree:fatherStation === 0 && motherStation === 0,
-            profession:FB.roleCareer('labor'), health:7
+            /* A profile's children grow into its livelihoods. */
+            profession:tables.professions
+              ? professionFor(tables, kind, generation, householdIndex,
+                childIndex + 2)
+              : FB.roleCareer('labor'),
+            health:7, adultAge:adultAge
           }, household, 'child', childIndex + 2);
           father.childrenIds.push(child.id);
           mother.childrenIds.push(child.id);
@@ -295,15 +702,15 @@ window.FB = window.FB || {};
         const adultCount = FB.ri(sizes.siblings[0], sizes.siblings[1]);
         let dynasty = null;
         for (let adultIndex = 0; adultIndex < adultCount; adultIndex++) {
-          const profession = professionFor(kind, generation,
+          const profession = professionFor(tables, kind, generation,
             householdIndex, adultIndex);
-          const station = stationFor(profession, kind);
+          const station = stationFor(tables, profession, kind);
           const adult = newPerson(state, {
             culture:culture, religion:religion,
             born:state.date.year - FB.ri(ages.sibling[0], ages.sibling[1]),
             dyn:dynasty,
             station:station, unfree:station === 0,
-            profession:profession
+            profession:profession, adultAge:adultAge
           }, household, adultCount > 1 ? 'sibling' : 'adult', adultIndex);
           if (!dynasty) {
             dynasty = FB.dynastyName(culture, adult.name,
@@ -350,7 +757,7 @@ window.FB = window.FB || {};
         county.nextGeneration = generation + 1;
       }
     }
-    const target = folkTables().localFolkHouseholds;
+    const target = countyTables(state, pid).households;
     while (county.households.length < target) {
       const generation = county.nextGeneration++;
       county.households.push(createHousehold(state, pid, generation,
@@ -494,7 +901,6 @@ window.FB = window.FB || {};
     if (currentId && currentId !== state.player.provinceId) {
       FB.localFolkEnsure(state, currentId);
     }
-    const adultAge = folkTables().localFolkAdultAge;
     for (const pid in state.localFolk) if (own(state.localFolk, pid)) {
       const county = readCounty(state, pid);
       if (!county) continue;
@@ -504,7 +910,8 @@ window.FB = window.FB || {};
         for (let memberIndex = 0; memberIndex < members.length; memberIndex++) {
           const c = members[memberIndex];
           if (c.dead || !c.localFolk || c.localFolk.role !== 'child' ||
-              FB.ageOf(c, state.date.year) < adultAge) continue;
+              FB.ageOf(c, state.date.year) < folkTables(state, pid,
+                c.culture, c.religion).adultAge) continue;
           c.localFolk.role = 'adult';
           if (c.career) {
             c.career.rank = 'journeyman';
@@ -516,8 +923,22 @@ window.FB = window.FB || {};
     }
   };
 
+  /* The built-in venues, offered everywhere, then each registry venue whose
+     gates fit this resident, by id. */
+  FB.localFolkVenueIds = function (state, cid) {
+    const added = Object.keys(FBDATA.localFolkVenues || {}).filter(function (id) {
+      return VENUES.indexOf(id) < 0;
+    }).sort();
+    return VENUES.concat(added.filter(function (id) {
+      return !!FB.localFolkVenue(state, cid, id);
+    }));
+  };
+
   FB.localFolkVenue = function (state, cid, venue) {
+    const builtIn = VENUES.indexOf(venue) >= 0;
+    const row = venueRow(venue);
     const record = FB.localFolkRecord(state, cid);
+    if (!builtIn && (!row || !venueGated(state, record, row))) return null;
     const c = record && record.character;
     const settlements = record ? FB.settlementsOf(state, record.provinceId) : [];
     const settlement = record && settlements[record.settlement];
@@ -532,10 +953,14 @@ window.FB = window.FB || {};
         settlement.kind === 'city' || record.settlement === 0)
         ? FB.T('Market and hospitality') : FB.T('Hearth and hospitality')
     };
-    return VENUES.indexOf(venue) >= 0 ? {
-      id:venue, label:labels[venue],
-      eventId:'local_folk_' + venue
-    } : null;
+    return {
+      id:venue,
+      label:row && row.label
+        ? FB.dataText(state, state.player.charId, 'localFolkVenue', venue,
+          row, 'label', {})
+        : labels[venue],
+      eventId:row && row.event || 'local_folk_' + venue
+    };
   };
 
   FB.localFolkActivityStatus = function (state, cid, venue) {
@@ -548,7 +973,10 @@ window.FB = window.FB || {};
     const lastTurn = turns && typeof turns === 'object' &&
       !Array.isArray(turns) && isFinite(Number(turns[cid]))
       ? Number(turns[cid]) : null;
-    const cooldown = folkTables().localFolkActivityCooldownDays;
+    /* One wait per resident; a venue may ask for a longer or shorter one. */
+    const row = venueRow(venue);
+    const cooldown = row && row.cooldownDays !== undefined
+      ? row.cooldownDays : FBDATA.balance.localFolkActivityCooldownDays;
     const remaining = lastTurn === null ? 0 : Math.max(0,
       cooldown - (state.turn - lastTurn));
     const status = {
@@ -582,19 +1010,8 @@ window.FB = window.FB || {};
   FB.beginLocalFolkActivity = function (state, cid, venue) {
     const status = FB.localFolkActivityStatus(state, cid, venue);
     if (!status.ready || !FB.queueEvent) return false;
-    const record = FB.localFolkRecord(state, cid);
-    const settlements = FB.settlementsOf(state, record.provinceId);
-    const settlement = settlements[record.settlement];
-    const item = FB.queueEvent(state, status.venue.eventId, {
-      localFolkId:cid,
-      localFolkVenue:venue,
-      localFolkProvinceId:record.provinceId,
-      localFolkSettlement:record.settlement,
-      settlement:settlement ? settlement.name : record.provinceId,
-      participants:{ resident:cid },
-      participantKinds:{ resident:'contact' }
-    });
-    return !!item;
+    return !!FB.queueEvent(state, status.venue.eventId,
+      residentContext(state, FB.localFolkRecord(state, cid), venue));
   };
 
   FB.localFolkActivityContextValid = function (state, ctx) {
@@ -612,7 +1029,8 @@ window.FB = window.FB || {};
   FB.resolveLocalFolkActivity = function (state, ctx) {
     const cid = ctx && ctx.localFolkId;
     const c = cid && state.chars[cid];
-    if (!c || c.dead || !FB.localFolkRecord(state, cid)) return false;
+    const record = c && !c.dead ? FB.localFolkRecord(state, cid) : null;
+    if (!record) return false;
     if (!state.player.localActivityTurns ||
         typeof state.player.localActivityTurns !== 'object' ||
         Array.isArray(state.player.localActivityTurns)) {
@@ -624,6 +1042,7 @@ window.FB = window.FB || {};
         source:'local_folk', cultivated:false
       });
     }
+    queueRequest(state, record);
     return true;
   };
 })();

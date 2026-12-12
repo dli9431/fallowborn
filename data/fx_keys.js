@@ -20,7 +20,9 @@ FBDATA.fxKeys = {
   unrest:{ scopes:['county'], unit:'fraction', consumer:'js/modifiers.js', eventTag:true },
   populationGrowth:{ scopes:['county', 'realm'], unit:'fraction', consumer:'js/population.js' },
   researchSpeed:{ scopes:['realm', 'character'], unit:'fraction', consumer:'js/technology.js' },
-  supplyUse:{ scopes:['campaign'], unit:'fraction', consumer:'js/armies.js' },
+  /* The daily supply drain (FB.armyProvisionUse) reads it with the host's
+     supply tradition; js/armies.js and js/treasury.js read it for upkeep. */
+  supplyUse:{ scopes:['campaign'], unit:'fraction', consumer:'js/logistics.js' },
   contribution:{ scopes:['campaign'], unit:'fraction', consumer:'js/holywar.js' },
   withdrawalPenalty:{ scopes:['campaign'], unit:'fraction', consumer:'js/holywar.js' },
   marchSpeed:{ scopes:['campaign'], unit:'fraction', consumer:'js/armies.js' },

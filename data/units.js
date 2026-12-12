@@ -7,7 +7,8 @@
      role          - what the class is to the engine (FB.UNIT_ROLES in
                      js/armies.js): levy_infantry, missile, polearm,
                      heavy_infantry, household, cavalry, horse_archer,
-                     heavy_cavalry or mercenary. Engine rules ask for a role,
+                     heavy_cavalry, mercenary or supply_train (no shipped
+                     class; see supplyDays). Engine rules ask for a role,
                      never a class id, so a regional class with an existing
                      role musters, fights and supplies like that role. The
                      first class declared with a role is the role's default
@@ -49,6 +50,10 @@
                      realm pays the reinforcement premium
      replaceDays   — optional days to drill one replacement batch (falls
                      back to balance.cohortReplaceDays)
+     supplyDays    — supply_train classes only, above 0 to 365: days of
+                     provisions every hundred men of the class carry for
+                     their host, scaled by the host's size (js/logistics.js,
+                     docs/MODDING.md Economy as data)
 
    The five baseline classes (levy, arch, cav, ret, mercs) are the migration
    baseline: saves and hosts from before this table default every missing

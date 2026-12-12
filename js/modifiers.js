@@ -585,9 +585,9 @@ window.FB = window.FB || {};
       sum += FB.settlementCommunityProjectModifierBonus(state, pid, key);
     }
     /* ===== Court life as data: historical ambitions =====
-       Reserved for the historical ambition contract (docs/MODDING.md, Court
-       life as data): reward kinds beyond the tax or levy bonus are read
-       here. Today only that bonus is summed. */
+       Only the timed tax or levy bonus is summed here. An ambition's county
+       modifier rewards are ordinary ledger records, already counted above
+       (docs/MODDING.md, Court life as data). */
     if (FB.historicalAmbitionBonus) sum += FB.historicalAmbitionBonus(state, pid, key);
     /* ===== end court life historical ambitions ===== */
     if (key === 'tax' || key === 'levy') {

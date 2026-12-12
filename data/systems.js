@@ -60,8 +60,9 @@ FBDATA.systems = {
    period council or assembly (FBDATA.periodCouncils, FBDATA.periodAssemblies)
    available for the player's realm by date, faith, culture or government
    form; the royal_council and estates systems above keep today's council and
-   Estates. Each region keeps one block. Empty and unread until a region's rows
-   are authored; docs/MODDING.md (Economy as data) records the row shape. */
+   Estates. Each region keeps one block. FB.periodInstitution (js/council.js)
+   opens the first matching row; none ships yet, and docs/MODDING.md (Economy
+   as data) records the row shape. */
 FBDATA.institutionAvailability = {
   /* West: councils and assemblies of data/councils_west.js. */
 

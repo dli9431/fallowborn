@@ -280,6 +280,7 @@ window.FBDATA = window.FBDATA || {};
       late_antique_games:{ mode:'none', rationale:'Foot, horse and chariot races, wrestling, archery and mock battles rest on long-standing practice. Circus races need a city that keeps a circus, not a discovery.' },
       tournament_sponsorship:{ mode:'none', rationale:'Event-specific backing for a trained commoner is social patronage, not a research unlock or promotion.' },
       festival_livelihoods:{ mode:'none', rationale:'Performance, festival contracts, market trading and patronage reuse existing personal skills and career restrictions.' },
+      gathering_programmes:{ mode:'none', rationale:'Feasts, fairs, assemblies, ranked races and wagers, their closing outcomes, circus faction standing and real competitors are forms of an existing gathering, not discoveries. Each programme keeps its own period and technology requirement, and the shipped programmes keep their games and gates unchanged.' },
       abbey_appointments:{ mode:'none', rationale:'Religious elections depend on competence, service and community support, without a research gate.' },
       abbey_foundations:{ mode:'none', rationale:'Founding a religious community is baseline patronage funded by private resources.' },
       abbey_endowments:{ mode:'none', rationale:'Donating owned unpledged property is baseline institutional patronage; property acquisition retains its gates.' },
@@ -331,6 +332,8 @@ window.FBDATA = window.FBDATA || {};
       historical_norway:{ mode:'none', rationale:'Recognizing Norwegian unification is baseline political progression, not a researched capability.' },
       historical_england:{ mode:'none', rationale:'Recognizing English unification is baseline political progression, not a researched capability.' },
       historical_sicily:{ mode:'none', rationale:'Recognizing a Sicilian island and mainland crown is baseline political progression, not a researched capability.' },
+      local_folk_profiles:{ mode:'none', rationale:'Who lives in a settlement’s households, what they are called and where a neighbor can be met describe a place and its period, not a capability a household researches. Every county keeps the default households and the four default meetings without research.' },
+      historical_ambition_contract:{ mode:'none', rationale:'Court life: an ambition’s requirements and rewards are political recognition of what a ruler already holds. A row may require a building, faith or government, and the technology behind those keeps its own gate; no discovery opens the ambition list.' },
       local_commons_uprisings:{
         mode:'none',
         rationale:'Local grievances, armed county revolts, rebel independence, AI responses, and overlord-backed concession, negotiation, or suppression are baseline ruler responsibilities. Recovery remains available without research; a previously demanded privilege retains its approved terms.'
@@ -363,10 +366,24 @@ window.FBDATA = window.FBDATA || {};
         rationale:'Capture, ransom, release and treatment are what befalls a beaten leader under the captor court’s law, not a capability a household researches. Profiles change the terms only, and a captive without a matching profile keeps the default terms.'
       },
       /* ----- end revolts and descent reviews ----- */
+      /* ----- Court life as data: plot kind review ----- */
+      plot_kinds:{
+        mode:'none',
+        rationale:'A hostile plot is a matter of people, money, nerve and opportunity at a court, not of research. Its outcome, severity and limits come from its row, and the eras, places and faiths it belongs to are its own eligibility.'
+      },
+      /* ----- end court life plot kind review ----- */
       /* ----- Economy as data: typed taxes and levies reviews ----- */
       typed_tax_sources:{ mode:'none', rationale:'How a realm assesses its tax, by land, people, a faith or culture community, trade or tribute, follows its government, culture, faith and era. Every realm keeps its customary revenue, and no discovery grants or ends a tax.' },
       extraordinary_levies:{ mode:'none', rationale:'A ruler may ask for an extraordinary levy with the consent its council or Estates require. Consent, Standing and popular support govern it; no discovery grants or blocks the asking.' },
       /* ----- end typed taxes and levies reviews ----- */
+      /* ----- Economy as data: council and Estates vocabulary reviews ----- */
+      council_estates_vocabulary:{ mode:'none', rationale:'Who may hold a great office, what a seat grants, how authority drifts, how heavily each bloc counts in the Estates and what a motion or agenda changes follow the government, culture and period of the realm, not a discovery. The customary council and Estates keep their terms in every era, and a period council or assembly opens by date, faith, culture or government alone.' },
+      /* ----- end council and Estates vocabulary reviews ----- */
+      /* ----- Economy as data: supply traditions reviews ----- */
+      supply_traditions:{ mode:'none', rationale:'How a host forages, pastures its horses, raids for food and what its requisitions cost follows its culture, faith, government form and arms, not a discovery. Every host keeps the customary supply, and existing supply technology still reduces consumption and improves loading.' },
+      supply_depots:{ mode:'none', rationale:'A depot is a duty of an existing building role: the building keeps its own construction and technology gates, and a depot only refills hosts in range from the finite stock of its county.' },
+      supply_trains:{ mode:'none', rationale:'A supply train is a unit class of the supply_train role; any technology or culture it needs is the class’s own requiresTech or culture gate. The role itself grants nothing, and no shipped class has it.' },
+      /* ----- end supply traditions reviews ----- */
       /* ----- Economy as data: market profiles review ----- */
       market_profiles:{ mode:'none', rationale:'What a county produces, asks for and suffers follows its land, weather, communities and dated events. Good roles, demand profiles, declared shocks and endowment tables describe those circumstances; no discovery grants or blocks them, and every county keeps its market.' },
       /* ----- end market profiles review ----- */

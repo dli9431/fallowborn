@@ -3,20 +3,24 @@
    The council (js/council.js) and the Estates (js/parliament.js) read their
    authority, thresholds, Standing and authority deltas, vote weights and
    motion length from the balance keys below. Every read goes through
-   FB.balanceFor, so an era, a government form, a bookmark or a JSON mod's
-   balance table can tune them. These values are the customary council and
-   Estates; councilConsentBelow, councilCharterAbove and the parliamentAid,
-   parliamentSessionChance, parliamentSubsidyGold and parliamentMotionCost
-   keys stay with the other balance keys in data/map_data.js.
+   FB.institutionValue (js/council.js): the first institutionRules row that
+   matches the realm's government form and ruler culture applies over
+   FB.balanceFor, so a rule row, an era, a government form, a bookmark or a
+   JSON mod's balance table can tune them. These values are the customary
+   council and Estates; councilConsentBelow, councilCharterAbove and the
+   parliamentAid, parliamentSessionChance, parliamentSubsidyGold and
+   parliamentMotionCost keys stay with the other balance keys in
+   data/map_data.js.
 
-   The tables after the balance keys are reserved for typed rows: rules per
-   government form or culture (institutionRules), the motion and agenda effect
+   The typed tables after the balance keys are live and JSON mods may add to
+   them: rules per government form or culture (institutionRules), council
+   holder eligibility kinds (councilEligibility), the motion and agenda effect
    vocabulary (institutionEffects), and period councils and assemblies
    (periodCouncils, periodAssemblies) that the regional files
    data/councils_west.js, data/councils_east.js and data/councils_south.js
-   join. They are empty, nothing reads them yet, and a mod cannot add to them
-   yet. docs/MODDING.md (Economy as data) records their shapes and the
-   default row ids. */
+   join and the availability rows of data/systems.js open. docs/MODDING.md
+   (Economy as data, Council and Estates) records their shapes and the
+   protected default row ids. */
 window.FBDATA = window.FBDATA || {};
 
 Object.assign(FBDATA.balance, {
@@ -144,7 +148,150 @@ Object.assign(FBDATA.balance, {
   parliamentPlotFailureStanding:-12
 });
 
-FBDATA.institutionRules = {};
-FBDATA.institutionEffects = {};
+/* Rules per government form or ruler culture. A row with governmentForms or
+   cultures applies when every list it names holds the realm's value; the
+   first such row in table order wins, and otherwise the institution's
+   default row applies. A row's balance values replace the balance keys
+   above for that realm; an Estates row's blocWeights multiply each bloc
+   archetype's influence in the vote tally. The two default rows name no keys,
+   so the customary council and Estates read the balance table unchanged. */
+FBDATA.institutionRules = {
+  customary_council:{ institution:'council', balance:{} },
+  customary_estates:{ institution:'estates', balance:{} }
+};
+
+/* The seat bonus keys with their own consumers: taxes, levy, building cost,
+   seasonal piety and plot speed (FB.councilBonus). Any other seat bonusKey
+   must be a realm-scope key of the effect key registry (data/fx_keys.js); the
+   council adds it to the player's realm effects (FB.realmModBonus). */
+FBDATA.councilBonusConsumers = ['tax', 'levy', 'build', 'piety', 'plot'];
+
+/* Council holder eligibility kinds. Every holder is a living realm sworn
+   directly to the player; a kind may further require the ruler's culture or
+   faith to match the player's (sameCulture, sameFaith) or to be listed
+   (cultures, faiths), the realm's government form to be listed
+   (governmentForms), the ruler to serve in one of the player's household
+   offices (householdOffice) or to hold a household or public office of the
+   player's realm (officeHolder). */
+FBDATA.councilEligibility = {
+  direct_vassal:{},
+  household_officer:{ householdOffice:true },
+  clerical_vassal:{ governmentForms:['ecclesiastical_principality'] },
+  culture_match:{ sameCulture:true },
+  faith_match:{ sameFaith:true },
+  office_holder:{ officeHolder:true }
+};
+
+/* The motion and agenda effect vocabulary. Each row runs its steps in order
+   when an event option names its handler (or its id) as a custom effect.
+   Step kinds: aid (step or delta), scutage, set_term, standing, authority,
+   prestige, add_modifier, remove_modifier, grant_privilege, set_law,
+   clear_flag and news. An amount is a number or the name of a numeric
+   balance key, read through FB.institutionValue. These default rows are the
+   council and Estates outcomes the engine applied before they became data. */
+FBDATA.institutionEffects = {
+  /* ----- council ----- */
+  council_flattery_kind:{ institution:'council', handler:'council_flatter_kind', steps:[
+    { kind:'standing', target:'member', amount:'councilFlatterKindStanding', source:'flatter_kind' }] },
+  council_flattery_cold:{ institution:'council', handler:'council_flatter_cold', steps:[
+    { kind:'standing', target:'member', amount:'councilFlatterColdStanding', source:'flatter_cold' },
+    { kind:'authority', amount:'councilFlatterColdAuthority' }] },
+  council_favour_granted:{ institution:'council', handler:'council_pet_grant', steps:[
+    { kind:'standing', target:'random_member', amount:'councilPetGrantStanding', source:'pet_grant' }] },
+  council_favour_denied:{ institution:'council', handler:'council_pet_deny', steps:[
+    { kind:'standing', target:'random_member', amount:'councilPetDenyStanding', source:'pet_deny' }] },
+  council_seat_refused:{ institution:'council', handler:'council_seat_demand_no', ensureCouncil:true, steps:[
+    { kind:'standing', target:'unseated_schemer', amount:'councilSeatDemandNoStanding', source:'seat_demand_no' },
+    { kind:'authority', amount:'councilSeatDemandNoAuthority' }] },
+  council_scheme_forgiven:{ institution:'council', handler:'council_scheme_mercy', steps:[
+    { kind:'standing', target:'schemer', amount:'councilSchemeMercyStanding', source:'scheme_mercy' }] },
+  council_scheme_festers:{ institution:'council', handler:'council_scheme_fest', steps:[
+    { kind:'standing', target:'random_member', amount:'councilSchemeFestStanding', source:'scheme_fest' }] },
+  council_charter_sealed:{ institution:'council', handler:'council_charter_seal', steps:[
+    { kind:'authority', amount:'councilCharterSealAuthority' },
+    { kind:'standing', target:'vassals', amount:'councilCharterSealStanding', source:'charter_seal' },
+    { kind:'grant_privilege', privilege:'office_confirmation', sourceType:'charter', sourceId:'council_charter' },
+    { kind:'news', message:'charter_sealed' }] },
+  council_defiance_held:{ institution:'council', handler:'council_defy_hold', steps:[
+    { kind:'authority', amount:'councilDefyHoldAuthority' },
+    { kind:'standing', target:'vassals', amount:'councilDefyHoldStanding', source:'defy_hold' }] },
+  council_gift_waved:{ institution:'council', handler:'council_gift_wave', steps:[
+    { kind:'standing', target:'member', amount:'councilGiftWaveStanding', source:'gift_wave' }] },
+  council_feud_settled:{ institution:'council', handler:'council_feud_peace', steps:[
+    { kind:'standing', target:'board_first', count:'councilFeudMembers', amount:'councilFeudPeaceStanding', source:'feud_peace' }] },
+  council_feud_unsettled:{ institution:'council', handler:'council_feud_fail', steps:[
+    { kind:'standing', target:'board_first', count:'councilFeudMembers', amount:'councilFeudFailStanding', source:'feud_fail' }] },
+  council_market_conceded:{ institution:'council', handler:'council_market_concession', steps:[
+    { kind:'authority', amount:'councilMarketConcessionAuthority' },
+    { kind:'standing', target:'seat', role:'market', amount:'councilMarketConcessionStanding', source:'market_concession' }] },
+  council_market_reserved:{ institution:'council', handler:'council_market_prerogative', steps:[
+    { kind:'authority', amount:'councilMarketPrerogativeAuthority' },
+    { kind:'standing', target:'seat', role:'market', amount:'councilMarketPrerogativeStanding', source:'market_prerogative' }] },
+  council_tolls_refused:{ institution:'council', handler:'council_toll_refusal', steps:[
+    { kind:'authority', amount:'councilTollRefusalAuthority' },
+    { kind:'standing', target:'seat', role:'market', amount:'councilTollRefusalStanding', source:'toll_refusal' }] },
+  council_muster_imposed:{ institution:'council', handler:'council_muster_impose', steps:[
+    { kind:'authority', amount:'councilMusterImposeAuthority' },
+    { kind:'standing', target:'seat', role:'muster', amount:'councilMusterImposeStanding', source:'muster_impose' }] },
+  council_muster_conceded:{ institution:'council', handler:'council_muster_concede', steps:[
+    { kind:'authority', amount:'councilMusterConcedeAuthority' },
+    { kind:'standing', target:'seat', role:'muster', amount:'councilMusterConcedeStanding', source:'muster_concede' }] },
+  council_muster_supplied:{ institution:'council', handler:'council_muster_supply', steps:[
+    { kind:'authority', amount:'councilMusterSupplyAuthority' },
+    { kind:'standing', target:'seat', role:'muster', amount:'councilMusterSupplyStanding', source:'muster_supply' }] },
+  council_domain_prepared:{ institution:'council', handler:'council_domain_prepare', steps:[
+    { kind:'authority', amount:'councilDomainPrepareAuthority' },
+    { kind:'standing', target:'board', amount:'councilDomainPrepareStanding', source:'domain_prepare' }] },
+  council_domain_customary:{ institution:'council', handler:'council_domain_custom', steps:[
+    { kind:'authority', amount:'councilDomainCustomAuthority' },
+    { kind:'standing', target:'board', amount:'councilDomainCustomStanding', source:'domain_custom' }] },
+  council_domain_refused:{ institution:'council', handler:'council_domain_refuse', steps:[
+    { kind:'authority', amount:'councilDomainRefuseAuthority' },
+    { kind:'standing', target:'board', amount:'councilDomainRefuseStanding', source:'domain_refuse' }] },
+  council_sanctuary_confirmed:{ institution:'council', handler:'council_sanctuary_confirm', steps:[
+    { kind:'authority', amount:'councilSanctuaryConfirmAuthority' },
+    { kind:'standing', target:'seat', role:'almonry', amount:'councilSanctuaryConfirmStanding', source:'sanctuary_confirm' }] },
+  council_sanctuary_taxed:{ institution:'council', handler:'council_sanctuary_tax', steps:[
+    { kind:'authority', amount:'councilSanctuaryTaxAuthority' },
+    { kind:'standing', target:'seat', role:'almonry', amount:'councilSanctuaryTaxStanding', source:'sanctuary_tax' }] },
+  council_sanctuary_relieved:{ institution:'council', handler:'council_sanctuary_relief', steps:[
+    { kind:'authority', amount:'councilSanctuaryReliefAuthority' },
+    { kind:'standing', target:'seat', role:'almonry', amount:'councilSanctuaryReliefStanding', source:'sanctuary_relief' }] },
+
+  /* ----- Estates ----- */
+  estates_aid_granted:{ institution:'estates', handler:'parliament_aid_up', steps:[
+    { kind:'aid', step:1, required:true },
+    { kind:'news', message:'aid_up' }] },
+  estates_aid_rebuffed:{ institution:'estates', handler:'parliament_aid_hike_rebuff', steps:[
+    { kind:'standing', target:'liege', amount:'parliamentAidHikeRebuffStanding', source:'aid_hike_rebuff' }] },
+  estates_redress_carried:{ institution:'estates', handler:'parliament_redress_won', finishMotion:true, steps:[
+    { kind:'aid', step:-1, required:true },
+    { kind:'clear_flag', flag:'plot_obligation_evidence' },
+    { kind:'add_modifier', modifier:'custom_confirmed', at:'location', when:'motion_customary_law' },
+    { kind:'standing', target:'liege', amount:'parliamentRedressWonStanding', source:'redress_won' },
+    { kind:'news', message:'aid_down' }] },
+  estates_redress_defeated:{ institution:'estates', handler:'parliament_redress_lost', finishMotion:true, steps:[
+    { kind:'clear_flag', flag:'plot_obligation_evidence' },
+    { kind:'standing', target:'liege', amount:'parliamentRedressLostStanding', source:'redress_lost' }] },
+  estates_redress_traded:{ institution:'estates', handler:'parliament_trade_redress', steps:[
+    { kind:'aid', step:-1, required:true },
+    { kind:'standing', target:'liege', amount:'parliamentTradeRedressStanding', source:'trade_redress' },
+    { kind:'news', message:'trade_redress' }] },
+  estates_scutage_carried:{ institution:'estates', handler:'parliament_scutage_pass', requiresSystem:'scutage', finishMotion:true, steps:[
+    { kind:'scutage', value:true, required:true },
+    { kind:'aid', delta:'parliamentScutageAidRise' },
+    { kind:'standing', target:'liege', amount:'parliamentScutagePassStanding', source:'scutage_pass' },
+    { kind:'news', message:'scutage' }] },
+  estates_scutage_defeated:{ institution:'estates', handler:'parliament_scutage_lost', finishMotion:true, steps:[] },
+  estates_motion_closed:{ institution:'estates', handler:'parliament_motion_done', finishMotion:true, steps:[] },
+  estates_levy_relief_carried:{ institution:'estates', handler:'parliament_levy_relief_won', finishMotion:true, steps:[
+    { kind:'add_modifier', modifier:'levy_exemption', at:'location_or_home' },
+    { kind:'aid', step:1 },
+    { kind:'news', message:'levy_relief' }] },
+  estates_revocation_consent_carried:{ institution:'estates', handler:'parliament_revocation_consent_pass', finishMotion:true, steps:[
+    { kind:'set_term', term:'revocationConsent', value:true },
+    { kind:'news', message:'revocation_consent' }] }
+};
+
 FBDATA.periodCouncils = {};
 FBDATA.periodAssemblies = {};
