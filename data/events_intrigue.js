@@ -182,6 +182,67 @@ FBDATA.events.push(
 );
   /* ----- end CT05 West court intrigue ----- */
 
+/* ----- Court life as data: East plot court events -----
+   Household moments beside the East plots of data/plots_east.js, kept to the
+   same cultures and dates. */
+FBDATA.events.push(
+{ id:'east_plot_faction_chant', title:'Blue Against Green',
+  trigger:{ minAge:16, cultureLineage:['greek'], yearMax:700 },
+  weight:4, cooldown:12,
+  text:'The Blues and the Greens are shouting each other down in the street. A man with a blue scarf asks your house to stand with his side.',
+  options:[
+    { label:'Pay for their banners. ({money:5})', desc:'Pay {money:5}. The faction cheers your name.', require:{ goldMin:5 }, effects:{ gold:-5, prestige:4 } },
+    { label:'Keep your shutters closed.', desc:'You take no side.', effects:{} }
+  ] },
+{ id:'east_plot_blind_beggar', title:'The Man Without Eyes',
+  trigger:{ minAge:16, cultureLineage:['greek'], yearMin:630 },
+  weight:3, cooldown:16,
+  text:'A blind man asks for bread at your door. He says he once commanded soldiers, until a rival had his eyes put out.',
+  options:[
+    { label:'Feed him and give him a coin. ({money:2})', desc:'Pay {money:2}. Charity to the fallen is remembered.', require:{ goldMin:2 }, effects:{ gold:-2, piety:4 } },
+    { label:'Send him on his way.', desc:'You want nothing of another man’s enemies.', effects:{ piety:-2 } }
+  ] },
+{ id:'east_plot_new_monk', title:'A Habit Not Chosen',
+  trigger:{ minAge:16, tierMin:2, cultureLineage:['greek'], religionGroup:'christian' },
+  weight:3, cooldown:16,
+  text:'A man who was shorn and sent to a monastery against his will asks you to carry a letter to his family.',
+  options:[
+    { label:'Carry the letter.', desc:'A kindness, though his enemies may hear of it.', effects:{ piety:4, prestige:-2 } },
+    { label:'Hand it to the abbot.', desc:'You stay clear of the quarrel.', effects:{ prestige:1 } }
+  ] },
+{ id:'east_plot_guard_talk', title:'Guardroom Talk',
+  trigger:{ minAge:16, tierMin:3, cultureLineage:['greek'] },
+  weight:3, cooldown:16,
+  text:'An officer of the palace guard drinks at your table and speaks too freely about who might wear the crown next.',
+  options:[
+    { label:'Report what he said.', desc:'Loyalty is noticed, but his friends will not forgive it.', effects:{ prestige:4, piety:-2 } },
+    { label:'Fill his cup and change the subject. ({money:3})', desc:'Pay {money:3}. No one can say you took part.', require:{ goldMin:3 }, effects:{ gold:-3 } }
+  ] },
+{ id:'east_plot_strange_cup', title:'A Cup Set Apart',
+  trigger:{ minAge:16,
+    cultureLineage:['turkic', 'khazar', 'magyar', 'hunnic_451', 'avar_568', 'oghuric_476', 'central_steppe_476'] },
+  weight:3, cooldown:16,
+  text:'At a great feast a cup is set before you that no one else has drunk from. Your host smiles and waits.',
+  options:[
+    { label:'Drink it down.', desc:'Trust your host before the whole company. If the trust is misplaced, you will suffer for it.', chance:0.85,
+      success:{ text:'It is only the best of the mare’s milk. The company cheers your nerve.', effects:{ prestige:4 } },
+      failure:{ text:'By morning you cannot stand, and you never learn who wished it.', effects:{ health:-2 } } },
+    { label:'Offer it back to your host.', desc:'You live by caution, and the company sees it.', effects:{ prestige:-2 } }
+  ] },
+{ id:'east_plot_night_oath', title:'An Oath by Night',
+  trigger:{ minAge:16, tierMin:3, isVassal:true, cultureLineage:['rus', 'slavic'],
+    religionGroups:['orthodox', 'slavic_pagan', 'tengri'], yearMin:800 },
+  weight:3, cooldown:16,
+  text:'A few boyars meet after dark and ask you to swear with them against the man your lord now favors.',
+  options:[
+    { label:'Swear the oath.', desc:'If the boyars prevail, your name rises. If they are found out, it costs you.', chance:0.5,
+      success:{ text:'The favorite is sent away, and the boyars remember who stood with them.', effects:{ prestige:6 } },
+      failure:{ text:'Someone talks. Your lord hears every name, yours among them.', effects:{ prestige:-4, opinion:{role:'lord', amt:-10} } } },
+    { label:'Warn your lord.', desc:'Your lord thanks you. The boyars will not.', effects:{ prestige:-2, opinion:{role:'lord', amt:8} } }
+  ] }
+);
+/* ----- end east plot court events ----- */
+
   /* Pack membership is metadata, never a display-field rewrite. */
   for (var i = firstEvent; i < FBDATA.events.length; i++) {
     FBDATA.events[i].pack = 'intrigue';
