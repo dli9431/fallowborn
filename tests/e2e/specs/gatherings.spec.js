@@ -1,7 +1,10 @@
 'use strict';
 const crypto = require('crypto');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, [
+const {
+  DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
+} = require('../support/data-system-defaults');
+dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'index.html',
   'data/tournaments.js',
   'data/circus_factions.js',
@@ -13,12 +16,12 @@ dependsOnRuntime(__filename, [
   'js/ui_tournaments.js',
   'js/agency.js',
   'js/mods.js'
-]);
+]));
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
 const { startGames } = require('../support/game/tournaments');
-const { FRESH_JOURNEYS, startParityGame } = require('../support/game/parity');
+const { FRESH_JOURNEYS, startPreparedParityGame } = require('../support/game/parity');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -81,7 +84,7 @@ const REPRODUCED = {
 };
 
 test('every shipped programme runs a fixed edition exactly as before', async function ({ page }, testInfo) {
-  const ids = await startGames(page, testInfo);
+  const ids = await startGames(page, testInfo, withMods([]));
   const runs = await page.evaluate(function (ids) {
     const s = FB.state, T = FB.tournaments, id = ids.id, c = s.chars[id];
     const programmes = ['martial', 'mounted', 'lists', 'foot_races', 'horse_races', 'circus_races'];
@@ -178,7 +181,11 @@ const SEASON_PASSES = {
   test('seeded ' + bookmark + ' season and year passes keep their state', async function ({ page }, testInfo) {
     test.skip(testInfo.project.name !== 'chromium-served', 'Fingerprints were captured on one browser target.');
     const journey = FRESH_JOURNEYS.filter(function (row) { return row.id === 'fresh-' + bookmark + '-farmer'; })[0];
-    await startParityGame(page, testInfo, journey);
+    /* The recorded values hold with only the data-systems default rows. */
+    await openGame(page, testInfo);
+    await keepDataSystemDefaults(page);
+    await startPreparedParityGame(page, journey);
+    expect(await dataSystemContentRows(page), 'the start kept the default rows').toEqual([]);
     const captures = await page.evaluate(function () {
       const G = FB.game, s = FB.state, year = s.date.year;
       G.setPaused(true);
@@ -267,8 +274,29 @@ const CIRCUS_MOD = {
   }
 };
 
+/* The row ids a JSON mod of this spec adds to the gathering tables. */
+function modRowIds(mods) {
+  const ids = [];
+  mods.forEach(function (mod) {
+    [mod.gatheringFactions, mod.tournaments && mod.tournaments.programmes,
+      mod.tournaments && mod.tournaments.tracks, mod.tournamentRules && mod.tournamentRules.programmes,
+      mod.tournamentRules && mod.tournamentRules.tracks,
+      mod.tournamentRules && mod.tournamentRules.hostingProfiles].forEach(function (rows) {
+      Object.keys(rows || {}).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+    });
+  });
+  return ids;
+}
+
+/* These games run with only the data-systems default rows, so shipped
+   gathering content (hosting profiles, factions, programmes) cannot change
+   what they record; a JSON mod's own rows stay. */
 function withMods(mods) {
-  return { open:function (page, testInfo) { return openGameWithMods(page, testInfo, mods); } };
+  return { open:async function (page, testInfo) {
+    if (mods.length) await openGameWithMods(page, testInfo, mods);
+    else await openGame(page, testInfo);
+    await keepDataSystemDefaults(page, { keepIds:modRowIds(mods) });
+  } };
 }
 
 test('a JSON feast offers jobs and spectating only, applies its outcomes and incidents, and AI courts host it by profile',

@@ -3,7 +3,10 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, [
+const {
+  DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
+} = require('../support/data-system-defaults');
+dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'js/intrigue.js',
   'js/justice.js',
   'js/agency.js',
@@ -13,19 +16,21 @@ dependsOnRuntime(__filename, [
   'data/technology.js',
   'data/captivity_profiles.js',
   'data/traits.js'
-]);
+]));
 const { test, expect } = require('../support/fixture');
 const { installPageGuards } = require('../support/page-contract');
 const { openGame } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
 const { startDeterministicGame } = require('../support/game/start');
-const { FRESH_JOURNEYS, startParityGame } = require('../support/game/parity');
+const { FRESH_JOURNEYS, startPreparedParityGame } = require('../support/game/parity');
 
 test.describe.configure({ mode:'parallel' });
 
 const DEFAULT_PLOTS = ['assassination', 'abduction', 'blackmail', 'fabricated_charge', 'sabotage'];
 const BLINDING_TEXT = fs.readFileSync(path.join(__dirname,
   '../fixtures/intrigue-legal-policy/plot-kinds-blinding.json'), 'utf8');
+// The blinding mod's own plot rows, kept beside the default rows.
+const BLINDING_PLOTS = Object.keys(JSON.parse(BLINDING_TEXT).plots || {});
 
 function measured(plot, success, actor, target, dead, captive, leverage, hearing, offenses, rng) {
   return { plot:plot, success:success, result:success, actor:actor, target:target,
@@ -265,6 +270,8 @@ async function shippedAndOlder(page, browser, otherConstants, load) {
 async function playShippedAndOlder(page, browser, testInfo, play, arg) {
   const runs = await shippedAndOlder(page, browser, false, async function (target) {
     await openGame(target, testInfo);
+    /* Today's values hold with only the data-systems default rows. */
+    await keepDataSystemDefaults(target);
     await startDeterministicGame(target);
     const outcome = await target.evaluate(function () { return FBDATA.plots.assassination.outcome; });
     return { outcome:outcome, run:fingerprint(await target.evaluate(play, arg)) };
@@ -385,7 +392,11 @@ test('a mod stack that authors a plot kind field binds the plot rows to its sign
     async function ({ page }, testInfo) {
       test.skip(testInfo.project.name !== 'chromium-served', 'The fingerprints were measured on one browser target.');
       const journey = FRESH_JOURNEYS.filter(function (row) { return row.id === 'fresh-' + bookmark + '-farmer'; })[0];
-      await startParityGame(page, testInfo, journey);
+      /* The recorded values hold with only the data-systems default rows. */
+      await openGame(page, testInfo);
+      await keepDataSystemDefaults(page);
+      await startPreparedParityGame(page, journey);
+      expect(await dataSystemContentRows(page), 'the start kept the default rows').toEqual([]);
       const captures = await page.evaluate(function () {
         const G = FB.game, s = FB.state, year = s.date.year;
         G.setPaused(true);
@@ -563,6 +574,7 @@ function playEras() {
 
 test('a plot gated to an era or a year is unavailable outside it', async function ({ page }, testInfo) {
   await openGameWithMods(page, testInfo, BLINDING_TEXT);
+  await keepDataSystemDefaults(page, { keepIds:BLINDING_PLOTS });
   await startDeterministicGame(page);
   const result = await page.evaluate(playEras);
   const gated = [
@@ -625,6 +637,28 @@ const COURT_REPRISALS = {
 };
 const PLAYER_ONLY = ['court_exile', 'court_deposition', 'whisper_campaign', 'seat_charge'];
 
+/* The court reprisals mod drops the claim foothold kind, which a shipped
+   regional plot row names, and a stored mod is checked at boot, before
+   keepDataSystemDefaults can run. So its pages load the regional plot files
+   with their content blocks empty (only the default plot rows), then keep
+   the default rows of the other tables and the mod's own rows. */
+async function openReprisalsWithDefaultRows(page, testInfo) {
+  for (const region of ['West', 'East', 'South']) {
+    const file = 'data/plots_' + region.toLowerCase() + '.js', text = shippedSource(file);
+    const open = '/* ----- Court life as data: ' + region + ' plots ----- */';
+    const close = '/* ----- end ' + region.toLowerCase() + ' plots ----- */';
+    const start = text.indexOf(open), end = text.indexOf(close);
+    expect(start >= 0 && end > start, file + ' keeps its plot block').toBe(true);
+    const body = text.slice(0, start + open.length) + '\n  ' + text.slice(end);
+    await page.route('**/' + file, function (route) {
+      return route.fulfill({ contentType:'application/javascript', body:body });
+    });
+  }
+  await openGameWithMods(page, testInfo, COURT_REPRISALS);
+  await keepDataSystemDefaults(page, { keepIds:Object.keys(COURT_REPRISALS.plots)
+    .concat(Object.keys(COURT_REPRISALS.captivityProfiles)) });
+}
+
 /* AI order: plain, with the highest-priority trait order, then two yearly
    passes under the mod's weights and two more after reweighting. A start
    other than the top plot is only allowed when the plotter had no open
@@ -681,7 +715,7 @@ function playAiWeights() {
 }
 
 test('AI scheme choice follows the plot rows’ weights', async function ({ page }, testInfo) {
-  await openGameWithMods(page, testInfo, COURT_REPRISALS);
+  await openReprisalsWithDefaultRows(page, testInfo);
   await startDeterministicGame(page);
   const result = await page.evaluate(playAiWeights);
   expect(result.plain).toEqual(['court_disgrace', 'assassination', 'abduction', 'blackmail',
@@ -845,7 +879,7 @@ function playOutcomes(ransoms) {
 
 test('exile, opinion, foothold kinds, disgrace, deposition and captivity apply from rows',
   async function ({ page }, testInfo) {
-    await openGameWithMods(page, testInfo, COURT_REPRISALS);
+    await openReprisalsWithDefaultRows(page, testInfo);
     await startDeterministicGame(page);
     const result = await page.evaluate(playOutcomes, RANSOMS);
     expect(result.kinds).toEqual([
@@ -948,6 +982,8 @@ function validatePlotKinds(valid) {
 test('plot rows and foothold kinds validate purely and older rows keep their kind’s defaults',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
+    /* The default rows: shipped regional plots have their own specs. */
+    await keepDataSystemDefaults(page);
     const result = await page.evaluate(validatePlotKinds, [JSON.parse(BLINDING_TEXT), COURT_REPRISALS]);
     expect(result).toMatchObject({ plotFaults:[], footholdFaults:[], hostile:DEFAULT_PLOTS,
       ranking:DEFAULT_PLOTS, review:'none', pure:true });

@@ -10,7 +10,10 @@
    changing anything. */
 const crypto = require('crypto');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
-dependsOnRuntime(__filename, [
+const {
+  DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
+} = require('../support/data-system-defaults');
+dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
   'index.html',
   'data/tax_sources.js',
   'data/taxes_west.js',
@@ -29,7 +32,7 @@ dependsOnRuntime(__filename, [
   'js/mods.js',
   'js/save.js',
   'js/day_phases.js'
-]);
+]));
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { openGameWithMods } = require('../support/game/stored-mod');
@@ -149,6 +152,8 @@ async function startRuler(page, testInfo, season, mods) {
   await useReleasedStartRules(page);
   if (mods) await openGameWithMods(page, testInfo, mods);
   else await openGame(page, testInfo);
+  /* The recorded values hold with only the data-systems default rows. */
+  await keepDataSystemDefaults(page);
   const full = page.locator('#btn-choose-beginning');
   if (await full.isVisible()) await full.click();
   else await page.getByRole('button', { name:'New Game', exact:true }).click();
@@ -168,6 +173,7 @@ async function startRuler(page, testInfo, season, mods) {
     if (FB.state.player.flags) delete FB.state.player.flags.tutorial;
     return { bookmark:FB.state.start.id, seed:FB.state.seed };
   }, AUTOMATION)).toEqual({ bookmark:season.id, seed:season.code });
+  expect(await dataSystemContentRows(page), 'the start kept the default rows').toEqual([]);
 }
 
 /* Runs in the page. Stages the economy-setup season exactly (wars, the
@@ -352,6 +358,8 @@ test('base catalogue carries only the default source and a valid typed tax contr
   async function ({ page }, testInfo) {
     test.skip(!testInfo.project.name.endsWith('-served'), 'One served browser checks the contract.');
     await openGame(page, testInfo);
+    /* Only the default rows: the shipped content rows have their own spec. */
+    await keepDataSystemDefaults(page);
     const result = await page.evaluate(function (ids) {
       const out = {};
       out.sources = Object.keys(FBDATA.taxSources);
