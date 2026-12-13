@@ -104,11 +104,12 @@ test('supported curialis opening selects records without pay or office and earns
     expect(restored.can).toBe(true);
     expect(restored.ownAppointments).toBe(0);
     expectRecordsPay(await workDays(page, 1), 1);
-    await page.evaluate(function () { FB.setFocus(FB.state, 'rest'); });
+    // A curialis is gentry: the hunt is his rest, in place of Rest and mend.
+    await page.evaluate(function () { FB.setFocus(FB.state, 'gentry_hunt'); });
     const resting = await workDays(page, 1);
     expect(resting.elapsed).toBe(1);
     expect(resting.rows).toHaveLength(1);
-    expect(resting.rows[0]).toMatchObject({ focus:'rest', after:'rest', pay:0 });
+    expect(resting.rows[0]).toMatchObject({ focus:'gentry_hunt', after:'gentry_hunt', pay:0 });
   });
 
 test('records retains Administration and rejects unrelated, unqualified and unavailable work',

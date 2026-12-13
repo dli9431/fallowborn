@@ -522,13 +522,24 @@ test('malformed faith conditions are rejected before anything changes and the ca
       });
       const unchanged = before === snapshot();
       const accepted = input.mods.map(function (text) { return FB.mods.validate(JSON.parse(text)); });
-      const owned = FBDATA.deeds.filter(function (def) {
+      // Deeds a per-date action table adds are listed separately below.
+      const dated = {};
+      Object.keys(FBDATA.datedActions || {}).forEach(function (date) {
+        (FBDATA.datedActions[date].deeds || []).forEach(function (def) { dated[def.id] = 1; });
+      });
+      const faithSection = function (def) {
         const section = FB.deeds.sectionForAction(FB.deeds.action(def.id), 'theme');
         return section === 'faith' || section === 'church_dealings';
+      };
+      const owned = FBDATA.deeds.filter(function (def) {
+        return faithSection(def) && !dated[def.id];
       }).map(function (def) { return def.id; }).sort();
+      const datedFaith = FBDATA.deeds.filter(function (def) {
+        return faithSection(def) && !!dated[def.id];
+      }).map(function (def) { return def.id; });
       return {
         rows:rows, unchanged:unchanged, accepted:accepted, stillUnchanged:before === snapshot(),
-        catalogue:FB.validateActionData(), owned:owned,
+        catalogue:FB.validateActionData(), owned:owned, datedFaith:datedFaith,
         simple:input.simple.filter(function (id) { return !FBDATA.deedEvents[id] && !FBDATA.deedRoutines[id]; }),
         absent:['chapel_vigil', 'hermit_retreat'].filter(function (id) { return !!FB.deeds.action(id); })
       };
@@ -541,6 +552,9 @@ test('malformed faith conditions are rejected before anything changes and the ca
     expect(result.stillUnchanged).toBe(true);
     expect(result.catalogue).toEqual([]);
     expect(result.owned).toEqual(OWNED);
+    // The period faith deeds of the 568, 634 and 867 tables sit in the same sections.
+    expect(result.datedFaith).toEqual(expect.arrayContaining(['saint_shrine_568', 'campaign_supplies_634',
+      'commission_icon']));
     expect(result.simple).toEqual([]);
     expect(result.absent).toEqual([]);
   });

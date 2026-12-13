@@ -138,8 +138,9 @@ test('the civic household defers, resumes and saves ordinary records work throug
   expect(pending.focus).toBe('keep_records');
   expect(await snapshot(page, true)).toEqual(pending);
 
-  await page.evaluate(function () { FB.setFocus(FB.state, 'rest'); FB.ui.refresh(); });
-  expect(await workDay(page)).toMatchObject({ days:1, dated:true, pay:[{ focus:'rest', gain:0 }] });
+  // A curialis is gentry: the hunt is the household's rest, in place of Rest and mend.
+  await page.evaluate(function () { FB.setFocus(FB.state, 'gentry_hunt'); FB.ui.refresh(); });
+  expect(await workDay(page)).toMatchObject({ days:1, dated:true, pay:[{ focus:'gentry_hunt', gain:0 }] });
   expect(await snapshot(page)).toMatchObject({ track:{ phase:'working' }, goal:{ status:'pending' } });
 
   card = await deeds(page, civicReview.storyId);

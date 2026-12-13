@@ -58,7 +58,7 @@ function prayFacts() {
   return facts;
 }
 
-test('the twelve dated tables ship empty, load in date order and change no record',
+test('the twelve dated tables load in date order and append their variants in date order',
   async function ({ page }, info) {
     await openGame(page, info);
     const result = await page.evaluate(function () {
@@ -66,7 +66,25 @@ test('the twelve dated tables ship empty, load in date order and change no recor
         return script.getAttribute('src') || '';
       });
       const tables = FBDATA.datedActions;
+      // Each record's dated variants follow its own, in table date order.
+      const misordered = [];
+      [['focusVariants', FBDATA.focuses], ['deedVariants', FBDATA.deeds]].forEach(function (pair) {
+        const dated = {};
+        Object.keys(tables).forEach(function (date) {
+          const byId = tables[date][pair[0]] || {};
+          Object.keys(byId).forEach(function (id) {
+            dated[id] = (dated[id] || []).concat(byId[id].map(function (row) { return row.id; }));
+          });
+        });
+        Object.keys(dated).forEach(function (id) {
+          const record = pair[1].find(function (row) { return row.id === id; });
+          const ids = ((record && record.variants) || []).map(function (row) { return row.id; });
+          const tail = ids.slice(ids.length - dated[id].length);
+          if (JSON.stringify(tail) !== JSON.stringify(dated[id])) misordered.push(pair[0] + '.' + id);
+        });
+      });
       return {
+        misordered:misordered,
         dates:Object.keys(tables),
         filled:Object.keys(tables).filter(function (date) {
           const table = tables[date];
@@ -86,10 +104,12 @@ test('the twelve dated tables ship empty, load in date order and change no recor
       };
     });
     expect(result.dates).toEqual(DATES);
-    expect(result.filled).toEqual([]);
+    // Every date now words its own focuses and deeds.
+    expect(result.filled).toEqual(DATES);
     expect(result.fields).toEqual(['deedEvents', 'deedRoutines', 'deedVariants', 'deeds',
       'focusRoutines', 'focusVariants', 'focuses']);
-    expect(result.varied).toEqual([]);
+    expect(result.varied.length).toBeGreaterThan(0);
+    expect(result.misordered).toEqual([]);
     expect(result.faults).toEqual([]);
     expect(result.noCampaign).toBe(null);
     expect(result.scenes).toBe(30);
@@ -116,7 +136,10 @@ test('a bookmark variant rewords and reprices Keep the faith and a deed; its pre
       const read = new Function('return (' + facts + ')')();
       const s = FB.state, c = s.chars[s.player.charId];
       const pray = FBDATA.focuses.find(function (row) { return row.id === 'pray'; });
-      const order = pray.variants.map(function (row) { return row.id; });
+      // The shipped period variants of Keep the faith come first; none fits this household.
+      const order = pray.variants.map(function (row) { return row.id; }).filter(function (id) {
+        return id === 'psalter_1066' || id === 'frankish_vigil';
+      });
       const english = read();
       c.culture = 'frankish';
       const frankish = read();
@@ -222,7 +245,10 @@ test('a later mod replaces its own variant in place', async function ({ page }, 
   await startPreparedParityGame(page, FARMER_1066);
   const result = await page.evaluate(function (facts) {
     const pray = FBDATA.focuses.find(function (row) { return row.id === 'pray'; });
-    return { ids:pray.variants.map(function (row) { return row.id; }),
+    // The shipped period variants of Keep the faith stay ahead of the mod's.
+    return { ids:pray.variants.map(function (row) { return row.id; }).filter(function (id) {
+      return /^(psalter_1066|gate_dole_1066|frankish_vigil)$/.test(id);
+    }),
       facts:new Function('return (' + facts + ')')()() };
   }, prayFacts.toString());
   expect(result.ids).toEqual(['psalter_1066']);
@@ -248,7 +274,11 @@ test('malformed variants are rejected before anything changes', async function (
       repeat:[focus('pray', [v({}), v({})]), 'must not repeat bad_variant'],
       badId:[focus('pray', [v({ id:'Bad-Variant' })]), 'must have a lowercase id'],
       notArray:[focus('pray', { id:'bad_variant' }), 'must be an array'],
-      engineFocus:[focus('trade_run', [v({ routine:[{ kind:'resource', resource:'gold', base:5 }] })]),
+      // Every shipped focus now works from a routine; a declarative focus
+      // that pays seasonal numbers has none.
+      engineFocus:[{ name:'Malformed variants', focuses:[{ id:'e2e_seasonal_focus', handler:'declarative_focus',
+        label:'Keep the seasonal counsel', desc:'Sit with the elders.', order:9102, contexts:['home'],
+        seasonal:{ prestige:1 }, variants:[v({ routine:[{ kind:'resource', resource:'gold', base:5 }] })] }] },
         'needs a focus whose daily work is a data routine'],
       badRoutine:[focus('pray', [v({ routine:[{ kind:'conjure' }] })]), 'routine[0].kind is unknown'],
       art:[focus('pray', [v({ art:'disco' })]), 'art must name a daily focus scene'],
