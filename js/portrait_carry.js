@@ -56,8 +56,13 @@ window.FB = window.FB || {};
       var a = A.armPoints(part.body, side);
       return { x:(a.elbowX + a.wristX) / 2, y:(a.elbowY + a.wristY) / 2 };
     },
+    /* the grip of the hand as the hands stage draws it, so an item closed
+       in the hand sits where the hand closes; below the wrist by the grip
+       reach for a hand with no grip */
     hand:function (part, side) {
-      var b = part.body, a = A.armPoints(b, side);
+      var b = part.body, h = FB.portraitArms.handShape(b, side), a;
+      if (h.grip) return { x:h.grip.x, y:h.grip.y };
+      a = A.armPoints(b, side);
       return { x:a.wristX, y:a.wristY - b.headH * .015 + FB.portraitArms.gripReach(b) };
     }
   };
@@ -135,8 +140,10 @@ window.FB = window.FB || {};
   }
 
   /* Where and how big the item is painted: { x, y, angle (radians), scale,
-     gripY } puts the picture's gripY on (x, y); fists lists the hands that
-     close on it. Null when the kind has no record or no usable point. */
+     gripY, tilt } puts the picture's gripY on (x, y), first turning the
+     picture back by tilt (radians) so a shaft drawn on a slant stands on
+     the placement's axis; fists lists the hands that close on it. Null
+     when the kind has no record or no usable point. */
   function resolve(part) {
     var rec = recordOf(part.id), b = part.body, u, side, two, picked;
     if (!rec || !b || !part.pose) return null;
@@ -149,7 +156,7 @@ window.FB = window.FB || {};
     var scale = Math.max(.05, num(rec.length, 2)) * u / span(rec);
     var out = { rec:rec, name:picked.name, mode:picked.mode, side:side, scale:scale,
       narrow:Math.max(.2, Math.min(1, num(rec.narrow, 1))),
-      gripY:num(rec.grip, 0), fists:[], x:0, y:0, angle:0 };
+      gripY:num(rec.grip, 0), tilt:num(rec.tilt, 0) * RAD, fists:[], x:0, y:0, angle:0 };
     var point, spec, w0, w1, dx, dy;
     if (picked.mode.across) {
       w0 = framePoint(part, -1, W.hand);
@@ -196,13 +203,46 @@ window.FB = window.FB || {};
       out.gripY = Math.max(top, Math.min(bottom, g));
     }
     if (picked.mode.fist) out.fists = [{ x:out.x, y:out.y, side:side }];
+    else if (part.hilt && sheathOf(rec, picked)) {
+      /* the hand resting on the hilt closes on the middle of its grip */
+      var reach = hiltLength(rec.sheath, u) * HILT_GRIP;
+      out.fists = [{ x:out.x + Math.sin(out.angle) * reach, y:out.y - Math.cos(out.angle) * reach,
+        side:side, hilt:true }];
+    }
     return out;
+  }
+  /* A hip placement with a sheath: the scabbard with the hilt above it. */
+  function sheathOf(rec, picked) {
+    return picked.mode === MODES.hip && !!rec.sheath && typeof rec.sheath === 'object' ? rec.sheath : null;
+  }
+  /* the hilt above the scabbard's mouth, and the share of it up to the
+     middle of the grip, as drawSheathed draws them */
+  var HILT_GRIP = .38;
+  function hiltLength(s, u) {
+    var len = Math.max(.3, num(s.length, 2.6)) * u;
+    return Math.min(len * .8, Math.max(.1, num(s.hilt, .5)) * u);
   }
   /* Whether an item's placement is behind the body: pure, for the figure's
      back stage. */
   function behind(kind, pose, side, two) {
     var rec = recordOf(kind), picked = rec && pick(rec, pose, side === 1 ? 1 : -1, !!two);
     return !!picked && !!picked.mode.behind;
+  }
+  /* The sides whose hands close on an item: pure, so the figure can give
+     those hands the carrying form before the hands stage paints. hilt
+     says the hand of that side rests on the item's hilt. */
+  function fists(kind, pose, side, two, hilt) {
+    var own = side === 1 ? 1 : -1, rec = recordOf(kind), picked = rec && pick(rec, pose, own, !!two);
+    if (!picked) return [];
+    if (!picked.mode.fist) return hilt && sheathOf(rec, picked) ? [own] : [];
+    if (picked.mode.across) return [-1, 1];
+    return [picked.anchor ? picked.anchor.side : own];
+  }
+  /* Whether an item hangs sheathed at the hip, so a hand may rest on its
+     hilt: pure. */
+  function sheathed(kind, pose, side, two) {
+    var rec = recordOf(kind), picked = rec && pick(rec, pose, side === 1 ? 1 : -1, !!two);
+    return !!picked && !!sheathOf(rec, picked);
   }
 
   function color(item, keys, fallback, salt) {
@@ -214,7 +254,7 @@ window.FB = window.FB || {};
   function drawSheathed(ctx, part, placed) {
     var s = placed.rec.sheath, u = part.body.headH, q = part.quality, item = part.item;
     var len = Math.max(.3, num(s.length, 2.6)) * u;
-    var hilt = Math.min(len * .8, Math.max(.1, num(s.hilt, .5)) * u);
+    var hilt = hiltLength(s, u);
     var wid = Math.max(.03, num(s.width, .15)) * u, guard = Math.max(.05, num(s.guard, .36)) * u;
     var drop = len - hilt;
     var metal = color(item, ['metals'], '#afb5b3', 1);
@@ -287,6 +327,7 @@ window.FB = window.FB || {};
       ctx.translate(placed.x, placed.y);
       ctx.rotate(placed.angle);
       ctx.scale(placed.scale * placed.narrow, placed.scale);
+      ctx.rotate(-placed.tilt);
       ctx.translate(0, -placed.gripY);
       E.drawItemArt(ctx, part.item, 0, 0, 1, 0, false);
       ctx.restore();
@@ -317,6 +358,8 @@ window.FB = window.FB || {};
     modes:Object.keys(MODES),
     resolve:resolve,
     behind:behind,
+    fists:fists,
+    sheathed:sheathed,
     /* The picture's extent for the inset panels: its span and the y of its
        middle, in item units. */
     extent:function (kind) {

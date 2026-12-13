@@ -519,7 +519,7 @@ window.FB = window.FB || {};
     k.ink(ctx, 1.5, pal.line, .92, q);
     ctx.stroke();
     if (h.grip) {
-      A.gripFront(ctx, b, side, h.grip, { fill:pal.base, line:pal.line, mitt:!!st.mitt, along:h.along }, q);
+      A.gripFront(ctx, b, side, h.grip, { fill:pal.base, line:pal.line, mitt:!!st.mitt }, q);
     }
     ctx.save();
     ctx.translate(hx, hy); ctx.rotate(Math.atan2(-fore.x, fore.y)); ctx.scale(side, 1);

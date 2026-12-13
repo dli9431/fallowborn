@@ -2587,12 +2587,32 @@ and faint finger seams.
   anchor and stretches to between 0.7 and 1.3 of its drawn length, so it closes exactly on any
   anchor 0.25 to 0.47 drawn hand lengths from the wrist. With no anchor on its side, the hand
   hangs and grips an upright item. The other gripping hand of a pose with an anchor grips the
-  same item's axis. Over the back of the hand the front of the grip
-  (`FB.portraitAnatomy.gripFront`) is drawn on the held item's axis: the four fingers wrap
-  across the front of the item from the outer side, their rounded tips on the inner side, and
-  the thumb lies over them (`holding`) or along the item above them (`onHilt`). The carried
-  stage draws the same front again over a gripped item, so the item passes behind the fingers
-  instead of over the hand.
+  same item's axis. The closed hand is seen edge on: behind the item only the wrist and a
+  narrow back of the hand show, and over it the front of the grip
+  (`FB.portraitAnatomy.gripFront`) is drawn on the held item's axis. That fist is about one
+  hand width across and 1.7 tall: the four fingers stack down the item, forefinger on top and
+  the little finger shortest, each wrapping across the front of the item from a smooth knuckle
+  edge on the outer side to its own rounded tip on the inner side, with a crease between each
+  pair. The thumb wraps the other way: it comes out of the palm on the inner side over the
+  forefinger's tip, which it covers, and bends across the fist low, its pad over the crease
+  between the forefinger and the middle finger so the forefinger shows above it. It is a little
+  thicker than a finger and shorter, its tip pointing toward the knuckles on the outer side,
+  with a faint line at its joint. The
+  carried stage draws the same front again over a gripped item, so the item passes behind the
+  fingers instead of over the hand.
+- A hand that closes on a carried item takes the `holding` form unless its pose already names
+  a gripping form (`onHilt` or `holding`). Before the hands paint, the figure asks the carry
+  records (`FB.portraitCarry.fists`) which hands close on an item and sets `body.gripAxes` by
+  side to the item's axis. The hand then grips that axis, and an item placed at the `hand`
+  point sits on the hand's own grip, so the closed hand under the item and the front of the
+  grip over it are one hand. An empty hand keeps its pose's form.
+- An `onHilt` hand rests on a weapon sheathed at its own hip. The carried stage takes that
+  hand's sheathed item, or else the other hand's, which then hangs on the hilt hand's side
+  (`FB.portraitArms.hiltSide`, `FB.portraitCarry.sheathed`). The fist closes on the middle of
+  the hilt, 0.38 of its length above the scabbard's mouth, on the scabbard's axis:
+  `body.gripAxes` carries that point as well as the axis, the hand aims at it, and the wrist
+  is set the grip reach from it toward the wrist the pose names, so the elbow and forearm
+  bend to put the hand on the hilt.
 
 A record's `anchor` is `{ side, x, y, angle }`. `side` is `right` or `left` (or -1 or 1), and x
 and y offset the anchor from that side's wrist in head units, x outward. The angle, in degrees,
@@ -2610,11 +2630,11 @@ hem. Figures paint this pose until pose selection chooses another record.
 
 - `handForms`: the drawn forms, `relaxed` first.
 - `handShape(body, side)`: the hand's form, start, direction, width and drawn length, thumb
-  tip, whether the palm faces out and whether the thumb lies along a grip, and its clasp point
-  or its grip with the held item's axis.
+  tip, whether the palm faces out, and its clasp point or its grip with the held item's axis.
 - `handPoint(hand, u, t)`: a point of that hand, u across it in hand widths and t along it in
   drawn lengths.
 - `gripReach(body)`: how far below the wrist a hanging hand closes on an upright item.
+- `hiltSide(body)`: the side whose pose rests the hand on a hilt, or 0.
 - `poseAnchor(body)`: the anchor's side, point and axis.
 - `armGeometry(body, side)`: the sleeve's joints, directions, normals and radii.
 
@@ -2627,8 +2647,11 @@ draws it) and `gripFront`. Painting stays pure; the pose record adds no saved st
 
 data/figure_poses.js holds seven selectable pose records beside `today`: `relaxed` (the same
 arms), `handOnBelt`, `handOnHilt`, `clasped`, `holdingBook`, `holdingTool` and `holdingWeapon`.
-The resting arm of `handOnBelt`, `handOnHilt`, `holdingTool` and `holdingWeapon` is the same arm
-as `today`'s.
+The resting arm of `handOnBelt`, `handOnHilt`, `holdingBook`, `holdingTool` and `holdingWeapon`
+is the same arm as `today`'s. `clasped` bends both elbows at the waist and lets the forearms
+fall in to meet below the belt. `holdingBook` holds the book upright against the chest in the
+left hand, closed on its lower edge. `handOnHilt` cocks the left elbow out and up with the hand
+on the hilt.
 The same table holds the rule rows. A rule row is an entry with `select` naming a pose record,
 a `weight` and optional conditions: `tier` and `rank` ranges (the figure's station band and the
 character's realm rank), `roles` and `notRoles` (career roles, primary or secondary), `stages`

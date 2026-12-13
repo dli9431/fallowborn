@@ -19,6 +19,10 @@
                  half its width. The inset panels scale the picture by
                  them so the object fills its box;
      grip        the picture's y where a hand or belt holds it (default 0);
+     tilt        -90 to 90, default 0: degrees the picture draws its shaft
+                 leaning, its top toward the picture's right; the body
+                 turns the picture back by it, so a closed hand wraps
+                 across the shaft (the inset panels draw it as drawn);
      narrow      0.2 to 1, default 1: how much of its width a long thin
                  object keeps on the body, so a spear's shaft stays slender
                  at the figure's scale (the inset panels draw it whole);
@@ -90,7 +94,8 @@ FBDATA.itemCarry = {
 
   /* Books, beads, horns and relics are held. */
   book:{ name:'Book', rest:'held', length:.6,
-    top:-32, bottom:32, half:26 },
+    top:-32, bottom:32, half:26, grip:20,
+    places:{ held:{ at:'hand', x:0, y:0, angle:180 } } },
   prayerBeads:{ name:'Prayer beads', rest:'held', length:.8,
     top:-42, bottom:44, half:30, grip:-38 },
   horn:{ name:'Horn', rest:'held', length:.95,
@@ -120,6 +125,6 @@ FBDATA.itemCarry = {
   picks:{ name:'Picks', rest:'held', length:1.8,
     top:-40, bottom:45, half:30, grip:0 },
   tally:{ name:'Tally stick', rest:'held', length:.7,
-    top:-40, bottom:40, half:30 }
+    top:-40, bottom:40, half:30, tilt:35 }
   /* ----- end carried items ----- */
 };

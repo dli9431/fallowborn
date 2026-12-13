@@ -33,7 +33,7 @@ function fixture(name) {
 /* The item art kinds the cases paint, each with colours its painter picks
    from; the cases add one probe item per kind and remove them after. */
 const KINDS = ['sword', 'seax', 'axe', 'shield', 'spear', 'staff', 'bow', 'crossbow', 'book', 'horn',
-  'francisca'];
+  'tally', 'francisca'];
 const ART = { metals:['#b9c2c4'], woods:['#7a5632'], grips:['#5a3a24'], gems:['#c8a04a'],
   cloths:['#7a2f3a'], leathers:['#6b4a2c'], pages:['#e2d6b0'] };
 
@@ -358,6 +358,151 @@ test('a gripped staff passes behind the fingers, the thumb over them, bare or in
     expect(result.gloves).toEqual([[true, true], [true, true], [false, true]]);
     expect(result.bare).toBe(false);
     expect(result.gloveInk).toBe(true);
+  });
+
+/* A hand whose pose names an open form (relaxed, clasped, on the belt)
+   used to keep that form under an item the carried stage closed in it,
+   so its fingers hung below the grip, and a tally drawn on a slant
+   crossed an upright grip. */
+test('a hand closed on a carried item takes the holding form and grips the item where it is drawn',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await ready(page);
+    const result = await page.evaluate(function () {
+      const C = window.__carry, A = FB.portraitArms, out = { rows:[] };
+      const record = FB.portraitShapes.figure.get('carry', 'tally'), painter = record.paint;
+      const poses = FBDATA.figurePoses;
+      function copy(id) {
+        const pose = JSON.parse(JSON.stringify(poses[id]));
+        delete pose.default;
+        return pose;
+      }
+      let seen = [];
+      record.paint = function (ctx, part) {
+        const placed = FB.portraitCarry.resolve(part), side = placed.fists[0].side;
+        const hand = A.handShape(part.body, side), other = A.handShape(part.body, -side);
+        seen.push({ form:hand.form, other:other.form, fist:placed.fists[0], grip:hand.grip,
+          angle:placed.angle, tilt:placed.tilt, u:part.body.headH });
+        return painter.apply(this, arguments);
+      };
+      try {
+        [['relaxed', 'leftHand'], ['relaxed', 'rightHand'], ['clasped', 'leftHand'], ['handOnBelt', 'rightHand']]
+          .forEach(function (row) {
+            ['m', 'f'].forEach(function (sex) {
+              seen = [];
+              const layer = C.paint('tally', row[1], 'carried', copy(row[0]), sex);
+              const s = seen[0];
+              /* the tally's own pixels above the fist stay in an upright
+                 column over the grip */
+              const S = C.SCALE, x = s.fist.x * S, y = s.fist.y * S, u = s.u * S;
+              const above = C.stats(layer, C.box(layer, x - u, y - u * .45, x + u, y - u * .3));
+              out.rows.push({ pose:row[0], slot:row[1], sex:sex, form:s.form,
+                same:Math.hypot(s.grip.x - s.fist.x, s.grip.y - s.fist.y) < .01,
+                axis:Math.abs(s.grip.axisX - Math.sin(s.angle)) < 1e-9 &&
+                  Math.abs(s.grip.axisY + Math.cos(s.angle)) < 1e-9,
+                upright:above.n > 0 && Math.abs((above.x0 + above.x1) / 2 - x) < u * .12 &&
+                  above.x1 - above.x0 < u * .3,
+                tilt:Math.abs(s.tilt - 35 * Math.PI / 180) < 1e-9 });
+            });
+          });
+        /* an empty hand keeps the form its pose names */
+        seen = [];
+        C.paint('tally', 'leftHand', 'carried', copy('relaxed'));
+        out.free = seen[0].other;
+      } finally {
+        record.paint = painter;
+      }
+      C.cleanup();
+      return out;
+    });
+    result.rows.forEach(function (row) {
+      const label = row.pose + ' ' + row.slot + ' ' + row.sex;
+      expect(row.form, label + ' closes the hand').toBe('holding');
+      expect(row.same, label + ' grips where the item is held').toBe(true);
+      expect(row.axis, label + ' grips the item axis').toBe(true);
+      expect(row.upright, label + ' stands the slanted picture on the grip axis').toBe(true);
+      expect(row.tilt, label + ' reads the record tilt').toBe(true);
+    });
+    expect(result.rows.length).toBe(8);
+    expect(result.free).toBe('relaxed');
+  });
+
+test('a hand on the hilt closes on the sheathed weapon at its own hip, and a book hangs from a relaxed hand',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await ready(page);
+    const result = await page.evaluate(function () {
+      const C = window.__carry, A = FB.portraitArms, out = { rows:[] };
+      const record = FB.portraitShapes.figure.get('carry', 'sword'), painter = record.paint;
+      const poses = FBDATA.figurePoses;
+      function copy(id) {
+        const pose = JSON.parse(JSON.stringify(poses[id]));
+        delete pose.default;
+        return pose;
+      }
+      let seen = [];
+      record.paint = function (ctx, part) {
+        const placed = FB.portraitCarry.resolve(part), hilt = A.hiltSide(part.body);
+        const hand = A.handShape(part.body, hilt), fist = placed.fists && placed.fists[0];
+        seen.push({ side:part.side, hilt:hilt, form:hand.form, grip:hand.grip, fist:fist,
+          angle:placed.angle, name:placed.name, x:placed.x, cx:part.body.cx, u:part.body.headH,
+          wrist:FB.portraitAnatomy.armPoints(part.body, hilt) });
+        return painter.apply(this, arguments);
+      };
+      try {
+        ['rightHand', 'leftHand'].forEach(function (slot) {
+          ['m', 'f'].forEach(function (sex) {
+            seen = [];
+            C.paint('sword', slot, 'carried', copy('handOnHilt'), sex);
+            const s = seen[0];
+            out.rows.push({ slot:slot, sex:sex, side:s.side, hilt:s.hilt, name:s.name, form:s.form,
+              leftHip:s.x > s.cx,
+              onHilt:!!s.fist && !!s.grip && Math.hypot(s.grip.x - s.fist.x, s.grip.y - s.fist.y) < s.u * .01,
+              axis:!!s.grip && Math.abs(s.grip.axisX - Math.sin(s.angle)) < 1e-9 &&
+                Math.abs(s.grip.axisY + Math.cos(s.angle)) < 1e-9,
+              reach:!!s.fist && Math.hypot(s.wrist.wristX - s.fist.x, s.wrist.wristY - s.fist.y) < s.u * .5 });
+          });
+        });
+      } finally {
+        record.paint = painter;
+      }
+      /* a weapon that is not sheathed gives the hilt hand nothing to close on */
+      const body = function (pose, kind, slot) {
+        let got = null;
+        const rec = FB.portraitShapes.figure.get('carry', kind), own = rec.paint;
+        rec.paint = function (ctx, part) { got = part.body; return own.apply(this, arguments); };
+        try { C.paint(kind, slot, 'carried', pose); } finally { rec.paint = own; }
+        return got;
+      };
+      const spear = body(copy('handOnHilt'), 'spear', 'rightHand');
+      out.spear = { form:A.handShape(spear, 1).form, free:!(spear.gripAxes && spear.gripAxes[1]) };
+      /* the book hangs below a relaxed hand and stands upright in the holdingBook pose */
+      C.watch('book');
+      C.seen.length = 0;
+      C.paint('book', 'leftHand', 'carried', copy('relaxed'));
+      const hanging = C.seen[0];
+      C.seen.length = 0;
+      C.paint('book', 'leftHand', 'carried', copy('holdingBook'));
+      const held = C.seen[0];
+      out.book = { rest:hanging.name, hanging:Math.abs(hanging.angle - Math.PI) < 1e-9,
+        held:held.name, upright:Math.abs(held.angle) < 1e-9 };
+      C.cleanup();
+      return out;
+    });
+    result.rows.forEach(function (row) {
+      const label = row.slot + ' ' + row.sex;
+      expect(row.hilt, label + ' hilt side').toBe(1);
+      expect(row.side, label + ' hangs the sword on the hilt side').toBe(1);
+      expect(row.name, label + ' keeps the sword sheathed').toBe('hip');
+      expect(row.leftHip, label + ' at the left hip').toBe(true);
+      expect(row.form, label + ' hand form').toBe('onHilt');
+      expect(row.onHilt, label + ' closes on the hilt').toBe(true);
+      expect(row.axis, label + ' grips along the scabbard').toBe(true);
+      expect(row.reach, label + ' keeps the wrist by the hilt').toBe(true);
+    });
+    expect(result.rows.length).toBe(4);
+    expect(result.spear).toEqual({ form:'onHilt', free:true });
+    expect(result.book).toEqual({ rest:'held', hanging:true, held:'held', upright:true });
   });
 
 test('a sword shows a scabbard at the hip and the hilt reads at figure size',

@@ -356,6 +356,7 @@ window.FB = window.FB || {};
     fig.layers=wornLayers(fig,view);
     fig.kinds={};
     Object.keys(fig.layers).forEach(function (layer) { fig.kinds[layer]=fig.layers[layer].kind; });
+    carriedGrips(fig);
     return fig;
   }
   /* The pose record the figure takes: the selected pose, else the default
@@ -859,22 +860,70 @@ window.FB = window.FB || {};
      the back layer, every other in the carried layer. A kind with no
      registered painter paints from its record in FBDATA.itemCarry when the
      carried painters are loaded. */
-  function carryConsult(ctx, fig, layer, item, side, two) {
-    var kind=item.art.kind,part=figurePart(fig,layer,kind,item);
-    part.side=side;part.twoHanded=two;
+  function carriedPart(fig, layer, h) {
+    var kind=h.item.art.kind,part=figurePart(fig,layer,kind,h.item);
+    part.side=h.side;part.twoHanded=h.two;part.hilt=!!h.hilt;
+    return part;
+  }
+  function carryConsult(ctx, fig, layer, h) {
+    var kind=h.item.art.kind,part=carriedPart(fig,layer,h);
     /* the worn gloves, so a closed hand over the item wears them too */
     part.gloves=fig.layers.gloves||null;
     if(E.paintFigureShape('carry',kind,'paint',ctx,part))return true;
     return !!(FB.portraitCarry&&FB.portraitCarry.paintData(ctx,part,kind));
   }
-  function carriedStage(ctx, fig, behind) {
-    var loadout=fig.descriptor.loadout,right=loadout.rightHand,left=loadout.leftHand;
+  /* The hand items the carried stage paints: the right hand's, then the
+     left hand's unless one two-handed item fills both. A pose that rests
+     a hand on a hilt rests it on the weapon sheathed at that hip: its own
+     hand's, else the other hand's, which then hangs on the hilt hand's
+     side. */
+  function carriedItems(fig) {
+    var loadout=fig.descriptor.loadout,right=loadout.rightHand,left=loadout.leftHand,out=[];
     var two=!!(right&&left&&right.grip===2&&left.grip===2&&right.ref===left.ref);
     [right,two?null:left].forEach(function (item, i) {
-      if(!item||!item.art||!item.art.kind)return;
-      var side=i?1:-1,back=!!(FB.portraitCarry&&
-        FB.portraitCarry.behind(item.art.kind,fig.b.pose,side,two));
-      if(back===behind)carryConsult(ctx,fig,FIGURE_LAYERS[behind?0:10],item,side,two);
+      if(item&&item.art&&item.art.kind)out.push({item:item,side:i?1:-1,two:two,hilt:false});
+    });
+    var C=FB.portraitCarry,hilt=FB.portraitArms&&FB.portraitArms.hiltSide(fig.b);
+    if(hilt&&C&&C.sheathed&&!two){
+      var sheathed=out.filter(function (h) {
+        return C.sheathed(h.item.art.kind,fig.b.pose,h.side,false);
+      });
+      var rest=sheathed.filter(function (h) { return h.side===hilt; })[0]||sheathed[0];
+      if(rest){rest.side=hilt;rest.hilt=true;}
+    }
+    return out;
+  }
+  /* The hands that close on a carried item, and the axis each grips
+     (b.gripAxes, read by js/portrait_anatomy.js): such a hand takes the
+     carrying form whatever its pose names, and grips the item's own axis,
+     so the hand drawn under the item and the grip drawn over it are one
+     hand. A hand on a hilt also closes where the hilt is. The forms are
+     set first, since the placements read them. */
+  function carriedGrips(fig) {
+    var C=FB.portraitCarry,b=fig.b,axes={},closed=[];
+    b.gripAxes=axes;
+    if(!C||!C.fists)return;
+    carriedItems(fig).forEach(function (h) {
+      var sides=C.fists(h.item.art.kind,b.pose,h.side,h.two,h.hilt);
+      sides.forEach(function (side) { axes[side]={axisX:0,axisY:-1}; });
+      if(sides.length)closed.push(h);
+    });
+    closed.forEach(function (h) {
+      var part=carriedPart(fig,FIGURE_LAYERS[10],h),placed;
+      part.id=h.item.art.kind;
+      placed=C.resolve(part);
+      if(placed)placed.fists.forEach(function (f) {
+        var g={axisX:Math.sin(placed.angle),axisY:-Math.cos(placed.angle)};
+        if(f.hilt){g.x=f.x;g.y=f.y;}
+        axes[f.side]=g;
+      });
+    });
+  }
+  function carriedStage(ctx, fig, behind) {
+    carriedItems(fig).forEach(function (h) {
+      var back=!!(FB.portraitCarry&&
+        FB.portraitCarry.behind(h.item.art.kind,fig.b.pose,h.side,h.two));
+      if(back===behind)carryConsult(ctx,fig,FIGURE_LAYERS[behind?0:10],h);
     });
   }
   function paintCarried(ctx, fig) { carriedStage(ctx,fig,false); }

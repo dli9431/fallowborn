@@ -650,10 +650,14 @@ window.FB = window.FB || {};
     return [p[0] + d[0] * along + n[0] * across, p[1] + d[1] * along + n[1] * across];
   }
   /* A curve across the arm at a share t of the upper arm or the forearm,
-     bowing toward the hand. */
+     bowing toward the hand. Its reach follows the arm's own width there,
+     so on a forearm folded back over the upper arm it stays on the
+     forearm instead of crossing the sleeve beneath. */
   function acrossPath(ctx, b, a, upper, t, spread) {
     var p = armAt(a, upper, t), d = armDir(a, upper), n = [-d[1], d[0]];
-    var r = b.armR * (spread || 1.6), hh = b.headH;
+    var elbow = b.armR * .84, wrist = Math.min(elbow, b.wristR || elbow);
+    var half = upper ? b.armR + (elbow - b.armR) * t : elbow + (wrist - elbow) * t;
+    var r = half * .8 * (spread || 1.6), hh = b.headH;
     var p0 = offset(p, d, -hh * .03, n, -r), p1 = offset(p, d, -hh * .03, n, r), c = offset(p, d, hh * .035, n, 0);
     ctx.beginPath();
     ctx.moveTo(p0[0], p0[1]);

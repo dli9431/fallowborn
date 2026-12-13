@@ -76,7 +76,9 @@ FBDATA.figurePoses = {
         wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
         hand:'relaxed' }
     } },
-  /* The left hand rests on the hilt of a sheathed weapon at the hip. */
+  /* The left hand rests on the hilt of a weapon sheathed at the left hip,
+     the elbow cocked out and up. The wrist sits a grip's reach from the
+     hilt, on the side of the wrist given here. */
   handOnHilt:{
     arms:{
       right:{
@@ -86,39 +88,41 @@ FBDATA.figurePoses = {
         hand:'relaxed' },
       left:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.84, y:.02, female:{ x:.78 } },
-        wrist:{ at:'hip', x:.5, y:-.02, female:{ x:.46 } },
+        elbow:{ at:'waist', x:1.25, y:-.22, female:{ x:1.18 } },
+        wrist:{ at:'waist', x:.95, y:-.04, female:{ x:.9 } },
         hand:'onHilt' }
     } },
-  /* Both hands clasped before the waist. */
+  /* Both hands clasped below the belt, the elbows bent at the waist and
+     the forearms falling in to meet. */
   clasped:{
     arms:{
       right:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.68, y:.0, female:{ x:.62 } },
-        wrist:{ at:'waist', x:.08, y:.12, female:{ x:.07 } },
+        elbow:{ at:'waist', x:.74, y:.04, female:{ x:.68 } },
+        wrist:{ at:'hip', x:.18, y:-.05, female:{ x:.16 } },
         hand:'clasped' },
       left:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.68, y:.0, female:{ x:.62 } },
-        wrist:{ at:'waist', x:.08, y:.12, female:{ x:.07 } },
+        elbow:{ at:'waist', x:.74, y:.04, female:{ x:.68 } },
+        wrist:{ at:'hip', x:.18, y:-.05, female:{ x:.16 } },
         hand:'clasped' }
     } },
-  /* A book held at the chest in the left hand, the right hand under it. */
+  /* A book held upright against the chest in the left hand, closed on its
+     lower edge; the right arm hangs at the side. */
   holdingBook:{
     arms:{
       right:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.66, y:-.1, female:{ x:.6 } },
-        wrist:{ at:'waist', x:.3, y:-.45, female:{ x:.27 } },
-        hand:'open' },
+        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
+        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
+        hand:'relaxed' },
       left:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.68, y:-.12, female:{ x:.62 } },
-        wrist:{ at:'waist', x:.24, y:-.45, female:{ x:.21 } },
+        elbow:{ at:'waist', x:.74, y:.02, female:{ x:.68 } },
+        wrist:{ at:'waist', x:.4, y:-.22, female:{ x:.36 } },
         hand:'holding' }
     },
-    anchor:{ side:'left', x:-.1, y:-.25, angle:0 } },
+    anchor:{ side:'left', x:-.14, y:-.16, angle:0 } },
   /* A work tool held upright at the right side; tools names the item art
      kind drawn for each career role. */
   holdingTool:{
