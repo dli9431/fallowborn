@@ -117,6 +117,7 @@ FBDATA.localFolkVenues_south = {
   /* ----- South venues ----- */
   south_mosque: {
     label:'The mosque courtyard',
+    desc:'Linger in the courtyard after prayer and choose whether to talk, give alms at the gate, or raise a question of law.',
     event:'local_folk_south_mosque',
     cultures:['arabic', 'persian', 'syriac', 'berber', 'andalusi', 'coptic', 'nubian', 'abyssinian'],
     faiths:['muslim', 'sunni', 'ashari', 'maturidi', 'shia', 'ibadi', 'zaydi', 'imami_pre_occultation',
@@ -125,12 +126,14 @@ FBDATA.localFolkVenues_south = {
   },
   south_synagogue: {
     label:'The synagogue',
+    desc:'Meet at the door after the reading and choose whether to walk together, give to the chest, or argue a point.',
     event:'local_folk_south_synagogue',
     cultures:['arabic', 'persian', 'syriac', 'berber', 'andalusi', 'coptic', 'nubian', 'abyssinian'],
     faiths:['jewish', 'rabbanite', 'karaite', 'samaritan']
   },
   south_church: {
     label:'The church porch',
+    desc:'Stay on the porch after the liturgy and choose whether to listen, buy bread for the poor, or mediate a quarrel.',
     event:'local_folk_south_church',
     cultures:['arabic', 'persian', 'syriac', 'berber', 'andalusi', 'coptic', 'nubian', 'abyssinian'],
     faiths:['christian', 'nicene', 'homoian', 'chalcedonian', 'miaphysite', 'catholic', 'orthodox', 'eastern',
@@ -139,6 +142,7 @@ FBDATA.localFolkVenues_south = {
   },
   south_fire_temple: {
     label:'The fire temple court',
+    desc:'Wait in the outer court and choose whether to keep company, buy wood for the fire, or ask about custom.',
     event:'local_folk_south_fire_temple',
     cultures:['arabic', 'persian', 'syriac', 'berber', 'andalusi', 'coptic', 'nubian', 'abyssinian'],
     faiths:['zoroastrian', 'zoroastrian_sasanian_476', 'zoroastrian_sasanian_634',
@@ -146,6 +150,7 @@ FBDATA.localFolkVenues_south = {
   },
   south_hammam: {
     label:'The hammam',
+    desc:'Meet in the warm rooms and choose whether to rest, pay the bath keeper, or draw out local gossip.',
     event:'local_folk_south_hammam',
     kinds:['town', 'city'],
     cultures:['arabic', 'persian', 'syriac', 'berber', 'andalusi', 'coptic', 'nubian', 'abyssinian'],
@@ -155,6 +160,7 @@ FBDATA.localFolkVenues_south = {
   },
   south_bazaar: {
     label:'The bazaar',
+    desc:'Walk the bazaar and choose whether to browse together, buy on their word, or haggle on their behalf.',
     event:'local_folk_south_bazaar',
     kinds:['town', 'city'],
     cultures:['arabic', 'persian', 'syriac', 'berber', 'andalusi', 'coptic', 'nubian', 'abyssinian']
@@ -162,6 +168,7 @@ FBDATA.localFolkVenues_south = {
   /* On the caravan roads of Arabia, Syria, Iran and the Sahara. */
   south_caravanserai: {
     label:'The caravanserai',
+    desc:'Meet where caravans stop and choose whether to unload goods, share a meal, or trade news of far roads.',
     event:'local_folk_south_caravanserai',
     cultures:['arabic', 'persian', 'syriac', 'berber']
   }

@@ -275,9 +275,9 @@ window.FB = window.FB || {};
     return roles[roles.length - 1];
   }
 
-  /* A venue row's kind, culture and faith gates, against the resident. */
+  /* A venue row's kind, era, culture and faith gates, against the resident. */
   function venueGated(state, record, row) {
-    if (!row.kinds && !row.cultures && !row.faiths) return true;
+    if (!row.kinds && !row.eras && !row.cultures && !row.faiths) return true;
     const c = record && record.character;
     if (!c) return false;
     if (row.kinds) {
@@ -286,6 +286,7 @@ window.FB = window.FB || {};
       if (row.kinds.indexOf(kind) < 0 &&
           row.kinds.indexOf(rankKind(kind)) < 0) return false;
     }
+    if (row.eras && row.eras.indexOf(FB.campaignEra(state)) < 0) return false;
     if (row.faiths && row.faiths.indexOf(c.religion) < 0) return false;
     return !row.cultures || cultureLine(state, c.culture).some(function (id) {
       return row.cultures.indexOf(id) >= 0;
@@ -523,16 +524,20 @@ window.FB = window.FB || {};
       const row = checkedVenues[id], path = 'localFolkVenues.' + id;
       const builtIn = VENUES.indexOf(id) >= 0;
       if (!ID_PATTERN.test(id)) out.push(path + ' needs a lower case id.');
-      if (!only(row, ['label', 'event', 'kinds', 'cultures', 'faiths',
-          'cooldownDays'], path)) return;
+      if (!only(row, ['label', 'desc', 'event', 'kinds', 'eras', 'cultures',
+          'faiths', 'cooldownDays'], path)) return;
       /* The character sheet always offers the built-in venues. */
-      if (builtIn && (row.kinds || row.cultures || row.faiths)) {
+      if (builtIn && (row.kinds || row.eras || row.cultures || row.faiths)) {
         out.push(path + ' is offered everywhere and cannot be gated.');
       }
       gates(row, path);
       if ((!builtIn || row.label !== undefined) &&
           (typeof row.label !== 'string' || !row.label.trim())) {
         out.push(path + '.label must be non-empty text.');
+      }
+      if (row.desc !== undefined &&
+          (typeof row.desc !== 'string' || !row.desc.trim())) {
+        out.push(path + '.desc must be non-empty text.');
       }
       if (!builtIn || row.event !== undefined) {
         eventWith(row.event, 'local_folk_activity_valid', path + '.event');
@@ -959,6 +964,10 @@ window.FB = window.FB || {};
         ? FB.dataText(state, state.player.charId, 'localFolkVenue', venue,
           row, 'label', {})
         : labels[venue],
+      desc:row && row.desc
+        ? FB.dataText(state, state.player.charId, 'localFolkVenue', venue,
+          row, 'desc', {})
+        : null,
       eventId:row && row.event || 'local_folk_' + venue
     };
   };
