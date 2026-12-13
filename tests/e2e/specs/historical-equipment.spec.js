@@ -8,6 +8,7 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
+const { loadFigureFiles } = require('../support/figure-files');
 
 test.beforeEach(async function ({ page }, testInfo) {
   await openTitle(page, testInfo);
@@ -175,6 +176,8 @@ test('locked armor stays discoverable and cannot leak into peddler or loot pools
 
 
 test('armor renders distinctly and deterministically without changing saved state', async function ({ page }) {
+  // A paper doll is only a placeholder until the figure files load.
+  await loadFigureFiles(page);
   const result = await page.evaluate(function () {
     const s = FB.state;
     const c = s.chars[s.player.charId];

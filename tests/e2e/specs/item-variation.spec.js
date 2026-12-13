@@ -18,7 +18,9 @@ dependsOnRuntime(__filename, [
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
-const { openGameWithMods } = require('../support/game/stored-mod');
+/* The preview painter draws a worn copy only once the figure files load;
+   openGameWithMods here waits for them. */
+const { loadFigureFiles, openGameWithMods } = require('../support/figure-files');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -91,6 +93,7 @@ test('shipped tables give ten copies of one garment distinct renders that repeat
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
+    await loadFigureFiles(page);
     await page.evaluate(installHelpers);
     const result = await page.evaluate(function () {
       const H = window.__variation, out = {};

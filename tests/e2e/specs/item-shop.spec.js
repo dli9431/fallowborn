@@ -91,12 +91,34 @@ test('looking at another market never rerolls a stall within the season',
           return JSON.stringify(FB.shopStock(FB.state, shop[0], shop[1]).offers);
         });
       }
+      /* The generator keeps its state as a signed integer while a restored
+         save sets it unsigned; both name the same position, so states are
+         compared unsigned. */
+      function rngNow() { return FB.getRngState() >>> 0; }
       const first = offers();
-      const rng = FB.getRngState();
+      const rng = rngNow();
       const again = offers();
-      FB.save.restore(JSON.parse(FB.save.serialize()));
+      /* Each phase is read on its own, so a draw names where it happened:
+         looking again, restoring the save or looking after the restore. */
+      const drawn = { again:rng !== rngNow() };
+      const saved = rngNow();
+      /* Any draw during the restore is recorded with the calls that made
+         it, so a failure names the repair that drew. */
+      const restoreDraws = [], rngOf = FB.rng;
+      FB.rng = function () {
+        if (restoreDraws.length < 3) {
+          restoreDraws.push(String(new Error().stack).split('\n').slice(2, 8).map(function (line) {
+            return line.trim().replace(/https?:\/\/[^/]+\//, '').replace(/file:\/\/\S*?\/(js|data)\//, '$1/');
+          }).join(' < '));
+        }
+        return rngOf.apply(this, arguments);
+      };
+      try { FB.save.restore(JSON.parse(FB.save.serialize())); } finally { FB.rng = rngOf; }
+      drawn.restore = saved !== rngNow();
+      const restored = rngNow();
       const loaded = offers();
-      const drew = rng !== FB.getRngState();
+      drawn.loaded = restored !== rngNow();
+      const drew = rng !== rngNow();
       const refs = [];
       first.forEach(function (text) {
         JSON.parse(text).forEach(function (offer) { refs.push(offer.ref); });
@@ -107,13 +129,18 @@ test('looking at another market never rerolls a stall within the season',
         same:JSON.stringify(again) === JSON.stringify(first),
         saved:JSON.stringify(loaded) === JSON.stringify(first),
         drew:drew,
+        drawn:drawn,
+        restoreDraws:restoreDraws,
         held:FB.state.player.shopStockHeld === undefined,
         kept:refs.filter(function (ref) { return FB.state.itemInstances[ref]; }).length,
         fresh:next.offers.every(function (offer) { return refs.indexOf(offer.ref) < 0; })
       };
     });
 
-    expect(result).toEqual({ same:true, saved:true, drew:false, held:true, kept:0, fresh:true });
+    expect(result.restoreDraws).toEqual([]);
+    expect(result.drawn).toEqual({ again:false, restore:false, loaded:false });
+    expect(result).toEqual({ same:true, saved:true, drew:false,
+      drawn:{ again:false, restore:false, loaded:false }, restoreDraws:[], held:true, kept:0, fresh:true });
   });
 
 test('buys an offer into the armory at exactly its quoted price',

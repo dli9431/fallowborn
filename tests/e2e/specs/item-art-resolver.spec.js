@@ -17,11 +17,31 @@ dependsOnRuntime(__filename, [
   'data/cultures.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
-const { openGameWithMods } = require('../support/game/stored-mod');
+// These openers also load the figure files the worn figure keys read.
+const { openGame, openGameWithMods } = require('../support/figure-files');
 
-const cultureMod = require('../fixtures/authoring/item-art-profiles-culture.json');
-const faithMod = require('../fixtures/authoring/item-art-profiles-faith.json');
+/* The shipped West, East and South profiles now cover every year of every
+   culture and of the West European tradition, and an imported profile may
+   not overlap a shipped one of the same owner. Each fixture is therefore
+   imported with its probes moved to owners no shipped profile names: a
+   culture the same mod adds, and the Uralic tradition. */
+function relocated(source, owners, cultures) {
+  const mod = JSON.parse(JSON.stringify(source));
+  Object.keys(mod.itemArtProfiles).forEach(function (id) {
+    const profile = mod.itemArtProfiles[id];
+    ['culture', 'tradition'].forEach(function (type) {
+      if (owners[profile[type]]) profile[type] = owners[profile[type]];
+    });
+    if (profile.basis && owners[profile.basis.from]) profile.basis.from = owners[profile.basis.from];
+  });
+  mod.cultures = cultures;
+  return mod;
+}
+const cultureMod = relocated(require('../fixtures/authoring/item-art-profiles-culture.json'),
+  { frankish:'probe_franks', west_european:'uralic' },
+  { probe_franks:{ name:'Probe Franks', parent:'frankish', tradition:'uralic' } });
+const faithMod = relocated(require('../fixtures/authoring/item-art-profiles-faith.json'),
+  { norse:'probe_norse' }, { probe_norse:{ name:'Probe Norse', parent:'norse' } });
 
 test.describe.configure({ mode:'parallel' });
 
@@ -256,9 +276,10 @@ test('an imported culture mod changes item art by culture and by year',
       function stateAt(year) {
         return H.state(year, null, {
           ph:H.person('ph', 'greek', 'catholic', [], year),
-          pf:H.person('pf', 'frankish', 'catholic', [], year),
+          pf:H.person('pf', 'probe_franks', 'catholic', [], year),
           pg:H.person('pg', 'greek', 'catholic', [], year),
-          pn:H.person('pn', 'norse', 'catholic', [], year)
+          /* A Uralic culture with no profile of its own reaches the tradition's. */
+          pu:H.person('pu', 'finnic', 'catholic', [], year)
         }, {
           s1:{ defId:'pattern_welded_sword', quality:'plain', visualSeed:21 },
           p1:{ defId:'devotional_pendant', quality:'plain', visualSeed:22 }
@@ -275,8 +296,8 @@ test('an imported culture mod changes item art by culture and by year',
       out.frank1066 = held(1066, 'pf', 's1');
       out.frank650 = held(650, 'pf', 's1');
       out.greek867 = held(867, 'pg', 's1');
-      out.norseSword = held(867, 'pn', 's1');
-      out.norsePendant = held(867, 'pn', 'p1');
+      out.uralicSword = held(867, 'pu', 's1');
+      out.uralicPendant = held(867, 'pu', 'p1');
       out.frankPendant = held(867, 'pf', 'p1');
       out.greekPendant = held(867, 'pg', 'p1');
       out.defSword = H.defArt('pattern_welded_sword');
@@ -309,12 +330,12 @@ test('an imported culture mod changes item art by culture and by year',
     expect(result.frank650.art).toEqual(result.frank867.art);
     expect(result.greek867.art).toEqual(result.defSword);
     expect(result.greek867.profiles).toEqual([]);
-    expect(result.norseSword.art).toEqual(result.defSword);
-    expect(result.norsePendant.art).toEqual(Object.assign({}, result.defPendant, { cords:['#2f4f2f'] }));
-    expect(result.norsePendant.profiles).toEqual(['probe_west_european_cords']);
+    expect(result.uralicSword.art).toEqual(result.defSword);
+    expect(result.uralicPendant.art).toEqual(Object.assign({}, result.defPendant, { cords:['#2f4f2f'] }));
+    expect(result.uralicPendant.profiles).toEqual(['probe_west_european_cords']);
     expect(result.frankPendant.art.cords).toEqual(['#2f4f2f']);
     expect(result.greekPendant.art).toEqual(result.defPendant);
-    [result.frank867, result.frank1066, result.greek867, result.norsePendant].forEach(function (row) {
+    [result.frank867, result.frank1066, result.greek867, result.uralicPendant].forEach(function (row) {
       expect(row.pure).toBe(true);
     });
     expect(result.pixels).toEqual({ byCulture:true, byYear:true });
@@ -333,10 +354,10 @@ test('an imported faith and item mod changes art by faith, trait weight and year
       function stateAt(year) {
         return H.state(year, null, {
           ph:H.person('ph', 'greek', 'catholic', [], year),
-          pagan:H.person('pagan', 'norse', 'germanic_pagan', [], year),
-          convert:H.person('convert', 'norse', 'catholic', [], year),
-          cynic:H.person('cynic', 'norse', 'catholic', ['cynical'], year),
-          zealot:H.person('zealot', 'norse', 'catholic', ['zealous'], year),
+          pagan:H.person('pagan', 'probe_norse', 'germanic_pagan', [], year),
+          convert:H.person('convert', 'probe_norse', 'catholic', [], year),
+          cynic:H.person('cynic', 'probe_norse', 'catholic', ['cynical'], year),
+          zealot:H.person('zealot', 'probe_norse', 'catholic', ['zealous'], year),
           greek:H.person('greek', 'greek', 'catholic', [], year)
         }, {
           s1:{ defId:'pattern_welded_sword', quality:'plain', visualSeed:41 },
@@ -407,14 +428,14 @@ test('an item with an origin paints by it, and an item without one follows its h
       const state = H.state(year, null, {
         ph:H.person('ph', 'greek', 'catholic', [], year),
         pw:H.person('pw', 'greek', 'catholic', [], year),
-        pf:H.person('pf', 'frankish', 'catholic', [], year)
+        pf:H.person('pf', 'probe_franks', 'catholic', [], year)
       }, {
         /* The origin is staged in the shared { culture, year } shape. */
         o1:{ defId:'pattern_welded_sword', quality:'plain', visualSeed:31,
-          origin:{ culture:'frankish', year:850 } },
+          origin:{ culture:'probe_franks', year:850 } },
         n1:{ defId:'pattern_welded_sword', quality:'plain', visualSeed:31 },
         bad1:{ defId:'pattern_welded_sword', quality:'plain', visualSeed:31,
-          origin:{ culture:'frankish', year:'850' } },
+          origin:{ culture:'probe_franks', year:'850' } },
         bad2:{ defId:'pattern_welded_sword', quality:'plain', visualSeed:31, origin:{ culture:'', year:850 } }
       }, { charId:'ph', items:['o1', 'n1', 'bad1', 'bad2'], loadouts:{ pw:{ rightHand:'o1' } } });
       const pure = H.pure(state);
@@ -432,7 +453,7 @@ test('an item with an origin paints by it, and an item without one follows its h
       out.malformed = [row('bad1'), row('bad2')];
       const originPixels = H.pixels(state, 'o1');
       out.snapshotSame = H.pixels(state, { ref:'o1', defId:'pattern_welded_sword', quality:'plain',
-        visualSeed:31, origin:{ culture:'frankish', year:850 } }) === originPixels;
+        visualSeed:31, origin:{ culture:'probe_franks', year:850 } }) === originPixels;
       const greekPixels = H.pixels(state, 'n1');
       out.wornKey = H.figureKey(state, state.chars.pw, 'o1');
       out.plainWornKey = H.figureKey(state, state.chars.pw, 'n1');
@@ -451,7 +472,7 @@ test('an item with an origin paints by it, and an item without one follows its h
     }, Object.keys(cultureMod.itemArtProfiles));
     const frankishEarly = Object.assign({}, result.defSword,
       { metals:['#8d9496'], gems:['#4a5a6a'], pattern:true });
-    expect(result.origin).toEqual({ byOrigin:true, culture:'frankish', year:850, faith:'',
+    expect(result.origin).toEqual({ byOrigin:true, culture:'probe_franks', year:850, faith:'',
       art:frankishEarly, profiles:['probe_frankish_blades_early'] });
     expect(result.originInFrankishHands).toEqual(result.origin);
     expect(result.noOrigin).toEqual({ byOrigin:false, culture:'greek', year:1066, faith:'catholic',
@@ -467,7 +488,7 @@ test('an item with an origin paints by it, and an item without one follows its h
     expect(result.plainWornKey).not.toContain(encodeURIComponent('#c9c2a2'));
     expect(result.pureBeforeMove).toBe(true);
     expect(result.moved.byOrigin).toBe(false);
-    expect(result.moved.culture).toBe('frankish');
+    expect(result.moved.culture).toBe('probe_franks');
     expect(result.moved.art.metals).toEqual(['#c9c2a2']);
     expect(result.pixels).toEqual({ originDiffersFromGreek:true, frank1066DiffersFromOrigin:true,
       frank850MatchesOrigin:true, originUnmovedByYear:true });

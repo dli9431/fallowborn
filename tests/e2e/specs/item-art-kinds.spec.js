@@ -9,11 +9,13 @@ dependsOnRuntime(__filename, [
   'js/items.js',
   'js/mods.js',
   'data/eras.js',
-  'data/cultures.js'
+  'data/cultures.js',
+  'data/item_carry.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
-const { openGameWithMods } = require('../support/game/stored-mod');
+/* These openers also load the figure files, which the worn and held
+   pictures on the paper doll need. */
+const { openGame, openGameWithMods } = require('../support/figure-files');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -197,9 +199,16 @@ test('each regional kind paints deterministically at every item size',
       };
     }, { kinds:KINDS, sizes:SIZES });
 
+    /* A held kind with a carry record (data/item_carry.js, 3f503659) is
+       also drawn carried on the standing figure, so each hand inset
+       paint draws it twice. */
+    const CARRIED = ['flangedMace', 'kiteShield', 'hideShield', 'compositeBow', 'quiver',
+      'reliquary', 'prayerBeads'];
+    const insetSizes = SIZES.filter(function (size) { return size.indexOf('inset') === 0; });
     const expectedCounts = {};
     KINDS.forEach(function (kind) {
-      expectedCounts[kind + '|art|art_kind_probe_' + kind] = SIZES.length * 2;
+      expectedCounts[kind + '|art|art_kind_probe_' + kind] = SIZES.length * 2 +
+        (CARRIED.indexOf(kind) >= 0 ? insetSizes.length * 2 : 0);
     });
     expect(result.counts).toEqual(expectedCounts);
     SIZES.forEach(function (size) {
@@ -282,8 +291,12 @@ test('imported JSON mod items draw with the regional kinds they name',
       'francisca|art|art_kinds_throwing_axe',
       'torc|art|art_kinds_silver_torc'
     ]);
+    /* The bow and the quiver have carry records (data/item_carry.js), so
+       the figure draws each in its inset panel and carried on the body. */
     expect(result.steppeFigure).toEqual([
       'compositeBow|art|art_kinds_horse_bow',
+      'compositeBow|art|art_kinds_horse_bow',
+      'quiver|art|art_kinds_arrow_case',
       'quiver|art|art_kinds_arrow_case'
     ]);
   });

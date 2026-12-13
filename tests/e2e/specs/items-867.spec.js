@@ -7,7 +7,8 @@ dependsOnRuntime(__filename, [
 
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
-const { openGameWithMods } = require('../support/game/stored-mod');
+// Also loads the figure files the worn and held drawings need.
+const { openGameWithMods } = require('../support/figure-files');
 const { startDeterministicGame } = require('../support/game/start');
 
 // Every case boots its own page.
@@ -288,15 +289,28 @@ test('an imported item can use the new art details and place limits',
         FB.paintPaperDoll(canvas, s.chars[me], s);
         return canvas.toDataURL();
       }
+      /* The pouch hangs from the belt at the hip, where the layers dressed
+         over the waist (regional over-garments, cloaks and sleeves) may
+         cover it on the whole figure, so its row compares the figure's
+         waist layer painted alone. */
+      function waistLayer(ref) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 192;
+        canvas.height = 360;
+        FB.portraitShapes.preview(canvas, { frame:'figure', layer:'waist', slot:'waist',
+          item:FB.itemSnapshot(s, ref), spec:{ sex:'m', age:30, year:867, culture:'english' } });
+        return canvas.toDataURL();
+      }
       const details = input.details.map(function (row) {
         const id = row[0], slot = row[1], key = row[2];
         const ref = FB.grantItem(s, id), def = FBDATA.items[id], art = def.art;
         const plain = Object.assign({}, art);
         delete plain[key];
         FB.equipItem(s, me, slot, ref);
-        const before = [picture(ref), figure()];
+        const worn = key === 'pouch' ? function () { return waistLayer(ref); } : figure;
+        const before = [picture(ref), worn()];
         def.art = plain;
-        const after = [picture(ref), figure()];
+        const after = [picture(ref), worn()];
         def.art = art;
         FB.unequipItem(s, me, slot);
         return [key, before[0] !== after[0], before[1] !== after[1]];

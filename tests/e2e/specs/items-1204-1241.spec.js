@@ -10,7 +10,8 @@ dependsOnRuntime(__filename, [
 ]);
 
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
+// Also loads the figure files the worn pictures need.
+const { openGame } = require('../support/figure-files');
 const { startDeterministicGame } = require('../support/game/start');
 
 // Every case boots its own page.
