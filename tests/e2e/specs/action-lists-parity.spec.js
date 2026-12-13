@@ -11,8 +11,9 @@
    A change that alters a list on purpose records it in its own
    tests/e2e/fixtures/action-lists/changes-<card>.json, applied on top of the
    baseline in card order (README.md there describes the format). The 867 and
-   1066 Western serf and freeholder lists are pinned: no changes file may name
-   them, and they are compared with the baseline as recorded.
+   1066 Western serf and freeholder lists are pinned: only an approved
+   revision card in PINNED_REVISIONS may name them, so they are compared with
+   the baseline as recorded plus those revisions.
 
    A difference names the date, start, role and focus or deed id. The live list
    of a differing or unrecorded start is printed to the test output on a line
@@ -62,11 +63,16 @@ const ROLES = [
   { id:'court_figure', bookmark:'451', scenario:'aetius_451' }
 ];
 
-// The 867 and 1066 Western serf and freeholder lists never change.
+// The 867 and 1066 Western serf and freeholder lists change only through an
+// approved revision card.
 const PINNED = [
   'start:867:serf', 'start:867:farmer', 'start:1066:serf', 'start:1066:farmer',
   'role:serf_867', 'role:freeholder_867', 'role:serf_1066', 'role:freeholder_1066'
 ];
+// FR16: shared ruler-grouped deeds (technology, abbeys, papacy, holy war) sit
+// in Personal decisions for unlanded and unfree characters, and the unfree are
+// not offered Abbeys and patronage.
+const PINNED_REVISIONS = ['FR16'];
 
 /* ---------- pure fixture handling (Node) ---------- */
 
@@ -121,7 +127,9 @@ function applyChanges(baseline, files, pinned) {
       throw new Error(name + ' must be {schema:1, card:"' + cardOf(name) + '", lists:{...}}');
     }
     Object.keys(data.lists).forEach(function (key) {
-      if (pinned.indexOf(key) >= 0) throw new Error(name + ' changes the pinned list ' + key);
+      if (pinned.indexOf(key) >= 0 && PINNED_REVISIONS.indexOf(data.card) < 0) {
+        throw new Error(name + ' changes the pinned list ' + key);
+      }
       if (!Object.prototype.hasOwnProperty.call(lists, key)) throw new Error(name + ' changes the unrecorded list ' + key);
       const change = data.lists[key], list = lists[key];
       if (!plainObject(change)) throw new Error(name + ' ' + key + ' must be an object');
@@ -402,8 +410,7 @@ function checkList(info, key, live, required) {
     info.annotations.push({ type:'unrecorded action list', description:key });
     return required ? [key + ' is not recorded in tests/e2e/fixtures/action-lists'] : [];
   }
-  const expected = PINNED.indexOf(key) >= 0 ? BASELINE[key] : EXPECTED[key];
-  const differences = compareLists(key, expected, live);
+  const differences = compareLists(key, EXPECTED[key], live);
   if (differences.length) console.log('ACTION_LISTS_LIVE ' + JSON.stringify({ key:key, list:live }));
   return differences;
 }
@@ -423,12 +430,15 @@ function bootDate(date) {
 /* ---------- cases ---------- */
 
 test.describe('recorded action lists', function () {
-  test('changes files apply in card order and never name the pinned Western serf and freeholder lists', function () {
+  test('changes files apply in card order and only approved revisions name the pinned Western serf and freeholder lists', function () {
     if (EXPECTED_ERROR) throw EXPECTED_ERROR;
+    const revised = applyChanges(BASELINE, changeFiles(DIRECTORY).filter(function (file) {
+      return PINNED_REVISIONS.indexOf(cardOf(path.basename(file))) >= 0;
+    }), PINNED);
     for (const key of PINNED) {
       expect(BASELINE[key], key + ' is recorded').toBeTruthy();
       expect(WESTERN, key + ' was recorded in a Western county').toContain(BASELINE[key].meta.county);
-      expect(canonical(EXPECTED[key]), key + ' is unchanged by every changes file').toBe(canonical(BASELINE[key]));
+      expect(canonical(EXPECTED[key]), key + ' is changed only by the approved revisions').toBe(canonical(revised[key]));
     }
     for (const role of ROLES) expect(BASELINE['role:' + role.id], 'role ' + role.id + ' is recorded').toBeTruthy();
     for (const date of DATES) expect(recordedStarts(date).length, date + ' has recorded starts').toBeGreaterThan(0);

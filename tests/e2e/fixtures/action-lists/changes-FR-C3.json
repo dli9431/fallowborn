@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "card": "FR-C3",
+  "lists": {
+    "role:count": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "role:king": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""},
+        "west_levy_heregeld": {"label": "🪙 Levy the heregeld", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1066:harald_1066": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""},
+        "west_levy_leidang": {"label": "⛵ Call the leidang dues", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1066:harold_1066": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""},
+        "west_levy_heregeld": {"label": "🪙 Levy the heregeld", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1066:william_1066": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1096:alexios_1096": {
+      "deeds": {
+        "levy_east_kapnikon": {"label": "🔥 Levy the kapnikon", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""},
+        "levy_east_synone": {"label": "🌾 Requisition the synone", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1096:bohemond_1096": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1096:godfrey_1096": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1096:matilda_1096": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1096:raymond_1096": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1096:rodrigo_diaz_1096": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1204:baldwin_1204": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1204:laskaris_1204": {
+      "deeds": {
+        "levy_east_kapnikon": {"label": "🔥 Levy the kapnikon", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""},
+        "levy_east_synone": {"label": "🌾 Requisition the synone", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1241:frederick_1241": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:1241:yaroslav_1241": {
+      "deeds": {
+        "levy_east_tribute_round": {"label": "🛷 Ride the tribute round", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:476:nepos_476": {
+      "focuses": {
+        "govern": {"label": "🏛 Govern from the praetorium", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 1.2, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:476:peroz_sasanian_476": {
+      "focuses": {
+        "govern": {"label": "🏛 Govern the demesne", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 6, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:476:syagrius_476": {
+      "focuses": {
+        "govern": {"label": "🏛 Govern from the praetorium", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 2.25, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:493:clovis_493": {
+      "focuses": {
+        "govern": {"label": "👑 Ride the round of royal estates", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0.6, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:568:chilperic_568": {
+      "focuses": {
+        "govern": {"label": "⚖ Judge and gather the dues", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0.45, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:568:guntram_568": {
+      "focuses": {
+        "govern": {"label": "⚖ Judge and gather the dues", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0.45, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:568:justin_568": {
+      "focuses": {
+        "govern": {"label": "🏛 Govern through the officials", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 23.55, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} },
+      "deeds": {
+        "settle_waste": {"label": "🌱 Settle the wasteland…", "section": "realm", "typeSection": "ruler", "can": false, "reason": "You need at least 250 s (now 73 s)."} } },
+    "start:568:khosrow_568": {
+      "focuses": {
+        "govern": {"label": "🏛 Hold court with the great houses", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 5.55, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:568:sigebert_568": {
+      "focuses": {
+        "govern": {"label": "⚖ Judge and gather the dues", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 0.9, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:634:heraclius_634": {
+      "focuses": {
+        "govern": {"label": "🏛 Govern through the officials", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 20.1, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:634:umar_634": {
+      "focuses": {
+        "govern": {"label": "🏛 Sit with the community", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 1.95, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:711:roderic_711": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:711:serf": {
+      "focuses": {
+        "toil": {"label": "Work the family farm", "can": true, "reason": "", "preview": {"daily": [], "notes": ["Each season, injury risk: 9.5%; health lost per injury: 1."], "seasonal": [{"amount": 2, "reward": true, "type": "gold"}], "training": []}} } },
+    "start:711:tariq_711": {
+      "focuses": {
+        "govern": {"label": "🏛 Keep the diwan’s rolls", "can": true, "reason": "", "preview": {"daily": [], "notes": ["County support: 3 per season"], "seasonal": [{"amount": 1.2, "reward": true, "type": "gold"}], "training": [{"dailyChance": 0.002083333, "seasonChance": 0.171133011, "skill": "ste"}]}} } },
+    "start:800:charlemagne_800": {
+      "deeds": {
+        "west_levy_census": {"label": "📜 Call in the census and tolls", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""},
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:800:irene_800": {
+      "deeds": {
+        "levy_east_kapnikon": {"label": "🔥 Levy the kapnikon", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""},
+        "levy_east_synone": {"label": "🌾 Requisition the synone", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:800:louis_800": {
+      "deeds": {
+        "west_levy_census": {"label": "📜 Call in the census and tolls", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""},
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:867:aethelred_wessex_867": {
+      "deeds": {
+        "west_levy_church_tithe": {"label": "⛪ Take a share of the church tithe", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } },
+    "start:867:halfdan_york_867": {
+      "deeds": {
+        "west_levy_leidang": {"label": "⛵ Call the leidang dues", "section": "realm", "typeSection": "deeds", "can": true, "reason": ""} } }
+  }
+}

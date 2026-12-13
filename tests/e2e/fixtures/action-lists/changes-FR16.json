@@ -1,0 +1,371 @@
+{
+  "schema": 1,
+  "card": "FR16",
+  "lists": {
+    "role:adult_heir": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "role:child": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "role:court_figure": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "role:following_leader": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "role:freeholder_1066": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "role:freeholder_867": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "role:gentry": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "role:serf_1066": {
+      "deeds": {
+        "abbeys": null } },
+    "role:serf_867": {
+      "deeds": {
+        "abbeys": null } },
+    "start:1066:apprentice": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1066:farmer": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1066:knight": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1066:monk": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "papacy": {"label": "⛪ Papacy & College…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1066:serf": {
+      "deeds": {
+        "abbeys": null } },
+    "start:1066:soldier": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1066:thegn_household_1066": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1096:apprentice": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "great_holy_war_status": {"label": "⚔ Holy war campaign…", "section": "war", "typeSection": "personal", "can": true, "reason": ""},
+        "join_great_holy_war": {"label": "✝ Take the cross…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1096:farmer": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "great_holy_war_status": {"label": "⚔ Holy war campaign…", "section": "war", "typeSection": "personal", "can": true, "reason": ""},
+        "join_great_holy_war": {"label": "✝ Take the cross…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1096:guard_recruit_1096": {
+      "deeds": {
+        "great_holy_war_status": {"label": "⚔ Holy war campaign…", "section": "war", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1096:knight": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "great_holy_war_status": {"label": "⚔ Holy war campaign…", "section": "war", "typeSection": "personal", "can": true, "reason": ""},
+        "join_great_holy_war": {"label": "✝ Take the cross…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1096:mainz_jewish_household_1096": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "great_holy_war_status": {"label": "⚔ Holy war campaign…", "section": "war", "typeSection": "personal", "can": true, "reason": ""},
+        "join_great_holy_war": {"label": "📯 Answer the holy war…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1096:monk": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "great_holy_war_status": {"label": "⚔ Holy war campaign…", "section": "war", "typeSection": "personal", "can": true, "reason": ""},
+        "join_great_holy_war": {"label": "✝ Take the cross…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "papacy": {"label": "⛪ Papacy & College…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1096:pilgrim_household_1096": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "great_holy_war_status": {"label": "⚔ Holy war campaign…", "section": "war", "typeSection": "personal", "can": true, "reason": ""},
+        "join_great_holy_war": {"label": "✝ Take the cross…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1096:serf": {
+      "deeds": {
+        "great_holy_war_status": {"label": "⚔ Holy war campaign…", "section": "war", "typeSection": "personal", "can": true, "reason": ""},
+        "abbeys": null } },
+    "start:1096:soldier": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "great_holy_war_status": {"label": "⚔ Holy war campaign…", "section": "war", "typeSection": "personal", "can": true, "reason": ""},
+        "join_great_holy_war": {"label": "✝ Take the cross…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1204:apprentice": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1204:constantinople_household_1204": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1204:constantinople_merchant_household_1204": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1204:farmer": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1204:guard_recruit_1204": {
+      "deeds": {
+        "abbeys": null } },
+    "start:1204:knight": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1204:monk": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "papacy": {"label": "⛪ Papacy & College…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1204:qipchaq_leader_1204": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1204:serf": {
+      "deeds": {
+        "abbeys": null } },
+    "start:1204:soldier": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:alexander_1241": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:apprentice": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:batu_1241": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:farmer": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:hungarian_village_household_1241": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:knight": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:koten_1241": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:kyiv_refugee_household_1241": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:monk": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "papacy": {"label": "⛪ Papacy & College…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:novgorod_household_1241": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:1241:serf": {
+      "deeds": {
+        "abbeys": null } },
+    "start:1241:soldier": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:451:aetius_451": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:451:attila_451": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:451:farmer_451": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:451:federate_soldier_451": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:451:gallic_curialis_451": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:cleric_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:court_service_household_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:craftsman_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:curialis_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:farmer_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:federate_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:mobile_household_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:oghur_leader_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:pontic_leader_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:476:saragur_leader_476": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:493:cleric_493": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:493:craftsman_493": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:493:curialis_493": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:493:farmer_493": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:568:craftsman_568": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:568:farmer_568": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:568:ravenna_household_568": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:634:craftsman_634": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:634:ctesiphon_household_634": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:634:damascus_household_634": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:634:farmer_634": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:634:frontier_household_634": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:634:medina_household_634": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:711:apprentice": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:711:crossing_soldier_711": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:711:farmer": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:711:knight": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:711:monk": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "papacy": {"label": "⛪ Papacy & College…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:711:serf": {
+      "deeds": {
+        "abbeys": null } },
+    "start:711:soldier": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:711:toledo_household_711": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:800:aachen_household_800": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:800:apprentice": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:800:baghdad_copyist_800": {
+      "deeds": {
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:800:farmer": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:800:knight": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:800:monk": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "papacy": {"label": "⛪ Papacy & College…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:800:serf": {
+      "deeds": {
+        "abbeys": null } },
+    "start:800:soldier": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:867:apprentice": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:867:farmer": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:867:knight": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:867:monk": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""},
+        "papacy": {"label": "⛪ Papacy & College…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:867:serf": {
+      "deeds": {
+        "abbeys": null } },
+    "start:867:soldier": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } },
+    "start:867:york_household_867": {
+      "deeds": {
+        "abbeys": {"label": "⛪ Abbeys and patronage…", "section": "faith", "typeSection": "personal", "can": true, "reason": ""},
+        "adopt_tech": {"label": "💡 Technology…", "section": "realm", "typeSection": "personal", "can": true, "reason": ""} } }
+  }
+}

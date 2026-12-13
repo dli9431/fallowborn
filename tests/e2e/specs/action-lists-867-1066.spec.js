@@ -13,7 +13,8 @@
      that belongs to another role;
    - the recorded lists in tests/e2e/fixtures/action-lists with every
      changes file applied, changes-FD15.json included. The pinned Western serf
-     and freeholder lists are compared with the baseline as recorded. A
+     and freeholder lists are compared with the baseline as recorded plus the
+     approved revision cards in PINNED_REVISIONS. A
      differing list is printed on a line beginning ACTION_LISTS_LIVE.
    Staged households then take each family's culture and faith in place, to
    show its wording and the numbers a few variants change, and a JSON mod
@@ -54,11 +55,16 @@ const DATES = ['867', '1066'];
 const CHUNK = 6;
 // Western counties an ordinary start prefers, in order, when the start allows one.
 const WESTERN = ['london', 'winchester', 'lewes', 'paris', 'aachen', 'barcelona'];
-// The 867 and 1066 Western serf and freeholder lists never change.
+// The 867 and 1066 Western serf and freeholder lists change only through an
+// approved revision card.
 const PINNED = [
   'start:867:serf', 'start:867:farmer', 'start:1066:serf', 'start:1066:farmer',
   'role:serf_867', 'role:freeholder_867', 'role:serf_1066', 'role:freeholder_1066'
 ];
+// FR16: shared ruler-grouped deeds (technology, abbeys, papacy, holy war) sit
+// in Personal decisions for unlanded and unfree characters, and the unfree are
+// not offered Abbeys and patronage.
+const PINNED_REVISIONS = ['FR16'];
 // Recorded roles that are a 867 or 1066 start as begun.
 const ROLES = [
   { id:'serf_867', bookmark:'867', scenario:'serf' },
@@ -200,14 +206,17 @@ function changeFiles() {
 }
 
 /* The baseline with every changes file applied in card order. null removes
-   an id; a record replaces or adds it; a pinned list may not be named. */
+   an id; a record replaces or adds it; only an approved revision card may name
+   a pinned list. */
 function applyChanges(baseline, files) {
   const lists = JSON.parse(JSON.stringify(baseline));
   files.forEach(function (file) {
     const name = path.basename(file), data = readJson(file);
     if (data.schema !== 1 || data.card !== cardOf(name) || !plainObject(data.lists)) throw new Error(name + ' is malformed');
     Object.keys(data.lists).forEach(function (key) {
-      if (PINNED.indexOf(key) >= 0) throw new Error(name + ' changes the pinned list ' + key);
+      if (PINNED.indexOf(key) >= 0 && PINNED_REVISIONS.indexOf(data.card) < 0) {
+        throw new Error(name + ' changes the pinned list ' + key);
+      }
       if (!Object.prototype.hasOwnProperty.call(lists, key)) throw new Error(name + ' changes the unrecorded list ' + key);
       const change = data.lists[key], list = lists[key];
       ['focuses', 'deeds'].forEach(function (field) {
@@ -267,11 +276,12 @@ let EXPECTED = null, EXPECTED_ERROR = null;
 try { EXPECTED = applyChanges(BASELINE, changeFiles()); }
 catch (error) { EXPECTED_ERROR = error; }
 
-// The recorded list a live list must equal; pinned lists as first recorded.
+// The recorded list a live list must equal; pinned lists as first recorded
+// plus their approved revisions.
 function checkRecorded(key, live) {
   if (EXPECTED_ERROR) throw EXPECTED_ERROR;
   if (!Object.prototype.hasOwnProperty.call(EXPECTED, key)) return [key + ' is not recorded'];
-  const differences = compareLists(key, PINNED.indexOf(key) >= 0 ? BASELINE[key] : EXPECTED[key], live);
+  const differences = compareLists(key, EXPECTED[key], live);
   if (differences.length) console.log('ACTION_LISTS_LIVE ' + JSON.stringify({ key:key, list:live }));
   return differences;
 }
@@ -694,7 +704,12 @@ test('the fixed lists match the recorded lists, and changes-FD15.json names only
     expect(PINNED, key + ' is not pinned').not.toContain(key);
     expect(/^start:(867|1066):/.test(key) || ['role:gentry', 'role:king'].indexOf(key) >= 0, key).toBe(true);
   });
-  for (const key of PINNED) expect(canonical(EXPECTED[key]), key + ' is unchanged').toBe(canonical(BASELINE[key]));
+  const revised = applyChanges(BASELINE, changeFiles().filter(function (file) {
+    return PINNED_REVISIONS.indexOf(cardOf(path.basename(file))) >= 0;
+  }));
+  for (const key of PINNED) {
+    expect(canonical(EXPECTED[key]), key + ' is changed only by the approved revisions').toBe(canonical(revised[key]));
+  }
   for (const date of DATES) {
     const recorded = Object.keys(BASELINE).filter(function (key) { return key.indexOf('start:' + date + ':') === 0; })
       .map(function (key) { return key.slice(('start:' + date + ':').length); }).sort();
