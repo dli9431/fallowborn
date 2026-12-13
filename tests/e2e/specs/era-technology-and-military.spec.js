@@ -20,6 +20,8 @@ dependsOnRuntime(__filename, [
   'js/actions.js',
   'js/events.js',
   'js/mods.js',
+  'js/rise_paths.js',
+  'data/rise_slave_soldiers.js',
   'js/ui_panels.js'
 ]);
 
@@ -340,9 +342,25 @@ test('runtime mods may replace the historic raid families and are validated',
         fallback:FBDATA.raidingTraditions.fallbackProfile,
         cultures:FBDATA.raidingTraditions.cultures.length > 0
       };
+      /* The shipped captive rule now names removed raid families and is inert.
+         A rule a mod authors must still name families that exist. */
+      function captives(families) {
+        const row = JSON.parse(JSON.stringify(FBDATA.risePaths.guard_soldier));
+        row.captives.profiles = families;
+        try {
+          FB.mods.apply({ risePaths:{ guard_soldier:row } });
+          return '';
+        } catch (error) {
+          return error.message;
+        }
+      }
+      out.removedFamily = captives(['northmen']);
+      out.keptFamily = captives(['e2e_raiders']);
       return out;
     });
     expect(result.valid).toBe('');
+    expect(result.removedFamily).toContain('risePaths.guard_soldier.captives.profiles[0]');
+    expect(result.keptFamily).toBe('');
     expect(result.unknownProfile).toContain('raidingTraditions.victims[0].profile');
     expect(result.emptyRule).toContain('must name cultures, faiths or both.');
     expect(result.unknownCulture).toContain('references unknown id e2e_missing');
