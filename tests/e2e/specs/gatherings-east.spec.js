@@ -3,6 +3,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
   'index.html',
   'data/gatherings_east.js',
+  'data/gatherings_west.js',
   'data/circus_factions.js',
   'data/tournaments.js',
   'js/tournaments.js',
@@ -197,8 +198,13 @@ test('AI courts choose East programmes by their hosting weights', async function
   const caucasus = { profile:'east_caucasus_courts', chance:0.12, programmes:{ east_imperial_banquet:1 } };
   const slavic = { profile:'east_slavic_courts', chance:0.12, programmes:{ east_slavic_summer:1 } };
   const steppe = { profile:'east_steppe_courts', chance:0.12, programmes:{ east_steppe_games:3, east_kurultai:1 } };
+  /* A Frankish court reads the West hosts profile (545d2b6f), never an East one. */
+  const frankish = result.terms.frankish;
+  delete result.terms.frankish;
+  expect(frankish && frankish.profile, 'a Frankish court keeps its own West profile').toBe('west_frankish_hosts');
+  expect(Object.keys(frankish.programmes).filter(function (id) { return id.indexOf('east_') === 0; })).toEqual([]);
   expect(result.terms).toEqual({ greek:greek, armenian:caucasus, georgian:caucasus, slavic:slavic, rus:slavic,
-    turkic:steppe, khazar:steppe, magyar:steppe, frankish:null });
+    turkic:steppe, khazar:steppe, magyar:steppe });
   expect(result.picks).toEqual({
     greek:{ counts:{ east_hippodrome_blues:3, east_hippodrome_greens:3, east_imperial_banquet:2 }, draws:8 },
     steppe:{ counts:{ east_steppe_games:3, east_kurultai:1 }, draws:4 },

@@ -19,6 +19,7 @@ dependsOnRuntime(__filename, [
   'js/mobile_confederations.js','js/mobile_command.js','js/mobile_columns.js','js/expedition_programs.js',
   'js/home_authority.js','js/treasury.js','js/market.js','js/population.js','js/armies.js','js/federates.js',
   'js/governments.js','js/government_selection.js','js/government_lineage.js','js/bookmark_setup.js',
+  'js/government_ecclesiastical.js','data/bookmark_church_rulers.js',
   'js/logistics.js','js/climate.js','js/authority.js','js/technology.js','js/holywar.js','js/ui_mobile.js'
 ]);
 
@@ -288,6 +289,7 @@ async function expedition(page,info,row,revision,withoutTracks) {
           const agreement=M.row(s,this.rid).agreements.filter(function (a) {return a.status==='offered' && a.countyIds[0]===pid;})[0];
           const answer=M.review(s,{realmId:this.rid,action:'accept',terms:{agreementId:agreement.id},
             actor:holder==='player' ? {kind:'character',id:s.player.charId} : {kind:'realm',id:holder}});
+          if (answer.review && !answer.review.allowed) throw new Error('Road permission response refused: '+pid+' '+answer.review.reason+' '+JSON.stringify(answer.review.partnerConsent || null));
           if (!M.commit(s,answer)) throw new Error('Road permission response refused: '+pid+' '+answer.review.reason);
         },this);
         if (missing.length) {
@@ -424,6 +426,14 @@ for (const row of openings) {
       complete:true,road:true,paid:true,path:true,issued:true,noTeleport:true,arrived:true,conserved:true,home:true,remoteHome:true,
       original:true,valid:true,restored:true});
     expect(r.days).toBeLessThanOrEqual(60);
+    // Liège's bishop lets a host pass in the land's own peace; recruiting there stays a treaty for the chapter.
+    const church=await page.evaluate(function () {
+      const E=FB.ecclesiasticalGovernment,s=FB.state,bishop=s.holder.liege;
+      if (!bishop || !E.active(s,bishop) || !E.row(s,bishop)) return null;
+      const terms=function (recruit) {return {externalRealmId:westernCase.rid,kind:'access',allowRecruit:recruit};};
+      return [E.decision(s,bishop,'treaty',terms(false)).allowed,E.decision(s,bishop,'treaty',terms(true)).allowed];
+    });
+    if (row.scenario==='godfrey_1096') expect(church).toEqual([true,false]);
   });
 
   test(row.scenario+' no money and changed original outside authority grant no passage',async function ({page},info) {

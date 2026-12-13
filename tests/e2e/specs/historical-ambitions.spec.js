@@ -12,6 +12,11 @@ const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 
+/* The four foundations of data/ambitions.js. The regional files
+   (data/ambitions_west.js, ambitions_east.js, ambitions_south.js) add their
+   own rows to the same table and have their own specs. */
+const FOUNDATIONS = ['normandy', 'norway', 'england', 'sicily'];
+
 // This setup is local to historical ambitions; it does not widen shared journeys.
 async function ruler(page, regions, tier) {
   await page.evaluate(function (args) {
@@ -129,18 +134,19 @@ test('Normandy targets its own duchy, charges once, and returns from one success
 
 test('all foundations use their geographic conditions and have no historical deadline', async function ({ page }) {
   await ruler(page, ['normandy', 'norway', 'england', 'sicily'], 7);
-  const result = await page.evaluate(function () {
+  const result = await page.evaluate(function (ids) {
     const s = FB.state;
     s.date.year = 1400;
-    const completed = FBDATA.historicalAmbitions.map(function (d) {
+    const completed = FBDATA.historicalAmbitions.filter(function (d) { return ids.indexOf(d.id) >= 0; }).map(function (d) {
       const q = FB.historicalAmbitionStatus(s, d.id);
       const result = FB.completeHistoricalAmbition(s, d.id);
       return { id:d.id, ready:q.ready, cost:q.cost, prestige:result && result.prestige,
         duration:result && result.endTurn - result.turn };
     });
     return { completed:completed, tier:s.player.tier };
-  });
+  }, FOUNDATIONS);
   expect(result.tier).toBe(7);
+  expect(result.completed.map(function (r) { return r.id; })).toEqual(FOUNDATIONS);
   expect(result.completed.map(function (r) { return r.ready; })).toEqual([true, true, true, true]);
   expect(result.completed.map(function (r) { return r.prestige; })).toEqual([150, 250, 250, 200]);
   for (const row of result.completed) {
@@ -152,8 +158,8 @@ test('all foundations use their geographic conditions and have no historical dea
 for (const actor of ['player', 'ai']) {
   test('all foundation announcements preserve the completing ' + actor + ' character name', async function ({ page }) {
     await ruler(page, ['normandy', 'norway', 'england', 'sicily'], 7);
-    const result = await page.evaluate(function (actor) {
-      const s = FB.state;
+    const result = await page.evaluate(function (input) {
+      const s = FB.state, actor = input.actor;
       let rid = 'player';
       let founder;
       if (actor === 'player') {
@@ -170,8 +176,8 @@ for (const actor of ['player', 'ai']) {
         s.player.provs.forEach(function (pid) { s.owner[pid] = rid; s.holder[pid] = rid; });
         FB.invalidateRealmCache();
       }
-      const completions = FBDATA.historicalAmbitions.map(function (d) {
-        return !!FB.completeHistoricalAmbition(s, d.id, rid);
+      const completions = input.ids.map(function (id) {
+        return !!FB.completeHistoricalAmbition(s, id, rid);
       });
       const messages = s.log.filter(function (entry) {
         return entry.msg && /^news\.ambition\.(normandy|norway|england|sicily)$/.test(entry.msg.key);
@@ -182,7 +188,7 @@ for (const actor of ['player', 'ai']) {
       s.realms[rid].name = 'Renamed realm';
       return { completions:completions, founder:founder,
         messages:messages.map(function (msg) { return FB.renderMessage(msg, { state:s }); }) };
-    }, actor);
+    }, { actor:actor, ids:FOUNDATIONS });
     expect(result.completions).toEqual([true, true, true, true]);
     expect(result.messages.sort()).toEqual([
       result.founder + ' establishes Normandy.',

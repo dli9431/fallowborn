@@ -1167,7 +1167,7 @@
       // its actual burden through their executive and constituency.
       q.partnerConsent = FB.civicGovernment && FB.civicGovernment.active(s,a.partnerId)
         ? FB.civicGovernment.decision(s,a.partnerId,'treaty',partnerTerms)
-        : Q.consent(s,request.actor,'treaty',{externalRealmId:rid,kind:a.kind});
+        : Q.consent(s,request.actor,'treaty',{externalRealmId:rid,kind:a.kind,allowRecruit:a.allowRecruit});
       if (!q.partnerConsent.allowed) return no('partner');
       if (a.extraction) {
         if (!extractionLocal(s,rid,a.extraction.countyId) || s.holder[a.extraction.countyId]!==a.partnerId) return no('partner');

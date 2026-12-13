@@ -7992,6 +7992,8 @@ window.FB = window.FB || {};
     };
     if (typed.tributeOut) parts.tributeDues = typed.tributeOut;
     Object.defineProperty(parts, 'sources', { value:typed.lines, enumerable:false });
+    // The customary settlement assessment the typed sources are drawn from.
+    Object.defineProperty(parts, 'customary', { value:fiscal.tax, enumerable:false });
     // The county that has the ruler's court feeds it instead of paying tax.
     // The lines above still count that county, and these two correct them.
     const host = FB.courtTravel.host(state);
