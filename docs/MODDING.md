@@ -4488,16 +4488,18 @@ resident, so the activity wait also spaces requests.
 | Field | Meaning |
 |---|---|
 | `label` | The venue's name. Required for a new venue |
+| `desc` | Optional short description shown in the activity's Details on the character sheet. Without it a new venue shows a line naming the venue |
 | `event` | The event a meeting queues. Required for a new venue. It needs `"contextValidator": "local_folk_activity_valid"`, and each option should run `"custom": "local_folk_activity_resolve"` to start the wait |
 | `kinds` | Offered only for residents of these settlement kinds; a kind also counts as the village, town or city of its rank |
+| `eras` | Offered only in these campaign eras (`FBDATA.eras` ids) |
 | `cultures`, `faiths` | Offered only for residents of these cultures (ancestors included) and faiths |
 | `cooldownDays` | Days since the last activity with that resident before this venue is open, in place of `localFolkActivityCooldownDays` |
 
 The default venues `commons`, `work`, `worship` and `hospitality` may replace `label`,
-`event` and `cooldownDays`; they are offered everywhere, so they take no gates. The
-character sheet lists those four. A new venue is available to
-`FB.localFolkVenueIds(state, characterId)`, `FB.localFolkActivityStatus` and
-`FB.beginLocalFolkActivity`, and has no button on the sheet.
+`desc`, `event` and `cooldownDays`; they are offered everywhere, so they take no gates.
+The character sheet lists those four first, then each other venue whose gates fit the
+resident, in id order. `FB.localFolkVenueIds(state, characterId)` returns that list and
+`FB.beginLocalFolkActivity` starts a meeting.
 
 ```json
 {
