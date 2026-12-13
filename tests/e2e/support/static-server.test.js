@@ -107,7 +107,10 @@ test('the static server reports stalled and close-time unfinished requests',
     assert.match(diagnostics[1], /socket=1 start=\S+ age=\d+ms \/js\/main\.js/);
   });
 
+// The bounded timeout turns a request that never reaches the stubbed stat into
+// a failure instead of a listening server that keeps the test process alive.
 test('the static server settles requests that finish within the close grace period',
+  { timeout: 5000 },
   async function () {
     const diagnostics = [];
     let resolveStarted;
@@ -133,7 +136,9 @@ test('the static server settles requests that finish within the close grace peri
     const responsePromise = new Promise(function (resolve, reject) {
       const request = http.get({
         host,
-        path: '/missing.js',
+        // A path in a served directory, so the request reaches the stubbed stat;
+        // a root file outside the allowlist is refused before stat.
+        path: '/js/missing.js',
         port: address.port
       }, function (response) {
         response.resume();
