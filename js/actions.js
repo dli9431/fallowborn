@@ -4607,18 +4607,41 @@ window.FB = window.FB || {};
     return null;
   }
 
-  function actionSectionId(action, layout) {
+  function actionSectionRulerHeld(state, section) {
+    if (section.deedRealmRuler) {
+      const rid = state.realms && state.realms.player && state.realms.player.alive
+        ? 'player'
+        : (FB.realmIdForRulerCharacter && state.player.charId
+          ? FB.realmIdForRulerCharacter(state, state.player.charId) : null);
+      const realm = rid && state.realms && state.realms[rid];
+      const form = realm && realm.alive && FB.governments && FB.governments.forRealm(state, rid);
+      if (form && !(form.use && form.use.territory && form.use.territory.mobileFollowing) &&
+          FB.realmTerritory && FB.realmTerritory(state, rid).length > 0) {
+        return true;
+      }
+    }
+    return actionEligibilityMet(state, section.deedConditions);
+  }
+
+  function actionSectionId(action, layout, state) {
     if (!action) return null;
     const defaults = FBDATA.deedSectionDefaults;
     const primary = action.section || action.group || defaults.theme;
     if (layout !== 'action-type') return primary;
-    if (action.actionTypeSection) return action.actionTypeSection;
     /* A section in both layouts keeps its own deeds in both. Legacy theme
        groups still honor the existing action-type preference. */
     const section = sectionById(primary);
-    if (section && section.layout === 'both') return primary;
-    return action.layoutGroup ||
+    let resolved = action.actionTypeSection ||
+      (section && section.layout === 'both' ? primary : null) ||
+      action.layoutGroup ||
       defaults[action.flow === 'choices' ? 'choices' : 'immediate'];
+    const target = sectionById(resolved);
+    const s = state === undefined ? FB.state : state;
+    if (target && target.deedConditions && target.fallbackSection &&
+        s && s.player && !actionSectionRulerHeld(s, target)) {
+      resolved = target.fallbackSection;
+    }
+    return resolved;
   }
 
   function sectionAvailable(state, section) {
@@ -4630,7 +4653,8 @@ window.FB = window.FB || {};
     const errors = [], seen = {}, singletonTypes = {};
     const refs = references || FBDATA;
     const fields = { id:1, type:1, order:1, layout:1, label:1, subhead:1,
-      statusLine:1, availability:1, open:1, system:1, systems:1 };
+      statusLine:1, availability:1, deedConditions:1, deedRealmRuler:1,
+      fallbackSection:1, open:1, system:1, systems:1 };
     if (!Array.isArray(sections)) return ['deedSections must be an array.'];
     for (const section of sections) {
       const path = 'deedSections.' + (section && section.id);
@@ -4676,6 +4700,28 @@ window.FB = window.FB || {};
       if (section.availability !== undefined) {
         validateActionConditions(section.availability, path + '.availability', refs, errors, false);
       }
+      if ((section.deedConditions !== undefined) !== (section.fallbackSection !== undefined)) {
+        errors.push(path + ' must supply both deedConditions and fallbackSection together.');
+      }
+      if (section.deedConditions !== undefined) {
+        if (section.type !== 'deeds' || section.layout !== 'action-type') {
+          errors.push(path + '.deedConditions requires an action-type deeds section.');
+        }
+        validateActionConditions(section.deedConditions, path + '.deedConditions', refs, errors, false);
+      }
+      if (section.deedRealmRuler !== undefined &&
+          (typeof section.deedRealmRuler !== 'boolean' || section.deedConditions === undefined)) {
+        errors.push(path + '.deedRealmRuler must be a boolean paired with deedConditions.');
+      }
+      if (section.fallbackSection !== undefined) {
+        const fallback = typeof section.fallbackSection === 'string'
+          ? sectionById(section.fallbackSection, sections) : null;
+        if (!fallback || fallback.id === section.id || fallback.type !== 'deeds' ||
+            (fallback.layout !== 'action-type' && fallback.layout !== 'both') ||
+            fallback.deedConditions !== undefined) {
+          errors.push(path + '.fallbackSection must name another unconditional action-type or both deeds section.');
+        }
+      }
     }
     return errors;
   };
@@ -4702,7 +4748,7 @@ window.FB = window.FB || {};
     items:function (state, section, layout, listed) {
       if (!sectionAvailable(state, section)) return [];
       return (listed || FB.listInstants(state, { deferEligibility:true })).filter(function (item) {
-        return actionSectionId(item.a, layout) === section.id;
+        return actionSectionId(item.a, layout, state) === section.id;
       });
     },
     text:function (state, section, field) {

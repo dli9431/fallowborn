@@ -69,10 +69,21 @@ for (const bookmark of ['867', '1066']) {
               return section.type === 'focus' || (section.type === 'deeds' &&
                 FB.deeds.items(s, section, layout, listed).length);
             }).map(function (section) { return section.id; });
+            const expectedActionType = function (action) {
+              let target = action.layoutGroup || (action.flow === 'choices' ? 'personal' : 'deeds');
+              const rule = target === 'ruler'
+                ? FBDATA.deedSections.find(function (row) { return row.id === 'ruler'; }) : null;
+              const realmRuler = !!(rule && rule.deedRealmRuler && s.realms && s.realms.player &&
+                s.realms.player.alive && Array.isArray(s.player.provs) && s.player.provs.length > 0);
+              if (rule && rule.deedConditions && !realmRuler &&
+                  !FB.actionConditions.met(s, rule.deedConditions)) {
+                target = rule.fallbackSection;
+              }
+              return target;
+            };
             const legacyPlacement = listed.every(function (item) {
               return FB.deeds.sectionForAction(item.a, layout) === (actionType
-                ? (item.a.layoutGroup || (item.a.flow === 'choices' ? 'personal' : 'deeds'))
-                : item.a.group);
+                ? expectedActionType(item.a) : item.a.group);
             });
             return { sections:sections.map(function (section) { return section.id; }),
               populated:populated, legacyPlacement:legacyPlacement,
@@ -83,6 +94,10 @@ for (const bookmark of ['867', '1066']) {
           expect(snapshot.legacyPlacement).toBe(true);
           expect(snapshot.pure).toBe(true);
           expect(snapshot.errors).toEqual([]);
+          if (actionType) {
+            if (scenario === 'farmer') expect(snapshot.populated).not.toContain('ruler');
+            else expect(snapshot.populated).toContain('ruler');
+          }
           await waitForUiRefresh(page);
           expect(await page.locator('#tab-actions [data-action-section]').evaluateAll(function (nodes) {
             return nodes.map(function (node) { return node.getAttribute('data-action-section'); });
@@ -175,7 +190,12 @@ test('invalid section mods leave both registries and projections intact',
         { deedSections:[{ id:'work' }, { id:'work' }] },
         { deeds:[{ id:'give_alms', section:'missing_section' }] },
         { deeds:[{ id:'give_alms', actionTypeSection:'work' }] },
-        { deeds:[{ id:'give_alms', visibility:{ landlessLeader:'no' } }] }
+        { deeds:[{ id:'give_alms', visibility:{ landlessLeader:'no' } }] },
+        { deedSections:[{ id:'ruler', deedConditions:{ station:'isLanded' }, fallbackSection:'work' }] },
+        { deedSections:[{ id:'ruler', deedConditions:{ station:'isLanded' }, fallbackSection:'ruler' }] },
+        { deedSections:[{ id:'e2e_bad', type:'deeds', order:85, layout:'action-type', label:'Bad',
+          deedConditions:{ station:'isLanded' } }] },
+        { deedSections:[{ id:'ruler', deedConditions:{ unknownStation:true }, fallbackSection:'personal' }] }
       ];
       return cases.map(function (mod) {
         const original = JSON.stringify({ sections:FBDATA.deedSections, deeds:FBDATA.deeds });
@@ -187,7 +207,47 @@ test('invalid section mods leave both registries and projections intact',
           focuses === FB.focuses && revision === FB.actionCatalogRevision };
       });
     });
-    expect(results).toEqual(Array.from({ length:9 }, function () { return { rejected:true, unchanged:true }; }));
+    expect(results).toEqual(Array.from({ length:13 }, function () { return { rejected:true, unchanged:true }; }));
+  });
+
+test('a serf with action-type grouping on gets no Ruler decisions section',
+  async function ({ page }, testInfo) {
+    await startParityGame(page, testInfo, { bookmark:'867',
+      code:'DEEDS-867-serf-barcelona-m-Osric' });
+    await page.locator('[data-tab="actions"]').click();
+    const result = await page.evaluate(function () {
+      FB.game.uiPrefs.groupDeedsByActionType = true;
+      FB.ui.refresh();
+      const s = FB.state;
+      const rulerSection = FBDATA.deedSections.find(function (row) { return row.id === 'ruler'; });
+      const listed = FB.listInstants(s, { deferEligibility:true });
+      const populated = FB.deeds.sections(s, 'action-type').filter(function (section) {
+        return section.type === 'deeds' && FB.deeds.items(s, section, 'action-type', listed).length;
+      }).map(function (section) { return section.id; });
+      const sharedSections = {
+        abbeys:FB.deeds.sectionForAction(FB.deeds.action('abbeys'), 'action-type'),
+        adoptTech:FB.deeds.sectionForAction(FB.deeds.action('adopt_tech'), 'action-type'),
+        papacy:FB.deeds.sectionForAction(FB.deeds.action('papacy'), 'action-type'),
+        councilMotion:FB.deeds.sectionForAction(FB.deeds.action('bring_council_motion'), 'action-type'),
+        warStatus:FB.deeds.sectionForAction(FB.deeds.action('great_holy_war_status'), 'action-type')
+      };
+      return {
+        abbeysShown:FB.instantStatus(s, 'abbeys').shown,
+        rulerItems:FB.deeds.items(s, rulerSection, 'action-type', listed).length,
+        populated:populated,
+        sharedSections:sharedSections
+      };
+    });
+    expect(result.abbeysShown).toBe(false);
+    expect(result.rulerItems).toBe(0);
+    expect(result.populated).not.toContain('ruler');
+    expect(result.sharedSections).toEqual({
+      abbeys:'personal', adoptTech:'personal', papacy:'personal',
+      councilMotion:'personal', warStatus:'personal'
+    });
+    await waitForUiRefresh(page);
+    await expect(page.locator('#tab-actions [data-action-section="ruler"]')).toHaveCount(0);
+    await expect(page.locator('#tab-actions [data-action-id="abbeys"]')).toHaveCount(0);
   });
 
 test('a mod can hide a built-in deed by condition without exposing one its handler hides',

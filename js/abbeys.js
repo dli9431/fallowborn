@@ -211,7 +211,8 @@ window.FB = window.FB || {};
     return h ? 80 + cfg().privilegeTroops * h.privileges.length : 0;
   };
   FB.abbeyAccess = function (s) {
-    return catholic(s, me(s)) && FB.ageOf(me(s), s.date.year) >= 16;
+    return !!(s && s.player && s.chars && FB.station.isFree(s.player, s) &&
+      catholic(s, me(s)) && FB.ageOf(me(s), s.date.year) >= 16);
   };
   FB.abbeyFoundationStatus = function (s) {
     const missing = [];

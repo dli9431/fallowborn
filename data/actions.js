@@ -40,6 +40,8 @@ FBDATA.deedSections = [
   { id:'personal', type:'deeds', order:90, layout:'action-type',
     label:'🌿 Personal decisions', subhead:'Personal decisions' },
   { id:'ruler', type:'deeds', order:100, layout:'action-type',
+    deedConditions:{ anyOf:[{ station:'isLanded' }, { holdsBishopric:true }, { abbeyHead:true }, { papalOffice:true }] },
+    deedRealmRuler:true, fallbackSection:'personal',
     label:'👑 Ruler decisions', subhead:'Ruler decisions' }
 ];
 FBDATA.deedSectionDefaults = { theme:'realm', choices:'personal', immediate:'deeds' };
@@ -413,7 +415,7 @@ FBDATA.deeds = [
     visibility:{ station:'isGentry', standingProgression:false, landlessRankMax:0 },
     handler:'petition_barony' },
   { id:'bring_council_motion', label:'⚖ Bring a motion before the council…', order:43,
-    section:'realm', group:'realm', flow:'choices', layoutGroup:'ruler', handler:'bring_council_motion' },
+    section:'realm', group:'realm', flow:'choices', handler:'bring_council_motion' },
   { id:'review_industry_hearings', label:'⚖ Review operating-law hearings…', order:104,
     section:'realm', group:'realm', flow:'choices', layoutGroup:'ruler', handler:'review_industry_hearings' },
   { id:'seek_castellany', label:'🏰 Seek appointment as Castellan…', order:44,
@@ -443,7 +445,7 @@ FBDATA.deeds = [
     visibility:{ anyOf:[{ episcopalClaimParty:true }, { holdsBishopric:true }] }, handler:'bishopric' },
   { id:'abbeys', systems:['abbeys'], label:'⛪ Abbeys and patronage…', order:53,
     desc:'Found or endow a religious house, seek an abbacy, and govern its estates, residents and privileges.', section:'faith', group:'faith', flow:'choices', layoutGroup:'ruler',
-    visibility:{ ageMin:16, systemsAll:['abbeys', 'papacy'] }, handler:'abbeys' },
+    visibility:{ ageMin:16, station:'isFree', systemsAll:['abbeys', 'papacy'] }, handler:'abbeys' },
   { id:'visit_diocese', systems:['papacy'], label:'🛤 Visit the diocese', order:54,
     desc:'Review an existing civil rent claim without spending a day, or make a pastoral circuit when no claim is available.', section:'faith', group:'faith', flow:'choices', cooldownDays:180,
     visibility:{ anyOf:[{ episcopalClaimParty:true }, { holdsBishopric:true }] }, handler:'visit_diocese' },
