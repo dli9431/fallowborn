@@ -97,6 +97,7 @@ const BOOT_SAMPLES = 5;
 const DPRS = [1, 2];
 
 function round2(value) { return Math.round(value * 100) / 100; }
+function round4(value) { return Math.round(value * 10000) / 10000; }
 function sorted(values) { return values.slice().sort(function (a, b) { return a - b; }); }
 function quantile(values, q) {
   const list = sorted(values);
@@ -116,9 +117,59 @@ function report(testInfo, type, figures) {
   console.log('figure-paint-budget ' + type + ' ' + JSON.stringify(row));
 }
 
+/* Runs in the page: a fixed drawing that never changes with the game,
+   timed the same way as a paint (fresh canvas, one-pixel read at the end).
+   Paint and boot times are held as multiples of its median from the same
+   run, so a slower or faster runner moves both and the ratio stays put.
+   It builds curved outlines in script and fills them with gradients and
+   strokes, the same kind of work a figure paint does. Do not change it:
+   the recorded ratios below are measured against this exact workload.
+   Installed in the page as window.__fbPaintCalibration. */
+function installCalibration() {
+  window.__fbPaintCalibration = function (width, height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const started = performance.now();
+    const ctx = canvas.getContext('2d');
+    const side = Math.min(width, height);
+    for (let i = 0; i < 120; i++) {
+      const cx = width * (0.15 + 0.7 * ((i * 37) % 101) / 100);
+      const cy = height * (0.1 + 0.8 * ((i * 53) % 103) / 102);
+      const r = side * (0.04 + 0.12 * ((i * 17) % 11) / 10);
+      const shade = 40 + (i * 29) % 160;
+      const gradient = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+      gradient.addColorStop(0, 'rgba(' + shade + ',' + (220 - shade) + ',90,0.85)');
+      gradient.addColorStop(1, 'rgba(30,' + shade + ',' + (240 - shade) + ',0.6)');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      let last = null;
+      for (let k = 0; k <= 16; k++) {
+        const a = k / 16 * Math.PI * 2;
+        const w = r * (0.7 + 0.3 * Math.sin(a * 3 + i));
+        const point = [cx + Math.cos(a) * w, cy + Math.sin(a) * w * 1.3];
+        if (!last) ctx.moveTo(point[0], point[1]);
+        else ctx.bezierCurveTo(last[0] + w * 0.2, last[1] - w * 0.1, point[0] - w * 0.1, point[1] + w * 0.2,
+          point[0], point[1]);
+        last = point;
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = 1 + i % 3;
+      ctx.strokeStyle = 'rgba(40,30,20,0.6)';
+      ctx.stroke();
+    }
+    canvas.getContext('2d').getImageData(width >> 1, height >> 2, 1, 1);
+    return performance.now() - started;
+  };
+}
+
+/* Calibration drawings per boot, timed in the booted page after the title. */
+const BOOT_CALIBRATIONS = 12;
+
 /* Runs in the page: paints every character as a cold bust and a cold
    figure, clearing the portrait cache before each paint, and times each
-   paint through a one-pixel read that makes the canvas finish its work. */
+   paint through a one-pixel read that makes the canvas finish its work.
+   One calibration drawing runs beside each character's pair of paints. */
 function measurePaints(input) {
   const dpr = FB.portraitDpr;
   const bustSize = [Math.round(96 * dpr), Math.round(108 * dpr)];
@@ -150,17 +201,19 @@ function measurePaints(input) {
     return { ms:ms, cold:FB.portraitCacheStats().coldRenders,
       pixel:[pixel[0], pixel[1], pixel[2], pixel[3]].join(',') };
   }
-  const out = { dpr:dpr, bustSize:bustSize, figureSize:figureSize, rounds:[], faults:[] };
+  const out = { dpr:dpr, bustSize:bustSize, figureSize:figureSize, rounds:[], calibration:[], faults:[] };
   for (let round = 0; round <= input.rounds; round++) {
-    const rows = {};
+    const rows = {}, calibration = [];
     sitters.forEach(function (sitter, index) {
       /* Alternate which kind goes first so neither always follows the other. */
       const order = (round + index) % 2 ? ['figure', 'bust'] : ['bust', 'figure'];
       const row = {};
       order.forEach(function (kind) { row[kind] = paint(sitter, kind); });
+      calibration.push(window.__fbPaintCalibration(figureSize[0], figureSize[1]));
       rows[sitter.key] = row;
     });
     out.rounds.push(rows);
+    out.calibration.push(calibration);
   }
   FB.clearPortraitCache();
   return out;
@@ -207,6 +260,12 @@ async function measureBoot(browser, testInfo, dpr) {
     await page.goto(targetUrl(testInfo), { waitUntil:'domcontentloaded' });
     const sample = await titled;
     expect(await page.evaluate(function () { return [FB.portraitDpr, !!FB.game.bootReady]; })).toEqual([dpr, true]);
+    await page.evaluate(installCalibration);
+    sample.calibrationMs = await page.evaluate(function (input) {
+      const out = [];
+      for (let i = 0; i < input.count; i++) out.push(window.__fbPaintCalibration(192 * input.dpr, 360 * input.dpr));
+      return out;
+    }, { count:BOOT_CALIBRATIONS, dpr:dpr });
     expect(guard.faults, 'browser contract faults').toEqual([]);
     return sample;
   } finally {
@@ -229,6 +288,7 @@ for (const dpr of DPRS) {
           });
         });
         expect(figureFiles, 'figure files loaded').toEqual([true, true]);
+        await page.evaluate(installCalibration);
         const result = await page.evaluate(measurePaints, { characters:CHARACTERS, rounds:PAINT_ROUNDS });
         expect(result.dpr).toBe(dpr);
         expect(result.bustSize).toEqual([96 * dpr, 108 * dpr]);
@@ -253,6 +313,13 @@ for (const dpr of DPRS) {
             });
           });
         });
+        /* The warm-up round's calibration drawings are discarded with its paints. */
+        const calibration = [].concat.apply([], result.calibration.slice(1));
+        expect(calibration.length, 'calibration drawings').toBe(PAINT_ROUNDS * CHARACTERS.length);
+        const calibrationMs = quantile(calibration, 0.5);
+        expect(calibrationMs, 'calibration drawing timed').toBeGreaterThan(0);
+        report(testInfo, 'calibration-paint-dpr' + dpr, Object.assign({ dpr:dpr, canvas:result.figureSize },
+          summary(calibration)));
         const budget = { figure:BASELINE[dpr].figureMs * FIGURE_FACTOR, bust:BASELINE[dpr].bustMs * BUST_FACTOR };
         ['figure', 'bust'].forEach(function (kind) {
           const byCharacter = {};
@@ -263,7 +330,8 @@ for (const dpr of DPRS) {
             firstPassMedianMs:quantile(first[kind], 0.5),
             firstPaintMs:round2(first[kind][0]),
             characterMedianMs:byCharacter
-          }, { budgetMs:round2(budget[kind]) }));
+          }, { budgetMs:round2(budget[kind]),
+            calibrationRatio:round4(quantile(samples[kind], 0.5) / calibrationMs) }));
         });
         expect(quantile(samples.figure, 0.5), 'cold figure paint median within 3 times baseline')
           .toBeLessThanOrEqual(budget.figure);
@@ -281,7 +349,14 @@ for (const dpr of DPRS) {
         expect(boot.taskMs, 'boot ' + i + ' task time').toBeGreaterThanOrEqual(boot.scriptMs);
       });
       function pick(name) { return boots.map(function (boot) { return boot[name]; }); }
+      const calibration = [].concat.apply([], pick('calibrationMs'));
+      expect(calibration.length, 'boot calibration drawings').toBe(BOOT_SAMPLES * BOOT_CALIBRATIONS);
+      const calibrationMs = quantile(calibration, 0.5);
+      expect(calibrationMs, 'boot calibration drawing timed').toBeGreaterThan(0);
       report(testInfo, 'boot-to-title-dpr' + dpr, {
+        calibrationMs:summary(calibration),
+        titleRatio:round4(quantile(pick('titleMs'), 0.5) / calibrationMs),
+        scriptRatio:round4(quantile(pick('scriptMs'), 0.5) / calibrationMs),
         dpr:dpr, boots:BOOT_SAMPLES,
         titleMs:summary(pick('titleMs')),
         scriptMs:summary(pick('scriptMs')),
