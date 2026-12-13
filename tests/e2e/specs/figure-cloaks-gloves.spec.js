@@ -201,7 +201,11 @@ test('each glove kind paints in every hand form, deterministically, and a hawkin
           row.hashes.push(gloved.hash);
           perForm[form].push(gloved.hash);
         });
-        row.formsDiffer = new Set(row.hashes).size === forms.length;
+        /* a hand on a hilt is the same closed fist as a holding hand; with no
+           item to close on the two paint alike, and every other form differs */
+        const hilt = forms.indexOf('onHilt'), held = forms.indexOf('holding');
+        row.formsDiffer = new Set(row.hashes.filter(function (h, i) { return i !== hilt; })).size === forms.length - 1;
+        row.hiltIsGrip = row.hashes[hilt] === row.hashes[held];
         out.kinds[kind] = row;
       });
       out.kindsDiffer = forms.map(function (form) { return new Set(perForm[form]).size === kinds.length; });
@@ -246,6 +250,7 @@ test('each glove kind paints in every hand form, deterministically, and a hawkin
       expect(row.repeat, kind + ' repeats in every form').toEqual(FORMS.map(function () { return true; }));
       expect(row.bare, kind + ' differs from bare hands in every form').toEqual(FORMS.map(function () { return true; }));
       expect(row.formsDiffer, kind + ' draws each form differently').toBe(true);
+      expect(row.hiltIsGrip, kind + ' closes a hand on a hilt as it grips').toBe(true);
     });
     expect(result.kindsDiffer).toEqual(FORMS.map(function () { return true; }));
     expect(result.hawking).toEqual({ rightBare:true, leftGloved:true, plainBoth:true });
