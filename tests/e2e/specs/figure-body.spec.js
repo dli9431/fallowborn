@@ -12,7 +12,7 @@ dependsOnRuntime(__filename, [
   'data/eras.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
+const { openGame } = require('../support/figure-files');
 const { installPageGuards } = require('../support/page-contract');
 
 /* The standing figure's body, legs, feet and women's shape: the body frame

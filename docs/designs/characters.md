@@ -2383,9 +2383,11 @@ the body kind's shoulders, the body item's motif, the over kind and the cloak af
 The shape kit (`part.kit`, also `FB.portraitShapes.kit`) carries three hooks every painter
 calls: `formShade(ctx, part, path)` shades the form inside the outline `path()` traces, and
 `variation(part)` and `finish(part)` return a decoration, null or `{ paint(ctx, part) }`, which
-the painter draws inside its outline. By default `variation` and `finish` return null and
-`formShade` draws nothing; js/portrait_figure.js installs the figure's form shading (soft shadow
-and light, drape and folds; see Shading, drape and folds) as `formShade`.
+the painter draws inside its outline. The empty default of `variation` and `finish` returns null
+and that of `formShade` draws nothing. js/portrait.js installs the bust's form shading as
+`formShade` at boot, and js/portrait_figure.js, when it loads, replaces it with the figure's form
+shading (soft shadow and light, drape and folds; see Shading, drape and folds), which keeps the
+same bust shading.
 `FB.portraitShapes.figure.setHook(name, fn)` installs a hook and returns the one it replaced;
 `setHook(name, null)` restores the empty default.
 
@@ -2626,7 +2628,9 @@ who takes it. Technology impact: none, since poses gate nothing.
 ### Shading, drape and folds
 
 The form shading block of js/portrait_figure.js installs `formShade`, which replaces the earlier
-flat half-alpha polygon (kept as `FB.portraitFigure.flatFormShade`, a control for tests). The hook
+flat half-alpha polygon (kept as `FB.portraitFigure.flatFormShade`, a control for tests). The bust
+part of the hook, with the soft ramp, blob and crease helpers both sizes share, lives in the eager
+js/portrait.js, so a bust is shaded the same before and after the figure files load. The hook
 clips to the outline its `path()` traces and shades in soft gradients, so the pixels across a
 garment change smoothly:
 
@@ -2917,8 +2921,10 @@ and the next paint of it asks again. The equipment sheet and the death screen re
 FB.paintFaces and their own call, so both show the placeholder and then the figure. Once the
 files are ready a paint needs no request, and the figure pixels are the same as when the files
 loaded with the page. Callers that need the figure synchronously (the preview painter, tests)
-wait for `FB.figureFiles.load` first. The bust never touches the loader. Technology impact:
-none, since this is loading only.
+wait for `FB.figureFiles.load` first: until then FB.portraitShapes.preview has only the bust
+layers and a figure look or visual key has no pose. No game screen asks for either before a paper
+doll paint. The bust never touches the loader and reads nothing the figure files install.
+Technology impact: none, since this is loading only.
 
 ### Children and infants
 

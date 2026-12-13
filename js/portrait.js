@@ -7085,6 +7085,93 @@ window.FB = window.FB || {};
     finish:function () { return null; }
   };
   var KIT_HOOKS = Object.assign({}, KIT_HOOK_DEFAULTS);
+  /* The bust's form shading. Every bust paints it, so it lives here with
+     the eager painter and is the formShade hook from boot; the figure
+     files, which load later, add the standing figure's shading and keep
+     this for the bust, so a bust has the same pixels before and after they
+     load. setHook('formShade', null) still restores the empty default. */
+  function easeStep(t) {
+    t=t<0?0:t>1?1:t;
+    return t*t*(3-2*t);
+  }
+  /* A horizontal gradient from the lit side (t 0) to the shadow side
+     (t 1) whose alpha follows curve(t), in enough stops to read smooth. */
+  function sideRamp(ctx, x0, x1, rgb, peak, curve) {
+    var g=ctx.createLinearGradient(x0,0,x1,0),i,t;
+    for(i=0;i<=12;i++){
+      t=i/12;
+      g.addColorStop(t,cssV2(rgb,Math.round(peak*curve(t)*1000)/1000));
+    }
+    return g;
+  }
+  function shadowCurve(t) { return easeStep((t-.34)/.66); }
+  function coreCurve(t) {
+    var d=(t-.2)/.15;
+    return Math.exp(-d*d);
+  }
+  function softBlob(ctx, x, y, rx, ry, rgb, alpha) {
+    SHAPE_KIT.softEllipse(ctx,x,y,rx,ry,rgb,alpha);
+  }
+  /* A soft crease: three nested strokes, each faint, so the cross section
+     is a gentle valley with no hard edge, with a two-stroke lift beside it
+     on the lit side. trace(dx) lays the centre line, offset sideways by dx. */
+  function creaseStroke(ctx, trace, w, rgb, alpha, lift, liftDx) {
+    var widths=[2.8,1.7,.8],i;
+    ctx.lineCap='round';
+    ctx.lineJoin='round';
+    for(i=0;i<widths.length;i++){
+      ctx.lineWidth=w*widths[i];
+      ctx.strokeStyle=cssV2(rgb,Math.round(alpha*.4*1000)/1000);
+      trace(0);ctx.stroke();
+    }
+    if(lift){
+      for(i=1;i<widths.length;i++){
+        ctx.lineWidth=w*widths[i];
+        ctx.strokeStyle=cssV2(lift,Math.round(alpha*.28*1000)/1000);
+        trace(liftDx);ctx.stroke();
+      }
+    }
+  }
+  function bustShade(ctx, part) {
+    var f=part.face,cl=part.cloth,q=part.quality,lx=part.spec.lightSide,sx=-lx;
+    var u=f.u||1,cx=f.throatX,W=f.shoulderHalf+22,bottom=294,s;
+    var light=shadeV2(cl.base,.3),top=f.neckTop;
+    ctx.fillStyle=sideRamp(ctx,cx-sx*W,cx+sx*W,cl.deep,.5,shadowCurve);
+    ctx.fillRect(cx-W*1.3,top,W*2.6,bottom-top);
+    ctx.fillStyle=sideRamp(ctx,cx-sx*W,cx+sx*W,light,.3,coreCurve);
+    ctx.fillRect(cx-W*1.3,top,W*2.6,bottom-top);
+    /* the near shoulder catches light along its top; the far one turns in */
+    softBlob(ctx,cx+lx*(f.neckBaseW+W)*.5,f.collarY+8*u,W*.4,7*u,light,.34);
+    for(s=-1;s<=1;s+=2){
+      softBlob(ctx,cx+s*(f.shoulderHalf+8),bottom-24*u,16*u,44*u,cl.deep,s===sx?.4:.26);
+    }
+    if(q&&q.icon)return;
+    /* folds hang from the shoulders */
+    for(s=-1;s<=1;s+=2){
+      [[1.5,.5],[2.6,.82]].forEach(function (row) {
+        var x0=cx+s*f.neckBaseW*row[0],x1=cx+s*f.shoulderHalf*row[1];
+        creaseStroke(ctx,function (dx) {
+          ctx.beginPath();
+          ctx.moveTo(x0+dx,f.collarY+5*u);
+          ctx.quadraticCurveTo(x0+s*(x1-x0)*.1+dx,(f.collarY+bottom)/2,x1+dx,bottom);
+        },2.4*u,cl.deep,s===sx?.2:.13,light,-sx*2.4*u);
+      });
+    }
+  }
+  function bustFormShade(ctx, part, path) {
+    var cl=part&&part.cloth;
+    if(!cl||!part.spec||!Array.isArray(cl.deep)||!Array.isArray(cl.base)||typeof path!=='function')return;
+    if(part.view==='figure'||!part.face||!isFinite(part.face.throatX))return;
+    ctx.save();
+    try{
+      path();
+      ctx.clip();
+      bustShade(ctx,part);
+    }finally{
+      ctx.restore();
+    }
+  }
+  KIT_HOOKS.formShade = bustFormShade;
   function paintDecoration(ctx, part, decoration) {
     if (!decoration || typeof decoration.paint !== 'function') return false;
     ctx.save();
@@ -7149,7 +7236,9 @@ window.FB = window.FB || {};
     garmentShape:garmentShape, drawItemArt:drawItemArt, GOLD:GOLD, TAU:TAU,
     kit:SHAPE_KIT, figureKind:figureKindRecord, figureShape:figureShape,
     paintFigureShape:paintFigureShape, decorate:paintDecoration, itemPart:figureItemPart,
-    garmentDetail:figureGarmentDetail
+    garmentDetail:figureGarmentDetail,
+    shading:{ sideRamp:sideRamp, shadowCurve:shadowCurve, coreCurve:coreCurve, softBlob:softBlob,
+      creaseStroke:creaseStroke, bust:bustFormShade }
   };
 
   /* The bust's layers: back behind the shoulders, then the body kind's

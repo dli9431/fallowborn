@@ -10,7 +10,7 @@ dependsOnRuntime(__filename, [
   'data/figure_kinds.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
+const { openGame } = require('../support/figure-files');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -161,7 +161,9 @@ test('every hand form paints from test pose records for both sexes deterministic
       out.today = { isDefault:today.default === true, hands:[today.arms.right.hand, today.arms.left.hand] };
       out.defaultHands = ['m', 'f'].map(function (sex) {
         const spec = { sex:sex, age:30 };
-        return H.hash(H.paint({ layer:'hands', spec:spec })) === H.hash(H.paint({ layer:'hands', pose:'today', spec:spec }));
+        /* a preview with no pose takes the selected one, the fallback for this figure */
+        return H.hash(H.paint({ layer:'hands', spec:spec })) ===
+          H.hash(H.paint({ layer:'hands', pose:FB.figurePose.fallback, spec:spec }));
       });
       out.sheet = sheet.toDataURL('image/png');
       out.pure = H.snapshot() === before;
@@ -198,13 +200,16 @@ test('the relaxed base pose turns the hands in with no palm, bends the elbows an
       const H = window.__arms, A = FB.portraitAnatomy, arms = FB.portraitArms, before = H.snapshot();
       const out = { problems:[], hems:{} };
       function check(ok, message) { if (!ok) out.problems.push(message); }
+      /* the default record, and the record a figure no rule row matches takes,
+         each with the smallest elbow bend it must keep */
+      const rest = [{ pose:'today', bend:2 }, { pose:FB.figurePose.fallback, bend:0 }];
       ['m', 'f'].forEach(function (sex) {
         const spec = { sex:sex, age:30, lightSide:1 };
-        const body = H.previewBody({ spec:spec }), frame = body.frame, hh = body.headH;
         const relaxedHands = H.paint({ layer:'hands', pose:input.poses.relaxed, spec:spec });
         const openHands = H.paint({ layer:'hands', pose:input.poses.open, spec:spec });
-        [-1, 1].forEach(function (side) {
-          const tag = sex + ' side ' + side + ': ';
+        rest.forEach(function (record) { [-1, 1].forEach(function (side) {
+          const body = H.previewBody({ spec:spec, pose:record.pose }), frame = body.frame, hh = body.headH;
+          const tag = sex + ' ' + record.pose + ' side ' + side + ': ';
           const hand = arms.handShape(body, side);
           check(hand.form === 'relaxed', tag + 'the base pose hand is ' + hand.form);
           check(hand.palm === false, tag + 'the relaxed hand shows its palm');
@@ -224,15 +229,19 @@ test('the relaxed base pose turns the hands in with no palm, bends the elbows an
           const upper = Math.atan2((a.elbowX - a.shoulderX) * side, a.elbowY - a.shoulderY);
           const fore = Math.atan2((a.wristX - a.elbowX) * side, a.wristY - a.elbowY);
           const bend = (upper - fore) * 180 / Math.PI;
-          check(bend > 2 && bend < 25, tag + 'the elbow bends ' + bend.toFixed(1) + ' degrees');
+          check(bend > record.bend && bend < 25, tag + 'the elbow bends ' + bend.toFixed(1) + ' degrees');
           check(a.wristY > a.elbowY + hh * .4, tag + 'the forearm does not hang');
-        });
+        }); });
         out.hems[sex] = ['doublet', 'tunic', 'robe'].map(function (kind) {
-          const dressed = H.previewBody({ spec:spec, kind:kind });
-          const gaps = [-1, 1].map(function (side) {
-            return Math.abs(A.armPoints(dressed, side).wristY - dressed.hemY) / dressed.headH;
+          const gaps = [], floors = [];
+          rest.forEach(function (record) {
+            const dressed = H.previewBody({ spec:spec, kind:kind, pose:record.pose });
+            floors.push(dressed.floorLength);
+            [-1, 1].forEach(function (side) {
+              gaps.push(Math.abs(A.armPoints(dressed, side).wristY - dressed.hemY) / dressed.headH);
+            });
           });
-          return { kind:kind, floor:dressed.floorLength, clear:gaps.every(function (gap) { return gap >= .2; }) };
+          return { kind:kind, floor:floors[0], clear:gaps.every(function (gap) { return gap >= .2; }) };
         });
       });
       out.pure = H.snapshot() === before;

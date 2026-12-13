@@ -6,8 +6,8 @@
 window.FBDATA = window.FBDATA || {};
 
 FBDATA.itemFinish = {
-  /* ----- Quality, rarity and wealth finish -----
-     One record per id. applies 'wornItem' finishes a worn item by quality
+  /* ----- Quality, rarity and wealth finish ----- */
+  /* One record per id. applies 'wornItem' finishes a worn item by quality
      and rarity and, optionally, the wearer's rank tier (0 to 7); every
      record that holds applies, in id order. applies 'wardrobeGarment'
      finishes a wardrobe garment no item replaces, by the wearer's rank

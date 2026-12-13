@@ -14,6 +14,7 @@ dependsOnRuntime(__filename, [
   'js/portrait_poses.js',
   'js/portrait_figure.js',
   'js/portrait_carry.js',
+  'js/main.js',
   'js/items.js',
   'js/save.js',
   'js/ui_panels.js',
@@ -36,8 +37,8 @@ dependsOnRuntime(__filename, [
   'data/eras.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { openTitle, openGame, prepareGameContent } = require('../support/game/navigation');
-const { openGameWithMods } = require('../support/game/stored-mod');
+const { openTitle, prepareGameContent } = require('../support/game/navigation');
+const { loadFigureFiles, openGame, openGameWithMods } = require('../support/figure-files');
 const { installPageGuards } = require('../support/page-contract');
 const { engineSources } = require('../support/source-literals');
 const { quotedCounts } = require('../support/content-id-reviews');
@@ -303,6 +304,13 @@ test('every new figure file loads in order, joins its table and keeps its labell
     });
 
     await openTitle(page, testInfo);
+    await loadFigureFiles(page);
+    /* the loader appends the four figure files itself, in their order */
+    expect(await page.evaluate(function () {
+      return Array.prototype.map.call(document.querySelectorAll('script[data-deferred-figure]'), function (node) {
+        return 'js/' + node.getAttribute('data-deferred-figure') + '.js';
+      });
+    })).toEqual(FIGURE_FILES);
     const loaded = await page.evaluate(function (input) {
       function plain(value) {
         return !!value && Object.prototype.toString.call(value) === '[object Object]';
@@ -355,6 +363,7 @@ test('declared kinds validate, the figure registries start empty and every valid
   async function ({ page }, testInfo) {
     await serveEmpty(page, REGISTERING_FILES);
     await openTitle(page, testInfo);
+    await loadFigureFiles(page);
     const result = await page.evaluate(function (input) {
       const shapes = FB.portraitShapes.figure, kinds = FB.figureKinds;
       const before = JSON.stringify(FBDATA) + '|' + JSON.stringify(FB.getRngState()) + '|' + FB.getUidCounter();
@@ -669,7 +678,8 @@ test('test-only body kind, cloak, gloves, carry and motif painters and kit hooks
           frame:Object.keys(frame).filter(function (key) { return frame[key]; }).sort(),
           side:frame.right ? Object.keys(frame.right).sort() : [],
           slope:!!frame.right && typeof frame.right.shoulder.slope === 'number',
-          pose:part.pose === null ? null : part.pose === FBDATA.figurePoses.today,
+          /* no rule row matches this figure, so it takes the fallback record */
+          pose:part.pose === null ? null : part.pose === FBDATA.figurePoses[FB.figurePose.fallback],
           body:!!part.body, face:!!part.face,
           cloth:part.cloth ? Object.keys(part.cloth).sort() : [],
           rgb:!!part.cloth && Array.isArray(part.cloth.base) && part.cloth.base.length === 3,
@@ -871,7 +881,9 @@ test('the preview painter paints a layer and a stack deterministically',
       });
       const sleeves = paint({ layer:'sleeves' });
       out.pose = { record:paint({ layer:'sleeves', pose:raised }).hash !== sleeves.hash,
-        id:paint({ layer:'sleeves', pose:'today' }).hash === sleeves.hash,
+        /* no pose takes the selected one, the fallback; another id changes the arms */
+        id:paint({ layer:'sleeves', pose:FB.figurePose.fallback }).hash === sleeves.hash &&
+          paint({ layer:'sleeves', pose:'clasped' }).hash !== sleeves.hash,
         same:paint({ layer:'sleeves', pose:raised }).hash === paint({ layer:'sleeves', pose:raised }).hash };
       out.spec = { woman:paint({ spec:{ sex:'f' } }).hash !== stack.hash,
         same:paint({ spec:{ sex:'f', age:40, year:1204, tier:3, cloth:[30, 60, 90], lightSide:1 } }).hash ===
@@ -1302,6 +1314,8 @@ async function fixedIdentityHashes(browser, testInfo, forkText) {
     }
     await openTitle(page, testInfo);
     await prepareGameContent(page);
+    /* the fork painter predates the loader and serves the figure files empty */
+    if (!forkText) await loadFigureFiles(page);
     const hashes = await page.evaluate(paintFixedIdentities);
     expect(guard.faults).toEqual([]);
     return hashes;
@@ -1312,7 +1326,7 @@ test('with no figure painter registered every figure and bust paints the fork pi
   async function ({ browser }, testInfo) {
     test.skip(!testInfo.project.name.endsWith('-served'), 'Source interception uses the served project.');
     test.skip(setupSnapshot() !== SETUP_SNAPSHOT_SHA256,
-      'The figure sources changed after the shared setup; later changes carry their own pixel coverage.');
+      'The figure sources have changed past this rebuild; later figure contracts own their parity proof.');
     const forkText = forkPortrait();
     expect(sha256(forkText), 'the rebuilt painter is the fork painter').toBe(FORK_PORTRAIT_SHA256);
     const results = await Promise.all([null, forkText].map(function (text) {
@@ -1324,6 +1338,41 @@ test('with no figure painter registered every figure and bust paints the fork pi
     expect(current['867:fig-a:figure']).not.toBe(current['867:fig-b:figure']);
     expect(current['867:fig-a:figure:1']).not.toBe(current['867:fig-a:figure']);
     expect(current).toEqual(fork);
+  });
+
+/* Busts paint before the figure files load, so their form shading cannot
+   come from those files. */
+test('a bust is form shaded before the figure files load and keeps its pixels after',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await prepareGameContent(page);
+    await page.evaluate(installHelpers);
+    const paint = function () {
+      const F = window.__fig, shapes = FB.portraitShapes.figure, state = F.preview(867, null);
+      const man = F.person('figure-bust-man', 'm', 34, 867, { culture:'frankish' });
+      const woman = F.person('figure-bust-woman', 'f', 28, 867, { culture:'greek', religion:'orthodox' });
+      const mail = { tier:3, loadout:{ body:{ defId:'knightly_mail', visualSeed:7, quality:'plain' } } };
+      /* her mantle veil would hide the shoulders the shading falls on */
+      const bare = { tier:3, suppressHeadwear:true };
+      function all() {
+        return [F.bust(man, state), F.bust(woman, state, bare), F.bust(man, state, mail)];
+      }
+      const shipped = all();
+      const shade = shapes.setHook('formShade', null);
+      const flat = all();
+      shapes.setHook('formShade', shade);
+      FB.clearPortraitCache();
+      return { busts:shipped, status:FB.figureFiles.status(),
+        shaded:shipped.map(function (hash, i) { return hash !== flat[i]; }) };
+    };
+    const before = await page.evaluate(paint);
+    await loadFigureFiles(page);
+    const after = await page.evaluate(paint);
+    expect(before.status).toBe('idle');
+    expect(after.status).toBe('ready');
+    expect(before.shaded).toEqual([true, true, true]);
+    expect(after.shaded).toEqual([true, true, true]);
+    expect(after.busts).toEqual(before.busts);
   });
 
 /* ---------- imported JSON mods ---------- */

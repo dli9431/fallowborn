@@ -14,10 +14,12 @@ const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { waitForUiRefresh } = require('../support/game/ui');
+const { loadFigureFiles } = require('../support/figure-files');
 
 test.beforeEach(async function ({ page }, testInfo) {
   await openTitle(page, testInfo);
   await startDeterministicGame(page);
+  await loadFigureFiles(page);
 });
 
 test('Osric authored face is stable while aging, equipment and barber styles remain live',
@@ -688,7 +690,7 @@ test('face-framing headwear leaves the eyes readable',
           c.sex='f';c.born=s.date.year-52;c.traits=[];delete c.ails;c.health=8;
           var look=FB.characterLook(c,s.date.year,s,{tier:2,loadout:{}});
           if(look.headwear==='wimple'||look.headwear==='veil'||
-            look.headwear==='kerchief'){
+            look.headwear==='kerchief'||look.headwear==='maphorion'){
             return {c:c,look:look};
           }
         }
