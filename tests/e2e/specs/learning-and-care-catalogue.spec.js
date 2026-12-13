@@ -332,6 +332,10 @@ test('annual AI pays from public treasury and cannot stack a hospital onto its g
     Object.keys(FBDATA.buildings).forEach(function (id) {
       if (id!=='hospice' && id!=='hospital') delete FBDATA.buildings[id].aiBuildOrder;
     });
+    // Cultural special buildings and landmarks reach the AI without an aiBuildOrder (7080698a, 18d40cdd).
+    Object.keys(FBDATA.buildings).forEach(function (id) {
+      delete FBDATA.buildings[id].affinity; delete FBDATA.buildings[id].landmark;
+    });
     const rid = Object.keys(s.realms).filter(function (id) {
       return id!=='player' && s.realms[id].alive && !s.realms[id].liege && FB.realmHeldCounties(s,id).length;
     })[0];

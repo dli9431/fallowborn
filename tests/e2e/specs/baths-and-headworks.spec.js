@@ -8,6 +8,7 @@ const examples={river:require('../fixtures/authoring/baths-headworks-river.json'
 const ids=['hypocaust_heating','diversion_dams'];
 const traditions=['default','latin','byzantine','islamic','persianate','slavic','nordic','steppe','baltic_finnic','caucasian','northeast_african'];
 dependsOnRuntime(__filename,['index.html','data/technology.js','data/technology_baths_headworks.js','data/buildings_baths_headworks.js',
+  'data/buildings_general.js','data/buildings_late_antique.js','data/buildings_early_medieval.js','data/buildings_high_medieval.js','data/buildings_landmarks.js',
   'data/production.js','data/building_operations.js','data/building_profiles.js','data/buildings_waterworks.js','data/technology_waterworks.js',
   'data/bookmarks.js','data/bookmark_711.js','data/cultures.js','data/eras.js','js/fortifications.js','js/building_operations.js','js/building_profiles.js','js/production.js',
   'js/production_economy.js','js/building_seasons.js','js/site_resources.js','js/actions.js','js/world.js','js/model.js','js/politics.js','js/lordships.js',
@@ -42,6 +43,10 @@ test('catalogue adds exactly two optional discoveries and facilities while prese
     const tech=JSON.parse(JSON.stringify(FBDATA.tech)),buildings=JSON.parse(JSON.stringify(FBDATA.buildings));
     Object.keys(FBDATA.tech_baths_headworks).forEach(function(k){delete tech[k];});
     Object.keys(FBDATA.buildings_baths_headworks).forEach(function(k){delete buildings[k];});
+    // The cultural building files load later and only add ids (7080698a); they are not part of this comparison.
+    ['general','late_antique','early_medieval','high_medieval','landmarks'].forEach(function(name){
+      Object.keys(FBDATA['buildings_'+name]).forEach(function(k){delete buildings[k];});
+    });
     return {tech:tech,beforeTech:window.tech_baths_headworks_before,buildings:buildings,beforeBuildings:window.buildings_baths_headworks_before,
       defs:FBDATA.tech_baths_headworks,works:FBDATA.buildings_baths_headworks,profile:FBDATA.buildingProfiles.hypocaust_bath,
       reviews:['public_bathing_facility','heated_bathing','engineered_headworks'].map(function(k){return FBDATA.techImpactReviews.features[k];}),

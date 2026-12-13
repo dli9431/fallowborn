@@ -168,6 +168,8 @@ test('annual AI and player automation skip full groups and retain paid construct
     const s = FB.state, pid = groupCounty;
     // Isolate selection, retaining the real eligibility and payment consumers.
     for (const id in FBDATA.buildings) if (id !== 'review_guest_house') delete FBDATA.buildings[id].aiBuildOrder;
+    // Cultural special buildings and landmarks reach the AI without an aiBuildOrder (7080698a, 18d40cdd).
+    for (const id in FBDATA.buildings) { delete FBDATA.buildings[id].affinity; delete FBDATA.buildings[id].landmark; }
     s.buildings[pid] = [{ s:0, id:'review_quiet_house', ruined:true }];
     FB.invalidateBuildingIndex(s, pid);
     FB.autoBuild(s);

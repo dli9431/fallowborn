@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/buildings_late_antique.js',
   'data/technology_masonry_circuits.js', 'data/technology_waterworks.js', 'data/buildings_waterworks.js',
   'data/technology_baths_headworks.js', 'js/building_operations.js', 'js/building_profiles.js',
   'data/buildings_baths_headworks.js', 'data/buildings_early_worship.js',
@@ -308,7 +309,21 @@ test('late-game building reads reuse county aggregates and refresh after mutatio
         return sum + B.settlementVillageTax;
       }, 0);
 
+      /* A cached county with an affinity building still rechecks its match:
+         a repair in place and a changed county faith show on the next read. */
+      const record = { s:0, id:'baptistery', ruined:true };
+      s.buildings[other] = [record];
+      const county = s.population.counties[other].identity;
+      county.religion = 'catholic';
+      const ruinedPiety = FB.buildingBonusIn(s, other, 'piety');
+      delete record.ruined;
+      const matchedPiety = FB.buildingBonusIn(s, other, 'piety');
+      county.religion = 'norse_pagan';
+      const unmatchedPiety = FB.buildingBonusIn(s, other, 'piety');
+
       return {
+        affinity:{ ruined:ruinedPiety, countyShare:matchedPiety - unmatchedPiety,
+          expected:FBDATA.buildings.baptistery.affinity.countyBonus.piety },
         initial:initial,
         readsAfterWarm:readsAfterWarm,
         readsAfterRepeat:readsAfterRepeat,
@@ -347,6 +362,9 @@ test('late-game building reads reuse county aggregates and refresh after mutatio
       millsEver:1,
       capacity:0
     });
+    expect(result.affinity.expected).toBeGreaterThan(0);
+    expect(result.affinity.ruined).toBe(0);
+    expect(result.affinity.countyShare).toBe(result.affinity.expected);
     // Retain the cold-read budget after the functional and warm-reuse checks.
     expect(result.readsAfterWarm).toBe(4);
   }

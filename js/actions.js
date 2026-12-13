@@ -11855,11 +11855,14 @@ window.FB = window.FB || {};
     const operationKey = raw && (raw.some(function (r) { return r && r.waterOperation; }) || FB.buildingSeasons.hasCounty(state,pid))
       ? FB.buildingOperations.countyKey(state, pid, raw) : '';
     /* Ruler and county affinity depends on the holder, its ruler and the
-       county's residents. Only counties with such a building pay for the key. */
-    const affinityKey = raw && FB.buildingOperations.hasAffinity(raw)
+       county's residents. Only counties with such a building pay for the key.
+       The index remembers whether it has one, so a cache hit does not read
+       every record again. */
+    const unchanged = !!previous && previous.raw === raw && previous.length === (raw ? raw.length : 0);
+    let affinityKey = unchanged && previous.affinity
       ? FB.buildingOperations.affinityKey(state, pid, raw) : '';
-    if (previous && previous.raw === raw && previous.institutionKey === institutionKey && previous.operationKey === operationKey &&
-        previous.affinityKey === affinityKey && previous.length === (raw ? raw.length : 0)) return previous;
+    if (unchanged && previous.institutionKey === institutionKey && previous.operationKey === operationKey &&
+        previous.affinityKey === affinityKey) return previous;
 
     if (!raw) {
       buildingIndexByCounty[pid] = EMPTY_BUILDING_INDEX;
@@ -11883,7 +11886,8 @@ window.FB = window.FB || {};
       bonusCounts:Object.create(null),
       standingNonFort:0,
       standingTotal:0,
-      visibleFloor:0
+      visibleFloor:0,
+      affinity:false
     };
 
     let legacy = false;
@@ -11920,6 +11924,8 @@ window.FB = window.FB || {};
       local.all[id] = (local.all[id] || 0) + 1;
       const siteKey = settlement + ':' + id;
       const group = FBDATA.buildings[id] && FBDATA.buildings[id].constructionGroup;
+      // Ruins count too: a repaired one must be seen by the next key check.
+      if (FBDATA.buildings[id] && FBDATA.buildings[id].affinity) index.affinity = true;
       if (!index.occupied[siteKey] && group) {
         index.constructionGroups[group.id] = (index.constructionGroups[group.id] || 0) + 1;
       }
@@ -11959,6 +11965,7 @@ window.FB = window.FB || {};
         }
       }
     }
+    if (index.affinity && !affinityKey) index.affinityKey = FB.buildingOperations.affinityKey(state, pid, raw);
     buildingIndexByCounty[pid] = index;
     return index;
   }

@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/rise_insular.js',
   'index.html',
   'js/main.js',
   'js/model.js',
@@ -193,7 +194,8 @@ test('a quick start creates its authored Serf life in one selection',
         familyIds:family.map(function (c) { return c.id; }),
         familyStatuses:family.map(function (c) {
           return FB.characterStationName(s, c);
-        })
+        }),
+        familySexes:family.map(function (c) { return c.sex; })
       };
     });
     expect(result).toMatchObject({
@@ -204,9 +206,10 @@ test('a quick start creates its authored Serf life in one selection',
         /^[A-Z0-9]+-1066-serf-lewes-m-Wulfric/)
     });
     expect(result.familyIds.length).toBeGreaterThan(2);
-    expect(result.familyStatuses.every(function (status) {
-      return status === 'Serf';
-    })).toBe(true);
+    // An English serf before 1067 reads the Anglo-Saxon rise path's rank words (6b68cf8d, 117733e8).
+    expect(result.familyStatuses).toEqual(result.familySexes.map(function (sex) {
+      return sex === 'f' ? 'Bondwoman' : 'Bondman';
+    }));
 
     await page.evaluate(function () { FB.ui.showFamilyTree(); });
     await expect(page.getByRole('heading', { name:'The Family Tree' }))

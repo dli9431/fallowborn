@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/buildings_general.js', 'data/buildings_landmarks.js',
   'js/treasury.js',
   'js/actions.js',
   'js/mapview.js',
@@ -883,7 +884,15 @@ test('building development reverses on demolition without inventing legacy loss'
       afterCappedDemolition:result.cap,
       cap:result.cap,
       legacyAfterDemolition:5,
-      developmentBuildings:['arsenal', 'bridge', 'cathedral', 'exchange', 'guildhall', 'harbor', 'market', 'mill', 'windmill']
+      developmentBuildings:['arsenal', 'bridge', 'cathedral', 'exchange', 'guildhall', 'harbor', 'market', 'mill', 'windmill',
+        // Every landmark grants development (7080698a, 18d40cdd), as do three general buildings (04a0c4d8).
+        'adur_gushnasp', 'al_azhar', 'al_qarawiyyin', 'ani_cathedral', 'arch_of_ctesiphon', 'cluny_abbey',
+        'dome_of_the_rock', 'durham_cathedral', 'great_mosque_cordoba', 'great_mosque_damascus', 'great_mosque_kairouan',
+        'great_mosque_samarra', 'hagia_sophia', 'hagios_demetrios', 'holy_sepulchre', 'lalibela_churches', 'maryam_tsion',
+        'notre_dame_paris', 'old_st_peters', 'palatine_chapel', 'pharos_of_alexandria', 'pisa_cathedral', 'san_vitale',
+        'santiago_cathedral', 'st_marks_basilica', 'st_sophia_kiev', 'st_sophia_novgorod', 'uppsala_temple',
+        'westminster_abbey', 'zvartnots',
+        'fulling_mill', 'paved_causeway', 'soapworks'].sort()
     });
   });
 

@@ -9,6 +9,7 @@ const { dependsOnRuntime } = require('../support/runtime-dependencies');
 const example = require('../fixtures/authoring/technology-buildings-composition.json');
 
 dependsOnRuntime(__filename, [
+  'data/buildings_general.js', 'data/buildings_early_medieval.js',
   'data/technology_baths_headworks.js', 'data/buildings_baths_headworks.js',
   'data/technology_masonry_circuits.js', 'data/technology_waterworks.js', 'data/buildings_waterworks.js',
   'index.html', 'data/map_data.js', 'data/technology.js', 'data/technology_early_refinements.js', 'data/technology_foundations.js',
@@ -123,13 +124,19 @@ test('all supplements compose once with stable effects, grants, budgets and rele
       'vertical_axis_windmill','pastoral_waterworks','tuna_trapping','cotton_cultivation',
       'sugar_processing','manuscript_scholarship','galley_yard_practice','horizontal_watermill',
       'bog_iron','seasonal_pasture_management','motte_and_bailey'];
-    const heldBuildings = ['horizontal_mill','fairground',
+    // The fairground (04a0c4d8) and the ribat lodge of the early medieval buildings have since shipped; checked below.
+    const heldBuildings = ['horizontal_mill',
       'relay_station','pasture_well_network','felt_yard','timber_streetworks','tonnara',
       'cotton_preparation_yard','sugar_workshop','mint_workshop','funduq','notarial_office',
       'manuscript_library','cathedral_school','galley_yard','episcopal_complex','congregational_mosque',
       'timber_church','madrasa','communal_hall','assembly_booths','tower_house',
-      'earl_hall','consular_hall','turf_farmstead','estate_storehouse','timber_strongpoint','urban_circuit','ribat'];
+      'earl_hall','consular_hall','turf_farmstead','estate_storehouse','timber_strongpoint','urban_circuit'];
     return {
+      shipped:[['general','fairground'],['early_medieval','ribat']].map(function (row) {
+        const def = FBDATA['buildings_' + row[0]][row[1]], review = FBDATA.techImpactReviews.features['building_' + row[1]];
+        return [row[1], def && def.requiresTech, review && review.mode, review && review.tech,
+          !!(def && FBDATA.buildings[row[1]])];
+      }),
       techOwners:owners('techCorrections_', techMaps, FBDATA.tech),
       buildingOwners:owners('buildingCorrections_', buildingMaps, FBDATA.buildings),
       techIds:Object.keys(FBDATA.tech).sort(), baseIds:Object.keys(base.tech).sort(),
@@ -157,6 +164,10 @@ test('all supplements compose once with stable effects, grants, budgets and rele
   expect(r.caps).toEqual(r.baseCaps); expect(r.grants).toEqual(r.baseGrants);
   expect(r.fortLevels).toEqual(r.baseFortLevels);
   expect(r.unexpected).toEqual([]); expect(r.errors).toEqual([]); expect(r.inferredWorlds).toEqual([]);
+  expect(r.shipped).toEqual([
+    ['fairground','annual_fairs','hard',['annual_fairs'],true],
+    ['ribat',['fortified_camps'],'hard',['fortified_camps'],true]
+  ]);
   const supplements = ['data/technology_early_refinements.js','data/technology_foundations.js','data/technology_learning.js',
     'data/buildings_learning_care.js','data/technology_civic_military.js','data/buildings_civic_military.js',
     'data/technology_maritime.js','data/buildings_maritime.js','data/buildings_boathouses.js','data/technology_wind.js','data/buildings_wind.js',
