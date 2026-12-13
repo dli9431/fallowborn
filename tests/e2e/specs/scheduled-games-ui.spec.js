@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename,['index.html','data/actions.js','data/tournaments.js','js/tournaments.js','js/ui_tournaments.js',
+  'data/gatherings_west.js','data/gatherings_east.js','data/gatherings_south.js',
   'js/ui_misc.js','js/ui_modals.js','js/ui_panels.js','js/actions.js','js/mapview.js','js/i18n.js',
   'js/util.js','js/main.js','js/world.js','js/lordships.js','js/save.js']);
 const { test, expect } = require('../support/fixture');
@@ -108,8 +109,20 @@ test('a medieval host keeps the martial programmes, contests and wording',async 
   await page.evaluate(function(){FB.ui.showHostGames();});
   const programmes=page.locator('#games-programmes');
   await expect(programmes).toHaveValue('martial');
-  expect(await programmes.locator('option').allTextContents()).toEqual(['Martial games','Mounted martial games']);
-  await expect(programmes.locator('option:disabled')).toHaveCount(0);
+  // The regional programmes of the West, East and South gatherings (545d2b6f, 0b1edee0) are listed,
+  // and a programme this English venue cannot hold stays listed but cannot be chosen.
+  const listed=await programmes.locator('option').evaluateAll(function(options){
+    return options.map(function(o){return {text:o.textContent,value:o.value,disabled:o.disabled};});
+  });
+  expect(listed.map(o=>o.text)).toEqual(['Martial games','Mounted martial games','Marchfield assembly','Thing gathering',
+    'Óenach fair','Court feast','Hippodrome races of the Blues','Hippodrome races of the Greens','Banquet in the imperial manner',
+    'Slavic summer festival','Steppe games','Kurultai','Polo and open games','Eid feast','Coptic saint’s mulid','Timkat festival']);
+  expect(listed.filter(o=>!o.disabled).map(o=>o.value).slice(0,2)).toEqual(['martial','mounted']);
+  expect(await page.evaluate(function(values){
+    var site=FB.directSettlements(FB.state,'player')[0];
+    return values.filter(function(v){return v.disabled===FB.tournaments.venueSupports(FB.state,v.value,site);}).map(function(v){return v.value;});
+  },listed)).toEqual([]);
+  expect(listed.filter(o=>o.disabled).map(o=>o.value)).toEqual(expect.arrayContaining(['east_hippodrome_blues','east_kurultai','west_marchfield']));
   await page.locator('#games-review').click();
   await expect(page.locator('#gm-body')).toContainText('Team melee prize');
   const id=await bookGames(page,ids,true);

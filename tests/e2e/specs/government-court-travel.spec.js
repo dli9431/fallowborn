@@ -7,6 +7,7 @@ dependsOnRuntime(__filename, [
   'js/rise_followers.js', 'js/actions.js', 'js/lordships.js', 'js/treasury.js', 'js/population.js', 'js/market.js',
   'js/modifiers.js', 'js/rebellions.js', 'js/events.js', 'js/world.js', 'js/day_phases.js', 'js/main.js',
   'js/mods.js', 'js/save.js', 'js/save_v4.js', 'js/ui_modals.js', 'js/ui_panels.js', 'data/government_powers.js',
+  'data/taxes_west.js', 'data/actions_568.js', 'data/events_actions_568.js',
   'data/actions.js', 'data/events_noble.js', 'data/political_institutions.js', 'data/starts_rulers_568.js',
   'data/bookmark_568.js', 'data/map_data.js'
 ]);
@@ -175,6 +176,8 @@ test('a season’s move gives up the county’s tax for food and wins support', 
     const whole = FB.realmHeldCounties(s, 'player').reduce(function (sum, held) { return sum + C.exchange(s, held, before).tax; }, 0) +
       FB.playerVassals(s).reduce(function (sum, rid) { return sum + FB.vassalTaxContribution(s, rid); }, 0);
     out.whole = whole - before.total;
+    // The Frankish census and tolls make the typed take differ from the customary assessment.
+    out.typed = Math.abs(before.rents - before.customary) > 0.01;
     const quote = CT.quietly(function () { return C.quote(s, pid); });
     CT.quietly(function () { return C.choices(s); });
     out.pure = [quote.pure, CT.quietly(function () { return C.view(s); }).pure, CT.quietly(function () { return C.choices(s); }).pure];
@@ -211,6 +214,7 @@ test('a season’s move gives up the county’s tax for food and wins support', 
   });
   expect(result.never).toEqual([true, true]);
   expect(result.whole).toBeCloseTo(0, 5);
+  expect(result.typed).toBe(true);
   expect(result.pure).toEqual([true, true, true]);
   expect(result.change).toBe(4);
   expect(result.moved).toBe(true);
@@ -472,7 +476,8 @@ test('the king holds court there and settles one local matter', async function (
   expect(result.dispute).toEqual(Object.assign({ support:3, prestige:5, cost:0, gain:false }, settled));
   expect(result.official).toEqual(Object.assign({ support:6, prestige:0, cost:20, gain:false }, settled));
   expect(result.payment).toEqual(Object.assign({ support:-4, prestige:0, cost:0, gain:true }, settled));
-  expect(result.there).toEqual(['hold_court_event', true]);
+  // A Frankish king of 568 hears pleas in his own court's event (d9fe7543).
+  expect(result.there).toEqual(['frankish_pleas_568', true]);
   expect(result.heard).toBe(-5);
   expect(result.next).toBe(true);
   expect(result.poor).toBe(false);

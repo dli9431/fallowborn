@@ -117,16 +117,21 @@ async function start(page,info,imported) {
         const refusal = FB.resolveEventOption(refused,ev,ev.options[option.review.refusalOption],ctx,{});
         const refusalPure = !!refusal && refusalBefore === cr.projection(refused) && rng === FB.getRngState() && uid === FB.getUidCounter();
         const canonical = FB.eventReviews.commit(fork,option,ctx,q);
-        const forkProjection = cr.projection(fork),forkRng = FB.getRngState(),forkUid = FB.getUidCounter();
+        // The RNG state is compared as uint32: FB.setRngState stores that form, while a draw leaves the signed one.
+        const forkProjection = cr.projection(fork),forkRng = FB.getRngState() >>> 0,forkUid = FB.getUidCounter();
         FB.setRngState(rng);FB.setUidCounter(uid);
         const automated = FB.resolveEventOption(auto,ev,option,ctx,{automated:true});
-        const parityAuto = !!automated && forkProjection === cr.projection(auto) && forkRng === FB.getRngState() && forkUid === FB.getUidCounter();
+        const parityAuto = !!automated && forkProjection === cr.projection(auto) && forkRng === FB.getRngState() >>> 0 && forkUid === FB.getUidCounter();
+        // Names what an automated resolution changed differently, for the failure message only.
+        const forkFields = JSON.parse(forkProjection), autoFields = JSON.parse(cr.projection(auto));
+        const detail = parityAuto ? null : {option:automated && automated.optionIndex,rng:forkRng === FB.getRngState() >>> 0,uid:forkUid === FB.getUidCounter(),
+          fields:Object.keys(forkFields).filter(function (k) {return JSON.stringify(forkFields[k]) !== JSON.stringify(autoFields[k]);})};
         FB.setRngState(rng);FB.setUidCounter(uid);
         const receipt = FB.resolveEventOption(state,ev,option,ctx,{reviewed:q});
-        const parity = !!receipt && forkProjection === cr.projection(state) && forkRng === FB.getRngState() && forkUid === FB.getUidCounter();
+        const parity = !!receipt && forkProjection === cr.projection(state) && forkRng === FB.getRngState() >>> 0 && forkUid === FB.getUidCounter();
         const settled = cr.snapshot(),duplicate = !FB.resolveEventOption(state,ev,option,ctx,{reviewed:q}) && settled === cr.snapshot();
         return {id:ev.id,repeated:repeated,pure:pure,missing:missing,stale:stale,changed:changed,disabled:disabled,denied:denied,authority:authority,
-          refusalPure:refusalPure,canonical:!!canonical,parityAuto:parityAuto,parity:parity,duplicate:duplicate};
+          refusalPure:refusalPure,canonical:!!canonical,parityAuto:parityAuto,parity:parity,duplicate:duplicate,detail:detail};
       },
       civic:function () {
         p.provinceId = 'venezia';p.liege = 'venice_1204';c.homeProvinceId = p.provinceId;
@@ -182,7 +187,8 @@ async function start(page,info,imported) {
 }
 function expectReviews(rows) {
   expect(rows.length).toBeGreaterThan(0);
-  rows.forEach(function (row) {for (const key of Object.keys(row)) if (key !== 'id') expect(row[key],row.id + ': ' + key).toBe(true);});
+  rows.forEach(function (row) {for (const key of Object.keys(row)) if (key !== 'id' && key !== 'detail')
+    expect(row[key],row.id + ': ' + key + (row.detail ? ' ' + JSON.stringify(row.detail) : '')).toBe(true);});
 }
 async function restoreTwice(page,text) {
   for (let i = 0;i < 2;i++) {

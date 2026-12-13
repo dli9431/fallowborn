@@ -8,6 +8,7 @@ dependsOnRuntime(__filename, [
   'js/world.js', 'js/model.js', 'js/main.js', 'js/treasury.js', 'js/authority.js', 'js/mods.js',
   'js/save.js', 'js/save_v4.js', 'js/ui_modals.js', 'js/ui_panels.js',
   'data/government_powers.js', 'data/political_institutions.js', 'data/starts_rulers_568.js',
+  'data/breakaway_profiles.js',
   'data/bookmark_568.js', 'data/bookmark_800_history.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -471,5 +472,6 @@ test('a single heir costs prestige and support, and a passed over son may rise',
       return out;
     }, start);
     expect(result).toEqual({ cost:[300, -15], other:2, whole:true, claims:[[true, 3600]], calm:[0, 1],
-      rising:[true, 'independence', null, 'player'], spent:true, ledger:[] });
+      // A Frankish regnum's rising son claims the crown itself (the breakaway override of 86312bd7).
+      rising:[true, 'claims', null, 'player'], spent:true, ledger:[] });
   });

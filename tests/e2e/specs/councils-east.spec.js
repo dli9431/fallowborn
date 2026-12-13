@@ -118,7 +118,7 @@ function walkDate(input) {
   const s = FB.state, year = s.date.year, problems = [], named = {};
   let courts = 0, assemblies = 0;
 
-  function expected(culture, faith) {
+  function expected(culture, faith, form) {
     let council = null, assembly = null;
     const sky = faith === 'tengri';
     if (culture === 'greek') {
@@ -149,10 +149,16 @@ function walkDate(input) {
       council = 'east_kurultai';
       assembly = 'east_kurultai_assembly';
     }
-    return { council:council, assembly:year >= 650 ? assembly : null };
+    assembly = year >= 650 ? assembly : null;
+    /* The West block of the availability rows comes first and seats
+       territorial Latin Slav and Norse lieges in its own wiec and thing
+       (d3640f8d), ahead of the East wiec and Varangian veche rows. */
+    if (form === 'territorial' && culture === 'slavic' && faith === 'catholic') assembly = 'west_wiec';
+    if (form === 'territorial' && (culture === 'norse' || culture === 'north_germanic_476')) assembly = 'west_thing';
+    return { council:council, assembly:assembly };
   }
-  function eastern(found) {
-    return found && found.id.indexOf('east_') === 0 ? found.id : null;
+  function eastern(found, shared) {
+    return found && (found.id.indexOf('east_') === 0 || (shared || []).indexOf(found.id) >= 0) ? found.id : null;
   }
 
   Object.keys(s.realms).sort().forEach(function (rid) {
@@ -161,7 +167,8 @@ function walkDate(input) {
     const ruler = FB.realmRulerCharacterSnapshot(s, rid);
     const culture = ruler && ruler.culture || realm.ruler && realm.ruler.culture || null;
     const faith = FB.realmReligionId(s, rid);
-    const want = expected(culture, faith);
+    const government = FB.governments.forRealm(s, rid);
+    const want = expected(culture, faith, government && government.id);
     const own = Object.assign({}, s, {
       realms:Object.assign({}, s.realms, { player:Object.assign({}, realm, { religion:faith }) }),
       chars:Object.assign({}, s.chars, { east_probe:{ id:'east_probe', culture:culture, religion:faith } }),
@@ -169,10 +176,10 @@ function walkDate(input) {
     });
     const sworn = Object.assign({}, s, { player:Object.assign({}, s.player, { liege:rid }) });
     const council = eastern(FB.periodInstitution(own, 'council'));
-    const assembly = eastern(FB.periodInstitution(sworn, 'assembly'));
+    const assembly = eastern(FB.periodInstitution(sworn, 'assembly'), ['west_wiec', 'west_thing']);
     if (input.named.indexOf(rid) >= 0) named[rid] = council;
     if (council) courts++;
-    if (assembly) assemblies++;
+    if (assembly && assembly.indexOf('east_') === 0) assemblies++;
     if (council !== want.council || assembly !== want.assembly) {
       problems.push(rid + ' (' + culture + '/' + faith + ') has ' + council + ' and ' + assembly);
     }

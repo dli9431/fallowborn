@@ -223,10 +223,15 @@ window.FB = window.FB || {};
      paid. */
   C.exchange = function (s, pid, parts, context) {
     var n = C.terms(s), rent = parts.rentBase ? parts.rents / parts.rentBase : 1;
+    // A county's share of the typed tax sources (census, tolls and the like)
+    // follows its share of the customary assessment they are drawn from. What
+    // the county itself is worth to the court does not change with them.
+    var typed = parts.customary > 0 && parts.rentBase ? parts.rentBase / parts.customary : 1;
     var more = parts.taxable ? (parts.taxable + parts.national + parts.council + parts.positions + parts.monopoly +
       parts.papacy) / parts.taxable : 1;
     var gives = yields(s, ME, pid, context || {}, function (a) { return (a.tax * rent + a.tolls) * more; });
-    var tax = gives.tax, worth = gives.worth, rest = parts.total - (parts.hostTax || 0) - (parts.hostFood || 0) - tax;
+    var taxed = typed === 1 ? gives : yields(s, ME, pid, context || {}, function (a) { return (a.tax * rent * typed + a.tolls) * more; });
+    var tax = taxed.tax, worth = Math.max(tax, gives.worth), rest = parts.total - (parts.hostTax || 0) - (parts.hostFood || 0) - tax;
     // Public money never feeds the household's own men.
     var eaten = FB.governmentCostParts(rest, (s.player.provs || []).length, FB.playerVassals(s).length, s.player, s).court +
       (FB.treasurySeparated(s, ME) ? 0 : FB.riseFollowers.seasonCost(s));

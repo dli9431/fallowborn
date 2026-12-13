@@ -45,6 +45,9 @@
     });
   };
   E.decision = function (s,rid,operation,scope) {
+    // Letting a passing host use the roads, without recruiting there, keeps the
+    // land's peace rather than binding it by treaty, so the chapter is not asked.
+    if (operation === 'treaty' && scope && scope.kind === 'access' && scope.allowRecruit === false) operation = 'peace';
     var r = E.row(s,rid), p = E.profile(s,rid), c = E.incumbent(s,rid);
     var pid = scope && (scope.provinceId || scope.kind === 'county' && scope.id), reason = null;
     if (!r || !p) reason = 'missing_binding';
