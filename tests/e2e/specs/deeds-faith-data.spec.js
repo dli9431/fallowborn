@@ -203,6 +203,7 @@ function faithParity(stageNames) {
   }
   const STAGES = {
     base:function () { return true; },
+    serf:function (state) { state.player.tier = 0; state.chars[state.player.charId].unfree = true; return true; },
     excommunicated:excommunicate,
     bishop:seat,
     legacyBishop:function (state) { state.player.flags.bishop = 1; return true; },
@@ -260,7 +261,11 @@ function faithParity(stageNames) {
         reasons[id] = { now:now.indexOf(id) >= 0 ? FB.deeds.action(id).can(live) : null,
           before:before.indexOf(id) >= 0 ? former[id].can(old) : null, listed:status.reason };
       });
-      result[name] = { staged:ok, now:now, before:before, reasons:reasons };
+      result[name] = { staged:ok, now:now, before:before, reasons:reasons,
+        typeSections:{
+          abbeys:FB.deeds.sectionForAction(FB.deeds.action('abbeys'), 'action-type', live),
+          papacy:FB.deeds.sectionForAction(FB.deeds.action('papacy'), 'action-type', live)
+        } };
     } finally {
       if (stub) stub[0][stub[1]] = original;
     }
@@ -304,11 +309,15 @@ test('faith and church deed handlers keep show only as a protected guard', async
 test('a household farmer is offered the same faith deeds as before in every church role',
   async function ({ page }, info) {
     await startParityGame(page, info, FARMER_867);
-    const result = await page.evaluate(faithParity, ['base', 'excommunicated', 'bishop', 'legacyBishop',
+    const result = await page.evaluate(faithParity, ['base', 'serf', 'excommunicated', 'bishop', 'legacyBishop',
       'popeFlag', 'clergy', 'cloister', 'cardinal', 'claims', 'cases', 'agenda', 'otherFaith', 'child',
       'poor', 'vacancy', 'caliphVacancy']);
     expectParity(result);
     expect(result.base.now).toEqual(['abbeys', 'convert_faith', 'give_alms', 'seek_blessing']);
+    expectOffered(result, 'serf', ['give_alms', 'seek_blessing'], ['abbeys', 'papacy']);
+    expect(result.base.typeSections).toEqual({ abbeys:'personal', papacy:'personal' });
+    expect(result.clergy.typeSections).toEqual({ abbeys:'personal', papacy:'personal' });
+    expect(result.cloister.typeSections).toEqual({ abbeys:'personal', papacy:'personal' });
     expectOffered(result, 'excommunicated', ['seek_absolution', 'seek_blessing']);
     expect(result.excommunicated.reasons.seek_blessing.listed).toBe(EXCOMMUNICATED_REASON);
     expect(result.base.reasons.seek_blessing.listed).toBe('');
@@ -343,6 +352,7 @@ test('a king keeps his feast, its poverty reason and the papal and caliphal clai
     expect(result.excommunicated.reasons.seek_blessing.listed).toBe(EXCOMMUNICATED_REASON);
     expectOffered(result, 'vacancy', ['restore_papacy'], ['claim_caliphate']);
     expectOffered(result, 'caliphVacancy', ['claim_caliphate'], ['restore_papacy', 'papacy']);
+    expect(result.base.typeSections).toEqual({ abbeys:'ruler', papacy:'ruler' });
   });
 
 test('a prince-bishop is offered the same church deeds and the new condition reads are pure',
@@ -355,6 +365,7 @@ test('a prince-bishop is offered the same church deeds and the new condition rea
     expectOffered(result, 'bishop', ['bishopric', 'convene_synod', 'extraordinary_tithe']);
     expectOffered(result, 'claims', ['bishopric', 'visit_diocese', 'ecclesiastical_court']);
     expectOffered(result, 'agenda', ['convene_synod']);
+    expect(result.base.typeSections).toEqual({ abbeys:'ruler', papacy:'ruler' });
     const reads = await page.evaluate(function () {
       const s = FB.state, C = FB.actionConditions, c = s.chars[s.player.charId];
       const before = JSON.stringify(s), rng = JSON.stringify(FB.getRngState()), uid = FB.getUidCounter();

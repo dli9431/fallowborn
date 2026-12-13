@@ -581,6 +581,24 @@ test('the Self entry describes the abbey sheet and opens it', async function ({ 
   await expect(page.locator('#genmodal')).toBeHidden();
   await expect(entry).toBeFocused();
 });
+
+test('an unfree household has no abbey access on Self, Work or Deeds', async function ({ page }) {
+  const result = await page.evaluate(function () {
+    const s = FB.state, p = s.player, c = s.chars[p.charId];
+    p.tier = 0; c.unfree = true;
+    FB.ui.refresh();
+    FB.ui.showTab('char');
+    return {
+      access:FB.abbeyAccess(s),
+      deedShown:FB.instantStatus(s, 'abbeys').shown
+    };
+  });
+  expect(result).toEqual({ access:false, deedShown:false });
+  await expect(page.locator('#self-abbeys')).toHaveCount(0);
+  await page.evaluate(function () { FB.ui.showCareerPicker(FB.state.player.charId); });
+  await expect(page.locator('#gm-body')).toBeVisible();
+  await expect(page.locator('#career-abbeys')).toHaveCount(0);
+});
 });
 
 test('save restore preserves offices, vows and endowments without RNG or land grants', async function ({ page }) {
