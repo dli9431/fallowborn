@@ -9,6 +9,7 @@ const gameRoot = path.resolve(__dirname, '..', '..', '..');
 const host = '127.0.0.1';
 const defaultPort = Number(process.env.FALLOWBORN_TEST_PORT || 4173);
 const defaultStallMs = 5000;
+const closeGraceMs = 100;
 // Keep idle sockets open well past inter-step pauses in browser tests so client
 // connection reuse is less likely to race a server-initiated idle close; Node
 // requires headersTimeout to exceed keepAliveTimeout.
@@ -94,8 +95,35 @@ function createServer(options) {
   }
 
   const inFlight = new Set();
+  let drainWaiters = [];
   let stallTimer = null;
   let closeReported = false;
+
+  function notifyDrained() {
+    if (inFlight.size !== 0 || drainWaiters.length === 0) return;
+    const waiters = drainWaiters;
+    drainWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
+
+  function waitForInFlight(graceMs) {
+    if (inFlight.size === 0 || !(graceMs > 0)) return Promise.resolve();
+    return new Promise(function (resolve) {
+      let timer = null;
+      function settle() {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        const index = drainWaiters.indexOf(settle);
+        if (index !== -1) drainWaiters.splice(index, 1);
+        resolve();
+      }
+      drainWaiters.push(settle);
+      timer = setTimeout(settle, graceMs);
+      if (timer.unref) timer.unref();
+    });
+  }
 
   function formatEntries(entries, now) {
     const shown = entries.slice(0, maxDiagnosticEntries).map(function (entry) {
@@ -179,7 +207,10 @@ function createServer(options) {
       if (settled) return;
       settled = true;
       inFlight.delete(entry);
-      if (inFlight.size === 0) clearStallTimer();
+      if (inFlight.size === 0) {
+        clearStallTimer();
+        notifyDrained();
+      }
     }
     response.once('finish', done);
     response.once('close', done);
@@ -232,6 +263,7 @@ function createServer(options) {
   server.keepAliveTimeout = keepAliveTimeoutMs;
   server.headersTimeout = headersTimeoutMs;
   server._reportUnfinishedOnClose = reportUnfinishedOnClose;
+  server._waitForInFlight = waitForInFlight;
   server.once('close', reportUnfinishedOnClose);
   return server;
 }
@@ -255,12 +287,17 @@ function start(options) {
   });
 }
 
-function close(server) {
-  if (!server || !server.listening) return Promise.resolve();
+async function close(server) {
+  if (!server || !server.listening) return;
+  if (server.closeIdleConnections) server.closeIdleConnections();
+  if (typeof server._waitForInFlight === 'function') {
+    await server._waitForInFlight(closeGraceMs);
+  }
+  if (!server.listening) return;
   if (typeof server._reportUnfinishedOnClose === 'function') {
     server._reportUnfinishedOnClose();
   }
-  return new Promise(function (resolve, reject) {
+  await new Promise(function (resolve, reject) {
     server.close(function (error) {
       if (error) reject(error);
       else resolve();

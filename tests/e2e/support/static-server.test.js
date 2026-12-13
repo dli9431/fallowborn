@@ -106,3 +106,46 @@ test('the static server reports stalled and close-time unfinished requests',
     );
     assert.match(diagnostics[1], /socket=1 start=\S+ age=\d+ms \/js\/main\.js/);
   });
+
+test('the static server settles requests that finish within the close grace period',
+  async function () {
+    const diagnostics = [];
+    let resolveStarted;
+    const sawRequest = new Promise(function (resolve) {
+      resolveStarted = resolve;
+    });
+    const server = await start({
+      fs: {
+        stat: function (_filePath, callback) {
+          resolveStarted();
+          setTimeout(function () {
+            callback(new Error('ENOENT'));
+          }, 15);
+        }
+      },
+      logFile: null,
+      onDiagnostic: function (line) {
+        diagnostics.push(line);
+      },
+      port: 0
+    });
+    const address = server.address();
+    const responsePromise = new Promise(function (resolve, reject) {
+      const request = http.get({
+        host,
+        path: '/missing.js',
+        port: address.port
+      }, function (response) {
+        response.resume();
+        response.on('end', function () {
+          resolve(response.statusCode);
+        });
+      });
+      request.on('error', reject);
+    });
+    await sawRequest;
+    await close(server);
+    assert.equal(await responsePromise, 404);
+    assert.equal(server.listening, false);
+    assert.deepEqual(diagnostics, []);
+  });
