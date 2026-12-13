@@ -5994,9 +5994,10 @@ window.FB = window.FB || {};
       if (!plainObjectV2(wardrobe) || !Array.isArray(wardrobe.dresses)) return;
       wardrobe.dresses.forEach(function (entry, at) {
         if (!plainObjectV2(entry)) return;
-        var key = typeof entry.culture === 'string' ? 'c:' + entry.culture
-          : typeof entry.tradition === 'string' ? 't:' + entry.tradition
-            : typeof entry.faith === 'string' ? 'r:' + entry.faith : '';
+        var cultureId = entry.culture, traditionId = entry.tradition, faithId = entry.faith;
+        var key = typeof cultureId === 'string' ? 'c:' + cultureId
+          : typeof traditionId === 'string' ? 't:' + traditionId
+            : typeof faithId === 'string' ? 'r:' + faithId : '';
         if (!key) return;
         (index[key] = index[key] || []).push({ wardrobe:id, entry:entry, at:at });
         any = true;
@@ -6078,23 +6079,26 @@ window.FB = window.FB || {};
     });
     return out;
   }
+  /* A faith weight moved by the traitWeights faith weights of a subject's
+     traits, each counted once, kept from 0 to 1. */
+  function traitFaithWeight(base, traits, looks) {
+    var weight = base, weights = plainObjectV2(looks.traitWeights) ? looks.traitWeights : {};
+    var counted = Object.create(null);
+    traits.forEach(function (trait) {
+      if (typeof trait !== 'string' || counted[trait] || !hasOwnV2(weights, trait)) return;
+      counted[trait] = true;
+      var shift = plainObjectV2(weights[trait]) ? weights[trait].faith : null;
+      if (typeof shift === 'number' && isFinite(shift)) weight += shift;
+    });
+    return clampV2(weight, 0, 1);
+  }
   /* The share of subjects who keep their faith's dress (covers, garment
      swaps, faith wardrobes): looks.courtDress.faithDress moved by the
      traitWeights faith weights. Without faithDress the faith dress holds. */
   function faithDressHolds(c, identity, looks) {
     var court = plainObjectV2(looks.courtDress) ? looks.courtDress : null;
     if (!court || typeof court.faithDress !== 'number') return { holds:true, weight:null };
-    var weight = court.faithDress, weights = plainObjectV2(looks.traitWeights) ? looks.traitWeights : {};
-    var counted = Object.create(null);
-    (Array.isArray(c.traits) ? c.traits : []).forEach(function (trait) {
-      if (typeof trait !== 'string' || counted[trait] || !hasOwnV2(weights, trait)) return;
-      counted[trait] = true;
-      var entry = weights[trait];
-      if (plainObjectV2(entry) && typeof entry.faith === 'number' && isFinite(entry.faith)) {
-        weight += entry.faith;
-      }
-    });
-    weight = clampV2(weight, 0, 1);
+    var weight = traitFaithWeight(court.faithDress, Array.isArray(c.traits) ? c.traits : [], looks);
     return { holds:weight >= 1 || saltedUnit(identity, 'look-faith', 0) < weight, weight:weight };
   }
   /* The realm whose court a subject lives at, as the portrait's government
@@ -6503,8 +6507,9 @@ window.FB = window.FB || {};
     return typeof value === 'number' && isFinite(value) && Math.floor(value) === value;
   }
   function itemArtOriginOf(value) {
-    return plainObjectV2(value) && typeof value.culture === 'string' && value.culture &&
-      itemArtWholeYear(value.year) ? { culture:value.culture, year:value.year } : null;
+    var maker = plainObjectV2(value) ? value.culture : null;
+    return typeof maker === 'string' && maker &&
+      itemArtWholeYear(value.year) ? { culture:maker, year:value.year } : null;
   }
   /* The origin a resolved item or snapshot carries, or the one its saved
      instance holds. */
@@ -6640,17 +6645,7 @@ window.FB = window.FB || {};
   function itemArtFaithFirst(traits) {
     var looks = window.FBDATA && plainObjectV2(FBDATA.looks) ? FBDATA.looks : {};
     var weight = typeof looks.faithWeight === 'number' ? looks.faithWeight : 1;
-    var weights = plainObjectV2(looks.traitWeights) ? looks.traitWeights : {};
-    var counted = Object.create(null);
-    traits.forEach(function (trait) {
-      if (typeof trait !== 'string' || counted[trait] || !itemArtOwn.call(weights, trait)) return;
-      counted[trait] = true;
-      var entry = weights[trait];
-      if (plainObjectV2(entry) && typeof entry.faith === 'number' && isFinite(entry.faith)) {
-        weight += entry.faith;
-      }
-    });
-    return Math.max(0, Math.min(1, weight)) >= .5;
+    return traitFaithWeight(weight, traits, looks) >= .5;
   }
   /* The profile fields an item's art takes, or null when none applies. */
   function resolveItemArt(item, state, art, period) {

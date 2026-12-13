@@ -10,6 +10,7 @@ dependsOnRuntime(__filename, [
   'js/model.js',
   'data/cultures.js',
   'data/wardrobes.js',
+  'data/wardrobes_west.js',
   'data/eras.js',
   'data/political_institutions.js',
   'data/bookmarks.js',
@@ -24,6 +25,17 @@ const { gameRoot, scanSource } = require('../support/source-literals');
 test.beforeEach(async function ({ page }, testInfo) {
   await openGame(page, testInfo);
 });
+
+/* A culture no wardrobe dresses entry names, so its dress comes from the era
+   or government wardrobe alone. It has its own appearance, so it borrows no
+   other culture's. */
+async function addPlainCulture(page) {
+  await page.evaluate(function () {
+    FBDATA.cultures.wardrobe_plain = { name:'Wardrobe Plain', tradition:'other', dyn:'of_place',
+      appearance:{ tone:1, fair:.2, red:.05 }, male:['Plain'], female:['Plain'] };
+    FB.invalidateCultureData();
+  });
+}
 
 test('portrait code names no culture, faith or bookmark and keeps no garment table',
   async function ({ page }) {
@@ -51,12 +63,13 @@ test('base wardrobe, appearance and attire data validate',
 
 test('eras and government forms resolve the wardrobe and it reaches the cache key',
   async function ({ page }) {
+    await addPlainCulture(page);
     const result = await page.evaluate(function () {
       function at(id, year, extra) {
         return Object.assign({ start:{ id:id }, date:{ year:year, season:0, day:1 } }, extra || {});
       }
       const c = { id:'wardrobe-subject', name:'Wardrobe Subject', sex:'m', born:840,
-        culture:'frankish', religion:'catholic', dyn:'of Paris', health:8, traits:[],
+        culture:'wardrobe_plain', religion:'catholic', dyn:'of Paris', health:8, traits:[],
         station:3, role:'none' };
       function look(state, year) {
         return FB.characterLook(c, year, state, { tier:3, profession:'none', loadout:{} });
@@ -82,6 +95,12 @@ test('eras and government forms resolve the wardrobe and it reaches the cache ke
         if (saved === undefined) delete form.costume; else form.costume = saved;
       }
       out.restored = look(s867, 867).wardrobe;
+      /* A culture with dated dresses entries follows the year, not the era. */
+      const frank = Object.assign({}, c, { culture:'frankish' });
+      out.dressed = [s867, s1066, stamped].map(function (state) {
+        return FB.characterLook(frank, state.date.year, state,
+          { tier:3, profession:'none', loadout:{} }).wardrobe;
+      });
       return out;
     });
     expect(result).toEqual({
@@ -89,15 +108,17 @@ test('eras and government forms resolve the wardrobe and it reaches the cache ke
       garments:['cote', 'lateCivil'],
       keyStable:true, keyByWardrobe:true,
       formOverride:'late_antique', formGarment:'lateMantle',
-      restored:'medieval'
+      restored:'medieval',
+      dressed:['west_early_medieval', 'west_high_medieval', 'west_early_medieval']
     });
   });
 
 test('wardrobes follow each subject government and invalidate cached portraits on a form change',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
+    await addPlainCulture(page);
     const result = await page.evaluate(function () {
-      const me = { id:'e2e_player', name:'Player', sex:'m', born:840, culture:'frankish',
+      const me = { id:'e2e_player', name:'Player', sex:'m', born:840, culture:'wardrobe_plain',
         religion:'catholic', station:3, traits:[] };
       const local = Object.assign({}, me, { id:'e2e_local', homeProvinceId:'e2e_county' });
       const remote = Object.assign({}, me, { id:'e2e_remote', homeProvinceId:'e2e_remote_county' });
@@ -118,17 +139,23 @@ test('wardrobes follow each subject government and invalidate cached portraits o
         const before = JSON.stringify(s), rng = FB.getRngState(), uid = FB.getUidCounter();
         const firstKey = FB.characterVisualKey(s, me, opts);
         const first = [wardrobe(me), wardrobe(local), wardrobe(remote)];
+        /* A government costume also outranks a culture's dresses entries. */
+        const dressed = [me, remote].map(function (c) {
+          return wardrobe(Object.assign({}, c, { culture:'frankish' }));
+        });
         const pure = before === JSON.stringify(s) && rng === FB.getRngState() && uid === FB.getUidCounter();
         s.authority.governments.player.formId = 'regnum';
         const second = wardrobe(me), secondKey = FB.characterVisualKey(s, me, opts);
         s.realms.player.alive = false;
         const liege = wardrobe(me);
-        return { first:first, pure:pure, second:second, cacheChanged:firstKey !== secondKey, liege:liege };
+        return { first:first, dressed:dressed, pure:pure, second:second,
+          cacheChanged:firstKey !== secondKey, liege:liege };
       } finally {
         if (original === undefined) delete civic.costume; else civic.costume = original;
       }
     });
     expect(result).toEqual({ first:['late_antique','late_antique','medieval'],
+      dressed:['late_antique','west_early_medieval'],
       pure:true, second:'medieval', cacheChanged:true, liege:'late_antique' });
   });
 
@@ -236,6 +263,7 @@ test('faith attire dresses the faith without naming it in the painter',
 
 test('a new wardrobe named by an era dresses that era with no portrait change',
   async function ({ page }) {
+    await addPlainCulture(page);
     const result = await page.evaluate(function () {
       const state = { start:{ id:'1066' }, date:{ year:1066, season:0, day:1 } };
       const era = FBDATA.eras.high_medieval, saved = era.costume;
@@ -247,7 +275,7 @@ test('a new wardrobe named by an era dresses that era with no portrait change',
       era.costume = 'test_period';
       try {
         const c = { id:'period-subject', name:'Period Subject', sex:'f', born:1036,
-          culture:'english', religion:'catholic', dyn:'House', health:8, traits:[],
+          culture:'wardrobe_plain', religion:'catholic', dyn:'House', health:8, traits:[],
           station:0, role:'none' };
         const look = FB.characterLook(c, 1066, state, { tier:0, profession:'none', loadout:{} });
         const broken = FBDATA.wardrobes.test_period.garments[0];

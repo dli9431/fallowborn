@@ -69,8 +69,9 @@ function installHelpers() {
     return { rows:rows, cultures:cultures.length };
   };
   const addProbeCulture = function () {
+    /* Its own appearance, so it borrows no other culture's looks. */
     FBDATA.cultures.roster_probe_culture = { name:'Roster Probe', tradition:'other', dyn:'of_place',
-      male:['Probe'], female:['Probe'] };
+      appearance:{ tone:1, fair:.2, red:.05 }, male:['Probe'], female:['Probe'] };
     FB.invalidateCultureData();
   };
   const removeProbeCulture = function () {
@@ -107,7 +108,7 @@ test('generated adult men take no chops or goatee and keep every other cut',
         formerGoatee:0, formerChops:0, cuts:{} };
       R.addProbeCulture();
       try {
-        const sampled = R.sample(6, 64);
+        const sampled = R.sample(6, 96);
         out.cultures = sampled.cultures;
         out.total = sampled.rows.length;
         const saved = FB.periodLooks;
@@ -149,10 +150,10 @@ test('generated adult men take no chops or goatee and keep every other cut',
     expect(result.faults).toEqual([]);
     expect(result.roster).toEqual(['full', 'square', 'spade', 'forked', 'full', 'square', 'stache', 'stache']);
     expect(result.cultures).toBeGreaterThan(20);
-    expect(result.total).toBe(3 * (6 * result.cultures + 64));
+    expect(result.total).toBe(3 * (6 * result.cultures + 96));
     expect(result.notAdult).toBe(0);
     expect(result.banned).toEqual([]);
-    expect(result.probeTotal).toBe(3 * 64);
+    expect(result.probeTotal).toBe(3 * 96);
     expect(result.probeRoster).toBe(result.probeTotal);
     expect(result.compared).toBeGreaterThan(150);
     expect(result.formerGoatee).toBeGreaterThan(5);

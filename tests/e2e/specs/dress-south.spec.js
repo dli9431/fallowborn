@@ -46,6 +46,9 @@ const PROFILES = ['south_arabic_jahiliyya', 'south_arabic_umayyad', 'south_arabi
   'south_berber_mauri', 'south_berber_islamic', 'south_moorish_mauri', 'south_moorish_islamic',
   'south_andalusi_emirate', 'south_andalusi_cordoban', 'south_nubian_ballana', 'south_nubian_christian',
   'south_abyssinian_aksum', 'south_abyssinian_zagwe'];
+/* The tradition profiles that colour the worn South garments, by owner. */
+const GARMENT_PROFILES = { south_garments_middle_eastern_early:'middle_eastern',
+  south_garments_middle_eastern_high:'middle_eastern', south_garments_african:'african' };
 
 /* A real JSON mod: a second configuration. It replaces the Christian Nubian
    wardrobe whole with only a garment list, replaces one Berber item art
@@ -296,6 +299,17 @@ test('every South culture paints its plain gear by its own dated profile at each
         const kind = p.basis === 'attested' ? 'attested' : 'approximated';
         out.bases[kind] = (out.bases[kind] || 0) + 1;
       });
+      Object.keys(input.garments).forEach(function (id) {
+        const p = table[id];
+        if (!p || p !== FBDATA.item_art_south[id]) { out.problems.push(id + ': not joined'); return; }
+        if (p.tradition !== input.garments[id] || p.culture !== undefined) out.problems.push(id + ': owner');
+        if (!H.basisOk(p.basis)) out.problems.push(id + ': basis');
+        if (p.kinds !== undefined) out.problems.push(id + ': patches an art kind');
+        if (!Object.keys(p.items || {}).length) out.problems.push(id + ': no items');
+        Object.keys(p.items || {}).forEach(function (defId) {
+          if (!FBDATA.items[defId]) out.problems.push(id + ': unknown item ' + defId);
+        });
+      });
       const faith = H.quietFaith(['miaphysite', 'zoroastrian', 'jewish']);
       out.faith = !!faith;
       input.south.forEach(function (culture) {
@@ -358,9 +372,9 @@ test('every South culture paints its plain gear by its own dated profile at each
       out.foreign = (plain.profiles || []).filter(function (id) { return input.profiles.indexOf(id) >= 0; });
       out.pure = H.snapshot() === before;
       return out;
-    }, { south:SOUTH, years:BOOKMARK_YEARS, profiles:PROFILES });
+    }, { south:SOUTH, years:BOOKMARK_YEARS, profiles:PROFILES, garments:GARMENT_PROFILES });
     expect(result.faults).toEqual([]);
-    expect(result.declared.sort()).toEqual(PROFILES.slice().sort());
+    expect(result.declared.sort()).toEqual(PROFILES.concat(Object.keys(GARMENT_PROFILES)).sort());
     expect(result.faith).toBe(true);
     expect(result.problems).toEqual([]);
     expect(result.checked).toBeGreaterThanOrEqual(SOUTH.length * BOOKMARK_YEARS.length);

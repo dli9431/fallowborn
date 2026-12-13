@@ -6,6 +6,7 @@ dependsOnRuntime(__filename, [
   'index.html',
   'js/portrait.js',
   'js/portrait_garments.js',
+  'data/figure_kinds.js',
   'js/items.js',
   'js/mods.js',
   'data/wardrobes.js',
@@ -14,8 +15,7 @@ dependsOnRuntime(__filename, [
   'data/map_data.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
-const { openGameWithMods } = require('../support/game/stored-mod');
+const { openGame, openGameWithMods } = require('../support/figure-files');
 const { gameRoot, scanSource } = require('../support/source-literals');
 
 test.describe.configure({ mode:'parallel' });
@@ -188,8 +188,8 @@ for (const group of [GARMENTS.slice(0, 4), GARMENTS.slice(4)]) {
       H.dress(wardrobe('tunic'));
       const plain = sitters.map(function (c) {
         return { bust:H.paint(c, 'bust', opts), large:H.paint(c, 'large', opts),
-          figure:H.paint(c, 'figure', opts), mailBust:H.paint(c, 'bust', mail),
-          mailFigure:H.paint(c, 'figure', mail), jackBust:H.paint(c, 'bust', jack) };
+          figure:H.paint(c, 'figure', opts), jackBust:H.paint(c, 'bust', jack),
+          jackFigure:H.paint(c, 'figure', jack) };
       });
       H.layers();
       const out = {};
@@ -200,10 +200,16 @@ for (const group of [GARMENTS.slice(0, 4), GARMENTS.slice(4)]) {
           const painted = {};
           H.sizes.forEach(function (size) { painted[size] = H.twice(c, size, opts); });
           const layers = H.layers();
-          const worn = [H.paint(c, 'bust', mail) === plain[i].mailBust,
-            H.paint(c, 'figure', mail) === plain[i].mailFigure,
-            H.paint(c, 'bust', jack) === plain[i].jackBust];
-          H.paint(c, 'figure', jack);
+          /* A mail hauberk is an over kind: it is worn over the garment,
+             which still paints beneath it and leaves the sleeves to the
+             mail. A padded jack replaces the garment; only armour also
+             shortens the hem, so on the figure the jack keeps a floor
+             garment's length. */
+          H.paint(c, 'bust', mail);
+          H.paint(c, 'figure', mail);
+          const under = H.layers();
+          const worn = [H.paint(c, 'bust', jack) === plain[i].jackBust,
+            H.paint(c, 'figure', jack) === plain[i].jackFigure];
           return {
             garment:look.cloth.kind,
             steady:H.sizes.filter(function (size) {
@@ -213,6 +219,7 @@ for (const group of [GARMENTS.slice(0, 4), GARMENTS.slice(4)]) {
               return painted[size].first !== plain[i][size];
             }),
             layers:layers,
+            under:under,
             worn:worn,
             wornLayers:H.layers()
           };
@@ -226,8 +233,9 @@ for (const group of [GARMENTS.slice(0, 4), GARMENTS.slice(4)]) {
         steady:['bust', 'icon', 'large', 'figure'],
         differs:['bust', 'large', 'figure'],
         layers:['garment:' + row.id + ':figure', 'garment:' + row.id + ':shoulders',
-          'garment:' + row.id + ':shoulders:icon'],
-        worn:[true, true, true],
+          'garment:' + row.id + ':shoulders:icon', 'garment:' + row.id + ':sleeves'],
+        under:['garment:' + row.id + ':figure', 'garment:' + row.id + ':shoulders'],
+        worn:[true, row.length === 'knee'],
         wornLayers:[]
       };
       expect(result[row.id], row.id).toEqual([expected, expected]);
@@ -331,7 +339,8 @@ test('two imported mod wardrobes dress their sitters in the regional shapes',
       return out;
     });
     function sitter(wardrobe, garment, headwear) {
-      const layers = ['garment:' + garment + ':figure', 'garment:' + garment + ':shoulders'];
+      const layers = ['garment:' + garment + ':figure', 'garment:' + garment + ':shoulders',
+        'garment:' + garment + ':sleeves'];
       if (headwear !== 'none') {
         layers.push('headwear:' + headwear + ':back', 'headwear:' + headwear + ':front');
       }
