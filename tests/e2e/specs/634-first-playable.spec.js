@@ -82,7 +82,10 @@ test('634 loads every start and story contributor before the native manifest clo
     'data/events_634.js','data/story_households_634_ctesiphon.js','data/story_households_634_damascus.js',
     'data/story_households_634_frontier.js','data/story_households_634_medina.js',
     'data/story_household_effects_634.js','data/story_opening_goals_634.js','data/start_ambitions_634.js']));
-  expect(scripts.filter(function (script) { return /634/.test(script[1]); })).toEqual([]);
+  // Only the per-date action tables stay eager; js/actions.js merges them
+  // before the first action catalogue (docs/agents/architecture.md).
+  expect(scripts.filter(function (script) { return /634/.test(script[1]); }).map(function (script) { return script[1]; }))
+    .toEqual(['data/actions_634.js','data/events_actions_634.js']);
   const paths = scripts.map(function (script) { return script[1]; });
   const entry = scripts.find(function (script) { return script[1] === 'data/bookmark_manifest.js'; });
   expect(entry[0]).toMatch(/\bdefer\b/);
@@ -403,6 +406,10 @@ test('634 missing, duplicate and unresolved regional inputs reject in detached s
     // published starts so a changed definition still exercises conflict checks.
     const base = Object.assign({},FBDATA,{bookmarks:Object.assign({},FBDATA.bookmarks)});
     delete base.bookmarks['634'];
+    // The published opening layout carries the later period settlement kinds
+    // (data/bookmark_settlement_kinds.js), so it leaves with its world.
+    base.settlementLayouts = Object.assign({},FBDATA.settlementLayouts);
+    delete base.settlementLayouts['634_opening'];
     const valid = draft(); assembleDraft(valid);
     valid.bookmarkCompositionSources.autumn_634.input.id = 'e2e_634_valid';
     const control = FB.bookmarkCompositions.prepareSource(valid.bookmarkCompositionSources.autumn_634.input,base).report();

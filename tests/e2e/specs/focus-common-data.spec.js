@@ -23,6 +23,12 @@ const FARMER_1066 = { bookmark:'1066', scenario:'farmer', code:'PARITY-1066-farm
 const COMMON = ['study', 'play', 'rest', 'pray', 'toil', 'militia', 'work_land', 'market', 'keep_house',
   'craft_work', 'trade_run', 'keep_records', 'practice_physic', 'scholarly_work', 'drill', 'stand_guard',
   'copy_books', 'serve_church'];
+// Roles with their own devotion and rest in place of Keep the faith and Rest
+// and mend (data/actions.js, devotion and rest by role).
+const DEVOTION_ROLES = ['church_office', 'landed_ruler', 'unlanded_gentry', 'secular_clergy', 'cloistered'];
+// Roles with their own daily lists in place of the common work focuses.
+const OWN_LIST_ROLES = ['following_leader', 'landless_rank_holder'];
+const COMMON_WORK = ['toil', 'militia', 'work_land', 'market', 'craft_work', 'trade_run', 'drill', 'stand_guard'];
 // Content ids this spec adds through its imported mods.
 const MOD_IDS = ['meadow_warden', 'mow_common_meadow', 'ferry_reeve', 'keep_ferry_tolls', 'ferry_landing'];
 
@@ -88,6 +94,7 @@ test('the shipped commoner focuses are data records with their routines and orde
         afield:ids.filter(function (id) { return (byId[id].contexts || []).indexOf('afield') >= 0; }),
         dues:ids.filter(function (id) { return byId[id].duesNote === true; }),
         open:ids.filter(function (id) { return !byId[id].visibility; }),
+        devotion:{ rest:byId.rest.visibility, pray:byId.pray.visibility },
         defaults:FBDATA.focusDefaults.map(function (row) { return row.id + ':' + row.focus; })
       };
     }, COMMON);
@@ -100,8 +107,13 @@ test('the shipped commoner focuses are data records with their routines and orde
     expect(result.childhood).toEqual(['study', 'play']);
     expect(result.afield).toEqual(['rest', 'pray', 'drill']);
     expect(result.dues).toEqual(['toil', 'militia', 'keep_house']);
-    expect(result.open).toEqual(['rest', 'pray']);
-    expect(result.defaults).toEqual(['childhood_study:study', 'afield_drill:drill', 'appointed_service:toil',
+    // Rest and devotion stay open to everyone without a role version of their own.
+    expect(result.open).toEqual([]);
+    const commoner = { landlessLeader:false, rolesNone:DEVOTION_ROLES };
+    expect(result.devotion).toEqual({ rest:commoner, pray:commoner });
+    // Leaders of a following and landless court ranks choose their own work first.
+    expect(result.defaults).toEqual(['following_command:ride_columns', 'court_rank_service:serve_lord',
+      'childhood_study:study', 'afield_drill:drill', 'appointed_service:toil',
       'abbey_house:serve_church', 'see_only:shepherd_diocese', 'landed_rule:govern', 'gentry_manor:manage_manor',
       'cloister_copying:copy_books', 'clergy_service:serve_church', 'levy_practice:militia',
       'records_career:keep_records', 'physic_career:practice_physic', 'scholar_career:scholarly_work',
@@ -114,9 +126,22 @@ test('every commoner focus is offered and chosen by default exactly as the forme
   async function ({ page }, info) {
     await startParityGame(page, info, FARMER_1066);
     await installStage(page);
-    const result = await page.evaluate(function (ids) {
-      const s = FB.state, FC = window.FC;
+    const result = await page.evaluate(function (input) {
+      const ids = input.ids, s = FB.state, FC = window.FC;
       function me(st) { return st.chars[st.player.charId]; }
+      function holds(st, roles) {
+        const held = FB.actionRoles(st);
+        return roles.some(function (id) { return held.indexOf(id) >= 0; });
+      }
+      /* Later role cards replaced these focuses on purpose: gentry, rulers,
+         clergy and leaders keep their own devotion and rest, and leaders of
+         a following and landless court ranks their own work lists. */
+      function replaced(st, id) {
+        if (id === 'rest' || id === 'pray') {
+          return holds(st, input.devotion) || !!(FB.mobile && FB.mobile.landlessLeader(st));
+        }
+        return input.work.indexOf(id) >= 0 && holds(st, input.ownList);
+      }
       function adult(st) { return FB.ageOf(me(st), st.date.year) >= 16; }
       function female(st) { return me(st).sex === 'f'; }
       function afield(st) { return FB.actionConditions.afield(st); }
@@ -189,13 +214,16 @@ test('every commoner focus is offered and chosen by default exactly as the forme
         const childhoodFocus = id === 'study' || id === 'play';
         const whitelist = { drill:1, rest:1, pray:1 };
         return !st.player.travel && (adult(st) || childhoodFocus) && !!FORMER[id](st) &&
-          (!afield(st) || !!whitelist[id]);
+          (!afield(st) || !!whitelist[id]) && !replaced(st, id);
       }
       /* The former default chain, kept verbatim as the reference. */
       function formerDefault(state) {
         const p = state.player;
         let want;
-        if (!adult(state)) want = 'study';
+        if (adult(state) && holds(state, ['following_leader'])) want = 'ride_columns';
+        else if (adult(state) && holds(state, ['landless_rank_holder']) && !FB.station.isGentle(p, state)) {
+          want = 'serve_lord';
+        } else if (!adult(state)) want = 'study';
         else if (afield(state)) want = 'drill';
         else if (FB.householdServiceStatus(state).workReady) want = 'toil';
         else if (FB.playerAbbeyOnly && FB.playerAbbeyOnly(state)) want = 'serve_church';
@@ -277,7 +305,7 @@ test('every commoner focus is offered and chosen by default exactly as the forme
       });
       return { count:cases.length, mismatches:mismatches.slice(0, 24), seen:Object.keys(seen),
         defaults:Object.keys(defaults), pure:pure };
-    }, COMMON);
+    }, { ids:COMMON, devotion:DEVOTION_ROLES, ownList:OWN_LIST_ROLES, work:COMMON_WORK });
     expect(result.count).toBe(270);
     expect(result.mismatches).toEqual([]);
     expect(result.pure).toBe(true);
@@ -517,7 +545,8 @@ test('the meadow import moves the market to its wardens and mows the meadow by d
     expect(result.ran).toEqual({ health:3, last:'news.action.labor_hurts', rng:result.expectedRng });
     expect(result.bound.chosen).toBe('toil');
     expect(result.bound.desc).toBe('Cut the village hay for a share of the crop. ' + result.dues);
-    expect(result.table).toEqual({ index:14, focus:'mow_common_meadow', count:23, roles:['meadow_warden'] });
+    // The two command and court rank defaults lead the shipped table.
+    expect(result.table).toEqual({ index:16, focus:'mow_common_meadow', count:25, roles:['meadow_warden'] });
   });
 
 test('the ferry import gives the trading focus to its reeves and builds the toll focus from stock trading',

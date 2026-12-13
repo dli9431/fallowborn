@@ -85,6 +85,7 @@ test('the shipped role table validates and the routine blocks keep every record'
         faults:FB.actionConditions.roleFaults(FBDATA.actionRoles),
         actions:FB.validateActionData(),
         defaults:FBDATA.focusDefaults,
+        focusIds:FBDATA.focuses.map(function (row) { return row.id; }),
         focusRoutines:Object.keys(FBDATA.focusRoutines).sort(),
         deedRoutines:Object.keys(FBDATA.deedRoutines).sort(),
         noRoleOutsideCampaign:FB.actionRoles(null)
@@ -93,13 +94,19 @@ test('the shipped role table validates and the routine blocks keep every record'
     expect(result.roles).toEqual(SHIPPED_ROLES);
     expect(result.faults).toEqual([]);
     expect(result.actions).toEqual([]);
-    expect(result.defaults).toEqual([]);
-    expect(result.focusRoutines).toEqual(['administer_temporalities', 'copy_books', 'courtly_graces',
-      'craft_work', 'drill', 'govern', 'keep_house', 'keep_records', 'lead_followers', 'manage_manor',
-      'market', 'militia', 'patronize', 'play', 'practice_physic', 'pray', 'rest', 'scholarly_work',
-      'serve_church', 'serve_lord', 'shepherd_diocese', 'stand_guard', 'study', 'train_arms', 'work_land']);
-    expect(result.deedRoutines).toEqual(['convene_synod', 'feast_followers', 'gift_followers', 'give_alms',
-      'host_followers_kin', 'mediate', 'squeeze_taxes', 'swear_friend']);
+    // Ordered focus defaults are data records now (focus-common-data.spec.js
+    // pins the shipped order); each names a shipped focus and a unique id.
+    const defaultIds = result.defaults.map(function (row) { return row.id; });
+    expect(new Set(defaultIds).size).toBe(defaultIds.length);
+    result.defaults.forEach(function (row) { expect(result.focusIds, row.id).toContain(row.focus); });
+    // Later focus and deed cards add routines; every record kept here remains.
+    expect(result.focusRoutines).toEqual(expect.arrayContaining(['administer_temporalities', 'copy_books',
+      'courtly_graces', 'craft_work', 'drill', 'govern', 'keep_house', 'keep_records', 'lead_followers',
+      'manage_manor', 'market', 'militia', 'patronize', 'play', 'practice_physic', 'pray', 'rest',
+      'scholarly_work', 'serve_church', 'serve_lord', 'shepherd_diocese', 'stand_guard', 'study', 'train_arms',
+      'work_land']));
+    expect(result.deedRoutines).toEqual(expect.arrayContaining(['convene_synod', 'feast_followers',
+      'gift_followers', 'give_alms', 'host_followers_kin', 'mediate', 'squeeze_taxes', 'swear_friend']));
     expect(result.noRoleOutsideCampaign).toEqual([]);
   });
 
@@ -305,6 +312,30 @@ test('every condition field reads the player purely, and context fields read the
         governmentFormsAny:[ctx.governmentForm], systemsAll:['abbeys'], rolesAny:['free_commoner'],
         rolesNone:['bound'], anyOf:[{ bookmarksAny:['867'] }, { yearMin:1000 }]
       };
+      const me = s.chars[s.player.charId];
+      /* Fields the faith, realm, war and life deed cards added later. A
+         measured field samples a bound the farmer passes or a value read here;
+         each flag samples the answer it gives, and the opposite must fail. */
+      Object.assign(samples, { goldMin:1, prestigeMin:0, liegeStandingMin:-100,
+        primaryCareerRoles:['labor'], faithSystemsAll:['abbeys'], roleStanding:{ role:'lord', min:-100 } });
+      const reads = { goldMin:s.player.gold >= 1,
+        primaryCareerRoles:FB.professionRole(s.player.profession) === 'labor',
+        faithSystemsAll:FB.faithHasSystem(me.religion, 'abbeys', s),
+        roleStanding:!!FB.getRole(s, 'lord', false) };
+      const laterFlags = ['abbeyOnly', 'bishopricOnly', 'cityInstitutions', 'civicConstitution', 'civicGovernment',
+        'communityAssembly', 'ecclesiasticalGovernment', 'electiveConversion', 'electiveSelection',
+        'episcopalClaimParty', 'estatesSeat', 'governanceEligible', 'heldCaptive', 'householdServiceReady',
+        'landlessCountyRoute', 'levyService', 'localFollowing', 'localKingship', 'provincialContinuity',
+        'religiousCaseParty', 'restorationRight', 'riseRewardByStanding', 'royalKingdom', 'settlementsHere',
+        'synodalFeeAgenda'];
+      const oneAnswer = [];
+      laterFlags.forEach(function (field) {
+        const yes = {}, no = {};
+        yes[field] = true; no[field] = false;
+        const answer = C.met(s, yes);
+        if (answer === C.met(s, no)) oneAnswer.push(field);
+        samples[field] = answer;
+      });
       const before = JSON.stringify(s), rng = JSON.stringify(FB.getRngState()), uid = FB.getUidCounter();
       const met = {}, faults = [];
       Object.keys(samples).forEach(function (field) {
@@ -324,7 +355,7 @@ test('every condition field reads the player purely, and context fields read the
         context:{ bookmarkId:ctx.bookmarkId, year:ctx.year, era:ctx.era,
           form:typeof ctx.governmentForm, culture:ctx.culture === s.chars[s.player.charId].culture },
         fields:Object.keys(samples).sort(), known:C.fields().sort(), faults:faults, met:met,
-        systems:FB.systemEnabled(s, 'abbeys'), others:others,
+        systems:FB.systemEnabled(s, 'abbeys'), others:others, reads:reads, oneAnswer:oneAnswer,
         pure:before === JSON.stringify(s) && rng === JSON.stringify(FB.getRngState()) &&
           uid === FB.getUidCounter()
       };
@@ -337,6 +368,8 @@ test('every condition field reads the player purely, and context fields read the
     result.fields.forEach(function (field) { expected[field] = true; });
     expected.vassalsMin = false;
     expected.systemsAll = result.systems;
+    Object.assign(expected, result.reads);
+    expect(result.oneAnswer).toEqual([]);
     expect(result.met).toEqual(expected);
     expect(result.others).toEqual({ bookmark867:false, lateYear:false, earlyEra:false,
       noAlternative:false, bothNeeded:false });

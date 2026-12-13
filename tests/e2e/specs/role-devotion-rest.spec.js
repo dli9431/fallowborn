@@ -10,6 +10,7 @@ dependsOnRuntime(__filename, ['index.html', 'data/actions.js', 'data/action_role
   'data/bookmark_451_governments.js', 'data/mobile_confederations.js']);
 dependsOnRuntime(__filename, ['tests/e2e/fixtures/authoring/focus-successor-hall.json',
   'tests/e2e/fixtures/authoring/focus-successor-almonry.json']);
+dependsOnRuntime(__filename, ['data/actions_1241.js', 'data/actions_451.js', 'data/actions_1066.js']);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { startParityGame, startPreparedParityGame } = require('../support/game/parity');
@@ -70,13 +71,16 @@ function focusFacts() {
   return out;
 }
 
-function expectRole(focuses, role) {
+function expectRole(focuses, role, labels) {
   const offered = Object.keys(focuses).filter(function (id) { return ALL_VERSIONS.indexOf(id) >= 0; }).sort();
   expect(offered, role).toEqual(VERSIONS[role]);
   VERSIONS[role].forEach(function (id) {
-    expect(focuses[id], id).toEqual({ can:true, label:LABELS[id] });
+    expect(focuses[id], id).toEqual({ can:true, label:(labels && labels[id]) || LABELS[id] });
   });
 }
+// The 1241 steppe command's own wording of the leader's rites and rest
+// (data/actions_1241.js).
+const STEPPE_LEADER_LABELS = { leader_devotion:'🌌 Honor Eternal Heaven', camp_rest:'⛺ Rest in the ordu' };
 
 /* In the page: one focus's daily tick on a detached copy of the campaign,
    with the player's piety, prestige and health before and after. */
@@ -233,7 +237,7 @@ test('Batu leads the camp’s rites and rests in camp; his command keeps no memb
         unchanged:before === JSON.stringify(s),
         notes:FB.focuses.find(function (f) { return f.id === 'camp_rest'; }).preview(s).notes };
     }, { facts:focusFacts.toString() });
-    expectRole(result.focuses, 'leader');
+    expectRole(result.focuses, 'leader', STEPPE_LEADER_LABELS);
     expect(result).toMatchObject({ headed:true, shifted:null, unchanged:true,
       notes:['Member support does not apply: your following does not track it.'] });
   });

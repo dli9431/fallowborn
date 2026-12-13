@@ -17,6 +17,7 @@ const startFixtureFiles = ['starts-451-openings.json'];
 const {useReleasedStartRules} = require('../support/game/released-starts');
 dependsOnRuntime(__filename,['js/story_household_party.js','js/story_household.js','js/story_opening_goals.js','js/story_ruler_agenda.js','js/events.js','data/starts.js','data/economy.js']);
 dependsOnRuntime(__filename,['data/actions.js','js/actions.js','js/day_phases.js','js/treasury.js','js/ui_misc.js','js/ui_panels.js']);
+dependsOnRuntime(__filename,['data/actions_451.js','data/actions_476.js','data/actions_493.js']);
 
 for (const file of startFixtureFiles) {
   const fixture = JSON.parse(fs.readFileSync(path.join(fixtureDirectory,file),'utf8'));
@@ -284,6 +285,14 @@ test('existing raw worlds and every retained revision keep their fingerprints',a
         .split("bookmarksAny:['451',").join('bookmarksAny:[');
       return route.fulfill({status:200,contentType:'application/javascript',body:source});
     });
+    // So would the eager dated action variants that name it.
+    for (const date of ['451','476','493']) {
+      await control.route('**/data/actions_' + date + '.js',function (route) {
+        const source = fs.readFileSync(path.join(gameRoot,'data/actions_' + date + '.js'),'utf8')
+          .split("bookmarksAny:['451', ").join('bookmarksAny:[');
+        return route.fulfill({status:200,contentType:'application/javascript',body:source});
+      });
+    }
     await openGame(control,info);
     expect(await control.evaluate(function () { return Object.keys(FBDATA.bookmarks).indexOf('451'); })).toBe(-1);
     expect(await signatures(page)).toEqual(await signatures(control));

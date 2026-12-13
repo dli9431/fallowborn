@@ -472,17 +472,25 @@ test('staged households are offered work and life deeds as the former show funct
       return { status:W.status(town, 'go_to_town'), can:W.action('go_to_town').can(town),
         formerCan:FB.settlementsOf(town, town.player.provinceId).length ? true : 'Only wilderness here.' };
     });
+    // Work and life deeds a per-date action table adds are listed separately.
+    const dated = {};
+    Object.keys(FBDATA.datedActions || {}).forEach(function (date) {
+      (FBDATA.datedActions[date].deeds || []).forEach(function (d) { dated[d.id] = 1; });
+    });
     const ids = Object.keys(FBDATA.deeds.reduce(function (all, d) {
-      if (d.section === 'work' || d.section === 'life') all[d.id] = 1;
+      if ((d.section === 'work' || d.section === 'life') && !dated[d.id]) all[d.id] = 1;
       return all;
     }, {})).sort();
+    const datedWorkLife = FBDATA.deeds.filter(function (d) {
+      return (d.section === 'work' || d.section === 'life') && !!dated[d.id];
+    }).map(function (d) { return d.id; });
     const guards = {};
     ids.forEach(function (id) { guards[id] = FB.deeds.guards(id); });
     return {
       mismatches:mismatches, seen:seen, impure:impure, landedTier:W.landedTier,
       captiveRead:captiveRead, intrigueLeftUnprepared:!Object.prototype.hasOwnProperty.call(unprepared, 'intrigue'),
       wild:wild, town:W.status(W.copy(), 'go_to_town'),
-      ids:ids, guards:guards,
+      ids:ids, guards:guards, datedWorkLife:datedWorkLife,
       // The event-binding check rejects any deed whose handler keeps its own run function.
       schemeHandlerRun:FB.validateDeedEvents({ scheme_rival:'seek_blessing' }, FBDATA.deeds)
         .some(function (e) { return /shared event dispatch/.test(e); }),
@@ -508,6 +516,8 @@ test('staged households are offered work and life deeds as the former show funct
   expect(result.town.can).toBe(true);
   expect(result.ids).toEqual(Object.keys(GUARDS).sort());
   expect(result.guards).toEqual(GUARDS);
+  // The 451 curial quota and the 1066 runestone are period work and life deeds.
+  expect(result.datedWorkLife).toEqual(expect.arrayContaining(['curial_tax_quota', 'raise_runestone']));
   expect(result.schemeHandlerRun).toBe(false);
   expect(result.schemeRoutine).toBe(true);
   expect(result.schemePolicy).toBe(false);

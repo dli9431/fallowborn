@@ -454,7 +454,7 @@ test('deed section keys preserve selection and optionally toggle a local QWE-ASD
     await expect(focusList).toHaveAttribute('aria-current', 'true');
     await expect(panel.locator('[data-focus-id] .deed-item-keyhint'))
       .toHaveCount(5);
-    await expect(panel.locator('[data-focus-id="rest"] .deed-item-keyhint'))
+    await expect(panel.locator('[data-focus-id="courtly_graces"] .deed-item-keyhint'))
       .toHaveText('Q');
     await expect(life).toHaveAttribute('aria-expanded', 'false');
 
@@ -478,12 +478,14 @@ test('deed section keys preserve selection and optionally toggle a local QWE-ASD
           };
         });
       });
+    // A landed ruler keeps the court's devotions and hunt in place of Keep
+    // the faith and Rest and mend, after her own work.
     expect(focusKeys).toEqual([
-      { id:'rest', key:'Q' },
-      { id:'pray', key:'W' },
-      { id:'courtly_graces', key:'E' },
-      { id:'govern', key:'A' },
-      { id:'patronize', key:'S' }
+      { id:'courtly_graces', key:'Q' },
+      { id:'govern', key:'W' },
+      { id:'patronize', key:'E' },
+      { id:'ruler_devotion', key:'A' },
+      { id:'ruler_hunt', key:'S' }
     ]);
     await panel.locator(
       '[data-action-group-body="work"] [data-action-id]').first().evaluate(
@@ -497,7 +499,7 @@ test('deed section keys preserve selection and optionally toggle a local QWE-ASD
     await expect(work).not.toHaveAttribute('aria-current', 'true');
     const activeSectionClick = await panel.evaluate(function (element) {
       const hint = element.querySelector(
-        '[data-focus-id="rest"] .deed-item-keyhint');
+        '[data-focus-id="courtly_graces"] .deed-item-keyhint');
       hint._deedShortcutProbe = true;
       window.__deedOriginalSetFocus = FB.setFocus;
       FB.setFocus = function (_, id) { window.__deedFocusTarget = id; };
@@ -507,7 +509,7 @@ test('deed section keys preserve selection and optionally toggle a local QWE-ASD
     await page.keyboard.press('q');
     const activeSectionResult = await panel.evaluate(function (element) {
       const hint = element.querySelector(
-        '[data-focus-id="rest"] .deed-item-keyhint');
+        '[data-focus-id="courtly_graces"] .deed-item-keyhint');
       const result = {
         target:window.__deedFocusTarget,
         hintPreserved:!!(hint && hint._deedShortcutProbe)
@@ -518,12 +520,12 @@ test('deed section keys preserve selection and optionally toggle a local QWE-ASD
       return result;
     });
     expect(activeSectionResult).toEqual({
-      target:'rest', hintPreserved:true
+      target:'courtly_graces', hintPreserved:true
     });
     await page.keyboard.press('q');
     await expect.poll(function () {
       return page.evaluate(function () { return FB.state.player.focus; });
-    }).toBe('rest');
+    }).toBe('courtly_graces');
     await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
     await waitForUiRefresh(page);
 
