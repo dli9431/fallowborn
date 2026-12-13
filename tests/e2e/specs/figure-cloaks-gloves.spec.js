@@ -15,8 +15,7 @@ dependsOnRuntime(__filename, [
   'data/figure_poses.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
-const { openGameWithMods } = require('../support/game/stored-mod');
+const { openGame, openGameWithMods } = require('../support/figure-files');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -301,11 +300,21 @@ test('every cloak and glove painter calls the form shading, variation and finish
          pixels as with every cloak and glove painter withdrawn */
       const identities = [{}, { spec:{ sex:'f', age:40 } }, { spec:{ year:1204, tier:3 } },
         { item:{ defId:'padded_jack', visualSeed:3, quality:'plain' } }, { kind:'robe' }];
+      /* a wardrobe may dress a figure in a cloak of its own by rank, so those
+         rules are set aside while these figures are painted */
+      const wardrobes = FBDATA.wardrobes, cloakless = {};
+      Object.keys(wardrobes).forEach(function (id) {
+        cloakless[id] = Object.assign({}, wardrobes[id]);
+        delete cloakless[id].cloak;
+      });
       function all() {
         const hashes = [];
-        identities.forEach(function (options) {
-          hashes.push(C.fig(options).hash, C.bust(options).hash);
-        });
+        FBDATA.wardrobes = cloakless;
+        try {
+          identities.forEach(function (options) {
+            hashes.push(C.fig(options).hash, C.bust(options).hash);
+          });
+        } finally { FBDATA.wardrobes = wardrobes; }
         return hashes;
       }
       const withPainters = all();

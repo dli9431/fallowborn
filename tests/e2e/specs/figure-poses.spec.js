@@ -13,8 +13,7 @@ dependsOnRuntime(__filename, [
   'data/items_high_medieval.js'
 ]);
 const { test, expect } = require('../support/fixture');
-const { openGame } = require('../support/game/navigation');
-const { openGameWithMods } = require('../support/game/stored-mod');
+const { openGame, openGameWithMods } = require('../support/figure-files');
 
 test.describe.configure({ mode:'parallel' });
 
