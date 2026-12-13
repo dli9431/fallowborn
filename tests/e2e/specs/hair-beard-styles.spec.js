@@ -11,13 +11,16 @@ dependsOnRuntime(__filename, [
   'js/save_v4.js',
   'data/cultures.js',
   'data/eras.js',
-  'data/wardrobes.js'
+  'data/wardrobes.js',
+  'data/looks.js',
+  'data/looks_west.js'
 ]);
 
 const { test, expect } = require('../support/fixture');
 const { openTitle } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { openGameWithMods } = require('../support/game/stored-mod');
+const { loadFigureFiles } = require('../support/figure-files');
 const steppeMod = require('../fixtures/authoring/looks-styles-steppe.json');
 const plaitMod = require('../fixtures/authoring/looks-styles-plait.json');
 
@@ -110,8 +113,13 @@ function paintingHarness() {
     const preview = { start:{ id:'867' }, date:{ year:867, season:0, day:1 } };
     const era = FB.campaignEra(preview);
     const player = FB.state.chars[FB.state.player.charId];
+    /* A culture no wardrobe dresses entry names, so the era wardrobe a case
+       swaps in dresses the subject. */
+    FBDATA.cultures.styles_plain = { name:'Styles Plain', tradition:'other', dyn:'of_place',
+      appearance:{ tone:1, fair:.2, red:.05 }, male:['Plain'], female:['Plain'] };
+    FB.invalidateCultureData();
     const person = Object.assign({ id:'styles-subject', name:'Styles Subject', born:837, era:era,
-      culture:player.culture, religion:player.religion, dyn:'of Styles', health:8, traits:[],
+      culture:'styles_plain', religion:player.religion, dyn:'of Styles', health:8, traits:[],
       station:0, role:'none' }, subject);
     const calls = [], spies = [];
     function spy(table, id) {
@@ -188,6 +196,7 @@ const SIZES = [[40, 45, 'icon'], [96, 108, 'bust'], [384, 432, 'large'], [192, 3
 test('every hair style paints deterministically at icon, bust, large and figure size and under headwear',
   async function ({ page }, testInfo) {
     await startGame(page, testInfo);
+    await loadFigureFiles(page);
     await page.evaluate(paintingHarness);
     const result = await page.evaluate(function (input) {
       const h = window.__stylesHarness({ sex:'f' });
@@ -293,6 +302,7 @@ test('every hair style paints deterministically at icon, bust, large and figure 
 test('every beard cut paints deterministically at each size, length and under headwear',
   async function ({ page }, testInfo) {
     await startGame(page, testInfo);
+    await loadFigureFiles(page);
     await page.evaluate(paintingHarness);
     const result = await page.evaluate(function (input) {
       const h = window.__stylesHarness({ sex:'m', born:827 });
@@ -406,7 +416,9 @@ test('a saved appearance naming the new styles round-trips through a save',
     await startGame(page, testInfo);
     const result = await page.evaluate(function () {
       const s = FB.state, year = s.date.year, me = s.chars[s.player.charId];
-      delete me.appearance;
+      /* Cropped hair to start from, so the barber's plait is a change
+         whatever grooming the period looks draw for this identity. */
+      me.appearance = { hairStyle:'crop' };
       s.player.gold = 1000;
       /* The protagonist pays the barber; two adult men of the world carry
          saved beards. */
@@ -476,10 +488,16 @@ test('the barber offers the new styles and applies one through the Equipment she
         status:{ code:status.code, appearance:status.appearance, selection:status.selection }
       };
     }, { hair:HAIR_IDS, beard:BEARD_IDS });
-    expect(setup.hair).toEqual(HAIR.map(function (row) { return { id:row[0], label:row[1] }; }));
+    /* The 867 English look marks the styles it can draw as typical. */
+    function marked(typical, choice) {
+      return choice.id === typical ? Object.assign(choice, { typical:true }) : choice;
+    }
+    expect(setup.hair).toEqual(HAIR.map(function (row) {
+      return marked('partedLoose', { id:row[0], label:row[1] });
+    }));
     expect(setup.cuts).toEqual(BEARD.map(function (row) { return { id:row[0], label:row[1] }; }));
     expect(setup.styles).toEqual(BEARD.map(function (row) {
-      return { id:'shape:' + row[0], family:row[2], label:row[1] };
+      return marked('shape:moustacheLong', { id:'shape:' + row[0], family:row[2], label:row[1] });
     }));
     expect(setup.status).toEqual({
       code:'ready',

@@ -9,6 +9,9 @@ dependsOnRuntime(__filename, [
   'js/portrait_styles.js',
   'js/portrait_garments.js',
   'js/portrait_item_art.js',
+  'js/portrait_body_kinds.js',
+  'js/portrait_armour.js',
+  'js/portrait_cloaks.js',
   'js/items.js',
   'js/mods.js',
   'data/looks.js',
@@ -34,6 +37,7 @@ const { test, expect } = require('../support/fixture');
 const { openTitle, prepareGameContent } = require('../support/game/navigation');
 const { startDeterministicGame } = require('../support/game/start');
 const { installPageGuards } = require('../support/page-contract');
+const { loadFigureFiles } = require('../support/figure-files');
 
 test.describe.configure({ mode:'parallel' });
 
@@ -60,6 +64,9 @@ const DATA_FILES = [
 ];
 const ENGINE_FILES = ['js/portrait_looks.js', 'js/portrait_styles.js',
   'js/portrait_garments.js', 'js/portrait_item_art.js'];
+/* The figure painter files also register an item picture per figure kind. */
+const FIGURE_SHAPE_FILES = ['js/portrait_body_kinds.js', 'js/portrait_armour.js',
+  'js/portrait_cloaks.js'];
 
 /* Every place js/portrait.js consults the shape registry while it builds or
    paints a face, as [current text, text before the registry]. Applying them
@@ -112,7 +119,7 @@ const CONSULT_REVERTS = [
     ""],
   ["    if(paintShape('garment',kind,ctx,{layer:'figure',body:b,cloth:cl,spec:spec,quality:q}))return;\n",
     ""],
-  ["    if(!bodyItem)paintShape('garment',spec.cloth.kind,ctx,{layer:'shoulders',face:f,spec:spec,quality:q});\n",
+  ["    if(!gear)paintShape('garment',spec.cloth.kind,ctx,{layer:'shoulders',face:f,spec:spec,quality:q});\n",
     ""]
 ];
 
@@ -327,7 +334,7 @@ test('every new period appearance file loads in order and joins its table',
 
 test('the shape registry starts empty before any shape file registers',
   async function ({ page }, testInfo) {
-    for (const file of ENGINE_FILES) {
+    for (const file of ENGINE_FILES.concat(FIGURE_SHAPE_FILES)) {
       await page.route('**/' + file, function (route) {
         return route.fulfill({ contentType:'application/javascript', body:'' });
       });
@@ -364,6 +371,7 @@ test('registered test shapes are painted, normalized, validated and offered by t
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
+    await loadFigureFiles(page);
     const result = await page.evaluate(function () {
       const s = FB.state, year = s.date.year;
       const calls = [];
@@ -489,7 +497,10 @@ test('registered test shapes are painted, normalized, validated and offered by t
       const savedProperties = FBDATA.religions[faithId].properties;
       try {
         FBDATA.eras[era].costume = 'probe_wardrobe';
-        const dressed = Object.assign({}, man, { era:era, born:837, appearance:groomed });
+        /* A culture no wardrobe dresses entry names, so the era's wardrobe
+           dresses them. */
+        const dressed = Object.assign({}, man, { era:era, born:837, appearance:groomed,
+          culture:'probe_culture' });
         const dressOpts = { loadout:{}, tier:0, profession:'none' };
         const dressLook = FB.characterLook(dressed, 867, preview, dressOpts);
         calls.length = 0;
@@ -649,6 +660,7 @@ async function fixedIdentityHashes(browser, testInfo, rebuilt) {
     }
     await openTitle(page, testInfo);
     await prepareGameContent(page);
+    await loadFigureFiles(page);
     const hashes = await page.evaluate(paintFixedIdentities, !rebuilt);
     expect(guard.faults).toEqual([]);
     return hashes;

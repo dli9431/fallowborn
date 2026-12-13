@@ -55,7 +55,28 @@ function installHelpers() {
     delete FB.periodLooks;
     try { return fn(); } finally { FB.periodLooks = saved; }
   };
-  window.__looks = { preview:preview, person:person, opts:opts, look:look, builtIn:builtIn };
+  /* Sets the shipped regional records and the later general rules aside, so
+     a case sees only the general tables, the base culture tendencies and what
+     it declares itself. keep lists the culture records to leave, such as an
+     import's. Returns the restore. */
+  const setAside = function (keep) {
+    const saved = { looks:FBDATA.looks, cultures:FBDATA.lookCultures,
+      traditions:FBDATA.lookTraditions };
+    FBDATA.looks = Object.assign({}, saved.looks);
+    delete FBDATA.looks.beardRoster;
+    delete FBDATA.looks.hairSex;
+    delete FBDATA.looks.faithRules;
+    FBDATA.lookCultures = {};
+    keep.forEach(function (id) { FBDATA.lookCultures[id] = saved.cultures[id]; });
+    FBDATA.lookTraditions = {};
+    return function () {
+      FBDATA.looks = saved.looks;
+      FBDATA.lookCultures = saved.cultures;
+      FBDATA.lookTraditions = saved.traditions;
+    };
+  };
+  window.__looks = { preview:preview, person:person, opts:opts, look:look, builtIn:builtIn,
+    setAside:setAside };
 }
 
 test('the general profile reproduces the built-in grooming and the moved culture tendencies',
@@ -76,6 +97,7 @@ test('the general profile reproduces the built-in grooming and the moved culture
       FB.invalidateCultureData();
       const out = { faults:FB.periodLooks.faults(FBDATA), mismatches:[], keyMismatches:[], compared:0,
         tendencyKeys:0, cultures:{} };
+      const restore = L.setAside([]);
       try {
         const tendency = ['vandal', 'burgundian', 'suevic', 'gothic', 'frankish', 'roman', 'greek',
           'moorish', 'norse'];
@@ -136,6 +158,7 @@ test('the general profile reproduces the built-in grooming and the moved culture
           return L.look(c, 476, L.preview(476, 'late_antique')).hairStyle === 'crop';
         });
       } finally {
+        restore();
         delete FBDATA.cultures.look_parity_child;
         delete FBDATA.cultures.look_parity_plain;
         delete FBDATA.cultures.look_parity_legacy;
@@ -189,8 +212,9 @@ test('the chain falls through the year, nearer dates, lookFrom, parent and tradi
       function key() { keys.push(FB.characterVisualKey(state, man, Object.assign({ year:867 }, L.opts()))); }
       const added = { cultures:['rugian', 'german', 'english', 'gothic'], traditions:['west_european'] };
       const steps = {};
+      const restore = L.setAside([]);
       try {
-        FBDATA.lookCultures.rugian = { lookFrom:['german', 'english'], profiles:[
+        FBDATA.lookCultures.rugian ={ lookFrom:['german', 'english'], profiles:[
           dated(['spade'], 860, 870), dated(['forked'], 840, 850), dated(['goatee'], 890, 900)] };
         FBDATA.lookCultures.german = { lookFrom:['norse'], profiles:[cut(['full'])] };
         FBDATA.lookCultures.english = { profiles:[cut(['square'])] };
@@ -219,6 +243,7 @@ test('the chain falls through the year, nearer dates, lookFrom, parent and tradi
       } finally {
         added.cultures.forEach(function (id) { delete FBDATA.lookCultures[id]; });
         added.traditions.forEach(function (id) { delete FBDATA.lookTraditions[id]; });
+        restore();
       }
       steps.distinctKeys = keys.slice(0, 6).filter(function (k, i, all) { return all.indexOf(k) === i; }).length;
       steps.generalKeyIsPainterKey = keys[6] === steps.painterKey;
@@ -245,6 +270,8 @@ test('an imported culture profile with lookFrom sets the typical look and its tr
     const result = await page.evaluate(function () {
       const L = window.__looks;
       const state = L.preview(867, null);
+      /* Only the import's two records remain. */
+      L.setAside(['english', 'german']);
       function group(culture, sex, count, year) {
         const rows = [];
         for (let i = 0; i < count; i++) {
@@ -318,6 +345,8 @@ test('an imported faith layer outweighs the culture look by trait and keeps fait
     const result = await page.evaluate(function () {
       const L = window.__looks;
       const state = L.preview(867, null);
+      /* The import declares faith records only. */
+      L.setAside([]);
       function men(label, traits, count, culture, religion) {
         const rows = [];
         for (let i = 0; i < count; i++) {
