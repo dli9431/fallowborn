@@ -20,7 +20,8 @@ dependsOnRuntime(__filename,[
   'js/stories.js','js/story_household.js','js/story_opening_goals.js',
   'data/settlements_real.js','data/government_rollout.js','data/ecclesiastical_profiles.js',
   'js/world.js','js/model.js','js/starts.js','js/main.js','js/save.js','js/save_v4.js',
-  'js/ui_misc.js','js/ui_modals.js'
+  'js/ui_misc.js','js/ui_modals.js',
+  'data/settlement_kinds.js','data/bookmark_settlement_kinds.js'
 ]);
 
 const regionOrder = [
@@ -40,6 +41,18 @@ test('1096 composes every physical county and court once with valid detached ref
     const realmIds = b.realms.map(function (r) { return r.id; });
     const expected = [], faults = [], counties = {}, realms = {};
     const layout = FBDATA.settlementLayouts[b.settlementLayout];
+    // data/bookmark_settlement_kinds.js gives some composed village slots a
+    // period kind; every other field and the slot order stay the staged ones.
+    function sameSlots(source,composed) {
+      if (!Array.isArray(source) || !Array.isArray(composed) || source.length !== composed.length)
+        return JSON.stringify(source) === JSON.stringify(composed);
+      return source.every(function (row,i) {
+        const other = composed[i], kind = other && other.kind;
+        if (!row || row.kind !== 'village' || kind === 'village' || !FBDATA.settlementKinds[kind] ||
+            ['town','city'].indexOf(kind) >= 0) return JSON.stringify(row) === JSON.stringify(other);
+        return JSON.stringify(Object.assign({},other,{kind:'village'})) === JSON.stringify(row);
+      });
+    }
     b.provinces.forEach(function (p) { counties[p.id] = p; });
     b.realms.forEach(function (r) { realms[r.id] = r; });
     order.forEach(function (key) {
@@ -54,7 +67,7 @@ test('1096 composes every physical county and court once with valid detached ref
       });
       const staged = block.layouts || block.settlementLayouts;
       Object.keys(staged).forEach(function (id) {
-        if (JSON.stringify(staged[id]) !== JSON.stringify(layout[id]) || staged[id] === layout[id])
+        if (!sameSlots(staged[id],layout[id]) || staged[id] === layout[id])
           faults.push('layout '+id);
       });
     });

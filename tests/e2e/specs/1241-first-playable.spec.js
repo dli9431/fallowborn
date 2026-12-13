@@ -25,7 +25,8 @@ dependsOnRuntime(__filename,[
   'data/settlements_real.js','data/government_rollout.js','data/ecclesiastical_profiles.js',
   'data/climate.js','js/world.js','js/model.js','js/starts.js','js/main.js','js/util.js',
   'js/bookmark_setup.js','js/ecclesiastical_strategies.js','js/ecclesiastical_validation.js',
-  'js/save.js','js/save_v4.js','js/ui_misc.js','js/i18n.js'
+  'js/save.js','js/save_v4.js','js/ui_misc.js','js/i18n.js',
+  'data/settlement_kinds.js','data/bookmark_settlement_kinds.js'
 ]);
 
 const regionOrder = [
@@ -59,6 +60,18 @@ test('1241 composes all physical counties in ledger order with unique courts and
   const result = await page.evaluate(function (order) {
     const b = FB.bookmark('1241','baseline'), ids = [], courtIds = [], counties = {}, courts = {}, faults = [];
     const layout = FBDATA.settlementLayouts[b.settlementLayout];
+    // data/bookmark_settlement_kinds.js gives some composed village slots a
+    // period kind; every other field and the slot order stay the staged ones.
+    function sameSlots(source,composed) {
+      if (!Array.isArray(source) || !Array.isArray(composed) || source.length !== composed.length)
+        return JSON.stringify(source) === JSON.stringify(composed);
+      return source.every(function (row,i) {
+        const other = composed[i], kind = other && other.kind;
+        if (!row || row.kind !== 'village' || kind === 'village' || !FBDATA.settlementKinds[kind] ||
+            ['town','city'].indexOf(kind) >= 0) return JSON.stringify(row) === JSON.stringify(other);
+        return JSON.stringify(Object.assign({},other,{kind:'village'})) === JSON.stringify(row);
+      });
+    }
     b.provinces.forEach(function (p) { counties[p.id] = p; });
     b.realms.forEach(function (r) { courts[r.id] = r; });
     order.forEach(function (key) {
@@ -74,7 +87,7 @@ test('1241 composes all physical counties in ledger order with unique courts and
       });
       const staged = block.settlementLayouts || block.layouts;
       Object.keys(staged).forEach(function (id) {
-        if (staged[id] === layout[id] || JSON.stringify(staged[id]) !== JSON.stringify(layout[id]))
+        if (staged[id] === layout[id] || !sameSlots(staged[id],layout[id]))
           faults.push('layout '+id);
       });
     });

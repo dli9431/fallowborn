@@ -42,6 +42,8 @@ window.FBMODS = window.FBMODS || [];
   let baseRootFingerprints = null;
   let installedCatalogues = null;
   let compatibilityProof = null;
+  // Failed predecessor proofs for one exact input set, keyed by declaration.
+  let compatibilityFailure = null;
   let applyingStored = false;
   var timingAllowed = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[?::1\]?)$/.test(location.hostname);
   var timingEnabled = timingAllowed && /(?:^|[?&])modTiming=1(?:&|$)/.test(location.search);
@@ -210,7 +212,7 @@ window.FBMODS = window.FBMODS || [];
       if (FB.ui) FB.ui.toast('Could not store mod setting: {message}', { message: e.message });
       return;
     }
-    _sig = null; compatibilityProof = null;
+    _sig = null; compatibilityProof = null; compatibilityFailure = null;
     location.reload();
   };
 
@@ -582,8 +584,33 @@ window.FBMODS = window.FBMODS || [];
     // Duplicate successful proofs remain ambiguous; transitions never chain.
     try { rows.forEach(validateTransition); }
     catch (error) { return result(false,error.message); }
-    var candidateProof = null, selectionKey = JSON.stringify(rows);
+    var candidateProof = null, selectionKey = JSON.stringify(rows), checkedFailure = null;
+    // A failed proof is reused only for the exact inputs a successful proof
+    // checks: saved signature, world, catalogues, declaration, stored and
+    // enabled mods, observed definitions and technology. Any change recomputes.
+    function failureMatches(failed,keys) {
+      if (!failed || failed.saved !== saved || failed.bookmarkId !== start.id || failed.revision !== revision ||
+          failed.current !== effectiveFingerprint || failed.base !== baseCatalogues || failed.installed !== installedCatalogues ||
+          !sameStrings(failed.stored,keys.stored) || !sameStrings(failed.enabled,keys.enabled)) return false;
+      if (checkedFailure === failed) return true;
+      if (!failed.observed() || failed.tech !== normalizedTechFingerprint(FBDATA.tech)) return false;
+      checkedFailure = failed;
+      return true;
+    }
+    function rememberFailure(keys,declarationKey,path) {
+      var failed = compatibilityFailure;
+      try {
+        if (!failureMatches(failed,keys)) {
+          failed = {saved:saved,bookmarkId:start.id,revision:revision,current:effectiveFingerprint,base:baseCatalogues,installed:installedCatalogues,
+            stored:keys.stored.slice(),enabled:keys.enabled.slice(),observed:observeDefinitions(),tech:normalizedTechFingerprint(FBDATA.tech),faults:Object.create(null)};
+          checkedFailure = failed;
+        }
+      } catch (error) { compatibilityFailure = null; return; }
+      failed.faults[declarationKey] = path;
+      compatibilityFailure = failed;
+    }
     function prove(row) {
+      var failureKeys = null, failureDeclaration = null, proofStarted = null;
       try {
         if (!sameDefinition(baseCatalogues.bookmarks[row.bookmarkId],row.current)) transitionFault('declaration.current');
         function savedWorld(catalogue) {
@@ -620,6 +647,12 @@ window.FBMODS = window.FBMODS || [];
             return result(true,null,row.id);
           }
         }
+        var keys = {stored:stored,enabled:enabledOrder}, failed = compatibilityFailure;
+        if (failed && own(failed.faults,declarationKey) && failureMatches(failed,keys)) {
+          timeEnd('compatibility_failure', timeStart(), {reused:true,path:failed.faults[declarationKey]});
+          transitionFault(failed.faults[declarationKey]);
+        }
+        failureKeys = keys; failureDeclaration = declarationKey; proofStarted = timeStart();
         var current = installedCatalogues;
         if (!current) transitionFault('catalogue.current');
         // Activation projects only these legacy aliases and layered balance.
@@ -671,7 +704,13 @@ window.FBMODS = window.FBMODS || [];
         candidateProof = {saved:saved,bookmarkId:start.id,revision:revision,current:effectiveFingerprint,base:baseCatalogues,declaration:declarationKey,
           stored:stored.slice(),enabled:enabledOrder,observed:observeDefinitions(),tech:normalizedTechFingerprint(FBDATA.tech)};
         return result(true,null,row.id);
-      } catch (error) { return result(false,error.message); }
+      } catch (error) {
+        if (failureKeys) {
+          rememberFailure(failureKeys,failureDeclaration,error.message);
+          timeEnd('compatibility_failure', proofStarted, {reused:false,path:error.message});
+        }
+        return result(false,error.message);
+      }
     }
     // A successful selection proves the complete candidate set unambiguous.
     // Reuse it only when the set is byte-identical and the existing live-data,
@@ -735,7 +774,7 @@ window.FBMODS = window.FBMODS || [];
       if (FB.ui) FB.ui.toast('Could not store mod: {message}', { message: e.message });
       return;
     }
-    _sig = null; compatibilityProof = null;
+    _sig = null; compatibilityProof = null; compatibilityFailure = null;
     location.reload();
   };
 
@@ -745,14 +784,14 @@ window.FBMODS = window.FBMODS || [];
     all.splice(i, 1);
     if (all.length) localStorage.setItem(KEY, JSON.stringify(all));
     else localStorage.removeItem(KEY);
-    _sig = null; compatibilityProof = null;
+    _sig = null; compatibilityProof = null; compatibilityFailure = null;
     location.reload();
   };
 
   M.clear = function () {
     localStorage.removeItem(KEY);
     localStorage.removeItem(BKEY);
-    _sig = null; compatibilityProof = null;
+    _sig = null; compatibilityProof = null; compatibilityFailure = null;
     location.reload();
   };
 
@@ -4211,12 +4250,12 @@ window.FBMODS = window.FBMODS || [];
     // and bundled payloads. Snapshot before activation swaps the legacy tables.
     effectiveFingerprint = M.fingerprint(catalogueDefinitions(FBDATA,authoredRoots));
     if (!applyingStored) captureInstalledCatalogues();
-    compatibilityProof = null;
+    compatibilityProof = null; compatibilityFailure = null;
     _sig = null;
   };
 
   M.applyStored = function () {
-    compatibilityProof = null; installedCatalogues = null;
+    compatibilityProof = null; compatibilityFailure = null; installedCatalogues = null;
     captureBaseCatalogues();
     currencySupplied = false;
     currencyInvalid = false;

@@ -306,17 +306,48 @@ function registerMutationCases(fixture,getOld) {
           province = FBDATA.bookmarks[data.state.start.id].provinces[0], dev = province.dev,
           faith = FBDATA.religions[FB.state.chars[FB.state.player.charId].religion], head = faith.properties.head, brave = FBDATA.traits.brave.name, tax = FBDATA.balance.taxPerDev;
         row.change();
-        var before = snapshot(), envelope = JSON.stringify(data), decision = FB.mods.saveCompatibility(data), rejected = false;
+        var before = snapshot(), envelope = JSON.stringify(data);
+        // A failed predecessor proof is computed once and reused by the nested load checks.
+        function proofs() {
+          return FB.mods.timing.read().filter(function (entry) { return entry.operation === 'compatibility_failure'; });
+        }
+        FB.mods.timing.enable(true);
+        var decision = FB.mods.saveCompatibility(data), rejected = false, first = proofs();
+        FB.mods.timing.enable(true);
         try { FB.save.v4.migrate(data); } catch (error) { rejected = true; }
-        var loaded = FB.game.loadData(data), after = snapshot();
+        var loaded = FB.game.loadData(data), later = proofs();
+        FB.mods.timing.enable(false);
+        var after = snapshot();
+        var reuse = {computed:first.filter(function (entry) { return !entry.reused; }).length,
+          recomputed:later.filter(function (entry) { return !entry.reused; }).length,
+          reused:later.filter(function (entry) { return entry.reused; }).length,
+          samePath:later.every(function (entry) { return first.some(function (old) { return old.path === entry.path; }); })};
+        // Replacing an observed root with an equal copy must recompute, not reuse.
+        var traits = FBDATA.traits;
+        FB.mods.timing.enable(true); FBDATA.traits = Object.assign({},traits);
+        var again = FB.mods.saveCompatibility(data), changed = proofs();
+        FBDATA.traits = traits; FB.mods.timing.enable(false);
+        reuse.invalidated = changed.some(function (entry) { return !entry.reused; });
+        reuse.againPath = again.compatible === false && again.path === decision.path;
         var pure = !called && before.root === after.root && before.state === after.state && before.world === after.world && before.active === after.active && before.text === after.text &&
           before.registry.every(function (value,i) { return value === after.registry[i]; }) && envelope === JSON.stringify(data);
         localStorage.clear(); Object.keys(JSON.parse(storage)).forEach(function (key) { localStorage.setItem(key,JSON.parse(storage)[key]); });
         window.FBMODS = bundles; province.dev = dev; faith.properties.head = head; FBDATA.traits.brave.name = brave; FBDATA.balance.taxPerDev = tax;
-        return {id:row.id,decision:decision.compatible,path:decision.path,rejected:rejected,loaded:loaded,pure:pure};
+        return {id:row.id,decision:decision.compatible,path:decision.path,rejected:rejected,loaded:loaded,pure:pure,reuse:reuse};
       });
     },{data:old.save,selection:selection});
     for (const result of results) expect(result,result.id).toMatchObject({decision:false,path:expect.any(String),rejected:true,loaded:false,pure:true});
+    if (selection.indexOf('unrelated public root') >= 0)
+      expect(results.some(function (result) { return result.reuse.computed > 0; }),'a live-definition fault computes a proof').toBe(true);
+    for (const result of results) {
+      expect(result.reuse.recomputed,result.id + ' reuses its failed proof').toBe(0);
+      expect(result.reuse.samePath,result.id + ' reuses the same fault path').toBe(true);
+      expect(result.reuse.againPath,result.id + ' keeps its fault path after invalidation').toBe(true);
+      if (result.reuse.computed) {
+        expect(result.reuse.reused,result.id + ' nested checks reuse the failure').toBeGreaterThan(0);
+        expect(result.reuse.invalidated,result.id + ' recomputes after an observed root changes').toBe(true);
+      }
+    }
     expect(await page.evaluate(function (data) { return FB.mods.saveCompatibility(data).compatible; },old.save)).toBe(true);
   });
   }

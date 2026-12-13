@@ -213,7 +213,7 @@ test('complete catalogue has one loader position per source and no private or te
       yazdegerd:FB.startTracks(offered.find(function (r) { return r.id === 'yazdegerd_634'; }),'baghdad',b)};
   },{starts:starts})).toEqual({selected:'core_courts_v4',hidden:false,date:{year:634,season:2,day:1},era:'late_antique',
     geography:'europe_regional_2',counts:[527,506,122],regions:33,courts:true,institutions:6,
-    world:worldStories.slice().sort(),starts:starts.map(function (r) { return r.id; }).concat(['yazdegerd_634']).sort(),
+    world:worldStories.slice().sort(),starts:starts.map(function (r) { return r.id; }).concat(['yazdegerd_634','colonus_634']).sort(),
     tracks:starts.map(function (r) { return r.tracks.slice().sort(); }),once:true,older:true,valid:true,text:true,
     excluded:true,yazdegerd:['yazdegerd_agenda_634']});
 });

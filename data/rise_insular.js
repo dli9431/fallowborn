@@ -77,9 +77,11 @@ FBDATA.risePaths_insular = {
     },
     steps:{
       0:{ routes:{ freedom:{ rule:'freedom' } } },
+      /* A church lordship grants no manor, so lettered service in a
+         cloister keeps a way up open to women under a bishop too. */
       1:{ routes:{
         manor:{ rule:'manor' },
-        service:{ requires:{ laterGeneration:true, roles:['arms', 'clergy', 'civic'], years:6, prestige:150,
+        service:{ requires:{ laterGeneration:true, roles:['arms', 'clergy', 'civic', 'cloister'], years:6, prestige:150,
           patron:{ role:'lord', standing:40 } }, cost:{ gold:200, prestige:100, piety:0 } }
       } },
       2:{ routes:{ settlement:{ rule:'barony' } } }

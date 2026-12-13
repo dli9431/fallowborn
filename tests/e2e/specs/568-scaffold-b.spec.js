@@ -13,7 +13,8 @@ dependsOnRuntime(__filename,[
   'data/geographies.js','data/geography_expansion.js','data/cultures.js',
   'data/eras.js','data/political_institutions.js','data/settlements.js','data/map_data.js',
   'data/settlements_real.js','js/systems.js','js/religion.js','js/model.js','js/world.js',
-  'js/main.js','js/starts.js','js/bookmark_setup.js','js/population.js'
+  'js/main.js','js/starts.js','js/bookmark_setup.js','js/population.js',
+  'data/settlement_kinds.js','data/bookmark_settlement_kinds.js'
 ]);
 
 const sourcePath = path.resolve(__dirname,'../../..','data/bookmark_568_scaffold_b.js');
@@ -229,6 +230,19 @@ test('568 scaffold registration is inert and owns detached source values',async 
     const old = FB.bookmark('493','world_v2'), originals = {}, faults = [];
     old.provinces.forEach(function (p) { originals[p.id] = p; });
     const oldLayouts = FBDATA.settlementLayouts[old.settlementLayout];
+    // data/bookmark_settlement_kinds.js gives some village slots of the
+    // composed 493 world a period kind; every other field and the slot order
+    // stay the source ones.
+    function sameSlots(source,composed) {
+      if (!Array.isArray(source) || !Array.isArray(composed) || source.length !== composed.length)
+        return JSON.stringify(source) === JSON.stringify(composed);
+      return source.every(function (row,i) {
+        const other = composed[i], kind = other && other.kind;
+        if (!row || row.kind !== 'village' || kind === 'village' || !FBDATA.settlementKinds[kind] ||
+            ['town','city'].indexOf(kind) >= 0) return JSON.stringify(row) === JSON.stringify(other);
+        return JSON.stringify(Object.assign({},other,{kind:'village'})) === JSON.stringify(row);
+      });
+    }
     input.keys.forEach(function (key) {
       const block = FBDATA.bookmarkRegions568[key];
       block.provinces.forEach(function (p) {
@@ -246,7 +260,7 @@ test('568 scaffold registration is inert and owns detached source values',async 
           });
         }
         if (p.dev !== original.dev || JSON.stringify(p.communities) !== JSON.stringify(communities) ||
-            JSON.stringify(block.settlementLayouts[p.id]) !== JSON.stringify(expectedLayout)) faults.push('source preservation '+p.id);
+            !sameSlots(block.settlementLayouts[p.id],expectedLayout)) faults.push('source preservation '+p.id);
       });
     });
     const scripts = Array.prototype.map.call(document.scripts,function (s) { return s.getAttribute('src'); });

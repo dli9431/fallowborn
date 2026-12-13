@@ -26,10 +26,12 @@ const ROMAN = ['451', '476', '493', '568', '634'];
 const ESTATES = { ravenna:'roman_estate', constantinople:'roman_estate', paris:'roman_gaul', tunis:'roman_africa',
   ribe:'norse_coastal_service' };
 const NORTH = { paris:'latin_manorial', ribe:'norse_coastal_service' };
+// Ribe is an emporium in 711, and coastal service terms are for villages and towns.
+const EMPORIUM = { paris:'latin_manorial', ribe:'dependent_farming' };
 // Paris is a city by 1066, and manorial terms have always been for villages and towns.
 const WEST = { paris:'dependent_farming', london:'latin_manorial' };
 const TABLE = {
-  '451':ESTATES, '476':ESTATES, '493':ESTATES, '568':ESTATES, '634':ESTATES, '711':NORTH,
+  '451':ESTATES, '476':ESTATES, '493':ESTATES, '568':ESTATES, '634':ESTATES, '711':EMPORIUM,
   '800':NORTH, '867':NORTH, '1066':WEST, '1096':WEST, '1204':WEST, '1241':WEST
 };
 
@@ -194,6 +196,7 @@ for (const start of STARTS) {
         bare('magyar', 'tengri', { terrain:'steppe', settlementKind:'town' }),
         bare('slavic', 'slavic_pagan'), bare('slavic', 'orthodox', { terrain:'forest' })]
         .filter(function (id) { return ['norse_coastal_service', 'pastoral_steppe', 'woodland_dependence'].indexOf(id) >= 0; });
+      out.ribeKind = FB.world.byId.ribe ? RD.kind('ribe', 0) : null;
       return out;
     }, Object.keys(TABLE[start]));
     // Counties per culture and terms, for reading the whole table from a run.
@@ -203,6 +206,7 @@ for (const start of STARTS) {
       noDues:[], closed:[], wrongPlace:[], broken:[] });
     expect.soft(result.fitting).toEqual(['norse_coastal_service', 'pastoral_steppe', 'woodland_dependence']);
     expect.soft(result.notFitting).toEqual([]);
+    if (start === '711') expect.soft(result.ribeKind).toBe('emporium');
     expect.soft(result.formed.indexOf('roman_estate') >= 0).toBe(ROMAN.indexOf(start) >= 0);
     expect(result.places).toEqual(TABLE[start]);
   });
