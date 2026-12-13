@@ -3029,10 +3029,13 @@ hand form detached from its arm and a carried item outside the figure, and attac
 for visual review. The under layer has no bust frame, so the gallery skips bust checks for under
 kinds, and an under-kind item such as the Slavic embroidered shirt does not show on the bust.
 
-The paint budget is held by tests/e2e/specs/figure-paint-budget.spec.js against the recorded
-baseline: a cold figure paint at most three times and a cold bust paint at most one and a half
-times the baseline medians, and boot to title and boot script time within run noise of baseline.
-The assembled result measured about 2.5 times (figure) and 1.1 to 1.2 times (bust) the baseline at
-both pixel ratios, so the figure margin is about fifteen percent and a slower runner can trip it:
-check runner noise before treating a miss as a painter regression. The figure-only files load
-on the first figure paint (Lazy figure loading).
+The paint budget is held by tests/e2e/specs/figure-paint-budget.spec.js. Each median (cold
+figure paint, cold bust paint, boot to title, boot script time) is divided by the median of a
+fixed calibration drawing timed in the same run, which never changes with the game, so a slower
+or faster runner moves both and does not decide the result. Fixed millisecond limits failed on
+slow runners even for unchanged code. The limits sit at the highest ratio measured across three
+runners, plus half again for the figure (room for more figure detail) and a quarter
+for the bust and boot (the remaining spread between runners, about six to fifteen percent). The
+first recorded medians, before the figures and garments work, were a 3.75 ms figure and a 2.55 ms
+bust at pixel ratio 1; the figure now costs about 2.5 times that. The figure-only files load on
+the first figure paint (Lazy figure loading).

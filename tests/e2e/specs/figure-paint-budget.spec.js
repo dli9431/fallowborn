@@ -45,10 +45,9 @@ const { installPageGuards } = require('../support/page-contract');
    compared with this workload. Its assertions check that every sample
    measured what it claims: the requested ratio, one cold render per paint
    from a cleared cache, painted pixels, the same workload every round and a
-   boot without browser faults. It also holds the figures and garments
-   budget against the medians recorded from the first run of this spec
-   (BASELINE below): a cold figure paint at most 3 times, a cold bust paint
-   at most 1.5 times, and boot to title not slower beyond run noise.
+   boot without browser faults. It also holds each median to a budget (LIMIT
+   below), as a multiple of a fixed calibration drawing timed in the same
+   run, so that a slower or faster runner does not decide the result.
 
    The cases run in order in one worker so that no two samples compete for
    the processor. Timing comes from Chromium: other engines skip. */
@@ -82,17 +81,19 @@ const CHARACTERS = [
 /* Paint rounds after one discarded warm-up round, and boots after one
    discarded warm-up boot. */
 const PAINT_ROUNDS = 9;
-/* Medians of the first run of this spec on the runtime before the figures
-   and garments batch (chromium-served, GitHub Actions). */
-const BASELINE = {
-  1:{ figureMs:3.75, bustMs:2.55, titleMs:1732.5, scriptMs:834.9 },
-  2:{ figureMs:7.45, bustMs:4.05, titleMs:1756.3, scriptMs:802.2 }
+/* Limits, as multiples of the calibration median from the same run. They
+   were set from three runs of this spec (chromium-served, GitHub Actions)
+   on runners whose calibration took 9.0 to 12.7 ms at DPR 1, where the
+   highest ratios were: figure 1.085 (DPR 1) and 1.539 (DPR 2), bust 0.347
+   and 0.323, boot to title 204.2 and 134.9, boot script time 97.9 and
+   63.2. The figure limit leaves half as much again as room for more
+   figure detail; the bust and boot limits leave a quarter for the spread
+   between runners. The first recorded medians, before the figures and
+   garments batch, were a 3.75 ms figure and 2.55 ms bust at DPR 1. */
+const LIMIT = {
+  1:{ figure:1.65, bust:0.45, title:255, script:122 },
+  2:{ figure:2.35, bust:0.42, title:169, script:79 }
 };
-const FIGURE_FACTOR = 3;
-const BUST_FACTOR = 1.5;
-/* Boot to title may exceed the baseline median by this fraction before it
-   counts as slower: it covers the spread between boots and between runners. */
-const BOOT_NOISE = 0.25;
 const BOOT_SAMPLES = 5;
 const DPRS = [1, 2];
 
@@ -320,8 +321,9 @@ for (const dpr of DPRS) {
         expect(calibrationMs, 'calibration drawing timed').toBeGreaterThan(0);
         report(testInfo, 'calibration-paint-dpr' + dpr, Object.assign({ dpr:dpr, canvas:result.figureSize },
           summary(calibration)));
-        const budget = { figure:BASELINE[dpr].figureMs * FIGURE_FACTOR, bust:BASELINE[dpr].bustMs * BUST_FACTOR };
+        const ratio = {};
         ['figure', 'bust'].forEach(function (kind) {
+          ratio[kind] = round4(quantile(samples[kind], 0.5) / calibrationMs);
           const byCharacter = {};
           CHARACTERS.forEach(function (row) { byCharacter[row.key] = quantile(perCharacter[row.key][kind], 0.5); });
           report(testInfo, 'cold-' + kind + '-paint-dpr' + dpr, Object.assign({ dpr:dpr,
@@ -330,13 +332,13 @@ for (const dpr of DPRS) {
             firstPassMedianMs:quantile(first[kind], 0.5),
             firstPaintMs:round2(first[kind][0]),
             characterMedianMs:byCharacter
-          }, { budgetMs:round2(budget[kind]),
-            calibrationRatio:round4(quantile(samples[kind], 0.5) / calibrationMs) }));
+          }, { calibrationMs:calibrationMs, calibrationRatio:ratio[kind], limitRatio:LIMIT[dpr][kind],
+            limitMs:round2(LIMIT[dpr][kind] * calibrationMs) }));
         });
-        expect(quantile(samples.figure, 0.5), 'cold figure paint median within 3 times baseline')
-          .toBeLessThanOrEqual(budget.figure);
-        expect(quantile(samples.bust, 0.5), 'cold bust paint median within 1.5 times baseline')
-          .toBeLessThanOrEqual(budget.bust);
+        expect(ratio.figure, 'cold figure paint median against the calibration drawing')
+          .toBeLessThanOrEqual(LIMIT[dpr].figure);
+        expect(ratio.bust, 'cold bust paint median against the calibration drawing')
+          .toBeLessThanOrEqual(LIMIT[dpr].bust);
       });
 
     test('boot to title script time at DPR ' + dpr, async function ({ browser }, testInfo) {
@@ -353,21 +355,21 @@ for (const dpr of DPRS) {
       expect(calibration.length, 'boot calibration drawings').toBe(BOOT_SAMPLES * BOOT_CALIBRATIONS);
       const calibrationMs = quantile(calibration, 0.5);
       expect(calibrationMs, 'boot calibration drawing timed').toBeGreaterThan(0);
+      const titleRatio = round4(quantile(pick('titleMs'), 0.5) / calibrationMs);
+      const scriptRatio = round4(quantile(pick('scriptMs'), 0.5) / calibrationMs);
       report(testInfo, 'boot-to-title-dpr' + dpr, {
-        calibrationMs:summary(calibration),
-        titleRatio:round4(quantile(pick('titleMs'), 0.5) / calibrationMs),
-        scriptRatio:round4(quantile(pick('scriptMs'), 0.5) / calibrationMs),
+        calibrationMs:summary(calibration), titleRatio:titleRatio, scriptRatio:scriptRatio,
+        limitTitleRatio:LIMIT[dpr].title, limitScriptRatio:LIMIT[dpr].script,
         dpr:dpr, boots:BOOT_SAMPLES,
         titleMs:summary(pick('titleMs')),
         scriptMs:summary(pick('scriptMs')),
         taskMs:summary(pick('taskMs')),
-        warmUp:{ titleMs:round2(warm.titleMs), scriptMs:round2(warm.scriptMs), taskMs:round2(warm.taskMs) },
-        baselineTitleMs:BASELINE[dpr].titleMs, baselineScriptMs:BASELINE[dpr].scriptMs
+        warmUp:{ titleMs:round2(warm.titleMs), scriptMs:round2(warm.scriptMs), taskMs:round2(warm.taskMs) }
       });
-      expect(quantile(pick('titleMs'), 0.5), 'boot to title median not slower than baseline beyond noise')
-        .toBeLessThanOrEqual(BASELINE[dpr].titleMs * (1 + BOOT_NOISE));
-      expect(quantile(pick('scriptMs'), 0.5), 'boot script median not slower than baseline beyond noise')
-        .toBeLessThanOrEqual(BASELINE[dpr].scriptMs * (1 + BOOT_NOISE));
+      expect(titleRatio, 'boot to title median against the calibration drawing')
+        .toBeLessThanOrEqual(LIMIT[dpr].title);
+      expect(scriptRatio, 'boot script median against the calibration drawing')
+        .toBeLessThanOrEqual(LIMIT[dpr].script);
     });
   });
 }
