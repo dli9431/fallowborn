@@ -33,7 +33,7 @@ function fixture(name) {
 /* The item art kinds the cases paint, each with colours its painter picks
    from; the cases add one probe item per kind and remove them after. */
 const KINDS = ['sword', 'seax', 'axe', 'shield', 'spear', 'staff', 'bow', 'crossbow', 'book', 'horn',
-  'francisca'];
+  'tally', 'francisca'];
 const ART = { metals:['#b9c2c4'], woods:['#7a5632'], grips:['#5a3a24'], gems:['#c8a04a'],
   cloths:['#7a2f3a'], leathers:['#6b4a2c'], pages:['#e2d6b0'] };
 
@@ -358,6 +358,73 @@ test('a gripped staff passes behind the fingers, the thumb over them, bare or in
     expect(result.gloves).toEqual([[true, true], [true, true], [false, true]]);
     expect(result.bare).toBe(false);
     expect(result.gloveInk).toBe(true);
+  });
+
+/* A hand whose pose names an open form (relaxed, clasped, on the belt)
+   used to keep that form under an item the carried stage closed in it,
+   so its fingers hung below the grip, and a tally drawn on a slant
+   crossed an upright grip. */
+test('a hand closed on a carried item takes the holding form and grips the item where it is drawn',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await ready(page);
+    const result = await page.evaluate(function () {
+      const C = window.__carry, A = FB.portraitArms, out = { rows:[] };
+      const record = FB.portraitShapes.figure.get('carry', 'tally'), painter = record.paint;
+      const poses = FBDATA.figurePoses;
+      function copy(id) {
+        const pose = JSON.parse(JSON.stringify(poses[id]));
+        delete pose.default;
+        return pose;
+      }
+      let seen = [];
+      record.paint = function (ctx, part) {
+        const placed = FB.portraitCarry.resolve(part), side = placed.fists[0].side;
+        const hand = A.handShape(part.body, side), other = A.handShape(part.body, -side);
+        seen.push({ form:hand.form, other:other.form, fist:placed.fists[0], grip:hand.grip,
+          angle:placed.angle, tilt:placed.tilt, u:part.body.headH });
+        return painter.apply(this, arguments);
+      };
+      try {
+        [['relaxed', 'leftHand'], ['relaxed', 'rightHand'], ['clasped', 'leftHand'], ['handOnBelt', 'rightHand']]
+          .forEach(function (row) {
+            ['m', 'f'].forEach(function (sex) {
+              seen = [];
+              const layer = C.paint('tally', row[1], 'carried', copy(row[0]), sex);
+              const s = seen[0];
+              /* the tally's own pixels above the fist stay in an upright
+                 column over the grip */
+              const S = C.SCALE, x = s.fist.x * S, y = s.fist.y * S, u = s.u * S;
+              const above = C.stats(layer, C.box(layer, x - u, y - u * .45, x + u, y - u * .3));
+              out.rows.push({ pose:row[0], slot:row[1], sex:sex, form:s.form,
+                same:Math.hypot(s.grip.x - s.fist.x, s.grip.y - s.fist.y) < .01,
+                axis:Math.abs(s.grip.axisX - Math.sin(s.angle)) < 1e-9 &&
+                  Math.abs(s.grip.axisY + Math.cos(s.angle)) < 1e-9,
+                upright:above.n > 0 && Math.abs((above.x0 + above.x1) / 2 - x) < u * .12 &&
+                  above.x1 - above.x0 < u * .3,
+                tilt:Math.abs(s.tilt - 35 * Math.PI / 180) < 1e-9 });
+            });
+          });
+        /* an empty hand keeps the form its pose names */
+        seen = [];
+        C.paint('tally', 'leftHand', 'carried', copy('relaxed'));
+        out.free = seen[0].other;
+      } finally {
+        record.paint = painter;
+      }
+      C.cleanup();
+      return out;
+    });
+    result.rows.forEach(function (row) {
+      const label = row.pose + ' ' + row.slot + ' ' + row.sex;
+      expect(row.form, label + ' closes the hand').toBe('holding');
+      expect(row.same, label + ' grips where the item is held').toBe(true);
+      expect(row.axis, label + ' grips the item axis').toBe(true);
+      expect(row.upright, label + ' stands the slanted picture on the grip axis').toBe(true);
+      expect(row.tilt, label + ' reads the record tilt').toBe(true);
+    });
+    expect(result.rows.length).toBe(8);
+    expect(result.free).toBe('relaxed');
   });
 
 test('a sword shows a scabbard at the hip and the hilt reads at figure size',

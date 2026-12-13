@@ -2590,9 +2590,16 @@ and faint finger seams.
   same item's axis. Over the back of the hand the front of the grip
   (`FB.portraitAnatomy.gripFront`) is drawn on the held item's axis: the four fingers wrap
   across the front of the item from the outer side, their rounded tips on the inner side, and
-  the thumb lies over them (`holding`) or along the item above them (`onHilt`). The carried
+  the thumb rises from the outer side, opposite the fingertips, and lies over the top of the
+  fingers pointing in (`holding`) or along the item above them (`onHilt`). The carried
   stage draws the same front again over a gripped item, so the item passes behind the fingers
   instead of over the hand.
+- A hand that closes on a carried item takes the `holding` form whatever form its pose names.
+  Before the hands paint, the figure asks the carry records (`FB.portraitCarry.fists`) which
+  hands close on an item and sets `body.gripAxes` by side to the item's axis. The hand then
+  grips that axis, and an item placed at the `hand` point sits on the hand's own grip, so the
+  closed hand under the item and the front of the grip over it are one hand. An empty hand
+  keeps its pose's form.
 
 A record's `anchor` is `{ side, x, y, angle }`. `side` is `right` or `left` (or -1 or 1), and x
 and y offset the anchor from that side's wrist in head units, x outward. The angle, in degrees,

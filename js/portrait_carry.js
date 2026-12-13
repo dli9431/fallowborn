@@ -56,8 +56,13 @@ window.FB = window.FB || {};
       var a = A.armPoints(part.body, side);
       return { x:(a.elbowX + a.wristX) / 2, y:(a.elbowY + a.wristY) / 2 };
     },
+    /* the grip of the hand as the hands stage draws it, so an item closed
+       in the hand sits where the hand closes; below the wrist by the grip
+       reach for a hand with no grip */
     hand:function (part, side) {
-      var b = part.body, a = A.armPoints(b, side);
+      var b = part.body, h = FB.portraitArms.handShape(b, side), a;
+      if (h.grip) return { x:h.grip.x, y:h.grip.y };
+      a = A.armPoints(b, side);
       return { x:a.wristX, y:a.wristY - b.headH * .015 + FB.portraitArms.gripReach(b) };
     }
   };
@@ -135,8 +140,10 @@ window.FB = window.FB || {};
   }
 
   /* Where and how big the item is painted: { x, y, angle (radians), scale,
-     gripY } puts the picture's gripY on (x, y); fists lists the hands that
-     close on it. Null when the kind has no record or no usable point. */
+     gripY, tilt } puts the picture's gripY on (x, y), first turning the
+     picture back by tilt (radians) so a shaft drawn on a slant stands on
+     the placement's axis; fists lists the hands that close on it. Null
+     when the kind has no record or no usable point. */
   function resolve(part) {
     var rec = recordOf(part.id), b = part.body, u, side, two, picked;
     if (!rec || !b || !part.pose) return null;
@@ -149,7 +156,7 @@ window.FB = window.FB || {};
     var scale = Math.max(.05, num(rec.length, 2)) * u / span(rec);
     var out = { rec:rec, name:picked.name, mode:picked.mode, side:side, scale:scale,
       narrow:Math.max(.2, Math.min(1, num(rec.narrow, 1))),
-      gripY:num(rec.grip, 0), fists:[], x:0, y:0, angle:0 };
+      gripY:num(rec.grip, 0), tilt:num(rec.tilt, 0) * RAD, fists:[], x:0, y:0, angle:0 };
     var point, spec, w0, w1, dx, dy;
     if (picked.mode.across) {
       w0 = framePoint(part, -1, W.hand);
@@ -203,6 +210,14 @@ window.FB = window.FB || {};
   function behind(kind, pose, side, two) {
     var rec = recordOf(kind), picked = rec && pick(rec, pose, side === 1 ? 1 : -1, !!two);
     return !!picked && !!picked.mode.behind;
+  }
+  /* The sides whose hands close on an item: pure, so the figure can give
+     those hands the carrying form before the hands stage paints. */
+  function fists(kind, pose, side, two) {
+    var own = side === 1 ? 1 : -1, rec = recordOf(kind), picked = rec && pick(rec, pose, own, !!two);
+    if (!picked || !picked.mode.fist) return [];
+    if (picked.mode.across) return [-1, 1];
+    return [picked.anchor ? picked.anchor.side : own];
   }
 
   function color(item, keys, fallback, salt) {
@@ -287,6 +302,7 @@ window.FB = window.FB || {};
       ctx.translate(placed.x, placed.y);
       ctx.rotate(placed.angle);
       ctx.scale(placed.scale * placed.narrow, placed.scale);
+      ctx.rotate(-placed.tilt);
       ctx.translate(0, -placed.gripY);
       E.drawItemArt(ctx, part.item, 0, 0, 1, 0, false);
       ctx.restore();
@@ -317,6 +333,7 @@ window.FB = window.FB || {};
     modes:Object.keys(MODES),
     resolve:resolve,
     behind:behind,
+    fists:fists,
     /* The picture's extent for the inset panels: its span and the y of its
        middle, in item units. */
     extent:function (kind) {

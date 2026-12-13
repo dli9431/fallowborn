@@ -12300,6 +12300,7 @@ so a record gives every required field.
 | `length` | Required, 0.2 to 8: the object's longer side in head heights. |
 | `top`, `bottom`, `half` | Required: the item picture's extent in its own units (about -50 to 50): `top` -80 to -1, `bottom` 1 to 80, `half` (half its width) 1 to 80. The inset panel scales the picture by the larger of its height and width. |
 | `grip` | Optional, between `top` and `bottom`, default 0: the picture's y that a hand or the belt holds. |
+| `tilt` | Optional, -90 to 90, default 0: degrees the picture draws its shaft leaning, its top toward the picture's right. The body turns the picture back by it about the grip, so a closed hand wraps across the shaft; the inset panel draws the picture as drawn. |
 | `narrow` | Optional, 0.2 to 1, default 1: the share of its width a long thin object keeps on the body, so a spear's shaft stays slender at the figure's scale. The inset panel draws it whole. |
 | `places` | Optional, keyed by placement: `{ at, x, y, angle }`, all four required. |
 | `sheath` | Optional, with a `hip` placement: `{ length, hilt, width, guard }`, all four required: head heights from hilt top to tip (0.3 to 4), the hilt (0.1 up to `length`), the scabbard's width (0.03 to 1) and the crossguard (0.05 to 1). |

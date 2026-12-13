@@ -5197,7 +5197,7 @@ window.FBMODS = window.FBMODS || [];
   PUBLIC_KEYS[ITEM_CARRY_ROOT] = true;
   if (authoringRoots.indexOf(ITEM_CARRY_ROOT) < 0) authoringRoots.push(ITEM_CARRY_ROOT);
   var CARRY_FIELDS = { name:1, rest:1, anchored:1, twoHanded:1, length:1, top:1, bottom:1,
-    half:1, grip:1, narrow:1, places:1, sheath:1 };
+    half:1, grip:1, tilt:1, narrow:1, places:1, sheath:1 };
   var CARRY_MODES = { hip:1, belt:1, back:1, arm:1, held:1, grounded:1, across:1 };
   var CARRY_POINTS = { neckBase:1, chest:1, bust:1, waist:1, hip:1, shoulder:1, knee:1, ankle:1,
     sole:1, wrist:1, elbow:1, forearm:1, hand:1 };
@@ -5238,6 +5238,7 @@ window.FBMODS = window.FBMODS || [];
     carryNumber(record.bottom, 1, 80, path + '.bottom');
     carryNumber(record.half, 1, 80, path + '.half');
     if (record.grip !== undefined) carryNumber(record.grip, record.top, record.bottom, path + '.grip');
+    if (record.tilt !== undefined) carryNumber(record.tilt, -90, 90, path + '.tilt');
     if (record.narrow !== undefined) carryNumber(record.narrow, .2, 1, path + '.narrow');
     if (record.places !== undefined) {
       carryFields(record.places, CARRY_MODES, path + '.places');
