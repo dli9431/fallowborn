@@ -58,7 +58,7 @@ window.FB = window.FB || {};
     },
     hand:function (part, side) {
       var b = part.body, a = A.armPoints(b, side);
-      return { x:a.wristX, y:a.wristY - b.headH * .015 + b.handLen * .42 };
+      return { x:a.wristX, y:a.wristY - b.headH * .015 + FB.portraitArms.gripReach(b) };
     }
   };
   function framePoint(part, side, at) {
@@ -261,28 +261,17 @@ window.FB = window.FB || {};
     E.fillStrokeA(ctx, accent, E.shadeV2(accent, -.4), 1.2, .98, q);
     ctx.restore();
   }
-  /* A hand closed on the item at its grip point. */
-  function fist(ctx, part, x, y, side) {
-    var b = part.body, skin = part.spec && part.spec.skin && part.spec.skin.base, q = part.quality;
+  /* A hand closed on the item at its grip point: the front of the grip
+     (FB.portraitAnatomy.gripFront) over the item's axis, the fingers
+     wrapped across the shaft and the thumb over them, in the worn gloves
+     when they cover this hand. The back of the hand is the hands layer's,
+     under the item. */
+  function fist(ctx, part, x, y, side, angle) {
+    var b = part.body, skin = part.spec && part.spec.skin && part.spec.skin.base;
     if (!skin) return;
-    var w = b.handW * 1.1, h = b.handLen * .42, i;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(w, h);
-    ctx.beginPath();
-    ctx.arc(0, 0, 1, 0, TAU);
-    ctx.restore();
-    E.fillStrokeA(ctx, skin, E.shadeV2(skin, -.3), 1.4, .95, q);
-    E.ink(ctx, 1, E.shadeV2(skin, -.34), .7, q);
-    for (i = -1; i <= 1; i++) {
-      ctx.beginPath();
-      ctx.moveTo(x - w * .78, y + i * h * .42);
-      ctx.quadraticCurveTo(x, y + i * h * .42 + h * .22, x + w * .78, y + i * h * .42);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(x - side * w * .86, y - h * .18, Math.min(w, h) * .34, 0, TAU);
-    E.fillStrokeA(ctx, skin, E.shadeV2(skin, -.3), 1.2, .95, q);
+    var g = { x:x, y:y, axisX:Math.sin(angle), axisY:-Math.cos(angle) };
+    if (FB.portraitGloves && FB.portraitGloves.grip(ctx, part, side, g)) return;
+    A.gripFront(ctx, b, side, g, { fill:skin, line:E.shadeV2(skin, -.3) }, part.quality);
   }
   /* Paints the part's item at its placement; false when the kind has no
      record. A behind placement paints in the back layer only, every other
@@ -302,7 +291,7 @@ window.FB = window.FB || {};
       E.drawItemArt(ctx, part.item, 0, 0, 1, 0, false);
       ctx.restore();
     }
-    placed.fists.forEach(function (hand) { fist(ctx, part, hand.x, hand.y, hand.side); });
+    placed.fists.forEach(function (hand) { fist(ctx, part, hand.x, hand.y, hand.side, placed.angle); });
     E.decorate(ctx, part, part.kit.variation(part));
     E.decorate(ctx, part, part.kit.finish(part));
     return true;

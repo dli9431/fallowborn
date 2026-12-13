@@ -802,7 +802,28 @@ async function handsCase(page, testInfo, sex) {
         return (r.layer === 'body' || r.layer === 'over') && r.silhouette.sleeves !== 'none';
       });
       const gloves = FB.figureKinds.ids('gloves');
-      const sheet = G.sheet(10, 100, 196);
+      /* each cell: the figure, then each hand enlarged from a double-size
+         paint, bare above and in gloves (right) and mittens (left) below;
+         a pose with an anchor holds a staff there */
+      const sheet = G.sheet(5, 300, 196);
+      FBDATA.items.gallery_hands_staff = { name:'Gallery staff', icon:'✦', rarity:'common', value:1,
+        unique:false, eventOnly:true, slot:'hand', ageMin:0,
+        art:{ kind:'staff', woods:['#6b4a2b'], metals:['#b9c0c4'] } };
+      function zoom(src, hands, side) {
+        const mask = G.mask(hands), w = hands.w, h = hands.h;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = side < 0 ? 0 : w >> 1; x < (side < 0 ? w >> 1 : w); x++) {
+            if (!mask[y * w + x]) continue;
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+        }
+        if (x1 < 0) return null;
+        const size = Math.max(64, x1 - x0, y1 - y0) + 24, out = G.canvas(96, 96), ctx = out.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(src.canvas, (x0 + x1) / 2 - size / 2, (y0 + y1) / 2 - size / 2, size, size, 0, 0, 96, 96);
+        return out;
+      }
       function joined(label, hands, arms) {
         out.checked++;
         if (hands.ink < 30) { out.faults.push(label + ': no hand is painted'); return; }
@@ -830,10 +851,22 @@ async function handsCase(page, testInfo, sex) {
               joined(pose + ' ' + sex + ' ' + kind, glove, arms);
             });
             const stack = G.fig({ pose:pose, spec:spec });
-            sheet.add(pose + ' ' + sex, [{ canvas:stack.canvas, x:2, y:2, w:96, h:180 }]);
+            const anchor = FBDATA.figurePoses[pose].anchor;
+            const held = anchor ? { item:{ defId:'gallery_hands_staff', visualSeed:5, quality:'plain' },
+              slot:anchor.side === 'left' || anchor.side === 1 ? 'leftHand' : 'rightHand' } : {};
+            const bigHands = G.fig({ layer:'hands', pose:pose, spec:spec }, true);
+            const big = G.fig(Object.assign({ pose:pose, spec:spec }, held), true);
+            const gloved = G.fig(Object.assign({ pose:pose, spec:spec, kind:'gloves' }, held), true);
+            const mittens = G.fig(Object.assign({ pose:pose, spec:spec, kind:'mittens' }, held), true);
+            sheet.add(pose + ' ' + sex, [{ canvas:stack.canvas, x:2, y:2, w:96, h:180 },
+              { canvas:zoom(big, bigHands, -1), x:100, y:2, w:96, h:96 },
+              { canvas:zoom(big, bigHands, 1), x:198, y:2, w:96, h:96 },
+              { canvas:zoom(gloved, bigHands, -1), x:100, y:98, w:96, h:96 },
+              { canvas:zoom(mittens, bigHands, 1), x:198, y:98, w:96, h:96 }]);
           });
         });
       });
+      delete FBDATA.items.gallery_hands_staff;
       out.png = sheet.png();
       out.pure = G.status() === before;
       return out;

@@ -53,13 +53,13 @@ FBDATA.figurePoses = {
     arms:{
       right:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.705, y:.04, female:{ x:.645 } },
-        wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
+        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
+        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
         hand:'relaxed' },
       left:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.705, y:.04, female:{ x:.645 } },
-        wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
+        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
+        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
         hand:'relaxed' }
     } },
   /* The right hand rests on the belt, the elbow out. */
@@ -72,8 +72,8 @@ FBDATA.figurePoses = {
         hand:'onBelt' },
       left:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.705, y:.04, female:{ x:.645 } },
-        wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
+        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
+        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
         hand:'relaxed' }
     } },
   /* The left hand rests on the hilt of a sheathed weapon at the hip. */
@@ -81,8 +81,8 @@ FBDATA.figurePoses = {
     arms:{
       right:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.705, y:.04, female:{ x:.645 } },
-        wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
+        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
+        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
         hand:'relaxed' },
       left:{
         shoulder:{ at:'shoulder', x:0, y:0 },
@@ -130,8 +130,8 @@ FBDATA.figurePoses = {
         hand:'holding' },
       left:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.705, y:.04, female:{ x:.645 } },
-        wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
+        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
+        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
         hand:'relaxed' }
     },
     anchor:{ side:'right', x:.08, y:.2, angle:0 },
@@ -146,8 +146,8 @@ FBDATA.figurePoses = {
         hand:'holding' },
       left:{
         shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.705, y:.04, female:{ x:.645 } },
-        wrist:{ at:'hip', x:.75, y:.1, female:{ x:.69 } },
+        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
+        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
         hand:'relaxed' }
     },
     anchor:{ side:'right', x:.05, y:.2, angle:0 } },
