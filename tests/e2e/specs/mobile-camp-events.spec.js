@@ -24,7 +24,7 @@ const LEADER=['pasture_quarrel','welcome_thin','trampled_crop'];
 const PONTIC='CAMP-476-pontic_leader_476-cherson-m-Savac-standard-0-turkic.tengri';
 // A following's leader has no fixed name: the seeded stream of the current
 // 1204 world names him, so this canonical code changes with that world.
-const QIPCHAQ='CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Aaron-standard-0-turkic.tengri';
+const QIPCHAQ='CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri';
 // A start code without its name part. Only the first part seeds the stream,
 // and a leader without a fixed name takes the name his following gives him.
 function unnamed(code) {const parts=code.split('-');parts[5]='';return parts.join('-');}

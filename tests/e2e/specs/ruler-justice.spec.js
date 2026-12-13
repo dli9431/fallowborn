@@ -11,6 +11,9 @@ dependsOnRuntime(__filename, ['data/breakaway_profiles.js']);
 const { test, expect } = require('../support/fixture');
 const { startWarSafety } = require('../support/game/war-safety');
 
+// Every case starts its own game in beforeEach, so the cases can be split across shards.
+test.describe.configure({ mode:'parallel' });
+
 async function finishJusticeSentence(page) {
   await expect(page.locator('#gm-title')).toHaveText('Review judgment');
   await page.waitForFunction(function () { return !FB.ui.eventInputGuarded(); });
