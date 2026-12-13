@@ -6,7 +6,9 @@ dependsOnRuntime(__filename, [
   'index.html', 'data/map_data.js', 'data/items_late_antique.js',
   'data/items_early_medieval.js', 'data/items_high_medieval.js', 'data/markets.js',
   'data/eras.js', 'data/bookmarks.js', 'data/bookmark_manifest.js',
-  'js/items.js', 'js/portrait.js'
+  'js/items.js', 'js/portrait.js',
+  'data/items_west.js', 'data/items_east.js', 'data/items_south.js',
+  'data/figure_kinds.js', 'js/portrait_item_art.js'
 ]);
 
 const { test, expect } = require('../support/fixture');
@@ -18,7 +20,13 @@ test.describe.configure({ mode:'parallel' });
 
 const PERIODS = ['late_antique', 'early_medieval', 'high_medieval'];
 const STARTS = ['451', '476', '493', '568', '634', '711', '800', '867', '1066', '1096', '1204', '1241'];
+/* The regional item files (West, East and South, with their cloak, gloves,
+   garment and armour rows) join the same catalogue. */
+const REGIONS = ['west', 'east', 'south'];
 const AUTHORED_SLOTS = ['head', 'neck', 'body', 'waist', 'feet', 'hand', 'ring'];
+/* Every slot an item may be worn in: the everyday slots, then the cloak
+   and gloves slots, which need no everyday gear in every county. */
+const WORN_SLOTS = AUTHORED_SLOTS.concat(['cloak', 'gloves']);
 const RARITIES = ['common', 'fine', 'famed', 'legendary'];
 const EFFECTS = ['dip', 'mar', 'ste', 'int', 'lea', 'battle', 'health', 'piety', 'prestige', 'gold'];
 
@@ -63,6 +71,9 @@ test('every item is well formed, uniquely identified and given a market basket',
     PERIODS.forEach(function (period) {
       authored.push.apply(authored, authoredIds('data/items_' + period + '.js', 'items_' + period));
     });
+    REGIONS.forEach(function (region) {
+      authored.push.apply(authored, authoredIds('data/items_' + region + '.js', 'items_' + region));
+    });
     expect(authored.filter(function (id, index) { return authored.indexOf(id) !== index; })).toEqual([]);
 
     await openGame(page, testInfo);
@@ -80,8 +91,15 @@ test('every item is well formed, uniquely identified and given a market basket',
             return input.effects.indexOf(key) >= 0 && Number.isFinite(value[key]) && value[key] !== 0;
           });
       }
-      function art(value) {
-        return !!value && input.artKinds.indexOf(value.kind) >= 0;
+      /* An art kind the item painter draws, an item art kind a later file
+         registers, or a declared figure kind of the item's slot (a cloak
+         kind may also dress a layered body item). */
+      function art(value, slot) {
+        if (!value) return false;
+        if (input.artKinds.indexOf(value.kind) >= 0) return true;
+        if (FB.portraitShapes.get('itemArt', value.kind)) return true;
+        const figure = FB.figureKinds.get(value.kind);
+        return !!figure && (figure.slot === slot || figure.slot === 'cloak' && slot === 'body');
       }
       const faults = [];
       Object.keys(FBDATA.items).forEach(function (id) {
@@ -93,9 +111,9 @@ test('every item is well formed, uniquely identified and given a market basket',
         need(input.rarities.indexOf(def.rarity) >= 0, 'rarity');
         // The campaign era never changes after the start, so dates are years.
         need(def.eras === undefined, 'era limit in place of a date');
-        need(art(def.art), 'art kind');
+        need(art(def.art, def.slot), 'art kind');
         Object.keys(def.artEras || {}).forEach(function (era) {
-          need(def.artEras[era].kind === undefined || art(def.artEras[era]), 'art kind in ' + era);
+          need(def.artEras[era].kind === undefined || art(def.artEras[era], def.slot), 'art kind in ' + era);
         });
         need(Number.isInteger(def.value) && def.value > 0, 'price');
         // A Plain piece may do nothing when its better qualities add an effect.
@@ -127,7 +145,7 @@ test('every item is well formed, uniquely identified and given a market basket',
         bookmarks:Object.keys(FBDATA.bookmarks),
         scripts:Array.from(document.scripts).map(function (script) { return script.getAttribute('src') || ''; })
       };
-    }, { slots:AUTHORED_SLOTS, rarities:RARITIES, effects:EFFECTS, artKinds:artKinds, periods:PERIODS });
+    }, { slots:WORN_SLOTS, rarities:RARITIES, effects:EFFECTS, artKinds:artKinds, periods:PERIODS });
 
     expect(result.faults).toEqual([]);
     expect(result.periodFaults).toEqual([]);

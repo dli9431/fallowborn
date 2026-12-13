@@ -9,7 +9,8 @@ dependsOnRuntime(__filename, [
 
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
-const { openGameWithMods } = require('../support/game/stored-mod');
+// Also loads the figure files the worn and held drawings need.
+const { openGameWithMods } = require('../support/figure-files');
 const { startDeterministicGame } = require('../support/game/start');
 
 // Every case boots its own page, so the cases can share workers.

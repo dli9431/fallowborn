@@ -23,6 +23,18 @@ const ITEMS = [
   'etchmiadzin_gospels', 'khakhuli_triptych'
 ];
 const TREASURES = ['etchmiadzin_gospels', 'khakhuli_triptych'];
+/* The East cloaks, gloves, garments and armour added to the same file
+   later (d1e85a02); their own spec covers their contract, and this list
+   keeps the file's whole list exact. */
+const EAST_DRESS = [
+  'byzantine_chlamys_tablion', 'byzantine_sagion', 'georgian_court_mantle', 'rus_korzno',
+  'rus_sable_mantle', 'steppe_felt_cloak', 'baltic_spiral_mantle', 'byzantine_manikellia',
+  'steppe_falconer_glove', 'northern_fur_mittens', 'byzantine_skaramangion', 'byzantine_divitision',
+  'steppe_kaftan', 'khazar_silk_kaftan', 'rus_kaftan', 'slavic_embroidered_shirt',
+  'georgian_court_gown', 'finnic_wool_dress', 'byzantine_kavadion', 'byzantine_lorikion',
+  'byzantine_klibanion', 'caucasian_mail_coat', 'steppe_lamellar_coat', 'slavic_scale_shirt',
+  'rus_mail_shirt'
+];
 
 /* [item, homeland county in 867, county of another people, first year, last
    year or null]. The 867 county table gives each homeland county its people
@@ -248,7 +260,7 @@ test('the East items follow the item contract and keep everyday gear unchanged',
       };
     }, { items:ITEMS, treasures:TREASURES, slots:SLOTS });
 
-    expect(result.ids).toEqual(ITEMS.slice().sort());
+    expect(result.ids).toEqual(ITEMS.concat(EAST_DRESS).sort());
     expect(result.faults).toEqual([]);
     expect(result.validation).toEqual([]);
     expect(result.uncovered).toEqual([]);

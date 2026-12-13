@@ -313,7 +313,10 @@ test('Equip Best and household outfitting fill both slots from a second imported
       /items\.cg_probe_gloves An item worn in the gloves slot needs an art kind declared for that slot\./,
       /items\.cg_probe_body Art kind gauntlets is worn in the gloves slot, not the body slot\./,
       /items\.cg_probe_cloak An item worn in the cloak slot needs an art kind declared for that slot\./,
-      /items\.cg_court_gauntlets An item worn in the gloves slot needs an art kind declared for that slot\./
+      /* Redeclaring the gauntlets kind for the cloak slot refuses the first
+         item that wears it in the gloves slot: the shipped West plate
+         gauntlets (data/items_west.js), checked before the imported pair. */
+      /items\.plate_gauntlets An item worn in the gloves slot needs an art kind declared for that slot\./
     ];
     expect(result.rejected.length).toBe(expected.length);
     result.rejected.forEach(function (messages, index) {
