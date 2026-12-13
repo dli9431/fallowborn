@@ -10,6 +10,7 @@ dependsOnRuntime(__filename, [
   'js/portrait_poses.js',
   'js/portrait_figure.js',
   'js/portrait_carry.js',
+  'js/portrait_cloaks.js',
   'js/portrait_item_art.js',
   'js/items.js',
   'js/mods.js',
@@ -277,6 +278,86 @@ test('a pose anchor moves a gripped item into the hand, a hand on the hilt keeps
     expect(result.bow).toEqual(['back:back', 'held:carried']);
     expect(result.shield).toEqual(['arm']);
     expect(result.pure).toBe(true);
+  });
+
+test('a gripped staff passes behind the fingers, the thumb over them, bare or in the worn gloves',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await ready(page);
+    const result = await page.evaluate(function () {
+      const C = window.__carry, A = FB.portraitAnatomy, out = {};
+      const gripping = C.pose(function (record) {
+        record.arms.right.hand = 'holding';
+        record.anchor = { side:'right', x:.06, y:.3, angle:0 };
+      });
+      C.watch('staff');
+      const record = FB.portraitShapes.figure.get('carry', 'staff'), painter = record.paint;
+      const calls = [], original = A.gripFront;
+      let part = null, carried = null, withheld = null;
+      record.paint = function (ctx, p) { if (!part) part = p; return painter.apply(this, arguments); };
+      try {
+        A.gripFront = function () {};
+        withheld = C.paint('staff', 'rightHand', 'carried', gripping);
+        A.gripFront = function (ctx, b, side, g) {
+          calls.push({ side:side, x:g.x, y:g.y, axisX:g.axisX, axisY:g.axisY, w:b.handW });
+          return original.apply(this, arguments);
+        };
+        C.seen.length = 0;
+        carried = C.paint('staff', 'rightHand', 'carried', gripping);
+      } finally {
+        A.gripFront = original;
+        record.paint = painter;
+      }
+      const placed = C.seen[0];
+      out.mode = placed.name;
+      /* the carried stage draws the front of the grip once, at the
+         placement and on the staff's axis */
+      out.calls = calls.length;
+      const call = calls[0];
+      out.front = !!call && call.side === -1 && Math.hypot(call.x - placed.x, call.y - placed.y) < .01 &&
+        Math.abs(call.axisX) < 1e-9 && call.axisY === -1;
+      if (!call) { C.cleanup(); return out; }
+      /* the fingers cover the shaft at the grip, and the shaft above the
+         thumb is left as the item drew it */
+      const own = C.grab(carried).data, bare = C.grab(withheld).data, w = carried.width, S = C.SCALE;
+      function at(data, x, y) {
+        const i = (Math.round(y * S) * w + Math.round(x * S)) * 4;
+        return [data[i], data[i + 1], data[i + 2], data[i + 3]];
+      }
+      function apart(p, c) { return Math.abs(p[0] - c[0]) + Math.abs(p[1] - c[1]) + Math.abs(p[2] - c[2]); }
+      let covered = 0, samples = 0;
+      for (let s = -.6; s <= .6; s += .1) {
+        const p = at(own, placed.x, placed.y - s * call.w), q = at(bare, placed.x, placed.y - s * call.w);
+        samples++;
+        if (p[3] > 200 && (apart(p, q) > 0 || p[3] !== q[3])) covered++;
+      }
+      out.covered = covered / samples >= .5;
+      const above = at(own, placed.x, placed.y - 3 * call.w);
+      out.shaft = above[3] > 200 && apart(above, at(bare, placed.x, placed.y - 3 * call.w)) === 0;
+      /* a worn glove draws the same front in its own colours on the hands
+         it covers; a hawking glove covers only the left */
+      const ctx = C.canvas(192, 360).getContext('2d');
+      ctx.scale(S, S);
+      const g = { x:placed.x, y:placed.y, axisX:0, axisY:-1 };
+      out.gloves = ['gloves', 'mittens', 'hawkingGlove'].map(function (kind) {
+        return [-1, 1].map(function (side) {
+          return FB.portraitGloves.grip(ctx, Object.assign({}, part, { gloves:{ kind:kind, item:null, cloth:null } }),
+            side, g);
+        });
+      });
+      out.bare = FB.portraitGloves.grip(ctx, Object.assign({}, part, { gloves:null }), -1, g);
+      out.gloveInk = C.stats(ctx.canvas).n > 0;
+      C.cleanup();
+      return out;
+    });
+    expect(result.mode).toBe('held');
+    expect(result.calls).toBe(1);
+    expect(result.front).toBe(true);
+    expect(result.covered).toBe(true);
+    expect(result.shaft).toBe(true);
+    expect(result.gloves).toEqual([[true, true], [true, true], [false, true]]);
+    expect(result.bare).toBe(false);
+    expect(result.gloveInk).toBe(true);
   });
 
 test('a sword shows a scabbard at the hip and the hilt reads at figure size',

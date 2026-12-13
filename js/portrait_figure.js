@@ -22,8 +22,7 @@ window.FB = window.FB || {};
     creaseStroke = E.shading.creaseStroke;
   var legPath = A.legPath, legDetail = A.legDetail, shoePath = A.shoePath,
     gownPath = A.gownPath, hemLine = A.hemLine, armPoints = A.armPoints,
-    sleevePath = A.sleevePath, sleeveDetail = A.sleeveDetail, handPath = A.handPath,
-    handDetail = A.handDetail;
+    sleevePath = A.sleevePath, sleeveDetail = A.sleeveDetail;
 
   /* ---------- the standing figure ----------
      Ported from the reference: hose with garters, splayed shoes, a
@@ -580,9 +579,7 @@ window.FB = window.FB || {};
     if(!consultLayer(ctx,fig,'gloves','hands','hands',fig.layers.gloves)){
       for(side=-1;side<=1;side+=2){
         a=armPoints(b,side);
-        handPath(ctx,b,side,a.wristX,a.wristY-b.headH*.015);
-        fillStrokeA(ctx,spec.skin.base,shadeV2(spec.skin.base,-.3),1.4,.9,q);
-        handDetail(ctx,b,side,a.wristX,a.wristY-b.headH*.015,spec,q);
+        A.paintHand(ctx,b,side,a.wristX,a.wristY-b.headH*.015,spec,q);
       }
     }
     if(descriptor.loadout.ring){
@@ -601,12 +598,15 @@ window.FB = window.FB || {};
           a.wristX+b.handW*.42,armY);
         ctx.stroke();
       }else{
-        var rx=a.wristX+b.handW*.12;
-        var ry=a.wristY-b.headH*.015+b.handLen*.66;
+        /* across the ring finger, the third from the thumb, below its
+           knuckle */
+        var hand=FB.portraitArms.handShape(b,1,a.wristX,a.wristY-b.headH*.015);
+        var r0=FB.portraitArms.handPoint(hand,.04,.62),r1=FB.portraitArms.handPoint(hand,.38,.62);
+        var rx=(r0.x+r1.x)/2,ry=(r0.y+r1.y)/2;
         ink(ctx,b.handW*.16,rm,1,q);
         ctx.beginPath();
-        ctx.moveTo(rx-b.handW*.22,ry);
-        ctx.lineTo(rx+b.handW*.22,ry);
+        ctx.moveTo(r0.x,r0.y);
+        ctx.lineTo(r1.x,r1.y);
         ctx.stroke();
         var ringGem=hexToRgbV2(pickArt(ringItem,['gems'],'#c5a454',3));
         if(ringGem)gemDot(ctx,rx,ry-b.handW*.06,b.handW*.12,ringGem,q);
@@ -862,6 +862,8 @@ window.FB = window.FB || {};
   function carryConsult(ctx, fig, layer, item, side, two) {
     var kind=item.art.kind,part=figurePart(fig,layer,kind,item);
     part.side=side;part.twoHanded=two;
+    /* the worn gloves, so a closed hand over the item wears them too */
+    part.gloves=fig.layers.gloves||null;
     if(E.paintFigureShape('carry',kind,'paint',ctx,part))return true;
     return !!(FB.portraitCarry&&FB.portraitCarry.paintData(ctx,part,kind));
   }

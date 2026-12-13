@@ -2559,27 +2559,40 @@ couter turned with the elbow, quilting down both sides of the arm, and the cuff 
 forearm just above the wrist.
 
 Each hand form has its own outline and marks, drawn in the hand's own frame from the wrist
-toward the fingertips:
+toward the fingertips. The drawn hand is 1.04 of the body's hand length (`handLen`) and 1.2 of
+its hand width (`handW`), so an adult's relaxed hand reaches about three quarters of the face,
+two thirds of the head's height, from the cuff (0.65 on a man's frame, 0.61 on a woman's) and is
+about a third as wide as it is long. A child's or youth's hand keeps the body's own smaller
+measures, so it stays in proportion. Every outline starts with a short wrist about 0.8 hand widths across
+that tapers out of the sleeve before the hand widens. The outline's edge is stroked from the
+wrist's outer side round the fingertips to its inner side and left open across the wrist, so no
+line crosses the hand where it leaves the cuff. The inner marks are light: a thumb or palm line
+and faint finger seams.
 
 - `relaxed`: the hand turned in beside the thigh. It shows the back of the hand and the thumb
-  on its inner side, with the fingers together and curled toward the palm. No palm faces out.
+  on its inner side, hanging beside the forefinger, with the fingers together and curled a
+  little toward the palm. No palm faces out.
 - `fist`: closed, seen from the thumb side, with the thumb laid across the fingers.
-- `open`: the palm faces out with the fingers parted and the thumb outward. It is the only form
-  that shows a palm.
+- `open`: the palm faces out with the fingers together, their tips just parted, and the thumb
+  out on the outer side. It is the only form that shows a palm.
 - `clasped`: both hands meet at the clasp point, the middle of the two clasped wrists and a
-  little below them. Each wrist is set 0.66 hand lengths from that point on its own side, so the
-  fingers of each hand pass the point and overlap the other hand. A hand clasped alone meets
-  the figure's middle at its wrist's height. The left hand is drawn over the right.
+  little below them. Each wrist is set 0.62 of the drawn hand from that point on its own side,
+  so the fingers of each hand pass the point and overlap the other hand. A hand clasped alone
+  meets the figure's middle at its wrist's height. The left hand is drawn over the right.
 - `onBelt`: the back of the hand, bent down at the wrist with the fingers together over the
   belt. The belt is painted after the hands, so it crosses the fingertips as if they were
   hooked behind it.
-- `onHilt` and `holding`: a closed hand (from the back on a hilt, from the thumb side when
-  holding) that closes around its grip, 0.42 of its length from the wrist. When the record's
-  `anchor` names the hand's side, the hand points at the anchor and stretches to between 0.8
-  and 1.3 of its length, so it closes exactly on any anchor 0.34 to 0.55 hand lengths from the
-  wrist. The finger marks wrap across the held item's axis. With no anchor on its side, the hand
+- `onHilt` and `holding`: the back of a closed hand around its grip, 0.36 of the drawn hand
+  from the wrist. When the record's `anchor` names the hand's side, the hand points at the
+  anchor and stretches to between 0.7 and 1.3 of its drawn length, so it closes exactly on any
+  anchor 0.25 to 0.47 drawn hand lengths from the wrist. With no anchor on its side, the hand
   hangs and grips an upright item. The other gripping hand of a pose with an anchor grips the
-  same item's axis.
+  same item's axis. Over the back of the hand the front of the grip
+  (`FB.portraitAnatomy.gripFront`) is drawn on the held item's axis: the four fingers wrap
+  across the front of the item from the outer side, their rounded tips on the inner side, and
+  the thumb lies over them (`holding`) or along the item above them (`onHilt`). The carried
+  stage draws the same front again over a gripped item, so the item passes behind the fingers
+  instead of over the hand.
 
 A record's `anchor` is `{ side, x, y, angle }`. `side` is `right` or `left` (or -1 or 1), and x
 and y offset the anchor from that side's wrist in head units, x outward. The angle, in degrees,
@@ -2596,18 +2609,26 @@ hem. Figures paint this pose until pose selection chooses another record.
 `FB.portraitArms` gives the figure's other painters what the arms do:
 
 - `handForms`: the drawn forms, `relaxed` first.
-- `handShape(body, side)`: the hand's form, start, direction, width and length, thumb tip,
-  whether the palm faces out, and its clasp point or its grip with the held item's axis.
+- `handShape(body, side)`: the hand's form, start, direction, width and drawn length, thumb
+  tip, whether the palm faces out and whether the thumb lies along a grip, and its clasp point
+  or its grip with the held item's axis.
+- `handPoint(hand, u, t)`: a point of that hand, u across it in hand widths and t along it in
+  drawn lengths.
+- `gripReach(body)`: how far below the wrist a hanging hand closes on an upright item.
 - `poseAnchor(body)`: the anchor's side, point and axis.
 - `armGeometry(body, side)`: the sleeve's joints, directions, normals and radii.
 
-`FB.portraitAnatomy.armPoints` also reports each side's hand form and clasp point. Painting stays
-pure; the pose record adds no saved state.
+`FB.portraitAnatomy.armPoints` also reports each side's hand form and clasp point.
+`FB.portraitAnatomy` also gives `handPath` (the closed outline, to fill or clip), `handEdge` (the
+outline open at the wrist, to stroke), `handMarks`, `paintHand` (a bare hand, as the hands stage
+draws it) and `gripFront`. Painting stays pure; the pose record adds no saved state.
 
 ### Pose records and role rules
 
 data/figure_poses.js holds seven selectable pose records beside `today`: `relaxed` (the same
 arms), `handOnBelt`, `handOnHilt`, `clasped`, `holdingBook`, `holdingTool` and `holdingWeapon`.
+The resting arm of `handOnBelt`, `handOnHilt`, `holdingTool` and `holdingWeapon` is the same arm
+as `today`'s.
 The same table holds the rule rows. A rule row is an entry with `select` naming a pose record,
 a `weight` and optional conditions: `tier` and `rank` ranges (the figure's station band and the
 character's realm rank), `roles` and `notRoles` (career roles, primary or secondary), `stages`
@@ -2830,13 +2851,17 @@ figure.
 Gloves (`gloves`, `hawkingGlove`, `mittens`, `mailMittens`, `gauntlets`) register a `hands`
 painter that draws both hands, since the layer replaces the bare hands: each hand in the form of
 its side of the pose record (relaxed, fist, open, clasped, onBelt, onHilt or holding), with a
-cuff at the wrist. A hawking glove covers only the wearer's left hand and leaves the right hand
-bare in the same form (a relaxed bare hand is exactly today's hand). Plain gloves are leather
-(`leathers`) with a short band cuff, mittens are wool (`cloths`) with a ribbed cuff and trim
-stripes, mail mittens are a mitten outline filled with a mail tile, and gauntlets are plate
-(`metals`) with a flared cuff, finger lames and rivets. Forms with the fingers closed (fist,
-clasped, onHilt, holding) share one closed-hand outline turned by an angle; onBelt turns a
-flat hand to lie along the belt.
+cuff at the wrist turned along the forearm. A hawking glove covers only the wearer's left hand
+and leaves the right hand bare in the same form, drawn exactly as the bare hands stage draws it.
+A gloved or mittened hand takes the hand form's own outline (Arms and hands from pose records),
+so the glove never changes the hand's shape. Gloves keep the form's marks in the glove's line
+colour; mittens keep only the thumb and palm lines. Plain gloves are leather (`leathers`) with a
+short band cuff, mittens are wool (`cloths`) with a ribbed cuff and trim stripes across the
+wrist, mail mittens are the same outline filled with a mail tile, and gauntlets are plate
+(`metals`) with a flared cuff, lames across the back and rivets. A gripping hand's front is drawn
+in the glove's colours. The carried stage passes the worn gloves on the carried part (`gloves`),
+and `FB.portraitGloves.grip` draws the front of a gloved grip over a carried item for the hands
+the gloves cover; an uncovered hand keeps the bare front.
 
 Every painter calls the three kit hooks: `formShade` inside the clipped outline, then
 `variation` and `finish` decorations. A figure with no cloak or gloves consults neither

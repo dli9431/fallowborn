@@ -413,116 +413,11 @@ window.FB = window.FB || {};
     return { base:base, line:k.shade(base, -.42), deep:k.shade(base, -.22), light:k.shade(base, .2),
       trim:trim, rivet:artRgb(item, ['metals'], 1) || k.shade(base, .3) };
   }
-  /* Hand outlines in a local frame: x outward, thumb on the negative side,
-     y down from the wrist, in hand widths (w) and lengths (L). */
-  var FINGER_TIPS = [[.86,1.01,.56,.8],[.34,1.135,.12,.89],[-.1,1.18,-.32,.91],[-.59,1.085,-.66,.76]];
-  /* An ellipse as its own subpath, turned by rot (its long axis is y). */
-  function blob(ctx, x, y, rx, ry, rot) {
-    ctx.save();
-    ctx.translate(x, y); ctx.rotate(rot);
-    ctx.moveTo(rx, 0);
-    ctx.ellipse(0, 0, rx, ry, 0, 0, 6.2832);
-    ctx.restore();
-  }
-  var SHAPES = {
-    finger:function (ctx, w, L) {
-      var i, t;
-      ctx.beginPath();
-      ctx.moveTo(w * .52, 0);
-      ctx.bezierCurveTo(w * .8, L * .14, w * .94, L * .3, w * .95, L * .52);
-      ctx.bezierCurveTo(w * .95, L * .62, w * .93, L * .66, w * .92, L * .7);
-      for (i = 0; i < FINGER_TIPS.length; i++) {
-        t = FINGER_TIPS[i];
-        ctx.quadraticCurveTo(w * t[0], L * t[1], w * t[2], L * t[3]);
-      }
-      ctx.bezierCurveTo(-w * .7, L * .66, -w * .62, L * .52, -w * .52, L * .42);
-      ctx.bezierCurveTo(-w * .78, L * .48, -w * 1.02, L * .58, -w * 1.16, L * .68);
-      ctx.bezierCurveTo(-w * 1.3, L * .68, -w * 1.34, L * .56, -w * 1.26, L * .46);
-      ctx.bezierCurveTo(-w * 1.16, L * .3, -w * .88, L * .12, -w * .52, 0);
-      ctx.closePath();
-    },
-    mitt:function (ctx, w, L) {
-      ctx.beginPath();
-      ctx.moveTo(w * .52, 0);
-      ctx.bezierCurveTo(w * .8, L * .14, w * .94, L * .3, w * .95, L * .52);
-      ctx.bezierCurveTo(w * .97, L * .86, w * .62, L * 1.14, w * .1, L * 1.15);
-      ctx.bezierCurveTo(-w * .42, L * 1.15, -w * .7, L * .92, -w * .66, L * .66);
-      ctx.bezierCurveTo(-w * .64, L * .54, -w * .58, L * .46, -w * .52, L * .42);
-      ctx.bezierCurveTo(-w * .78, L * .48, -w * 1.02, L * .58, -w * 1.16, L * .68);
-      ctx.bezierCurveTo(-w * 1.3, L * .68, -w * 1.34, L * .56, -w * 1.26, L * .46);
-      ctx.bezierCurveTo(-w * 1.16, L * .3, -w * .88, L * .12, -w * .52, 0);
-      ctx.closePath();
-    },
-    fist:function (ctx, w, L) {
-      ctx.beginPath();
-      ctx.moveTo(w * .52, 0);
-      ctx.bezierCurveTo(w * .86, L * .08, w * 1.04, L * .26, w * 1.04, L * .5);
-      ctx.bezierCurveTo(w * 1.06, L * .84, w * .84, L, w * .34, L);
-      ctx.bezierCurveTo(-w * .22, L * 1.02, -w * .78, L * .94, -w * .82, L * .6);
-      ctx.bezierCurveTo(-w * .84, L * .4, -w * .66, L * .12, -w * .52, 0);
-      ctx.closePath();
-    },
-    /* an open hand: a palm and a fan of fingers and a thumb as one outline */
-    fan:function (ctx, w, L) {
-      var fingers = [[.62, .28], [.2, .09], [-.22, -.09], [-.58, -.27]], i, f, len = L * .66;
-      ctx.beginPath();
-      blob(ctx, 0, L * .34, w * .92, L * .42, 0);
-      for (i = 0; i < fingers.length; i++) {
-        f = fingers[i];
-        blob(ctx, w * f[0] + Math.sin(f[1]) * len / 2, L * .6 + Math.cos(f[1]) * len / 2, w * .17, len / 2, -f[1]);
-      }
-      blob(ctx, -w * .5 - Math.sin(.95) * L * .26, L * .36 + Math.cos(.95) * L * .26, w * .2, L * .27, .95);
-    }
-  };
-  /* The hand form (docs/designs/characters.md, Pose records): the outline
-     it takes, the angle its fingers point inward from the wrist and the
-     detail lines drawn over it. */
-  var FORMS = {
-    relaxed:{ angle:0 },
-    open:{ open:true, angle:.12 },
-    fist:{ fist:true, angle:0 },
-    clasped:{ fist:true, angle:.95, lines:true },
-    onBelt:{ flat:true, angle:1.3 },
-    onHilt:{ fist:true, angle:.15, lines:true },
-    holding:{ fist:true, angle:.3 }
-  };
-  function outlineOf(form, mitt) {
-    if (form.fist) return SHAPES.fist;
-    if (form.open) return mitt ? SHAPES.mitt : SHAPES.fan;
-    if (form.flat) return SHAPES.mitt;
-    return mitt ? SHAPES.mitt : SHAPES.finger;
-  }
-  /* Detail lines in the local frame, in the ink colour. */
-  function handLines(ctx, w, L, form, mitt) {
-    var i, x;
-    ctx.beginPath();
-    if (form.fist) {
-      for (i = 0; i < 3; i++) {
-        x = w * (.62 - i * .42);
-        ctx.moveTo(x, L * .74); ctx.lineTo(x - w * .03, L * .96);
-      }
-      ctx.moveTo(-w * .62, L * .34);
-      ctx.quadraticCurveTo(-w * .1, L * .5, w * .4, L * .46);
-      if (form.lines) { ctx.moveTo(w * .8, L * .56); ctx.quadraticCurveTo(w * .2, L * .66, -w * .5, L * .6); }
-    } else if (form.open && !mitt) {
-      ctx.moveTo(w * .4, L * .62); ctx.lineTo(w * .4, L * .7);
-      ctx.moveTo(0, L * .62); ctx.lineTo(0, L * .7);
-      ctx.moveTo(-w * .4, L * .62); ctx.lineTo(-w * .4, L * .7);
-      ctx.moveTo(w * .88, L * .54); ctx.quadraticCurveTo(w * .05, L * .68, -w * .58, L * .56);
-    } else if (mitt) {
-      ctx.moveTo(-w * .56, L * .42);
-      ctx.quadraticCurveTo(-w * .7, L * .26, -w * .72, L * .08);
-      ctx.moveTo(w * .86, L * .56); ctx.quadraticCurveTo(w * .05, L * .68, -w * .5, L * .56);
-    } else {
-      ctx.moveTo(w * .88, L * .54); ctx.quadraticCurveTo(w * .05, L * .68, -w * .58, L * .56);
-      [[.56, .6, .56, .79], [.12, .65, .12, .88], [-.32, .63, -.32, .9]].forEach(function (s) {
-        ctx.moveTo(w * s[0], L * s[1]); ctx.lineTo(w * s[2], L * s[3]);
-      });
-      ctx.moveTo(-w * .56, L * .4); ctx.quadraticCurveTo(-w * .7, L * .26, -w * .72, L * .08);
-    }
-    ctx.stroke();
-  }
-  /* The cuff in the local frame; its top edge is the arm's side. */
+  /* A gloved hand takes the hand form's own outline and marks from the
+     arms block (js/portrait_anatomy.js, Arms and hands from pose
+     records), so a glove or mitten never changes the hand's shape. */
+  /* The cuff in a frame at the wrist, y running down the forearm; its
+     top edge is the arm's side. */
   function paintCuff(ctx, part, b, st, pal) {
     var k = part.kit, q = part.quality, hh = b.headH, wr = b.wristR * 1.12, ch = hh * st.length;
     var top = -ch, flare = st.flare || st.plate ? 1.32 : 1.04, bottom = hh * .03;
@@ -567,77 +462,90 @@ window.FB = window.FB || {};
       k.fillEllipse(ctx, wr * .7, top + ch * .5, 1.4, 1.4, pal.rivet);
     }
   }
-  /* The glove surface over the clipped hand. */
-  function paintSurface(ctx, part, b, st, pal, form) {
-    var k = part.kit, q = part.quality, w = b.handW, L = b.handLen;
-    k.ink(ctx, 1.05, pal.line, .62, q);
-    handLines(ctx, w, L, form, !!st.mitt);
+  /* The glove surface over the clipped hand, in the hand's frame (h from
+     FB.portraitArms.handShape): the form's marks in the glove's line
+     colour, a mitten keeping only its thumb line, wool bands at the
+     wrist, plate lames across the back with their rivets and a light
+     edge down a leather glove's outer side. */
+  function paintSurface(ctx, part, h, st, pal, arms) {
+    var k = part.kit, q = part.quality, a, c, e;
+    function P(u, t) { return arms.handPoint(h, u, t); }
+    function line(u0, t0, u1, t1) {
+      var p0 = P(u0, t0), p1 = P(u1, t1);
+      ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+    }
+    FB.portraitAnatomy.handMarks(ctx, h, pal.line, q, !!st.mitt);
     if (st.wool) {
       k.ink(ctx, 2, pal.trim, .9, q);
-      ctx.beginPath(); ctx.moveTo(-w * 1.3, L * .22); ctx.lineTo(w * 1.1, L * .22);
-      ctx.moveTo(-w * 1.3, L * .3); ctx.lineTo(w * 1.1, L * .3); ctx.stroke();
+      ctx.beginPath(); line(-1.2, .16, 1.2, .16); line(-1.2, .23, 1.2, .23); ctx.stroke();
     }
     if (st.plate) {
       k.ink(ctx, 1.1, k.shade(pal.base, .36), .75, q);
-      ctx.beginPath(); ctx.moveTo(-w * .7, L * .52); ctx.lineTo(w * .88, L * .52);
-      ctx.moveTo(-w * .5, L * .78); ctx.lineTo(w * .72, L * .78); ctx.stroke();
+      ctx.beginPath(); line(-.8, .4, .8, .4); line(-.7, .62, .7, .62); ctx.stroke();
       if (fineDetail(part)) {
-        [-.5, -.1, .3, .7].forEach(function (x) { k.fillEllipse(ctx, w * x, L * .52, 1.3, 1.3, pal.rivet); });
+        [-.45, -.15, .15, .45].forEach(function (u) {
+          var p = P(u, .4);
+          k.fillEllipse(ctx, p.x, p.y, 1.3, 1.3, pal.rivet);
+        });
       }
     }
     if (st.leather && fineDetail(part)) {
       k.ink(ctx, .8, pal.light, .4, q);
-      ctx.beginPath(); ctx.moveTo(w * .7, L * .1); ctx.quadraticCurveTo(w * .9, L * .4, w * .76, L * .66); ctx.stroke();
+      a = P(.48, .14); c = P(.66, .4); e = P(.52, .7);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(c.x, c.y, e.x, e.y); ctx.stroke();
     }
   }
-  /* One hand in a form, gloved when st is given, else bare skin. */
-  function paintHand(ctx, part, b, side, pose, st, pal, A) {
-    var a = A.armPoints(b, side), arm = pose && pose.arms ? (side < 0 ? pose.arms.right : pose.arms.left) : null;
-    var form = arm && Object.prototype.hasOwnProperty.call(FORMS, arm.hand) ? FORMS[arm.hand] : FORMS.relaxed;
-    var k = part.kit, q = part.quality, w = b.handW, L = b.handLen;
+  /* One hand: bare skin when st is null, else gloved in the hand form's
+     outline, with the cuff along the forearm and, on a gripping hand, the
+     front of the grip in the glove's colours. */
+  function paintHand(ctx, part, b, side, st, pal, A) {
+    var arms = FB.portraitArms, a = A.armPoints(b, side), k = part.kit, q = part.quality;
     var hx = a.wristX, hy = a.wristY - b.headH * .015;
-    var mitt = !!(st && st.mitt), draw = outlineOf(form, mitt);
-    var skin = part.spec.skin.base;
-    function place(fn) {
-      ctx.save();
-      ctx.translate(hx, hy); ctx.rotate(side * form.angle); ctx.scale(side, 1);
-      fn();
-      ctx.restore();
-    }
-    function trace() { place(function () { draw(ctx, w, L); }); }
-    if (!st && form === FORMS.relaxed) {
-      A.handPath(ctx, b, side, hx, hy);
-      k.fillStrokeA(ctx, skin, k.shade(skin, -.3), 1.4, .9, q);
-      A.handDetail(ctx, b, side, hx, hy, part.spec, q);
-      return;
-    }
-    var fill = st ? pal.base : skin, edge = st ? pal.line : k.shade(skin, -.3);
+    if (!st) { A.paintHand(ctx, b, side, hx, hy, part.spec, q); return; }
+    var h = arms.handShape(b, side, hx, hy), fore = arms.armGeometry(b, side).u2;
+    function trace() { A.handPath(ctx, b, side, hx, hy); }
     trace();
-    k.ink(ctx, st ? 3 : 2.8, edge, .95, q);
-    ctx.stroke();
-    ctx.fillStyle = k.css(fill);
+    ctx.fillStyle = k.css(pal.base);
     ctx.fill();
     ctx.save();
     trace();
     ctx.clip();
-    if (st && st.mail) { ctx.fillStyle = mailPattern(ctx, k, pal.base); bigRect(ctx); }
+    if (st.mail) { ctx.fillStyle = mailPattern(ctx, k, pal.base); bigRect(ctx); }
     k.formShade(ctx, part, trace);
-    place(function () {
-      if (st) paintSurface(ctx, part, b, st, pal, form);
-      else { k.ink(ctx, 1, k.shade(skin, -.34), .6, q); handLines(ctx, w, L, form, mitt); }
-    });
-    if (st) decorate(ctx, part);
+    paintSurface(ctx, part, h, st, pal, arms);
+    decorate(ctx, part);
     ctx.restore();
-    if (st) place(function () { paintCuff(ctx, part, b, st, pal); });
+    A.handEdge(ctx, b, side, hx, hy);
+    k.ink(ctx, 1.5, pal.line, .92, q);
+    ctx.stroke();
+    if (h.grip) {
+      A.gripFront(ctx, b, side, h.grip, { fill:pal.base, line:pal.line, mitt:!!st.mitt, along:h.along }, q);
+    }
+    ctx.save();
+    ctx.translate(hx, hy); ctx.rotate(Math.atan2(-fore.x, fore.y)); ctx.scale(side, 1);
+    paintCuff(ctx, part, b, st, pal);
+    ctx.restore();
   }
   function paintHands(ctx, part) {
     var st = gloveStyle(part.kind), A = FB.portraitAnatomy, b = part.body;
     if (!st || !A || !b || !part.spec || !part.spec.skin) return;
     var pal = glovePalette(part, st), side;
     for (side = -1; side <= 1; side += 2) {
-      paintHand(ctx, part, b, side, part.pose, !st.hand || st.hand === side ? st : null, pal, A);
+      paintHand(ctx, part, b, side, !st.hand || st.hand === side ? st : null, pal, A);
     }
   }
+  /* The front of a closed hand over a carried item (js/portrait_carry.js)
+     in the worn gloves: true when the gloves on part.gloves cover that
+     hand and it was drawn, false to leave it bare. */
+  function paintGrip(ctx, part, side, g) {
+    var entry = part.gloves, st = entry ? gloveStyle(entry.kind) : null, A = FB.portraitAnatomy;
+    if (!st || !A || !part.body || (st.hand && st.hand !== side)) return false;
+    var worn = Object.assign({}, part, { kind:entry.kind, item:E.itemPart(entry.item), cloth:entry.cloth });
+    var pal = glovePalette(worn, st);
+    A.gripFront(ctx, part.body, side, g, { fill:pal.base, line:pal.line, mitt:!!st.mitt }, part.quality);
+    return true;
+  }
+  FB.portraitGloves = { grip:paintGrip };
 
   /* ----- item pictures ----- */
   /* The item card pictures of the cloak and glove kinds, drawn in the item

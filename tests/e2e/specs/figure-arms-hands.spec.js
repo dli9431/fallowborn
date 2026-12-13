@@ -419,3 +419,76 @@ test('arms stay on the frame shoulder joints and hands on the wrists at three bu
     expect(result.angle).toEqual({ differs:true, outward:true });
     expect(result.pure).toBe(true);
   });
+
+test('hands are about three quarters of the face long, taper to a wrist left open at the sleeve and keep a child’s scale',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await page.evaluate(installHelpers);
+    const result = await page.evaluate(function (input) {
+      const H = window.__arms, A = FB.portraitAnatomy, arms = FB.portraitArms, before = H.snapshot();
+      const out = { problems:[], reach:{} };
+      function check(ok, message) { if (!ok) out.problems.push(message); }
+      const ctx = H.canvas(256, 480).getContext('2d');
+      /* rows of the hand's outline across it, from its start toward the
+         fingertips: the hand widths each row covers */
+      function rows(body, side, h) {
+        A.handPath(ctx, body, side);
+        const out = [];
+        for (let t = 0; t <= 1.4; t += .02) {
+          let n = 0;
+          for (let u = -2; u <= 2; u += .02) {
+            const p = arms.handPoint(h, u, t);
+            if (ctx.isPointInPath(p.x, p.y)) n++;
+          }
+          out.push({ t:t, across:n * .02 });
+        }
+        return out;
+      }
+      ['m', 'f'].forEach(function (sex) {
+        const ratio = {};
+        [['adult', 30], ['child', 9]].forEach(function (row) {
+          const body = H.previewBody({ spec:{ sex:sex, age:row[1] } });
+          if (!body) { check(false, sex + ' ' + row[0] + ': no figure body'); return; }
+          [-1, 1].forEach(function (side) {
+            const tag = sex + ' ' + row[0] + ' side ' + side + ': ', h = arms.handShape(body, side);
+            const cut = rows(body, side, h).filter(function (r) { return r.across > 0; });
+            const tip = cut.length ? cut[cut.length - 1].t : 0, reach = tip * h.length / body.headH;
+            if (side === 1) { out.reach[sex + ':' + row[0]] = Math.round(reach * 100) / 100; ratio[row[0]] = reach * body.headH / body.handLen; }
+            if (row[0] === 'adult') check(reach > .56 && reach < .74, tag + 'the relaxed hand is ' + reach.toFixed(2) + ' heads long');
+            const wrist = cut.filter(function (r) { return r.t <= .06; });
+            const palm = Math.max.apply(null, cut.filter(function (r) { return r.t >= .25 && r.t <= .55; })
+              .map(function (r) { return r.across; }));
+            check(wrist.length && wrist.every(function (r) { return r.across < palm * .8 && r.across < 1; }),
+              tag + 'the wrist is not narrower than the palm');
+          });
+        });
+        check(ratio.adult && ratio.child && Math.abs(ratio.child - ratio.adult) < .03,
+          sex + ': a child’s hand does not keep its body’s hand measure');
+        /* every form leaves its outline open at the wrist, so no line
+           crosses the hand where it leaves the sleeve */
+        const base = H.previewBody({ spec:{ sex:sex, age:30 } });
+        Object.keys(input.poses).forEach(function (id) {
+          [-1, 1].forEach(function (side) {
+            const body = H.posed(base, input.poses[id]), h = arms.handShape(body, side);
+            const mid = arms.handPoint(h, 0, 0), inside = arms.handPoint(h, 0, .3);
+            A.handEdge(ctx, body, side);
+            ctx.lineWidth = 1;
+            check(!ctx.isPointInStroke(mid.x, mid.y), sex + ' ' + id + ' side ' + side + ': a line crosses the wrist');
+            A.handPath(ctx, body, side);
+            check(ctx.isPointInPath(inside.x, inside.y), sex + ' ' + id + ' side ' + side + ': the hand is hollow');
+          });
+        });
+        /* a gripping hand draws the front of its grip over the grip point */
+        const holding = H.paint({ layer:'hands', pose:input.poses.holding, spec:{ sex:sex, age:30 } });
+        const grip = arms.handShape(H.posed(base, input.poses.holding), -1).grip;
+        check(H.alphaAt(holding, grip.x, grip.y) > 200, sex + ': nothing is painted over the grip');
+      });
+      out.pure = H.snapshot() === before;
+      return out;
+    }, { poses:POSES });
+
+    expect(result.problems).toEqual([]);
+    expect(Object.keys(result.reach).sort()).toEqual(['f:adult', 'f:child', 'm:adult', 'm:child']);
+    expect(result.reach['m:child']).toBeLessThan(result.reach['m:adult']);
+    expect(result.pure).toBe(true);
+  });

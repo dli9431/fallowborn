@@ -285,11 +285,18 @@ window.FB = window.FB || {};
   var WRIST_LIFT = .015;
   /* at most this share of the elbow's width overlaps the torso */
   var ELBOW_OVERLAP = .5;
-  /* a clasped wrist sits this many hand lengths from the clasp point, so
-     the fingers of the two hands overlap past it */
-  var CLASP_REACH = .66;
-  /* a gripping hand closes around its grip this far along the hand */
-  var GRIP_AT = .42;
+  /* the drawn hand, wrist to fingertip, is this many of the body's hand
+     lengths and its width this many of the body's hand widths: about
+     three quarters of the face (two thirds of the head's height) on an
+     adult and a third as wide as it is long, and a child's or youth's
+     hand keeps the body's own smaller measures */
+  var HAND_LENGTH = 1.04, HAND_WIDTH = 1.2;
+  /* a clasped wrist sits this share of the drawn hand from the clasp
+     point, so the fingers of the two hands overlap past it */
+  var CLASP_REACH = .62;
+  /* a gripping hand closes around its grip this far along the drawn hand,
+     and stretches between these shares of its length to meet an anchor */
+  var GRIP_AT = .36, GRIP_MIN = .7, GRIP_MAX = 1.3;
   var SIDES = { right:-1, left:1 };
   function finite(value, fallback) {
     return typeof value === 'number' && isFinite(value) ? value : fallback;
@@ -378,7 +385,7 @@ window.FB = window.FB || {};
     if(HAND_FORMS[r.hand].clasp){
       clasp=claspPoint(b,r,side);
       var to=unit(side*Math.max(Math.abs(w.x-clasp.x),b.handW*.5),w.y-clasp.y);
-      var reach=b.handLen*CLASP_REACH;
+      var reach=b.handLen*HAND_LENGTH*CLASP_REACH;
       w={x:clasp.x+to.x*reach,y:clasp.y+to.y*reach};
     }
     return {
@@ -479,7 +486,7 @@ window.FB = window.FB || {};
       angle:deg,axisX:side*Math.sin(rad),axisY:-Math.cos(rad)};
   }
   /* A point of the hand: u across it in hand widths, t along it in
-     hand lengths. */
+     drawn hand lengths. */
   function handPoint(h, u, t) {
     var ax=h.side*h.dirY,ay=-h.side*h.dirX;
     return {x:h.x+ax*u*h.width+h.dirX*t*h.length,y:h.y+ay*u*h.width+h.dirY*t*h.length};
@@ -496,183 +503,203 @@ window.FB = window.FB || {};
   /* a hand on the belt bends down at the wrist over it */
   function beltAim(h, b, a, fore) { aimAlong(h,fore.x,fore.y+1.4); }
   /* A gripping hand points at its side's anchor and closes around it
-     when the anchor lies within a hand's reach of the wrist; without one
-     it hangs and grips an upright item. The other hand of a pose with an
+     when the anchor lies within its reach of the wrist; without one it
+     hangs and grips an upright item. The other hand of a pose with an
      anchor grips the same item's axis. */
   function gripAim(h, b, a, fore) {
-    var anchor=poseAnchor(b),L=b.handLen,reach=L*GRIP_AT;
+    var anchor=poseAnchor(b),L=h.length,reach=L*GRIP_AT;
     hangAim(h,b,a,fore);
     if(anchor&&anchor.side===h.side){
       var to=unit(anchor.x-h.x,anchor.y-h.y);
       if(to.len>L*.12){h.dirX=to.x;h.dirY=to.y;}
       reach=to.len;
     }
-    h.length=L*Math.min(1.3,Math.max(.8,reach/(L*GRIP_AT)));
+    h.length=L*Math.min(GRIP_MAX,Math.max(GRIP_MIN,reach/(L*GRIP_AT)));
     var grip=handPoint(h,0,GRIP_AT);
     h.grip={x:grip.x,y:grip.y,axisX:anchor?anchor.axisX:0,axisY:anchor?anchor.axisY:-1};
   }
   /* The hand's geometry: its form, its start (by default where the hands
-     stage draws it), the direction it points, its width and length, the
-     thumb's tip, whether the palm faces out, and the clasp point or the
-     grip with the held item's axis. */
+     stage draws it), the direction it points, its width and drawn length,
+     the thumb's tip, whether the palm faces out, and the clasp point or
+     the grip with the held item's axis. */
   function handShape(b, side, hx, hy) {
     var a=armPoints(b,side),form=HAND_FORMS[a.hand];
     if(typeof hx!=='number'||typeof hy!=='number'){
       hx=a.wristX;hy=a.wristY-b.headH*WRIST_LIFT;
     }
     var fore=unit(a.wristX-a.elbowX,a.wristY-a.elbowY);
-    var h={form:a.hand,side:side,x:hx,y:hy,dirX:0,dirY:1,width:b.handW,length:b.handLen,
-      palm:!!form.palm,clasp:a.clasp,grip:null,thumb:null};
+    var h={form:a.hand,side:side,x:hx,y:hy,dirX:0,dirY:1,width:b.handW*HAND_WIDTH,
+      length:b.handLen*HAND_LENGTH,palm:!!form.palm,along:!!form.along,clasp:a.clasp,
+      grip:null,thumb:null};
     form.aim(h,b,a,fore);
     h.thumb=handPoint(h,form.thumb[0],form.thumb[1]);
     return h;
   }
   /* Outlines are a start point and cubic curves, [u,t, then c1, c2 and
-     end as u,t pairs]; marks are quadratic strokes [weight, start,
-     control, end], weight 1 for lines and 0 for faint ones. A form's
-     thumb is its thumb tip. */
+     end as u,t pairs]. Every outline runs from the wrist's outer side
+     round the fingertips to its inner side: a short wrist about 0.8 hand
+     widths across tapers out of the sleeve before the hand widens, and
+     the wrist edge that closes the outline is never stroked, so the hand
+     comes out of the cuff with no line across it. Marks are quadratic
+     strokes [weight, start, control, end], weight 1 for the thumb's and
+     the palm's lines and 0 for the faint finger seams; both stay light.
+     A form's thumb is its thumb tip. */
   /* relaxed: turned in to show the back and the thumb, the fingers
-     together and curled toward the palm */
-  var RELAXED = [.46,0,
-    .56,.14, .64,.32, .64,.48,
-    .64,.62, .58,.74, .44,.83,
-    .28,.92, .04,.94, -.12,.88,
-    -.24,.84, -.30,.78, -.30,.71,
-    -.38,.72, -.50,.68, -.58,.58,
-    -.70,.44, -.72,.26, -.62,.14,
-    -.56,.06, -.50,.01, -.46,0];
+     together and curled a little toward the palm, the thumb hanging
+     beside the forefinger */
+  var RELAXED = [.42,0,
+    .42,.04, .40,.08, .40,.12,
+    .42,.20, .62,.28, .62,.42,
+    .62,.56, .58,.70, .50,.80,
+    .42,.90, .28,.98, .12,.98,
+    -.02,.98, -.14,.95, -.18,.88,
+    -.22,.80, -.28,.72, -.30,.64,
+    -.36,.66, -.46,.68, -.52,.62,
+    -.58,.56, -.64,.46, -.62,.36,
+    -.60,.26, -.44,.20, -.40,.12,
+    -.40,.08, -.44,.04, -.46,0];
   var RELAXED_MARKS = [
-    [1, .62,.47, .22,.56, -.22,.58],
-    [1, -.30,.71, -.46,.50, -.52,.24],
-    [0, .40,.60, .38,.72, .30,.82],
-    [0, .14,.63, .12,.76, .06,.88]];
+    [1, -.30,.62, -.40,.46, -.42,.28],
+    [0, .30,.72, .29,.82, .26,.90],
+    [0, .06,.74, .05,.84, .02,.92]];
   /* a fist seen from the thumb side, the thumb laid over the fingers */
-  var FIST = [.46,0,
-    .58,.12, .68,.28, .68,.44,
-    .68,.58, .62,.68, .48,.71,
-    .24,.76, -.16,.77, -.40,.70,
-    -.64,.64, -.74,.46, -.68,.30,
-    -.64,.16, -.54,.04, -.46,0];
+  var FIST = [.42,0,
+    .42,.04, .40,.08, .40,.12,
+    .44,.20, .62,.26, .62,.38,
+    .64,.48, .62,.56, .56,.60,
+    .46,.68, .20,.70, 0,.68,
+    -.22,.68, -.44,.66, -.50,.58,
+    -.58,.50, -.62,.42, -.60,.34,
+    -.58,.24, -.44,.18, -.40,.12,
+    -.40,.08, -.44,.04, -.46,0];
   var FIST_MARKS = [
-    [1, .62,.44, .12,.50, -.46,.44],
-    [1, -.66,.32, -.30,.40, .02,.50],
-    [0, .34,.50, .34,.62, .32,.72],
-    [0, .06,.52, .06,.64, .04,.75],
-    [0, -.22,.52, -.22,.62, -.22,.73]];
-  /* holding: the fist's thumb; the grip marks wrap the item's axis */
-  var HOLD_MARKS = [
-    [1, -.66,.32, -.30,.40, .02,.50]];
-  /* clasped: the back of the hand, the thumb on top, the fingers wrapped
-     over the other hand */
-  var CLASPED = [.50,0,
-    .62,.18, .70,.38, .70,.56,
-    .70,.74, .56,.90, .34,.96,
-    .10,1.0, -.20,.97, -.38,.88,
-    -.50,.80, -.54,.64, -.50,.50,
-    -.66,.44, -.80,.32, -.78,.18,
-    -.74,.06, -.60,0, -.50,0];
+    [1, -.58,.32, -.24,.34, .10,.46],
+    [1, -.50,.52, -.20,.54, .10,.46],
+    [0, .40,.52, .39,.60, .36,.66],
+    [0, .16,.54, .15,.62, .13,.68]];
+  /* The open hand shows its palm, the fingers together with their tips
+     just parted and the thumb out on the outer side. */
+  var OPEN = [.44,0,
+    .46,.05, .48,.10, .50,.14,
+    .62,.24, .86,.30, .98,.42,
+    1.08,.50, 1.10,.56, 1.06,.60,
+    1.02,.66, .94,.66, .90,.62,
+    .80,.56, .70,.48, .62,.46,
+    .66,.60, .68,.76, .66,.86,
+    .64,.96, .50,.98, .40,.96,
+    .36,.94, .30,.92, .28,.92,
+    .24,1.02, .12,1.06, .04,1.04,
+    -.04,1.02, -.14,.98, -.18,.94,
+    -.24,1.0, -.34,1.0, -.42,.98,
+    -.48,.96, -.52,.92, -.52,.88,
+    -.56,.90, -.66,.88, -.72,.82,
+    -.80,.76, -.82,.64, -.80,.56,
+    -.78,.36, -.50,.22, -.44,.12,
+    -.42,.08, -.44,.04, -.44,0];
+  var OPEN_MARKS = [
+    [1, .62,.48, .10,.50, -.62,.60],
+    [0, .56,.20, .66,.32, .62,.46],
+    [0, .30,.90, .31,.80, .32,.70],
+    [0, -.16,.92, -.17,.82, -.18,.72],
+    [0, -.52,.86, -.53,.78, -.54,.70]];
+  /* clasped: the back of the hand, the fingers together and wrapped
+     over the other hand, the thumb on top beside the forefinger */
+  var CLASPED = [.44,0,
+    .44,.04, .42,.08, .42,.12,
+    .46,.20, .66,.28, .66,.42,
+    .68,.58, .66,.72, .60,.82,
+    .52,.94, .30,1.0, .10,1.0,
+    -.12,1.0, -.34,.96, -.40,.86,
+    -.46,.78, -.50,.70, -.50,.64,
+    -.54,.62, -.62,.64, -.66,.60,
+    -.70,.52, -.66,.40, -.60,.30,
+    -.56,.22, -.46,.18, -.42,.12,
+    -.42,.08, -.46,.04, -.48,0];
   var CLASPED_MARKS = [
-    [1, .66,.56, .08,.64, -.48,.52],
-    [1, -.50,.50, -.60,.34, -.58,.14],
-    [0, .40,.62, .36,.76, .30,.90],
-    [0, .12,.66, .10,.80, .06,.94],
-    [0, -.16,.64, -.18,.76, -.20,.88]];
+    [1, -.50,.62, -.52,.46, -.48,.30],
+    [0, .62,.50, .10,.56, -.44,.50],
+    [0, .34,.68, .32,.80, .30,.92],
+    [0, .08,.70, .07,.82, .06,.94],
+    [0, -.18,.68, -.19,.78, -.20,.88]];
   /* on the belt: the back of the hand, the fingers together over the
      belt and the thumb hooked behind it */
-  var BELT = [.48,0,
-    .60,.16, .66,.36, .66,.54,
-    .66,.70, .56,.82, .36,.86,
-    .14,.90, -.16,.88, -.34,.78,
-    -.48,.70, -.54,.52, -.54,.36,
-    -.56,.22, -.54,.08, -.48,0];
+  var BELT = [.44,0,
+    .44,.04, .42,.08, .42,.12,
+    .46,.20, .64,.28, .64,.42,
+    .66,.60, .64,.76, .58,.84,
+    .50,.94, .28,.98, .08,.98,
+    -.12,.98, -.36,.94, -.40,.84,
+    -.46,.72, -.54,.56, -.52,.44,
+    -.52,.30, -.46,.18, -.42,.12,
+    -.42,.08, -.46,.04, -.48,0];
   var BELT_MARKS = [
-    [1, .62,.52, .10,.60, -.50,.46],
-    [0, .38,.60, .35,.72, .30,.82],
-    [0, .10,.62, .08,.74, .04,.86],
-    [0, -.18,.58, -.20,.68, -.22,.78]];
-  /* on the hilt: a fist from the back closed over the grip, the thumb
-     along it */
-  var HILT = [.48,0,
-    .62,.14, .70,.32, .70,.48,
-    .70,.62, .62,.72, .46,.74,
-    .22,.80, -.14,.80, -.40,.74,
-    -.62,.68, -.72,.52, -.70,.36,
-    -.80,.28, -.84,.16, -.74,.08,
-    -.66,.02, -.56,0, -.48,0];
-  var HILT_MARKS = [
-    [1, .64,.48, .10,.56, -.58,.46],
-    [1, -.70,.36, -.62,.24, -.56,.10],
-    [0, .36,.52, .35,.63, .34,.74],
-    [0, .08,.54, .07,.66, .06,.78],
-    [0, -.20,.52, -.20,.64, -.20,.76]];
-  /* The open hand shows its palm, fingers parted and the thumb out. It
-     is read from its web: the deep notch between thumb and forefinger
-     that nothing else on a hand has. Fingers end at different heights
-     and the thumb hangs a quarter past the notch. Its points are given
-     with the thumb at negative v; the hand draws them at u = -v. */
-  var HAND = {
-    tips:[
-      {cx:.86,cy:1.01,vx:.56,vy:.80},
-      {cx:.34,cy:1.135,vx:.12,vy:.89},
-      {cx:-.10,cy:1.18,vx:-.32,vy:.91},
-      {cx:-.59,cy:1.085,vx:-.66,vy:.76}
-    ],
-    seams:[[.56,.60,.56,.79],[.12,.65,.12,.88],[-.32,.63,-.32,.90]]
-  };
+    [0, .60,.50, .06,.56, -.48,.48],
+    [0, .34,.66, .32,.78, .30,.90],
+    [0, .08,.68, .07,.80, .06,.92],
+    [0, -.18,.66, -.19,.76, -.20,.86]];
+  /* holding and on the hilt: the back of a closed hand behind the held
+     item, centred on its grip; the front of the grip is drawn over it
+     (gripFront) */
+  var HOLD = [.40,0,
+    .40,.04, .38,.08, .38,.12,
+    .42,.18, .66,.20, .70,.30,
+    .74,.42, .72,.54, .64,.58,
+    .52,.64, .24,.66, 0,.66,
+    -.24,.66, -.52,.64, -.64,.58,
+    -.72,.54, -.74,.42, -.70,.30,
+    -.66,.20, -.42,.18, -.38,.12,
+    -.38,.08, -.40,.04, -.40,0];
+  var HILT = [.42,0,
+    .42,.04, .40,.08, .40,.12,
+    .46,.18, .70,.22, .74,.34,
+    .78,.46, .74,.58, .62,.62,
+    .48,.68, .20,.68, -.02,.66,
+    -.26,.64, -.50,.60, -.60,.52,
+    -.68,.46, -.70,.36, -.66,.28,
+    -.62,.20, -.44,.18, -.40,.12,
+    -.40,.08, -.42,.04, -.42,0];
+  /* The front of a closed hand around a held item, in hand widths: uo
+     outward across the item and s up its axis from the grip. The four
+     fingers wrap across the front of the item from the back of the hand
+     on the outer side, their tips rounded on the inner side, and the
+     thumb lies over them, or along the item on a hilt. */
+  var FRONT = [.70,.80,
+    .40,.90, 0,.90, -.40,.86,
+    -.70,.84, -.72,.48, -.46,.44,
+    -.74,.40, -.74,.04, -.46,.02,
+    -.70,-.02, -.70,-.38, -.42,-.40,
+    -.58,-.44, -.56,-.80, -.26,-.80,
+    0,-.84, .40,-.84, .66,-.76,
+    .84,-.40, .84,.40, .70,.80];
+  var FRONT_SEAMS = [[-.46,.44, -.06,.40, .40,.46], [-.46,.02, -.06,-.02, .40,.04],
+    [-.42,-.40, -.04,-.44, .38,-.38]];
+  var THUMB_OVER = [-.74,.90,
+    -.30,.88, .10,.70, .30,.52,
+    .42,.40, .32,.26, .16,.30,
+    -.10,.36, -.44,.38, -.72,.48,
+    -.80,.60, -.80,.80, -.74,.90];
+  var THUMB_ALONG = [-.56,.66,
+    -.58,.96, -.56,1.20, -.42,1.28,
+    -.32,1.42, -.10,1.40, -.06,1.26,
+    -.02,1.10, -.02,.90, -.04,.70,
+    -.20,.60, -.44,.58, -.56,.66];
   function bez(ctx, c1, c2, p) { ctx.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,p.x,p.y); }
-  function traceOpen(ctx, h) {
-    function P(v, t) { return handPoint(h,-v,t); }
-    var p=P(.52,0),i,tip,c,e;
+  function traceCurves(ctx, P, pts, close) {
+    var p=P(pts[0],pts[1]),i;
     ctx.beginPath();
     ctx.moveTo(p.x,p.y);
-    bez(ctx,P(.80,.14),P(.94,.30),P(.95,.52));
-    bez(ctx,P(.95,.62),P(.93,.66),P(.92,.70));
-    for(i=0;i<HAND.tips.length;i++){
-      tip=HAND.tips[i];c=P(tip.cx,tip.cy);e=P(tip.vx,tip.vy);
-      ctx.quadraticCurveTo(c.x,c.y,e.x,e.y);
-    }
-    bez(ctx,P(-.70,.66),P(-.62,.52),P(-.52,.42));
-    bez(ctx,P(-.78,.48),P(-1.02,.58),P(-1.16,.68));
-    bez(ctx,P(-1.30,.68),P(-1.34,.56),P(-1.26,.46));
-    bez(ctx,P(-1.16,.30),P(-.88,.12),P(-.52,0));
-    ctx.closePath();
+    for(i=2;i+5<pts.length;i+=6)bez(ctx,P(pts[i],pts[i+1]),P(pts[i+2],pts[i+3]),P(pts[i+4],pts[i+5]));
+    if(close)ctx.closePath();
   }
-  function markOpen(ctx, h, inkC, q) {
-    function P(v, t) { return handPoint(h,-v,t); }
-    function line(a, c, e) {
-      ctx.moveTo(a.x,a.y);
-      ctx.quadraticCurveTo(c.x,c.y,e.x,e.y);
-    }
-    var i,s;
-    ink(ctx,1.05,inkC,.7,q);
-    ctx.beginPath();
-    line(P(.88,.54),P(.05,.68),P(-.58,.56));
-    for(i=0;i<HAND.seams.length;i++){
-      s=HAND.seams[i];
-      line(P(s[0],s[1]),P((s[0]+s[2])/2,(s[1]+s[3])/2),P(s[2],s[3]));
-    }
-    line(P(-.56,.40),P(-.70,.26),P(-.72,.08));
-    ctx.stroke();
-    ink(ctx,.85,inkC,.42,q);
-    ctx.beginPath();
-    line(P(.82,.71),P(.05,.83),P(-.60,.75));
-    line(P(-1.24,.52),P(-1.11,.54),P(-.98,.56));
-    ctx.stroke();
+  function traceOutline(ctx, h, outline, open) {
+    traceCurves(ctx,function (u, t) { return handPoint(h,u,t); },outline,!open);
   }
-  function traceOutline(ctx, h, outline) {
-    var p=handPoint(h,outline[0],outline[1]),i;
-    ctx.beginPath();
-    ctx.moveTo(p.x,p.y);
-    for(i=2;i+5<outline.length;i+=6){
-      bez(ctx,handPoint(h,outline[i],outline[i+1]),handPoint(h,outline[i+2],outline[i+3]),
-        handPoint(h,outline[i+4],outline[i+5]));
-    }
-    ctx.closePath();
-  }
-  function strokeMarks(ctx, h, marks, inkC, q) {
+  /* firm draws only the weight 1 marks: a mitten keeps its thumb line
+     and loses the finger seams */
+  function strokeMarks(ctx, h, marks, inkC, q, firm) {
     var weight,i,m,a,c,e;
-    for(weight=1;weight>=0;weight--){
-      ink(ctx,weight?1.05:.85,inkC,weight?.7:.42,q);
+    for(weight=1;weight>=(firm?1:0);weight--){
+      ink(ctx,weight?.85:.7,inkC,weight?.5:.28,q);
       ctx.beginPath();
       for(i=0;i<marks.length;i++){
         m=marks[i];
@@ -684,50 +711,82 @@ window.FB = window.FB || {};
       ctx.stroke();
     }
   }
-  /* the fingers wrap across the held item's axis around the grip */
-  function gripMarks(ctx, h, outline, inkC, q) {
-    var g=h.grip,px=-g.axisY,py=g.axisX,span=h.width*.95,step=h.width*.42,i,mx,my;
-    ctx.save();
-    traceOutline(ctx,h,outline);
-    ctx.clip();
-    ink(ctx,.95,inkC,.55,q);
-    ctx.beginPath();
-    for(i=-1;i<=1;i++){
-      mx=g.x+g.axisX*step*i;my=g.y+g.axisY*step*i;
-      ctx.moveTo(mx-px*span,my-py*span);
-      ctx.quadraticCurveTo(mx+g.axisX*step*.3,my+g.axisY*step*.3,mx+px*span,my+py*span);
+  /* The front of the grip at g ({x, y, axisX, axisY}, the axis pointing
+     up the item) on the hand of that side. look gives its fill and line
+     colours, along to lay the thumb along the item and mitt to leave out
+     the finger seams. Hand painters draw it over a gripping hand, and the
+     carried stage draws it again over the item, so the fingers sit in
+     front of the shaft. */
+  function gripFront(ctx, b, side, g, look, q) {
+    var w=b.handW*HAND_WIDTH,ox=-side*g.axisY,oy=side*g.axisX,i,m,a,c,e;
+    function P(uo, s) { return {x:g.x+ox*uo*w+g.axisX*s*w,y:g.y+oy*uo*w+g.axisY*s*w}; }
+    traceCurves(ctx,P,FRONT,true);
+    E.fillStrokeA(ctx,look.fill,look.line,1.1,.85,q);
+    if(!look.mitt){
+      ink(ctx,.75,look.line,.4,q);
+      ctx.beginPath();
+      for(i=0;i<FRONT_SEAMS.length;i++){
+        m=FRONT_SEAMS[i];a=P(m[0],m[1]);c=P(m[2],m[3]);e=P(m[4],m[5]);
+        ctx.moveTo(a.x,a.y);
+        ctx.quadraticCurveTo(c.x,c.y,e.x,e.y);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
-    ctx.restore();
+    traceCurves(ctx,P,look.along?THUMB_ALONG:THUMB_OVER,true);
+    E.fillStrokeA(ctx,look.fill,look.line,1.1,.85,q);
   }
   /* The hand forms, the rest form first: a hand whose pose names no
      known form is drawn relaxed. */
   var HAND_FORMS = {
-    relaxed:{ outline:RELAXED, marks:RELAXED_MARKS, thumb:[-.58,.58], aim:hangAim },
-    fist:{ outline:FIST, marks:FIST_MARKS, thumb:[-.02,.50], aim:hangAim },
-    open:{ trace:traceOpen, mark:markOpen, thumb:[1.30,.62], aim:hangAim, palm:true },
-    clasped:{ outline:CLASPED, marks:CLASPED_MARKS, thumb:[-.78,.18], aim:claspAim, clasp:true },
-    onBelt:{ outline:BELT, marks:BELT_MARKS, thumb:[-.55,.12], aim:beltAim },
-    onHilt:{ outline:HILT, marks:HILT_MARKS, thumb:[-.80,.16], aim:gripAim, grip:true },
-    holding:{ outline:FIST, marks:HOLD_MARKS, thumb:[-.02,.50], aim:gripAim, grip:true }
+    relaxed:{ outline:RELAXED, marks:RELAXED_MARKS, thumb:[-.52,.62], aim:hangAim },
+    fist:{ outline:FIST, marks:FIST_MARKS, thumb:[.10,.46], aim:hangAim },
+    open:{ outline:OPEN, marks:OPEN_MARKS, thumb:[1.06,.60], aim:hangAim, palm:true },
+    clasped:{ outline:CLASPED, marks:CLASPED_MARKS, thumb:[-.66,.60], aim:claspAim, clasp:true },
+    onBelt:{ outline:BELT, marks:BELT_MARKS, thumb:[-.50,.30], aim:beltAim },
+    onHilt:{ outline:HILT, marks:[], thumb:[-.40,.20], aim:gripAim, grip:true, along:true },
+    holding:{ outline:HOLD, marks:[], thumb:[-.50,.30], aim:gripAim, grip:true }
   };
   var FORM_IDS = Object.keys(HAND_FORMS);
+  /* the hand's closed outline, to fill or clip */
   function handPath(ctx, b, side, hx, hy) {
-    var h=handShape(b,side,hx,hy),form=HAND_FORMS[h.form];
-    if(form.trace)form.trace(ctx,h);
-    else traceOutline(ctx,h,form.outline);
+    var h=handShape(b,side,hx,hy);
+    traceOutline(ctx,h,HAND_FORMS[h.form].outline,false);
+  }
+  /* the same outline left open at the wrist, to stroke */
+  function handEdge(ctx, b, side, hx, hy) {
+    var h=handShape(b,side,hx,hy);
+    traceOutline(ctx,h,HAND_FORMS[h.form].outline,true);
+  }
+  /* the form's marks in one colour; firm keeps only the weight 1 lines */
+  function handMarks(ctx, h, inkC, q, firm) {
+    strokeMarks(ctx,h,HAND_FORMS[h.form].marks,inkC,q,firm);
   }
   function handDetail(ctx, b, side, hx, hy, spec, q) {
-    var h=handShape(b,side,hx,hy),form=HAND_FORMS[h.form];
-    var inkC=shadeV2(spec.skin.base,-.34);
-    if(form.mark){form.mark(ctx,h,inkC,q);return;}
-    strokeMarks(ctx,h,form.marks,inkC,q);
-    if(form.grip)gripMarks(ctx,h,form.outline,inkC,q);
+    var h=handShape(b,side,hx,hy),skin=spec.skin.base;
+    handMarks(ctx,h,shadeV2(skin,-.34),q,false);
+    if(h.grip){
+      gripFront(ctx,b,side,h.grip,{fill:skin,line:shadeV2(skin,-.3),along:h.along},q);
+    }
+  }
+  /* A bare hand: the skin, an edge open at the wrist, the marks and, on a
+     gripping hand, the front of the grip. The figure's hands stage and a
+     one-handed glove's bare hand both draw it. */
+  function paintHand(ctx, b, side, hx, hy, spec, q) {
+    var skin=spec.skin.base;
+    handPath(ctx,b,side,hx,hy);
+    ctx.fillStyle=cssV2(skin);
+    ctx.fill();
+    handEdge(ctx,b,side,hx,hy);
+    ink(ctx,1.2,shadeV2(skin,-.3),.85,q);
+    ctx.stroke();
+    handDetail(ctx,b,side,hx,hy,spec,q);
   }
   /* What garment, glove and carried-item painters read of the arms. */
   FB.portraitArms = {
     handForms:FORM_IDS.slice(),
     handShape:handShape,
+    handPoint:handPoint,
+    gripReach:function (b) { return b.handLen*HAND_LENGTH*GRIP_AT; },
     poseAnchor:poseAnchor,
     armGeometry:armGeometry
   };
@@ -915,7 +974,11 @@ window.FB = window.FB || {};
     sleevePath:sleevePath,
     sleeveDetail:sleeveDetail,
     handPath:handPath,
+    handEdge:handEdge,
     handDetail:handDetail,
+    handMarks:handMarks,
+    gripFront:gripFront,
+    paintHand:paintHand,
     paintInfant:paintInfant,
     infantBundle:infantBundle,
     infantStyle:infantStyle
