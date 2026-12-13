@@ -80,7 +80,7 @@ const ROLES = [
 const EXPECTED_IDS = {
   '867':{
     aethelred_wessex_867:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
-      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy retire revoke_county seek_blessing send_envoy squeeze_taxes swear_fealty take_road' },
+      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy retire revoke_county seek_blessing send_envoy squeeze_taxes swear_fealty take_road west_levy_church_tithe' },
     apprentice:{ focuses:'craft_work market militia pray rest',
       deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith declare_manor games_calendar give_alms go_to_town household_service livelihoods mediate retire seek_blessing seek_match seek_station take_road' },
     baron:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
@@ -90,13 +90,13 @@ const EXPECTED_IDS = {
     guard_recruit_867:{ focuses:'drill pray rest stand_guard toil',
       deeds:'adopt_culture attend_auction begin_plot better_household convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate poach retire review_serf_tenure seek_blessing' },
     halfdan_york_867:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
-      deeds:'adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war feast_followers foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_followers_kin host_games raid_expedition retire seek_blessing seek_match send_envoy squeeze_taxes swear_fealty take_road' },
+      deeds:'adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war feast_followers foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_followers_kin host_games raid_expedition retire seek_blessing seek_match send_envoy squeeze_taxes swear_fealty take_road west_levy_leidang' },
     knight:{ focuses:'gentry_devotion gentry_hunt manage_manor serve_lord train_arms',
       deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith found_settlement games_calendar give_alms go_to_town household_service livelihoods mediate petition_barony retire seek_blessing seek_castellany seek_match seek_station take_road' },
     monk:{ focuses:'clergy_devotion clergy_retreat copy_books market serve_church',
       deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith declare_manor games_calendar give_alms go_to_town household_service livelihoods mediate papacy retire seek_blessing seek_station take_road' },
     serf:{ focuses:'militia pray rest toil',
-      deeds:'abbeys adopt_culture attend_auction begin_plot better_household convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate poach retire review_serf_tenure seek_blessing seek_match' },
+      deeds:'adopt_culture attend_auction begin_plot better_household convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate poach retire review_serf_tenure seek_blessing seek_match' },
     soldier:{ focuses:'drill market pray rest stand_guard',
       deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith declare_manor games_calendar give_alms go_to_town household_service livelihoods mediate retire seek_blessing seek_match seek_station take_road' },
     york_household_867:{ focuses:'craft_work market militia pray rest',
@@ -112,21 +112,21 @@ const EXPECTED_IDS = {
     guard_recruit_1066:{ focuses:'drill pray rest stand_guard toil',
       deeds:'adopt_culture attend_auction begin_plot better_household convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate poach retire review_serf_tenure seek_blessing' },
     harald_1066:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
-      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes feast_followers foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_followers_kin host_games papacy raid_expedition raise_runestone retire revoke_county seek_blessing send_envoy settle_waste squeeze_taxes swear_fealty take_road' },
+      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes feast_followers foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_followers_kin host_games papacy raid_expedition raise_runestone retire revoke_county seek_blessing send_envoy settle_waste squeeze_taxes swear_fealty take_road west_levy_church_tithe west_levy_leidang' },
     harold_1066:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
-      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy retire revoke_county seek_blessing send_envoy squeeze_taxes swear_fealty take_road' },
+      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy retire revoke_county seek_blessing send_envoy squeeze_taxes swear_fealty take_road west_levy_church_tithe west_levy_heregeld' },
     knight:{ focuses:'gentry_devotion gentry_hunt manage_manor serve_lord train_arms',
       deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith found_settlement games_calendar give_alms go_to_town household_service livelihoods mediate petition_barony retire seek_blessing seek_castellany seek_match seek_station take_road' },
     monk:{ focuses:'clergy_devotion clergy_retreat copy_books market serve_church',
       deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith declare_manor games_calendar give_alms go_to_town household_service livelihoods mediate papacy retire seek_blessing seek_station take_road' },
     serf:{ focuses:'militia pray rest toil',
-      deeds:'abbeys adopt_culture attend_auction begin_plot better_household convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate poach retire review_serf_tenure seek_blessing seek_match' },
+      deeds:'adopt_culture attend_auction begin_plot better_household convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate poach retire review_serf_tenure seek_blessing seek_match' },
     soldier:{ focuses:'drill market pray rest stand_guard',
       deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith declare_manor games_calendar give_alms go_to_town household_service livelihoods mediate retire seek_blessing seek_match seek_station take_road' },
     thegn_household_1066:{ focuses:'gentry_devotion gentry_hunt manage_manor serve_lord train_arms',
       deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith found_settlement games_calendar give_alms go_to_town household_service livelihoods mediate petition_barony retire seek_blessing seek_castellany seek_station take_road' },
     william_1066:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
-      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_county buy_land claim_higher_title coin_credit convert_faith declare_independence declare_war found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy pay_homage petition_county petition_liege retire seek_blessing squeeze_taxes swear_fealty take_road' }
+      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_county buy_land claim_higher_title coin_credit convert_faith declare_independence declare_war found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy pay_homage petition_county petition_liege retire seek_blessing squeeze_taxes swear_fealty take_road west_levy_church_tithe' }
   }
 };
 

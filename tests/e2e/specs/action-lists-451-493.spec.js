@@ -228,13 +228,26 @@ const BASELINE = loadBaseline();
 const RECORDED = applyChanges(BASELINE, changeFiles());
 // The records this date card changes, by list.
 const OWN = readJson(path.join(DIRECTORY, 'changes-FD12.json')).lists;
+// The records a later card replaces belong to that card and the recorded lists.
+const LATER = {};
+changeFiles().slice(changeFiles().indexOf('changes-FD12.json') + 1).forEach(function (name) {
+  const lists = readJson(path.join(DIRECTORY, name)).lists;
+  Object.keys(lists).forEach(function (key) {
+    ['focuses', 'deeds'].forEach(function (field) {
+      Object.keys(lists[key][field] || {}).forEach(function (id) {
+        LATER[key + ' ' + field + ' ' + id] = name;
+      });
+    });
+  });
+});
 
-/* The records changes-FD12.json names for one list, compared whole with the
-   live records. */
+/* The records changes-FD12.json names for one list and no later card
+   replaces, compared whole with the live records. */
 function ownRecordProblems(name, key, live) {
   const out = [], own = OWN[key] || {};
   [['focuses', 'focus'], ['deeds', 'deed']].forEach(function (pair) {
     Object.keys(own[pair[0]] || {}).forEach(function (id) {
+      if (LATER[key + ' ' + pair[0] + ' ' + id]) return;
       const want = own[pair[0]][id], have = live[pair[0]][id];
       if (want === null ? have !== undefined : canonical(want) !== canonical(have === undefined ? null : have)) {
         out.push(name + ' ' + pair[1] + ' ' + id + ': recorded in changes-FD12.json ' + shorten(canonical(want)) +

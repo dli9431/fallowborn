@@ -62,7 +62,7 @@ const STARTS = {
     deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith declare_manor games_calendar give_alms go_to_town household_service livelihoods mediate retire seek_blessing seek_match seek_station take_road',
     variants:{} },
   frederick_1241:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
-    deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy retire revoke_county seek_blessing send_envoy squeeze_taxes swear_fealty take_road',
+    deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy retire revoke_county seek_blessing send_envoy squeeze_taxes swear_fealty take_road west_levy_church_tithe',
     variants:{ govern:'imperial_land_peace_1241' } },
   guard_recruit_1241:{ focuses:'drill pray rest stand_guard toil',
     deeds:'adopt_culture attend_auction begin_plot better_household convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate poach retire review_serf_tenure seek_blessing',
@@ -96,13 +96,13 @@ const STARTS = {
     deeds:'adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate retire seek_blessing seek_match seek_station take_road',
     variants:{ militia:'rus_town_thousand_1241' } },
   serf:{ focuses:'militia pray rest toil',
-    deeds:'abbeys adopt_culture attend_auction begin_plot better_household convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate poach retire review_serf_tenure seek_blessing seek_match',
+    deeds:'adopt_culture attend_auction begin_plot better_household convert_faith games_calendar give_alms go_to_town household_service livelihoods mediate poach retire review_serf_tenure seek_blessing seek_match',
     variants:{} },
   soldier:{ focuses:'drill market pray rest stand_guard',
     deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith declare_manor games_calendar give_alms go_to_town household_service livelihoods mediate retire seek_blessing seek_match seek_station take_road',
     variants:{} },
   yaroslav_1241:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
-    deeds:'adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games retire revoke_county seek_blessing send_envoy settle_waste squeeze_taxes swear_fealty take_road',
+    deeds:'adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games levy_east_tribute_round retire revoke_county seek_blessing send_envoy settle_waste squeeze_taxes swear_fealty take_road',
     variants:{ govern:'rus_rebuilding_1241', train_arms:'rus_druzhina_1241' } }
 };
 const START_IDS = Object.keys(STARTS).sort();
