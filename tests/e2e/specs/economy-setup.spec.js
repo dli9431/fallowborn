@@ -394,8 +394,8 @@ const FORK = {
   '867':[
     { label:'season', turn:361, date:{ year:868, season:0, day:2 }, rng:4229609833, uid:1666,
       hosts:5, aiHosts:4, wars:3, armiesFnv:2213726014,
-      slices:forkSlices(3301701938, 954854040, 3637113241, 1232727814, 3448930103, 139803421,
-        715964100, 2759407169, 3119119405, 333448592, 3846711632),
+      slices:forkSlices(3301701938, 954854040, 3637113241, 1232727814, 3448930103, 2304414657,
+        715964100, 2759407169, 2949176843, 333448592, 3846711632),
       facts:{ institution:'council', granted:['bath', 'dorset'], playerWar:['mercia', 'gloucester'],
         aiWars:[['abbasid', 'byzantium', 'caesarea'], ['abyssinia', 'makuria', 'soba']],
         members:[['seneschal', 'd_devon'], ['constable', 'd_kent'], ['treasurer', 'd_sussex'],
@@ -404,16 +404,16 @@ const FORK = {
       sha256:'277080e3d38b90673c67b88251c90e889b69765633eaa79d2c3cdef461f51a50' },
     { label:'institutions', turn:361, date:{ year:868, season:0, day:2 }, rng:1070431483, uid:1666,
       hosts:5, aiHosts:4, wars:3, armiesFnv:2213726014,
-      slices:forkSlices(3301701938, 954854040, 3637113241, 1232727814, 2805146083, 2707377117,
-        2722908754, 2759407169, 798145459, 333448592, 3846711632),
+      slices:forkSlices(3301701938, 954854040, 3637113241, 1232727814, 2805146083, 1621373649,
+        2722908754, 2759407169, 4069282401, 333448592, 3846711632),
       calls:'dfc7808cba4b35010be3236915a8df3c309a075fd4222fec2bd79e367d40eb4c', stateBytes:2528929,
       sha256:'8bd909f9f80ca42d37b5654f972669bb561f81b002b28944e6475eb6ed77ac1e' }
   ],
   '1066':[
     { label:'season', turn:361, date:{ year:1067, season:0, day:2 }, rng:2965938493, uid:1740,
       hosts:6, aiHosts:5, wars:4, armiesFnv:2371145326,
-      slices:forkSlices(90809296, 161538499, 3720301079, 3208800196, 1996966820, 684820464,
-        4066191897, 634287013, 2211014130, 3841574607, 303307329),
+      slices:forkSlices(90809296, 161538499, 3720301079, 3208800196, 1996966820, 3214769380,
+        4066191897, 634287013, 3237862427, 3841574607, 303307329),
       facts:{ institution:'estates', granted:[], playerWar:['brittany_1066', 'rennes'],
         aiWars:[['abyssinia_1066', 'makuria_1066', 'soba'], ['alania_1066', 'cumans_1066', 'atil']],
         estates:true, liege:'france' },
@@ -421,8 +421,8 @@ const FORK = {
       sha256:'29ef1961680fe866514a0c5e98d73bb95dabd8c41acd7289bed7588f729e72c6' },
     { label:'institutions', turn:361, date:{ year:1067, season:0, day:2 }, rng:2334102823, uid:1740,
       hosts:6, aiHosts:5, wars:4, armiesFnv:2371145326,
-      slices:forkSlices(90809296, 161538499, 3720301079, 3208800196, 1996966820, 411708928,
-        472379761, 634287013, 3756569668, 3841574607, 303307329),
+      slices:forkSlices(90809296, 161538499, 3720301079, 3208800196, 1996966820, 592465460,
+        472379761, 634287013, 3324089965, 3841574607, 303307329),
       calls:'744257d03dd732499d4ed5c39012cc5d4441478f16d27e50ac54293ac9675940', stateBytes:2764238,
       sha256:'33b1fc081c5f5bdd75c8f6b20984d01a0c932f212947c35271e090c1aadd40f5' }
   ]
