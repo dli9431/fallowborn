@@ -7,6 +7,8 @@ dependsOnRuntime(__filename, [
   'data/bookmark_476_gaul_iberia.js', 'data/bookmark_476_africa.js', 'data/counties.js', 'data/tournaments.js',
   'data/events_common.js', 'data/events_noble.js', 'data/events_paths.js',
   'data/events_peasant.js', 'data/events_451.js',
+  'data/events_church_rulers.js', 'data/events_rise_slavic_baltic.js', 'data/events_rise_norse.js',
+  'data/events_rise_persia_caucasus.js', 'data/events_rise_steppe.js',
   'js/climate.js', 'js/world.js', 'js/events.js', 'js/armies.js',
   'js/logistics.js', 'js/tournaments.js', 'js/ui_tournaments.js',
   'js/mods.js', 'js/ui_panels.js', 'js/ui_modals.js'
@@ -37,7 +39,12 @@ const FORMER_SEASON_TRIGGERS = {
   alexandria_church_waiting_451:[3], rome_church_correspondence_451:[3],
   chalcedon_summons_451:[1], abbey_hungry_winter:[3],
   late_colonate_heavy_measure:[2], late_colonate_tax_gatherer:[3],
-  late_colonate_seed_loan:[0, 3]
+  late_colonate_seed_loan:[0, 3],
+  church_rulers_church_grain:[3], church_rulers_hard_winter:[3],
+  rise_east_river_boats:[0, 1], rise_east_winter_round:[2, 3],
+  rise_norse_assembly:[0, 1], rise_norse_great_farm:[2, 3],
+  rise_north_elders:[0, 1], rise_north_winter_pelts:[2, 3],
+  rise_pc_new_year:[0], rise_steppe_mares_milk:[0, 1], rise_steppe_winter_pasture:[2]
 };
 
 async function activate(page, id) {

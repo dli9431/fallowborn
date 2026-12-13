@@ -161,9 +161,11 @@ for (const scenario of ['serf','farmer','apprentice','monk','soldier','knight','
         heads:s.religiousHeads, stories:s.stories, counts:s.papacy.regnalNameCounts });
       const source = JSON.stringify(FB.bookmark('800'));
       FB.ensureHistoricalAmbitions(s);
+      // Regional foundations declare a year window instead of foundedYear and
+      // are never recorded by a start.
       const future = FBDATA.historicalAmbitions.every(function (d) {
-        return d.foundedYear > 800 && !s.historicalAmbitions[d.id];
-      });
+        return (d.foundedYear === undefined || d.foundedYear > 800) && !s.historicalAmbitions[d.id];
+      }) && FBDATA.historicalAmbitions.some(function (d) { return d.foundedYear > 800; });
       FB.save.restore(JSON.parse(FB.save.serialize())); s = FB.state;
       return { scenario:s.telemetry.scenario, date:s.date, future:future,
         heads:s.religiousHeads, stories:FB.stories.attached(s).filter(function (id) { return id.indexOf('household_effects_') !== 0; }),

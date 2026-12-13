@@ -6,7 +6,9 @@ dependsOnRuntime(__filename, [
   'data/rise_insular.js', 'data/rise_slavic_baltic.js', 'data/rise_steppe.js', 'data/rise_islamic.js',
   'data/rise_byzantine.js', 'data/rise_persia_caucasus.js', 'data/rise_africa.js', 'data/rise_slave_soldiers.js',
   'data/cultures.js', 'data/economy.js', 'data/eras.js', 'data/government_ladders.js', 'data/government_rollout.js',
-  'data/map_data.js', 'data/counties.js', 'data/bookmarks.js'
+  'data/map_data.js', 'data/counties.js', 'data/bookmarks.js',
+  // Church lordships rule English and German counties from 1096.
+  'data/bookmark_church_rulers.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { beginBookmark } = require('../support/game/bookmark-acceptance');
