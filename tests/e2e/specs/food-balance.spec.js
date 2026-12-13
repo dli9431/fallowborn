@@ -1,7 +1,8 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, ['js/market.js', 'js/logistics.js', 'js/population.js',
-  'js/ui_modals.js', 'data/markets.js', 'data/map_data.js']);
+  'js/ui_modals.js', 'data/markets.js', 'data/map_data.js',
+  'data/market_profiles.js']);
 const { test, expect } = require('../support/fixture');
 const { startWarSafety } = require('../support/game/war-safety');
 
@@ -27,7 +28,8 @@ test('civilian food scales directly with population and opening surpluses spoil 
       expected:opening * 0.05 + (opening - before * 2) * 0.20,
       repeated:repeated, stable:stock === FB.marketCounty(s, pid).goods.provisions.stock };
   });
-  expect(r.before).toBe(r.count / 40);
+  // The start is a Christian county in spring, so the Lenten fast (877bcaa3) lowers food demand by 5%.
+  expect(r.before).toBeCloseTo(r.count / 40 * 0.95, 8);
   expect(r.after).toBe(r.before * 2);
   expect(r.spoiled).toBeCloseTo(r.expected, 6);
   expect(r.repeated).toBe(false);

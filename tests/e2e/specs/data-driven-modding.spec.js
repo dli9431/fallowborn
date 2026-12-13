@@ -848,8 +848,8 @@ test('milestone-three council seats activate, appoint, localize, and restore by 
         councilSeats:{
           e2e_justiciar:{
             name:'Justiciar', icon:'§',
-            desc:'+2.5 judgment while this officer serves',
-            bonusKey:'judgment', bonusAmount:2.5,
+            desc:'+25% research while this officer serves',
+            bonusKey:'researchSpeed', bonusAmount:0.25,
             tierMin:7, holderEligibility:'direct_vassal'
           }
         },
@@ -892,12 +892,12 @@ test('milestone-three council seats activate, appoint, localize, and restore by 
       const sheet = document.getElementById('gm-body').textContent;
       FB.ui.closeModal();
       const seatResult = {
-        bonus:FB.councilBonus(s, 'judgment'),
+        bonus:FB.councilBonus(s, 'researchSpeed'),
         name:FB.councilSeatName(s, 'e2e_justiciar'),
         desc:FB.councilSeatDescription(s, 'e2e_justiciar'),
         schemer:summary.schemerIds.indexOf(holderId) >= 0,
         ui:sheet.indexOf('Justiciar') >= 0 &&
-          sheet.indexOf('+2.5 judgment while this officer serves') >= 0
+          sheet.indexOf('+25% research while this officer serves') >= 0
       };
       const payload = JSON.parse(FB.save.serialize());
       FB.save.restore(payload);
@@ -945,9 +945,9 @@ test('milestone-three council seats activate, appoint, localize, and restore by 
     expect(result.seat.holder).toMatch(/^e2e_council_/);
     expect(result.seat).toEqual({
       holder:result.seat.holder,
-      bonus:2.5,
+      bonus:0.25,
       name:'Justiciar',
-      desc:'+2.5 judgment while this officer serves',
+      desc:'+25% research while this officer serves',
       schemer:true,
       ui:true
     });
@@ -967,7 +967,7 @@ test('milestone-three council validation rejects malformed definitions before mu
       function seat() {
         return {
           name:'Test Office', icon:'§', desc:'A test office.',
-          bonusKey:'test', bonusAmount:1,
+          bonusKey:'tax', bonusAmount:1,
           tierMin:6, holderEligibility:'direct_vassal'
         };
       }
@@ -988,7 +988,10 @@ test('milestone-three council validation rejects malformed definitions before mu
         }) } }, includes:'integer from 0 to 7' },
         { data:{ councilSeats:{ e2e_bad_holder:Object.assign(seat(), {
           holderEligibility:'courtier'
-        }) } }, includes:'must be direct_vassal' },
+        }) } }, includes:'must name a councilEligibility kind' },
+        { data:{ councilSeats:{ e2e_unknown_bonus:Object.assign(seat(), {
+          bonusKey:'judgment'
+        }) } }, includes:'neither a council bonus key nor a registered effect key' },
         { data:{ councilRules:{ schemerTraits:['missing_trait'] } },
           includes:'unknown id missing_trait' },
         { data:{ councilRules:{ schemerTraits:[], extra:true } },
@@ -1010,7 +1013,7 @@ test('milestone-three council validation rejects malformed definitions before mu
       };
     });
 
-    expect(result.errors).toEqual([true, true, true, true, true, true, true]);
+    expect(result.errors).toEqual([true, true, true, true, true, true, true, true]);
     expect(result.unchanged).toBe(true);
   });
 
@@ -1036,9 +1039,18 @@ test('milestone-four phase A projects protected baseline action catalogues and r
         'show', 'tick', 'gain', 'can', 'run', 'noConsume',
         'deferCooldown', 'opensChoices', 'compatibilityAlias'
       ];
-      const focusMetadata = FBDATA.focuses.every(function (def, index) {
+      /* Order blocks are sparse (following and per-start records), so the
+         catalogue is checked for ascending order, not order === index. */
+      function ascending(def, index, records) {
+        return index === 0 || records[index - 1].order < def.order;
+      }
+      function mismatched(records, matches) {
+        return records.filter(function (def, index) { return !matches(def, index, records); })
+          .map(function (def) { return def.id; });
+      }
+      const focusMetadata = mismatched(FBDATA.focuses, function (def, index, records) {
         const projected = FB.focuses[index];
-        return def.order === index && projected.id === def.id &&
+        return ascending(def, index, records) && projected.id === def.id &&
           projected.label === def.label &&
           sameValue(projected.vocational, def.vocational) &&
           projected.shortcutFamily === def.shortcutFamily &&
@@ -1046,9 +1058,9 @@ test('milestone-four phase A projects protected baseline action catalogues and r
           typeof projected.tick === 'function' &&
           typeof projected.desc === 'function';
       });
-      const deedMetadata = FBDATA.deeds.every(function (def, index) {
+      const deedMetadata = mismatched(FBDATA.deeds, function (def, index, records) {
         const projected = FB.instants[index];
-        return def.order === index && projected.id === def.id &&
+        return ascending(def, index, records) && projected.id === def.id &&
           projected.label === def.label && projected.group === def.group &&
           projected.flow === def.flow &&
           (def.cooldownDays === undefined ||
@@ -1157,8 +1169,8 @@ test('milestone-four phase A projects protected baseline action catalogues and r
     expect(result.institutionalDeeds).toEqual([true, true, true, true, true]);
     expect(result.initialized).toEqual(['function', 'function', true]);
     expect(result.validation).toEqual([]);
-    expect(result.focusMetadata).toBe(true);
-    expect(result.deedMetadata).toBe(true);
+    expect(result.focusMetadata).toEqual([]);
+    expect(result.deedMetadata).toEqual([]);
     expect(result.recordsAreMetadataOnly).toBe(true);
     expect(result.rebuilt).toEqual({
       revision:true,

@@ -18,8 +18,8 @@ const { injectBrowserHarness } = require('../support/game/browser-harness');
 
 test('a bounded simulation preserves game-state invariants',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The initial invariant smoke test runs against the primary file target.');
+    test.skip(['chromium-file', 'chromium-served'].indexOf(testInfo.project.name) < 0,
+      'The initial invariant smoke test runs against both Chromium origins.');
 
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
@@ -49,8 +49,8 @@ test('a bounded simulation preserves game-state invariants',
 
 test('year-boundary work does not grow with the character record count',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The year-boundary cost check runs against the primary file target.');
+    test.skip(['chromium-file', 'chromium-served'].indexOf(testInfo.project.name) < 0,
+      'The year-boundary cost check runs against both Chromium origins.');
     test.slow();
 
     await openTitle(page, testInfo);
@@ -119,8 +119,8 @@ test('year-boundary work does not grow with the character record count',
 
 test('spring realm AI reuses political status and bounds succession repairs',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The Spring rollover shape check runs against the primary file target.');
+    test.skip(['chromium-file', 'chromium-served'].indexOf(testInfo.project.name) < 0,
+      'The Spring rollover shape check runs against both Chromium origins.');
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
 
@@ -141,14 +141,20 @@ test('spring realm AI reuses political status and bounds succession repairs',
         'greatHolyWarCamp',
         'rulerAgencyYearly',
         'aiBuildingsYear',
+        'religionYear',
+        'breakawayYear',
         'ensurePapacy'
       ];
       const original = {};
       const calls = { war:0, alliance:0, succession:0, papacyRepair:0 };
+      const warCallers = [];
       for (let i = 0; i < names.length; i++) original[names[i]] = FB[names[i]];
       const originalChance = FB.chance;
       FB.isRealmAtWar = function () {
         calls.war++;
+        if (warCallers.length < 5) {
+          warCallers.push(String(new Error().stack).split('\n').slice(2, 4).join(' | '));
+        }
         return original.isRealmAtWar.apply(this, arguments);
       };
       FB.allianceOf = function () {
@@ -172,6 +178,10 @@ test('spring realm AI reuses political status and bounds succession repairs',
       FB.greatHolyWarCamp = function () { return null; };
       FB.rulerAgencyYearly = function () {};
       FB.aiBuildingsYear = function () {};
+      /* The dated faith pass (1b7943de) and the vassal breakaway pass
+         (86312bd7) keep their own war gates. */
+      FB.religionYear = function () {};
+      FB.breakawayYear = function () {};
       FB.chance = function () { return false; };
       try {
         /* Converge any legitimate one-time defensive repair before measuring
@@ -198,6 +208,7 @@ test('spring realm AI reuses political status and bounds succession repairs',
       }
       return {
         warScans:calls.war,
+        warCallers:warCallers,
         allianceScans:calls.alliance,
         successionRefreshes:calls.succession,
         preparationSuccessionRefreshes:
@@ -208,6 +219,7 @@ test('spring realm AI reuses political status and bounds succession repairs',
     });
     const successionRepairLimit = Math.max(2,
       Math.floor(result.livingRealms * 0.01));
+    expect(result.warCallers).toEqual([]);
     expect(result.warScans).toBe(0);
     expect(result.allianceScans).toBe(0);
     expect(result.papacyRepairs).toBe(0);
@@ -385,8 +397,8 @@ test('AI expansion steps outward from kingdom to empire before a fresh realm',
 
 test('annual AI construction snapshots holdings before development invalidation',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The AI construction cache-shape check runs against the primary file target.');
+    test.skip(['chromium-file', 'chromium-served'].indexOf(testInfo.project.name) < 0,
+      'The AI construction cache-shape check runs against both Chromium origins.');
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
 
@@ -451,8 +463,8 @@ test('annual AI construction snapshots holdings before development invalidation'
 
 test('succession refresh is linear in accumulated royal history',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The succession cost-shape check runs against the primary file target.');
+    test.skip(['chromium-file', 'chromium-served'].indexOf(testInfo.project.name) < 0,
+      'The succession cost-shape check runs against both Chromium origins.');
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
 
@@ -535,8 +547,8 @@ test('succession refresh is linear in accumulated royal history',
 
 test('stable Spring court rolls ignore accumulated dead generations',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The court-frontier cost-shape check runs against the primary file target.');
+    test.skip(['chromium-file', 'chromium-served'].indexOf(testInfo.project.name) < 0,
+      'The court-frontier cost-shape check runs against both Chromium origins.');
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
 
@@ -614,8 +626,8 @@ test('stable Spring court rolls ignore accumulated dead generations',
 
 test('Spring mortality classifies unrelated courtiers only once',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The annual court handoff check runs against the primary file target.');
+    test.skip(['chromium-file', 'chromium-served'].indexOf(testInfo.project.name) < 0,
+      'The annual court handoff check runs against both Chromium origins.');
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
 
@@ -658,8 +670,8 @@ test('Spring mortality classifies unrelated courtiers only once',
 
 test('annual household checks reuse reverse spouse links',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The household cost-shape check runs against the primary file target.');
+    test.skip(['chromium-file', 'chromium-served'].indexOf(testInfo.project.name) < 0,
+      'The household cost-shape check runs against both Chromium origins.');
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
 
@@ -902,8 +914,8 @@ test('an interrupted court mortality pass releases its snapshot before ordinary 
 
 test('home pestilence mortality does not follow extended kin to another county',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The yearly family-mortality check runs against the primary file target.');
+    test.skip(['chromium-file', 'chromium-served'].indexOf(testInfo.project.name) < 0,
+      'The yearly family-mortality check runs against both Chromium origins.');
     await openTitle(page, testInfo);
     await startDeterministicGame(page);
 

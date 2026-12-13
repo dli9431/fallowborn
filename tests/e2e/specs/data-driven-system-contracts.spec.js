@@ -250,7 +250,24 @@ test('unused authoring roots retain the legacy effective-catalogue fingerprint',
     // never restamp. Only a mod that authors that review binds it to a signature.
     const features = Object.assign({},effective.techImpactReviews.features);
     delete features.synodal_settlement_fee;
+    // Court life constants (802d0c3a) and plot kind declarations (5f2c411c)
+    // moved into data later, so they stay outside an unchanged mod's signature.
+    delete features.plot_kinds;
     effective.techImpactReviews = Object.assign({},effective.techImpactReviews,{features:features});
+    const intrigue = Object.assign({},effective.intrigue);
+    ['schemeOdds','captiveEscape','sacredOffense','aiAccompliceChance','aiSeasonProgressDays',
+      'footholdKinds','footholdFavorLoss'].forEach(function (key) { delete intrigue[key]; });
+    effective.intrigue = intrigue;
+    const plotKindFields = ['severity','violent','warning','targetLimits','ai','eligibility'];
+    effective.plots = Object.keys(effective.plots).reduce(function (plots, id) {
+      const row = Object.assign({},effective.plots[id]);
+      if (row.outcome && typeof row.outcome === 'object') {
+        row.outcome = row.outcome.kind === 'countyModifier' ? row.outcome.modifier : row.outcome.kind;
+      }
+      plotKindFields.forEach(function (key) { delete row[key]; });
+      plots[id] = row;
+      return plots;
+    }, {});
     const expected = 'effective-1-' + FB.mods.fingerprint({stored:[],bundled:[],catalogue:FB.mods.fingerprint(effective)});
     const actual = FB.mods.sig();
     FB.mods.apply({name:'Authored policy',actionPolicies:{toil:{injuryChance:.2,injuryHealth:1}}});

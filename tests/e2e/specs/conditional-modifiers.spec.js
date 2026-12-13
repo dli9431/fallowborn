@@ -84,6 +84,16 @@ const COUNTY_ROWS = [
   ['e2e_cm_near_holy', 'near', 'landmark']
 ];
 
+/* The index also lists the shipped local life rows; keep only a case's own. */
+function ownByType(byType) {
+  const out = {};
+  Object.keys(byType).forEach(function (type) {
+    const ids = byType[type].filter(function (id) { return id.indexOf('e2e_') === 0; });
+    if (ids.length) out[type] = ids;
+  });
+  return out;
+}
+
 test('the effect key registry covers every modifier key and rejects unknown keys in data and in a JSON mod',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
@@ -127,7 +137,7 @@ test('the effect key registry covers every modifier key and rejects unknown keys
       FBDATA.modifiers.e2e_unknown = row('county', { bogusKey:0.1 });
       FB.invalidateModifierCatalogue();
       bundled.injected = FB.validateBookmark(FB.bookmark('867'));
-      bundled.indexed = FB.conditionalModifierIndex().rows.length;
+      bundled.indexed = FB.conditionalModifierIndex().rows.map(function (row) { return row.id; });
       delete FBDATA.modifiers.e2e_unknown;
       FB.invalidateModifierCatalogue();
       bundled.after = FB.validateBookmark(FB.bookmark('867'));
@@ -150,6 +160,7 @@ test('the effect key registry covers every modifier key and rejects unknown keys
         rows:{ populationGrowth:registry.populationGrowth, researchSpeed:registry.researchSpeed },
         live:FB.modifierCatalogFaults(),
         index:FB.conditionalModifierIndex(),
+        shipped:Object.keys(FBDATA.modifiers_conditional).sort(),
         inUse:['tax', 'populationGrowth', 'researchSpeed'].map(FB.modifierKeyInUse),
         candidates:candidates,
         bundled:bundled,
@@ -169,8 +180,11 @@ test('the effect key registry covers every modifier key and rejects unknown keys
       researchSpeed:{ scopes:['realm', 'character'], unit:'fraction', consumer:'js/technology.js' }
     });
     expect(result.live).toEqual([]);
-    expect(result.index).toEqual({ rows:[], byType:{} });
-    expect(result.inUse).toEqual([true, false, false]);
+    // The index holds exactly the shipped local life rows; plague rows read populationGrowth.
+    expect(result.shipped.length).toBeGreaterThan(0);
+    expect(result.index.rows.map(function (row) { return row.id; })).toEqual(result.shipped);
+    expect(ownByType(result.index.byType)).toEqual({});
+    expect(result.inUse).toEqual([true, true, false]);
 
     expect(result.candidates.unknown).toEqual(
       ['Modifier e2e_unknown: effect key bogusKey is not registered in FBDATA.fxKeys.']);
@@ -196,7 +210,8 @@ test('the effect key registry covers every modifier key and rejects unknown keys
 
     expect(result.bundled.before).toEqual([]);
     expect(result.bundled.injected).toContain('Modifier e2e_unknown: effect key bogusKey is not registered in FBDATA.fxKeys.');
-    expect(result.bundled.indexed).toBe(0);
+    // The injected row has no attach conditions, so the index still holds only the shipped rows.
+    expect(result.bundled.indexed).toEqual(result.shipped);
     expect(result.bundled.after).toEqual([]);
 
     const expected = [
@@ -450,12 +465,14 @@ test('a JSON mod adds conditional modifiers that attach and detach on each condi
     await startPreparedParityGame(page, FARMER_867);
     const imported = await page.evaluate(function () {
       return { index:FB.conditionalModifierIndex(), faults:FB.modifierCatalogFaults(),
+        shipped:Object.keys(FBDATA.modifiers_conditional),
         inUse:['populationGrowth', 'researchSpeed'].map(FB.modifierKeyInUse) };
     });
     expect(imported.faults).toEqual([]);
     expect(imported.inUse).toEqual([true, true]);
-    expect(imported.index.rows.map(function (row) { return row.id; })).toEqual(Object.keys(CONDITIONAL_MOD.modifiers).sort());
-    expect(imported.index.byType).toEqual({
+    expect(imported.index.rows.map(function (row) { return row.id; }))
+      .toEqual(imported.shipped.concat(Object.keys(CONDITIONAL_MOD.modifiers)).sort());
+    expect(ownByType(imported.index.byType)).toEqual({
       years:['e2e_cm_character', 'e2e_cm_near_holy', 'e2e_cm_realm'],
       development:['e2e_cm_development'],
       terrain:['e2e_cm_terrain'],
@@ -675,7 +692,7 @@ test('stacking, stack decay, expiry renewal, event-owned copies and the war watc
 
     expect(result.A).toBeTruthy();
     expect(result.faults).toEqual([]);
-    expect(result.index).toEqual({ years:['e2e_expiry', 'e2e_owned', 'e2e_stack'], war:['e2e_watch'] });
+    expect(ownByType(result.index)).toEqual({ years:['e2e_expiry', 'e2e_owned', 'e2e_stack'], war:['e2e_watch'] });
     expect(result.owned.home).toEqual([{ id:'e2e_owned', sourceEventId:'e2e_grant' }]);
     expect(result.owned.other).toEqual({ id:'e2e_owned', sourceCondition:'years' });
     expect(result.expiry).toEqual({ first:120, source:'years', renewed:120 });
@@ -707,7 +724,8 @@ const FORK_REVERTS = {
     { cut:['  /* ===== Local life: conditional modifiers =====',
       '/* ===== end conditional modifiers ===== */\n' +
       '\n'] },
-    ['  let tickTargetStores = null;\n',
+    ['  let tickTargetRealm = null;\n' +
+      '  let tickTargetChar = null;\n',
       ''],
     { cut:['  /* Realm and character records live in state.modifiers.<scope>[key], keyed',
       '  for (const name in TARGET_SCOPES) TARGET_SCOPES[name].name = name;\n' +
@@ -732,19 +750,16 @@ const FORK_REVERTS = {
       '    return changed;\n' +
       '  }\n' +
       '\n'] },
-    ['    tickTargetStores = null;\n',
+    ['    tickTargetRealm = null;\n' +
+      '    tickTargetChar = null;\n',
       ''],
-    { cut:['    tickTargetStores = {};',
+    { cut:['    tickTargetRealm = state.modifiers.realm || null;\n',
       '      }\n' +
       '    }\n'] },
-    ['    if (!(tickState === state && tickStorage === state.modifiers &&\n',
-      '    return tickState === state && tickStorage === state.modifiers &&\n'],
-    ['      tickCampaignModifiers === (campaign && campaign.modifiers || null))) return false;\n' +
-      '    for (const name in TARGET_SCOPES) {\n' +
-      '      if (!tickTargetStores || tickTargetStores[name] !== (state.modifiers[name] || null)) return false;\n' +
-      '    }\n' +
-      '    return true;\n',
-      '      tickCampaignModifiers === (campaign && campaign.modifiers || null);\n'],
+    [' &&\n' +
+      '      tickTargetRealm === (mods && mods.realm || null) &&\n' +
+      '      tickTargetChar === (mods && mods.character || null);\n',
+      ';\n'],
     ['    if (typeof scope === \'string\' && own(TARGET_SCOPES, scope)) {\n' +
       '      return targetList(state, TARGET_SCOPES[scope], pid, create);\n' +
       '    }\n',
@@ -767,8 +782,8 @@ const FORK_REVERTS = {
       ''],
     { cut:['    if (def && def.maxStacks && def.fx && record && record.stacks > 1) {',
       '    }\n'] },
-    ['      else if (def && def.fx && typeof def.fx[key] === \'number\') sum += list[i].stacks > 1 ? def.fx[key] * list[i].stacks : def.fx[key];\n',
-      '      else if (def && def.fx && typeof def.fx[key] === \'number\') sum += def.fx[key];\n'],
+    ['        else if (def && def.fx && typeof def.fx[key] === \'number\') sum += record.stacks > 1 ? def.fx[key] * record.stacks : def.fx[key];\n',
+      '        else if (def && def.fx && typeof def.fx[key] === \'number\') sum += def.fx[key];\n'],
     { cut:['  /* Effect sums of one realm\'s or one character\'s active records; the fx',
       '  };\n' +
       '\n'] },
@@ -809,6 +824,8 @@ const FORK_ABSENT = {
   'js/population.js':['populationGrowthFactor', 'modifierKeyInUse'],
   'js/technology.js':['researchSpeed', 'modifierKeyInUse']
 };
+
+const NO_CONDITIONAL_ROWS = 'window.FBDATA = window.FBDATA || {};\nFBDATA.modifiers_conditional = {};\n';
 
 function forkSources() {
   const bodies = {};
@@ -882,15 +899,15 @@ async function seededRun(browser, testInfo, journey, fork) {
   const page = await context.newPage();
   const guard = installPageGuards(page);
   try {
-    if (fork) {
-      const bodies = forkSources();
-      await page.route(function (url) {
-        return Object.prototype.hasOwnProperty.call(bodies, url.pathname);
-      }, function (route) {
-        return route.fulfill({ contentType:'application/javascript',
-          body:bodies[new URL(route.request().url()).pathname] });
-      });
-    }
+    const bodies = fork ? forkSources() : {};
+    // The fork predates the shipped local life rows, so neither run loads them.
+    bodies['/data/modifiers_conditional.js'] = NO_CONDITIONAL_ROWS;
+    await page.route(function (url) {
+      return Object.prototype.hasOwnProperty.call(bodies, url.pathname);
+    }, function (route) {
+      return route.fulfill({ contentType:'application/javascript',
+        body:bodies[new URL(route.request().url()).pathname] });
+    });
     await startParityGame(page, testInfo, journey);
     const result = await page.evaluate(seededHashes);
     expect(guard.faults, (fork ? 'fork' : 'current') + ' browser contract faults').toEqual([]);

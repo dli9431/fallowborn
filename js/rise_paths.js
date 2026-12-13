@@ -747,14 +747,18 @@ window.FB = window.FB || {};
   }
 
   /* Who raiders may sell into a path, and which rulers buy. rank is the lowest
-     rank of the buying realm. */
+     rank of the buying realm. Raid family ids are checked only on rows a mod
+     authors: a mod that replaces the raid families leaves a shipped rule naming
+     a removed one inert. */
   function captiveSpec(known) {
     var age = { type:'integer', min:16, max:80 }, faiths = idList(known && 'religions');
+    var profile = { type:'string' };
+    if (known) profile.test = function (id, c) {
+      return own(((c.data || FBDATA).raidingTraditions || {}).profiles, id);
+    };
     delete faiths.optional;
     return { type:'object', optional:'absent', fields:{
-      profiles:{ type:'array', minItems:1, maxItems:32, unique:true, items:{ type:'string', test:function (id, c) {
-        return own(((c.data || FBDATA).raidingTraditions || {}).profiles, id);
-      } } },
+      profiles:{ type:'array', minItems:1, maxItems:32, unique:true, items:profile },
       sex:{ enum:['m', 'f'], optional:'absent' }, ageMin:age, ageMax:age,
       ruler:{ type:'object', fields:{ faiths:faiths, rank:{ type:'integer', min:1, max:5 } } }
     }, test:function (rule) { return rule.ageMin <= rule.ageMax; } };

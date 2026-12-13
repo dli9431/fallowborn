@@ -336,13 +336,13 @@ test('saved coalition restores exactly and malformed records fail without mutati
 test('mobile review preserves scroll, disclosure and focus through cancel and stale confirmation',async function ({page},testInfo) {
   await page.setViewportSize({width:390,height:844});
   const rid=await start(page,testInfo);
-  // Work sits in the shorter Camp and supplies sheet; a shorter phone viewport keeps it scrolling.
-  await page.setViewportSize({width:390,height:560});
+  // Work sits in the short Camp and supplies sheet; a landscape-short viewport keeps it scrolling.
+  await page.setViewportSize({width:390,height:420});
   await page.evaluate(function (rid) {FB.ui.showMobileConfederation(rid);},rid);
   await page.locator('[data-mobile-sheet="subject-supplies"]').click();
   const work=page.getByRole('button',{name:/^Work with the following/});await expect(work).toBeEnabled();
   const id=await work.getAttribute('id');await page.locator('[aria-controls="'+id+'-details"]').click();await work.focus();
-  await work.scrollIntoViewIfNeeded();
+  await work.evaluate(function (node) {node.scrollIntoView({block:'start'});});
   function scrollPosition() {return {list:document.getElementById('mobile-list').scrollTop,body:document.getElementById('gm-body').scrollTop};}
   const scroll=await page.evaluate(scrollPosition);
   expect(scroll.list+scroll.body).toBeGreaterThan(0);
