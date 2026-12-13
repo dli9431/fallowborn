@@ -12,6 +12,7 @@ const schoolMod = require('../fixtures/authoring/building-special-school.json');
 test.describe.configure({ mode:'parallel' });
 
 dependsOnRuntime(__filename, [
+  'data/buildings_late_antique.js', 'data/buildings_early_medieval.js', 'data/buildings_high_medieval.js', 'data/buildings_landmarks.js',
   'js/fortifications.js', 'js/building_operations.js', 'js/actions.js', 'js/armies.js', 'js/travel.js',
   'js/events.js', 'js/day_phases.js', 'js/ui_modals.js', 'js/lordships.js', 'js/technology.js',
   'js/treasury.js', 'js/mods.js', 'js/save.js', 'js/save_v4.js', 'js/i18n.js',
@@ -110,9 +111,14 @@ test('the four JSON examples validate, malformed specials are refused purely, an
       });
       const fortId = FB.fortificationBuildingId(), fortTable = Object.assign({}, FBDATA.buildings);
       fortTable[fortId] = Object.assign({}, FBDATA.buildings[fortId], { special:mods[3].buildings.special_test_school.special });
+      // Cultural special buildings and landmarks ship specials by design (7080698a, 18d40cdd).
+      const cultural = {};
+      ['late_antique', 'early_medieval', 'high_medieval', 'landmarks'].forEach(function (name) {
+        Object.keys(FBDATA['buildings_' + name]).forEach(function (id) { cultural[id] = true; });
+      });
       return { valid:valid, faults:faults, count:cases.length,
         fort:FB.validateBuildingData(fortTable, true).indexOf('Building ' + fortId + ' special cannot apply to the fortification.') >= 0,
-        shipped:Object.keys(FBDATA.buildings).every(function (id) { return FBDATA.buildings[id].special === undefined; }),
+        shipped:Object.keys(FBDATA.buildings).every(function (id) { return cultural[id] || FBDATA.buildings[id].special === undefined; }),
         pure:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter() };
     }, MODS);
     expect(validation.valid).toEqual([[], [], [], []]);

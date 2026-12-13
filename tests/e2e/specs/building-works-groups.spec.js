@@ -11,6 +11,7 @@ const towerMod = require('../fixtures/authoring/building-landmark-tower.json');
 test.describe.configure({ mode:'parallel' });
 
 dependsOnRuntime(__filename, [
+  'data/buildings_late_antique.js', 'data/buildings_early_medieval.js', 'data/buildings_high_medieval.js', 'data/buildings_landmarks.js',
   'js/ui_modals.js', 'js/ui_misc.js', 'js/ui_panels.js', 'js/ui_topbar.js', 'js/technology.js',
   'css/style.css', 'js/building_operations.js', 'js/building_profiles.js', 'js/fortifications.js',
   'js/actions.js', 'js/lordships.js', 'js/mods.js', 'js/model.js',
@@ -150,8 +151,19 @@ test('the ledger groups general, special and landmark entries and shows only wha
     await expect(card(page, HALL)).toContainText('Listed faiths: ' + text.sunni);
     await expect(page.locator('#gm-building-filter-status')).toContainText('locked by other requirements are hidden');
     await expect(page.locator('[data-building-filter="reachable"]')).toHaveAttribute('aria-pressed', 'true');
+    // The special group holds the two imported examples and every cultural special building (7080698a).
+    // An English Catholic York can raise the chapel and three of the shipped ones.
+    const special = await page.evaluate(function (mine) {
+      return ['late_antique', 'early_medieval', 'high_medieval'].reduce(function (ids, name) {
+        return ids.concat(Object.keys(FBDATA['buildings_' + name]));
+      }, mine).sort();
+    }, [CHAPEL, HALL]);
+    const specialRows = rows.filter(function (row) { return row.group === 'special'; });
+    expect(specialRows.map(function (row) { return row.id; }).sort()).toEqual(special);
+    expect(specialRows.filter(function (row) { return row.shown; }).map(function (row) { return row.id; }).sort())
+      .toEqual([CHAPEL, 'baptistery', 'mead_hall', 'royal_vill']);
     await expect(page.locator('[data-building-group="special"] [data-building-group-count]'))
-      .toHaveText('(1 of 2 shown)');
+      .toHaveText('(4 of ' + special.length + ' shown)');
 
     // Short of money only: still within reach, with a disabled Raise.
     const after = await page.evaluate(function () {

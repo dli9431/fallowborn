@@ -10,6 +10,7 @@ const cultureMod = require('../fixtures/authoring/building-affinity-culture.json
 test.describe.configure({ mode:'parallel' });
 
 dependsOnRuntime(__filename, [
+  'data/buildings_late_antique.js', 'data/buildings_early_medieval.js', 'data/buildings_high_medieval.js', 'data/buildings_landmarks.js',
   'js/building_operations.js', 'js/building_profiles.js', 'js/fortifications.js', 'js/actions.js',
   'js/day_phases.js', 'js/armies.js', 'js/lordships.js', 'js/population.js', 'js/model.js',
   'js/mods.js', 'js/save.js', 'js/save_v4.js', 'js/ui_modals.js',
@@ -101,8 +102,21 @@ test('both JSON examples validate, malformed affinity is refused purely, and bui
     const plain = await page.evaluate(function (keys) {
       const s = FB.state, home = s.player.provinceId;
       FB.holdingList(s); // the household's lazy holdings list predates this feature
+      // Cultural special buildings and landmarks ship affinity by design (7080698a, 18d40cdd).
+      // Set aside the opening landmarks, so only buildings without affinity stand.
+      const cultural = {};
+      ['late_antique', 'early_medieval', 'high_medieval', 'landmarks'].forEach(function (name) {
+        Object.keys(FBDATA['buildings_' + name]).forEach(function (id) { cultural[id] = true; });
+      });
+      const olderPlain = Object.keys(FBDATA.buildings).every(function (id) {
+        return cultural[id] || FBDATA.buildings[id].affinity === undefined;
+      });
+      Object.keys(s.buildings).forEach(function (pid) {
+        s.buildings[pid] = s.buildings[pid].filter(function (r) { return !FBDATA.buildings[r.id].affinity; });
+        FB.invalidateBuildingIndex(s, pid);
+      });
       const before = JSON.stringify(s), rng = FB.getRngState(), uid = FB.getUidCounter();
-      const ids = Object.keys(FBDATA.buildings);
+      const ids = Object.keys(FBDATA.buildings).filter(function (id) { return !FBDATA.buildings[id].affinity; });
       const ordinary = ids.filter(function (id) {
         const d = FBDATA.buildings[id];
         return !d.fort && !d.operationProfile && !d.seasonProfile && !d.institutionProfile;
@@ -116,7 +130,7 @@ test('both JSON examples validate, malformed affinity is refused purely, and bui
       const personal = FB.buildingRulerBonuses(s);
       FB.buildingRulerSeason(s);
       return {
-        catalogue:ids.every(function (id) { return FBDATA.buildings[id].affinity === undefined; }),
+        catalogue:olderPlain && ids.length > 31,
         statuses:ids.every(function (id) {
           const status = FB.buildingAffinityStatus(s, home, 0, id);
           return status.applies === false && status.constructable === true && status.code === null && status.reason === '';

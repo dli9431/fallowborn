@@ -173,10 +173,12 @@ test('each building file rejects an id that another building file already regist
       Object.keys(input.sources).forEach(function (name) {
         const marker = 'FBDATA.buildings_' + name + ' = ';
         const source = input.sources[name];
-        const at = source.indexOf(marker + '{};');
-        if (at < 0) { out[name] = 'empty table literal not found'; return; }
-        const detached = { buildings:{ mill:{ name:'Kept', cost:1 } } };
-        const edited = source.replace(marker + '{};', marker + '{mill:{name:"Copy",cost:2}};');
+        const at = source.indexOf(marker + '{');
+        if (at < 0) { out[name] = 'table literal not found'; return; }
+        // The tables are filled, so the copy goes in first and is the first id registered.
+        // Some files record their technology reviews before registering.
+        const detached = { buildings:{ mill:{ name:'Kept', cost:1 } }, techImpactReviews:{ features:{} } };
+        const edited = source.replace(marker + '{', marker + '{mill:{name:"Copy",cost:2},');
         try {
           new Function('window', 'FBDATA', edited)({ FBDATA:detached }, detached);
           out[name] = 'accepted';
