@@ -915,6 +915,7 @@ window.FB = window.FB || {};
       if(placed)placed.fists.forEach(function (f) {
         var g={axisX:Math.sin(placed.angle),axisY:-Math.cos(placed.angle)};
         if(f.hilt){g.x=f.x;g.y=f.y;}
+        else if(placed.pinch)g.pinch=true;
         axes[f.side]=g;
       });
     });

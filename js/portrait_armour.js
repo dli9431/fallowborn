@@ -591,13 +591,40 @@ window.FB = window.FB || {};
     ctx.quadraticCurveTo(cut.x + cut.ux * cut.bow, cut.y + cut.uy * cut.bow,
       cut.x - cut.nx * cut.w, cut.y - cut.ny * cut.w);
   }
-  /* everything on the shoulder side of the cut */
+  function polygonArea(points) {
+    var sum = 0, i, p, q;
+    for (i = 0; i < points.length; i++) {
+      p = points[i]; q = points[(i + 1) % points.length];
+      sum += p.x * q.y - q.x * p.y;
+    }
+    return sum / 2;
+  }
+  /* Everything on the shoulder side of the cut. On a folded arm the
+     forearm lies over the upper arm, so no straight cut divides them:
+     the armour then covers everything but the forearm past the cut (all
+     of it for a cut on the upper arm), which is left out as a hole wound
+     the other way round. */
   function armRegion(ctx, b, cut) {
-    var far = b.headH * 4;
+    var far = b.headH * 4, hole = cut.tube, base, i;
     ctx.beginPath();
-    cutEdge(ctx, cut);
-    ctx.lineTo(cut.x - (cut.nx + cut.ux) * far, cut.y - (cut.ny + cut.uy) * far);
-    ctx.lineTo(cut.x + (cut.nx - cut.ux) * far, cut.y + (cut.ny - cut.uy) * far);
+    if (!hole) {
+      cutEdge(ctx, cut);
+      ctx.lineTo(cut.x - (cut.nx + cut.ux) * far, cut.y - (cut.ny + cut.uy) * far);
+      ctx.lineTo(cut.x + (cut.nx - cut.ux) * far, cut.y + (cut.ny - cut.uy) * far);
+      ctx.closePath();
+      return;
+    }
+    base = cut.fore ? [{ x:cut.x - far, y:cut.y - far }, { x:cut.x + far, y:cut.y - far },
+      { x:cut.x + far, y:cut.y + far }, { x:cut.x - far, y:cut.y + far }]
+      : [{ x:cut.x + cut.nx * cut.w, y:cut.y + cut.ny * cut.w }, { x:cut.x - cut.nx * cut.w, y:cut.y - cut.ny * cut.w },
+        { x:cut.x - (cut.nx + cut.ux) * far, y:cut.y - (cut.ny + cut.uy) * far },
+        { x:cut.x + (cut.nx - cut.ux) * far, y:cut.y + (cut.ny - cut.uy) * far }];
+    if (polygonArea(base) * polygonArea(hole) > 0) hole = hole.slice().reverse();
+    ctx.moveTo(base[0].x, base[0].y);
+    for (i = 1; i < base.length; i++) ctx.lineTo(base[i].x, base[i].y);
+    ctx.closePath();
+    ctx.moveTo(hole[0].x, hole[0].y);
+    for (i = 1; i < hole.length; i++) ctx.lineTo(hole[i].x, hole[i].y);
     ctx.closePath();
   }
   /* The under layer's sleeve fills the whole sleeve, its cuff at the
@@ -626,15 +653,33 @@ window.FB = window.FB || {};
         return;
       }
       var cut = armCut(b, a, reach), region = function () { armRegion(ctx, b, cut); };
+      cut.fore = !!reach.fore;
+      cut.tube = typeof A.foreTube === 'function' ? A.foreTube(b, side, reach.fore ? reach.t : 0, 1) : null;
       var xs = [a.shoulderX, a.elbowX, a.wristX], ys = [a.shoulderY, a.elbowY, a.wristY];
       surface(ctx, part, P, region, { x0:Math.min.apply(null, xs) - hh * .5,
         x1:Math.max.apply(null, xs) + hh * .5, y0:Math.min.apply(null, ys) - hh * .5,
         y1:Math.max.apply(null, ys) + hh * .3 }, hh);
       finishLayer(ctx, part, P, raw(P), region);
+      /* on a folded arm the edge stays on its own segment: across the
+         forearm for a forearm cut, off the forearm for an upper arm cut */
+      var whole = cut.tube ? A.foreTube(b, side, 0, 1) : null, i;
+      if (whole) {
+        ctx.save();
+        if (cut.fore) {
+          ctx.beginPath();
+          ctx.moveTo(whole[0].x, whole[0].y);
+          for (i = 1; i < whole.length; i++) ctx.lineTo(whole[i].x, whole[i].y);
+          ctx.closePath();
+        } else {
+          armRegion(ctx, b, { fore:true, x:cut.x, y:cut.y, tube:whole });
+        }
+        ctx.clip();
+      }
       ctx.beginPath();
       cutEdge(ctx, cut);
       ink(ctx, hh * edge.width, edge.colour(P), .9, q);
       ctx.stroke();
+      if (whole) ctx.restore();
     };
   }
 

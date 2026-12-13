@@ -398,7 +398,8 @@ test('declared kinds validate, the figure registries start empty and every valid
         try { shapes.setHook(row[0], row[1]); return ''; } catch (error) { return error.message; }
       });
 
-      /* The default pose record reproduces today's arms. */
+      /* The default pose record names each arm's wrist target and hand;
+         the elbow follows from them. */
       const today = FBDATA.figurePoses.today;
       const points = ['shoulder', 'neckBase', 'chest', 'bust', 'waist', 'hip', 'knee', 'ankle', 'sole'];
       const forms = ['relaxed', 'fist', 'open', 'clasped', 'onBelt', 'onHilt', 'holding'];
@@ -406,11 +407,9 @@ test('declared kinds validate, the figure registries start empty and every valid
         isDefault:!!today && today.default === true && FB.portraitAnatomy.defaultPose() === today,
         selector:typeof FB.figurePose.select === 'function',
         arms:['right', 'left'].every(function (side) {
-          const arm = today.arms[side];
-          return ['shoulder', 'elbow', 'wrist'].every(function (joint) {
-            const target = arm[joint];
-            return points.indexOf(target.at) >= 0 && isFinite(target.x) && isFinite(target.y);
-          }) && forms.indexOf(arm.hand) >= 0;
+          const arm = today.arms[side], target = arm.wrist;
+          return !!target && points.indexOf(target.at) >= 0 && isFinite(target.x) && isFinite(target.y) &&
+            arm.elbow === undefined && arm.shoulder === undefined && forms.indexOf(arm.hand) >= 0;
         })
       };
 
@@ -876,8 +875,8 @@ test('the preview painter paints a layer and a stack deterministically',
       const raised = JSON.parse(JSON.stringify(today));
       delete raised.default;
       ['right', 'left'].forEach(function (side) {
-        raised.arms[side].elbow = { at:'chest', x:.95, y:0 };
-        raised.arms[side].wrist = { at:'chest', x:.75, y:-.4 };
+        raised.arms[side].wrist = { at:'chest', x:.75, y:-.4, z:.3 };
+        raised.arms[side].swivel = 30;
       });
       const sleeves = paint({ layer:'sleeves' });
       out.pose = { record:paint({ layer:'sleeves', pose:raised }).hash !== sleeves.hash,

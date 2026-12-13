@@ -486,6 +486,30 @@ test('a hand on the hilt closes on the sheathed weapon at its own hip, and a boo
       const held = C.seen[0];
       out.book = { rest:hanging.name, hanging:Math.abs(hanging.angle - Math.PI) < 1e-9,
         held:held.name, upright:Math.abs(held.angle) < 1e-9 };
+      /* the hand holds the book by its outer edge (the record's gripX), so
+         the book lies inward of the grip on either side */
+      const mirrored = copy('holdingBook');
+      mirrored.arms = { right:mirrored.arms.left, left:mirrored.arms.right };
+      mirrored.anchor.side = 'right';
+      out.edge = [['leftHand', copy('holdingBook'), 1], ['rightHand', mirrored, -1]].map(function (row) {
+        C.seen.length = 0;
+        const layer = C.paint('book', row[0], 'carried', row[1]), s = C.seen[0], S = C.SCALE;
+        const box = C.stats(layer, C.box(layer, s.x * S - s.u * S * .7, s.y * S - s.u * S * .6,
+          s.x * S + s.u * S * .7, s.y * S + s.u * S * .6));
+        const mid = (box.x0 + box.x1) / 2, width = box.x1 - box.x0;
+        return { side:s.side, inward:(s.x * S - mid) * row[2] > width * .2 };
+      });
+      /* the book's record pinches its edge: the hand under the book and
+         the grip drawn over it both keep the thumb behind */
+      const bookRecord = FB.portraitShapes.figure.get('carry', 'book'), bookPaint = bookRecord.paint;
+      let pinched = null;
+      bookRecord.paint = function (ctx, part) {
+        const placed = FB.portraitCarry.resolve(part), side = placed.fists[0].side;
+        pinched = { placed:placed.pinch, hand:!!(A.handShape(part.body, side).grip || {}).pinch };
+        return bookPaint.apply(this, arguments);
+      };
+      try { C.paint('book', 'leftHand', 'carried', copy('holdingBook')); } finally { bookRecord.paint = bookPaint; }
+      out.pinch = pinched;
       C.cleanup();
       return out;
     });
@@ -503,6 +527,8 @@ test('a hand on the hilt closes on the sheathed weapon at its own hip, and a boo
     expect(result.rows.length).toBe(4);
     expect(result.spear).toEqual({ form:'onHilt', free:true });
     expect(result.book).toEqual({ rest:'held', hanging:true, held:'held', upright:true });
+    expect(result.edge).toEqual([{ side:1, inward:true }, { side:-1, inward:true }]);
+    expect(result.pinch).toEqual({ placed:true, hand:true });
   });
 
 test('a sword shows a scabbard at the hip and the hilt reads at figure size',
@@ -700,6 +726,10 @@ test('an imported mod moves the shield from the arm to the back, and a bad recor
           /itemCarry\.shield\.speed is not a field here/],
         [{ itemCarry:{ shield:{ name:'Shield', rest:'hip', length:1, top:-36, bottom:36, half:36,
           sheath:{ length:1, hilt:2, width:.1, guard:.2 } } } }, /sheath\.hilt must be a number/],
+        [{ itemCarry:{ shield:{ name:'Shield', rest:'held', length:1, top:-36, bottom:36, half:36, gripX:40 } } },
+          /itemCarry\.shield\.gripX must be a number from -36 to 36/],
+        [{ itemCarry:{ shield:{ name:'Shield', rest:'held', length:1, top:-36, bottom:36, half:36, grasp:'claw' } } },
+          /itemCarry\.shield\.grasp must be one of fist, pinch/],
         [{ itemCarry:[] }, /itemCarry must be an object keyed by item art kind/]
       ];
       out.rejected = bad.map(function (row) {
@@ -718,7 +748,7 @@ test('an imported mod moves the shield from the arm to the back, and a bad recor
     expect(result.behind).toBe(true);
     expect(result.wide).toBe(true);
     expect(result.rejected).toEqual([[true, true], [true, true], [true, true], [true, true], [true, true],
-      [true, true]]);
+      [true, true], [true, true], [true, true]]);
     expect(result.pure).toBe(true);
   });
 

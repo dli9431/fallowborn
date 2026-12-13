@@ -234,7 +234,21 @@ test('invalid pose records and rule rows are refused before anything changes',
       const badHand = { arms:arms() };
       badHand.arms.right.hand = 'wave';
       const badAt = { arms:arms() };
-      badAt.arms.left.elbow.at = 'crown';
+      badAt.arms.left.wrist.at = 'crown';
+      /* the elbow follows from the wrist and swivel, so the old joint
+         fields are refused rather than ignored */
+      const oldElbow = { arms:arms() };
+      oldElbow.arms.right.elbow = { at:'waist', x:.8, y:0 };
+      const oldShoulder = { arms:arms() };
+      oldShoulder.arms.left.shoulder = { at:'shoulder', x:0, y:0 };
+      const badDepth = { arms:arms() };
+      badDepth.arms.left.wrist.z = 9;
+      const badSwivel = { arms:arms() };
+      badSwivel.arms.right.swivel = 300;
+      const badShrug = { arms:arms() };
+      badShrug.arms.left.shrug = { x:0, y:2 };
+      const noWrist = { arms:arms() };
+      delete noWrist.arms.right.wrist;
       const candidates = [
         [{ figurePoses:{ ruleBad:{ select:'nowhere', weight:3 } } }, /figurePoses\.ruleBad\.select must name a pose record/],
         [{ figurePoses:{ ruleBad:{ select:'relaxed', weight:0 } } }, /figurePoses\.ruleBad\.weight must be a whole number from 1 to 1000/],
@@ -244,7 +258,13 @@ test('invalid pose records and rule rows are refused before anything changes',
         [{ figurePoses:{ ruleBad:{ select:'relaxed', weight:2, hand:[] } } }, /figurePoses\.ruleBad\.hand must be a nonempty list/],
         [{ figurePoses:{ secondDefault:{ default:true, arms:arms() } } }, /needs exactly one default pose record, found 2/],
         [{ figurePoses:{ badHand:badHand } }, /figurePoses\.badHand\.arms\.right\.hand must be one of/],
-        [{ figurePoses:{ badAt:badAt } }, /figurePoses\.badAt\.arms\.left\.elbow\.at must be one of/],
+        [{ figurePoses:{ badAt:badAt } }, /figurePoses\.badAt\.arms\.left\.wrist\.at must be one of/],
+        [{ figurePoses:{ oldElbow:oldElbow } }, /figurePoses\.oldElbow\.arms\.right\.elbow is not an arm field: an arm takes wrist/],
+        [{ figurePoses:{ oldShoulder:oldShoulder } }, /figurePoses\.oldShoulder\.arms\.left\.shoulder is not an arm field: an arm takes wrist/],
+        [{ figurePoses:{ badDepth:badDepth } }, /figurePoses\.badDepth\.arms\.left\.wrist\.z must be a number from -4 to 4/],
+        [{ figurePoses:{ badSwivel:badSwivel } }, /figurePoses\.badSwivel\.arms\.right\.swivel must be a number of degrees from -90 to 180/],
+        [{ figurePoses:{ badShrug:badShrug } }, /figurePoses\.badShrug\.arms\.left\.shrug\.y must be a number from -1 to 1/],
+        [{ figurePoses:{ noWrist:noWrist } }, /figurePoses\.noWrist\.arms\.right\.wrist must be an object/],
         [{ figurePoses:{ badAnchor:{ arms:arms(), anchor:{ side:'both', x:0, y:0, angle:0 } } } }, /figurePoses\.badAnchor\.anchor\.side must be right or left/],
         [{ figurePoses:{ badTools:{ arms:arms(), tools:{ labor:3 } } } }, /figurePoses\.badTools\.tools\.labor must be an item art kind id/],
         [{ figurePoses:{ both:{ arms:arms(), select:'relaxed', weight:1 } } }, /figurePoses\.both is both a pose record and a rule row/],

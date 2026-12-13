@@ -11971,7 +11971,7 @@ A pose record:
 
 | Field | Meaning |
 |---|---|
-| `arms` | `{ "right", "left" }` (the wearer's own sides), each `{ "shoulder", "elbow", "wrist", "hand" }`. A joint is `{ "at", "x", "y", "female" }`: `at` a body frame point (`shoulder`, `neckBase`, `chest`, `bust`, `waist`, `hip`, `knee`, `ankle` or `sole`), `x` outward from the figure's middle and `y` downward in head units (-4 to 4), and an optional `female` `{ "x", "y" }` used on a woman's frame. `hand` is `relaxed`, `fist`, `open`, `clasped`, `onBelt`, `onHilt` or `holding`. |
+| `arms` | `{ "right", "left" }` (the wearer's own sides), each `{ "wrist", "swivel", "shrug", "hand" }`; only `wrist` is required. `wrist` is `{ "at", "x", "y", "z", "female" }`: `at` a body frame point (`shoulder`, `neckBase`, `chest`, `bust`, `waist`, `hip`, `knee`, `ankle` or `sole`), `x` outward from the figure's middle, `y` downward and `z` toward the viewer, in head units (-4 to 4, `z` 0 when left out), and an optional `female` `{ "x", "y", "z" }` used on a woman's frame. `swivel` (degrees, -90 to 180, default 0) turns the elbow about the line from shoulder to wrist: 0 points it out to the side, 90 back. `shrug` `{ "x", "y" }` (each -1 to 1) moves the shoulder off its joint, outward and downward, by at most 0.12 head units. `hand` is `relaxed`, `fist`, `open`, `clasped`, `onBelt`, `onHilt` or `holding`. |
 | `anchor` | Optional `{ "side", "x", "y", "angle" }`: where a held item sits relative to that side's wrist (`right` or `left`, head units, degrees from -360 to 360). |
 | `tools` | Optional object keyed by career role whose values are item art kinds: the tool a figure of that role holds in this pose, drawn by the carry table. |
 | `default` | `true` on the one pose every figure takes unless a rule selects another. |
@@ -11993,9 +11993,17 @@ identity, so a row of figures varies and each figure keeps its pose. A figure no
 row matches takes the `relaxed` record. The pose id joins the visual key, and a
 tool kind from `tools` joins it as well. Selection reads only the descriptor:
 tier, age, sex, profession, identity, the character's rank and the hand items.
+The upper arm and forearm keep the body's own lengths, so a pose names only
+where the wrist goes: the elbow follows from it and the swivel, and a forearm
+that comes toward the viewer draws shorter. A wrist out of reach stops at full
+reach on the line toward it, and an elbow that would sit inside the body turns
+to the nearest swivel that clears it.
+
 An unknown field, a row naming a missing pose, an out-of-range number or a
 second or missing default rejects the whole mod before anything changes, for
-example `Mod data figurePoses.ruleBelt.select must name a pose record.`
+example `Mod data figurePoses.ruleBelt.select must name a pose record.` An arm
+that still names `shoulder` or `elbow` joints is refused with a message saying
+which fields an arm takes.
 `FB.mods.figurePoseFaults(data)` is the pure validator and
 `FB.figurePose.select(period)` the selector.
 
@@ -12006,12 +12014,9 @@ Example: a new pose for archers, and a rule that gives it to them.
   "figurePoses": {
     "bowReady": {
       "arms": {
-        "right": { "shoulder": { "at": "shoulder", "x": 0, "y": 0 },
-          "elbow": { "at": "waist", "x": 0.8, "y": -0.02 },
-          "wrist": { "at": "waist", "x": 0.86, "y": -0.32 }, "hand": "holding" },
-        "left": { "shoulder": { "at": "shoulder", "x": 0, "y": 0 },
-          "elbow": { "at": "waist", "x": 0.705, "y": 0.04 },
-          "wrist": { "at": "hip", "x": 0.75, "y": 0.1 }, "hand": "relaxed" }
+        "right": { "wrist": { "at": "waist", "x": 0.86, "y": -0.32, "z": 0.35 },
+          "swivel": 70, "hand": "holding" },
+        "left": { "wrist": { "at": "hip", "x": 0.75, "y": 0.1 }, "hand": "relaxed" }
       },
       "anchor": { "side": "right", "x": 0.05, "y": -0.9, "angle": 0 }
     },
@@ -12300,6 +12305,8 @@ so a record gives every required field.
 | `length` | Required, 0.2 to 8: the object's longer side in head heights. |
 | `top`, `bottom`, `half` | Required: the item picture's extent in its own units (about -50 to 50): `top` -80 to -1, `bottom` 1 to 80, `half` (half its width) 1 to 80. The inset panel scales the picture by the larger of its height and width. |
 | `grip` | Optional, between `top` and `bottom`, default 0: the picture's y that a hand or the belt holds. |
+| `gripX` | Optional, from `-half` to `half`, default 0: the picture's x that a hand holds, outward on the holding side, so the picture mirrors with the hand. A book uses it to be held by its outer edge, the fingers across its cover. |
+| `grasp` | Optional, `fist` (default) or `pinch`: how a hand closes on the item. A fist wraps the fingers round it with the thumb over them; a pinch holds an edge with the fingers across the front and the thumb hidden behind, as a book is held. |
 | `tilt` | Optional, -90 to 90, default 0: degrees the picture draws its shaft leaning, its top toward the picture's right. The body turns the picture back by it about the grip, so a closed hand wraps across the shaft; the inset panel draws the picture as drawn. |
 | `narrow` | Optional, 0.2 to 1, default 1: the share of its width a long thin object keeps on the body, so a spear's shaft stays slender at the figure's scale. The inset panel draws it whole. |
 | `places` | Optional, keyed by placement: `{ at, x, y, angle }`, all four required. |

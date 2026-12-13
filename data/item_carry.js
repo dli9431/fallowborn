@@ -19,6 +19,12 @@
                  half its width. The inset panels scale the picture by
                  them so the object fills its box;
      grip        the picture's y where a hand or belt holds it (default 0);
+     gripX       the picture's x where a hand holds it, outward on the
+                 holding side, from -half to half (default 0, the middle),
+                 so a book is held by its outer edge;
+     grasp       how the hand closes on it: fist (the default) round it,
+                 the thumb over the fingers, or pinch on its edge, the
+                 fingers across the front and the thumb hidden behind;
      tilt        -90 to 90, default 0: degrees the picture draws its shaft
                  leaning, its top toward the picture's right; the body
                  turns the picture back by it, so a closed hand wraps
@@ -94,7 +100,7 @@ FBDATA.itemCarry = {
 
   /* Books, beads, horns and relics are held. */
   book:{ name:'Book', rest:'held', length:.6,
-    top:-32, bottom:32, half:26, grip:20,
+    top:-32, bottom:32, half:26, grip:6, gripX:23, grasp:'pinch',
     places:{ held:{ at:'hand', x:0, y:0, angle:180 } } },
   prayerBeads:{ name:'Prayer beads', rest:'held', length:.8,
     top:-42, bottom:44, half:30, grip:-38 },

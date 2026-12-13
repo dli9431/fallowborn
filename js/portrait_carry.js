@@ -139,8 +139,15 @@ window.FB = window.FB || {};
       angle:num(over && over.angle, base.angle) };
   }
 
+  /* How a hand closes on the item: a fist round it, or a pinch on its
+     edge with the fingers in front and the thumb behind. */
+  var GRASPS = { fist:{}, pinch:{ pinch:true } };
+  function graspOf(rec) {
+    return own(GRASPS, rec.grasp) ? GRASPS[rec.grasp] : GRASPS.fist;
+  }
   /* Where and how big the item is painted: { x, y, angle (radians), scale,
-     gripY, tilt } puts the picture's gripY on (x, y), first turning the
+     gripY, gripX, tilt, pinch } puts the picture's (gripX, gripY) on (x,
+     y), gripX taken outward on the holding side, first turning the
      picture back by tilt (radians) so a shaft drawn on a slant stands on
      the placement's axis; fists lists the hands that close on it. Null
      when the kind has no record or no usable point. */
@@ -156,7 +163,8 @@ window.FB = window.FB || {};
     var scale = Math.max(.05, num(rec.length, 2)) * u / span(rec);
     var out = { rec:rec, name:picked.name, mode:picked.mode, side:side, scale:scale,
       narrow:Math.max(.2, Math.min(1, num(rec.narrow, 1))),
-      gripY:num(rec.grip, 0), tilt:num(rec.tilt, 0) * RAD, fists:[], x:0, y:0, angle:0 };
+      gripY:num(rec.grip, 0), gripX:num(rec.gripX, 0), tilt:num(rec.tilt, 0) * RAD,
+      pinch:!!graspOf(rec).pinch, fists:[], x:0, y:0, angle:0 };
     var point, spec, w0, w1, dx, dy;
     if (picked.mode.across) {
       w0 = framePoint(part, -1, W.hand);
@@ -204,7 +212,7 @@ window.FB = window.FB || {};
     }
     if (picked.mode.fist) out.fists = [{ x:out.x, y:out.y, side:side }];
     else if (part.hilt && sheathOf(rec, picked)) {
-      /* the hand resting on the hilt closes on the middle of its grip */
+      /* the hand resting on the hilt closes round the scabbard's throat */
       var reach = hiltLength(rec.sheath, u) * HILT_GRIP;
       out.fists = [{ x:out.x + Math.sin(out.angle) * reach, y:out.y - Math.cos(out.angle) * reach,
         side:side, hilt:true }];
@@ -215,9 +223,12 @@ window.FB = window.FB || {};
   function sheathOf(rec, picked) {
     return picked.mode === MODES.hip && !!rec.sheath && typeof rec.sheath === 'object' ? rec.sheath : null;
   }
-  /* the hilt above the scabbard's mouth, and the share of it up to the
-     middle of the grip, as drawSheathed draws them */
-  var HILT_GRIP = .38;
+  /* the hilt above the scabbard's mouth, as drawSheathed draws it, and
+     where the resting hand closes, in shares of the hilt's length above
+     the mouth: below it, round the scabbard's throat under the guard, so
+     the arm hangs long with the elbow out at the waist instead of folding
+     up to reach the grip */
+  var HILT_GRIP = -.4;
   function hiltLength(s, u) {
     var len = Math.max(.3, num(s.length, 2.6)) * u;
     return Math.min(len * .8, Math.max(.1, num(s.hilt, .5)) * u);
@@ -306,10 +317,10 @@ window.FB = window.FB || {};
      wrapped across the shaft and the thumb over them, in the worn gloves
      when they cover this hand. The back of the hand is the hands layer's,
      under the item. */
-  function fist(ctx, part, x, y, side, angle) {
+  function fist(ctx, part, x, y, side, angle, pinch) {
     var b = part.body, skin = part.spec && part.spec.skin && part.spec.skin.base;
     if (!skin) return;
-    var g = { x:x, y:y, axisX:Math.sin(angle), axisY:-Math.cos(angle) };
+    var g = { x:x, y:y, axisX:Math.sin(angle), axisY:-Math.cos(angle), pinch:!!pinch };
     if (FB.portraitGloves && FB.portraitGloves.grip(ctx, part, side, g)) return;
     A.gripFront(ctx, b, side, g, { fill:skin, line:E.shadeV2(skin, -.3) }, part.quality);
   }
@@ -328,11 +339,14 @@ window.FB = window.FB || {};
       ctx.rotate(placed.angle);
       ctx.scale(placed.scale * placed.narrow, placed.scale);
       ctx.rotate(-placed.tilt);
-      ctx.translate(0, -placed.gripY);
+      /* gripX is outward on the holding side, so the picture mirrors with it */
+      ctx.translate(-placed.side * placed.gripX, -placed.gripY);
       E.drawItemArt(ctx, part.item, 0, 0, 1, 0, false);
       ctx.restore();
     }
-    placed.fists.forEach(function (hand) { fist(ctx, part, hand.x, hand.y, hand.side, placed.angle); });
+    placed.fists.forEach(function (hand) {
+      fist(ctx, part, hand.x, hand.y, hand.side, placed.angle, placed.pinch && !hand.hilt);
+    });
     E.decorate(ctx, part, part.kit.variation(part));
     E.decorate(ctx, part, part.kit.finish(part));
     return true;

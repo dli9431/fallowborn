@@ -19,45 +19,52 @@ const FORMS = ['relaxed', 'fist', 'open', 'clasped', 'onBelt', 'onHilt', 'holdin
 
 /* Test-only pose records: one per hand form. The first three share their
    arm targets and differ only in the hand. */
-function arm(elbow, wrist, hand) {
-  return { shoulder:{ at:'shoulder', x:0, y:0 }, elbow:elbow, wrist:wrist, hand:hand };
+function arm(wrist, hand, extra) {
+  return Object.assign({ wrist:wrist, hand:hand }, extra || {});
 }
-const HANG_ELBOW = { at:'waist', x:.82, y:-.02, female:{ x:.76 } };
 const HANG_WRIST = { at:'hip', x:.8, y:-.04, female:{ x:.78 } };
 function hanging(hand) {
-  return { arms:{ right:arm(HANG_ELBOW, HANG_WRIST, hand), left:arm(HANG_ELBOW, HANG_WRIST, hand) } };
+  return { arms:{ right:arm(HANG_WRIST, hand), left:arm(HANG_WRIST, hand) } };
 }
 const POSES = {
   relaxed:hanging('relaxed'),
   fist:hanging('fist'),
   open:hanging('open'),
   clasped:{ arms:{
-    right:arm({ at:'waist', x:.68, y:.02 }, { at:'waist', x:.34, y:.26 }, 'clasped'),
-    left:arm({ at:'waist', x:.68, y:.02 }, { at:'waist', x:.34, y:.26 }, 'clasped') } },
+    right:arm({ at:'waist', x:.34, y:.26, z:.4 }, 'clasped', { swivel:50 }),
+    left:arm({ at:'waist', x:.34, y:.26, z:.4 }, 'clasped', { swivel:50 }) } },
   onBelt:{ arms:{
-    right:arm({ at:'waist', x:.98, y:-.16 }, { at:'waist', x:.46, y:-.3 }, 'onBelt'),
-    left:arm({ at:'waist', x:.98, y:-.16 }, { at:'waist', x:.46, y:-.3 }, 'onBelt') } },
+    right:arm({ at:'waist', x:.46, y:-.3, z:.3 }, 'onBelt'),
+    left:arm({ at:'waist', x:.46, y:-.3, z:.3 }, 'onBelt') } },
   onHilt:{ arms:{
-    right:arm(HANG_ELBOW, HANG_WRIST, 'relaxed'),
-    left:arm({ at:'waist', x:.9, y:-.05 }, { at:'hip', x:.5, y:-.32 }, 'onHilt') },
+    right:arm(HANG_WRIST, 'relaxed'),
+    left:arm({ at:'hip', x:.5, y:-.32, z:.15 }, 'onHilt', { swivel:15 }) },
   anchor:{ side:'left', x:-.04, y:.2, angle:-25 } },
   holding:{ arms:{
-    right:arm({ at:'waist', x:.86, y:-.1 }, { at:'waist', x:.84, y:.4 }, 'holding'),
-    left:arm(HANG_ELBOW, HANG_WRIST, 'relaxed') },
+    right:arm({ at:'waist', x:.84, y:.4, z:.1 }, 'holding', { swivel:20 }),
+    left:arm(HANG_WRIST, 'relaxed') },
   anchor:{ side:'right', x:0, y:.27, angle:0 } }
 };
+/* A point in the notch between the ring and middle fingertips of each
+   form drawn with separate fingers, in hand widths across and lengths
+   along: outside the bare outline, inside the mitten's. */
+const NOTCHES = { relaxed:[.125, .95], onBelt:[.147, .96], clasped:[.157, .98] };
 /* Records that ask for too much: wrists clasped far apart, a hand
-   clasped alone, a shoulder pulled to the hip and an unknown hand form. */
+   clasped alone, shoulders shrugged past their play, an unknown hand
+   form and a wrist out of reach at the sole. */
 const STRAY = {
   wideClasp:{ arms:{
-    right:arm({ at:'waist', x:.9, y:0 }, { at:'waist', x:.95, y:.3 }, 'clasped'),
-    left:arm({ at:'waist', x:.9, y:0 }, { at:'waist', x:.95, y:.3 }, 'clasped') } },
+    right:arm({ at:'waist', x:.95, y:.3 }, 'clasped'),
+    left:arm({ at:'waist', x:.95, y:.3 }, 'clasped') } },
   oneClasp:{ arms:{
-    right:arm({ at:'waist', x:.7, y:0 }, { at:'waist', x:.3, y:.3 }, 'clasped'),
-    left:arm(HANG_ELBOW, HANG_WRIST, 'relaxed') } },
+    right:arm({ at:'waist', x:.3, y:.3, z:.3 }, 'clasped', { swivel:40 }),
+    left:arm(HANG_WRIST, 'relaxed') } },
   pulled:{ arms:{
-    right:{ shoulder:{ at:'hip', x:0, y:0 }, elbow:HANG_ELBOW, wrist:HANG_WRIST, hand:'fist' },
-    left:{ shoulder:{ at:'shoulder', x:.5, y:-.5 }, elbow:HANG_ELBOW, wrist:HANG_WRIST, hand:'probeUnknown' } } }
+    right:arm(HANG_WRIST, 'fist', { shrug:{ x:0, y:3 } }),
+    left:arm(HANG_WRIST, 'probeUnknown', { shrug:{ x:.5, y:-.5 } }) } },
+  farReach:{ arms:{
+    right:arm({ at:'sole', x:.4, y:0 }, 'relaxed'),
+    left:arm({ at:'chest', x:.2, y:-.1, z:3 }, 'relaxed', { swivel:-60 }) } }
 };
 
 /* Shared page helpers, installed as window.__arms. Previews paint on a
@@ -347,6 +354,10 @@ test('arms stay on the frame shoulder joints and hands on the wrists at three bu
         FB.invalidateCultureData();
         FB.clearPortraitCache();
       }
+      const probe = document.createElement('canvas');
+      probe.width = 600; probe.height = 900;
+      const probeCtx = probe.getContext('2d');
+      out.endOn = 0;
       const records = Object.keys(input.poses).map(function (id) { return [id, input.poses[id]]; })
         .concat(Object.keys(input.stray).map(function (id) { return [id, input.stray[id]]; }))
         .concat([['default', null]]);
@@ -373,12 +384,67 @@ test('arms stay on the frame shoulder joints and hands on the wrists at three bu
               along.forEach(function (point, i) {
                 check(H.inside(sleeve, point), tag + 'sleeve point ' + i + ' is outside the sleeve');
               });
-              const hand = arms.handShape(posed, side);
-              check(Math.hypot(hand.x - a.wristX, hand.y - a.wristY) <= hh * .02, tag + 'the hand starts off the wrist');
-              check(H.inside(function (ctx) { A.handPath(ctx, posed, side); },
-                { x:hand.x + hand.dirX * hand.length * .12, y:hand.y + hand.dirY * hand.length * .12 }),
-              tag + 'the hand is not joined to its wrist');
+              const hand = arms.handShape(posed, side), cuff = hand.cuff;
+              /* the hand's outline starts on the cuff at the wrist; a bent
+                 wrist starts the hand itself past it, at most a hand width
+                 along the forearm, and the outline covers the bend */
+              check(!!cuff && Math.hypot(cuff.x - a.wristX, cuff.y - a.wristY) <= hh * .02, tag + 'the hand starts off the wrist');
+              check(!!cuff && Math.hypot(hand.x - cuff.x, hand.y - cuff.y) <= hand.width * 1.01, tag + 'the bent hand starts too far past the cuff');
+              const handFill = function (ctx) { A.handPath(ctx, posed, side); };
+              check(H.inside(handFill, { x:hand.x + hand.dirX * hand.length * .12, y:hand.y + hand.dirY * hand.length * .12 }),
+                tag + 'the hand is not joined to its wrist');
+              check(!!cuff && H.inside(handFill, { x:(cuff.x + hand.x) / 2 + cuff.dx * hh * .005, y:(cuff.y + hand.y) / 2 + cuff.dy * hh * .005 }),
+                tag + 'the wrist between the cuff and the hand is not filled');
               if (row[0] === 'pulled') check(hand.form === (side < 0 ? 'fist' : 'relaxed'), tag + 'drew ' + hand.form);
+              /* bare fingers end in separate tips, a mitten in one edge:
+                 between the ring and middle fingertips is a notch */
+              const notch = input.notches[hand.form];
+              if (notch) {
+                const gap = arms.handPoint(hand, notch[0], notch[1]), tip = arms.handPoint(hand, 0, .96);
+                check(!H.inside(handFill, gap), tag + 'the fingertips run together');
+                check(H.inside(function (ctx) { A.handPath(ctx, posed, side, undefined, undefined, true); }, gap),
+                  tag + 'the mitten shows separate fingers');
+                check(H.inside(handFill, tip), tag + 'the middle fingertip is missing');
+              }
+              /* a hand goes into a sleeve lying in the picture, its root
+                 clipped away inside the sleeve's end, and comes out of the
+                 opening of one seen end on, the far half of the ring round
+                 the opening lying over the wrist */
+              probeCtx.setTransform(1, 0, 0, 1, 0, 0);
+              probeCtx.clearRect(0, 0, probe.width, probe.height);
+              const clipped = A.handInSleeve(probeCtx, posed, side);
+              check(clipped === true, tag + 'the hand is not clipped where it meets the sleeve');
+              probeCtx.fillStyle = '#fff';
+              probeCtx.fillRect(0, 0, probe.width, probe.height);
+              probeCtx.restore();
+              const alpha = function (p) {
+                return probeCtx.getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data[3];
+              };
+              const onFore = function (d) { return { x:a.wristX + g.u2.x * d, y:a.wristY + g.u2.y * d }; };
+              if (g.near > A.endOn) {
+                out.endOn++;
+                /* across the band, a few pixels deep, the clearest pixel */
+                const ringIn = Math.max(g.rW * .2, g.rW * g.near * .9);
+                const ringOut = Math.max(g.rW * .21, g.rW * g.near * 1.05) + hh * .02, ringAt = (ringIn + ringOut) / 2;
+                let clearest = 255;
+                for (let d = ringIn; d <= ringOut; d += .25) clearest = Math.min(clearest, alpha(onFore(-d)));
+                check(clearest < 128, tag + 'the wrist lies over the far side of the ring');
+                check(alpha(onFore(0)) === 255, tag + 'the wrist is hidden in the opening');
+                check(alpha(onFore(ringAt)) === 255, tag + 'the hand is hidden over the near side of the ring');
+              } else {
+                check(alpha(onFore(-hh * .08)) === 0, tag + 'the hand shows inside the sleeve');
+                check(alpha(onFore(hh * .08)) === 255, tag + 'the hand is hidden past the sleeve');
+              }
+              /* a hand on the belt shows the base of its thumb down to
+                 the belt's top, behind which the rest of it is tucked */
+              probeCtx.clearRect(0, 0, probe.width, probe.height);
+              A.thumbBase(probeCtx, posed, side, undefined, undefined, { fill:[255, 255, 255], line:[0, 0, 0] }, null);
+              const thumbAt = arms.handPoint(hand, -.62, .3), thumbEnd = arms.handPoint(hand, -.62, .86);
+              if (hand.form === 'onBelt') {
+                out.tucked = (out.tucked || 0) + 1;
+                if (thumbAt.y < posed.waistY - hh * .01) check(alpha(thumbAt) > 0, tag + 'the base of the thumb does not show');
+                if (thumbEnd.y > posed.waistY + hh * .06) check(alpha(thumbEnd) === 0, tag + 'the thumb shows below the top of the belt');
+              } else check(alpha(thumbAt) === 0 && alpha(thumbEnd) === 0, tag + 'a ' + hand.form + ' hand tucks a thumb');
               out.checked++;
             });
           });
@@ -392,6 +458,44 @@ test('arms stay on the frame shoulder joints and hands on the wrists at three bu
           check(!!hilt.grip && Math.hypot(hilt.grip.x - hiltAnchor.x, hilt.grip.y - hiltAnchor.y) < hh * .03 &&
             Math.abs(hilt.grip.axisX - Math.sin(turn)) < 1e-9 && Math.abs(hilt.grip.axisY + Math.cos(turn)) < 1e-9,
           sex + ' build ' + build + ': the hilt hand misses its anchor');
+          /* a hand closed on an item with no anchor goes on along the
+             forearm, shorter as the forearm comes toward the viewer, and
+             holds the item across its palm, inward of the hand's line */
+          const tag = sex + ' build ' + build + ': ';
+          const free = JSON.parse(JSON.stringify(input.poses.holding));
+          delete free.anchor;
+          const toward = JSON.parse(JSON.stringify(free));
+          toward.arms.right = { wrist:{ at:'waist', x:.82, y:-.32, z:.35 }, swivel:90, hand:'holding' };
+          const shares = [];
+          const lengths = [free, toward].map(function (pose) {
+            const posed = H.posed(body, pose);
+            posed.gripAxes = { '-1':{ axisX:0, axisY:-1 } };
+            const a = A.armPoints(posed, -1), h = arms.handShape(posed, -1);
+            const fore = Math.hypot(a.wristX - a.elbowX, a.wristY - a.elbowY);
+            shares.push(fore / Math.hypot(fore, a.wristZ - a.elbowZ));
+            const along = ((a.wristX - a.elbowX) * h.dirX + (a.wristY - a.elbowY) * h.dirY) / fore;
+            check(along > .999, tag + 'the gripping hand turns off its forearm (' + along.toFixed(4) + ')');
+            /* the right hand's inward side is toward the figure's middle,
+               to the viewer's right */
+            const line = arms.handPoint(h, 0, .36);
+            check(!!h.grip && (h.grip.x - line.x) > h.width * .05, tag + 'the item is not across the palm');
+            return h.length;
+          });
+          const drawn = function (s) { return Math.max(.25, Math.min(1, s)); };
+          check(shares[1] < shares[0] * .9 && Math.abs(lengths[1] / lengths[0] - drawn(shares[1]) / drawn(shares[0])) < 1e-6,
+            tag + 'a forearm toward the viewer keeps its full hand length (' + shares.map(function (s) {
+              return s.toFixed(3); }).join(', ') + ')');
+          /* a grip fixed where the item is (a hilt) lies on the forearm's
+             line, so the hand goes on straight from the sleeve */
+          const fixed = H.posed(body, { arms:input.poses.onHilt.arms });
+          const point = arms.poseAnchor(H.posed(body, input.poses.onHilt));
+          fixed.gripAxes = { 1:{ axisX:0, axisY:-1, x:point.x, y:point.y } };
+          const fa = A.armPoints(fixed, 1), fh = arms.handShape(fixed, 1);
+          const fl = Math.hypot(fa.wristX - fa.elbowX, fa.wristY - fa.elbowY);
+          check(((fa.wristX - fa.elbowX) * fh.dirX + (fa.wristY - fa.elbowY) * fh.dirY) / fl > .98,
+            tag + 'the hilt hand turns off its forearm');
+          check(!!fh.grip && Math.hypot(fh.grip.x - point.x, fh.grip.y - point.y) < hh * .001,
+            tag + 'the hilt hand misses the hilt');
         });
       });
       /* the held item's angle turns the grip */
@@ -405,7 +509,7 @@ test('arms stay on the frame shoulder joints and hands on the wrists at three bu
         outward:leanAxis.axisX < 0 && Math.abs(leanAxis.axisX + Math.sin(40 * Math.PI / 180)) < 1e-9 };
       out.pure = H.snapshot() === before;
       return out;
-    }, { poses:POSES, stray:STRAY });
+    }, { poses:POSES, stray:STRAY, notches:NOTCHES });
 
     expect(result.problems).toEqual([]);
     ['m', 'f'].forEach(function (sex) {
@@ -416,7 +520,107 @@ test('arms stay on the frame shoulder joints and hands on the wrists at three bu
       expect(row.armR, sex + ' arm width grows with build').toBeGreaterThan(1.1);
     });
     expect(result.checked).toBe(2 * 3 * (Object.keys(POSES).length + Object.keys(STRAY).length + 1) * 2);
+    expect(result.endOn, 'forearms seen end on').toBeGreaterThan(0);
+    expect(result.tucked, 'hands on the belt').toBeGreaterThan(0);
     expect(result.angle).toEqual({ differs:true, outward:true });
+    expect(result.pure).toBe(true);
+  });
+
+test('arms keep the body’s segment lengths in every pose, reach their wrist, clear the body and fold with a rounded elbow',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await page.evaluate(installHelpers);
+    const result = await page.evaluate(function (input) {
+      const H = window.__arms, A = FB.portraitAnatomy, arms = FB.portraitArms, before = H.snapshot();
+      const out = { problems:[], checked:0, folds:{} };
+      function check(ok, message) { if (!ok) out.problems.push(message); }
+      function torsoHalf(frame, y) {
+        const rows = [frame.chest, frame.waist, frame.hip];
+        if (y <= rows[0].y) return rows[0].half;
+        for (let i = 1; i < rows.length; i++) {
+          const p = rows[i - 1], q = rows[i];
+          if (y <= q.y) return p.half + (q.half - p.half) * (y - p.y) / Math.max(1e-6, q.y - p.y);
+        }
+        return rows[2].half;
+      }
+      const records = [];
+      Object.keys(FBDATA.figurePoses).forEach(function (id) {
+        if (FBDATA.figurePoses[id].arms) records.push(['data ' + id, FBDATA.figurePoses[id]]);
+      });
+      Object.keys(input.poses).forEach(function (id) { records.push([id, input.poses[id]]); });
+      Object.keys(input.stray).forEach(function (id) { records.push([id, input.stray[id]]); });
+      ['m', 'f'].forEach(function (sex) {
+        [9, 30, 70].forEach(function (age) {
+          const body = H.previewBody({ spec:{ sex:sex, age:age } }), frame = body.frame, hh = body.headH;
+          records.forEach(function (row) {
+            const posed = H.posed(body, row[1]);
+            [-1, 1].forEach(function (side) {
+              const tag = sex + ' ' + age + ' ' + row[0] + ' side ' + side + ': ';
+              const a = A.armPoints(posed, side), len = A.armLengths(posed, side);
+              const upper = Math.hypot(a.elbowX - a.shoulderX, a.elbowY - a.shoulderY, a.elbowZ - a.shoulderZ);
+              const fore = Math.hypot(a.wristX - a.elbowX, a.wristY - a.elbowY, a.wristZ - a.elbowZ);
+              check(Math.abs(upper - len.upper) < hh * 1e-6 && Math.abs(fore - len.fore) < hh * 1e-6,
+                tag + 'segments ' + (upper / hh).toFixed(3) + '/' + (fore / hh).toFixed(3) + ' against ' +
+                (len.upper / hh).toFixed(3) + '/' + (len.fore / hh).toFixed(3));
+              const elbow = { x:a.elbowX, y:a.elbowY, z:a.elbowZ };
+              check(A.elbowClearance(posed, side, elbow) >= -1e-6, tag + 'the elbow sits inside the body');
+              /* on the drawing plane the clearance is the torso's side alone */
+              const flat = { x:a.elbowX, y:a.elbowY, z:0 };
+              check(A.elbowClearance(posed, side, flat) >= 0 ===
+                ((a.elbowX - frame.cx) * side >= torsoHalf(frame, a.elbowY) + body.armR * .84 * .5 - 1e-9),
+                tag + 'the clearance on the drawing plane is not the torso side');
+              out.checked++;
+            });
+          });
+          /* a reachable wrist lands on its target; one out of reach stops
+             at full reach on the line toward it */
+          const relaxed = H.posed(body, input.poses.relaxed), far = H.posed(body, input.stray.farReach);
+          const belted = H.posed(body, input.poses.onBelt);
+          [-1, 1].forEach(function (side) {
+            const a = A.armPoints(belted, side), want = A.poseTarget(belted, side, input.poses.onBelt.arms.left.wrist);
+            check(Math.hypot(a.wristX - want.x, a.wristY - want.y, a.wristZ - want.z) < hh * 1e-6,
+              sex + ' ' + age + ' side ' + side + ': the belt wrist misses its target');
+            const record = side < 0 ? input.stray.farReach.arms.right : input.stray.farReach.arms.left;
+            const b = A.armPoints(far, side), aim = A.poseTarget(far, side, record.wrist), len = A.armLengths(far, side);
+            const reach = Math.hypot(b.wristX - b.shoulderX, b.wristY - b.shoulderY, b.wristZ - b.shoulderZ);
+            const toward = [aim.x - b.shoulderX, aim.y - b.shoulderY, aim.z - b.shoulderZ];
+            const got = [b.wristX - b.shoulderX, b.wristY - b.shoulderY, b.wristZ - b.shoulderZ];
+            const cos = (toward[0] * got[0] + toward[1] * got[1] + toward[2] * got[2]) /
+              (Math.hypot(toward[0], toward[1], toward[2]) * reach);
+            check(reach > (len.upper + len.fore) * .99 && cos > .9999,
+              sex + ' ' + age + ' side ' + side + ': the far wrist is not at full reach toward its target');
+          });
+          /* a forearm brought toward the viewer draws shorter than its length
+             and folds the sleeve: the forearm's rounded end covers the elbow */
+          const forward = { arms:{ right:{ wrist:{ at:'waist', x:.4, y:-.22, z:.55 }, swivel:80, hand:'holding' },
+            left:{ wrist:{ at:'hip', x:.79, y:-.06 }, hand:'relaxed' } } };
+          const bent = H.posed(body, forward), a = A.armPoints(bent, -1), g = arms.armGeometry(bent, -1);
+          const len = A.armLengths(bent, -1), drawn = Math.hypot(a.wristX - a.elbowX, a.wristY - a.elbowY);
+          check(a.wristZ > 0 && drawn < len.fore * .8, sex + ' ' + age + ': the forward forearm draws ' +
+            (drawn / len.fore).toFixed(2) + ' of its length');
+          const rest = arms.armGeometry(relaxed, -1);
+          out.folds[sex + age] = [g.fold, rest.fold, g.near > .3];
+          const sleeve = function (ctx) { A.sleevePath(ctx, bent, -1); };
+          const elbowBack = { x:g.E.x - g.u2.x * g.rE * .6, y:g.E.y - g.u2.y * g.rE * .6 };
+          const upperMid = { x:(g.S.x + g.E.x) / 2, y:(g.S.y + g.E.y) / 2 };
+          check(H.inside(sleeve, g.E) && H.inside(sleeve, elbowBack) && H.inside(sleeve, upperMid),
+            sex + ' ' + age + ': the folded sleeve does not cover its elbow and upper arm');
+          const tube = A.foreTube(bent, -1, 0, 1);
+          check(Array.isArray(tube) && tube.length > 8 && A.foreTube(relaxed, -1, 0, 1) === null,
+            sex + ' ' + age + ': the forearm tube is missing on the folded arm or present on the straight one');
+          const sleeves = H.paint({ layer:'sleeves', pose:forward, spec:{ sex:sex, age:age } });
+          check(H.alphaAt(sleeves, elbowBack.x, elbowBack.y) > 200, sex + ' ' + age + ': the rounded elbow is not painted');
+        });
+      });
+      out.pure = H.snapshot() === before;
+      return out;
+    }, { poses:POSES, stray:STRAY });
+
+    expect(result.problems).toEqual([]);
+    expect(result.checked).toBeGreaterThan(2 * 3 * 2 * (Object.keys(POSES).length + Object.keys(STRAY).length));
+    Object.keys(result.folds).forEach(function (key) {
+      expect(result.folds[key], key + ' folds the forward arm only, with its open end showing').toEqual([true, false, true]);
+    });
     expect(result.pure).toBe(true);
   });
 

@@ -653,10 +653,31 @@ window.FB = window.FB || {};
      bowing toward the hand. Its reach follows the arm's own width there,
      so on a forearm folded back over the upper arm it stays on the
      forearm instead of crossing the sleeve beneath. */
+  /* How far the forearm points toward the viewer: 0 in the picture, 1
+     straight out of it. */
+  function foreNear(a) {
+    var dx = a.wristX - a.elbowX, dy = a.wristY - a.elbowY, dz = (a.wristZ || 0) - (a.elbowZ || 0);
+    var len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    return len > 1e-6 ? Math.abs(dz) / len : 0;
+  }
+  /* a forearm this far toward the viewer is seen end on (the anatomy's
+     threshold): its cuff shows as the ring round its open end, and what
+     runs along its length near the wrist is out of sight */
+  function endOn(a) {
+    var A = FB.portraitAnatomy;
+    return foreNear(a) > (A && typeof A.endOn === 'number' ? A.endOn : .3);
+  }
   function acrossPath(ctx, b, a, upper, t, spread) {
     var p = armAt(a, upper, t), d = armDir(a, upper), n = [-d[1], d[0]];
     var elbow = b.armR * .84, wrist = Math.min(elbow, b.wristR || elbow);
     var half = upper ? b.armR + (elbow - b.armR) * t : elbow + (wrist - elbow) * t;
+    if (!upper && t >= .8 && endOn(a)) {
+      /* the ring round the opening, at the wrist where the sleeve ends */
+      var w = [a.wristX, a.wristY], near = foreNear(a);
+      ctx.beginPath();
+      ctx.ellipse(w[0], w[1], wrist * 1.05, Math.max(wrist * .2, wrist * near * 1.05), Math.atan2(n[1], n[0]), 0, Math.PI * 2);
+      return w;
+    }
     var r = half * .8 * (spread || 1.6), hh = b.headH;
     var p0 = offset(p, d, -hh * .03, n, -r), p1 = offset(p, d, -hh * .03, n, r), c = offset(p, d, hh * .035, n, 0);
     ctx.beginPath();
@@ -767,7 +788,8 @@ window.FB = window.FB || {};
   }
   function gownSleeve(ctx, b, a, side, cl, under, q) {
     var i, p, d = armDir(a, false), n = outward(d, side);
-    for (i = 0; i < 5; i++) {
+    /* the buttons up the forearm turn out of sight as it points at the viewer */
+    for (i = 0; i < 5 && !endOn(a); i++) {
       p = offset(armAt(a, false, .5 + i * .1), d, 0, n, b.wristR * .7);
       knot(ctx, p[0], p[1], b.headH * .018, cl.trim, q);
     }

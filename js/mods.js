@@ -4955,10 +4955,13 @@ window.FBMODS = window.FBMODS || [];
   var POSE_HANDS = poseWords('relaxed fist open clasped onBelt onHilt holding');
   var POSE_STAGES = poseWords('child youth adult elder');
   var POSE_SIDES = poseWords('right left');
-  var POSE_JOINTS = poseWords('shoulder elbow wrist');
-  var POSE_ARM_FIELDS = poseWords('shoulder elbow wrist hand');
-  var POSE_TARGET_FIELDS = poseWords('at x y female');
-  var POSE_OFFSET_FIELDS = poseWords('x y');
+  var POSE_ARM_FIELDS = poseWords('wrist swivel shrug hand');
+  /* an arm is solved from its wrist and swivel: the elbow and shoulder
+     points of the first pose format are not taken */
+  var POSE_OLD_JOINTS = poseWords('shoulder elbow');
+  var POSE_TARGET_FIELDS = poseWords('at x y z female');
+  var POSE_OFFSET_FIELDS = poseWords('x y z');
+  var POSE_SHRUG_FIELDS = poseWords('x y');
   var POSE_ANCHOR_FIELDS = poseWords('side x y angle');
   var POSE_RANGE_FIELDS = poseWords('min max');
   var POSE_FIELDS = poseWords('arms default anchor tools');
@@ -4980,6 +4983,7 @@ window.FBMODS = window.FBMODS || [];
       if (POSE_POINTS.indexOf(value.at) < 0) bad(path + '.at', 'must be one of ' + POSE_POINTS.join(', ') + '.');
       if (!offset(value.x)) bad(path + '.x', 'must be a number from -4 to 4.');
       if (!offset(value.y)) bad(path + '.y', 'must be a number from -4 to 4.');
+      if (value.z !== undefined && !offset(value.z)) bad(path + '.z', 'must be a number from -4 to 4.');
       if (value.female !== undefined) {
         if (!plainObject(value.female)) { bad(path + '.female', 'must be an object.'); return; }
         fields(value.female, POSE_OFFSET_FIELDS, path + '.female', 'an offset');
@@ -5008,8 +5012,32 @@ window.FBMODS = window.FBMODS || [];
     }
     function arm(value, path) {
       if (!plainObject(value)) { bad(path, 'must be an object.'); return; }
-      fields(value, POSE_ARM_FIELDS, path, 'an arm field');
-      POSE_JOINTS.forEach(function (joint) { target(value[joint], path + '.' + joint); });
+      Object.keys(value).forEach(function (field) {
+        if (POSE_OLD_JOINTS.indexOf(field) >= 0) {
+          bad(path + '.' + field, 'is not an arm field: an arm takes wrist (with depth z), swivel, shrug and hand, ' +
+            'and its elbow follows from them.');
+        } else if (POSE_ARM_FIELDS.indexOf(field) < 0) {
+          bad(path + '.' + field, 'is not an arm field.');
+        }
+      });
+      target(value.wrist, path + '.wrist');
+      if (value.swivel !== undefined && (typeof value.swivel !== 'number' || !isFinite(value.swivel) ||
+          value.swivel < -90 || value.swivel > 180)) {
+        bad(path + '.swivel', 'must be a number of degrees from -90 to 180.');
+      }
+      if (value.shrug !== undefined) {
+        if (!plainObject(value.shrug)) {
+          bad(path + '.shrug', 'must be an object with x or y.');
+        } else {
+          fields(value.shrug, POSE_SHRUG_FIELDS, path + '.shrug', 'x or y');
+          POSE_SHRUG_FIELDS.forEach(function (field) {
+            var n = value.shrug[field];
+            if (n !== undefined && (typeof n !== 'number' || !isFinite(n) || n < -1 || n > 1)) {
+              bad(path + '.shrug.' + field, 'must be a number from -1 to 1.');
+            }
+          });
+        }
+      }
       if (POSE_HANDS.indexOf(value.hand) < 0) bad(path + '.hand', 'must be one of ' + POSE_HANDS.join(', ') + '.');
     }
     function anchor(value, path) {
@@ -5197,7 +5225,8 @@ window.FBMODS = window.FBMODS || [];
   PUBLIC_KEYS[ITEM_CARRY_ROOT] = true;
   if (authoringRoots.indexOf(ITEM_CARRY_ROOT) < 0) authoringRoots.push(ITEM_CARRY_ROOT);
   var CARRY_FIELDS = { name:1, rest:1, anchored:1, twoHanded:1, length:1, top:1, bottom:1,
-    half:1, grip:1, tilt:1, narrow:1, places:1, sheath:1 };
+    half:1, grip:1, gripX:1, grasp:1, tilt:1, narrow:1, places:1, sheath:1 };
+  var CARRY_GRASPS = { fist:1, pinch:1 };
   var CARRY_MODES = { hip:1, belt:1, back:1, arm:1, held:1, grounded:1, across:1 };
   var CARRY_POINTS = { neckBase:1, chest:1, bust:1, waist:1, hip:1, shoulder:1, knee:1, ankle:1,
     sole:1, wrist:1, elbow:1, forearm:1, hand:1 };
@@ -5238,6 +5267,10 @@ window.FBMODS = window.FBMODS || [];
     carryNumber(record.bottom, 1, 80, path + '.bottom');
     carryNumber(record.half, 1, 80, path + '.half');
     if (record.grip !== undefined) carryNumber(record.grip, record.top, record.bottom, path + '.grip');
+    if (record.gripX !== undefined) carryNumber(record.gripX, -record.half, record.half, path + '.gripX');
+    if (record.grasp !== undefined && (typeof record.grasp !== 'string' || !own(CARRY_GRASPS, record.grasp))) {
+      fail(path + '.grasp', 'must be one of ' + Object.keys(CARRY_GRASPS).join(', ') + '.');
+    }
     if (record.tilt !== undefined) carryNumber(record.tilt, -90, 90, path + '.tilt');
     if (record.narrow !== undefined) carryNumber(record.narrow, .2, 1, path + '.narrow');
     if (record.places !== undefined) {

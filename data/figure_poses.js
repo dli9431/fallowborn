@@ -2,41 +2,39 @@
    record gives, for each side of the figure (right and left are the
    wearer's own, so the right arm is on the viewer's left):
 
-     shoulder, elbow, wrist  targets { at, x, y }: a body frame point
-                             (shoulder, neckBase, chest, bust, waist, hip,
-                             knee, ankle or sole) and an offset in head
-                             units, x outward from the figure's middle and
-                             y downward. A target may carry female:{ x, y }
-                             offsets used on a woman's frame instead;
-     hand                    the hand form: relaxed, fist, open, clasped,
-                             onBelt, onHilt or holding.
+     wrist   where the wrist goes, { at, x, y, z }: a body frame point
+             (shoulder, neckBase, chest, bust, waist, hip, knee, ankle or
+             sole) and an offset in head units, x outward from the
+             figure's middle, y downward and z toward the viewer (0 is the
+             plane of the shoulders). It may carry female:{ x, y, z }
+             offsets used on a woman's frame instead;
+     swivel  optional, degrees: which way the elbow points, from out to
+             the side (0, the default) toward straight back (90);
+     shrug   optional { x, y }: the shoulder raised (negative y) or moved
+             out, at most an eighth of a head;
+     hand    the hand form: relaxed, fist, open, clasped, onBelt, onHilt
+             or holding.
 
-   A record may add anchor:{ side, x, y, angle }, where a held item sits
-   relative to that side's wrist, in head units and degrees. The record
-   marked default:true is the pose every figure takes unless a pose is
-   selected. An entry with select instead of arms is a rule row that
-   chooses a pose record by weight (js/portrait_poses.js).
-   docs/designs/characters.md (Figures and garments) is the reference. */
+   The arm's upper arm and forearm keep the body's own lengths, so the
+   elbow follows from the wrist and the swivel, and a forearm that comes
+   toward the viewer draws shorter. A record may add
+   anchor:{ side, x, y, angle }, where a held item sits relative to that
+   side's wrist, in head units and degrees. The record marked default:true
+   is the pose every figure takes unless a pose is selected. An entry with
+   select instead of arms is a rule row that chooses a pose record by
+   weight (js/portrait_poses.js). docs/designs/characters.md (Figures and
+   garments) is the reference. */
 window.FBDATA = window.FBDATA || {};
 
 FBDATA.figurePoses = {
   /* ----- Base pose ----- */
-  /* The relaxed base pose: each shoulder on its joint, the arms a little
-     away from the body with a slight bend at the elbow, and the hands
-     turned in beside the thighs, the wrists above the hip line and so
-     clear of every hem. */
+  /* The relaxed base pose: the arms hang a little away from the body with
+     a slight bend at the elbow, and the hands turn in beside the thighs,
+     the wrists above the hip line and so clear of every hem. */
   today:{ default:true,
     arms:{
-      right:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
-        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
-        hand:'relaxed' },
-      left:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
-        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
-        hand:'relaxed' }
+      right:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' },
+      left:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' }
     } },
   /* ----- end base pose ----- */
 
@@ -51,110 +49,59 @@ FBDATA.figurePoses = {
      tools, an item art kind per career role, for the carry table. */
   relaxed:{
     arms:{
-      right:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
-        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
-        hand:'relaxed' },
-      left:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
-        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
-        hand:'relaxed' }
+      right:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' },
+      left:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' }
     } },
-  /* The right hand rests on the belt, the elbow out. */
+  /* The right hand rests on the front of the belt, the elbow out, the
+     wrist a little above the belt so the thumb shows going in behind it. */
   handOnBelt:{
     arms:{
-      right:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.86, y:.0, female:{ x:.8 } },
-        wrist:{ at:'waist', x:.34, y:.04, female:{ x:.3 } },
-        hand:'onBelt' },
-      left:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
-        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
-        hand:'relaxed' }
+      right:{ wrist:{ at:'waist', x:.34, y:-.09, z:.35, female:{ x:.3 } }, hand:'onBelt' },
+      left:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' }
     } },
   /* The left hand rests on the hilt of a weapon sheathed at the left hip,
-     the elbow cocked out and up. The wrist sits a grip's reach from the
-     hilt, on the side of the wrist given here. */
+     the elbow out and a little back. The wrist sits a grip's reach from
+     the hilt, on the side of the wrist given here. */
   handOnHilt:{
     arms:{
-      right:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
-        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
-        hand:'relaxed' },
-      left:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:1.25, y:-.22, female:{ x:1.18 } },
-        wrist:{ at:'waist', x:.95, y:-.04, female:{ x:.9 } },
-        hand:'onHilt' }
+      right:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' },
+      left:{ wrist:{ at:'waist', x:.95, y:-.04, z:.2, female:{ x:.9 } }, swivel:40, hand:'onHilt' }
     } },
-  /* Both hands clasped below the belt, the elbows bent at the waist and
-     the forearms falling in to meet. */
+  /* Both hands clasped in front below the belt, the elbows back at the
+     sides and the forearms coming forward to meet. */
   clasped:{
     arms:{
-      right:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.74, y:.04, female:{ x:.68 } },
-        wrist:{ at:'hip', x:.18, y:-.05, female:{ x:.16 } },
-        hand:'clasped' },
-      left:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.74, y:.04, female:{ x:.68 } },
-        wrist:{ at:'hip', x:.18, y:-.05, female:{ x:.16 } },
-        hand:'clasped' }
+      right:{ wrist:{ at:'hip', x:.18, y:-.05, z:.6, female:{ x:.16 } }, swivel:60, hand:'clasped' },
+      left:{ wrist:{ at:'hip', x:.18, y:-.05, z:.6, female:{ x:.16 } }, swivel:60, hand:'clasped' }
     } },
   /* A book held upright against the chest in the left hand, closed on its
-     lower edge; the right arm hangs at the side. */
+     outer edge, the elbow down at the side and the forearm coming forward;
+     the right arm hangs at the side. */
   holdingBook:{
     arms:{
-      right:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
-        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
-        hand:'relaxed' },
-      left:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.74, y:.02, female:{ x:.68 } },
-        wrist:{ at:'waist', x:.4, y:-.22, female:{ x:.36 } },
-        hand:'holding' }
+      right:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' },
+      left:{ wrist:{ at:'waist', x:.4, y:-.22, z:.55, female:{ x:.36 } }, swivel:80, hand:'holding' }
     },
     anchor:{ side:'left', x:-.14, y:-.16, angle:0 } },
-  /* A work tool held upright at the right side; tools names the item art
+  /* A work tool held upright at the right side, the elbow back at the side
+     and the forearm forward, so the wrist is seen end on behind the fist
+     and the sleeve's opening faces the viewer; tools names the item art
      kind drawn for each career role. */
   holdingTool:{
     arms:{
-      right:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.72, y:.04, female:{ x:.66 } },
-        wrist:{ at:'hip', x:.78, y:.02, female:{ x:.72 } },
-        hand:'holding' },
-      left:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
-        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
-        hand:'relaxed' }
+      right:{ wrist:{ at:'waist', x:.8, y:.14, z:.5, female:{ x:.74 } }, swivel:90, hand:'holding' },
+      left:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' }
     },
-    anchor:{ side:'right', x:.08, y:.2, angle:0 },
+    anchor:{ side:'right', x:0, y:.04, angle:0 },
     tools:{ labor:'spade', craft:'billhook', trading:'tally' } },
-  /* A weapon held upright in the right hand. */
+  /* A weapon held upright in the right hand, the forearm forward and the
+     elbow back at the side. */
   holdingWeapon:{
     arms:{
-      right:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.02, female:{ x:.74 } },
-        wrist:{ at:'waist', x:.86, y:-.32, female:{ x:.8 } },
-        hand:'holding' },
-      left:{
-        shoulder:{ at:'shoulder', x:0, y:0 },
-        elbow:{ at:'waist', x:.8, y:-.03, female:{ x:.74 } },
-        wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } },
-        hand:'relaxed' }
+      right:{ wrist:{ at:'waist', x:.82, y:-.32, z:.35, female:{ x:.76 } }, swivel:90, hand:'holding' },
+      left:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' }
     },
-    anchor:{ side:'right', x:.05, y:.2, angle:0 } },
+    anchor:{ side:'right', x:0, y:.04, angle:0 } },
 
   /* Rule rows. Anyone may stand relaxed; the other rows lean a figure
      toward the pose its station, work, age and carried items suggest. */

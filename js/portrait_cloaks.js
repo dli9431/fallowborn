@@ -413,14 +413,35 @@ window.FB = window.FB || {};
     return { base:base, line:k.shade(base, -.42), deep:k.shade(base, -.22), light:k.shade(base, .2),
       trim:trim, rivet:artRgb(item, ['metals'], 1) || k.shade(base, .3) };
   }
+  /* The part a gloved hand is shaded as: the glove's own, except that
+     metal (mail and plate) shades in its own metal, so its steel is not
+     tinted by the cloth's colours. */
+  function shadeAs(part, st, pal) {
+    if (st.leather || st.wool) return part;
+    return Object.assign({}, part, { cloth:Object.assign({}, part.cloth, { base:pal.base, deep:pal.deep }) });
+  }
   /* A gloved hand takes the hand form's own outline and marks from the
      arms block (js/portrait_anatomy.js, Arms and hands from pose
-     records), so a glove or mitten never changes the hand's shape. */
+     records), so a glove never changes the hand's shape; a mitten takes
+     the form's mitt outline, the same hand with its fingers in one
+     smooth edge. */
   /* The cuff in a frame at the wrist, y running down the forearm; its
      top edge is the arm's side. */
-  function paintCuff(ctx, part, b, st, pal) {
+  function paintCuff(ctx, part, b, st, pal, near) {
     var k = part.kit, q = part.quality, hh = b.headH, wr = b.wristR * 1.12, ch = hh * st.length;
     var top = -ch, flare = st.flare || st.plate ? 1.32 : 1.04, bottom = hh * .03;
+    if (near) {
+      /* seen end on: the ring of the cuff round the hand's root */
+      ctx.beginPath();
+      ctx.ellipse(0, 0, wr * flare, Math.max(wr * flare * .2, wr * flare * near), 0, 0, Math.PI * 2);
+      var face = st.plate ? k.shade(pal.base, .06) : pal.deep, rim = wr * flare * .72;
+      k.fillStrokeA(ctx, face, pal.line, 1.2, .85, q);
+      /* the shadowed opening inside it */
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rim, Math.max(rim * .2, rim * near), 0, 0, Math.PI * 2);
+      k.fillStrokeA(ctx, k.shade(face, -.35), pal.line, .9, .6, q);
+      return;
+    }
     function trace() {
       ctx.beginPath();
       ctx.moveTo(-wr, bottom); ctx.lineTo(-wr * flare, top);
@@ -502,8 +523,22 @@ window.FB = window.FB || {};
     var arms = FB.portraitArms, a = A.armPoints(b, side), k = part.kit, q = part.quality;
     var hx = a.wristX, hy = a.wristY - b.headH * .015;
     if (!st) { A.paintHand(ctx, b, side, hx, hy, part.spec, q); return; }
-    var h = arms.handShape(b, side, hx, hy), fore = arms.armGeometry(b, side).u2;
-    function trace() { A.handPath(ctx, b, side, hx, hy); }
+    var h = arms.handShape(b, side, hx, hy), geo = arms.armGeometry(b, side), fore = geo.u2;
+    function trace() { A.handPath(ctx, b, side, hx, hy, !!st.mitt); }
+    /* A forearm seen end on shows the cuff as the ring round the hand's
+       root, painted under the hand, which comes out of it toward the
+       viewer; otherwise the cuff runs up the forearm over the hand's root. */
+    var under = geo.near > A.endOn;
+    function cuff() {
+      ctx.save();
+      if (under) ctx.translate(a.wristX, a.wristY); else ctx.translate(hx, hy);
+      ctx.rotate(Math.atan2(-fore.x, fore.y)); ctx.scale(side, 1);
+      paintCuff(ctx, part, b, st, pal, under ? geo.near : 0);
+      ctx.restore();
+    }
+    if (under) cuff();
+    /* the hand goes into the sleeve, or out of its opening toward the viewer */
+    var clipped = A.handInSleeve(ctx, b, side, under ? b.wristR * 1.12 * (st.flare || st.plate ? 1.32 : 1.04) : 0);
     trace();
     ctx.fillStyle = k.css(pal.base);
     ctx.fill();
@@ -511,20 +546,30 @@ window.FB = window.FB || {};
     trace();
     ctx.clip();
     if (st.mail) { ctx.fillStyle = mailPattern(ctx, k, pal.base); bigRect(ctx); }
-    k.formShade(ctx, part, trace);
+    var shaded = shadeAs(part, st, pal);
+    k.formShade(ctx, shaded, trace);
     paintSurface(ctx, part, h, st, pal, arms);
     decorate(ctx, part);
     ctx.restore();
-    A.handEdge(ctx, b, side, hx, hy);
+    A.handEdge(ctx, b, side, hx, hy, !!st.mitt);
     k.ink(ctx, 1.5, pal.line, .92, q);
     ctx.stroke();
+    /* a thumb tucked behind the belt shows its base in the glove */
+    A.thumbBase(ctx, b, side, hx, hy, { fill:pal.base, line:pal.line, width:1.5, alpha:.92,
+      shade:function (path) {
+        if (st.mail) {
+          ctx.save(); path(); ctx.clip();
+          ctx.fillStyle = mailPattern(ctx, k, pal.base); bigRect(ctx);
+          ctx.restore();
+        }
+        k.formShade(ctx, shaded, path);
+      } }, q);
     if (h.grip) {
-      A.gripFront(ctx, b, side, h.grip, { fill:pal.base, line:pal.line, mitt:!!st.mitt }, q);
+      A.gripFront(ctx, b, side, h.grip, { fill:pal.base, line:pal.line, mitt:!!st.mitt,
+        shade:function (path) { k.formShade(ctx, shaded, path); } }, q);
     }
-    ctx.save();
-    ctx.translate(hx, hy); ctx.rotate(Math.atan2(-fore.x, fore.y)); ctx.scale(side, 1);
-    paintCuff(ctx, part, b, st, pal);
-    ctx.restore();
+    if (clipped) ctx.restore();
+    if (!under) cuff();
   }
   function paintHands(ctx, part) {
     var st = gloveStyle(part.kind), A = FB.portraitAnatomy, b = part.body;
@@ -541,8 +586,11 @@ window.FB = window.FB || {};
     var entry = part.gloves, st = entry ? gloveStyle(entry.kind) : null, A = FB.portraitAnatomy;
     if (!st || !A || !part.body || (st.hand && st.hand !== side)) return false;
     var worn = Object.assign({}, part, { kind:entry.kind, item:E.itemPart(entry.item), cloth:entry.cloth });
-    var pal = glovePalette(worn, st);
-    A.gripFront(ctx, part.body, side, g, { fill:pal.base, line:pal.line, mitt:!!st.mitt }, part.quality);
+    var pal = glovePalette(worn, st), k = part.kit;
+    /* shaded as the gloves layer shades the hand, which has no side */
+    var shaded = Object.assign(shadeAs(worn, st, pal), { side:0, layer:'hands' });
+    A.gripFront(ctx, part.body, side, g, { fill:pal.base, line:pal.line, mitt:!!st.mitt,
+      shade:k && k.formShade ? function (path) { k.formShade(ctx, shaded, path); } : null }, part.quality);
     return true;
   }
   FB.portraitGloves = { grip:paintGrip };

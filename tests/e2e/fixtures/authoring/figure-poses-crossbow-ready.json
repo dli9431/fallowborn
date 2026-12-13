@@ -4,15 +4,13 @@
     "crossbowReady": {
       "arms": {
         "right": {
-          "shoulder": { "at": "shoulder", "x": 0, "y": 0 },
-          "elbow": { "at": "waist", "x": 0.78, "y": -0.04, "female": { "x": 0.72 } },
-          "wrist": { "at": "waist", "x": 0.5, "y": -0.36, "female": { "x": 0.46 } },
+          "wrist": { "at": "waist", "x": 0.5, "y": -0.36, "z": 0.45, "female": { "x": 0.46 } },
+          "swivel": 70,
           "hand": "holding"
         },
         "left": {
-          "shoulder": { "at": "shoulder", "x": 0, "y": 0 },
-          "elbow": { "at": "waist", "x": 0.7, "y": -0.1, "female": { "x": 0.64 } },
-          "wrist": { "at": "waist", "x": 0.2, "y": -0.42, "female": { "x": 0.18 } },
+          "wrist": { "at": "waist", "x": 0.2, "y": -0.42, "z": 0.55, "female": { "x": 0.18 } },
+          "swivel": 60,
           "hand": "open"
         }
       },

@@ -2403,15 +2403,17 @@ the `knee`, `ankle` and `sole`. The bust's frame has `neckBase`, `chest` and eac
 #### Pose records
 
 `FBDATA.figurePoses` (data/figure_poses.js) holds pose records. A record's `arms` give, for the
-right and left side, `shoulder`, `elbow` and `wrist` targets and a `hand` form (relaxed, fist,
-open, clasped, onBelt, onHilt or holding). A target is `{ at, x, y }`: a frame point (shoulder,
-neckBase, chest, bust, waist, hip, knee, ankle or sole) and an offset in head units, x outward
-from the figure's middle and y downward, with optional `female: { x, y }` offsets used on a
-woman's frame. A record may add `anchor: { side, x, y, angle }`, where a held item sits
-relative to that side's wrist, in head units and degrees. The record marked `default: true`
-is the pose every figure takes: `today`, which reproduces today's arms exactly (shoulder at the
-joint, elbow and wrist at the waist and hip with the built-in offsets, a relaxed hand). The
-descriptor's pose selection asks js/portrait_poses.js (see Pose records and role rules).
+right and left side, a `wrist` target, an optional `swivel` and `shrug`, and a `hand` form
+(relaxed, fist, open, clasped, onBelt, onHilt or holding). A target is `{ at, x, y, z }`: a
+frame point (shoulder, neckBase, chest, bust, waist, hip, knee, ankle or sole) and an offset in
+head units, x outward from the figure's middle, y downward and z toward the viewer, with
+optional `female: { x, y, z }` offsets used on a woman's frame. `swivel` turns the elbow about
+the line from shoulder to wrist, in degrees from out to the side (0) toward the back (90).
+`shrug: { x, y }` moves the shoulder off its joint. A record may add
+`anchor: { side, x, y, angle }`, where a held item sits relative to that side's wrist, in head
+units and degrees. The record marked `default: true` is the pose every figure takes: `today`,
+the relaxed arm with the wrist beside the hip and a relaxed hand. The descriptor's pose
+selection asks js/portrait_poses.js (see Pose records and role rules).
 
 #### Preview painter
 
@@ -2542,21 +2544,57 @@ figure on the ground and moves its unpainted 3D anchors to match the frame.
 ### Arms and hands from pose records
 
 The arms and hands block of js/portrait_anatomy.js draws the sleeves and hands from the
-figure's pose record: the selected record, else the default. A side's arm is the record's
-`shoulder`, `elbow` and `wrist` targets, held to the body. The shoulder stays within 0.12 head
-units of the frame's shoulder joint, so a pose may shrug or drop it but never detaches the arm.
-The elbow stays beside the torso: at most half the elbow's width overlaps the frame's chest,
-waist and hip outline at that height. A record without usable targets for a side takes the
-default record's arm, and a hand form that is missing or unknown draws as `relaxed`.
+figure's pose record: the selected record, else the default. The arm has two fixed lengths,
+measured on the body's own frame from the arm at rest (the elbow 0.8 head units out at the waist
+line, 0.74 on a woman's frame, and the wrist 0.79 out, 0.76, just above the hip line), so build,
+age and sex scale it with the body and no pose stretches it. The arm is solved in three
+dimensions: x outward, y down and z toward the viewer, the drawing plane at z 0. The shoulder
+is the frame's joint, moved by the record's `shrug` by at most 0.12 head units, so a pose may
+shrug or drop it but never detaches the arm. The wrist goes to the record's target; one out of
+reach stops at full reach on the line toward it. The elbow then lies on the circle of points
+the upper arm's length from the shoulder and the forearm's length from the wrist, and the
+`swivel` picks the point on it. The elbow must clear the torso, whose cross-section is an
+ellipse as wide as the frame's chest, waist and hip outline at that height and three quarters
+as deep, grown so at most half the elbow's width overlaps it: on the drawing plane that is the
+torso's side alone, while an elbow in front of the body clears it sooner. An elbow inside it
+takes the nearest swivel, in 10 degree steps either side of the one asked for, that clears it,
+or the one that sets it furthest out. The joints are drawn by dropping z, so a forearm that
+comes toward the viewer draws shorter. A record without a usable wrist for a side takes the
+default record's arm, and a hand form that is missing or unknown draws as `relaxed`
+(`FB.portraitAnatomy.armLengths`, `elbowClearance`).
 
 The sleeve is the arm's outline. Its cap starts inside the joint on the frame's shoulder line (the
 joint's `slope`), rises a little over the joint and rounds down the outside of the arm. The upper
-arm tapers from the shoulder (`armR`) to the elbow (0.84 `armR`). The bend is joined along its
-bisector, so a bent elbow keeps its width and comes to a point on the outside. The forearm
-swells below the elbow and narrows to the wrist (`wristR`). The armhole seam closes the outline
-from the armpit back to the cap. The sleeve detail follows the same joints: plate lines and a
-couter turned with the elbow, quilting down both sides of the arm, and the cuff across the
-forearm just above the wrist.
+arm tapers from the shoulder (`armR`) to the elbow (0.84 `armR`). A straight or gently bent arm
+is joined along the bend's bisector, so the elbow keeps its width and comes to a point on the
+outside. The forearm swells below the elbow and narrows to the wrist (`wristR`). The armhole
+seam closes the outline from the armpit back to the cap. A folded arm, bent past about 70
+degrees or with its forearm drawn shorter than 0.7 of its length, is drawn as two tubes
+instead: the upper arm left open at the elbow, and over it the forearm as a closed tube with a
+round cap at the elbow and, where the forearm comes toward the viewer, an elliptical end at the
+wrist whose depth follows how far it does (`FB.portraitAnatomy.foreTube` gives that forearm's
+outline to the armour half-sleeves). The sleeve detail follows the same joints: plate lines and
+a couter turned with the elbow, quilting down both sides of the arm, and the cuff across the
+forearm just above the wrist, an ellipse seen end on when the forearm points at the viewer. A
+cloth kind's own cuff band does the same: on a forearm pointing at the viewer (more than 0.3 of
+its length out of the picture) the band near the wrist is drawn as the ring round the sleeve's
+opening, and the buttons up a gown's forearm are left out because they turn out of sight. Such a
+sleeve's outline rounds out at the wrist toward the viewer, as a folded forearm's does, and a
+glove's cuff on such a forearm is the ring of the cuff round the hand's root, with its shadowed
+opening inside, painted under the hand.
+
+Where the hand meets its sleeve (`FB.portraitAnatomy.handInSleeve`, before the hand paints): a
+hand on a forearm lying in the picture goes into the sleeve, so the forearm's end is clipped away
+under it and the hand's root, however the wrist bends, never shows over the sleeve. A hand on a
+forearm seen end on (`FB.portraitAnatomy.endOn`, more than 0.3 of its length out of the picture)
+comes out of the opening toward the viewer, and its outline runs back into the opening: from the
+cuff its two sides go on along the forearm's drawn direction, as wide as the hand's wrist, to the
+inside of the opening's ring, where the outline follows the ring round the far side
+(`FB.portraitArms.handShape` reports that ellipse as `opening`). The wrist is one shape with the
+hand, so a glove's fill and shading cover both alike, and the sleeve shows inside the ring beside
+it. Where the wrist goes in, the ring lies over it: the hand paints clipped away from the far half
+of the ring, from the opening out past the sleeve's ring or a wider glove cuff's, so the ring's
+line is never crossed by the wrist's outline.
 
 Each hand form has its own outline and marks, drawn in the hand's own frame from the wrist
 toward the fingertips. The drawn hand is 1.04 of the body's hand length (`handLen`) and 1.2 of
@@ -2567,7 +2605,24 @@ measures, so it stays in proportion. Every outline starts with a short wrist abo
 that tapers out of the sleeve before the hand widens. The outline's edge is stroked from the
 wrist's outer side round the fingertips to its inner side and left open across the wrist, so no
 line crosses the hand where it leaves the cuff. The inner marks are light: a thumb or palm line
-and faint finger seams.
+and finger seams.
+
+The relaxed, clasped and on-belt hands show their fingers: each fingertip is rounded, with a
+notch between it and the next, the middle finger longest and the little finger shortest, and a
+seam runs from each notch back toward the knuckles. No line crosses the back of the hand. A mitten keeps the same hand with its fingers in
+one smooth edge: each of these forms also has a mitt outline, which `FB.portraitAnatomy.handPath`
+and `handEdge` trace when asked for a mitten. Gloves with fingers trace the bare outline.
+
+The wrist bends between the forearm and the hand. The outline starts on the cuff, across the
+forearm's direction in the picture, so the hand's base lies on the sleeve's opening and never
+crosses the sleeve; only a forearm pointing straight at the viewer uses the hand's own direction.
+When the hand points away from the forearm, the hand itself starts past the cuff, along
+the forearm, by the inner wrist's half width times the tangent of half the bend (at most a 100
+degree bend), so the inner edge of the hand meets the cuff's edge where the bend's crease is, and
+the outer side rounds over the joint in an arc. A straight wrist starts the hand on the cuff as
+before, and so does a gripping hand, which goes on along the forearm or into its fist. Gloves
+follow the same outline (`FB.portraitArms.handShape` reports the cuff as `cuff`:
+its point, the forearm's drawn direction and the side the hand turns to).
 
 - `relaxed`: the hand turned in beside the thigh. It shows the back of the hand and the thumb
   on its inner side, hanging beside the forefinger, with the fingers together and curled a
@@ -2579,27 +2634,36 @@ and faint finger seams.
   little below them. Each wrist is set 0.62 of the drawn hand from that point on its own side,
   so the fingers of each hand pass the point and overlap the other hand. A hand clasped alone
   meets the figure's middle at its wrist's height. The left hand is drawn over the right.
-- `onBelt`: the back of the hand, bent down at the wrist with the fingers together over the
-  belt. The belt is painted after the hands, so it crosses the fingertips as if they were
-  hooked behind it.
+- `onBelt`: the back of the hand, the wrist a little above the belt and the hand bent down at
+  it with the fingers together over the front of the belt. The thumb is tucked behind the belt:
+  its base swells out of the wrist on the inner side as part of the hand, with no line between
+  them, and goes behind the belt at its top edge (`FB.portraitAnatomy.thumbBase`, painted after
+  the hand's edge down to the belt's or cord's top, so the belt shows where the rest of it goes).
+  Below the belt the inner side is the forefinger's edge. The finger seams run from the tips about
+  halfway up the hand.
 - `onHilt` and `holding`: the back of a closed hand around its grip, 0.36 of the drawn hand
   from the wrist. When the record's `anchor` names the hand's side, the hand points at the
-  anchor and stretches to between 0.7 and 1.3 of its drawn length, so it closes exactly on any
-  anchor 0.25 to 0.47 drawn hand lengths from the wrist. With no anchor on its side, the hand
-  hangs and grips an upright item. The other gripping hand of a pose with an anchor grips the
-  same item's axis. The closed hand is seen edge on: behind the item only the wrist and a
-  narrow back of the hand show, and over it the front of the grip
+  anchor, stretches to between 0.7 and 1.3 of its drawn length and closes on the anchor itself.
+  With no anchor on its side, the hand goes on along the forearm, drawn as short as the
+  forearm's own share of the picture (at least a quarter of its length), so a forearm coming
+  toward the viewer has the fist over its end and the wrist hidden behind the fingers; the item
+  lies across the palm, inward of the hand's line by 0.45 hand widths as far as the hand runs
+  along the item, so the wrist joins the knuckles' side of the fist. The other gripping hand of
+  a pose with an anchor grips the same item's axis. The closed hand is seen edge on: behind the
+  item only the wrist and the back of the hand up to the grip show, and over it the front of
+  the grip
   (`FB.portraitAnatomy.gripFront`) is drawn on the held item's axis. That fist is about one
   hand width across and 1.7 tall: the four fingers stack down the item, forefinger on top and
   the little finger shortest, each wrapping across the front of the item from a smooth knuckle
   edge on the outer side to its own rounded tip on the inner side, with a crease between each
-  pair. The thumb wraps the other way: it comes out of the palm on the inner side over the
-  forefinger's tip, which it covers, and bends across the fist low, its pad over the crease
-  between the forefinger and the middle finger so the forefinger shows above it. It is a little
-  thicker than a finger and shorter, its tip pointing toward the knuckles on the outer side,
-  with a faint line at its joint. The
+  pair. The thumb closes the other way: it rises up the inner side over the forefinger's curled
+  tip, which it covers, seen end on with its tip pointing up the item and the nail showing along
+  its outer edge. It stands from the crease under the forefinger to the top of the fist, a little
+  over the fist's inner edge and well short of the knuckles. The
   carried stage draws the same front again over a gripped item, so the item passes behind the
-  fingers instead of over the hand.
+  fingers instead of over the hand. An item whose carry record sets `grasp` to `pinch` (a book)
+  is held by an edge, the fingers across its front and the thumb behind it: both stages draw the
+  fingers and leave the thumb out (`body.gripAxes` and the grip carry `pinch`).
 - A hand that closes on a carried item takes the `holding` form unless its pose already names
   a gripping form (`onHilt` or `holding`). Before the hands paint, the figure asks the carry
   records (`FB.portraitCarry.fists`) which hands close on an item and sets `body.gripAxes` by
@@ -2608,23 +2672,27 @@ and faint finger seams.
   grip over it are one hand. An empty hand keeps its pose's form.
 - An `onHilt` hand rests on a weapon sheathed at its own hip. The carried stage takes that
   hand's sheathed item, or else the other hand's, which then hangs on the hilt hand's side
-  (`FB.portraitArms.hiltSide`, `FB.portraitCarry.sheathed`). The fist closes on the middle of
-  the hilt, 0.38 of its length above the scabbard's mouth, on the scabbard's axis:
+  (`FB.portraitArms.hiltSide`, `FB.portraitCarry.sheathed`). The fist closes round the
+  scabbard's throat under the guard, 0.4 of the hilt's length below the scabbard's mouth, on the
+  scabbard's axis, so the arm hangs long with the elbow out at the waist instead of folding up to
+  reach the grip:
   `body.gripAxes` carries that point as well as the axis, the hand aims at it, and the wrist
-  is set the grip reach from it toward the wrist the pose names, so the elbow and forearm
-  bend to put the hand on the hilt.
+  is set the grip reach from it toward the wrist the pose names. The arm is then solved twice
+  more with the wrist the grip reach from the hilt toward the elbow it got, so the hilt lies on
+  the forearm's line and the hand goes on straight from the sleeve.
 
 A record's `anchor` is `{ side, x, y, angle }`. `side` is `right` or `left` (or -1 or 1), and x
 and y offset the anchor from that side's wrist in head units, x outward. The angle, in degrees,
 is the held item's axis: 0 points the item straight up from the grip, and a positive angle leans
 its top outward on that side.
 
-The default record, `today`, is the relaxed base pose. Each shoulder is on its joint. The elbow
-sits 0.8 head units out at the waist (0.74 on a woman's frame), a little away from the body.
-The wrist is 0.79 out (0.76 on a woman's frame) and 0.06 head units above the hip line, below a
-short doublet's hem and well above knee-length, armour and floor-length hems. That gives a slight
-bend at the elbow, with both hands relaxed and turned in beside the thighs, outside a knee-length
-hem. Figures paint this pose until pose selection chooses another record.
+The default record, `today`, is the relaxed base pose. Each shoulder is on its joint and the
+wrist is the arm's resting wrist, 0.79 head units out (0.76 on a woman's frame) and 0.06 above
+the hip line, below a short doublet's hem and well above knee-length, armour and floor-length
+hems, so the elbow sits at its resting point 0.8 out at the waist (0.74), a little away from the
+body. That gives a slight bend at the elbow, with both hands relaxed and turned in beside the
+thighs, outside a knee-length hem. Figures paint this pose until pose selection chooses another
+record.
 
 `FB.portraitArms` gives the figure's other painters what the arms do:
 
@@ -2638,7 +2706,8 @@ hem. Figures paint this pose until pose selection chooses another record.
 - `poseAnchor(body)`: the anchor's side, point and axis.
 - `armGeometry(body, side)`: the sleeve's joints, directions, normals and radii.
 
-`FB.portraitAnatomy.armPoints` also reports each side's hand form and clasp point.
+`FB.portraitAnatomy.armPoints` also reports each side's hand form and clasp point, and the depth
+of the shoulder, elbow and wrist (`shoulderZ`, `elbowZ`, `wristZ`).
 `FB.portraitAnatomy` also gives `handPath` (the closed outline, to fill or clip), `handEdge` (the
 outline open at the wrist, to stroke), `handMarks`, `paintHand` (a bare hand, as the hands stage
 draws it) and `gripFront`. Painting stays pure; the pose record adds no saved state.
@@ -2648,10 +2717,20 @@ draws it) and `gripFront`. Painting stays pure; the pose record adds no saved st
 data/figure_poses.js holds seven selectable pose records beside `today`: `relaxed` (the same
 arms), `handOnBelt`, `handOnHilt`, `clasped`, `holdingBook`, `holdingTool` and `holdingWeapon`.
 The resting arm of `handOnBelt`, `handOnHilt`, `holdingBook`, `holdingTool` and `holdingWeapon`
-is the same arm as `today`'s. `clasped` bends both elbows at the waist and lets the forearms
-fall in to meet below the belt. `holdingBook` holds the book upright against the chest in the
-left hand, closed on its lower edge. `handOnHilt` cocks the left elbow out and up with the hand
-on the hilt.
+is the same arm as `today`'s. `handOnBelt` brings the right wrist forward to the front of the
+belt. `clasped` keeps both elbows back at the sides and brings the forearms forward to meet in
+front below the belt. `holdingBook` holds the book upright against the chest in the left hand,
+the hand closed on the book's outer edge with the fingers across its cover (the book's carry
+record sets `gripX`, so the book lies inward of the hand on either side, and a book carried at
+the side hangs from its edge the same way), the elbow down at the side and the forearm coming
+toward the viewer.
+`handOnHilt` sets the left elbow out and a little back with the hand on the hilt.
+`holdingWeapon` holds the weapon upright with the forearm forward and the elbow back at the
+side, and `holdingTool` holds the tool at the right side the same way, its wrist a little lower.
+In both the forearm comes toward the viewer, so the wrist is seen end on behind the fist and the
+sleeve's opening faces the viewer. Both anchor the shaft straight below the wrist, 0.04 head
+heights down, so the fist sits over the sleeve's opening and only the rim of its ring shows round
+the fist.
 The same table holds the rule rows. A rule row is an entry with `select` naming a pose record,
 a `weight` and optional conditions: `tier` and `rank` ranges (the figure's station band and the
 character's realm rank), `roles` and `notRoles` (career roles, primary or secondary), `stages`
@@ -2882,7 +2961,10 @@ colour; mittens keep only the thumb and palm lines. Plain gloves are leather (`l
 short band cuff, mittens are wool (`cloths`) with a ribbed cuff and trim stripes across the
 wrist, mail mittens are the same outline filled with a mail tile, and gauntlets are plate
 (`metals`) with a flared cuff, lames across the back and rivets. A gripping hand's front is drawn
-in the glove's colours. The carried stage passes the worn gloves on the carried part (`gloves`),
+in the glove's colours and shaded as the gloved hand is, so the fist and the forearm are one
+tone; a mitten's fist has one smooth inner edge and no finger creases. Leather and wool gloves
+shade with the hand's cloth; mail and plate shade in their own metal, so the steel is not tinted.
+The carried stage passes the worn gloves on the carried part (`gloves`),
 and `FB.portraitGloves.grip` draws the front of a gloved grip over a carried item for the hands
 the gloves cover; an uncovered hand keeps the bare front.
 
