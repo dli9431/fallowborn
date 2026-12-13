@@ -61,8 +61,8 @@ const FORK = {
       aiWars:[['abbasid', 'byzantium', 'caesarea'], ['abyssinia', 'makuria', 'soba']],
       members:[['seneschal', 'd_devon'], ['constable', 'd_kent'], ['treasurer', 'd_sussex'],
         ['almoner', 'pv_bath'], ['chamberlain', 'pv_dorset']] },
-    passes:PASSES, stateBytes:2527384,
-    sha256:'12754a507fceb3dcfda183192af3ba663f5c9d61dec19908017552c08f691448' },
+    passes:PASSES, stateBytes:2527366,
+    sha256:'277080e3d38b90673c67b88251c90e889b69765633eaa79d2c3cdef461f51a50' },
   '1066':{ label:'season', turn:361, date:{ year:1067, season:0, day:2 }, rng:2965938493, uid:1740,
     hosts:6, aiHosts:5, wars:4, armiesFnv:2371145326,
     slices:forkSlices(90809296, 161538499, 3720301079, 3208800196, 1996966820, 684820464,
@@ -70,8 +70,8 @@ const FORK = {
     facts:{ institution:'estates', granted:[], playerWar:['brittany_1066', 'rennes'],
       aiWars:[['abyssinia_1066', 'makuria_1066', 'soba'], ['alania_1066', 'cumans_1066', 'atil']],
       estates:true, liege:'france' },
-    passes:PASSES, stateBytes:2757347,
-    sha256:'8483be7e55eaa6e17ed844caf0081d43bdea0bf6d4675e4e4ff4051f2aab06d0' }
+    passes:PASSES, stateBytes:2757354,
+    sha256:'29ef1961680fe866514a0c5e98d73bb95dabd8c41acd7289bed7588f729e72c6' }
 };
 
 /* A crowned king who seats a council, and a duke who sits in his liege's

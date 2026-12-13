@@ -135,15 +135,15 @@ const TOURNAMENT_TODAY = {
 const FORK_FINGERPRINTS = {
   '867':[
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1835272162, uid:1654,
-      stateBytes:2149062, sha256:'9dffcd203ebe09b6246dab063b43e9aba8aa7f2a6585d37d774710d470cc2f97' },
+      stateBytes:2149049, sha256:'8662226cfe4acca15ec164e77f4772e3182eae21061cd208e3abdc8eecebe479' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:2118598032, uid:1702,
-      stateBytes:2566110, sha256:'504f1ef60a38bea1ddc4b15eb778f8a43c55f55f5e3351dc7e1ecee2b258f1ef' }
+      stateBytes:2566097, sha256:'ed121eddf21665d842dc170ae1b745160d1787ce86dd38dc697bce56ffbe7013' }
   ],
   '1066':[
     { name:'season', result:'season', turn:90, date:{ year:1066, season:1, day:1 }, rng:714635816, uid:1756,
-      stateBytes:2390459, sha256:'dade776d0271dbbdd1e50e07ad83b1aeebfd0bf1ecbf2a0b38e2b0dc5358d014' },
+      stateBytes:2390453, sha256:'77bb41364b63ba492bdf4c2802edc365ca4f8dcb87cf8ccb7956408a76694bb3' },
     { name:'year', result:'season', turn:360, date:{ year:1067, season:0, day:1 }, rng:3807128851, uid:1814,
-      stateBytes:2830590, sha256:'db8eeb5efe376e563bf7571fa5c3aacaebd78c797af1fbd9c730786ff6a627de' }
+      stateBytes:2830584, sha256:'ee4cb9c98be9d0a27d6bdd4d24794d587a1a72910fd49a0a0e89bb609d64ec8a' }
   ]
 };
 

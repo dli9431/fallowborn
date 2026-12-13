@@ -143,8 +143,9 @@ test('schema checks nested types, bounds, references, reserved keys and pure pre
 
 for(const item of [{name:'industry laws',mod:laws,root:'industryLaws',id:'river_market_hearing',field:'fee',bad:-1},
   {name:'production recipes',mod:iron,root:'productionRecipes',id:'smelt_ore',field:'workDays',bad:0}]){
-  // Every validation composes the whole catalogue, so the API and the Mods
-  // screen each prove rejection and acceptance on their own page.
+  // Every validation composes the whole catalogue, so the API proves rejection
+  // and acceptance on its own page, and the Mods screen proves rejection and
+  // acceptance on one page each.
   test(item.name+' ordinary JSON import accepts valid data and rejects malformed data atomically',async function({page},info){
     await openGame(page,info);
     const invalid=JSON.parse(JSON.stringify(item.mod));invalid[item.root][item.id][item.field]=item.bad;
@@ -154,13 +155,16 @@ for(const item of [{name:'industry laws',mod:laws,root:'industryLaws',id:'river_
     expect(await page.evaluate(function(){return {data:JSON.stringify(FBDATA),rng:FB.getRngState(),uid:FB.getUidCounter(),storage:JSON.stringify(localStorage)};})).toEqual(before);
     expect(await page.evaluate(function(mod){return FB.mods.validate(mod);},item.mod)).toEqual([]);
   });
-  test(item.name+' ordinary JSON import through the Mods screen accepts valid data and rejects malformed data atomically',async function({page},info){
+  test(item.name+' ordinary JSON import through the Mods screen rejects malformed data atomically',async function({page},info){
     await openGame(page,info);
     const invalid=JSON.parse(JSON.stringify(item.mod));invalid[item.root][item.id][item.field]=item.bad;
     const before=await page.evaluate(function(){return {data:JSON.stringify(FBDATA),rng:FB.getRngState(),uid:FB.getUidCounter(),storage:JSON.stringify(localStorage)};});
     await applyModViaScreen(page,{name:'invalid-definitions.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalid),'utf8')},{expectRejection:'Mod requirements failed:'});
     await expect(page.locator('#toasts .toast').filter({hasText:'Mod requirements failed:'})).toContainText(item.id);
     expect(await page.evaluate(function(){return {data:JSON.stringify(FBDATA),rng:FB.getRngState(),uid:FB.getUidCounter(),storage:JSON.stringify(localStorage)};})).toEqual(before);
+  });
+  test(item.name+' ordinary JSON import through the Mods screen accepts valid data',async function({page},info){
+    await openGame(page,info);
     await applyModViaScreen(page,{name:'valid-definitions.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(item.mod),'utf8')},{expectedCount:1});
     expect(await page.evaluate(function(item){return FBDATA[item.root][item.id];},item)).toEqual(item.mod[item.root][item.id]);
   });

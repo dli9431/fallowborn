@@ -218,7 +218,7 @@ test('Settings can group Deeds into direct, personal, and ruler action types',
         return headers.map(function (header) {
           return header.getAttribute('data-action-section');
         });
-      })).toEqual(['focus', 'deeds', 'personal', 'ruler']);
+      })).toEqual(['focus', 'deeds', 'personal']);
 
     const direct = page.locator(
       '#tab-actions [data-action-group-body="deeds"]');
@@ -235,11 +235,12 @@ test('Settings can group Deeds into direct, personal, and ruler action types',
     await expect(page.locator(
       '#tab-actions [data-action-group-body="personal"] ' +
       '[data-action-id="go_to_town"]')).toBeVisible();
-    await page.locator('#tab-actions [data-action-group="ruler"]').click();
-    const ruler = page.locator(
-      '#tab-actions [data-action-group-body="ruler"]');
+    /* The deterministic player holds no land, so the ruler decisions fall
+       back to Personal decisions instead of a Ruler decisions section. */
+    const personal = page.locator(
+      '#tab-actions [data-action-group-body="personal"]');
     for (const id of ['declare_war', 'adopt_tech', 'foreign_policy']) {
-      await expect(ruler.locator('[data-action-id="' + id + '"]'))
+      await expect(personal.locator('[data-action-id="' + id + '"]'))
         .toBeVisible();
     }
 

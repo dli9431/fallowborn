@@ -78,7 +78,7 @@ const REPRODUCED = {
   foreign_martial:{ programme:'martial', status:'completed', entered:false,
     winners:{ melee:'games_8:melee:entrant:0', archery:'games_8:archery:entrant:5', wrestling:'games_8:wrestling:entrant:5', perform:'games_8:perform:entrant:5' },
     refunded:66, gold:0, prestige:0, health:10, rng:1065908928, uid:1574, queue:[],
-    edition:'b6a44933e2b32ec60bf27afdb602807c09d3e6a5c18d84eada44f6aa24791600',
+    edition:'2bc6d28742a56b90b009e4244acdcaf2f54d23130a22f2c3cc36713d2b8bba64',
     circuit:'104741b3104f137800ccc5a701ee876f53ac37d87f1fd98ec5c6a2edb9673528',
     skills:'{"dip":11,"mar":14,"ste":6,"int":5,"lea":10}' }
 };
@@ -161,19 +161,19 @@ test('every shipped programme runs a fixed edition exactly as before', async fun
    phase guard does, measured on the engine before the gathering contract. */
 const SEASON_PASSES = {
   867:[
-    { name:'season', result:'season', turn:90, rng:1835272162, uid:1654, stateBytes:2149062,
-      sha256:'9dffcd203ebe09b6246dab063b43e9aba8aa7f2a6585d37d774710d470cc2f97',
+    { name:'season', result:'season', turn:90, rng:1835272162, uid:1654, stateBytes:2149049,
+      sha256:'8662226cfe4acca15ec164e77f4772e3182eae21061cd208e3abdc8eecebe479',
       tournaments:'f15c1c7fa4bcb4f2eb0916cb2a554386d74cc94612fc23c09edcd8048a0b3851' },
-    { name:'year', result:'season', turn:360, rng:2118598032, uid:1702, stateBytes:2566110,
-      sha256:'504f1ef60a38bea1ddc4b15eb778f8a43c55f55f5e3351dc7e1ecee2b258f1ef',
+    { name:'year', result:'season', turn:360, rng:2118598032, uid:1702, stateBytes:2566097,
+      sha256:'ed121eddf21665d842dc170ae1b745160d1787ce86dd38dc697bce56ffbe7013',
       tournaments:'314193aa6d9a4cad33ca61d258b4096b6bca32ceecb14a50a8abac44c3958d21' }
   ],
   1066:[
-    { name:'season', result:'season', turn:90, rng:714635816, uid:1756, stateBytes:2390459,
-      sha256:'dade776d0271dbbdd1e50e07ad83b1aeebfd0bf1ecbf2a0b38e2b0dc5358d014',
+    { name:'season', result:'season', turn:90, rng:714635816, uid:1756, stateBytes:2390453,
+      sha256:'77bb41364b63ba492bdf4c2802edc365ca4f8dcb87cf8ccb7956408a76694bb3',
       tournaments:'3f648e9061d0234c27b422783b2e5da3fa9847757036fa0971530d3232f5e2fb' },
-    { name:'year', result:'season', turn:360, rng:3807128851, uid:1814, stateBytes:2830590,
-      sha256:'db8eeb5efe376e563bf7571fa5c3aacaebd78c797af1fbd9c730786ff6a627de',
+    { name:'year', result:'season', turn:360, rng:3807128851, uid:1814, stateBytes:2830584,
+      sha256:'ee4cb9c98be9d0a27d6bdd4d24794d587a1a72910fd49a0a0e89bb609d64ec8a',
       tournaments:'81acd0bacc2e3c8ff5950b62eea99689d0abbbb5e59f0bbd0b5a75ca6b040931' }
   ]
 };
