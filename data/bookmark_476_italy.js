@@ -73,7 +73,15 @@ FBDATA.bookmarkRegions476['italy'] = {
       government:'federate_polity',
       governingIdentity:{ eliteCultureId:'gothic', eliteFaithId:'homoian', legalIdentityId:'gothic_custom',
         tolerance:'preference', taxation:'equal', justicePolicy:'personal' },
-      ruler:{ name:'Odoacer', sex:'m', culture:'gothic', born:433, mar:12, trait:'ambitious' } },
+      ruler:{ name:'Odoacer', sex:'m', culture:'gothic', born:433, mar:12, trait:'ambitious' },
+      royalCourt:{ founderId:'edeko', rulerFatherId:'edeko', rulerMotherId:'mother', spouseId:'sunigilda',
+        members:[
+          { id:'edeko', name:'Edeko', sex:'m', born:405, culture:'gothic', religion:'homoian', alive:false, died:469 },
+          { id:'mother', generated:true, sex:'f', born:410, culture:'gothic', religion:'homoian', alive:false },
+          { id:'onoulphus', name:'Onoulphus', sex:'m', born:435, culture:'gothic', religion:'homoian', fatherId:'edeko', motherId:'mother', mar:9, homeProvinceId:'constantinople' },
+          { id:'sunigilda', name:'Sunigilda', sex:'f', born:442, culture:'gothic', religion:'homoian', spouseId:'ruler', homeProvinceId:'pavia' },
+          { id:'thela', name:'Thela', sex:'m', born:465, culture:'gothic', religion:'homoian', fatherId:'ruler', motherId:'sunigilda', homeProvinceId:'pavia' }
+        ] } },
     { id:'rugi_476', name:'Rugian Kingdom', color:'#87987e', capital:'wien', aggression:0, rank:3, religion:'homoian', techTraditions:['latin'],
       governingIdentity:{ eliteCultureId:'rugian', eliteFaithId:'homoian', legalIdentityId:'gothic_custom',
         tolerance:'preference', taxation:'equal', justicePolicy:'personal' },

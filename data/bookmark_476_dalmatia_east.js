@@ -344,7 +344,15 @@ FBDATA.bookmarkRegions476['dalmatia_east'] = {
       government:'roman_civic',
       governingIdentity:{ eliteCultureId:'roman', eliteFaithId:'nicene', legalIdentityId:'late_roman',
         tolerance:'preference', taxation:'equal', justicePolicy:'personal' },
-      ruler:{ name:'Julius Nepos', sex:'m', culture:'roman', born:430, mar:9, trait:'proud' } },
+      ruler:{ name:'Julius Nepos', sex:'m', culture:'roman', born:430, mar:9, trait:'proud' },
+      royalCourt:{ rulerFatherId:'nepotianus', rulerMotherId:'mother', spouseId:'wife',
+        members:[
+          { id:'nepotianus', name:'Nepotianus', sex:'m', born:400, culture:'roman', religion:'nicene', alive:false, died:465 },
+          { id:'maternal_grandfather', generated:true, sex:'m', born:375, culture:'roman', religion:'nicene', alive:false },
+          { id:'mother', generated:true, sex:'f', born:405, culture:'roman', religion:'nicene', fatherId:'maternal_grandfather', alive:false },
+          { id:'marcellinus', name:'Marcellinus', sex:'m', born:408, culture:'roman', religion:'nicene', fatherId:'maternal_grandfather', alive:false, died:468 },
+          { id:'wife', generated:true, sex:'f', born:445, culture:'greek', religion:'chalcedonian', spouseId:'ruler', homeProvinceId:'split' }
+        ] } },
     { id:'byzantium', name:'Eastern Roman Court', color:'#a04fb0', capital:'constantinople',
       aggression:0, rank:4, religion:'chalcedonian', techTraditions:['byzantine'],
       government:'roman_civic',
