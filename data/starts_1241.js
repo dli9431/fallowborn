@@ -48,6 +48,13 @@ FBDATA.startScenarios_1241 = [
     desc:'Lead the Mongol western command from Volodymyr, with columns already deep in Poland and Hungary.',
     tier:1, profession:'soldier', gold:20, prestige:20, piety:0,
     landlessRank:{ tier:6, title:'Khan' },
+    /* Jochi died in 1227. Shiban is the commander of the southeast column,
+       bound to his opening actor so brother and commander are one person. */
+    family:{ playerMemberId:'batu', founderId:'jochi', members:[
+      { id:'jochi', name:'Jochi', sex:'m', born:1182, culture:'mongol_1241', religion:'tengri', alive:false, died:1227 },
+      { id:'batu', name:'Batu', sex:'m', born:1205, culture:'mongol_1241', religion:'tengri', fatherId:'jochi', actorId:'batu_1241' },
+      { id:'shiban', name:'Shiban', sex:'m', born:1208, culture:'mongol_1241', religion:'tengri', fatherId:'jochi', actorId:'shiban_1241' }
+    ] },
     familyPresets:{ standard:{ name:'Batu in the field', diff:'about age 36 · western command', desc:'You lead alone. Your wives and sons do not begin at your side.' } },
     onboarding:'ruler',
     intro:'You are Batu, grandson of Genghis Khan, leading the western command under Ogodei’s commission. Your columns stand at Volodymyr, Krakow, Cluj and Gyula, each with its own food and fighters, and your own purse is kept apart from the command’s account. Every land you take must be won in the field. Open Mobile coalition in Deeds to review your commanders and supplies.' }

@@ -88,8 +88,10 @@
     if (!plain(b) || Object.keys(b).sort().join(',') !== 'charId,memberId,realmId,version' || b.version !== 1 || !profile ||
         b.realmId !== sc.mobilePrincipal.realmId || b.memberId !== sc.mobilePrincipal.memberId ||
         s.start.rulerRealmId !== undefined || s.start.existingPerson !== undefined || s.start.originalPrincipal !== undefined ||
-        b.charId !== s.player.houseFounderId) bad();
-    var c = s.chars[b.charId];
+        typeof s.player.houseFounderId !== 'string') bad();
+    var c = s.chars[b.charId], founder = s.chars[s.player.houseFounderId];
+    // The principal founds the house unless a declared ancestor does.
+    if (!c || !founder || founder !== c && !ancestorOrSelf(s, founder, c)) bad();
     if (!c || own(c,'id') && c.id !== b.charId || c.born !== profile.person.born || c.sex !== profile.person.sex) bad();
     if (profile.binding && (!s.bookmarkSetup || s.bookmarkSetup.actors[profile.binding.person.actorId] !== b.charId)) bad();
     // This is original selection provenance. Death, replacement, departure,
@@ -397,6 +399,252 @@
           m.fatherId && c.fatherId !== selectedCharId(b.realmId, m.fatherId) ||
           m.motherId && c.motherId !== selectedCharId(b.realmId, m.motherId)) bad();
     });
+  };
+  /* Historical families. A ruler or court person begins inside the
+     royalCourt of the realm declaration. A command, original-principal,
+     mobile-principal or church office start declares its family on the start
+     in the same member shape (scenario.family):
+       playerMemberId  the member who is the start's own person
+       founderId       optional: the player or an ancestor, the house founder
+       dynasty         optional house name for members without one
+       members         1 to 64 royalCourt members; actorId binds a member to
+                       an existing opening actor, so actor and relative are
+                       one character
+     Siblings follow from shared parents. Pure: reads data only. */
+  var FAMILY_LIMIT = 64;
+  var FAMILY_FIELDS = ['id','name','generated','sex','born','culture','religion','alive','died','mar','trait',
+    'homeProvinceId','fatherId','motherId','spouseId','actorId'];
+  function startFamilyKind(scenario) {
+    if (!scenario || scenario.existingPerson !== undefined) return null;
+    if (scenario.originalPrincipal !== undefined) return 'originalPrincipal';
+    if (scenario.mobilePrincipal !== undefined) return 'mobilePrincipal';
+    if (typeof scenario.rulerRealmId !== 'string' || typeof scenario.governmentForm !== 'string' ||
+        !own(FBDATA.governmentForms, scenario.governmentForm) || FB.governments.problems(scenario.governmentForm).length) return null;
+    var use = FB.governments.resolve(scenario.governmentForm).use.succession;
+    return use.commandLeadership ? 'command' : use.officeBound ? 'office' : null;
+  }
+  // The opening actor who is the start's own person, or null without one.
+  function startFamilyPlayerActor(scenario, bookmark, kind) {
+    var b = kind === 'originalPrincipal' ? scenario.originalPrincipal : kind === 'mobilePrincipal' ? scenario.mobilePrincipal : null;
+    if (kind === 'originalPrincipal') return plain(b) && typeof b.actorId === 'string' ? b.actorId : null;
+    var rid = b ? plain(b) && b.realmId : scenario.rulerRealmId;
+    var realm = (bookmark.realms || []).find(function (r) { return r && r.id === rid; });
+    if (kind === 'command') return realm ? FB.startCommandActorId(bookmark, realm, scenario.governmentForm) : null;
+    if (kind !== 'mobilePrincipal') return null;
+    var opening = realm && realm.mobile && realm.mobile.opening;
+    var binding = opening && Array.isArray(opening.principals) && opening.principals.find(function (row) {
+      return row && row.memberId === b.memberId;
+    });
+    return binding && binding.person && typeof binding.person.actorId === 'string' ? binding.person.actorId : null;
+  }
+  FB.startFamilyFaults = function (scenario, bookmark) {
+    var f = scenario && scenario.family, errors = [];
+    function fault(detail) { errors.push('family: ' + detail); }
+    if (f === undefined) return errors;
+    var kind = startFamilyKind(scenario);
+    if (!kind) return ['family: only a command, original-principal, mobile-principal or church office start declares its family; a ruler or court person uses the realm’s royalCourt.'];
+    if (!plain(f) || Object.keys(f).some(function (k) { return ['dynasty','founderId','playerMemberId','members'].indexOf(k) < 0; }) ||
+        !Array.isArray(f.members) || !f.members.length || f.members.length > FAMILY_LIMIT)
+      return ['family: needs playerMemberId and 1 to ' + FAMILY_LIMIT + ' members, with optional dynasty and founderId.'];
+    if (!bookmark || !bookmark.date || !Number.isInteger(bookmark.date.year)) return ['family: needs a dated bookmark.'];
+    var year = bookmark.date.year, provinces = Object.create(null), members = Object.create(null), bound = Object.create(null);
+    var actors = bookmark.opening && plain(bookmark.opening.actors) ? bookmark.opening.actors : {};
+    (bookmark.provinces || []).forEach(function (p) { if (p && !p.wasteland) provinces[p.id] = p; });
+    if (f.dynasty !== undefined && (typeof f.dynasty !== 'string' || !f.dynasty.trim() || f.dynasty.length > 40))
+      fault('invalid dynasty name.');
+    f.members.forEach(function (m) {
+      if (!plain(m) || typeof m.id !== 'string' || !/^[a-z][a-z0-9_]{0,79}$/.test(m.id) || m.id === 'ruler' || members[m.id]) {
+        fault('invalid or duplicate member id.'); return;
+      }
+      members[m.id] = m;
+      if (Object.keys(m).some(function (k) { return FAMILY_FIELDS.indexOf(k) < 0; })) fault('unsupported field for ' + m.id + '.');
+      if (!(typeof m.name === 'string' && m.name.trim() && m.name.length <= 40) && m.generated !== true ||
+          m.name !== undefined && m.generated === true ||
+          m.generated !== undefined && typeof m.generated !== 'boolean' ||
+          ['m','f'].indexOf(m.sex) < 0 || !Number.isInteger(m.born) || m.born > year ||
+          !own(FBDATA.cultures, m.culture) || !FB.faithAssignable(m.religion, null) ||
+          m.alive !== undefined && typeof m.alive !== 'boolean' ||
+          m.died !== undefined && (!Number.isInteger(m.died) || m.died < m.born || m.died > year || m.alive !== false) ||
+          m.mar !== undefined && (typeof m.mar !== 'number' || !isFinite(m.mar) || m.mar < 0) ||
+          m.trait !== undefined && !own(FBDATA.traits, m.trait) ||
+          m.homeProvinceId !== undefined && !provinces[m.homeProvinceId]) fault('invalid person ' + m.id + '.');
+      if (m.actorId !== undefined) {
+        var a = typeof m.actorId === 'string' && own(actors, m.actorId) && plain(actors[m.actorId]) ? actors[m.actorId] : null;
+        // A church office start prepares no opening actors before its family.
+        if (!a || kind === 'office' || a.ref || own(bound, m.actorId) || m.generated === true || m.alive === false ||
+            a.name !== m.name || a.sex !== m.sex || a.born !== m.born || a.culture !== m.culture || a.religion !== m.religion ||
+            m.homeProvinceId !== undefined && m.homeProvinceId !== a.home) fault('member ' + m.id + ' must match its opening actor.');
+        if (typeof m.actorId === 'string') bound[m.actorId] = m.id;
+      } else if (m.id === f.playerMemberId) {
+        if (m.homeProvinceId !== undefined && m.homeProvinceId !== scenario.fixedProvinceId) fault('the player member lives at the start county.');
+      } else if (m.alive !== false && m.homeProvinceId === undefined) fault('living member ' + m.id + ' needs a homeProvinceId.');
+    });
+    var player = typeof f.playerMemberId === 'string' && members[f.playerMemberId];
+    var expected = startFamilyPlayerActor(scenario, bookmark, kind);
+    if (!player) fault('playerMemberId must name a member.');
+    else if (player.alive === false || player.generated === true || player.name !== scenario.characterName ||
+        player.sex !== scenario.sex || player.culture !== scenario.startCulture || player.religion !== scenario.startReligion ||
+        scenario.startAge !== undefined && year - player.born !== scenario.startAge ||
+        (player.actorId || null) !== (expected || null)) fault('the player member must be the start’s own person.');
+    else if (kind === 'office') {
+      // The sitting holder is the realm's authored ruler.
+      var seat = (bookmark.realms || []).find(function (r) { return r && r.id === scenario.rulerRealmId; });
+      if (!seat || !plain(seat.ruler) || seat.ruler.name !== player.name || seat.ruler.born !== player.born)
+        fault('the player member must be the office’s authored holder.');
+    }
+    Object.keys(members).forEach(function (id) {
+      var m = members[id], a = typeof m.actorId === 'string' && plain(actors[m.actorId]) ? actors[m.actorId] : null;
+      ['fatherId','motherId'].forEach(function (key) {
+        var linked = a ? a[key === 'fatherId' ? 'father' : 'mother'] : undefined;
+        if (m[key] === undefined) return;
+        var parent = members[m[key]];
+        if (!parent || parent.id === id || parent.sex !== (key === 'fatherId' ? 'm' : 'f') ||
+            !Number.isInteger(parent.born) || m.born - parent.born < 12 ||
+            parent.died !== undefined && m.born > parent.died + 1) fault('invalid ' + key + ' for ' + id + '.');
+        else if (linked !== undefined && parent.actorId !== linked) fault('conflicting ' + key + ' for ' + id + '.');
+      });
+      if (m.spouseId !== undefined && m.spouseId !== null) {
+        var spouse = members[m.spouseId];
+        if (!spouse || spouse.id === id || spouse.alive === false || m.alive === false ||
+            spouse.spouseId !== id || year - m.born < 16 || year - spouse.born < 16) fault('inconsistent spouse for ' + id + '.');
+      }
+    });
+    var visiting = {}, done = {};
+    function visit(id) {
+      if (visiting[id]) { fault('genealogy cycle.'); return; }
+      if (done[id] || !members[id]) return;
+      visiting[id] = true;
+      visit(members[id].fatherId); visit(members[id].motherId);
+      delete visiting[id]; done[id] = true;
+    }
+    Object.keys(members).forEach(visit);
+    if (f.founderId !== undefined) {
+      var line = player ? [player.id] : [];
+      for (var i = 0; i < line.length && i < FAMILY_LIMIT; i++) {
+        var row = members[line[i]];
+        [row && row.fatherId, row && row.motherId].forEach(function (pid) {
+          if (typeof pid === 'string' && members[pid] && line.indexOf(pid) < 0) line.push(pid);
+        });
+      }
+      if (typeof f.founderId !== 'string' || line.indexOf(f.founderId) < 0)
+        fault('founderId must name the player member or one of their ancestors.');
+    }
+    return errors;
+  };
+  function startFamilyCharId(scenario, localId) { return 'kin_' + scenario.id + '_' + localId; }
+  // The character a family member is, in a begun or restored campaign.
+  function startFamilyCharacter(s, scenario, localId, playerId) {
+    var f = scenario.family, m = f.members.find(function (row) { return row && row.id === localId; });
+    var actors = s.bookmarkSetup && s.bookmarkSetup.actors || {};
+    var id = !m ? null : m.id === f.playerMemberId ? playerId : m.actorId !== undefined ? actors[m.actorId] : startFamilyCharId(scenario, m.id);
+    return id && s.chars[id] || null;
+  }
+  /* Materialize the declared family around the start's own person before
+     adoption: dead ancestors as dead records, living relatives at their
+     declared homes, actors bound in place. Ids derive from the start and the
+     member, and every draw runs on a private stream keyed by the world seed,
+     so neither the shared stream nor the uid counter moves. */
+  FB.adoptStartFamily = function (s, scenario, me) {
+    var f = scenario && scenario.family;
+    if (f === undefined) return true;
+    if (!s || !s.start || s.turn !== 0 || !me || me.dead || FB.startFamilyFaults(scenario, FB.campaignBookmark(s)).length) return false;
+    var player = f.members.find(function (m) { return m.id === f.playerMemberId; });
+    if (me.name !== player.name || me.sex !== player.sex || me.born !== player.born) return false;
+    var chars = Object.create(null), used = {};
+    used[me.id] = true;
+    // Bind every existing person before the first record is made.
+    for (var i = 0; i < f.members.length; i++) {
+      var m = f.members[i];
+      if (m.id === f.playerMemberId) { chars[m.id] = me; continue; }
+      if (m.actorId === undefined) { if (s.chars[startFamilyCharId(scenario, m.id)]) return false; continue; }
+      var actor = FB.bookmarkActor(s, m.actorId);
+      if (!actor || actor.dead || used[actor.id]) return false;
+      used[actor.id] = true; chars[m.id] = actor;
+    }
+    var key = 'start_family|' + String(s.seed || '').split('-')[0] + '|' + s.start.id + '|' + scenario.id + '|';
+    f.members.forEach(function (m) {
+      if (chars[m.id]) return;
+      var c = FB.withSeed(key + m.id, function () {
+        return FB.makeCharacter(s, { id:startFamilyCharId(scenario, m.id), name:m.generated ? undefined : m.name,
+          sex:m.sex, culture:m.culture, religion:m.religion, born:m.born, dyn:f.dynasty || me.dyn || null,
+          station:me.station, quality:2, traits:m.trait ? [m.trait] : undefined });
+      });
+      c.health = 8;
+      if (m.generated) c.generated = true;
+      if (m.mar !== undefined) c.skills.mar = m.mar;
+      if (m.alive === false) {
+        c.dead = true;
+        if (m.died !== undefined) c.died = m.died;
+      } else c.homeProvinceId = c.householdResidenceId = m.homeProvinceId;
+      chars[m.id] = c;
+    });
+    f.members.forEach(function (m) {
+      var c = chars[m.id];
+      ['fatherId','motherId'].forEach(function (k) {
+        var parent = m[k] && chars[m[k]], old = c[k] && c[k] !== (parent && parent.id) && s.chars[c[k]];
+        if (!parent) return;
+        // A declared parent replaces a generated one without a dangling child link.
+        if (old) old.childrenIds = old.childrenIds.filter(function (id) { return id !== c.id; });
+        c[k] = parent.id;
+        if (parent.childrenIds.indexOf(c.id) < 0) parent.childrenIds.push(c.id);
+      });
+      if (m.spouseId) c.spouseId = chars[m.spouseId].id;
+      if (f.dynasty && !c.dyn) c.dyn = f.dynasty;
+    });
+    if (me.spouseId) s.roles.spouse = me.spouseId;
+    if (me.spouseId || me.childrenIds.length) s.player.flags.tut_family_established = 1;
+    if (FB.ensureCharacterBynames) FB.ensureCharacterBynames(s);
+    if (FB.touchFamily) FB.touchFamily();
+    return true;
+  };
+  /* A ruler whose realm declares its court opens on that court's whole
+     genealogy, the dead included, as a court person already does. The
+     consort keeps its own path. A realm without a declaration keeps its
+     bounded generated court, its draws and its ids. */
+  FB.materializeStartingCourtGenealogy = function (s, rid) {
+    var bookmark = FB.campaignBookmark(s);
+    var realm = bookmark && (bookmark.realms || []).find(function (r) { return r && r.id === rid; });
+    var court = realm && realm.royalCourt, r = s.realms[rid], succession = r && r.succession;
+    if (!court || !Array.isArray(court.members) || !succession || !succession.authoredCourt) return false;
+    var rows = court.members.map(function (m) { return FB.authoredRoyalMemberSnapshot(s, rid, m.id); })
+      .filter(function (m) { return m && m.role !== 'consort'; });
+    // Relink after every ancestor and child exists.
+    rows.forEach(function (m) { FB.materializeRoyalMember(s, rid, m.id, { genealogy:true }); });
+    rows.forEach(function (m) { FB.materializeRoyalMember(s, rid, m.id, { genealogy:true }); });
+    return true;
+  };
+  // Records are compared by identity: a restored record may omit its id.
+  function ancestorOrSelf(s, founder, me) {
+    var line = [me], seen = {};
+    for (var i = 0; i < line.length && i < 256; i++) {
+      if (line[i] === founder) return true;
+      [line[i].fatherId, line[i].motherId].forEach(function (id) {
+        var parent = typeof id === 'string' && own(s.chars, id) && s.chars[id];
+        if (parent && !seen[id]) { seen[id] = true; line.push(parent); }
+      });
+    }
+    return false;
+  }
+  /* The house founder a historical start declares: a start family's
+     founderId, or the founderId of the royalCourt a ruler or court person
+     belongs to. It must be the start's person or an ancestor already in the
+     tree; every other start founds its own house. Pure. */
+  FB.startHouseFounderId = function (s, scenario, me) {
+    var founder = null;
+    if (scenario && scenario.family !== undefined) {
+      if (plain(scenario.family) && typeof scenario.family.founderId === 'string')
+        founder = startFamilyCharacter(s, scenario, scenario.family.founderId, me.id);
+    } else if (scenario) {
+      var kind = startFamilyKind(scenario);
+      var rid = scenario.existingPerson ? plain(scenario.existingPerson) && scenario.existingPerson.realmId :
+        typeof scenario.rulerRealmId === 'string' && !kind ? scenario.rulerRealmId : null;
+      var bookmark = rid && FB.campaignBookmark(s);
+      var realm = bookmark && (bookmark.realms || []).find(function (r) { return r && r.id === rid; });
+      var court = realm && realm.royalCourt;
+      var member = court && typeof court.founderId === 'string' && FB.authoredRoyalMemberSnapshot(s, rid, court.founderId);
+      founder = member && member.charId && s.chars[member.charId] || null;
+    }
+    return founder && ancestorOrSelf(s, founder, me) ? founder.id : me.id;
   };
   // Existing delegates are resolved from their constituency declaration.
   // This is a pure identity read; generated names remain campaign facts.

@@ -1337,6 +1337,37 @@ gentry. New campaigns save it as `state.player.landlessRank`
 without it load as before. data/starts_1241.js, data/starts_alexander_1241.js and
 data/starts_451.js are examples.
 
+Optional `family` declares the historical family of a start whose person is not a member
+of a realm's `royalCourt`: a `rulerRealmId` start whose government form has
+`use.succession.commandLeadership` or `use.succession.officeBound`, or a start with
+`originalPrincipal` or `mobilePrincipal`. A ruler start and an `existingPerson` start use
+their realm's `royalCourt` instead and are refused here. `family` has `playerMemberId`,
+`members` (1 to 64 people), and optionally `founderId` and `dynasty` (a proper house name
+of 1 to 40 characters, given to members who have none). Members use the royalCourt member
+fields (`id`, `name` or `generated:true`, `sex`, `born`, `culture`, `religion`, `alive`,
+`died`, `trait`, `mar`, `homeProvinceId`, `fatherId`, `motherId`, `spouseId`) with the same
+rules, plus `actorId`. `siblingIds` is not used: siblings follow from shared parents.
+`playerMemberId` names the start's own person, who must match `characterName`, `sex`,
+`startCulture`, `startReligion` and any `startAge`; when the start's person is an opening
+actor (the command leader, the original principal or a bound mobile principal), that
+member names it with `actorId`. Any other member may name an opening actor of the same
+bookmark with `actorId`; its name, sex, birth year, culture and faith must equal the
+actor's, and the actor and the relative are then one character. Each actor is bound once;
+a church office start binds none. Every other living member declares `homeProvinceId`,
+where that relative lives; the player member lives at the start county. `founderId` names
+the player member or one of their declared ancestors and becomes the house founder.
+`FB.startFamilyFaults(scenario, bookmark)` is pure and js/mods.js refuses a fault at
+`startScenarios.<id>.family` in every offered revision before anything changes. A new
+campaign makes each unbound member an ordinary character with the id
+`kin_<scenario id>_<member id>`, dead ancestors as dead records, and draws its details on a
+private stream keyed by the world seed, so the shared random stream and the character
+counter are unchanged. Parents, children and spouses are linked to the start's person
+and bound actors; a church office start's `officeFamily` relatives then hang under the
+declared parents. Being in the family does not put a relative in the household. The
+records are ordinary saved characters; no save field is added and restore never reads
+`family`. data/starts_1241.js (Batu, his father Jochi and his brother Shiban, the
+commander of an opening column) is an example.
+
 Optional `bornHere: true` says that a known person was born at the start's own place.
 Only `true` is valid, and only on a start with `rulerRealmId`, `existingPerson`,
 `originalPrincipal` or `mobilePrincipal`; js/mods.js refuses anything else at
@@ -9237,6 +9268,8 @@ Saved branchRef records name source realmId, source memberId and the borrowing p
 Authored royal court declarations
 
 A realm may supply royalCourt with members (an ordered list of at most 24 compact people), optional dynasty (a proper family name), founderId, spouseId and succession. Without royalCourt the ordinary generated family path, shared RNG and uid progression are unchanged. The declaration is consumed only during new-world initialization, never on restore. Use a complete ruler profile with an integer born year alongside a court. An empty authored succession frontier uses the ordinary fictional unrelated-successor fallback without inventing parent/child links inside the declared family. That fallback is not a birth or a historical heir; real later births retain their normal owner.
+
+A ruler start whose realm declares a royalCourt opens with every declared member as a character, dead ancestors as dead records, linked to the ruler; other realms keep their dead as compact genealogy. When the court declares founderId and that member is the ruler or an ancestor of the start's person, it becomes the player's house founder (state.player.houseFounderId); an existingPerson start reads its court's founderId the same way. Without a declared founderId the start's person founds the house as before. These records reuse the court's derived character ids and private draws, so the shared random stream and the character counter are unchanged.
 
 Each member has a unique local id matching lowercase letters, digits and underscores, starting with a letter; ruler is reserved for the actual realm ruler. Supply name or generated:true, sex (m or f), integer born, culture and religion. Optional fields are trait, nonnegative mar, homeProvinceId, fatherId, motherId, spouseId, siblingIds, alive:false and an integer died year. Person and dynasty names are proper names, not localized prose. Gameplay dates, traits and skills need separate research justification. Unknown parents stay absent. A dead ancestor remains a compact genealogy entry and cannot be a living contact or successor. A died year is optional but, when supplied, requires alive:false and falls between birth and campaign start.
 
