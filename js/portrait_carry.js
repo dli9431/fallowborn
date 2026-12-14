@@ -374,6 +374,12 @@ window.FB = window.FB || {};
     behind:behind,
     fists:fists,
     sheathed:sheathed,
+    /* Whether an item stands on the ground with this side's hand closed
+       on it (a spear or staff at rest): pure. */
+    grounded:function (kind, pose, side) {
+      var rec = recordOf(kind), picked = rec && pick(rec, pose, side === 1 ? 1 : -1, false);
+      return !!picked && !!picked.mode.ground && !!picked.mode.fist;
+    },
     /* The picture's extent for the inset panels: its span and the y of its
        middle, in item units. */
     extent:function (kind) {

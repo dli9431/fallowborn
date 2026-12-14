@@ -94,14 +94,18 @@ FBDATA.figurePoses = {
     },
     anchor:{ side:'right', x:0, y:.04, angle:0 },
     tools:{ labor:'spade', craft:'billhook', trading:'tally' } },
-  /* A weapon held upright in the right hand, the forearm forward and the
-     elbow back at the side. */
+  /* A weapon held upright in the right hand, grounded beside the foot:
+     the elbow stays down at the side and the forearm comes forward, the
+     fist on the shaft just above the wrist so the sleeve's end reaches the
+     bottom of the hand, the shaft straight up. uprightGrip: its anchored
+     arm is the one any pose gives a hand that would grip an item hanging
+     at its side, so an item held upright always has the forearm forward. */
   holdingWeapon:{
     arms:{
-      right:{ wrist:{ at:'waist', x:.82, y:-.32, z:.35, female:{ x:.76 } }, swivel:90, hand:'holding' },
+      right:{ wrist:{ at:'waist', x:.8, y:-.45, z:1, female:{ x:.75 } }, swivel:90, hand:'holding' },
       left:{ wrist:{ at:'hip', x:.79, y:-.06, female:{ x:.76 } }, hand:'relaxed' }
     },
-    anchor:{ side:'right', x:0, y:.04, angle:0 } },
+    anchor:{ side:'right', x:.02, y:-.14, angle:0 }, uprightGrip:true },
 
   /* Rule rows. Anyone may stand relaxed; the other rows lean a figure
      toward the pose its station, work, age and carried items suggest. */

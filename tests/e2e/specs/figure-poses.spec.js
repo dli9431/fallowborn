@@ -6,8 +6,10 @@ dependsOnRuntime(__filename, [
   'js/portrait_poses.js',
   'js/portrait_anatomy.js',
   'js/portrait_figure.js',
+  'js/portrait_carry.js',
   'js/mods.js',
   'data/figure_poses.js',
+  'data/item_carry.js',
   'data/economy.js',
   'data/items_early_medieval.js',
   'data/items_high_medieval.js'
@@ -186,6 +188,70 @@ test('a rule with no matching figure falls back to relaxed, handOnHilt needs a s
     expect(result.restored).toBe('relaxed');
   });
 
+test('a pose holding its item in an empty hand is mirrored to the hand that carries the item',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      const F = FB.portraitFigure, item = { art:{ kind:'spear' } }, out = {};
+      ['holdingWeapon', 'holdingBook'].forEach(function (id) {
+        const pose = FBDATA.figurePoses[id], held = pose.anchor.side, other = held === 'right' ? 'left' : 'right';
+        const load = function (side) { const l = {}; if (side) l[side + 'Hand'] = item; return l; };
+        const both = load(held); both[other + 'Hand'] = item;
+        const swapped = F.poseForHands(pose, load(other));
+        out[id] = {
+          own:F.poseForHands(pose, load(held)) === pose,
+          empty:F.poseForHands(pose, load(null)) === pose,
+          both:F.poseForHands(pose, both) === pose,
+          side:swapped.anchor.side === other,
+          arms:swapped.arms[other] === pose.arms[held] && swapped.arms[held] === pose.arms[other],
+          kept:swapped.anchor.x === pose.anchor.x && swapped.anchor.y === pose.anchor.y,
+          same:F.poseForHands(pose, load(other)) === swapped,
+          untouched:FBDATA.figurePoses[id].anchor.side === held
+        };
+      });
+      return out;
+    });
+    const all = { own:true, empty:true, both:true, side:true, arms:true, kept:true, same:true, untouched:true };
+    expect(result.holdingWeapon).toEqual(all);
+    expect(result.holdingBook).toEqual(all);
+  });
+
+test('a hand gripping an item at its side takes the forearm-forward arm of the upright grip record',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      const F = FB.portraitFigure, poses = FBDATA.figurePoses, relaxed = poses.relaxed;
+      const grip = Object.keys(poses).filter(function (id) { return poses[id] && poses[id].uprightGrip; });
+      const rec = poses[grip[0]], from = rec.anchor.side === 'right' || rec.anchor.side === -1 ? 'right' : 'left';
+      const spear = { art:{ kind:'spear' } }, sword = { art:{ kind:'sword' } };
+      const out = { records:grip.length };
+      ['leftHand', 'rightHand'].forEach(function (slot) {
+        const side = slot === 'leftHand' ? 'left' : 'right', other = side === 'left' ? 'right' : 'left';
+        const load = {}; load[slot] = spear;
+        const got = F.poseForHands(relaxed, load);
+        out[side] = {
+          arm:got.arms[side] === rec.arms[from],
+          kept:got.arms[other] === relaxed.arms[other],
+          anchor:got.anchor.side === side && got.anchor.x === rec.anchor.x && got.anchor.y === rec.anchor.y &&
+            got.anchor.angle === rec.anchor.angle,
+          same:F.poseForHands(relaxed, load) === got
+        };
+      });
+      const sheathed = F.poseForHands(relaxed, { leftHand:sword });
+      out.atRest = sheathed === relaxed && F.poseForHands(relaxed, { leftHand:{ art:{ kind:'book' } } }) === relaxed;
+      out.empty = F.poseForHands(relaxed, {}) === relaxed;
+      out.untouched = !relaxed.anchor && poses.relaxed === relaxed;
+      return out;
+    });
+    const all = { arm:true, kept:true, anchor:true, same:true };
+    expect(result.records).toBe(1);
+    expect(result.left).toEqual(all);
+    expect(result.right).toEqual(all);
+    expect(result.atRest).toBe(true);
+    expect(result.empty).toBe(true);
+    expect(result.untouched).toBe(true);
+  });
+
 test('the pose id and tool join the visual key, reach the paint and leave the bust alone; a row of figures varies',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
@@ -267,6 +333,9 @@ test('invalid pose records and rule rows are refused before anything changes',
         [{ figurePoses:{ noWrist:noWrist } }, /figurePoses\.noWrist\.arms\.right\.wrist must be an object/],
         [{ figurePoses:{ badAnchor:{ arms:arms(), anchor:{ side:'both', x:0, y:0, angle:0 } } } }, /figurePoses\.badAnchor\.anchor\.side must be right or left/],
         [{ figurePoses:{ badTools:{ arms:arms(), tools:{ labor:3 } } } }, /figurePoses\.badTools\.tools\.labor must be an item art kind id/],
+        [{ figurePoses:{ badGrip:{ arms:arms(), anchor:{ side:'right', x:0, y:0, angle:0 }, uprightGrip:'yes' } } },
+          /figurePoses\.badGrip\.uprightGrip must be true or false/],
+        [{ figurePoses:{ gripNoAnchor:{ arms:arms(), uprightGrip:true } } }, /figurePoses\.gripNoAnchor\.uprightGrip needs an anchor/],
         [{ figurePoses:{ both:{ arms:arms(), select:'relaxed', weight:1 } } }, /figurePoses\.both is both a pose record and a rule row/],
         [{ figurePoses:{ stray:{ weight:1 } } }, /figurePoses\.stray needs arms \(a pose record\) or select \(a rule row\)/],
         [{ figurePoses:[] }, /figurePoses must be an object keyed by id/]

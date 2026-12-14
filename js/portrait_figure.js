@@ -350,7 +350,7 @@ window.FB = window.FB || {};
       if(fc)shoe=fc;
     }
     b.frame=A.bodyFrame(b);
-    b.pose=view&&view.pose||figurePose(spec);
+    b.pose=poseForHands(view&&view.pose||figurePose(spec),descriptor.loadout);
     var fig={spec:spec,b:b,cx:cx,cl:cl,q:q,descriptor:descriptor,bodyItem:bodyItem,gear:gear,
       hose:hose,feetItem:feetItem,shoe:shoe,armoredFeet:armoredFeet,sx:-spec.lightSide};
     fig.layers=wornLayers(fig,view);
@@ -365,6 +365,78 @@ window.FB = window.FB || {};
     var poses = FBDATA.figurePoses || {};
     if (spec.pose && Object.prototype.hasOwnProperty.call(poses, spec.pose)) return poses[spec.pose];
     return A.defaultPose();
+  }
+  /* A pose whose anchor names the hand that holds its item is taken as
+     the mirror image when that hand is empty and the other hand holds
+     an item, so the hand the pose raises is the one carrying the item:
+     the arms trade places and the anchor moves to the other side. */
+  var POSE_SIDE_NAMES = { right:'left', left:'right' };
+  var mirroredPoses = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function heldBy(item) { return !!(item && item.art && item.art.kind); }
+  function poseForHands(pose, loadout) {
+    return uprightGrip(mirrorForHands(pose, loadout), loadout);
+  }
+  function mirrorForHands(pose, loadout) {
+    var anchor = pose && pose.anchor, arms = pose && pose.arms;
+    if (!anchor || !arms || !loadout) return pose;
+    var side = anchor.side === -1 ? 'right' : anchor.side === 1 ? 'left' : anchor.side;
+    if (!Object.prototype.hasOwnProperty.call(POSE_SIDE_NAMES, side)) return pose;
+    var other = POSE_SIDE_NAMES[side];
+    if (heldBy(loadout[side + 'Hand']) || !heldBy(loadout[other + 'Hand'])) return pose;
+    var mirror = mirroredPoses && mirroredPoses.get(pose);
+    if (!mirror) {
+      mirror = Object.assign({}, pose, {
+        arms:Object.assign({}, arms, { right:arms.left, left:arms.right }),
+        anchor:Object.assign({}, anchor, { side:other })
+      });
+      if (mirroredPoses) mirroredPoses.set(pose, mirror);
+    }
+    return mirror;
+  }
+  /* A hand that would close on an item standing on the ground while its
+     arm hangs (a spear or staff grounded at the side) takes the arm of
+     the pose record marked uprightGrip instead, the forearm forward with
+     the item upright in the fist and anchored there, so the sleeve's
+     opening faces the viewer. A small item hanging from the hand (a book)
+     stays. Only a pose with no anchor of its own changes; the copies are
+     cached per pose and side. */
+  var uprightPoses = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function uprightRecord() {
+    var poses = FBDATA.figurePoses || {}, id, rec;
+    for (id in poses) {
+      if (!Object.prototype.hasOwnProperty.call(poses, id)) continue;
+      rec = poses[id];
+      if (rec && rec.uprightGrip && rec.arms && rec.anchor) return rec;
+    }
+    return null;
+  }
+  function uprightGrip(pose, loadout) {
+    var C = FB.portraitCarry, arms = pose && pose.arms;
+    if (!arms || pose.anchor || !loadout || !C || !C.grounded) return pose;
+    var rec = uprightRecord();
+    if (!rec) return pose;
+    var from = rec.anchor.side === -1 || rec.anchor.side === 'right' ? 'right' : 'left';
+    var sides = ['right', 'left'], i, side, item, s;
+    for (i = 0; i < sides.length; i++) {
+      side = sides[i]; item = loadout[side + 'Hand']; s = side === 'right' ? -1 : 1;
+      if (!heldBy(item) || !arms[side]) continue;
+      if (!C.grounded(item.art.kind, pose, s)) continue;
+      var cached = uprightPoses && uprightPoses.get(pose), copy = cached && cached[side];
+      if (!copy) {
+        var swapped = {};
+        swapped[side] = rec.arms[from];
+        copy = Object.assign({}, pose, {
+          arms:Object.assign({}, arms, swapped),
+          anchor:Object.assign({}, rec.anchor, { side:side })
+        });
+        if (uprightPoses) {
+          if (!cached) { cached = {}; uprightPoses.set(pose, cached); }
+          cached[side] = copy;
+        }
+      }
+      return copy;
+    }
+    return pose;
   }
   /* The part a layer painter receives (docs/designs/characters.md, Figures
      and garments: the part object). */
@@ -991,6 +1063,7 @@ window.FB = window.FB || {};
     insets:paintFigureInsets,
     insetBox:INSET,
     formShade:formShade,
-    flatFormShade:flatFormShade
+    flatFormShade:flatFormShade,
+    poseForHands:poseForHands
   };
 })();

@@ -656,16 +656,18 @@ window.FB = window.FB || {};
      keeps the far half of the ring round the opening, from the opening
      out past the ring (ring, the radius of a wider ring such as a
      glove's cuff, if any), so the ring lies over the wrist where the
-     wrist goes into it. Otherwise the hand goes into the sleeve: the clip
+     wrist goes into it; a fist over the opening is wholly in front of
+     the ring and is not clipped. Otherwise the hand goes into the sleeve: the clip
      takes the forearm's end away, so the hand's root is hidden under the
      sleeve however the wrist bends. */
   function handInSleeve(ctx, b, side, ring) {
     var g=armGeometry(b,side),W=g.W,u2=g.u2,n2=g.n2,hh=g.hh,r=g.rW*1.15;
     if(g.near>END_ON){
+      ctx.save();
+      if(fistOverOpening(b,side,W))return true;
       var R=Math.max(g.rW*1.05,finite(ring,0)),w=hh*.02,rot=Math.atan2(-side*u2.x,side*u2.y);
       var inner={a:g.rW*.9,b:Math.max(g.rW*.2,g.rW*g.near*.9)};
       var outer={a:R+w,b:Math.max(R*.2,R*g.near)+w};
-      ctx.save();
       ctx.beginPath();
       ctx.rect(W.x-hh*20,W.y-hh*20,hh*40,hh*40);
       ringHalf(ctx,W,rot,outer,inner,{x:-u2.y,y:u2.x},{x:-u2.x,y:-u2.y});
@@ -684,6 +686,16 @@ window.FB = window.FB || {};
     ctx.closePath();
     ctx.clip('evenodd');
     return true;
+  }
+  /* Whether a gripping hand's fist sits over the opening at W, so the
+     whole hand is in front of the ring and nothing of it is clipped: W
+     lies inside the box the front of the grip covers. */
+  function fistOverOpening(b, side, W) {
+    var h=handShape(b,side),g=h.grip;
+    if(!g)return false;
+    var w=b.handW*HAND_WIDTH,dx=W.x-g.x,dy=W.y-g.y;
+    var s=(dx*g.axisX+dy*g.axisY)/w,uo=(dx*-side*g.axisY+dy*side*g.axisX)/w;
+    return Math.abs(s)<.8&&Math.abs(uo)<.6;
   }
   /* Half of the band between two ellipses about c turned by rot (outer
      and inner, {a, b}), cut by the line through c along across, on the
@@ -784,26 +796,46 @@ window.FB = window.FB || {};
      item grips that item's own axis (and pinches when the item is held by
      an edge), so the front of the grip the hands stage draws lies under
      the one the carried stage draws over the item. */
-  var GRIP_SHORT = .25, GRIP_PALM = .45;
+  /* GRIP_CUFF: how far below the wrist a glove's cuff ends, in head
+     heights; GRIP_TOP: the front of the grip's top above its centre, in
+     drawn hand widths (FRONT reaches .56) */
+  var GRIP_SHORT = .25, GRIP_PALM = .45, GRIP_CUFF = .03, GRIP_TOP = .56;
+  /* How far a gripping hand turns its knuckles toward the viewer, 0 to
+     1: a hand that runs along its item's axis (a shaft held upright in a
+     hand hanging at the side) is seen from the knuckles, so the back of
+     the hand shortens to a stub under the fist instead of reaching past
+     it */
+  function gripTurn(h, axis) {
+    var par=Math.abs(h.dirX*axis.axisX+h.dirY*axis.axisY);
+    return Math.max(0,Math.min(1,(par-.6)/.3));
+  }
   function gripAim(h, b, a, fore) {
     var anchor=poseAnchor(b),held=heldAxis(b,h.side),L=h.length;
     var target=held&&typeof held.x==='number'&&typeof held.y==='number'?held
       :anchor&&anchor.side===h.side?anchor:null;
+    var axis=held||anchor||{axisX:0,axisY:-1};
     hangAim(h,b,a,fore);
     if(target){
       var to=unit(target.x-h.x,target.y-h.y);
       if(to.len>L*.12){h.dirX=to.x;h.dirY=to.y;}
-      h.length=L*Math.min(GRIP_MAX,Math.max(GRIP_MIN,to.len/(L*GRIP_AT)));
+      var least=GRIP_MIN+(GRIP_SHORT-GRIP_MIN)*gripTurn(h,axis);
+      h.length=L*Math.min(GRIP_MAX,Math.max(least,to.len/(L*GRIP_AT)));
     }
-    var grip=target?{x:target.x,y:target.y}:null,axis=held||anchor||{axisX:0,axisY:-1};
+    var grip=target?{x:target.x,y:target.y}:null;
     if(!target){
       if(fore.len)aimAlong(h,fore.x,fore.y);
-      h.length=L*Math.max(GRIP_SHORT,Math.min(1,finite(fore.share,1)));
+      var drawn=Math.max(GRIP_SHORT,Math.min(1,finite(fore.share,1)));
+      h.length=L*(drawn+(GRIP_SHORT-drawn)*gripTurn(h,axis));
       /* the item lies across the palm, inward of the wrist, so the wrist
          joins the knuckles' side of the fist; the more the hand runs
-         along the item, the more it shifts */
-      var par=Math.abs(h.dirX*axis.axisX+h.dirY*axis.axisY),shift=h.width*GRIP_PALM*par;
-      grip=handPoint(h,0,GRIP_AT);
+         along the item, the more it shifts, until the hand turns its
+         knuckles to the viewer and the item goes through the fist over
+         the wrist; the turned fist hangs below the wrist, its top where
+         the wrist (or a glove's cuff) goes into it */
+      var par=Math.abs(h.dirX*axis.axisX+h.dirY*axis.axisY),turn=gripTurn(h,axis);
+      var shift=h.width*GRIP_PALM*par*(1-turn);
+      var below=b.headH*GRIP_CUFF+b.handW*HAND_WIDTH*GRIP_TOP;
+      grip=handPoint(h,0,GRIP_AT+(below/h.length-GRIP_AT)*turn);
       grip={x:grip.x+h.side*axis.axisY*shift,y:grip.y-h.side*axis.axisX*shift};
     }
     h.grip={x:grip.x,y:grip.y,axisX:axis.axisX,axisY:axis.axisY,pinch:!!(held&&held.pinch)};
@@ -1077,6 +1109,30 @@ window.FB = window.FB || {};
      fading out short of the knuckles */
   var FRONT_SEAMS = [[-.48,.36, -.05,.33, .42,.37], [-.50,-.06, -.05,-.09, .44,-.05],
     [-.46,-.48, -.05,-.51, .40,-.47]];
+  /* a pinch on an edge: the fingers lie flat across the front at their
+     full length, from where they turn over the edge to their tips,
+     forefinger on top, the middle finger longest and the little finger
+     shortest; and the same in a mitten, one smooth pocket */
+  var FRONT_PINCH = [.62,.46,
+    .30,.56, -.95,.56, -1.20,.52,
+    -1.36,.48, -1.36,.32, -1.20,.28,
+    -1.44,.26, -1.50,.06, -1.32,.02,
+    -1.46,-.02, -1.44,-.24, -1.26,-.28,
+    -1.28,-.32, -1.24,-.52, -1.04,-.56,
+    -.60,-.62, .20,-.62, .50,-.54,
+    .64,-.44, .62,-.24, .60,-.12,
+    .58,0, .66,.12, .64,.26,
+    .64,.36, .64,.42, .62,.46];
+  var FRONT_PINCH_MITT = [.62,.46,
+    .30,.56, -.95,.56, -1.22,.50,
+    -1.50,.40, -1.52,-.14, -1.32,-.38,
+    -1.22,-.52, -.98,-.60, -.60,-.62,
+    .10,-.62, .40,-.60, .50,-.54,
+    .64,-.44, .62,-.24, .60,-.12,
+    .58,0, .66,.12, .64,.26,
+    .64,.36, .64,.42, .62,.46];
+  var PINCH_SEAMS = [[-1.20,.28, -.40,.27, .36,.28], [-1.32,.02, -.40,0, .36,0],
+    [-1.26,-.28, -.40,-.28, .36,-.28]];
   /* The thumb closes the other way from the fingers: it rises up the
      inner side over the forefinger's curled tip, which it covers, and is
      seen end on, its tip pointing up the item with the nail showing along
@@ -1199,12 +1255,13 @@ window.FB = window.FB || {};
       ink(ctx,1.1,look.line,.85,q);
       ctx.stroke();
     }
-    part(look.mitt?FRONT_MITT:FRONT);
+    var seams=g.pinch?PINCH_SEAMS:FRONT_SEAMS;
+    part(g.pinch?(look.mitt?FRONT_PINCH_MITT:FRONT_PINCH):(look.mitt?FRONT_MITT:FRONT));
     if(!look.mitt){
       ink(ctx,.75,look.line,.4,q);
       ctx.beginPath();
-      for(i=0;i<FRONT_SEAMS.length;i++){
-        m=FRONT_SEAMS[i];a=P(m[0],m[1]);c=P(m[2],m[3]);e=P(m[4],m[5]);
+      for(i=0;i<seams.length;i++){
+        m=seams[i];a=P(m[0],m[1]);c=P(m[2],m[3]);e=P(m[4],m[5]);
         ctx.moveTo(a.x,a.y);
         ctx.quadraticCurveTo(c.x,c.y,e.x,e.y);
       }

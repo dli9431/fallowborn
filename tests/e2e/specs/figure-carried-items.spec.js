@@ -173,8 +173,11 @@ test('every placement paints through the preview painter, deterministically, fro
     const result = await page.evaluate(function () {
       const C = window.__carry, out = { rows:[] };
       const empty = C.hash(C.paint(null));
+      /* a spear grounded at rest is held upright in the forearm-forward
+         grip of the uprightGrip pose (figure-poses covers the swap), so it
+         paints held */
       const rows = [['sword', 'hip', 'carried'], ['axe', 'belt', 'carried'], ['bow', 'back', 'back'],
-        ['shield', 'arm', 'carried'], ['book', 'held', 'carried'], ['spear', 'grounded', 'carried'],
+        ['shield', 'arm', 'carried'], ['book', 'held', 'carried'], ['spear', 'held', 'carried'],
         ['crossbow', 'across', 'carried']];
       rows.forEach(function (row) {
         ['m', 'f'].forEach(function (sex) {
@@ -220,8 +223,8 @@ test('every placement paints through the preview painter, deterministically, fro
     });
     expect(result.rows.map(function (row) { return row.mode + ':' + row.layer; })).toEqual(
       ['hip:carried', 'hip:carried', 'belt:carried', 'belt:carried', 'back:back', 'back:back',
-        'arm:carried', 'arm:carried', 'held:carried', 'held:carried', 'grounded:carried',
-        'grounded:carried', 'across:carried', 'across:carried']);
+        'arm:carried', 'arm:carried', 'held:carried', 'held:carried', 'held:carried',
+        'held:carried', 'across:carried', 'across:carried']);
     expect(result.sides).toEqual([-1, 1, true, true]);
     expect(result.bare).toEqual([0, 0]);
     expect(result.empty).toBe(true);
@@ -255,12 +258,19 @@ test('a pose anchor moves a gripped item into the hand, a hand on the hilt keeps
         C.paint(kind, slot || 'rightHand', 'back', record);
         return C.seen.slice();
       }
+      /* the spear's rest stands it on the ground in the hand, so the
+         figure holds it in the upright grip, anchored and held */
       const rest = name('spear', null)[0], held = name('spear', gripping)[0];
+      const K = FB.portraitCarry, relaxed = FBDATA.figurePoses.relaxed;
+      out.grounded = [K.grounded('spear', relaxed, -1), K.grounded('spear', relaxed, 1), K.grounded('sword', relaxed, -1),
+        K.grounded('book', relaxed, -1), K.grounded('spear', FBDATA.figurePoses.holdingWeapon, -1)];
       out.spear = { rest:rest.name, held:held.name,
         at:[held.x - (held.wristX - held.u * .1), held.y - (held.wristY + held.u * .35)].map(function (v) {
           return Math.abs(v) < .01;
         }),
         angle:Math.abs(held.angle - (-12 * Math.PI / 180)) < 1e-9, moved:rest.x !== held.x || rest.y !== held.y };
+      /* an anchor on the empty other hand is mirrored onto the hand that
+         carries the item, so that hand grips it */
       out.sword = [name('sword', null)[0].name, name('sword', gripping)[0].name, name('sword', onHilt)[0].name,
         name('sword', otherSide)[0].name];
       /* an anchor on the other side leaves a right hand item at its rest */
@@ -273,8 +283,9 @@ test('a pose anchor moves a gripped item into the hand, a hand on the hilt keeps
       C.cleanup();
       return out;
     });
-    expect(result.spear).toEqual({ rest:'grounded', held:'held', at:[true, true], angle:true, moved:true });
-    expect(result.sword).toEqual(['hip', 'held', 'hip', 'hip']);
+    expect(result.spear).toEqual({ rest:'held', held:'held', at:[true, true], angle:true, moved:true });
+    expect(result.grounded).toEqual([true, true, false, false, false]);
+    expect(result.sword).toEqual(['hip', 'held', 'hip', 'held']);
     expect(result.bow).toEqual(['back:back', 'held:carried']);
     expect(result.shield).toEqual(['arm']);
     expect(result.pure).toBe(true);

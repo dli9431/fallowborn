@@ -4964,7 +4964,7 @@ window.FBMODS = window.FBMODS || [];
   var POSE_SHRUG_FIELDS = poseWords('x y');
   var POSE_ANCHOR_FIELDS = poseWords('side x y angle');
   var POSE_RANGE_FIELDS = poseWords('min max');
-  var POSE_FIELDS = poseWords('arms default anchor tools');
+  var POSE_FIELDS = poseWords('arms default anchor tools uprightGrip');
   var POSE_ROW_FIELDS = poseWords('select weight tier rank roles notRoles stages sex hand');
   var POSE_ID = /^[A-Za-z][A-Za-z0-9_]*$/;
   function poseFaults(data) {
@@ -5063,6 +5063,10 @@ window.FBMODS = window.FBMODS || [];
         else if (record.default) defaults++;
       }
       if (record.anchor !== undefined) anchor(record.anchor, path + '.anchor');
+      if (record.uprightGrip !== undefined) {
+        if (typeof record.uprightGrip !== 'boolean') bad(path + '.uprightGrip', 'must be true or false.');
+        else if (record.uprightGrip && !plainObject(record.anchor)) bad(path + '.uprightGrip', 'needs an anchor.');
+      }
       if (record.tools !== undefined) {
         if (!plainObject(record.tools)) {
           bad(path + '.tools', 'must be an object keyed by career role.');

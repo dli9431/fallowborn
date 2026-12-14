@@ -11975,6 +11975,9 @@ A pose record:
 | `anchor` | Optional `{ "side", "x", "y", "angle" }`: where a held item sits relative to that side's wrist (`right` or `left`, head units, degrees from -360 to 360). |
 | `tools` | Optional object keyed by career role whose values are item art kinds: the tool a figure of that role holds in this pose, drawn by the carry table. |
 | `default` | `true` on the one pose every figure takes unless a rule selects another. |
+| `uprightGrip` | Optional `true` on a record with an `anchor`: its anchored arm and anchor are given to the hand of any pose without an anchor whose item would otherwise stand on the ground in that hand with the arm hanging (an item whose carry rest is `grounded`, such as a spear), so an item held upright always has the forearm forward. An item hanging from the hand (rest `held`) is left alone. The first such record is used; the shipped one is `holdingWeapon`. |
+
+When a pose's anchor names a hand that holds nothing while the other hand holds an item, the figure takes the pose's mirror image, so the anchored hand is the one with the item.
 
 A rule row:
 

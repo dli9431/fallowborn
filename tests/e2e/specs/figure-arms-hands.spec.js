@@ -428,7 +428,12 @@ test('arms stay on the frame shoulder joints and hands on the wrists at three bu
                 const ringOut = Math.max(g.rW * .21, g.rW * g.near * 1.05) + hh * .02, ringAt = (ringIn + ringOut) / 2;
                 let clearest = 255;
                 for (let d = ringIn; d <= ringOut; d += .25) clearest = Math.min(clearest, alpha(onFore(-d)));
-                check(clearest < 128, tag + 'the wrist lies over the far side of the ring');
+                /* a fist over the opening is wholly in front of the ring */
+                const grip = hand.grip, hw = posed.handW * 1.2;
+                const over = !!grip && Math.abs(((a.wristX - grip.x) * grip.axisX + (a.wristY - grip.y) * grip.axisY) / hw) < .8 &&
+                  Math.abs(((a.wristX - grip.x) * -side * grip.axisY + (a.wristY - grip.y) * side * grip.axisX) / hw) < .6;
+                if (over) { out.fistOver = (out.fistOver || 0) + 1; check(clearest === 255, tag + 'a fist over the opening is cut by the ring'); }
+                else check(clearest < 128, tag + 'the wrist lies over the far side of the ring');
                 check(alpha(onFore(0)) === 255, tag + 'the wrist is hidden in the opening');
                 check(alpha(onFore(ringAt)) === 255, tag + 'the hand is hidden over the near side of the ring');
               } else {
@@ -467,20 +472,48 @@ test('arms stay on the frame shoulder joints and hands on the wrists at three bu
           const toward = JSON.parse(JSON.stringify(free));
           toward.arms.right = { wrist:{ at:'waist', x:.82, y:-.32, z:.35 }, swivel:90, hand:'holding' };
           const shares = [];
+          /* an item pointing back up the forearm at 60 degrees to it, so the
+             hand runs half along it and is not yet turned knuckles on */
+          const slant = function (posed) {
+            const a = A.armPoints(posed, -1), f = Math.hypot(a.wristX - a.elbowX, a.wristY - a.elbowY);
+            const fx = (a.wristX - a.elbowX) / f, fy = (a.wristY - a.elbowY) / f, c = .5, s = Math.sqrt(.75);
+            return { axisX:-(c * fx - s * fy), axisY:-(s * fx + c * fy) };
+          };
           const lengths = [free, toward].map(function (pose) {
             const posed = H.posed(body, pose);
-            posed.gripAxes = { '-1':{ axisX:0, axisY:-1 } };
+            posed.gripAxes = { '-1':slant(posed) };
             const a = A.armPoints(posed, -1), h = arms.handShape(posed, -1);
             const fore = Math.hypot(a.wristX - a.elbowX, a.wristY - a.elbowY);
             shares.push(fore / Math.hypot(fore, a.wristZ - a.elbowZ));
             const along = ((a.wristX - a.elbowX) * h.dirX + (a.wristY - a.elbowY) * h.dirY) / fore;
             check(along > .999, tag + 'the gripping hand turns off its forearm (' + along.toFixed(4) + ')');
-            /* the right hand's inward side is toward the figure's middle,
-               to the viewer's right */
-            const line = arms.handPoint(h, 0, .36);
-            check(!!h.grip && (h.grip.x - line.x) > h.width * .05, tag + 'the item is not across the palm');
+            /* the hand's inward side (negative across) is toward the
+               figure's middle */
+            const line = arms.handPoint(h, 0, .36), inX = h.dirY, inY = -h.dirX;
+            check(!!h.grip && ((h.grip.x - line.x) * inX + (h.grip.y - line.y) * inY) > h.width * .05,
+              tag + 'the item is not across the palm');
             return h.length;
           });
+          /* a hand running along its item (an upright shaft in a hand at
+             the side) turns its knuckles to the viewer: the back of the
+             hand shrinks to a quarter, the item goes through the fist on
+             the hand's line, and the fist hangs with its top where a
+             glove's cuff ends */
+          const hung = H.posed(body, free);
+          const ha = A.armPoints(hung, -1), hf = Math.hypot(ha.wristX - ha.elbowX, ha.wristY - ha.elbowY);
+          hung.gripAxes = { '-1':{ axisX:-(ha.wristX - ha.elbowX) / hf, axisY:-(ha.wristY - ha.elbowY) / hf } };
+          const hh2 = hung.headH, hand = arms.handShape(hung, -1);
+          const turned = Math.max(0, Math.min(1, (Math.abs(hand.dirX * hung.gripAxes['-1'].axisX +
+            hand.dirY * hung.gripAxes['-1'].axisY) - .6) / .3));
+          const d0 = Math.max(.25, Math.min(1, shares[0])), full = lengths[0] / d0;
+          check(turned > .99, tag + 'the hanging hand runs along the upright item (' + turned.toFixed(3) + ')');
+          check(Math.abs(hand.length - full * .25) < 1e-6, tag + 'the turned hand keeps its back (' + (hand.length / full).toFixed(3) + ')');
+          const root = arms.handPoint(hand, 0, 0);
+          const offAcross = (hand.grip.x - root.x) * hand.dirY - (hand.grip.y - root.y) * hand.dirX;
+          const down = (hand.grip.x - root.x) * hand.dirX + (hand.grip.y - root.y) * hand.dirY;
+          check(Math.abs(offAcross) < hand.width * .01, tag + 'the item is not through the turned fist');
+          check(Math.abs(down - (hh2 * .03 + hung.handW * 1.2 * .56)) < 1, tag + 'the turned fist is not below the cuff (' +
+            (down / hh2).toFixed(3) + ')');
           const drawn = function (s) { return Math.max(.25, Math.min(1, s)); };
           check(shares[1] < shares[0] * .9 && Math.abs(lengths[1] / lengths[0] - drawn(shares[1]) / drawn(shares[0])) < 1e-6,
             tag + 'a forearm toward the viewer keeps its full hand length (' + shares.map(function (s) {

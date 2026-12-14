@@ -2411,7 +2411,18 @@ optional `female: { x, y, z }` offsets used on a woman's frame. `swivel` turns t
 the line from shoulder to wrist, in degrees from out to the side (0) toward the back (90).
 `shrug: { x, y }` moves the shoulder off its joint. A record may add
 `anchor: { side, x, y, angle }`, where a held item sits relative to that side's wrist, in head
-units and degrees. The record marked `default: true` is the pose every figure takes: `today`,
+units and degrees. When the anchor's hand is empty and the other hand carries an item, the figure
+takes the pose's mirror image (`FB.portraitFigure.poseForHands`): the arms trade sides and the
+anchor moves to the other hand, so the raised hand is always the one holding the item and the
+free hand hangs at the side. A pose with no anchor whose hand would close on an item standing on
+the ground with the arm hanging (a spear, staff or long tool grounded at the side; a small item
+hanging from the hand, such as a book, stays) gives
+that hand the anchored arm and anchor of the record marked `uprightGrip: true`
+(`holdingWeapon`, an item grounded beside the foot with the elbow down at the side, the fist on
+the shaft just above the wrist so the sleeve's end reaches the bottom of the hand, and the shaft
+straight up): the forearm comes forward with the item upright in the fist, so the sleeve's
+opening, or a glove's cuff, faces the viewer as the ring of its opening at the bottom of the
+fist instead of running down the arm. An item that rests away from the hand (a sword at the hip) leaves the pose alone. The record marked `default: true` is the pose every figure takes: `today`,
 the relaxed arm with the wrist beside the hip and a relaxed hand. The descriptor's pose
 selection asks js/portrait_poses.js (see Pose records and role rules).
 
@@ -2594,7 +2605,8 @@ inside of the opening's ring, where the outline follows the ring round the far s
 hand, so a glove's fill and shading cover both alike, and the sleeve shows inside the ring beside
 it. Where the wrist goes in, the ring lies over it: the hand paints clipped away from the far half
 of the ring, from the opening out past the sleeve's ring or a wider glove cuff's, so the ring's
-line is never crossed by the wrist's outline.
+line is never crossed by the wrist's outline. A fist over the opening (the opening's centre
+inside the front of the grip) is wholly in front of the ring, so nothing of it is clipped.
 
 Each hand form has its own outline and marks, drawn in the hand's own frame from the wrist
 toward the fingertips. The drawn hand is 1.04 of the body's hand length (`handLen`) and 1.2 of
@@ -2648,7 +2660,14 @@ its point, the forearm's drawn direction and the side the hand turns to).
   forearm's own share of the picture (at least a quarter of its length), so a forearm coming
   toward the viewer has the fist over its end and the wrist hidden behind the fingers; the item
   lies across the palm, inward of the hand's line by 0.45 hand widths as far as the hand runs
-  along the item, so the wrist joins the knuckles' side of the fist. The other gripping hand of
+  along the item, so the wrist joins the knuckles' side of the fist. A hand that runs along its
+  item's axis (a shaft held upright in a hand hanging at the side) turns its knuckles to the
+  viewer: from 0.6 to 0.9 of the way parallel, the back of the hand shortens to a quarter of
+  its length and the shift across the palm goes, so one fist hangs under the wrist with the item
+  through it instead of the back of the hand reaching past it. The turned fist sits with its top
+  where a glove's cuff ends, 0.03 head heights below the wrist, so the wrist and cuff go into the
+  top of the fist rather than running on behind it; an anchored hand may then stop
+  as short as a quarter of its length to close on the anchor. The other gripping hand of
   a pose with an anchor grips the same item's axis. The closed hand is seen edge on: behind the
   item only the wrist and the back of the hand up to the grip show, and over it the front of
   the grip
@@ -2663,7 +2682,10 @@ its point, the forearm's drawn direction and the side the hand turns to).
   carried stage draws the same front again over a gripped item, so the item passes behind the
   fingers instead of over the hand. An item whose carry record sets `grasp` to `pinch` (a book)
   is held by an edge, the fingers across its front and the thumb behind it: both stages draw the
-  fingers and leave the thumb out (`body.gripAxes` and the grip carry `pinch`).
+  fingers and leave the thumb out (`body.gripAxes` and the grip carry `pinch`). The fingers lie
+  flat across the front at their full length, about one and a half hand widths from where they
+  turn over the edge to their tips, stacked one hand width deep, the middle finger longest; a
+  mitten draws them as one smooth pocket.
 - A hand that closes on a carried item takes the `holding` form unless its pose already names
   a gripping form (`onHilt` or `holding`). Before the hands paint, the figure asks the carry
   records (`FB.portraitCarry.fists`) which hands close on an item and sets `body.gripAxes` by
