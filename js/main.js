@@ -1796,7 +1796,9 @@ FB.CHANGELOG = [
     'act_realm', 'act_life', 'act_war', 'act_faith', 'act_work', 'act_other',
     'use_finance', 'use_market', 'use_household', 'use_marriage', 'use_intrigue',
     'use_justice', 'use_council', 'use_parliament', 'use_tech', 'use_buildings',
-    'use_story', 'use_guide', 'map_army', 'map_place', 'ev_hand', 'ev_auto'
+    'use_story', 'use_guide', 'map_army', 'map_place', 'ev_hand', 'ev_auto',
+    // new-player guidance (docs/designs/guidance.md)
+    'use_goal'
   ];
   const TELEMETRY_TAB_KEYS = {
     actions:'use_deeds', char:'use_self', family:'use_kin',
@@ -2050,6 +2052,13 @@ FB.CHANGELOG = [
     TELEMETRY_REACH_KEYS.forEach(function (key) {
       if (reach[key] > 0) target[key] = reach[key];
     });
+    /* The guidance the player sees now, read from state: the current goal's
+       source and how many opening goals are done. */
+    const s = FB.state;
+    if (s && s.player && !G.observe) {
+      if (FB.ui && FB.ui.currentGoalKind) target.goal_kind = FB.ui.currentGoalKind(s);
+      if (FB.openingGoals && FB.openingGoals.completed) target.goals_done = FB.openingGoals.completed(s);
+    }
     return target;
   }
 

@@ -114,6 +114,11 @@ are sent only when above zero, on `active-play-checkpoint`, `returned-to-title` 
 | `use_finance`, `use_market`, `use_household`, `use_marriage`, `use_intrigue`, `use_justice`, `use_council`, `use_parliament`, `use_tech`, `use_buildings`, `use_story`, `use_guide` | That system's sheet opened: coin and credit; markets and trade ventures; the household, its plan and service; the marriage finder, match choices and pickers, residence and lineage review; plots and intrigue; justice; the council; the estates; technology; buildings; a story track; the Guide. Moving among one system's sheets while the sheet stays open counts once. |
 | `map_army`, `map_place` | An order given to a host by tapping the map; a province or settlement opened. |
 | `ev_hand`, `ev_auto` | An event choice resolved by the player, or by automation. |
+| `use_goal` | The current goal line followed (see `docs/designs/guidance.md`). |
+
+The same events also carry the guidance the player sees at that moment, read from the game state:
+`goal_kind` (the current goal's source: `tutorial`, `opening`, `agenda`, `rank` or `none`) and
+`goals_done` (completed opening goals).
 
 Every event carries `telemetry_schema`, `game_version`, and `locale`. When available, the shared
 campaign properties are `start_bookmark`, `quick_start`, `player_tier`, and `dynasty_generation`; lifecycle
