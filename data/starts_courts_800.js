@@ -19,7 +19,7 @@ FBDATA.startScenarios_courts_800 = [
     desc:'You are Harun al-Rashid, ruling the Abbasid Caliphate from Raqqa while Baghdad is its capital. An exchange of gifts with Charlemagne and a war in Anatolia may come within a few years.',
     tier:7, profession:'noble', gold:120, prestige:180, piety:20,
     familyPresets:{ standard:{ name:'The caliph’s household', diff:'age 34 · caliph',
-      desc:'Your household lives with you at Raqqa. Your sons al-Amin and al-Ma’mun do not begin at your side.' } },
+      desc:'Your wife Zubaidah keeps house with you at Raqqa. Your sons al-Amin and al-Ma’mun, with your younger sons al-Qasim and al-Mu’tasim and your siblings in Baghdad, do not begin at your side.' } },
     onboarding:'ruler',
     intro:'You are Harun al-Rashid, ruling from Raqqa, where your household lives. Baghdad remains the capital of your government. Your treasury and provincial officers are yours to direct. Begin in Rank & Realm to decide how to govern the Caliphate.' },
   { id:'irene_800', bookmarkIds:['800'], alwaysUnlocked:true,
@@ -29,7 +29,7 @@ FBDATA.startScenarios_courts_800 = [
     desc:'You are Irene, ruling Byzantium alone from Constantinople. Charlemagne has just been crowned emperor in Rome, a rival to your imperial title.',
     tier:7, profession:'noble', gold:120, prestige:180, piety:20,
     familyPresets:{ standard:{ name:'The empress’s household', diff:'age 48 · empress',
-      desc:'You keep the palace at Constantinople with a household of your own. None of your old kin begin at your side.' } },
+      desc:'Your husband Leo IV and son Constantine VI are dead, and your granddaughters Euphrosyne and Irene live in a convent near Nicaea. None of your kin begin at your side in Constantinople.' } },
     onboarding:'ruler',
     intro:'You are Irene, ruling Byzantium alone from Constantinople. Charlemagne’s coronation in Rome has raised a rival imperial title in the west. Your court and provincial officers answer to you. Begin in Rank & Realm to decide how to govern.' }
 ];

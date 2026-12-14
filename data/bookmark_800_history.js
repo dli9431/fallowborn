@@ -70,16 +70,79 @@ Object.assign(FBDATA.storyCampaigns, FBDATA.storyCampaigns800);
 /* Only relatives already born at the opening are seeded. Later births and
    deaths belong to the dynasty simulation, never a historical calendar. */
 var courts800 = {
-  carolingian_800:{ dynasty:'Carolingian', spouseId:null, members:[
+  carolingian_800:{ dynasty:'Carolingian', founderId:'charles_martel', rulerFatherId:'pepin_short', rulerMotherId:'bertrada', spouseId:null, members:[
+    { id:'charles_martel', name:'Charles Martel', sex:'m', born:688, culture:'frankish', religion:'catholic', alive:false, died:741 },
+    { id:'rotrude_treves', name:'Rotrude of Trier', sex:'f', born:690, culture:'frankish', religion:'catholic', alive:false, died:724 },
+    { id:'carloman_elder', name:'Carloman', sex:'m', born:715, culture:'frankish', religion:'catholic', fatherId:'charles_martel', motherId:'rotrude_treves', alive:false, died:754 },
+    { id:'pepin_short', name:'Pepin the Short', sex:'m', born:714, culture:'frankish', religion:'catholic', fatherId:'charles_martel', motherId:'rotrude_treves', alive:false, died:768 },
+    { id:'bertrada', name:'Bertrada of Laon', sex:'f', born:720, culture:'frankish', religion:'catholic', alive:false, died:783 },
+    { id:'carloman_i', name:'Carloman I', sex:'m', born:751, culture:'frankish', religion:'catholic', fatherId:'pepin_short', motherId:'bertrada', alive:false, died:771 },
+    { id:'gisela_sister', name:'Gisela', sex:'f', born:757, culture:'frankish', religion:'catholic', fatherId:'pepin_short', motherId:'bertrada', spouseId:null, homeProvinceId:'paris' },
+    { id:'hildegard', name:'Hildegard of the Vinzgau', sex:'f', born:758, culture:'frankish', religion:'catholic', alive:false, died:783 },
+    { id:'fastrada', name:'Fastrada', sex:'f', born:765, culture:'frankish', religion:'catholic', alive:false, died:794 },
     { id:'charles', name:'Charles', sex:'m', born:772, culture:'frankish',
-      religion:'catholic', fatherId:'ruler', spouseId:null }
+      religion:'catholic', fatherId:'ruler', motherId:'hildegard', spouseId:null },
+    { id:'rotrude', name:'Rotrude', sex:'f', born:775, culture:'frankish',
+      religion:'catholic', fatherId:'ruler', motherId:'hildegard', spouseId:null, homeProvinceId:'aachen' },
+    { id:'bertha', name:'Bertha', sex:'f', born:779, culture:'frankish',
+      religion:'catholic', fatherId:'ruler', motherId:'hildegard', spouseId:null, homeProvinceId:'aachen' },
+    { id:'gisela', name:'Gisela', sex:'f', born:781, culture:'frankish',
+      religion:'catholic', fatherId:'ruler', motherId:'hildegard', spouseId:null, homeProvinceId:'aachen' },
+    { id:'theodrada', name:'Theodrada', sex:'f', born:784, culture:'frankish',
+      religion:'catholic', fatherId:'ruler', motherId:'fastrada', spouseId:null, homeProvinceId:'aachen' },
+    { id:'hiltrud', name:'Hiltrud', sex:'f', born:787, culture:'frankish',
+      religion:'catholic', fatherId:'ruler', motherId:'fastrada', spouseId:null, homeProvinceId:'aachen' },
+    { id:'ruothild', name:'Ruothild', sex:'f', born:784, culture:'frankish',
+      religion:'catholic', fatherId:'ruler', spouseId:null, homeProvinceId:'aachen' }
   ] },
-  aquitaine:{ dynasty:'Carolingian', members:[
-    { id:'lothair', name:'Lothair', sex:'m', born:795, culture:'frankish', religion:'catholic', fatherId:'ruler' },
-    { id:'pippin', name:'Pippin', sex:'m', born:797, culture:'frankish', religion:'catholic', fatherId:'ruler' }
+  aquitaine:{ dynasty:'Carolingian', founderId:'charles_martel', rulerFatherId:'charlemagne', rulerMotherId:'hildegard', spouseId:'ermengarde', members:[
+    { id:'charles_martel', link:{ realmId:'carolingian_800', memberId:'charles_martel' } },
+    { id:'charlemagne', link:{ realmId:'carolingian_800', memberId:'ruler' } },
+    { id:'hildegard', link:{ realmId:'carolingian_800', memberId:'hildegard' } },
+    { id:'charles', link:{ realmId:'carolingian_800', memberId:'charles' } },
+    { id:'pippin_italy', link:{ realmId:'italy', memberId:'ruler' } },
+    { id:'ermengarde', name:'Ermengarde of Hesbaye', sex:'f', born:778, culture:'frankish', religion:'catholic', spouseId:'ruler', homeProvinceId:'bordeaux' },
+    { id:'lothair', name:'Lothair', sex:'m', born:795, culture:'frankish', religion:'catholic', fatherId:'ruler', motherId:'ermengarde', homeProvinceId:'bordeaux' },
+    { id:'pippin', name:'Pippin', sex:'m', born:797, culture:'frankish', religion:'catholic', fatherId:'ruler', motherId:'ermengarde', homeProvinceId:'bordeaux' }
   ] },
-  italy:{ dynasty:'Carolingian', members:[
-    { id:'bernard', name:'Bernard', sex:'m', born:797, culture:'frankish', religion:'catholic', fatherId:'ruler' }
+  italy:{ dynasty:'Carolingian', founderId:'charles_martel', rulerFatherId:'charlemagne', rulerMotherId:'hildegard', members:[
+    { id:'charles_martel', link:{ realmId:'carolingian_800', memberId:'charles_martel' } },
+    { id:'charlemagne', link:{ realmId:'carolingian_800', memberId:'ruler' } },
+    { id:'hildegard', link:{ realmId:'carolingian_800', memberId:'hildegard' } },
+    { id:'bernard', name:'Bernard', sex:'m', born:797, culture:'frankish', religion:'catholic', fatherId:'ruler', homeProvinceId:'pavia' }
+  ] },
+  abbasid:{ dynasty:'Abbasid', founderId:'abbas', rulerFatherId:'mahdi', rulerMotherId:'khayzuran', spouseId:'zubaidah', members:[
+    { id:'abbas', name:'al-Abbas ibn Abd al-Muttalib', sex:'m', born:566, culture:'arabic', religion:'sunni', alive:false, died:653 },
+    { id:'abdallah', name:'Abdallah ibn Abbas', sex:'m', born:619, culture:'arabic', religion:'sunni', fatherId:'abbas', alive:false, died:687 },
+    { id:'ali_abdallah', name:'Ali ibn Abdallah', sex:'m', born:661, culture:'arabic', religion:'sunni', fatherId:'abdallah', alive:false, died:736 },
+    { id:'muhammad_ali', name:'Muhammad ibn Ali', sex:'m', born:675, culture:'arabic', religion:'sunni', fatherId:'ali_abdallah', alive:false, died:743 },
+    { id:'saffah', name:'al-Saffah', sex:'m', born:721, culture:'arabic', religion:'sunni', fatherId:'muhammad_ali', alive:false, died:754 },
+    { id:'mansur', name:'al-Mansur', sex:'m', born:714, culture:'arabic', religion:'sunni', fatherId:'muhammad_ali', alive:false, died:775 },
+    { id:'jafar_mansur', name:'Ja’far ibn al-Mansur', sex:'m', born:742, culture:'arabic', religion:'sunni', fatherId:'mansur', alive:false, died:767 },
+    { id:'mahdi', name:'al-Mahdi', sex:'m', born:744, culture:'arabic', religion:'sunni', fatherId:'mansur', alive:false, died:785 },
+    { id:'khayzuran', name:'al-Khayzuran', sex:'f', born:744, culture:'arabic', religion:'sunni', alive:false, died:789 },
+    { id:'hadi', name:'al-Hadi', sex:'m', born:762, culture:'arabic', religion:'sunni', fatherId:'mahdi', motherId:'khayzuran', alive:false, died:786 },
+    { id:'jafar_hadi', name:'Ja’far ibn al-Hadi', sex:'m', born:783, culture:'arabic', religion:'sunni', fatherId:'hadi', homeProvinceId:'baghdad' },
+    { id:'ulayyah', name:'Ulayyah', sex:'f', born:777, culture:'arabic', religion:'sunni', fatherId:'mahdi', spouseId:null, homeProvinceId:'baghdad' },
+    { id:'ibrahim_mahdi', name:'Ibrahim ibn al-Mahdi', sex:'m', born:779, culture:'arabic', religion:'sunni', fatherId:'mahdi', homeProvinceId:'baghdad' },
+    { id:'zubaidah', name:'Zubaidah', sex:'f', born:765, culture:'arabic', religion:'sunni', fatherId:'jafar_mansur', spouseId:'ruler' },
+    { id:'marajil', name:'Marajil', sex:'f', born:768, culture:'persian', religion:'sunni', alive:false, died:786 },
+    { id:'maridah', name:'Maridah', sex:'f', born:776, culture:'arabic', religion:'sunni', spouseId:null, homeProvinceId:'baghdad' },
+    { id:'mamun', name:'al-Ma’mun', sex:'m', born:786, culture:'arabic', religion:'sunni', fatherId:'ruler', motherId:'marajil', homeProvinceId:'baghdad' },
+    { id:'amin', name:'al-Amin', sex:'m', born:787, culture:'arabic', religion:'sunni', fatherId:'ruler', motherId:'zubaidah', homeProvinceId:'baghdad' },
+    { id:'qasim', name:'al-Qasim', sex:'m', born:789, culture:'arabic', religion:'sunni', fatherId:'ruler', homeProvinceId:'baghdad' },
+    { id:'mutasim', name:'al-Mu’tasim', sex:'m', born:796, culture:'arabic', religion:'sunni', fatherId:'ruler', motherId:'maridah', homeProvinceId:'baghdad' }
+  ] },
+  byzantium:{ dynasty:'Isaurian', spouseId:null, members:[
+    { id:'leo_iii', name:'Leo III', sex:'m', born:685, culture:'greek', religion:'orthodox', alive:false, died:741 },
+    { id:'constantine_v', name:'Constantine V', sex:'m', born:718, culture:'greek', religion:'orthodox', fatherId:'leo_iii', alive:false, died:775 },
+    { id:'tzitzak', name:'Tzitzak', sex:'f', born:730, culture:'khazar', religion:'orthodox', alive:false, died:750 },
+    { id:'leo_iv', name:'Leo IV', sex:'m', born:750, culture:'greek', religion:'orthodox', fatherId:'constantine_v', motherId:'tzitzak', alive:false, died:780 },
+    { id:'nikephoros', name:'Nikephoros', sex:'m', born:756, culture:'greek', religion:'orthodox', fatherId:'constantine_v', spouseId:null, homeProvinceId:'athens' },
+    { id:'constantine_vi', name:'Constantine VI', sex:'m', born:771, culture:'greek', religion:'orthodox', fatherId:'leo_iv', motherId:'ruler', alive:false, died:797 },
+    { id:'maria_amnia', name:'Maria of Amnia', sex:'f', born:770, culture:'greek', religion:'orthodox', spouseId:null, homeProvinceId:'nicaea' },
+    { id:'euphrosyne', name:'Euphrosyne', sex:'f', born:790, culture:'greek', religion:'orthodox', fatherId:'constantine_vi', motherId:'maria_amnia', spouseId:null, homeProvinceId:'nicaea' },
+    { id:'irene_daughter', name:'Irene', sex:'f', born:792, culture:'greek', religion:'orthodox', fatherId:'constantine_vi', motherId:'maria_amnia', spouseId:null, homeProvinceId:'nicaea' }
   ] }
 };
 FBDATA.bookmarks['800'].realms.forEach(function (realm) {
