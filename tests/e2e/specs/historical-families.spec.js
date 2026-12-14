@@ -175,7 +175,9 @@ test('Batu opens beside his dead father Jochi and his brother Shiban, who still 
   };
   const opened = await facts();
   const ids = await page.evaluate(function () {
-    return [FB.state.bookmarkSetup.actors.batu_1241, FB.state.bookmarkSetup.actors.shiban_1241].sort();
+    // Orda and Berke are Jochi's sons living away from Batu's column.
+    return [FB.state.bookmarkSetup.actors.batu_1241, FB.state.bookmarkSetup.actors.shiban_1241,
+      'kin_batu_1241_berke', 'kin_batu_1241_orda'].sort();
   });
   expect(opened).toEqual({ me:[true, 'kin_batu_1241_jochi'], founder:'kin_batu_1241_jochi', depth:2,
     jochi:['Jochi', true, 1227, ids], shiban:['kin_batu_1241_jochi', false, false, true], ids:[true, true] });

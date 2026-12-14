@@ -1219,8 +1219,10 @@ window.FB = window.FB || {};
         seen[id] = true;
         Object.keys(members).forEach(function (key) {
           const m = members[key];
-          if ((m.fatherId || m.motherId) !== id || key === 'ruler') return;
-          if (m.alive !== false) descendants.push(key);
+          if ((m.fatherId || m.motherId) !== id) return;
+          // The ruler is never their own heir, but the ruler's children are.
+          if (key === 'ruler') descend(key, seen);
+          else if (m.alive !== false) descendants.push(key);
           else descend(key, seen);
         });
       }
@@ -5481,9 +5483,14 @@ window.FB = window.FB || {};
         parent.childrenIds.push(c.id);
       }
     }
+    /* An authored child names both parents, and its primary parentId is
+       only the first of them. Either declared parent links the child, so a
+       mother materialized after her child (the ruler, above all) still
+       records it, and maternal half-siblings meet through her. */
     for (const childMemberId of (member.childIds || [])) {
       const childMember = succession.members[childMemberId];
-      if (!childMember || childMember.parentId !== member.id) continue;
+      if (!childMember || childMember.parentId !== member.id &&
+          childMember.fatherId !== member.id && childMember.motherId !== member.id) continue;
       const child = childMember && childMember.charId &&
         state.chars[childMember.charId];
       if (!child) continue;

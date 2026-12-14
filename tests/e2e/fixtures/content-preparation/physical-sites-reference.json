@@ -49,6 +49,14 @@
     {
       "current": "          ' must be an object keyed by site id.');\n        siteTable = null;\n      } else {\n        physicalSiteFaults(siteTable).forEach(fault);\n      }\n    }\n    var supportedKinds = { village:1, town:1, city:1 };\n",
       "reference": "          ' must be an object keyed by site id.');\n        siteTable = null;\n      } else {\n        for (var siteId in siteTable) {\n          if (!Object.prototype.hasOwnProperty.call(siteTable, siteId)) continue;\n          if (!siteSlug.test(siteId)) fault('invalid settlement site id ' + siteId + '.');\n          var siteRec = siteTable[siteId] || {};\n          if (!isFinite(siteRec.x) || siteRec.x < -180 || siteRec.x > 180 ||\n              !isFinite(siteRec.y) || siteRec.y < -90 || siteRec.y > 90) {\n            fault('settlement site ' + siteId + ' has invalid coordinates.');\n          }\n        }\n      }\n    }\n    var supportedKinds = { village:1, town:1, city:1 };\n"
+    },
+    {
+      "current": "    /* An authored child names both parents, and its primary parentId is\n       only the first of them. Either declared parent links the child, so a\n       mother materialized after her child (the ruler, above all) still\n       records it, and maternal half-siblings meet through her. */\n    for (const childMemberId of (member.childIds || [])) {\n      const childMember = succession.members[childMemberId];\n      if (!childMember || childMember.parentId !== member.id &&\n          childMember.fatherId !== member.id && childMember.motherId !== member.id) continue;\n",
+      "reference": "    for (const childMemberId of (member.childIds || [])) {\n      const childMember = succession.members[childMemberId];\n      if (!childMember || childMember.parentId !== member.id) continue;\n"
+    },
+    {
+      "current": "          if ((m.fatherId || m.motherId) !== id) return;\n          // The ruler is never their own heir, but the ruler's children are.\n          if (key === 'ruler') descend(key, seen);\n          else if (m.alive !== false) descendants.push(key);\n",
+      "reference": "          if ((m.fatherId || m.motherId) !== id || key === 'ruler') return;\n          if (m.alive !== false) descendants.push(key);\n"
     }
   ]
 }
