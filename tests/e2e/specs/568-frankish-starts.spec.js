@@ -67,12 +67,17 @@ test('fresh and retained 568 revisions have distinct courts and start eligibilit
     const before = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
     const oldCourt = old.realms.find(function (r) { return r.id === 'austrasia_568'; }).royalCourt;
     const newCourt = fresh.realms.find(function (r) { return r.id === 'austrasia_568'; }).royalCourt;
-    const spouse = newCourt.members[0];
+    const spouse = newCourt.members.find(function (m) { return m.id === 'brunhild'; });
     return {revision:fresh.revision,opening:fresh.openingRevision,oldEmpty:oldCourt.members.length === 0 && oldCourt.spouseId === null,
-      newSpouse:newCourt.spouseId === 'brunhild' && newCourt.members.length === 1 && spouse.id === 'brunhild' &&
-        spouse.spouseId === 'ruler' && spouse.born === 545 && spouse.culture === 'gothic' && spouse.religion === 'nicene' && spouse.homeProvinceId === 'metz',
+      newSpouse:newCourt.spouseId === 'brunhild' && newCourt.dynasty === 'Merovingian' && newCourt.founderId === 'merovech' &&
+        !!spouse && spouse.spouseId === 'ruler' && spouse.born === 545 && spouse.culture === 'gothic' &&
+        spouse.religion === 'nicene' && spouse.homeProvinceId === 'metz',
       siblingCourts:['neustria_568','burgundy_568'].every(function (id) {
-        return fresh.realms.find(function (r) { return r.id === id; }).royalCourt.members.length === 0;
+        const court = fresh.realms.find(function (r) { return r.id === id; }).royalCourt;
+        return court.dynasty === 'Merovingian' && court.founderId === 'merovech' &&
+          court.rulerFatherId === 'chlothar' && court.members.some(function (m) {
+            return m.link && m.link.realmId === 'austrasia_568' && m.link.memberId === 'chlothar';
+          });
       }),
       starts:rows.map(function (row) { return [old.starts.indexOf(row.id) < 0,fresh.starts.indexOf(row.id) >= 0,
         FB.startProvinceAllowed(FBDATA.startScenarios.find(function (s) { return s.id === row.id; }),fresh,row.county),

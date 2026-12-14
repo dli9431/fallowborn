@@ -65,15 +65,65 @@ FBDATA.rulerAgendas_568_east = {
     var b = draft.bookmark;
     var source = Object.assign({},b,b.revisions.baseline,b.revisions[b.revision]);
     var ids = FBDATA.startScenarios_rulers_568_east.map(function (scenario) { return scenario.id; });
-    if (!source.realms.some(function (realm) { return realm.id === 'east_568' && realm.government === 'roman_civic'; }) ||
-        !source.realms.some(function (realm) { return realm.id === 'sasanian_568' && realm.government === 'aristocratic_monarchy'; }))
+    var realms = copy(source.realms);
+    var east = realms.find(function (realm) { return realm.id === 'east_568' && realm.government === 'roman_civic'; });
+    var sasanian = realms.find(function (realm) { return realm.id === 'sasanian_568' && realm.government === 'aristocratic_monarchy'; });
+    if (!east || !east.royalCourt || east.royalCourt.members.length ||
+        !sasanian || !sasanian.royalCourt || sasanian.royalCourt.members.length)
       throw new Error('Missing original eastern courts for 568 revision.');
+    east.royalCourt = {
+      dynasty:'Justinian', founderId:'justin_elder', rulerFatherId:'dulcissimus', rulerMotherId:'vigilantia',
+      spouseId:'sophia', members:[
+        {id:'justin_elder',generated:true,sex:'m',born:425,culture:'roman',religion:'chalcedonian',alive:false},
+        {id:'justin_i',name:'Justin I',sex:'m',born:450,culture:'roman',religion:'chalcedonian',fatherId:'justin_elder',alive:false,died:527},
+        {id:'vigilantia_elder',generated:true,sex:'f',born:455,culture:'roman',religion:'chalcedonian',fatherId:'justin_elder',alive:false},
+        {id:'sabbatius',name:'Sabbatius',sex:'m',born:455,culture:'roman',religion:'chalcedonian',alive:false},
+        {id:'justinian_i',name:'Justinian I',sex:'m',born:482,culture:'roman',religion:'chalcedonian',fatherId:'sabbatius',motherId:'vigilantia_elder',alive:false,died:565},
+        {id:'vigilantia',name:'Vigilantia',sex:'f',born:490,culture:'roman',religion:'chalcedonian',fatherId:'sabbatius',motherId:'vigilantia_elder',homeProvinceId:'constantinople'},
+        {id:'dulcissimus',name:'Dulcissimus',sex:'m',born:488,culture:'roman',religion:'chalcedonian',alive:false},
+        {id:'praejecta',name:'Praejecta',sex:'f',born:522,culture:'greek',religion:'chalcedonian',fatherId:'dulcissimus',motherId:'vigilantia',homeProvinceId:'constantinople'},
+        {id:'marcellus',name:'Marcellus',sex:'m',born:525,culture:'greek',religion:'chalcedonian',fatherId:'dulcissimus',motherId:'vigilantia',homeProvinceId:'constantinople'},
+        {id:'sophia',name:'Sophia',sex:'f',born:530,culture:'greek',religion:'chalcedonian',spouseId:'ruler',homeProvinceId:'constantinople'},
+        {id:'baduarius',name:'Baduarius',sex:'m',born:535,culture:'greek',religion:'chalcedonian',spouseId:'arabia',mar:8,homeProvinceId:'constantinople'},
+        {id:'arabia',name:'Arabia',sex:'f',born:545,culture:'greek',religion:'chalcedonian',fatherId:'ruler',motherId:'sophia',spouseId:'baduarius',homeProvinceId:'constantinople'},
+        {id:'germanus_father',generated:true,sex:'m',born:460,culture:'roman',religion:'chalcedonian',fatherId:'justin_elder',alive:false},
+        {id:'germanus',name:'Germanus',sex:'m',born:500,culture:'roman',religion:'chalcedonian',fatherId:'germanus_father',alive:false,died:550},
+        {id:'justin_cousin',name:'Justin',sex:'m',born:525,culture:'greek',religion:'chalcedonian',fatherId:'germanus',alive:false,died:566},
+        {id:'justinian_general',name:'Justinian',sex:'m',born:527,culture:'greek',religion:'chalcedonian',fatherId:'germanus',mar:9,homeProvinceId:'constantinople'},
+        {id:'germanus_postumus',name:'Germanus',sex:'m',born:551,culture:'greek',religion:'chalcedonian',fatherId:'germanus',homeProvinceId:'constantinople'}
+      ]
+    };
+    sasanian.royalCourt = {
+      dynasty:'Sasanian', founderId:'sasan', rulerFatherId:'kavad', spouseId:null,
+      members:[
+        {id:'sasan',name:'Sasan',sex:'m',born:130,culture:'persian',religion:'zoroastrian',alive:false,died:190},
+        {id:'papak',name:'Papak',sex:'m',born:155,culture:'persian',religion:'zoroastrian',fatherId:'sasan',alive:false,died:220},
+        {id:'ardashir',name:'Ardashir I',sex:'m',born:180,culture:'persian',religion:'zoroastrian',fatherId:'papak',alive:false,died:242},
+        {id:'shapur_i',name:'Shapur I',sex:'m',born:210,culture:'persian',religion:'zoroastrian',fatherId:'ardashir',alive:false,died:270},
+        {id:'narseh',name:'Narseh',sex:'m',born:235,culture:'persian',religion:'zoroastrian',fatherId:'shapur_i',alive:false,died:302},
+        {id:'hormizd_ii',name:'Hormizd II',sex:'m',born:270,culture:'persian',religion:'zoroastrian',fatherId:'narseh',alive:false,died:309},
+        {id:'shapur_ii',name:'Shapur II',sex:'m',born:309,culture:'persian',religion:'zoroastrian',fatherId:'hormizd_ii',alive:false,died:379},
+        {id:'shapur_iii',name:'Shapur III',sex:'m',born:345,culture:'persian',religion:'zoroastrian',fatherId:'shapur_ii',alive:false,died:388},
+        {id:'yazdegerd_i',name:'Yazdegerd I',sex:'m',born:365,culture:'persian',religion:'zoroastrian',fatherId:'shapur_iii',alive:false,died:420},
+        {id:'bahram_v',name:'Bahram V',sex:'m',born:382,culture:'persian',religion:'zoroastrian',fatherId:'yazdegerd_i',alive:false,died:438},
+        {id:'yazdegerd_ii',name:'Yazdegerd II',sex:'m',born:399,culture:'persian',religion:'zoroastrian',fatherId:'bahram_v',alive:false,died:457},
+        {id:'peroz',name:'Peroz I',sex:'m',born:430,culture:'persian',religion:'zoroastrian',fatherId:'yazdegerd_ii',alive:false,died:484},
+        {id:'kavad',name:'Kavad I',sex:'m',born:473,culture:'persian',religion:'zoroastrian',fatherId:'peroz',alive:false,died:531},
+        {id:'jamasp_uncle',name:'Jamasp',sex:'m',born:475,culture:'persian',religion:'zoroastrian',fatherId:'peroz',alive:false},
+        {id:'kavus',name:'Kavus',sex:'m',born:495,culture:'persian',religion:'zoroastrian',fatherId:'kavad',alive:false,died:532},
+        {id:'jamasp_brother',name:'Jamasp',sex:'m',born:497,culture:'persian',religion:'zoroastrian',fatherId:'kavad',alive:false,died:532},
+        {id:'anoshazad',name:'Anoshazad',sex:'m',born:530,culture:'persian',religion:'zoroastrian',fatherId:'ruler',alive:false,died:551},
+        {id:'hormizd',name:'Hormizd IV',sex:'m',born:540,culture:'persian',religion:'zoroastrian',fatherId:'ruler',mar:8,homeProvinceId:'baghdad'},
+        {id:'yazdandar',name:'Yazdandar',sex:'m',born:544,culture:'persian',religion:'zoroastrian',fatherId:'ruler',homeProvinceId:'baghdad'}
+      ],
+      succession:{policyId:'dynastic',preferredMemberId:'hormizd'}
+    };
     var previous = copy(source.starts || []);
     var locations = copy(source.startLocations);
     locations.justin_568 = ['constantinople'];
     locations.khosrow_568 = ['baghdad'];
     b.revisions.eastern_courts_v3 = {
-      realms:copy(source.realms),startLocations:locations,settlementLayout:source.settlementLayout,
+      realms:realms,startLocations:locations,settlementLayout:source.settlementLayout,
       starts:previous.concat(ids.filter(function (id) { return previous.indexOf(id) < 0; }))
     };
     b.revision = 'eastern_courts_v3';
