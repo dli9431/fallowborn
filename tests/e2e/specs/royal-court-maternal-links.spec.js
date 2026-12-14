@@ -24,12 +24,13 @@ test('a declared mother links the ruler and a maternal half-brother when she is 
   await startHistoricalGame(page, info, { bookmark:'476', scenario:'peroz_476', declaredOpening:true, prepared:true });
   const result = await page.evaluate(function () {
     const s = FB.state;
-    // Any living regnum realm with a generated court receives a declared one.
+    // Any living realm with a generated dynastic court receives a declared one.
     const rid = Object.keys(s.realms).find(function (id) {
-      const r = s.realms[id];
-      return id !== 'player' && r.alive && r.ruler && r.government === 'regnum' &&
-        Number.isInteger(r.ruler.born) && r.succession && !r.succession.authoredCourt;
+      const r = s.realms[id], sc = r.succession;
+      return id !== 'player' && r.alive && r.ruler && Number.isInteger(r.ruler.born) &&
+        sc && sc.rulerMemberId && !sc.authoredCourt && !sc.papalElective;
     });
+    if (!rid) throw new Error('No realm with a generated dynastic court');
     const r = s.realms[rid], born = r.ruler.born;
     const person = { culture:r.ruler.culture || 'persian', religion:'zoroastrian' };
     const court = { dynasty:'Testline', founderId:'father', rulerFatherId:'father', rulerMotherId:'mother', members:[
@@ -66,7 +67,7 @@ test('a preferred heir descending from the founder through the ruler is accepted
     const person = { culture:'frankish', religion:'germanic_pagan' };
     const ruler = { name:'Clovis', sex:'m', born:466 };
     function court(preferred) {
-      return { dynasty:'Merovingian', founderId:'merovech', rulerFatherId:'childeric', succession:{ preferredMemberId:preferred }, members:[
+      return { dynasty:'Merovingian', founderId:'merovech', rulerFatherId:'childeric', succession:{ policyId:'dynastic', preferredMemberId:preferred }, members:[
         Object.assign({ id:'merovech', name:'Merovech', sex:'m', born:415, alive:false, died:457 }, person),
         Object.assign({ id:'childeric', name:'Childeric', sex:'m', born:440, fatherId:'merovech', alive:false, died:481 }, person),
         Object.assign({ id:'theuderic', name:'Theuderic', sex:'m', born:485, fatherId:'ruler' }, person)
