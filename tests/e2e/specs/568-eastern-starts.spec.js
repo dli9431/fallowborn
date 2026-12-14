@@ -114,7 +114,7 @@ for (const court of courts) {
             mapped:FB.startRealmId(s,court.realm),samePerson:me.id===original.id,
             unique:Object.values(s.chars).filter(function (c) { return c.name===court.name && !c.dead; }).length,
             family:JSON.stringify([me.spouseId,me.childrenIds])===JSON.stringify([original.spouse,original.children]),
-            justinNoSpouse:court.id!=='justin_568' || !me.spouseId,
+            justinSpouse:court.id!=='justin_568' || me.spouseId==='ro_east_568_authored_sophia',
             publicFunds:FB.treasuryAvailable(s,'player')===original.treasury,
             provincialProfile:(government.administrationProfileId || null)===original.administration &&
               (government.aristocracy && government.aristocracy.profileId || null)===original.aristocracy,
@@ -124,7 +124,7 @@ for (const court of courts) {
         };
       },court)).toEqual({name:court.name,born:court.born,tier:7,rank:4,home:court.county,site:court.site,
         form:court.form,source:court.realm,sourceGone:true,mapped:'player',samePerson:true,unique:1,
-        family:true,justinNoSpouse:true,publicFunds:true,provincialProfile:true,profiles:court.profiles,agenda:true,
+        family:true,justinSpouse:true,publicFunds:true,provincialProfile:true,profiles:court.profiles,agenda:true,
         revision:'eastern_courts_v3',restored:true});
     });
   }

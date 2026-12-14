@@ -99,12 +99,59 @@ FBDATA.rulerAgendas_568 = {
     });
     var realms = copy(source.realms);
     var austrasia = realms.find(function (realm) { return realm.id === 'austrasia_568'; });
-    if (!austrasia || !austrasia.royalCourt || austrasia.royalCourt.members.length)
-      throw new Error('Missing original Austrasian court for 568 revision.');
-    austrasia.royalCourt = { spouseId:'brunhild',members:[
-      {id:'brunhild',name:'Brunhild',sex:'f',born:545,culture:'gothic',religion:'nicene',
-        spouseId:'ruler',homeProvinceId:'metz'}
-    ]};
+    var neustria = realms.find(function (realm) { return realm.id === 'neustria_568'; });
+    var burgundy = realms.find(function (realm) { return realm.id === 'burgundy_568'; });
+    if (!austrasia || !austrasia.royalCourt || austrasia.royalCourt.members.length ||
+        !neustria || !neustria.royalCourt || neustria.royalCourt.members.length ||
+        !burgundy || !burgundy.royalCourt || burgundy.royalCourt.members.length)
+      throw new Error('Missing original Frankish courts for 568 revision.');
+    austrasia.royalCourt = {
+      dynasty:'Merovingian', founderId:'merovech', rulerFatherId:'chlothar', rulerMotherId:'ingund',
+      spouseId:'brunhild', members:[
+        {id:'merovech',name:'Merovech',sex:'m',born:415,culture:'frankish',religion:'germanic_pagan',alive:false,died:457},
+        {id:'childeric',name:'Childeric I',sex:'m',born:440,culture:'frankish',religion:'germanic_pagan',fatherId:'merovech',alive:false,died:481},
+        {id:'basina',name:'Basina',sex:'f',born:438,culture:'frankish',religion:'germanic_pagan',alive:false},
+        {id:'clovis',name:'Clovis I',sex:'m',born:466,culture:'frankish',religion:'nicene',fatherId:'childeric',motherId:'basina',alive:false,died:511},
+        {id:'clotilde',name:'Clotilde',sex:'f',born:474,culture:'burgundian',religion:'nicene',alive:false,died:545},
+        {id:'theuderic',name:'Theuderic I',sex:'m',born:485,culture:'frankish',religion:'nicene',fatherId:'clovis',alive:false,died:534},
+        {id:'theudebert',name:'Theudebert I',sex:'m',born:500,culture:'frankish',religion:'nicene',fatherId:'theuderic',alive:false,died:548},
+        {id:'theudebald',name:'Theudebald',sex:'m',born:535,culture:'frankish',religion:'nicene',fatherId:'theudebert',alive:false,died:555},
+        {id:'chlodomer',name:'Chlodomer',sex:'m',born:495,culture:'frankish',religion:'nicene',fatherId:'clovis',motherId:'clotilde',alive:false,died:524},
+        {id:'childebert',name:'Childebert I',sex:'m',born:496,culture:'frankish',religion:'nicene',fatherId:'clovis',motherId:'clotilde',alive:false,died:558},
+        {id:'chlothar',name:'Chlothar I',sex:'m',born:497,culture:'frankish',religion:'nicene',fatherId:'clovis',motherId:'clotilde',alive:false,died:561},
+        {id:'ingund',name:'Ingund',sex:'f',born:499,culture:'frankish',religion:'nicene',alive:false,died:546},
+        {id:'charibert',name:'Charibert I',sex:'m',born:520,culture:'frankish',religion:'nicene',fatherId:'chlothar',motherId:'ingund',alive:false,died:567},
+        {id:'chramn',name:'Chramn',sex:'m',born:522,culture:'frankish',religion:'nicene',fatherId:'chlothar',alive:false,died:560},
+        {id:'bertha',name:'Bertha',sex:'f',born:550,culture:'frankish',religion:'nicene',fatherId:'charibert',homeProvinceId:'tours'},
+        {id:'brunhild',name:'Brunhild',sex:'f',born:545,culture:'gothic',religion:'nicene',spouseId:'ruler',homeProvinceId:'metz'}
+      ]
+    };
+    neustria.royalCourt = {
+      dynasty:'Merovingian', founderId:'merovech', rulerFatherId:'chlothar', rulerMotherId:'aregund',
+      spouseId:null, members:[
+        {id:'merovech',link:{realmId:'austrasia_568',memberId:'merovech'}},
+        {id:'chlothar',link:{realmId:'austrasia_568',memberId:'chlothar'}},
+        {id:'charibert',link:{realmId:'austrasia_568',memberId:'charibert'}},
+        {id:'aregund',name:'Aregund',sex:'f',born:515,culture:'frankish',religion:'nicene',homeProvinceId:'paris'},
+        {id:'audovera',name:'Audovera',sex:'f',born:533,culture:'frankish',religion:'nicene',spouseId:null,homeProvinceId:'le_mans'},
+        {id:'theudebert',name:'Theudebert',sex:'m',born:551,culture:'frankish',religion:'nicene',fatherId:'ruler',motherId:'audovera',homeProvinceId:'le_mans'},
+        {id:'merovech_son',name:'Merovech',sex:'m',born:553,culture:'frankish',religion:'nicene',fatherId:'ruler',motherId:'audovera',homeProvinceId:'le_mans'},
+        {id:'clovis_son',name:'Clovis',sex:'m',born:556,culture:'frankish',religion:'nicene',fatherId:'ruler',motherId:'audovera',homeProvinceId:'le_mans'}
+      ]
+    };
+    burgundy.royalCourt = {
+      dynasty:'Merovingian', founderId:'merovech', rulerFatherId:'chlothar', rulerMotherId:'ingund',
+      spouseId:'austregild', members:[
+        {id:'merovech',link:{realmId:'austrasia_568',memberId:'merovech'}},
+        {id:'chlothar',link:{realmId:'austrasia_568',memberId:'chlothar'}},
+        {id:'ingund',link:{realmId:'austrasia_568',memberId:'ingund'}},
+        {id:'charibert',link:{realmId:'austrasia_568',memberId:'charibert'}},
+        {id:'veneranda',name:'Veneranda',sex:'f',born:530,culture:'frankish',religion:'nicene',spouseId:null,homeProvinceId:'lyon'},
+        {id:'gundobad',name:'Gundobad',sex:'m',born:549,culture:'frankish',religion:'nicene',fatherId:'ruler',motherId:'veneranda',alive:false,died:566},
+        {id:'austregild',name:'Austregild',sex:'f',born:548,culture:'frankish',religion:'nicene',spouseId:'ruler',homeProvinceId:'lyon'},
+        {id:'chlothar_son',name:'Chlothar',sex:'m',born:567,culture:'frankish',religion:'nicene',fatherId:'ruler',motherId:'austregild',homeProvinceId:'lyon'}
+      ]
+    };
     var locations = copy(source.startLocations);
     locations.sigebert_568 = ['metz'];
     locations.chilperic_568 = ['laon'];
