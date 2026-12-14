@@ -1865,7 +1865,9 @@ FB.CHANGELOG = [
           fresh ? freshQuickStart : 'unknown'),
         firstDayAdvanced:fresh ? 0 : 1,
         firstEventResolved:fresh ? 0 : 1,
-        firstDeedDone:fresh ? 0 : 1
+        firstDeedDone:fresh ? 0 : 1,
+        firstFocusSet:fresh ? 0 : 1,
+        firstPlayPressed:fresh ? 0 : 1
       };
       s.telemetry = record;
     }
@@ -1881,6 +1883,13 @@ FB.CHANGELOG = [
        whose first deed cannot be dated, so they count it as done. */
     if (record.firstDeedDone !== 0 && record.firstDeedDone !== 1) {
       record.firstDeedDone = 1;
+    }
+    /* Likewise the first focus and first Play markers (the time loop). */
+    if (record.firstFocusSet !== 0 && record.firstFocusSet !== 1) {
+      record.firstFocusSet = 1;
+    }
+    if (record.firstPlayPressed !== 0 && record.firstPlayPressed !== 1) {
+      record.firstPlayPressed = 1;
     }
     /* Start codes retain original choices across moves, conversions and heirs.
        They cannot prove whether the player clicked a curated card. Copy only
@@ -4390,7 +4399,8 @@ FB.CHANGELOG = [
         version:1, quickStart:normalizedQuickStartTelemetry(quickStartId),
         startingLocation:provId, startingCulture:cultureId,
         startingReligion:religionId, scenario:sc.id, familyPreset:preset.id,
-        firstDayAdvanced:0, firstEventResolved:0, firstDeedDone:0
+        firstDayAdvanced:0, firstEventResolved:0, firstDeedDone:0,
+        firstFocusSet:0, firstPlayPressed:0
       },
       start: start,
       date: { year:start.year, season:start.season, day:start.day },
@@ -5199,10 +5209,23 @@ FB.CHANGELOG = [
   const FAST_FORWARD_MAX_DAYS_PER_FRAME = 6;
   G.fastForwarding = false;
 
-  function notePlayerTimeStarted() {
-    if (FB.state && FB.state.player && FB.state.player.flags && !G.observe) {
-      FB.state.player.flags.tut_unpause = 1;
-    }
+  /* The first start of time in this life (Play, Space or fast-forward) is
+     First steps' "let the days flow". In a fresh campaign it is also the
+     first-play-pressed telemetry step, which records whether a focus had
+     been chosen and a deed done first, to show whether players learn the
+     focus-then-Play loop. A life whose time already flowed changes nothing. */
+  function notePlayerTimeStarted(fastForward) {
+    const s = FB.state;
+    if (!s || !s.player || !s.player.flags || G.observe) return;
+    const first = !s.player.flags.tut_unpause;
+    s.player.flags.tut_unpause = 1;
+    const record = first ? ensureCampaignTelemetry(s) : null;
+    if (!record) return;
+    noteCampaignActivation('firstPlayPressed', 'first-play-pressed', {
+      fast_forward:fastForward ? 1 : 0,
+      focus_chosen:record.firstFocusSet ? 1 : 0,
+      deed_done:record.firstDeedDone ? 1 : 0
+    });
   }
 
   G.skipAhead = function () {
@@ -5213,7 +5236,7 @@ FB.CHANGELOG = [
        by a coachmark remains distinguishable and can still stop the skip. */
     G.fastForwarding = true;
     G.paused = false;
-    notePlayerTimeStarted();
+    notePlayerTimeStarted(true);
 
     const timing = beginFastForwardTiming();
     let daysLeft = 92;
@@ -5499,11 +5522,14 @@ FB.CHANGELOG = [
         return FB.activeSerfTenure && FB.activeSerfTenure(s)
           ? 'serf-tenure' : '';
       },
+      /* The time loop is part of the checklist: a deed, then the Daily
+         Focus that repeats each day, then Play (docs/designs/guidance.md). */
       steps:[
         { id:'deed',    label:function () {
           return FB.T('Complete a one-time deed (not a Daily Focus)');
         } },
-        { id:'unpause', label:function () { return FB.T('Let the days flow'); } },
+        { id:'choose_focus', label:function () { return FB.T('Choose your Daily Focus'); } },
+        { id:'unpause', label:function () { return FB.T('Press Play to let the days flow'); } },
         { id:'event',   label:function () { return FB.T('Answer an event'); } }
       ] },
     { id:'ruler_play', icon:'🏛', event:null,
@@ -5632,6 +5658,13 @@ FB.CHANGELOG = [
     if (id === 'ruler_story') return !!flags.tut_ruler_story;
     if (id === 'ruler_governance') return !!flags.tut_ruler_governance;
     if (id === 'focus') return !!p.focus;
+    /* Choosing the focus is the lesson, even when the player keeps the
+       default one. A life that has already let days flow and answered an
+       event has learned the loop, so the step never holds the checklist
+       (and older tutorial saves) back. */
+    if (id === 'choose_focus') {
+      return !!flags.tut_focus || (!!flags.tut_unpause && !!flags.tut_event);
+    }
     if (id === 'unpause') return !!flags.tut_unpause;
     if (id === 'deed') {
       if (flags.tut_deed) return true;
@@ -5711,6 +5744,20 @@ FB.CHANGELOG = [
     s.player.flags = s.player.flags || {};
     s.player.flags.tut_deed = 1;
     if (id === 'poach') s.player.flags.tut_poach = 1;
+    return true;
+  };
+  /* A Daily Focus the player chose (FB.setFocus), the current one included:
+     First steps' focus step in a tutorial life and, once per fresh
+     campaign, the first-focus-set telemetry step (time to first focus). */
+  FB.noteFocusChosen = function (s, id) {
+    if (G.observe || !s || !s.player) return false;
+    if (s === FB.state) {
+      noteCampaignActivation('firstFocusSet', 'first-focus-set',
+        typeof id === 'string' && /^[a-z0-9_]{1,64}$/.test(id) ? { focus:id } : null);
+    }
+    if (!FB.tutorialLife(s)) return false;
+    s.player.flags = s.player.flags || {};
+    s.player.flags.tut_focus = 1;
     return true;
   };
   function tutorialTrackStatus(s, track) {

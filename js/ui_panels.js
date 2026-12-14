@@ -1091,13 +1091,16 @@ window.FB = window.FB || {};
 
   /* Tab nudge badges: a gold dot on the tab holding the next unfinished
      beginner lesson (Deeds until the first deed, Kin until the first
-     look). Pure state reads; the CSS dot carries no meaning on its own. */
+     look), and on Play once a Daily Focus is chosen until time first flows.
+     Pure state reads; the CSS dot carries no meaning on its own. */
   function updateTabNudges(s) {
     const on = !!(s && FB.tutorialActive && FB.tutorialActive(s) &&
       (!FB.game.uiPrefs || !FB.game.uiPrefs.hideBeginnerHints));
     const flags = (s && s.player && s.player.flags) || {};
     const deedsTab = document.querySelector('#sidetabs .tab[data-tab="actions"]');
     if (deedsTab) deedsTab.classList.toggle('nudge', !!(on && !flags.tut_deed));
+    const play = $('btn-endturn');
+    if (play) play.classList.toggle('nudge', !!(on && flags.tut_focus && !flags.tut_unpause));
     const kinTab = document.querySelector('#lefttabs .tab[data-tab="family"]');
     if (kinTab) kinTab.classList.toggle('nudge', !!(on &&
       flags.tut_track_first_steps && !flags.tut_family_established &&

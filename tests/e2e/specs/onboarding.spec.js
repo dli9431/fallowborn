@@ -95,9 +95,9 @@ test('a new life gets a short intro, a focused orientation, and First steps',
       return !!FB.game.uiPrefs.tipsSeen['first-deed'];
     })).toBe(false); // showing alone does not consume the tip
     await page.getByRole('button', { name:'Got it', exact:true }).click();
-    const flowCoach = page.locator('.coachmark', { hasText:'unpause with Play' });
+    const flowCoach = page.locator('.coachmark', { hasText:'choose your Daily Focus' });
     await expect(flowCoach).toBeVisible();
-    await expect(page.locator('#timebtns')).toHaveClass(/coachmark-lit/);
+    await expect(page.locator('#tab-actions .focused[data-focus-id]')).toHaveClass(/coachmark-lit/);
     await flowCoach.getByRole('button', { name:'Got it', exact:true }).click();
     await expect(page.locator('.coachmark')).toHaveCount(0);
     expect(await page.evaluate(function () {
@@ -116,14 +116,16 @@ test('a new life gets a short intro, a focused orientation, and First steps',
     await networkCoach.getByRole('button', { name:'Got it', exact:true }).click();
     await page.locator('#sidetabs .tab[data-tab="actions"]').click();
 
-    // the First-steps checklist is the deterministic deed → time → event loop
+    // the First-steps checklist is the deterministic deed → focus → Play → event loop
     const card = page.locator('.tutorial-card');
     await expect(card).toBeVisible();
     await expect(card).toContainText('First steps');
-    await expect(card.locator('li')).toHaveCount(3);
+    await expect(card.locator('li')).toHaveCount(4);
     await expect(card.locator('li.done')).toHaveCount(0);
     await expect(card.locator('li').first())
       .toContainText('Complete a one-time deed (not a Daily Focus)');
+    await expect(card.locator('li').nth(1)).toContainText('Choose your Daily Focus');
+    await expect(card.locator('li').nth(2)).toContainText('Press Play to let the days flow');
   });
 
 test('fresh serf intro points to Rank & Realm even when guide hints are hidden',
@@ -176,7 +178,7 @@ test('Daily Focus stays separate and desperate measures commits only after a cho
     const firstDeed = page.locator('.coachmark', { hasText:'as your first deed' });
     await expect(firstDeed).toBeVisible();
     await firstDeed.getByRole('button', { name:'Got it', exact:true }).click();
-    await page.locator('.coachmark', { hasText:'unpause with Play' })
+    await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
       .getByRole('button', { name:'Got it', exact:true }).click();
     await page.evaluate(function () {
       FB.setPlayerTier(FB.state, 0, { tenureFormationReason:'rank_change' });
@@ -481,9 +483,12 @@ test('First steps flip from ordinary play and the track advances',
     });
     expect(status.done).toBe(1); // days flow
     await expect(page.locator('.toast', {
-      hasText: 'First steps 1/3: Let the days flow'
+      hasText: 'First steps 1/4: Press Play to let the days flow'
     }))
       .toBeVisible();
+    // Days alone do not finish the focus step: it waits for a choice or an answered event.
+    expect(status.steps.map(function (step) { return step.id + ':' + step.done; }))
+      .toEqual(['deed:false', 'choose_focus:false', 'unpause:true', 'event:false']);
 
     // a real day-spending deed flips its step through the runInstant choke point
     await page.evaluate(function () {
@@ -1010,6 +1015,21 @@ test('tab nudges point at the next unfinished lesson',
     });
     await waitForUiRefresh(page);
     await expect(deedsTab).not.toHaveClass(/nudge/);
+
+    // Play carries the dot from the first chosen focus until time first flows.
+    const play = page.locator('#btn-endturn');
+    await expect(play).not.toHaveClass(/nudge/);
+    await page.evaluate(function () {
+      FB.setFocus(FB.state, FB.state.player.focus);
+    });
+    await waitForUiRefresh(page);
+    await expect(play).toHaveClass(/nudge/);
+    await page.evaluate(function () {
+      FB.game.setPaused(false);
+      FB.game.setPaused(true);
+    });
+    await waitForUiRefresh(page);
+    await expect(play).not.toHaveClass(/nudge/);
 
     // Family guidance, including its tab nudge, waits for First steps.
     await page.evaluate(function () {

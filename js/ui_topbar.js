@@ -318,7 +318,7 @@ window.FB = window.FB || {};
     const status = FB.tutorialStatus(s);
     if (!status || status.track.id !== 'first_steps') return null;
     const step = status.steps.filter(function (row) { return !row.done; })[0];
-    return step ? { kind:'checklist', text:FB.T('Next: {step}', { step:step.label }), progress:'' } : null;
+    return step ? { kind:'checklist', step:step.id, text:FB.T('Next: {step}', { step:step.label }), progress:'' } : null;
   }
   function agendaGoal(s) {
     const ids = FB.stories ? FB.stories.attached(s) : [];
@@ -357,13 +357,16 @@ window.FB = window.FB || {};
     const goal = UI.currentGoal(s);
     return goal ? goal.kind : 'none';
   };
-  /* Go where the current goal is advanced: the checklist, the goal's story
+  /* Go where the current goal is advanced: the Daily Focus choice for the
+     checklist's focus step, otherwise the checklist, the goal's story
      sheet, the freedom review in Deeds, or the next-step hint in Deeds. */
   UI.goToCurrentGoal = function () {
     const s = FB.state, goal = s && UI.currentGoal(s);
     if (!goal) return false;
     // System reach telemetry: the player followed the goal line.
     if (FB.game && FB.game.noteSystemUse) FB.game.noteSystemUse('use_goal');
+    if (goal.step === 'choose_focus' && UI.revealFocusChoice &&
+        UI.revealFocusChoice(s.player.focus)) return true;
     if (goal.kind === 'checklist' && UI.revealTutorialGuidance) return UI.revealTutorialGuidance();
     if (goal.storyId && UI.showStorySheet) {
       UI.showStorySheet(goal.storyId);

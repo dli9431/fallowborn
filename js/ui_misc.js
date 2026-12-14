@@ -3169,9 +3169,10 @@ window.FB = window.FB || {};
   };
 
   /* ================= first-time player tips =================
-     Warn once about low health, then start at an available deed (Go into town
-     when it is usable, otherwise the Deeds tab) and defer the map, Home, and
-     filters tour until First steps and its event result.
+     Start at an available deed (Go into town when it is usable, otherwise
+     the Deeds tab), then the Daily Focus and Play, and defer the map, Home,
+     and filters tour until First steps is done. Low health is taught at the
+     first real loss.
      The playable deed/time/event/hostile-deed loop, the new
      Family & legacy checklist, and Self. Other areas
      teach themselves only when the player deliberately opens them. A tip is
@@ -3247,10 +3248,29 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* The time loop, taught after the first deed as one lesson on the
+     Daily Focus row: choose the focus that repeats each day, then Play.
+     It replaced a separate Play lesson (first-time-flow): a profile that
+     learned that one is not taught again. Choosing any focus, the lit current
+     one included, completes it; the gold dot on Play (updateTabNudges in
+     ui_panels.js) and the goal line carry the Play half. */
   UI.maybeFirstTimeFlowTip = function () {
-    return UI.maybeTip('first-time-flow',
-      '💡 After choosing a deed, unpause with Play and let the days flow; the world will bring consequences and choices to your door.',
-      '#timebtns', { freeNext:true, noNext:true });
+    const s = FB.state;
+    if (!s || !s.player || s.player.travel || !FB.tutorialLife ||
+        !FB.tutorialLife(s)) return false;
+    const flags = s.player.flags || {};
+    const seen = (FB.game.uiPrefs && FB.game.uiPrefs.tipsSeen) || {};
+    if (flags.tut_focus || seen['first-time-flow']) return false;
+    const id = s.player.focus;
+    const status = id && FB.focusStatus ? FB.focusStatus(s, id) : null;
+    const usable = !!(status && status.can);
+    return UI.maybeTip('first-focus', flags.tut_unpause
+      ? '💡 Now choose your Daily Focus: the work you repeat every day while time runs.'
+      : '💡 Next, choose your Daily Focus: the work you repeat every day while time runs. Then press Play to let the days flow.',
+      usable ? '#tab-actions [data-focus-id="' + id + '"]' :
+        '#sidetabs .tab[data-tab="actions"]', {
+        noNext:true, revealFocus:usable ? id : null
+      });
   };
 
   /* The health lesson waits for the first real loss of health in a first
@@ -3544,9 +3564,10 @@ window.FB = window.FB || {};
           touchAlso:'#tab-actions', noNext:true
         });
     }
-    if (!flags.tut_unpause) {
-      return UI.maybeFirstTimeFlowTip();
-    }
+    // The time loop: choose a Daily Focus, then Play (its dot and the goal line).
+    if (!flags.tut_focus && UI.tipDue('first-focus') &&
+        UI.maybeFirstTimeFlowTip()) return true;
+    if (!flags.tut_unpause) return false;
     /* The first event's result speaks for itself (its outcome sheet or
        toast), and the goal line names the next step, so no result lesson
        sits between the event and the map lessons that follow First steps. */

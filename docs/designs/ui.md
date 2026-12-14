@@ -1060,8 +1060,10 @@ checklist at the top of the Deeds panel. `uiPrefs.onboardingStarted` records tha
 checklist was offered; profiles that already hold a save when this preference first
 appears are grandfathered out. The checklist is staged in tracks (`TUTORIAL_TRACKS`
 in `js/main.js`), and the first eligible unfinished track shows: **First steps**
-(complete a one-time deed rather than merely changing Daily Focus, let the days flow,
-answer an event),
+(complete a one-time deed rather than merely changing Daily Focus, choose a Daily
+Focus, press Play to let the days flow, answer an event; the focus step completes when
+the player picks any focus, the current one included, and also once days have flowed and
+an event was answered, so it never holds the checklist or an older save back),
 **Family & legacy** (open the Kin tab, wed a first spouse, welcome a first child), then
 **Making a living** (tier 0–2 only: take up a livelihood, start an enterprise, and
 reach a first land plot; a serf is told to buy freedom first). Landed ranks skip
@@ -1072,7 +1074,7 @@ whether play continues as the previous head's child or another relative. A minor
 livelihood, enterprise, and land wording first explains that adult deeds unlock at
 sixteen; inherited enterprises and land still satisfy their live-state objectives.
 Step state comes from `FB.tutorialStatus` (live state plus one-time flags
-written at each action's single choke point: `G.setPaused`, direct
+written at each action's single choke point: `G.setPaused`, `FB.setFocus` (`tut_focus`), direct
 `FB.runInstant` resolution or `G.passDay({skipFocus:true})`, the event-option handler,
 `setTab`). Direct deeds stamp completion as soon as their action resolves, with the
 opening Desperate measures lesson retaining the legacy `tut_poach` evidence key; picker-backed
@@ -1103,7 +1105,8 @@ not queued.
 Around the checklist, the rest of the beginner layer for a tutorial life
 (`FB.tutorialLife` — the checklist was offered, finished or not): tab **nudge
 dots** mark the tab holding the next unfinished lesson (Deeds until the first deed,
-then Kin after First steps until the first look); each topbar stat’s breakdown carries one teaching line,
+then Kin after First steps until the first look), and the same dot marks Play once a
+Daily Focus is chosen until time first flows; each topbar stat’s breakdown carries one teaching line,
 served by the shared renderer to both the desktop hover tooltip and the mobile tap
 sheet; and the Kin and Network panels add a guidance line when they would otherwise
 be empty. (The older first-open **panel intro sheets** and tier/role **orientation
@@ -1193,7 +1196,7 @@ lesson. The first outing of a tutorial life (before `tut_deed`) skips the settle
 and opens the home settlement's activities directly, so the first deed is one tap from its
 decision: what to do there. **Go to another settlement** on that sheet opens the usual
 **Where To?** list, and every later outing starts from that list. Closing either sheet
-refunds the deed as before. Time and the first event follow. The first event's own
+refunds the deed as before. The time loop and the first event follow. The first event's own
 outcome sheet or result toast reports what changed and the goal line names the next step,
 so no separate result lesson follows it (the former `first-event-result` tip is retired).
 After First steps the map sequence runs: map controls hand off in order to the **Home**
@@ -1206,7 +1209,7 @@ rebuild while the lesson is on screen, and a rebuild (including switching **Grou
 action type** in Settings) re-anchors the card and arrow to the deed in its new section, so
 the lesson works under thematic and action-type grouping alike.
 
-In standard editions the opening follows the playable loop: do a one-time deed, let time pass,
+In standard editions the opening follows the playable loop: do a one-time deed, choose a Daily Focus and press Play,
 answer the queued welcome event (its result shows in its own toast), and, for a serf, try **Desperate measures…**.
 The player must select one of its four hostile acts before the lesson completes. When that deed
 resolves, the coachmark returns to Deeds and highlights the newly active **Family & legacy**
@@ -1245,8 +1248,14 @@ three family checklist items complete silently (without inventing a child or sho
 courtship, proposal, or legacy-event guidance) and the next eligible track takes over.
 
 Acknowledging the opening Deeds prompt immediately
-hands off to the Play controls with the instruction to unpause after choosing a deed;
-completing a day-consuming deed is a second trigger for that same once-only prompt.
+hands off to the time loop as one lesson (`first-focus`, `UI.maybeFirstTimeFlowTip`) on the
+current focus row in Daily Focus, opened and scrolled into view (`revealFocus`): choose the
+Daily Focus, the work repeated every day, then press Play. Choosing any focus, the lit
+current one included, learns it; completing a day-consuming deed is a second trigger for the
+same once-only lesson. It shows only in a tutorial life whose focus is not yet chosen, and
+not to a profile that learned the former separate Play lesson (`first-time-flow`, retired).
+The Play half needs no second coachmark: the checklist's next step on the goal line reads
+Press Play to let the days flow, directly above Play, and Play carries the nudge dot.
 Kin, Land, Network, and Chronicle otherwise teach themselves only when the player first
 opens that area; Settings and the full Guide
 are not pushed into the opening. Other contextual one-liners fire from engine choke
