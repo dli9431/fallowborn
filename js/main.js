@@ -1798,7 +1798,7 @@ FB.CHANGELOG = [
     'use_justice', 'use_council', 'use_parliament', 'use_tech', 'use_buildings',
     'use_story', 'use_guide', 'map_army', 'map_place', 'ev_hand', 'ev_auto',
     // new-player guidance (docs/designs/guidance.md)
-    'use_goal'
+    'use_goal', 'nudge_seen', 'nudge_used'
   ];
   const TELEMETRY_TAB_KEYS = {
     actions:'use_deeds', char:'use_self', family:'use_kin',
@@ -2111,9 +2111,15 @@ FB.CHANGELOG = [
     telemetrySession.lastSheet = key;
     return true;
   };
+  /* A what-now nudge appearing is the game's doing, so it counts without
+     recent input; following one is the player's. */
+  G.noteNudgeShown = function () { return noteSystemUse('nudge_seen', true); };
+  G.noteNudgeUsed = function () { return noteSystemUse('nudge_used', false); };
   /* A deed or focus the player starts counts under its theme section;
-     a section outside the fixed list (a new or modded one) is act_other. */
+     a section outside the fixed list (a new or modded one) is act_other.
+     It also restarts the what-now nudge's count of days without one. */
   G.noteDeedUse = function (action) {
+    if (FB.ui && FB.ui.noteDeedActivity) FB.ui.noteDeedActivity();
     const defaults = FBDATA.deedSectionDefaults || {};
     const section = action && (action.section || action.group) || defaults.theme;
     const key = Object.prototype.hasOwnProperty.call(TELEMETRY_DEED_SECTIONS, section) ?

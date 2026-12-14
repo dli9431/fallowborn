@@ -441,6 +441,20 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* The same routing for a daily focus row: open the focus section of Deeds
+     and bring the focus on screen (what-now nudges point at it). */
+  UI.revealFocusChoice = function (id) {
+    const group = focusSectionId();
+    if (!group) return false;
+    actionGroupsOpen[group] = true;
+    activeActionSection = group;
+    setTab('actions', { history:false });
+    const target = document.querySelector('#tab-actions [data-focus-id="' + id + '"]');
+    if (!target) return false;
+    target.scrollIntoView({ block:'center' });
+    return true;
+  };
+
   UI.revealTutorialGuidance = function () {
     setTab('actions', { history:false });
     const target = document.querySelector('#tutorial-guidance');

@@ -116,10 +116,16 @@ are sent only when above zero, on `active-play-checkpoint`, `returned-to-title` 
 | `map_army`, `map_place` | An order given to a host by tapping the map; a province or settlement opened. |
 | `ev_hand`, `ev_auto` | An event choice resolved by the player, or by automation. |
 | `use_goal` | The current goal line followed (see `docs/designs/guidance.md`). |
+| `nudge_seen`, `nudge_used` | A what-now nudge shown (counted without input, since the game shows it), and one followed by using the control it lit. |
 
 The same events also carry the guidance the player sees at that moment, read from the game state:
 `goal_kind` (the current goal's source: `tutorial`, `opening`, `agenda`, `rank` or `none`) and
 `goals_done` (completed opening goals).
+
+What-now nudges also send the low-cardinality hint events (`hint-shown`, `hint-interacted`,
+`hint-dismissed`, `tips-disabled`) with `hint_kind` `nudge`, `hint_id` `nudge-{rule id}`, and two
+bounded fields: `nudge_id` (the rule id, or `unlisted_rule` for an id that is not a short plain
+slug) and `nudge_trigger` (`paused` or `drift`).
 
 Every event carries `telemetry_schema`, `game_version`, and `locale`. When available, the shared
 campaign properties are `start_bookmark`, `quick_start`, `player_tier`, and `dynasty_generation`; lifecycle

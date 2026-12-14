@@ -2160,6 +2160,23 @@ Every Standing step uses `create: false`. The leader's devotion names the faith'
 deity through a faith text term, and the ruler's and gentry devotions its temple. A mod replaces any of these records whole, or
 moves a successor elsewhere by replacing it by id.
 
+### What-now nudges
+
+`FBDATA.stallNudges` (end of `data/actions.js`) is the ordered rule list behind the what-now
+nudge: when a young campaign stalls, the first rule whose conditions hold and whose target is
+usable now is suggested once (see `docs/designs/guidance.md`). Each rule has:
+
+- `id`: a stable lowercase slug, used in hint telemetry as `nudge-{id}`.
+- `text`: the suggestion, a localized display field.
+- `when` (optional): an event trigger object (Trigger conditions below), checked without
+  consuming randomness.
+- `stall` (optional): `paused` or `drift`, to offer the rule for only one kind of stall.
+- Exactly one target: `deed` (a deed id; the deed must be shown and usable), `focus` (a focus
+  id the player can choose and does not already have), `goal` (a list of current-goal sources:
+  `tutorial`, `opening`, `agenda`, `rank`) or `play: true` (the Play button, while paused).
+
+A rule whose trigger throws is skipped. The table is built-in data; it is not a JSON mod key.
+
 ### Focus and deed variants
 
 A focus or deed may list `variants`: the same work worded, pictured or priced for a

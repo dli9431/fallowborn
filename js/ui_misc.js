@@ -2314,6 +2314,8 @@ window.FB = window.FB || {};
       hint_id:item.hintId,
       hint_kind:item.hintKind || 'guide'
     };
+    // bounded context a lesson carries on all its events (a nudge's trigger)
+    if (item.hintData) for (const key in item.hintData) data[key] = item.hintData[key];
     if (extra) for (const key in extra) data[key] = extra[key];
     FB.trackTelemetry(name, data);
   }
@@ -2490,11 +2492,15 @@ window.FB = window.FB || {};
     if (!item.shownTracked) {
       item.shownTracked = true;
       coachTelemetry('hint-shown', item);
+      if (item.hintKind === 'nudge' && FB.game && FB.game.noteNudgeShown) FB.game.noteNudgeShown();
     }
     /* A queued deed lesson may appear after Deeds was regrouped or its
        section collapsed; open the deed's current section before anchoring. */
     if (item.revealDeed && UI.revealDeedAction) {
       UI.revealDeedAction(item.revealDeed);
+    }
+    if (item.revealFocus && UI.revealFocusChoice) {
+      UI.revealFocusChoice(item.revealFocus);
     }
     coachEl = document.createElement('div');
     coachEl.className = 'coachmark' + (item.overModal ? ' overmodal' : '');
@@ -2599,7 +2605,7 @@ window.FB = window.FB || {};
     clearCoachTouch();
     if (coachLit) coachLit.classList.remove('coachmark-lit');
     coachLit = null;
-    if (coachItem.revealDeed) {
+    if (coachItem.revealDeed || coachItem.revealFocus) {
       /* Regrouping Deeds moves the deed to another section and row, so
          re-anchor the card and arrow instead of only moving the glow. */
       const el = document.querySelector(coachItem.target);
@@ -2661,6 +2667,7 @@ window.FB = window.FB || {};
       coachTelemetry('hint-interacted', coachItem, {
         interaction:'highlighted-control'
       });
+      if (coachItem.hintKind === 'nudge' && FB.game && FB.game.noteNudgeUsed) FB.game.noteNudgeUsed();
     }
     if (coachNext) {
       coachNext.disabled = false;
@@ -2984,6 +2991,148 @@ window.FB = window.FB || {};
     if (coachItem && coachItem.saveHintId === id) dismissCoachmark();
     return true;
   };
+
+  /* ================= what-now nudges =================
+     A young campaign that stalls gets one situational suggestion, shown as
+     a coachmark on the control that acts on it. A stall is either time
+     paused with no player input for a while on a clear screen, or a long run
+     of days with no deed or focus chosen. The rules are data
+     (FBDATA.stallNudges, docs/designs/guidance.md): the first whose
+     conditions hold and whose target is usable now is shown. Each rule shows
+     at most once per loaded campaign and only a few nudges show at all, with
+     a gap between them. Everything here is presentation memory: nothing is
+     saved and no seeded randomness is consumed. The layer is silent wherever
+     first-time tips are (their switch, the guide-hints switch, an upgraded
+     install). */
+  const NUDGE_TICK_MS = 5000;
+  const NUDGE_IDLE_MS = 45000;          // paused, clear screen, no input
+  const NUDGE_DRIFT_DAYS = 180;         // days run with no deed or focus chosen
+  const NUDGE_GAP_MS = 120000;          // visible time between two nudges
+  const NUDGE_MAX = 3;                  // per loaded campaign
+  const NUDGE_CAMPAIGN_DAYS = 720;      // only in a campaign's first two years
+  let nudgeMemo = null;
+  function nudgeMemoFor(s) {
+    if (!nudgeMemo || nudgeMemo.state !== s) {
+      nudgeMemo = { state:s, shown:{}, count:0, idleMs:0,
+        sinceMs:NUDGE_GAP_MS, actTurn:s.turn, hadInput:false };
+    }
+    return nudgeMemo;
+  }
+  /* The player's own pointer or key input restarts the idle count. Nudges
+     wait for the first such input in a loaded campaign, so a page driven
+     only by script never gets one. */
+  function noteNudgeInput() {
+    if (!FB.state || !FB.state.player) return;
+    const memo = nudgeMemoFor(FB.state);
+    memo.idleMs = 0;
+    memo.hadInput = true;
+  }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (type) {
+    document.addEventListener(type, noteNudgeInput, { capture:true, passive:true });
+  });
+  /* A deed run or focus chosen (FB.game.noteDeedUse) restarts the drift count. */
+  UI.noteDeedActivity = function () {
+    const s = FB.state;
+    if (s && nudgeMemo && nudgeMemo.state === s) nudgeMemo.actTurn = s.turn;
+  };
+
+  /* Telemetry names a rule by its id only when the id is a short plain
+     slug, so modded rules cannot send free text. */
+  function nudgeTelemetryId(id) {
+    return /^[a-z0-9_]{1,40}$/.test(id) ? id : 'unlisted_rule';
+  }
+  /* Where a rule's target is, if it is usable now; null otherwise. */
+  function nudgeTarget(s, rule) {
+    if (rule.deed) {
+      const status = FB.instantStatus(s, rule.deed, { deferPreview:true });
+      if (!status.shown || !status.can) return null;
+      return { target:'#tab-actions [data-action-id="' + rule.deed + '"]', revealDeed:rule.deed };
+    }
+    if (rule.focus) {
+      if (s.player.focus === rule.focus || !FB.focusStatus(s, rule.focus).can) return null;
+      return { target:'#tab-actions [data-focus-id="' + rule.focus + '"]', revealFocus:rule.focus };
+    }
+    if (Array.isArray(rule.goal)) {
+      const line = $('goal-line');
+      const kind = UI.currentGoalKind ? UI.currentGoalKind(s) : 'none';
+      if (!line || line.hidden || rule.goal.indexOf(kind) < 0) return null;
+      return { target:'#goal-line' };
+    }
+    if (rule.play) return FB.game.paused ? { target:'#btn-endturn' } : null;
+    return null;
+  }
+  /* The first rule that applies to this stall, with its target. */
+  UI.stallNudgeFor = function (s, stall) {
+    const memo = nudgeMemoFor(s);
+    for (const rule of FBDATA.stallNudges || []) {
+      if (!rule || typeof rule.id !== 'string' || memo.shown[rule.id]) continue;
+      if (rule.stall && rule.stall !== stall) continue;
+      let found = null;
+      try {
+        if (rule.when && !FB.checkTrigger(s, rule.when)) continue;
+        found = nudgeTarget(s, rule);
+      } catch (e) {
+        continue; // a malformed modded rule never stops the game
+      }
+      if (found) return { rule:rule, place:found };
+    }
+    return null;
+  };
+  UI.showStallNudge = function (stall) {
+    const s = FB.state;
+    if (!s || !s.player) return false;
+    const pick = UI.stallNudgeFor(s, stall);
+    if (!pick) return false;
+    const memo = nudgeMemoFor(s);
+    const rule = pick.rule, id = nudgeTelemetryId(rule.id);
+    memo.shown[rule.id] = 1;
+    memo.count++;
+    memo.sinceMs = 0;
+    memo.idleMs = 0;
+    memo.actTurn = s.turn;
+    UI.coachmark(FB.dataText(s, s.player.charId, 'stallNudge', rule.id, rule, 'text', {}),
+      pick.place.target, {
+        hintId:'nudge-' + id, hintKind:'nudge', noNext:true,
+        revealDeed:pick.place.revealDeed || null,
+        revealFocus:pick.place.revealFocus || null,
+        hintData:{ nudge_id:id, nudge_trigger:stall },
+        nudgeId:rule.id
+      });
+    return true;
+  };
+  /* The current stall, if any, after one more tick of visible time. */
+  function stallAfterTick(s, memo) {
+    const G = FB.game;
+    if (!memo.hadInput || tipsSilenced() || s.player.dead || s.player.travel ||
+        G.pickMode || G.fastForwarding ||
+        !(s.turn < NUDGE_CAMPAIGN_DAYS) || memo.count >= NUDGE_MAX ||
+        coachEl || coachQueue.length || coachmarkBlocked(null)) {
+      memo.idleMs = 0;
+      return null;
+    }
+    if (G.paused) {
+      memo.idleMs += NUDGE_TICK_MS;
+      if (memo.idleMs < NUDGE_IDLE_MS) return null;
+      return memo.sinceMs >= NUDGE_GAP_MS ? 'paused' : null;
+    }
+    memo.idleMs = 0;
+    if (s.turn - memo.actTurn < NUDGE_DRIFT_DAYS) return null;
+    return memo.sinceMs >= NUDGE_GAP_MS ? 'drift' : null;
+  }
+  UI.stallNudgeTick = function () {
+    const s = FB.state;
+    if (!s || !s.player || document.hidden || !FB.game || FB.game.observe) return false;
+    const memo = nudgeMemoFor(s);
+    memo.sinceMs += NUDGE_TICK_MS;
+    const stall = stallAfterTick(s, memo);
+    if (!stall) return false;
+    if (UI.showStallNudge(stall)) return true;
+    // nothing applies now: look again only after another full stall
+    memo.idleMs = 0;
+    memo.actTurn = s.turn;
+    return false;
+  };
+  setInterval(function () { UI.stallNudgeTick(); }, NUDGE_TICK_MS);
 
   UI.maybeSerfTenureTip = function () {
     const s = FB.state;

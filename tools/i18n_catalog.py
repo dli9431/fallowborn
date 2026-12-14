@@ -2403,12 +2403,14 @@ def extract_structured(inv: Inventory) -> None:
                     )
 
     for prop, namespace in (("focuses", "focus"), ("deeds", "action"),
-                            ("deedSections", "deedSection")):
+                            ("deedSections", "deedSection"),
+                            ("stallNudges", "stallNudge")):
         values = node_array(find_assignment(ACTIONS_FILE, "FBDATA", prop)) or []
         for index, item_node in enumerate(values):
             item = node_object(item_node) or {}
             item_id = node_string(item.get("id")) or str(index)
-            fields = ("label", "subhead", "statusLine") if prop == "deedSections" else ("label", "desc")
+            fields = (("label", "subhead", "statusLine") if prop == "deedSections"
+                      else ("text",) if prop == "stallNudges" else ("label", "desc"))
             for field in fields:
                 for branch, record, line in branch_records(item.get(field)):
                     inv.add(

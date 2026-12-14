@@ -1316,3 +1316,31 @@ FBDATA.actionPolicies = {
     "trainingChance": 0.4
   }
 };
+
+/* What-now nudges (docs/designs/guidance.md). When a young campaign stalls
+   (time paused with no input for a while, or a long run of days with no
+   deed or focus chosen), the first rule here whose conditions hold and
+   whose target is usable now is suggested once, pointing at that target.
+   when: an event trigger (docs/MODDING.md), checked without consuming
+   randomness. stall: 'paused' or 'drift' limits a rule to one kind of stall.
+   Target, exactly one: deed (a usable deed id), focus (a focus id the player
+   can choose and does not already have), goal (a list of current-goal
+   sources: tutorial, opening, agenda, rank) or play (the Play button). */
+FBDATA.stallNudges = [
+  { id:'rest_when_hurt', when:{ healthMax:40 }, focus:'rest',
+    text:'💡 Your health is low. Choose Rest and mend as your daily focus until you recover.' },
+  { id:'work_for_coin', when:{ goldMax:2 }, focus:'toil',
+    text:'💡 Your purse is nearly empty. Choose this daily work as your focus to earn coin each day.' },
+  { id:'earn_options', when:{ goldMax:2 }, deed:'livelihoods',
+    text:'💡 Your purse is nearly empty. Work, training & enterprises lists the ways you can earn more.' },
+  { id:'follow_goal', goal:['tutorial', 'opening', 'agenda'],
+    text:'💡 Not sure what to do next? Your current goal is shown above Play: tap it to go where it advances.' },
+  { id:'seek_match', when:{ married:false, minAge:16 }, deed:'seek_match',
+    text:'💡 You are unmarried. Seek a match to start a family and secure an heir.' },
+  { id:'visit_town', deed:'go_to_town',
+    text:'💡 Go into town and choose what to do there: each visit can bring coin, company or news.' },
+  { id:'follow_rank', goal:['rank'],
+    text:'💡 Your current goal, shown above Play, is your next step up in rank: tap it to see what it needs.' },
+  { id:'press_play', stall:'paused', play:true,
+    text:'💡 Time is paused. Press Play to let the days pass: your daily focus works each day and the world brings events to you.' }
+];
