@@ -1696,13 +1696,15 @@ window.FB = window.FB || {};
       }
       return false;
     }
+    // A spouse or descendant declared to live elsewhere keeps that home.
+    function away(c) { return !!(FB.livesOutsideHousehold && FB.livesOutsideHousehold(state, c)); }
     add(me);
-    for (const sp of FB.spousesOf(state, me)) add(sp);
+    for (const sp of FB.spousesOf(state, me)) if (!away(sp)) add(sp);
     for (const child of FB.childrenOf(state, me)) {
-      if (FB.playerDescendantKind(state, child.id) && !married(child)) add(child);
+      if (FB.playerDescendantKind(state, child.id) && !married(child) && !away(child)) add(child);
       for (const grandchild of FB.childrenOf(state, child)) {
         if (FB.playerDescendantKind(state, grandchild.id) === 'grandchild' &&
-            !married(grandchild)) add(grandchild);
+            !married(grandchild) && !away(grandchild)) add(grandchild);
       }
     }
     for (const id of (state.player.inheritedHouseholdIds || [])) {
