@@ -48,6 +48,8 @@ const { installPageGuards } = require('../support/page-contract');
    boot without browser faults. It also holds each median to a budget (LIMIT
    below), as a multiple of a fixed calibration drawing timed in the same
    run, so that a slower or faster runner does not decide the result.
+   After the timed rounds it reports a stage diagnostic (measureStages
+   below) that ranks where a figure's paint cost lies, held to no limit.
 
    The cases run in order in one worker so that no two samples compete for
    the processor. Timing comes from Chromium: other engines skip. */
@@ -167,6 +169,135 @@ function installCalibration() {
 /* Calibration drawings per boot, timed in the booted page after the title. */
 const BOOT_CALIBRATIONS = 12;
 
+/* Runs in the page: builds the sitters (character, state and options) for
+   the fixed character set. Installed as window.__fbPaintSitters. */
+function installSitters() {
+  window.__fbPaintSitters = function (characters) {
+    function era(year) { return year < 600 ? 'late_antique' : year < 1066 ? 'early_medieval' : 'high_medieval'; }
+    return characters.map(function (row, index) {
+      const state = { start:{ id:'867', era:era(row.year) }, date:{ year:row.year, season:0, day:1 },
+        chars:{}, itemInstances:{}, player:null };
+      const c = { id:'paint-budget-' + row.key, name:'Sitter ' + row.key, sex:row.sex, born:row.year - row.age,
+        culture:row.culture, religion:row.religion, dyn:'of Sitters', health:8, traits:[], station:row.tier,
+        role:'none' };
+      const loadout = {};
+      Object.keys(row.loadout).forEach(function (slot, n) {
+        loadout[slot] = { defId:row.loadout[slot], quality:'plain', visualSeed:31 + index * 7 + n };
+      });
+      state.chars[c.id] = c;
+      return { key:row.key, c:c, state:state, opts:{ tier:row.tier, profession:'none', loadout:loadout } };
+    });
+  };
+}
+
+/* Stage rounds after one discarded warm-up round. */
+const STAGE_ROUNDS = 5;
+/* The canvas calls the stage diagnostic counts. */
+const COUNTED_CALLS = ['save', 'clip', 'fill', 'stroke', 'fillRect', 'drawImage', 'createLinearGradient',
+  'createRadialGradient', 'createPattern', 'beginPath', 'moveTo', 'lineTo', 'bezierCurveTo',
+  'quadraticCurveTo', 'arc', 'ellipse'];
+
+/* Runs in the page, after the timed rounds and apart from them: a
+   diagnostic that splits each character's cold figure paint by stage, to
+   show where a figure's paint cost lies. It wraps the figure body painter
+   so the body paints one layer at a time (the pipeline's own single-layer
+   view), makes the canvas finish its work after each layer with a
+   one-pixel read, and times each layer, the figure state the painter
+   builds on every call (timed alone with a layer name that paints
+   nothing) and the rest of the paint (head, neck, inset panels and the
+   copy to the target) as the whole paint less the body. Each layer's time
+   still includes one state build. The extra reads add work, so the stage
+   times sum to more than a plain paint: they rank the stages and are held
+   to no limit. One further untimed round counts the canvas calls each
+   stage makes, and one plain paint per character checks the staged paint
+   draws the same figure. Restores the painter and the canvas methods. */
+function measureStages(input) {
+  const F = FB.portraitFigure, original = F.paint, P = CanvasRenderingContext2D.prototype;
+  const dpr = FB.portraitDpr, size = [Math.round(192 * dpr), Math.round(360 * dpr)];
+  const layers = F.layers.filter(function (layer) { return layer !== 'neck' && layer !== 'insets'; });
+  const sitters = window.__fbPaintSitters(input.characters);
+  let timing = null, bucket = 'outside', counts = null;
+  const saved = {};
+  function digest(canvas) {
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let hash = 0;
+    for (let i = 0; i < data.length; i++) hash = (hash * 31 + data[i]) | 0;
+    return hash;
+  }
+  function paint(sitter) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size[0]; canvas.height = size[1];
+    FB.clearPortraitCache();
+    const started = performance.now();
+    FB.paintPaperDoll(canvas, sitter.c, sitter.state, sitter.opts);
+    canvas.getContext('2d').getImageData(size[0] >> 1, size[1] >> 2, 1, 1);
+    return { ms:performance.now() - started, canvas:canvas };
+  }
+  F.paint = function (ctx, scaffold, descriptor, q, view) {
+    if (view || descriptor.previewView || !timing) return original.apply(this, arguments);
+    const self = this;
+    function flush() { ctx.getImageData(0, 0, 1, 1); }
+    flush();
+    bucket = 'state';
+    let started = performance.now();
+    original.call(self, ctx, scaffold, descriptor, q, { layer:'(state only)' });
+    flush();
+    timing.state = performance.now() - started;
+    let fig = null;
+    layers.forEach(function (layer) {
+      bucket = layer;
+      started = performance.now();
+      fig = original.call(self, ctx, scaffold, descriptor, q, { layer:layer });
+      flush();
+      timing[layer] = performance.now() - started;
+    });
+    bucket = 'outside';
+    return fig;
+  };
+  const out = { dpr:dpr, layers:layers, rows:{}, calls:{}, same:{}, restored:false };
+  try {
+    sitters.forEach(function (sitter) {
+      const plain = digest(paint(sitter).canvas);
+      const rows = [];
+      for (let round = 0; round <= input.rounds; round++) {
+        timing = {};
+        const whole = paint(sitter);
+        let body = timing.state;
+        layers.forEach(function (layer) { body += timing[layer]; });
+        timing.outside = whole.ms - body;
+        timing.total = whole.ms;
+        if (round === 0) out.same[sitter.key] = digest(whole.canvas) === plain;
+        else rows.push(timing);
+      }
+      out.rows[sitter.key] = rows;
+    });
+    counts = {};
+    input.counted.forEach(function (name) {
+      saved[name] = P[name];
+      P[name] = function () {
+        const row = counts[bucket] || (counts[bucket] = {});
+        row[name] = (row[name] || 0) + 1;
+        return saved[name].apply(this, arguments);
+      };
+    });
+    sitters.forEach(function (sitter) {
+      timing = {};
+      bucket = 'outside';
+      paint(sitter);
+    });
+    out.calls = counts;
+  } finally {
+    Object.keys(saved).forEach(function (name) { P[name] = saved[name]; });
+    F.paint = original;
+    timing = null;
+    FB.clearPortraitCache();
+  }
+  out.restored = F.paint === original && input.counted.every(function (name) {
+    return !saved[name] || P[name] === saved[name];
+  });
+  return out;
+}
+
 /* Runs in the page: paints every character as a cold bust and a cold
    figure, clearing the portrait cache before each paint, and times each
    paint through a one-pixel read that makes the canvas finish its work.
@@ -175,20 +306,7 @@ function measurePaints(input) {
   const dpr = FB.portraitDpr;
   const bustSize = [Math.round(96 * dpr), Math.round(108 * dpr)];
   const figureSize = [Math.round(192 * dpr), Math.round(360 * dpr)];
-  function era(year) { return year < 600 ? 'late_antique' : year < 1066 ? 'early_medieval' : 'high_medieval'; }
-  const sitters = input.characters.map(function (row, index) {
-    const state = { start:{ id:'867', era:era(row.year) }, date:{ year:row.year, season:0, day:1 },
-      chars:{}, itemInstances:{}, player:null };
-    const c = { id:'paint-budget-' + row.key, name:'Sitter ' + row.key, sex:row.sex, born:row.year - row.age,
-      culture:row.culture, religion:row.religion, dyn:'of Sitters', health:8, traits:[], station:row.tier,
-      role:'none' };
-    const loadout = {};
-    Object.keys(row.loadout).forEach(function (slot, n) {
-      loadout[slot] = { defId:row.loadout[slot], quality:'plain', visualSeed:31 + index * 7 + n };
-    });
-    state.chars[c.id] = c;
-    return { key:row.key, c:c, state:state, opts:{ tier:row.tier, profession:'none', loadout:loadout } };
-  });
+  const sitters = window.__fbPaintSitters(input.characters);
   function paint(sitter, kind) {
     const size = kind === 'figure' ? figureSize : bustSize;
     const canvas = document.createElement('canvas');
@@ -290,6 +408,7 @@ for (const dpr of DPRS) {
         });
         expect(figureFiles, 'figure files loaded').toEqual([true, true]);
         await page.evaluate(installCalibration);
+        await page.evaluate(installSitters);
         const result = await page.evaluate(measurePaints, { characters:CHARACTERS, rounds:PAINT_ROUNDS });
         expect(result.dpr).toBe(dpr);
         expect(result.bustSize).toEqual([96 * dpr, 108 * dpr]);
@@ -335,6 +454,35 @@ for (const dpr of DPRS) {
           }, { calibrationMs:calibrationMs, calibrationRatio:ratio[kind], limitRatio:LIMIT[dpr][kind],
             limitMs:round2(LIMIT[dpr][kind] * calibrationMs) }));
         });
+
+        /* The stage diagnostic, after the timed rounds so it cannot move them. */
+        const stages = await page.evaluate(measureStages, { characters:CHARACTERS, rounds:STAGE_ROUNDS,
+          counted:COUNTED_CALLS });
+        expect(stages.restored, 'stage diagnostic restored the painter and canvas methods').toBe(true);
+        const names = ['state'].concat(stages.layers, ['outside', 'total']);
+        const stageMedianMs = {}, characterStageMs = {};
+        names.forEach(function (name) {
+          const all = [];
+          CHARACTERS.forEach(function (row) {
+            const rows = stages.rows[row.key];
+            expect(rows.length, row.key + ' stage rounds').toBe(STAGE_ROUNDS);
+            const values = rows.map(function (timing) { return timing[name]; });
+            values.forEach(function (value) {
+              expect(Number.isFinite(value), row.key + ' ' + name + ' timed').toBe(true);
+            });
+            (characterStageMs[row.key] = characterStageMs[row.key] || {})[name] = quantile(values, 0.5);
+            all.push.apply(all, values);
+          });
+          stageMedianMs[name] = quantile(all, 0.5);
+        });
+        const stageShare = {};
+        names.slice(0, -1).forEach(function (name) {
+          stageShare[name] = round4(stageMedianMs[name] / stageMedianMs.total);
+        });
+        report(testInfo, 'figure-stages-dpr' + dpr, { dpr:dpr, characters:CHARACTERS.length,
+          rounds:STAGE_ROUNDS, calibrationMs:calibrationMs, stageMedianMs:stageMedianMs, stageShare:stageShare,
+          samePixels:stages.same, characterStageMs:characterStageMs, calls:stages.calls });
+
         expect(ratio.figure, 'cold figure paint median against the calibration drawing')
           .toBeLessThanOrEqual(LIMIT[dpr].figure);
         expect(ratio.bust, 'cold bust paint median against the calibration drawing')

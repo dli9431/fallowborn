@@ -3143,3 +3143,12 @@ for the bust and boot (the remaining spread between runners, about six to fiftee
 first recorded medians, before the figures and garments work, were a 3.75 ms figure and a 2.55 ms
 bust at pixel ratio 1; the figure now costs about 2.5 times that. The figure-only files load on
 the first figure paint (Lazy figure loading).
+
+After the timed rounds the spec also reports a stage diagnostic (figure-stages-dpr1 and
+figure-stages-dpr2), held to no limit. It paints each figure one body layer at a time through the
+pipeline's single-layer view, makes the canvas finish after each layer, and reports the median
+time of the figure state, each layer and the rest of the paint (head, neck, inset panels and the
+copy to the target), each stage's share, the same per character, and the canvas calls (save,
+clip, fills, strokes, gradients, patterns, path segments) each stage makes. The forced finishes
+add work, so the stage times rank the stages rather than add up to a plain paint. It is the
+baseline for work on figure paint cost.
