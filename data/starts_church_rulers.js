@@ -29,12 +29,18 @@ FBDATA.startScenarios_church_rulers = [
     desc:'You are the pope at Rome. The papacy is not inherited: when you die, the cardinals choose the next pope and you play on as one of your relatives.',
     tier:6, profession:'priest', gold:60, prestige:150, piety:120,
     startEffects:{ careerRank:'master', landPlots:2 },
+    family:{ playerMemberId:'innocent', founderId:'trasimund', dynasty:'Conti', members:[
+      { id:'trasimund', name:'Trasimund', sex:'m', born:1130, culture:'italian', religion:'catholic', alive:false },
+      { id:'claricia', name:'Claricia Scotti', sex:'f', born:1135, culture:'italian', religion:'catholic', alive:false },
+      { id:'innocent', name:'Innocent III', sex:'m', born:1161, culture:'italian', religion:'catholic', fatherId:'trasimund', motherId:'claricia' },
+      { id:'richard', name:'Richard', sex:'m', born:1164, culture:'italian', religion:'catholic', fatherId:'trasimund', motherId:'claricia', homeProvinceId:'roma' }
+    ] },
     officeFamily:{ tier:2, house:'Conti', relatives:[
       { sex:'m', age:47, married:true, children:[{ sex:'m', age:31, role:'priest' }, { sex:'m', age:24 }, { sex:'f', age:19 }] },
       { sex:'f', age:40, married:true, children:[{ sex:'m', age:17 }] }
     ] },
     familyPresets:{ standard:{ name:'The Conti family', diff:'age 43 · pope · relatives in Rome',
-      desc:'Your brother and sister live in Rome with their children, and one nephew is a priest. The family keeps its own money and land. The lands of the Church stay with the papacy and never pass to your family.' } },
+      desc:'Your brother Richard, another brother and your sister live in Rome with their children, and one nephew is a priest, beneath your late parents Trasimund and Claricia Scotti. The family keeps its own money and land. The lands of the Church stay with the papacy and never pass to your family.' } },
     onboarding:'ruler',
     intro:'You are Innocent III, pope since 1198. The crusaders have just taken Constantinople, and the families of Rome are as unruly as ever. The papacy is not inherited. When you die, the cardinals choose the next pope, and you play on as one of your relatives with the family’s own money and land. Begin with Papacy & College in Deeds.' },
   { id:'konrad_cologne_1241', bookmarkIds:['1241'], alwaysUnlocked:true,
@@ -44,13 +50,26 @@ FBDATA.startScenarios_church_rulers = [
     desc:'You are the archbishop of Köln and rule its land. The see is not inherited: when you die or resign, the chapter chooses the next archbishop and you play on as one of your relatives.',
     tier:4, profession:'priest', gold:45, prestige:90, piety:80,
     startEffects:{ careerRank:'master', landPlots:2 },
+    family:{ playerMemberId:'konrad', founderId:'dietrich_are', dynasty:'of Hochstaden', members:[
+      { id:'dietrich_are', name:'Dietrich I of Are', sex:'m', born:1140, culture:'german', religion:'catholic', alive:false, died:1197 },
+      { id:'luitgard_dagsburg', name:'Luitgard of Dagsburg', sex:'f', born:1148, culture:'german', religion:'catholic', alive:false },
+      { id:'lothar_i', name:'Lothar I of Are-Hochstaden', sex:'m', born:1170, culture:'german', religion:'catholic', fatherId:'dietrich_are', motherId:'luitgard_dagsburg', alive:false, died:1215 },
+      { id:'mathilde_vianden', name:'Mathilde of Vianden', sex:'f', born:1175, culture:'german', religion:'catholic', alive:false, died:1241 },
+      { id:'lothar_ii', name:'Lothar II of Hochstaden', sex:'m', born:1198, culture:'german', religion:'catholic', fatherId:'lothar_i', motherId:'mathilde_vianden', homeProvinceId:'cologne' },
+      { id:'gerhard_hochstaden', name:'Gerhard of Hochstaden', sex:'m', born:1201, culture:'german', religion:'catholic', fatherId:'lothar_i', motherId:'mathilde_vianden', homeProvinceId:'cologne' },
+      { id:'friedrich_hochstaden', name:'Friedrich of Hochstaden', sex:'m', born:1203, culture:'german', religion:'catholic', fatherId:'lothar_i', motherId:'mathilde_vianden', homeProvinceId:'cologne' },
+      { id:'konrad', name:'Konrad of Hochstaden', sex:'m', born:1205, culture:'german', religion:'catholic', fatherId:'lothar_i', motherId:'mathilde_vianden' },
+      { id:'mathilde_hochstaden', name:'Mathilde of Hochstaden', sex:'f', born:1207, culture:'german', religion:'catholic', fatherId:'lothar_i', motherId:'mathilde_vianden', homeProvinceId:'cologne' },
+      { id:'elisabeth_hochstaden', name:'Elisabeth of Hochstaden', sex:'f', born:1209, culture:'german', religion:'catholic', fatherId:'lothar_i', motherId:'mathilde_vianden', homeProvinceId:'cologne' },
+      { id:'margareta_hochstaden', name:'Margareta of Hochstaden', sex:'f', born:1214, culture:'german', religion:'catholic', fatherId:'lothar_i', motherId:'mathilde_vianden', homeProvinceId:'cologne' }
+    ] },
     officeFamily:{ tier:2, house:'of Hochstaden', relatives:[
       { sex:'m', age:40, married:true, children:[{ sex:'m', age:19 }, { sex:'f', age:15 }] },
       { sex:'m', age:33, role:'priest' },
       { sex:'f', age:30, married:true, children:[{ sex:'m', age:8 }] }
     ] },
     familyPresets:{ standard:{ name:'The Hochstaden family', diff:'age 36 · archbishop · relatives at Köln',
-      desc:'Two brothers and a sister live at Köln. One brother is a priest, and the others have children. The family keeps its own money and land. The lands of the see stay with the office and never pass to your family.' } },
+      desc:'Your siblings Lothar, Gerhard, Friedrich, Mathilde, Elisabeth and Margareta live at Köln beside your brother in church service and your nephews and niece, beneath your late parents Lothar I and Mathilde of Vianden. The family keeps its own money and land. The lands of the see stay with the office and never pass to your family.' } },
     onboarding:'ruler',
     intro:'You are Konrad of Hochstaden, archbishop of Köln since 1238. The pope and the emperor are at war, and the city of Köln has gone over to the emperor. The see is not inherited. When you die or resign, the chapter chooses the next archbishop, and you play on as one of your relatives with the family’s own money and land. Open Ecclesiastical government in Deeds: Lands and protector first, then Trouble at home for the chapter and the town.' },
   { id:'judenta_zurich_1241', bookmarkIds:['1241'], alwaysUnlocked:true,
@@ -60,6 +79,11 @@ FBDATA.startScenarios_church_rulers = [
     desc:'You are the abbess of the Fraumünster and rule Zürich. The abbey is not inherited: when you die or resign, the nuns choose the next abbess and you play on as one of your relatives.',
     tier:4, profession:'monk', gold:40, prestige:80, piety:80,
     startEffects:{ careerRank:'master', landPlots:2 },
+    family:{ playerMemberId:'judenta', dynasty:'of Hagenbuch', members:[
+      { id:'father', generated:true, sex:'m', born:1165, culture:'german', religion:'catholic', alive:false },
+      { id:'mother', generated:true, sex:'f', born:1170, culture:'german', religion:'catholic', alive:false },
+      { id:'judenta', name:'Judenta of Hagenbuch', sex:'f', born:1195, culture:'german', religion:'catholic', fatherId:'father', motherId:'mother' }
+    ] },
     officeFamily:{ tier:2, house:'of Hagenbuch', relatives:[
       { sex:'m', age:50, married:true, children:[{ sex:'f', age:32, role:'monk' }, { sex:'m', age:27 }] },
       { sex:'f', age:41, role:'monk' }

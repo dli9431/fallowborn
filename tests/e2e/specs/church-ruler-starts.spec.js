@@ -28,9 +28,9 @@ const ABBEY = 'zurich_abbey_1241';
    the words the opening guide points to. */
 const STARTS = [
   { scenario:'innocent_1204', bookmark:'1204', rid:'papacy_1204', name:'Innocent III', sex:'m', tier:6, gold:60,
-    house:'Conti', kin:[2, 4, 1], deed:'papacy', guide:'Papacy & College', papal:true },
+    house:'Conti', kin:[3, 4, 1], deed:'papacy', guide:'Papacy & College', papal:true },
   { scenario:'konrad_cologne_1241', bookmark:'1241', revision:REVISION, rid:'cologne_archbishopric_1241',
-    name:'Konrad of Hochstaden', sex:'m', tier:4, gold:45, house:'of Hochstaden', kin:[3, 3, 1],
+    name:'Konrad of Hochstaden', sex:'m', tier:4, gold:45, house:'of Hochstaden', kin:[9, 3, 1],
     deed:'ecclesiastical_government', guide:'Lands and protector' },
   { scenario:'judenta_zurich_1241', bookmark:'1241', revision:REVISION, rid:ABBEY,
     name:'Judenta of Hagenbuch', sex:'f', tier:4, gold:40, house:'of Hagenbuch', kin:[2, 2, 2],
