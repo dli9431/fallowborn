@@ -141,9 +141,13 @@ for (const width of [390, 1280]) {
       await expect(page.locator('[data-guide-entry="opening-goals"]'))
         .toHaveAttribute('aria-expanded', 'true');
       await expect(page.locator('#guide-entry-detail-opening-goals')).toBeVisible();
-      await page.locator('#guide-close').click();
+      // Back returns to the story sheet with its Guide button; Close ends the chain.
+      await page.locator('#genmodal [data-modal-nav="back"]').click();
       await expect(page.locator('#gm-title')).toHaveText(opening);
       await expect(page.locator('#story-guide')).toHaveAttribute('data-modal-guide', 'opening-goals');
+      await page.locator('#story-guide').click();
+      await page.locator('#guide-close').click();
+      await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
 
       await page.evaluate(function () {
         FB.ui.closeModal();

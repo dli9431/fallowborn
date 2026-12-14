@@ -27,6 +27,11 @@ const { waitForUiRefresh } = require('../support/game/ui');
 
 test.beforeEach(async function ({ page }, testInfo) {
   await openTitle(page, testInfo);
+  /* These journeys test the Deeds keyboard map and section disclosure from
+     a life's default. The first-deed lesson appears as Begin is pressed and
+     selects its deed's section, so tips are off before the life opens (the
+     start helper turns them off just after Begin anyway). */
+  await page.evaluate(function () { FB.game.uiPrefs.hideTips = true; });
   await startDeterministicGame(page);
 });
 
