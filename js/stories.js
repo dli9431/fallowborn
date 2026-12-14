@@ -278,7 +278,7 @@
      single story ids, to the Deeds sections that own their kind of decision.
      Resolution is pure: it reads current statuses, choice lists and the
      section registry, and it stores nothing in the campaign. */
-  var PLACEMENT_FIELDS = ['section', 'fallback', 'actionTypeSection', 'icon', 'followStoryline'];
+  var PLACEMENT_FIELDS = ['section', 'fallback', 'actionTypeSection', 'icon', 'followStoryline', 'guide'];
   function placementFaults(table, sections) {
     var errors = [], deedSections = Object.create(null);
     (Array.isArray(sections) ? sections : []).forEach(function (section) {
@@ -308,6 +308,8 @@
         errors.push(path + '.icon must be a short non-empty string.');
       if (row.followStoryline !== undefined && typeof row.followStoryline !== 'boolean')
         errors.push(path + '.followStoryline must be a boolean.');
+      if (row.guide !== undefined && (typeof row.guide !== 'string' || !/^[a-z][a-z0-9-]{0,47}$/.test(row.guide)))
+        errors.push(path + '.guide must name a Guide entry id.');
     }
     if (!plain(table)) return ['storyPlacements must be an object.'];
     Object.keys(table).forEach(function (key) {
@@ -346,6 +348,14 @@
     if (plain(table.stories) && own(table.stories, story.id)) return table.stories[story.id];
     var type = story.declaration && story.declaration.type;
     return type && plain(table.types) && own(table.types, type) ? table.types[type] : null;
+  }
+  /* The Guide entry a story sheet links to: the story's own placement
+     record, else its type's, else the affairs record's (the general entry
+     on stories). An id the Guide does not offer opens the Guide itself. */
+  function storyGuideEntry(story) {
+    var row = placementRow(story), table = FBDATA.storyPlacements || {};
+    if (row && typeof row.guide === 'string') return row.guide;
+    return plain(table.affairs) && typeof table.affairs.guide === 'string' ? table.affairs.guide : '';
   }
   function placedSection(row, layout, available, order) {
     var candidates = row ? [row.section].concat(row.fallback || []) : [];
@@ -630,7 +640,10 @@
           esc(entry.title) + '</b>' + (entry.stage ? '<span class="adesc">' + esc(entry.stage) + '</span>' : '') + '</button>';
       });
       if (!list.length) html += '<p class="hint">' + esc(FB.T('Nothing is unfolding elsewhere.')) + '</p>';
-      UI.openModal(FB.T('Affairs of the world'), html, returnToCard(null));
+      var navigation = returnToCard(null), table = FBDATA.storyPlacements || {};
+      if (plain(table.affairs) && typeof table.affairs.guide === 'string')
+        navigation.guide = { id:'story-guide', entry:table.affairs.guide, label:FB.T('Guide') };
+      UI.openModal(FB.T('Affairs of the world'), html, navigation);
       document.querySelectorAll('#gm-body [data-story-card]').forEach(function (node) {
         node.addEventListener('click', function () {
           UI.showStorySheet(node.getAttribute('data-story-card'), { fromAffairs:true });
@@ -680,6 +693,8 @@
       if (options && options.fromAffairs) {
         navigation.historyView = true; navigation.historyBack = true;
       }
+      var guideEntry = storyGuideEntry(story);
+      if (guideEntry) navigation.guide = { id:'story-guide', entry:guideEntry, label:FB.T('Guide') };
       UI.openModal(story.title ? story.title(s, rec) : id, html, navigation);
       if (people.length) FB.paintFaces(document.getElementById('gm-body'), s);
       document.querySelectorAll('[data-story-choice]').forEach(function (node) {

@@ -1798,7 +1798,7 @@ FB.CHANGELOG = [
     'use_justice', 'use_council', 'use_parliament', 'use_tech', 'use_buildings',
     'use_story', 'use_guide', 'map_army', 'map_place', 'ev_hand', 'ev_auto',
     // new-player guidance (docs/designs/guidance.md)
-    'use_goal', 'nudge_seen', 'nudge_used'
+    'use_goal', 'nudge_seen', 'nudge_used', 'guide_read'
   ];
   const TELEMETRY_TAB_KEYS = {
     actions:'use_deeds', char:'use_self', family:'use_kin',
@@ -2026,7 +2026,9 @@ FB.CHANGELOG = [
       nextMilestone:0,
       lastCheckpointSeconds:0,
       reach:{},
-      lastSheet:''
+      lastSheet:'',
+      guideRead:{},
+      guideReadCount:0
     };
     telemetryResumeReported = entryType === 'resumed-campaign';
     telemetryTimer = setInterval(function () {
@@ -2127,6 +2129,35 @@ FB.CHANGELOG = [
      recent input; following one is the player's. */
   G.noteNudgeShown = function () { return noteSystemUse('nudge_seen', true); };
   G.noteNudgeUsed = function () { return noteSystemUse('nudge_used', false); };
+  /* A Guide entry the player opened: each entry once per play entry, at
+     most TELEMETRY_GUIDE_READ_CAP entries, only after the player's own
+     input. source is link (a sheet's Guide button or another in-game
+     link), search (expanded while a search was typed) or browse. An id or
+     category that is not a plain slug (possible only from a mod) is sent
+     as unlisted. */
+  const TELEMETRY_GUIDE_READ_CAP = 20;
+  const TELEMETRY_GUIDE_SOURCES = ['link', 'search', 'browse'];
+  function telemetrySlug(value) {
+    return typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(value) ?
+      value : 'unlisted';
+  }
+  G.noteGuideEntry = function (id, category, source) {
+    if (!telemetrySession || G.observe || typeof id !== 'string' || !id) return false;
+    const read = telemetrySession.guideRead;
+    if (Object.prototype.hasOwnProperty.call(read, id) ||
+        telemetrySession.guideReadCount >= TELEMETRY_GUIDE_READ_CAP) return false;
+    if (!noteSystemUse('guide_read', false)) return false;
+    read[id] = 1;
+    telemetrySession.guideReadCount++;
+    trackTelemetry('guide-entry-opened', {
+      entry_type:telemetrySession.entryType,
+      active_seconds:telemetryPulse(),
+      guide_entry:telemetrySlug(id),
+      guide_category:telemetrySlug(category),
+      guide_source:TELEMETRY_GUIDE_SOURCES.indexOf(source) >= 0 ? source : 'browse'
+    });
+    return true;
+  };
   /* A deed or focus the player starts counts under its theme section;
      a section outside the fixed list (a new or modded one) is act_other.
      It also restarts the what-now nudge's count of days without one, and

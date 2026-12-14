@@ -372,6 +372,7 @@ window.FB = window.FB || {};
     });
     h += '</div>';
     UI.openModal(FB.T('Offices and legitimacy'), h, { modalClass:'fullsheet-modal',
+      guide:guideModalOption('offices-guide', 'offices-legitimacy', 'Guide: offices and legitimacy'),
       titleDetailsHtml:'<p>' + esc(FB.T('Offices have exact powers and scopes. Honors supply no governing powers. Civil authority follows the court’s current territory; lost territory is excluded immediately. Succession can suspend a mandate until reaffirmed, and an annual consulship ends with the year.')) + '</p>' });
     const list = $('gm-body').querySelector('[data-office-list]');
     list.querySelectorAll('[data-court-mandate]').forEach(function (button) {
@@ -4355,7 +4356,8 @@ window.FB = window.FB || {};
       disabled:!status.ready, note:status.reason, details:'<p>' + esc(details) + '</p>'
     })) + '<div class="gm-footer"><button type="button" class="btn" id="colonus-release-back">' +
       esc(FB.T('Back')) + '</button></div>', { historyView:true, replaceView:!!replaceView, historyBack:true,
-        historyBackRender:returnToRankDetails, titleDetailsHtml:'<p>' + esc(details) + '</p>' });
+        historyBackRender:returnToRankDetails, titleDetailsHtml:'<p>' + esc(details) + '</p>',
+        guide:guideModalOption('colonate-release-guide', 'colonate-tenancy', 'Guide: the colonate') });
     FB.paintFaces($('gm-body'), s);
     $('colonus-release-back').onclick = function () { modalHistoryBack(returnToRankDetails); };
     $('colonus-release-confirm').onclick = function () {
@@ -18299,8 +18301,8 @@ window.FB = window.FB || {};
       'id="governance-close">' + esc(FB.T('Close')) + '</button></div>';
     openModal(FB.T('🏛 Governance'), h, {
       modalClass:'fullsheet-modal governance-modal',
-      guide:guideModalOption('governance-guide', 'government',
-        'Guide: government')
+      guide:guideModalOption('governance-guide', 'governance-sheet',
+        'Guide: the Governance sheet')
     });
     FB.paintFaces($('gm-body'), s);
     const sectionButtons = document.querySelectorAll(
@@ -19667,8 +19669,8 @@ window.FB = window.FB || {};
       } : {};
     councilOptions.replaceView = !!replaceView;
     councilOptions.modalClass = 'council-modal';
-    councilOptions.guide = guideModalOption('council-guide', 'government',
-      'Guide: government');
+    councilOptions.guide = guideModalOption('council-guide', 'royal-council',
+      'Guide: the royal council');
     openModal(FB.T('The Royal Council'), h, councilOptions);
     for (const seat of FB.councilSeats(s)) {
       const cv = $('crest_' + seat.id);
@@ -19989,8 +19991,8 @@ window.FB = window.FB || {};
     } : {};
     if (replaceView) modalOptions.replaceView = true;
     modalOptions.modalClass = 'estates-modal';
-    modalOptions.guide = guideModalOption('estates-guide', 'government',
-      'Guide: government');
+    modalOptions.guide = guideModalOption('estates-guide', 'estates-assembly',
+      'Guide: the Estates');
     openModal(FB.T('The Estates'), h, modalOptions);
     if ($('industry-estates-hearings')) $('industry-estates-hearings').addEventListener('click', function () { UI.showIndustryAssemblyList('estates'); });
     $('estates-liege-card').addEventListener('click', function () {
@@ -36611,6 +36613,15 @@ window.FB = window.FB || {};
       intrigue:'docs/designs/piety-intrigue-diplomacy.md#expanded-hostile-intrigue',
       war:'docs/designs/war.md#causes-and-defensive-alliances',
       government:'docs/README.md#the-feudal-ladder',
+      'governance-sheet':'docs/designs/realms.md#governance-sheet',
+      'offices-legitimacy':'docs/designs/situation-476.md#offices--legitimacy',
+      'estates-assembly':'docs/designs/parliament.md#the-estates-parliament',
+      'royal-council':'docs/designs/council.md#the-royal-council',
+      'stories-overview':'docs/README.md#stories-and-goals',
+      'opening-goals':'docs/README.md#stories-and-goals',
+      'ruler-agendas':'docs/README.md#stories-and-goals',
+      'household-stories':'docs/README.md#stories-and-goals',
+      'colonate-tenancy':'docs/designs/situation-476.md#estate-and-freedom-review',
       'role-monk':'docs/README.md#the-religious-ladder',
       'role-priest':'docs/README.md#the-religious-ladder',
       'role-bishop':'docs/designs/papacy.md#bishoprics-and-investiture',
@@ -37001,13 +37012,80 @@ window.FB = window.FB || {};
         FB.T('{Term:vassal}-tier estates negotiate aid and scutage. Sovereign {term:king.other} and {term:emperor.other} instead govern through the royal council, {term:crown_authority}, national research, diplomacy, and other crown systems.'),
         FB.T('Unavailable sections state the rank, relationship, office, or current-state reason that keeps them inactive.')
       ]), 'governance realm council parliament estates crown authority vassal king emperor');
+    /* Short entries for the systems a newcomer meets on the Quick Start
+       paths and ruler openings (docs/designs/guidance.md, Guide entries).
+       Each matching sheet links here through its Guide button. */
+    add('governance-sheet', 'government', FB.T('The Governance sheet'),
+      FB.T('One overview of your rule: position, domain, obligations, {term:vassal.other}, institution and realm actions.'),
+      guideBody([
+        FB.T('Open it from Governance… in Deeds, under Rank & Realm. Opening it spends no day. It appears for every {term:baron} or greater ruler who holds territory, and for an appointed castellan.'),
+        FB.T('Its sections are Position, Domain, {Term:liege} & obligations or Independence, {Term:vassal.other}, Political blocs, Institution and Political actions. Grants, extraordinary taxes, revocations, justice and claims to higher titles sit under Political actions, each with its exact terms.'),
+        FB.T('The Estates or the royal council open from Institution, and Back returns to the sheet.')
+      ]), 'governance realm domain obligations vassals blocs institution political actions castellan');
+    add('offices-legitimacy', 'government', FB.T('Offices and legitimacy'),
+      FB.T('Late Roman offices with exact powers, and the recognition of imperial claimants.'),
+      guideBody([
+        FB.T('In the late antique worlds, Offices and legitimacy… in Deeds lists the offices you hold, the scoped appointments you may seek and the imperial claimants you may recognize or contest.'),
+        FB.T('An office has an exact power and scope. Its fee is paid once on acceptance; prestige is a qualification and is not spent. An appointment grants no land, private income or hereditary title, and honors grant no governing power.'),
+        FB.T('Succession can suspend a mandate until it is reaffirmed, and an annual consulship ends with the year.')
+      ]), 'office appointment honor consul mandate claimant emperor legitimacy roman curialis');
+    add('estates-assembly', 'government', FB.T('The Estates'),
+      FB.T('As a sworn {term:baron}, count or {term:duke}, you sit in your {term:liege}’s assembly and vote on the terms of your service.'),
+      guideBody([
+        FB.T('A session comes about once a year. It votes on the aid, the share of your revenue your {term:liege} takes (normally a quarter, between a tenth and two fifths), and on scutage, silver paid in place of service.'),
+        FB.T('Votes are cast by bloc. Rank, land and office give each member influence, and uncertain blocs follow their interests.'),
+        FB.T('You can bring your own motion for a fee. It campaigns for 90 days and uses that year’s hearing for its kind of business; the fee stays spent if the motion is withdrawn or expires.')
+      ]), 'estates parliament assembly aid scutage vote bloc motion liege service');
+    add('royal-council', 'government', FB.T('The royal council'),
+      FB.T('A {term:king} governs with great officers drawn from the realm’s own {term:vassal.other}.'),
+      guideBody([
+        FB.T('Each seat gives one bonus: the Seneschal raises taxes, the Constable the levy, the Treasurer makes buildings cheaper, the Almoner adds piety and the Chamberlain watches for schemes. A bonus holds only while its holder lives and is not in open disgrace.'),
+        FB.T('Officers are people. One who resents you may scheme, and one who likes you may flatter. Gifts, dismissals and appointments change their Standing.'),
+        FB.T('{Term:crown_authority} rises with high-handed acts and falls with concessions. When it is low, the council blocks extraordinary taxes and revocations; when it is high and the council is sour, the magnates may demand a charter.')
+      ]), 'council officer seneschal constable treasurer almoner chamberlain crown authority charter king');
+    add('stories-overview', 'stories-goals', FB.T('Stories'),
+      FB.T('Many starts come with stories: events of the date that unfold around you, and your own part in them.'),
+      guideBody([
+        FB.T('A world story belongs to the date and runs whether or not you take part, such as a court on the move, a returning claimant or a campaign. A player story is your own part, with choices that only you make.'),
+        FB.T('Each story shows one card in Deeds with its title and current stage, in the section that owns its kind of decision. Stories that ask nothing of you now gather under Affairs of the world.'),
+        FB.T('A card opens the story’s sheet. Each choice opens a review with its terms; if the facts change before you confirm, the review says so and nothing is spent.')
+      ]), 'story stories storyline world story affairs of the world track choice review');
+    add('opening-goals', 'stories-goals', FB.T('Opening goals'),
+      FB.T('Optional goals for the first years of some starts, shown with 🎯 in Deeds and on the goal line above Play.'),
+      guideBody([
+        FB.T('An opening goal gives a first direction, such as earning money through work, keeping a reserve or deciding a story choice. Goals pay no reward and grant no office or friendship.'),
+        FB.T('Earned work counts only pay from your daily work; savings, gifts and loans do not. The sheet shows each goal as Open, Done, Set aside or Closed, with its progress.'),
+        FB.T('The goals belong to the opening character, so death or succession closes the unfinished ones. You can set a goal aside, but you cannot restore it.')
+      ]), 'opening goal goals objective target progress earnings reserve set aside');
+    add('ruler-agendas', 'stories-goals', FB.T('Ruler agendas'),
+      FB.T('A ruler start’s program of court reviews, shown with 👑 in Deeds and on the goal line.'),
+      guideBody([
+        FB.T('An agenda is a short ordered program. Each review opens in a given season and always offers a priority choice that costs nothing.'),
+        FB.T('A priority states your stance; it does not give orders. Orders, payments and wars still go through Rank & Realm, Land and the map, with their own costs and rules.'),
+        FB.T('The sheet shows the current step, when the next review opens and the funds you have. The program ends if you lose the realm, and you can set it aside at any time.')
+      ]), 'agenda ruler program court review priority stance king step');
+    add('household-stories', 'stories-goals', FB.T('Household stories'),
+      FB.T('A commoner start’s own story of work, accounts and home life, such as the Medina household.'),
+      guideBody([
+        FB.T('A household story shows its card with 📖 in Deeds. Its choices are about your own work, your private accounts and your family at home.'),
+        FB.T('The great events of the date stay in the background. A ruler’s succession is news to your household, not a vote or an appointment, and sharing the court’s faith gives you no public power.'),
+        FB.T('Choosing a kind of work pays nothing by itself; only the work you actually do earns. Some starts add opening goals beside the story.')
+      ]), 'household story family accounts work home medina farmer commoner');
+    add('colonate-tenancy', 'roles', FB.T('The colonate'),
+      FB.T('A Roman tenant household bound to an estate it works but does not own.'),
+      guideBody([
+        FB.T('In the late antique worlds a colonus household is registered on an estate. Its crop shares and rent go to the estate’s possessor, who is separate from whoever controls the county.'),
+        FB.T('Open Review estate & freedom in Deeds to see the routes out: buying release, entering the army or the church with the possessor’s consent, or flight. Consent needs good Standing with the possessor, and each route lists its own requirements.'),
+        FB.T('Release frees the head, spouses and descendants but grants no land; parents and siblings must be released separately. Flight can fail and grants no charter of freedom.')
+      ]), 'colonate colonus coloni tenant estate possessor release freedom flight bound');
     return entries;
   }
 
   const guideView = { query:'', category:'all', entry:'' };
   const GUIDE_CATEGORIES = [
     'all', 'basics', 'skills', 'resources', 'roles', 'careers',
-    'family', 'settlements', 'technology', 'travel', 'intrigue', 'war', 'government'
+    'family', 'settlements', 'technology', 'travel', 'intrigue', 'war', 'government',
+    'stories-goals'
   ];
   function guideCategoryName(id) {
     const names = {
@@ -37023,7 +37101,8 @@ window.FB = window.FB || {};
       travel:FB.T('Travel'),
       intrigue:FB.T('Intrigue'),
       war:FB.T('War'),
-      government:FB.T('Government')
+      government:FB.T('Government'),
+      'stories-goals':FB.T('Stories and goals')
     };
     return names[id] || id;
   }
@@ -37121,22 +37200,29 @@ window.FB = window.FB || {};
       });
       $('guide-empty').classList.toggle('hidden', visible > 0);
     }
-    function expandGuideEntry(id) {
+    function expandGuideEntry(id, source) {
+      let category = '';
       document.querySelectorAll('[data-guide-entry]').forEach(function (button) {
         const expanded = button.dataset.guideEntry === id;
+        if (expanded) category = button.dataset.guideCategory;
         button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
         button.parentNode.classList.toggle('expanded', expanded);
         $(button.getAttribute('aria-controls')).classList.toggle(
           'hidden', !expanded);
       });
       guideView.entry = id;
+      /* Which entries players read (docs/designs/guidance.md, Telemetry). */
+      if (id && source && FB.game && FB.game.noteGuideEntry) {
+        FB.game.noteGuideEntry(id, category, source);
+      }
     }
     $('guide-search').addEventListener('input', applyGuideFilters);
     $('guide-category').addEventListener('change', applyGuideFilters);
     document.querySelectorAll('[data-guide-entry]').forEach(function (button) {
       button.addEventListener('click', function () {
         expandGuideEntry(button.getAttribute('aria-expanded') === 'true'
-          ? '' : button.dataset.guideEntry);
+          ? '' : button.dataset.guideEntry,
+        $('guide-search').value.trim() ? 'search' : 'browse');
       });
     });
     document.querySelectorAll('[data-guide-tech]').forEach(function (button) {
@@ -37161,7 +37247,7 @@ window.FB = window.FB || {};
     if (guideView.entry) {
       const selected = document.querySelector(
         '[data-guide-entry="' + guideView.entry + '"]');
-      expandGuideEntry(guideView.entry);
+      expandGuideEntry(guideView.entry, options.entry ? 'link' : '');
       setTimeout(function () {
         if (!selected || !document.documentElement.contains(selected)) return;
         selected.focus({ preventScroll:true });

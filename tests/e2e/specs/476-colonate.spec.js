@@ -436,6 +436,10 @@ for (const bookmark of ['867','1066']) {
         duties:['week_work','demesne_harvest','tithe_sheaf','local_facility_due'],
         noOwner:true, colonate:false, review:true, romanHidden:true,
         oldCustom:true, flight:true, disabled:true, pure:true, same:true });
+      // A medieval serf's Station & home sheet has no colonate Guide button.
+      await page.evaluate(function () { FB.ui.showRankDetails(); });
+      await expect(page.locator('#gm-title')).toHaveText('Station & home');
+      await expect(page.locator('#colonate-guide')).toHaveCount(0);
     });
 }
 
@@ -445,8 +449,11 @@ test('the estate route review retains Back navigation and handles stale consent 
     await page.evaluate(function () { FB.ui.showRankDetails(); });
     await expect(page.locator('[data-serf-tenure]')).toBeVisible();
     await expect(page.locator('[data-colonate-route="ordination"]')).toBeVisible();
+    // The colonus sheet and its route reviews link the colonate Guide entry.
+    await expect(page.locator('#colonate-guide')).toHaveAttribute('data-modal-guide', 'colonate-tenancy');
     await page.locator('[data-colonate-route="military_service"]').click();
     await expect(page.locator('#colonus-release-confirm')).toBeDisabled();
+    await expect(page.locator('#colonate-release-guide')).toHaveAttribute('data-modal-guide', 'colonate-tenancy');
     await page.locator('#colonus-release-back').click();
     await expect(page.locator('[data-colonate-route="military_service"]')).toBeFocused();
     await page.evaluate(function () {

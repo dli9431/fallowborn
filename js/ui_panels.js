@@ -4075,9 +4075,13 @@ window.FB = window.FB || {};
     }
     h += patronHtml(s) + '</div><div class="gm-footer"><button class="btn" id="rank-details-close">' +
       esc(FB.T('Close')) + '</button></div>';
-    openModal(FB.T(landed ? 'Realm & demesne' : 'Station & home'), h,
-      replacing ? { replaceView:true, noFocus:true } : options.historyView
-        ? { historyView:true, historyBackRender:options.historyBackRender } : undefined);
+    const rankModalOptions = replacing ? { replaceView:true, noFocus:true } : options.historyView
+      ? { historyView:true, historyBackRender:options.historyBackRender } : {};
+    // A colonus household's sheet explains its tenure in the Guide.
+    if (!landed && FB.colonateTenure && FB.colonateTenure(s)) {
+      rankModalOptions.guide = { id:'colonate-guide', entry:'colonate-tenancy', label:FB.T('Guide: the colonate') };
+    }
+    openModal(FB.T(landed ? 'Realm & demesne' : 'Station & home'), h, rankModalOptions);
     rankDetailsSignature = FB.serfTenurePresentationSignature
       ? FB.serfTenurePresentationSignature(s) : null;
     FB.paintFaces($('gm-body'), s);

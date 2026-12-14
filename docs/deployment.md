@@ -72,6 +72,7 @@ id and the system reach counters described below):
 | `first-deed-done` | A fresh campaign completed its first one-time deed. Emitted once per campaign with `deed` (the deed's stable ID) and `active_seconds`, the time it took. |
 | `first-focus-set` | A fresh campaign's player chose a Daily Focus for the first time (the current one counts). Emitted once per campaign with `focus` (the focus's stable ID) and `active_seconds`. |
 | `first-play-pressed` | Time first flowed in a fresh campaign through Play, Space or fast-forward. Emitted once per campaign with `active_seconds`, `fast_forward` (1 for fast-forward, else 0), and `focus_chosen` and `deed_done` (1 when the first focus or first deed came before it, else 0). |
+| `guide-entry-opened` | The player expanded a Guide entry. Emitted at most once per entry and 20 times per play entry, only after the player's own input, with `guide_entry` (the entry's stable ID), `guide_category`, `guide_source` (`link` from a sheet's Guide button or another in-game link, `search` while a search is typed, else `browse`) and `active_seconds`. An ID or category that is not a plain lowercase slug, possible only from a mod, is sent as `unlisted`. |
 | `active-play-reached-{1,5,15,30,60}-minute(s)` | The current gameplay session reached that much visible, active play. |
 | `active-play-checkpoint` | Active time was recorded because the page was hidden or unloading, or (`checkpoint_reason` `periodic`) because five more foreground minutes passed; this is not a unique visit or session count. The first positive checkpoint is retained, later visibility checkpoints require 60 additional active seconds, and final page-hide checkpoints retain the latest value. Carries the current in-game year as `game_year` and the entry's system reach counters. |
 | `returned-to-title` | The player deliberately returned from a running campaign or observer world to the title screen. |
@@ -119,6 +120,7 @@ are sent only when above zero, on `active-play-checkpoint`, `returned-to-title` 
 | `ev_hand`, `ev_auto` | An event choice resolved by the player, or by automation. |
 | `use_goal` | The current goal line followed (see `docs/designs/guidance.md`). |
 | `nudge_seen`, `nudge_used` | A what-now nudge shown (counted without input, since the game shows it), and one followed by using the control it lit. |
+| `guide_read` | A Guide entry expanded for the first time in this play entry (the entries `guide-entry-opened` reports). |
 
 The same events also carry the guidance the player sees at that moment, read from the game state:
 `goal_kind` (the current goal's source: `checklist` for the First steps checklist, `opening`, `agenda`, `rank` or `none`) and

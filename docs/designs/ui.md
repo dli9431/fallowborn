@@ -1289,7 +1289,9 @@ entry reveals its complete
 guidance in place without replacing the search and result screen. Entries cover basics,
 skills, resources,
 roles, careers, family and inheritance scope, settlements, technology, travel, intrigue,
-war, and government. The Technology category and its generated catalogue appear only
+war, government, and stories and goals (the v2 entries for stories, opening goals, ruler
+agendas, household stories, the colonate, offices, Governance, the Estates and the royal
+council are owned by `docs/designs/guidance.md`). The Technology category and its generated catalogue appear only
 while the current protagonist is a landed ruler. Search indexes titles, aliases, key terms, and generated technology
 effects/unlocks. Career and technology entries read live definitions; current
 resource and settlement entries read live state. Self skill links close back to the

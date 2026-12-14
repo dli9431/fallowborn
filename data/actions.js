@@ -52,20 +52,22 @@ FBDATA.deedSectionDefaults = { theme:'realm', choices:'personal', immediate:'dee
    icon. followStoryline places a companion, such as opening goals, beside the
    storyline it accompanies. A world story that currently offers no choice
    gathers behind the affairs entry instead of occupying a section. stories
-   overrides the type record for one story id. */
+   overrides the type record for one story id. guide names the Guide entry
+   the story sheet's Guide button opens; a record without one uses the
+   affairs record's. */
 FBDATA.storyPlacements = {
-  affairs:{ section:'war', fallback:['realm'], actionTypeSection:'personal', icon:'📜' },
+  affairs:{ section:'war', fallback:['realm'], actionTypeSection:'personal', icon:'📜', guide:'stories-overview' },
   types:{
-    household_track:{ section:'work', actionTypeSection:'personal', icon:'📖' },
-    household_observer:{ section:'work', actionTypeSection:'personal', icon:'📖' },
-    household_party:{ section:'life', actionTypeSection:'personal', icon:'📖' },
-    household_refuge:{ section:'life', actionTypeSection:'personal', icon:'📖' },
+    household_track:{ section:'work', actionTypeSection:'personal', icon:'📖', guide:'household-stories' },
+    household_observer:{ section:'work', actionTypeSection:'personal', icon:'📖', guide:'household-stories' },
+    household_party:{ section:'life', actionTypeSection:'personal', icon:'📖', guide:'household-stories' },
+    household_refuge:{ section:'life', actionTypeSection:'personal', icon:'📖', guide:'household-stories' },
     local_threat:{ section:'life', actionTypeSection:'personal', icon:'📖' },
-    opening_profile:{ section:'work', actionTypeSection:'personal', icon:'🎯', followStoryline:true },
+    opening_profile:{ section:'work', actionTypeSection:'personal', icon:'🎯', followStoryline:true, guide:'opening-goals' },
     political_track:{ section:'offices', fallback:['realm'], actionTypeSection:'personal', icon:'📖' },
     civic_candidacy:{ section:'cities', fallback:['realm'], actionTypeSection:'personal', icon:'🏛' },
     expedition_participation:{ section:'war', fallback:['realm'], actionTypeSection:'personal', icon:'⚔' },
-    ruler_agenda:{ section:'realm', actionTypeSection:'ruler', icon:'👑' },
+    ruler_agenda:{ section:'realm', actionTypeSection:'ruler', icon:'👑', guide:'ruler-agendas' },
     court_settlement:{ section:'offices', fallback:['realm'], actionTypeSection:'ruler', icon:'👑' },
     ruler_restoration:{ section:'offices', fallback:['realm'], actionTypeSection:'ruler', icon:'👑' },
     contested_office:{ section:'offices', fallback:['realm'], actionTypeSection:'ruler', icon:'👑' },
