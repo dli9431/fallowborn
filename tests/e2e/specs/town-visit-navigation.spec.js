@@ -36,6 +36,8 @@ async function outingState(page) {
       // A long county list makes scroll restoration observable without changing
       // the universal fixture or requiring a particular historical layout.
       await page.evaluate(function () {
+        // Past the first outing, which opens on the home settlement instead.
+        FB.state.player.flags.tut_deed = 1;
         const original = FB.settlementsOf;
         FB.settlementsOf = function (s, pid) {
           const list = original(s, pid);
@@ -103,6 +105,8 @@ test('choosing an outing activity spends one day and resolves that option once',
     await openTitle(page, testInfo);
     await startDeterministicGame(page, { keepTutorial:true });
     await page.evaluate(function () {
+      // Past the first outing, which opens on the home settlement instead.
+      FB.state.player.flags.tut_deed = 1;
       FB.state.eventQueue = [];
       FB.state.slotDays = [];
       FB.game.auto.all = true;

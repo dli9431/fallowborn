@@ -2896,7 +2896,6 @@ window.FB = window.FB || {};
       acknowledged = true;
       dismissOutcome = null;
       nextEvent();
-      if (UI.maybeFirstEventResultTip) UI.maybeFirstEventResultTip();
     };
     $('outcome-continue').onclick = dismissOutcome;
     $('event-nav-back').disabled = true;
@@ -2957,9 +2956,6 @@ window.FB = window.FB || {};
       return true;
     }
     nextEvent();
-    if (UI.maybeFirstEventResultTip) {
-      UI.maybeFirstEventResultTip();
-    }
   }
 
   UI.eventsBusy = function () { return eventOpen; };
@@ -10589,13 +10585,34 @@ window.FB = window.FB || {};
   /* ================= settlement picker ================= */
   const SETT_ICON = { village: '🏡', town: '🏘', city: '🏙' };
   /* Where to spend a day. During a destination stay only the town and city
-     markets there are offered, each with its stall option alone. */
-  UI.showSettlements = function () {
+     markets there are offered, each with its stall option alone. The first
+     outing of a tutorial life skips the list and opens the home settlement's
+     activities, so the first deed is one tap from its decision; a button
+     there still opens the full list. */
+  function firstOutingSettlement(s, list) {
+    if (s.player.travel || !list.length || !FB.tutorialActive ||
+        !FB.tutorialActive(s) || (s.player.flags || {}).tut_deed) return null;
+    const home = typeof s.player.homeSettlement === 'number'
+      ? s.player.homeSettlement : 0;
+    return list[home] || list[0];
+  }
+  UI.showSettlements = function (opts) {
     const s = FB.state;
     const market = s.player.travel ? FB.travelMarket(s) : null;
     if (s.player.travel && !market) return;
     let visiting = false;
     const list = market ? market.settlements : FB.settlementsOf(s, s.player.provinceId);
+    function dismissOuting() {
+      if (!market && !visiting && FB.state === s) {
+        delete s.player.cooldowns.go_to_town;
+        UI.refresh();
+      }
+    }
+    const first = !(opts && opts.list) ? firstOutingSettlement(s, list) : null;
+    if (first) {
+      openOutingChoices(first.name, first.kind, true);
+      return;
+    }
     let h = '<div class="gm-list">';
     for (const st of list) {
       h += '<button class="actionbtn" data-visit="' + esc(st.name) + '" data-kind="' + st.kind + '">' +
@@ -10605,58 +10622,70 @@ window.FB = window.FB || {};
     }
     h += '</div><button class="btn" id="gm-cancel">' +
       esc(market ? FB.T('Not today') : FB.T('Stay home')) + '</button>';
-    function dismissOuting() {
-      if (!market && !visiting && FB.state === s) {
-        delete s.player.cooldowns.go_to_town;
-        UI.refresh();
-      }
-    }
     openModal('Where To?', h, { onDismiss:dismissOuting });
     document.querySelectorAll('[data-visit]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        const ev = FB.eventById('visit_' + btn.dataset.kind);
-        if (!ev || FB.state !== s) return;
-        const ctx = FB.eventContext(s, { settlement:btn.dataset.visit });
-        if (market) ctx.marketCounty = market.pid;
-        let choices = '<p>' + esc(FB.eventText(s, s.player.charId, ev, 'text', ctx)) +
-          '</p><p class="decision-cost">' + esc(FB.T('Spends one day.')) + '</p>';
-        ev.options.forEach(function (option, index) {
-          if (market && !(option.effects && option.effects.custom === 'open_item_shop')) return;
-          const status = FB.eventOptionStatus(s, ev, option, ctx);
-          if (!status.visible) return;
-          const detailsId = 'outing-choice-details-' + index;
-          choices += '<div class="settcard declarative-choice-card" tabindex="0" aria-describedby="' + detailsId +
-            '"><button type="button" class="actionbtn" aria-describedby="' + detailsId + '"' +
-            ' data-settlement-option="' + index + '" data-ui-action-hotkey' +
-            (status.ready ? '' : ' disabled') + '>' +
-            esc(FB.eventText(s, s.player.charId, ev, 'options.' + index + '.label', ctx)) +
-            '</button><span class="settcard-actions declarative-choice-actions">' +
-            cardInfoButton(detailsId) + '</span>' +
-            (!status.ready && status.reason ? '<p class="decision-cost">' + esc(status.reason) + '</p>' : '') +
-            '<div class="settcard-details declarative-choice-details hidden" id="' + detailsId + '">' +
-            (option.desc ? '<p>' + esc(FB.eventText(s, s.player.charId, ev,
-              'options.' + index + '.desc', ctx)) + '</p>' : '') +
-            consequenceDetailsHtml(s, FB.previewEventOption(s, ev, option, ctx)) + '</div></div>';
-        });
-        openModal(FB.eventText(s, s.player.charId, ev, 'title', ctx), choices, {
-          historyView:true, noFocus:true, onDismiss:dismissOuting
-        });
-        $('gm-body').querySelectorAll('[data-settlement-option]').forEach(function (choice) {
-          choice.addEventListener('click', function () {
-            const index = Number(choice.dataset.settlementOption);
-            if (visiting || FB.state !== s || s.player.dead ||
-                !FB.eventContextStillValid(s, ev, ctx) ||
-                !FB.eventOptionStatus(s, ev, ev.options[index], ctx).ready) return;
-            visiting = true;
-            ctx.outingOption = index;
-            FB.queueEvent(s, ev.id, ctx);
-            UI.closeModal();
-            FB.game.passDay({ skipFocus:true });
-          });
-        });
+        openOutingChoices(btn.dataset.visit, btn.dataset.kind, false);
       });
     });
     $('gm-cancel').addEventListener('click', UI.closeModal);
+
+    /* The activities at one settlement. direct marks the first outing that
+       skipped the list; it offers the list behind a plain button. */
+    function openOutingChoices(settlement, kind, direct) {
+      const ev = FB.eventById('visit_' + kind);
+      if (!ev || FB.state !== s) return;
+      const ctx = FB.eventContext(s, { settlement:settlement });
+      if (market) ctx.marketCounty = market.pid;
+      let choices = '<p>' + esc(FB.eventText(s, s.player.charId, ev, 'text', ctx)) +
+        '</p><p class="decision-cost">' + esc(FB.T('Spends one day.')) + '</p>';
+      ev.options.forEach(function (option, index) {
+        if (market && !(option.effects && option.effects.custom === 'open_item_shop')) return;
+        const status = FB.eventOptionStatus(s, ev, option, ctx);
+        if (!status.visible) return;
+        const detailsId = 'outing-choice-details-' + index;
+        choices += '<div class="settcard declarative-choice-card" tabindex="0" aria-describedby="' + detailsId +
+          '"><button type="button" class="actionbtn" aria-describedby="' + detailsId + '"' +
+          ' data-settlement-option="' + index + '" data-ui-action-hotkey' +
+          (status.ready ? '' : ' disabled') + '>' +
+          esc(FB.eventText(s, s.player.charId, ev, 'options.' + index + '.label', ctx)) +
+          '</button><span class="settcard-actions declarative-choice-actions">' +
+          cardInfoButton(detailsId) + '</span>' +
+          (!status.ready && status.reason ? '<p class="decision-cost">' + esc(status.reason) + '</p>' : '') +
+          '<div class="settcard-details declarative-choice-details hidden" id="' + detailsId + '">' +
+          (option.desc ? '<p>' + esc(FB.eventText(s, s.player.charId, ev,
+            'options.' + index + '.desc', ctx)) + '</p>' : '') +
+          consequenceDetailsHtml(s, FB.previewEventOption(s, ev, option, ctx)) + '</div></div>';
+      });
+      if (direct && list.length > 1) {
+        choices += '<button type="button" class="btn" id="outing-elsewhere" data-outing-elsewhere>' +
+          esc(FB.T('Go to another settlement')) + '</button>';
+      }
+      openModal(FB.eventText(s, s.player.charId, ev, 'title', ctx), choices, {
+        historyView:true, noFocus:true, onDismiss:dismissOuting
+      });
+      const elsewhere = $('outing-elsewhere');
+      if (elsewhere) {
+        elsewhere.addEventListener('click', function () {
+          if (FB.state === s) UI.showSettlements({ list:true });
+        });
+      }
+      $('gm-body').querySelectorAll('[data-settlement-option]').forEach(function (choice) {
+        choice.addEventListener('click', function () {
+          const index = Number(choice.dataset.settlementOption);
+          if (visiting || FB.state !== s || s.player.dead ||
+              !FB.eventContextStillValid(s, ev, ctx) ||
+              !FB.eventOptionStatus(s, ev, ev.options[index], ctx).ready) return;
+          visiting = true;
+          ctx.outingOption = index;
+          FB.queueEvent(s, ev.id, ctx);
+          UI.closeModal();
+          // Names the deed for the first-deed measure before the day passes.
+          if (!market && FB.noteDeedCompleted) FB.noteDeedCompleted(s, 'go_to_town');
+          FB.game.passDay({ skipFocus:true });
+        });
+      });
+    }
   };
 
   /* ================= county commodity market ================= */

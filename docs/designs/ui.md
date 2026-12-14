@@ -1173,22 +1173,30 @@ departed protagonist's portrait. On desktop that retained-panel target uses the 
 over-map placement instead of falling back to the bottom-left toast corner.
 
 First-time **player tips** (`UI.tipDue` / `UI.maybeTip` in `ui_misc.js`) teach a
-brand-new player once ever per install rather than once per save. One health
+brand-new player once ever per install rather than once per save. The opening acts
+first and explains later: it starts on a deed, not on a warning. One health
 coachmark anchored to the topbar health value warns that low health greatly
 increases the chance of dying. Adults also receive a pointer to **Rest and mend**
-under Daily Focus in Deeds. It appears before the first deed. Acknowledgement or use of the highlighted health
-control records `tipsSeen['health-warning']` in the existing browser preference and
-resumes the opening guidance. Later health losses do not repeat it; the ordinary
-hint opt-outs apply. It adds no health threshold trigger or gameplay change.
+under Daily Focus in Deeds. It waits for the first real loss of health in a tutorial
+life: the top bar's shown (rounded) health falling below the value it last showed for
+the same protagonist record (`noteShownHealth` in `ui_topbar.js`, reset by a load or a
+new heir, never saved), which calls `UI.maybeHealthWarningTip`. Acknowledgement or use of the highlighted health
+control records `tipsSeen['health-warning']` in the existing browser preference. Later
+health losses do not repeat it; the ordinary hint opt-outs apply. It adds no gameplay
+change.
 
-The lessons then begin with a deed: when **Go into town…** is usable (an adult
+The lessons begin with a deed: when **Go into town…** is usable (an adult
 in a county with settlements), the deed coachmark opens its Deeds section and points
 at it, adding an Osric-specific opening line
 for the Osric quick start; otherwise it points at the Deeds tab with the general deed
-lesson. Going into town asks the player to choose a settlement and then what to do there,
-so the first deed is a real decision rather than an automatic result. Time and the first
-event follow, and only after First steps and the event-result
-lesson does the map sequence run: map controls hand off in order to the **Home**
+lesson. The first outing of a tutorial life (before `tut_deed`) skips the settlement list
+and opens the home settlement's activities directly, so the first deed is one tap from its
+decision: what to do there. **Go to another settlement** on that sheet opens the usual
+**Where To?** list, and every later outing starts from that list. Closing either sheet
+refunds the deed as before. Time and the first event follow. The first event's own
+outcome sheet or result toast reports what changed and the goal line names the next step,
+so no separate result lesson follows it (the former `first-event-result` tip is retired).
+After First steps the map sequence runs: map controls hand off in order to the **Home**
 button (recenter on the exact home settlement below Count rank, or the home county for
 Counts and above) and **Map filters** (cycle realm, personal,
 liege, de jure, and war views). Continue resumes at the first unread lesson.
@@ -1199,7 +1207,7 @@ action type** in Settings) re-anchors the card and arrow to the deed in its new 
 the lesson works under thematic and action-type grouping alike.
 
 In standard editions the opening follows the playable loop: do a one-time deed, let time pass,
-answer the queued welcome event, read its result toast, and, for a serf, try **Desperate measures…**.
+answer the queued welcome event (its result shows in its own toast), and, for a serf, try **Desperate measures…**.
 The player must select one of its four hostile acts before the lesson completes. When that deed
 resolves, the coachmark returns to Deeds and highlights the newly active **Family & legacy**
 checklist before continuing to **Self**. A prior opening hostile deed is

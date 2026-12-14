@@ -80,10 +80,10 @@ test('a new life gets a short intro, a focused orientation, and First steps',
     await expect(page.locator('#gm-body')).not.toContainText('Press Space');
     await page.getByRole('button', { name: 'Begin', exact: true }).click();
 
-    // The startup warning precedes the first playable deed lesson.
+    // The game opens on the first playable deed lesson, not a warning.
     await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
-    await page.locator('.coachmark', { hasText:'Low health greatly increases' })
-      .getByRole('button', { name:'Got it', exact:true }).click();
+    await expect(page.locator('.coachmark', { hasText:'Low health greatly increases' }))
+      .toHaveCount(0);
 
     const firstCoach = page.locator('.coachmark', { hasText:'as your first deed' });
     await expect(firstCoach).toBeVisible();
@@ -173,8 +173,6 @@ test('Daily Focus stays separate and desperate measures commits only after a cho
   async function ({ page }) {
     await page.setViewportSize({ width:1280, height:800 });
     await startDeterministicGame(page, { keepFirstTimeTips:true });
-    await page.locator('.coachmark', { hasText:'Low health greatly increases' })
-      .getByRole('button', { name:'Got it', exact:true }).click();
     const firstDeed = page.locator('.coachmark', { hasText:'as your first deed' });
     await expect(firstDeed).toBeVisible();
     await firstDeed.getByRole('button', { name:'Got it', exact:true }).click();
@@ -297,9 +295,9 @@ test('a choice-backed deed completes only after its confirmed day',
       return !!FB.state.player.flags.tut_deed;
     })).toBe(false);
 
+    // A tutorial life's first outing opens on its home settlement's activities.
     await page.locator('[data-action-id="go_to_town"]').click();
-    await expect(page.getByRole('heading', { name:'Where To?', exact:true }))
-      .toBeVisible();
+    await expect(page.locator('[data-settlement-option]').first()).toBeVisible();
     expect(await page.evaluate(function () {
       return !!FB.state.player.flags.tut_deed;
     })).toBe(false);
@@ -331,7 +329,7 @@ test('a choice-backed deed completes only after its confirmed day',
         deed:!!FB.state.player.flags.tut_deed };
     })).toEqual({ turn:initialTurn, cooldown:undefined, deed:false });
     await page.locator('[data-action-id="go_to_town"]').click();
-    await page.locator('[data-visit]').first().click();
+    await expect(page.locator('[data-settlement-option]').first()).toBeVisible();
     expect(await page.evaluate(function () {
       return { turn:FB.state.turn, deed:!!FB.state.player.flags.tut_deed };
     })).toEqual({ turn:initialTurn, deed:false });
@@ -442,8 +440,6 @@ test('using a highlighted control learns and closes its one-step coachmark',
     await page.getByRole('button', { name:/Use this seed/ }).click();
     await page.getByRole('button', { name:'Begin Your Story', exact:true }).click();
     await page.getByRole('button', { name:'Begin', exact:true }).click();
-    await page.locator('.coachmark', { hasText:'Low health greatly increases' })
-      .getByRole('button', { name:'Got it', exact:true }).click();
 
     const coach = page.locator('.coachmark', { hasText:'as your first deed' });
     await expect(coach).toBeVisible();
@@ -453,10 +449,10 @@ test('using a highlighted control learns and closes its one-step coachmark',
 
     await page.locator('#tab-actions [data-action-id="go_to_town"]').click();
     await expect(coach).toHaveCount(0);
-    // The deed completes once the player chooses an activity for the outing.
-    await expect(page.getByRole('heading', { name:'Where To?', exact:true }))
-      .toBeVisible();
-    await page.locator('[data-visit]').first().click();
+    // The first outing opens on the home settlement's activities, and the
+    // deed completes once the player chooses one.
+    await expect(page.locator('[data-settlement-option]').first()).toBeVisible();
+    await expect(page.locator('[data-visit]')).toHaveCount(0);
     await page.locator('[data-settlement-option]').first().click();
     await expect.poll(function () {
       return page.evaluate(function () {

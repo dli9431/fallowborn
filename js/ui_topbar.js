@@ -403,6 +403,19 @@ window.FB = window.FB || {};
   const goalLineButton = $('goal-line');
   if (goalLineButton) goalLineButton.addEventListener('click', function () { UI.goToCurrentGoal(); });
 
+  /* The health lesson waits for a real loss: the shown (rounded) health
+     falling below the value last shown for the same protagonist record.
+     A loaded game or a new heir starts a fresh baseline. Presentation memory
+     only; nothing is saved. */
+  let healthShown = { player:null, charId:null, value:0 };
+  function noteShownHealth(s, value) {
+    const same = healthShown.player === s.player &&
+      healthShown.charId === s.player.charId;
+    const fell = same && value < healthShown.value;
+    healthShown = { player:s.player, charId:s.player.charId, value:value };
+    if (fell && UI.maybeHealthWarningTip) UI.maybeHealthWarningTip();
+  }
+
   SH.crestKey = '';
   function refreshNow(liveTick) {
     const s = FB.state;
@@ -474,6 +487,7 @@ window.FB = window.FB || {};
     $('tb-prestige').innerHTML = '⭐ <span class="mono">' + Math.floor(s.player.prestige) + '</span>' + netBadge(net.prestige);
     $('tb-piety').innerHTML = FB.religionOf(me.religion, s).icon + ' <span class="mono">' + Math.floor(s.player.piety) + '</span>' + netBadge(net.piety);
     $('tb-health').innerHTML = '❤️ <span class="mono">' + Math.round(me.health) + '</span>';
+    noteShownHealth(s, Math.round(me.health));
     $('tb-date').innerHTML = '<span class="mono">' + dateStr + '</span>';
     const kh = FB.isTouch ? '' : '<span class="keyhint">Space</span> ';
     setEndTurnLabel(kh + '<span class="pp">' +

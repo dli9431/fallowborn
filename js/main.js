@@ -1862,7 +1862,8 @@ FB.CHANGELOG = [
         quickStart:normalizedQuickStartTelemetry(
           fresh ? freshQuickStart : 'unknown'),
         firstDayAdvanced:fresh ? 0 : 1,
-        firstEventResolved:fresh ? 0 : 1
+        firstEventResolved:fresh ? 0 : 1,
+        firstDeedDone:fresh ? 0 : 1
       };
       s.telemetry = record;
     }
@@ -1873,6 +1874,11 @@ FB.CHANGELOG = [
     }
     if (record.firstEventResolved !== 0 && record.firstEventResolved !== 1) {
       record.firstEventResolved = 1;
+    }
+    /* Records saved before the first-deed marker existed belong to lives
+       whose first deed cannot be dated, so they count it as done. */
+    if (record.firstDeedDone !== 0 && record.firstDeedDone !== 1) {
+      record.firstDeedDone = 1;
     }
     /* Start codes retain original choices across moves, conversions and heirs.
        They cannot prove whether the player clicked a curated card. Copy only
@@ -4372,7 +4378,7 @@ FB.CHANGELOG = [
         version:1, quickStart:normalizedQuickStartTelemetry(quickStartId),
         startingLocation:provId, startingCulture:cultureId,
         startingReligion:religionId, scenario:sc.id, familyPreset:preset.id,
-        firstDayAdvanced:0, firstEventResolved:0
+        firstDayAdvanced:0, firstEventResolved:0, firstDeedDone:0
       },
       start: start,
       date: { year:start.year, season:start.season, day:start.day },
@@ -5679,7 +5685,14 @@ FB.CHANGELOG = [
     };
   };
   FB.noteDeedCompleted = function (s, id) {
-    if (G.observe || !FB.tutorialLife(s)) return false;
+    if (G.observe) return false;
+    /* Time to the first one-time deed of a campaign, in every life: the
+       measure of whether a new player found something to do. */
+    if (s === FB.state) {
+      noteCampaignActivation('firstDeedDone', 'first-deed-done',
+        typeof id === 'string' && /^[a-z0-9_]{1,64}$/.test(id) ? { deed:id } : null);
+    }
+    if (!FB.tutorialLife(s)) return false;
     s.player.flags = s.player.flags || {};
     s.player.flags.tut_deed = 1;
     if (id === 'poach') s.player.flags.tut_poach = 1;

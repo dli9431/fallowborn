@@ -69,6 +69,7 @@ id and the system reach counters described below):
 | `observer-mode-started` | A new observer-mode world was started. |
 | `first-day-advanced` | A fresh campaign advanced its first simulated day. Emitted once per campaign. |
 | `first-event-resolved` | A fresh campaign resolved its first event choice, manually or through automation. Emitted once per campaign with `resolution_mode`. |
+| `first-deed-done` | A fresh campaign completed its first one-time deed. Emitted once per campaign with `deed` (the deed's stable ID) and `active_seconds`, the time it took. |
 | `active-play-reached-{1,5,15,30,60}-minute(s)` | The current gameplay session reached that much visible, active play. |
 | `active-play-checkpoint` | Active time was recorded because the page was hidden or unloading, or (`checkpoint_reason` `periodic`) because five more foreground minutes passed; this is not a unique visit or session count. The first positive checkpoint is retained, later visibility checkpoints require 60 additional active seconds, and final page-hide checkpoints retain the latest value. Carries the current in-game year as `game_year` and the entry's system reach counters. |
 | `returned-to-title` | The player deliberately returned from a running campaign or observer world to the title screen. |

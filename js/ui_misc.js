@@ -2338,9 +2338,7 @@ window.FB = window.FB || {};
   }
 
   function runCoachFollowUp(followUp, usedControl) {
-    if (followUp === 'health-warning' && UI.resumeFirstPlayerTip) {
-      UI.resumeFirstPlayerTip();
-    } else if (followUp === 'first-deed' && UI.maybeFirstTimeFlowTip) {
+    if (followUp === 'first-deed' && UI.maybeFirstTimeFlowTip) {
       UI.maybeFirstTimeFlowTip();
     } else if (followUp === 'map-controls' && UI.maybeMapHomeTip) {
       UI.maybeMapHomeTip();
@@ -2348,8 +2346,7 @@ window.FB = window.FB || {};
       UI.maybeMapFiltersTip();
     } else if (followUp === 'map-filters' && UI.resumeFirstPlayerTip) {
       UI.resumeFirstPlayerTip();
-    } else if ((followUp === 'first-event-result' ||
-        followUp === 'first-poach') && UI.resumePostFirstStepsTips) {
+    } else if (followUp === 'first-poach' && UI.resumePostFirstStepsTips) {
       UI.resumePostFirstStepsTips();
     } else if (followUp === 'serf-tenure' &&
         UI.resumePostFirstStepsTips) {
@@ -3100,10 +3097,21 @@ window.FB = window.FB || {};
       '#timebtns', { freeNext:true, noNext:true });
   };
 
-  UI.maybeFirstEventResultTip = function () {
-    return UI.maybeTip('first-event-result',
-      '💡 Your choice changed the story. Its gains and losses are summarized here; return to Deeds when you want your next move.',
-      '#toasts', { noNext:true });
+  /* The health lesson waits for the first real loss of health in a first
+     life instead of opening the game with a warning about death. The top bar
+     reports a drop of the shown value (noteShownHealth in ui_topbar.js); this teaches it
+     once per install, beside the value that just fell. */
+  UI.maybeHealthWarningTip = function () {
+    const s = FB.state;
+    if (!s || !s.player || s.player.dead || !FB.tutorialLife ||
+        !FB.tutorialLife(s)) return false;
+    const me = s.chars[s.player.charId];
+    if (!me) return false;
+    return UI.maybeTip('health-warning',
+      FB.ageOf(me, s.date.year) >= 16
+        ? '💡 Low health greatly increases your chance of dying. Use Rest and mend under Daily Focus in Deeds to recover health as days pass.'
+        : '💡 Low health greatly increases your chance of dying. Keep an eye on your health as your story unfolds.',
+      '#tb-health', { noNext:true });
   };
 
   /* `poach` remains the stable internal id for the Desperate measures deed. */
@@ -3303,7 +3311,7 @@ window.FB = window.FB || {};
     const flags = s.player.flags || {};
     if (!flags.tut_track_family_legacy) return false;
     const seen = FB.game.uiPrefs.tipsSeen || {};
-    if (!seen['first-event-result'] || !openingPoachDone(s) ||
+    if (!flags.tut_event || !openingPoachDone(s) ||
         !seen['area-self']) return false;
     if (!seen['map-controls'] || !seen['map-home'] || !seen['map-filters']) {
       return false;
@@ -3357,25 +3365,19 @@ window.FB = window.FB || {};
     if (!s || !s.player || !s.player.flags ||
         !FB.tutorialLife || !FB.tutorialLife(s)) return false;
     const flags = s.player.flags;
-    if (UI.tipDue('health-warning') || tipPending['health-warning']) {
-      const me = s.chars[s.player.charId];
-      return UI.maybeTip('health-warning',
-        me && FB.ageOf(me, s.date.year) >= 16
-          ? '💡 Low health greatly increases your chance of dying. Use Rest and mend under Daily Focus in Deeds to recover health as days pass.'
-          : '💡 Low health greatly increases your chance of dying. Keep an eye on your health as your story unfolds.',
-        '#tb-health', { noNext:true, followUp:'health-warning' });
-    }
     if (!flags.tut_deed) {
       if (!UI.tipDue('first-deed')) return false;
-      /* Going into town asks for real choices (where to go, then what to do
-         there) and is lawful at every rank, so it suits a first deed. */
+      /* Going into town asks for a real choice (what to do there) and is
+         lawful at every rank, so it suits a first deed. The first outing of
+         a tutorial life opens straight on the home settlement's activities
+         (UI.showSettlements), so the deed is one tap from its decision. */
       const status = FB.instantStatus ? FB.instantStatus(s, 'go_to_town') : null;
       const exposed = status && status.shown && status.can &&
         UI.revealDeedAction && UI.revealDeedAction('go_to_town');
       if (exposed) {
         const start = s.telemetry && FB.quickStartOf(s.telemetry.quickStart);
         return UI.maybeTip('first-deed', start && start.firstDeedTip ||
-          '💡 Try Go into town as your first deed: pick a settlement and what to do there, then press Play to see what happens next.',
+          '💡 Try Go into town as your first deed: choose what to do there, then press Play to see what happens next.',
           '#tab-actions [data-action-id="go_to_town"]', {
             noNext:true, revealDeed:'go_to_town'
           });
@@ -3389,10 +3391,9 @@ window.FB = window.FB || {};
     if (!flags.tut_unpause) {
       return UI.maybeFirstTimeFlowTip();
     }
-    if (flags.tut_event && !(flags.tut_track_first_steps)) {
-      if (UI.tipDue('first-event-result')) return UI.maybeFirstEventResultTip();
-      return false;
-    }
+    /* The first event's result speaks for itself (its outcome sheet or
+       toast), and the goal line names the next step, so no result lesson
+       sits between the event and the map lessons that follow First steps. */
     if (flags.tut_track_first_steps) {
       return UI.resumePostFirstStepsTips();
     }
@@ -3405,15 +3406,12 @@ window.FB = window.FB || {};
     const flags = (s && s.player && s.player.flags) || {};
     const seen = FB.game.uiPrefs.tipsSeen || {};
     if (!flags.tut_track_first_steps) return false;
-    if (flags.tut_event && !seen['first-event-result']) {
-      return UI.maybeFirstEventResultTip();
-    }
     if (!seen['map-controls'] || !seen['map-home'] || !seen['map-filters']) {
       return UI.resumeMapTips();
     }
     if (UI.maybeSerfTenureTip && UI.maybeSerfTenureTip()) return true;
     if (!openingPoachDone(s)) {
-      return seen['first-event-result'] ? UI.maybePoachTip() : false;
+      return flags.tut_event ? UI.maybePoachTip() : false;
     }
     const status = FB.tutorialStatus ? FB.tutorialStatus(s) : null;
     if (!seen['family-guidance'] && status &&

@@ -208,7 +208,8 @@ test('gameplay telemetry reports descriptive lifecycle and engagement events',
       startingLocation:'london', startingCulture:'english',
       startingReligion:'catholic', scenario:'farmer', familyPreset:'standard',
       firstDayAdvanced:0,
-      firstEventResolved:0
+      firstEventResolved:0,
+      firstDeedDone:0
     });
 
     await page.evaluate(function () {
@@ -407,7 +408,8 @@ test('campaign telemetry identifies the selected quick start',
       startingLocation:'lewes', startingCulture:'english',
       startingReligion:'catholic', scenario:'serf', familyPreset:'standard',
       firstDayAdvanced:0,
-      firstEventResolved:0
+      firstEventResolved:0,
+      firstDeedDone:0
     });
     expect(events.filter(function (event) {
       return event.name.indexOf('new-game-') === 0;
@@ -441,7 +443,8 @@ test('campaign telemetry identifies the selected quick start',
       startingLocation:'lewes', startingCulture:'english',
       startingReligion:'catholic', scenario:'serf', familyPreset:'standard',
       firstDayAdvanced:0,
-      firstEventResolved:0
+      firstEventResolved:0,
+      firstDeedDone:0
     });
     expect(resumed.resumeEvent.data).toEqual(expect.objectContaining({
       entry_type:'resumed-campaign',
@@ -615,7 +618,8 @@ for (const legacyOrigin of ['missing', 'unknown', 'invalid-code']) {
         startingLocation:'london', startingCulture:'english',
         startingReligion:'catholic', scenario:'farmer', familyPreset:'standard',
         firstDayAdvanced:1,
-        firstEventResolved:1
+        firstEventResolved:1,
+        firstDeedDone:1
       });
       expect(result.events.map(function (event) { return event.name; }))
         .toEqual(['campaign-resumed']);
@@ -815,8 +819,6 @@ test('first-time hints report shown, interaction, dismissal, and opt-out actions
     await page.getByRole('button', { name:'Begin Your Story', exact:true }).click();
     await page.getByRole('button', { name:'Begin', exact:true }).click();
 
-    await page.locator('.coachmark', { hasText:'Low health greatly increases' })
-      .getByRole('button', { name:'Got it', exact:true }).click();
     await expect(page.locator('.coachmark', { hasText:'as your first deed' }))
       .toBeVisible();
     await page.evaluate(function () {
@@ -892,6 +894,63 @@ test('first-time hints report shown, interaction, dismissal, and opt-out actions
       disable_scope:'first-time',
       disable_source:'coachmark'
     }));
+  });
+
+test('the first one-time deed of a campaign is reported once with its time and deed',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await page.evaluate(function () {
+      window.__telemetryEvents = [];
+      FB.telemetry = {
+        enabled:function () { return true; },
+        track:function (name, data) {
+          window.__telemetryEvents.push({ name:name, data:data });
+          return true;
+        }
+      };
+    });
+    await unlockStartTier(page, 1);
+    await page.getByRole('button', { name:'New Game', exact:true }).click();
+    await page.locator('#btn-bm-seed').click();
+    await page.locator('#ng-seed').fill(START_CODE);
+    await page.getByRole('button', { name:/Use this seed/ }).click();
+    await page.getByRole('button', { name:'Begin Your Story', exact:true }).click();
+    await page.getByRole('button', { name:'Begin', exact:true }).click();
+    await expect(page.locator('.coachmark', { hasText:'as your first deed' }))
+      .toBeVisible();
+
+    await page.locator('#tab-actions [data-action-id="go_to_town"]').click();
+    await page.locator('[data-settlement-option]:not([disabled])').first().click();
+    await expect.poll(function () {
+      return page.evaluate(function () { return FB.state.telemetry.firstDeedDone; });
+    }).toBe(1);
+
+    const result = await page.evaluate(function () {
+      // A later deed in the same campaign is not a first deed.
+      FB.noteDeedCompleted(FB.state, 'mediate');
+      const events = window.__telemetryEvents;
+      return {
+        names:events.map(function (event) { return event.name; }),
+        deeds:events.filter(function (event) {
+          return event.name === 'first-deed-done';
+        }).map(function (event) { return event.data; }),
+        saved:JSON.parse(FB.save.serialize()).state.telemetry.firstDeedDone
+      };
+    });
+    expect(result.deeds).toHaveLength(1);
+    expect(result.deeds[0]).toEqual(expect.objectContaining({
+      telemetry_schema:3,
+      deed:'go_to_town',
+      entry_type:'new-campaign',
+      quick_start:'custom',
+      start_bookmark:'867'
+    }));
+    expect(typeof result.deeds[0].entry_id).toBe('string');
+    expect(Number.isFinite(result.deeds[0].active_seconds)).toBe(true);
+    // The deed is reported before the day it spends.
+    expect(result.names.indexOf('first-deed-done'))
+      .toBeLessThan(result.names.indexOf('first-day-advanced'));
+    expect(result.saved).toBe(1);
   });
 
 test('death telemetry distinguishes succession from a completed saga',
