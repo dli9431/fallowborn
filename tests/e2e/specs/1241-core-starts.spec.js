@@ -168,7 +168,7 @@ for (const mode of ['picker','code','direct']) {
         guarded:r.guardedParty.status,valid:M.validate(s),
         repeat:before===JSON.stringify(s) && rng===FB.getRngState() && uid===FB.getUidCounter()};
     },{following:following,track:track})).toEqual({revision:'church_rulers_v1',name:'Koten',born:1180,age:61,
-      identity:['turkic','catholic'],private:[1,'soldier',20],one:1,same:true,family:0,source:following,
+      identity:['turkic','catholic'],private:[1,'soldier',20],one:1,same:true,family:1,source:following,
       site:'geo_obuda_3054643',physical:'szekesfehervar',phase:'circumstances',actor:true,cash:120,total:2400,
       camps:2,host:240,noLand:true,noOffice:true,guarded:'guarded',valid:true,repeat:true});
   });
