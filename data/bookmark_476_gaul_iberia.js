@@ -135,7 +135,11 @@ FBDATA.bookmarkRegions476['gaul_iberia'] = {
       aggression:0, rank:3, religion:'nicene', techTraditions:['latin'], government:'roman_civic',
       governingIdentity:{ eliteCultureId:'roman', eliteFaithId:'nicene', legalIdentityId:'late_roman',
         tolerance:'preference', taxation:'equal', justicePolicy:'personal' },
-      ruler:{ name:'Syagrius', sex:'m', culture:'roman', born:430, mar:9, trait:'patient' } },
+      ruler:{ name:'Syagrius', sex:'m', culture:'roman', born:430, mar:9, trait:'patient' },
+      royalCourt:{ founderId:'aegidius', rulerFatherId:'aegidius', spouseId:null,
+        members:[
+          { id:'aegidius', name:'Aegidius', sex:'m', born:405, culture:'roman', religion:'nicene', alive:false, died:464 }
+        ] } },
     { id:'franks_476', name:'Salian Franks', color:'#5e7b92', capital:'ghent',
       aggression:1, rank:3, religion:'germanic_pagan',
       governingIdentity:{ eliteCultureId:'frankish', eliteFaithId:'germanic_pagan', legalIdentityId:'frankish_custom',
