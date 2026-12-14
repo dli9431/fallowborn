@@ -5374,6 +5374,8 @@ window.FB = window.FB || {};
       if (pr && !pr.wasteland) {
         const orderPlan = armyOrderPlan(state, sel, pr.id);
         if (FB.orderArmy(state, sel, pr.id, orderPlan)) {
+          /* System reach telemetry: an order given by the player's own tap. */
+          if (FB.game && FB.game.noteSystemUse) FB.game.noteSystemUse('map_army');
           sel.huntPrey = null; // a hand-given order ends any hunt
           sel.manual = 1; sel.holdManual = 0; // and plays out before automation resumes
           delete sel.autoResupply; delete sel.supplyStop; delete sel.supplyRetreat; delete sel.supplySearchTurn;

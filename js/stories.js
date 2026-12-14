@@ -638,6 +638,8 @@
       });
     };
     UI.showStorySheet = function (id, options) {
+      /* System reach telemetry: the story sheet opened by the player. */
+      if (FB.game && FB.game.noteSheetUse) FB.game.noteSheetUse('use_story');
       var s = FB.state, story = FB.stories.get(id), rec = record(s, id);
       if (!story || !rec) return;
       if (s.player.flags && s.start && s.start.onboarding === 'ruler') s.player.flags.tut_ruler_story = 1;

@@ -9,6 +9,11 @@ window.FB = window.FB || {};
   const UI = FB.ui;
   const SH = UI._shared;
   const $ = SH.$;
+  /* System reach telemetry: a system's sheet opened by the player
+     (js/main.js counts it once per opening, after the player's input). */
+  function noteSheet(key) {
+    if (FB.game && FB.game.noteSheetUse) FB.game.noteSheetUse(key);
+  }
   UI.showElectiveConversion = function () {
     const s = FB.state, rid = 'player', actor = {kind:'realm',id:rid};
     const targets = FB.electiveConversionTargets(s,rid);
@@ -1749,6 +1754,7 @@ window.FB = window.FB || {};
     } finally {
       UI.autoResolving = false;
     }
+    if (receipt && FB.game && FB.game.noteEventResolution) FB.game.noteEventResolution(true);
     if (UI.eventReceiptToast) UI.eventReceiptToast(receipt);
     return householdLocal;
   }
@@ -2918,6 +2924,7 @@ window.FB = window.FB || {};
     const retainedCards = opt.review ? Array.prototype.slice.call($('ev-text').querySelectorAll('.event-participant-card')) : [];
     const receipt = FB.resolveEventOption(s, ev, opt, ctx, { automated:false,reviewed:reviewed });
     if (!receipt) return false;
+    if (FB.game && FB.game.noteEventResolution) FB.game.noteEventResolution(false);
     if (!s.player.flags) s.player.flags = {};
     s.player.flags.tut_event = 1; // First-steps checklist: answered an event
     // Investiture already owns a result event: show it in this interaction,
@@ -3389,6 +3396,7 @@ window.FB = window.FB || {};
   }
 
   UI.showTradeVentureSetup = function (source) {
+    noteSheet('use_market');
     const s = FB.state;
     const eligible = FB.tradeVentureEligible(s, 'dispatch');
     if (eligible !== true) { UI.toast(eligible); return; }
@@ -3435,6 +3443,7 @@ window.FB = window.FB || {};
   };
 
   UI.showTradeVentureGoods = function (stake, source) {
+    noteSheet('use_market');
     const s = FB.state;
     const goods = FB.tradeVentureGoods(s, stake);
     let h = '<div class="gm-body-text"><p>' + esc(FB.T(
@@ -3469,6 +3478,7 @@ window.FB = window.FB || {};
   };
 
   UI.showTradeVentureMarkets = function (stake, source, goodId) {
+    noteSheet('use_market');
     const s = FB.state;
     const eligible = FB.tradeVentureEligible(s, 'dispatch');
     if (eligible !== true) { UI.toast(eligible); return; }
@@ -5370,6 +5380,7 @@ window.FB = window.FB || {};
   };
 
   UI.showMarriageResidence = function () {
+    noteSheet('use_marriage');
     const s = FB.state;
     const t = s && s.player.travel;
     const residence = t && t.marriageResidence;
@@ -10273,6 +10284,7 @@ window.FB = window.FB || {};
   }
 
   UI.showBuildings = function (pid, idx, keep) {
+    noteSheet('use_buildings');
     const s = FB.state;
     const worksFunds = FB.treasuryPlayerWorksFunds(s);
     const provs = FB.buildingCounties(s);
@@ -10664,6 +10676,7 @@ window.FB = window.FB || {};
   }
 
   UI.showMarket = function (pid, goodId, view) {
+    noteSheet('use_market');
     const s = FB.state;
     const pr = s && FB.world.byId[pid];
     const goodIds = Object.keys(FBDATA.marketGoods || {});
@@ -12084,6 +12097,7 @@ window.FB = window.FB || {};
   };
 
   UI.showSettlement = function (pid, idx, options) {
+    noteSheet('map_place');
     options = options || {};
     const s = FB.state;
     const pr = FB.world.byId[pid];
@@ -12657,6 +12671,7 @@ window.FB = window.FB || {};
 
   /* ================= plot picker ================= */
   UI.showPlots = function () {
+    noteSheet('use_intrigue');
     const s = FB.state;
     let h = '<p class="hint">' + esc(FB.T(
       'Plots use your daily focus. Each day risks discovery.')) +
@@ -12747,6 +12762,7 @@ window.FB = window.FB || {};
   }
 
   UI.showIntrigueTargets = function (plotId, preselectedCharacterId) {
+    noteSheet('use_intrigue');
     const s = FB.state, def = FBDATA.plots[plotId];
     if (!def || !def.hostile) return;
     let targets = FB.intrigueTargetOptions(s, def);
@@ -12846,6 +12862,7 @@ window.FB = window.FB || {};
   };
 
   UI.showIntrigueMethods = function (plotId, context, returnCharacterId) {
+    noteSheet('use_intrigue');
     const s = FB.state, methods = FB.intrigueMethodOptions(s, plotId, context);
     let h = '<p class="hint">' + esc(FB.T(
       'Methods change speed, chance, cost, and exposure. Forceful methods use Martial.')) +
@@ -12886,6 +12903,7 @@ window.FB = window.FB || {};
 
   UI.showIntrigueAccomplices = function (plotId, context, methodId,
     returnCharacterId) {
+    noteSheet('use_intrigue');
     const s = FB.state;
     const unpaid = FB.intrigueAccompliceOptions(s, plotId, context, false);
     const paid = FB.intrigueAccompliceOptions(s, plotId, context, true);
@@ -13011,6 +13029,7 @@ window.FB = window.FB || {};
   };
 
   UI.showIntrigueForCharacter = function (characterId) {
+    noteSheet('use_intrigue');
     const s = FB.state, c = s.chars[characterId];
     if (!c || c.dead) return;
     const schemes = FB.intrigueSchemesForTarget(s, characterId);
@@ -13044,6 +13063,7 @@ window.FB = window.FB || {};
   };
 
   UI.showIntrigueAssets = function () {
+    noteSheet('use_intrigue');
     const s = FB.state, me = s.chars[s.player.charId];
     const plot = s.player.plot;
     const def = plot && FBDATA.plots[plot.id];
@@ -13159,6 +13179,7 @@ window.FB = window.FB || {};
   };
 
   UI.showMatchChoices = function () {
+    noteSheet('use_marriage');
     if (!FB.state || UI.eventsBusy()) return;
     // A rank held without land counts for marriage (FB.station.personalSubject).
     const ruler = FB.station.mayArrangeDynasticMarriage(FB.station.personalSubject(FB.state), FB.state);
@@ -13196,6 +13217,7 @@ window.FB = window.FB || {};
   let marriageFinderPreferences = {};
   let marriageFinderPosition = null;
   UI.showMarriageFinder = function (subjectId, realmId, restorePosition) {
+    noteSheet('use_marriage');
     const s = FB.state;
     if (!s || UI.eventsBusy()) return;
     const prefs = marriageFinderPreferences;
@@ -19454,6 +19476,7 @@ window.FB = window.FB || {};
      appointment cards preview vacant seats and deliberate replacements. */
   UI.showCouncil = function (returnView, returnContext, replaceView,
       restoreContext) {
+    noteSheet('use_council');
     if (returnView !== 'governance') returnView = null;
     const s = FB.state;
     const projection = FB.councilSummary(s);
@@ -19822,6 +19845,7 @@ window.FB = window.FB || {};
   }
 
   UI.showParliament = function (returnView, replaceView) {
+    noteSheet('use_parliament');
     if (returnView !== 'governance') returnView = null;
     const s = FB.state;
     const projection = FB.parliamentSummary(s);
@@ -20310,6 +20334,7 @@ window.FB = window.FB || {};
   };
 
   UI.showFinance = function () {
+    noteSheet('use_finance');
     const s = FB.state;
     const e = FB.ensureEconomy(s);
     function signedMoney(value) {
@@ -20584,6 +20609,7 @@ window.FB = window.FB || {};
   };
 
   UI.showFinanceBorrow = function () {
+    noteSheet('use_finance');
     const s = FB.state;
     const offers = FB.financeLoanOffers(s);
     let h = '<div class="gm-body-text"><p>' + esc(FB.T(
@@ -20677,6 +20703,7 @@ window.FB = window.FB || {};
   };
 
   UI.showFinanceDefaultRepay = function () {
+    noteSheet('use_finance');
     const s = FB.state;
     const due = financeAmount(FB.financeDefaultDue(s));
     if (!(due > 0)) { UI.showFinance(); return; }
@@ -21172,6 +21199,7 @@ window.FB = window.FB || {};
   }
 
   UI.showHousehold = function () {
+    noteSheet('use_household');
     const s = FB.state;
     const protagonist = s.chars && s.chars[s.player.charId];
     const minor = protagonist && FB.ageOf(protagonist, s.date.year) < 16;
@@ -22031,6 +22059,7 @@ window.FB = window.FB || {};
   }
 
   UI.showHouseholdPlan = function (replaceView) {
+    noteSheet('use_household');
     if (replaceView && typeof replaceView.preventDefault === 'function') {
       replaceView = false;
     }
@@ -27430,6 +27459,7 @@ window.FB = window.FB || {};
   }
 
   UI.showTech = function () {
+    noteSheet('use_tech');
     const s = FB.state;
     if (!FB.techUiRelevant(s)) return false;
     const rid = FB.techRealmId(s);
@@ -27620,6 +27650,7 @@ window.FB = window.FB || {};
   };
 
   UI.showTechDetail = function (id, returnContext) {
+    noteSheet('use_tech');
     const s = FB.state, def = FBDATA.tech[id];
     if (!FB.techUiRelevant(s)) return false;
     const backAction = typeof returnContext === 'function' ? returnContext : UI.showTech;
@@ -27761,6 +27792,7 @@ window.FB = window.FB || {};
   };
 
   UI.showTechSwitch = function (id, returnContext) {
+    noteSheet('use_tech');
     const s = FB.state, def = FBDATA.tech[id];
     if (!def || !FB.techUiRelevant(s) || !FB.station.isLanded(s.player, s) ||
         !FB.isPlayerSovereign(s)) return false;
@@ -30079,6 +30111,7 @@ window.FB = window.FB || {};
     })) + '</p>';
   }
   UI.showJustice = function (view) {
+    noteSheet('use_justice');
     const s = FB.state;
     if (!s || !FB.justiceRulerEligible(s, s.player.charId)) return;
     FB.game.setPaused(true);
@@ -30236,6 +30269,7 @@ window.FB = window.FB || {};
     }, 0);
   };
   UI.showJusticeCharacter = function (target, back, view) {
+    noteSheet('use_justice');
     const s = FB.state, c = s && s.chars[target];
     if (!s || !FB.justiceRulerEligible(s, s.player.charId)) return;
     if (!c || c.dead) { if (typeof back === 'function') back(); else UI.showJustice(); return; }
@@ -30526,6 +30560,7 @@ window.FB = window.FB || {};
     return { html:html, attention:!!offer.renewal && offer.ready, available:state === 'available' };
   }
   UI.showHouseholdService = function (replace, view) {
+    noteSheet('use_household');
     const s = FB.state;
     if (!s) return;
     const status = FB.householdServiceStatus(s), r = status.record;
@@ -31415,6 +31450,7 @@ window.FB = window.FB || {};
      A daughter's or granddaughter's dowry is paid at the pledge; a son's or
      grandson's bride brings hers to the wedding. */
   UI.showMatchPicker = function (cid, returnContext, replaceView) {
+    noteSheet('use_marriage');
     const s = FB.state;
     if (!s || UI.eventsBusy()) return;
     const c = s.chars[cid];
@@ -31652,6 +31688,7 @@ window.FB = window.FB || {};
   };
 
   UI.showMarriageLineageReview = function (partnerId, targetId, confirm, matchOptions) {
+    noteSheet('use_marriage');
     const s = FB.state, partner = s.chars[partnerId], target = s.chars[targetId];
     if (!partner || !target) return;
     const status = FB.marriageLineageStatus(s, partner, target);
@@ -36962,6 +36999,7 @@ window.FB = window.FB || {};
   }
 
   UI.showGuide = function (options) {
+    noteSheet('use_guide');
     if (options && typeof options.preventDefault === 'function') options = null;
     options = options || {};
     const s = FB.state;
@@ -37104,6 +37142,7 @@ window.FB = window.FB || {};
   };
 
   UI.showGuideEntry = function (id, options) {
+    noteSheet('use_guide');
     const entry = guideEntries(FB.state).filter(function (candidate) {
       return candidate.id === id;
     })[0];

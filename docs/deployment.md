@@ -57,8 +57,9 @@ The Coolify Umami service sets `TRACKER_SCRIPT_NAME=fb-client.js` and
 `https://stats.fallowborn.com/fb-client.js`; that generated tracker selects the renamed
 collection endpoint itself, so game code does not hardcode the collection route.
 
-The hosted game records a small anonymous vocabulary. Schema 2 uses event names that describe the
-player action or campaign transition directly:
+The hosted game records a small anonymous vocabulary. Schema 3 uses event names that describe the
+player action or campaign transition directly (schema 2 had the same names, without the play entry
+id and the system reach counters described below):
 
 | Event | Meaning and cadence |
 | --- | --- |
@@ -69,7 +70,7 @@ player action or campaign transition directly:
 | `first-day-advanced` | A fresh campaign advanced its first simulated day. Emitted once per campaign. |
 | `first-event-resolved` | A fresh campaign resolved its first event choice, manually or through automation. Emitted once per campaign with `resolution_mode`. |
 | `active-play-reached-{1,5,15,30,60}-minute(s)` | The current gameplay session reached that much visible, active play. |
-| `active-play-checkpoint` | Active time was recorded because the page was hidden or unloading; this is not a unique visit or session count. The first positive checkpoint is retained, later visibility checkpoints require 60 additional active seconds, and final page-hide checkpoints retain the latest value. Carries the current in-game year as `game_year`. |
+| `active-play-checkpoint` | Active time was recorded because the page was hidden or unloading, or (`checkpoint_reason` `periodic`) because five more foreground minutes passed; this is not a unique visit or session count. The first positive checkpoint is retained, later visibility checkpoints require 60 additional active seconds, and final page-hide checkpoints retain the latest value. Carries the current in-game year as `game_year` and the entry's system reach counters. |
 | `returned-to-title` | The player deliberately returned from a running campaign or observer world to the title screen. |
 | `player-life-ended` | The current player character died with at least one playable heir. |
 | `succession-completed` | An heir took over after a death. |
@@ -92,6 +93,27 @@ entries by on plus silent entries, excluding unknown/unavailable. This second me
 is a percentage of campaign entries, not distinct people. Use visitor counts for a
 visitor-based comparison and expect overlap when the same visitor changes sound state.
 Do not use toggle-event totals as the denominator: frequent togglers would skew it.
+
+Every event inside a play entry (from `campaign-started`, `campaign-resumed` or
+`observer-mode-started` until the entry ends) carries `entry_id`: sixteen random hex digits drawn
+from the browser's crypto source when the entry begins. It names that one entry only, so its
+milestones, checkpoints and ending can be joined; it is never saved, never reused and carries no
+seed, name or game state. Setup screens before a campaign have none.
+
+System reach counters count how often the player deliberately used each game system in the current
+play entry. A use counts only within two seconds of the player's own pointer or key input, so panels
+and sheets the game opens by itself are not counted; automated event resolution is the one exception
+and is counted separately. The counters live in memory only, reset with each entry, cap at 999, and
+are sent only when above zero, on `active-play-checkpoint`, `returned-to-title` and
+`campaign-ended-no-heir`. Observer mode counts nothing. The key list is fixed:
+
+| Key | Counts |
+| --- | --- |
+| `use_deeds`, `use_self`, `use_kin`, `use_network`, `use_land`, `use_chronicle` | A switch to that panel (or opening the Self/Kin drawer). The panels a campaign opens on are counted only when the player returns to them. |
+| `act_realm`, `act_life`, `act_war`, `act_faith`, `act_work`, `act_other` | A deed run or a focus chosen, by the deed's theme section: realm (with offices, cities, administration, local kingship and elective crown), life, war, faith (with church dealings), work; any other section, including a modded one, is `act_other`. |
+| `use_finance`, `use_market`, `use_household`, `use_marriage`, `use_intrigue`, `use_justice`, `use_council`, `use_parliament`, `use_tech`, `use_buildings`, `use_story`, `use_guide` | That system's sheet opened: coin and credit; markets and trade ventures; the household, its plan and service; the marriage finder, match choices and pickers, residence and lineage review; plots and intrigue; justice; the council; the estates; technology; buildings; a story track; the Guide. Moving among one system's sheets while the sheet stays open counts once. |
+| `map_army`, `map_place` | An order given to a host by tapping the map; a province or settlement opened. |
+| `ev_hand`, `ev_auto` | An event choice resolved by the player, or by automation. |
 
 Every event carries `telemetry_schema`, `game_version`, and `locale`. When available, the shared
 campaign properties are `start_bookmark`, `quick_start`, `player_tier`, and `dynasty_generation`; lifecycle

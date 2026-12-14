@@ -15346,6 +15346,8 @@ window.FB = window.FB || {};
   FB.setFocus = function (state, id) {
     const status = FB.focusStatus(state, id);
     if (!status.can) return;
+    /* System reach telemetry (counted only after the player's own input). */
+    if (state.player.focus !== id && FB.game && FB.game.noteDeedUse) FB.game.noteDeedUse(focusDef(id));
     state.player.focus = id;
     if (FB.ui && FB.ui.refresh) FB.ui.refresh();
   };
@@ -15496,6 +15498,8 @@ window.FB = window.FB || {};
     if (options && options.pastoralOnly && !(FB.bishopricSnapshot && FB.bishopricSnapshot(state,me(state)))) return;
     const status = FB.instantStatus(state, id, options);
     if (!status.shown || !status.can) return;
+    /* System reach telemetry (counted only after the player's own input). */
+    if (!automaticDay && FB.game && FB.game.noteDeedUse) FB.game.noteDeedUse(status.action);
     if (id === 'ecclesiastical_court' && FB.religiousCases && FB.religiousCases.entry(state)) {
       if (FB.ui && FB.ui.showReligiousCases) FB.ui.showReligiousCases();
       return;

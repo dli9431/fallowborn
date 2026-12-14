@@ -1779,6 +1779,36 @@ FB.CHANGELOG = [
     { seconds:3600, name:'active-play-reached-60-minutes' }
   ];
   const TELEMETRY_CHECKPOINT_MIN_SECONDS = 60;
+  /* Schema 3 adds the play entry id and the system reach counters. */
+  const TELEMETRY_SCHEMA = 3;
+  /* A periodic checkpoint every five foreground minutes, so an entry whose
+     page-hide event is lost still reports its time and counters. */
+  const TELEMETRY_PERIODIC_SECONDS = 300;
+  /* System reach: one counter per system the player deliberately used in
+     this play entry. The key list is fixed, so the payload stays bounded
+     and data (including mods) cannot add keys. A use counts only within a
+     short window after the player's own pointer or key input, so sheets
+     and tabs the game opens by itself are not counted. */
+  const TELEMETRY_INPUT_WINDOW_MS = 2000;
+  const TELEMETRY_REACH_CAP = 999;
+  const TELEMETRY_REACH_KEYS = [
+    'use_deeds', 'use_self', 'use_kin', 'use_network', 'use_land', 'use_chronicle',
+    'act_realm', 'act_life', 'act_war', 'act_faith', 'act_work', 'act_other',
+    'use_finance', 'use_market', 'use_household', 'use_marriage', 'use_intrigue',
+    'use_justice', 'use_council', 'use_parliament', 'use_tech', 'use_buildings',
+    'use_story', 'use_guide', 'map_army', 'map_place', 'ev_hand', 'ev_auto'
+  ];
+  const TELEMETRY_TAB_KEYS = {
+    actions:'use_deeds', char:'use_self', family:'use_kin',
+    network:'use_network', prov:'use_land', log:'use_chronicle'
+  };
+  const TELEMETRY_DEED_SECTIONS = {
+    realm:'act_realm', offices:'act_realm', cities:'act_realm',
+    administration:'act_realm', local_kingship:'act_realm', elective_crown:'act_realm',
+    life:'act_life', war:'act_war', faith:'act_faith', church_dealings:'act_faith',
+    work:'act_work'
+  };
+  let telemetryInputAt = 0;
   let telemetrySession = null;
   let telemetryTimer = null;
   let telemetryResumeReported = false;
@@ -1862,7 +1892,7 @@ FB.CHANGELOG = [
   function telemetryData(extra) {
     const s = FB.state;
     const data = {
-      telemetry_schema:2,
+      telemetry_schema:TELEMETRY_SCHEMA,
       game_version:FB.VERSION,
       locale:FB.locale || 'en'
     };
@@ -1894,6 +1924,11 @@ FB.CHANGELOG = [
           data[key] = extra[key];
         }
       }
+    }
+    /* Every event inside a play entry names it, so the entry's start,
+       milestones, checkpoints and ending join exactly. */
+    if (telemetrySession && data.entry_id === undefined) {
+      data.entry_id = telemetrySession.id;
     }
     /* Campaign context wins over event-specific fields so every active event
        that names its bookmark also reports the matching current game year.
@@ -1963,18 +1998,104 @@ FB.CHANGELOG = [
     telemetrySession = null;
     if (!telemetryEnabled()) return false;
     telemetrySession = {
+      id:newTelemetryEntryId(),
       entryType:entryType,
       activeMs:0,
       lastAt:Date.now(),
       nextMilestone:0,
-      lastCheckpointSeconds:0
+      lastCheckpointSeconds:0,
+      reach:{},
+      lastSheet:''
     };
     telemetryResumeReported = entryType === 'resumed-campaign';
     telemetryTimer = setInterval(function () {
-      telemetryPulse();
+      const seconds = telemetryPulse();
+      if (telemetrySession && seconds - telemetrySession.lastCheckpointSeconds >=
+          TELEMETRY_PERIODIC_SECONDS) {
+        telemetryCheckpoint('periodic');
+      }
     }, 15000);
     return true;
   }
+
+  /* The play entry id: sixteen hex digits, opaque and short-lived. It names
+     one entry only, is never saved and is never reused, and it carries no
+     seed, name or game state. It comes from the browser's crypto source,
+     not the game's seeded random stream, so telemetry cannot change play. */
+  function newTelemetryEntryId() {
+    const bytes = [];
+    const source = window.crypto || window.msCrypto;
+    if (source && typeof source.getRandomValues === 'function') {
+      const values = new Uint8Array(8);
+      source.getRandomValues(values);
+      for (let i = 0; i < values.length; i++) bytes.push(values[i]);
+    } else {
+      /* No crypto source: mix the clocks. Best effort only; the id is
+         never game state. */
+      let mix = (Date.now() ^ Math.floor((window.performance && performance.now ?
+        performance.now() : 0) * 1000)) >>> 0;
+      for (let i = 0; i < 8; i++) {
+        mix = (Math.imul(mix, 1103515245) + 12345) >>> 0;
+        bytes.push(mix >>> 24);
+      }
+    }
+    return bytes.map(function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+  }
+
+  /* Copies the entry's non-zero reach counters onto an outgoing event. */
+  function addReachCounters(target) {
+    if (!telemetrySession) return target;
+    const reach = telemetrySession.reach;
+    TELEMETRY_REACH_KEYS.forEach(function (key) {
+      if (reach[key] > 0) target[key] = reach[key];
+    });
+    return target;
+  }
+
+  function noteTelemetryInput() { telemetryInputAt = Date.now(); }
+  ['pointerdown', 'mousedown', 'touchstart', 'keydown'].forEach(function (type) {
+    document.addEventListener(type, noteTelemetryInput, { capture:true, passive:true });
+  });
+
+  /* Counts one deliberate use of a system in the current play entry.
+     unprompted marks a use the game makes on the player's behalf
+     (automated event resolution), which needs no recent input. */
+  function noteSystemUse(key, unprompted) {
+    if (!telemetrySession || G.observe) return false;
+    if (TELEMETRY_REACH_KEYS.indexOf(key) < 0) return false;
+    if (!unprompted && Date.now() - telemetryInputAt > TELEMETRY_INPUT_WINDOW_MS) return false;
+    const reach = telemetrySession.reach;
+    reach[key] = Math.min(TELEMETRY_REACH_CAP, (reach[key] || 0) + 1);
+    return true;
+  }
+  G.noteSystemUse = function (key) { return noteSystemUse(key, false); };
+  G.noteEventResolution = function (automated) {
+    return noteSystemUse(automated ? 'ev_auto' : 'ev_hand', !!automated);
+  };
+  G.noteTabUse = function (name) {
+    return Object.prototype.hasOwnProperty.call(TELEMETRY_TAB_KEYS, name) &&
+      noteSystemUse(TELEMETRY_TAB_KEYS[name], false);
+  };
+  /* A sheet counts when it opens, not when it redraws: while a modal stays
+     open, moving within the same system's sheets counts once. */
+  G.noteSheetUse = function (key) {
+    if (!telemetrySession) return false;
+    const modal = document.getElementById('genmodal');
+    const open = !!modal && !modal.classList.contains('hidden');
+    if (open && telemetrySession.lastSheet === key) return false;
+    if (!noteSystemUse(key, false)) return false;
+    telemetrySession.lastSheet = key;
+    return true;
+  };
+  /* A deed or focus the player starts counts under its theme section;
+     a section outside the fixed list (a new or modded one) is act_other. */
+  G.noteDeedUse = function (action) {
+    const defaults = FBDATA.deedSectionDefaults || {};
+    const section = action && (action.section || action.group) || defaults.theme;
+    const key = Object.prototype.hasOwnProperty.call(TELEMETRY_DEED_SECTIONS, section) ?
+      TELEMETRY_DEED_SECTIONS[section] : 'act_other';
+    return noteSystemUse(key, false);
+  };
 
   function telemetryCheckpoint(reason) {
     if (!telemetrySession) return;
@@ -1990,15 +2111,18 @@ FB.CHANGELOG = [
       checkpoint_reason:reason
     };
     if (FB.state && FB.state.date) extra.game_year = FB.state.date.year;
-    trackTelemetry('active-play-checkpoint', extra);
+    trackTelemetry('active-play-checkpoint', addReachCounters(extra));
   }
 
+  /* The ending summary carries the entry id and its counters, since the
+     session is gone by the time the ending event is sent. */
   function endTelemetrySession() {
     if (!telemetrySession) return null;
-    const summary = {
+    const summary = addReachCounters({
       entry_type:telemetrySession.entryType,
-      active_seconds:telemetryPulse()
-    };
+      active_seconds:telemetryPulse(),
+      entry_id:telemetrySession.id
+    });
     clearTelemetryTimer();
     telemetrySession = null;
     return summary;
@@ -6658,7 +6782,12 @@ FB.CHANGELOG = [
     if (heirs.length) {
       trackTelemetry('player-life-ended', deathTelemetry);
     } else {
-      endTelemetrySession();
+      const ended = endTelemetrySession();
+      if (ended) {
+        for (const key in ended) {
+          if (key !== 'entry_type' && key !== 'active_seconds') deathTelemetry[key] = ended[key];
+        }
+      }
       deathTelemetry.campaign_duration_years = FB.campaignYears(s);
       deathTelemetry.peak_player_tier = Number(s.peakTier) || 0;
       trackTelemetry('campaign-ended-no-heir', deathTelemetry);

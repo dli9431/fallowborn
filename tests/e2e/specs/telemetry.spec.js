@@ -10,6 +10,8 @@ dependsOnRuntime(__filename, [
   'js/ui_modals.js',
   'js/ui_panels.js',
   'js/actions.js',
+  'js/armies.js',
+  'js/stories.js',
   'js/bookmark_sources.js',
   'js/starts.js',
   'data/actions.js',
@@ -125,7 +127,7 @@ test('New Game telemetry reports each setup screen once per attempt',
       'new-game-character-viewed'
     ]);
     expect(events[0].data).toEqual(expect.objectContaining({
-      telemetry_schema:2,
+      telemetry_schema:3,
       game_version:expect.stringMatching(/^\d+\.\d+\.\d+$/),
       locale:'en'
     }));
@@ -179,7 +181,7 @@ test('gameplay telemetry reports descriptive lifecycle and engagement events',
     expect(campaignStarted).toEqual({
       name:'campaign-started',
       data:expect.objectContaining({
-        telemetry_schema:2,
+        telemetry_schema:3,
         game_version:expect.stringMatching(/^\d+\.\d+\.\d+$/),
         locale:'en',
         start_bookmark:'867',
@@ -285,7 +287,7 @@ test('gameplay telemetry reports descriptive lifecycle and engagement events',
     expect(events[events.length - 1]).toEqual({
       name:'campaign-resumed',
       data:expect.objectContaining({
-        telemetry_schema:2,
+        telemetry_schema:3,
         game_version:expect.stringMatching(/^\d+\.\d+\.\d+$/),
         start_bookmark:'867',
         game_year:867,
@@ -388,7 +390,7 @@ test('campaign telemetry identifies the selected quick start',
     });
     expect(campaignStarted).toHaveLength(1);
     expect(campaignStarted[0].data).toEqual(expect.objectContaining({
-      telemetry_schema:2,
+      telemetry_schema:3,
       entry_type:'new-campaign',
       quick_start:'wulfric_1066',
       scenario:'serf',
@@ -777,15 +779,15 @@ test('engagement links emit only bounded community and rating click telemetry',
       sagaCommunity:'https://discord.gg/G8E67hY2pj',
       sagaRating:'https://dli9431.itch.io/fallowborn/rate',
       events:[
-        { name:'community-cta-clicked', surface:'menu', schema:2,
+        { name:'community-cta-clicked', surface:'menu', schema:3,
           bookmark:'867', year:867, hasUrl:false, hasLabel:false, hasText:false },
-        { name:'rating-cta-clicked', surface:'menu', schema:2,
+        { name:'rating-cta-clicked', surface:'menu', schema:3,
           bookmark:'867', year:867, hasUrl:false, hasLabel:false, hasText:false },
-        { name:'community-cta-clicked', surface:'report', schema:2,
+        { name:'community-cta-clicked', surface:'report', schema:3,
           bookmark:'867', year:867, hasUrl:false, hasLabel:false, hasText:false },
-        { name:'community-cta-clicked', surface:'saga', schema:2,
+        { name:'community-cta-clicked', surface:'saga', schema:3,
           bookmark:'867', year:867, hasUrl:false, hasLabel:false, hasText:false },
-        { name:'rating-cta-clicked', surface:'saga', schema:2,
+        { name:'rating-cta-clicked', surface:'saga', schema:3,
           bookmark:'867', year:867, hasUrl:false, hasLabel:false, hasText:false }
       ]
     });
@@ -866,7 +868,7 @@ test('first-time hints report shown, interaction, dismissal, and opt-out actions
       'tips-disabled'
     ]);
     expect(events[0].data).toEqual(expect.objectContaining({
-      telemetry_schema:2,
+      telemetry_schema:3,
       hint_id:'first-deed',
       hint_kind:'first-time'
     }));
@@ -943,7 +945,7 @@ test('death telemetry distinguishes succession from a completed saga',
       finalEvent:{
         name:'campaign-ended-no-heir',
         data:expect.objectContaining({
-          telemetry_schema:2,
+          telemetry_schema:3,
           game_version:expect.stringMatching(/^\d+\.\d+\.\d+$/),
           start_bookmark:'867',
           game_year:867,
@@ -986,7 +988,7 @@ test('living succession reports a completed retirement explicitly',
       event:{
         name:'retirement-completed',
         data:expect.objectContaining({
-          telemetry_schema:2,
+          telemetry_schema:3,
           start_bookmark:'867',
           game_year:867,
           entry_type:'new-campaign',
@@ -995,4 +997,215 @@ test('living succession reports a completed retirement explicitly',
         })
       }
     });
+  });
+
+/* The reach keys an event carries: every use_, act_, map_ and ev_ counter. */
+function reachOf(data) {
+  const out = {};
+  Object.keys(data).sort().forEach(function (key) {
+    if (/^(use|act|map|ev)_/.test(key)) out[key] = data[key];
+  });
+  return out;
+}
+
+test('a play entry counts deliberate system use and reports it with its entry id',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await page.evaluate(function () {
+      window.__telemetryEvents = [];
+      FB.telemetry = {
+        enabled:function () { return true; },
+        track:function (name, data) {
+          window.__telemetryEvents.push({ name:name, data:data });
+          return true;
+        }
+      };
+    });
+    await startDeterministicGame(page);
+
+    const first = await page.evaluate(function () {
+      FB.game.setPaused(true);
+      window.__telemetryRealNow = Date.now;
+      let now = Date.now();
+      Date.now = function () { return now; };
+      window.__telemetryAdvance = function (ms) { now += ms; };
+      /* The player's own input opens the counting window. */
+      function input() {
+        now += 100;
+        document.dispatchEvent(new KeyboardEvent('keydown', { key:'Shift' }));
+      }
+      const G = FB.game;
+      const places = Object.keys(FB.world.byId), place = places[1];
+      /* Known starting selection and panels, then a baseline checkpoint:
+         anything counted so far is subtracted, so the test sees only its
+         own uses. */
+      FB.ui.selectProvince(places[0]);
+      FB.ui.showTab('actions');
+      FB.ui.showTab('char');
+      window.__telemetryAdvance(1000);
+      window.dispatchEvent(new Event('pagehide'));
+      const baseline = window.__telemetryEvents.filter(function (event) {
+        return event.name === 'active-play-checkpoint';
+      }).pop();
+      const counted = {};
+      input(); FB.ui.showTab('family');
+      input(); FB.ui.showTab('prov');
+      input(); FB.ui.showTab('network');
+      input(); FB.ui.selectProvince(place);
+      input(); FB.ui.showGuide();
+      const guideOpen = !document.getElementById('genmodal').classList.contains('hidden');
+      input(); counted.guideAgain = G.noteSheetUse('use_guide');
+      input(); counted.tech = G.noteSheetUse('use_tech');
+      FB.ui.closeModal();
+      input(); counted.guideReopened = G.noteSheetUse('use_guide');
+      input();
+      counted.offices = G.noteDeedUse({ section:'offices' });
+      counted.church = G.noteDeedUse({ section:'church_dealings' });
+      counted.modded = G.noteDeedUse({ section:'a_modded_section' });
+      counted.auto = G.noteEventResolution(true);
+      /* No input for three seconds: nothing counts but automation. */
+      window.__telemetryAdvance(3000);
+      counted.late = G.noteSystemUse('use_council');
+      counted.lateHand = G.noteEventResolution(false);
+      counted.lateAuto = G.noteEventResolution(true);
+      input();
+      counted.hand = G.noteEventResolution(false);
+      counted.unknown = G.noteSystemUse('use_everything');
+      window.__telemetryAdvance(5000);
+      window.dispatchEvent(new Event('pagehide'));
+      const events = window.__telemetryEvents;
+      const started = events.filter(function (event) { return event.name === 'campaign-started'; })[0];
+      const checkpoint = events.filter(function (event) {
+        return event.name === 'active-play-checkpoint';
+      }).pop();
+      const telemetryRecord = JSON.stringify(FB.state.telemetry || {});
+      FB.game.toTitle();
+      const ended = window.__telemetryEvents[window.__telemetryEvents.length - 1];
+      return {
+        guideOpen:guideOpen,
+        counted:counted,
+        baseline:baseline.data,
+        startedId:started.data.entry_id,
+        checkpointId:checkpoint.data.entry_id,
+        endedName:ended.name,
+        endedId:ended.data.entry_id,
+        schema:checkpoint.data.telemetry_schema,
+        checkpoint:checkpoint.data,
+        ended:ended.data,
+        saved:telemetryRecord.indexOf('use_') >= 0 || telemetryRecord.indexOf(started.data.entry_id) >= 0
+      };
+    });
+    expect(first.guideOpen, 'the Guide sheet opened').toBe(true);
+    expect(first.counted).toEqual({
+      guideAgain:false, tech:true, guideReopened:true,
+      offices:true, church:true, modded:true, auto:true,
+      late:false, lateHand:false, lateAuto:true,
+      hand:true, unknown:false
+    });
+    expect(first.startedId).toMatch(/^[0-9a-f]{16}$/);
+    expect([first.checkpointId, first.endedId]).toEqual([first.startedId, first.startedId]);
+    expect(first.endedName).toBe('returned-to-title');
+    expect(first.schema).toBe(3);
+    /* Counters are cumulative for the entry: the test's own uses are the
+       final values less the baseline. */
+    const before = reachOf(first.baseline);
+    function added(data) {
+      const after = reachOf(data), out = {};
+      Object.keys(after).forEach(function (key) {
+        const value = after[key] - (before[key] || 0);
+        if (value) out[key] = value;
+      });
+      return out;
+    }
+    const expected = {
+      act_faith:1, act_other:1, act_realm:1, ev_auto:2, ev_hand:1,
+      map_place:1, use_guide:2, use_kin:1, use_land:2, use_network:1, use_tech:1
+    };
+    expect(added(first.checkpoint)).toEqual(expected);
+    expect(reachOf(first.ended)).toEqual(reachOf(first.checkpoint));
+    expect(Object.values(reachOf(first.ended)).every(function (value) {
+      return Number.isInteger(value) && value > 0 && value <= 999;
+    })).toBe(true);
+    expect(first.saved, 'counters and the entry id stay out of the save').toBe(false);
+
+    /* A new play entry has its own id and starts its counters from zero. */
+    await page.evaluate(function () {
+      Date.now = window.__telemetryRealNow;
+      delete window.__telemetryRealNow;
+      delete window.__telemetryAdvance;
+      window.__telemetryEvents = [];
+    });
+    await startDeterministicGame(page);
+    const second = await page.evaluate(function () {
+      FB.game.setPaused(true);
+      const realNow = Date.now;
+      let now = Date.now() + 5000;
+      Date.now = function () { return now; };
+      window.dispatchEvent(new Event('pagehide'));
+      Date.now = realNow;
+      const events = window.__telemetryEvents;
+      const started = events.filter(function (event) { return event.name === 'campaign-started'; })[0];
+      const checkpoint = events.filter(function (event) {
+        return event.name === 'active-play-checkpoint';
+      }).pop();
+      return { startedId:started.data.entry_id, checkpoint:checkpoint.data };
+    });
+    expect(second.startedId).toMatch(/^[0-9a-f]{16}$/);
+    expect(second.startedId).not.toBe(first.startedId);
+    expect(second.checkpoint.entry_id).toBe(second.startedId);
+    /* Only the panel switches of the start itself can have counted; none of
+       the first entry's sheet, deed, place or event counts carried over. */
+    expect(Object.keys(reachOf(second.checkpoint)).filter(function (key) {
+      return !/^use_(deeds|self|kin|network|land|chronicle)$/.test(key);
+    })).toEqual([]);
+  });
+
+test('a periodic checkpoint reports every five foreground minutes',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await page.evaluate(function () {
+      window.__telemetryEvents = [];
+      FB.telemetry = {
+        enabled:function () { return true; },
+        track:function (name, data) {
+          window.__telemetryEvents.push({ name:name, data:data });
+          return true;
+        }
+      };
+      /* Capture the entry timer so the test can run its ticks directly. */
+      const realSetInterval = window.setInterval;
+      window.__telemetryTicks = [];
+      window.setInterval = function (fn, ms) {
+        if (ms === 15000 && String(fn).indexOf('telemetryPulse') >= 0) window.__telemetryTicks.push(fn);
+        return realSetInterval.apply(this, arguments);
+      };
+      window.__telemetryRealSetInterval = realSetInterval;
+    });
+    await startDeterministicGame(page);
+
+    const checkpoints = await page.evaluate(function () {
+      window.setInterval = window.__telemetryRealSetInterval;
+      FB.game.setPaused(true);
+      const tick = window.__telemetryTicks[window.__telemetryTicks.length - 1];
+      if (typeof tick !== 'function') return 'no entry timer captured';
+      const realNow = Date.now;
+      let now = Date.now();
+      Date.now = function () { return now; };
+      window.__telemetryEvents = [];
+      /* Each tick adds at most 30 seconds of foreground time. */
+      for (let i = 0; i < 21; i++) {
+        now += 30000;
+        tick();
+      }
+      Date.now = realNow;
+      return window.__telemetryEvents.filter(function (event) {
+        return event.name === 'active-play-checkpoint';
+      }).map(function (event) {
+        return [event.data.checkpoint_reason, event.data.active_seconds, !!event.data.entry_id];
+      });
+    });
+    expect(checkpoints.map(function (row) { return row[0]; })).toEqual(['periodic', 'periodic']);
+    expect(checkpoints.map(function (row) { return row[1] >= 300; })).toEqual([true, true]);
+    expect(checkpoints[1][1] - checkpoints[0][1]).toBeGreaterThanOrEqual(300);
+    expect(checkpoints.every(function (row) { return row[2]; })).toBe(true);
   });

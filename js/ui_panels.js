@@ -7507,6 +7507,8 @@ window.FB = window.FB || {};
   let inspectedCountyHost = null;
   let countyHostSort = 'name';
   UI.selectProvince = function (pid) {
+    /* System reach telemetry: a place opened by the player. */
+    if (selectedProv !== pid && FB.game && FB.game.noteSystemUse) FB.game.noteSystemUse('map_place');
     selectedProv = pid;
     FB.map.select(pid, mapGroupOf);
     setTab('prov');
@@ -9208,6 +9210,12 @@ window.FB = window.FB || {};
     const isLeft = LEFT_TABS.indexOf(name) >= 0;
     const previousTab = SH.activeTab;
     const drawerWasOpen = selfDrawerOpen();
+    /* System reach telemetry: a switch to another panel, or opening the
+       Self/Kin drawer, counts as a use of that panel. */
+    if ((isLeft ? activeLeftTab !== name || !drawerWasOpen : previousTab !== name) &&
+        FB.game && FB.game.noteTabUse) {
+      FB.game.noteTabUse(name);
+    }
     if (isLeft) activeLeftTab = name; else SH.activeTab = name;
     const bar = isLeft ? '#lefttabs .tab' : '#sidetabs .tab';
     document.querySelectorAll(bar).forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
