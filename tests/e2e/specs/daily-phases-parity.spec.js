@@ -17,26 +17,26 @@ dependsOnFixtureGuard(__filename);
 // Generated names follow faith as well as culture, so a change to a name list changes them too.
 const baseline = {
   play:[
-    { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:2013589264, uid:1574,
-      refreshes:2, autosaves:0, stateBytes:1984744, sha256:'4a7d0b50468589757cd820a9c3342d99ca7f8947293ad6e2547ab152b157abd6',
-      sortedSha256:'73d3fb88e59ddfea589c113e6e2c8959281b19f924d4c976273e7aff5293001d' },
-    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:421720933, uid:1644,
-      refreshes:4, autosaves:1, stateBytes:2138695, sha256:'166f89d2a328d70dda7b7f7a7270c6c1a72496cc420fdd8b7991a3709bfa683c',
-      sortedSha256:'77ffd835993251a8c95c41bfd9a871052e74892c11a6baeddebde753846d3035' },
-    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:705046803, uid:1689,
-      refreshes:6, autosaves:2, stateBytes:2553543, sha256:'13340bc09db2d03eda0e6cd71536694eac85ace3673eed10f73bc1719f6b52f8',
-      sortedSha256:'2b174b6a6e7b7c5dfada6606fe09413e23b69880d461ec464a908252cdbf8a9b' }
+    { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:2013589264, uid:1563,
+      refreshes:2, autosaves:0, stateBytes:1988346, sha256:'0fea4adda995272cf13183b5ec751cc9717ee1a14af3fe36708cd1194ef03aec',
+      sortedSha256:'87447de5a0a64f7ba6139eb51cfe9f48bd1cc81a32e247df881ee104b509530f' },
+    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:421720933, uid:1633,
+      refreshes:4, autosaves:1, stateBytes:2142305, sha256:'2799ca255d47fff01ada75ac206aa47099333bc1f505f174f0b0d20aa52b8d12',
+      sortedSha256:'40cb910c7e58cb2467987f1953975f979cd1ee689392ce84c7b2632bbe51e1d1' },
+    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:896870394, uid:1681,
+      refreshes:8, autosaves:2, stateBytes:2567630, sha256:'71c1fd611bac06e9ff42cd4e9b07edb27fb399e94fbfbb2366635e1f2693759b',
+      sortedSha256:'470193b645566d421b7766b47436afe22710a493cd31c0f8175d00365b93f8e4' }
   ],
   observe:[
-    { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:1765797802, uid:3124,
-      refreshes:1, autosaves:0, stateBytes:1937415, sha256:'614ea4f35b57b9b0864bb777053b66fd3cf7bb969682ef15c937324185268249',
-      sortedSha256:'fab96e08925844a8c2df25cb37e34074fdbebeb62b5c28c047960761201fa844' },
-    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:3084919333, uid:3191,
-      refreshes:2, autosaves:0, stateBytes:2087248, sha256:'d8342a8d2cae827fd9872d3062f127b777851490c3b2e3fdb6fa71b01fece150',
-      sortedSha256:'cde57a31a16f54106226542b06a2904e2ec7bad48754b728eb34e9706cc757dd' },
-    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:3958868576, uid:3240,
-      refreshes:3, autosaves:0, stateBytes:2533166, sha256:'cf87359f7a74aa51c35bea31448921e96f2c8f7b2426a3d8334b75d24c9b133e',
-      sortedSha256:'6084aac5a26e5c953014ee5d9c9abd2d460a2d6fd435ba8031421bc84714c78c' }
+    { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:566067659, uid:3103,
+      refreshes:1, autosaves:0, stateBytes:1942506, sha256:'145d1e266aefd3895ed826159e64cc0d561c2f155eb64d0cc92173163bfdfe84',
+      sortedSha256:'60c58abbbf09f40ef92f990e507b4e810c5ee5a48e0abbdd899e8de24f47f3df' },
+    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:3084919333, uid:3170,
+      refreshes:2, autosaves:0, stateBytes:2092452, sha256:'10e93239aa14bc79eadf167761612adce274b7d2910fff18286f1e69d378faa5',
+      sortedSha256:'6c53d317a60c9082cc6c73dfe6d0ea37efe84d1f9cca9395dc2d898d94ac2b97' },
+    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:4022809773, uid:3223,
+      refreshes:3, autosaves:0, stateBytes:2538257, sha256:'00751624b52f7e101308ad8beb34d56dbaa051ecbf87d8a1f6ca0f9eac080c99',
+      sortedSha256:'223ff1bf229adf59e0dfe1b8e156ffe3d9150e3b8fda979cc1ee829cf79e5ba3' }
   ]
 };
 
