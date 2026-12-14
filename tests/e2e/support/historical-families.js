@@ -93,4 +93,66 @@ function deepFenFamily() {
   return { playerMemberId:'hiltrud', founderId:'father_13', dynasty:'of Fen', members:members };
 }
 
-module.exports = { installFamilyProbe, probe, roundTrip, declareFamily, deepFenFamily, beginFixedStart };
+/* Declare fictional test courts on 1204 realms inside this page only, check
+   them with the court validator in their world, and begin Theodore
+   Laskaris's ruler start of Nicaea through its ordinary seed code. */
+async function beginLaskarisWithCourts(page, courts) {
+  const { expect } = require('./fixture');
+  const faults = await page.evaluate(function (input) {
+    const bookmark = FBDATA.bookmarks['1204'];
+    bookmark.hidden = false;
+    bookmark.revision = 'baseline';
+    FB.startProgression.noteTier(3);
+    Object.keys(input).forEach(function (rid) {
+      const realm = bookmark.realms.find(function (r) { return r.id === rid; });
+      if (!realm) throw new Error('Missing realm ' + rid);
+      realm.royalCourt = input[rid];
+    });
+    // The world gate the start runs, so a refused court is named here.
+    const world = FB.validateBookmark(bookmark).filter(function (fault) { return /royalCourt/.test(fault); });
+    if (!Array.isArray(bookmark.provinces)) return world;
+    const provinces = {};
+    bookmark.provinces.forEach(function (p) { provinces[p.id] = p; });
+    return Object.keys(input).reduce(function (all, rid) {
+      const realm = bookmark.realms.find(function (r) { return r.id === rid; });
+      return all.concat(FB.royalCourtFaults(realm.royalCourt, realm.ruler, bookmark.date.year, provinces, undefined, bookmark.realms)
+        .map(function (fault) { return rid + ': ' + fault; }));
+    }, world);
+  }, courts);
+  expect(faults).toEqual([]);
+  const full = page.locator('#btn-choose-beginning');
+  if (await full.isVisible()) await full.click();
+  else await page.getByRole('button', { name:'New Game', exact:true }).click();
+  await page.locator('#btn-bm-seed').click();
+  await page.locator('#ng-seed').fill('LINKS-1204-laskaris_1204-nicaea-m-Theodore_Laskaris-standard');
+  await page.locator('#ng-seed').press('Enter');
+  await expect(page.locator('#chargen:not(.hidden)')).toBeVisible();
+  await page.getByRole('button', { name:'Begin Your Story', exact:true }).click({ timeout:30 * 1000 });
+  await page.getByRole('button', { name:'Begin', exact:true }).click();
+  await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
+  await page.evaluate(function () { FB.game.setPaused(true); });
+  expect(await page.evaluate(function () { return [FB.state.start.id, FB.state.start.scenarioId, FB.state.player.provinceId]; }))
+    .toEqual(['1204', 'laskaris_1204', 'nicaea']);
+}
+
+/* The Fen world's two lay realms with a fictional linked family: Alda of
+   Ward is the daughter of the dead elder Otto, declared once in the Crown's
+   court, and King Otto has two living wives under a declared exception to
+   the one-wife law, the second living at Ward. */
+function fenCourts() {
+  const person = { culture:'german', religion:'catholic' };
+  return {
+    fen_crown_realm:{ dynasty:'of Fen', founderId:'old_otto', rulerFatherId:'old_otto', spouseId:'gisela',
+      rulerAdditionalSpouseIds:['irmgard'], rulerMarriageLawException:true, members:[
+        Object.assign({ id:'old_otto', name:'Otto', sex:'m', born:1085, alive:false, died:1140 }, person),
+        Object.assign({ id:'gisela', name:'Gisela', sex:'f', born:1120, spouseId:'ruler' }, person),
+        Object.assign({ id:'irmgard', name:'Irmgard', sex:'f', born:1125, spouseId:'ruler', homeProvinceId:'fen_ward' }, person)
+      ] },
+    fen_ward_realm:{ founderId:'old_otto', rulerFatherId:'old_otto', members:[
+      { id:'old_otto', link:{ realmId:'fen_crown_realm', memberId:'old_otto' } }
+    ] }
+  };
+}
+
+module.exports = { installFamilyProbe, probe, roundTrip, declareFamily, deepFenFamily, beginFixedStart,
+  beginLaskarisWithCourts, fenCourts };

@@ -20,6 +20,7 @@ const { startParityGame, startPreparedParityGame } = require('../support/game/pa
 const { startHistoricalGame } = require('../support/game/historical-start');
 const { useReviewStartRules } = require('../support/game/released-starts');
 const { installFamilyProbe, probe, roundTrip, declareFamily, deepFenFamily, beginFixedStart } = require('../support/historical-families');
+const { beginLaskarisWithCourts, fenCourts } = require('../support/historical-families');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 
 dependsOnRuntime(__filename, [
@@ -29,6 +30,11 @@ dependsOnRuntime(__filename, [
   'data/starts.js', 'data/starts_1241.js', 'data/starts_451.js', 'data/starts_alexander_1241.js',
   'data/bookmark_476_outer.js', 'data/bookmark_476_wider.js', 'data/bookmark_1241_operations.js',
   'data/bookmark_451_governments.js', 'data/story_ruler_agendas_1241.js', 'data/starts_church_rulers.js'
+]);
+
+// Cross-realm kin, declared residence and further wives.
+dependsOnRuntime(__filename, [
+  'js/royal_settlements.js', 'js/events.js', 'data/bookmark_1204.js', 'data/starts_laskaris_1204.js', 'data/cultures.js'
 ]);
 
 // Every case boots its own page.
@@ -116,7 +122,7 @@ test('Peroz opens on his dead father and founder, his brother at court and compa
     });
   };
   const opened = await facts();
-  expect(opened).toEqual({ me:['Peroz', 'ro_sasanian_476_authored_yazdegerd'], founder:'ro_sasanian_476_authored_yazdegerd', depth:2,
+  expect(opened).toEqual({ me:['Peroz', 'ro_sasanian_476_authored_yazdegerd'], founder:'ro_sasanian_476_authored_sasan', depth:12,
     father:['Yazdegerd II', true, 457, true], balash:[false, 'ro_sasanian_476_authored_yazdegerd', false] });
   expect(await probe(page)).toEqual([{ name:'materializeStartingCourtGenealogy', result:true, same:true }]);
   const world = await page.evaluate(function () {
@@ -143,17 +149,17 @@ test('Peroz opens on his dead father and founder, his brother at court and compa
   expect(await facts()).toEqual(opened);
 });
 
-test('Alexander keeps his court family and founds his own house without a declared founder', async function ({ page }, info) {
+test('Alexander keeps his court family under the declared Rurikid founder', async function ({ page }, info) {
   await startParityGame(page, info, { bookmark:'1241', scenario:'alexander_1241', declaredOpening:true });
   const result = await page.evaluate(function () {
     const s = FB.state, me = s.chars[s.player.charId], andrei = s.chars['ro_vladimir_1241_authored_andrei'];
-    return { me:[me.name, me.fatherId], founder:s.player.houseFounderId === me.id,
-      pure:FB.startHouseFounderId(s, FB.campaignStart(s), me) === me.id,
+    return { me:[me.name, me.fatherId], founder:s.player.houseFounderId,
+      pure:FB.startHouseFounderId(s, FB.campaignStart(s), me),
       andrei:andrei && [andrei.fatherId === me.fatherId, FB.isHouseholdCharacter(s, andrei.id)],
       kin:Object.keys(s.chars).filter(function (id) { return id.indexOf('kin_') === 0; }).length };
   });
-  expect(result).toEqual({ me:['Alexander Yaroslavich', 'ro_vladimir_1241_authored_ruler'], founder:true, pure:true,
-    andrei:[true, false], kin:0 });
+  expect(result).toEqual({ me:['Alexander Yaroslavich', 'ro_vladimir_1241_authored_ruler'], founder:'ro_vladimir_1241_authored_rurik',
+    pure:'ro_vladimir_1241_authored_rurik', andrei:[true, false], kin:0 });
 });
 
 test('Batu opens beside his dead father Jochi and his brother Shiban, who still commands a column', async function ({ page }, info) {
@@ -263,6 +269,214 @@ test('an imported church office start opens a deep, mostly dead tree with its of
     founder:'kin_fen_prioress_father_13', depth:14, kin:40, dead:39, saved:true, bytes:true,
     household:0, wigand:[false, false, 'fen_ward'], siblings:3 });
   expect(await probe(page)).toEqual([{ name:'adoptStartFamily', result:true, same:true }]);
+  await roundTrip(page);
+  expect(await facts()).toEqual(opened);
+});
+
+/* Cross-realm kin, declared residence and further wives. The families below
+   are fictional test declarations on real realms, not historical claims. */
+
+test('cross-realm links and further wives are validated purely and through an imported JSON mod', async function ({ page }, info) {
+  await openGame(page, info);
+  const checks = await page.evaluate(function (input) {
+    const before = JSON.stringify(FBDATA), rng = FB.getRngState(), uid = FB.getUidCounter();
+    function copy(v) { return JSON.parse(JSON.stringify(v)); }
+    function world(mod) { return mod.bookmarks.fen_priory_world; }
+    function realm(mod, id) { return world(mod).realms.find(function (r) { return r.id === id; }); }
+    function member(court, id) { return court.members.find(function (m) { return m.id === id; }); }
+    function withCourts(change) {
+      const mod = copy(input.mod), courts = copy(input.courts);
+      Object.keys(courts).forEach(function (id) { realm(mod, id).royalCourt = courts[id]; });
+      if (change) change(courts.fen_crown_realm, courts.fen_ward_realm);
+      return mod;
+    }
+    function modFaults(change) { return FB.mods.validate(withCourts(change)).join(' | '); }
+    const good = withCourts(), provinces = {};
+    world(good).provinces.forEach(function (p) { provinces[p.id] = p; });
+    const pure = ['fen_crown_realm', 'fen_ward_realm'].map(function (id) {
+      const r = realm(good, id);
+      return FB.royalCourtFaults(r.royalCourt, r.ruler, 1150, provinces, undefined, world(good).realms);
+    });
+    const ward = realm(good, 'fen_ward_realm');
+    const detached = FB.royalCourtFaults(ward.royalCourt, ward.ruler, 1150, provinces);
+    const refused = [
+      function (crown, ward) { member(ward, 'old_otto').link.realmId = 'fen_nowhere'; },
+      function (crown, ward) { member(ward, 'old_otto').link.memberId = 'nobody'; },
+      function (crown, ward) { member(ward, 'old_otto').link.realmId = 'fen_ward_realm'; },
+      function (crown, ward) { member(ward, 'old_otto').name = 'Otto'; },
+      function (crown, ward) { ward.members.push({ id:'otto_again', link:{ realmId:'fen_crown_realm', memberId:'old_otto' } }); },
+      function (crown, ward) {
+        crown.members.push({ id:'alda_link', link:{ realmId:'fen_ward_realm', memberId:'ruler' } });
+        ward.members.push({ id:'linked_link', link:{ realmId:'fen_crown_realm', memberId:'alda_link' } });
+      },
+      function (crown, ward) {
+        ward.spouseId = 'king';
+        ward.members.push({ id:'king', link:{ realmId:'fen_crown_realm', memberId:'ruler' } });
+      },
+      function (crown) { delete crown.rulerMarriageLawException; },
+      function (crown) { crown.rulerMarriageLawException = 'yes'; },
+      function (crown) { delete member(crown, 'irmgard').spouseId; },
+      function (crown, ward) {
+        ward.spouseId = 'hartwig'; ward.rulerAdditionalSpouseIds = ['wolfram'];
+        ward.members.push({ id:'hartwig', name:'Hartwig', sex:'m', born:1110, culture:'german', religion:'catholic', spouseId:'ruler' },
+          { id:'wolfram', name:'Wolfram', sex:'m', born:1112, culture:'german', religion:'catholic', spouseId:'ruler' });
+      }
+    ].map(modFaults);
+    const cycle = modFaults(function (crown) {
+      crown.members.push({ id:'alda', link:{ realmId:'fen_ward_realm', memberId:'ruler' } });
+      member(crown, 'old_otto').fatherId = 'alda';
+    });
+    return { good:modFaults(), pure:pure, detached:detached, refused:refused, cycle:cycle,
+      same:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter() };
+  }, { mod:JSON.parse(fs.readFileSync(MOD, 'utf8')), courts:fenCourts() });
+  expect(checks.good).toBe('');
+  expect(checks.pure).toEqual([[], []]);
+  expect(checks.detached).toEqual(['royalCourt: links and further wives are validated within their world.']);
+  const reasons = ['names a missing realm', 'names a missing person', 'names its own realm', 'invalid link',
+    'duplicate person', 'names a missing person', 'needs its person declared unmarried',
+    'exceed the marriage law without marriageLawException', 'invalid marriage law exception',
+    'inconsistent further wife irmgard', 'only a husband declares further spouses'];
+  expect(checks.refused).toHaveLength(reasons.length);
+  checks.refused.forEach(function (faults, i) {
+    expect(faults).toContain('royalCourt');
+    expect(faults).toContain(reasons[i]);
+  });
+  expect(checks.cycle).toContain('genealogy cycle');
+  expect(checks.same).toBe(true);
+});
+
+test('independent realms share one dead father declared once, the founder follows the link and a branch copy keeps it', async function ({ page }, info) {
+  await openGame(page, info);
+  await installFamilyProbe(page);
+  const person = { culture:'greek', religion:'orthodox' };
+  const links = [{ id:'elder', link:{ realmId:'thessalonica_1204', memberId:'elder' } },
+    { id:'elder_wife', link:{ realmId:'thessalonica_1204', memberId:'elder_wife' } }];
+  await beginLaskarisWithCourts(page, {
+    thessalonica_1204:{ founderId:'elder', rulerFatherId:'elder', rulerMotherId:'elder_wife', spouseId:null, members:[
+      Object.assign({ id:'elder', name:'Konstantinos Testes', sex:'m', born:1120, alive:false, died:1180 }, person),
+      Object.assign({ id:'elder_wife', name:'Eudokia Testaina', sex:'f', born:1135, alive:false, died:1190 }, person) ] },
+    epirus_1204:{ rulerFatherId:'elder', rulerMotherId:'elder_wife', members:links },
+    nicaea_1204:{ founderId:'elder', rulerFatherId:'elder', rulerMotherId:'elder_wife', members:links }
+  });
+  const facts = async function () {
+    return page.evaluate(function () {
+      const s = FB.state, me = s.chars[s.player.charId];
+      const elderId = 'ro_thessalonica_1204_authored_elder', motherId = 'ro_thessalonica_1204_authored_elder_wife';
+      const alexios = s.chars.ro_thessalonica_1204_authored_ruler, michael = s.chars.ro_epirus_1204_authored_ruler;
+      const elder = s.chars[elderId];
+      return {
+        me:me.id, parents:[me, alexios, michael].map(function (c) { return [c.fatherId === elderId, c.motherId === motherId]; }),
+        elder:elder && [elder.dead, elder.died, [me.id, alexios.id, michael.id].every(function (id) { return elder.childrenIds.indexOf(id) >= 0; })],
+        siblings:FB.siblingsOf(s, me).filter(function (c) { return c.id === alexios.id || c.id === michael.id; }).length,
+        founder:s.player.houseFounderId, depth:FB.houseLineDepthOf(s, me),
+        once:[Object.keys(s.chars).filter(function (id) { return s.chars[id].name === 'Konstantinos Testes'; }).length,
+          !s.chars.ro_nicaea_1204_authored_elder, !s.chars.ro_epirus_1204_authored_elder,
+          // A ruler start retires Nicaea's compact court into the player's household.
+          !(((s.realms.nicaea_1204 || s.realms.player).succession || {}).members || {}).royal_nicaea_1204_authored_elder,
+          !s.realms.epirus_1204.succession.members.royal_epirus_1204_authored_elder]
+      };
+    });
+  };
+  const opened = await facts();
+  expect(opened).toEqual({ me:'ro_nicaea_1204_authored_ruler', parents:[[true, true], [true, true], [true, true]],
+    elder:[true, 1180, true], siblings:2, founder:'ro_thessalonica_1204_authored_elder', depth:2,
+    once:[1, true, true, true, true] });
+  expect(await probe(page)).toEqual([{ name:'materializeStartingCourtGenealogy', result:true, same:true }]);
+  await roundTrip(page);
+  expect(await facts()).toEqual(opened);
+  // A dynastic branch copy borrows Epirus's court without duplicating or undoing the links.
+  const branch = await page.evaluate(function () {
+    const s = FB.state, count = Object.keys(s.chars).length;
+    s.realms.epirus_1204.liege = 'thessalonica_1204';
+    FB.invalidateRealmCache();
+    const root = FB.linkRoyalBranch(s, 'thessalonica_1204', 'epirus_1204', 'royal_thessalonica_1204_authored_elder');
+    const family = s.realms.thessalonica_1204.succession, michael = s.chars.ro_epirus_1204_authored_ruler;
+    return { root:!!root && [root.charId === michael.id, root.fatherId, root.motherId,
+      family.members[root.motherId].childIds.indexOf(root.id) >= 0],
+      michael:[michael.fatherId, michael.motherId], same:Object.keys(s.chars).length === count,
+      copies:Object.keys(family.members).filter(function (id) { return id.indexOf('_branch_') >= 0 && /elder/.test(id); }).length };
+  });
+  expect(branch).toEqual({ root:[true, 'royal_thessalonica_1204_authored_elder', 'royal_thessalonica_1204_authored_elder_wife', true],
+    michael:['ro_thessalonica_1204_authored_elder', 'ro_thessalonica_1204_authored_elder_wife'], same:true, copies:0 });
+});
+
+test('a linked ruler is one character: Anna is the daughter of Alexios III, and a son declared elsewhere leaves the household', async function ({ page }, info) {
+  await openGame(page, info);
+  await installFamilyProbe(page);
+  const person = { culture:'greek', religion:'orthodox' };
+  await beginLaskarisWithCourts(page, {
+    thessalonica_1204:{ rulerFatherId:'andronikos', members:[
+      Object.assign({ id:'andronikos', name:'Andronikos Angelos', sex:'m', born:1122, alive:false, died:1185 }, person) ] },
+    nicaea_1204:{ spouseId:'anna', members:[
+      { id:'alexios', link:{ realmId:'thessalonica_1204', memberId:'ruler' } },
+      Object.assign({ id:'anna', name:'Anna Angelina', sex:'f', born:1176, fatherId:'alexios', spouseId:'ruler' }, person),
+      Object.assign({ id:'nikolaos', name:'Nikolaos', sex:'m', born:1196, fatherId:'ruler', motherId:'anna', homeProvinceId:'adrianople' }, person),
+      Object.assign({ id:'irene', name:'Irene', sex:'f', born:1200, fatherId:'ruler', motherId:'anna' }, person),
+      Object.assign({ id:'maria', name:'Maria', sex:'f', born:1203, fatherId:'ruler', motherId:'anna', homeProvinceId:'nicaea' }, person) ] }
+  });
+  const facts = async function () {
+    return page.evaluate(function () {
+      const s = FB.state, me = s.chars[s.player.charId];
+      const alexiosId = FB.openingRulerCharacterId(FB.campaignBookmark(s).realms.find(function (r) { return r.id === 'thessalonica_1204'; }));
+      const alexios = s.chars[alexiosId], anna = s.chars.ro_nicaea_1204_authored_anna;
+      const sitting = FB.realmRulerCharacterSnapshot(s, 'thessalonica_1204');
+      const children = ['nikolaos', 'irene', 'maria'].map(function (id) { return s.chars['ro_nicaea_1204_authored_' + id]; });
+      const household = FB.householdMembers(s).map(function (c) { return c.id; });
+      const nikolaos = children[0], grandfather = s.chars[alexios.fatherId];
+      return {
+        alexios:[alexiosId, !!sitting && sitting.id === alexiosId, alexios.fatherId, !!grandfather && grandfather.dead,
+          alexios.childrenIds.indexOf(anna.id) >= 0],
+        anna:[anna.fatherId === alexiosId, me.spouseId === anna.id, anna.spouseId === me.id],
+        once:[Object.keys(s.chars).filter(function (id) { return s.chars[id].name === alexios.name; }).length,
+          !s.chars.ro_nicaea_1204_authored_alexios],
+        household:children.concat([anna]).map(function (c) { return [household.indexOf(c.id) >= 0, FB.isHouseholdCharacter(s, c.id)]; }),
+        away:[me.childrenIds.indexOf(nikolaos.id) >= 0, nikolaos.fatherId === me.id, FB.playerDescendantKind(s, nikolaos.id),
+          FB.characterResidence(s, nikolaos), FB.livesOutsideHousehold(s, nikolaos.id)]
+      };
+    });
+  };
+  const opened = await facts();
+  expect(opened).toEqual({
+    alexios:['ro_thessalonica_1204_authored_ruler', true, 'ro_thessalonica_1204_authored_andronikos', true, true],
+    anna:[true, true, true], once:[1, true],
+    household:[[false, false], [true, true], [true, true], [true, true]],
+    away:[true, true, 'child', 'adrianople', true] });
+  expect(await probe(page)).toEqual([{ name:'materializeStartingCourtGenealogy', result:true, same:true }]);
+  await roundTrip(page);
+  expect(await facts()).toEqual(opened);
+});
+
+test('two living wives stand under a marked exception to the one-wife law, which still governs every later marriage', async function ({ page }, info) {
+  await openGame(page, info);
+  await installFamilyProbe(page);
+  const person = { culture:'greek', religion:'orthodox' };
+  await beginLaskarisWithCourts(page, {
+    nicaea_1204:{ spouseId:'anna', rulerAdditionalSpouseIds:['philippa'], rulerMarriageLawException:true, members:[
+      Object.assign({ id:'anna', name:'Anna Angelina', sex:'f', born:1176, spouseId:'ruler' }, person),
+      Object.assign({ id:'philippa', name:'Philippa', sex:'f', born:1183, spouseId:'ruler', homeProvinceId:'adrianople' }, person) ] }
+  });
+  const facts = async function () {
+    return page.evaluate(function () {
+      const s = FB.state, me = s.chars[s.player.charId];
+      const anna = s.chars.ro_nicaea_1204_authored_anna, philippa = s.chars.ro_nicaea_1204_authored_philippa;
+      const household = FB.householdMembers(s).map(function (c) { return c.id; });
+      // No compact court record holds a second spouse (a ruler start retires it).
+      const compact = (((s.realms.nicaea_1204 || s.realms.player).succession || {}).members || {}).royal_nicaea_1204_authored_philippa;
+      return {
+        wives:[me.spouseId === anna.id, anna.spouseId === me.id, philippa.spouseId === me.id,
+          FB.spousesOf(s, me).map(function (c) { return c.id; })],
+        law:[FB.marriageDoctrine(me.religion, s).spouseLimit.m, FB.canWed(s)],
+        household:[household.indexOf(anna.id) >= 0, household.indexOf(philippa.id) >= 0,
+          FB.isHouseholdCharacter(s, philippa.id), FB.characterResidence(s, philippa)],
+        compact:compact && compact.spouseMemberId || null
+      };
+    });
+  };
+  const opened = await facts();
+  expect(opened).toEqual({
+    wives:[true, true, true, ['ro_nicaea_1204_authored_anna', 'ro_nicaea_1204_authored_philippa']],
+    law:[1, false], household:[true, false, false, 'adrianople'], compact:null });
+  expect(await probe(page)).toEqual([{ name:'materializeStartingCourtGenealogy', result:true, same:true }]);
   await roundTrip(page);
   expect(await facts()).toEqual(opened);
 });

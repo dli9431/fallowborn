@@ -274,7 +274,7 @@
     // Ordinary spouses and dependent children already belong to a household.
     // Require the declaration to acknowledge every co-resident such person.
     if (members.some(function (m) {
-      return m.alive !== false && (m.homeProvinceId || realm.capital) === person.homeProvinceId &&
+      return m.link === undefined && m.alive !== false && (m.homeProvinceId || realm.capital) === person.homeProvinceId &&
         (person.spouseId === m.id || m.spouseId === person.id ||
          (m.fatherId === person.id || m.motherId === person.id) && !m.spouseId) && ids.indexOf(m.id) < 0;
     })) return null;
@@ -283,7 +283,8 @@
     var relatives = ids.slice(), byId = Object.create(null);
     byId.ruler = root;
     members.forEach(function (m) { byId[m.id] = m; });
-    function add(id) { if (id && byId[id] && relatives.indexOf(id) < 0) relatives.push(id); }
+    // A linked person of another realm joins through FB.materializeCourtLinks.
+    function add(id) { if (id && byId[id] && byId[id].link === undefined && relatives.indexOf(id) < 0) relatives.push(id); }
     [person.fatherId, person.motherId, person.spouseId].concat(person.siblingIds || []).forEach(add);
     [root].concat(members).forEach(function (m) {
       if (m.spouseId === person.id || m.fatherId === person.id || m.motherId === person.id ||
@@ -356,6 +357,7 @@
       var m = FB.authoredRoyalMemberSnapshot(s, rid, row.id);
       FB.materializeRoyalMember(s, rid, m.id, { genealogy:true });
     });
+    if (FB.materializeCourtLinks) FB.materializeCourtLinks(s, rid, FB.campaignBookmark(s).realms);
     var me = s.chars[selectedCharId(rid, person.id)];
     if (!me || me.dead || FB.realmIdForRulerCharacter(s, me) || me.name !== person.name ||
         me.born !== person.born || FB.characterResidence(s, me) !== person.homeProvinceId) return null;
@@ -611,6 +613,8 @@
     // Relink after every ancestor and child exists.
     rows.forEach(function (m) { FB.materializeRoyalMember(s, rid, m.id, { genealogy:true }); });
     rows.forEach(function (m) { FB.materializeRoyalMember(s, rid, m.id, { genealogy:true }); });
+    // Linked people of other realms and their declared ancestors join the tree.
+    if (FB.materializeCourtLinks) FB.materializeCourtLinks(s, rid, bookmark.realms);
     return true;
   };
   // Records are compared by identity: a restored record may omit its id.
@@ -643,6 +647,9 @@
       var court = realm && realm.royalCourt;
       var member = court && typeof court.founderId === 'string' && FB.authoredRoyalMemberSnapshot(s, rid, court.founderId);
       founder = member && member.charId && s.chars[member.charId] || null;
+      // A founder declared by another realm's court is followed across the link.
+      if (!founder && court && typeof court.founderId === 'string' && FB.courtLinkCharacter)
+        founder = FB.courtLinkCharacter(s, bookmark.realms, rid, court.founderId);
     }
     return founder && ancestorOrSelf(s, founder, me) ? founder.id : me.id;
   };

@@ -2996,6 +2996,60 @@ window.FB = window.FB || {};
     return !!(FB.isReigningRealmRuler &&
       FB.isReigningRealmRuler(state, c));
   };
+  /* A relative declared to live elsewhere: the homeProvinceId of an authored
+     court member or of a start family member. While that declared home is
+     still theirs and is not the player's court, the spouse, child or
+     grandchild stays in the tree and kinship but outside the household.
+     Relatives without a declared home are unaffected. */
+  const START_FAMILY_HOMES = new WeakMap();
+  function declaredHomeId(state, c) {
+    const line = c.royalLine;
+    if (line && state.realms) {
+      // A ruler start keeps its opening court as the player's realm.
+      const r = state.realms[line.realmId] || (state.start && line.realmId === state.start.rulerRealmId ?
+        state.realms.player : null), s = r && r.succession;
+      const m = s && s.members && line.memberId && s.members[line.memberId];
+      if (m) return m.homeProvinceId || null;
+    }
+    /* A ruler start retires its opening court record into the player's
+       household, so its declared homes are read from the declaration. */
+    const rid = state.start && state.start.rulerRealmId, prefix = 'ro_' + rid + '_authored_';
+    if (rid && typeof c.id === 'string' && c.id.indexOf(prefix) === 0 && FB.campaignBookmark) {
+      const def = (FB.campaignBookmark(state) || {}).realms;
+      const realm = Array.isArray(def) && def.find(function (r) { return r && r.id === rid; });
+      const court = realm && realm.royalCourt;
+      if (!court || !Array.isArray(court.members)) return null;
+      let homes = START_FAMILY_HOMES.get(court);
+      if (!homes) {
+        homes = Object.create(null);
+        for (const m of court.members) {
+          if (m && typeof m.id === 'string' && m.homeProvinceId) homes[prefix + m.id] = m.homeProvinceId;
+        }
+        START_FAMILY_HOMES.set(court, homes);
+      }
+      return homes[c.id] || null;
+    }
+    if (typeof c.id !== 'string' || c.id.indexOf('kin_') !== 0 || !FB.campaignStart) return null;
+    const sc = FB.campaignStart(state), f = sc && sc.family;
+    if (!f || !Array.isArray(f.members)) return null;
+    let homes = START_FAMILY_HOMES.get(f);
+    if (!homes) {
+      homes = Object.create(null);
+      for (const m of f.members) {
+        if (m && typeof m.id === 'string' && m.homeProvinceId && m.actorId === undefined)
+          homes['kin_' + sc.id + '_' + m.id] = m.homeProvinceId;
+      }
+      START_FAMILY_HOMES.set(f, homes);
+    }
+    return homes[c.id] || null;
+  }
+  FB.livesOutsideHousehold = function (state, value) {
+    if (!state || !state.player || !state.chars) return false;
+    const c = typeof value === 'string' ? state.chars[value] : value;
+    if (!c || c.id === state.player.charId) return false;
+    const home = declaredHomeId(state, c);
+    return !!home && c.householdResidenceId === home && home !== state.player.provinceId;
+  };
   /* Social standing, also for marriage and courts. A rank held without land
      counts here while it applies (FB.station.personalSubject). */
   FB.playerStation = function (state) {

@@ -303,7 +303,9 @@ window.FB = window.FB || {};
     }
     // Most world characters are unrelated. Establish a household link before
     // consulting political authority, whose cold lookup can scan every realm.
-    if (c.spouseId === me.id || me.spouseId === c.id) return householdAuthority();
+    // A spouse or descendant declared to live elsewhere keeps that home.
+    function away() { return !!(FB.livesOutsideHousehold && FB.livesOutsideHousehold(state, c)); }
+    if (c.spouseId === me.id || me.spouseId === c.id) return !away() && householdAuthority();
     const retainers = state.player.retainers || [];
     for (let i = 0; i < retainers.length; i++) {
       if (retainers[i] && retainers[i].charId === c.id) return householdAuthority();
@@ -312,7 +314,7 @@ window.FB = window.FB || {};
         FB.isInheritedHouseholdMember(state, cid, familyLinks)) return householdAuthority();
     if (!FB.playerDescendantKind ||
         !FB.playerDescendantKind(state, c.id)) return false;
-    if (!householdAuthority()) return false;
+    if (away() || !householdAuthority()) return false;
     /* Unmarried children and grandchildren live in the managed household.
        Check both link directions because polygynous wives point to the
        husband while only his first wife is stored on him. */
