@@ -43,7 +43,15 @@ test('fresh Frederick world keeps the retained baseline and one imperial person'
       track:FB.startStoryTracks(scenario,'ravenna')};
   });
   expect(result).toEqual({revision:'church_rulers_v1',valid:[],oldValid:[],unique:['hre_1241'],cap:'frankfurt',born:1194,
-    family:[['isabella',1214,'capua'],['conrad',1228,'frankfurt'],['henry',1238,'capua'],['margaret',1237,'capua']],
+    family:[
+      ['isabella',1214,'capua'],['conrad',1228,'frankfurt'],['henry',1238,'capua'],['margaret',1237,'capua'],
+      ['henry_vii',1211,'cosenza'],['enzio',1218,'sassari'],['selvaggia',1223,'verona'],
+      ['frederick_antioch',1223,'capua'],['constance_hohenstaufen',1230,'capua'],['manfred',1232,'capua'],
+      ['constance_aragon',1179,undefined],['isabella_jerusalem',1212,undefined],
+      ['henry_vi',1165,undefined],['constance_sicily',1154,undefined],['barbarossa',1122,undefined],
+      ['philip_swabia',1177,undefined],['kunigunde_bohemia',1202,'praha'],['elisabeth_castile',1205,'burgos'],
+      ['frederick_swabia_ii',1090,undefined],['frederick_swabia_i',1050,undefined]
+    ],
     oldFamily:false,oldFirst:'ravenna_head',first:'faenza_camp_1241',separate:true,
     pope:['Gregory IX','papal_temporal_1241'],eligibility:[true,false,false],track:['frederick_agenda_1241']});
 });

@@ -25,14 +25,29 @@ FBDATA.bookmarkRegions1241.bohemia_poland = {
   ],
   realms:[
     {"id":"bohemia_1241","name":"Kingdom of Bohemia","color":"#c98f4a","capital":"praha","aggression":0,"rank":3,"government":"territorial","religion":"catholic","ruler":{"name":"Wenceslas I","sex":"m","culture":"slavic","born":1205,"mar":8,"trait":"patient"},"techTraditions":["latin","slavic"],"liege":"hre_1241"},
-    {"id":"silesia_1241","name":"Silesian ducal court","color":"#2f8f8f","capital":"wroclaw","aggression":0,"rank":2,"government":"territorial","religion":"catholic","ruler":{"name":"Henry II the Pious","sex":"m","culture":"slavic","born":1200,"mar":8,"trait":"patient"},"techTraditions":["slavic","latin"],"royalCourt":{"dynasty":"Piast","spouseId":"anna","members":[
+    {"id":"silesia_1241","name":"Silesian ducal court","color":"#2f8f8f","capital":"wroclaw","aggression":0,"rank":2,"government":"territorial","religion":"catholic","ruler":{"name":"Henry II the Pious","sex":"m","culture":"slavic","born":1200,"mar":8,"trait":"patient"},"techTraditions":["slavic","latin"],"royalCourt":{"dynasty":"Piast","founderId":"mieszko_i","rulerFatherId":"henry_bearded","rulerMotherId":"hedwig","spouseId":"anna","members":[
       {"id":"anna","name":"Anna of Bohemia","sex":"f","born":1204,"culture":"slavic","religion":"catholic","spouseId":"ruler","homeProvinceId":"wroclaw"},
       {"id":"boleslaw","name":"Boleslaw","sex":"m","born":1223,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"wroclaw"},
       {"id":"mieszko","name":"Mieszko","sex":"m","born":1225,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"wroclaw"},
       {"id":"henry","name":"Henry III","sex":"m","born":1229,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"wroclaw"},
       {"id":"conrad","name":"Conrad","sex":"m","born":1230,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"wroclaw"},
       {"id":"wladyslaw","name":"Wladyslaw","sex":"m","born":1236,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"wroclaw"},
-      {"id":"elisabeth","name":"Elisabeth","sex":"f","born":1228,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"wroclaw"}
+      {"id":"elisabeth","name":"Elisabeth","sex":"f","born":1228,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"wroclaw"},
+      {"id":"gertrude_daughter","name":"Gertrude of Silesia","sex":"f","born":1219,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"plock"},
+      {"id":"constance_daughter","name":"Constance of Silesia","sex":"f","born":1221,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"gniezno"},
+      {"id":"agnes_daughter","name":"Agnes of Silesia","sex":"f","born":1231,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"wroclaw"},
+      {"id":"hedwig_daughter","name":"Hedwig of Silesia","sex":"f","born":1238,"culture":"slavic","religion":"catholic","fatherId":"ruler","motherId":"anna","spouseId":null,"homeProvinceId":"wroclaw"},
+      {"id":"henry_bearded","name":"Henry I the Bearded","sex":"m","born":1165,"culture":"slavic","religion":"catholic","alive":false,"died":1238,"fatherId":"boleslaw_tall"},
+      {"id":"hedwig","name":"Hedwig of Andechs","sex":"f","born":1174,"culture":"german","religion":"catholic","spouseId":null,"homeProvinceId":"wroclaw"},
+      {"id":"gertrude_sister","name":"Gertrude","sex":"f","born":1198,"culture":"slavic","religion":"catholic","fatherId":"henry_bearded","motherId":"hedwig","spouseId":null,"homeProvinceId":"wroclaw"},
+      {"id":"boleslaw_tall","name":"Boleslaw I the Tall","sex":"m","born":1127,"culture":"slavic","religion":"catholic","alive":false,"died":1201,"fatherId":"wladyslaw_ii"},
+      {"id":"wladyslaw_ii","name":"Wladyslaw II the Exile","sex":"m","born":1105,"culture":"slavic","religion":"catholic","alive":false,"died":1159,"fatherId":"boleslaw_iii"},
+      {"id":"boleslaw_iii","name":"Boleslaw III Wrymouth","sex":"m","born":1086,"culture":"slavic","religion":"catholic","alive":false,"died":1138,"fatherId":"wladyslaw_herman"},
+      {"id":"wladyslaw_herman","name":"Wladyslaw I Herman","sex":"m","born":1044,"culture":"slavic","religion":"catholic","alive":false,"died":1102,"fatherId":"casimir_i"},
+      {"id":"casimir_i","name":"Casimir I the Restorer","sex":"m","born":1016,"culture":"slavic","religion":"catholic","alive":false,"died":1058,"fatherId":"mieszko_ii"},
+      {"id":"mieszko_ii","name":"Mieszko II Lambert","sex":"m","born":990,"culture":"slavic","religion":"catholic","alive":false,"died":1034,"fatherId":"boleslaw_i"},
+      {"id":"boleslaw_i","name":"Boleslaw I the Brave","sex":"m","born":967,"culture":"slavic","religion":"catholic","alive":false, "died":1025,"fatherId":"mieszko_i"},
+      {"id":"mieszko_i","name":"Mieszko I","sex":"m","born":930,"culture":"slavic","religion":"catholic","alive":false,"died":992}
     ]}},
     {"id":"greater_poland_1241","name":"Greater Polish local court","color":"#8d9358","capital":"poznan","aggression":0,"rank":2,"government":"territorial","religion":"catholic","ruler":{"generated":true,"sex":"m","culture":"slavic","born":1206,"mar":8,"trait":"patient"},"techTraditions":["slavic","latin"]},
     {"id":"pomerania_1241","name":"Pomeranian local court","color":"#b87945","capital":"szczecin","aggression":0,"rank":2,"government":"territorial","religion":"catholic","ruler":{"generated":true,"sex":"m","culture":"slavic","born":1206,"mar":8,"trait":"patient"},"techTraditions":["slavic","latin"]},

@@ -3,16 +3,56 @@ FB.bookmarkSources.stage({"source":"data/story_ruler_agendas_1241.js","bookmarks
 window.FBDATA = window.FBDATA || {};
 
 FBDATA.royalCourts_1241 = {
-  hungary_1241:{ dynasty:'Arpad', spouseId:'maria', rulerSiblingIds:['coloman'], members:[
+  hungary_1241:{ dynasty:'Arpad', founderId:'arpad', rulerFatherId:'andrew_ii', rulerMotherId:'gertrude', spouseId:'maria', members:[
     { id:'maria', name:'Maria Laskarina', sex:'f', born:1206, culture:'greek', religion:'catholic', spouseId:'ruler' },
-    { id:'stephen', name:'Stephen', sex:'m', born:1239, culture:'magyar', religion:'catholic', fatherId:'ruler', motherId:'maria' },
-    { id:'coloman', name:'Coloman', sex:'m', born:1208, culture:'magyar', religion:'catholic', homeProvinceId:'zagreb', siblingIds:['ruler'], spouseId:null }
+    { id:'stephen', name:'Stephen', sex:'m', born:1239, culture:'magyar', religion:'catholic', fatherId:'ruler', motherId:'maria', spouseId:null },
+    { id:'coloman', name:'Coloman', sex:'m', born:1208, culture:'magyar', religion:'catholic', fatherId:'andrew_ii', motherId:'gertrude', homeProvinceId:'zagreb', spouseId:null },
+    { id:'kinga', name:'Kinga', sex:'f', born:1224, culture:'magyar', religion:'catholic', fatherId:'ruler', motherId:'maria', homeProvinceId:'krakow', spouseId:null },
+    { id:'anna_hungary', name:'Anna', sex:'f', born:1226, culture:'magyar', religion:'catholic', fatherId:'ruler', motherId:'maria', spouseId:null },
+    { id:'catherine', name:'Catherine', sex:'f', born:1229, culture:'magyar', religion:'catholic', fatherId:'ruler', motherId:'maria', spouseId:null },
+    { id:'yolanda', name:'Yolanda', sex:'f', born:1235, culture:'magyar', religion:'catholic', fatherId:'ruler', motherId:'maria', spouseId:null },
+    { id:'elizabeth', name:'Elizabeth', sex:'f', born:1236, culture:'magyar', religion:'catholic', fatherId:'ruler', motherId:'maria', spouseId:null },
+    { id:'constancia', name:'Constance', sex:'f', born:1237, culture:'magyar', religion:'catholic', fatherId:'ruler', motherId:'maria', spouseId:null },
+    { id:'andrew_ii', name:'Andrew II', sex:'m', born:1177, culture:'magyar', religion:'catholic', alive:false, died:1235, fatherId:'bela_iii' },
+    { id:'gertrude', name:'Gertrude of Merania', sex:'f', born:1185, culture:'german', religion:'catholic', alive:false, died:1213 },
+    { id:'yolanda_hungary', name:'Yolanda of Hungary', sex:'f', born:1216, culture:'magyar', religion:'catholic', fatherId:'andrew_ii', homeProvinceId:'zaragoza', spouseId:null },
+    { id:'stephen_posthumous', name:'Stephen the Posthumous', sex:'m', born:1236, culture:'magyar', religion:'catholic', fatherId:'andrew_ii', homeProvinceId:'venezia', spouseId:null },
+    { id:'bela_iii', name:'Bela III', sex:'m', born:1148, culture:'magyar', religion:'catholic', alive:false, died:1196, fatherId:'geza_ii' },
+    { id:'geza_ii', name:'Geza II', sex:'m', born:1130, culture:'magyar', religion:'catholic', alive:false, died:1162, fatherId:'bela_ii' },
+    { id:'bela_ii', name:'Bela II', sex:'m', born:1109, culture:'magyar', religion:'catholic', alive:false, died:1141, fatherId:'almos' },
+    { id:'almos', name:'Almos', sex:'m', born:1070, culture:'magyar', religion:'catholic', alive:false, died:1127, fatherId:'geza_i' },
+    { id:'geza_i', name:'Geza I', sex:'m', born:1040, culture:'magyar', religion:'catholic', alive:false, died:1077, fatherId:'bela_i' },
+    { id:'bela_i', name:'Bela I', sex:'m', born:1016, culture:'magyar', religion:'catholic', alive:false, died:1063, fatherId:'vazul' },
+    { id:'vazul', name:'Vazul', sex:'m', born:992, culture:'magyar', religion:'catholic', alive:false, died:1031, fatherId:'mihaly' },
+    { id:'mihaly', name:'Mihaly', sex:'m', born:960, culture:'magyar', religion:'catholic', alive:false, died:997, fatherId:'taksony' },
+    { id:'taksony', name:'Taksony', sex:'m', born:931, culture:'magyar', religion:'tengri', alive:false, died:972, fatherId:'zoltan' },
+    { id:'zoltan', name:'Zoltan', sex:'m', born:896, culture:'magyar', religion:'tengri', alive:false, died:949, fatherId:'arpad' },
+    { id:'arpad', name:'Arpad', sex:'m', born:845, culture:'magyar', religion:'tengri', alive:false, died:907 }
   ] },
-  vladimir_1241:{ dynasty:'Rurikid', spouseId:'feodosia', members:[
+  vladimir_1241:{ dynasty:'Rurikid', founderId:'rurik', rulerFatherId:'vsevolod_iii', rulerMotherId:'maria_shvarnovna', spouseId:'feodosia', members:[
     { id:'feodosia', name:'Feodosia', sex:'f', born:1200, culture:'rus', religion:'orthodox', spouseId:'ruler', homeProvinceId:'rostov' },
     { id:'alexander', name:'Alexander Yaroslavich', sex:'m', born:1221, culture:'rus', religion:'orthodox', fatherId:'ruler', motherId:'feodosia', spouseId:'alexander_wife', homeProvinceId:'rostov' },
     { id:'andrei', name:'Andrei Yaroslavich', sex:'m', born:1222, culture:'rus', religion:'orthodox', fatherId:'ruler', motherId:'feodosia', spouseId:null },
-    { id:'alexander_wife', name:'Daughter of Bryachislav', sex:'f', born:1222, culture:'rus', religion:'orthodox', spouseId:'alexander', homeProvinceId:'rostov' }
+    { id:'alexander_wife', name:'Daughter of Bryachislav', sex:'f', born:1222, culture:'rus', religion:'orthodox', spouseId:'alexander', homeProvinceId:'rostov' },
+    { id:'konstantin_yaroslavich', name:'Konstantin Yaroslavich', sex:'m', born:1224, culture:'rus', religion:'orthodox', fatherId:'ruler', motherId:'feodosia', homeProvinceId:'suzdal', spouseId:null },
+    { id:'mikhail_khorobrit', name:'Mikhail Khorobrit', sex:'m', born:1229, culture:'rus', religion:'orthodox', fatherId:'ruler', motherId:'feodosia', homeProvinceId:'suzdal', spouseId:null },
+    { id:'yaroslav_tver', name:'Yaroslav of Tver', sex:'m', born:1230, culture:'rus', religion:'orthodox', fatherId:'ruler', motherId:'feodosia', homeProvinceId:'rostov', spouseId:null },
+    { id:'vasily_kostroma', name:'Vasily of Kostroma', sex:'m', born:1240, culture:'rus', religion:'orthodox', fatherId:'ruler', motherId:'feodosia', homeProvinceId:'suzdal', spouseId:null },
+    { id:'vsevolod_iii', name:'Vsevolod the Big Nest', sex:'m', born:1154, culture:'rus', religion:'orthodox', alive:false, died:1212, fatherId:'yuri_dolgoruky' },
+    { id:'maria_shvarnovna', name:'Maria Shvarnovna', sex:'f', born:1158, culture:'rus', religion:'orthodox', alive:false, died:1206 },
+    { id:'konstantin_vsevolodovich', name:'Konstantin of Rostov', sex:'m', born:1186, culture:'rus', religion:'orthodox', alive:false, died:1218, fatherId:'vsevolod_iii', motherId:'maria_shvarnovna' },
+    { id:'yuri_ii', name:'Yuri II', sex:'m', born:1188, culture:'rus', religion:'orthodox', alive:false, died:1238, fatherId:'vsevolod_iii', motherId:'maria_shvarnovna' },
+    { id:'svyatoslav_iii', name:'Svyatoslav III', sex:'m', born:1196, culture:'rus', religion:'orthodox', fatherId:'vsevolod_iii', motherId:'maria_shvarnovna', homeProvinceId:'suzdal', spouseId:null },
+    { id:'ivan_starodubsky', name:'Ivan of Starodub', sex:'m', born:1197, culture:'rus', religion:'orthodox', fatherId:'vsevolod_iii', motherId:'maria_shvarnovna', homeProvinceId:'suzdal', spouseId:null },
+    { id:'vladimir_uglich', name:'Vladimir of Uglich', sex:'m', born:1214, culture:'rus', religion:'orthodox', fatherId:'konstantin_vsevolodovich', homeProvinceId:'rostov', spouseId:null },
+    { id:'yuri_dolgoruky', name:'Yuri Dolgoruky', sex:'m', born:1099, culture:'rus', religion:'orthodox', alive:false, died:1157, fatherId:'vladimir_monomakh' },
+    { id:'vladimir_monomakh', name:'Vladimir Monomakh', sex:'m', born:1053, culture:'rus', religion:'orthodox', alive:false, died:1125, fatherId:'vsevolod_i' },
+    { id:'vsevolod_i', name:'Vsevolod I', sex:'m', born:1030, culture:'rus', religion:'orthodox', alive:false, died:1093, fatherId:'yaroslav_i' },
+    { id:'yaroslav_i', name:'Yaroslav the Wise', sex:'m', born:978, culture:'rus', religion:'orthodox', alive:false, died:1054, fatherId:'vladimir_i' },
+    { id:'vladimir_i', name:'Vladimir I', sex:'m', born:958, culture:'rus', religion:'orthodox', alive:false, died:1015, fatherId:'sviatoslav_i' },
+    { id:'sviatoslav_i', name:'Sviatoslav I', sex:'m', born:943, culture:'rus', religion:'norse_pagan', alive:false, died:972, fatherId:'igor_rurikovich' },
+    { id:'igor_rurikovich', name:'Igor', sex:'m', born:878, culture:'rus', religion:'norse_pagan', alive:false, died:945, fatherId:'rurik' },
+    { id:'rurik', name:'Rurik', sex:'m', born:830, culture:'norse', religion:'norse_pagan', alive:false, died:879 }
   ] }
 };
 

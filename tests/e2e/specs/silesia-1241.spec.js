@@ -149,8 +149,11 @@ test('adoption preserves one Henry, Anna, all declared children and the existing
   });
   expect(result).toEqual({name:'Henry II the Pious',born:1200,culture:'slavic',faith:'catholic',tier:5,
     location:'wroclaw',settlement:0,single:1,samePerson:true,adopted:true,sameFamily:true,
-    spouse:['Anna of Bohemia',1204,true],children:[['Boleslaw',1223,true,true],['Mieszko',1225,true,true],
-      ['Elisabeth',1228,true,true],['Henry III',1229,true,true],['Conrad',1230,true,true],['Wladyslaw',1236,true,true]],
+    spouse:['Anna of Bohemia',1204,true],children:[
+      ['Gertrude of Silesia',1219,true,true],['Constance of Silesia',1221,true,true],
+      ['Boleslaw',1223,true,true],['Mieszko',1225,true,true],['Elisabeth',1228,true,true],
+      ['Henry III',1229,true,true],['Conrad',1230,true,true],['Agnes of Silesia',1231,true,true],
+      ['Wladyslaw',1236,true,true],['Hedwig of Silesia',1238,true,true]],
     oneAccount:true,owners:true,holders:true,holdings:['player','player'],contacts:true,retained:true,valid:true});
 });
 

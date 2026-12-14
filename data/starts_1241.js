@@ -38,7 +38,7 @@ FBDATA.startScenarios_1241 = [
     characterName:'Bela IV', sex:'m', startCulture:'magyar', startReligion:'catholic',
     name:'Bela IV at Obuda', desc:'Lead the Hungarian crown from Obuda in spring 1241, as the Mongols break into Hungary and your nobles turn against the Cumans.',
     tier:6, profession:'noble', gold:120, prestige:150, piety:10,
-    familyPresets:{ standard:{ name:'The royal household', diff:'age 35 · king of Hungary', desc:'Queen Maria Laskarina and your young son Stephen are at court. Your brother Coloman rules Slavonia.' } },
+    familyPresets:{ standard:{ name:'The royal household', diff:'age 35 · king of Hungary', desc:'Queen Maria Laskarina, your young son Stephen and your unmarried daughters are at court. Your brother Coloman rules Slavonia, and your sister Yolanda lives in Aragon.' } },
     tracks:['bela_agenda_1241','opening_bela_1241'], onboarding:'ruler',
     intro:'You are Bela IV, king of Hungary, holding court at Obuda with Queen Maria and your young son Stephen. Your nobles resent the Cumans you took in, and Batu’s Mongols are already through the Carpathian passes. Check your treasury and lands in Rank & Realm. Open your court agenda in Deeds.' },
   { id:'yaroslav_1241', bookmarkIds:['1241'], alwaysUnlocked:true,
@@ -46,7 +46,7 @@ FBDATA.startScenarios_1241 = [
     characterName:'Yaroslav Vsevolodovich', sex:'m', startCulture:'rus', startReligion:'orthodox',
     name:'Yaroslav at Vladimir', desc:'Rule Vladimir as grand prince three years after the Mongols burned it, while Novgorod weighs whether to take back your son Alexander.',
     tier:6, profession:'noble', gold:120, prestige:150, piety:10,
-    familyPresets:{ standard:{ name:'The princely family', diff:'about age 50 · grand prince', desc:'Your wife Feodosia and your sons Alexander and Andrei. Alexander’s wife is a daughter of Bryachislav of Polotsk.' } },
+    familyPresets:{ standard:{ name:'The princely family', diff:'about age 50 · grand prince', desc:'Your wife Feodosia and your eldest son Alexander live at Pereslavl with his wife. Andrei and your younger sons live at Vladimir, and your brothers Svyatoslav and Ivan hold seats nearby.' } },
     tracks:['yaroslav_agenda_1241','opening_yaroslav_1241'], onboarding:'ruler',
     intro:'You are Yaroslav Vsevolodovich, grand prince at Vladimir-on-the-Klyazma. The Mongol sack of 1238 still marks your lands, and your son Alexander has left Novgorod after quarrelling with the city. Check your treasury and lands in Rank & Realm. Open your court agenda in Deeds.' },
   /* The command's bound leader begins a private household; the command keeps
