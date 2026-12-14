@@ -4,12 +4,28 @@ FB.bookmarkSources.stage({"source":"data/bookmark_1241_frederick.js","bookmarks"
 FBDATA.bookmarkRevisionContent_frederick_1241 = {
   bookmarkId:'1241', revision:'frederick_v2',
   realms:[
-    { id:'hre_1241', royalCourt:{ dynasty:'Hohenstaufen', spouseId:'isabella',
+    { id:'hre_1241', royalCourt:{ dynasty:'Hohenstaufen', founderId:'frederick_swabia_i', rulerFatherId:'henry_vi', rulerMotherId:'constance_sicily', spouseId:'isabella',
       members:[
         {id:'isabella',name:'Isabella of England',sex:'f',born:1214,culture:'english',religion:'catholic',spouseId:'ruler',homeProvinceId:'capua'},
-        {id:'conrad',name:'Conrad IV',sex:'m',born:1228,culture:'german',religion:'catholic',fatherId:'ruler',homeProvinceId:'frankfurt'},
-        {id:'henry',name:'Henry',sex:'m',born:1238,culture:'german',religion:'catholic',fatherId:'ruler',motherId:'isabella',homeProvinceId:'capua'},
-        {id:'margaret',name:'Margaret',sex:'f',born:1237,culture:'german',religion:'catholic',fatherId:'ruler',motherId:'isabella',homeProvinceId:'capua'}
+        {id:'conrad',name:'Conrad IV',sex:'m',born:1228,culture:'german',religion:'catholic',fatherId:'ruler',motherId:'isabella_jerusalem',homeProvinceId:'frankfurt',spouseId:null},
+        {id:'henry',name:'Henry',sex:'m',born:1238,culture:'german',religion:'catholic',fatherId:'ruler',motherId:'isabella',homeProvinceId:'capua',spouseId:null},
+        {id:'margaret',name:'Margaret',sex:'f',born:1237,culture:'german',religion:'catholic',fatherId:'ruler',motherId:'isabella',homeProvinceId:'capua',spouseId:null},
+        {id:'henry_vii',name:'Henry (VII)',sex:'m',born:1211,culture:'german',religion:'catholic',fatherId:'ruler',motherId:'constance_aragon',homeProvinceId:'cosenza',spouseId:null},
+        {id:'enzio',name:'Enzio',sex:'m',born:1218,culture:'italian',religion:'catholic',fatherId:'ruler',homeProvinceId:'sassari',spouseId:null},
+        {id:'selvaggia',name:'Selvaggia',sex:'f',born:1223,culture:'italian',religion:'catholic',fatherId:'ruler',homeProvinceId:'verona',spouseId:null},
+        {id:'frederick_antioch',name:'Frederick of Antioch',sex:'m',born:1223,culture:'italian',religion:'catholic',fatherId:'ruler',homeProvinceId:'capua',spouseId:null},
+        {id:'constance_hohenstaufen',name:'Constance',sex:'f',born:1230,culture:'italian',religion:'catholic',fatherId:'ruler',homeProvinceId:'capua',spouseId:null},
+        {id:'manfred',name:'Manfred',sex:'m',born:1232,culture:'italian',religion:'catholic',fatherId:'ruler',homeProvinceId:'capua',spouseId:null},
+        {id:'constance_aragon',name:'Constance of Aragon',sex:'f',born:1179,culture:'iberian',religion:'catholic',alive:false,died:1222},
+        {id:'isabella_jerusalem',name:'Isabella II of Jerusalem',sex:'f',born:1212,culture:'frankish',religion:'catholic',alive:false,died:1228},
+        {id:'henry_vi',name:'Henry VI',sex:'m',born:1165,culture:'german',religion:'catholic',alive:false,died:1197,fatherId:'barbarossa'},
+        {id:'constance_sicily',name:'Constance of Sicily',sex:'f',born:1154,culture:'norman',religion:'catholic',alive:false,died:1198},
+        {id:'barbarossa',name:'Frederick I Barbarossa',sex:'m',born:1122,culture:'german',religion:'catholic',alive:false,died:1190,fatherId:'frederick_swabia_ii'},
+        {id:'philip_swabia',name:'Philip of Swabia',sex:'m',born:1177,culture:'german',religion:'catholic',alive:false,died:1208,fatherId:'barbarossa'},
+        {id:'kunigunde_bohemia',name:'Kunigunde of Hohenstaufen',sex:'f',born:1202,culture:'german',religion:'catholic',fatherId:'philip_swabia',homeProvinceId:'praha',spouseId:null},
+        {id:'elisabeth_castile',name:'Elisabeth of Swabia',sex:'f',born:1205,culture:'german',religion:'catholic',fatherId:'philip_swabia',homeProvinceId:'burgos',spouseId:null},
+        {id:'frederick_swabia_ii',name:'Frederick II of Swabia',sex:'m',born:1090,culture:'german',religion:'catholic',alive:false,died:1147,fatherId:'frederick_swabia_i'},
+        {id:'frederick_swabia_i',name:'Frederick I of Swabia',sex:'m',born:1050,culture:'german',religion:'catholic',alive:false,died:1105}
       ] } },
     { id:'papacy_1241', ecclesiastical:{profileId:'papal_temporal_1241',officeId:'catholic',institutionId:null} }
   ],
