@@ -87,24 +87,28 @@ test('the Wessex and York ruler start texts name their stakes without boilerplat
   }
 });
 
-test('the fresh world changes only the York court faith and keeps retained worlds', async function ({ page }, info) {
+test('the fresh world changes only the York court faith and Wessex and York courts and keeps retained worlds', async function ({ page }, info) {
   await openGame(page, info);
   expect(await page.evaluate(function () {
     const fresh = FB.bookmark('867'), previous = FB.bookmark('867','governments_v2_islamic_v1');
     const changed = fresh.realms.filter(function (r, i) { return JSON.stringify(r) !== JSON.stringify(previous.realms[i]); });
+    const wessex = fresh.realms.find(function (r) { return r.id === 'wessex'; });
     const york = fresh.realms.find(function (r) { return r.id === 'york'; });
     const sc = FBDATA.startScenarios.find(function (row) { return row.id === 'halfdan_york_867'; });
     const fields = ['provinces','duchies','kingdoms','straits','localInstitutions','settlementLayout','stories','scripted'];
     return { revision:fresh.revision, changed:changed.map(function (r) { return r.id; }), faith:york.religion,
-      retained:previous.realms.find(function (r) { return r.id === 'york'; }).religion === undefined,
+      courts:[!!wessex.royalCourt && wessex.royalCourt.founderId, !!york.royalCourt && york.royalCourt.founderId],
+      retained:previous.realms.find(function (r) { return r.id === 'york'; }).religion === undefined &&
+        previous.realms.find(function (r) { return r.id === 'wessex'; }).royalCourt === undefined &&
+        previous.realms.find(function (r) { return r.id === 'york'; }).royalCourt === undefined,
       sameWorld:fields.every(function (key) { return JSON.stringify(fresh[key]) === JSON.stringify(previous[key]); }),
       counties:fresh.provinces.find(function (p) { return p.id === 'york'; }).religion,
       identity:[FB.startIdentity(sc, fresh).startReligion, FB.startIdentity(sc, previous).startReligion],
       offers:FBDATA.religiousActivities.zoroastrian_household_learning_867.openings.some(function (o) {
         return o.id === '867' && o.revision === fresh.revision;
       }), valid:FB.validateBookmark(FBDATA.bookmarks['867']) };
-  })).toEqual({ revision:'governments_v2_islamic_v1_norse_york_v1', changed:['york'], faith:'norse_pagan',
-    retained:true, sameWorld:true, counties:'catholic', identity:['norse_pagan','catholic'], offers:true, valid:[] });
+  })).toEqual({ revision:'governments_v2_islamic_v1_norse_york_v1', changed:['wessex','york'], faith:'norse_pagan',
+    courts:['egbert','ragnar'], retained:true, sameWorld:true, counties:'catholic', identity:['norse_pagan','catholic'], offers:true, valid:[] });
 });
 
 test('Halfdan adopts the Norse court at York through the picker and keeps it across a save', async function ({ page }, info) {
@@ -116,7 +120,7 @@ test('Halfdan adopts the Norse court at York through the picker and keeps it acr
   await court.click();
   await expect(page.locator('#cg-name')).toHaveValue('Halfdan Ragnarsson');
   await expect(page.locator('#cg-name')).toHaveAttribute('readonly','');
-  await expect(page.locator('#cg-family')).toContainText('Your brothers are not among them.');
+  await expect(page.locator('#cg-family')).toContainText('Your brother Ubba is with you at York, while Ivar in Dublin, Björn at Uppsala and Sigurd at Roskilde live across the sea.');
   await finishCreation(page);
   expect(await evaluateAcrossBookmark(page, function () {
     const s = FB.state, me = s.chars[s.player.charId];
@@ -152,7 +156,7 @@ test('the picker groups York as Story and Æthelred as Historical and adopts his
   await court.click();
   await expect(page.locator('#cg-name')).toHaveValue('Æthelred I');
   await expect(page.locator('#cg-name')).toHaveAttribute('readonly','');
-  await expect(page.locator('#cg-family')).toContainText('Your brother Alfred is not among them.');
+  await expect(page.locator('#cg-family')).toContainText('Your brother Alfred stands at your side in Winchester, while your sister Æthelswith lives in Mercia; your father Æthelwulf and elder brothers have died.');
   await finishCreation(page);
   expect(await evaluateAcrossBookmark(page, function () {
     const s = FB.state, me = s.chars[s.player.charId];
