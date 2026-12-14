@@ -92,7 +92,7 @@ FB.bookmarkSources.stage({"source":"data/bookmark_1204_terrain.js","bookmarks":[
         characterName:'Muhammad II',
         name:'Muhammad II at Gurganj',desc:'You rule Khwarazm from Gurganj under the suzerainty of the Qara Khitai. The Ghurid frontier and the Qipchaqs of the steppe demand your attention.',
         sex:'m',tier:6,profession:'noble',gold:120,prestige:150,piety:10,onboarding:'ruler',
-        familyPresets:{standard:{name:'The court at Gurganj',diff:'age 35 · Khwarazmshah',desc:'You keep court at Gurganj. Your mother Terken Khatun, your son Jalal al-Din and other relatives do not begin at your side.'}},
+        familyPresets:{standard:{name:'The court at Gurganj',diff:'age 35 · Khwarazmshah',desc:'Your mother Terken Khatun and your son Ozlagh Shah keep court with you at Gurganj, while your son Jalal al-Din lives at Merv and your brothers hold Rayy and Nishapur.'}},
         intro:'You are Muhammad II at Gurganj, ruling Khwarazm while the Qara Khitai remain your overlords. The Ghurids are your rivals to the south, and the Qipchaq following on the steppe bargains for itself. Open your court agenda in Deeds.'},
       {id:'siwa_delegate_1204',bookmarkIds:['1204'],alwaysUnlocked:true,rulerRealmId:'siwa_households_1204',
         governmentForm:'assembly_polity',fixedProvinceId:'siwa_oasis',startCulture:'berber',startReligion:'sunni',
@@ -134,7 +134,22 @@ FB.bookmarkSources.stage({"source":"data/bookmark_1204_terrain.js","bookmarks":[
        own holders; the separately dated Bamiyan branch holds this existing
        town and its nearby valley, with no second site or population. */
     realmChanges:{
-      khwarazm_1204:{capital:'gurganj_district',government:'regnum',liege:'qara_khitai_1204'},
+      khwarazm_1204:{capital:'gurganj_district',government:'regnum',liege:'qara_khitai_1204',royalCourt:{dynasty:'Anushtegin',founderId:'anushtegin',rulerFatherId:'tekish',rulerMotherId:'terken_khatun',spouseId:'qipchaq_wife',rulerAdditionalSpouseIds:['ay_chichak'],members:[
+        {id:'anushtegin',name:'Anushtegin Gharchai',sex:'m',born:1050,culture:'turkic',religion:'sunni',alive:false,died:1097},
+        {id:'qutb_al_din_muhammad',name:'Qutb al-Din Muhammad',sex:'m',born:1075,culture:'turkic',religion:'sunni',fatherId:'anushtegin',alive:false,died:1127},
+        {id:'atsiz',name:'Atsiz',sex:'m',born:1097,culture:'turkic',religion:'sunni',fatherId:'qutb_al_din_muhammad',alive:false,died:1156},
+        {id:'il_arslan',name:'Il-Arslan',sex:'m',born:1125,culture:'turkic',religion:'sunni',fatherId:'atsiz',alive:false,died:1172},
+        {id:'tekish',name:'Tekish',sex:'m',born:1145,culture:'turkic',religion:'sunni',fatherId:'il_arslan',alive:false,died:1200},
+        {id:'terken_khatun',name:'Terken Khatun',sex:'f',born:1148,culture:'turkic',religion:'sunni',homeProvinceId:'gurganj_district'},
+        {id:'malik_shah',name:'Malik Shah',sex:'m',born:1166,culture:'persian',religion:'sunni',fatherId:'tekish',alive:false,died:1197},
+        {id:'ali_shah',name:'Taj al-Din Ali Shah',sex:'m',born:1172,culture:'persian',religion:'sunni',fatherId:'tekish',homeProvinceId:'nishapur'},
+        {id:'yunus_khan',name:'Yunus Khan',sex:'m',born:1174,culture:'persian',religion:'sunni',fatherId:'tekish',homeProvinceId:'rayy'},
+        {id:'qipchaq_wife',generated:true,sex:'f',born:1178,culture:'turkic',religion:'sunni',spouseId:'ruler',homeProvinceId:'gurganj_district'},
+        {id:'ay_chichak',name:'Ay Chichak',sex:'f',born:1180,culture:'turkic',religion:'sunni',spouseId:'ruler',homeProvinceId:'merv'},
+        {id:'jalal_al_din',name:'Jalal al-Din',sex:'m',born:1199,culture:'persian',religion:'sunni',fatherId:'ruler',motherId:'ay_chichak',homeProvinceId:'merv'},
+        {id:'ozlagh_shah',name:'Ozlagh Shah',sex:'m',born:1201,culture:'persian',religion:'sunni',fatherId:'ruler',motherId:'qipchaq_wife',homeProvinceId:'gurganj_district'},
+        {id:'ghiyath_al_din_pirshah',name:'Ghiyath al-Din Pirshah',sex:'m',born:1203,culture:'persian',religion:'sunni',fatherId:'ruler',homeProvinceId:'rayy'}
+      ]}},
       karakhanid_1204:{government:'regnum',liege:'qara_khitai_1204'},
       makuria_1204:{government:'regnum'}
     },
