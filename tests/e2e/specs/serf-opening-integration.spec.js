@@ -54,7 +54,7 @@ async function startSerfFixture(page, testInfo, tutorial) {
   await waitForUiRefresh(page);
 }
 
-test('tier 0 onboarding keeps three First steps and links one integrated tenure surface',
+test('tier 0 onboarding keeps four First steps and links one integrated tenure surface',
   async function ({ page }, testInfo) {
     await openTitle(page, testInfo);
     await page.getByRole('button', { name:'New Game', exact:true }).click();
@@ -77,7 +77,7 @@ test('tier 0 onboarding keeps three First steps and links one integrated tenure 
 
     const card = page.locator('#tutorial-guidance');
     await expect(card).toHaveAttribute('data-tutorial-track', 'first_steps');
-    await expect(card.locator('li')).toHaveCount(3);
+    await expect(card.locator('li')).toHaveCount(4);
     await expect(page.locator('#tutorial-serf-tenure')).toContainText(
       'Review your station and routes to freedom in Rank & Realm');
     await page.locator('#tutorial-serf-tenure').click();

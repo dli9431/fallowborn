@@ -16,18 +16,19 @@ dependsOnFixtureGuard(__filename);
 // The 867 opening places its standing landmarks, so a change to that list changes them too.
 // Generated names follow faith as well as culture, so a change to a name list changes them too.
 // A campaign's saved telemetry record carries its activation markers, so a new marker
-// (firstDeedDone) changes the play hashes and adds its bytes without moving RNG or UIDs.
+// (firstDeedDone, firstFocusSet, firstPlayPressed) changes the play hashes and adds its
+// bytes without moving RNG or UIDs.
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:2013589264, uid:1574,
-      refreshes:2, autosaves:0, stateBytes:1984762, sha256:'b630382b11753e8059e03d84f4de14a423e8b230caa707cb1739feceea7702f5',
-      sortedSha256:'94a1dd55afdb28644630c23df388c2d2380fd6d6fd4e0dda5ebe1c860c7449fc' },
+      refreshes:2, autosaves:0, stateBytes:1984801, sha256:'5c6bbed16a0292f227a777786de92abdbb8b1aa14bc3c58c85e3b3d7b2bc626c',
+      sortedSha256:'2f24eab32a13d577af8db4e4be83cf2e62a1562fa011315af4125c8035d58dc8' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:421720933, uid:1644,
-      refreshes:4, autosaves:1, stateBytes:2138713, sha256:'dcc25b09a3341c7024805cbcb7b12a7a968a7417175d36f6cf9a4bf032b7738f',
-      sortedSha256:'d094039b9ac93d47bc2f40460f6a9d17437f90ead6638159bdf41b1891f5d157' },
+      refreshes:4, autosaves:1, stateBytes:2138752, sha256:'65010c7e303cc259b7b9acfde3437023ec61afe5312794fad4cb4ee28a385757',
+      sortedSha256:'506e18788c7c56091a95d7b060e8094d9f57494377982fdf218956f01badf1a9' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:705046803, uid:1689,
-      refreshes:6, autosaves:2, stateBytes:2553561, sha256:'22886d7d3a6707effe6448260aa62261373a9b7a0d3ef56cdc4f8fefe2498ff2',
-      sortedSha256:'4d1bd6ced304026ca8e8e16700f2462a8b4f3b70af21014f0e1dc7060a84a66c' }
+      refreshes:6, autosaves:2, stateBytes:2553600, sha256:'cff50d035fd6d65d31149cad9afa58708b59e8b3443427e53997439ad7c4c873',
+      sortedSha256:'13cfff270fd6db90432228c1a7de22dd132a9b587d21b24e70808400d2387c67' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:1765797802, uid:3124,
