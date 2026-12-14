@@ -4502,7 +4502,12 @@ FB.CHANGELOG = [
         if (member.alive !== false && member.role !== 'consort' && member.charId !== me.id)
           FB.materializeRoyalChild(state, sc.rulerRealmId, member.id);
       }
+      // A declared court opens on the ruler's whole genealogy, the dead included.
+      FB.materializeStartingCourtGenealogy(state, sc.rulerRealmId);
     }
+    // Command, principal and church office starts declare their family on the start.
+    if (sc.family !== undefined && !FB.adoptStartFamily(state, sc, me))
+      throw new Error(FB.T('Starting household has no matching authored person.'));
     if (!sc.rulerRealmId && !sc.existingPerson && !sc.originalPrincipal && !sc.mobilePrincipal) me.health = 8;
     /* Match ordinary start-code choices too, so replay preserves the face
        without introducing a second code format or touching the seeded stream. */
@@ -4525,7 +4530,8 @@ FB.CHANGELOG = [
       }
     }
     state.player.charId = me.id;
-    state.player.houseFounderId = me.id;
+    // A historical start may declare an ancestor as the founder of its house.
+    state.player.houseFounderId = FB.startHouseFounderId(state, sc, me);
     if (sc.mobilePrincipal) state.seed = seedCode(seedStr, bookmark.id, sc.id, provId, me.sex, me.name,
       preset.id, settIdx, cultureId, religionId, pr);
     if (sc.mobilePrincipal && !FB.adoptStartingMobilePrincipal(state, sc))

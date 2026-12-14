@@ -1450,6 +1450,17 @@ window.FBMODS = window.FBMODS || [];
         });
       });
     }
+    // A start's own family: royalCourt members bound to its person and opening actors.
+    if (own(scenario, 'family')) {
+      if (!Array.isArray(scenario.bookmarkIds) || !scenario.bookmarkIds.length)
+        fail(path + '.family', 'needs an explicit bookmark.');
+      (Array.isArray(scenario.bookmarkIds) ? scenario.bookmarkIds : []).forEach(function (id) {
+        offeringBookmarks(id, scenario).forEach(function (bookmark) {
+          const faults = FB.startFamilyFaults(scenario, bookmark);
+          if (faults.length) fail(path + '.family', faults[0]);
+        });
+      });
+    }
     if (own(scenario, 'startAge')) integerRange(scenario.startAge, 16, 80, path + '.startAge');
     for (const field of ['startCulture', 'startReligion']) {
       if (!own(scenario, field)) continue;
@@ -1618,7 +1629,8 @@ window.FBMODS = window.FBMODS || [];
         startReligion:true, revisionIdentities:true, familyPresets:true, tracks:true, trackLocations:true, hidden:true,
         rulerRealmId:true, existingPerson:true, originalPrincipal:true, mobilePrincipal:true, governmentForm:true, characterName:true, onboarding:true, requirements:true,
         system:true, systems:true, birthplaces:true, broughtFrom:true, pathIntros:true, officeFamily:true,
-        landlessRank:true, bornHere:true
+        landlessRank:true, bornHere:true,
+        family:true
       }, path);
       // A known person born at the start's own place; never claimed by default.
       if (own(scenario, 'bornHere')) {

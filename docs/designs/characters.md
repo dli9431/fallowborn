@@ -1132,7 +1132,9 @@ the household on a permanent move and keep working, while enterprises left behin
 the existing remote-ownership idle behavior.
 
 **The family tree is a recorded-family navigator, not a second simulation.** New
-campaigns record `player.houseFounderId` as the first playable head; old saves derive a
+campaigns record `player.houseFounderId` as the first playable head, or the declared
+founder of a historical start (see Historical starts begin inside their declared
+family); old saves derive a
 jump target from the earliest protagonist legend or current head without a format
 migration. Its single canvas begins from up to two recorded ancestor steps above the
 founder/current-head connection so a generated starting family includes the founder's
@@ -1710,6 +1712,12 @@ Gallo-Roman and Hispano-Roman culture definitions are authored in data/bookmark_
 Authored compact royal relatives
 
 Optional royalCourt data initializes the existing compact family before religious heads and stories attach. Actual ruler, local relatives and deceased ancestors have durable realm-derived identities, with both parent links, reciprocal spouses and explicit siblings when parents are unknown. Unknown ancestry stays absent. The visible court remains bounded to six relatives; accession and declared spouse links materialize additional people only when needed. Generated declarations remain marked generated after materialization and restore. Births add both known royal parents once, and death compaction preserves compact ancestry while removing ordinary dangling character links.
+
+Historical starts begin inside their declared family
+
+Every historical start opens on its person in place inside the best known family the data declares. A ruler start whose realm declares a royalCourt materializes the whole declaration, dead ancestors as dead records, through the ordinary royal member path and relinks it, as an existingPerson start already does for its court person. A command, original-principal, mobile-principal or church office start, whose person is not a court member, declares its family on the start (scenario.family) in the same member shape, naming the member who is the player and binding any member to an existing opening actor by actorId, so the actor and the relative are one character. Its unbound members become ordinary characters with derived ids (kin_<start>_<member>) drawn on a private stream keyed by the world seed. Siblings follow from shared parents. Relatives keep their declared homes: being in the tree does not put a relative in the household, whose membership rules are unchanged. A church office start's generated officeFamily relatives hang under declared parents when the start names them.
+
+player.houseFounderId is the declared founder when the start's court declares founderId (or the start family declares one) and that person is the start's person or an ancestor already in the tree; otherwise the start's person founds the house as before. The family tree therefore roots at the declared founder and draws the dead ancestors above the player. Elsewhere in the world the dead stay compact genealogy, and every realm's visible court stays bounded to six relatives. A start or realm without a declaration keeps its existing draws and character ids exactly. Example: data/starts_1241.js declares Batu's father Jochi (dead 1227) as founder and binds his brother Shiban to the commander of the southeast column; Peroz 476 opens with his dead father Yazdegerd II as founder and his brother Balash at court.
 
 Authored court kinship reads never treat two unknown parents as evidence of siblings. The existing court strip labels nephews, uncles, cousins and siblings through the compact graph, and keeps the effective heir marker. Regional declarations supply Clovis, Gundobad and Godegisel; the western story binds its cast references to those same people instead of installing another family. No new navigation, family subsystem or save version is introduced.
 
