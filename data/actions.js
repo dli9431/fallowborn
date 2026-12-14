@@ -1325,7 +1325,7 @@ FBDATA.actionPolicies = {
    randomness. stall: 'paused' or 'drift' limits a rule to one kind of stall.
    Target, exactly one: deed (a usable deed id), focus (a focus id the player
    can choose and does not already have), goal (a list of current-goal
-   sources: tutorial, opening, agenda, rank) or play (the Play button). */
+   sources: checklist, opening, agenda, rank) or play (the Play button). */
 FBDATA.stallNudges = [
   { id:'rest_when_hurt', when:{ healthMax:40 }, focus:'rest',
     text:'💡 Your health is low. Choose Rest and mend as your daily focus until you recover.' },
@@ -1333,7 +1333,7 @@ FBDATA.stallNudges = [
     text:'💡 Your purse is nearly empty. Choose this daily work as your focus to earn coin each day.' },
   { id:'earn_options', when:{ goldMax:2 }, deed:'livelihoods',
     text:'💡 Your purse is nearly empty. Work, training & enterprises lists the ways you can earn more.' },
-  { id:'follow_goal', goal:['tutorial', 'opening', 'agenda'],
+  { id:'follow_goal', goal:['checklist', 'opening', 'agenda'],
     text:'💡 Not sure what to do next? Your current goal is shown above Play: tap it to go where it advances.' },
   { id:'seek_match', when:{ married:false, minAge:16 }, deed:'seek_match',
     text:'💡 You are unmarried. Seek a match to start a family and secure an heir.' },

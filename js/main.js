@@ -1815,6 +1815,8 @@ FB.CHANGELOG = [
   let telemetryTimer = null;
   let telemetryResumeReported = false;
   let newGameTelemetrySeen = null;
+  // The deed the player last started in this play entry (G.noteDeedUse).
+  let lastStartedDeedId = null;
 
   const NEW_GAME_TELEMETRY_EVENTS = {
     'starting-date':'new-game-starting-date-viewed',
@@ -2004,6 +2006,7 @@ FB.CHANGELOG = [
     }
     clearTelemetryTimer();
     telemetrySession = null;
+    lastStartedDeedId = null;
     if (!telemetryEnabled()) return false;
     attachTelemetryInput();
     telemetrySession = {
@@ -2117,9 +2120,12 @@ FB.CHANGELOG = [
   G.noteNudgeUsed = function () { return noteSystemUse('nudge_used', false); };
   /* A deed or focus the player starts counts under its theme section;
      a section outside the fixed list (a new or modded one) is act_other.
-     It also restarts the what-now nudge's count of days without one. */
+     It also restarts the what-now nudge's count of days without one, and
+     a deed (not a focus) is remembered for FB.noteDeedCompleted. */
   G.noteDeedUse = function (action) {
     if (FB.ui && FB.ui.noteDeedActivity) FB.ui.noteDeedActivity();
+    if (action && typeof action.id === 'string' && FB.deeds &&
+        FB.deeds.action(action.id) === action) lastStartedDeedId = action.id;
     const defaults = FBDATA.deedSectionDefaults || {};
     const section = action && (action.section || action.group) || defaults.theme;
     const key = Object.prototype.hasOwnProperty.call(TELEMETRY_DEED_SECTIONS, section) ?
@@ -5695,8 +5701,11 @@ FB.CHANGELOG = [
     /* Time to the first one-time deed of a campaign, in every life: the
        measure of whether a new player found something to do. */
     if (s === FB.state) {
+      /* A completion that names no deed (a choice sheet or a day's deed
+         phase) belongs to the deed the player last started. */
+      const deed = typeof id === 'string' ? id : lastStartedDeedId;
       noteCampaignActivation('firstDeedDone', 'first-deed-done',
-        typeof id === 'string' && /^[a-z0-9_]{1,64}$/.test(id) ? { deed:id } : null);
+        typeof deed === 'string' && /^[a-z0-9_]{1,64}$/.test(deed) ? { deed:deed } : null);
     }
     if (!FB.tutorialLife(s)) return false;
     s.player.flags = s.player.flags || {};

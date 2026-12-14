@@ -2173,7 +2173,7 @@ usable now is suggested once (see `docs/designs/guidance.md`). Each rule has:
 - `stall` (optional): `paused` or `drift`, to offer the rule for only one kind of stall.
 - Exactly one target: `deed` (a deed id; the deed must be shown and usable), `focus` (a focus
   id the player can choose and does not already have), `goal` (a list of current-goal sources:
-  `tutorial`, `opening`, `agenda`, `rank`) or `play: true` (the Play button, while paused).
+  `checklist`, `opening`, `agenda`, `rank`) or `play: true` (the Play button, while paused).
 
 A rule whose trigger throws is skipped. The table is built-in data; it is not a JSON mod key.
 

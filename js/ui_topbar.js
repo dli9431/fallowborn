@@ -301,7 +301,7 @@ window.FB = window.FB || {};
      to work toward and can go straight to it. A pure projection of existing
      state, first match wins: the First steps checklist, an opening goal, a
      ruler agenda's open stage, then the next rank. Nothing is saved. */
-  const GOAL_ICONS = { tutorial:'🧭', opening:'🎯', agenda:'👑', rank:'⬆️' };
+  const GOAL_ICONS = { checklist:'🧭', opening:'🎯', agenda:'👑', rank:'⬆️' };
   let rankGoalKey = '', rankGoalTitle = '';
   // The next rank's title, derived at most once per game day.
   function nextRankTitle(s) {
@@ -318,7 +318,7 @@ window.FB = window.FB || {};
     const status = FB.tutorialStatus(s);
     if (!status || status.track.id !== 'first_steps') return null;
     const step = status.steps.filter(function (row) { return !row.done; })[0];
-    return step ? { kind:'tutorial', text:FB.T('Next: {step}', { step:step.label }), progress:'' } : null;
+    return step ? { kind:'checklist', text:FB.T('Next: {step}', { step:step.label }), progress:'' } : null;
   }
   function agendaGoal(s) {
     const ids = FB.stories ? FB.stories.attached(s) : [];
@@ -352,7 +352,7 @@ window.FB = window.FB || {};
       (opening ? { kind:'opening', storyId:opening.storyId, text:opening.name, progress:opening.progress } : null) ||
       agendaGoal(s) || rankGoal(s);
   };
-  // The kind of the goal now shown, for telemetry: tutorial, opening, agenda, rank or none.
+  // The kind of the goal now shown, for telemetry: checklist, opening, agenda, rank or none.
   UI.currentGoalKind = function (s) {
     const goal = UI.currentGoal(s);
     return goal ? goal.kind : 'none';
@@ -364,13 +364,13 @@ window.FB = window.FB || {};
     if (!goal) return false;
     // System reach telemetry: the player followed the goal line.
     if (FB.game && FB.game.noteSystemUse) FB.game.noteSystemUse('use_goal');
-    if (goal.kind === 'tutorial' && UI.revealTutorialGuidance) return UI.revealTutorialGuidance();
+    if (goal.kind === 'checklist' && UI.revealTutorialGuidance) return UI.revealTutorialGuidance();
     if (goal.storyId && UI.showStorySheet) {
       UI.showStorySheet(goal.storyId);
       return true;
     }
     if (goal.go === 'freedom' && UI.revealDeedAction &&
-        (UI.revealDeedAction('review_serf_tenure') || UI.revealDeedAction('review_colonate'))) return true;
+        UI.revealDeedAction(SH.freedomReviewDeedId(s))) return true;
     // The next-step hint is the Deeds next_steps section (data/actions.js).
     UI.showTab('actions');
     const hint = document.querySelector('#tab-actions [data-rise-hint], #tab-actions [data-rise-lordship], #tab-actions .path-hint');

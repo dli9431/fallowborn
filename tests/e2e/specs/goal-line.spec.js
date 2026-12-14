@@ -72,7 +72,7 @@ test('the goal line shows the next First steps step, then the next rank, and goe
 
     const first = await goalLine(page);
     expect(first.hidden).toBe(false);
-    expect(first.kind).toBe('tutorial');
+    expect(first.kind).toBe('checklist');
     expect(first.text).toMatch(/^🧭\s*Next: \S/);
     expect(first.label).toMatch(/^Current goal: Next: /);
 

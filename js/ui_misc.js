@@ -3134,6 +3134,13 @@ window.FB = window.FB || {};
   };
   setInterval(function () { UI.stallNudgeTick(); }, NUDGE_TICK_MS);
 
+  /* The Deeds review that leads a bound player toward freedom: the
+     colonate's estate review, else the serf's station review. Shared by
+     the lessons and the goal line. */
+  SH.freedomReviewDeedId = function (s) {
+    return FB.colonateTenure(s) ? FB.colonateReviewDeed().id : 'review_serf_tenure';
+  };
+
   UI.maybeSerfTenureTip = function () {
     const s = FB.state;
     const onboarding = s && FB.serfOnboardingState
@@ -3145,7 +3152,7 @@ window.FB = window.FB || {};
         coachQueue.some(function (item) {
           return item.saveHintId === 'serf_tenure';
         })) return false;
-    const tenureDeed = FB.colonateTenure(s) ? FB.colonateReviewDeed().id : 'review_serf_tenure';
+    const tenureDeed = SH.freedomReviewDeedId(s);
     const exposed = UI.revealDeedAction &&
       UI.revealDeedAction(tenureDeed);
     UI.coachmark(FB.colonateTenure(s) ? FB.T(
@@ -3438,7 +3445,7 @@ window.FB = window.FB || {};
     const s = FB.state;
     const needsFreedom = s && s.player && FB.station.isSerf(s.player, s);
     const colony = s && FB.colonateTenure(s);
-    const deed = needsFreedom ? (colony ? FB.colonateReviewDeed().id : 'review_serf_tenure') : 'buy_land';
+    const deed = needsFreedom ? SH.freedomReviewDeedId(s) : 'buy_land';
     const exposed = UI.revealDeedAction && UI.revealDeedAction(deed);
     const text = colony
       ? FB.T('Land comes after estate release. In Rank & Realm, open Review estate & freedom to arrange release; once free, Buy a plot of land appears in the same section.')

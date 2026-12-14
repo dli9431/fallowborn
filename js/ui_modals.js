@@ -10680,8 +10680,9 @@ window.FB = window.FB || {};
           ctx.outingOption = index;
           FB.queueEvent(s, ev.id, ctx);
           UI.closeModal();
-          // Names the deed for the first-deed measure before the day passes.
-          if (!market && FB.noteDeedCompleted) FB.noteDeedCompleted(s, 'go_to_town');
+          /* Completes the outing deed the player started (FB.noteDeedCompleted
+             names it) before the day passes. */
+          if (!market && FB.noteDeedCompleted) FB.noteDeedCompleted(s);
           FB.game.passDay({ skipFocus:true });
         });
       });

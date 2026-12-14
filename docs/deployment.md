@@ -119,7 +119,7 @@ are sent only when above zero, on `active-play-checkpoint`, `returned-to-title` 
 | `nudge_seen`, `nudge_used` | A what-now nudge shown (counted without input, since the game shows it), and one followed by using the control it lit. |
 
 The same events also carry the guidance the player sees at that moment, read from the game state:
-`goal_kind` (the current goal's source: `tutorial`, `opening`, `agenda`, `rank` or `none`) and
+`goal_kind` (the current goal's source: `checklist` for the First steps checklist, `opening`, `agenda`, `rank` or `none`) and
 `goals_done` (completed opening goals).
 
 What-now nudges also send the low-cardinality hint events (`hint-shown`, `hint-interacted`,
