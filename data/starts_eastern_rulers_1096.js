@@ -9,7 +9,7 @@ FBDATA.startScenarios_eastern_rulers_1096 = [
     name:'Alexios at Constantinople', desc:'Rule the empire from Constantinople in 1096, with Kilij Arslan at Nicaea across the Bosporus and western armies on the road east.',
     tier:7, profession:'noble', gold:120, prestige:150, piety:10,
     familyPresets:{ standard:{ name:'The Komnenian household', diff:'age 39 · emperor',
-      desc:'Your wife Irene Doukaina and six of your children live with you in the capital. Your daughter Theodora does not begin at your side.' } },
+      desc:'Your wife Irene Doukaina and your seven children live with you at Constantinople. Your mother Anna Dalassene and your brothers Isaac, Adrianos and Nikephoros also belong to the house.' } },
     tracks:['alexios_agenda_1096','opening_alexios_1096'],
     trackLocations:{ alexios_agenda_1096:['constantinople'], opening_alexios_1096:['constantinople'] }, onboarding:'ruler',
     intro:'You are Alexios I Komnenos, emperor at Constantinople. Kilij Arslan rules Nicaea across the Bosporus, and armies answering the pope’s call are marching toward your lands. Your governors and treasury must hold the empire together. Open your court agenda in Deeds.' },
@@ -19,7 +19,7 @@ FBDATA.startScenarios_eastern_rulers_1096 = [
     name:'Kilij Arslan at Nicaea', desc:'Rule the Sultanate of Rum from Nicaea in 1096, between the empire across the Bosporus and rival Turkish courts to the east.',
     tier:6, profession:'noble', gold:120, prestige:150, piety:10,
     familyPresets:{ standard:{ name:'The court at Nicaea', diff:'about age 17 · ruler of Rum',
-      desc:'You rule alone at seventeen. Your wife and children do not begin at your side.' } },
+      desc:'At seventeen you have no wife or children. Your brother Kulan Arslan belongs to the court at Nicaea.' } },
     tracks:['rum_agenda_1096','opening_rum_1096'],
     trackLocations:{ rum_agenda_1096:['nicaea'], opening_rum_1096:['nicaea'] }, onboarding:'ruler',
     intro:'You are Kilij Arslan I, the young Seljuk ruler at Nicaea. Alexios rules across the Bosporus, the Danishmendid court contests the east, and western armies are on the road toward you. Open your court agenda in Deeds.' }

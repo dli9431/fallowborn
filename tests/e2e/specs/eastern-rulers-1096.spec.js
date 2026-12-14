@@ -23,7 +23,7 @@ dependsOnRuntime(__filename,[
 const openings = [
   {scenario:'alexios_1096',realm:'byzantium_1096',agenda:'alexios_agenda_1096',profile:'opening_alexios_1096',
     name:'Alexios I Komnenos',age:39,culture:'greek',religion:'orthodox',tier:7,rank:4,
-    form:'administrative_monarchy',county:'constantinople',site:'constantinople',children:6,contacts:1},
+    form:'administrative_monarchy',county:'constantinople',site:'constantinople',children:7,contacts:1},
   {scenario:'kilij_arslan_1096',realm:'rum_1096',agenda:'rum_agenda_1096',profile:'opening_rum_1096',
     name:'Kilij Arslan I',age:17,culture:'turkic',religion:'sunni',tier:6,rank:3,
     form:'territorial',county:'nicaea',site:'nicaea_head',children:0,contacts:1}
@@ -71,8 +71,16 @@ test('eastern starts validate against the actual dated courts and reject mismatc
   });
   expect(result).toEqual({errors:[],accepted:[],rejected:true,pure:true,administration:'byzantine_1066',
     family:[['irene',1066,'constantinople'],['anna',1083,'constantinople'],['maria',1085,'constantinople'],
-      ['john',1087,'constantinople'],['eudokia',1094,'constantinople'],['andronikos',1091,'constantinople'],['isaac',1093,'constantinople']],
-    rum:['Kilij Arslan I',1079,null,0],sites:['constantinople','nicaea_head']});
+      ['john',1087,'constantinople'],['eudokia',1094,'constantinople'],['andronikos',1091,'constantinople'],
+      ['isaac',1093,'constantinople'],['theodora',1096,'constantinople'],
+      ['manuel_erotikos',955,undefined],['isaac_i',1007,undefined],['john_komnenos',1015,undefined],
+      ['anna_dalassene',1028,'constantinople'],['manuel_komnenos',1045,undefined],['maria_sister',1047,'constantinople'],
+      ['isaac_sebastokrator',1050,'constantinople'],['irene_alania',1055,'constantinople'],
+      ['eudokia_sister',1052,'thessaloniki'],['theodora_sister',1054,'constantinople'],
+      ['adrianos',1060,'constantinople'],['zoe_doukaina',1062,'constantinople'],
+      ['nikephoros_komnenos',1062,'constantinople'],['john_dyrrachion',1073,'dyrrachion'],
+      ['alexios_nephew',1077,'constantinople'],['adrianos_nephew',1088,'constantinople']],
+    rum:['Kilij Arslan I',1079,null,6],sites:['constantinople','nicaea_head']});
 });
 
 test('the historical picker offers the two fixed eastern identities and one existing-family option',async function ({page},info) {
@@ -171,7 +179,7 @@ for (const def of openings) {
       expect(result.spouse).toBe('Irene Doukaina');
       expect(result.children.map(function (row) {return row.slice(0,2);}).sort()).toEqual([
         ['Andronikos Komnenos',1091],['Anna Komnene',1083],['Eudokia Komnene',1094],
-        ['Isaac Komnenos',1093],['John Komnenos',1087],['Maria Komnene',1085]
+        ['Isaac Komnenos',1093],['John Komnenos',1087],['Maria Komnene',1085],['Theodora Komnene',1096]
       ]);
       expect(result.contacts).toEqual(['Kilij Arslan I']);
     } else {

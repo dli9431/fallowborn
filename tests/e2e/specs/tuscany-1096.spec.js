@@ -47,12 +47,20 @@ test('one female incumbent adopts the five counties with no invented resident fa
       one:Object.keys(s.chars).filter(function (id) { return s.chars[id].name === 'Matilda of Canossa'; }).length,
       oldRealm:!!s.realms.canossa_1096,
       counties:Object.keys(s.owner).filter(function (id) { return s.owner[id] === 'player'; }).sort(),
-      court:court.royalCourt,
+      court:{dynasty:court.royalCourt.dynasty,founderId:court.royalCourt.founderId,spouseId:court.royalCourt.spouseId,
+        rulerFatherId:court.royalCourt.rulerFatherId,rulerMotherId:court.royalCourt.rulerMotherId,
+        members:court.royalCourt.members.map(function (m) { return [m.id,m.alive !== false,m.homeProvinceId || null]; })},
       subject:s.stories.matilda_agenda_1096.subjectId === me.id,
       goals:!!s.stories.opening_matilda_1096};
   })).toEqual({name:'Matilda of Canossa',sex:'f',born:1046,culture:'italian',religion:'catholic',
     tier:5,home:'modena',site:'modena_head',expectedSite:'modena_head',spouse:null,children:[],one:1,oldRealm:false,
-    counties:['firenze','lucca','modena','pisa','siena'],court:{dynasty:'Canossa',spouseId:null,members:[]},subject:true,goals:true});
+    counties:['firenze','lucca','modena','pisa','siena'],
+    court:{dynasty:'Canossa',founderId:'adalbert_atto',spouseId:null,rulerFatherId:'boniface',rulerMotherId:'beatrice',
+      members:[['adalbert_atto',false,null],['tedald',false,null],['boniface',false,null],
+        ['frederick_ii_lorraine',false,null],['matilda_swabia',false,null],['beatrice',false,null],
+        ['beatrice_sister',false,null],['frederick_brother',false,null],['sophie_bar',false,null],
+        ['theoderic_bar',true,'nancy']]},
+    subject:true,goals:true});
 });
 
 test('all eight review boundaries preserve resources and actual politics, and goals observe each decision once', async function ({page}, info) {

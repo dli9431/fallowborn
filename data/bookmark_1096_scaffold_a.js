@@ -44,10 +44,20 @@ FBDATA.bookmarkRegions1096.west_north = {
     {"id":"normandy_1096","name":"Duchy of Normandy","color":"#6f91c8","capital":"rouen","aggression":1,"rank":2,"government":"territorial","religion":"catholic","ruler":{"sex":"m","culture":"norman","born":1061,"mar":8,"trait":"patient","generated":true},"liege":"france_1096"},
     {"id":"brittany_1096","name":"Duchy of Brittany","color":"#a8a8b8","capital":"rennes","aggression":1,"rank":2,"government":"territorial","religion":"catholic","ruler":{"sex":"m","culture":"brezhon","born":1061,"mar":8,"trait":"patient","generated":true}},
     {"id":"lower_lotharingia_1096","name":"Lower Lotharingian ducal holdings","color":"#8994a4","capital":"verdun","aggression":1,"rank":2,"government":"territorial","religion":"catholic","ruler":{"sex":"m","culture":"frankish","born":1060,"mar":8,"trait":"patient","name":"Godfrey of Bouillon"},"liege":"hre_1096",
-      royalCourt:{ spouseId:null, rulerMotherId:'ida', rulerSiblingIds:['eustace','baldwin'], members:[
-        {id:'ida',name:'Ida of Lorraine',sex:'f',born:1040,culture:'frankish',religion:'catholic',spouseId:null,homeProvinceId:'boulogne'},
-        {id:'eustace',name:'Eustace III',sex:'m',born:1057,culture:'frankish',religion:'catholic',motherId:'ida',spouseId:null,siblingIds:['ruler','baldwin'],homeProvinceId:'boulogne'},
-        {id:'baldwin',name:'Baldwin',sex:'m',born:1065,culture:'frankish',religion:'catholic',motherId:'ida',spouseId:null,siblingIds:['ruler','eustace'],homeProvinceId:'verdun'}
+      royalCourt:{ dynasty:'Boulogne', founderId:'arnulf_ii_boulogne', spouseId:null, rulerFatherId:'eustace_ii', rulerMotherId:'ida', members:[
+        {id:'arnulf_ii_boulogne',name:'Arnulf II of Boulogne',sex:'m',born:915,culture:'frankish',religion:'catholic',alive:false,died:972},
+        {id:'arnulf_iii_boulogne',name:'Arnulf III of Boulogne',sex:'m',born:940,culture:'frankish',religion:'catholic',alive:false,died:990,fatherId:'arnulf_ii_boulogne'},
+        {id:'baldwin_ii_boulogne',name:'Baldwin II of Boulogne',sex:'m',born:963,culture:'frankish',religion:'catholic',alive:false,died:1033,fatherId:'arnulf_iii_boulogne'},
+        {id:'eustace_i',name:'Eustace I of Boulogne',sex:'m',born:990,culture:'frankish',religion:'catholic',alive:false,died:1049,fatherId:'baldwin_ii_boulogne'},
+        {id:'matilda_leuven',name:'Matilda of Leuven',sex:'f',born:995,culture:'frankish',religion:'catholic',alive:false,died:1049},
+        {id:'eustace_ii',name:'Eustace II of Boulogne',sex:'m',born:1020,culture:'frankish',religion:'catholic',alive:false,died:1087,fatherId:'eustace_i',motherId:'matilda_leuven'},
+        {id:'gozelo_i',name:'Gozelo I of Lorraine',sex:'m',born:967,culture:'frankish',religion:'catholic',alive:false,died:1044},
+        {id:'godfrey_bearded',name:'Godfrey the Bearded',sex:'m',born:997,culture:'frankish',religion:'catholic',alive:false,died:1069,fatherId:'gozelo_i'},
+        {id:'godfrey_hunchback',name:'Godfrey the Hunchback',sex:'m',born:1042,culture:'frankish',religion:'catholic',alive:false,died:1076,fatherId:'godfrey_bearded'},
+        {id:'ida',name:'Ida of Lorraine',sex:'f',born:1040,culture:'frankish',religion:'catholic',fatherId:'godfrey_bearded',spouseId:null,homeProvinceId:'boulogne'},
+        {id:'eustace',name:'Eustace III',sex:'m',born:1057,culture:'frankish',religion:'catholic',fatherId:'eustace_ii',motherId:'ida',spouseId:null,homeProvinceId:'boulogne'},
+        {id:'baldwin',name:'Baldwin',sex:'m',born:1065,culture:'frankish',religion:'catholic',fatherId:'eustace_ii',motherId:'ida',spouseId:'godehilde',homeProvinceId:'verdun'},
+        {id:'godehilde',name:'Godehilde of Tosny',sex:'f',born:1068,culture:'norman',religion:'catholic',spouseId:'baldwin',homeProvinceId:'verdun'}
       ]}}
   ],
   duchies:{"ile":{"name":"Île-de-France","kingdom":"west_francia"},"normandy":{"name":"Normandy","kingdom":"west_francia"},"anjou":{"name":"Anjou","kingdom":"west_francia"},"blois":{"name":"Blois","kingdom":"west_francia"},"champagne":{"name":"Champagne","kingdom":"west_francia"},"vermandois":{"name":"Vermandois","kingdom":"west_francia"},"flanders":{"name":"Flanders","kingdom":"west_francia"},"brittany":{"name":"Brittany","kingdom":"brittany"},"penthievre":{"name":"Penthièvre","kingdom":"brittany"},"luxembourg":{"name":"Luxembourg","kingdom":"lotharingia"},"lorraine":{"name":"Lorraine","kingdom":"lotharingia"}},
@@ -127,7 +137,16 @@ FBDATA.bookmarkRegions1096.west_south = {
   realms:[
     {"id":"aquitaine_1096","name":"Duchy of Aquitaine","color":"#4f9fd0","capital":"bordeaux","aggression":1,"rank":2,"government":"territorial","religion":"catholic","ruler":{"sex":"m","culture":"occitan","born":1071,"mar":8,"trait":"patient","name":"William IX"},"liege":"france_1096"},
     {"id":"toulouse_1096","name":"County of Toulouse","color":"#b77d55","capital":"toulouse","aggression":1,"rank":1,"government":"territorial","religion":"catholic","ruler":{"sex":"m","culture":"occitan","born":1042,"mar":8,"trait":"patient","name":"Raymond IV"},"liege":"france_1096",
-      royalCourt:{ spouseId:'elvira', members:[
+      royalCourt:{ dynasty:'Toulouse', founderId:'odo_toulouse', spouseId:'elvira', rulerFatherId:'pons', rulerMotherId:'almodis', members:[
+        {id:'odo_toulouse',name:'Odo of Toulouse',sex:'m',born:832,culture:'occitan',religion:'catholic',alive:false,died:918},
+        {id:'raymond_ii',name:'Raymond II of Toulouse',sex:'m',born:865,culture:'occitan',religion:'catholic',alive:false,died:924,fatherId:'odo_toulouse'},
+        {id:'raymond_pons',name:'Raymond III Pons',sex:'m',born:895,culture:'occitan',religion:'catholic',alive:false,died:944,fatherId:'raymond_ii'},
+        {id:'raymond_toulouse',name:'Raymond of Toulouse',sex:'m',born:925,culture:'occitan',religion:'catholic',alive:false,died:972,fatherId:'raymond_pons'},
+        {id:'william_iii',name:'William III Taillefer',sex:'m',born:970,culture:'occitan',religion:'catholic',alive:false,died:1037,fatherId:'raymond_toulouse'},
+        {id:'pons',name:'Pons of Toulouse',sex:'m',born:995,culture:'occitan',religion:'catholic',alive:false,died:1060,fatherId:'william_iii'},
+        {id:'almodis',name:'Almodis of La Marche',sex:'f',born:1020,culture:'occitan',religion:'catholic',alive:false,died:1071},
+        {id:'william_iv',name:'William IV of Toulouse',sex:'m',born:1040,culture:'occitan',religion:'catholic',alive:false,died:1094,fatherId:'pons',motherId:'almodis'},
+        {id:'philippa',name:'Philippa of Toulouse',sex:'f',born:1073,culture:'occitan',religion:'catholic',fatherId:'william_iv',spouseId:null,homeProvinceId:'bordeaux'},
         {id:'elvira',name:'Elvira of Castile',sex:'f',born:1075,culture:'iberian',religion:'catholic',spouseId:'ruler',homeProvinceId:'toulouse'},
         {id:'bertrand',name:'Bertrand',sex:'m',born:1065,culture:'occitan',religion:'catholic',fatherId:'ruler',spouseId:null,homeProvinceId:'toulouse'}
       ]}}
@@ -269,7 +288,15 @@ FBDATA.bookmarkRegions1096.iberia_south = {
   realms:[
     {"id":"valencia_1096","name":"Lordship of Valencia","color":"#c49962","capital":"valencia","aggression":1,"rank":1,"government":"territorial","religion":"catholic",
       "ruler":{"name":"Rodrigo Diaz","sex":"m","culture":"iberian","born":1048,"mar":8,"trait":"patient"},
-      "royalCourt":{"dynasty":"Diaz","spouseId":"jimena_diaz","members":[
+      "royalCourt":{"dynasty":"Diaz","founderId":"lain_calvo","spouseId":"jimena_diaz","rulerFatherId":"diego_lainez","rulerMotherId":"teresa_rodriguez","members":[
+        {"id":"lain_calvo","name":"Laín Calvo","sex":"m","born":870,"culture":"iberian","religion":"catholic","alive":false,"died":930},
+        {"id":"fernando_lainez","name":"Fernando Laínez","sex":"m","born":900,"culture":"iberian","religion":"catholic","alive":false,"died":960,"fatherId":"lain_calvo"},
+        {"id":"lain_fernandez","name":"Laín Fernández","sex":"m","born":930,"culture":"iberian","religion":"catholic","alive":false,"died":990,"fatherId":"fernando_lainez"},
+        {"id":"nuno_lainez","name":"Nuño Laínez","sex":"m","born":960,"culture":"iberian","religion":"catholic","alive":false,"died":1020,"fatherId":"lain_fernandez"},
+        {"id":"lain_nunez","name":"Laín Núñez","sex":"m","born":990,"culture":"iberian","religion":"catholic","alive":false,"died":1050,"fatherId":"nuno_lainez"},
+        {"id":"diego_lainez","name":"Diego Laínez","sex":"m","born":1020,"culture":"iberian","religion":"catholic","alive":false,"died":1058,"fatherId":"lain_nunez"},
+        {"id":"rodrigo_alvarez","name":"Rodrigo Álvarez","sex":"m","born":995,"culture":"iberian","religion":"catholic","alive":false,"died":1050},
+        {"id":"teresa_rodriguez","name":"Teresa Rodríguez","sex":"f","born":1023,"culture":"iberian","religion":"catholic","alive":false,"died":1058,"fatherId":"rodrigo_alvarez"},
         {"id":"jimena_diaz","name":"Jimena Diaz","sex":"f","born":1046,"culture":"iberian","religion":"catholic","spouseId":"ruler","homeProvinceId":"valencia"},
         {"id":"diego_rodriguez","name":"Diego Rodriguez","sex":"m","born":1075,"culture":"iberian","religion":"catholic","fatherId":"ruler","motherId":"jimena_diaz","spouseId":null,"homeProvinceId":"valencia"},
         {"id":"cristina_rodriguez","name":"Cristina Rodriguez","sex":"f","born":1076,"culture":"iberian","religion":"catholic","fatherId":"ruler","motherId":"jimena_diaz","spouseId":null,"homeProvinceId":"valencia"},
