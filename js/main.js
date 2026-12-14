@@ -1997,6 +1997,7 @@ FB.CHANGELOG = [
     clearTelemetryTimer();
     telemetrySession = null;
     if (!telemetryEnabled()) return false;
+    attachTelemetryInput();
     telemetrySession = {
       id:newTelemetryEntryId(),
       entryType:entryType,
@@ -2053,9 +2054,17 @@ FB.CHANGELOG = [
   }
 
   function noteTelemetryInput() { telemetryInputAt = Date.now(); }
-  ['pointerdown', 'mousedown', 'touchstart', 'keydown'].forEach(function (type) {
-    document.addEventListener(type, noteTelemetryInput, { capture:true, passive:true });
-  });
+  /* The input listeners exist only where telemetry runs: they are attached
+     once, by the first play entry that passes the telemetry gate, so other
+     origins (itch, file://, test hosts) never carry them. */
+  let telemetryInputAttached = false;
+  function attachTelemetryInput() {
+    if (telemetryInputAttached) return;
+    telemetryInputAttached = true;
+    ['pointerdown', 'mousedown', 'touchstart', 'keydown'].forEach(function (type) {
+      document.addEventListener(type, noteTelemetryInput, { capture:true, passive:true });
+    });
+  }
 
   /* Counts one deliberate use of a system in the current play entry.
      unprompted marks a use the game makes on the player's behalf
