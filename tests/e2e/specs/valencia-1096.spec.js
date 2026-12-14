@@ -37,7 +37,9 @@ test('Valencia offers one existing ruler at its urban anchor and retains its res
       pure:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter() };
   });
   expect(result).toEqual({ errors:[], bookmarks:['1096'], form:'territorial', tier:4, local:true, away:false,
-    family:['jimena_diaz','diego_rodriguez','cristina_rodriguez','maria_rodriguez'], counties:['valencia'],
+    family:['lain_calvo','fernando_lainez','lain_fernandez','nuno_lainez','lain_nunez','diego_lainez',
+      'rodrigo_alvarez','teresa_rodriguez','jimena_diaz','diego_rodriguez','cristina_rodriguez','maria_rodriguez'],
+    counties:['valencia'],
     anchor:'valencia', murviedro:true, communities:[['andalusi','sunni',7500],['iberian','catholic',2500]],
     storyline:['valencia_agenda_1096'], tracks:['valencia_agenda_1096','valencia_opening_profile_1096'], pure:true });
 });

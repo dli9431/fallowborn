@@ -164,7 +164,18 @@ FBDATA.bookmarkRevisionContent_1096_italy_north = {
     {id:'lucca', name:'Lucca', x:10.5, y:43.84, terrain:'hills', duchy:'tuscany', realm:'canossa_1096', culture:'italian', religion:'catholic', dev:5}
   ],
   realms:[
-    {id:'canossa_1096', name:'Canossa lands', color:'#8daa62', capital:'modena', aggression:0, rank:2, religion:'catholic', government:'territorial', ruler:{sex:'f', culture:'italian', born:1046, mar:8, trait:'patient', name:'Matilda of Canossa'}, royalCourt:{dynasty:'Canossa', spouseId:null, members:[]}},
+    {id:'canossa_1096', name:'Canossa lands', color:'#8daa62', capital:'modena', aggression:0, rank:2, religion:'catholic', government:'territorial', ruler:{sex:'f', culture:'italian', born:1046, mar:8, trait:'patient', name:'Matilda of Canossa'}, royalCourt:{dynasty:'Canossa', founderId:'adalbert_atto', spouseId:null, rulerFatherId:'boniface', rulerMotherId:'beatrice', members:[
+      {id:'adalbert_atto', name:'Adalbert Atto', sex:'m', born:915, culture:'italian', religion:'catholic', alive:false, died:988},
+      {id:'tedald', name:'Tedald of Canossa', sex:'m', born:960, culture:'italian', religion:'catholic', alive:false, died:1012, fatherId:'adalbert_atto'},
+      {id:'boniface', name:'Boniface of Canossa', sex:'m', born:985, culture:'italian', religion:'catholic', alive:false, died:1052, fatherId:'tedald'},
+      {id:'frederick_ii_lorraine', name:'Frederick II of Lorraine', sex:'m', born:995, culture:'frankish', religion:'catholic', alive:false, died:1026},
+      {id:'matilda_swabia', name:'Matilda of Swabia', sex:'f', born:988, culture:'german', religion:'catholic', alive:false, died:1032},
+      {id:'beatrice', name:'Beatrice of Lorraine', sex:'f', born:1020, culture:'frankish', religion:'catholic', alive:false, died:1076, fatherId:'frederick_ii_lorraine', motherId:'matilda_swabia'},
+      {id:'beatrice_sister', name:'Beatrice of Canossa', sex:'f', born:1042, culture:'italian', religion:'catholic', alive:false, died:1053, fatherId:'boniface', motherId:'beatrice'},
+      {id:'frederick_brother', name:'Frederick of Canossa', sex:'m', born:1044, culture:'italian', religion:'catholic', alive:false, died:1055, fatherId:'boniface', motherId:'beatrice'},
+      {id:'sophie_bar', name:'Sophie of Bar', sex:'f', born:1018, culture:'frankish', religion:'catholic', alive:false, died:1093, fatherId:'frederick_ii_lorraine', motherId:'matilda_swabia'},
+      {id:'theoderic_bar', name:'Thierry of Bar', sex:'m', born:1045, culture:'frankish', religion:'catholic', motherId:'sophie_bar', spouseId:null, homeProvinceId:'nancy'}
+    ]}},
     {id:'venice_1096', name:'Venice', color:'#2f8f8f', capital:'venezia', aggression:0, rank:2, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'italian', born:1060, mar:8, trait:'patient', generated:true}, techTraditions:['latin', 'byzantine']}
   ],
   duchies:{
@@ -233,7 +244,15 @@ FBDATA.bookmarkRevisionContent_1096_italy_south = {
   ],
   realms:[
     {id:'papacy_1096', name:'Papal temporal court', color:'#e8e0b0', capital:'roma', aggression:0, rank:3, religion:'catholic', government:'ecclesiastical_principality', ruler:{sex:'m', culture:'frankish', born:1035, mar:8, trait:'patient', name:'Urban II'}, ecclesiastical:{profileId:'papal_temporal_1066', officeId:'catholic', institutionId:null}},
-    {id:'bohemond_lordships_1096', name:'Bohemond’s Apulian lordships', color:'#ab794e', capital:'taranto', aggression:0, rank:1, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'norman', born:1054, mar:8, trait:'patient', name:'Bohemond'}, royalCourt:{spouseId:null, members:[]}},
+    {id:'bohemond_lordships_1096', name:'Bohemond’s Apulian lordships', color:'#ab794e', capital:'taranto', aggression:0, rank:1, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'norman', born:1054, mar:8, trait:'patient', name:'Bohemond'}, royalCourt:{dynasty:'Hauteville', founderId:'tancred_hauteville', spouseId:null, rulerFatherId:'robert_guiscard', rulerMotherId:'alberada', members:[
+      {id:'tancred_hauteville', name:'Tancred of Hauteville', sex:'m', born:980, culture:'norman', religion:'catholic', alive:false, died:1041},
+      {id:'robert_guiscard', name:'Robert Guiscard', sex:'m', born:1015, culture:'norman', religion:'catholic', alive:false, died:1085, fatherId:'tancred_hauteville'},
+      {id:'alberada', name:'Alberada of Buonalbergo', sex:'f', born:1033, culture:'norman', religion:'catholic', spouseId:null, homeProvinceId:'bari'},
+      {id:'sikelgaita', name:'Sikelgaita', sex:'f', born:1040, culture:'lombard', religion:'catholic', alive:false, died:1090},
+      {id:'emma', name:'Emma of Hauteville', sex:'f', born:1055, culture:'norman', religion:'catholic', fatherId:'robert_guiscard', motherId:'alberada', spouseId:null, homeProvinceId:'bari'},
+      {id:'tancred', name:'Tancred', sex:'m', born:1075, culture:'norman', religion:'catholic', motherId:'emma', spouseId:null, homeProvinceId:'bari'},
+      {id:'guy', name:'Guy of Hauteville', sex:'m', born:1061, culture:'norman', religion:'catholic', fatherId:'robert_guiscard', motherId:'sikelgaita', spouseId:null, homeProvinceId:'salerno'}
+    ]}},
     {id:'apulia_1096', name:'Duchy of Apulia and Calabria', color:'#b87945', capital:'foggia', aggression:0, rank:2, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'norman', born:1060, mar:8, trait:'patient', generated:true}},
     {id:'capua_1096', name:'Capuan court', color:'#c98f4a', capital:'capua', aggression:0, rank:1, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'norman', born:1060, mar:8, trait:'patient', generated:true}},
     {id:'sicily_1096', name:'County of Sicily', color:'#5f9f72', capital:'palermo', aggression:0, rank:1, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'norman', born:1030, mar:8, trait:'patient', name:'Roger I'}},
@@ -411,14 +430,31 @@ FBDATA.bookmarkRevisionContent_1096_balkans = {
     {id:'zadar', name:'Zadar', x:15.23, y:44.12, terrain:'hills', duchy:'croatia', realm:'croatia_1096', culture:'slavic', religion:'catholic', dev:4, communities:[{culture:'slavic', religion:'catholic', populationShare0:6500}, {culture:'italian', religion:'catholic', populationShare0:3500}]}
   ],
   realms:[
-    {id:'byzantium_1096', name:'Byzantine Empire', color:'#a04fb0', capital:'constantinople', aggression:0, rank:4, religion:'orthodox', government:'administrative_monarchy', ruler:{sex:'m', culture:'greek', born:1057, mar:8, trait:'patient', name:'Alexios I Komnenos'}, royalCourt:{dynasty:'Komnenos', spouseId:'irene', members:[
+    {id:'byzantium_1096', name:'Byzantine Empire', color:'#a04fb0', capital:'constantinople', aggression:0, rank:4, religion:'orthodox', government:'administrative_monarchy', ruler:{sex:'m', culture:'greek', born:1057, mar:8, trait:'patient', name:'Alexios I Komnenos'}, royalCourt:{dynasty:'Komnenos', founderId:'manuel_erotikos', spouseId:'irene', rulerFatherId:'john_komnenos', rulerMotherId:'anna_dalassene', members:[
       {id:'irene', name:'Irene Doukaina', sex:'f', born:1066, culture:'greek', religion:'orthodox', spouseId:'ruler', homeProvinceId:'constantinople'},
       {id:'anna', name:'Anna Komnene', sex:'f', born:1083, culture:'greek', religion:'orthodox', fatherId:'ruler', motherId:'irene', homeProvinceId:'constantinople'},
       {id:'maria', name:'Maria Komnene', sex:'f', born:1085, culture:'greek', religion:'orthodox', fatherId:'ruler', motherId:'irene', homeProvinceId:'constantinople'},
       {id:'john', name:'John Komnenos', sex:'m', born:1087, culture:'greek', religion:'orthodox', fatherId:'ruler', motherId:'irene', homeProvinceId:'constantinople'},
       {id:'eudokia', name:'Eudokia Komnene', sex:'f', born:1094, culture:'greek', religion:'orthodox', fatherId:'ruler', motherId:'irene', homeProvinceId:'constantinople'},
       {id:'andronikos', name:'Andronikos Komnenos', sex:'m', born:1091, culture:'greek', religion:'orthodox', fatherId:'ruler', motherId:'irene', homeProvinceId:'constantinople'},
-      {id:'isaac', name:'Isaac Komnenos', sex:'m', born:1093, culture:'greek', religion:'orthodox', fatherId:'ruler', motherId:'irene', homeProvinceId:'constantinople'}
+      {id:'isaac', name:'Isaac Komnenos', sex:'m', born:1093, culture:'greek', religion:'orthodox', fatherId:'ruler', motherId:'irene', homeProvinceId:'constantinople'},
+      {id:'theodora', name:'Theodora Komnene', sex:'f', born:1096, culture:'greek', religion:'orthodox', fatherId:'ruler', motherId:'irene', spouseId:null, homeProvinceId:'constantinople'},
+      {id:'manuel_erotikos', name:'Manuel Erotikos Komnenos', sex:'m', born:955, culture:'greek', religion:'orthodox', alive:false, died:1020},
+      {id:'isaac_i', name:'Isaac I Komnenos', sex:'m', born:1007, culture:'greek', religion:'orthodox', alive:false, died:1060, fatherId:'manuel_erotikos'},
+      {id:'john_komnenos', name:'John Komnenos', sex:'m', born:1015, culture:'greek', religion:'orthodox', alive:false, died:1067, fatherId:'manuel_erotikos'},
+      {id:'anna_dalassene', name:'Anna Dalassene', sex:'f', born:1028, culture:'greek', religion:'orthodox', spouseId:null, homeProvinceId:'constantinople'},
+      {id:'manuel_komnenos', name:'Manuel Komnenos', sex:'m', born:1045, culture:'greek', religion:'orthodox', alive:false, died:1071, fatherId:'john_komnenos', motherId:'anna_dalassene'},
+      {id:'maria_sister', name:'Maria Komnene', sex:'f', born:1047, culture:'greek', religion:'orthodox', fatherId:'john_komnenos', motherId:'anna_dalassene', spouseId:null, homeProvinceId:'constantinople'},
+      {id:'isaac_sebastokrator', name:'Isaac Komnenos', sex:'m', born:1050, culture:'greek', religion:'orthodox', fatherId:'john_komnenos', motherId:'anna_dalassene', spouseId:'irene_alania', homeProvinceId:'constantinople'},
+      {id:'irene_alania', name:'Irene of Alania', sex:'f', born:1055, culture:'georgian', religion:'orthodox', spouseId:'isaac_sebastokrator', homeProvinceId:'constantinople'},
+      {id:'eudokia_sister', name:'Eudokia Komnene', sex:'f', born:1052, culture:'greek', religion:'orthodox', fatherId:'john_komnenos', motherId:'anna_dalassene', spouseId:null, homeProvinceId:'thessaloniki'},
+      {id:'theodora_sister', name:'Theodora Komnene', sex:'f', born:1054, culture:'greek', religion:'orthodox', fatherId:'john_komnenos', motherId:'anna_dalassene', spouseId:null, homeProvinceId:'constantinople'},
+      {id:'adrianos', name:'Adrianos Komnenos', sex:'m', born:1060, culture:'greek', religion:'orthodox', fatherId:'john_komnenos', motherId:'anna_dalassene', spouseId:'zoe_doukaina', homeProvinceId:'constantinople'},
+      {id:'zoe_doukaina', name:'Zoe Doukaina', sex:'f', born:1062, culture:'greek', religion:'orthodox', spouseId:'adrianos', homeProvinceId:'constantinople'},
+      {id:'nikephoros_komnenos', name:'Nikephoros Komnenos', sex:'m', born:1062, culture:'greek', religion:'orthodox', fatherId:'john_komnenos', motherId:'anna_dalassene', spouseId:null, homeProvinceId:'constantinople'},
+      {id:'john_dyrrachion', name:'John Komnenos', sex:'m', born:1073, culture:'greek', religion:'orthodox', fatherId:'isaac_sebastokrator', motherId:'irene_alania', spouseId:null, homeProvinceId:'dyrrachion'},
+      {id:'alexios_nephew', name:'Alexios Komnenos', sex:'m', born:1077, culture:'greek', religion:'orthodox', fatherId:'isaac_sebastokrator', motherId:'irene_alania', spouseId:null, homeProvinceId:'constantinople'},
+      {id:'adrianos_nephew', name:'Adrianos Komnenos', sex:'m', born:1088, culture:'greek', religion:'orthodox', fatherId:'isaac_sebastokrator', motherId:'irene_alania', spouseId:null, homeProvinceId:'constantinople'}
     ]}, administrationProfileId:'byzantine_1066', techTraditions:['byzantine']},
     {id:'duklja_rascia_1096', name:'Duklja and Rascia', color:'#7f6fbf', capital:'kotor', aggression:0, rank:2, religion:'orthodox', government:'territorial', ruler:{sex:'m', culture:'slavic', born:1060, mar:8, trait:'patient', generated:true}},
     {id:'croatia_1096', name:'Croatian court', color:'#4f9fbf', capital:'knin', aggression:0, rank:3, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'slavic', born:1060, mar:8, trait:'patient', generated:true}}
