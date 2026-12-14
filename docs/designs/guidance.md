@@ -11,10 +11,10 @@ The game shows at most one current goal. It is a pure projection of existing sta
 1. tutorial: while the First steps checklist is active, its first unfinished step, read as Next: {step}. The Ruling a court track has no goal of its own, so a ruler's goal comes from the sources below.
 2. opening: the first open goal of the player's opening profile, with its earnings or reserve progress (FB.openingGoals.current in js/story_opening_goals.js, which shares its progress text with the profile sheet). A goal that belongs to an office the player no longer holds is skipped.
 3. agenda: the current stage of an open ruler agenda, with the stage's opening date while it waits.
-4. rank: for a serf, Buy your freedom with the purse against the freedom price; otherwise Next rank: {title}, the next tier's title. The title is derived at most once per game day. A leader of a mobile following and a holder of a personal rank have no rank goal, as in the Self panel's next-step hint.
+4. rank: for a serf, Buy your freedom with the purse against the freedom price; otherwise Next rank: {title}, the next tier's title. The title is derived at most once per game day. A leader of a mobile following and a holder of a personal rank have no rank goal, as in the Deeds next-steps hint.
 5. none: no goal is shown when no source applies, in observer mode, after the player's death and while choosing a place on the map.
 
-Following the goal goes where it is advanced: the tutorial checklist in Deeds, the opening profile's or agenda's story sheet, the freedom review in Deeds (review_serf_tenure, or review_colonate for a colonus), or otherwise the Self panel scrolled to its next-step hint.
+Following the goal goes where it is advanced: the tutorial checklist in Deeds, the opening profile's or agenda's story sheet, the freedom review in Deeds (review_serf_tenure, or review_colonate for a colonus), or otherwise Deeds scrolled to its next-steps section hint.
 
 Authors give a start a goal through the existing opening_profile and ruler_agenda story declarations (docs/MODDING.md); no new data format is involved, and a start without either still has its rank goal.
 

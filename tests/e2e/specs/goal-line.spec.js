@@ -89,11 +89,10 @@ test('the goal line shows the next First steps step, then the next rank, and goe
     expect(rank.kind).toBe('rank');
     expect(rank.text).toMatch(/Next rank: \S/);
 
+    // The rank goal opens Deeds at its next-step hint.
     await page.locator('#goal-line').click();
-    await expect(page.locator('#tab-char')).toBeVisible();
-    expect(await page.evaluate(function () {
-      return !!document.querySelector('#tab-char [data-rise-hint], #tab-char [data-rise-lordship], #tab-char .path-hint');
-    })).toBe(true);
+    await expect(page.locator('#tab-actions')).toBeVisible();
+    await expect(page.locator('#tab-actions .path-hint').first()).toBeVisible();
 
     // Observer mode shows no goal.
     expect(await page.evaluate(function () {
@@ -130,8 +129,8 @@ test('a serf sees the freedom price against the purse, and the line follows the 
     await page.locator('#goal-line').click();
     expect(await page.evaluate(function () {
       const deed = document.querySelector('[data-action-id="review_serf_tenure"], [data-action-id="review_colonate"]');
-      const self = document.getElementById('tab-char');
-      return !!(deed && deed.getClientRects().length) || !!(self && self.getClientRects().length);
+      const hint = document.querySelector('#tab-actions .path-hint');
+      return !!(deed && deed.getClientRects().length) || !!(hint && hint.getClientRects().length);
     })).toBe(true);
   });
 

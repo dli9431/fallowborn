@@ -358,7 +358,7 @@ window.FB = window.FB || {};
     return goal ? goal.kind : 'none';
   };
   /* Go where the current goal is advanced: the checklist, the goal's story
-     sheet, the freedom review in Deeds, or the next-rank hint in Self. */
+     sheet, the freedom review in Deeds, or the next-step hint in Deeds. */
   UI.goToCurrentGoal = function () {
     const s = FB.state, goal = s && UI.currentGoal(s);
     if (!goal) return false;
@@ -371,8 +371,9 @@ window.FB = window.FB || {};
     }
     if (goal.go === 'freedom' && UI.revealDeedAction &&
         (UI.revealDeedAction('review_serf_tenure') || UI.revealDeedAction('review_colonate'))) return true;
-    UI.showTab('char');
-    const hint = document.querySelector('#tab-char [data-rise-hint], #tab-char [data-rise-lordship], #tab-char .path-hint');
+    // The next-step hint is the Deeds next_steps section (data/actions.js).
+    UI.showTab('actions');
+    const hint = document.querySelector('#tab-actions [data-rise-hint], #tab-actions [data-rise-lordship], #tab-actions .path-hint');
     if (hint) hint.scrollIntoView({ block:'center' });
     return true;
   };
