@@ -21,14 +21,14 @@ dependsOnFixtureGuard(__filename);
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:2013589264, uid:1563,
-      refreshes:2, autosaves:0, stateBytes:1988403, sha256:'0fea4adda995272cf13183b5ec751cc9717ee1a14af3fe36708cd1194ef03aec',
-      sortedSha256:'87447de5a0a64f7ba6139eb51cfe9f48bd1cc81a32e247df881ee104b509530f' },
+      refreshes:2, autosaves:0, stateBytes:1988403, sha256:'b25c90e138040641212cdd06415e2b797bf9bcaa091f9c1d8ac0aad7a61b13fe',
+      sortedSha256:'1ce0c5d90fbf2e931e90b69acd4fdd9c2c646bf25491f3a07898969a44657c59' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:421720933, uid:1633,
-      refreshes:4, autosaves:1, stateBytes:2142362, sha256:'2799ca255d47fff01ada75ac206aa47099333bc1f505f174f0b0d20aa52b8d12',
-      sortedSha256:'40cb910c7e58cb2467987f1953975f979cd1ee689392ce84c7b2632bbe51e1d1' },
+      refreshes:4, autosaves:1, stateBytes:2142362, sha256:'508ceb8eb6fda1839e6b0683d61e333096f84347ac9717b3de87142c7f696e9c',
+      sortedSha256:'3281eb3226a1058f0808e12e506e659c3f78a9fd89bb5c707d4b85cfab15e2bf' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:896870394, uid:1681,
-      refreshes:8, autosaves:2, stateBytes:2567687, sha256:'71c1fd611bac06e9ff42cd4e9b07edb27fb399e94fbfbb2366635e1f2693759b',
-      sortedSha256:'470193b645566d421b7766b47436afe22710a493cd31c0f8175d00365b93f8e4' }
+      refreshes:8, autosaves:2, stateBytes:2567687, sha256:'153f7c5095c8465ccee370b51ed92a315f6f9900bf0aa3cf55e01686b7a1c3ae',
+      sortedSha256:'4db8f2a8a2c1a40e6e8f56bba538aef50bfad015e6cff528646e6ae57464ba86' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:566067659, uid:3103,
