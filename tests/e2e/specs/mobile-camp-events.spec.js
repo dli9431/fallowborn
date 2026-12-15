@@ -13,6 +13,9 @@ dependsOnRuntime(__filename,['data/events_public_life.js','data/events_household
   'js/mobile_confederations.js','js/mobile_command.js','js/story_expedition_preparation.js',
   'js/story_expedition_program.js','js/governments.js','js/starts.js','js/systems.js','js/model.js',
   'js/main.js','js/fortifications.js','data/bookmark_sources.js','js/bookmark_setup.js']);
+// The pinned leader names come from the seeded 1204 and 476 worlds, including
+// the historical families their bookmarks declare. This line only adds inputs.
+dependsOnRuntime(__filename,['data/cultures.js','data/bookmark_1204.js','data/bookmark_476.js']);
 
 test.describe.configure({mode:'parallel'});
 
@@ -21,10 +24,12 @@ const LATE=NAMES.map(function (name) {return 'late_camp_'+name;});
 const LATER=NAMES.map(function (name) {return 'later_camp_'+name;});
 function of(prefix,names) {return names.map(function (name) {return prefix+'_camp_'+name;});}
 const LEADER=['pasture_quarrel','welcome_thin','trampled_crop'];
-const PONTIC='CAMP-476-pontic_leader_476-cherson-m-Savac-standard-0-turkic.tengri';
+const PONTIC='CAMP-476-pontic_leader_476-cherson-m-Ozmis-standard-0-turkic.tengri';
 // A following's leader has no fixed name: the seeded stream of the current
-// 1204 world names him, so this canonical code changes with that world.
-const QIPCHAQ='CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri';
+// 1204 world names him, so this canonical code changes with that world. It
+// last moved when the 476 and 1204 bookmarks began declaring historical
+// families (Savac to Ozmis, Konchak to Chorpan).
+const QIPCHAQ='CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Chorpan-standard-0-turkic.tengri';
 // A start code without its name part. Only the first part seeds the stream,
 // and a leader without a fixed name takes the name his following gives him.
 function unnamed(code) {const parts=code.split('-');parts[5]='';return parts.join('-');}

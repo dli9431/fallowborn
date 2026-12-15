@@ -12,6 +12,7 @@ dependsOnRuntime(__filename,['js/mobile_confederations.js','js/mobile_columns.js
   'data/starts_mobile_leaders.js','data/bookmark_1204_terrain.js','data/systems.js']);
 // The native leader's name in the code comes from the culture's name pools.
 dependsOnRuntime(__filename,['data/cultures.js']);
+dependsOnRuntime(__filename,['data/bookmark_1204.js']);
 
 async function begin(page,info,kind,role) {
   if (kind==='native') {
@@ -19,7 +20,7 @@ async function begin(page,info,kind,role) {
     // world names him from his culture and faith, so this canonical code
     // changes with that world. The begun code's name is the leader's own.
     await startHistoricalGame(page,info,{bookmark:'1204',
-      code:'CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri'});
+      code:'CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Chorpan-standard-0-turkic.tengri'});
     expect(await page.evaluate(function () {
       const me=FB.state.chars[FB.state.player.charId];
       return {named:FB.state.seed.split('-')[5]===me.name,faith:me.religion,
