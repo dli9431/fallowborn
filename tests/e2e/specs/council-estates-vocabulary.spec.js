@@ -567,6 +567,25 @@ test('a JSON mod motion from the effect vocabulary is carried and applied, weigh
       out.otherRule = otherForm ? FB.institutionRule(s, 'estates', otherForm).id : null;
       p.gold = Math.max(p.gold, 100);
       FB.parliamentEnsure(s);
+      /* The seeded court decides no bloc's size here: the player's house stays
+         outside the crown bloc, and the liege's vassals join it, the most
+         influential first, until the crown holds the customary majority. */
+      s.politics.allegiances.player = { blocId:'independent:player', reviewedYear:s.date.year };
+      const vassals = FB.politicalCourt(s).houses.filter(function (house) {
+        return !house.isRuler && !house.isPlayer;
+      }).sort(function (a, b) { return b.influence - a.influence || (a.id < b.id ? -1 : 1); });
+      function crownHolds() {
+        const summary = FB.politicalSummary(s);
+        return summary.blocs.some(function (bloc) {
+          return bloc.archetypeId === 'crown' && bloc.influence >= summary.majority;
+        });
+      }
+      while (!crownHolds() && vassals.length) {
+        const house = vassals.shift();
+        s.realms[house.id].favor = 40;
+        s.politics.allegiances[house.id] = { blocId:'crown', reviewedYear:s.date.year };
+      }
+      out.crownMajority = crownHolds();
       out.status = FB.parliamentMotionStatus(s, 'vocab_charter_motion');
       const aid0 = FB.parliamentAid(s), prestige0 = p.prestige;
       const standing0 = FB.standingOf(s, { kind:'realm', id:p.liege });
@@ -615,6 +634,7 @@ test('a JSON mod motion from the effect vocabulary is carried and applied, weigh
     if (result.otherRule !== null) expect(result.otherRule, 'another form keeps the default row').toBe('customary_estates');
     expect(result.status).toEqual(expect.objectContaining({ ready:true }));
     expect(result.begun).toBe(true);
+    expect(result.crownMajority, 'the crown bloc holds the customary majority').toBe(true);
     expect(result.crown, 'the crown bloc sits').toBe(1);
     expect(result.others, 'other blocs with influence sit').toBeGreaterThan(0);
     expect(result.tally).toEqual(result.declared);
