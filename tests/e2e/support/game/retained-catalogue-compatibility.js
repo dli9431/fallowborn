@@ -257,14 +257,17 @@ function registerJourneyCases(fixture,getOld) {
     await page.waitForFunction(function () { return window.__finishedLoads === 2; });
     expect(await retention(page,old,fixture)).toMatchObject({same:true,rng:true,uid:true,converted:true,stored:old.configuration});
   });
-test('an unchanged modded catalogue loads without declarations and an additive catalogue without a declaration still rejects',async function ({page},info) {
+test('an unchanged modded catalogue loads without declarations',async function ({page},info) {
   const old = getOld();
   await seedConfiguration(page,old.configuration,old.save);
   await installSource(page,fixture,{phase:'old'});
   await openGame(page,info);
   expect(await page.evaluate(function (data) { return FB.mods.saveCompatibility(data); },old.save)).toEqual({compatible:true,path:null,transition:null});
   await load(page,old.save);
-  await currentPage(page,fixture,{declaration:'missing'});
+});
+test('an additive catalogue without a declaration still rejects',async function ({page},info) {
+  const old = getOld();
+  await currentPage(page,fixture,{declaration:'missing'},info,old);
   expect(await page.evaluate(function (data) { return FB.mods.saveCompatibility(data); },old.save)).toEqual({compatible:false,path:expect.any(String),transition:null});
   expect(await page.evaluate(function (data) { return FB.game.loadData(data); },old.save)).toBe(false);
 });
