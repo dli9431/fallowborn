@@ -98,7 +98,8 @@ test('Batu opens inside the Chinggisid tree and commands his brother and cousins
       kublai:[false, 'chach', false] },
     cousins:[ids.ogodei, 'kin_batu_1241_sorghaghtani', 'kin_batu_1241_mutukan'],
     ogodei:['kin_batu_1241_toregene', ids.ogodei],
-    sartaq:[true, true, true, 'atil']
+    // His declared home is the Volga camp, so he is Batu's child but not in the household at Volodymyr.
+    sartaq:[true, true, false, 'atil']
   });
   // One loader call, off the shared stream and the character counter.
   expect(await probe(page)).toEqual([{ name:'adoptStartFamily', result:true, same:true }]);
