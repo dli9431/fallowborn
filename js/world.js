@@ -3737,7 +3737,7 @@ window.FB = window.FB || {};
         religion: r.religion || (cap ? cap.religion : null),
         alive: true,
         ruler: makeRuler(cap ? cap.culture : FB.eraDefaultCulture(state), r.ruler,
-          state.date.year, state),
+          state.date.year, state, r.id),
         war: null, op: 0
       };
       if (r.titleKind && r.titleId) {
@@ -3762,7 +3762,12 @@ window.FB = window.FB || {};
     }
     FB.invalidateRealmCache();
     FB.initializeRoyalCourts(state, FBDATA.realms);
-    if (FB.governments.support) FB.governments.support.initialize(state, FBDATA.realms);
+    // One private stream per polity, so a declared public office moves no other.
+    if (FB.governments.support) FBDATA.realms.forEach(function (d) {
+      creationDraw(state, d.id, 'support', function () {
+        FB.governments.support.initialize(state, [d]);
+      });
+    });
     FB.ensureReligiousHeads(state);
     FB.ensureDynasticState(state);
     if (FB.authoritySeedCommunities)
@@ -3880,8 +3885,10 @@ window.FB = window.FB || {};
         (localIdentity && localIdentity.religion) ||
         capitalProvince.religion || null,
       alive: true, ruler: makeRuler(culture, null,
-        state.date && state.date.year, state), war: null,
-      op: 0, generated: true, favor: FB.ri(-15, 15) // the house's standing at its liege's court
+        state.date && state.date.year, state, opts.id), war: null,
+      op: 0, generated: true,
+      // the house's standing at its liege's court
+      favor: creationDraw(state, opts.id, 'favor', function () { return FB.ri(-15, 15); })
     };
     state.realms[r.id] = r;
     if (opts.titleKind) FB.setRealmTitle(state, r, opts.titleKind, opts.titleId, opts.titlePlace);
@@ -3946,7 +3953,23 @@ window.FB = window.FB || {};
      Runtime mod application refreshes it when the data-backed pool changes. */
   FB.RULER_TRAITS = FBDATA.rulerTraits;
 
-  function makeRuler(culture, authored, year, state) {
+  /* At world creation each realm draws on its own stream, so a ruler that is
+     declared, generated, added or removed moves no other realm. A realm
+     founded later in play keeps the shared stream: its id may have lived
+     before, and a second founding must not repeat the first one's people. */
+  function creationDraw(state, rid, key, fn) {
+    return rid && state && state.turn === 0 && (!state.player || !state.player.charId)
+      ? FB.withSeed(courtScope(state, rid, key), fn) : fn();
+  }
+
+  // rid is passed only for a realm that world creation can make.
+  function makeRuler(culture, authored, year, state, rid) {
+    return creationDraw(state, rid, 'ruler', function () {
+      return rulerProfile(culture, authored, year, state);
+    });
+  }
+
+  function rulerProfile(culture, authored, year, state) {
     if (authored) {
       const profile = {
         name: authored.generated === true
@@ -4673,10 +4696,6 @@ window.FB = window.FB || {};
     const spouse = parent && FB.spouseSnapshot && FB.spouseSnapshot(state, parent);
     const dynastySource = parent && spouse
       ? FB.childDynastySource(state, parent, spouse, false) : parent;
-    /* Before eager courts, compact heirs consumed one uid. Keep that counter
-       movement for non-court seed compatibility, but never put the result in
-       a member identity. */
-    FB.uid();
     return {
       id:courtMemberId(realm, opts.key),
       name: person.name,
@@ -4829,9 +4848,6 @@ window.FB = window.FB || {};
             : FB.clamp(rulerAge + FB.ri(-10, 6), 16, 74)
         };
       });
-    /* The old generated member id consumed one uid. Preserve that unrelated
-       counter movement while keeping the durable identity derived. */
-    FB.uid();
     const m = {
       id:memberId,
       name:person.name,
@@ -5040,7 +5056,7 @@ window.FB = window.FB || {};
       const culture = cap && FB.countyCulture
         ? FB.countyCulture(state, r.capital) : cap && cap.culture;
       r.ruler = makeRuler(culture || FB.eraDefaultCulture(state), null,
-        state.date && state.date.year, state);
+        state.date && state.date.year, state, rid);
     }
     if (r.ruler.generation === undefined) r.ruler.generation = 1;
     if (!r.succession || !r.succession.members) {
@@ -5053,7 +5069,8 @@ window.FB = window.FB || {};
       };
       const possibleAge = Math.max(0, Math.min(28, r.ruler.age - 16));
       const generation = r.ruler.generation;
-      const count = FB.ri(2, 4);
+      const count = FB.withSeed(courtScope(state, rid, 'g' + generation + ':children'),
+        function () { return FB.ri(2, 4); });
       const made = [];
       for (let i = 0; i < count; i++) {
         const m = newRoyalMember(state, r, null, possibleAge, {
@@ -5076,10 +5093,10 @@ window.FB = window.FB || {};
     return FB.refreshRealmSuccession(state, rid);
   };
 
-  /* The initial Papal ruler consumes the same discarded count/id progression
-     as the former dynastic setup, preserving fixed-seed non-court state, but
-     never creates those members. It begins directly as one elective root.
-     Existing saves are left for FB.ensurePapacy's relationship-aware repair. */
+  /* The initial Papal ruler begins directly as one elective root, without a
+     dynasty. Like every court it takes nothing from the shared stream or the
+     uid counter. Existing saves are left for FB.ensurePapacy's
+     relationship-aware repair. */
   function seedInitialPapalRuler(state, rid, opts) {
     const r = state.realms[rid];
     if (!r || r.succession) return false;
@@ -5088,17 +5105,10 @@ window.FB = window.FB || {};
       const culture = cap && FB.countyCulture
         ? FB.countyCulture(state, r.capital) : cap && cap.culture;
       r.ruler = makeRuler(culture || FB.eraDefaultCulture(state), null,
-        state.date && state.date.year, state);
+        state.date && state.date.year, state, rid);
     }
     if (r.ruler.generation === undefined) r.ruler.generation = 1;
     const generation = r.ruler.generation;
-    /* ensureRealmSuccession formerly drew only the child count on the shared
-       stream; each child's sheet and the consort sheet were already scoped.
-       Discard the same uid slots without constructing a Papal dynasty. */
-    const discardedChildren = FB.ri(2, 4);
-    for (let i = 0; i < discardedChildren; i++) FB.uid();
-    FB.uid(); // discarded consort member id
-    FB.uid(); // discarded ruler-root member id
     const root = {
       id:courtMemberId(r, 'g' + generation + '_ruler'),
       name:r.ruler.name,
@@ -5729,11 +5739,6 @@ window.FB = window.FB || {};
     let m = s.rulerMemberId && s.members[s.rulerMemberId];
     if (!m) {
       const generation = s.rulerGeneration === undefined ? 1 : s.rulerGeneration;
-      /* Initial eager ruler roots replaced uid-backed member ids. Burn the old
-         id only during initial world construction so the protagonist and other
-         non-court ids remain seed-compatible without reintroducing UI-order
-         dependence for realms founded later. */
-      if (state.turn === 0 && (!state.player || !state.player.charId)) FB.uid();
       m = {
         id:courtMemberId(r, 'g' + generation + '_ruler'),
         name:r.ruler.name,
@@ -8741,7 +8746,7 @@ window.FB = window.FB || {};
           alive: true, ruler: makeRuler(
             (localIdentity && localIdentity.culture) ||
               (cap ? cap.culture : 'arabic'),
-            ev.newRealm.ruler, state.date.year, state), war: null, op: 0
+            ev.newRealm.ruler, state.date.year, state, rid), war: null, op: 0
         };
         if (ev.newRealm.titleKind && ev.newRealm.titleId) {
           state.realms[rid].titleKind = ev.newRealm.titleKind;

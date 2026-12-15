@@ -200,10 +200,13 @@
     Object.keys(d.actors).forEach(function (id) {
       var p = d.actors[id];
       if (p.ref) return;
-      var c = FB.makeCharacter(s, {
-        name:p.name, sex:p.sex, culture:p.culture, religion:p.religion, born:p.born,
-        station:p.station, role:p.role, dyn:p.dyn, quality:2, traitsN:1,
-        traits:p.traits && p.traits.slice()
+      // Opening actors may be seeded by several creation steps; each is drawn alone.
+      var c = FB.withSeed(FB.creationScope(s, 'actor|' + id), function () {
+        return FB.makeCharacter(s, {
+          name:p.name, sex:p.sex, culture:p.culture, religion:p.religion, born:p.born,
+          station:p.station, role:p.role, dyn:p.dyn, quality:2, traitsN:1,
+          traits:p.traits && p.traits.slice()
+        });
       });
       if (p.skills) Object.keys(p.skills).forEach(function (k) { c.skills[k] = p.skills[k]; });
       c.homeProvinceId = p.home; c.generatedOfficeholder = !p.name;

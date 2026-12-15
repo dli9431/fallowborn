@@ -24,6 +24,13 @@
   function record(s, id) {
     return s && s.stories && own(s.stories, id) ? s.stories[id] : null;
   }
+  /* At world creation a story draws its cast on its own stream, so adding or
+     changing one story never moves the people of another. */
+  function initialRecord(s, story) {
+    return s.turn === 0 ? FB.withSeed(FB.creationScope(s, 'story|' + story.id), function () {
+      return story.init(s);
+    }) : story.init(s);
+  }
   function attachedList(s) {
     if (!s || !s.stories) return [];
     return registry.filter(function (story) { return !!record(s, story.id); });
@@ -502,7 +509,7 @@
         if (wanted.indexOf(story.id) < 0 || record(s, story.id)) continue;
         if ((story.requires || []).some(function (id) { return !record(s, id); })) continue;
         if (story.appliesTo && !story.appliesTo(s)) continue;
-        var created = story.init(s);
+        var created = initialRecord(s, story);
         if (!created || typeof created !== 'object' || Array.isArray(created)) continue;
         if (!s.stories) s.stories = {};
         s.stories[story.id] = created;

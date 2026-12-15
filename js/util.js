@@ -40,6 +40,17 @@ window.FB = window.FB || {};
     try { return fn(); } finally { FB.setRngState(prev); }
   };
 
+  /* Scope string for one step of world creation: the world seed and bookmark
+     (never the whole start code, so a political world does not vary with the
+     household picked in it) plus a key naming the step and, where the step
+     makes several independent things, the stored id of this one. Keys name
+     what is made and never its position, so adding or removing one
+     declaration leaves the draws of every other unchanged. */
+  FB.creationScope = function (state, key) {
+    return 'create|' + String((state && state.seed) || '').split('-')[0] + '|' +
+      ((state && state.start && state.start.id) || '867') + '|' + key;
+  };
+
   FB.clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
 
   /* Scoped, additive player protections shared by management assistants.

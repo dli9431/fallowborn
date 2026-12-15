@@ -61,6 +61,17 @@
         scenario.startAge > 80 || person.home !== mobile.origin) return null;
     return {realm:realm, member:member, binding:binding || null, person:person};
   };
+  /* A following formed at world creation draws its leader and members on a
+     stream of its own, so the leader a start begins as does not move with
+     courts or with another camp. Followings formed in play are unchanged. */
+  var formFollowing = FB.mobile.formFollowing;
+  FB.mobile.formFollowing = function (s, d) {
+    var owner = this, args = arguments;
+    if (s.turn !== 0) return formFollowing.apply(owner, args);
+    return FB.withSeed(FB.creationScope(s, 'following|' + d.id), function () {
+      return formFollowing.apply(owner, args);
+    });
+  };
   FB.startingMobilePrincipal = function (s, scenario) {
     var profile = FB.mobilePrincipalStartProfile(scenario, FB.campaignBookmark(s));
     var row = profile && FB.mobile.row(s, profile.realm.id);

@@ -14,6 +14,10 @@ const { openGame } = require('../support/game/navigation');
 const { START_CODE, startDeterministicGame, unlockStartTier } = require('../support/game/start');
 const { injectBrowserHarness } = require('../support/game/browser-harness');
 
+/* The file target is the primary one. The served target runs the same cases,
+   because a bounded check of this spec uses only that project. */
+const CANARY_PROJECTS = ['chromium-file', 'chromium-served'];
+
 async function runScript(page, testInfo) {
   await openGame(page, testInfo);
   await startDeterministicGame(page);
@@ -33,8 +37,8 @@ async function runScript(page, testInfo) {
 
 test('the same start and scripted decisions serialize identically in two contexts',
   async function ({ browser, page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The determinism canary runs against the primary file target.');
+    test.skip(CANARY_PROJECTS.indexOf(testInfo.project.name) < 0,
+      'The determinism canary runs against the Chromium file and served targets.');
 
     const first = await runScript(page, testInfo);
     const secondContext = await browser.newContext({
@@ -70,8 +74,8 @@ test('the same start and scripted decisions serialize identically in two context
 
 test('a fixed seed pins the courts as well as the protagonist',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The court seed canary runs against the primary file target.');
+    test.skip(CANARY_PROJECTS.indexOf(testInfo.project.name) < 0,
+      'The court seed canary runs against the Chromium file and served targets.');
 
     await openGame(page, testInfo);
     await startDeterministicGame(page);
@@ -113,8 +117,8 @@ test('a fixed seed pins the courts as well as the protagonist',
 
 test('serf tenure formation, legacy repair, context-slot resolution, and archetype matrix produce identical state without consuming or polluting the RNG stream',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The tenure determinism canary runs against the primary file target.');
+    test.skip(CANARY_PROJECTS.indexOf(testInfo.project.name) < 0,
+      'The tenure determinism canary runs against the Chromium file and served targets.');
 
     await openGame(page, testInfo);
     await startDeterministicGame(page);
@@ -235,6 +239,67 @@ test('serf tenure formation, legacy repair, context-slot resolution, and archety
     });
   });
 
+/* Runs in the page on the character screen. Creates the campaign, optionally
+   with earlier world steps that consume extra draws and characters that would
+   once have shifted every later roll, and reads the household it produced. */
+function rolledHousehold(noisy) {
+  const restore = [];
+  if (noisy) {
+    ['initPolitics', 'ensurePapacyState', 'ensureMarket'].forEach(function (name, index) {
+      const original = FB[name];
+      FB[name] = function () {
+        const result = original.apply(this, arguments);
+        for (let i = 0; i < 5 + index; i++) FB.rng();
+        return result;
+      };
+      restore.push(function () { FB[name] = original; });
+    });
+  }
+  try {
+    if (FB.game.start() === false) throw new Error('The deterministic start was rejected.');
+  } finally {
+    restore.forEach(function (undo) { undo(); });
+  }
+  FB.game.setPaused(true);
+  const s = FB.state, me = s.chars[s.player.charId];
+  function person(id) {
+    const c = s.chars[id];
+    return c && { name:c.name, sex:c.sex, born:c.born, skills:c.skills, traits:c.traits, fertility:c.fertility };
+  }
+  const siblings = s.chars[me.fatherId].childrenIds.filter(function (id) { return id !== me.id; });
+  return { me:person(me.id), father:person(me.fatherId), mother:person(me.motherId),
+    siblings:siblings.map(person), slots:s.slotDays, uid:FB.getUidCounter(),
+    shared:FB.getRngState(), seed:FB.hashSeed(s.seed.split('-')[0]) };
+}
+
+async function openSeededCharacterScreen(page) {
+  await unlockStartTier(page, 1);
+  const fullStartButton = page.locator('#btn-choose-beginning');
+  if (await fullStartButton.isVisible()) await fullStartButton.click();
+  else await page.getByRole('button', { name:'New Game', exact:true }).click();
+  await page.locator('#btn-bm-seed').click();
+  const seedInput = page.locator('#ng-seed');
+  await seedInput.fill(START_CODE);
+  await expect(seedInput).toHaveValue(START_CODE);
+  await seedInput.press('Enter');
+  await expect(page.locator('#chargen:not(.hidden)')).toBeVisible();
+}
+
+test('the player and household roll does not depend on draws made by other creation steps',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    await openSeededCharacterScreen(page);
+    const plain = await page.evaluate(rolledHousehold, false);
+    expect(plain.siblings.length).toBeGreaterThan(0);
+    /* Every creation step is scoped, so the first day starts exactly where the
+       seed put the shared stream. A new unscoped draw fails here. */
+    expect(plain.shared).toBe(plain.seed);
+
+    await page.evaluate(function () { FB.ui.closeModal(); FB.game.toTitle(); });
+    await openSeededCharacterScreen(page);
+    expect(await page.evaluate(rolledHousehold, true)).toEqual(plain);
+  });
+
 /* Runs in the page. Creates the campaign and reads it in the same task, so no
    panel or map read has had a chance to run an additive repair first, then
    reports the saved fields that FB.armiesEnsure and, for a played campaign,
@@ -289,8 +354,8 @@ function createdCampaignShape(observerSeed) {
 
 test('a new campaign is created with every field its additive repairs supply',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The fresh campaign shape canary runs against the primary file target.');
+    test.skip(CANARY_PROJECTS.indexOf(testInfo.project.name) < 0,
+      'The fresh campaign shape canary runs against the Chromium file and served targets.');
 
     await openGame(page, testInfo);
     await unlockStartTier(page, 1);
@@ -312,8 +377,8 @@ test('a new campaign is created with every field its additive repairs supply',
 
 test('a new observer campaign is created with its replacement cohort ledger',
   async function ({ page }, testInfo) {
-    test.skip(testInfo.project.name !== 'chromium-file',
-      'The fresh campaign shape canary runs against the primary file target.');
+    test.skip(CANARY_PROJECTS.indexOf(testInfo.project.name) < 0,
+      'The fresh campaign shape canary runs against the Chromium file and served targets.');
 
     await openGame(page, testInfo);
     expect(await page.evaluate(createdCampaignShape, 'FRESH-SHAPE-OBSERVER'))

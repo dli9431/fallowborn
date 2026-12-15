@@ -4365,6 +4365,26 @@ FB.CHANGELOG = [
     return false;
   }
 
+  /* One creation step, on a private stream keyed by the world seed, the
+     bookmark and the step. A step that draws more or less than before, because
+     a court, camp or other content was declared, therefore moves nothing in
+     any other step, and the shared stream reaches the first day exactly where
+     the seed put it. See docs/designs/seeds.md. */
+  function creationSteps(seed, start) {
+    const world = { seed:seed, start:start };
+    return function (key, fn) { return FB.withSeed(FB.creationScope(world, key), fn); };
+  }
+  function initializeWorldResources(state, step, treasuryOptions) {
+    if (FB.ensurePapacyState && FB.systemAvailable(state, 'papacy'))
+      step('papacy', function () { FB.ensurePapacyState(state); });
+    if (FB.ecclesiasticalGovernment)
+      step('church-government', function () { FB.ecclesiasticalGovernment.initialize(state, FBDATA.realms); });
+    if (FB.ensurePopulationState) step('population', function () { FB.ensurePopulationState(state); });
+    if (FB.ensureMarket) step('market', function () { FB.ensureMarket(state); });
+    if (FB.treasuryInitialize) step('treasury', function () { FB.treasuryInitialize(state, treasuryOptions); });
+    if (FB.mobileInitialize) step('followings', function () { FB.mobileInitialize(state, FBDATA.realms); });
+  }
+
   /* Registered at load so a restored chronicle reads before any new start. */
   FB.msg('news.life.chronicle_begins_named', '📖 The chronicle of {name} begins in {province}, {year} AD.');
 
@@ -4402,6 +4422,7 @@ FB.CHANGELOG = [
     const seedStr = (G.pending && G.pending.seed) || freshSeed();
     const quickStartId = G.pending && G.pending.quickStartId || 'custom';
     FB.seedRng(FB.hashSeed(seedStr));
+    // Each creation step below then draws on its own stream (creationSteps).
     // Identities belong to this new campaign, just like its seeded stream.
     FB.setUidCounter(1);
     const bookmark = FB.activeBookmark;
@@ -4409,6 +4430,9 @@ FB.CHANGELOG = [
       id:bookmark.id, scenarioId:sc.id, year:bookmark.date.year,
       season:bookmark.date.season, day:bookmark.date.day
     };
+    const step = creationSteps(seedStr, start);
+    // The household's own draws also answer to the scenario it began from.
+    const householdStep = function (key, fn) { return step('household|' + sc.id + '|' + key, fn); };
     const provId = G.pending.provinceId;
     const pr = FB.world.byId[provId];
     const settIdx = clampSettlementIdx(provId, G.pending.settlementIdx);
@@ -4416,7 +4440,8 @@ FB.CHANGELOG = [
     const cultureId = community.culture;
     const religionId = community.religion;
     const sex = sc.sex || document.querySelector('input[name=cg-sex]:checked').value;
-    const name = sc.characterName || (sc.mobilePrincipal ? '' : ($('cg-name').value || '').trim() || FB.randomName(cultureId, sex, null, undefined, religionId));
+    const name = sc.characterName || (sc.mobilePrincipal ? '' : ($('cg-name').value || '').trim() ||
+      householdStep('name', function () { return FB.randomName(cultureId, sex, null, undefined, religionId); }));
     const preset = selectedFamilyPreset();
     G.pending.name = null; G.pending.sex = null; // a shared code's pre-fill is spent
     G.pending.familyPreset = null;
@@ -4503,12 +4528,12 @@ FB.CHANGELOG = [
     };
     if (FB.ensureHistoricalAmbitions) FB.ensureHistoricalAmbitions(state);
     FB.state = state;
-    FB.initPolitics(state);
+    step('politics', function () { FB.initPolitics(state); });
     const explicitInfrastructure = bookmark.openingInfrastructure !== undefined;
-    if (FB.ensureWars) FB.ensureWars(state);
-    if (!explicitInfrastructure && FB.repairForts) FB.repairForts(state);
-    if (!explicitInfrastructure) FB.scriptedTick(state);
-    scheduleSlots(state);
+    if (FB.ensureWars) step('wars', function () { FB.ensureWars(state); });
+    if (!explicitInfrastructure && FB.repairForts) step('forts', function () { FB.repairForts(state); });
+    if (!explicitInfrastructure) step('scripted', function () { FB.scriptedTick(state); });
+    step('slots', function () { scheduleSlots(state); });
 
     const commandStart = !!sc.rulerRealmId &&
       !!FB.governments.forRealm(state, sc.rulerRealmId).use.succession.commandLeadership;
@@ -4521,21 +4546,16 @@ FB.CHANGELOG = [
       if (openingWorldPlaced) return;
       openingWorldPlaced = true;
       if (explicitInfrastructure) {
-        FB.initializeOpeningInfrastructure(state);
-        if (FB.repairForts) FB.repairForts(state);
+        step('infrastructure', function () { FB.initializeOpeningInfrastructure(state); });
+        if (FB.repairForts) step('forts', function () { FB.repairForts(state); });
       }
       // Landmarks that already stood join the ordinary ledger before any projection.
-      if (FB.initializeOpeningLandmarks) FB.initializeOpeningLandmarks(state);
+      if (FB.initializeOpeningLandmarks) step('landmarks', function () { FB.initializeOpeningLandmarks(state); });
     }
     function initializeStartResources() {
       placeOpeningWorld();
-      if (FB.ensurePapacyState && FB.systemAvailable(state, 'papacy')) FB.ensurePapacyState(state);
-      if (FB.ecclesiasticalGovernment) FB.ecclesiasticalGovernment.initialize(state, FBDATA.realms);
-      if (FB.ensurePopulationState) FB.ensurePopulationState(state);
-      if (FB.ensureMarket) FB.ensureMarket(state);
-      if (FB.treasuryInitialize) FB.treasuryInitialize(state,
+      initializeWorldResources(state, step,
         { adoptedPlayer:explicitInfrastructure && !!sc.rulerRealmId && !!state.realms.player });
-      if (FB.mobileInitialize) FB.mobileInitialize(state, FBDATA.realms);
     }
     /* A church office holder is the office's own incumbent, so the office
        and its institutions exist before the player becomes that person. */
@@ -4545,12 +4565,13 @@ FB.CHANGELOG = [
        settlement communities, so their opening world is placed first. */
     if (sc.mobilePrincipal || sc.originalPrincipal || commandStart && !sc.existingPerson) placeOpeningWorld();
     if (sc.mobilePrincipal || officeStart) {
-      if (sc.mobilePrincipal && !FB.prepareStartingMobileActors(state, sc))
+      if (sc.mobilePrincipal && !step('opening', function () { return FB.prepareStartingMobileActors(state, sc); }))
         throw new Error(FB.T('Starting household has no matching authored person.'));
       initializeStartResources();
-      if (sc.mobilePrincipal && FB.mobileInitializeAuthored) FB.mobileInitializeAuthored(state, FBDATA.realms);
+      if (sc.mobilePrincipal && FB.mobileInitializeAuthored)
+        step('authored-followings', function () { FB.mobileInitializeAuthored(state, FBDATA.realms); });
     }
-    const me = sc.mobilePrincipal ? FB.startingMobilePrincipal(state, sc) :
+    const me = householdStep('person', function () { return sc.mobilePrincipal ? FB.startingMobilePrincipal(state, sc) :
       sc.originalPrincipal ? FB.prepareStartingPrincipalActor(state, sc) :
       sc.existingPerson ? FB.adoptStartingPerson(state, sc) :
       commandStart ? FB.prepareStartingCommandActor(state, sc) :
@@ -4560,7 +4581,7 @@ FB.CHANGELOG = [
       born: start.year - (sc.startAge || preset.age || FBDATA.balance.startAge),
       quality: FB.station.isGentle(sc, state) ? 2 : 0, traitsN: 2,
       station:FB.station.socialClass(sc, state), unfree:FB.station.isSerf(sc, state)
-    });
+    }); });
     if ((sc.existingPerson || sc.originalPrincipal || sc.mobilePrincipal) && !me) throw new Error(FB.T('Starting household has no matching authored person.'));
     if (commandStart && !me) throw new Error(FB.T('Starting command has no authored principal.'));
     if (officeStart && !me) throw new Error(FB.T('Starting church office has no matching holder.'));
@@ -4591,7 +4612,8 @@ FB.CHANGELOG = [
         break;
       }
     }
-    if (!sc.rulerRealmId && !sc.existingPerson && !sc.originalPrincipal && !sc.mobilePrincipal) me.dyn = FB.dynastyName(cultureId, me.name, pr.name, me.sex, state);
+    if (!sc.rulerRealmId && !sc.existingPerson && !sc.originalPrincipal && !sc.mobilePrincipal) me.dyn =
+      householdStep('house', function () { return FB.dynastyName(cultureId, me.name, pr.name, me.sex, state); });
     for (const skill in (startEffects.skills || {})) {
       if (Object.prototype.hasOwnProperty.call(startEffects.skills, skill)) {
         me.skills[skill] = Math.max(0, me.skills[skill] + startEffects.skills[skill]);
@@ -4604,8 +4626,9 @@ FB.CHANGELOG = [
       preset.id, settIdx, cultureId, religionId, pr);
     if (sc.mobilePrincipal && !FB.adoptStartingMobilePrincipal(state, sc))
       throw new Error(FB.T('Starting household has no matching authored person.'));
-    const careerStarted = FB.setCareer(state, me, sc.profession,
-      startEffects.careerRank || 'journeyman');
+    const careerStarted = householdStep('career', function () {
+      return FB.setCareer(state, me, sc.profession, startEffects.careerRank || 'journeyman');
+    });
     // Apply the authored initial rank to new households after career admission.
     if (careerStarted && startEffects.careerRank && !sc.rulerRealmId &&
         !sc.existingPerson && !sc.originalPrincipal && !sc.mobilePrincipal) {
@@ -4617,20 +4640,20 @@ FB.CHANGELOG = [
 
     /* Issued kit is ordinary exact-instance gear. Exact definitions consume
        the historical item draws; a named pool adds one deliberate seeded pick. */
-    grantStartingItems(state, me, startEffects);
+    householdStep('items', function () { grantStartingItems(state, me, startEffects); });
 
     if (!sc.rulerRealmId && !sc.existingPerson && !sc.originalPrincipal && !sc.mobilePrincipal && !sc.broughtFrom) {
       // parents, the first rung of the kin tree
-      const dad = FB.makeCharacter(state, {
+      const dad = householdStep('father', function () { return FB.makeCharacter(state, {
         sex: 'm', culture: cultureId, religion: religionId,
         born: me.born - FB.ri(20, 40), role: 'parent', quality: 1, dyn: me.dyn,
         station:FB.station.socialClass(sc, state), unfree:FB.station.isSerf(sc, state)
-      });
-      const mom = FB.makeCharacter(state, {
+      }); });
+      const mom = householdStep('mother', function () { return FB.makeCharacter(state, {
         sex: 'f', culture: cultureId, religion: religionId,
         born: me.born - FB.ri(20, 34), role: 'parent',
         station:FB.station.socialClass(sc, state), unfree:FB.station.isSerf(sc, state)
-      });
+      }); });
       dad.health = 8; mom.health = 8;
       if (FB.permitsMatrilinealMarriage(state, cultureId)) mom.dyn = me.dyn;
       dad.spouseId = mom.id; mom.spouseId = dad.id;
@@ -4641,17 +4664,17 @@ FB.CHANGELOG = [
       /* Patronymic starts record the father whose name each byname actually
          carries. The house id remains stable even though personal bynames vary. */
       if (FB.cultureOf(cultureId).dyn === 'patronym') {
-        const granddad = FB.makeCharacter(state, {
+        const granddad = householdStep('grandfather', function () { return FB.makeCharacter(state, {
           sex:'m', culture:cultureId, religion:religionId,
           born:dad.born - FB.ri(20, 40), role:'grandparent',
           quality:1, dyn:me.dyn, byname:'', station:FB.station.socialClass(sc, state),
           unfree:FB.station.isSerf(sc, state)
-        });
-        const grandmom = FB.makeCharacter(state, {
+        }); });
+        const grandmom = householdStep('grandmother', function () { return FB.makeCharacter(state, {
           sex:'f', culture:cultureId, religion:religionId,
           born:dad.born - FB.ri(18, 34), role:'grandparent',
           station:FB.station.socialClass(sc, state), unfree:FB.station.isSerf(sc, state)
-        });
+        }); });
         granddad.health = 8; grandmom.health = 8;
         if (FB.permitsMatrilinealMarriage(state, cultureId)) grandmom.dyn = dad.dyn;
         granddad.spouseId = grandmom.id; grandmom.spouseId = granddad.id;
@@ -4663,31 +4686,30 @@ FB.CHANGELOG = [
       }
 
       // siblings — a safety net of heirs
-      const nSib = FB.ri(1, 2);
+      const nSib = householdStep('siblings', function () { return FB.ri(1, 2); });
       for (let i = 0; i < nSib; i++) {
-        const sib = FB.makeCharacter(state, {
+        const sib = householdStep('sibling' + i, function () { return FB.makeCharacter(state, {
           culture: cultureId, religion: religionId,
           born: me.born + (FB.ri(-6, 6) || 2), // never a same-year twin
           role: 'sibling', dyn: me.dyn,
           fatherId:dad.id, motherId:mom.id,
           station:FB.station.socialClass(sc, state), unfree:FB.station.isSerf(sc, state)
-        });
+        }); });
         sib.health = 8;
         sib.fatherId = dad.id; sib.motherId = mom.id;
         dad.childrenIds.push(sib.id); mom.childrenIds.push(sib.id);
       }
 
-      /* A preset with a spouse shape adds its family here, in a fixed draw order
-         after the shared kin. Standard and custom unmarried shapes add no draws,
-         so every old standard code reproduces bit-for-bit. */
+      /* A preset with a spouse shape adds its family here. Every person draws
+         alone, so the added family never moves the shared kin above. */
       if (preset.spouseAge) {
-        const spouse = FB.makeCharacter(state, {
+        const spouse = householdStep('spouse', function () { return FB.makeCharacter(state, {
           sex: me.sex === 'm' ? 'f' : 'm',
           culture: cultureId, religion: religionId,
           born: me.born - FB.ri(preset.spouseAge[0], preset.spouseAge[1]),
           role: 'spouse', station:FB.station.socialClass(sc, state),
           unfree:FB.station.isSerf(sc, state)
-        });
+        }); });
         spouse.health = 8;
         me.spouseId = spouse.id; spouse.spouseId = me.id;
         FB.sealMarriageLineage(state, me, spouse, FB.preferredMarriageLineage(state, me, spouse));
@@ -4695,47 +4717,53 @@ FB.CHANGELOG = [
         /* no child predates either parent turning sixteen */
         const oldestChild = Math.max(1,
           Math.min(preset.age, start.year - spouse.born) - 16);
-        const nKids = FB.ri(preset.children[0], preset.children[1]);
+        const nKids = householdStep('children', function () {
+          return FB.ri(preset.children[0], preset.children[1]);
+        });
         for (let k = 0; k < nKids; k++) {
           const minChildAge = k === 0 ? Math.min(preset.eldestMin, oldestChild) : 1;
-          const child = FB.makeCharacter(state, {
+          const child = householdStep('child' + k, function () { return FB.makeCharacter(state, {
             culture: cultureId, religion: religionId,
             born: start.year - FB.ri(minChildAge, oldestChild),
             dyn: FB.childDynastySource(state, me, spouse, true).dyn,
             fatherId: me.sex === 'm' ? me.id : spouse.id,
             motherId: me.sex === 'm' ? spouse.id : me.id,
             station:FB.station.socialClass(sc, state), unfree:FB.station.isSerf(sc, state)
-          });
+          }); });
           child.health = 8;
           me.childrenIds.push(child.id); spouse.childrenIds.push(child.id);
         }
       }
 
     } // ordinary generated household
-    if (officeStart && !FB.prepareStartingOfficeFamily(state, sc, me))
+    if (officeStart && !householdStep('office-family', function () { return FB.prepareStartingOfficeFamily(state, sc, me); }))
       throw new Error(FB.T('Starting church office has no matching holder.'));
     // An authored ruler adopts the realm first; its works follow in placeOpeningWorld.
     if (explicitInfrastructure && !sc.mobilePrincipal && !officeStart && sc.rulerRealmId && !commandStart) {
-      if (!FB.prepareStartingLandedHome(state,sc) && FB.stories) FB.stories.start(state, {});
-      if (!FB.adoptStartingRealm(state, sc, { deferSetup:true }))
+      if (!step('opening', function () { return FB.prepareStartingLandedHome(state,sc); }) && FB.stories)
+        step('stories', function () { FB.stories.start(state, {}); });
+      if (!step('adoption', function () { return FB.adoptStartingRealm(state, sc, { deferSetup:true }); }))
         throw new Error('Starting ruler could not adopt the authored realm.');
     }
     if (!sc.mobilePrincipal && !officeStart) initializeStartResources();
     if (sc.originalPrincipal) {
-      if (FB.stories) FB.stories.start(state, {});
-      if (!FB.adoptStartingPrincipal(state, sc))
+      if (FB.stories) step('stories', function () { FB.stories.start(state, {}); });
+      if (!step('adoption', function () { return FB.adoptStartingPrincipal(state, sc); }))
         throw new Error(FB.T('Starting household has no matching authored person.'));
     }
     if (commandStart || officeStart) {
-      if (FB.stories) FB.stories.start(state, {});
-      if (!FB.adoptStartingRealm(state, sc, { deferSetup:true }))
+      if (FB.stories) step('stories', function () { FB.stories.start(state, {}); });
+      if (!step('adoption', function () { return FB.adoptStartingRealm(state, sc, { deferSetup:true }); }))
         throw new Error('Starting ruler could not adopt the authored realm.');
       // A sitting pope holds the office as an elected one would.
-      if (officeStart && FB.papacyOpenPlayerOffice) FB.papacyOpenPlayerOffice(state);
+      if (officeStart && FB.papacyOpenPlayerOffice)
+        step('office', function () { FB.papacyOpenPlayerOffice(state); });
     }
-    if (FB.localFolkArrive) FB.localFolkArrive(state, provId);
-    if (FB.ensureSettlementLordships) FB.ensureSettlementLordships(state, { fresh:true });
-    if (FB.station.isBaron(sc, state) && !FB.initializeBaronyStart(state)) {
+    if (FB.localFolkArrive) step('local-folk', function () { FB.localFolkArrive(state, provId); });
+    if (FB.ensureSettlementLordships)
+      step('lordships', function () { FB.ensureSettlementLordships(state, { fresh:true }); });
+    if (FB.station.isBaron(sc, state) &&
+        !householdStep('barony', function () { return FB.initializeBaronyStart(state); })) {
       FB.state = previousState;
       FB.setRngState(previousRng);
       FB.setUidCounter(previousUid);
@@ -4748,8 +4776,10 @@ FB.CHANGELOG = [
       /* The integrated tenure sheet and lawful-freedom routes name the exact
          home authority from the first playable frame. Establish the bounded
          local lord/steward cast before tenure snapshots that authority. */
-      if (FB.getRole) FB.getRole(state, 'lord', true);
-      if (FB.ensureSerfTenure && FB.tenureEnabled(state)) FB.ensureSerfTenure(state, 'new_game');
+      householdStep('tenure', function () {
+        if (FB.getRole) FB.getRole(state, 'lord', true);
+        if (FB.ensureSerfTenure && FB.tenureEnabled(state)) FB.ensureSerfTenure(state, 'new_game');
+      });
     }
 
     if (!sc.rulerRealmId && FB.station.isLanded(sc, state)) {
@@ -4759,24 +4789,27 @@ FB.CHANGELOG = [
     if (FB.ensureFaithStandingBaselines) {
       FB.ensureFaithStandingBaselines(state);
     }
-    if (FB.ensureAgency) FB.ensureAgency(state);
-    if (FB.ensureIntrigue) FB.ensureIntrigue(state);
-    if (FB.ensurePolitics) FB.ensurePolitics(state);
-    if (explicitInfrastructure) FB.scriptedTick(state);
+    if (FB.ensureAgency) step('agency', function () { FB.ensureAgency(state); });
+    if (FB.ensureIntrigue) step('intrigue', function () { FB.ensureIntrigue(state); });
+    if (FB.ensurePolitics) step('political-mood', function () { FB.ensurePolitics(state); });
+    if (explicitInfrastructure) step('scripted', function () { FB.scriptedTick(state); });
     if (sc.rulerRealmId && !explicitInfrastructure && !commandStart && !officeStart) {
-      if (FB.stories) FB.stories.start(state, {});
-      if (!FB.adoptStartingRealm(state, sc))
+      if (FB.stories) step('stories', function () { FB.stories.start(state, {}); });
+      if (!step('adoption', function () { return FB.adoptStartingRealm(state, sc); }))
         throw new Error('Starting ruler could not adopt the authored realm.');
     }
-    if (FB.stories) FB.stories.start(state, { tracks:FB.startTracks(sc, provId, FB.campaignBookmark(state)), sealAttachments:true });
+    if (FB.stories) step('story-tracks', function () {
+      FB.stories.start(state, { tracks:FB.startTracks(sc, provId, FB.campaignBookmark(state)), sealAttachments:true });
+    });
     state.seasonMark.gold = state.player.gold;
     // A new campaign is fresh: fresh-only institutions join its opening roster.
-    if (FB.ensureLocalInstitutions) FB.ensureLocalInstitutions(state, null, { fresh:true });
-    if (FB.churchLands) FB.churchLands.open(state, FBDATA.realms);
-    if (FB.ensureInstitutions) FB.ensureInstitutions(state, { silent:true });
+    if (FB.ensureLocalInstitutions)
+      step('local-institutions', function () { FB.ensureLocalInstitutions(state, null, { fresh:true }); });
+    if (FB.churchLands) step('church-lands', function () { FB.churchLands.open(state, FBDATA.realms); });
+    if (FB.ensureInstitutions) step('institutions', function () { FB.ensureInstitutions(state, { silent:true }); });
     // Adoption and opening stories establish the final vassal roster. Give
     // fresh campaigns the same canonical local records as matching restores.
-    if (FB.ensureLocalGovernment) FB.ensureLocalGovernment(state, true);
+    if (FB.ensureLocalGovernment) step('local-government', function () { FB.ensureLocalGovernment(state, true); });
     // Adopted people and opening households must already have the same
     // stepfamily links that restore derives, without advancing the RNG stream.
     if (FB.ensureStepRelations) {
@@ -4787,10 +4820,10 @@ FB.CHANGELOG = [
         FB.setRngState(stepfamilyRng);
       }
     }
-    if (FB.production) FB.production.initialize(state);
-    if (FB.openingGoals) FB.openingGoals.start(state);
+    if (FB.production) step('production', function () { FB.production.initialize(state); });
+    if (FB.openingGoals) householdStep('goals', function () { FB.openingGoals.start(state); });
     // Restore ensures the games ledger; a new campaign starts in that same shape.
-    if (FB.tournaments) FB.tournaments.ensure(state);
+    if (FB.tournaments) step('tournaments', function () { FB.tournaments.ensure(state); });
     state.player.focus = startEffects.focus || FB.defaultFocus(state);
     const firstPlayerOnboarding = !G.uiPrefs.tipsGrandfathered &&
       !G.uiPrefs.onboardingStarted;
@@ -4892,7 +4925,10 @@ FB.CHANGELOG = [
       id:bookmark.id, year:bookmark.date.year,
       season:bookmark.date.season, day:bookmark.date.day
     };
-    const home = FB.pick(FB.world.provs.filter(function (p) { return !p.wasteland; }));
+    const step = creationSteps(seedStr, start);
+    const home = step('observer|home', function () {
+      return FB.pick(FB.world.provs.filter(function (p) { return !p.wasteland; }));
+    });
     const state = {
       v: 2,
       seed: seedStr,
@@ -4954,41 +4990,39 @@ FB.CHANGELOG = [
     };
     if (FB.ensureHistoricalAmbitions) FB.ensureHistoricalAmbitions(state);
     FB.state = state;
-    FB.initPolitics(state);
-    if (FB.ensureWars) FB.ensureWars(state);
-    if (bookmark.openingInfrastructure === undefined && FB.repairForts) FB.repairForts(state);
-    if (bookmark.openingInfrastructure === undefined) FB.scriptedTick(state);
+    step('politics', function () { FB.initPolitics(state); });
+    if (FB.ensureWars) step('wars', function () { FB.ensureWars(state); });
+    if (bookmark.openingInfrastructure === undefined && FB.repairForts)
+      step('forts', function () { FB.repairForts(state); });
+    if (bookmark.openingInfrastructure === undefined) step('scripted', function () { FB.scriptedTick(state); });
     // a placeholder soul, never shown — some panels dereference it blindly
-    const me = FB.makeCharacter(state, {
+    const me = step('observer|person', function () { return FB.makeCharacter(state, {
       name: FB.randomName(home.culture, 'm', null, undefined, home.religion), sex: 'm',
       culture: home.culture, religion: home.religion,
       born: start.year - 30, quality: 0, traitsN: 0, station:0, unfree:true
-    });
+    }); });
     state.player.charId = me.id;
     state.player.houseFounderId = me.id;
     if (bookmark.openingInfrastructure !== undefined) {
-      FB.initializeOpeningInfrastructure(state);
-      if (FB.repairForts) FB.repairForts(state);
+      step('infrastructure', function () { FB.initializeOpeningInfrastructure(state); });
+      if (FB.repairForts) step('forts', function () { FB.repairForts(state); });
     }
-    if (FB.initializeOpeningLandmarks) FB.initializeOpeningLandmarks(state);
-    if (FB.ensurePapacyState && FB.systemAvailable(state, 'papacy')) FB.ensurePapacyState(state);
-    if (FB.ecclesiasticalGovernment) FB.ecclesiasticalGovernment.initialize(state, FBDATA.realms);
-    if (FB.ensurePopulationState) FB.ensurePopulationState(state);
-    if (FB.ensureMarket) FB.ensureMarket(state);
-    if (FB.treasuryInitialize) FB.treasuryInitialize(state);
-    if (FB.mobileInitialize) FB.mobileInitialize(state, FBDATA.realms);
-    if (FB.ensureSettlementLordships) FB.ensureSettlementLordships(state, { fresh:true });
+    if (FB.initializeOpeningLandmarks) step('landmarks', function () { FB.initializeOpeningLandmarks(state); });
+    initializeWorldResources(state, step);
+    if (FB.ensureSettlementLordships)
+      step('lordships', function () { FB.ensureSettlementLordships(state, { fresh:true }); });
     if (FB.ensureFaithStandingBaselines) {
       FB.ensureFaithStandingBaselines(state);
     }
 
-    if (bookmark.openingInfrastructure !== undefined) FB.scriptedTick(state);
+    if (bookmark.openingInfrastructure !== undefined) step('scripted', function () { FB.scriptedTick(state); });
     // A watcher has no scenario, so only the bookmark's world stories attach.
-    if (FB.stories) FB.stories.start(state, { sealAttachments:true });
-    if (FB.ensureLocalInstitutions) FB.ensureLocalInstitutions(state, null, { fresh:true });
-    if (FB.churchLands) FB.churchLands.open(state, FBDATA.realms);
-    if (FB.tournaments) FB.tournaments.ensure(state);
-    if (FB.production) FB.production.initialize(state);
+    if (FB.stories) step('stories', function () { FB.stories.start(state, { sealAttachments:true }); });
+    if (FB.ensureLocalInstitutions)
+      step('local-institutions', function () { FB.ensureLocalInstitutions(state, null, { fresh:true }); });
+    if (FB.churchLands) step('church-lands', function () { FB.churchLands.open(state, FBDATA.realms); });
+    if (FB.tournaments) step('tournaments', function () { FB.tournaments.ensure(state); });
+    if (FB.production) step('production', function () { FB.production.initialize(state); });
     G.observe = true;
     G.paused = false;
     document.body.classList.add('observing');

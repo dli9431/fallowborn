@@ -15,12 +15,23 @@ check therefore run it whenever one of them changes.
 ## Why seeded values move
 
 World creation seeds the shared stream from the start code
-(`FB.seedRng(FB.hashSeed(seed))` in `js/main.js`). Generated courts draw on a
-private stream, but the player's rolled skills, start code leaders, household
-kin and other start population still draw on the shared one, in creation order,
-and character uids come from one sequential counter. A declared court (or any
-added or removed character) consumes different draws and uids from a generated
-one, so every later draw and uid in that world shifts.
+(`FB.seedRng(FB.hashSeed(seed))` in `js/main.js`), and then every creation step
+draws on a private stream (`FB.withSeed` with `FB.creationScope`, or
+`courtScope` in `js/world.js` for realms). Rulers, courts, followings, opening
+actors, stories, local institutions and each member of the player's household
+have a stream of their own, keyed by a stored id. The other steps (papacy,
+market, landmarks and so on) have one stream each. A step that draws more or
+less therefore moves only itself, and the shared stream reaches the first day
+at the seed: `rng` moves only when a step draws outside `FB.withSeed`.
+
+Character uids still come from one sequential counter. Courts take none, since
+their people have ids derived from the realm, so declaring or removing a court
+moves no uid. Any other added or removed character (an opening actor, a story's
+cast, a camp member, an institution's representative) shifts every later uid,
+and with it every section that records ids, while the rolled values stay put.
+
+The case "adding and removing one declared court moves only that realm" proves
+this through an ordinary JSON mod.
 
 ## Files
 
@@ -66,9 +77,9 @@ handoff):
 
 When the movement is not intended, do not re-record. Scope the change so it
 draws nothing from the shared stream that later steps read. The sections tell
-where to look: a moved `rng` or `uids` with unchanged `player` and `household`
-means characters or draws were added or removed late in creation, and moved
-`realms.*` entries name the courts that changed.
+where to look: a moved `rng` means a creation step draws outside `FB.withSeed`,
+a moved `uids` means characters were added or removed, and moved `realms.*`
+entries name the courts that changed.
 
 ## Adding a start
 
