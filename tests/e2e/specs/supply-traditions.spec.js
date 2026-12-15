@@ -42,37 +42,9 @@ const NEW_IDS = {
     'supplyDevastationFlowShock', 'supplyDevastationShockSeasons']
 };
 
-/* Fingerprints recorded from the code before supply traditions existed (the
-   economy-setup season record). */
-const PASSES = [['day', 350], ['day', 351], ['day', 352], ['day', 353], ['day', 354], ['day', 355],
-  ['day', 356], ['day', 357], ['day', 358], ['day', 359], ['season', 360], ['day', 361]];
-function forkSlices(market, armies, armyLogistics, treasuryAccounting, council, realms, player,
-  fiscalCrisis, chars, owner, dev) {
-  return { market:market, armies:armies, armyLogistics:armyLogistics,
-    treasuryAccounting:treasuryAccounting, council:council, realms:realms, player:player,
-    fiscalCrisis:fiscalCrisis, chars:chars, owner:owner, dev:dev };
-}
-const FORK = {
-  '867':{ label:'season', turn:361, date:{ year:868, season:0, day:2 }, rng:2781691202, uid:1662,
-    hosts:7, aiHosts:6, wars:5, armiesFnv:1945246399,
-    slices:forkSlices(3226289993, 3731164769, 3637113241, 122832441, 3448930103, 3396850467,
-      550559406, 2759407169, 2202203336, 868625020, 3846711632),
-    facts:{ institution:'council', granted:['bath', 'dorset'], playerWar:['mercia', 'gloucester'],
-      aiWars:[['abbasid', 'byzantium', 'caesarea'], ['abyssinia', 'makuria', 'soba']],
-      members:[['seneschal', 'd_devon'], ['constable', 'd_kent'], ['treasurer', 'd_sussex'],
-        ['almoner', 'pv_bath'], ['chamberlain', 'pv_dorset']] },
-    passes:PASSES, stateBytes:2543823,
-    sha256:'7d7a49d0a36738aa649b7e0424fca79110cb18412854bc6c671d721cc511d6ad' },
-  '1066':{ label:'season', turn:361, date:{ year:1067, season:0, day:2 }, rng:254348522, uid:1703,
-    hosts:5, aiHosts:4, wars:3, armiesFnv:3037553307,
-    slices:forkSlices(547614838, 1810746176, 3720301079, 1788241966, 1996966820, 4012170910,
-      3400310430, 634287013, 1118452230, 3793793656, 303307329),
-    facts:{ institution:'estates', granted:[], playerWar:['brittany_1066', 'rennes'],
-      aiWars:[['abyssinia_1066', 'makuria_1066', 'soba'], ['alania_1066', 'cumans_1066', 'atil']],
-      estates:true, liege:'france' },
-    passes:PASSES, stateBytes:2769645,
-    sha256:'0646ba4c39460b91dfffc49c763f361ece310a272cc7c487742afc87122f0a75' }
-};
+/* Fingerprints first recorded from the code before supply traditions existed:
+   the season record the three economy specs share. */
+const FORK = require('../fixtures/seeded-state/ruler-season.json');
 
 /* A crowned king who seats a council, and a duke who sits in his liege's
    Estates. */

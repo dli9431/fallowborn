@@ -18,28 +18,30 @@ dependsOnFixtureGuard(__filename);
 // A campaign's saved telemetry record carries its activation markers, so a new marker
 // (firstDeedDone, firstFocusSet, firstPlayPressed) changes the play hashes and adds its
 // bytes without moving RNG or UIDs.
+// Since 0df5e71f every creation step draws on its own stream, which moved every
+// value below once; a step that draws more or less now moves only its own part.
 const baseline = {
   play:[
-    { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:2013589264, uid:1563,
-      refreshes:2, autosaves:0, stateBytes:1988403, sha256:'b25c90e138040641212cdd06415e2b797bf9bcaa091f9c1d8ac0aad7a61b13fe',
-      sortedSha256:'1ce0c5d90fbf2e931e90b69acd4fdd9c2c646bf25491f3a07898969a44657c59' },
-    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:421720933, uid:1633,
-      refreshes:4, autosaves:1, stateBytes:2142362, sha256:'508ceb8eb6fda1839e6b0683d61e333096f84347ac9717b3de87142c7f696e9c',
-      sortedSha256:'3281eb3226a1058f0808e12e506e659c3f78a9fd89bb5c707d4b85cfab15e2bf' },
-    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:896870394, uid:1681,
-      refreshes:8, autosaves:2, stateBytes:2567687, sha256:'153f7c5095c8465ccee370b51ed92a315f6f9900bf0aa3cf55e01686b7a1c3ae',
-      sortedSha256:'4db8f2a8a2c1a40e6e8f56bba538aef50bfad015e6cff528646e6ae57464ba86' }
+    { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:3090597222, uid:21,
+      refreshes:2, autosaves:0, stateBytes:1982143, sha256:'fa845a3a47b906fbbd3bddb50f458d6a7641088b8620088a7aba7bd20c21b65a',
+      sortedSha256:'a804a2b4eca31c09fc67fac71855c64abb89f5c6aabb907d812e50598b023c67' },
+    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1754493679, uid:93,
+      refreshes:4, autosaves:1, stateBytes:2139433, sha256:'db6f0e3268d8f242fd11e417e02eb7ab5c103e5c76fc77d4fc8d50d08365ad3f',
+      sortedSha256:'4c5c0e205e8c02ec6829a96db1f32af8458c6049807e85476e51ebbeba76fae6' },
+    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:1789631061, uid:133,
+      refreshes:8, autosaves:2, stateBytes:2566414, sha256:'bf6e715b9fa178216d81f3b02c7f66ab32b4beb9cc1cdd6a32eb090f0244439a',
+      sortedSha256:'974c237f1ffe18ff9b756b7cc31adce38e8bcee284134b6c9c1bc0b402a3b4d5' }
   ],
   observe:[
-    { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:566067659, uid:3103,
-      refreshes:1, autosaves:0, stateBytes:1942506, sha256:'145d1e266aefd3895ed826159e64cc0d561c2f155eb64d0cc92173163bfdfe84',
-      sortedSha256:'60c58abbbf09f40ef92f990e507b4e810c5ee5a48e0abbdd899e8de24f47f3df' },
-    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:3084919333, uid:3170,
-      refreshes:2, autosaves:0, stateBytes:2092452, sha256:'10e93239aa14bc79eadf167761612adce274b7d2910fff18286f1e69d378faa5',
-      sortedSha256:'6c53d317a60c9082cc6c73dfe6d0ea37efe84d1f9cca9395dc2d898d94ac2b97' },
-    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:4022809773, uid:3223,
-      refreshes:3, autosaves:0, stateBytes:2538257, sha256:'00751624b52f7e101308ad8beb34d56dbaa051ecbf87d8a1f6ca0f9eac080c99',
-      sortedSha256:'223ff1bf229adf59e0dfe1b8e156ffe3d9150e3b8fda979cc1ee829cf79e5ba3' }
+    { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:755475159, uid:38,
+      refreshes:1, autosaves:0, stateBytes:1958878, sha256:'eff582461c46eb3e2ab154dd411336b7608e09304a244ca17d3b819fc240ef8b',
+      sortedSha256:'2a69f2fc077b027eca3e61f0c927adad0ae86faffd19362569edad310b67f4bc' },
+    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:2266420281, uid:103,
+      refreshes:2, autosaves:0, stateBytes:2108545, sha256:'9641f115712e460df40fe3740e44e1c95bcd37e7aed4198e7e586fc32dc830cb',
+      sortedSha256:'a1fbd05876b9cabbe2aaaa8be944655b8160ebc8fc124716c597500cfdb4f80d' },
+    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:613026844, uid:142,
+      refreshes:3, autosaves:0, stateBytes:2550349, sha256:'2fd2d006378ce6ac81ad8a6b919ba8e7dc8760824ebcba9bb97b5fe346bf815f',
+      sortedSha256:'be860cfe11883048bf0b2d38bb14d3bc5b5fc37bfdac12d94e8461f638ab3a9e' }
   ]
 };
 

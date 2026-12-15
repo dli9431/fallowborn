@@ -35,11 +35,11 @@ const BLINDING_PLOTS = Object.keys(JSON.parse(BLINDING_TEXT).plots || {});
 function measured(plot, success, actor, target, dead, captive, leverage, hearing, offenses, rng) {
   return { plot:plot, success:success, result:success, actor:actor, target:target,
     dead:dead, captive:captive, leverage:leverage, hearingSeverity:hearing,
-    offenseSeverity:offenses, sentence:null, rng:rng, uid:1563 };
+    offenseSeverity:offenses, sentence:null, rng:rng, uid:21 };
 }
 function measuredByPlayer(plot, target, dead, captive, leverage, hearing, offenses, rng) {
   return Object.assign({ player:true },
-    measured(plot, true, 'c1543', target, dead, captive, leverage, hearing, offenses, rng));
+    measured(plot, true, 'c1', target, dead, captive, leverage, hearing, offenses, rng));
 }
 
 /* Values measured in CI with the engine as it was before plot rows declared
@@ -47,64 +47,44 @@ function measuredByPlayer(plot, target, dead, captive, leverage, hearing, offens
    these same staged scenarios. The whole-state hash of the plot scenarios is
    compared with the same scenario on the plot data in its older shape
    (olderPlotSources), so changes elsewhere in the saved state do not move
-   it; the season and year passes keep the hashes the other court life
-   specs share. The 867 Wessex and York courts (a5d721e7, a7898e86) and the
-   1066 royal courts (ca08c77d, 580b2a16) are declared, so those realms no
-   longer draw the generator's uid slots and child counts: the start uid, the
-   player's character id and the 867 and 1066 pass fingerprints moved with
-   them, as did Abyssinia's generated kin. a3bb8314's activation markers added their bytes to every played
-   state. */
+   it; the season and year passes keep the hashes the court life specs share.
+   Since 0df5e71f every creation step draws on its own stream and courts take
+   no uids, so the player is c1 and the rolls, the AI schemers and the
+   generated kin moved once. */
 const ABBASID = 'ro_abbasid_g1_ruler', ABYSSINIA = 'ro_abyssinia_g1_ruler';
 const TODAY = {
   plots:{
     rows:[
-      measured('assassination', true, ABBASID, 'ro_c_shibam_g1_child2', true, false, false, 4, [3], 1660003433),
-      measured('abduction', true, ABBASID, 'ro_d_aden_g1_child0', false, true, false, 3, [2], 3299745655),
-      measured('blackmail', true, ABBASID, 'ro_c_sirte_g1_consort', false, false, true, 2, [1], 644520581),
-      measured('fabricated_charge', true, ABBASID, 'ro_c_sirte_g1_ruler', false, false, true, 3, [2], 2284262803),
-      measured('sabotage', true, ABBASID, 'amol', false, false, true, 1, [1], 1460603542),
-      measured('assassination', false, ABBASID, 'ro_d_aden_g1_child0', false, true, true, 4, [3, 3], 636944281),
-      measured('abduction', false, ABYSSINIA, 'ro_abyssinia_g1_consort', false, false, false, 3, [], 4108252316),
-      measured('blackmail', false, ABYSSINIA, 'ro_abyssinia_g1_consort', false, false, false, 2, [], 3284593055),
-      measured('fabricated_charge', false, ABBASID, 'ro_c_sirte_g1_ruler', false, false, true, 3, [2, 2], 2460933794),
-      measured('sabotage', false, ABBASID, 'amol', false, false, false, 1, [1, 1], 1637274533),
-      measuredByPlayer('assassination', 'lf_london_1_0', true, false, false, 4, [], 813615272),
-      measuredByPlayer('abduction', 'ro_c_warwick_g1_child1', false, true, false, 3, [2], 4284923307),
-      measuredByPlayer('blackmail', 'ro_mercia_g1_consort', false, false, true, 2, [1], 1821521824),
-      measuredByPlayer('fabricated_charge', 'ro_d_essex_g1_ruler', false, false, true, 3, [2], 997862563),
-      measuredByPlayer('sabotage', 'bath', false, false, true, 1, [1], 174203302)
+      measured('assassination', true, ABBASID, 'ro_c_shibam_g1_child2', true, false, false, 4, [3], 1723944630),
+      measured('abduction', true, ABBASID, 'ro_d_aden_g1_child0', false, true, false, 3, [], 3427628049),
+      measured('blackmail', true, ABBASID, 'ro_c_sirte_g1_consort', false, false, true, 2, [1], 836344172),
+      measured('fabricated_charge', true, ABBASID, 'ro_c_sirte_g1_ruler', false, false, true, 3, [2], 2540027591),
+      measured('sabotage', true, ABBASID, 'amol', false, false, true, 1, [1], 1780309527),
+      measured('assassination', false, ABBASID, 'ro_d_aden_g1_child0', false, true, true, 4, [3, 3], 1020591463),
+      measured('abduction', false, ABYSSINIA, 'ro_abyssinia_g1_consort', false, false, false, 3, [], 260873399),
+      measured('blackmail', false, ABYSSINIA, 'ro_abyssinia_g1_consort', false, false, false, 2, [], 3796122631),
+      measured('fabricated_charge', false, ABBASID, 'ro_c_sirte_g1_ruler', false, false, true, 3, [2, 2], 3036404567),
+      measured('sabotage', false, ABBASID, 'amol', false, false, false, 1, [1, 1], 2276686503),
+      measuredByPlayer('assassination', 'lf_london_1_0', true, false, false, 4, [3], 4108252316),
+      measuredByPlayer('abduction', 'ro_c_warwick_g1_child1', false, true, false, 3, [2], 3348534252),
+      measuredByPlayer('blackmail', 'ro_mercia_g1_consort', false, false, true, 2, [1], 2588816188),
+      measuredByPlayer('fabricated_charge', 'ro_d_hwicce_g1_ruler', false, false, true, 3, [2], 1829098124),
+      measuredByPlayer('sabotage', 'bath', false, false, true, 1, [1], 1069380060)
     ],
-    rng:174203302, uid:1563
+    rng:1069380060, uid:21
   },
   ai:{
     started:[
       ['assassination', 'ro_byzantium_g1_ruler', 'ro_byzantium_g1_child1', 'careful', true, false],
       ['assassination', 'ro_chernigov_g1_ruler', 'ro_chernigov_g1_child0', 'forceful', false, false],
+      ['assassination', 'ro_brittany_g1_ruler', 'ro_brittany_g1_child1', 'forceful', false, false],
       ['assassination', 'ro_croatia_g1_ruler', 'ro_c_sisak_g1_child1', 'careful', false, false],
-      ['assassination', 'ro_dublin_g1_ruler', 'ro_dublin_g1_consort', 'forceful', false, false],
-      ['assassination', 'ro_asturias_g1_ruler', 'ro_c_santander_g1_child2', 'forceful', true, false],
-      ['assassination', 'ro_crete_g1_ruler', 'ro_crete_g1_child2', 'bought', true, false]
+      ['assassination', 'ro_asturias_g1_ruler', 'ro_c_caceres_g1_child3', 'forceful', false, false],
+      ['assassination', 'ro_sweden_g1_ruler', 'ro_sweden_g1_child2', 'careful', true, false]
     ],
-    schemes:0, rng:2490554981, uid:1563
+    schemes:0, rng:3257849345, uid:21
   },
-  parity:{
-    '867':[
-      { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 },
-        rng:1835272162, uid:1646, stateBytes:2155377,
-        sha256:'522daa8c03d16a247926d9654d6e4c7b3f6939222432e34892db22723b95a8c5' },
-      { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 },
-        rng:3574092963, uid:1698, stateBytes:2580465,
-        sha256:'7ee1efe1d837f39851432b9211d4f98380c3f012043a03d7ead88b7ebe322fe9' }
-    ],
-    '1066':[
-      { name:'season', result:'season', turn:90, date:{ year:1066, season:1, day:1 },
-        rng:2042248353, uid:1718, stateBytes:2417468,
-        sha256:'d7284c3501f5ffb6b91e5e3c5a75a6043eb243a6f6bc6e6b92d5930d92905ebf' },
-      { name:'year', result:'season', turn:360, date:{ year:1067, season:0, day:1 },
-        rng:2231327826, uid:1785, stateBytes:2862812,
-        sha256:'1c1118b88d03340e7d5f8fc1ee8dbae2e2b1352ff711dc5d6f9262e177fdc3eb' }
-    ]
-  }
+  parity:require('../fixtures/seeded-state/farmer-passes.json')
 };
 
 function sha256(text) {

@@ -17,9 +17,9 @@ dependsOnRuntime(__filename,['data/bookmark_1204.js']);
 async function begin(page,info,kind,role) {
   if (kind==='native') {
     // A following's leader has no fixed name: the seeded stream of the 1204
-    // world names him from his culture and faith, so this canonical code
-    // changes with that world. The begun code's name is the leader's own.
-    await startHistoricalGame(page,info,{bookmark:'1204',
+    // world names him from his culture and faith, so the name in this code is
+    // not pinned. The begun code's name is the leader's own.
+    await startHistoricalGame(page,info,{bookmark:'1204',seededName:true,
       code:'CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Chorpan-standard-0-turkic.tengri'});
     expect(await page.evaluate(function () {
       const me=FB.state.chars[FB.state.player.charId];

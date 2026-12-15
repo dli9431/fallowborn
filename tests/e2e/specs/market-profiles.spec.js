@@ -40,11 +40,9 @@ const SEASONS = [
 
 /* Market fingerprints recorded from the code before this change: the saved
    market, every county's market view and the household's quotes after each
-   season. The 867 Wessex and York courts and the 1066 royal courts are
-   declared (a5d721e7, a7898e86, ca08c77d, 580b2a16), so their realms no
-   longer draw the generator's uid slots and child counts; the start uid,
-   the generated kin, the wars and hosts, the rng and every hash below
-   moved with them. */
+   season. Since 0df5e71f every creation step draws on its own stream, which
+   moved the start uid, the generated kin, the wars and hosts, the rng and the
+   market and view hashes once; the 867 household's quotes kept theirs. */
 function forkRows(year, rng, uid, hosts, wars, hashes) {
   return hashes.map(function (row, season) {
     return { turn:361 + season * 90, date:[year, season, 2], rng:rng, uid:uid, hosts:hosts, wars:wars,
@@ -52,33 +50,33 @@ function forkRows(year, rng, uid, hosts, wars, hashes) {
   });
 }
 const FORK = {
-  '867':forkRows(868, 2085914335, 1654, 8, 5, [
-    ['e2311c4b9d19adc8d4c934b0f68aece42fcf3a523c3728e9e354662d743a7a92',
-      '3f46db08d18e51dd1324939a4d490ed1eabc9c50bcc21fd96229fe988d6dae33',
+  '867':forkRows(868, 2155015741, 92, 8, 5, [
+    ['5bd4b671b38cea4061e69ea7a117cd85d961c2911314916077ba7b286b6a97eb',
+      'f87ff1c2efb39003c40083e2f7ccb7d704d869418641911d77fa6e499ac2ead5',
       'ac61e0ecb33e634109c97f65ba14d55b4c76b6d0d393b452ce72ef83ebb30a80'],
-    ['eb97cd31f6f884f643d5eb3395b12704580f050dc08376cd2f61aced9e506599',
-      'ec88f16607a23b9815b8ac85838d3d957031cd26719bf3f27b15cfd7e9ae1a32',
+    ['e3f6c13a33e014b1f77d91fcc0bd1454872309590a82e979ed3ff9ce9891443d',
+      'fd1c6f03bf7400e09630a06744dac46c89311d406985db3210905a0762a75081',
       '48726a98de74d97ea299c60e0384acafb20a638ece0ca5baa38bafad344d8898'],
-    ['79722316d68726d78a9e68a21baaf5d006495c9a48bb3d658a7073239c57c914',
-      '4d3a77869f5a859241228892be641e401f68e00e1bf13886baa40124d5b42321',
+    ['8e752eca4d6be99798b61f25dd58c4aec61cf1b1a333c191278caa2adfa26ea8',
+      '66abb79d07e922d8d9a5df1ab50f89b25514a47c096a3c8d7a52721a4bfcc88b',
       '93c684654d61275d18157221d2a0180463874cde8d70d3a089f7118b4ec7b03a'],
-    ['9609066789cf99a58c901e4bff264267c8af769f97487625a40ba324eb11ac95',
-      '88d97cd82ee97ae8d4f300b866d6c0704173c0bfeb297eb9fbae82a10d2288d7',
+    ['b2e2995310ed7747b1abaa3ca8656c4ad69d81d60da6205fc80e960d7663778c',
+      'ac4ef56aca622ae8c923a1e1af61fa8d198d6cae1fd4ee086d1b90443706589d',
       '3037df0de9209e785cdf15fd834cee5e660eeb7f806e8deb01368d32ee7bf20c']
   ]),
-  '1066':forkRows(1067, 254348522, 1703, 5, 3, [
-    ['31e8f9f69c8c141695604e5d3ff849942cd1fe36eecb1cc6533dc2424dd47a8a',
-      'd0d095eb7605e9d17ba72fa76041f09c2152bc263f9169295d8c3f69a5243244',
-      '6e3db39726c533ea02d0b657979414524b8ef67a10cb88b471b790e179a8ece3'],
-    ['175e56e42e0f91adc45739466bb2ceed525b47a511bc99e98d427fca547dd544',
-      'ba3e41b2faad6457cc595c19972921554438b3e184e952843226c059d156f4a9',
-      '8b885062bd4548332a3b18ce49c85ad377ff9ae0a809e72ae061e90a2f83a014'],
-    ['f8b31f6e9fc6575d9ba517e977bd7a88666f8bd7353c64c9cffc24ab3d7dd08f',
-      'd49a150d05c7c4145b313aa42df63a2101b08e8038d3a3e1887a69d504fe9e60',
-      '3ce74bf1565d8557cc55e093e8094a7c4b5398ef46e7d3bc00be838094d3b94f'],
-    ['e1858251821f186b9f1fc3057764e140c91f9124c61de588602d40965473007d',
-      '823d55a9fd960b9b3c3871e322fe82da28fc4aad630e0c4c7e753c59ca5a16e4',
-      'a6c51523a598648df91bf1d667e5cc68f690c88d5e731f39ee98e696fcd2c445']
+  '1066':forkRows(1067, 962861898, 65, 6, 4, [
+    ['a86644f0129ffaf3e84a1bdd49d04d53781b2f114da81c3955cc05125219e139',
+      'c8e813616a0613d8b7c6356a8704e37dcbe49567f6506c7c72fdc09366264fe1',
+      '842dc3f27b628a51faf1ab935b162e569557f9e4af4dbd36e275367f4beea92b'],
+    ['6dc5c4e74c6e5a6539836ab953839545fffa31f050de22b8adccd2ade966b66f',
+      'fe9b54dfd5b825c5f4d2ea943288e88d25280801724a28d1cbc92df59344c08e',
+      '391b6cf50f38bbab9d53708d843210046fa47b9e97cf572b938e60e5c7e29d66'],
+    ['e2374b5d5df417f1ef31811378f08c10fc44180ca6bf91b8075e579275dae1ce',
+      'd500dae2f8ebf247f4ec08e7d654ab69c01e2d914178b7a729b5374429675ef9',
+      'c272ca2c9e527be0f96024d3395145b91f2ac2605bcbccc6bd1e535b57394162'],
+    ['bbfbc79648549788e3c155df092f1db495a6e304f979c3db56035417a8ded3fe',
+      'ce4f8a4360ed32203c967cd14a94abcbe7a1b2386f3153c6e94513ed8bd8e8b4',
+      'ca722fc93f54e3540074b13ae36daf26a5249845afdcdb85c1cfeadbec2353da']
   ])
 };
 

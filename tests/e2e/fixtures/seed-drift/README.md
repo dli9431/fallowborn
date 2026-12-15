@@ -30,8 +30,8 @@ moves no uid. Any other added or removed character (an opening actor, a story's
 cast, a camp member, an institution's representative) shifts every later uid,
 and with it every section that records ids, while the rolled values stay put.
 
-The case "adding and removing one declared court moves only that realm" proves
-this through an ordinary JSON mod.
+The cases "adding one declared court moves only that realm" and "removing a
+declared court restores every section" prove this through an ordinary JSON mod.
 
 ## Files
 
@@ -69,7 +69,8 @@ to re-record. When the movement is intended (name the commit in the task
 handoff):
 
 1. Re-record the pins in the listed specs first, as each spec's own header
-   describes.
+   describes. Values several specs share are recorded once in
+   `../seeded-state/`.
 2. Copy `sections` from the matching `SEED_DRIFT_LIVE` line into that
    journey's `sections` in `sections.json`. A journey with `"sections": null`
    is unrecorded and prints its line the same way.

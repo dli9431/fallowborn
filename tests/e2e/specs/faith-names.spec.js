@@ -132,9 +132,9 @@ test('a JSON mod gives a culture faith names and bad faith lists are refused',as
 });
 
 test('a Tengri Qipchaq following leader in 1204 has a steppe name',async function ({page},info) {
-  // The leader's name comes from the seeded 1204 world, so the canonical
-  // code changes with that world; the begun code names him.
-  await startHistoricalGame(page,info,{bookmark:'1204',
+  // The leader's name comes from the seeded 1204 world, so the name in this
+  // code is not pinned; the begun code names him.
+  await startHistoricalGame(page,info,{bookmark:'1204',seededName:true,
     code:'CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Chorpan-standard-0-turkic.tengri'});
   const result=await page.evaluate(function () {
     const s=FB.state,me=s.chars[s.player.charId];

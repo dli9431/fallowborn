@@ -57,9 +57,9 @@ test('a settled household still meets the stopped mill and its reckoning', async
 });
 
 test('a mobile following does not meet the stopped mill', async function ({page},info) {
-  // The leader's name comes from the 1204 world's seeded stream, so this
-  // canonical code changes with that world; the begun code names him.
-  await startHistoricalGame(page,info,{bookmark:'1204',
+  // The leader's name comes from the 1204 world's seeded stream, so the name
+  // in this code is not pinned; the begun code names him.
+  await startHistoricalGame(page,info,{bookmark:'1204',seededName:true,
     code:'MILL-1204-qipchaq_leader_1204-lower_syr_darya-m-Yabghu-standard-0-turkic.tengri'});
   expect(await page.evaluate(function () {
     return FB.state.seed.split('-')[5] === FB.state.chars[FB.state.player.charId].name;

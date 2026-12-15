@@ -67,9 +67,20 @@ The 867 and 1066 Western serf and freeholder lists (`start:867:serf`,
 `start:867:farmer`, `start:1066:serf`, `start:1066:farmer`, `role:serf_867`,
 `role:freeholder_867`, `role:serf_1066`, `role:freeholder_1066`) are pinned. A
 changes file naming one is rejected unless its card is an approved revision in
-the specs' `PINNED_REVISIONS` list (now only `FR16`, which moves shared
-ruler-grouped deeds to Personal decisions for unlanded and unfree characters),
-and they are compared with the baseline as recorded plus those revisions.
+the specs' `PINNED_REVISIONS` list, and they are compared with the baseline as
+recorded plus those revisions:
+
+- `FR16` moves shared ruler-grouped deeds to Personal decisions for unlanded and
+  unfree characters.
+- `FX06` records the Free Farmer's seasonal market gold at the stewardship rolled
+  after the declared 867 and 1066 royal courts. It changes no other record of a
+  pinned list.
+- `SD03` records the same market gold at the stewardship rolled since each
+  creation step draws on its own seeded stream. It changes no other record of a
+  pinned list.
+
+In every list `SD03` records only amounts that follow re-rolled skills. It adds
+and removes no focus or deed.
 
 `selftest/` holds test-only changes files the spec uses to check its own
 reporting; they are never applied to the live comparison.

@@ -31,56 +31,59 @@ function copy(value) { return JSON.parse(JSON.stringify(value)); }
 /* Every shipped programme on one fixed scenario, captured from the engine
    before the gathering contract: the player hosts a local edition at home and
    wrestles (or performs) in it, every other contest resolves among generated
-   entrants, and a foreign ruler hosts one edition without the player. */
+   entrants, and a foreign ruler hosts one edition without the player. The
+   hashes and skills follow the seeded player, whose rolls moved once when
+   creation steps took their own streams (0df5e71f); every winner, payment and
+   reward stayed. */
 const REPRODUCED = {
   martial:{ programme:'martial', status:'completed', entered:true,
     winners:{ melee:'games_1:melee:entrant:4', archery:'games_1:archery:entrant:3', wrestling:'games_1:wrestling:entrant:6', perform:'games_1:perform:entrant:2' },
-    refunded:66, gold:-434, prestige:8, health:10, rng:434072746, uid:1563, queue:[],
-    edition:'7818511ee6dffb8ad9ae31314ce613b54b959002f8917b6da56c8ee856baeb53',
-    circuit:'cf6275f17c74de522ced3cc30e4abc711d3f31eefdbf09ea84ee906a94b9f26a',
-    skills:'{"dip":10,"mar":10,"ste":2,"int":1,"lea":10}' },
+    refunded:66, gold:-434, prestige:8, health:10, rng:434072746, uid:21, queue:[],
+    edition:'9782c9486d8933a42fe06d4b33097a1e82526bb269e7528136b95be6c6275a47',
+    circuit:'96ce48395318e322959fcf945ce3500c40a3b5c38ae155dde607d4bb991fb03e',
+    skills:'{"dip":10,"mar":10,"ste":6,"int":4,"lea":10}' },
   mounted:{ programme:'mounted', status:'completed', entered:true,
     winners:{ melee:'games_2:melee:entrant:0', archery:'games_2:archery:entrant:7', wrestling:'games_2:wrestling:entrant:3', perform:'games_2:perform:entrant:5' },
-    refunded:66, gold:-434, prestige:8, health:9, rng:434072747, uid:1563, queue:[],
-    edition:'ef0078c113a9872a45ff1c12a3b4d39eda21306d115d25d9a147f82620de64cf',
-    circuit:'d6abf1483d9ae2ebb02c2d3a62e56f064eef7e582c8dfd07c7a1b056ec7f34fe',
-    skills:'{"dip":10,"mar":10,"ste":2,"int":1,"lea":10}' },
+    refunded:66, gold:-434, prestige:8, health:9, rng:434072747, uid:21, queue:[],
+    edition:'a8c659102d40b1f47e46e5df72c3d8649d7f809ae5592dcd9de54ae5905ad1a7',
+    circuit:'55780cf40a174b7aef658a4a96d99ff93a354a39e0097f0b21b26d850feb1840',
+    skills:'{"dip":10,"mar":10,"ste":6,"int":4,"lea":10}' },
   lists:{ programme:'lists', status:'completed', entered:true,
-    winners:{ joust:'games_3:joust:entrant:0', archery:'games_3:archery:entrant:0', wrestling:'c1543', perform:'games_3:perform:entrant:5' },
-    refunded:66, gold:-403, prestige:16, health:10, rng:4161145571, uid:1563, queue:[],
-    edition:'7a0e0f3a1b9173f1416654b7294b0114e375861c8cf1698da2587d8edc3b815d',
-    circuit:'1b65c358e025e448eede67e206bde03874ab844eb282374d1508d0577b1d0540',
-    skills:'{"dip":10,"mar":11,"ste":2,"int":1,"lea":10}' },
+    winners:{ joust:'games_3:joust:entrant:0', archery:'games_3:archery:entrant:0', wrestling:'c1', perform:'games_3:perform:entrant:5' },
+    refunded:66, gold:-403, prestige:16, health:10, rng:4161145571, uid:21, queue:[],
+    edition:'e69ab022383c4f92e4b96eb4421726bfe663857f600dc88e542ed5f59dada0f4',
+    circuit:'a697f65ab6242e3fb6f93294323ad33f8c8ce86f95f40c269a6e7bc57e2d2d8b',
+    skills:'{"dip":10,"mar":11,"ste":6,"int":4,"lea":10}' },
   foot_races:{ programme:'foot_races', status:'completed', entered:true,
-    winners:{ melee:'games_4:melee:entrant:0', footrace:'games_4:footrace:entrant:3', wrestling:'c1543', perform:'games_4:perform:entrant:1' },
-    refunded:66, gold:-403, prestige:16, health:10, rng:2265638562, uid:1563, queue:[],
-    edition:'d57e7a3ae6c4acfa6897101090dc854415c9785cae507fc6353f36a4f696f8f7',
-    circuit:'066f5817d554cbd101bc3211c08d7797ebfc56e3d685412bcf366be7d0c629b3',
-    skills:'{"dip":10,"mar":12,"ste":2,"int":1,"lea":10}' },
+    winners:{ melee:'games_4:melee:entrant:0', footrace:'games_4:footrace:entrant:3', wrestling:'c1', perform:'games_4:perform:entrant:1' },
+    refunded:66, gold:-403, prestige:16, health:10, rng:2265638562, uid:21, queue:[],
+    edition:'cd3ffb6a101139f0b553fff6b208f4baa2bb95aa9c310e0f8bd8e7fdfda65bd7',
+    circuit:'885aa3115d8e669d120d74569b1dd55023c63b1d686443a8c9a4385eb677c4b0',
+    skills:'{"dip":10,"mar":12,"ste":6,"int":4,"lea":10}' },
   horse_races:{ programme:'horse_races', status:'completed', entered:true,
-    winners:{ horse_race:'games_5:horse_race:entrant:7', archery:'games_5:archery:entrant:3', wrestling:'c1543', perform:'games_5:perform:entrant:0' },
-    refunded:66, gold:-403, prestige:16, health:10, rng:1065908420, uid:1563, queue:[],
-    edition:'4aa006ce8aeef5e96e8c5d5cb164e914a549c48346a9f7f37e18f565497696d2',
-    circuit:'9860262ce0629decb1c7f408caa4c7d7dcf8d028129e6549b74fcd7283c95b4d',
-    skills:'{"dip":10,"mar":13,"ste":2,"int":1,"lea":10}' },
+    winners:{ horse_race:'games_5:horse_race:entrant:7', archery:'games_5:archery:entrant:3', wrestling:'c1', perform:'games_5:perform:entrant:0' },
+    refunded:66, gold:-403, prestige:16, health:10, rng:1065908420, uid:21, queue:[],
+    edition:'e44ab8e67cf6c06ed35f7ff0aea2cd20ba47a583bb4e8784f5e0bd1b8b663dc6',
+    circuit:'d692470645c052fee7c1e5106b3f64456297197f0f3d7f686e94b962f8eaaf0b',
+    skills:'{"dip":10,"mar":13,"ste":6,"int":4,"lea":10}' },
   circus_races:{ programme:'circus_races', status:'completed', entered:true,
-    winners:{ chariot_race:'games_6:chariot_race:entrant:7', footrace:'games_6:footrace:entrant:7', wrestling:'c1543', perform:'games_6:perform:entrant:7' },
-    refunded:66, gold:-403, prestige:16, health:10, rng:1065908421, uid:1563, queue:[],
-    edition:'024a058ed50a99a2f7a3fcf03dd03efddff5e40709a4a4cbb08c3373933b3d28',
-    circuit:'7d2b186d447e1ae86a569ec64193f41befc65ede4e3099ab21c207fc8b369727',
-    skills:'{"dip":10,"mar":14,"ste":2,"int":1,"lea":10}' },
+    winners:{ chariot_race:'games_6:chariot_race:entrant:7', footrace:'games_6:footrace:entrant:7', wrestling:'c1', perform:'games_6:perform:entrant:7' },
+    refunded:66, gold:-403, prestige:16, health:10, rng:1065908421, uid:21, queue:[],
+    edition:'eef075a09b4a56305b70d69afb4a277f95efef0e81b1a57b7bdca07c97ec032c',
+    circuit:'8a7a4db115e7d450fe4a10365d7fe875adfe19bafa3b58f96b772e6e14626669',
+    skills:'{"dip":10,"mar":14,"ste":6,"int":4,"lea":10}' },
   martial_perform:{ programme:'martial', status:'completed', entered:true,
     winners:{ melee:'games_7:melee:entrant:0', archery:'games_7:archery:entrant:4', wrestling:'games_7:wrestling:entrant:6', perform:'games_7:perform:entrant:1' },
-    refunded:66, gold:-434, prestige:8, health:10, rng:2265638815, uid:1563, queue:[],
-    edition:'1ccfb275dbd306741b32acc6977e58adfe3109d6371371ab2c2df868df20c428',
-    circuit:'c49c300e6cace7424b8d6855370d6da697ff332c24ab33afb691b76d5c67af52',
-    skills:'{"dip":11,"mar":14,"ste":2,"int":1,"lea":10}' },
+    refunded:66, gold:-434, prestige:8, health:10, rng:2265638815, uid:21, queue:[],
+    edition:'0870193d7a1ebb3bcdd96a46994ab6d60a7f145d3d81b6f28c980d2fe5be1f3e',
+    circuit:'e5e2e7766ce1125525d93bf9aa2efb00b21a3c3a5a60afc7979ceee616449010',
+    skills:'{"dip":11,"mar":14,"ste":6,"int":4,"lea":10}' },
   foreign_martial:{ programme:'martial', status:'completed', entered:false,
     winners:{ melee:'games_8:melee:entrant:0', archery:'games_8:archery:entrant:5', wrestling:'games_8:wrestling:entrant:5', perform:'games_8:perform:entrant:5' },
-    refunded:66, gold:0, prestige:0, health:10, rng:1065908928, uid:1563, queue:[],
-    edition:'2242a48b8776f97b7e69ada3d78c663e44c74d857d57c90c41e668d1ce644304',
-    circuit:'28212c53b66ebe4736321e0be892e679504a98735fd312cb2ad2dd34ce326fbc',
-    skills:'{"dip":11,"mar":14,"ste":2,"int":1,"lea":10}' }
+    refunded:66, gold:0, prestige:0, health:10, rng:1065908928, uid:21, queue:[],
+    edition:'2bc6d28742a56b90b009e4244acdcaf2f54d23130a22f2c3cc36713d2b8bba64',
+    circuit:'1ba0b9360ccf4d5585010daf4839ba5350f28f46f6f2d1b9b0b9b4b6ba4fbfc4',
+    skills:'{"dip":11,"mar":14,"ste":6,"int":4,"lea":10}' }
 };
 
 test('every shipped programme runs a fixed edition exactly as before', async function ({ page }, testInfo) {
@@ -158,24 +161,18 @@ test('every shipped programme runs a fixed edition exactly as before', async fun
 });
 
 /* Seeded 867 and 1066 season and year passes, staged directly as the daily
-   phase guard does, measured on the engine before the gathering contract. */
-const SEASON_PASSES = {
-  867:[
-    { name:'season', result:'season', turn:90, rng:1835272162, uid:1646, stateBytes:2155377,
-      sha256:'522daa8c03d16a247926d9654d6e4c7b3f6939222432e34892db22723b95a8c5',
-      tournaments:'61adaf9a1b88ef077bf7c77fa31e37f2ce8b641491c5c2b6dc03d802c1b7bafb' },
-    { name:'year', result:'season', turn:360, rng:3574092963, uid:1698, stateBytes:2580465,
-      sha256:'7ee1efe1d837f39851432b9211d4f98380c3f012043a03d7ead88b7ebe322fe9',
-      tournaments:'1df5fbc1eacf42d95ae1123ff6aff419370c7899ff47c4b912be3bb32c024d84' }
-  ],
-  1066:[
-    { name:'season', result:'season', turn:90, rng:2042248353, uid:1718, stateBytes:2417468,
-      sha256:'d7284c3501f5ffb6b91e5e3c5a75a6043eb243a6f6bc6e6b92d5930d92905ebf',
-      tournaments:'19ec7af6a3686a4de0355bc12c0950ceb9335d25e04f5ec48c51e80dff8fbfab' },
-    { name:'year', result:'season', turn:360, rng:2231327826, uid:1785, stateBytes:2862812,
-      sha256:'1c1118b88d03340e7d5f8fc1ee8dbae2e2b1352ff711dc5d6f9262e177fdc3eb',
-      tournaments:'90bd4eb03880c1531c3472e12fcc5f66aa1b2e2f5bada39271d5018ff472a2d1' }
-  ]
+   phase guard does, first measured on the engine before the gathering contract.
+   The whole-state rows are shared; the tournament hashes are this spec's own. */
+const FARMER_PASSES = require('../fixtures/seeded-state/farmer-passes.json');
+const TOURNAMENT_PASSES = {
+  867:{
+    season:'01250d3f0f6f737270ca4fbde7311c8ff8d58b461547bde26bdd463ac7b003ca',
+    year:'65aaf5e7d23259ff7ce348a8ab0f982f254b10f045753e817b386484c6a68f6c'
+  },
+  1066:{
+    season:'b8d428d2991541295306b4ea9c20cd667d71773319e75759ecd8e938ce2fd85d',
+    year:'e782daec8531a75c427f954613a547f2c914a1843898860317e70a43a5484d9a'
+  }
 };
 ['867', '1066'].forEach(function (bookmark) {
   test('seeded ' + bookmark + ' season and year passes keep their state', async function ({ page }, testInfo) {
@@ -211,7 +208,10 @@ const SEASON_PASSES = {
     await testInfo.attach(bookmark + '-season-passes', {
       body:JSON.stringify(fingerprints, null, 2), contentType:'application/json'
     });
-    expect(fingerprints, JSON.stringify(fingerprints)).toEqual(SEASON_PASSES[bookmark]);
+    expect(fingerprints, JSON.stringify(fingerprints)).toEqual(FARMER_PASSES[bookmark].map(function (row) {
+      return { name:row.name, result:row.result, turn:row.turn, rng:row.rng, uid:row.uid,
+        stateBytes:row.stateBytes, sha256:row.sha256, tournaments:TOURNAMENT_PASSES[bookmark][row.name] };
+    }));
   });
 });
 

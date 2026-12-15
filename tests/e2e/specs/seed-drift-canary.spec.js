@@ -279,34 +279,43 @@ function storeDeclaredCourt(input) {
   localStorage.setItem('fb_mods', JSON.stringify([text]));
 }
 
-test('adding and removing one declared court moves only that realm', async function ({ page }, info) {
-  const journey = recorded.journeys.find(function (row) { return row.id === '867-cadence'; });
-  const realm = 'denmark', watch = recorded.watch[journey.bookmark];
-  expect(watch).toContain(realm);
-  async function sections() {
-    await begin(page, journey);
-    const live = await page.evaluate(capture, { leader:false, watch:watch });
-    expect(live.turn).toBe(0);
-    return { sections:live.sections, declared:await page.evaluate(function (rid) {
-      return !!FB.state.realms[rid].succession.authoredCourt;
-    }, realm) };
-  }
+/* Both cases compare with the journey's recorded sections, which its own start
+   group proves for the shipped world, so neither begins that world again. */
+const COURT_JOURNEY = recorded.journeys.find(function (row) { return row.id === '867-cadence'; });
+const COURT_REALM = 'denmark';
+
+async function courtSections(page) {
+  const watch = recorded.watch[COURT_JOURNEY.bookmark];
+  expect(watch).toContain(COURT_REALM);
+  await begin(page, COURT_JOURNEY);
+  const live = await page.evaluate(capture, { leader:false, watch:watch });
+  expect(live.turn).toBe(0);
+  return { sections:live.sections, declared:await page.evaluate(function (rid) {
+    return !!FB.state.realms[rid].succession.authoredCourt;
+  }, COURT_REALM) };
+}
+
+test('adding one declared court moves only that realm', async function ({ page }, info) {
   await useReviewStartRules(page);
   await openGame(page, info);
-  const before = await sections();
-  expect(before.declared).toBe(false);
-
-  await page.evaluate(storeDeclaredCourt, { bookmark:journey.bookmark, realm:realm });
+  await page.evaluate(storeDeclaredCourt, { bookmark:COURT_JOURNEY.bookmark, realm:COURT_REALM });
   await openGame(page, info);
-  const added = await sections();
+  const added = await courtSections(page);
   expect(added.declared).toBe(true);
-  expect(movedKeys(before.sections, added.sections)).toEqual(['realms.' + realm]);
+  expect(movedKeys(COURT_JOURNEY.sections, added.sections)).toEqual(['realms.' + COURT_REALM]);
+});
 
+test('removing a declared court restores every section', async function ({ page }, info) {
+  await useReviewStartRules(page);
+  await openGame(page, info);
+  await page.evaluate(storeDeclaredCourt, { bookmark:COURT_JOURNEY.bookmark, realm:COURT_REALM });
+  await openGame(page, info);
+  expect(await page.evaluate(function () { return FB.mods.count(); })).toBe(1);
   await page.evaluate(function () { localStorage.removeItem('fb_mods'); });
   await openGame(page, info);
-  const removed = await sections();
+  const removed = await courtSections(page);
   expect(removed.declared).toBe(false);
-  expect(movedKeys(before.sections, removed.sections)).toEqual([]);
+  expect(movedKeys(COURT_JOURNEY.sections, removed.sections)).toEqual([]);
 });
 
 test('the section map names real specs and covers every recorded start', async function () {

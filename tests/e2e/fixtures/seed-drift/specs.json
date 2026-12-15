@@ -51,10 +51,10 @@
       }
     },
     "leaders": {
-      "meaning": "The canonical start code after the begun leader is named (the saved seed). Recorded for camp and mill codes whose leader the seeded stream names or whose fixed name the code carries.",
+      "meaning": "The canonical start code after the begun leader is named (the saved seed). Recorded for camp and mill codes whose leader the seeded stream names or whose fixed name the code carries. Specs that begin a leader the stream names set seededName (support/game/parity.js) and pin no name.",
       "specs": {
         "451": ["mobile-camp-events"],
-        "476": ["event-pack-validation", "mobile-camp-events"],
+        "476": [],
         "568": [],
         "634": [],
         "711": [],
@@ -62,7 +62,7 @@
         "867": [],
         "1066": [],
         "1096": [],
-        "1204": ["event-pack-validation", "faith-names", "mobile-camp-events", "mobile-coalition-readers", "mobile-mill-events"],
+        "1204": [],
         "1241": ["mobile-camp-events"]
       }
     },

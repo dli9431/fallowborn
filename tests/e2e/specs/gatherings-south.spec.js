@@ -289,20 +289,7 @@ test('AI courts of the South draw by their profile weights and book what the dat
 /* The seeded 867 and 1066 season and year passes of the court life setup,
    staged the same way. These rows are additive: with them both starts keep
    the fingerprints that setup recorded. */
-const FINGERPRINTS = {
-  '867':[
-    { name:'season', rng:1835272162, uid:1646, stateBytes:2155377,
-      sha256:'522daa8c03d16a247926d9654d6e4c7b3f6939222432e34892db22723b95a8c5' },
-    { name:'year', rng:3574092963, uid:1698, stateBytes:2580465,
-      sha256:'7ee1efe1d837f39851432b9211d4f98380c3f012043a03d7ead88b7ebe322fe9' }
-  ],
-  '1066':[
-    { name:'season', rng:2042248353, uid:1718, stateBytes:2417468,
-      sha256:'d7284c3501f5ffb6b91e5e3c5a75a6043eb243a6f6bc6e6b92d5930d92905ebf' },
-    { name:'year', rng:2231327826, uid:1785, stateBytes:2862812,
-      sha256:'1c1118b88d03340e7d5f8fc1ee8dbae2e2b1352ff711dc5d6f9262e177fdc3eb' }
-  ]
-};
+const FARMER_PASSES = require('../fixtures/seeded-state/farmer-passes.json');
 
 ['867', '1066'].forEach(function (bookmark) {
   test('seeded ' + bookmark + ' passes keep their fingerprints with the South gatherings',
@@ -338,6 +325,8 @@ const FINGERPRINTS = {
           stateBytes:Buffer.byteLength(capture.state, 'utf8'),
           sha256:crypto.createHash('sha256').update(capture.state).digest('hex') };
       });
-      expect(fingerprints, JSON.stringify(fingerprints)).toEqual(FINGERPRINTS[bookmark]);
+      expect(fingerprints, JSON.stringify(fingerprints)).toEqual(FARMER_PASSES[bookmark].map(function (row) {
+        return { name:row.name, rng:row.rng, uid:row.uid, stateBytes:row.stateBytes, sha256:row.sha256 };
+      }));
     });
 });

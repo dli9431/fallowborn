@@ -382,8 +382,7 @@ for (const config of MOD_CONFIGS) {
 
 /* Fingerprints recorded from the code before the constants moved into data.
    A seeded season must reproduce every value. */
-const PASSES = [['day', 350], ['day', 351], ['day', 352], ['day', 353], ['day', 354], ['day', 355],
-  ['day', 356], ['day', 357], ['day', 358], ['day', 359], ['season', 360], ['day', 361]];
+const RULER_SEASON = require('../fixtures/seeded-state/ruler-season.json');
 function forkSlices(market, armies, armyLogistics, treasuryAccounting, council, realms, player,
   fiscalCrisis, chars, owner, dev) {
   return { market:market, armies:armies, armyLogistics:armyLogistics,
@@ -392,39 +391,22 @@ function forkSlices(market, armies, armyLogistics, treasuryAccounting, council, 
 }
 const FORK = {
   '867':[
-    { label:'season', turn:361, date:{ year:868, season:0, day:2 }, rng:2781691202, uid:1662,
-      hosts:7, aiHosts:6, wars:5, armiesFnv:1945246399,
-      slices:forkSlices(3226289993, 3731164769, 3637113241, 122832441, 3448930103, 3396850467,
-        550559406, 2759407169, 2202203336, 868625020, 3846711632),
-      facts:{ institution:'council', granted:['bath', 'dorset'], playerWar:['mercia', 'gloucester'],
-        aiWars:[['abbasid', 'byzantium', 'caesarea'], ['abyssinia', 'makuria', 'soba']],
-        members:[['seneschal', 'd_devon'], ['constable', 'd_kent'], ['treasurer', 'd_sussex'],
-          ['almoner', 'pv_bath'], ['chamberlain', 'pv_dorset']] },
-      passes:PASSES, stateBytes:2543823,
-      sha256:'7d7a49d0a36738aa649b7e0424fca79110cb18412854bc6c671d721cc511d6ad' },
-    { label:'institutions', turn:361, date:{ year:868, season:0, day:2 }, rng:3917480148, uid:1662,
-      hosts:7, aiHosts:6, wars:5, armiesFnv:1945246399,
-      slices:forkSlices(3226289993, 3731164769, 3637113241, 122832441, 2805146083, 1944948665,
-        2200303505, 2759407169, 573306308, 868625020, 3846711632),
-      calls:'062e2be369122f5faf10cfcb5def1ae4c16c8ad0debbc874ee15e7447b376f0a', stateBytes:2545391,
-      sha256:'2088821af5fe059d0e0f19c9ef6d8ffe0fd94b19503b05f441f2da50e0b7967e' }
+    RULER_SEASON['867'],
+    { label:'institutions', turn:361, date:{ year:868, season:0, day:2 }, rng:3098981096, uid:88,
+      hosts:5, aiHosts:4, wars:3, armiesFnv:1857858718,
+      slices:forkSlices(2556747844, 2304349584, 3637113241, 122832441, 2805146083, 2294462904,
+        2910947079, 2759407169, 2879897863, 333448592, 3846711632),
+      calls:'ad6bf33449da8efc23873afbbf1ea8f101071cd0d71e8a7c29096d773fa46e30', stateBytes:2505468,
+      sha256:'bf33a6a585495ecb1ab7eb2736eab457ecbe3afb9b312df6cbbe8d5b8195a8a3' }
   ],
   '1066':[
-    { label:'season', turn:361, date:{ year:1067, season:0, day:2 }, rng:254348522, uid:1703,
-      hosts:5, aiHosts:4, wars:3, armiesFnv:3037553307,
-      slices:forkSlices(547614838, 1810746176, 3720301079, 1788241966, 1996966820, 4012170910,
-        3400310430, 634287013, 1118452230, 3793793656, 303307329),
-      facts:{ institution:'estates', granted:[], playerWar:['brittany_1066', 'rennes'],
-        aiWars:[['abyssinia_1066', 'makuria_1066', 'soba'], ['alania_1066', 'cumans_1066', 'atil']],
-        estates:true, liege:'france' },
-      passes:PASSES, stateBytes:2769645,
-      sha256:'0646ba4c39460b91dfffc49c763f361ece310a272cc7c487742afc87122f0a75' },
-    { label:'institutions', turn:361, date:{ year:1067, season:0, day:2 }, rng:3917480148, uid:1703,
-      hosts:5, aiHosts:4, wars:3, armiesFnv:3037553307,
-      slices:forkSlices(547614838, 1810746176, 3720301079, 1788241966, 1996966820, 49081530,
-        1588244435, 634287013, 962501140, 3793793656, 303307329),
-      calls:'8441c22b735f38972f3717df3af68ac43276477d4f85b1cf9b24876e0ceacf87', stateBytes:2776560,
-      sha256:'11e6365c5418c47f398134949ac3e52b9c6fabc45388983b80e493b1c9489559' }
+    RULER_SEASON['1066'],
+    { label:'institutions', turn:361, date:{ year:1067, season:0, day:2 }, rng:2794427711, uid:65,
+      hosts:6, aiHosts:5, wars:4, armiesFnv:3915517787,
+      slices:forkSlices(2491675629, 1484817377, 3720301079, 1788241966, 1996966820, 572655346,
+        720831867, 634287013, 1678445452, 3793793656, 303307329),
+      calls:'f2231dd1de5842e191baf1d2647c498dc4676e2775d2883f7d12e60e691c6d04', stateBytes:2769738,
+      sha256:'ccb15db478b634e00defcd687a16e03c94fd4dd942cda790bbaf1ad1debfdef4' }
   ]
 };
 

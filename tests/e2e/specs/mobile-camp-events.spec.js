@@ -13,7 +13,7 @@ dependsOnRuntime(__filename,['data/events_public_life.js','data/events_household
   'js/mobile_confederations.js','js/mobile_command.js','js/story_expedition_preparation.js',
   'js/story_expedition_program.js','js/governments.js','js/starts.js','js/systems.js','js/model.js',
   'js/main.js','js/fortifications.js','data/bookmark_sources.js','js/bookmark_setup.js']);
-// The pinned leader names come from the seeded 1204 and 476 worlds, including
+// The begun leaders' names come from the seeded 1204 and 476 worlds, including
 // the historical families their bookmarks declare. This line only adds inputs.
 dependsOnRuntime(__filename,['data/cultures.js','data/bookmark_1204.js','data/bookmark_476.js']);
 
@@ -24,11 +24,9 @@ const LATE=NAMES.map(function (name) {return 'late_camp_'+name;});
 const LATER=NAMES.map(function (name) {return 'later_camp_'+name;});
 function of(prefix,names) {return names.map(function (name) {return prefix+'_camp_'+name;});}
 const LEADER=['pasture_quarrel','welcome_thin','trampled_crop'];
+// A following's leader has no fixed name: the seeded world names him, so these
+// journeys set seededName and the name in the code is not pinned.
 const PONTIC='CAMP-476-pontic_leader_476-cherson-m-Ozmis-standard-0-turkic.tengri';
-// A following's leader has no fixed name: the seeded stream of the current
-// 1204 world names him, so this canonical code changes with that world. It
-// last moved when the 476 and 1204 bookmarks began declaring historical
-// families (Savac to Ozmis, Konchak to Chorpan).
 const QIPCHAQ='CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Chorpan-standard-0-turkic.tengri';
 // A start code without its name part. Only the first part seeds the stream,
 // and a leader without a fixed name takes the name his following gives him.
@@ -68,7 +66,7 @@ for (const row of [
   {bookmark:'476',code:PONTIC,own:LATE,other:LATER},
   {bookmark:'1204',code:QIPCHAQ,own:LATER,other:LATE}
 ]) test(row.bookmark+' camp rows pass and fail by role and camp stores',async function ({page},info) {
-  await startHistoricalGame(page,info,{bookmark:row.bookmark,code:row.code});
+  await startHistoricalGame(page,info,{bookmark:row.bookmark,code:row.code,seededName:true});
   const rows=fixture.rows.filter(function (r) {
     return r.bookmark===row.bookmark && row.own.indexOf(r.eventId)>=0;
   });
@@ -83,7 +81,7 @@ for (const row of [
 });
 
 test('each camp decision is declared once for late antiquity and once for later starts',async function ({page},info) {
-  await startHistoricalGame(page,info,{bookmark:'476',code:PONTIC});
+  await startHistoricalGame(page,info,{bookmark:'476',code:PONTIC,seededName:true});
   const result=await page.evaluate(function (names) {
     return names.map(function (name) {
       const late=FB.eventById('late_camp_'+name),later=FB.eventById('later_camp_'+name);
@@ -138,7 +136,7 @@ test('a 1096 lord is offered the camp decisions once the following is formed',as
 });
 
 test('one choice in each camp decision spends and gains what it says',async function ({page},info) {
-  await startHistoricalGame(page,info,{bookmark:'476',code:PONTIC});
+  await startHistoricalGame(page,info,{bookmark:'476',code:PONTIC,seededName:true});
   const result=await page.evaluate(function () {
     const s=FB.state,rid='pontic_following_476',row=s.authority.governments[rid].mobile;
     const leaderId=s.player.charId;

@@ -464,13 +464,21 @@ Object.keys(DATES).forEach(function (bookmark) {
     });
 });
 
-/* The three seeded yearly AI passes of plot-kinds.spec.js, run with and
-   without the South rows. Only Muslim courts change which killing they start. */
-function playAiYears() {
+/* The seeded yearly AI passes of plot-kinds.spec.js, run with and without the
+   South rows. Only Muslim courts change which killing they start. Which courts
+   scheme in the first three years follows the seeded world, so the run with the
+   rows goes on, within MOST_YEARS, until a court starts a court_poison, and the
+   run without them plays the same number of years. */
+const MOST_YEARS = 16;
+function playAiYears(input) {
   const s = FB.state, year = s.date.year, started = [];
   FB.game.setPaused(true);
   FB.seedRng(8670101);
-  for (let y = 0; y < 3; y++) {
+  function poisoned() {
+    return started.some(function (row) { return row.scheme[0] === 'court_poison'; });
+  }
+  let y = 0;
+  for (; input.years ? y < input.years : y < 3 || (y < input.most && !poisoned()); y++) {
     s.date.year = year + y;
     const before = FB.ensureIntrigue(s).aiSchemes.map(function (row) { return row.recordId; });
     FB.intrigueAgencyYearly(s);
@@ -486,29 +494,29 @@ function playAiYears() {
       FB.intrigueSeason(s);
     }
   }
-  return { started:started, state:JSON.stringify(s), rng:FB.getRngState() >>> 0,
+  return { years:y, started:started, state:JSON.stringify(s), rng:FB.getRngState() >>> 0,
     uid:FB.getUidCounter() };
 }
 
 test('the seeded 867 AI years change only which killing a Muslim court starts',
   async function ({ page }, testInfo) {
     test.skip(testInfo.project.name !== 'chromium-served', 'The fingerprints are compared on one browser target.');
-    async function run(withRows) {
+    async function run(withRows, years) {
       const rows = withRows ? WITH_SOUTH : undefined;
       await openGame(page, testInfo);
       await keepDataSystemDefaults(page, rows);
       await startDeterministicGame(page);
       expect(await dataSystemContentRows(page, rows)).toEqual([]);
-      return page.evaluate(playAiYears);
+      return page.evaluate(playAiYears, { years:years, most:MOST_YEARS });
     }
-    const without = await run(false);
-    const withRows = await run(true);
+    const withRows = await run(true, 0);
+    const without = await run(false, withRows.years);
     function fingerprint(result) {
       return { rng:result.rng, uid:result.uid, stateBytes:Buffer.byteLength(result.state, 'utf8'),
         sha256:crypto.createHash('sha256').update(result.state).digest('hex') };
     }
     await testInfo.attach('south-ai-years', {
-      body:JSON.stringify({ without:fingerprint(without), withRows:fingerprint(withRows),
+      body:JSON.stringify({ years:withRows.years, without:fingerprint(without), withRows:fingerprint(withRows),
         started:withRows.started }, null, 2),
       contentType:'application/json'
     });
@@ -523,31 +531,19 @@ test('the seeded 867 AI years change only which killing a Muslim court starts',
     expect([withRows.rng, withRows.uid]).toEqual([without.rng, without.uid]);
   });
 
-/* The seeded season and year passes plot-kinds.spec.js pins, measured with
+/* The seeded season and year passes the court life specs share, measured with
    the South rows and with them removed. In the 1066 year pass one Muslim court
-   starts court_poison in place of assassination: the same draws and ids. The
-   declared 867 Wessex and York courts and 1066 royal courts moved the start
-   uid and the generated kin, so the 867 year pass no longer draws a Muslim
-   court scheme and keeps one state with and without the South rows. */
-const PASSES = {
-  '867':[
-    { name:'season', rng:1835272162, uid:1646, stateBytes:2155377,
-      sha256:'522daa8c03d16a247926d9654d6e4c7b3f6939222432e34892db22723b95a8c5' },
-    { name:'year', rng:3574092963, uid:1698, stateBytes:2580465,
-      sha256:'7ee1efe1d837f39851432b9211d4f98380c3f012043a03d7ead88b7ebe322fe9' }
-  ],
-  '1066':[
-    { name:'season', rng:2042248353, uid:1718, stateBytes:2417468,
-      sha256:'d7284c3501f5ffb6b91e5e3c5a75a6043eb243a6f6bc6e6b92d5930d92905ebf' },
-    { name:'year', rng:2231327826, uid:1785, stateBytes:2862812,
-      sha256:'1c1118b88d03340e7d5f8fc1ee8dbae2e2b1352ff711dc5d6f9262e177fdc3eb',
-      withRows:{ stateBytes:2862811,
-        sha256:'94b9763a17411033d7ddb345d35b426dc6babf86568dc78b29c5f0e443b595a5',
-        south:['court_poison'] } }
-  ]
+   starts court_poison in place of assassination: the same draws and ids. No
+   Muslim court starts a scheme in the 867 year pass, so it keeps one state with
+   and without the South rows. */
+const FARMER_PASSES = require('../fixtures/seeded-state/farmer-passes.json');
+const CHANGED_WITH_ROWS = {
+  '1066':{ year:{ stateBytes:2827367,
+    sha256:'effac43b7424d14218f8917baa3371bd0256deb185c91d2ba60ffddc480510fb',
+    south:['court_poison'] } }
 };
 
-Object.keys(PASSES).forEach(function (bookmark) {
+['867', '1066'].forEach(function (bookmark) {
   [true, false].forEach(function (withRows) {
     test('seeded ' + bookmark + ' season and year passes ' + (withRows ? 'with' : 'without') +
       ' the South rows', async function ({ page }, testInfo) {
@@ -580,10 +576,9 @@ Object.keys(PASSES).forEach(function (bookmark) {
           stateBytes:Buffer.byteLength(run.state, 'utf8'),
           sha256:crypto.createHash('sha256').update(run.state).digest('hex'), south:run.south };
       });
-      expect(measured).toEqual(PASSES[bookmark].map(function (row) {
-        const expected = Object.assign({ south:[] }, row, withRows ? row.withRows : null);
-        delete expected.withRows;
-        return expected;
+      expect(measured).toEqual(FARMER_PASSES[bookmark].map(function (row) {
+        return Object.assign({ name:row.name, rng:row.rng, uid:row.uid, stateBytes:row.stateBytes,
+          sha256:row.sha256, south:[] }, withRows && (CHANGED_WITH_ROWS[bookmark] || {})[row.name]);
       }));
     });
   });

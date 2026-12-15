@@ -83,7 +83,10 @@ const PINNED = [
 // not offered Abbeys and patronage.
 // FX06: the Free Farmer's market gold follows the stewardship rolled after the
 // declared 867 and 1066 royal courts; nothing else in a pinned list moved.
-const PINNED_REVISIONS = ['FR16', 'FX06'];
+// SD03: the same market gold at the stewardship rolled since each creation step
+// draws on its own stream; nothing else in a pinned list moved.
+const RESEEDED_REVISIONS = ['FX06', 'SD03'];
+const PINNED_REVISIONS = ['FR16'].concat(RESEEDED_REVISIONS);
 
 /* ---------- pure fixture handling (Node) ---------- */
 
@@ -230,10 +233,10 @@ let EXPECTED = null, EXPECTED_ERROR = null;
 try { EXPECTED = applyChanges(BASELINE, changeFiles(DIRECTORY), PINNED); }
 catch (error) { EXPECTED_ERROR = error; }
 
-// The expected lists without one card's changes file.
-function listsBefore(card) {
+// The expected lists without the changes files that only follow re-rolled skills.
+function listsBeforeReseeding() {
   return applyChanges(BASELINE, changeFiles(DIRECTORY).filter(function (file) {
-    return cardOf(path.basename(file)) !== card;
+    return RESEEDED_REVISIONS.indexOf(cardOf(path.basename(file))) < 0;
   }), PINNED);
 }
 
@@ -477,12 +480,14 @@ test.describe('recorded action lists', function () {
       expect(WESTERN, key + ' was recorded in a Western county').toContain(BASELINE[key].meta.county);
       expect(canonical(EXPECTED[key]), key + ' is changed only by the approved revisions').toBe(canonical(revised[key]));
     }
-    // FX06 moves only the Free Farmer's market gold in a pinned list.
-    const before = listsBefore('FX06'), reseeded = readJson(path.join(DIRECTORY, 'changes-FX06.json')).lists;
-    expect(PINNED.filter(function (key) { return reseeded[key]; })).toEqual([
-      'start:867:farmer', 'start:1066:farmer', 'role:freeholder_867', 'role:freeholder_1066'
-    ]);
-    for (const key of PINNED.filter(function (id) { return reseeded[id]; })) {
+    // The reseeded cards move only the Free Farmer's market gold in a pinned list.
+    const before = listsBeforeReseeding();
+    const farmers = ['start:867:farmer', 'start:1066:farmer', 'role:freeholder_867', 'role:freeholder_1066'];
+    for (const card of RESEEDED_REVISIONS) {
+      const reseeded = readJson(path.join(DIRECTORY, 'changes-' + card + '.json')).lists;
+      expect(PINNED.filter(function (key) { return reseeded[key]; }), card).toEqual(farmers);
+    }
+    for (const key of farmers) {
       const list = JSON.parse(JSON.stringify(before[key]));
       seasonalGold(list).amount = seasonalGold(EXPECTED[key]).amount;
       expect(compareLists(key, list, EXPECTED[key]), key + ' changes only its market gold').toEqual([]);
@@ -555,14 +560,14 @@ for (const date of DATES) {
       });
     }
 
-    /* The player's skills are rolled after the world's courts, so a newly
-       declared court can move an ordinary start's roll. At the stewardship
-       recorded before FX06 the whole earlier list must still hold: no yield,
-       label or eligibility rule of a pinned Free Farmer moved with it. */
+    /* The player's skills are seeded rolls that a change to world creation can
+       move. At the stewardship recorded before the reseeded cards the whole
+       earlier list must still hold: no yield, label or eligibility rule of a
+       pinned Free Farmer moved with the rolls. */
     if (PINNED.indexOf('start:' + date + ':farmer') >= 0) {
       test(date + ' Free Farmer keeps the whole recorded list at the recorded stewardship', async function ({ page }) {
         if (EXPECTED_ERROR) throw EXPECTED_ERROR;
-        const key = 'start:' + date + ':farmer', expected = listsBefore('FX06')[key];
+        const key = 'start:' + date + ':farmer', expected = listsBeforeReseeding()[key];
         const gold = seasonalGold(expected).amount;
         await beginStart(page, date, 'farmer');
         const stewardship = await page.evaluate(stageRecordedStewardship, gold);

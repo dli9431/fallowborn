@@ -13,8 +13,10 @@ const runtimeInputs=['js/events.js','js/schema.js','js/mods.js','js/systems.js',
   'js/religious_cases.js','js/story_track.js','data/systems.js'];
 dependsOnRuntime(__filename,['js/ui_modals.js','js/world.js']);
 dependsOnRuntime(__filename,['data/events_actions_451.js','data/events_actions_568.js','data/events_actions_634.js','data/events_actions_1241.js']);
-// The mobile_life and public_life rows pin the camp leaders' seeded names, which follow the 476 and 1204 worlds.
+// The mobile_life and public_life rows begin camp leaders whom the seeded 476 and 1204 worlds name,
+// so the name in these starts' codes is not pinned.
 dependsOnRuntime(__filename,['data/cultures.js','data/bookmark_1204.js','data/bookmark_476.js']);
+const SEEDED_LEADERS=['pontic_leader_476','qipchaq_leader_1204'];
 
 // Append fixture registrations here; the discovery assertion prevents silent omissions.
 const fixtureFiles = [
@@ -143,7 +145,8 @@ for (const entry of fixtureFiles) {
     await activateBookmark(page,group.bookmark);
   }},function () {
   for (const row of group.rows) test(file + ': ' + row.eventId + (row.optionIndex === undefined ? '' : ' option ' + row.optionIndex),async function ({page},info) {
-    await startHistoricalGame(page,info,{bookmark:row.bookmark,code:row.code,prepared:true});
+    await startHistoricalGame(page,info,{bookmark:row.bookmark,code:row.code,prepared:true,
+      seededName:SEEDED_LEADERS.indexOf(row.code.split('-')[2]) >= 0});
     const result = await page.evaluate(function (row) {
       const original = JSON.stringify(FB.state), rng = FB.getRngState(), uid = FB.getUidCounter();
       return row.cases.map(function (example) {

@@ -138,9 +138,18 @@ async function startPreparedParityGame(page, journey) {
   await page.keyboard.press('Enter');
   await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
   const started = await page.evaluate(function () {
-    return { bookmark:FB.state.start.id, seed:FB.state.seed };
+    return { bookmark:FB.state.start.id, seed:FB.state.seed,
+      name:FB.state.chars[FB.state.player.charId].name };
   });
   expect(started.bookmark).toBe(journey.bookmark);
+  if (journey.seededName) {
+    /* The seeded world names this leader, so the code's name part follows the
+       world and is not pinned: it is the begun leader's own name, and every
+       other part stays canonical. */
+    const parts = code.split('-');
+    parts[5] = started.name.replace(/-/g, '').replace(/\s+/g, '_');
+    code = parts.join('-');
+  }
   expect(started.seed).toBe(code);
   if (journey.revision) expect(await page.evaluate(function () {
     return FB.state.start.revision;

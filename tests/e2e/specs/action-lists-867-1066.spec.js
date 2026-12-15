@@ -70,7 +70,9 @@ const PINNED = [
 // not offered Abbeys and patronage.
 // FX06: the Free Farmer's market gold follows the stewardship rolled after the
 // declared 867 and 1066 royal courts; nothing else in a pinned list moved.
-const PINNED_REVISIONS = ['FR16', 'FX06'];
+// SD03: the same market gold at the stewardship rolled since each creation step
+// draws on its own stream; nothing else in a pinned list moved.
+const PINNED_REVISIONS = ['FR16', 'FX06', 'SD03'];
 // Recorded roles that are a 867 or 1066 start as begun.
 const ROLES = [
   { id:'serf_867', bookmark:'867', scenario:'serf' },
