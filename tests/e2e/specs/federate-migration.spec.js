@@ -64,6 +64,8 @@ for (const bookmark of ['867', '1066']) {
         const changes = { payPerSeason:12, endTurn:720 };
         const quote = q.contractRenegotiationQuote(s, offered.id, changes);
         s.realms[patron].ruler.generation = (s.realms[patron].ruler.generation || 1) + 1;
+        // An accession advances both generation fields. HF09 declares this court.
+        if (s.realms[patron].succession) s.realms[patron].succession.rulerGeneration = s.realms[patron].ruler.generation;
         const stale = !FB.authorityRenegotiateContract(s, offered.id, patron, changes, quote);
         const suspended = q.contract(s, offered.id).ineffectiveReason === 'ruler_succession';
         FB.authoritySeason(s);

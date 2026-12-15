@@ -10,6 +10,7 @@ dependsOnRuntime(__filename, [
   'data/actions.js', 'data/lexicons.js', 'data/technology.js', 'data/cultures.js', 'data/economy.js', 'data/map_data.js',
   'js/governments.js', 'js/government_recognition.js', 'js/government_administration.js',
   'js/government_selection.js', 'js/government_lineage.js',
+  'js/royal_settlements.js',
   'js/government_continuity.js', 'js/government_levy.js', 'js/government_revenue.js',
   'js/government_council.js', 'js/government_ai.js', 'js/government_diplomacy.js',
   'js/world.js', 'js/home_authority.js', 'js/authority.js', 'js/treasury.js', 'js/lordships.js', 'js/settlement.js', 'js/population.js', 'js/fiscal.js',
@@ -262,6 +263,11 @@ test('recognition belongs to living interests, admits officers without invented 
   const result = await page.evaluate(function () {
     const s = FB.state, a = ADMIN, R = FB.governmentRecognition, row = a.appoint();
     const tree = s.realms[a.rid].succession, rivalMember = tree.members[tree.order[0]];
+    // Irene's granddaughters descend from her dead son, who is filed under his father (HF07).
+    const heirs = function () { return tree.order.map(function (id) { return tree.members[id].localId; }); };
+    const line = heirs();
+    FB.refreshRealmSuccession(s,a.rid);
+    const steady = JSON.stringify(line) === JSON.stringify(heirs()) && tree.heirId === tree.order[0];
     rivalMember.born = s.date.year-24;
     if (rivalMember.charId) s.chars[rivalMember.charId].born = rivalMember.born;
     const person = s.chars[a.me.id], family = JSON.stringify([person.fatherId,person.motherId,person.childrenIds]);
@@ -282,10 +288,10 @@ test('recognition belongs to living interests, admits officers without invented 
     row.status = 'removed'; before = JSON.stringify(s);
     const stale = !R.applySupport(s,reviewed) && before === JSON.stringify(s);
     FB.refreshRealmSuccession(s,a.rid);
-    return {nomination:nomination,noAncestry:noAncestry,denied:denied,pure:pure,divided:divided,stale:stale,
+    return {line:line,steady:steady,nomination:nomination,noAncestry:noAncestry,denied:denied,pure:pure,divided:divided,stale:stale,
       departed:!R.candidates(s,a.rid).some(function (c) { return c.id === q.memberId; }),slate:s.realms[a.rid].succession.publicCandidateIds.length};
   });
-  expect(result).toEqual({nomination:true,noAncestry:true,denied:true,pure:true,divided:true,stale:true,departed:true,slate:1});
+  expect(result).toEqual({line:['euphrosyne','irene_daughter'],steady:true,nomination:true,noAncestry:true,denied:true,pure:true,divided:true,stale:true,departed:true,slate:1});
 });
 
 test('designation permits a minor, commits one canonical political and religious transition, and rejects stale replay', async function ({page},testInfo) {

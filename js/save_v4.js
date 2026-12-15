@@ -313,6 +313,13 @@
           if (!c || !c.royalLine || c.royalLine.realmId !== birthRealm ||
               c.royalLine.memberId !== undefined && c.royalLine.memberId !== birthMember) field(where + '.charId');
         }
+        // A derived character id is left off the wire, so a declared person's
+        // own court link is checked here: it must name a member of this court.
+        if (!own(m, 'charId')) {
+          var derived = state.chars && state.chars[FB.courtCharacterId(id)], line = derived && derived.royalLine;
+          if (line && line.realmId === rid && line.memberId !== undefined &&
+              !own(s.members, line.memberId)) field(where + '.charId');
+        }
         if (m.incumbentRef !== undefined) {
           var incumbent = m.incumbentRef, birthCourt = plain(incumbent) && state.realms[incumbent.realmId];
           var birth = birthCourt && birthCourt.succession && birthCourt.succession.members[incumbent.memberId];

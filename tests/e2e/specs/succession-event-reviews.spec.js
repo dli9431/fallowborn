@@ -13,6 +13,7 @@ const river = require('../fixtures/authoring/succession-event-reviews-river.json
 const courts = require('../fixtures/authoring/succession-event-reviews-courts.json');
 dependsOnRuntime(__filename,[
   'data/events_kingship_succession.js','data/political_institutions.js','data/aristocratic_courts.js',
+  'data/bookmark_476_outer.js','js/royal_settlements.js',
   'data/bookmark_711.js','data/bookmark_800_history.js','data/starts_rulers_800.js',
   'data/story_ruler_agendas.js','data/story_ruler_agendas_800.js','data/systems.js',
   'js/schema.js','js/events.js','js/government_selection.js','js/government_lineage.js',
@@ -308,7 +309,9 @@ for (const json of [false,true]) test((json?'JSON':'native')+' royal preferences
     d=royalDecision('designate');
     const preference=!!FB.resolveEventOption(s,d.ev,d.option,d.ctx,{reviewed:d.q})&&s.realms.player.succession.designatedHeirId!==undefined;
     d=royalDecision('minor');
-    const minority=!!d.q&&d.q.quote.allowed&&d.q.quote.review.candidateId===c.id&&!!FB.resolveEventOption(s,d.ev,d.option,d.ctx,{reviewed:d.q})&&owner===JSON.stringify([s.owner,s.holder]);
+    // Peroz's declared son Zarer (HF02) is older than the new child, so he is the first minor.
+    const zarer=Object.keys(s.chars).find(function (id) {return /_authored_zarer$/.test(id);});
+    const minority=!!d.q&&d.q.quote.allowed&&d.q.quote.review.candidateId===zarer&&A.candidates(s,'player').some(function (m) {return m.id===c.id&&m.minor;})&&!!FB.resolveEventOption(s,d.ev,d.option,d.ctx,{reviewed:d.q})&&owner===JSON.stringify([s.owner,s.holder]);
     // A real magnate's changed authority invalidates the retained negotiation.
     d=royalDecision('negotiate');const voice=A.constituency(s,'player')[0],appointment=s.authority.appointments.find(function (r) {return r.id===voice.appointmentId;});
     const detached=JSON.parse(JSON.stringify(s));detached.chars[appointment.holder.id].dead=true;
@@ -319,10 +322,14 @@ for (const json of [false,true]) test((json?'JSON':'native')+' royal preferences
     window.royalCheckpoint=reviewSavePoint();
     const saved=FB.save.serialize(),wire=JSON.parse(saved),wireBefore=JSON.stringify(wire);
     const compact=FB.aristocracy.validateState(wire.state)===null&&wireBefore===JSON.stringify(wire);
-    const bad=JSON.parse(saved),cid=bad.state.authority.governments.player.recognition.court.candidateId;
-    bad.state.chars[cid].royalLine.memberId='missing_member';const invalidBefore=JSON.stringify(bad),liveBefore=JSON.stringify(s);
-    let rejected=false;try {FB.save.v4.migrate(bad);} catch (error) {rejected=true;}
-    const malformed=rejected&&invalidBefore===JSON.stringify(bad)&&liveBefore===JSON.stringify(s);
+    // The court's candidate, a declared relative whose id the save derives, and a later birth must all keep a valid court link.
+    const malformed=[wire.state.authority.governments.player.recognition.court.candidateId,zarer,c.id].every(function (cid) {
+      const bad=JSON.parse(saved);bad.state.chars[cid].royalLine.memberId='missing_member';
+      const invalidBefore=JSON.stringify(bad),liveBefore=JSON.stringify(s);
+      let reason='accepted';try {FB.save.v4.migrate(bad);} catch (error) {reason=error.message;}
+      if (!/succession\.members\..*\.charId/.test(reason)) throw new Error('Broken court link of '+cid+': '+reason);
+      return invalidBefore===JSON.stringify(bad)&&liveBefore===JSON.stringify(s);
+    });
     return {pure:pure,disabled:disabled,finite:finite,preference:preference,minority:minority,stale:stale,exactParty:exactParty,compact:compact,malformed:malformed,saved:saved};
   });
   expect(result).toMatchObject({pure:true,disabled:true,finite:true,preference:true,minority:true,stale:true,exactParty:true,compact:true,malformed:true});

@@ -201,6 +201,37 @@
     if (FB.touchFamily) FB.touchFamily();
     return true;
   };
+  /* A declared child is filed under the father, so a reigning mother's own line
+     would be missing from her court's order. Her children join it here in the
+     court's usual order, ahead of collaterals. The base refresh then replaces
+     a dead child with that child's living descendants. */
+  function includeMotherLine(realm) {
+    var family = realm && realm.alive && realm.succession;
+    var ruler = family && family.authoredCourt && !family.settlementGenealogy &&
+      family.members && family.members[family.rulerMemberId];
+    if (!ruler || ruler.sex !== 'f') return;
+    var missed = false;
+    var children = Object.keys(family.members).filter(function (id) {
+      var m = family.members[id];
+      if (!m || m.role === 'consort' || m.motherId !== ruler.id && m.parentId !== ruler.id) return false;
+      if (m.parentId !== ruler.id) missed = true;
+      return true;
+    });
+    if (!missed) return;
+    children.sort(function (a, b) {
+      var left = family.members[a], right = family.members[b];
+      if (left.sex !== right.sex) return left.sex === 'm' ? -1 : 1;
+      return left.born - right.born || a.localeCompare(b);
+    });
+    family.dynasticOrder = children.concat((family.dynasticOrder || family.order || []).filter(function (id) {
+      return children.indexOf(id) < 0;
+    }));
+  }
+  var refreshRealmSuccession = FB.refreshRealmSuccession;
+  FB.refreshRealmSuccession = function (s, rid) {
+    includeMotherLine(s.realms[rid]);
+    return refreshRealmSuccession.apply(this, arguments);
+  };
   FB.designateRoyalHeir = function (s, rid, memberId) {
     var family = rid === 'player' ? FB.royalSettlementFamily(s, rid) : FB.refreshRealmSuccession(s, rid);
     if (!family || family.order.indexOf(memberId) < 0) return false;

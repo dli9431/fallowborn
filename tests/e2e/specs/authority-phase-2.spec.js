@@ -283,6 +283,9 @@ for (const bookmark of ['867', '1066']) {
         !q.permission(s, federate, 'collect_render', { provinceId:pid }).allowed;
       s.realms[patronId].ruler.generation =
         (s.realms[patronId].ruler.generation || 1) + 1;
+      // An accession advances both generation fields. HF09 declares this court.
+      if (s.realms[patronId].succession)
+        s.realms[patronId].succession.rulerGeneration = s.realms[patronId].ruler.generation;
       const succession = !q.contract(s, offered.id).effective &&
         !q.permission(s, patron, 'command_host', { hostId:host.id }).allowed;
       FB.authoritySeason(s);
