@@ -33,6 +33,15 @@ dependsOnRuntime(__filename, [
   'index.html', 'js/actions.js', 'data/actions.js', 'js/station.js', 'js/abbeys.js',
   'js/mobile_confederations.js', 'js/systems.js', 'js/main.js'
 ]);
+// Declared royal courts decide a ruler's spouse and heirs, and move every seeded roll after them.
+dependsOnRuntime(__filename, [
+  'js/royal_settlements.js', 'js/starts.js', 'data/starts_451.js', 'data/bookmark_476_italy.js',
+  'data/bookmark_476_gaul_iberia.js', 'data/bookmark_493.js', 'data/story_ruler_agendas_568.js',
+  'data/story_ruler_agendas_568_east.js', 'data/bookmark_634_courts.js', 'data/bookmark_711.js',
+  'data/bookmark_800_history.js', 'data/starts_york_wessex_867.js', 'data/starts_claimants_1066.js',
+  'data/bookmark_1096_scaffold_a.js', 'data/bookmark_1096_scaffold_b.js', 'data/bookmark_1204_terrain.js',
+  'data/starts_1241.js'
+]);
 
 const DIRECTORY = path.join(__dirname, '..', 'fixtures', 'action-lists');
 const DATES = ['451', '476', '493', '568', '634', '711', '800', '867', '1066', '1096', '1204', '1241'];
@@ -72,7 +81,9 @@ const PINNED = [
 // FR16: shared ruler-grouped deeds (technology, abbeys, papacy, holy war) sit
 // in Personal decisions for unlanded and unfree characters, and the unfree are
 // not offered Abbeys and patronage.
-const PINNED_REVISIONS = ['FR16'];
+// FX06: the Free Farmer's market gold follows the stewardship rolled after the
+// declared 867 and 1066 royal courts; nothing else in a pinned list moved.
+const PINNED_REVISIONS = ['FR16', 'FX06'];
 
 /* ---------- pure fixture handling (Node) ---------- */
 
@@ -219,6 +230,18 @@ let EXPECTED = null, EXPECTED_ERROR = null;
 try { EXPECTED = applyChanges(BASELINE, changeFiles(DIRECTORY), PINNED); }
 catch (error) { EXPECTED_ERROR = error; }
 
+// The expected lists without one card's changes file.
+function listsBefore(card) {
+  return applyChanges(BASELINE, changeFiles(DIRECTORY).filter(function (file) {
+    return cardOf(path.basename(file)) !== card;
+  }), PINNED);
+}
+
+// The seasonal gold row of a list's market preview.
+function seasonalGold(list) {
+  return list.focuses.market.preview.seasonal.find(function (row) { return row.type === 'gold'; });
+}
+
 function recordedStarts(date) {
   const prefix = 'start:' + date + ':';
   return Object.keys(BASELINE).filter(function (key) { return key.indexOf(prefix) === 0; })
@@ -356,6 +379,20 @@ function liveLists(input) {
   };
 }
 
+/* Gives the begun player the innate stewardship whose market preview pays the
+   recorded seasonal gold, and returns it; null when no value does. */
+function stageRecordedStewardship(gold) {
+  const s = FB.state, c = s.chars[s.player.charId], rolled = c.skills.ste;
+  for (let value = 0; value <= 30; value++) {
+    c.skills.ste = value;
+    const market = FB.listFocusChoices(s).find(function (status) { return status.action.id === 'market'; });
+    const entry = market && market.preview.seasonal.find(function (row) { return row.type === 'gold'; });
+    if (entry && Math.abs(entry.amount - gold) < 1e-6) return value;
+  }
+  c.skills.ste = rolled;
+  return null;
+}
+
 /* ---------- browser steps ---------- */
 
 async function beginStart(page, date, scenario) {
@@ -440,6 +477,16 @@ test.describe('recorded action lists', function () {
       expect(WESTERN, key + ' was recorded in a Western county').toContain(BASELINE[key].meta.county);
       expect(canonical(EXPECTED[key]), key + ' is changed only by the approved revisions').toBe(canonical(revised[key]));
     }
+    // FX06 moves only the Free Farmer's market gold in a pinned list.
+    const before = listsBefore('FX06'), reseeded = readJson(path.join(DIRECTORY, 'changes-FX06.json')).lists;
+    expect(PINNED.filter(function (key) { return reseeded[key]; })).toEqual([
+      'start:867:farmer', 'start:1066:farmer', 'role:freeholder_867', 'role:freeholder_1066'
+    ]);
+    for (const key of PINNED.filter(function (id) { return reseeded[id]; })) {
+      const list = JSON.parse(JSON.stringify(before[key]));
+      seasonalGold(list).amount = seasonalGold(EXPECTED[key]).amount;
+      expect(compareLists(key, list, EXPECTED[key]), key + ' changes only its market gold').toEqual([]);
+    }
     for (const role of ROLES) expect(BASELINE['role:' + role.id], 'role ' + role.id + ' is recorded').toBeTruthy();
     for (const date of DATES) expect(recordedStarts(date).length, date + ' has recorded starts').toBeGreaterThan(0);
     expect(changeFiles(path.join(DIRECTORY, 'selftest', 'order')).map(function (file) { return path.basename(file); }))
@@ -505,6 +552,23 @@ for (const date of DATES) {
             });
         }
         expect(differences, 'differences from the recorded lists').toEqual([]);
+      });
+    }
+
+    /* The player's skills are rolled after the world's courts, so a newly
+       declared court can move an ordinary start's roll. At the stewardship
+       recorded before FX06 the whole earlier list must still hold: no yield,
+       label or eligibility rule of a pinned Free Farmer moved with it. */
+    if (PINNED.indexOf('start:' + date + ':farmer') >= 0) {
+      test(date + ' Free Farmer keeps the whole recorded list at the recorded stewardship', async function ({ page }) {
+        if (EXPECTED_ERROR) throw EXPECTED_ERROR;
+        const key = 'start:' + date + ':farmer', expected = listsBefore('FX06')[key];
+        const gold = seasonalGold(expected).amount;
+        await beginStart(page, date, 'farmer');
+        const stewardship = await page.evaluate(stageRecordedStewardship, gold);
+        expect(stewardship, 'a stewardship that pays ' + gold + ' gold a season').not.toBeNull();
+        expect(compareLists(key, expected, await page.evaluate(liveLists, {})),
+          'differences from the recorded list at stewardship ' + stewardship).toEqual([]);
       });
     }
 

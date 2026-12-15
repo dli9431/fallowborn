@@ -1,0 +1,419 @@
+{ "schema": 1, "card": "FX06", "lists": {
+  "role:adult_heir": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "role:court_figure": {
+    "deeds": {
+      "retire": {"can":true,"label":"👴 Hand over the house…","reason":"","section":"realm","typeSection":"personal"},
+      "seek_match": null
+    }
+  },
+  "role:freeholder_1066": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "role:freeholder_867": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "role:gentry": {
+    "focuses": {
+      "manage_manor": {"can":true,"label":"🏡 Manage the manor","preview":{"daily":[],"notes":[],"seasonal":[{"amount":7.5,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "role:king": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.4 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:1066:apprentice": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1066:baron": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.4 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:1066:farmer": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1066:harald_1066": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Reward skalds and learned men","preview":{"daily":[],"notes":["Research: 3.1 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:1066:harold_1066": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.4 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:1066:knight": {
+    "focuses": {
+      "manage_manor": {"can":true,"label":"🏡 Manage the manor","preview":{"daily":[],"notes":[],"seasonal":[{"amount":7.5,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:1066:monk": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Sell the house’s surplus","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1066:soldier": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1066:thegn_household_1066": {
+    "focuses": {
+      "manage_manor": {"can":true,"label":"🏡 Manage the manor","preview":{"daily":[],"notes":[],"seasonal":[{"amount":7.5,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:1066:william_1066": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.5 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:1096:apprentice": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1096:baron": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.5 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:1096:farmer": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1096:knight": {
+    "focuses": {
+      "manage_manor": {"can":true,"label":"🏡 Manage the manor","preview":{"daily":[],"notes":[],"seasonal":[{"amount":8.75,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:1096:mainz_jewish_household_1096": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1096:matilda_1096": {
+    "deeds": {
+      "retire": {"can":true,"label":"👴 Hand over the house…","reason":"","section":"realm","typeSection":"personal"}
+    }
+  },
+  "start:1096:monk": {
+    "focuses": {
+      "market": {"can":true,"label":"🧺 Sell the house’s surplus","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1096:pilgrim_household_1096": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1096:soldier": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1204:apprentice": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1204:baldwin_1204": {
+    "focuses": {
+      "govern": {"can":true,"label":"🏛 Govern the demesne","preview":{"daily":[],"notes":["County support: 3 per season"],"seasonal":[{"amount":4.05,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002083333,"seasonChance":0.171133011,"skill":"ste"}]},"reason":""},
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 3.2 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:1204:baron": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.7 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:1204:constantinople_household_1204": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1204:constantinople_merchant_household_1204": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""},
+      "trade_run": {"can":true,"label":"⛵ Send goods by sea","preview":{"daily":[],"notes":[],"seasonal":[{"amount":3.8175,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.003333333,"seasonChance":0.259552921,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1204:farmer": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1204:knight": {
+    "focuses": {
+      "manage_manor": {"can":true,"label":"🏡 Manage the manor","preview":{"daily":[],"notes":[],"seasonal":[{"amount":8.25,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:1204:monk": {
+    "focuses": {
+      "market": {"can":true,"label":"🧺 Sell the house’s surplus","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:1204:muhammad_1204": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.5 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:1204:soldier": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:451:aetius_451": {
+    "deeds": {
+      "retire": {"can":true,"label":"👴 Hand over the house…","reason":"","section":"realm","typeSection":"personal"},
+      "seek_match": null
+    }
+  },
+  "start:451:attila_451": {
+    "deeds": {
+      "retire": {"can":true,"label":"👴 Hand over the house…","reason":"","section":"realm","typeSection":"personal"}
+    }
+  },
+  "start:476:cleric_476": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:476:court_service_household_476": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:476:craftsman_476": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:476:curialis_476": {
+    "focuses": {
+      "keep_records": {"can":true,"label":"📜 Keep records","preview":{"daily":[],"notes":["Standing with your lord or patron: 0 per season"],"seasonal":[{"amount":3.375,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.001458333,"seasonChance":0.123085512,"skill":"ste"},{"dailyChance":0.001458333,"seasonChance":0.123085512,"skill":"lea"}]},"reason":""},
+      "manage_manor": {"can":true,"label":"🏡 Manage the manor","preview":{"daily":[],"notes":[],"seasonal":[{"amount":7.5,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:476:farmer_476": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:476:federate_476": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:476:mobile_household_476": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:476:nepos_476": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.9 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:476:syagrius_476": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.5 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    },
+    "deeds": {
+      "seek_match": {"can":true,"label":"💍 Seek a match…","reason":"","section":"life","typeSection":"personal"}
+    }
+  },
+  "start:568:guntram_568": {
+    "deeds": {
+      "seek_match": null
+    }
+  },
+  "start:568:justin_568": {
+    "deeds": {
+      "retire": {"can":true,"label":"👴 Hand over the house…","reason":"","section":"realm","typeSection":"personal"},
+      "seek_match": null
+    }
+  },
+  "start:568:khosrow_568": {
+    "deeds": {
+      "retire": {"can":true,"label":"👴 Hand over the house…","reason":"","section":"realm","typeSection":"personal"},
+      "seek_match": {"can":true,"label":"💍 Seek a match…","reason":"","section":"life","typeSection":"personal"}
+    }
+  },
+  "start:634:heraclius_634": {
+    "deeds": {
+      "retire": {"can":true,"label":"👴 Hand over the house…","reason":"","section":"realm","typeSection":"personal"},
+      "seek_match": null
+    }
+  },
+  "start:634:umar_634": {
+    "deeds": {
+      "retire": {"can":true,"label":"👴 Hand over the house…","reason":"","section":"realm","typeSection":"personal"},
+      "seek_match": {"can":true,"label":"💍 Seek an additional spouse…","reason":"","section":"life","typeSection":"personal"}
+    }
+  },
+  "start:711:apprentice": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:711:baron": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.2 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:711:crossing_soldier_711": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Trade in the suq","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:711:farmer": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:711:knight": {
+    "focuses": {
+      "manage_manor": {"can":true,"label":"🏡 Manage the manor","preview":{"daily":[],"notes":[],"seasonal":[{"amount":8.25,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:711:monk": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:711:soldier": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:711:tariq_711": {
+    "focuses": {
+      "govern": {"can":true,"label":"🏛 Keep the diwan’s rolls","preview":{"daily":[],"notes":["County support: 3 per season"],"seasonal":[{"amount":1.05,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002083333,"seasonChance":0.171133011,"skill":"ste"}]},"reason":""}
+    },
+    "deeds": {
+      "seek_match": {"can":true,"label":"💍 Seek a match…","reason":"","section":"life","typeSection":"personal"}
+    }
+  },
+  "start:711:toledo_household_711": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:800:aachen_household_800": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:800:apprentice": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:800:baghdad_copyist_800": {
+    "focuses": {
+      "copy_commissions": {"can":true,"label":"✒ Copy for the booksellers","preview":{"daily":[],"notes":[],"seasonal":[{"amount":1.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"lea"}]},"reason":""},
+      "market": {"can":true,"label":"⚖ Trade in the suq","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:800:baron": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.3 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:800:farmer": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:800:harun_800": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Fund translators and scholars","preview":{"daily":[],"notes":["Research: 2.8 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:800:irene_800": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.6 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    },
+    "deeds": {
+      "seek_match": {"can":true,"label":"💍 Seek a match…","reason":"","section":"life","typeSection":"personal"}
+    }
+  },
+  "start:800:knight": {
+    "focuses": {
+      "manage_manor": {"can":true,"label":"🏡 Manage the manor","preview":{"daily":[],"notes":[],"seasonal":[{"amount":8.75,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:800:monk": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:800:soldier": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:867:aethelred_wessex_867": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.6 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    },
+    "deeds": {
+      "seek_match": {"can":true,"label":"💍 Seek a match…","reason":"","section":"life","typeSection":"personal"}
+    }
+  },
+  "start:867:apprentice": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:867:baron": {
+    "focuses": {
+      "patronize": {"can":true,"label":"📜 Patronize scholars","preview":{"daily":[],"notes":["Research: 2.6 per season"],"seasonal":[{"amount":-2,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.0025,"seasonChance":0.201708707,"skill":"lea"}]},"reason":""}
+    }
+  },
+  "start:867:farmer": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:867:halfdan_york_867": {
+    "deeds": {
+      "seek_match": {"can":true,"label":"💍 Seek a match…","reason":"","section":"life","typeSection":"personal"}
+    }
+  },
+  "start:867:knight": {
+    "focuses": {
+      "manage_manor": {"can":true,"label":"🏡 Manage the manor","preview":{"daily":[],"notes":[],"seasonal":[{"amount":8.75,"reward":true,"type":"gold"}],"training":[]},"reason":""}
+    }
+  },
+  "start:867:monk": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Sell the house’s surplus","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:867:soldier": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  },
+  "start:867:york_household_867": {
+    "focuses": {
+      "market": {"can":true,"label":"⚖ Haggle at market","preview":{"daily":[],"notes":[],"seasonal":[{"amount":2.666666667,"reward":true,"type":"gold"}],"training":[{"dailyChance":0.002916667,"seasonChance":0.231168584,"skill":"ste"}]},"reason":""}
+    }
+  }
+} }

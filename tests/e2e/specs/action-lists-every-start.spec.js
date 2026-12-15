@@ -39,6 +39,10 @@ dependsOnRuntime(__filename, [
   'data/actions_634.js', 'data/actions_711.js', 'data/actions_800.js', 'data/actions_867.js',
   'data/actions_1066.js', 'data/actions_1096.js', 'data/actions_1204.js', 'data/actions_1241.js'
 ]);
+// Declared royal courts decide a ruler's spouse and heirs, and move every seeded roll after them.
+dependsOnRuntime(__filename, [
+  'js/royal_settlements.js', 'js/starts.js'
+]);
 
 const DIRECTORY = path.join(__dirname, '..', 'fixtures', 'action-lists');
 const DATES = ['451', '476', '493', '568', '634', '711', '800', '867', '1066', '1096', '1204', '1241'];
