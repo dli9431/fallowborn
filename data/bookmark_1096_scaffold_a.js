@@ -135,7 +135,7 @@ FBDATA.bookmarkRegions1096.west_south = {
     {"id":"grenoble","name":"Grenoble","x":5.72,"y":45.19,"terrain":"mountains","duchy":"savoy","realm":"hre_1096","culture":"frankish","religion":"catholic","dev":3,"communities":[{"culture":"frankish","religion":"catholic","populationShare0":10000}]}
   ],
   realms:[
-    {"id":"aquitaine_1096","name":"Duchy of Aquitaine","color":"#4f9fd0","capital":"bordeaux","aggression":1,"rank":2,"government":"territorial","religion":"catholic","ruler":{"sex":"m","culture":"occitan","born":1071,"mar":8,"trait":"patient","name":"William IX"},"liege":"france_1096"},
+    {"id":"aquitaine_1096","name":"Duchy of Aquitaine","color":"#4f9fd0","capital":"bordeaux","aggression":1,"rank":2,"government":"territorial","religion":"catholic","ruler":{"sex":"m","culture":"occitan","born":1071,"mar":8,"trait":"patient","name":"William IX"},"liege":"france_1096","royalCourt":{"spouseId":null,"members":[]}},
     {"id":"toulouse_1096","name":"County of Toulouse","color":"#b77d55","capital":"toulouse","aggression":1,"rank":1,"government":"territorial","religion":"catholic","ruler":{"sex":"m","culture":"occitan","born":1042,"mar":8,"trait":"patient","name":"Raymond IV"},"liege":"france_1096",
       royalCourt:{ dynasty:'Toulouse', founderId:'odo_toulouse', spouseId:'elvira', rulerFatherId:'pons', rulerMotherId:'almodis', members:[
         {id:'odo_toulouse',name:'Odo of Toulouse',sex:'m',born:832,culture:'occitan',religion:'catholic',alive:false,died:918},
@@ -146,9 +146,11 @@ FBDATA.bookmarkRegions1096.west_south = {
         {id:'pons',name:'Pons of Toulouse',sex:'m',born:995,culture:'occitan',religion:'catholic',alive:false,died:1060,fatherId:'william_iii'},
         {id:'almodis',name:'Almodis of La Marche',sex:'f',born:1020,culture:'occitan',religion:'catholic',alive:false,died:1071},
         {id:'william_iv',name:'William IV of Toulouse',sex:'m',born:1040,culture:'occitan',religion:'catholic',alive:false,died:1094,fatherId:'pons',motherId:'almodis'},
-        {id:'philippa',name:'Philippa of Toulouse',sex:'f',born:1073,culture:'occitan',religion:'catholic',fatherId:'william_iv',spouseId:null,homeProvinceId:'bordeaux'},
-        {id:'elvira',name:'Elvira of Castile',sex:'f',born:1075,culture:'iberian',religion:'catholic',spouseId:'ruler',homeProvinceId:'toulouse'},
-        {id:'bertrand',name:'Bertrand',sex:'m',born:1065,culture:'occitan',religion:'catholic',fatherId:'ruler',spouseId:null,homeProvinceId:'toulouse'}
+        {id:'philippa',name:'Philippa of Toulouse',sex:'f',born:1073,culture:'occitan',religion:'catholic',fatherId:'william_iv',spouseId:'william_ix',homeProvinceId:'bordeaux'},
+        {id:'elvira',name:'Elvira of Castile',sex:'f',born:1075,culture:'iberian',religion:'catholic',fatherId:'alfonso_vi',spouseId:'ruler',homeProvinceId:'toulouse'},
+        {id:'bertrand',name:'Bertrand',sex:'m',born:1065,culture:'occitan',religion:'catholic',fatherId:'ruler',spouseId:null,homeProvinceId:'toulouse'},
+        {id:'alfonso_vi',link:{realmId:'leon_castile_1096',memberId:'ruler'}},
+        {id:'william_ix',link:{realmId:'aquitaine_1096',memberId:'ruler'}}
       ]}}
   ],
   duchies:{"aquitaine":{"name":"Aquitaine","kingdom":"aquitaine"},"poitou":{"name":"Poitou","kingdom":"aquitaine"},"toulouse":{"name":"Toulouse","kingdom":"aquitaine"},"auvergne":{"name":"Auvergne","kingdom":"aquitaine"},"gascogne":{"name":"Gascogne","kingdom":"aquitaine"},"narbonne":{"name":"Narbonne","kingdom":"aquitaine"},"burgundy":{"name":"Burgundy","kingdom":"burgundy"},"lyonnais":{"name":"Lyonnais","kingdom":"burgundy"},"provence":{"name":"Provence","kingdom":"burgundy"},"savoy":{"name":"Savoy","kingdom":"burgundy"}},
