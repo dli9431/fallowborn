@@ -7843,6 +7843,7 @@ FB.CHANGELOG = [
     document.body.classList.remove('observing');
     G.pickMode = false;
     G.paused = true;
+    if (FB.ui.clearGoalLine) FB.ui.clearGoalLine();
     refreshTitle();
     FB.ui.showScreen('title');
     if (FB.music) FB.music.showTitle(true);
