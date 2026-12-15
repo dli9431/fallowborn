@@ -15,16 +15,19 @@ dependsOnFixtureGuard(__filename);
 // Saved titles store their word and its source, so new rank names change the hashes.
 // The 867 opening places its standing landmarks, so a change to that list changes them too.
 // Generated names follow faith as well as culture, so a change to a name list changes them too.
+// A campaign's saved telemetry record carries its activation markers, so a new marker
+// (firstDeedDone, firstFocusSet, firstPlayPressed) changes the play hashes and adds its
+// bytes without moving RNG or UIDs.
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:2013589264, uid:1563,
-      refreshes:2, autosaves:0, stateBytes:1988346, sha256:'0fea4adda995272cf13183b5ec751cc9717ee1a14af3fe36708cd1194ef03aec',
+      refreshes:2, autosaves:0, stateBytes:1988403, sha256:'0fea4adda995272cf13183b5ec751cc9717ee1a14af3fe36708cd1194ef03aec',
       sortedSha256:'87447de5a0a64f7ba6139eb51cfe9f48bd1cc81a32e247df881ee104b509530f' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:421720933, uid:1633,
-      refreshes:4, autosaves:1, stateBytes:2142305, sha256:'2799ca255d47fff01ada75ac206aa47099333bc1f505f174f0b0d20aa52b8d12',
+      refreshes:4, autosaves:1, stateBytes:2142362, sha256:'2799ca255d47fff01ada75ac206aa47099333bc1f505f174f0b0d20aa52b8d12',
       sortedSha256:'40cb910c7e58cb2467987f1953975f979cd1ee689392ce84c7b2632bbe51e1d1' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:896870394, uid:1681,
-      refreshes:8, autosaves:2, stateBytes:2567630, sha256:'71c1fd611bac06e9ff42cd4e9b07edb27fb399e94fbfbb2366635e1f2693759b',
+      refreshes:8, autosaves:2, stateBytes:2567687, sha256:'71c1fd611bac06e9ff42cd4e9b07edb27fb399e94fbfbb2366635e1f2693759b',
       sortedSha256:'470193b645566d421b7766b47436afe22710a493cd31c0f8175d00365b93f8e4' }
   ],
   observe:[

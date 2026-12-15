@@ -2191,6 +2191,23 @@ Every Standing step uses `create: false`. The leader's devotion names the faith'
 deity through a faith text term, and the ruler's and gentry devotions its temple. A mod replaces any of these records whole, or
 moves a successor elsewhere by replacing it by id.
 
+### What-now nudges
+
+`FBDATA.stallNudges` (end of `data/actions.js`) is the ordered rule list behind the what-now
+nudge: when a young campaign stalls, the first rule whose conditions hold and whose target is
+usable now is suggested once (see `docs/designs/guidance.md`). Each rule has:
+
+- `id`: a stable lowercase slug, used in hint telemetry as `nudge-{id}`.
+- `text`: the suggestion, a localized display field.
+- `when` (optional): an event trigger object (Trigger conditions below), checked without
+  consuming randomness.
+- `stall` (optional): `paused` or `drift`, to offer the rule for only one kind of stall.
+- Exactly one target: `deed` (a deed id; the deed must be shown and usable), `focus` (a focus
+  id the player can choose and does not already have), `goal` (a list of current-goal sources:
+  `checklist`, `opening`, `agenda`, `rank`) or `play: true` (the Play button, while paused).
+
+A rule whose trigger throws is skipped. The table is built-in data; it is not a JSON mod key.
+
 ### Focus and deed variants
 
 A focus or deed may list `variants`: the same work worded, pictured or priced for a
@@ -9063,7 +9080,7 @@ An action-type deeds section may declare deedConditions and fallbackSection toge
 
 Disabling a primary section by system or availability hides its deeds and blocks normal execution, including shortcut entry points. Section predicates are pure queries and store nothing in saves. availableWhileTraveling is a boolean deed presentation field selecting deeds for the travelling list; core action handlers still enforce their own context. Built-in travel commitments declare their entry actions in metadata so the panel does not maintain a second list of deed ids. Imported declarative actions use unique integer order values from 0 to 100000, allowing spaced positions across independent mods. Built-in actions retain their complete catalogue order range.
 
-FBDATA.storyPlacements decides which deeds section shows each attached story card. It accepts exactly affairs, types and stories. types maps registered story types to placement records; stories maps single story ids to records that override their type. A record requires section, a deeds-type section in the theme or both layout. Optional fallback lists at most eight further such sections, tried in order when the campaign does not offer the first. Optional actionTypeSection names a deeds section in the action-type or both layout; without it the action-type layout follows the deed rule above. Optional icon is a short non-empty display string. Type and story records may declare followStoryline:true to sit beside the campaign's first placed storyline, as opening goals do. affairs is one record without followStoryline that places the Affairs of the world entry, which lists every world story currently offering no choice. Unknown fields, unregistered types, malformed ids, more than 2048 story records and sections of the wrong type or layout reject. A story with no record, or whose sections are all unavailable, uses the default personal-decision section. A runtime mod may supply storyPlacements; affairs replaces the record, while types and stories merge one record per key. Placement is validated against the effective sections, including sections the same mod adds, and stores nothing in saves.
+FBDATA.storyPlacements decides which deeds section shows each attached story card. It accepts exactly affairs, types and stories. types maps registered story types to placement records; stories maps single story ids to records that override their type. A record requires section, a deeds-type section in the theme or both layout. Optional fallback lists at most eight further such sections, tried in order when the campaign does not offer the first. Optional actionTypeSection names a deeds section in the action-type or both layout; without it the action-type layout follows the deed rule above. Optional icon is a short non-empty display string. Optional guide names the Guide entry (a lowercase id of at most 48 letters, digits and hyphens) that the story sheet's Guide button opens; a record without one uses the affairs record's guide, and an id the Guide does not offer opens the Guide's topic list. Type and story records may declare followStoryline:true to sit beside the campaign's first placed storyline, as opening goals do. affairs is one record without followStoryline that places the Affairs of the world entry, which lists every world story currently offering no choice. Unknown fields, unregistered types, malformed ids, more than 2048 story records and sections of the wrong type or layout reject. A story with no record, or whose sections are all unavailable, uses the default personal-decision section. A runtime mod may supply storyPlacements; affairs replaces the record, while types and stories merge one record per key. Placement is validated against the effective sections, including sections the same mod adds, and stores nothing in saves.
 
 Dated religion availability
 

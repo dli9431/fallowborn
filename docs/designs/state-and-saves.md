@@ -719,12 +719,13 @@ Queries never initialize records or consume RNG. See
 [historical-ambitions.md](historical-ambitions.md).
 
 Campaign telemetry provenance is additive save-format-3 state. Fresh playable campaigns carry
-`state.telemetry:{version:1,quickStart,firstDayAdvanced,firstEventResolved}` plus
+`state.telemetry:{version:1,quickStart,firstDayAdvanced,firstEventResolved,firstDeedDone,firstFocusSet,firstPlayPressed}` plus
 `startingLocation`, `startingCulture`, `startingReligion`, `scenario`, and `familyPreset`. `quickStart` is the
-stable curated-start id or `custom`; the two numeric booleans prevent campaign-once activation
+stable curated-start id or `custom`; the five numeric booleans prevent campaign-once activation
 events from repeating after save and resume. Older or malformed records repair without RNG to
-`quickStart:'unknown'` with both activation markers already complete, so an established life is
-never misreported as newly activated. The record contains no player name, dynasty, seed, or
+`quickStart:'unknown'` with every activation marker already complete, and a record saved before
+`firstDeedDone`, `firstFocusSet` or `firstPlayPressed` existed marks that marker complete, so an
+established life is never misreported as newly activated. The record contains no player name, dynasty, seed, or
 rendered text and survives succession with the campaign. Original setup IDs accompany later
 events, including resume and active-play milestones. Missing setup details are recovered from a
 valid saved start code matching the campaign bookmark, using its original bookmark county and

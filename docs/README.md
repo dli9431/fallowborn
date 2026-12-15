@@ -646,6 +646,29 @@ code waits in the ☰ menu once your story begins —
 tap it to copy and share. Codes reproduce exactly only on the same game version and mod
 set.
 
+### Stories and goals
+
+Many starts after 867 come with stories. A world story belongs to the date and runs whether
+or not you take part: a court on the move, a returning claimant, a campaign. A player story
+is your own part in it. Each story shows one card in Deeds with its title and current stage,
+in the section that owns its kind of decision; stories that ask nothing of you now gather
+under **Affairs of the world**. A card opens the story's sheet, and each choice opens a
+review with its terms. If the facts change before you confirm, the review says so and
+nothing is spent.
+
+- **Household stories** (📖) follow a commoner household's work, private accounts and home
+  life. The great events of the date stay in the background.
+- **Opening goals** (🎯) give some starts a few optional goals for their first years, such as
+  earning money through work or keeping a reserve. They pay no reward, belong to the opening
+  character and can be set aside.
+- **Ruler agendas** (👑) give ruler starts a short program of court reviews. Each review
+  offers a priority choice that costs nothing and states your stance; orders, payments and
+  wars still go through Rank & Realm, Land and the map.
+
+The line above Play shows your current goal: the next First steps step, then an open
+opening goal, then the agenda's current step, then your next rank. Tap it to go where that
+goal is advanced. Every story sheet has a Guide button that explains its kind of story.
+
 ## Modding
 
 The entire world — map, provinces, realms, events, cultures, traits, balance — is plain data in

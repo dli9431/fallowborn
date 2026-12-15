@@ -441,6 +441,20 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* The same routing for a daily focus row: open the focus section of Deeds
+     and bring the focus on screen (what-now nudges point at it). */
+  UI.revealFocusChoice = function (id) {
+    const group = focusSectionId();
+    if (!group) return false;
+    actionGroupsOpen[group] = true;
+    activeActionSection = group;
+    setTab('actions', { history:false });
+    const target = document.querySelector('#tab-actions [data-focus-id="' + id + '"]');
+    if (!target) return false;
+    target.scrollIntoView({ block:'center' });
+    return true;
+  };
+
   UI.revealTutorialGuidance = function () {
     setTab('actions', { history:false });
     const target = document.querySelector('#tutorial-guidance');
@@ -1077,13 +1091,16 @@ window.FB = window.FB || {};
 
   /* Tab nudge badges: a gold dot on the tab holding the next unfinished
      beginner lesson (Deeds until the first deed, Kin until the first
-     look). Pure state reads; the CSS dot carries no meaning on its own. */
+     look), and on Play once a Daily Focus is chosen until time first flows.
+     Pure state reads; the CSS dot carries no meaning on its own. */
   function updateTabNudges(s) {
     const on = !!(s && FB.tutorialActive && FB.tutorialActive(s) &&
       (!FB.game.uiPrefs || !FB.game.uiPrefs.hideBeginnerHints));
     const flags = (s && s.player && s.player.flags) || {};
     const deedsTab = document.querySelector('#sidetabs .tab[data-tab="actions"]');
     if (deedsTab) deedsTab.classList.toggle('nudge', !!(on && !flags.tut_deed));
+    const play = $('btn-endturn');
+    if (play) play.classList.toggle('nudge', !!(on && flags.tut_focus && !flags.tut_unpause));
     const kinTab = document.querySelector('#lefttabs .tab[data-tab="family"]');
     if (kinTab) kinTab.classList.toggle('nudge', !!(on &&
       flags.tut_track_first_steps && !flags.tut_family_established &&
@@ -4058,9 +4075,13 @@ window.FB = window.FB || {};
     }
     h += patronHtml(s) + '</div><div class="gm-footer"><button class="btn" id="rank-details-close">' +
       esc(FB.T('Close')) + '</button></div>';
-    openModal(FB.T(landed ? 'Realm & demesne' : 'Station & home'), h,
-      replacing ? { replaceView:true, noFocus:true } : options.historyView
-        ? { historyView:true, historyBackRender:options.historyBackRender } : undefined);
+    const rankModalOptions = replacing ? { replaceView:true, noFocus:true } : options.historyView
+      ? { historyView:true, historyBackRender:options.historyBackRender } : {};
+    // A colonus household's sheet explains its tenure in the Guide.
+    if (!landed && FB.colonateTenure && FB.colonateTenure(s)) {
+      rankModalOptions.guide = { id:'colonate-guide', entry:'colonate-tenancy', label:FB.T('Guide: the colonate') };
+    }
+    openModal(FB.T(landed ? 'Realm & demesne' : 'Station & home'), h, rankModalOptions);
     rankDetailsSignature = FB.serfTenurePresentationSignature
       ? FB.serfTenurePresentationSignature(s) : null;
     FB.paintFaces($('gm-body'), s);

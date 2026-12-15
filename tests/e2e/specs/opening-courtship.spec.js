@@ -152,8 +152,6 @@ test('a phone opening keeps the town-first and later-enterprise flow',
     await page.setViewportSize({ width:390, height:844 });
     await openTitle(page, testInfo);
     await startDeterministicGame(page, { keepFirstTimeTips:true });
-    await page.locator('.coachmark', { hasText:'Low health greatly increases' })
-      .getByRole('button', { name:'Got it', exact:true }).click();
     await expect(page.locator('.coachmark')).toContainText('Try Go into town');
     await expect(page.locator('[data-action-id="go_to_town"]'))
       .toHaveClass(/coachmark-lit/);

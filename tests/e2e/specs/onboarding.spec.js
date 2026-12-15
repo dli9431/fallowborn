@@ -80,10 +80,10 @@ test('a new life gets a short intro, a focused orientation, and First steps',
     await expect(page.locator('#gm-body')).not.toContainText('Press Space');
     await page.getByRole('button', { name: 'Begin', exact: true }).click();
 
-    // The startup warning precedes the first playable deed lesson.
+    // The game opens on the first playable deed lesson, not a warning.
     await expect(page.locator('#genmodal')).toHaveClass(/hidden/);
-    await page.locator('.coachmark', { hasText:'Low health greatly increases' })
-      .getByRole('button', { name:'Got it', exact:true }).click();
+    await expect(page.locator('.coachmark', { hasText:'Low health greatly increases' }))
+      .toHaveCount(0);
 
     const firstCoach = page.locator('.coachmark', { hasText:'as your first deed' });
     await expect(firstCoach).toBeVisible();
@@ -95,9 +95,9 @@ test('a new life gets a short intro, a focused orientation, and First steps',
       return !!FB.game.uiPrefs.tipsSeen['first-deed'];
     })).toBe(false); // showing alone does not consume the tip
     await page.getByRole('button', { name:'Got it', exact:true }).click();
-    const flowCoach = page.locator('.coachmark', { hasText:'unpause with Play' });
+    const flowCoach = page.locator('.coachmark', { hasText:'choose your Daily Focus' });
     await expect(flowCoach).toBeVisible();
-    await expect(page.locator('#timebtns')).toHaveClass(/coachmark-lit/);
+    await expect(page.locator('#tab-actions .focused[data-focus-id]')).toHaveClass(/coachmark-lit/);
     await flowCoach.getByRole('button', { name:'Got it', exact:true }).click();
     await expect(page.locator('.coachmark')).toHaveCount(0);
     expect(await page.evaluate(function () {
@@ -116,14 +116,16 @@ test('a new life gets a short intro, a focused orientation, and First steps',
     await networkCoach.getByRole('button', { name:'Got it', exact:true }).click();
     await page.locator('#sidetabs .tab[data-tab="actions"]').click();
 
-    // the First-steps checklist is the deterministic deed → time → event loop
+    // the First-steps checklist is the deterministic deed → focus → Play → event loop
     const card = page.locator('.tutorial-card');
     await expect(card).toBeVisible();
     await expect(card).toContainText('First steps');
-    await expect(card.locator('li')).toHaveCount(3);
+    await expect(card.locator('li')).toHaveCount(4);
     await expect(card.locator('li.done')).toHaveCount(0);
     await expect(card.locator('li').first())
       .toContainText('Complete a one-time deed (not a Daily Focus)');
+    await expect(card.locator('li').nth(1)).toContainText('Choose your Daily Focus');
+    await expect(card.locator('li').nth(2)).toContainText('Press Play to let the days flow');
   });
 
 test('fresh serf intro points to Rank & Realm even when guide hints are hidden',
@@ -173,12 +175,10 @@ test('Daily Focus stays separate and desperate measures commits only after a cho
   async function ({ page }) {
     await page.setViewportSize({ width:1280, height:800 });
     await startDeterministicGame(page, { keepFirstTimeTips:true });
-    await page.locator('.coachmark', { hasText:'Low health greatly increases' })
-      .getByRole('button', { name:'Got it', exact:true }).click();
     const firstDeed = page.locator('.coachmark', { hasText:'as your first deed' });
     await expect(firstDeed).toBeVisible();
     await firstDeed.getByRole('button', { name:'Got it', exact:true }).click();
-    await page.locator('.coachmark', { hasText:'unpause with Play' })
+    await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
       .getByRole('button', { name:'Got it', exact:true }).click();
     await page.evaluate(function () {
       FB.setPlayerTier(FB.state, 0, { tenureFormationReason:'rank_change' });
@@ -297,9 +297,9 @@ test('a choice-backed deed completes only after its confirmed day',
       return !!FB.state.player.flags.tut_deed;
     })).toBe(false);
 
+    // A tutorial life's first outing opens on its home settlement's activities.
     await page.locator('[data-action-id="go_to_town"]').click();
-    await expect(page.getByRole('heading', { name:'Where To?', exact:true }))
-      .toBeVisible();
+    await expect(page.locator('[data-settlement-option]').first()).toBeVisible();
     expect(await page.evaluate(function () {
       return !!FB.state.player.flags.tut_deed;
     })).toBe(false);
@@ -331,7 +331,7 @@ test('a choice-backed deed completes only after its confirmed day',
         deed:!!FB.state.player.flags.tut_deed };
     })).toEqual({ turn:initialTurn, cooldown:undefined, deed:false });
     await page.locator('[data-action-id="go_to_town"]').click();
-    await page.locator('[data-visit]').first().click();
+    await expect(page.locator('[data-settlement-option]').first()).toBeVisible();
     expect(await page.evaluate(function () {
       return { turn:FB.state.turn, deed:!!FB.state.player.flags.tut_deed };
     })).toEqual({ turn:initialTurn, deed:false });
@@ -442,8 +442,6 @@ test('using a highlighted control learns and closes its one-step coachmark',
     await page.getByRole('button', { name:/Use this seed/ }).click();
     await page.getByRole('button', { name:'Begin Your Story', exact:true }).click();
     await page.getByRole('button', { name:'Begin', exact:true }).click();
-    await page.locator('.coachmark', { hasText:'Low health greatly increases' })
-      .getByRole('button', { name:'Got it', exact:true }).click();
 
     const coach = page.locator('.coachmark', { hasText:'as your first deed' });
     await expect(coach).toBeVisible();
@@ -453,10 +451,10 @@ test('using a highlighted control learns and closes its one-step coachmark',
 
     await page.locator('#tab-actions [data-action-id="go_to_town"]').click();
     await expect(coach).toHaveCount(0);
-    // The deed completes once the player chooses an activity for the outing.
-    await expect(page.getByRole('heading', { name:'Where To?', exact:true }))
-      .toBeVisible();
-    await page.locator('[data-visit]').first().click();
+    // The first outing opens on the home settlement's activities, and the
+    // deed completes once the player chooses one.
+    await expect(page.locator('[data-settlement-option]').first()).toBeVisible();
+    await expect(page.locator('[data-visit]')).toHaveCount(0);
     await page.locator('[data-settlement-option]').first().click();
     await expect.poll(function () {
       return page.evaluate(function () {
@@ -485,9 +483,12 @@ test('First steps flip from ordinary play and the track advances',
     });
     expect(status.done).toBe(1); // days flow
     await expect(page.locator('.toast', {
-      hasText: 'First steps 1/3: Let the days flow'
+      hasText: 'First steps 1/4: Press Play to let the days flow'
     }))
       .toBeVisible();
+    // Days alone do not finish the focus step: it waits for a choice or an answered event.
+    expect(status.steps.map(function (step) { return step.id + ':' + step.done; }))
+      .toEqual(['deed:false', 'choose_focus:false', 'unpause:true', 'event:false']);
 
     // a real day-spending deed flips its step through the runInstant choke point
     await page.evaluate(function () {
@@ -1014,6 +1015,21 @@ test('tab nudges point at the next unfinished lesson',
     });
     await waitForUiRefresh(page);
     await expect(deedsTab).not.toHaveClass(/nudge/);
+
+    // Play carries the dot from the first chosen focus until time first flows.
+    const play = page.locator('#btn-endturn');
+    await expect(play).not.toHaveClass(/nudge/);
+    await page.evaluate(function () {
+      FB.setFocus(FB.state, FB.state.player.focus);
+    });
+    await waitForUiRefresh(page);
+    await expect(play).toHaveClass(/nudge/);
+    await page.evaluate(function () {
+      FB.game.setPaused(false);
+      FB.game.setPaused(true);
+    });
+    await waitForUiRefresh(page);
+    await expect(play).not.toHaveClass(/nudge/);
 
     // Family guidance, including its tab nudge, waits for First steps.
     await page.evaluate(function () {

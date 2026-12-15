@@ -1796,7 +1796,9 @@ FB.CHANGELOG = [
     'act_realm', 'act_life', 'act_war', 'act_faith', 'act_work', 'act_other',
     'use_finance', 'use_market', 'use_household', 'use_marriage', 'use_intrigue',
     'use_justice', 'use_council', 'use_parliament', 'use_tech', 'use_buildings',
-    'use_story', 'use_guide', 'map_army', 'map_place', 'ev_hand', 'ev_auto'
+    'use_story', 'use_guide', 'map_army', 'map_place', 'ev_hand', 'ev_auto',
+    // new-player guidance (docs/designs/guidance.md)
+    'use_goal', 'nudge_seen', 'nudge_used', 'guide_read'
   ];
   const TELEMETRY_TAB_KEYS = {
     actions:'use_deeds', char:'use_self', family:'use_kin',
@@ -1813,6 +1815,8 @@ FB.CHANGELOG = [
   let telemetryTimer = null;
   let telemetryResumeReported = false;
   let newGameTelemetrySeen = null;
+  // The deed the player last started in this play entry (G.noteDeedUse).
+  let lastStartedDeedId = null;
 
   const NEW_GAME_TELEMETRY_EVENTS = {
     'starting-date':'new-game-starting-date-viewed',
@@ -1860,7 +1864,10 @@ FB.CHANGELOG = [
         quickStart:normalizedQuickStartTelemetry(
           fresh ? freshQuickStart : 'unknown'),
         firstDayAdvanced:fresh ? 0 : 1,
-        firstEventResolved:fresh ? 0 : 1
+        firstEventResolved:fresh ? 0 : 1,
+        firstDeedDone:fresh ? 0 : 1,
+        firstFocusSet:fresh ? 0 : 1,
+        firstPlayPressed:fresh ? 0 : 1
       };
       s.telemetry = record;
     }
@@ -1871,6 +1878,18 @@ FB.CHANGELOG = [
     }
     if (record.firstEventResolved !== 0 && record.firstEventResolved !== 1) {
       record.firstEventResolved = 1;
+    }
+    /* Records saved before the first-deed marker existed belong to lives
+       whose first deed cannot be dated, so they count it as done. */
+    if (record.firstDeedDone !== 0 && record.firstDeedDone !== 1) {
+      record.firstDeedDone = 1;
+    }
+    /* Likewise the first focus and first Play markers (the time loop). */
+    if (record.firstFocusSet !== 0 && record.firstFocusSet !== 1) {
+      record.firstFocusSet = 1;
+    }
+    if (record.firstPlayPressed !== 0 && record.firstPlayPressed !== 1) {
+      record.firstPlayPressed = 1;
     }
     /* Start codes retain original choices across moves, conversions and heirs.
        They cannot prove whether the player clicked a curated card. Copy only
@@ -1996,6 +2015,7 @@ FB.CHANGELOG = [
     }
     clearTelemetryTimer();
     telemetrySession = null;
+    lastStartedDeedId = null;
     if (!telemetryEnabled()) return false;
     attachTelemetryInput();
     telemetrySession = {
@@ -2006,7 +2026,9 @@ FB.CHANGELOG = [
       nextMilestone:0,
       lastCheckpointSeconds:0,
       reach:{},
-      lastSheet:''
+      lastSheet:'',
+      guideRead:{},
+      guideReadCount:0
     };
     telemetryResumeReported = entryType === 'resumed-campaign';
     telemetryTimer = setInterval(function () {
@@ -2050,6 +2072,13 @@ FB.CHANGELOG = [
     TELEMETRY_REACH_KEYS.forEach(function (key) {
       if (reach[key] > 0) target[key] = reach[key];
     });
+    /* The guidance the player sees now, read from state: the current goal's
+       source and how many opening goals are done. */
+    const s = FB.state;
+    if (s && s.player && !G.observe) {
+      if (FB.ui && FB.ui.currentGoalKind) target.goal_kind = FB.ui.currentGoalKind(s);
+      if (FB.openingGoals && FB.openingGoals.completed) target.goals_done = FB.openingGoals.completed(s);
+    }
     return target;
   }
 
@@ -2096,9 +2125,47 @@ FB.CHANGELOG = [
     telemetrySession.lastSheet = key;
     return true;
   };
+  /* A what-now nudge appearing is the game's doing, so it counts without
+     recent input; following one is the player's. */
+  G.noteNudgeShown = function () { return noteSystemUse('nudge_seen', true); };
+  G.noteNudgeUsed = function () { return noteSystemUse('nudge_used', false); };
+  /* A Guide entry the player opened: each entry once per play entry, at
+     most TELEMETRY_GUIDE_READ_CAP entries, only after the player's own
+     input. source is link (a sheet's Guide button or another in-game
+     link), search (expanded while a search was typed) or browse. An id or
+     category that is not a plain slug (possible only from a mod) is sent
+     as unlisted. */
+  const TELEMETRY_GUIDE_READ_CAP = 20;
+  const TELEMETRY_GUIDE_SOURCES = ['link', 'search', 'browse'];
+  function telemetrySlug(value) {
+    return typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(value) ?
+      value : 'unlisted';
+  }
+  G.noteGuideEntry = function (id, category, source) {
+    if (!telemetrySession || G.observe || typeof id !== 'string' || !id) return false;
+    const read = telemetrySession.guideRead;
+    if (Object.prototype.hasOwnProperty.call(read, id) ||
+        telemetrySession.guideReadCount >= TELEMETRY_GUIDE_READ_CAP) return false;
+    if (!noteSystemUse('guide_read', false)) return false;
+    read[id] = 1;
+    telemetrySession.guideReadCount++;
+    trackTelemetry('guide-entry-opened', {
+      entry_type:telemetrySession.entryType,
+      active_seconds:telemetryPulse(),
+      guide_entry:telemetrySlug(id),
+      guide_category:telemetrySlug(category),
+      guide_source:TELEMETRY_GUIDE_SOURCES.indexOf(source) >= 0 ? source : 'browse'
+    });
+    return true;
+  };
   /* A deed or focus the player starts counts under its theme section;
-     a section outside the fixed list (a new or modded one) is act_other. */
+     a section outside the fixed list (a new or modded one) is act_other.
+     It also restarts the what-now nudge's count of days without one, and
+     a deed (not a focus) is remembered for FB.noteDeedCompleted. */
   G.noteDeedUse = function (action) {
+    if (FB.ui && FB.ui.noteDeedActivity) FB.ui.noteDeedActivity();
+    if (action && typeof action.id === 'string' && FB.deeds &&
+        FB.deeds.action(action.id) === action) lastStartedDeedId = action.id;
     const defaults = FBDATA.deedSectionDefaults || {};
     const section = action && (action.section || action.group) || defaults.theme;
     const key = Object.prototype.hasOwnProperty.call(TELEMETRY_DEED_SECTIONS, section) ?
@@ -4363,7 +4430,8 @@ FB.CHANGELOG = [
         version:1, quickStart:normalizedQuickStartTelemetry(quickStartId),
         startingLocation:provId, startingCulture:cultureId,
         startingReligion:religionId, scenario:sc.id, familyPreset:preset.id,
-        firstDayAdvanced:0, firstEventResolved:0
+        firstDayAdvanced:0, firstEventResolved:0, firstDeedDone:0,
+        firstFocusSet:0, firstPlayPressed:0
       },
       start: start,
       date: { year:start.year, season:start.season, day:start.day },
@@ -5178,10 +5246,23 @@ FB.CHANGELOG = [
   const FAST_FORWARD_MAX_DAYS_PER_FRAME = 6;
   G.fastForwarding = false;
 
-  function notePlayerTimeStarted() {
-    if (FB.state && FB.state.player && FB.state.player.flags && !G.observe) {
-      FB.state.player.flags.tut_unpause = 1;
-    }
+  /* The first start of time in this life (Play, Space or fast-forward) is
+     First steps' "let the days flow". In a fresh campaign it is also the
+     first-play-pressed telemetry step, which records whether a focus had
+     been chosen and a deed done first, to show whether players learn the
+     focus-then-Play loop. A life whose time already flowed changes nothing. */
+  function notePlayerTimeStarted(fastForward) {
+    const s = FB.state;
+    if (!s || !s.player || !s.player.flags || G.observe) return;
+    const first = !s.player.flags.tut_unpause;
+    s.player.flags.tut_unpause = 1;
+    const record = first ? ensureCampaignTelemetry(s) : null;
+    if (!record) return;
+    noteCampaignActivation('firstPlayPressed', 'first-play-pressed', {
+      fast_forward:fastForward ? 1 : 0,
+      focus_chosen:record.firstFocusSet ? 1 : 0,
+      deed_done:record.firstDeedDone ? 1 : 0
+    });
   }
 
   G.skipAhead = function () {
@@ -5192,7 +5273,7 @@ FB.CHANGELOG = [
        by a coachmark remains distinguishable and can still stop the skip. */
     G.fastForwarding = true;
     G.paused = false;
-    notePlayerTimeStarted();
+    notePlayerTimeStarted(true);
 
     const timing = beginFastForwardTiming();
     let daysLeft = 92;
@@ -5478,11 +5559,14 @@ FB.CHANGELOG = [
         return FB.activeSerfTenure && FB.activeSerfTenure(s)
           ? 'serf-tenure' : '';
       },
+      /* The time loop is part of the checklist: a deed, then the Daily
+         Focus that repeats each day, then Play (docs/designs/guidance.md). */
       steps:[
         { id:'deed',    label:function () {
           return FB.T('Complete a one-time deed (not a Daily Focus)');
         } },
-        { id:'unpause', label:function () { return FB.T('Let the days flow'); } },
+        { id:'choose_focus', label:function () { return FB.T('Choose your Daily Focus'); } },
+        { id:'unpause', label:function () { return FB.T('Press Play to let the days flow'); } },
         { id:'event',   label:function () { return FB.T('Answer an event'); } }
       ] },
     { id:'ruler_play', icon:'🏛', event:null,
@@ -5611,6 +5695,13 @@ FB.CHANGELOG = [
     if (id === 'ruler_story') return !!flags.tut_ruler_story;
     if (id === 'ruler_governance') return !!flags.tut_ruler_governance;
     if (id === 'focus') return !!p.focus;
+    /* Choosing the focus is the lesson, even when the player keeps the
+       default one. A life that has already let days flow and answered an
+       event has learned the loop, so the step never holds the checklist
+       (and older tutorial saves) back. */
+    if (id === 'choose_focus') {
+      return !!flags.tut_focus || (!!flags.tut_unpause && !!flags.tut_event);
+    }
     if (id === 'unpause') return !!flags.tut_unpause;
     if (id === 'deed') {
       if (flags.tut_deed) return true;
@@ -5676,10 +5767,34 @@ FB.CHANGELOG = [
     };
   };
   FB.noteDeedCompleted = function (s, id) {
-    if (G.observe || !FB.tutorialLife(s)) return false;
+    if (G.observe) return false;
+    /* Time to the first one-time deed of a campaign, in every life: the
+       measure of whether a new player found something to do. */
+    if (s === FB.state) {
+      /* A completion that names no deed (a choice sheet or a day's deed
+         phase) belongs to the deed the player last started. */
+      const deed = typeof id === 'string' ? id : lastStartedDeedId;
+      noteCampaignActivation('firstDeedDone', 'first-deed-done',
+        typeof deed === 'string' && /^[a-z0-9_]{1,64}$/.test(deed) ? { deed:deed } : null);
+    }
+    if (!FB.tutorialLife(s)) return false;
     s.player.flags = s.player.flags || {};
     s.player.flags.tut_deed = 1;
     if (id === 'poach') s.player.flags.tut_poach = 1;
+    return true;
+  };
+  /* A Daily Focus the player chose (FB.setFocus), the current one included:
+     First steps' focus step in a tutorial life and, once per fresh
+     campaign, the first-focus-set telemetry step (time to first focus). */
+  FB.noteFocusChosen = function (s, id) {
+    if (G.observe || !s || !s.player) return false;
+    if (s === FB.state) {
+      noteCampaignActivation('firstFocusSet', 'first-focus-set',
+        typeof id === 'string' && /^[a-z0-9_]{1,64}$/.test(id) ? { focus:id } : null);
+    }
+    if (!FB.tutorialLife(s)) return false;
+    s.player.flags = s.player.flags || {};
+    s.player.flags.tut_focus = 1;
     return true;
   };
   function tutorialTrackStatus(s, track) {

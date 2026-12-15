@@ -296,9 +296,133 @@ window.FB = window.FB || {};
     if (focusArtFitKey) refreshFocusArt(FB.state);
   });
 
+  /* ===== the current goal (docs/designs/guidance.md) =====
+     One goal at a time on the row above Play, so a player always sees what
+     to work toward and can go straight to it. A pure projection of existing
+     state, first match wins: the First steps checklist, an opening goal, a
+     ruler agenda's open stage, then the next rank. Nothing is saved. */
+  const GOAL_ICONS = { checklist:'🧭', opening:'🎯', agenda:'👑', rank:'⬆️' };
+  let rankGoalKey = '', rankGoalTitle = '';
+  // The next rank's title, derived at most once per game day.
+  function nextRankTitle(s) {
+    const key = s.turn + '|' + s.player.charId + '|' + s.player.tier;
+    if (key !== rankGoalKey) {
+      rankGoalKey = key;
+      const snap = s.player.tier < 7 && FB.rankTitleSnapshot ? FB.rankTitleSnapshot(s, s.player.tier + 1, null) : null;
+      rankGoalTitle = snap && FB.renderTitleSnapshot ? FB.renderTitleSnapshot(snap) : '';
+    }
+    return rankGoalTitle;
+  }
+  function tutorialGoal(s) {
+    if (!FB.tutorialActive || !FB.tutorialActive(s) || !FB.tutorialStatus) return null;
+    const status = FB.tutorialStatus(s);
+    if (!status || status.track.id !== 'first_steps') return null;
+    const step = status.steps.filter(function (row) { return !row.done; })[0];
+    return step ? { kind:'checklist', step:step.id, text:FB.T('Next: {step}', { step:step.label }), progress:'' } : null;
+  }
+  function agendaGoal(s) {
+    const ids = FB.stories ? FB.stories.attached(s) : [];
+    for (const id of ids) {
+      const story = FB.stories.get(id);
+      if (!story || !story.declaration || story.declaration.type !== 'ruler_agenda') continue;
+      const status = FB.stories.status(s, id);
+      if (!status || status.phase !== 'agenda_open') continue;
+      return { kind:'agenda', storyId:id, text:status.name,
+        progress:status.stage && status.stage !== status.name ? status.stage : '' };
+    }
+    return null;
+  }
+  function rankGoal(s) {
+    if (FB.mobile && FB.mobile.leaderRole && FB.mobile.leaderRole(s)) return null;
+    if (FB.station.personalRank && FB.station.personalRank(s)) return null;
+    if (FB.station.isSerf(s.player, s) && FB.freedomPurchasePrice) {
+      const price = FB.freedomPurchasePrice(s);
+      if (Number.isFinite(price) && price > 0) {
+        return { kind:'rank', go:'freedom', text:FB.T('Buy your freedom'),
+          progress:FB.T('{money:have} of {money:need}', { have:Math.max(0, Math.floor(s.player.gold)), need:price }) };
+      }
+    }
+    const title = nextRankTitle(s);
+    return title ? { kind:'rank', go:'self', text:FB.T('Next rank: {title}', { title:title }), progress:'' } : null;
+  }
+  UI.currentGoal = function (s) {
+    if (!s || !s.player || s.player.dead || (FB.game && FB.game.observe)) return null;
+    const opening = FB.openingGoals && FB.openingGoals.current(s);
+    return tutorialGoal(s) ||
+      (opening ? { kind:'opening', storyId:opening.storyId, text:opening.name, progress:opening.progress } : null) ||
+      agendaGoal(s) || rankGoal(s);
+  };
+  // The kind of the goal now shown, for telemetry: checklist, opening, agenda, rank or none.
+  UI.currentGoalKind = function (s) {
+    const goal = UI.currentGoal(s);
+    return goal ? goal.kind : 'none';
+  };
+  /* Go where the current goal is advanced: the Daily Focus choice for the
+     checklist's focus step, otherwise the checklist, the goal's story
+     sheet, the freedom review in Deeds, or the next-step hint in Deeds. */
+  UI.goToCurrentGoal = function () {
+    const s = FB.state, goal = s && UI.currentGoal(s);
+    if (!goal) return false;
+    // System reach telemetry: the player followed the goal line.
+    if (FB.game && FB.game.noteSystemUse) FB.game.noteSystemUse('use_goal');
+    if (goal.step === 'choose_focus' && UI.revealFocusChoice &&
+        UI.revealFocusChoice(s.player.focus)) return true;
+    if (goal.kind === 'checklist' && UI.revealTutorialGuidance) return UI.revealTutorialGuidance();
+    if (goal.storyId && UI.showStorySheet) {
+      UI.showStorySheet(goal.storyId);
+      return true;
+    }
+    if (goal.go === 'freedom' && UI.revealDeedAction &&
+        UI.revealDeedAction(SH.freedomReviewDeedId(s))) return true;
+    // The next-step hint is the Deeds next_steps section (data/actions.js).
+    UI.showTab('actions');
+    const hint = document.querySelector('#tab-actions [data-rise-hint], #tab-actions [data-rise-lordship], #tab-actions .path-hint');
+    if (hint) hint.scrollIntoView({ block:'center' });
+    return true;
+  };
+  let goalLineKey = null;
+  function refreshGoalLine(s) {
+    const el = $('goal-line');
+    if (!el) return;
+    const goal = s && !(FB.game && FB.game.pickMode) ? UI.currentGoal(s) : null;
+    const key = goal ? [goal.kind, goal.text, goal.progress].join('|') : '';
+    if (key === goalLineKey) return;
+    goalLineKey = key;
+    el.hidden = !goal;
+    document.body.classList.toggle('has-goal-line', !!goal);
+    if (!goal) {
+      el.removeAttribute('data-goal-kind');
+      el.textContent = '';
+      return;
+    }
+    el.setAttribute('data-goal-kind', goal.kind);
+    el.innerHTML = '<span class="goal-line-icon" aria-hidden="true">' + GOAL_ICONS[goal.kind] + '</span>' +
+      '<span class="goal-line-text"><b>' + esc(goal.text) + '</b>' +
+      (goal.progress ? ' <span class="goal-line-progress">' + esc(goal.progress) + '</span>' : '') + '</span>';
+    el.setAttribute('aria-label', goal.progress
+      ? FB.T('Current goal: {goal}. {progress}', { goal:goal.text, progress:goal.progress })
+      : FB.T('Current goal: {goal}', { goal:goal.text }));
+  }
+  const goalLineButton = $('goal-line');
+  if (goalLineButton) goalLineButton.addEventListener('click', function () { UI.goToCurrentGoal(); });
+
+  /* The health lesson waits for a real loss: the shown (rounded) health
+     falling below the value last shown for the same protagonist record.
+     A loaded game or a new heir starts a fresh baseline. Presentation memory
+     only; nothing is saved. */
+  let healthShown = { player:null, charId:null, value:0 };
+  function noteShownHealth(s, value) {
+    const same = healthShown.player === s.player &&
+      healthShown.charId === s.player.charId;
+    const fell = same && value < healthShown.value;
+    healthShown = { player:s.player, charId:s.player.charId, value:value };
+    if (fell && UI.maybeHealthWarningTip) UI.maybeHealthWarningTip();
+  }
+
   SH.crestKey = '';
   function refreshNow(liveTick) {
     const s = FB.state;
+    refreshGoalLine(s && !s.player.dead ? s : null);
     if (!s || s.player.dead) {
       if (s && focusArt) refreshFocusArt(s);
       return;
@@ -366,6 +490,7 @@ window.FB = window.FB || {};
     $('tb-prestige').innerHTML = '⭐ <span class="mono">' + Math.floor(s.player.prestige) + '</span>' + netBadge(net.prestige);
     $('tb-piety').innerHTML = FB.religionOf(me.religion, s).icon + ' <span class="mono">' + Math.floor(s.player.piety) + '</span>' + netBadge(net.piety);
     $('tb-health').innerHTML = '❤️ <span class="mono">' + Math.round(me.health) + '</span>';
+    noteShownHealth(s, Math.round(me.health));
     $('tb-date').innerHTML = '<span class="mono">' + dateStr + '</span>';
     const kh = FB.isTouch ? '' : '<span class="keyhint">Space</span> ';
     setEndTurnLabel(kh + '<span class="pp">' +

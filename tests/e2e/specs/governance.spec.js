@@ -307,9 +307,12 @@ test('summary values match domain, tax, levy, Standing, and hierarchy sources',
       var beforeOpen = FB.save.serialize();
       FB.ui.showGovernance();
       FB.ui.showCouncil('governance');
+      var councilGuide = document.getElementById('council-guide');
+      councilGuide = councilGuide && councilGuide.getAttribute('data-modal-guide');
       FB.ui.showGovernance('institution');
       var afterNavigation = FB.save.serialize();
       return {
+        councilGuide:councilGuide,
         stable:JSON.stringify(first) === JSON.stringify(second),
         councilAliasTitle:councilAliasTitle,
         navigationReadOnly:beforeOpen === afterNavigation,
@@ -340,6 +343,7 @@ test('summary values match domain, tax, levy, Standing, and hierarchy sources',
     }, setup);
 
     expect(result.stable).toBe(true);
+    expect(result.councilGuide).toBe('royal-council');
     expect(result.councilAliasTitle).toBe('The Royal Council');
     expect(result.navigationReadOnly).toBe(true);
     expect(result.role).toBe('crowned');
@@ -1904,11 +1908,16 @@ test('vassal Governance consolidates Deeds and returns through Estates without m
     await expect(page.getByRole('heading', {
       name:'The Estates', exact:true
     })).toBeVisible();
+    // Each sheet's Guide button opens its own entry.
+    await expect(page.locator('#estates-guide')).toHaveAttribute(
+      'data-modal-guide', 'estates-assembly');
     await expect(page.locator('#gm-cancel')).toHaveText('Back');
     await page.locator('#gm-cancel').click();
     await expect(page.getByRole('heading', {
       name:'🏛 Governance', exact:true
     })).toBeVisible();
+    await expect(page.locator('#governance-guide')).toHaveAttribute(
+      'data-modal-guide', 'governance-sheet');
     expect(await page.evaluate(function () {
       return FB.save.serialize();
     })).toBe(before.save);

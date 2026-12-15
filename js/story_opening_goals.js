@@ -212,7 +212,38 @@
     function visit(c) { if (c.kind === 'any') c.conditions.forEach(visit); if (c.kind === 'pact') out[c.realmId] = null; }
     d.goals.forEach(function (g) { visit(g.criterion); }); return out;
   }
+  /* The measurable progress of one goal criterion, shared by the profile
+     sheet and the current goal line so both read the same. */
+  function progressText(s, t, c) {
+    if (c.kind === 'any') return c.conditions.map(function (row) { return progressText(s, t, row); }).filter(Boolean).join(' ');
+    if (c.kind === 'earnings') return FB.T('Earned work: {earned}/{required} gold.', { earned:Math.floor(t.earnings[c.focusIds.join('|')] || 0), required:c.amount });
+    if (c.kind === 'reserve') return FB.T('Private reserve: {current}/{required} gold.', { current:Math.floor(s.player.gold), required:c.amount });
+    return '';
+  }
   FB.openingGoals = {
+    /* The first open goal of the player's opening profiles, for the current
+       goal line: { storyId, goalId, name, progress }, or null. Pure. */
+    current:function (s) {
+      var found = null;
+      profiles(s, function (story, t) {
+        if (found || !t.ready || !personal(s, t)) return;
+        var d = story.declaration;
+        d.goals.some(function (g) {
+          if (t.goals[g.id].status !== 'pending' || g.office && !ownsOffice(s, d, t)) return false;
+          found = { storyId:story.id, goalId:g.id, name:FB.T(g.name), progress:progressText(s, t, g.criterion) };
+          return true;
+        });
+      });
+      return found;
+    },
+    // Completed opening goals across the player's profiles. Pure.
+    completed:function (s) {
+      var n = 0;
+      profiles(s, function (story, t) {
+        Object.keys(t.goals).forEach(function (id) { if (t.goals[id].status === 'completed') n++; });
+      });
+      return n;
+    },
     start:function (s) {
       profiles(s, function (story, t) {
         if (t.ready) return;
@@ -231,12 +262,7 @@
   };
   function factory(d) {
     var rules = earningRules(d);
-    function progress(s, t, c) {
-      if (c.kind === 'any') return c.conditions.map(function (row) { return progress(s, t, row); }).filter(Boolean).join(' ');
-      if (c.kind === 'earnings') return FB.T('Earned work: {earned}/{required} gold.', { earned:Math.floor(t.earnings[c.focusIds.join('|')] || 0), required:c.amount });
-      if (c.kind === 'reserve') return FB.T('Private reserve: {current}/{required} gold.', { current:Math.floor(s.player.gold), required:c.amount });
-      return '';
-    }
+    var progress = progressText;
     function fresh(s, t, id) {
       var goal = d.goals.filter(function (g) { return id === 'dismiss_' + g.id; })[0];
       return { allowed:!!goal && t.ready && personal(s, t) && (!goal.office || ownsOffice(s, d, t)) && t.goals[goal.id].status === 'pending',

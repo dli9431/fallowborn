@@ -15349,6 +15349,9 @@ window.FB = window.FB || {};
     /* System reach telemetry (counted only after the player's own input). */
     if (state.player.focus !== id && FB.game && FB.game.noteDeedUse) FB.game.noteDeedUse(focusDef(id));
     state.player.focus = id;
+    /* A chosen focus, the current one included, is First steps' focus step
+       and the campaign's first-focus telemetry step. */
+    if (FB.noteFocusChosen) FB.noteFocusChosen(state, id);
     if (FB.ui && FB.ui.refresh) FB.ui.refresh();
   };
 

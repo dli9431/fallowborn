@@ -21,6 +21,11 @@ const TRACK = 'damascus_household_full_634', GOALS = 'opening_damascus_full_634'
 
 async function beginDamascus(page,info) {
   await beginBookmark(page,info,'634','damascus_household_634');
+  /* The first-deed lesson can appear as Begin is pressed, and while it shows
+     it keeps its deed's section open. These tests own section disclosure, so
+     the lesson is dismissed (tips are already off). */
+  await page.evaluate(function () { if (FB.ui.coachmarkReset) FB.ui.coachmarkReset(); FB.ui.refresh(); });
+  await expect(page.locator('.coachmark')).toHaveCount(0);
   await page.locator('#sidetabs [data-tab="actions"]').click();
 }
 

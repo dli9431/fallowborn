@@ -363,6 +363,8 @@ for (const width of [390,1280]) {
     const offices = page.locator('[data-action-section="offices"]');
     if (await offices.getAttribute('aria-expanded') !== 'true') await offices.click();
     await page.locator('[data-action-id="offices_legitimacy"]').click();
+    // The sheet's Guide button opens the offices entry.
+    await expect(page.locator('#offices-guide')).toHaveAttribute('data-modal-guide', 'offices-legitimacy');
     await page.locator('#office-court').selectOption('croatia');
     await page.locator('#office-kind').selectOption('defensor_civitatis');
     const review = page.locator('[data-office-petition] [data-office-review]');

@@ -69,6 +69,10 @@ id and the system reach counters described below):
 | `observer-mode-started` | A new observer-mode world was started. |
 | `first-day-advanced` | A fresh campaign advanced its first simulated day. Emitted once per campaign. |
 | `first-event-resolved` | A fresh campaign resolved its first event choice, manually or through automation. Emitted once per campaign with `resolution_mode`. |
+| `first-deed-done` | A fresh campaign completed its first one-time deed. Emitted once per campaign with `deed` (the deed's stable ID) and `active_seconds`, the time it took. |
+| `first-focus-set` | A fresh campaign's player chose a Daily Focus for the first time (the current one counts). Emitted once per campaign with `focus` (the focus's stable ID) and `active_seconds`. |
+| `first-play-pressed` | Time first flowed in a fresh campaign through Play, Space or fast-forward. Emitted once per campaign with `active_seconds`, `fast_forward` (1 for fast-forward, else 0), and `focus_chosen` and `deed_done` (1 when the first focus or first deed came before it, else 0). |
+| `guide-entry-opened` | The player expanded a Guide entry. Emitted at most once per entry and 20 times per play entry, only after the player's own input, with `guide_entry` (the entry's stable ID), `guide_category`, `guide_source` (`link` from a sheet's Guide button or another in-game link, `search` while a search is typed, else `browse`) and `active_seconds`. An ID or category that is not a plain lowercase slug, possible only from a mod, is sent as `unlisted`. |
 | `active-play-reached-{1,5,15,30,60}-minute(s)` | The current gameplay session reached that much visible, active play. |
 | `active-play-checkpoint` | Active time was recorded because the page was hidden or unloading, or (`checkpoint_reason` `periodic`) because five more foreground minutes passed; this is not a unique visit or session count. The first positive checkpoint is retained, later visibility checkpoints require 60 additional active seconds, and final page-hide checkpoints retain the latest value. Carries the current in-game year as `game_year` and the entry's system reach counters. |
 | `returned-to-title` | The player deliberately returned from a running campaign or observer world to the title screen. |
@@ -114,6 +118,18 @@ are sent only when above zero, on `active-play-checkpoint`, `returned-to-title` 
 | `use_finance`, `use_market`, `use_household`, `use_marriage`, `use_intrigue`, `use_justice`, `use_council`, `use_parliament`, `use_tech`, `use_buildings`, `use_story`, `use_guide` | That system's sheet opened: coin and credit; markets and trade ventures; the household, its plan and service; the marriage finder, match choices and pickers, residence and lineage review; plots and intrigue; justice; the council; the estates; technology; buildings; a story track; the Guide. Moving among one system's sheets while the sheet stays open counts once. |
 | `map_army`, `map_place` | An order given to a host by tapping the map; a province or settlement opened. |
 | `ev_hand`, `ev_auto` | An event choice resolved by the player, or by automation. |
+| `use_goal` | The current goal line followed (see `docs/designs/guidance.md`). |
+| `nudge_seen`, `nudge_used` | A what-now nudge shown (counted without input, since the game shows it), and one followed by using the control it lit. |
+| `guide_read` | A Guide entry expanded for the first time in this play entry (the entries `guide-entry-opened` reports). |
+
+The same events also carry the guidance the player sees at that moment, read from the game state:
+`goal_kind` (the current goal's source: `checklist` for the First steps checklist, `opening`, `agenda`, `rank` or `none`) and
+`goals_done` (completed opening goals).
+
+What-now nudges also send the low-cardinality hint events (`hint-shown`, `hint-interacted`,
+`hint-dismissed`, `tips-disabled`) with `hint_kind` `nudge`, `hint_id` `nudge-{rule id}`, and two
+bounded fields: `nudge_id` (the rule id, or `unlisted_rule` for an id that is not a short plain
+slug) and `nudge_trigger` (`paused` or `drift`).
 
 Every event carries `telemetry_schema`, `game_version`, and `locale`. When available, the shared
 campaign properties are `start_bookmark`, `quick_start`, `player_tier`, and `dynasty_generation`; lifecycle

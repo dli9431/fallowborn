@@ -528,19 +528,19 @@ test('the seeded 867 AI years change only which killing a Muslim court starts',
    starts court_poison in place of assassination: the same draws and ids. */
 const PASSES = {
   '867':[
-    { name:'season', rng:1835272162, uid:1654, stateBytes:2149049,
-      sha256:'8662226cfe4acca15ec164e77f4772e3182eae21061cd208e3abdc8eecebe479' },
-    { name:'year', rng:2118598032, uid:1702, stateBytes:2566097,
-      sha256:'ed121eddf21665d842dc170ae1b745160d1787ce86dd38dc697bce56ffbe7013',
-      withRows:{ stateBytes:2566096,
-        sha256:'81f5aecb37a834636fd58b86e9da5565728dabdac9ec64dfc4354d293f19cae6',
+    { name:'season', rng:1835272162, uid:1654, stateBytes:2149106,
+      sha256:'9eb82f9852afc11b235b3d318640c1282d300c5f003984c325ae6309b7d5ea97' },
+    { name:'year', rng:2118598032, uid:1702, stateBytes:2566154,
+      sha256:'348c1bb1e1ba12a3bb77236c99f4e4c7dbcd0994632d3a00066d357bb17ff40a',
+      withRows:{ stateBytes:2566153,
+        sha256:'8af0744b63e1a6ee122781e797cf96bad6d9fb44cffb3b4bd805dca40c481bc7',
         south:['court_poison'] } }
   ],
   '1066':[
-    { name:'season', rng:714635816, uid:1756, stateBytes:2390453,
-      sha256:'77bb41364b63ba492bdf4c2802edc365ca4f8dcb87cf8ccb7956408a76694bb3' },
-    { name:'year', rng:3807128851, uid:1814, stateBytes:2830584,
-      sha256:'ee4cb9c98be9d0a27d6bdd4d24794d587a1a72910fd49a0a0e89bb609d64ec8a' }
+    { name:'season', rng:714635816, uid:1756, stateBytes:2390510,
+      sha256:'57ef93d51753ab5c55e894176b0ad1a4b1b8152322668a8a46c0b1de7a3f9176' },
+    { name:'year', rng:3807128851, uid:1814, stateBytes:2830641,
+      sha256:'1af43acd590e2f7247a2431308f3040192534d734b648c6a2fb51a838ffaa9eb' }
   ]
 };
 

@@ -52,20 +52,22 @@ FBDATA.deedSectionDefaults = { theme:'realm', choices:'personal', immediate:'dee
    icon. followStoryline places a companion, such as opening goals, beside the
    storyline it accompanies. A world story that currently offers no choice
    gathers behind the affairs entry instead of occupying a section. stories
-   overrides the type record for one story id. */
+   overrides the type record for one story id. guide names the Guide entry
+   the story sheet's Guide button opens; a record without one uses the
+   affairs record's. */
 FBDATA.storyPlacements = {
-  affairs:{ section:'war', fallback:['realm'], actionTypeSection:'personal', icon:'📜' },
+  affairs:{ section:'war', fallback:['realm'], actionTypeSection:'personal', icon:'📜', guide:'stories-overview' },
   types:{
-    household_track:{ section:'work', actionTypeSection:'personal', icon:'📖' },
-    household_observer:{ section:'work', actionTypeSection:'personal', icon:'📖' },
-    household_party:{ section:'life', actionTypeSection:'personal', icon:'📖' },
-    household_refuge:{ section:'life', actionTypeSection:'personal', icon:'📖' },
+    household_track:{ section:'work', actionTypeSection:'personal', icon:'📖', guide:'household-stories' },
+    household_observer:{ section:'work', actionTypeSection:'personal', icon:'📖', guide:'household-stories' },
+    household_party:{ section:'life', actionTypeSection:'personal', icon:'📖', guide:'household-stories' },
+    household_refuge:{ section:'life', actionTypeSection:'personal', icon:'📖', guide:'household-stories' },
     local_threat:{ section:'life', actionTypeSection:'personal', icon:'📖' },
-    opening_profile:{ section:'work', actionTypeSection:'personal', icon:'🎯', followStoryline:true },
+    opening_profile:{ section:'work', actionTypeSection:'personal', icon:'🎯', followStoryline:true, guide:'opening-goals' },
     political_track:{ section:'offices', fallback:['realm'], actionTypeSection:'personal', icon:'📖' },
     civic_candidacy:{ section:'cities', fallback:['realm'], actionTypeSection:'personal', icon:'🏛' },
     expedition_participation:{ section:'war', fallback:['realm'], actionTypeSection:'personal', icon:'⚔' },
-    ruler_agenda:{ section:'realm', actionTypeSection:'ruler', icon:'👑' },
+    ruler_agenda:{ section:'realm', actionTypeSection:'ruler', icon:'👑', guide:'ruler-agendas' },
     court_settlement:{ section:'offices', fallback:['realm'], actionTypeSection:'ruler', icon:'👑' },
     ruler_restoration:{ section:'offices', fallback:['realm'], actionTypeSection:'ruler', icon:'👑' },
     contested_office:{ section:'offices', fallback:['realm'], actionTypeSection:'ruler', icon:'👑' },
@@ -1316,3 +1318,31 @@ FBDATA.actionPolicies = {
     "trainingChance": 0.4
   }
 };
+
+/* What-now nudges (docs/designs/guidance.md). When a young campaign stalls
+   (time paused with no input for a while, or a long run of days with no
+   deed or focus chosen), the first rule here whose conditions hold and
+   whose target is usable now is suggested once, pointing at that target.
+   when: an event trigger (docs/MODDING.md), checked without consuming
+   randomness. stall: 'paused' or 'drift' limits a rule to one kind of stall.
+   Target, exactly one: deed (a usable deed id), focus (a focus id the player
+   can choose and does not already have), goal (a list of current-goal
+   sources: checklist, opening, agenda, rank) or play (the Play button). */
+FBDATA.stallNudges = [
+  { id:'rest_when_hurt', when:{ healthMax:40 }, focus:'rest',
+    text:'💡 Your health is low. Choose Rest and mend as your daily focus until you recover.' },
+  { id:'work_for_coin', when:{ goldMax:2 }, focus:'toil',
+    text:'💡 Your purse is nearly empty. Choose this daily work as your focus to earn coin each day.' },
+  { id:'earn_options', when:{ goldMax:2 }, deed:'livelihoods',
+    text:'💡 Your purse is nearly empty. Work, training & enterprises lists the ways you can earn more.' },
+  { id:'follow_goal', goal:['checklist', 'opening', 'agenda'],
+    text:'💡 Not sure what to do next? Your current goal is shown above Play: tap it to go where it advances.' },
+  { id:'seek_match', when:{ married:false, minAge:16 }, deed:'seek_match',
+    text:'💡 You are unmarried. Seek a match to start a family and secure an heir.' },
+  { id:'visit_town', deed:'go_to_town',
+    text:'💡 Go into town and choose what to do there: each visit can bring coin, company or news.' },
+  { id:'follow_rank', goal:['rank'],
+    text:'💡 Your current goal, shown above Play, is your next step up in rank: tap it to see what it needs.' },
+  { id:'press_play', stall:'paused', play:true,
+    text:'💡 Time is paused. Press Play to let the days pass: your daily focus works each day and the world brings events to you.' }
+];

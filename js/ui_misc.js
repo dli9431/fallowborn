@@ -2314,6 +2314,8 @@ window.FB = window.FB || {};
       hint_id:item.hintId,
       hint_kind:item.hintKind || 'guide'
     };
+    // bounded context a lesson carries on all its events (a nudge's trigger)
+    if (item.hintData) for (const key in item.hintData) data[key] = item.hintData[key];
     if (extra) for (const key in extra) data[key] = extra[key];
     FB.trackTelemetry(name, data);
   }
@@ -2338,9 +2340,7 @@ window.FB = window.FB || {};
   }
 
   function runCoachFollowUp(followUp, usedControl) {
-    if (followUp === 'health-warning' && UI.resumeFirstPlayerTip) {
-      UI.resumeFirstPlayerTip();
-    } else if (followUp === 'first-deed' && UI.maybeFirstTimeFlowTip) {
+    if (followUp === 'first-deed' && UI.maybeFirstTimeFlowTip) {
       UI.maybeFirstTimeFlowTip();
     } else if (followUp === 'map-controls' && UI.maybeMapHomeTip) {
       UI.maybeMapHomeTip();
@@ -2348,8 +2348,7 @@ window.FB = window.FB || {};
       UI.maybeMapFiltersTip();
     } else if (followUp === 'map-filters' && UI.resumeFirstPlayerTip) {
       UI.resumeFirstPlayerTip();
-    } else if ((followUp === 'first-event-result' ||
-        followUp === 'first-poach') && UI.resumePostFirstStepsTips) {
+    } else if (followUp === 'first-poach' && UI.resumePostFirstStepsTips) {
       UI.resumePostFirstStepsTips();
     } else if (followUp === 'serf-tenure' &&
         UI.resumePostFirstStepsTips) {
@@ -2493,11 +2492,15 @@ window.FB = window.FB || {};
     if (!item.shownTracked) {
       item.shownTracked = true;
       coachTelemetry('hint-shown', item);
+      if (item.hintKind === 'nudge' && FB.game && FB.game.noteNudgeShown) FB.game.noteNudgeShown();
     }
     /* A queued deed lesson may appear after Deeds was regrouped or its
        section collapsed; open the deed's current section before anchoring. */
     if (item.revealDeed && UI.revealDeedAction) {
       UI.revealDeedAction(item.revealDeed);
+    }
+    if (item.revealFocus && UI.revealFocusChoice) {
+      UI.revealFocusChoice(item.revealFocus);
     }
     coachEl = document.createElement('div');
     coachEl.className = 'coachmark' + (item.overModal ? ' overmodal' : '');
@@ -2602,7 +2605,7 @@ window.FB = window.FB || {};
     clearCoachTouch();
     if (coachLit) coachLit.classList.remove('coachmark-lit');
     coachLit = null;
-    if (coachItem.revealDeed) {
+    if (coachItem.revealDeed || coachItem.revealFocus) {
       /* Regrouping Deeds moves the deed to another section and row, so
          re-anchor the card and arrow instead of only moving the glow. */
       const el = document.querySelector(coachItem.target);
@@ -2664,6 +2667,7 @@ window.FB = window.FB || {};
       coachTelemetry('hint-interacted', coachItem, {
         interaction:'highlighted-control'
       });
+      if (coachItem.hintKind === 'nudge' && FB.game && FB.game.noteNudgeUsed) FB.game.noteNudgeUsed();
     }
     if (coachNext) {
       coachNext.disabled = false;
@@ -2988,6 +2992,155 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* ================= what-now nudges =================
+     A young campaign that stalls gets one situational suggestion, shown as
+     a coachmark on the control that acts on it. A stall is either time
+     paused with no player input for a while on a clear screen, or a long run
+     of days with no deed or focus chosen. The rules are data
+     (FBDATA.stallNudges, docs/designs/guidance.md): the first whose
+     conditions hold and whose target is usable now is shown. Each rule shows
+     at most once per loaded campaign and only a few nudges show at all, with
+     a gap between them. Everything here is presentation memory: nothing is
+     saved and no seeded randomness is consumed. The layer is silent wherever
+     first-time tips are (their switch, the guide-hints switch, an upgraded
+     install). */
+  const NUDGE_TICK_MS = 5000;
+  const NUDGE_IDLE_MS = 45000;          // paused, clear screen, no input
+  const NUDGE_DRIFT_DAYS = 180;         // days run with no deed or focus chosen
+  const NUDGE_GAP_MS = 120000;          // visible time between two nudges
+  const NUDGE_MAX = 3;                  // per loaded campaign
+  const NUDGE_CAMPAIGN_DAYS = 720;      // only in a campaign's first two years
+  let nudgeMemo = null;
+  function nudgeMemoFor(s) {
+    if (!nudgeMemo || nudgeMemo.state !== s) {
+      nudgeMemo = { state:s, shown:{}, count:0, idleMs:0,
+        sinceMs:NUDGE_GAP_MS, actTurn:s.turn, hadInput:false };
+    }
+    return nudgeMemo;
+  }
+  /* The player's own pointer or key input restarts the idle count. Nudges
+     wait for the first such input in a loaded campaign, so a page driven
+     only by script never gets one. */
+  function noteNudgeInput() {
+    if (!FB.state || !FB.state.player) return;
+    const memo = nudgeMemoFor(FB.state);
+    memo.idleMs = 0;
+    memo.hadInput = true;
+  }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (type) {
+    document.addEventListener(type, noteNudgeInput, { capture:true, passive:true });
+  });
+  /* A deed run or focus chosen (FB.game.noteDeedUse) restarts the drift count. */
+  UI.noteDeedActivity = function () {
+    const s = FB.state;
+    if (s && nudgeMemo && nudgeMemo.state === s) nudgeMemo.actTurn = s.turn;
+  };
+
+  /* Telemetry names a rule by its id only when the id is a short plain
+     slug, so modded rules cannot send free text. */
+  function nudgeTelemetryId(id) {
+    return /^[a-z0-9_]{1,40}$/.test(id) ? id : 'unlisted_rule';
+  }
+  /* Where a rule's target is, if it is usable now; null otherwise. */
+  function nudgeTarget(s, rule) {
+    if (rule.deed) {
+      const status = FB.instantStatus(s, rule.deed, { deferPreview:true });
+      if (!status.shown || !status.can) return null;
+      return { target:'#tab-actions [data-action-id="' + rule.deed + '"]', revealDeed:rule.deed };
+    }
+    if (rule.focus) {
+      if (s.player.focus === rule.focus || !FB.focusStatus(s, rule.focus).can) return null;
+      return { target:'#tab-actions [data-focus-id="' + rule.focus + '"]', revealFocus:rule.focus };
+    }
+    if (Array.isArray(rule.goal)) {
+      const line = $('goal-line');
+      const kind = UI.currentGoalKind ? UI.currentGoalKind(s) : 'none';
+      if (!line || line.hidden || rule.goal.indexOf(kind) < 0) return null;
+      return { target:'#goal-line' };
+    }
+    if (rule.play) return FB.game.paused ? { target:'#btn-endturn' } : null;
+    return null;
+  }
+  /* The first rule that applies to this stall, with its target. */
+  UI.stallNudgeFor = function (s, stall) {
+    const memo = nudgeMemoFor(s);
+    for (const rule of FBDATA.stallNudges || []) {
+      if (!rule || typeof rule.id !== 'string' || memo.shown[rule.id]) continue;
+      if (rule.stall && rule.stall !== stall) continue;
+      let found = null;
+      try {
+        if (rule.when && !FB.checkTrigger(s, rule.when)) continue;
+        found = nudgeTarget(s, rule);
+      } catch (e) {
+        continue; // a malformed modded rule never stops the game
+      }
+      if (found) return { rule:rule, place:found };
+    }
+    return null;
+  };
+  UI.showStallNudge = function (stall) {
+    const s = FB.state;
+    if (!s || !s.player) return false;
+    const pick = UI.stallNudgeFor(s, stall);
+    if (!pick) return false;
+    const memo = nudgeMemoFor(s);
+    const rule = pick.rule, id = nudgeTelemetryId(rule.id);
+    memo.shown[rule.id] = 1;
+    memo.count++;
+    memo.sinceMs = 0;
+    memo.idleMs = 0;
+    memo.actTurn = s.turn;
+    UI.coachmark(FB.dataText(s, s.player.charId, 'stallNudge', rule.id, rule, 'text', {}),
+      pick.place.target, {
+        hintId:'nudge-' + id, hintKind:'nudge', noNext:true,
+        revealDeed:pick.place.revealDeed || null,
+        revealFocus:pick.place.revealFocus || null,
+        hintData:{ nudge_id:id, nudge_trigger:stall },
+        nudgeId:rule.id
+      });
+    return true;
+  };
+  /* The current stall, if any, after one more tick of visible time. */
+  function stallAfterTick(s, memo) {
+    const G = FB.game;
+    if (!memo.hadInput || tipsSilenced() || s.player.dead || s.player.travel ||
+        G.pickMode || G.fastForwarding ||
+        !(s.turn < NUDGE_CAMPAIGN_DAYS) || memo.count >= NUDGE_MAX ||
+        coachEl || coachQueue.length || coachmarkBlocked(null)) {
+      memo.idleMs = 0;
+      return null;
+    }
+    if (G.paused) {
+      memo.idleMs += NUDGE_TICK_MS;
+      if (memo.idleMs < NUDGE_IDLE_MS) return null;
+      return memo.sinceMs >= NUDGE_GAP_MS ? 'paused' : null;
+    }
+    memo.idleMs = 0;
+    if (s.turn - memo.actTurn < NUDGE_DRIFT_DAYS) return null;
+    return memo.sinceMs >= NUDGE_GAP_MS ? 'drift' : null;
+  }
+  UI.stallNudgeTick = function () {
+    const s = FB.state;
+    if (!s || !s.player || document.hidden || !FB.game || FB.game.observe) return false;
+    const memo = nudgeMemoFor(s);
+    memo.sinceMs += NUDGE_TICK_MS;
+    const stall = stallAfterTick(s, memo);
+    if (!stall) return false;
+    if (UI.showStallNudge(stall)) return true;
+    // nothing applies now: look again only after another full stall
+    memo.idleMs = 0;
+    memo.actTurn = s.turn;
+    return false;
+  };
+  setInterval(function () { UI.stallNudgeTick(); }, NUDGE_TICK_MS);
+
+  /* The Deeds review that leads a bound player toward freedom: the
+     colonate's estate review, else the serf's station review. Shared by
+     the lessons and the goal line. */
+  SH.freedomReviewDeedId = function (s) {
+    return FB.colonateTenure(s) ? FB.colonateReviewDeed().id : 'review_serf_tenure';
+  };
+
   UI.maybeSerfTenureTip = function () {
     const s = FB.state;
     const onboarding = s && FB.serfOnboardingState
@@ -2999,7 +3152,7 @@ window.FB = window.FB || {};
         coachQueue.some(function (item) {
           return item.saveHintId === 'serf_tenure';
         })) return false;
-    const tenureDeed = FB.colonateTenure(s) ? FB.colonateReviewDeed().id : 'review_serf_tenure';
+    const tenureDeed = SH.freedomReviewDeedId(s);
     const exposed = UI.revealDeedAction &&
       UI.revealDeedAction(tenureDeed);
     UI.coachmark(FB.colonateTenure(s) ? FB.T(
@@ -3016,9 +3169,10 @@ window.FB = window.FB || {};
   };
 
   /* ================= first-time player tips =================
-     Warn once about low health, then start at an available deed (Go into town
-     when it is usable, otherwise the Deeds tab) and defer the map, Home, and
-     filters tour until First steps and its event result.
+     Start at an available deed (Go into town when it is usable, otherwise
+     the Deeds tab), then the Daily Focus and Play, and defer the map, Home,
+     and filters tour until First steps is done. Low health is taught at the
+     first real loss.
      The playable deed/time/event/hostile-deed loop, the new
      Family & legacy checklist, and Self. Other areas
      teach themselves only when the player deliberately opens them. A tip is
@@ -3094,16 +3248,46 @@ window.FB = window.FB || {};
     return true;
   };
 
+  /* The time loop, taught after the first deed as one lesson on the
+     Daily Focus row: choose the focus that repeats each day, then Play.
+     It replaced a separate Play lesson (first-time-flow): a profile that
+     learned that one is not taught again. Choosing any focus, the lit current
+     one included, completes it; the gold dot on Play (updateTabNudges in
+     ui_panels.js) and the goal line carry the Play half. */
   UI.maybeFirstTimeFlowTip = function () {
-    return UI.maybeTip('first-time-flow',
-      '💡 After choosing a deed, unpause with Play and let the days flow; the world will bring consequences and choices to your door.',
-      '#timebtns', { freeNext:true, noNext:true });
+    const s = FB.state;
+    if (!s || !s.player || s.player.travel || !FB.tutorialLife ||
+        !FB.tutorialLife(s)) return false;
+    const flags = s.player.flags || {};
+    const seen = (FB.game.uiPrefs && FB.game.uiPrefs.tipsSeen) || {};
+    if (flags.tut_focus || seen['first-time-flow']) return false;
+    const id = s.player.focus;
+    const status = id && FB.focusStatus ? FB.focusStatus(s, id) : null;
+    const usable = !!(status && status.can);
+    return UI.maybeTip('first-focus', flags.tut_unpause
+      ? '💡 Now choose your Daily Focus: the work you repeat every day while time runs.'
+      : '💡 Next, choose your Daily Focus: the work you repeat every day while time runs. Then press Play to let the days flow.',
+      usable ? '#tab-actions [data-focus-id="' + id + '"]' :
+        '#sidetabs .tab[data-tab="actions"]', {
+        noNext:true, revealFocus:usable ? id : null
+      });
   };
 
-  UI.maybeFirstEventResultTip = function () {
-    return UI.maybeTip('first-event-result',
-      '💡 Your choice changed the story. Its gains and losses are summarized here; return to Deeds when you want your next move.',
-      '#toasts', { noNext:true });
+  /* The health lesson waits for the first real loss of health in a first
+     life instead of opening the game with a warning about death. The top bar
+     reports a drop of the shown value (noteShownHealth in ui_topbar.js); this teaches it
+     once per install, beside the value that just fell. */
+  UI.maybeHealthWarningTip = function () {
+    const s = FB.state;
+    if (!s || !s.player || s.player.dead || !FB.tutorialLife ||
+        !FB.tutorialLife(s)) return false;
+    const me = s.chars[s.player.charId];
+    if (!me) return false;
+    return UI.maybeTip('health-warning',
+      FB.ageOf(me, s.date.year) >= 16
+        ? '💡 Low health greatly increases your chance of dying. Use Rest and mend under Daily Focus in Deeds to recover health as days pass.'
+        : '💡 Low health greatly increases your chance of dying. Keep an eye on your health as your story unfolds.',
+      '#tb-health', { noNext:true });
   };
 
   /* `poach` remains the stable internal id for the Desperate measures deed. */
@@ -3281,7 +3465,7 @@ window.FB = window.FB || {};
     const s = FB.state;
     const needsFreedom = s && s.player && FB.station.isSerf(s.player, s);
     const colony = s && FB.colonateTenure(s);
-    const deed = needsFreedom ? (colony ? FB.colonateReviewDeed().id : 'review_serf_tenure') : 'buy_land';
+    const deed = needsFreedom ? SH.freedomReviewDeedId(s) : 'buy_land';
     const exposed = UI.revealDeedAction && UI.revealDeedAction(deed);
     const text = colony
       ? FB.T('Land comes after estate release. In Rank & Realm, open Review estate & freedom to arrange release; once free, Buy a plot of land appears in the same section.')
@@ -3303,7 +3487,7 @@ window.FB = window.FB || {};
     const flags = s.player.flags || {};
     if (!flags.tut_track_family_legacy) return false;
     const seen = FB.game.uiPrefs.tipsSeen || {};
-    if (!seen['first-event-result'] || !openingPoachDone(s) ||
+    if (!flags.tut_event || !openingPoachDone(s) ||
         !seen['area-self']) return false;
     if (!seen['map-controls'] || !seen['map-home'] || !seen['map-filters']) {
       return false;
@@ -3357,25 +3541,19 @@ window.FB = window.FB || {};
     if (!s || !s.player || !s.player.flags ||
         !FB.tutorialLife || !FB.tutorialLife(s)) return false;
     const flags = s.player.flags;
-    if (UI.tipDue('health-warning') || tipPending['health-warning']) {
-      const me = s.chars[s.player.charId];
-      return UI.maybeTip('health-warning',
-        me && FB.ageOf(me, s.date.year) >= 16
-          ? '💡 Low health greatly increases your chance of dying. Use Rest and mend under Daily Focus in Deeds to recover health as days pass.'
-          : '💡 Low health greatly increases your chance of dying. Keep an eye on your health as your story unfolds.',
-        '#tb-health', { noNext:true, followUp:'health-warning' });
-    }
     if (!flags.tut_deed) {
       if (!UI.tipDue('first-deed')) return false;
-      /* Going into town asks for real choices (where to go, then what to do
-         there) and is lawful at every rank, so it suits a first deed. */
+      /* Going into town asks for a real choice (what to do there) and is
+         lawful at every rank, so it suits a first deed. The first outing of
+         a tutorial life opens straight on the home settlement's activities
+         (UI.showSettlements), so the deed is one tap from its decision. */
       const status = FB.instantStatus ? FB.instantStatus(s, 'go_to_town') : null;
       const exposed = status && status.shown && status.can &&
         UI.revealDeedAction && UI.revealDeedAction('go_to_town');
       if (exposed) {
         const start = s.telemetry && FB.quickStartOf(s.telemetry.quickStart);
         return UI.maybeTip('first-deed', start && start.firstDeedTip ||
-          '💡 Try Go into town as your first deed: pick a settlement and what to do there, then press Play to see what happens next.',
+          '💡 Try Go into town as your first deed: choose what to do there, then press Play to see what happens next.',
           '#tab-actions [data-action-id="go_to_town"]', {
             noNext:true, revealDeed:'go_to_town'
           });
@@ -3386,13 +3564,13 @@ window.FB = window.FB || {};
           touchAlso:'#tab-actions', noNext:true
         });
     }
-    if (!flags.tut_unpause) {
-      return UI.maybeFirstTimeFlowTip();
-    }
-    if (flags.tut_event && !(flags.tut_track_first_steps)) {
-      if (UI.tipDue('first-event-result')) return UI.maybeFirstEventResultTip();
-      return false;
-    }
+    // The time loop: choose a Daily Focus, then Play (its dot and the goal line).
+    if (!flags.tut_focus && UI.tipDue('first-focus') &&
+        UI.maybeFirstTimeFlowTip()) return true;
+    if (!flags.tut_unpause) return false;
+    /* The first event's result speaks for itself (its outcome sheet or
+       toast), and the goal line names the next step, so no result lesson
+       sits between the event and the map lessons that follow First steps. */
     if (flags.tut_track_first_steps) {
       return UI.resumePostFirstStepsTips();
     }
@@ -3405,15 +3583,12 @@ window.FB = window.FB || {};
     const flags = (s && s.player && s.player.flags) || {};
     const seen = FB.game.uiPrefs.tipsSeen || {};
     if (!flags.tut_track_first_steps) return false;
-    if (flags.tut_event && !seen['first-event-result']) {
-      return UI.maybeFirstEventResultTip();
-    }
     if (!seen['map-controls'] || !seen['map-home'] || !seen['map-filters']) {
       return UI.resumeMapTips();
     }
     if (UI.maybeSerfTenureTip && UI.maybeSerfTenureTip()) return true;
     if (!openingPoachDone(s)) {
-      return seen['first-event-result'] ? UI.maybePoachTip() : false;
+      return flags.tut_event ? UI.maybePoachTip() : false;
     }
     const status = FB.tutorialStatus ? FB.tutorialStatus(s) : null;
     if (!seen['family-guidance'] && status &&

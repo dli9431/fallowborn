@@ -13,6 +13,7 @@ dependsOnRuntime(__filename, [
   'data/economy.js',
   'data/actions.js',
   'data/events_peasant.js',
+  'data/events_common.js',
   'js/actions.js',
   'css/style.css'
 ]);
@@ -28,7 +29,7 @@ test.beforeEach(async function ({ page }, testInfo) {
   await openTitle(page, testInfo);
 });
 
-async function startFirstCampaign(page, keepHealthWarning) {
+async function startFirstCampaign(page) {
   await unlockStartTier(page, 1);
   await page.getByRole('button', { name:'New Game', exact:true }).click();
   await page.locator('#btn-bm-seed').click();
@@ -37,10 +38,16 @@ async function startFirstCampaign(page, keepHealthWarning) {
   await page.getByRole('button', { name:'Begin Your Story', exact:true }).click();
   await page.getByRole('button', { name:'Begin', exact:true }).click();
   await expect(page.locator('#game:not(.hidden)')).toBeVisible();
-  if (!keepHealthWarning) {
-    await page.locator('.coachmark', { hasText:'Low health greatly increases' })
-      .getByRole('button', { name:'Got it', exact:true }).click();
-  }
+}
+
+/* Lowers the protagonist's shown health by two and lets the top bar see it. */
+async function loseHealth(page) {
+  await page.evaluate(function () {
+    const me = FB.state.chars[FB.state.player.charId];
+    me.health = Math.max(1, Math.round(me.health) - 2);
+    FB.ui.refresh();
+  });
+  await waitForUiRefresh(page);
 }
 
 async function finishFirstDeedLesson(page) {
@@ -72,7 +79,6 @@ async function finishOpeningHandoff(page, skipSelf) {
     flags.tut_unpause = 1;
     flags.tut_event = 1;
     flags.tut_poach = 1;
-    seen['first-event-result'] = 1;
     seen['first-poach'] = 1;
     seen['family-guidance'] = 1;
     if (skipSelfTip) seen['area-self'] = 1;
@@ -81,21 +87,32 @@ async function finishOpeningHandoff(page, skipSelf) {
 }
 
 for (const width of [1280, 390]) {
-  test('the startup health warning is learned once before deeds at ' + width + 'px',
+  test('the health warning waits for the first real health loss at ' + width + 'px',
     async function ({ page }, testInfo) {
       await page.setViewportSize({ width:width, height:844 });
-      await startFirstCampaign(page, true);
+      await startFirstCampaign(page);
       const warning = page.locator('.coachmark', { hasText:'Low health greatly increases' });
+      // The game opens on the first deed, not on a warning about death.
+      await expect(page.locator('.coachmark')).toContainText('as your first deed');
+      await expect(warning).toHaveCount(0);
+      await page.locator('.coachmark', { hasText:'as your first deed' })
+        .getByRole('button', { name:'Got it', exact:true }).click();
+      await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
+        .getByRole('button', { name:'Got it', exact:true }).click();
+      await expect(page.locator('.coachmark')).toHaveCount(0);
+
+      // A refresh without a loss teaches nothing.
+      await page.evaluate(function () { FB.ui.refresh(); });
+      await waitForUiRefresh(page);
+      await expect(warning).toHaveCount(0);
+
+      await loseHealth(page);
       await expect(warning).toContainText('chance of dying');
       await expect(warning).toContainText('Rest and mend under Daily Focus in Deeds');
       await expect(page.locator('#tb-health')).toHaveClass(/coachmark-lit/);
-      expect(await page.evaluate(function () {
-        return { learned:!!FB.game.uiPrefs.tipsSeen['health-warning'],
-          duplicated:FB.ui.resumeFirstPlayerTip() };
-      })).toEqual({ learned:false, duplicated:false });
       await expect(page.locator('.coachmark')).toHaveCount(1);
       await warning.getByRole('button', { name:'Got it', exact:true }).click();
-      await expect(page.locator('.coachmark')).toContainText('as your first deed');
+      await expect(page.locator('.coachmark')).toHaveCount(0);
       const learned = await page.evaluate(function () {
         return { memory:FB.game.uiPrefs.tipsSeen['health-warning'],
           stored:(JSON.parse(localStorage.getItem('fb_ui') || '{}').tipsSeen || {})
@@ -103,15 +120,10 @@ for (const width of [1280, 390]) {
       });
       expect(learned.memory).toBe(1);
       if (testInfo.project.name.endsWith('-served')) expect(learned.stored).toBe(1);
-      await page.evaluate(function () {
-        FB.state.chars[FB.state.player.charId].health = 2;
-        FB.ui.coachmarkReset();
-        FB.ui.refresh();
-        FB.ui.resumeFirstPlayerTip();
-      });
-      await waitForUiRefresh(page);
+
+      // Later losses never repeat it.
+      await loseHealth(page);
       await expect(warning).toHaveCount(0);
-      await expect(page.locator('.coachmark')).toContainText('as your first deed');
     });
 }
 
@@ -143,9 +155,9 @@ test('the first deed prompt is saved only after acknowledgement',
     })).toBe(false);
 
     await coach.getByRole('button', { name:'Got it', exact:true }).click();
-    const flow = page.locator('.coachmark', { hasText:'unpause with Play' });
+    const flow = page.locator('.coachmark', { hasText:'choose your Daily Focus' });
     await expect(flow).toBeVisible();
-    await expect(page.locator('#timebtns')).toHaveClass(/coachmark-lit/);
+    await expect(page.locator('#tab-actions .focused[data-focus-id]')).toHaveClass(/coachmark-lit/);
     const learned = await page.evaluate(function () {
       return {
         memory:FB.game.uiPrefs.tipsSeen['first-deed'],
@@ -161,17 +173,65 @@ test('the first deed prompt is saved only after acknowledgement',
     if (testInfo.project.name.endsWith('-served')) expect(learned.stored).toBe(1);
   });
 
-test('the startup health warning does not direct a child to an adult focus',
+test('the health warning does not direct a child to an adult focus',
   async function ({ page }) {
-    await startFirstCampaign(page, true);
+    await startFirstCampaign(page);
     await page.evaluate(function () {
       const s = FB.state;
       FB.ui.coachmarkReset();
       s.chars[s.player.charId].born = s.date.year - 12;
-      FB.ui.resumeFirstPlayerTip();
     });
+    await loseHealth(page);
     await expect(page.locator('.coachmark')).toContainText('Low health greatly increases');
     await expect(page.locator('.coachmark')).not.toContainText('Rest and mend');
+  });
+
+test('the first outing opens on the home settlement and keeps the full list one tap away',
+  async function ({ page }) {
+    await startFirstCampaign(page);
+    const deed = page.locator('#tab-actions [data-action-id="go_to_town"]');
+    await expect(deed).toHaveClass(/coachmark-lit/);
+    const before = await page.evaluate(function () {
+      const s = FB.state;
+      const list = FB.settlementsOf(s, s.player.provinceId);
+      const home = typeof s.player.homeSettlement === 'number' ? s.player.homeSettlement : 0;
+      return { turn:s.turn, count:list.length, home:(list[home] || list[0]).name };
+    });
+    await deed.click();
+    // One tap reaches the decision: the activities, not the list of places.
+    await expect(page.locator('[data-settlement-option]').first()).toBeVisible();
+    await expect(page.locator('[data-visit]')).toHaveCount(0);
+    await expect(page.locator('#gm-body')).toContainText('Spends one day.');
+    expect(await page.evaluate(function () {
+      return { turn:FB.state.turn, deed:!!FB.state.player.flags.tut_deed };
+    })).toEqual({ turn:before.turn, deed:false });
+    const elsewhere = page.locator('[data-outing-elsewhere]');
+    if (before.count > 1) {
+      await elsewhere.click();
+      await expect(page.locator('#gm-title')).toHaveText('Where To?');
+      await expect(page.locator('[data-visit]')).toHaveCount(before.count);
+      await page.locator('[data-visit]').filter({ hasText:before.home }).first().click();
+      await expect(page.locator('[data-settlement-option]').first()).toBeVisible();
+      // The list's own activities do not offer the list again.
+      await expect(elsewhere).toHaveCount(0);
+    } else {
+      await expect(elsewhere).toHaveCount(0);
+    }
+    await page.locator('[data-settlement-option]:not([disabled])').first().click();
+    await expect.poll(function () {
+      return page.evaluate(function () { return !!FB.state.player.flags.tut_deed; });
+    }).toBe(true);
+    expect(await page.evaluate(function () { return FB.state.turn; }))
+      .toBe(before.turn + 1);
+
+    // Later outings choose a place first, as before.
+    await page.evaluate(function () {
+      FB.ui.coachmarkReset();
+      delete FB.state.player.cooldowns.go_to_town;
+      FB.ui.showSettlements();
+    });
+    await expect(page.locator('#gm-title')).toHaveText('Where To?');
+    await expect(page.locator('[data-visit]')).toHaveCount(before.count);
   });
 
 test('an unread first prompt returns after reload and Continue',
@@ -189,32 +249,89 @@ test('an unread first prompt returns after reload and Continue',
     await expect(page.locator('#title:not(.hidden)')).toBeVisible();
     await page.locator('#btn-continue').click();
     await expect(page.locator('#game:not(.hidden)')).toBeVisible();
+    // The health lesson was never part of the opening.
     expect(await page.evaluate(function () {
       return FB.game.uiPrefs.tipsSeen['health-warning'];
-    })).toBe(1);
+    })).toBeUndefined();
     await expect(page.locator('.coachmark', { hasText:'as your first deed' }))
       .toBeVisible();
     await expect(page.locator('#tab-actions [data-action-id="go_to_town"]'))
       .toHaveClass(/coachmark-lit/);
   });
 
-test('the Deeds lesson hands the player to the flow of days',
+for (const width of [1280, 390]) {
+  test('the Deeds lesson hands the player to the Daily Focus, then Play, at ' + width + 'px',
+    async function ({ page }) {
+      await page.setViewportSize({ width:width, height:844 });
+      await startFirstCampaign(page);
+      await finishFirstDeedLesson(page);
+      const flow = page.locator('.coachmark', { hasText:'choose your Daily Focus' });
+      await expect(flow).toBeVisible();
+      await expect(flow).toContainText('Then press Play to let the days flow');
+      const current = page.locator('#tab-actions .focused[data-focus-id]');
+      await expect(current).toHaveClass(/coachmark-lit/);
+      const box = await current.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      const play = page.locator('#btn-endturn');
+      await expect(play).not.toHaveClass(/nudge/);
+      expect(await page.evaluate(function () {
+        return !!FB.game.uiPrefs.tipsSeen['first-focus'];
+      })).toBe(false);
+
+      // Choosing the lit current focus is the lesson; Play then carries the dot.
+      await current.click();
+      await expect(flow).toHaveCount(0);
+      expect(await page.evaluate(function () {
+        return { focus:!!FB.state.player.flags.tut_focus,
+          learned:FB.game.uiPrefs.tipsSeen['first-focus'], paused:FB.game.paused };
+      })).toEqual({ focus:true, learned:1, paused:true });
+      await expect(play).toHaveClass(/nudge/);
+
+      // With the deed done the goal line, right above Play, names the Play step.
+      await page.evaluate(function () {
+        FB.noteDeedCompleted(FB.state, 'go_to_town');
+        FB.ui.refresh();
+      });
+      await waitForUiRefresh(page);
+      await expect(page.locator('#goal-line')).toContainText('Next: Press Play to let the days flow');
+      await expect(page.locator('#tutorial-guidance li.done')).toHaveCount(2);
+
+      await play.click();
+      await expect(play).not.toHaveClass(/nudge/);
+      expect(await page.evaluate(function () {
+        const unpaused = !!FB.state.player.flags.tut_unpause;
+        FB.game.setPaused(true);
+        return unpaused;
+      })).toBe(true);
+    });
+}
+
+test('the focus lesson skips a profile that learned the former Play lesson',
   async function ({ page }) {
     await startFirstCampaign(page);
-    await finishFirstDeedLesson(page);
-    const flow = page.locator('.coachmark', { hasText:'unpause with Play' });
-    await expect(flow).toBeVisible();
-    await expect(page.locator('#timebtns')).toHaveClass(/coachmark-lit/);
     expect(await page.evaluate(function () {
-      return !!FB.game.uiPrefs.tipsSeen['first-time-flow'];
+      FB.ui.coachmarkReset();
+      FB.game.uiPrefs.tipsSeen['first-deed'] = 1;
+      FB.game.uiPrefs.tipsSeen['first-time-flow'] = 1;
+      return FB.ui.maybeFirstTimeFlowTip();
     })).toBe(false);
+    await expect(page.locator('.coachmark')).toHaveCount(0);
+    // The checklist still asks for the focus, and the goal line opens it.
+    await page.evaluate(function () {
+      FB.noteDeedCompleted(FB.state, 'go_to_town');
+      FB.ui.refresh();
+    });
+    await waitForUiRefresh(page);
+    await expect(page.locator('#goal-line')).toContainText('Next: Choose your Daily Focus');
+    await page.locator('#goal-line').click();
+    await expect(page.locator('#tab-actions .focused[data-focus-id]')).toBeInViewport();
   });
 
 test('the first result leads through desperate measures and back to Family & legacy',
   async function ({ page }) {
     await startFirstCampaign(page);
     await finishFirstDeedLesson(page);
-    await page.locator('.coachmark', { hasText:'unpause with Play' })
+    await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
       .getByRole('button', { name:'Got it', exact:true }).click();
 
     await page.evaluate(function () {
@@ -229,12 +346,10 @@ test('the first result leads through desperate measures and back to Family & leg
       FB.ui.refresh();
     });
 
-    const result = page.locator('.coachmark', {
+    // No result lesson: the map tour follows First steps directly.
+    await expect(page.locator('.coachmark', {
       hasText:'Your choice changed the story'
-    });
-    await expect(result).toBeVisible();
-    await result.getByRole('button', { name:'Got it', exact:true }).click();
-    // The map tour waits until the first event result has been read.
+    })).toHaveCount(0);
     await finishOpeningMapTour(page);
 
     const poach = page.locator('.coachmark', {
@@ -274,7 +389,7 @@ test('the map sequence follows First steps and Making a living waits for Family 
   async function ({ page }) {
     await startFirstCampaign(page);
     await finishFirstDeedLesson(page);
-    await page.locator('.coachmark', { hasText:'unpause with Play' })
+    await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
       .getByRole('button', { name:'Got it', exact:true }).click();
     await finishOpeningHandoff(page, false);
     await finishOpeningMapTour(page);
@@ -378,7 +493,7 @@ test('compact layouts teach the map after First steps and Self through the portr
     await page.setViewportSize({ width:768, height:900 });
     await startFirstCampaign(page);
     await finishFirstDeedLesson(page);
-    await page.locator('.coachmark', { hasText:'unpause with Play' })
+    await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
       .getByRole('button', { name:'Got it', exact:true }).click();
     await finishOpeningHandoff(page, false);
     await finishOpeningMapTour(page);
@@ -400,7 +515,7 @@ test('the Kin lesson leads through finding a match and proposing marriage',
   async function ({ page }) {
     await startFirstCampaign(page);
     await finishFirstDeedLesson(page);
-    await page.locator('.coachmark', { hasText:'unpause with Play' })
+    await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
       .getByRole('button', { name:'Got it', exact:true }).click();
 
     await page.locator('#lefttabs .tab[data-tab="family"]').click();
@@ -479,7 +594,7 @@ test('an established marriage silently skips Family & legacy guidance',
   async function ({ page }) {
     await startFirstCampaign(page);
     await finishFirstDeedLesson(page);
-    await page.locator('.coachmark', { hasText:'unpause with Play' })
+    await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
       .getByRole('button', { name:'Got it', exact:true }).click();
 
     await page.evaluate(function () {
@@ -583,7 +698,7 @@ test('the land lesson points a freeholder directly at the land market deed',
 test('secondary areas teach themselves only when opened', async function ({ page }) {
   await startFirstCampaign(page);
   await finishFirstDeedLesson(page);
-  await page.locator('.coachmark', { hasText:'unpause with Play' })
+  await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
     .getByRole('button', { name:'Got it', exact:true }).click();
   await expect(page.locator('.coachmark')).toHaveCount(0);
   expect(await page.evaluate(function () {
@@ -630,7 +745,7 @@ test('a coachmark points, survives refresh, and stills running days',
   async function ({ page }) {
     await startFirstCampaign(page);
     await finishFirstDeedLesson(page);
-    await page.locator('.coachmark', { hasText:'unpause with Play' })
+    await page.locator('.coachmark', { hasText:'choose your Daily Focus' })
       .getByRole('button', { name:'Got it', exact:true }).click();
     await page.evaluate(function () {
       FB.game.uiPrefs.hideTips = false;

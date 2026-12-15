@@ -205,11 +205,17 @@ test('portrait phones give the panel a balanced majority of usable height',
         const panelsRect = document.getElementById('panels').getBoundingClientRect();
         const sideBodyRect = document.getElementById('sidebody').getBoundingClientRect();
         const timeRect = document.getElementById('timebtns').getBoundingClientRect();
+        /* The current goal row (docs/designs/guidance.md) shares the fixed
+           bar by owner decision 2026-12-14; it is the one allowed cost to
+           the panel budget, and it stays one compact row. */
+        const goal = document.getElementById('goal-line');
+        const goalRow = goal && !goal.hidden ? goal.getBoundingClientRect().height + 6 : 0;
         return {
           mapHeight:mapRect.height,
           mapShare:mapRect.height / mainRect.height,
           panelShare:panelsRect.height / mainRect.height,
           visiblePanelBody:timeRect.top - sideBodyRect.top,
+          goalRow:goalRow,
           fillsMain:Math.abs(mapRect.height + panelsRect.height - mainRect.height) <= 1
         };
       });
@@ -217,7 +223,8 @@ test('portrait phones give the panel a balanced majority of usable height',
       expect(layout.mapHeight).toBeLessThanOrEqual(261);
       expect(layout.mapShare).toBeLessThanOrEqual(0.38);
       expect(layout.panelShare).toBeGreaterThanOrEqual(0.62);
-      expect(layout.visiblePanelBody).toBeGreaterThanOrEqual(190);
+      expect(layout.goalRow).toBeLessThanOrEqual(72);
+      expect(layout.visiblePanelBody + layout.goalRow).toBeGreaterThanOrEqual(190);
       expect(layout.fillsMain).toBe(true);
     }
   });
