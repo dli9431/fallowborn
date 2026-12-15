@@ -49,6 +49,10 @@ dependsOnRuntime(__filename, [
   'data/starts_claimants_1066.js',
   'data/starts_slave_soldier.js'
 ]);
+// Declared royal courts decide a ruler's spouse and heirs, and move every seeded roll after them.
+dependsOnRuntime(__filename, [
+  'js/royal_settlements.js'
+]);
 
 const DIRECTORY = path.join(__dirname, '..', 'fixtures', 'action-lists');
 const DATES = ['867', '1066'];
@@ -64,7 +68,9 @@ const PINNED = [
 // FR16: shared ruler-grouped deeds (technology, abbeys, papacy, holy war) sit
 // in Personal decisions for unlanded and unfree characters, and the unfree are
 // not offered Abbeys and patronage.
-const PINNED_REVISIONS = ['FR16'];
+// FX06: the Free Farmer's market gold follows the stewardship rolled after the
+// declared 867 and 1066 royal courts; nothing else in a pinned list moved.
+const PINNED_REVISIONS = ['FR16', 'FX06'];
 // Recorded roles that are a 867 or 1066 start as begun.
 const ROLES = [
   { id:'serf_867', bookmark:'867', scenario:'serf' },
@@ -80,7 +86,7 @@ const ROLES = [
 const EXPECTED_IDS = {
   '867':{
     aethelred_wessex_867:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
-      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy retire revoke_county seek_blessing send_envoy squeeze_taxes swear_fealty take_road west_levy_church_tithe' },
+      deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household build buy_land claim_higher_title coin_credit convert_faith debase_coinage declare_war demand_taxes foreign_policy found_settlement games_calendar give_alms go_to_town governance grant_land grant_monopoly historical_ambitions hold_court hold_feast host_games papacy retire revoke_county seek_blessing seek_match send_envoy squeeze_taxes swear_fealty take_road west_levy_church_tithe' },
     apprentice:{ focuses:'craft_work market militia pray rest',
       deeds:'abbeys adopt_culture adopt_tech attend_auction begin_plot better_household buy_land coin_credit convert_faith declare_manor games_calendar give_alms go_to_town household_service livelihoods mediate retire seek_blessing seek_match seek_station take_road' },
     baron:{ focuses:'govern patronize ruler_devotion ruler_hunt train_arms',
