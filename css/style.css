@@ -1040,10 +1040,13 @@ input.map-finder-input {
 #sidebody { flex: 1 1 auto; overflow-y: auto; padding: 10px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .tabpane { display: none; }
 .tabpane.active { display: block; }
-#timebtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px; flex: 0 0 auto; }
+#timebtns { margin: 8px; flex: 0 0 auto; }
+/* Play, skip and Auto stay one non-wrapping row of their own, so the goal row
+   above them never changes how much room the Play label has */
+#timerow { display: flex; gap: 6px; }
 /* the current goal: a full row above Play (docs/designs/guidance.md) */
 #goal-line:not([hidden]) {
-  display: flex; align-items: center; gap: 8px; flex: 0 0 100%; order: -1;
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px;
   min-height: 44px; padding: 6px 12px; text-align: left; white-space: normal;
   border-color: var(--ui-accent-color);
 }
@@ -5653,6 +5656,8 @@ textarea.modjson, textarea.savetext {
       max(12px, env(safe-area-inset-left));
     background: linear-gradient(180deg, rgba(32,26,18,0), #201a12 35%);
   }
+  /* the goal row makes the fixed bar taller: keep Close clear of it */
+  body.has-goal-line .drawer-footer { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
   #btn-closeself { display: block; }
   /* the fixed time bar's keyboard badges are noise on a small screen */
   #timebtns .keyhint { display: none; }

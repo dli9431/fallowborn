@@ -44,7 +44,12 @@ function measureTimeBar(page) {
         a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5),
       clearOfLabel:!shown || a.left >= l.right - 1,
       artWidth:a.width, artHeight:a.height,
-      hitsButton:!shown || hit === btn
+      hitsButton:!shown || hit === btn,
+      // The goal row above never pushes skip or Auto onto a row of their own.
+      oneRow:['btn-skip', 'btn-auto'].every(function (id) {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return Math.abs(r.top - b.top) < 1 && Math.abs(r.bottom - b.bottom) < 1;
+      })
     };
   });
 }
@@ -294,6 +299,7 @@ test('narrow desktop and phone widths never truncate the Play label for the scen
         expect(bar.artInside, label).toBe(true);
         expect(bar.clearOfLabel, label).toBe(true);
         expect(bar.hitsButton, label).toBe(true);
+        expect(bar.oneRow, label).toBe(true);
         if (size.width === 821) {
           await expect(page.locator('#btn-endturn .keyhint')).toBeHidden();
           await expect(page.locator('#focus-art')).toBeHidden();

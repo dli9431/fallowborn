@@ -339,6 +339,11 @@ test('phone and tablet Self drawers pause running time and restore it on close',
     });
     await expect(page.locator('body')).toHaveClass(/showself/);
     expect(await page.evaluate(function () { return FB.game.paused; })).toBe(true);
+    // The fixed time bar and its goal row never cover the drawer's Close.
+    expect(await page.locator('#btn-closeself').evaluate(function (button) {
+      const r = button.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === button;
+    })).toBe(true);
     await expect(page.locator('#drawer-toast-fixture')).toBeHidden();
     await page.locator('#lefttabs .tab[data-tab="family"]').click();
     expect(await page.evaluate(function () { return FB.game.paused; })).toBe(true);
