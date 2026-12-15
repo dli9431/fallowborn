@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "note": "Section to spec map for the seeded drift canary. sections.<section>.specs.<start> lists the spec files (names without .spec.js) that pin or read seeded values in that section of that start. The canary's failure message names the union for every moved section. See README.md.",
+  "sections": {
+    "player": {
+      "meaning": "The begun player character: skills, traits, birth year, culture, faith, kin ids, rank, home county and settlement, opening gold, prestige and piety.",
+      "specs": {
+        "451": ["action-lists-451-493", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "476": ["action-lists-451-493", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "568": ["action-lists-568-634", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "634": ["action-lists-568-634", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "711": ["action-lists-711-800", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "800": ["action-lists-711-800", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "867": ["action-lists-867-1066", "action-lists-parity", "action-lists-every-start", "army-splitting", "livelihood-correctness", "court-life-setup", "daily-phases-parity", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1066": ["action-lists-867-1066", "action-lists-parity", "action-lists-every-start", "court-life-setup", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1096": ["action-lists-1096-1204", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "1204": ["action-lists-1096-1204", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "1241": ["action-lists-1241", "action-lists-parity", "action-lists-every-start", "event-pack-validation"]
+      }
+    },
+    "household": {
+      "meaning": "Everyone the player's household names: father, mother, spouse, children, siblings, inherited household and retainers, with their skills, traits and kin ids.",
+      "specs": {
+        "451": ["action-lists-451-493", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "476": ["action-lists-451-493", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "568": ["action-lists-568-634", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "634": ["action-lists-568-634", "action-lists-parity", "action-lists-every-start", "event-pack-validation", "ruler-selection-events"],
+        "711": ["action-lists-711-800", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "800": ["action-lists-711-800", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "867": ["action-lists-867-1066", "action-lists-parity", "action-lists-every-start", "livelihood-correctness", "court-life-setup", "daily-phases-parity", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1066": ["action-lists-867-1066", "action-lists-parity", "action-lists-every-start", "court-life-setup", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1096": ["action-lists-1096-1204", "action-lists-parity", "action-lists-every-start", "event-pack-validation", "later-succession-events"],
+        "1204": ["action-lists-1096-1204", "action-lists-parity", "action-lists-every-start", "event-pack-validation", "later-succession-events"],
+        "1241": ["action-lists-1241", "action-lists-parity", "action-lists-every-start", "event-pack-validation"]
+      }
+    },
+    "realms": {
+      "meaning": "One fingerprint per realm (key realms.<realm id>): the ruler record, dynasty, succession members and the characters opened for them.",
+      "specs": {
+        "451": ["event-pack-validation"],
+        "476": ["event-pack-validation", "succession-event-reviews"],
+        "568": ["event-pack-validation"],
+        "634": ["event-pack-validation", "ruler-selection-events"],
+        "711": ["event-pack-validation"],
+        "800": ["event-pack-validation", "succession-event-reviews"],
+        "867": ["court-life-setup", "daily-phases-parity", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1066": ["court-life-setup", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1096": ["event-pack-validation", "identities-1096", "later-succession-events"],
+        "1204": ["event-pack-validation"],
+        "1241": ["event-pack-validation"]
+      }
+    },
+    "leaders": {
+      "meaning": "The canonical start code after the begun leader is named (the saved seed). Recorded for camp and mill codes whose leader the seeded stream names or whose fixed name the code carries.",
+      "specs": {
+        "451": ["mobile-camp-events"],
+        "476": ["event-pack-validation", "mobile-camp-events"],
+        "568": [],
+        "634": [],
+        "711": [],
+        "800": [],
+        "867": [],
+        "1066": [],
+        "1096": [],
+        "1204": ["event-pack-validation", "faith-names", "mobile-camp-events", "mobile-coalition-readers", "mobile-mill-events"],
+        "1241": ["mobile-camp-events"]
+      }
+    },
+    "settlements": {
+      "meaning": "The home county and settlement, the population records, county owners and holders, buildings and local folk.",
+      "specs": {
+        "451": ["action-lists-451-493", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "476": ["action-lists-451-493", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "568": ["action-lists-568-634", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "634": ["action-lists-568-634", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "711": ["action-lists-711-800", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "800": ["action-lists-711-800", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "867": ["action-lists-867-1066", "action-lists-parity", "action-lists-every-start", "court-life-setup", "daily-phases-parity", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1066": ["action-lists-867-1066", "action-lists-parity", "action-lists-every-start", "court-life-setup", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1096": ["action-lists-1096-1204", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "1204": ["action-lists-1096-1204", "action-lists-parity", "action-lists-every-start", "event-pack-validation"],
+        "1241": ["action-lists-1241", "action-lists-parity", "action-lists-every-start", "event-pack-validation"]
+      }
+    },
+    "population": {
+      "meaning": "Every other character the start created (not the player, household or a court member): ids, names, sex, birth year, culture and faith.",
+      "specs": {
+        "451": [],
+        "476": [],
+        "568": [],
+        "634": [],
+        "711": [],
+        "800": [],
+        "867": ["court-life-setup", "daily-phases-parity", "economy-setup", "gatherings", "gatherings-south", "livelihood-correctness", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1066": ["court-life-setup", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1096": [],
+        "1204": [],
+        "1241": []
+      }
+    },
+    "uids": {
+      "meaning": "The next character uid after creation, and the lowest to highest numeric uid the player, household, court and population sections use.",
+      "specs": {
+        "451": [],
+        "476": [],
+        "568": [],
+        "634": [],
+        "711": [],
+        "800": [],
+        "867": ["court-life-setup", "daily-phases-parity", "economy-setup", "gatherings", "gatherings-south", "livelihood-correctness", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1066": ["court-life-setup", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1096": [],
+        "1204": [],
+        "1241": []
+      }
+    },
+    "rng": {
+      "meaning": "The shared random stream state after world creation. A draw added or removed before the end of creation moves it, and with it every later draw.",
+      "specs": {
+        "451": [],
+        "476": [],
+        "568": [],
+        "634": [],
+        "711": [],
+        "800": [],
+        "867": ["court-life-setup", "daily-phases-parity", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1066": ["court-life-setup", "economy-setup", "gatherings", "gatherings-south", "market-profiles", "plot-kinds", "plots-south", "supply-traditions", "typed-taxes"],
+        "1096": [],
+        "1204": [],
+        "1241": []
+      }
+    }
+  }
+}

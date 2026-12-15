@@ -18,5 +18,9 @@
     "data/lexicons.js", "data/bookmarks.js", "data/bookmark_867_expansion.js",
     "data/bookmark_867_north_atlantic.js", "data/starts_york_wessex_867.js",
     "data/story_households_867.js"
+  ],
+  "specs/seed-drift-canary.spec.js": [
+    "data/", "js/world.js", "js/starts.js", "js/royal_settlements.js", "js/main.js",
+    "js/model.js", "js/util.js", "js/save.js", "js/save_v4.js"
   ]
 }
