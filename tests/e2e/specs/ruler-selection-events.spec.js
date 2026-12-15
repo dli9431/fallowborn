@@ -135,9 +135,24 @@ test('a Medinan household meets the choosing of a leader as neighbors and witnes
   expect(settled.hearth).toMatchObject({gold:1,regard:-1,courtKept:true});
   expect(settled.pledge).toMatchObject({gold:-1,prestige:1,regard:1,courtKept:true});
 
-  await page.evaluate(function () {choiceVacancy();choiceNominate('arabic','early_islam_634',1);});
-  expect(await page.evaluate(offered)).toEqual(['late_choice_messenger','late_choice_stores']);
+  // Umar's declared sons already stand as candidates when the seat falls
+  // vacant (declared court of the Medinan Caliphate), so the second name
+  // appears with the first nomination. The events follow the candidate count.
+  const names=function () {
+    const s=FB.state;
+    return FB.governmentSelection.candidates(s,FB.settlementCountyHolder(s,s.player.provinceId)).length;
+  };
+  await page.evaluate(function () {choiceVacancy();});
+  const declared=await page.evaluate(names);
+  expect(declared).toBeGreaterThan(0);
+  expect(await page.evaluate(offered)).toEqual(declared>1
+    ?['late_choice_messenger','late_choice_stores','late_choice_two_names']
+    :['late_choice_messenger','late_choice_stores']);
   await page.evaluate(function () {choiceNominate('arabic','early_islam_634',1);});
+  expect(await page.evaluate(names)).toBeGreaterThan(declared);
+  expect(await page.evaluate(offered)).toEqual(['late_choice_messenger','late_choice_stores','late_choice_two_names']);
+  await page.evaluate(function () {choiceNominate('arabic','early_islam_634',1);});
+  expect(await page.evaluate(names)).toBeGreaterThan(declared+1);
   expect(await page.evaluate(offered)).toEqual(['late_choice_messenger','late_choice_stores','late_choice_two_names']);
   const open=await page.evaluate(function () {
     return {texts:['late_choice_messenger','late_choice_stores','late_choice_two_names'].map(choiceText),

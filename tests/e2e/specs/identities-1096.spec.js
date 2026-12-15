@@ -2,7 +2,7 @@
 const {prepareGameContent} = require('../support/game/navigation');
 const path = require('path');
 const {test,expect} = require('../support/fixture');
-const {openGame} = require('../support/game/navigation');
+const {openGame,openTitle} = require('../support/game/navigation');
 const {applyModViaScreen} = require('../support/game/mod-screen');
 const {startHistoricalGame} = require('../support/game/historical-start');
 const {restoreBookmark} = require('../support/game/bookmark-acceptance');
@@ -244,17 +244,27 @@ test('an ordinary Jewish household retains its people and identity through resto
       })).toEqual(before);
     });
 
-test('an ordinary JSON import can narrow the institution window without changing household faith',async function ({page},info) {
-  await openGame(page,info);
-  const mod = await page.evaluate(function () {
+/* Each complete catalogue preparation costs about fifteen seconds in CI, so
+   the import and its changed-window rejection are separate cases with their
+   own pages: one case holds at most three preparations (about 45 s) instead
+   of the four-step journey that reached the 60 s case timeout. */
+function oneYearWindow(page,validate) {
+  return page.evaluate(function (check) {
     const faith = JSON.parse(JSON.stringify(FBDATA.religions.rabbanite));
     faith.availability = {yearMin:1096,yearMax:1096,eras:['high_medieval'],
       bookmarkIds:['1096'],consumers:['institution']};
     const mod = {name:'One-year institution authoring',religions:{rabbanite:faith}};
-    const faults = FB.mods.validate(mod);
-    if (faults.length) throw new Error(faults.join('\n'));
+    if (check) {
+      const faults = FB.mods.validate(mod);
+      if (faults.length) throw new Error(faults.join('\n'));
+    }
     return mod;
-  });
+  },validate);
+}
+
+test('an ordinary JSON import can narrow the institution window without changing household faith',async function ({page},info) {
+  await openGame(page,info);
+  const mod = await oneYearWindow(page,true);
   await applyModViaScreen(page,mod,{name:'institution-window.json',expectedCount:1});
   expect(await page.evaluate(function () {
     const date = FB.bookmark('1096');
@@ -273,6 +283,22 @@ test('an ordinary JSON import can narrow the institution window without changing
   expect(await page.evaluate(function () {
     return FB.state.chars[FB.state.player.charId].religion;
   })).toBe('jewish');
+});
+
+test('a changed institution window under the same mod name is a different world',async function ({page},info) {
+  await openTitle(page,info);
+  const mod = await oneYearWindow(page,false);
+  // The import case above admits this JSON through the Mods screen; here the
+  // stored text is booted directly to save a household in its world.
+  await page.evaluate(function (mod) {
+    localStorage.setItem('fb_mods',JSON.stringify([JSON.stringify(mod)]));
+  },mod);
+  await openGame(page,info);
+  expect(await page.evaluate(function () {
+    return FB.faithHistoricalAvailable('rabbanite',FB.bookmark('1096'),'institution');
+  })).toBe(true);
+  await startImportedHousehold(page);
+  const saved = await page.evaluate(function () { return FB.save.serialize(); });
   // A changed eligibility window under the same mod name is a different world.
   mod.religions.rabbanite.availability.yearMax = 1097;
   await page.evaluate(function (mod) {
