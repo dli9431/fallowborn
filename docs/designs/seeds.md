@@ -91,11 +91,10 @@ name after following initialization. Reopening that code selects the same member
 people, public stocks and private household without generating a duplicate.
 
 A non-`standard` family preset changes the protagonist's birth year (a pure
-parameter, no draw) and then draws its spouse and children on the shared stream in
-a fixed order *after* the parents and siblings every start shares. The `standard`
-preset performs no draw the historical start did not, so a six-part code's stream
-is bit-for-bit what it always was, and the seventh part alone decides whether the
-extra draws happen. The birthplace settlement slot and county-community identity
+parameter, no draw) and then draws its spouse and children. Each household member has
+their own scoped stream (see below), so those extra draws move neither the parents and
+siblings every start shares nor the world around them. The `standard` preset makes no
+such draw. The birthplace settlement slot and county-community identity
 are likewise pure parameters: the slot steers state (the farmer's starting plot,
 `player.homeSettlement`) while the community selects which culture's names are drawn.
 The start is still re-seeded immediately beforehand. Identical seed + identical picks —
@@ -111,7 +110,23 @@ deterministic under that exact mod fingerprint.
 
 ## Scoped sub-streams
 
-One thing must *not* ride the shared stream: royal court generation. A court can be
+World creation does not ride the shared stream. Each step draws on a stream of its own,
+so a change to one declaration leaves every other step's results alone. Realm rulers,
+their standing and their support use one stream per realm; each following, opening
+actor, story and institution has its own; the remaining world steps (population,
+market, infrastructure and so on) have one each; and the player's household has one per
+scenario and person. `FB.creationScope(state, key)` (`js/util.js`) builds the scope from
+the world seed, the bookmark and a key that names what is made, never its position. A
+step without keys for its items can still move its own results when its content
+changes. The shared stream therefore reaches the first day exactly as the seed left it.
+
+A realm founded later in play draws on the shared stream, because its id may have lived
+before and a second founding must not repeat the first one's people.
+
+Character uids are one sequential counter. Court people have derived ids and take none
+of it, but any other added character still shifts every later uid.
+
+Royal courts need the same protection after creation too. A court can be
 built at world creation, at the moment a player first opens that realm, or during the
 ensure chain on the load of an older save, and the same world must produce the same
 people in all three cases. Determinism is a property of stored data, not of call order.
@@ -138,11 +153,8 @@ materialization boundary: if a compact collateral beyond the displayed court inh
 stream before copying any ruler fields. Succession therefore has no shared-stream
 fallback for Martial or ruler traits.
 
-The initial Papal realm is a compatibility exception in bookkeeping only. It starts
-directly with one elective root and creates no dynasty, but advances the discarded
-legacy child-count and member-id slots that the earlier dynastic initializer consumed.
-That keeps the fixed-seed non-court world aligned without letting those discarded values
-define a Pope, consort, heir, or court scope.
+The initial Papal realm starts directly with one elective root and creates no dynasty.
+Like every court, it takes nothing from the shared stream or the uid counter.
 
 ## Caveats
 
