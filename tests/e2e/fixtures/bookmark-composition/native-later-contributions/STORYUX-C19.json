@@ -77,19 +77,9 @@
       "after": "\"desc\":\"From 1213 Innocent III preaches a new crusade for the Holy Land, renewed at the Lateran Council of 1215. Whoever is pope then decides whether to call it.\""
     },
     {
-      "file": "data/starts_laskaris_1204.js",
-      "before": "name:'Theodore Laskaris at Nicaea', desc:'Hold the Nicaean court after the loss of Constantinople. Gather support in Bithynia and weigh the Latin threat against your own ambitions.',\n    tier:6, profession:'noble', gold:120, prestige:150, piety:10,\n    familyPresets:{ standard:{ name:'Existing Nicaean court household', diff:'about age 29 · existing court family', desc:'Keep Theodore and the generated supporting household. Historical relatives are not individually reconstructed.' } },\n    onboarding:'ruler',\n    intro:'You are Theodore Laskaris. Your court holds Nicaea after the loss of Constantinople, while other Greek courts pursue their own claims. Review your holdings and treasury in Rank & Realm. The Latin partition threatens Bithynia; choose how to face it, and whether your court can sustain a later campaign for Constantinople.' }\n];\n",
-      "after": "name:'Theodore Laskaris at Nicaea', desc:'You rule from Nicaea after the fall of Constantinople. The Latins claim Bithynia, and other Greek courts have ambitions of their own.',\n    tier:6, profession:'noble', gold:120, prestige:150, piety:10,\n    familyPresets:{ standard:{ name:'The court at Nicaea', diff:'about age 29 · ruler at Nicaea', desc:'You keep court at Nicaea. Your wife Anna and other relatives do not begin at your side.' } },\n    onboarding:'ruler',\n    intro:'You are Theodore Laskaris, holding Nicaea after the fall of Constantinople. The Latins claim Bithynia, other Greek courts follow their own ambitions, and the old capital is in enemy hands. Begin with your holdings and treasury in Rank & Realm.' },\n  { id:'baldwin_1204', bookmarkIds:['1204'], alwaysUnlocked:true,\n    rulerRealmId:'latin_1204', governmentForm:'territorial', fixedProvinceId:'constantinople',\n    characterName:'Baldwin of Flanders', sex:'m', startCulture:'frankish', startReligion:'catholic',\n    name:'Baldwin of Flanders at Constantinople', desc:'You rule the new Latin Empire from Constantinople. The crusade leaders are still dividing the spoils while Greek courts gather beyond the city.',\n    tier:7, profession:'noble', gold:120, prestige:150, piety:10,\n    familyPresets:{ standard:{ name:'The Latin imperial court', diff:'about age 32 · Latin emperor', desc:'You keep court at Constantinople. Your wife Marie and other relatives do not begin at your side.' } },\n    onboarding:'ruler',\n    intro:'You are Baldwin of Flanders, newly crowned Latin emperor at Constantinople. The crusade leaders have yet to settle the partition, and Greek courts gather beyond the city. Begin with your holdings and treasury in Rank & Realm.' }\n];\n"
-    },
-    {
       "file": "data/bookmark_1204_terrain.js",
       "before": "desc:'Hold the Khwarazmian court under Qara Khitai suzerainty. Later conquests remain opportunities.',",
       "after": "desc:'You rule Khwarazm from Gurganj under the suzerainty of the Qara Khitai. The Ghurid frontier and the Qipchaqs of the steppe demand your attention.',"
-    },
-    {
-      "file": "data/bookmark_1204_terrain.js",
-      "before": "desc:'Keep Muhammad II and the generated supporting household.'",
-      "after": "desc:'You keep court at Gurganj. Your mother Terken Khatun, your son Jalal al-Din and other relatives do not begin at your side.'"
     },
     {
       "file": "data/bookmark_1204_terrain.js",

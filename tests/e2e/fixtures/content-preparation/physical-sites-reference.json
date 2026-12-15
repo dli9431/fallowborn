@@ -58,5 +58,13 @@
       "current": "          if ((m.fatherId || m.motherId) !== id) return;\n          // The ruler is never their own heir, but the ruler's children are.\n          if (key === 'ruler') descend(key, seen);\n          else if (m.alive !== false) descendants.push(key);\n",
       "reference": "          if ((m.fatherId || m.motherId) !== id || key === 'ruler') return;\n          if (m.alive !== false) descendants.push(key);\n"
     }
+  ],
+  "laterRules": [
+    {
+      "commit": "0e652866",
+      "reason": "The heirs of a declared court include the children of its ruler. Courts declared under this rule, such as the 493 Frankish court, fail review without it.",
+      "before": "          if ((m.fatherId || m.motherId) !== id || key === 'ruler') return;\n          if (m.alive !== false) descendants.push(key);\n",
+      "after": "          if ((m.fatherId || m.motherId) !== id) return;\n          // The ruler is never their own heir, but the ruler's children are.\n          if (key === 'ruler') descend(key, seen);\n          else if (m.alive !== false) descendants.push(key);\n"
+    }
   ]
 }

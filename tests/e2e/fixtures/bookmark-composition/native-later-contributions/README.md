@@ -16,7 +16,7 @@ Exactly-once rule
 
 before must occur exactly once in the frozen body and after must occur exactly once in the current game file, which is the file named by current when the entry has one and file otherwise. The oracle then replaces before with after. A missing or repeated match fails the spec.
 
-The data scripts in 568-before-shared/ also have copies in native-before-shared/. support/game/bookmark-composition-legacy.js layers the native copies first and then serves the 568 copies over them. Both receive the same list, so before must occur exactly once in each copy.
+The data scripts in 568-before-shared/ also have copies in native-before-shared/. support/game/bookmark-composition-legacy.js layers the native copies first and then serves the 568 copies over them. Both receive the same list, so before must occur exactly once in each copy. Where the two copies indent the same statements differently, use one entry per statement without its leading whitespace.
 
 Entries apply only to files listed in native-before-shared/sources.json. Files whose names contain _634 are not served from their frozen copies. The 634 assembly proof still reads the frozen starts_634_ordinary.js, the other frozen 634 inputs and its former assembler, so entries for those files and for data/bookmark_634.js apply there. data/story_instances.js is served again from its frozen copy, so an entry for it is checked but does not change what the browser receives.
 

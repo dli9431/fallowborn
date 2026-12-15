@@ -54,6 +54,14 @@ test('shared 634 boot preserves the former catalogue fingerprint and restores an
     await assertLegacy634(oldPage);
     const catalogues = await Promise.all([catalogue(page),catalogue(oldPage)]);
     expect(catalogues[0]).toEqual(catalogues[1]);
+    // The ruler families belong to the fresh courts; the older save's world has none.
+    for (const side of [page,oldPage]) expect(await side.evaluate(function () {
+      return ['baseline','core_courts_v4'].map(function (revision) {
+        return FB.bookmark('634',revision).realms.filter(function (realm) {
+          return realm.royalCourt && realm.royalCourt.founderId;
+        }).map(function (realm) { return realm.royalCourt.founderId; }).sort();
+      });
+    })).toEqual([[],['adi','heraclius_elder','sasan']]);
     await oldPage.evaluate(function () { FBDATA.bookmarks['634'].revision = 'baseline'; });
     await beginBookmarkFromTitle(oldPage,'634','farmer_634');
     await oldPage.evaluate(function () { FB.state.player.gold -= 3; });

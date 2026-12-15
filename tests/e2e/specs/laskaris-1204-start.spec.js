@@ -288,8 +288,12 @@ test('the 1204 text changes stay exact against the frozen predecessor sources', 
     // Each recorded span must occur exactly once on both sides.
     const applied = applyLaterContributions('data/' + name, former);
     expect(applied, name).not.toBe(former);
-    if (name !== 'starts_laskaris_1204.js') continue;
     const current = fs.readFileSync(path.join(root, 'data', name), 'utf8');
+    if (name !== 'starts_laskaris_1204.js') {
+      // The whole file is the recorded text inside today's stage wrapper.
+      expect(current.indexOf(applied), name).toBeGreaterThan(0);
+      continue;
+    }
     const declarations = /FBDATA\.startScenarios_laskaris_1204 = \[[\s\S]*?\n\];\n/;
     expect(applied.match(declarations)[0]).toBe(current.match(declarations)[0]);
   }

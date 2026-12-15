@@ -49,6 +49,17 @@ for (const retained of [false,true]) {
       await assertLegacy634(oldPage);
       const [current,former] = await Promise.all([catalogue(page),catalogue(oldPage)]);
       expect(current).toEqual(former);
+      // Ruler families join only the revisions that add their courts, on both sides.
+      const families = function () {
+        return ['baseline','migration_v1','frankish_courts_v2','eastern_courts_v3'].map(function (revision) {
+          return FB.bookmark('568',revision).realms.filter(function (realm) {
+            return realm.royalCourt && realm.royalCourt.founderId;
+          }).map(function (realm) { return realm.id + ':' + realm.royalCourt.founderId; }).sort();
+        });
+      };
+      const frankish = ['austrasia_568:merovech','burgundy_568:merovech','neustria_568:merovech'];
+      for (const side of [page,oldPage]) expect(await side.evaluate(families)).toEqual([[],[],frankish,
+        frankish.concat(['east_568:justin_elder','sasanian_568:sasan']).sort()]);
       if (retained) await oldPage.evaluate(function () { FBDATA.bookmarks['568'].revision = 'migration_v1'; });
       await beginBookmarkFromTitle(oldPage,'568',retained ? 'farmer_568' : 'ravenna_household_568');
       await oldPage.evaluate(function () { FB.state.player.gold -= 3; });

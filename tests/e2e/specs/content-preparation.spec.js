@@ -51,6 +51,12 @@ async function physicalSiteProbe(page,baseline) {
     }
     expect(crypto.createHash('sha256').update(source).digest('hex'),
       'Physical-site reference reconstructed from reviewed source ' + physicalReference.sourceCommit).toBe(physicalReference.sourceSha256);
+    // Both runs must review the same catalogue. A later world rule that current
+    // declarations rely on joins the proven reference, or it withholds their dates.
+    for (const rule of physicalReference.laterRules) {
+      expect(source.split(rule.before).length,'later world rule: ' + rule.commit).toBe(2);
+      source = source.replace(rule.before,rule.after);
+    }
   }
   const begin = '    var siteSlug = /^[a-z0-9]+(_[a-z0-9]+)*$/;\n    var siteGeography',
     end = '    var supportedKinds = { village:1, town:1, city:1 };';
@@ -284,6 +290,8 @@ test('physical site faults preserve world labels, candidate isolation and fresh 
     expect(result.afterFailure[0]).toContain('Bookmark 867: settlement site content_after_failure has invalid coordinates.');
     expect(result.failure).toBe('injected physical review failure');
     expect(result.import.length).toBeGreaterThan(0);
+    // Only the imported site is at fault: a withheld date would answer first.
+    expect(result.import.join(' ')).toContain('settlement site content_import_probe has invalid coordinates.');
     expect(result.array[0]).toContain('Bookmark 867: FBDATA.settlementSites must be an object keyed by site id.');
     outcomes.push(result);
   }
