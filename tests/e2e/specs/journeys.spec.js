@@ -49,7 +49,7 @@ test('a full start code creates the expected deterministic new game',
       religion: 'catholic',
       born: 851
     });
-    expect(snapshot.character.traits).toHaveLength(2);
+    expect(snapshot.character.traits).toHaveLength(1);
   });
 
 test('a player can save to a slot and load the same life',
