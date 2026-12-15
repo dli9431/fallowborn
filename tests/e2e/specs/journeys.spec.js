@@ -49,7 +49,13 @@ test('a full start code creates the expected deterministic new game',
       religion: 'catholic',
       born: 851
     });
-    expect(snapshot.character.traits).toHaveLength(1);
+    /* Which traits are rolled follows the seeded world and is not pinned here;
+       determinism.spec.js proves that one code always rolls the same person. */
+    const traits = snapshot.character.traits;
+    expect(new Set(traits).size, 'no trait is rolled twice').toBe(traits.length);
+    expect(await page.evaluate(function (ids) {
+      return ids.filter(function (id) { return !FBDATA.traits[id]; });
+    }, traits), 'every rolled trait is defined').toEqual([]);
   });
 
 test('a player can save to a slot and load the same life',
