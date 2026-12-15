@@ -6,6 +6,7 @@ dependsOnRuntime(__filename, [
   'index.html', 'js/government_division.js', 'js/government_powers.js', 'js/wars.js', 'js/actions.js',
   'js/world.js', 'js/main.js', 'js/royal_settlements.js', 'js/treasury.js', 'js/agency.js', 'js/mods.js',
   'js/save.js', 'js/save_v4.js', 'js/ui_modals.js', 'js/ui_panels.js',
+  'data/story_ruler_agendas_568.js',
   'data/government_powers.js', 'data/political_institutions.js', 'data/starts_rulers_568.js', 'data/bookmark_568.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -77,6 +78,13 @@ async function installHelpers(page) {
       news:function (key) {
         return FB.state.log.filter(function (row) { return row.msg && row.msg.key === key; }).length;
       },
+      /* Chilperic's declared sons (HF04) die before the case, which then
+         stages exactly the heirs it needs. */
+      loseSons:function () {
+        const s = FB.state;
+        FB.childrenOf(s, s.chars[s.player.charId]).forEach(function (c) { c.dead = true; c.died = s.date.year; });
+        FB.touchFamily();
+      },
       child:function (parentId, name, sex, age) {
         const s = FB.state, parent = s.chars[parentId];
         const c = FB.makeCharacter(s, { name:name, sex:sex, culture:parent.culture, religion:parent.religion,
@@ -102,7 +110,7 @@ async function observe(page, bookmark) {
   await installHelpers(page);
 }
 
-/* Chilperic I rules 18 counties of 568 with an empty court. */
+/* Chilperic I rules 18 counties of 568 with three declared sons (HF04). */
 async function beginKing(page, testInfo) {
   await useReleasedStartRules(page);
   await openGame(page, testInfo);
@@ -291,7 +299,8 @@ test('a player king makes a pact on the screen, shares a war and guards a nephew
       FB.ui.showRankDetails();
       return { brother:brother, second:second, view:view, cold:[cold.ok, !!cold.blocker], purse:FB.treasuryAvailable(s, brother) };
     });
-    expect(start.view).toEqual({ value:[true, 3, 1, ['Merovin', 'Samson']], pure:true });
+    // The two eldest declared sons take shares ahead of the youngest child.
+    expect(start.view).toEqual({ value:[true, 4, 1, ['Merovin', 'Theudebert', 'Merovech']], pure:true });
     expect(start.cold).toEqual([false, true]);
 
     await page.locator('#rank-brother-kings').click();
@@ -359,6 +368,7 @@ test('a player king claims a brother’s share, takes it by war and reunites the
     const result = await page.evaluate(function () {
       const s = FB.state, T = window.kingsTest, D = FB.realmDivision, me = s.player.charId, name = s.realms.player.name, out = {};
       s.chars[me].born = s.date.year - 50;
+      T.loseSons();
       const eldest = T.child(me, 'Theudo', 'm', 26), second = T.child(me, 'Merovin', 'm', 24), all = T.land('player');
       FB.game.die('A fever.'); FB.ui.closeModal(); FB.game.succeedTo(eldest);
       const brother = FB.realmIdForRulerCharacter(s, second), county = s.player.provs[0], support = FB.countySupportBase(s, county);

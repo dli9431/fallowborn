@@ -9,6 +9,7 @@ dependsOnRuntime(__filename, [
   'js/save.js', 'js/save_v4.js', 'js/ui_modals.js', 'js/ui_panels.js',
   'data/government_powers.js', 'data/political_institutions.js', 'data/starts_rulers_568.js',
   'data/breakaway_profiles.js',
+  'data/story_ruler_agendas_568.js',
   'data/bookmark_568.js', 'data/bookmark_800_history.js'
 ]);
 const { test, expect } = require('../support/fixture');
@@ -68,6 +69,13 @@ async function installHelpers(page) {
         const value = run();
         return { value:value, pure:JSON.stringify([JSON.stringify(s), FB.getRngState(), FB.getUidCounter()]) === JSON.stringify(before) };
       },
+      /* Chilperic's declared sons (HF04) die before the case, which then
+         stages exactly the heirs it needs. */
+      loseSons:function () {
+        const s = FB.state;
+        FB.childrenOf(s, s.chars[s.player.charId]).forEach(function (c) { c.dead = true; c.died = s.date.year; });
+        FB.touchFamily();
+      },
       child:function (name, sex, age) {
         const s = FB.state, king = s.chars[s.player.charId];
         const c = FB.makeCharacter(s, { name:name, sex:sex, culture:king.culture, religion:king.religion,
@@ -104,7 +112,7 @@ async function observe(page, bookmark) {
   await installHelpers(page);
 }
 
-/* Chilperic I rules 18 counties of 568 with an empty court. */
+/* Chilperic I rules 18 counties of 568 with three declared sons (HF04). */
 async function beginKing(page, testInfo) {
   await useReleasedStartRules(page);
   await openGame(page, testInfo);
@@ -295,7 +303,8 @@ test('a player king sees the shares before choosing, keeps the chosen share, and
     await beginKing(page, testInfo);
     const plan = await page.evaluate(function () {
       const s = FB.state, T = window.divisionTest;
-      const sons = [T.child('Theudo', 'm', 10), T.child('Merovin', 'm', 8), T.child('Samson', 'm', 3)];
+      // His declared sons, eldest first, who live away from his court.
+      const sons = ['theudebert', 'merovech_son', 'clovis_son'].map(function (id) { return 'ro_neustria_568_authored_' + id; });
       T.child('Rigunth', 'f', 11);
       s.player.gold = 1000;
       const read = T.pure(function () { return FB.realmDivision.outlook(s, sons[1]); });
@@ -316,7 +325,7 @@ test('a player king sees the shares before choosing, keeps the chosen share, and
     await page.evaluate(function () { FB.game.die('A fever.'); });
     const shown = page.locator('[data-heir-division]');
     await expect(shown).toBeVisible();
-    for (const name of ['Theudo', 'Merovin', 'Samson']) await expect(shown).toContainText(name);
+    for (const name of ['Theudebert', 'Merovech', 'Clovis']) await expect(shown).toContainText(name);
     await expect(shown).not.toContainText('Rigunth');
     const choice = page.locator('[data-heir="' + plan.sons[1] + '"]');
     await expect(choice).toContainText('Share: ' + plan.mine.counties.length + ' counties');
@@ -367,6 +376,7 @@ test('one son inherits everything, and a relative outside the custom still gets 
     await beginKing(page, testInfo);
     const result = await page.evaluate(function () {
       const s = FB.state, T = window.divisionTest, out = {};
+      T.loseSons();
       const son = T.child('Theudo', 'm', 10), daughter = T.child('Rigunth', 'f', 9), land = T.land('player');
       out.alone = [FB.realmDivision.review(s).shares, FB.realmDivision.outlook(s, son).shares];
       const shares = FB.realmDivision.outlook(s, daughter).shares;
@@ -387,6 +397,7 @@ test('a living king sets out the shares and lets a grown son rule early',
     const result = await page.evaluate(function () {
       const s = FB.state, T = window.divisionTest, D = FB.realmDivision, out = {};
       s.chars[s.player.charId].born = s.date.year - 50;
+      T.loseSons();
       const eldest = T.child('Theudo', 'm', 22), second = T.child('Merovin', 'm', 19), young = T.child('Samson', 'm', 4);
       const view = T.pure(function () { return D.review(s); });
       const own = view.value.land.filter(function (unit) { return !unit.vassal && !unit.fixed; });
@@ -429,6 +440,7 @@ test('a single heir costs prestige and support, and a passed over son may rise',
     const start = await page.evaluate(function () {
       const s = FB.state, T = window.divisionTest;
       s.chars[s.player.charId].born = s.date.year - 50;
+      T.loseSons();
       const eldest = T.child('Theudo', 'm', 22), second = T.child('Merovin', 'm', 19);
       s.player.prestige = 10;
       const poor = T.pure(function () { return FB.realmDivision.nameSingle(s, eldest); });

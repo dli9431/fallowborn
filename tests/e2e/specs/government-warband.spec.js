@@ -6,6 +6,7 @@ dependsOnRuntime(__filename, [
   'index.html', 'js/government_warband.js', 'js/rise_followers.js', 'js/government_powers.js', 'js/government_division.js',
   'js/governments.js', 'js/justice.js', 'js/wars.js', 'js/world.js', 'js/model.js', 'js/main.js', 'js/armies.js',
   'js/economy.js', 'js/day_phases.js', 'js/items.js', 'js/lordships.js', 'js/authority.js', 'js/mods.js', 'js/save.js',
+  'data/story_ruler_agendas_568.js',
   'js/save_v4.js', 'js/ui_modals.js', 'js/ui_panels.js', 'data/actions.js', 'data/government_powers.js',
   'data/political_institutions.js', 'data/starts_rulers_568.js', 'data/bookmark_568.js', 'data/map_data.js'
 ]);
@@ -278,7 +279,9 @@ test('a generous king draws men from weaker neighbors within limits, and men lea
       WB.band(10, 60, 20);
       out.weak = [WB.season()[0], Object.keys(WB.moved()).length];
 
-      // Two men leave. The strongest king across the border takes them in.
+      // Two men leave. No declared son (HF04) dislikes the king, so the
+      // strongest king across the border takes them in.
+      FB.childrenOf(s, s.chars[s.player.charId]).forEach(function (c) { c.opinion = 80; });
       WB.band(10, 20);
       out.left = WB.season();
       moved = WB.moved();
@@ -286,6 +289,12 @@ test('a generous king draws men from weaker neighbors within limits, and men lea
       out.to = [Object.keys(moved).length, moved[to], WB.told('joined_other'), WB.neighbors().every(function (rid) {
         return FB.realmStrength(s, rid) <= FB.realmStrength(s, to);
       })];
+
+      // As the campaign opens, men who leave back the grown declared son instead.
+      s = WB.begin();
+      WB.band(10, 20);
+      WB.season();
+      out.kin = [W.rival(s).charId, W.rival(s).count, WB.told('back_rival'), WB.told('joined_other')];
 
       // A year without a gift is an insult. A gift ends it.
       s = WB.begin();
@@ -306,6 +315,7 @@ test('a generous king draws men from weaker neighbors within limits, and men lea
     expect(result.weak).toEqual([10, 0]);
     expect(result.left).toEqual([8, 18]);
     expect(result.to).toEqual([1, 2, 1, true]);
+    expect(result.kin).toEqual(['ro_neustria_568_authored_theudebert', 2, 1, 0]);
     expect(result.insult).toEqual([-10, [10, 50], 1]);
     expect(result.mended).toEqual([-2, [10, 65]]);
   });
