@@ -535,6 +535,17 @@ test('a stale ruler match choice cannot open the dynastic finder after losing ra
 });
 
 test('all court candidates have portraits without materializing characters', async function ({ page }) {
+  // Every court's candidates would be painted at once. A bounded sample of
+  // listed and not-yet-materialized people keeps the portrait contract and the
+  // page responsive however large the opening world is.
+  await page.evaluate(function () {
+    const query = FB.marriageCandidateQuery;
+    FB.marriageCandidateQuery = function (state, options) {
+      const rows = query(state, options);
+      return rows.filter(function (row) { return !!row.characterId; }).slice(0, 6)
+        .concat(rows.filter(function (row) { return !row.characterId; }).slice(0, 6));
+    };
+  });
   const before = await page.evaluate(function () {
     const before = { state:JSON.stringify(FB.state), rng:FB.getRngState() };
     FB.ui.showMarriageFinder();

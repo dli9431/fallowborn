@@ -322,6 +322,10 @@ for (const compact of [false, true]) {
       await waitForUiRefresh(page);
       const entry = page.locator('[data-action-id="livelihoods"]');
       await entry.scrollIntoViewIfNeeded();
+      // The fixed time bar and goal row can cover a deed that is in the scroll
+      // viewport. Hovering scrolls it clear of the bar, so the position
+      // recorded here is the one the click and the return must keep.
+      await entry.hover();
       const sideScroll = await page.locator('#sidebody').evaluate(function (node) { return node.scrollTop; });
       await entry.click();
       const title = await page.locator('#gm-title').textContent();
@@ -354,6 +358,8 @@ for (const compact of [false, true]) {
       // The compact disclosure is also a native control on desktop.
       await details.evaluate(function (button) { button.click(); });
       await petition.scrollIntoViewIfNeeded();
+      // Hover clears the fixed time bar and goal row before the position is recorded.
+      await petition.hover();
       const scroll = await page.locator('#sidebody').evaluate(function (node) { return node.scrollTop; });
       for (const dismissal of ['close', 'escape']) {
         await petition.click();
