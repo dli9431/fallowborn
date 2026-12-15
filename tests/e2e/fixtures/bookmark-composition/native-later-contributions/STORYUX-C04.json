@@ -30,11 +30,6 @@
       "file": "data/bookmark_493_history.js",
       "before": "    name:'The Eastern Italian Campaign',\n    desc:'An eastern Roman court with an actual African foothold may contest Ravenna against the surviving Gothic court. Ordinary armies must win; the opportunity promises no restoration of the whole western empire.',\n",
       "after": "    name:'The eastern war for Ravenna',\n    desc:'From 535, once it holds Carthage, the eastern court can attack the Goths at Ravenna.',\n"
-    },
-    {
-      "file": "data/starts_clovis_493.js",
-      "before": "    name:'Clovis at Soissons', desc:'Govern the existing Frankish court among Gallic communities and neighboring kingdoms. Decide which commitments your realm can sustain.',\n    tier:6, profession:'noble', gold:120, prestige:150, piety:10,\n    familyPresets:{ standard:{ name:'Existing Frankish household', diff:'age 27 · existing court family',\n      desc:'Theuderic belongs to your court. Supporting relatives are generated campaign characters.' } },\n    onboarding:'ruler',\n    intro:'You are Clovis. Your Frankish court holds Soissons and neighboring Gallic communities. Review your household, holdings and treasury. Decide how to govern among different beliefs and neighboring courts; later campaigns and a public change of faith depend on your choices and circumstances.' }\n",
-      "after": "    name:'Clovis at Augusta Suessionum', desc:'You are Clovis, king of the Franks, at Augusta Suessionum. Your Gallic neighbors are mostly Nicene Christians, and other courts hold the lands around yours.',\n    tier:6, profession:'noble', gold:120, prestige:150, piety:10,\n    familyPresets:{ standard:{ name:'The household of Clovis', diff:'age 27 · with your son Theuderic',\n      desc:'Your son Theuderic is at your court. Clotilde is not in this start, and your other relatives are generated for this campaign.' } },\n    onboarding:'ruler',\n    intro:'You are Clovis, king of the Franks, ruling from Augusta Suessionum in 493. You keep the Germanic gods, while most Gallo-Romans around you are Nicene Christians. From 496 you can march on the Alamanni at Argentoratum. Open Governance in Deeds to begin.' }\n"
     }
   ]
 }

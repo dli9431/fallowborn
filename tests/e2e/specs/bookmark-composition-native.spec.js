@@ -5,6 +5,7 @@ const {test,expect} = require('../support/fixture');
 const {openGame,targetUrl,prepareGameContent} = require('../support/game/navigation');
 const {installPageGuards} = require('../support/page-contract');
 const {installNativeLegacy,nativeSourceFiles,assertLegacy634} = require('../support/game/bookmark-sources-legacy');
+const {laterContributions} = require('../support/game/bookmark-sources-legacy');
 const {manifestRuns,manifestFiles} = require('../fixtures/bookmark-manifest/eager-document');
 const {beginBookmarkFromTitle,restoreBookmark,facts} = require('../support/game/bookmark-acceptance');
 const {dependsOnRuntime} = require('../support/runtime-dependencies');
@@ -83,6 +84,27 @@ async function watchPublicationReuse(page) {
     await route.fulfill({response:response,body:'(' + watch.toString() + ')();\n' + await response.text()});
   });
 }
+
+test('every recorded later contribution matches its frozen copies and the current source exactly once',async function () {
+  // The page oracles stop at the first mismatch. This text review names every
+  // stale record at once, for each frozen copy that receives the list.
+  const faults = [], game = path.resolve(__dirname,'../../..');
+  for (const folder of ['native-before-shared','568-before-shared']) {
+    const bodies = {};
+    for (const change of laterContributions) {
+      const name = path.basename(change.file), frozen = path.resolve(__dirname,'../fixtures/bookmark-composition',folder,name);
+      if (folder === '568-before-shared' && !fs.existsSync(frozen)) continue;
+      if (bodies[name] === undefined) bodies[name] = fs.readFileSync(frozen,'utf8');
+      const before = bodies[name].split(change.before).length - 1;
+      const after = fs.readFileSync(path.join(game,change.current || change.file),'utf8').split(change.after).length - 1;
+      if (before !== 1 || after !== 1)
+        faults.push(folder + '/' + name + ': frozen ' + before + ', current ' + after + ': ' + change.before.slice(0,80));
+      bodies[name] = bodies[name].replace(change.before,function () { return change.after; });
+    }
+  }
+  expect(laterContributions.length).toBeGreaterThan(0);
+  expect(faults).toEqual([]);
+});
 
 test('all native owners and retained revisions validate on served and file origins without replaying initialization',async function ({page},info) {
   await openGame(page,info);

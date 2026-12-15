@@ -16,6 +16,7 @@ dependsOnRuntime(__filename,[
   'js/bookmark_composition.js','index.html','data/bookmark_1241.js','data/bookmark_1241_scaffold_a.js',
   'data/bookmark_1241_scaffold_b.js','data/bookmark_1241_scaffold_c.js','data/bookmark_1241_scaffold_d.js',
   'data/starts_1241.js','data/story_ruler_agendas_1241.js','data/identities_1241.js',
+  'data/bookmark_1241_frederick.js',
   'data/story_instances.js','data/story_ruler_agendas.js','data/eras.js','data/government_rollout.js',
   'js/main.js','js/starts.js','js/world.js','js/model.js','js/stories.js',
   'js/story_ruler_agenda.js','js/story_opening_goals.js','js/save.js','js/save_v4.js',
@@ -173,6 +174,13 @@ test('the 1241 ruler and start text changes stay exact against the frozen predec
     expect(applied,name).not.toBe(former);
     const current = fs.readFileSync(path.join(root,'data',name),'utf8');
     for (const pattern of declarations[name]) expect(applied.match(pattern)[0],name).toBe(current.match(pattern)[0]);
+  }
+  // These courts changed only in recorded spans: the rest of the file is the
+  // frozen text inside today's stage wrapper.
+  for (const name of ['bookmark_1241_frederick.js','bookmark_1241_scaffold_d.js']) {
+    const former = fs.readFileSync(path.join(frozen,name),'utf8'), applied = applyLaterContributions('data/'+name,former);
+    expect(applied,name).not.toBe(former);
+    expect(fs.readFileSync(path.join(root,'data',name),'utf8').indexOf(applied),name).toBeGreaterThan(0);
   }
 });
 
