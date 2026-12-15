@@ -34,6 +34,7 @@ dependsOnRuntime(__filename, [
 
 // Cross-realm kin, declared residence and further wives.
 dependsOnRuntime(__filename, [
+  'data/bookmark_1204_terrain.js',
   'js/royal_settlements.js', 'js/events.js', 'data/bookmark_1204.js', 'data/starts_laskaris_1204.js', 'data/cultures.js'
 ]);
 
@@ -343,6 +344,30 @@ test('cross-realm links and further wives are validated purely and through an im
   });
   expect(checks.cycle).toContain('genealogy cycle');
   expect(checks.same).toBe(true);
+});
+
+test('the 1204 linked courts stand together on the fresh world and never reach the retained baseline', async function ({ page }, info) {
+  await openGame(page, info);
+  const worlds = await page.evaluate(function () {
+    return FB.bookmarkRevisions('1204').map(function (world) {
+      const provinces = {}, courts = world.realms.filter(function (r) { return r.royalCourt; });
+      world.provinces.forEach(function (p) { provinces[p.id] = p; });
+      return { id:world.revision, courts:courts.map(function (r) { return r.id; }).sort(),
+        links:courts.reduce(function (n, r) { return n + r.royalCourt.members.filter(function (m) { return m.link; }).length; }, 0),
+        faults:courts.reduce(function (all, r) {
+          return all.concat(FB.royalCourtFaults(r.royalCourt, r.ruler, world.date.year, provinces, undefined, world.realms)
+            .map(function (fault) { return r.id + ': ' + fault; }));
+        }, []) };
+    });
+  });
+  const declared = ['cyprus_1204', 'epirus_1204', 'france_1204', 'hre_1204', 'jerusalem_1204', 'khwarazm_1204',
+    'latin_1204', 'nicaea_1204', 'serbia_1204', 'sicily_1204', 'thessalonica_1204'];
+  expect(worlds.map(function (w) { return w.id; })).toEqual(expect.arrayContaining(['baseline', 'inhabited_v2', 'jewish_samaritan_v3']));
+  for (const world of worlds) {
+    const retained = world.id === 'baseline';
+    // A released baseline opens on its own rulers; a link and its target are always in the same world.
+    expect(world, world.id).toEqual({ id:world.id, courts:retained ? [] : declared, links:retained ? 0 : 13, faults:[] });
+  }
 });
 
 test('independent realms share one dead father declared once, the founder follows the link and a branch copy keeps it', async function ({ page }, info) {

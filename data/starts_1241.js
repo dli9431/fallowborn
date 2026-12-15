@@ -108,7 +108,7 @@ FBDATA.startScenarios_1241 = [
       { id:'ariq_boke', name:'Ariq Boke', sex:'m', born:1219, culture:'mongol_1241', religion:'tengri',
         fatherId:'tolui', motherId:'sorghaghtani', homeProvinceId:'chach' }
     ] },
-    familyPresets:{ standard:{ name:'Batu in the field', diff:'about age 36 · western command', desc:'Your brother Shiban and your cousins Baidar and Qadan command columns of your host. Your brothers Orda and Berke, your uncles Chagatai and Ogodei and your other cousins live elsewhere. Your young son Sartaq belongs to your household but stays at your camp on the Volga.' } },
+    familyPresets:{ standard:{ name:'Batu in the field', diff:'about age 36 · western command', desc:'Your brother Shiban and your cousins Baidar and Qadan command columns of your host. Your brothers Orda and Berke, your uncles Chagatai and Ogodei and your other cousins live elsewhere. Your young son Sartaq stays at your camp on the Volga.' } },
     onboarding:'ruler',
     intro:'You are Batu, grandson of Genghis Khan, leading the western command under Ogodei’s commission. Your columns stand at Volodymyr, Krakow, Cluj and Gyula, each with its own food and fighters, and your own purse is kept apart from the command’s account. Every land you take must be won in the field. Open Mobile coalition in Deeds to review your commanders and supplies.' }
 ];
