@@ -403,6 +403,8 @@ window.FB = window.FB || {};
       ? FB.T('Current goal: {goal}. {progress}', { goal:goal.text, progress:goal.progress })
       : FB.T('Current goal: {goal}', { goal:goal.text }));
   }
+  // The title has no campaign, so it shows no goal row and keeps no room for one.
+  UI.clearGoalLine = function () { refreshGoalLine(null); };
   const goalLineButton = $('goal-line');
   if (goalLineButton) goalLineButton.addEventListener('click', function () { UI.goToCurrentGoal(); });
 

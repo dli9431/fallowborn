@@ -5,7 +5,8 @@ dependsOnRuntime(__filename, [
   'js/armies.js', 'js/model.js', 'js/main.js', 'js/save.js', 'js/modifiers.js', 'js/institutions.js',
   'js/fortifications.js', 'js/treasury.js', 'js/market.js', 'data/units.js',
   'js/ui_modals.js', 'js/ui_wars.js', 'js/ui_panels.js', 'js/ui_misc.js', 'js/technology.js',
-  'data/actions.js', 'data/map_data.js', 'data/technology.js', 'css/style.css'
+  'data/actions.js', 'data/map_data.js', 'data/technology.js', 'css/style.css',
+  'js/ui_topbar.js'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
@@ -69,6 +70,15 @@ test('higher-ruler investiture protects seats and vassal counties and retains th
   expect(r.granted).toBe(true); expect(r.holder).toBe('player'); expect(r.homeHolder).toBe(r.oldHolder);
   expect(r.retained).toBe(true); expect(r.tier).toBe(4); expect(r.liege).toBe(r.king);
   expect(r.spent).toBe(r.cost); expect(r.twice).toBe(false);
+});
+
+/* A case after a campaign begins on the reused page. A replaced page boots a world again
+   for every case and pushes a shard over its time budget, so the reset must reach the
+   booted baseline after a played case. */
+test('a case after a played case reuses the booted page', async function ({ page }, testInfo) {
+  const replaced = testInfo.annotations.filter(function (note) { return note.type === 'shared page'; });
+  expect(replaced.map(function (note) { return note.description; })).toEqual([]);
+  expect(await page.evaluate(function () { return !!FB.state; })).toBe(true);
 });
 
 test('no spare county and changed ownership reject grants without payment', async function ({ page }) {
