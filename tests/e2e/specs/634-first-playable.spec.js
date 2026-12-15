@@ -14,6 +14,7 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'data/bookmark_634_scaffold_c.js','data/bookmark_634_scaffold_d.js',
   'data/starts_634_ctesiphon.js','data/story_households_634_ctesiphon.js',
   'data/starts_634_rulers.js','data/story_ruler_agendas_634.js',
+  'data/bookmark_634_courts.js',
   'data/starts_634_damascus.js','data/story_households_634_damascus.js',
   'data/starts_634_frontier.js','data/story_households_634_frontier.js',
   'data/starts_634_medina.js','data/story_households_634_medina.js',
@@ -539,15 +540,28 @@ for (const scenario of ['farmer_634','craftsman_634']) {
           namedFamilies:b.realms.filter(function (r) { return r.ruler && r.ruler.name; }).reduce(function (faults,r) {
             const court = s.realms[r.id].succession, ruler = court.members[court.rulerMemberId];
             const unrelated = Object.keys(court.members).filter(function (id) { return id !== court.rulerMemberId; });
+            const named = unrelated.filter(function (id) { return court.members[id].generated !== true; });
+            const local = function (ids) { return ids.map(function (id) { return court.members[id].localId; }).sort(); };
+            const declared = r.royalCourt.members, wife = r.royalCourt.spouseId;
             // The ordinary succession fallback can supply generated people,
-            // but an empty authored family must never acquire invented kin.
-            const parentless = unrelated.every(function (id) {
+            // but a family must never acquire invented kin: an empty authored
+            // family stays empty, and a declared family (HF05: Heraclius,
+            // Umar and Yazdegerd III) arrives as exactly its declared people.
+            const parentless = unrelated.filter(function (id) { return court.members[id].generated === true; }).every(function (id) {
               const member = court.members[id];
-              return member.generated === true && member.parentId === null && !member.fatherId &&
+              return member.parentId === null && !member.fatherId &&
                 !member.motherId && !member.spouseMemberId && member.childIds.length === 0;
             });
-            if (r.royalCourt.members.length !== 0 || r.royalCourt.spouseId !== null || !parentless || !ruler.spouseDeclared ||
-                ruler.spouseMemberId !== null || ruler.childIds.length !== 0) faults.push({id:r.id,members:court.members});
+            const sameIds = function (a,b) { return JSON.stringify(a) === JSON.stringify(b); };
+            const declaredIds = declared.map(function (m) { return m.id; }).sort();
+            const declaredKids = declared.filter(function (m) { return m.fatherId === 'ruler' || m.motherId === 'ruler'; })
+              .map(function (m) { return m.id; }).sort();
+            const spouse = ruler.spouseMemberId === null ? null : court.members[ruler.spouseMemberId].localId;
+            if (!sameIds(local(named),declaredIds) || !parentless || !ruler.spouseDeclared || spouse !== wife ||
+                !sameIds(local(ruler.childIds),declaredKids)) {
+              faults.push({id:r.id,declared:declaredIds,arrived:local(named),spouse:spouse,
+                children:local(ruler.childIds)});
+            }
             return faults;
           },[]),
           childAge:s.date.year - s.realms.sasanian_634.ruler.born,

@@ -232,8 +232,10 @@ for (const def of STARTS) {
         }), identity:s.start.rulerRealmId, seed:s.seed };
       const saved = JSON.parse(FB.save.serialize()), snapshot = saved.state;
       const savedMe = snapshot.chars[snapshot.player.charId];
+      // The save omits an empty child list and a null spouse, which restore
+      // supplies again (HF02 declares no children for Nepos and Syagrius).
       facts.before = [snapshot.owner,snapshot.holder,snapshot.authority,snapshot.armies,
-        snapshot.stories,savedMe.childrenIds,savedMe.spouseId];
+        snapshot.stories,savedMe.childrenIds || [],savedMe.spouseId || null];
       FB.save.restore(saved);
       const after = FB.state, restored = after.chars[after.player.charId];
       facts.after = [after.owner,after.holder,after.authority,after.armies,

@@ -236,7 +236,12 @@ test('dated fresh rollout selects only accepted worlds and preserves mixed popul
       const dates = ['476','493','711','800','867','1066','1204'];
       const current = dates.map(function (id) { return FB.bookmark(id).revision; });
       const valid = dates.every(function (id) { return !FB.validateBookmark(FB.bookmark(id)).length; });
-      const unchanged = Object.keys(selected).every(function (id) {
+      // The declared royal families (HF07 to HF09) join only the selected fresh
+      // revision of a date; every other part of the world must still match.
+      function plain(rows) {
+        return rows.map(function (r) { const c = Object.assign({},r); delete c.royalCourt; return c; });
+      }
+      const failed = Object.keys(selected).filter(function (id) {
         const fresh = FB.bookmark(id,selected[id]), previous = FB.bookmark(id,
           id === '800' ? 'inhabited_v2_governments_v2' : 'governments_v2');
         const expectedCourts = previous.realms.map(function (r) {
@@ -257,12 +262,14 @@ test('dated fresh rollout selects only accepted worlds and preserves mixed popul
         const landmarks = JSON.stringify(previous.openingLandmarks) === JSON.stringify(fresh.openingLandmarks) ||
           fresh.revision === FBDATA.bookmarks[id].revision;
         delete a.openingLandmarks; delete b.openingLandmarks;
-        return fresh.revision === selected[id] && landmarks && JSON.stringify(fresh.realms) === JSON.stringify(expectedCourts) &&
+        return !(fresh.revision === selected[id] && landmarks &&
+          JSON.stringify(plain(fresh.realms)) === JSON.stringify(plain(expectedCourts)) &&
           JSON.stringify(fresh.provinces) === JSON.stringify(expectedProvinces) && JSON.stringify(a) === JSON.stringify(b) &&
           Object.keys(previous.localInstitutions || {}).every(function (iid) {
             return JSON.stringify(fresh.localInstitutions[iid]) === JSON.stringify(previous.localInstitutions[iid]);
-          });
+          }));
       });
+      const unchanged = failed.length === 0;
       const late = FB.bookmark('1204'), held = ['ismaili_nizari_1204','ismaili_tayyibi_1204','zaydi'];
       const noHeldPlacement = !late.realms.some(function (r) { return held.includes(r.religion); }) &&
         !late.provinces.some(function (p) { return held.includes(p.religion) ||
@@ -273,11 +280,11 @@ test('dated fresh rollout selects only accepted worlds and preserves mixed popul
         return !FB.faithHistoricalAvailable('sunni',b,'character') &&
           !FB.faithHistoricalAvailable('shia',b,'institution');
       });
-      return {current:current,valid:valid,unchanged:unchanged,noHeldPlacement:noHeldPlacement,early:early,
+      return {current:current,valid:valid,unchanged:unchanged,failed:failed,noHeldPlacement:noHeldPlacement,early:early,
         pure:before === JSON.stringify(FBDATA) && rng === FB.getRngState() && uid === FB.getUidCounter()};
     },selectedRevisions)).toEqual({current:['wider_v2','world_v2','terrain_v2_governments_v2',
       freshRevisions['800'],freshRevisions['867'],freshRevisions['1066'],'church_rulers_v1'],
-      valid:true,unchanged:true,noHeldPlacement:true,early:true,pure:true});
+      valid:true,unchanged:true,failed:[],noHeldPlacement:true,early:true,pure:true});
   });
 
 test('fresh 800 Kufa learning separates legal affiliation from theology and restores',
@@ -494,6 +501,10 @@ test('two city-level circles validate in composed revisions without changing any
       const valid = revisions.every(function (id) {
         const source = FB.bookmark('1066',id.replace(/_institutions_v1$/,''));
         const revised = FB.bookmark('1066',id), a = Object.assign({},source), b = Object.assign({},revised);
+        // Declared royal families (HF09) belong to the fresh revision's realms only.
+        [a,b].forEach(function (row) {
+          row.realms = row.realms.map(function (r) { const c = Object.assign({},r); delete c.royalCourt; return c; });
+        });
         delete a.localInstitutions; delete b.localInstitutions; delete a.revision; delete b.revision;
         // Opening landmarks are placed only on the date's fresh revision.
         const landmarks = JSON.stringify(a.openingLandmarks) === JSON.stringify(b.openingLandmarks) ||
