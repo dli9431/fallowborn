@@ -251,6 +251,64 @@ for (const group of groups) {
   });
 }
 
+/* Runs in the page. Stores an ordinary JSON mod that replaces the 867 world
+   with a copy whose current revision declares a ruler and a court for one
+   realm. Only that realm's own section may answer to it. The baseline stays as
+   shipped, since some starts have an identity per revision; the retained
+   review revisions are left out to keep the stored text small. */
+function storeDeclaredCourt(input) {
+  const world = JSON.parse(JSON.stringify(FBDATA.bookmarks[input.bookmark]));
+  const current = world.revisions[world.revision];
+  world.revisions = { baseline:world.revisions.baseline };
+  world.revisions[world.revision] = current;
+  const realm = current.realms.find(function (row) { return row.id === input.realm; });
+  if (!realm || realm.royalCourt) throw new Error('The case needs a realm with a generated court.');
+  const seat = FB.bookmark(input.bookmark).provinces.find(function (row) { return row.id === realm.capital; });
+  const kin = { culture:seat.culture, religion:realm.religion || seat.religion };
+  realm.ruler = { name:'Testking', sex:'m', culture:kin.culture, born:828, mar:7, trait:'brave' };
+  realm.royalCourt = { dynasty:'Testline', founderId:'father', rulerFatherId:'father', members:[
+    Object.assign({ id:'father', name:'Testfather', sex:'m', born:800, alive:false, died:854 }, kin),
+    Object.assign({ id:'brother', name:'Testbrother', sex:'m', born:835, fatherId:'father' }, kin),
+    Object.assign({ id:'eldest', name:'Testheir', sex:'m', born:852, fatherId:'ruler' }, kin),
+    Object.assign({ id:'younger', generated:true, sex:'f', born:856, fatherId:'ruler' }, kin)
+  ] };
+  const mod = { name:'Declared court isolation', bookmarks:{} };
+  mod.bookmarks[input.bookmark] = world;
+  const text = JSON.stringify(mod), faults = FB.mods.validate(JSON.parse(text));
+  if (faults.length) throw new Error(faults.join('\n'));
+  localStorage.setItem('fb_mods', JSON.stringify([text]));
+}
+
+test('adding and removing one declared court moves only that realm', async function ({ page }, info) {
+  const journey = recorded.journeys.find(function (row) { return row.id === '867-cadence'; });
+  const realm = 'denmark', watch = recorded.watch[journey.bookmark];
+  expect(watch).toContain(realm);
+  async function sections() {
+    await begin(page, journey);
+    const live = await page.evaluate(capture, { leader:false, watch:watch });
+    expect(live.turn).toBe(0);
+    return { sections:live.sections, declared:await page.evaluate(function (rid) {
+      return !!FB.state.realms[rid].succession.authoredCourt;
+    }, realm) };
+  }
+  await useReviewStartRules(page);
+  await openGame(page, info);
+  const before = await sections();
+  expect(before.declared).toBe(false);
+
+  await page.evaluate(storeDeclaredCourt, { bookmark:journey.bookmark, realm:realm });
+  await openGame(page, info);
+  const added = await sections();
+  expect(added.declared).toBe(true);
+  expect(movedKeys(before.sections, added.sections)).toEqual(['realms.' + realm]);
+
+  await page.evaluate(function () { localStorage.removeItem('fb_mods'); });
+  await openGame(page, info);
+  const removed = await sections();
+  expect(removed.declared).toBe(false);
+  expect(movedKeys(before.sections, removed.sections)).toEqual([]);
+});
+
 test('the section map names real specs and covers every recorded start', async function () {
   const problems = [];
   const sectionNames = Object.keys(specMap.sections);

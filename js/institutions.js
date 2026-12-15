@@ -3216,6 +3216,12 @@ window.FB = window.FB || {};
     c.generatedOfficeholder = !name;
     return c.id;
   }
+  // Each opening roster seat is drawn alone, so a new see or council moves no other.
+  function openingRepresentative(s, id, def) {
+    return FB.withSeed(FB.creationScope(s, 'institution|' + id), function () {
+      return makeRepresentative(s, def, true);
+    });
+  }
   FB.ensureLocalInstitutions = function (s, seeds, options) {
     if (!FB.systemAvailable(s, 'civic_institutions') && !FB.systemAvailable(s, 'episcopal_sees') &&
         !Object.keys(FB.localInstitutionDefinitions(s)).some(function (id) {
@@ -3249,7 +3255,7 @@ window.FB = window.FB || {};
         church(def) && seeded && (!s.chars[seeded] || s.chars[seeded].dead));
       /* Nulls seeded by the initial generic head repair are not historical
          vacancies unless the definition says so. Restore keeps known vacancies. */
-      var repId = vacant ? null : head || seeded || makeRepresentative(s, def, true);
+      var repId = vacant ? null : head || seeded || openingRepresentative(s, id, def);
       s.localInstitutions[id] = { id:id, site:def.site, representativeId:repId,
         standing:{}, demands:['provision','protection','courts','tolerance','taxRelief'],
         consentRights:church(def) ? ['mediation'] : ['courts','taxation'],
