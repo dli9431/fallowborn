@@ -294,8 +294,15 @@ test('missing old-save selection stays absent and malformed results fail on a de
     const s = FB.state, S = FB.governmentSelection, rid = 'visigoths_711', source = JSON.parse(FB.save.serialize());
     const old = JSON.parse(JSON.stringify(source));
     old.state.authority.governments[rid].formId = 'territorial'; delete old.state.authority.governments[rid].selection;
-    const rng = old.rng, uid = old.uid; FB.save.restore(old);
-    const legacy = !S.state(FB.state,rid) && FB.governments.forRealm(FB.state,rid).id === 'territorial' && (FB.getRngState() >>> 0) === (rng >>> 0) && FB.getUidCounter() === uid;
+    // Roderic's court is declared without children (HF06), so a territorial
+    // ruler gains the heir a genuine older save already holds the first time
+    // the court is read. Settle that once; restoring the settled save must not
+    // draw anything further.
+    FB.save.restore(old);
+    const absent = !S.state(FB.state,rid) && FB.governments.forRealm(FB.state,rid).id === 'territorial';
+    const settled = JSON.parse(FB.save.serialize()), rng = settled.rng, uid = settled.uid;
+    FB.save.restore(settled);
+    const legacy = absent && !S.state(FB.state,rid) && FB.governments.forRealm(FB.state,rid).id === 'territorial' && (FB.getRngState() >>> 0) === (rng >>> 0) && FB.getUidCounter() === uid;
     FB.save.restore(source); const active = FB.state, before = JSON.stringify(active);
     const failures = [];
     [function (d) { d.members[0].weight = 10; }, function (d) { d.vacancy.accessionId = 'invented'; },
@@ -325,10 +332,16 @@ test('a genuinely older campaign gains no delegates or elective form on restorat
     delete source.state.localInstitutions;
     delete source.state.stories.toledo_crown_711;
     delete source.state.stories.northeastern_crown_711;
-    const uid = source.uid, rng = source.rng;
     FB.save.restore(source);
-    return { forms:['visigoths_711','achila_711'].map(function (rid) { return FB.governments.forRealm(FB.state,rid).id; }),
-      noRoster:!FB.state.localInstitutions || Object.keys(FB.state.localInstitutions).length === 0,
+    const forms = ['visigoths_711','achila_711'].map(function (rid) { return FB.governments.forRealm(FB.state,rid).id; });
+    const noRoster = !FB.state.localInstitutions || Object.keys(FB.state.localInstitutions).length === 0;
+    // The declared 711 courts (HF06) hold no children for these rulers, so a
+    // territorial ruler gains the heir a genuine older save already holds the
+    // first time the court is read. Settle that once; restoring the settled
+    // save must not draw anything further.
+    const settled = JSON.parse(FB.save.serialize()), uid = settled.uid, rng = settled.rng;
+    FB.save.restore(settled);
+    return { forms:forms, noRoster:noRoster,
       uid:FB.getUidCounter() === uid, rng:(FB.getRngState() >>> 0) === (rng >>> 0) };
   });
   expect(result).toEqual({forms:['territorial','territorial'],noRoster:true,uid:true,rng:true});

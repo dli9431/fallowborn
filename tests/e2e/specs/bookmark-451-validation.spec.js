@@ -153,6 +153,7 @@ dependsOnRuntime(__filename,['index.html','data/bookmark_manifest.js','data/book
   'js/mobile_confederations.js','js/office_mandates.js','js/government_aristocracy.js','js/government_administration.js',
   'js/authority.js','data/office_mandates.js','data/aristocratic_courts.js','data/political_institutions.js',
   'data/lexicons.js','data/wardrobes.js',
+  'tests/e2e/fixtures/authoring/bookmark-451-b.json','tests/e2e/fixtures/authoring/government-451-catalogues.json',
   'js/starts.js','js/stories.js','js/bookmark_setup.js','js/save.js','js/save_v4.js']
   .concat(slots.map(function (name) { return 'data/' + name + '.js'; })));
 
@@ -194,8 +195,34 @@ test('all regional fixtures and dated source slots are registered exactly once',
   slots.forEach(function (name) { expect(selected.paths.filter(function (p) { return p === 'data/' + name + '.js'; })).toHaveLength(1); });
 });
 
+/* HF01 declares Aetius's family at Ravenna in the Western court. The pinned
+   fixtures predate it, so the Italian court expectations take it here. */
+const aetiusFamily = [
+  {id:'aetius_father',name:'Gaudentius',sex:'m',born:365,culture:'roman',religion:'nicene',alive:false,died:425},
+  {id:'aetius',name:'Aetius',sex:'m',born:391,culture:'roman',religion:'nicene',fatherId:'aetius_father',
+    spouseId:'pelagia',homeProvinceId:'ravenna'},
+  {id:'pelagia',name:'Pelagia',sex:'f',born:405,culture:'gothic',religion:'nicene',spouseId:'aetius',
+    homeProvinceId:'ravenna'},
+  {id:'carpilio',name:'Carpilio',sex:'m',born:428,culture:'roman',religion:'nicene',fatherId:'aetius',
+    homeProvinceId:'ravenna'},
+  {id:'gaudentius_son',name:'Gaudentius',sex:'m',born:440,culture:'roman',religion:'nicene',fatherId:'aetius',
+    motherId:'pelagia',homeProvinceId:'ravenna'}
+];
+function declareAetiusFamily(fixture) {
+  (fixture.checks || []).forEach(function (check) {
+    const p = check.path.join('.');
+    if (p === 'realms.@italy.royalCourt') {
+      check.equals.members = check.equals.members.filter(function (m) { return m.id !== 'aetius'; })
+        .concat(aetiusFamily);
+    } else if (p === 'realms.@italy.royalCourt.members.@aetius') {
+      check.equals = aetiusFamily[1];
+    }
+  });
+  return fixture;
+}
+
 for (const file of fixtureFiles) {
-  const fixture = JSON.parse(fs.readFileSync(path.join(fixtureDirectory,file),'utf8'));
+  const fixture = declareAetiusFamily(JSON.parse(fs.readFileSync(path.join(fixtureDirectory,file),'utf8')));
   test(file + ': canonical world, declarations, starts and stories',async function ({page},info) {
     (fixture.checks || []).forEach(function (check) { expect(checkRoots).toContain(check.root || 'bookmark'); });
     await openGame(page,info);

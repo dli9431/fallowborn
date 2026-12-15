@@ -71,7 +71,9 @@ test('800 courts link real sons once and preserve their saved identity',
           retained:before === JSON.stringify({ owner:s.owner, holder:s.holder,
             cast:settlementRecord(s).cast, opportunities:settlementRecord(s).opportunities }),
           future:FB.bookmark('800').realms.every(function (r) {
-            return !r.royalCourt || r.royalCourt.members.every(function (m) { return m.born <= 800; });
+            // HF14 links to a person of another court by reference; that
+            // person is checked in the court that declares them (HF07).
+            return !r.royalCourt || r.royalCourt.members.every(function (m) { return !!m.link || m.born <= 800; });
           }), faults:FB.validateBookmark(FB.bookmark('800')), technology:FB.validateTechnologyData() };
       });
       expect(result).toEqual({ genuine:true, copies:1, singlePerson:1, platform:true, kinship:'full_sibling', closeKin:true, consort:true,
