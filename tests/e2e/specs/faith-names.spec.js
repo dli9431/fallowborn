@@ -135,12 +135,16 @@ test('a Tengri Qipchaq following leader in 1204 has a steppe name',async functio
   // The leader's name comes from the seeded 1204 world, so the canonical
   // code changes with that world; the begun code names him.
   await startHistoricalGame(page,info,{bookmark:'1204',
-    code:'CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Konchak-standard-0-turkic.tengri'});
+    code:'CAMP-1204-qipchaq_leader_1204-lower_syr_darya-m-Chorpan-standard-0-turkic.tengri'});
   const result=await page.evaluate(function () {
     const s=FB.state,me=s.chars[s.player.charId];
     return {name:me.name,culture:me.culture,faith:me.religion,code:s.seed.split('-')[5]===me.name,
       steppe:FB.cultureNamePool('turkic','m',s,'tengri').indexOf(me.name)>=0,
       hebrew:FB.cultureNamePool('turkic','m',s,'jewish').indexOf(me.name)>=0};
   });
-  expect(result).toEqual({name:'Konchak',culture:'turkic',faith:'tengri',code:true,steppe:true,hebrew:false});
+  // The begun code names the leader, and that name is a steppe name of his
+  // own faith's pool, not a Hebrew one. The name itself is not pinned.
+  expect(result.name.length).toBeGreaterThan(0);
+  expect({culture:result.culture,faith:result.faith,code:result.code,steppe:result.steppe,hebrew:result.hebrew})
+    .toEqual({culture:'turkic',faith:'tengri',code:true,steppe:true,hebrew:false});
 });
