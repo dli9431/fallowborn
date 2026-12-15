@@ -60,25 +60,25 @@ function forkSlices(market, armies, armyLogistics, treasuryAccounting, council, 
     fiscalCrisis:fiscalCrisis, chars:chars, owner:owner, dev:dev };
 }
 const FORK = {
-  '867':{ label:'season', turn:361, date:{ year:868, season:0, day:2 }, rng:4229609833, uid:1666,
-    hosts:5, aiHosts:4, wars:3, armiesFnv:2213726014,
-    slices:forkSlices(3301701938, 954854040, 3637113241, 1232727814, 3448930103, 2304414657,
-      715964100, 2759407169, 2949176843, 333448592, 3846711632),
+  '867':{ label:'season', turn:361, date:{ year:868, season:0, day:2 }, rng:2781691202, uid:1662,
+    hosts:7, aiHosts:6, wars:5, armiesFnv:1945246399,
+    slices:forkSlices(3226289993, 3731164769, 3637113241, 122832441, 3448930103, 3396850467,
+      550559406, 2759407169, 2202203336, 868625020, 3846711632),
     facts:{ institution:'council', granted:['bath', 'dorset'], playerWar:['mercia', 'gloucester'],
       aiWars:[['abbasid', 'byzantium', 'caesarea'], ['abyssinia', 'makuria', 'soba']],
       members:[['seneschal', 'd_devon'], ['constable', 'd_kent'], ['treasurer', 'd_sussex'],
         ['almoner', 'pv_bath'], ['chamberlain', 'pv_dorset']] },
-    passes:PASSES, stateBytes:2527423,
-    sha256:'ee98ff403c36d227c65d2a53fb12cdece3d38256621c0480e1262b6c712462de' },
-  '1066':{ label:'season', turn:361, date:{ year:1067, season:0, day:2 }, rng:2965938493, uid:1740,
-    hosts:6, aiHosts:5, wars:4, armiesFnv:2371145326,
-    slices:forkSlices(90809296, 161538499, 3720301079, 3208800196, 1996966820, 3214769380,
-      4066191897, 634287013, 3237862427, 3841574607, 303307329),
+    passes:PASSES, stateBytes:2543823,
+    sha256:'7d7a49d0a36738aa649b7e0424fca79110cb18412854bc6c671d721cc511d6ad' },
+  '1066':{ label:'season', turn:361, date:{ year:1067, season:0, day:2 }, rng:254348522, uid:1703,
+    hosts:5, aiHosts:4, wars:3, armiesFnv:3037553307,
+    slices:forkSlices(547614838, 1810746176, 3720301079, 1788241966, 1996966820, 4012170910,
+      3400310430, 634287013, 1118452230, 3793793656, 303307329),
     facts:{ institution:'estates', granted:[], playerWar:['brittany_1066', 'rennes'],
       aiWars:[['abyssinia_1066', 'makuria_1066', 'soba'], ['alania_1066', 'cumans_1066', 'atil']],
       estates:true, liege:'france' },
-    passes:PASSES, stateBytes:2757411,
-    sha256:'82c35e9e694561881e5c6b7da3ee98e0e79783d3052efe07b142bfbfdc63b292' }
+    passes:PASSES, stateBytes:2769645,
+    sha256:'0646ba4c39460b91dfffc49c763f361ece310a272cc7c487742afc87122f0a75' }
 };
 
 /* A crowned king who seats a council, and a duke who sits in his liege's

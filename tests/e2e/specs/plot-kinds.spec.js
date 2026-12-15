@@ -35,11 +35,11 @@ const BLINDING_PLOTS = Object.keys(JSON.parse(BLINDING_TEXT).plots || {});
 function measured(plot, success, actor, target, dead, captive, leverage, hearing, offenses, rng) {
   return { plot:plot, success:success, result:success, actor:actor, target:target,
     dead:dead, captive:captive, leverage:leverage, hearingSeverity:hearing,
-    offenseSeverity:offenses, sentence:null, rng:rng, uid:1574 };
+    offenseSeverity:offenses, sentence:null, rng:rng, uid:1563 };
 }
 function measuredByPlayer(plot, target, dead, captive, leverage, hearing, offenses, rng) {
   return Object.assign({ player:true },
-    measured(plot, true, 'c1554', target, dead, captive, leverage, hearing, offenses, rng));
+    measured(plot, true, 'c1543', target, dead, captive, leverage, hearing, offenses, rng));
 }
 
 /* Values measured in CI with the engine as it was before plot rows declared
@@ -48,7 +48,12 @@ function measuredByPlayer(plot, target, dead, captive, leverage, hearing, offens
    compared with the same scenario on the plot data in its older shape
    (olderPlotSources), so changes elsewhere in the saved state do not move
    it; the season and year passes keep the hashes the other court life
-   specs share. */
+   specs share. The 867 Wessex and York courts (a5d721e7, a7898e86) and the
+   1066 royal courts (ca08c77d, 580b2a16) are declared, so those realms no
+   longer draw the generator's uid slots and child counts: the start uid, the
+   player's character id and the 867 and 1066 pass fingerprints moved with
+   them, as did Abyssinia's generated kin. a3bb8314's activation markers added their bytes to every played
+   state. */
 const ABBASID = 'ro_abbasid_g1_ruler', ABYSSINIA = 'ro_abyssinia_g1_ruler';
 const TODAY = {
   plots:{
@@ -59,7 +64,7 @@ const TODAY = {
       measured('fabricated_charge', true, ABBASID, 'ro_c_sirte_g1_ruler', false, false, true, 3, [2], 2284262803),
       measured('sabotage', true, ABBASID, 'amol', false, false, true, 1, [1], 1460603542),
       measured('assassination', false, ABBASID, 'ro_d_aden_g1_child0', false, true, true, 4, [3, 3], 636944281),
-      measured('abduction', false, ABYSSINIA, 'ro_abyssinia_g1_child2', false, false, false, 3, [], 4108252316),
+      measured('abduction', false, ABYSSINIA, 'ro_abyssinia_g1_consort', false, false, false, 3, [], 4108252316),
       measured('blackmail', false, ABYSSINIA, 'ro_abyssinia_g1_consort', false, false, false, 2, [], 3284593055),
       measured('fabricated_charge', false, ABBASID, 'ro_c_sirte_g1_ruler', false, false, true, 3, [2, 2], 2460933794),
       measured('sabotage', false, ABBASID, 'amol', false, false, false, 1, [1, 1], 1637274533),
@@ -69,7 +74,7 @@ const TODAY = {
       measuredByPlayer('fabricated_charge', 'ro_d_essex_g1_ruler', false, false, true, 3, [2], 997862563),
       measuredByPlayer('sabotage', 'bath', false, false, true, 1, [1], 174203302)
     ],
-    rng:174203302, uid:1574
+    rng:174203302, uid:1563
   },
   ai:{
     started:[
@@ -80,24 +85,24 @@ const TODAY = {
       ['assassination', 'ro_asturias_g1_ruler', 'ro_c_santander_g1_child2', 'forceful', true, false],
       ['assassination', 'ro_crete_g1_ruler', 'ro_crete_g1_child2', 'bought', true, false]
     ],
-    schemes:0, rng:2490554981, uid:1574
+    schemes:0, rng:2490554981, uid:1563
   },
   parity:{
     '867':[
       { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 },
-        rng:1835272162, uid:1654, stateBytes:2149106,
-        sha256:'9eb82f9852afc11b235b3d318640c1282d300c5f003984c325ae6309b7d5ea97' },
+        rng:1835272162, uid:1646, stateBytes:2155377,
+        sha256:'522daa8c03d16a247926d9654d6e4c7b3f6939222432e34892db22723b95a8c5' },
       { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 },
-        rng:2118598032, uid:1702, stateBytes:2566154,
-        sha256:'348c1bb1e1ba12a3bb77236c99f4e4c7dbcd0994632d3a00066d357bb17ff40a' }
+        rng:3574092963, uid:1698, stateBytes:2580465,
+        sha256:'7ee1efe1d837f39851432b9211d4f98380c3f012043a03d7ead88b7ebe322fe9' }
     ],
     '1066':[
       { name:'season', result:'season', turn:90, date:{ year:1066, season:1, day:1 },
-        rng:714635816, uid:1756, stateBytes:2390510,
-        sha256:'57ef93d51753ab5c55e894176b0ad1a4b1b8152322668a8a46c0b1de7a3f9176' },
+        rng:2042248353, uid:1718, stateBytes:2417468,
+        sha256:'d7284c3501f5ffb6b91e5e3c5a75a6043eb243a6f6bc6e6b92d5930d92905ebf' },
       { name:'year', result:'season', turn:360, date:{ year:1067, season:0, day:1 },
-        rng:3807128851, uid:1814, stateBytes:2830641,
-        sha256:'1af43acd590e2f7247a2431308f3040192534d734b648c6a2fb51a838ffaa9eb' }
+        rng:2231327826, uid:1785, stateBytes:2862812,
+        sha256:'1c1118b88d03340e7d5f8fc1ee8dbae2e2b1352ff711dc5d6f9262e177fdc3eb' }
     ]
   }
 };

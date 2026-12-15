@@ -131,19 +131,22 @@ const TOURNAMENT_TODAY = {
 /* Seeded 867 and 1066 state fingerprints of the fork this setup started
    from (87e13087), captured in CI with the same staged passes as below
    before any constant moved. A later content change that alters these
-   starts updates them. */
+   starts updates them: the declared 867 Wessex and York courts (a5d721e7,
+   a7898e86) and 1066 royal courts (ca08c77d, 580b2a16) moved the uid, rng
+   and state hashes, and the activation markers (a3bb8314) added their
+   bytes to every played state. */
 const FORK_FINGERPRINTS = {
   '867':[
-    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1835272162, uid:1654,
-      stateBytes:2149106, sha256:'9eb82f9852afc11b235b3d318640c1282d300c5f003984c325ae6309b7d5ea97' },
-    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:2118598032, uid:1702,
-      stateBytes:2566154, sha256:'348c1bb1e1ba12a3bb77236c99f4e4c7dbcd0994632d3a00066d357bb17ff40a' }
+    { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1835272162, uid:1646,
+      stateBytes:2155377, sha256:'522daa8c03d16a247926d9654d6e4c7b3f6939222432e34892db22723b95a8c5' },
+    { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:3574092963, uid:1698,
+      stateBytes:2580465, sha256:'7ee1efe1d837f39851432b9211d4f98380c3f012043a03d7ead88b7ebe322fe9' }
   ],
   '1066':[
-    { name:'season', result:'season', turn:90, date:{ year:1066, season:1, day:1 }, rng:714635816, uid:1756,
-      stateBytes:2390510, sha256:'57ef93d51753ab5c55e894176b0ad1a4b1b8152322668a8a46c0b1de7a3f9176' },
-    { name:'year', result:'season', turn:360, date:{ year:1067, season:0, day:1 }, rng:3807128851, uid:1814,
-      stateBytes:2830641, sha256:'1af43acd590e2f7247a2431308f3040192534d734b648c6a2fb51a838ffaa9eb' }
+    { name:'season', result:'season', turn:90, date:{ year:1066, season:1, day:1 }, rng:2042248353, uid:1718,
+      stateBytes:2417468, sha256:'d7284c3501f5ffb6b91e5e3c5a75a6043eb243a6f6bc6e6b92d5930d92905ebf' },
+    { name:'year', result:'season', turn:360, date:{ year:1067, season:0, day:1 }, rng:2231327826, uid:1785,
+      stateBytes:2862812, sha256:'1c1118b88d03340e7d5f8fc1ee8dbae2e2b1352ff711dc5d6f9262e177fdc3eb' }
   ]
 };
 
