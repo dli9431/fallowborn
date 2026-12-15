@@ -2,8 +2,9 @@
 /* 1066 historical families: Harold Godwinson, William the Bastard and Harald Hardrada.
 
    All three claimant courts and their cross-realm kin links live in
-   REALMS_1066 (data/bookmarks.js), with matching family preset summaries in
-   data/starts_claimants_1066.js. */
+   data/starts_claimants_1066.js on the fresh 1066 revision
+   (governments_v2_islamic_v1_institutions_v1) and its North Atlantic source,
+   keeping the 1066 baseline and retained revisions untouched. */
 
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
@@ -50,18 +51,37 @@ test('1066 courts and cross-realm links validate on every revision and agree wit
         faults:r && r.royalCourt ? FB.royalCourtFaults(r.royalCourt, r.ruler, 1066, provinces, undefined, bm1066.realms) : ['missing']
       };
     });
+    const baseline = FB.bookmark('1066', 'baseline');
+    const prior = FB.bookmark('1066', 'governments_v2_islamic_v1');
+    const northAtlantic = FB.bookmark('1066', 'north_atlantic_v1');
+    const retainedClean = [baseline, prior].every(function (bm) {
+      return realms.every(function (rid) {
+        const r = bm && bm.realms.find(function (row) { return row.id === rid; });
+        return !!r && r.royalCourt === undefined;
+      });
+    });
+    const northAtlanticInherited = realms.every(function (rid) {
+      const r = northAtlantic && northAtlantic.realms.find(function (row) { return row.id === rid; });
+      return !!(r && r.royalCourt);
+    });
     const descs = Object.create(null);
     FBDATA.startScenarios_claimants_1066.forEach(function (sc) {
       if (sc.rulerRealmId) descs[sc.id] = sc.familyPresets.standard.desc;
     });
     return {
+      freshRevision:bm1066.revision,
       faultsOk:revisions.every(function (row) { return row.faults.length === 0; }),
+      retainedClean:retainedClean,
+      northAtlanticInherited:northAtlanticInherited,
       modErrors:modErrors,
       courtFaults:courtFaults,
       descs:descs
     };
   });
+  expect(result.freshRevision).toBe('governments_v2_islamic_v1_institutions_v1');
   expect(result.faultsOk).toBe(true);
+  expect(result.retainedClean).toBe(true);
+  expect(result.northAtlanticInherited).toBe(true);
   expect(result.modErrors).toEqual([]);
   result.courtFaults.forEach(function (row) {
     expect(row.hasCourt, row.id).toBe(true);

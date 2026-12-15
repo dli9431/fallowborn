@@ -2,7 +2,7 @@ Spring 1066 historical families
 
 Scope and source
 
-data/bookmarks.js declares the royalCourt trees for the three Spring 1066 claimant starts in REALMS_1066 (england_1066 for Harold Godwinson, normandy for William the Bastard, and norway_1066 for Harald Hardrada) together with the cross-realm kin links on denmark_1066, brittany_1066, kiev_1066, chernigov_1066, pereyaslavl_1066, novgorod_1066, turov_1066 and france. All 1066 revisions inherit REALMS_1066 from data/bookmarks.js, and data/starts_claimants_1066.js updates each claimant's familyPresets.standard.desc to agree with the declared courts.
+data/starts_claimants_1066.js declares the royalCourt trees for the three Spring 1066 claimant starts (england_1066 for Harold Godwinson, normandy for William the Bastard, and norway_1066 for Harald Hardrada) together with the cross-realm kin links on denmark_1066, brittany_1066, kiev_1066, chernigov_1066, pereyaslavl_1066, novgorod_1066, turov_1066 and france on the fresh 1066 revision governments_v2_islamic_v1_institutions_v1 and the expanded inhabited_v2_governments_v2_islamic_v1_institutions_v1 source (inherited by north_atlantic_v1), and updates each claimant's familyPresets.standard.desc to agree with the declared courts. The 1066 baseline in data/bookmarks.js and retained earlier revisions remain unchanged.
 
 House of Godwin (england_1066 and denmark_1066)
 
