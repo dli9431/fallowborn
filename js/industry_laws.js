@@ -811,7 +811,7 @@
       issuer:{kind:law.grant ? 'ruler_grant' : 'local_council', provinceId:law.terms.provinceId, realmId:law.issuer.realmId, holderCharId:court(s, law)}});
     FB.news(s, FB.msg('news.industry_law.petition',
       'Your operating-law petition for {motion} is {decision}. No property changes hands.',
-      {motion:FB.dataParam('localCouncilMotion', law.terms.motionId), decision:granted ? FB.msg('news.industry_law.granted','granted',{}) : FB.msg('news.industry_law.refused','refused',{})}));
+      {motion:FB.dataParam('localCouncilMotion', law.terms.motionId), decision:FB.messageParam(granted ? FB.msg('news.industry_law.granted','granted',{}) : FB.msg('news.industry_law.refused','refused',{}))}));
     return row;
   };
   // Only actual seasonal output writers call this. Quotes never detect or accuse.

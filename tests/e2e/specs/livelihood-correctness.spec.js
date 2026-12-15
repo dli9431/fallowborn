@@ -1055,6 +1055,17 @@ test('child apprentices provide half enterprise staffing and the assistant pairs
       const first = child('First Apprentice', 12);
       const second = child('Second Apprentice', 12);
       const tooYoung = child('Young Helper', 9);
+      // The seeded start may seat other grown kin in the household. Only the
+      // apprentices are under test, so every other worker is moved to a
+      // trade that does not staff a field.
+      FB.enterpriseWorkers(s, 'field_strip').forEach(function (c) {
+        if (c.id === me.id || c.id === first.id || c.id === second.id) return;
+        c.career = {
+          profession:'soldier', rank:'journeyman', experience:0,
+          startedYear:s.date.year, guildRank:'none', guildStanding:0,
+          chosen:true
+        };
+      });
       const enterprise = {
         uid:'child_staffing_fixture', type:'field_strip',
         provinceId:home, settlement:0, workerId:null

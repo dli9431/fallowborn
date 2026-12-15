@@ -197,6 +197,15 @@ test('a host shattered while cut off is destroyed outright, with graver capture 
       for (let i = 0; i < sovereigns.length; i++) {
         if (sovereigns[i] !== playerSovereign) { enemy = sovereigns[i]; break; }
       }
+      /* Both commanders' martial skills come from the seeded start, and the
+         foe's weight over sixty men decides whether the field is an overrun.
+         Pin them so the pocket always falls to encirclement. */
+      const enemyRuler = state.realms[enemy] && state.realms[enemy].ruler;
+      const playerCommander = state.chars[state.player.charId];
+      const originalEnemyMar = enemyRuler ? enemyRuler.mar : undefined;
+      const originalPlayerMar = playerCommander.skills.mar;
+      if (enemyRuler) enemyRuler.mar = 3;
+      playerCommander.skills.mar = 5;
       for (const realmId in state.realms) {
         if (state.realms[realmId]) state.realms[realmId].war = null;
       }
@@ -270,6 +279,8 @@ test('a host shattered while cut off is destroyed outright, with graver capture 
       };
 
       FB.rf = originalRf;
+      if (enemyRuler) enemyRuler.mar = originalEnemyMar;
+      playerCommander.skills.mar = originalPlayerMar;
       state.armies = originalHosts;
       state.armyDown = originalDown;
       state.player.war = originalWar;

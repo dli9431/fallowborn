@@ -183,6 +183,10 @@ test('settled hearings, petitions and permits beyond the old caps leave new comm
     const open = (s.industryLaws.violations || []).filter(function (v) { return v.enterpriseUid === e2.uid; })[0];
     const commitments = {petition:!!petition && petition.id, hearing:!!vote && vote.status, paid:!!paid && permit.enterpriseUid === e1.uid,
       violating:!!violating, filed:!!open && !!open.caseId};
+    // The petition's outcome renders as nested message text, never as an object.
+    const petitionNews = s.log.filter(function (entry) {
+      return entry.msg && entry.msg.key === 'news.industry_law.petition';
+    }).map(function (entry) { return FB.newsText(entry, s, s.player.charId); });
 
     // The next season boundary.
     s.turn = F; s.date.day = 1; s.date.season = (s.date.season + 1) % 4; if (!s.date.season) s.date.year++;
@@ -214,7 +218,7 @@ test('settled hearings, petitions and permits beyond the old caps leave new comm
     const rows = s.industryLaws, kept = {laws:rows.laws.map(function (x) { return x.id; }), petition:rows.petitions.some(function (x) { return x.id === ids.petition; }),
       vote:rows.votes.filter(function (x) { return x.id === ids.vote; })[0].status, permit:rows.permits.some(function (x) { return x.id === ids.permit; }),
       violation:rows.violations.map(function (x) { return x.id; })};
-    return {failure:FB.ledgerRetention.lastFailure, days:FB.ledgerRetention.days(), before:before, commitments:commitments,
+    return {failure:FB.ledgerRetention.lastFailure, days:FB.ledgerRetention.days(), before:before, commitments:commitments, petitionNews:petitionNews,
       restrictionFolded:!rows.laws.some(function (x) { return x.id === restriction.id; }),
       unchanged:prior === view(), preLive:preLive, after:{arrays:H.counts(), live:L.liveCounts(s)}, expected:expected,
       bytes:{staged:before.bytes, boundary:preBytes, folded:JSON.stringify(rows).length},
@@ -230,6 +234,9 @@ test('settled hearings, petitions and permits beyond the old caps leave new comm
   expect(r.before.arrays).toEqual({laws:3, permits:4203, petitions:561, votes:71, violations:1, choices:0});
   expect(r.before.live).toEqual({laws:0, votes:0, permits:0, petitions:0, violations:0, choices:0});
   expect(r.commitments).toEqual({petition:expect.stringMatching(/^industry_petition_/), hearing:'pending', paid:true, violating:true, filed:true});
+  expect(r.petitionNews).toHaveLength(1);
+  expect(r.petitionNews[0]).toMatch(/petition for .+ is (granted|refused)\. No property changes hands\.$/);
+  expect(r.petitionNews[0]).not.toContain('[object');
   expect(r.preLive).toEqual({laws:1, votes:1, permits:1, petitions:1, violations:1, choices:1});
   expect(r.restrictionFolded).toBe(true);
   expect(r.retired.license).toEqual(r.expected.license);
@@ -250,11 +257,17 @@ test('settled hearings, petitions and permits beyond the old caps leave new comm
   // Compacted current-content save, load and re-save round-trip without replay.
   await restoreBookmark(page, r.text);
   await restoreBookmark(page, await page.evaluate(function () { return FB.save.serialize(); }));
-  expect(await page.evaluate(function (expected) {
+  const roundTrip = await page.evaluate(function (expected) {
     const s = FB.state;
-    return JSON.stringify(s.industryLaws) === expected.ledger && s.player.gold === expected.gold &&
-      FB.getRngState() === expected.rng && FB.getUidCounter() === expected.uidCounter;
-  }, r)).toBe(true);
+    return {ledger:JSON.stringify(s.industryLaws) === expected.ledger, gold:s.player.gold === expected.gold,
+      // rng() keeps a signed state and restore reads the same bits as uint32.
+      rng:(FB.getRngState() >>> 0) === (expected.rng >>> 0), uid:FB.getUidCounter() === expected.uidCounter,
+      seen:{gold:s.player.gold, rng:FB.getRngState(), uid:FB.getUidCounter()}};
+  }, r);
+  info.annotations.push({type:'industry-law round trip', description:JSON.stringify({
+    seen:roundTrip.seen, expected:{gold:r.gold, rng:r.rng, uid:r.uidCounter}})});
+  expect({ledger:roundTrip.ledger, gold:roundTrip.gold, rng:roundTrip.rng, uid:roundTrip.uid})
+    .toEqual({ledger:true, gold:true, rng:true, uid:true});
 
   // Folded history stays readable in the business, hearing and Deeds review sheets.
   const sheets = await page.evaluate(function (uid) {
@@ -348,7 +361,7 @@ test('JSON window keeps closure, debt and window records while folding settled l
   expect(await page.evaluate(function (expected) {
     const s = FB.state;
     return JSON.stringify(s.industryLaws) === expected.ledger && s.player.gold === expected.gold &&
-      FB.getRngState() === expected.rng && FB.getUidCounter() === expected.uidCounter;
+      (FB.getRngState() >>> 0) === (expected.rng >>> 0) && FB.getUidCounter() === expected.uidCounter;
   }, r)).toBe(true);
 });
 
