@@ -251,11 +251,14 @@ FBDATA.bookmarkRevisionContent_1096_italy_south = {
       {id:'sikelgaita', name:'Sikelgaita', sex:'f', born:1040, culture:'lombard', religion:'catholic', alive:false, died:1090},
       {id:'emma', name:'Emma of Hauteville', sex:'f', born:1055, culture:'norman', religion:'catholic', fatherId:'robert_guiscard', motherId:'alberada', spouseId:null, homeProvinceId:'bari'},
       {id:'tancred', name:'Tancred', sex:'m', born:1075, culture:'norman', religion:'catholic', motherId:'emma', spouseId:null, homeProvinceId:'bari'},
-      {id:'guy', name:'Guy of Hauteville', sex:'m', born:1061, culture:'norman', religion:'catholic', fatherId:'robert_guiscard', motherId:'sikelgaita', spouseId:null, homeProvinceId:'salerno'}
+      {id:'guy', name:'Guy of Hauteville', sex:'m', born:1061, culture:'norman', religion:'catholic', fatherId:'robert_guiscard', motherId:'sikelgaita', spouseId:null, homeProvinceId:'salerno'},
+      {id:'roger_i', link:{realmId:'sicily_1096', memberId:'ruler'}}
     ]}},
     {id:'apulia_1096', name:'Duchy of Apulia and Calabria', color:'#b87945', capital:'foggia', aggression:0, rank:2, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'norman', born:1060, mar:8, trait:'patient', generated:true}},
     {id:'capua_1096', name:'Capuan court', color:'#c98f4a', capital:'capua', aggression:0, rank:1, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'norman', born:1060, mar:8, trait:'patient', generated:true}},
-    {id:'sicily_1096', name:'County of Sicily', color:'#5f9f72', capital:'palermo', aggression:0, rank:1, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'norman', born:1030, mar:8, trait:'patient', name:'Roger I'}},
+    {id:'sicily_1096', name:'County of Sicily', color:'#5f9f72', capital:'palermo', aggression:0, rank:1, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'norman', born:1030, mar:8, trait:'patient', name:'Roger I'}, royalCourt:{dynasty:'Hauteville', founderId:'tancred_hauteville', rulerFatherId:'tancred_hauteville', members:[
+      {id:'tancred_hauteville', link:{realmId:'bohemond_lordships_1096', memberId:'tancred_hauteville'}}
+    ]}},
     {id:'sardinian_judgedoms_1096', name:'Sardinian judgedoms', color:'#8fae7f', capital:'cagliari', aggression:0, rank:2, religion:'catholic', government:'territorial', ruler:{sex:'m', culture:'italian', born:1060, mar:8, trait:'patient', generated:true}}
   ],
   duchies:{

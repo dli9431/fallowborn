@@ -80,7 +80,7 @@ test('eastern starts validate against the actual dated courts and reject mismatc
       ['adrianos',1060,'constantinople'],['zoe_doukaina',1062,'constantinople'],
       ['nikephoros_komnenos',1062,'constantinople'],['john_dyrrachion',1073,'dyrrachion'],
       ['alexios_nephew',1077,'constantinople'],['adrianos_nephew',1088,'constantinople']],
-    rum:['Kilij Arslan I',1079,null,6],sites:['constantinople','nicaea_head']});
+    rum:['Kilij Arslan I',1079,null,7],sites:['constantinople','nicaea_head']});
 });
 
 test('the historical picker offers the two fixed eastern identities and one existing-family option',async function ({page},info) {

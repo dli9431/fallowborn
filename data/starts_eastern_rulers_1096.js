@@ -19,7 +19,7 @@ FBDATA.startScenarios_eastern_rulers_1096 = [
     name:'Kilij Arslan at Nicaea', desc:'Rule the Sultanate of Rum from Nicaea in 1096, between the empire across the Bosporus and rival Turkish courts to the east.',
     tier:6, profession:'noble', gold:120, prestige:150, piety:10,
     familyPresets:{ standard:{ name:'The court at Nicaea', diff:'about age 17 · ruler of Rum',
-      desc:'At seventeen you have no wife or children. Your brother Kulan Arslan belongs to the court at Nicaea.' } },
+      desc:'At seventeen you have no wife or children. Your brother Kulan Arslan belongs to the court at Nicaea, and your Seljuk kinsman Sultan Berkyaruk rules at Isfahan.' } },
     tracks:['rum_agenda_1096','opening_rum_1096'],
     trackLocations:{ rum_agenda_1096:['nicaea'], opening_rum_1096:['nicaea'] }, onboarding:'ruler',
     intro:'You are Kilij Arslan I, the young Seljuk ruler at Nicaea. Alexios rules across the Bosporus, the Danishmendid court contests the east, and western armies are on the road toward you. Open your court agenda in Deeds.' }
