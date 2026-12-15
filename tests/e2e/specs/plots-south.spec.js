@@ -524,23 +524,26 @@ test('the seeded 867 AI years change only which killing a Muslim court starts',
   });
 
 /* The seeded season and year passes plot-kinds.spec.js pins, measured with
-   the South rows and with them removed. In the 867 year pass one Muslim court
-   starts court_poison in place of assassination: the same draws and ids. */
+   the South rows and with them removed. In the 1066 year pass one Muslim court
+   starts court_poison in place of assassination: the same draws and ids. The
+   declared 867 Wessex and York courts and 1066 royal courts moved the start
+   uid and the generated kin, so the 867 year pass no longer draws a Muslim
+   court scheme and keeps one state with and without the South rows. */
 const PASSES = {
   '867':[
-    { name:'season', rng:1835272162, uid:1654, stateBytes:2149106,
-      sha256:'9eb82f9852afc11b235b3d318640c1282d300c5f003984c325ae6309b7d5ea97' },
-    { name:'year', rng:2118598032, uid:1702, stateBytes:2566154,
-      sha256:'348c1bb1e1ba12a3bb77236c99f4e4c7dbcd0994632d3a00066d357bb17ff40a',
-      withRows:{ stateBytes:2566153,
-        sha256:'8af0744b63e1a6ee122781e797cf96bad6d9fb44cffb3b4bd805dca40c481bc7',
-        south:['court_poison'] } }
+    { name:'season', rng:1835272162, uid:1646, stateBytes:2155377,
+      sha256:'522daa8c03d16a247926d9654d6e4c7b3f6939222432e34892db22723b95a8c5' },
+    { name:'year', rng:3574092963, uid:1698, stateBytes:2580465,
+      sha256:'7ee1efe1d837f39851432b9211d4f98380c3f012043a03d7ead88b7ebe322fe9' }
   ],
   '1066':[
-    { name:'season', rng:714635816, uid:1756, stateBytes:2390510,
-      sha256:'57ef93d51753ab5c55e894176b0ad1a4b1b8152322668a8a46c0b1de7a3f9176' },
-    { name:'year', rng:3807128851, uid:1814, stateBytes:2830641,
-      sha256:'1af43acd590e2f7247a2431308f3040192534d734b648c6a2fb51a838ffaa9eb' }
+    { name:'season', rng:2042248353, uid:1718, stateBytes:2417468,
+      sha256:'d7284c3501f5ffb6b91e5e3c5a75a6043eb243a6f6bc6e6b92d5930d92905ebf' },
+    { name:'year', rng:2231327826, uid:1785, stateBytes:2862812,
+      sha256:'1c1118b88d03340e7d5f8fc1ee8dbae2e2b1352ff711dc5d6f9262e177fdc3eb',
+      withRows:{ stateBytes:2862811,
+        sha256:'94b9763a17411033d7ddb345d35b426dc6babf86568dc78b29c5f0e443b595a5',
+        south:['court_poison'] } }
   ]
 };
 
