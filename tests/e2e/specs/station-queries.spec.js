@@ -271,3 +271,15 @@ test('station and realm rank queries give the feudal ladder answers',
     });
     expect(problems, problems.join('\n')).toEqual([]);
   });
+
+test('a rank above the player is open on every tier below the emperor and only there', async function ({ page }, testInfo) {
+  await openGame(page, testInfo);
+  const answers = await page.evaluate(function () {
+    return [0, 1, 2, 3, 4, 5, 6, 7].map(function (tier) {
+      const state = { start:{ era:'early_medieval', defaultGovernment:'territorial' },
+        player:{ charId:'e2e_viewer', tier:tier }, chars:{}, realms:{} };
+      return FB.station.reaches({ tier:tier + 1 }, 0, state);
+    });
+  });
+  expect(answers).toEqual([true, true, true, true, true, true, true, false]);
+});

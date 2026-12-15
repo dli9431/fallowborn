@@ -3,6 +3,8 @@
 (function () {
   'use strict';
   var linkedCourts = new WeakMap();
+  /* The reserved declared id of a court's ruler, which no member may take. */
+  var RULER_LOCAL_ID = 'ruler';
   function clone(row) { return JSON.parse(JSON.stringify(row)); }
   function origin(s, source) {
     return source === 'player' && s.start && s.start.rulerRealmId || source;
@@ -79,7 +81,7 @@
     var family = s.realms[rid].succession, other = s.realms[source].succession;
     var opening = Object.keys(other.members).filter(function (id) {
       return other.members[id].reignGeneration === 1 ||
-        other.members[id].localId === 'ruler';
+        other.members[id].localId === RULER_LOCAL_ID;
     })[0] || other.rulerMemberId;
     function mapped(id) { return id ? branchId(rid, source, id, s) : null; }
     for (var id in other.members) {
@@ -367,13 +369,13 @@
     return null;
   }
   function linkIn(realm, localId) {
-    var m = typeof localId === 'string' && localId !== 'ruler' && realm && memberIn(realm.royalCourt, localId);
+    var m = typeof localId === 'string' && localId !== RULER_LOCAL_ID && realm && memberIn(realm.royalCourt, localId);
     return isLink(m) ? m : null;
   }
   // The declared facts of a person: a realm's opening ruler or a court member.
   function declaredPerson(realm, localId) {
     if (!realm || typeof localId !== 'string') return null;
-    if (localId === 'ruler') return isPlain(realm.ruler) ? { name:realm.ruler.name, sex:realm.ruler.sex || 'm',
+    if (localId === RULER_LOCAL_ID) return isPlain(realm.ruler) ? { name:realm.ruler.name, sex:realm.ruler.sex || 'm',
       born:realm.ruler.born, culture:realm.ruler.culture } : null;
     var m = memberIn(realm.royalCourt, localId);
     return m && !isLink(m) ? m : null;
@@ -387,23 +389,23 @@
   }
   function parentRefs(realm, localId) {
     var court = isPlain(realm.royalCourt) ? realm.royalCourt : {};
-    if (localId === 'ruler') return [court.rulerFatherId, court.rulerMotherId];
+    if (localId === RULER_LOCAL_ID) return [court.rulerFatherId, court.rulerMotherId];
     var m = memberIn(court, localId);
     return m ? [m.fatherId, m.motherId] : [];
   }
   function spouseRef(realm, localId) {
     var court = isPlain(realm.royalCourt) ? realm.royalCourt : {};
-    if (localId === 'ruler') return court.spouseId;
+    if (localId === RULER_LOCAL_ID) return court.spouseId;
     var m = memberIn(court, localId);
     return m ? m.spouseId : undefined;
   }
   function furtherWives(realm, localId) {
     var court = isPlain(realm.royalCourt) ? realm.royalCourt : {};
-    var list = localId === 'ruler' ? court.rulerAdditionalSpouseIds : (memberIn(court, localId) || {}).additionalSpouseIds;
+    var list = localId === RULER_LOCAL_ID ? court.rulerAdditionalSpouseIds : (memberIn(court, localId) || {}).additionalSpouseIds;
     return Array.isArray(list) ? list : [];
   }
   function personCharId(realm, localId) {
-    return localId === 'ruler' ? FB.openingRulerCharacterId(realm) :
+    return localId === RULER_LOCAL_ID ? FB.openingRulerCharacterId(realm) :
       FB.courtCharacterId('royal_' + realm.id + '_authored_' + localId);
   }
   function key(person) { return person.realm.id + '|' + person.localId; }
@@ -421,7 +423,7 @@
     }
     realms.forEach(function (realm) {
       if (!realm || !extendedCourt(realm.royalCourt)) return;
-      var people = ['ruler'].concat(courtMembers(realm.royalCourt).filter(function (m) {
+      var people = [RULER_LOCAL_ID].concat(courtMembers(realm.royalCourt).filter(function (m) {
         return isPlain(m) && !isLink(m) && typeof m.id === 'string';
       }).map(function (m) { return m.id; }));
       people.forEach(function (localId) {
@@ -539,7 +541,7 @@
       targets[key(person)] = m.id;
       links[m.id] = person;
     });
-    var people = ['ruler'].concat(members.filter(function (m) { return isPlain(m) && !isLink(m) && typeof m.id === 'string'; })
+    var people = [RULER_LOCAL_ID].concat(members.filter(function (m) { return isPlain(m) && !isLink(m) && typeof m.id === 'string'; })
       .map(function (m) { return m.id; }));
     // Siblings follow from the shared parents a link supplies.
     var siblings = Array.isArray(court.rulerSiblingIds) ? court.rulerSiblingIds.slice() : [];
@@ -553,12 +555,12 @@
       var spouse = spouseRef(realm, localId), person = links[spouse];
       if (!person) return;
       spousesOfLinks[spouse] = (spousesOfLinks[spouse] || []).concat([localId]);
-      var declared = person.localId === 'ruler' ? person.realm.royalCourt : memberIn(person.realm.royalCourt, person.localId);
+      var declared = person.localId === RULER_LOCAL_ID ? person.realm.royalCourt : memberIn(person.realm.royalCourt, person.localId);
       if (!isPlain(declared) || !own(declared, 'spouseId') || declared.spouseId !== null)
         fault('spouse link ' + spouse + ' needs its person declared unmarried (spouseId:null) in their own court.');
       realms.forEach(function (other) {
         if (!other || other === realm || !isPlain(other.royalCourt)) return;
-        ['ruler'].concat(courtMembers(other.royalCourt).map(function (m) { return isPlain(m) && m.id; })).forEach(function (id) {
+        [RULER_LOCAL_ID].concat(courtMembers(other.royalCourt).map(function (m) { return isPlain(m) && m.id; })).forEach(function (id) {
           var theirs = typeof id === 'string' ? spouseRef(other, id) : null;
           var partner = linkIn(other, theirs) && resolvePerson(realms, other, theirs);
           if (partner && key(partner) === key(person)) fault('duplicate person ' + spouse + ' married in two courts.');
@@ -582,7 +584,7 @@
     // Further wives: one husband, a first wife, the law or an explicit exception.
     var taken = Object.create(null);
     people.forEach(function (localId) {
-      var m = localId === 'ruler' ? null : byId[localId];
+      var m = localId === RULER_LOCAL_ID ? null : byId[localId];
       var wives = m ? m.additionalSpouseIds : court.rulerAdditionalSpouseIds;
       var exception = m ? m.marriageLawException : court.rulerMarriageLawException;
       if (wives === undefined && exception === undefined) return;
@@ -615,8 +617,8 @@
     });
     if (links[court.founderId]) {
       // The founder's male line leaves this court through its first link.
-      var current = 'ruler', seen = Object.create(null);
-      while (typeof current === 'string' && !seen[current] && !links[current] && (current === 'ruler' || byId[current])) {
+      var current = RULER_LOCAL_ID, seen = Object.create(null);
+      while (typeof current === 'string' && !seen[current] && !links[current] && (current === RULER_LOCAL_ID || byId[current])) {
         seen[current] = true;
         current = parentRefs(realm, current)[0];
       }
@@ -734,7 +736,7 @@
   function materializeDeclared(s, realm, localId) {
     var r = s.realms[realm.id];
     if (!r) return null;
-    if (localId === 'ruler') {
+    if (localId === RULER_LOCAL_ID) {
       var opening = s.chars[FB.openingRulerCharacterId(realm)];
       if (opening && opening.dead) return opening;
       return r.alive ? FB.materializeRealmRuler(s, realm.id) : null;
@@ -779,7 +781,7 @@
     var person = mother && resolvePerson(realms, from, mother.id);
     var family = s.realms[rid] && s.realms[rid].succession;
     if (!person || rid === 'player' || person.realm.id !== to || !family) return null;
-    var id = person.localId === 'ruler' ? 'royal_' + to + '_authored_ruler' : 'royal_' + to + '_authored_' + person.localId;
+    var id = person.localId === RULER_LOCAL_ID ? 'royal_' + to + '_authored_ruler' : 'royal_' + to + '_authored_' + person.localId;
     return own(family.members, id) && family.members[id].sex === 'f' ? id : null;
   }
 })();
