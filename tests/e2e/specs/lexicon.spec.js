@@ -508,6 +508,16 @@ const ALLOWED = new Map([
   [' kingdom', 'map search keyword, never displayed'],
   [' duchy', 'map search keyword, never displayed'],
   ['governance realm council parliament estates crown authority vassal king emperor',
+    'Guide search keywords, never displayed'],
+  ['governance realm domain obligations vassals blocs institution political actions castellan',
+    'Guide search keywords, never displayed'],
+  ['office appointment honor consul mandate claimant emperor legitimacy roman curialis',
+    'Guide search keywords, never displayed'],
+  ['estates parliament assembly aid scutage vote bloc motion liege service',
+    'Guide search keywords, never displayed'],
+  ['council officer seneschal constable treasurer almoner chamberlain crown authority charter king',
+    'Guide search keywords, never displayed'],
+  ['agenda ruler program court review priority stance king step',
     'Guide search keywords, never displayed']
 ]);
 const WORD = /\b(?:vassals?|lieges?|fiefs?|crown authority|knights?|barons?|serfs?|manors?|duchy|duchies|kingdoms?|empires?|dukes?|duchess|duchesses|kings?|queens?|emperors?|empress|empresses)\b/i;

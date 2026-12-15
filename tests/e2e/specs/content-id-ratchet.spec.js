@@ -298,3 +298,9 @@ test('ecclesiastical fee and synod ids stay data-routed in engine source', funct
   expect(quoted.synodal_settlement_fee || 0, 'The reviewed legacy signature pin').toBe(1);
   expect(quoted.building_gathering || 0, 'Gathering specials share one reviewed event entry').toBe(1);
 });
+
+test('the reserved court ruler id is one named constant in each court source', function () {
+  const counts = quotedCounts(engineSources());
+  expect(counts.get('js/royal_settlements.js\nruler')).toBe(1);
+  expect(counts.get('js/starts.js\nruler')).toBe(1);
+});

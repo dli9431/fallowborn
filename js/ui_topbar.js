@@ -308,7 +308,7 @@ window.FB = window.FB || {};
     const key = s.turn + '|' + s.player.charId + '|' + s.player.tier;
     if (key !== rankGoalKey) {
       rankGoalKey = key;
-      const snap = s.player.tier < 7 && FB.rankTitleSnapshot ? FB.rankTitleSnapshot(s, s.player.tier + 1, null) : null;
+      const snap = FB.station.reaches({ tier:s.player.tier + 1 }, 0, s) && FB.rankTitleSnapshot ? FB.rankTitleSnapshot(s, s.player.tier + 1, null) : null;
       rankGoalTitle = snap && FB.renderTitleSnapshot ? FB.renderTitleSnapshot(snap) : '';
     }
     return rankGoalTitle;

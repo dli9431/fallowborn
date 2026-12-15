@@ -2,6 +2,8 @@
    Authored historical references resolve through the saved start identity. */
 (function () {
   'use strict';
+  /* The reserved declared id of a court's ruler, which no member may take. */
+  var RULER_LOCAL_ID = 'ruler';
   function own(o, key) { return !!o && Object.prototype.hasOwnProperty.call(o, key); }
   function plain(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
   function standardFamily(scenario) {
@@ -250,7 +252,7 @@
     if (!Array.isArray(members) || members.length > 24 || members.some(function (m) { return !plain(m); }) || !realm.ruler) return null;
     var person = members.find(function (m) { return m.id === binding.memberId; });
     var year = bookmark.date && bookmark.date.year;
-    if (!person || typeof person.name !== 'string' || !person.name || person.id === 'ruler' || person.generated || person.alive === false || person.died !== undefined ||
+    if (!person || typeof person.name !== 'string' || !person.name || person.id === RULER_LOCAL_ID || person.generated || person.alive === false || person.died !== undefined ||
         person.name !== scenario.characterName || person.sex !== scenario.sex ||
         person.culture !== scenario.startCulture || person.religion !== scenario.startReligion ||
         !Number.isInteger(person.born) || year - person.born !== scenario.startAge ||
@@ -278,7 +280,7 @@
         (person.spouseId === m.id || m.spouseId === person.id ||
          (m.fatherId === person.id || m.motherId === person.id) && !m.spouseId) && ids.indexOf(m.id) < 0;
     })) return null;
-    var root = { id:'ruler', name:realm.ruler.name, sex:realm.ruler.sex || 'm', born:realm.ruler.born,
+    var root = { id:RULER_LOCAL_ID, name:realm.ruler.name, sex:realm.ruler.sex || 'm', born:realm.ruler.born,
       fatherId:court.rulerFatherId, motherId:court.rulerMotherId, spouseId:court.spouseId, siblingIds:court.rulerSiblingIds || [] };
     var relatives = ids.slice(), byId = Object.create(null);
     byId.ruler = root;
@@ -455,7 +457,7 @@
     if (f.dynasty !== undefined && (typeof f.dynasty !== 'string' || !f.dynasty.trim() || f.dynasty.length > 40))
       fault('invalid dynasty name.');
     f.members.forEach(function (m) {
-      if (!plain(m) || typeof m.id !== 'string' || !/^[a-z][a-z0-9_]{0,79}$/.test(m.id) || m.id === 'ruler' || members[m.id]) {
+      if (!plain(m) || typeof m.id !== 'string' || !/^[a-z][a-z0-9_]{0,79}$/.test(m.id) || m.id === RULER_LOCAL_ID || members[m.id]) {
         fault('invalid or duplicate member id.'); return;
       }
       members[m.id] = m;
