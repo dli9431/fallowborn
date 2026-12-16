@@ -201,7 +201,9 @@ function session(input) {
   }
   s.eventQueue = [];
   /* Which blocs the liege's houses join follows the seeded world. The player's
-     house sits as an independent bloc, which both tested assemblies weigh. */
+     house sits as an independent bloc, which both tested assemblies weigh.
+     The new liege's court is formed first, since forming it resets every bloc. */
+  FB.ensurePolitics(s);
   s.politics.allegiances.player = { blocId:'independent:player', reviewedYear:s.date.year };
   FB.invalidatePoliticsState();
   out.status = FB.parliamentMotionStatus(s, 'redress');
