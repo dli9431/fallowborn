@@ -79,7 +79,8 @@ function playDate(input) {
 
   /* AI hosting: with money to spend and every roll succeeding, each group
      books once a season. A date may have a single western host with funds, so
-     eight seeded seasons give the weights enough choices to show. */
+     up to eight seeded seasons give the weights enough choices to show. A date
+     with many western hosts stops after the season that shows enough. */
   Object.keys(s.realms).forEach(function (rid) {
     const r = s.realms[rid];
     if (rid !== 'player' && r.alive && r.treasury) { r.treasury.gold = 1000000; r.treasury.militaryAccrued = 0; }
@@ -87,7 +88,13 @@ function playDate(input) {
   const chance = R.aiHosting.chance;
   R.aiHosting.chance = 1;
   const ai = [];
-  for (let season = 0; input.part === 'hosts' && season < 8; season++) {
+  function enoughHosts() {
+    const western = ai.filter(function (row) { return /^west_/.test(row.profile); });
+    return western.length >= 12 && western.some(function (row) { return /^west_/.test(row.programme); });
+  }
+  let seasons = 0;
+  for (let season = 0; input.part === 'hosts' && season < 8 && !enoughHosts(); season++) {
+    seasons++;
     s.tournaments.events = []; s.tournaments.starts = {}; s.eventQueue = [];
     FB.setRngState(0x5eed0800 + season);
     delete s.tournaments.lastSeason;
@@ -198,7 +205,7 @@ function playDate(input) {
         return Math.max(worst, Math.abs((counts[name] || 0) / 2000 - terms.programmes[name] / total));
       }, 0) };
   });
-  return { system:FB.systemEnabled(s, 'tournaments'), ai:ai, editions:editions, draws:draws };
+  return { system:FB.systemEnabled(s, 'tournaments'), seasons:seasons, ai:ai, editions:editions, draws:draws };
 }
 
 const CONTESTS = {

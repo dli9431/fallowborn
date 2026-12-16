@@ -206,6 +206,16 @@ test('a slot read that outlasts the open timeout still shows existing saves', as
 test('a database that opens after the timeout is adopted and restores Continue', async function ({ page }, testInfo) {
   await start(page, testInfo);
   await saveSlotAndAutosave(page);
+  // Only the database may hold these saves. The closing page must never write
+  // its recovery copies: removing them from the next page races that write.
+  expect(await page.evaluate(function () {
+    const names = ['fb_auto', 'fb_slot1'], setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name) {
+      if (names.indexOf(name) < 0) return setItem.apply(this, arguments);
+    };
+    names.forEach(function (name) { localStorage.removeItem(name); });
+    return names.map(function (name) { return localStorage.getItem(name); });
+  })).toEqual([null, null]);
   await page.addInitScript(function () {
     const realSet = window.setTimeout;
     window.setTimeout = function (callback, delay) {
@@ -214,8 +224,6 @@ test('a database that opens after the timeout is adopted and restores Continue',
       }
       return realSet.apply(this, arguments);
     };
-    // Drop page-close recovery copies so only the database holds these saves.
-    ['fb_auto', 'fb_slot1'].forEach(function (name) { localStorage.removeItem(name); });
     // Withhold the first save-database open answer until the test releases it.
     const open = IDBFactory.prototype.open;
     let delayed = false;

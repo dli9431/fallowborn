@@ -307,14 +307,16 @@ test('complete content loads every date and matches the eager catalogue and sour
       function hash(textValue) {
         let value = 2166136261;
         for (let i = 0; i < textValue.length; i++) value = Math.imul(value ^ textValue.charCodeAt(i),16777619);
-        return (value >>> 0).toString(16);
+        return textValue.length + ':' + (value >>> 0).toString(16);
       }
-      const roots = {}, ordered = {};
+      // The exact JSON text covers content and key order. A canonical
+      // fingerprint is derived from the same JSON, so it could add no difference.
+      const ordered = {};
       Object.keys(FBDATA).sort().forEach(function (key) {
-        try { roots[key] = FB.mods.fingerprint(FBDATA[key] === undefined ? null : FBDATA[key]); ordered[key] = hash(JSON.stringify(FBDATA[key]) || ''); }
-        catch (error) { roots[key] = 'unserializable'; ordered[key] = 'unserializable'; }
+        try { ordered[key] = hash(JSON.stringify(FBDATA[key]) || ''); }
+        catch (error) { ordered[key] = 'unserializable'; }
       });
-      return {roots:roots,ordered:ordered,starts:FBDATA.startScenarios.map(function (row) { return row.id; }),
+      return {ordered:ordered,starts:FBDATA.startScenarios.map(function (row) { return row.id; }),
         declarations:Object.keys(FBDATA.storyInstances),registry:FB.stories.list().map(function (row) { return row.id; }),
         events:FBDATA.events.map(function (row) { return row.id; }),bookmarks:Object.keys(FBDATA.bookmarks),
         reports:FB.bookmarkCompositions.sourceReports().filter(function (row) { return row.bookmarkId; })
@@ -322,15 +324,18 @@ test('complete content loads every date and matches the eager catalogue and sour
         sig:FB.mods.sig(),ready:FB.game.contentReady};
     });
   }
-  await openTitle(page,info);
-  const lazy = await catalogue(page), state = await loadState(page);
+  async function lazyCatalogue() {
+    await openTitle(page,info);
+    const lazy = await catalogue(page);
+    return {lazy:lazy,state:await loadState(page)};
+  }
+  // The two documents are independent contexts, so they prepare side by side.
+  const prepared = await Promise.all([lazyCatalogue(),withEager(browser,info,catalogue)]);
+  const lazy = prepared[0].lazy, state = prepared[0].state, eager = prepared[1];
   expect(state.loaded.slice().sort()).toEqual(lazyDates.slice().sort());
   expect(state.publicFaults).toEqual([]);
-  const eager = await withEager(browser,info,catalogue);
-  const differing = Object.keys(eager.roots).filter(function (key) { return lazy.roots[key] !== eager.roots[key]; });
+  const differing = Object.keys(eager.ordered).filter(function (key) { return lazy.ordered[key] !== eager.ordered[key]; });
   expect(differing).toEqual([]);
-  const reordered = Object.keys(eager.ordered).filter(function (key) { return lazy.ordered[key] !== eager.ordered[key]; });
-  expect(reordered).toEqual([]);
   expect(lazy).toEqual(eager);
   expect(lazy.reports.every(function (row) { return row[1] === true; })).toBe(true);
 });
