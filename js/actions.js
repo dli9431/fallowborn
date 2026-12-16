@@ -3362,7 +3362,7 @@ window.FB = window.FB || {};
       }
     } },
   { id: 'give_alms', automatableRecurring:true, requiresAdult:true,
-    desc:function (s) { return FB.T('Bread and coin for the poor at the {temple} gate. ({money:amount})', {temple:FB.templeWord(me(s).religion),amount:FBDATA.deedRoutines.give_alms.costs && FBDATA.deedRoutines.give_alms.costs.gold || 0}); } },
+    desc:function (s) { return FB.T('Bread and coin for the poor at the {temple} gate.', { temple:FB.templeWord(me(s).religion) }); } },
   { id: 'begin_plot', opensChoices:true, noConsume: true, requiresAdult:true,
     /* Guard: no plot is already under way. */
     show: function (s) { return !s.player.plot; },

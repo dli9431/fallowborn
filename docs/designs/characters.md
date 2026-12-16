@@ -1188,6 +1188,13 @@ class. Only households with followers or a follower path show them.
 Followers can be a route requirement. The numbers are the `follower*` keys of
 `FBDATA.balance`. Technology impact: none.
 
+Presentation: the details of every Deed and focus whose `visibility` asks about
+`followers` carry a context line (`[data-followers-context]`, `UI.followersContext` in
+js/ui_panels.js), also while the action is unavailable. It is read from the household's
+rise path: the culture, and the faith where the path asks for one, the next step that
+followers can open with the smallest number needed, and whether an heir keeps the rank
+only with enough followers. A mod's path and its actions get the line without extra data.
+
 A sovereign king with the royal_warband power keeps the same saved record under a
 king's terms (js/government_warband.js): a size from the realm's counties, a cost in
 food, gifts of feasts, treasure, weapons and land, and a loyalty of at most `oath` for

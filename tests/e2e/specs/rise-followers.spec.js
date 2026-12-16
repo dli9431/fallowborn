@@ -163,6 +163,63 @@ test('only free households of a path with followers have them, and older saves l
     expect(result.left).toEqual([[7, 60], [5, 60], 2, 2, true, 0]);
   });
 
+test('follower deeds and focuses say whose custom they are and what followers do for the rank held',
+  async function ({ page }, testInfo) {
+    await startHousehold(page, testInfo);
+    const result = await page.evaluate(function () {
+      const out = {};
+      function context(pathId, tier, count) {
+        const s = RF.begin(pathId, tier, count, 50);
+        const read = RF.quietly(function () { return FB.ui.followersContext(s); });
+        if (!read.pure) throw new Error('Reading the context changed the campaign.');
+        return read.value;
+      }
+      out.none = context(null, 1);
+      out.bound = context('hall_followers', 0);
+      out.farmer = context('hall_followers', 1);
+      out.guest = context('hall_followers', 2);
+      out.rider = context('camp_followers', 1);
+      // A path that asks for a faith names it, and a step may wait for an heir.
+      const hall = FBDATA.risePaths.hall_followers, me = FB.state.chars[FB.state.player.charId];
+      hall.selector.faiths = [me.religion];
+      hall.steps[1].routes.table.requires.laterGeneration = true;
+      out.faithful = context('hall_followers', 1);
+      delete hall.selector.faiths;
+      delete hall.steps[1].routes.table.requires.laterGeneration;
+      // On screen the line stays while a deed waits for its next use.
+      const s = RF.begin('hall_followers', 1, 3, 50);
+      s.player.cooldowns.host_followers_kin = s.turn;
+      out.waiting = FB.instantStatus(s, 'host_followers_kin').can;
+      FB.ui.revealDeedAction('host_followers_kin');
+      out.text = FB.ui.followersContext(s);
+      out.shown = ['host_followers_kin', 'feast_followers', 'mediate'].map(function (id) {
+        const details = document.getElementById('deed-details-' + id);
+        const line = details && details.querySelector('[data-followers-context]');
+        return details ? line ? line.textContent : 'no line' : 'not listed';
+      });
+      const focus = document.querySelector('[data-focus-id="lead_followers"]');
+      const note = focus && focus.parentNode.querySelector('[data-followers-context]');
+      out.focus = note && note.textContent;
+      out.alms = FB.instantStatus(s, 'give_alms').action.desc(s);
+      return out;
+    });
+    expect(result.none).toBe('');
+    expect(result.bound).toBe('');
+    expect(result.farmer).toMatch(/^By .+ custom, a free household may keep sworn followers\. /);
+    expect(result.farmer).toMatch(/rise from Hall farm\w+ to Hall guest\. A way that relies on them needs at least 5 followers\.$/);
+    expect(result.guest).toMatch(/rise from Hall guest to Hall l\w+\. A way that relies on them needs at least 8 followers\./);
+    expect(result.guest).toMatch(/Your heir stays Hall guest only if at least 4 followers stay\.$/);
+    expect(result.rider).not.toContain('rise from');
+    expect(result.rider).toContain('Up to 20 of them go to war with your household.');
+    expect(result.faithful).toMatch(/a free household of your faith \(.+\) may keep sworn followers\./);
+    expect(result.faithful).toContain('Only an heir of a later generation can take that step.');
+    expect(result.waiting).toBe(false);
+    expect(result.shown).toEqual([result.text, result.text, 'no line']);
+    expect(result.focus).toBe(result.text);
+    // The price is in the costs, so the words do not repeat it.
+    expect(result.alms).toMatch(/^Bread and coin for the poor at the .+ gate\.$/);
+  });
+
 test('feasts, guests, gifts, battles and raids win followers up to the limit of the path',
   async function ({ page }, testInfo) {
     await startHousehold(page, testInfo);

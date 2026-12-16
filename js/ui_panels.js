@@ -1837,7 +1837,7 @@ window.FB = window.FB || {};
         details.id = detailsId;
         details.className = 'settcard-details deed-details hidden';
         details.innerHTML = '<b>' + esc(deedFlowText(flow)) + '</b><br>' +
-          '<span class="deed-status-text">' + esc(detailText) + '</span>';
+          '<span class="deed-status-text">' + esc(detailText) + '</span>' + followersContextHtml(s, item.a);
         if (item.preview) {
           const previewSections = [
             { label:FB.T('Costs'), records:item.preview.costs || [] },
@@ -1958,7 +1958,7 @@ window.FB = window.FB || {};
       details.className = 'settcard-details deed-details hidden';
       details.innerHTML = esc(FB.translateKnown(
         item.can && FB.focusDescription ? FB.focusDescription(s, f) :
-          (item.can ? f.desc(s) : item.reason))) + focusPreviewHtml(item.preview);
+          (item.can ? f.desc(s) : item.reason))) + followersContextHtml(s, f) + focusPreviewHtml(item.preview);
       row.appendChild(btn);
       row.appendChild(actions);
       row.appendChild(details);
@@ -4898,6 +4898,60 @@ window.FB = window.FB || {};
       UI.showFamilyTree();
     });
     $('btn-family-landmarks').onclick = function () { UI.showLifeHistoryCollection(0, false, null, true); };
+  }
+
+  /* The next rank step of the household, now or later, that followers can open
+     under the present ruler, or null. */
+  function followersStep(s) {
+    const me = s.chars[s.player.charId];
+    if (!FB.risePaths.climbing(s)) return null;
+    for (let rank = s.player.tier; rank < FB.risePaths.rankCount - 1; rank++) {
+      const at = Object.assign({}, s, { player:Object.assign({}, s.player, { tier:rank }) });
+      const step = FB.risePaths.routes(at);
+      const needs = (step ? step.routes : []).filter(function (row) {
+        const need = row.def.requires || {};
+        return row.open && need.followers && (!need.sex || need.sex === me.sex);
+      }).map(function (row) { return row.def.requires; });
+      if (needs.length) return { from:rank, to:rank + 1,
+        count:Math.min.apply(null, needs.map(function (need) { return need.followers.count; })),
+        heir:needs.every(function (need) { return need.laterGeneration; }) };
+    }
+    return null;
+  }
+
+  /* Why this household has Deeds and focuses for followers: whose custom it
+     is and what followers do for the rank it holds. Read from its rise path,
+     so every path, also one from a mod, gets its own wording. */
+  UI.followersContext = function (s) {
+    const terms = FB.riseFollowers.terms(s), me = s.chars[s.player.charId];
+    if (!terms) return '';
+    if (terms.king) return FB.T('Your court keeps its own warriors. Up to {count} of them fight in your host.', { count:terms.war });
+    const selector = FBDATA.risePaths[FB.risePaths.idFor(s, me)].selector, rank = s.player.tier;
+    const who = { culture:cultureName(s, me.culture), religion:religionName(s, me.religion) };
+    const lines = [selector.cultures && selector.faiths
+      ? FB.T('By {culture} custom, a free household of your faith ({religion}) may keep sworn followers.', who)
+      : selector.cultures ? FB.T('By {culture} custom, a free household may keep sworn followers.', who)
+        : FB.T('Your household may keep sworn followers.')];
+    const step = followersStep(s);
+    if (step) {
+      lines.push(FB.T('They can help your family rise from {from} to {to}. A way that relies on them needs at least {count} followers.', {
+        from:FB.titleWordFor(s, step.from), to:FB.titleWordFor(s, step.to), count:step.count }));
+      if (step.heir) lines.push(FB.T('Only an heir of a later generation can take that step.'));
+    }
+    const keeps = FB.risePaths.heirRule(s) === 'followers' && !FB.directSettlements(s).length;
+    if (keeps) {
+      const held = FB.risePaths.heldRank(s);
+      lines.push(FB.T('Your heir stays {rank} only if at least {count} followers stay.', {
+        rank:FB.titleWordFor(s, held), count:terms.stay && terms.stay[held] || FBDATA.balance.followerStay }));
+    }
+    if (!step && !keeps && terms.war) lines.push(FB.T('Up to {count} of them go to war with your household.', { count:terms.war }));
+    return lines.join(' ');
+  };
+  /* The same for the details of a Deed or focus that asks about followers. It
+     stays beside the reason when the action is not available. */
+  function followersContextHtml(s, action) {
+    const text = action.visibility && action.visibility.followers ? UI.followersContext(s) : '';
+    return text ? '<p class="hint" data-followers-context>' + esc(text) + '</p>' : '';
   }
 
   /* Shown only to a household whose rise path keeps followers, or to a king
