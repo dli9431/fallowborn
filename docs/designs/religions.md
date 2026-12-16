@@ -409,6 +409,8 @@ tests/e2e/fixtures/released-catalogue.json freezes released effective faiths sep
 
 Reviewed hash update: the abstentions list on the Islamic root faith (alcohol, gambling and pork) restates as a faith property the conditions events already applied to Muslim characters through religion groups. It was accepted as a compatible change to the retained definitions, so the released hashes for muslim and its descendants sunni, shia, ashari and maturidi were updated instead of introducing new faith ids.
 
+Reviewed hash update: the tengri icon changed from a mathematical bracket to a night sky. Only its display changes, not its doctrine, ancestry or relations, so the released hash for tengri was updated.
+
 Germanic household defaults
 
 The unreleased germanic_pagan definition overrides the pagan root with one spouse per sex, ordinary marriage eligibility, customary legal routing and neutral religious-student/participant vocabulary. These are conservative simulation settings. They establish no common historical household code, priest qualification, monastic vow or ritual office. The faith keeps its existing ancestry and relations, declares no central head or religious advancement path, and removes inherited sacred-war vocabulary and faith-derived raiding eligibility. Culture-based raid eligibility remains governed by the existing raid rules. Technology impact is none for germanic_household_rules because these household relationships require no discovery.
