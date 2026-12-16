@@ -252,6 +252,10 @@ identity. GeoNames `PPLX` city-section records are excluded at ingestion, and
 `NON_SETTLEMENT_NAMES` rejects remaining modern districts and geographic
 labels. This allows the next ranked known place to fill the slot; if none remains,
 the normal generated fallback is preserved.
+The 476 world fills its slots from Pleiades instead, because GeoNames cannot name an
+ancient place: `tools/ancient_settlement_import.py` writes `data/settlements_ancient.js`
+(CC BY 3.0), a dated source appended after the curated 476 rows with the same
+`fill: true` rules.
 The county-head entry is exempt and keeps the county's name.
 
 At world compilation (`compileSites` in `js/world.js`) every settled county receives an

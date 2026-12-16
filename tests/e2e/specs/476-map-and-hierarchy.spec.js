@@ -233,7 +233,9 @@ test('476 layouts and local climates survive save restore without changing medie
     const base = FBDATA.geographies.europe_regional;
     const before = JSON.stringify(base.climate), s = FB.state;
     const sites = function (id) {
-      return FB.world.sitesByProv[id].list.filter(function (site) { return site.authored; })
+      return FB.world.sitesByProv[id].list.filter(function (site) {
+        return site.authored && site.site.indexOf('pleiades_') !== 0;
+      })
         .map(function (site) { return site.site; });
     };
     const layouts = ['ravenna','split','tunis','kairouan','roma','laon','ghent'].map(sites);

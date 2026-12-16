@@ -154,6 +154,7 @@ if (FB.bookmarkSources && FB.bookmarkSources.manifest) FB.bookmarkSources.manife
       ['data/starts_kyiv_refugees_1241.js',['1241']]
     ]},
     {after:'data/communal_revisions.js', files:[
+      ['data/settlements_ancient.js',['476']],
       ['data/story_ruler_agendas.js',['476','1204']],
       ['data/story_ruler_agendas_568.js',['568']],
       ['data/story_ruler_agendas_634.js',['634']],

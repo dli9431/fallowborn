@@ -31,7 +31,9 @@ test('Africa smoke and save retain authored courts, communities and sites',
         });
         const heads = function () {
           return ['tunis','kairouan','constantine','tlemcen'].map(function (id) {
-            return FB.world.sitesByProv[id].list.filter(function (site) { return site.authored; })
+            return FB.world.sitesByProv[id].list.filter(function (site) {
+              return site.authored && site.site.indexOf('pleiades_') !== 0;
+            })
               .map(function (site) { return site.site; });
           });
         };

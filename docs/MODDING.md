@@ -6416,6 +6416,15 @@ is filled on top of the geography's default layout, matching the activation fall
 Settlement data: GeoNames geographical database (CC BY 4.0);
 top-up data © OpenStreetMap contributors, ODbL.
 
+**Ancient places.** `data/settlements_ancient.js` does the same for the current 476 world
+from Pleiades, a gazetteer of ancient places (`tools/ancient_settlement_import.py`, also
+run manually). It keeps settlements whose name was in use in 476, lists the
+best-connected first, and appends up to eight per county to the `476_wider_v2` layout
+with `fill: true`, skipping any place the curated rows already name or sit on. Its site
+ids are `pleiades_<id>`, the Pleiades place number. The tool's `REJECTED` and `CORRECTED`
+tables drop modern or abandoned places and fix spellings. The retained 476 baseline
+keeps its own layout. Ancient place data: Pleiades (https://pleiades.stoa.org), CC BY 3.0.
+
 **Physical sites.** The optional top-level `settlementSites` object merges by site id
 into `FBDATA.settlementSites`:
 

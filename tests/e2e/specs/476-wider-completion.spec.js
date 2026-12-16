@@ -9,7 +9,7 @@ const {startHistoricalGame} = require('../support/game/historical-start');
 const {advanceBookmark,restoreBookmark,facts} = require('../support/game/bookmark-acceptance');
 const {injectBrowserHarness} = require('../support/game/browser-harness');
 dependsOnRuntime(__filename,[
-  'index.html','data/bookmark_476_wider.js','data/bookmark_476_wider_identities.js',
+  'index.html','data/settlements_ancient.js','data/bookmark_476_wider.js','data/bookmark_476_wider_identities.js',
   'data/geography_expansion.js','data/geographies.js','data/bookmark_476.js',
   'data/bookmark_476_outer.js','data/aristocratic_courts.js','data/mobile_confederations.js',
   'data/assembly_polities.js','data/starts.js','data/start_ambitions.js','data/cultures.js','js/portrait.js',
@@ -48,7 +48,9 @@ test('all wider 476 districts have accountable inhabitants under released starts
           return p.communities.reduce(function (n,c) { return n + c.populationShare0; },0) === 10000;
         }),
         sites:region.provinces.every(function (p) {
-          const list = FB.world.sitesByProv[p.id].list.filter(function (site) { return site.authored; });
+          const list = FB.world.sitesByProv[p.id].list.filter(function (site) {
+            return site.authored && site.site.indexOf('pleiades_') !== 0;
+          });
           return list.length === 1 && list[0].site === p.id + '_wider_476';
         }),
         scenery:Object.keys(region.scenery).length,

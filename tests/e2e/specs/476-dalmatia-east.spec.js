@@ -42,7 +42,9 @@ test('476 smoke preserves authored eastern sites, communities, courts and genera
         return {
           names:region.provinces.map(function (p) { return [p.id, FB.world.byId[p.id].name]; }),
           sites:region.provinces.map(function (p) {
-            return FB.world.sitesByProv[p.id].list.filter(function (site) { return site.authored; })
+            return FB.world.sitesByProv[p.id].list.filter(function (site) {
+              return site.authored && site.site.indexOf('pleiades_') !== 0;
+            })
               .map(function (site) { return site.site; });
           }),
           heads:Object.keys(region.institutions).filter(function (id) { return region.institutions[id].officeId; })

@@ -4,6 +4,8 @@ dependsOnRuntime(__filename, [
   'js/world.js',
   'data/cultures.js',
   'data/bookmark_manifest.js',
+  'data/settlements_ancient.js',
+  'data/bookmark_476_wider.js',
   'data/bookmark_476_wider_identities.js',
   'data/bookmark_1066_inhabited.js'
 ]);
@@ -45,6 +47,64 @@ test('every culture settled in a bundled date has a usable settlement name set',
     expect(result.checked).toBeGreaterThan(0);
     expect(result.uncovered).toEqual([]);
     expect(result.small).toEqual([]);
+  });
+
+test('attested ancient places follow the curated 476 settlements without revealing slots',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      return new Promise(function (resolve, reject) {
+        function ancient(entry) { return entry.site.indexOf('pleiades_') === 0; }
+        const bookmark = FB.bookmark('476'), faults = [];
+        let places = 0;
+        bookmark.provinces.forEach(function (province) {
+          const rows = province.settlements || [], names = {};
+          if (rows.length > 8) faults.push(province.id + ': more than eight');
+          rows.forEach(function (row, index) {
+            const site = FBDATA.settlementSites[row.site], name = row.name.toLowerCase();
+            if (!site) { faults.push(province.id + ': no site ' + row.site); return; }
+            if (!ancient(row)) return;
+            places++;
+            if (!row.fill || row.kind !== 'village') faults.push(province.id + ': not a fill ' + row.site);
+            if (!index || names[name]) faults.push(province.id + ': head or repeat ' + row.name);
+            rows.slice(0, index).forEach(function (other) {
+              const at = FBDATA.settlementSites[other.site];
+              if (at && Math.abs(at.x - site.x) < .08 && Math.abs(at.y - site.y) < .08)
+                faults.push(province.id + ': ' + row.name + ' is at ' + other.name);
+            });
+          });
+          rows.forEach(function (row, index) {
+            if (index && !ancient(row) && ancient(rows[index - 1])) faults.push(province.id + ': curated after fill');
+          });
+        });
+        const earlier = FB.bookmark('476', 'baseline').provinces.filter(function (province) {
+          return (province.settlements || []).some(ancient);
+        }).length;
+        FB.activateBookmark('476', null, function (error) {
+          if (error) { reject(error); return; }
+          const revealed = [];
+          let generated = 0;
+          bookmark.provinces.forEach(function (province) {
+            const info = FB.world.sitesByProv[province.id];
+            if (province.wasteland || !info) return;
+            const curated = (province.settlements || []).filter(function (row) { return !row.fill; }).length;
+            /* Two or three places by default, one more at development 3, 5, 7
+               and 9, or every curated place when there are more. */
+            if (FB.settlementVisibleCount(null, province.id) > Math.max(curated, 7)) revealed.push(province.id);
+            generated += info.list.filter(function (site) { return !site.authored; }).length;
+          });
+          resolve({ faults:faults, places:places, earlier:earlier, revealed:revealed, generated:generated,
+            roma:FB.world.sitesByProv.roma.list.some(function (site) { return site.name === 'Tibur'; }),
+            brindisi:FB.world.sitesByProv.brindisi.list.some(function (site) { return site.name === 'Lupiae'; }) });
+        });
+      });
+    });
+    expect(result.faults).toEqual([]);
+    expect(result.places).toBeGreaterThan(1200);
+    expect(result.generated).toBeGreaterThan(0);
+    expect(result.revealed).toEqual([]);
+    expect({ earlier:result.earlier, roma:result.roma, brindisi:result.brindisi })
+      .toEqual({ earlier:0, roma:true, brindisi:true });
   });
 
 test('generated names in the 476 Roman counties are Latin and distinct within a county',
