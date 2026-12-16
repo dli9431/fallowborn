@@ -5,7 +5,7 @@ dependsOnRuntime(__filename, [
   'data/story_courts_476.js',
   'index.html', 'data/bookmarks.js', 'data/bookmark_476.js',
   'data/bookmark_476_gaul_iberia.js', 'data/cultures.js', 'data/geographies.js',
-  'data/settlements.js', 'data/settlements_real.js', 'data/counties.js',
+  'data/settlements.js', 'data/settlements_real.js', 'data/settlement_heads_476.js', 'data/counties.js',
   'data/map_data.js', 'data/climate.js', 'data/eras.js', 'data/systems.js',
   'data/intrigue.js', 'data/political_institutions.js', 'data/technology.js',
   'data/story_campaigns.js', 'data/starts.js', 'data/economy.js',
@@ -39,8 +39,12 @@ test('476 smoke creates period settlements, competing courts and provincial majo
         sites:region.provinces.every(function (p) {
           const site = FB.world.sitesByProv[p.id].list[0];
           const index = Math.round(site.y) * FB.world.W + Math.round(site.x);
+          /* data/settlement_heads_476.js renames a head that only repeated the
+             county's description; every other one keeps its regional name. */
+          const current = FBDATA.settlementLayouts['476_wider_v2'][p.id][0];
+          const name = (current.ownName ? current : region.settlementLayouts[p.id][0]).name;
           return site.authored && site.site === region.settlementLayouts[p.id][0].site &&
-            site.name === region.settlementLayouts[p.id][0].name &&
+            site.name === name &&
             FB.world.grid[index] === FB.world.byId[p.id].idx + 1;
         }),
         owners:['laon','ghent','toulouse','lyon','lugo','rennes','cologne','strasbourg']
