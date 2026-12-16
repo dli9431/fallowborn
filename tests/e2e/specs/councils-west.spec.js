@@ -200,6 +200,10 @@ function session(input) {
     if (s.eventQueue.length) out.session = s.eventQueue[0].id;
   }
   s.eventQueue = [];
+  /* Which blocs the liege's houses join follows the seeded world. The player's
+     house sits as an independent bloc, which both tested assemblies weigh. */
+  s.politics.allegiances.player = { blocId:'independent:player', reviewedYear:s.date.year };
+  FB.invalidatePoliticsState();
   out.status = FB.parliamentMotionStatus(s, 'redress');
   out.begun = FB.parliamentBeginMotion(s, 'redress');
   const pending = s.politics.pendingMotion;

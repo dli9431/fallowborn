@@ -81,6 +81,12 @@
       "reason": "A save without start data belongs to the original 867 bookmark."
     },
     {
+      "file": "js/util.js",
+      "source": "((state && state.start && state.start.id) || '867') + '|' + key;",
+      "kind": "identity_key",
+      "reason": "Each world creation step seeds its stream from the world seed, bookmark id and step key."
+    },
+    {
       "file": "js/world.js",
       "source": "? '867' : String(FBDATA.defaultBookmark);",
       "kind": "legacy_default",

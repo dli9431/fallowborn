@@ -332,8 +332,9 @@ test('matching restore preserves the binding and rejects malformed optional refe
       });
     FB.save.restore(JSON.parse(FB.save.serialize()));
     const restored=FB.state;
+    // A restore keeps the stream but holds its state unsigned.
     return {bad:bad,same:before===JSON.stringify([restored.greatHolyWar,restored.armies,FB.mobile.row(restored,t.rid),restored.player.gold]),
-      rng:rng===FB.getRngState(),uid:uid===FB.getUidCounter(),rejoin:t.join()};
+      rng:(rng>>>0)===(FB.getRngState()>>>0),uid:uid===FB.getUidCounter(),rejoin:t.join()};
   });
   expect(result).toEqual({bad:Array(8).fill(true),same:true,rng:true,uid:true,rejoin:false});
 });

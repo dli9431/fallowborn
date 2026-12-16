@@ -30,9 +30,11 @@ const FARMER_867 = { bookmark:'867', scenario:'farmer', code:'PARITY-867-farmer-
 const FARMER_1066 = { bookmark:'1066', scenario:'farmer', code:'PARITY-1066-farmer-london-m-Parity' };
 const BUILT_IN = ['commons', 'work', 'worship', 'hospitality'];
 
-/* The home county households the engine generated before profiles existed:
+/* The home county households the engine generates without profiles:
    settlement slot, then each member's sex, age, station, freedom, culture,
-   faith, career, rank and household role. Names are content and left out. */
+   faith, career, rank and household role. Names are content and left out. A
+   child's name avoids every living name of the same house, so a change to the
+   seeded world can add a draw and move the members after it. */
 const HOME = {
   '867':[
     '0:m,25,1,free,english,catholic,craftsman,journeyman,adult;f,30,1,free,english,catholic,merchant,journeyman,adult;' +
@@ -45,7 +47,7 @@ const HOME = {
     '0:m,42,2,free,english,catholic,merchant,journeyman,adult;f,38,1,free,english,catholic,craftsman,journeyman,adult;' +
       'm,5,2,free,english,catholic,farmer,unassigned,child;f,5,2,free,english,catholic,farmer,unassigned,child',
     '1:m,47,0,unfree,english,catholic,farmer,journeyman,adult;f,48,1,free,english,catholic,craftsman,journeyman,adult;' +
-      'm,7,1,free,english,catholic,farmer,unassigned,child;f,0,1,free,english,catholic,farmer,unassigned,child',
+      'm,7,1,free,english,catholic,farmer,unassigned,child;m,2,1,free,english,catholic,farmer,unassigned,child',
     '2:m,36,0,unfree,english,catholic,farmer,journeyman,adult'
   ]
 };

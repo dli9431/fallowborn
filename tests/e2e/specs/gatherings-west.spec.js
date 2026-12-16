@@ -57,9 +57,10 @@ test('the West gathering rows validate and never become a default programme', as
   expect(result.profiles).toEqual(PROFILES.map(function () { return true; }));
 });
 
-/* Runs inside the page. AI hosts book one season first; then the player is
-   staged as the host of one venue for each West programme open at this date
-   and every edition runs to its close. */
+/* Runs inside the page and plays one part of a date in a fresh campaign.
+   'hosts': AI hosts book their seasons. 'editions': the player is staged as
+   the host of one venue for each West programme open at this date and every
+   edition runs to its close. 'draws': the weighted choice of each profile. */
 function playDate(input) {
   const s = FB.state, T = FB.tournaments, p = s.player, c = s.chars[p.charId];
   const R = FBDATA.tournamentRules;
@@ -86,7 +87,7 @@ function playDate(input) {
   const chance = R.aiHosting.chance;
   R.aiHosting.chance = 1;
   const ai = [];
-  for (let season = 0; season < 8; season++) {
+  for (let season = 0; input.part === 'hosts' && season < 8; season++) {
     s.tournaments.events = []; s.tournaments.starts = {}; s.eventQueue = [];
     FB.setRngState(0x5eed0800 + season);
     delete s.tournaments.lastSeason;
@@ -124,8 +125,10 @@ function playDate(input) {
       const sites = FB.settlementsOf(s, pid);
       for (let n = 0; n < sites.length; n++) {
         if (!open(programme, { provinceId:pid, settlement:n })) continue;
-        claim(pid);
+        // A quote reads the whole campaign, so a county without a date is passed over first.
         const dates = T.dates(s, p.charId, pid);
+        if (!dates.length) { refused = ['no open date']; continue; }
+        claim(pid);
         const q = T.quote(s, { hostId:p.charId, provinceId:pid, settlement:n, scale:'local',
           programme:programme, startTurn:dates[0] });
         if (q.ok) return { quote:q, venue:{ provinceId:pid, settlement:n } };
@@ -136,7 +139,7 @@ function playDate(input) {
   }
 
   const editions = {};
-  input.programmes.forEach(function (programme, index) {
+  if (input.part === 'editions') input.programmes.forEach(function (programme, index) {
     s.tournaments.events = []; s.tournaments.starts = {}; s.tournaments.summaries = [];
     s.tournaments.annual = []; s.eventQueue = []; c.health = 10;
     const found = venueFor(programme);
@@ -165,7 +168,7 @@ function playDate(input) {
      venue can hold, in proportion to their weights. */
   const draws = {};
   const culture = c.culture;
-  input.profiles.forEach(function (id) {
+  if (input.part === 'draws') input.profiles.forEach(function (id) {
     const profile = R.hostingProfiles[id];
     let venue = null;
     for (let i = 0; i < counties.length && !venue; i++) {
@@ -215,17 +218,21 @@ const MODIFIERS = {
   west_feast:[]
 };
 
-Object.keys(DATES).forEach(function (date) {
-  test(date + ' offers its West programmes, runs each on a seeded host and AI hosts follow the weights',
-    async function ({ page }, testInfo) {
-      test.skip(testInfo.project.name !== 'chromium-served', 'One served browser covers the date sweep.');
-      await beginBookmark(page, testInfo, date);
-      const result = await page.evaluate(playDate, { programmes:PROGRAMMES, profiles:PROFILES });
-      await testInfo.attach(date + '-west-gatherings', {
-        body:JSON.stringify(result, null, 2), contentType:'application/json'
-      });
-      expect(result.system).toBe(true);
+async function playPart(page, testInfo, date, part) {
+  test.skip(testInfo.project.name !== 'chromium-served', 'One served browser covers the date sweep.');
+  await beginBookmark(page, testInfo, date);
+  const result = await page.evaluate(playDate, { part:part, programmes:PROGRAMMES, profiles:PROFILES });
+  await testInfo.attach(date + '-west-gatherings-' + part, {
+    body:JSON.stringify(result, null, 2), contentType:'application/json'
+  });
+  expect(result.system).toBe(true);
+  return result;
+}
 
+Object.keys(DATES).forEach(function (date) {
+  test(date + ' offers its West programmes and runs each on a seeded host',
+    async function ({ page }, testInfo) {
+      const result = await playPart(page, testInfo, date, 'editions');
       expect(Object.keys(result.editions).sort()).toEqual(DATES[date].slice().sort());
       DATES[date].forEach(function (programme) {
         const run = result.editions[programme];
@@ -237,7 +244,11 @@ Object.keys(DATES).forEach(function (date) {
         expect(run.after, programme + ' closing county modifiers')
           .toEqual(MODIFIERS[programme].map(function () { return true; }));
       });
+    });
 
+  test(date + ' AI hosts with a West profile book its programmes',
+    async function ({ page }, testInfo) {
+      const result = await playPart(page, testInfo, date, 'hosts');
       /* Every AI host a West profile matches booked one of its listed
          programmes, and the season reached West programmes. */
       const western = result.ai.filter(function (row) { return /^west_/.test(row.profile); });
@@ -247,7 +258,11 @@ Object.keys(DATES).forEach(function (date) {
       })).toEqual([]);
       expect(western.filter(function (row) { return /^west_/.test(row.programme); }).length,
         JSON.stringify(western)).toBeGreaterThan(0);
+    });
 
+  test(date + ' West hosting profiles draw their programmes by weight',
+    async function ({ page }, testInfo) {
+      const result = await playPart(page, testInfo, date, 'draws');
       expect(Object.keys(result.draws).length, 'profiles with a venue').toBeGreaterThan(0);
       Object.keys(result.draws).forEach(function (id) {
         const draw = result.draws[id];

@@ -228,7 +228,8 @@ for (const age of [13, 17]) {
           tutor:after.chars[ids.royal].edu.tutorId,
           station:after.chars[ids.royal].station,
           father:after.chars[ids.royal].fatherId,
-          rngUnchanged:rng === data.rng && FB.getRngState() === empty.rng,
+          // A restore keeps the stream but holds its state unsigned.
+          rngUnchanged:(rng >>> 0) === (data.rng >>> 0) && (FB.getRngState() >>> 0) === (empty.rng >>> 0),
           uidUnchanged:uid === data.uid && FB.getUidCounter() === empty.uid,
           emptyRoster:FB.state.player.inheritedHouseholdIds
         };
