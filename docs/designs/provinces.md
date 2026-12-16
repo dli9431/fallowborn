@@ -801,6 +801,19 @@ places with development, war and devastation, not with a discovery; village, tow
 and city need no research. A kind that names `requiresTech` is reached only once the
 county's realm knows it, and until then the site keeps its kind.
 
+### Names by ruling culture
+
+`data/place_names.js` holds the names one place had under different rulers.
+`FBDATA.placeNameGroups` lists the cultures of each name group, and a culture no group
+lists uses its nearest listed ancestor's. `FBDATA.placeNames` gives a county one entry
+per group, and `FBDATA.placeSiteNames` does the same for single settlements. An entry
+may age into another entry of its list after a year. `js/place_names.js` owns the checks
+(`FB.placeNames.faults`) and the reads: `groupOf(culture, state)`,
+`entryFor(county, group)`, `aged(county, entryId, year)` and `headName(county, entryId)`.
+They are pure, draw no random numbers and write nothing. Mods extend the tables by id;
+fields are in `docs/MODDING.md` (Place names by ruling culture). Nothing in play reads
+the tables yet: a county's name is still the dated name its world resolves at activation.
+
 ## Presentation
 
 Period presentation uses the existing map markers, crest canvases and purse displays. The map's fixed-size art cache includes style data; retained topbar and player-host crests include the era's emblem style. House identity, names, shape-coded settlement kinds, hit targets and keyboard/mobile flows stay the same. Purse accessible labels use the resolved localized currency label and the normal long money formatter. The title shell always retains the game's own heraldic crest.

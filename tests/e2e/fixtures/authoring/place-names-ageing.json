@@ -1,0 +1,21 @@
+{
+  "name": "Ageing names for London",
+  "cultures": {
+    "e2e_londoner": { "name": "Londoner", "parent": "english" }
+  },
+  "placeNameGroups": { "e2e_saxon": ["e2e_londoner"] },
+  "placeNames": {
+    "london": {
+      "names": [
+        { "id": "early", "name": "Lundenwic", "group": "e2e_saxon", "until": 886, "becomes": "burh" },
+        { "id": "burh", "name": "Lundenburh", "head": "Lunden", "until": 1100, "becomes": "late" },
+        { "id": "late", "name": "Londen" }
+      ]
+    }
+  },
+  "placeSiteNames": {
+    "york": {
+      "names": [{ "id": "saxon", "name": "Eoforwicceaster", "group": "e2e_saxon" }]
+    }
+  }
+}

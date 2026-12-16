@@ -1,0 +1,13 @@
+{
+  "name": "Norse names for York",
+  "placeNameGroups": { "e2e_norse_towns": ["norse"] },
+  "placeNames": {
+    "york": {
+      "head": true,
+      "names": [
+        { "id": "english", "name": "Eoforwic" },
+        { "id": "norse", "name": "Jorvik", "group": "e2e_norse_towns" }
+      ]
+    }
+  }
+}

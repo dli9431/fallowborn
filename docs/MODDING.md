@@ -4686,6 +4686,52 @@ Here a village head becomes a burh at development 4 in every world that uses bur
 and a burh becomes a city at 7. In 867 and 1066, which do not use burhs, the burh step
 is skipped and the head becomes a town as before.
 
+### Place names by ruling culture
+
+`data/place_names.js` holds three tables. A mod adds or replaces whole entries by id under
+the same three keys.
+
+`FBDATA.placeNameGroups` maps a group id to the cultures that use its names. A culture
+belongs to one group at most. A culture no group lists uses the group of its nearest listed
+ancestor, and one with no listed ancestor has no names of its own.
+
+`FBDATA.placeNames` maps a county id to its names:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `names` | yes | 1 to 16 entries, each with an `id` used once in the list and a `name` of at most 40 characters |
+| `names[].group` | no | The group that uses this name; a list names each group once |
+| `names[].head` | no | The main settlement's name under this entry, when it differs from the county's |
+| `names[].until`, `names[].becomes` | no | Given together: after the year `until`, the name ages into the entry `becomes` of the same list. Entries must not age in a circle |
+| `head` | no | `true` when the main settlement shares the county's name |
+
+`FBDATA.placeSiteNames` does the same for single settlements, keyed by settlement site id,
+with `names` entries that have no `head`.
+
+The tables are checked and can be read through `FB.placeNames`; no map label uses them
+yet, so every county keeps the name its world gives it. Keep entry ids stable and correct
+a spelling in place.
+
+The tables are checked against the whole catalogue the mod produces, so a name may use a
+group, culture, county or site the same mod adds. A fault rejects the import before
+anything changes, with a message such as `Invalid data at placeNames.york.names[1].group.`.
+
+```json
+{
+  "name": "Norse names for York",
+  "placeNameGroups": { "norse_towns": ["norse"] },
+  "placeNames": {
+    "york": {
+      "head": true,
+      "names": [
+        { "id": "english", "name": "Eoforwic" },
+        { "id": "norse", "name": "Jorvik", "group": "norse_towns" }
+      ]
+    }
+  }
+}
+```
+
 ## Buildings
 
 Construction applicability
