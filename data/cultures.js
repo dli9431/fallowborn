@@ -795,7 +795,7 @@ FBDATA.religions = {
   baltic_pagan: { availability:{}, name:'Baltic Paganism', group:'pagan',
     relationToParent:'schismatic', icon:'☽' },
   tengri: { availability:{}, name:'Tengrism', group:'pagan',
-    relationToParent:'schismatic', icon:'⧙' },
+    relationToParent:'schismatic', icon:'🌌' },
   zoroastrian: { availability:{}, name:'Zoroastrianism', adjective:'Zoroastrian',
     collective:'Zoroastrians', icon:'🔥',
     properties:{
