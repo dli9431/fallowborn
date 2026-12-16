@@ -349,7 +349,7 @@ window.FB = window.FB || {};
   UI.currentGoal = function (s) {
     if (!s || !s.player || s.player.dead || (FB.game && FB.game.observe)) return null;
     if (FB.game && FB.game.uiPrefs && FB.game.uiPrefs.hideBeginnerHints) return null;
-    const opening =FB.openingGoals && FB.openingGoals.current(s);
+    const opening = FB.openingGoals && FB.openingGoals.current(s);
     return tutorialGoal(s) ||
       (opening ? { kind:'opening', storyId:opening.storyId, text:opening.name, progress:opening.progress } : null) ||
       agendaGoal(s) || rankGoal(s);
