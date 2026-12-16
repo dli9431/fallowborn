@@ -12,7 +12,7 @@ The game shows at most one current goal. It is a pure projection of existing sta
 2. opening: the first open goal of the player's opening profile, with its earnings or reserve progress (FB.openingGoals.current in js/story_opening_goals.js, which shares its progress text with the profile sheet). A goal that belongs to an office the player no longer holds is skipped.
 3. agenda: the current stage of an open ruler agenda, with the stage's opening date while it waits.
 4. rank: for a serf, Buy your freedom with the purse against the freedom price; otherwise Next rank: {title}, the next tier's title. The title is derived at most once per game day. A leader of a mobile following and a holder of a personal rank have no rank goal, as in the Deeds next-steps hint.
-5. none: no goal is shown when no source applies, in observer mode, after the player's death and while choosing a place on the map.
+5. none: no goal is shown when no source applies, while Disable guide hints is on (it also removes the checklist and the next-steps hint the goal leads to), in observer mode, after the player's death and while choosing a place on the map.
 
 Following the goal goes where it is advanced: the Daily Focus choice for the checklist's focus step, otherwise the tutorial checklist in Deeds, the opening profile's or agenda's story sheet, the freedom review in Deeds (review_serf_tenure, or review_colonate for a colonus), or otherwise Deeds scrolled to its next-steps section hint.
 

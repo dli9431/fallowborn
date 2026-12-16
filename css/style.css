@@ -21,6 +21,8 @@
   :root { --ui-label-size: 14px; --ui-value-size: 16px; }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+/* The reset above would hang list markers outside their card. */
+ul, ol { padding-left: 20px; }
 html, body { height: 100%; overflow: hidden; }
 html { -webkit-text-size-adjust: 100%; }
 body { overscroll-behavior: none; } /* no pull-to-refresh inside the itch iframe */

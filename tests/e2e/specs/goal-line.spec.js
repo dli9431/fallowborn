@@ -134,6 +134,33 @@ test('a serf sees the freedom price against the purse, and the line follows the 
     })).toBe(true);
   });
 
+test('Disable guide hints removes the goal line together with the hint it leads to',
+  async function ({ page }, testInfo) {
+    await openTitle(page, testInfo);
+    await startDeterministicGame(page);
+    await page.evaluate(function () { FB.game.setPaused(true); });
+    await refresh(page);
+    const goal = page.locator('#goal-line'), hint = page.locator('#tab-actions .path-hint');
+    await expect(goal).toBeVisible();
+    await expect(hint).toHaveCount(1);
+
+    async function setHidden(hidden) {
+      await page.evaluate(function (value) { FB.game.uiPrefs.hideBeginnerHints = value; }, hidden);
+      await refresh(page);
+    }
+    await setHidden(true);
+    await expect(goal).toBeHidden();
+    await expect(hint).toHaveCount(0);
+    expect(await page.evaluate(function () {
+      return { kind:FB.ui.currentGoalKind(FB.state), room:document.body.classList.contains('has-goal-line') };
+    })).toEqual({ kind:'none', room:false });
+
+    await setHidden(false);
+    await expect(goal).toBeVisible();
+    await expect(goal).toContainText('Next rank: ');
+    await expect(hint).toHaveCount(1);
+  });
+
 test('an opening profile goal leads the line and opens its story sheet',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
@@ -141,12 +168,14 @@ test('an opening profile goal leads the line and opens its story sheet',
     await page.evaluate(function () {
       FB.game.setPaused(true);
       FB.game.uiPrefs.hideTips = true;
+      // The shared bookmark start turns guide hints off, which hides the goal.
+      FB.game.uiPrefs.hideBeginnerHints = false;
       if (FB.ui.coachmarkReset) FB.ui.coachmarkReset();
       delete FB.state.player.flags.tutorial;
     });
     await refresh(page);
 
-    const goal = await page.evaluate(function () { return FB.openingGoals.current(FB.state); });
+    const goal =await page.evaluate(function () { return FB.openingGoals.current(FB.state); });
     expect(goal).not.toBe(null);
     expect(goal.storyId).toBe('opening_medina_634');
     const line = await goalLine(page);

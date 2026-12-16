@@ -10,7 +10,7 @@ dependsOnRuntime(__filename, [
   'data/political_institutions.js', 'data/civic_profiles.js', 'data/assembly_polities.js',
   'data/mobile_confederations.js', 'data/ecclesiastical_profiles.js', 'data/aristocratic_courts.js',
   'data/bookmark_634_courts.js', 'data/economy.js', 'data/actions.js', 'data/technology.js',
-  'data/events_paths.js'
+  'data/events_paths.js', 'css/style.css'
 ]);
 const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
@@ -606,6 +606,20 @@ test('the recognition sheet and the next step hint show every route, its cost an
     await expect(hint.locator('[data-rise-route="household"]')).toContainText(
       'Still needed: 2 plots in one settlement (most now: 1)');
     await expect(hint.locator('[data-rise-route="fame"]')).toContainText('Ready: seek recognition in Deeds.');
+    // The list markers have room inside the card, here and in any list
+    // without its own indent. The checklist draws its own marks, flush left.
+    await expect(hint.locator('ul')).toHaveCSS('padding-left', '20px');
+    expect(await page.evaluate(function () {
+      return ['warnote', 'ccmeta', 'settcard-details', 'tutorial-card'].map(function (name) {
+        const box = document.createElement('div');
+        box.className = name;
+        box.innerHTML = '<ul><li>One</li></ul>';
+        document.getElementById('tab-actions').appendChild(box);
+        const indent = getComputedStyle(box.firstChild).paddingLeft;
+        box.remove();
+        return indent;
+      });
+    })).toEqual(['20px', '20px', '20px', '0px']);
 
     const before = await page.evaluate(function () {
       RS.plots(2);

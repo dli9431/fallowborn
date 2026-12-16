@@ -1049,7 +1049,7 @@ shows remain protected.
 The promotion-path note is new-player guidance rather than a mechanic. Settings offers
 a browser-local **Disable guide hints** preference (`fb_ui`) so experienced players can
 remove it without changing progression or available deeds. The preference covers the
-whole beginner-guidance layer: the path note, tutorial checklist and scripted tutorial
+whole beginner-guidance layer: the path note, current goal row, tutorial checklist and scripted tutorial
 chain, tab nudges, first-player map tip, empty-state
 guidance lines, stat teaching lines, the contextual one-line hints below, and the
 first-time tips further below. The complete Guide remains available from the menu.

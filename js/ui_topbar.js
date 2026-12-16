@@ -300,7 +300,8 @@ window.FB = window.FB || {};
      One goal at a time on the row above Play, so a player always sees what
      to work toward and can go straight to it. A pure projection of existing
      state, first match wins: the First steps checklist, an opening goal, a
-     ruler agenda's open stage, then the next rank. Nothing is saved. */
+     ruler agenda's open stage, then the next rank. Nothing is saved. The row
+     is a guide hint, so Disable guide hints removes it. */
   const GOAL_ICONS = { checklist:'🧭', opening:'🎯', agenda:'👑', rank:'⬆️' };
   let rankGoalKey = '', rankGoalTitle = '';
   // The next rank's title, derived at most once per game day.
@@ -347,7 +348,8 @@ window.FB = window.FB || {};
   }
   UI.currentGoal = function (s) {
     if (!s || !s.player || s.player.dead || (FB.game && FB.game.observe)) return null;
-    const opening = FB.openingGoals && FB.openingGoals.current(s);
+    if (FB.game && FB.game.uiPrefs && FB.game.uiPrefs.hideBeginnerHints) return null;
+    const opening =FB.openingGoals && FB.openingGoals.current(s);
     return tutorialGoal(s) ||
       (opening ? { kind:'opening', storyId:opening.storyId, text:opening.name, progress:opening.progress } : null) ||
       agendaGoal(s) || rankGoal(s);
