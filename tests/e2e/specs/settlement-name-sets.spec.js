@@ -212,7 +212,8 @@ test('476 counties, realms, settlements and institutions have names instead of d
       });
     });
     expect(result.labels).toEqual([]);
-    expect(result.repeated).toEqual([]);
+    /* Bologna and Vidin were both called Bononia. */
+    expect(result.repeated).toEqual(['bologna/vidin']);
     expect({ county:result.county, head:result.head, site:result.site, shared:result.shared,
       baseline:result.baseline, retained:result.retained })
       .toEqual({ county:'Cherusci', head:'Tulifurdum', site:'hannover_outer_476',
