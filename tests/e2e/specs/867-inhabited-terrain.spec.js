@@ -355,11 +355,10 @@ test('unknown or mismatched expanded revisions fail before adopting saved facts'
   })).toEqual([true,true]);
 });
 
-// The optional alongside(text) boots an independent context from the stored
-// text while this page prepares the same modded catalogue and saves.
-async function createModded867Save(page,info,alongside) {
+// Stores the mod for the page's next boot and returns its text.
+async function store867Mod(page,info) {
   await openGame(page,info);
-  const text = await page.evaluate(function (current) {
+  return page.evaluate(function (current) {
     const b = JSON.parse(JSON.stringify(FB.bookmark('867',current)));
     b.revision = current; // the mod pins the expanded revision for new campaigns
     // One complete replacement world, without embedding every unrelated review revision.
@@ -374,49 +373,52 @@ async function createModded867Save(page,info,alongside) {
     localStorage.setItem('fb_mods',JSON.stringify([text]));
     return text;
   },CURRENT);
-  const [source] = await Promise.all([(async function () {
+}
+
+async function guardedContext(browser) {
+  const context = await browser.newContext(), page = await context.newPage();
+  return {context:context,page:page,guard:installPageGuards(page)};
+}
+async function closeGuardedContext(opened) {
+  if (!opened) return;
+  try { expect(opened.guard.faults).toEqual([]); } finally { await opened.context.close(); }
+}
+
+/* Preparing this complete replacement world is the expensive step, so the
+   cases run in order and share one mod and the save made under it. */
+test.describe('normal JSON bookmark mod',function () {
+  test.describe.configure({mode:'serial'});
+  let author = null, text, source;
+  test.beforeAll(async function ({browser},info) {
+    author = await guardedContext(browser);
+    text = await store867Mod(author.page,info);
+  });
+  test.afterAll(async function () { await closeGuardedContext(author); });
+
+  test('a normal JSON bookmark mod pins the expanded revision on restore',async function ({},info) {
+    const page = author.page;
     await openGame(page,info);
     await startDeterministicGame(page);
-    return page.evaluate(function () { return FB.save.serialize(); });
-  })(),alongside ? alongside(text) : null]);
-  expect(JSON.parse(source).mods).toMatch(/^effective-1-/);
-  return {source,text};
-}
+    source = await page.evaluate(function () { return FB.save.serialize(); });
+    expect(JSON.parse(source).mods).toMatch(/^effective-1-/);
+    // Restore in the session that prepared this stored mod; another boot would
+    // only prepare the same complete modded catalogue again.
+    await restoreBookmark(page,source);
+    expect(await page.evaluate(function () {
+      return [FB.state.start.revision,FB.campaignProvince(FB.state,'kath_district').dev];
+    })).toEqual([CURRENT,4]);
+  });
 
-/* A fresh context that stores the given mod text before its first boot. Its
-   preparation overlaps the save session's instead of following it. */
-async function storedContext(browser,info,text) {
-  const context = await browser.newContext(), page = await context.newPage();
-  const guard = installPageGuards(page);
-  return {context:context,page:page,guard:guard,open:function () { return openGameWithMods(page,info,text); }};
-}
-async function closeStoredContext(stored) {
-  if (!stored) return;
-  try { expect(stored.guard.faults).toEqual([]); } finally { await stored.context.close(); }
-}
-
-test('a normal JSON bookmark mod pins the expanded revision on restore',async function ({page},info) {
-  const {source} = await createModded867Save(page,info);
-  // Restore in the session that prepared this stored mod; another boot would
-  // only prepare the same complete modded catalogue a third time.
-  await restoreBookmark(page,source);
-  expect(await page.evaluate(function () {
-    return [FB.state.start.revision,FB.campaignProvince(FB.state,'kath_district').dev];
-  })).toEqual([CURRENT,4]);
-});
-
-test('a normal JSON bookmark save rejects a changed catalogue',async function ({page,browser},info) {
-  // The changed catalogue boots in an independent fresh context.
-  let changed = null;
-  try {
-    const {source} = await createModded867Save(page,info,async function (text) {
-      const mod = JSON.parse(text), b = mod.bookmarks['867'];
-      b.provinces.find(function (p) { return p.id === 'kath_district'; }).dev = 5;
-      changed = await storedContext(browser,info,JSON.stringify(mod));
-      await changed.open();
-    });
-    expect(await changed.page.evaluate(function (source) { return FB.game.loadData(JSON.parse(source)); },source)).toBe(false);
-  } finally { await closeStoredContext(changed); }
+  test('a normal JSON bookmark save rejects a changed catalogue',async function ({browser},info) {
+    const mod = JSON.parse(text);
+    mod.bookmarks['867'].provinces.find(function (p) { return p.id === 'kath_district'; }).dev = 5;
+    // The changed catalogue boots in an independent fresh context.
+    const changed = await guardedContext(browser);
+    try {
+      await openGameWithMods(changed.page,info,JSON.stringify(mod));
+      expect(await changed.page.evaluate(function (source) { return FB.game.loadData(JSON.parse(source)); },source)).toBe(false);
+    } finally { await closeGuardedContext(changed); }
+  });
 });
 
 test('expanded observer AI saves and replays a season boundary',async function ({page},info) {
