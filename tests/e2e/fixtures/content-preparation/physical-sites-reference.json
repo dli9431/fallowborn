@@ -109,6 +109,14 @@
     {
       "current": "            ev.newRealm.ruler, state.date.year, state, rid), war: null, op: 0\n",
       "reference": "            ev.newRealm.ruler, state.date.year, state), war: null, op: 0\n"
+    },
+    {
+      "current": "          if (!entry || typeof entry.site !== 'string' || entry.ownName === true) continue;\n",
+      "reference": "          if (!entry || typeof entry.site !== 'string') continue;\n"
+    },
+    {
+      "current": "    let s = names || sets.default || { pre: ['New'], suf: ['town'] };\n    /* A set can carry another form for the era the active date starts in, so\n       fifth-century Franks do not settle in medieval French villages. */\n    if (s.eras && FB.activeEra && ownKey(s.eras, FB.activeEra)) s = s.eras[FB.activeEra];\n",
+      "reference": "    const s = names || sets.default || { pre: ['New'], suf: ['town'] };\n"
     }
   ],
   "laterRules": [

@@ -2564,6 +2564,8 @@ province objects; mods merge full objects as before:
   generated name/location, but it does not force early visibility — development
   reveals it on the normal thresholds (the shipped
   `data/settlements_real.js` uses this for its OpenStreetMap-derived fill).
+  An entry may add `"ownName": true` to keep its own `name` when the shared site has
+  dated `names`, so one date can call a site something other dates do not.
 - Adjacency is computed automatically from the generated shapes. For connections across
   water, add a `straits` pair. Field armies treat an unclassified pair as a `narrow`
   crossing. To opt into a slower passage, add the same lexicographically sorted county
@@ -4684,6 +4686,53 @@ Here a village head becomes a burh at development 4 in every world that uses bur
 and a burh becomes a city at 7. In 867 and 1066, which do not use burhs, the burh step
 is skipped and the head becomes a town as before.
 
+### Place names by ruling culture
+
+`data/place_names.js` holds three tables. A mod adds or replaces whole entries by id under
+the same three keys.
+
+`FBDATA.placeNameGroups` maps a group id to its `cultures`, the cultures that use its
+names, and optionally to `from`, the first year the group is in use. A culture belongs to
+one group at most. A culture no group lists uses the group of its nearest listed ancestor.
+One with no listed ancestor, or whose group is not in use yet, has no names of its own.
+
+`FBDATA.placeNames` maps a county id to its names:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `names` | yes | 1 to 16 entries, each with an `id` used once in the list and a `name` of at most 40 characters |
+| `names[].group` | no | The group that uses this name; a list names each group once |
+| `names[].head` | no | The main settlement's name under this entry, when it differs from the county's |
+| `names[].until`, `names[].becomes` | no | Given together: after the year `until`, the name ages into the entry `becomes` of the same list. Entries must not age in a circle |
+| `head` | no | `true` when the main settlement shares the county's name |
+
+`FBDATA.placeSiteNames` does the same for single settlements, keyed by settlement site id,
+with `names` entries that have no `head`.
+
+The tables are checked and can be read through `FB.placeNames`; no map label uses them
+yet, so every county keeps the name its world gives it. Keep entry ids stable and correct
+a spelling in place.
+
+The tables are checked against the whole catalogue the mod produces, so a name may use a
+group, culture, county or site the same mod adds. A fault rejects the import before
+anything changes, with a message such as `Invalid data at placeNames.york.names[1].group.`.
+
+```json
+{
+  "name": "Norse names for York",
+  "placeNameGroups": { "norse_towns": { "from": 866, "cultures": ["norse"] } },
+  "placeNames": {
+    "york": {
+      "head": true,
+      "names": [
+        { "id": "english", "name": "Eoforwic" },
+        { "id": "norse", "name": "Jorvik", "group": "norse_towns" }
+      ]
+    }
+  }
+}
+```
+
 ## Buildings
 
 Construction applicability
@@ -6380,7 +6429,11 @@ enters a save). `FB.settlementsOf` returns the currently visible records as
 the curated (non-`fill`) authored count, and generated names still come from
 culture-flavored parts in
 `FBDATA.settlementNames` (in `data/cultures.js`; the `settlementNames` mod key merges
-per-culture sets, `default` covers the rest). Size follows current development — the
+per-culture sets; a culture without one uses its nearest ancestor's, and the plain
+descriptive `default` set covers the rest, so give a new unrelated culture its own set
+with at least 16 distinct names; an optional `eras` object, such as
+`"eras": { "late_antique": { "pre": [...], "suf": [...] } }`, replaces the parts for
+dates that start in that era). Size follows current development — the
 head grows village → town → city at dev 4/7, the second place becomes a town at 6 —
 never below an authored baseline kind. The "Go into town…" deed lists them and queues
 `visit_village` / `visit_town` / `visit_city` — ordinary event data whose options are
@@ -6413,6 +6466,15 @@ bookmark ids through --bookmarks; a requested bookmark without a curated layout 
 is filled on top of the geography's default layout, matching the activation fallback.
 Settlement data: GeoNames geographical database (CC BY 4.0);
 top-up data © OpenStreetMap contributors, ODbL.
+
+**Ancient places.** `data/settlements_ancient.js` does the same for the current 476 world
+from Pleiades, a gazetteer of ancient places (`tools/ancient_settlement_import.py`, also
+run manually). It keeps settlements whose name was in use in 476, lists the
+best-connected first, and appends up to eight per county to the `476_wider_v2` layout
+with `fill: true`, skipping any place the curated rows already name or sit on. Its site
+ids are `pleiades_<id>`, the Pleiades place number. The tool's `REJECTED` and `CORRECTED`
+tables drop modern or abandoned places and fix spellings. The retained 476 baseline
+keeps its own layout. Ancient place data: Pleiades (https://pleiades.stoa.org), CC BY 3.0.
 
 **Physical sites.** The optional top-level `settlementSites` object merges by site id
 into `FBDATA.settlementSites`:

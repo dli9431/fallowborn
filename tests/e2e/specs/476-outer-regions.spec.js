@@ -59,7 +59,9 @@ for (const sample of [
           const region = FBDATA.bookmarkRegions476.outer;
           const medieval = JSON.stringify(FB.bookmark('867'));
           const sites = region.provinces.map(function (p) {
-            return FB.world.sitesByProv[p.id].list.filter(function (site) { return site.authored; })
+            return FB.world.sitesByProv[p.id].list.filter(function (site) {
+              return site.authored && site.site.indexOf('pleiades_') !== 0;
+            })
               .map(function (site) { return site.site; });
           });
           const identity = [s.chars[s.player.charId].culture, s.chars[s.player.charId].religion];

@@ -252,7 +252,16 @@ identity. GeoNames `PPLX` city-section records are excluded at ingestion, and
 `NON_SETTLEMENT_NAMES` rejects remaining modern districts and geographic
 labels. This allows the next ranked known place to fill the slot; if none remains,
 the normal generated fallback is preserved.
-The county-head entry is exempt and keeps the county's name.
+The 476 world fills its slots from Pleiades instead, because GeoNames cannot name an
+ancient place: `tools/ancient_settlement_import.py` writes `data/settlements_ancient.js`
+(CC BY 3.0), a dated source appended after the curated 476 rows with the same
+`fill: true` rules. Many 476 counties were authored with a description ("Leine
+communities"). For the current 476 revision `data/county_names_476.js` replaces it with a
+period name for the county and its realm, and `data/settlement_heads_476.js` names the main
+settlement (`ownName: true`). Both group their names by evidence, and neither invents one:
+use a recorded name, then the modern name of a real site occupied around 476, then the
+county's own name. The retained 476 revisions and other dates keep their own labels.
+Otherwise the county-head entry is exempt and keeps the county's name.
 
 At world compilation (`compileSites` in `js/world.js`) every settled county receives an
 ordered record list: authored slots first (never renumbered), then deterministic
@@ -264,7 +273,11 @@ the sea: a coastal-edge cell leaves the emblem hanging over the smoothed coastli
 so the point first walks toward the county centroid and then, where a concave coast
 blocks that ray, searches its own connected county fragment for clear land (the
 original cell stands only for islets and one-cell coastal strips). Generated slots keep the legacy plain-hash
-culture naming exactly (`FB.settlementName`, `FBDATA.settlementNames` in cultures.js)
+culture naming exactly (`FB.settlementName`, `FBDATA.settlementNames` in cultures.js;
+every culture settled in a bundled date needs a name set of its own or an ancestor's,
+because the shared `default` set is only plain descriptions; a set's optional `eras`
+gives other parts to dates that start in that era, read from the starting date and
+not the campaign's current era, so names never change during play)
 and take deterministic in-county points that spread across the county — each slot
 draws its own hash-derived angle and radius band scaled to the county, keeping a few
 cells clear of the other sites where the county allows it instead of stacking on the
@@ -787,6 +800,22 @@ Technology impact: `settlement_kinds` is none. Settlements grow, decline and fou
 places with development, war and devastation, not with a discovery; village, town
 and city need no research. A kind that names `requiresTech` is reached only once the
 county's realm knows it, and until then the site keeps its kind.
+
+### Names by ruling culture
+
+`data/place_names.js` holds the names one place had under different rulers.
+`FBDATA.placeNameGroups` lists the cultures of each name group and the first year it is in
+use, and a culture no group lists uses its nearest listed ancestor's. `FBDATA.placeNames`
+gives a county one entry per group, and `FBDATA.placeSiteNames` does the same for single
+settlements. An entry may age into another entry of its list after a year. The shipped
+table covers the counties of the Iberian peninsula and Mallorca with Latin, Arabic and
+Romance names; a place with no recorded name in a group has no entry for it.
+`js/place_names.js` owns the checks (`FB.placeNames.faults`) and the reads:
+`groupOf(culture, state, year)`,
+`entryFor(county, group)`, `aged(county, entryId, year)` and `headName(county, entryId)`.
+They are pure, draw no random numbers and write nothing. Mods extend the tables by id;
+fields are in `docs/MODDING.md` (Place names by ruling culture). Nothing in play reads
+the tables yet: a county's name is still the dated name its world resolves at activation.
 
 ## Presentation
 

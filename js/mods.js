@@ -2768,11 +2768,13 @@ window.FBMODS = window.FBMODS || [];
     validateConditionalModifiers(mod);
     validateLocalFolkProfiles(mod);
     validateSettlementKinds(mod);
+    validatePlaceNames(mod);
   }
   function applyLocalLife(mod) {
     applyConditionalModifiers(mod);
     applyLocalFolkProfiles(mod);
     applySettlementKinds(mod);
+    applyPlaceNames(mod);
   }
 
   /* ===== Local life: conditional modifier and effect key validator ===== */
@@ -2865,6 +2867,40 @@ window.FBMODS = window.FBMODS || [];
     return mod;
   }
   /* ===== end settlement kind validator ===== */
+
+  /* ===== Local life: place name validator ===== */
+  /* Mods may add or replace the name groups of cultures (placeNameGroups)
+     and the names of counties (placeNames) and settlements (placeSiteNames),
+     each merged by id: an entry the mod names replaces the one before it
+     whole. The roots stay out of the effective catalogue fingerprint until a
+     mod authors them. The checks are FB.placeNames.faults in
+     js/place_names.js, read on the staged catalogue, so a name may use a
+     group, culture, county or site the same mod adds. */
+  FB.placeNames.roots().forEach(function (key) {
+    PUBLIC_KEYS[key] = true;
+    if (authoringRoots.indexOf(key) < 0) authoringRoots.push(key);
+  });
+  function placeNameRoots(mod) {
+    return FB.placeNames.roots().filter(function (key) { return own(mod, key); });
+  }
+  function validatePlaceNames(mod) {
+    var touched = placeNameRoots(mod);
+    touched.forEach(function (key) {
+      if (!plainObject(mod[key])) fail(key, 'must be an object keyed by id.');
+    });
+    if (!touched.length) return mod;
+    var faults = FB.placeNames.faults(FBDATA);
+    if (faults.length) throw new Error(faults.slice(0, 6).join(' '));
+    return mod;
+  }
+  function applyPlaceNames(mod) {
+    placeNameRoots(mod).forEach(function (key) {
+      if (!plainObject(FBDATA[key])) FBDATA[key] = {};
+      mergeTable(FBDATA[key], mod[key]);
+    });
+    return mod;
+  }
+  /* ===== end place name validator ===== */
   /* ===== end local life validators ===== */
 
   /* Mod buildings merge by id, so check the composed table: known roles,

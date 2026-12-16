@@ -33,6 +33,9 @@ __pycache__/
 tools/osm_overpass_cache.json
 tools/geonames_cache/
 
+# Pleiades tables for tools/ancient_settlement_import.py (re-fetchable, large)
+tools/pleiades_cache/
+
 # Secrets
 .env
 .env.*

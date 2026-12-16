@@ -96,7 +96,7 @@ test('476 bookmark and free federate start preserve 867 and 1066 data',
             });
         }),
         sites:FB.world.sitesByProv.ravenna.list.filter(function (site) {
-          return site.authored;
+          return site.authored && site.site.indexOf('pleiades_') !== 0;
         }).map(function (site) {
           return site.site;
         }),

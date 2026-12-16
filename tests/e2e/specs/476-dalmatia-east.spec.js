@@ -9,7 +9,7 @@ dependsOnRuntime(__filename, [
   'data/bookmark_476_gaul_iberia.js', 'data/bookmark_476_africa.js',
   'data/political_institutions.js', 'data/story_campaigns.js', 'data/technology.js',
   'data/eras.js', 'data/systems.js', 'data/starts.js', 'data/cultures.js',
-  'data/counties.js', 'data/map_data.js', 'data/geographies.js',
+  'data/counties.js', 'data/county_names_476.js', 'data/map_data.js', 'data/geographies.js',
   'data/settlements.js', 'data/settlements_real.js',
   'js/world.js', 'js/model.js', 'js/institutions.js', 'js/religion.js', 'js/authority.js',
   'js/politics.js', 'js/governments.js', 'js/treasury.js', 'js/population.js',
@@ -42,7 +42,9 @@ test('476 smoke preserves authored eastern sites, communities, courts and genera
         return {
           names:region.provinces.map(function (p) { return [p.id, FB.world.byId[p.id].name]; }),
           sites:region.provinces.map(function (p) {
-            return FB.world.sitesByProv[p.id].list.filter(function (site) { return site.authored; })
+            return FB.world.sitesByProv[p.id].list.filter(function (site) {
+              return site.authored && site.site.indexOf('pleiades_') !== 0;
+            })
               .map(function (site) { return site.site; });
           }),
           heads:Object.keys(region.institutions).filter(function (id) { return region.institutions[id].officeId; })
@@ -68,10 +70,14 @@ test('476 smoke preserves authored eastern sites, communities, courts and genera
           p.communities[0].culture === p.culture && p.communities[0].religion === p.religion &&
           FB.countyCulture(s, p.id) === p.culture && FB.countyReligion(s, p.id) === p.religion;
       });
+      /* data/county_names_476.js renames the counties authored with a description. */
+      const current = FB.bookmark('476').provinces, renamed = [];
       const dated = region.provinces.every(function (p) {
-        return p.names.some(function (row) { return row.from <= 476 && row.to >= 476 && row.name === p.name; }) &&
-          FB.world.byId[p.id].name === p.name;
-      });
+        const now = current.find(function (row) { return row.id === p.id; });
+        if (now.name !== p.name) renamed.push(p.id);
+        return now.names.some(function (row) { return row.from <= 476 && row.to >= 476 && row.name === now.name; }) &&
+          FB.world.byId[p.id].name === now.name;
+      }) && renamed.sort().join() === 'ioannina,moson,szekesfehervar';
       const matchingSites = before.sites.every(function (sites, index) {
         return JSON.stringify(sites) === JSON.stringify(region.layouts[region.provinces[index].id].map(function (row) { return row.site; }));
       });

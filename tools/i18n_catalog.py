@@ -2240,6 +2240,25 @@ def extract_structured(inv: Inventory) -> None:
                 f"{geography_rel}:{name_node.line}",
                 f"Province {province_id}, period display name by year.", ()
             )
+    # A county's names by ruling culture are county labels too. A main
+    # settlement's own name stays a proper name, like every settlement name.
+    place_path = DATA / "place_names.js"
+    place_rel = place_path.relative_to(ROOT).as_posix()
+    places = node_object(find_assignment(place_path, "FBDATA", "placeNames")) or {}
+    for province_id, place_node in places.items():
+        place = node_object(place_node) or {}
+        for entry_node in node_array(place.get("names")) or []:
+            entry = node_object(entry_node) or {}
+            name_node = entry.get("name")
+            name = node_string(name_node)
+            entry_id = node_string(entry.get("id"))
+            if not name or not entry_id:
+                continue
+            inv.add(
+                f"province.{province_id}.name.place.{entry_id}", {"text": name},
+                f"{place_rel}:{name_node.line}",
+                f"Province {province_id}, display name under its {entry_id} rulers.", ()
+            )
 
     currency = node_object(
         find_assignment(DATA / "map_data.js", "FBDATA", "currency")
