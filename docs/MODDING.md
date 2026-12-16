@@ -6382,7 +6382,9 @@ culture-flavored parts in
 `FBDATA.settlementNames` (in `data/cultures.js`; the `settlementNames` mod key merges
 per-culture sets; a culture without one uses its nearest ancestor's, and the plain
 descriptive `default` set covers the rest, so give a new unrelated culture its own set
-with at least 16 distinct names). Size follows current development — the
+with at least 16 distinct names; an optional `eras` object, such as
+`"eras": { "late_antique": { "pre": [...], "suf": [...] } }`, replaces the parts for
+dates that start in that era). Size follows current development — the
 head grows village → town → city at dev 4/7, the second place becomes a town at 6 —
 never below an authored baseline kind. The "Go into town…" deed lists them and queues
 `visit_village` / `visit_town` / `visit_city` — ordinary event data whose options are

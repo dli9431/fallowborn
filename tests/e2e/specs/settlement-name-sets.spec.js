@@ -20,32 +20,59 @@ const { openGame } = require('../support/game/navigation');
 test('every culture settled in a bundled date has a usable settlement name set',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
+    /* Dates load on demand, so an unloaded one would go unchecked. */
+    const dates = ['451', '476', '493', '568', '634'];
+    await page.evaluate(function (ids) {
+      return new Promise(function (resolve, reject) {
+        FB.bookmarkSources.loadDates(ids, function (error) { if (error) reject(error); else resolve(); });
+      });
+    }, dates);
     const result = await page.evaluate(function () {
-      const sets = FBDATA.settlementNames, uncovered = {}, small = [];
+      const antique = {};
+      const sets = FBDATA.settlementNames, uncovered = {}, small = [], later = {};
+      /* Medieval and modern place-name languages: a late antique culture that
+         resolves to one of these needs its own set or a late antique form. */
+      const medieval = ['default', 'english', 'frankish', 'german', 'norman', 'gaelic', 'brezhon',
+        'iberian', 'occitan', 'andalusi', 'italian', 'lombard', 'rus', 'magyar'];
       let checked = 0;
       Object.keys(FBDATA.bookmarks).forEach(function (id) {
         FB.bookmarkRevisions(id).forEach(function (bookmark) {
           bookmark.provinces.forEach(function (province) {
             if (province.wasteland || !province.culture) return;
             checked++;
-            const covered = [province.culture].concat(FB.cultureLineage(province.culture))
-              .some(function (culture) { return !!sets[culture]; });
-            if (!covered) uncovered[id + ':' + province.culture] = 1;
+            if (FB.bookmarkEra(bookmark) === 'late_antique') antique[id] = 1;
+            const source = [province.culture].concat(FB.cultureLineage(province.culture))
+              .filter(function (culture) { return !!sets[culture]; })[0];
+            if (!source) uncovered[id + ':' + province.culture] = 1;
+            else if (FB.bookmarkEra(bookmark) === 'late_antique' && medieval.indexOf(source) >= 0 &&
+                !(sets[source].eras && sets[source].eras.late_antique)) {
+              later[id + ':' + province.culture + ' uses ' + source] = 1;
+            }
           });
         });
       });
-      Object.keys(sets).forEach(function (id) {
+      function measure(id, set) {
         const names = {};
-        sets[id].pre.forEach(function (pre) {
-          sets[id].suf.forEach(function (suf) { names[pre + suf] = 1; });
+        set.pre.forEach(function (pre) {
+          set.suf.forEach(function (suf) { names[pre + suf] = 1; });
         });
         /* Eight slots per county must find eight different names. */
         if (Object.keys(names).length < 16) small.push(id);
+      }
+      Object.keys(sets).forEach(function (id) {
+        measure(id, sets[id]);
+        Object.keys(sets[id].eras || {}).forEach(function (era) {
+          if (!FBDATA.eras[era]) small.push(id + ': unknown era ' + era);
+          measure(id + ':' + era, sets[id].eras[era]);
+        });
       });
-      return { checked:checked, uncovered:Object.keys(uncovered).sort(), small:small };
+      return { checked:checked, uncovered:Object.keys(uncovered).sort(),
+        later:Object.keys(later).sort(), small:small, antique:Object.keys(antique).sort() };
     });
     expect(result.checked).toBeGreaterThan(0);
+    expect(result.antique).toEqual(dates);
     expect(result.uncovered).toEqual([]);
+    expect(result.later).toEqual([]);
     expect(result.small).toEqual([]);
   });
 
@@ -101,6 +128,43 @@ test('attested ancient places follow the curated 476 settlements without reveali
     expect(result.revealed).toEqual([]);
     expect({ earlier:result.earlier, roma:result.roma, brindisi:result.brindisi })
       .toEqual({ earlier:0, roma:true, brindisi:true });
+  });
+
+test('a name set follows the era of the starting date and 476 has no medieval English or French names',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      function made(set) {
+        const names = {};
+        set.pre.forEach(function (pre) { set.suf.forEach(function (suf) { names[pre + suf] = 1; }); });
+        return names;
+      }
+      const frankish = FBDATA.settlementNames.frankish;
+      const medieval = made(frankish), antique = made(frankish.eras.late_antique);
+      const english = made(FBDATA.settlementNames.english), plain = made(FBDATA.settlementNames.default);
+      const before = FB.settlementName('frankish', 12345);
+      return new Promise(function (resolve, reject) {
+        FB.activateBookmark('476', null, function (error) {
+          if (error) { reject(error); return; }
+          const foreign = [];
+          let generated = 0;
+          FB.world.provs.forEach(function (province) {
+            if (province.wasteland) return;
+            FB.world.sitesByProv[province.id].list.forEach(function (site) {
+              if (site.site.indexOf('generated__') !== 0) return;
+              generated++;
+              if (english[site.name] || medieval[site.name] || plain[site.name])
+                foreign.push(province.id + ':' + site.name);
+            });
+          });
+          resolve({ before:!!medieval[before], during:!!antique[FB.settlementName('frankish', 12345)],
+            generated:generated, foreign:foreign });
+        });
+      });
+    });
+    expect({ before:result.before, during:result.during }).toEqual({ before:true, during:true });
+    expect(result.generated).toBeGreaterThan(0);
+    expect(result.foreign).toEqual([]);
   });
 
 test('generated names in the 476 Roman counties are Latin and distinct within a county',

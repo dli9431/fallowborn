@@ -7217,7 +7217,10 @@ window.FB = window.FB || {};
     const lineage = !names && FB.cultureLineage
       ? FB.cultureLineage(cultureId) : [];
     for (let i = 1; !names && i < lineage.length; i++) names = sets[lineage[i]];
-    const s = names || sets.default || { pre: ['New'], suf: ['town'] };
+    let s = names || sets.default || { pre: ['New'], suf: ['town'] };
+    /* A set can carry another form for the era the active date starts in, so
+       fifth-century Franks do not settle in medieval French villages. */
+    if (s.eras && FB.activeEra && ownKey(s.eras, FB.activeEra)) s = s.eras[FB.activeEra];
     // unsigned shift: a signed >> on large hashes goes negative and indexes nothing
     return s.pre[h % s.pre.length] + s.suf[(h >>> 4) % s.suf.length];
   };

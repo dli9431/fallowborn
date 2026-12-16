@@ -270,7 +270,9 @@ blocks that ray, searches its own connected county fragment for clear land (the
 original cell stands only for islets and one-cell coastal strips). Generated slots keep the legacy plain-hash
 culture naming exactly (`FB.settlementName`, `FBDATA.settlementNames` in cultures.js;
 every culture settled in a bundled date needs a name set of its own or an ancestor's,
-because the shared `default` set is only plain descriptions)
+because the shared `default` set is only plain descriptions; a set's optional `eras`
+gives other parts to dates that start in that era, read from the starting date and
+not the campaign's current era, so names never change during play)
 and take deterministic in-county points that spread across the county — each slot
 draws its own hash-derived angle and radius band scaled to the county, keeping a few
 cells clear of the other sites where the county allows it instead of stacking on the
