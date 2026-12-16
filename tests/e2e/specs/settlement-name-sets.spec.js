@@ -55,42 +55,38 @@ test('attested ancient places follow the curated 476 settlements without reveali
     const result = await page.evaluate(function () {
       return new Promise(function (resolve, reject) {
         function ancient(entry) { return entry.site.indexOf('pleiades_') === 0; }
-        const bookmark = FB.bookmark('476'), faults = [];
-        let places = 0;
-        bookmark.provinces.forEach(function (province) {
-          const rows = province.settlements || [], names = {};
-          if (rows.length > 8) faults.push(province.id + ': more than eight');
-          rows.forEach(function (row, index) {
-            const site = FBDATA.settlementSites[row.site], name = row.name.toLowerCase();
-            if (!site) { faults.push(province.id + ': no site ' + row.site); return; }
-            if (!ancient(row)) return;
-            places++;
-            if (!row.fill || row.kind !== 'village') faults.push(province.id + ': not a fill ' + row.site);
-            if (!index || names[name]) faults.push(province.id + ': head or repeat ' + row.name);
-            rows.slice(0, index).forEach(function (other) {
-              const at = FBDATA.settlementSites[other.site];
-              if (at && Math.abs(at.x - site.x) < .08 && Math.abs(at.y - site.y) < .08)
-                faults.push(province.id + ': ' + row.name + ' is at ' + other.name);
-            });
-          });
-          rows.forEach(function (row, index) {
-            if (index && !ancient(row) && ancient(rows[index - 1])) faults.push(province.id + ': curated after fill');
-          });
-        });
-        const earlier = FB.bookmark('476', 'baseline').provinces.filter(function (province) {
-          return (province.settlements || []).some(ancient);
-        }).length;
+        const baseline = FBDATA.settlementLayouts['476'];
+        const earlier = Object.keys(baseline).filter(function (id) { return baseline[id].some(ancient); }).length;
         FB.activateBookmark('476', null, function (error) {
           if (error) { reject(error); return; }
-          const revealed = [];
-          let generated = 0;
-          bookmark.provinces.forEach(function (province) {
+          const faults = [], revealed = [];
+          let places = 0, generated = 0;
+          /* Layouts join the counties at activation, not in FB.bookmark. */
+          FBDATA.provinces.forEach(function (province) {
             const info = FB.world.sitesByProv[province.id];
             if (province.wasteland || !info) return;
-            const curated = (province.settlements || []).filter(function (row) { return !row.fill; }).length;
-            /* Two or three places by default, one more at development 3, 5, 7
-               and 9, or every curated place when there are more. */
-            if (FB.settlementVisibleCount(null, province.id) > Math.max(curated, 7)) revealed.push(province.id);
+            const rows = province.settlements || [], names = {};
+            if (rows.length > 8) faults.push(province.id + ': more than eight');
+            rows.forEach(function (row, index) {
+              const site = FBDATA.settlementSites[row.site], name = row.name.toLowerCase();
+              if (!site) { faults.push(province.id + ': no site ' + row.site); return; }
+              if (!ancient(row)) {
+                if (index && ancient(rows[index - 1])) faults.push(province.id + ': curated after fill');
+                names[name] = true;
+                return;
+              }
+              places++;
+              if (!row.fill || row.kind !== 'village') faults.push(province.id + ': not a fill ' + row.site);
+              if (!index || names[name]) faults.push(province.id + ': head or repeat ' + row.name);
+              names[name] = true;
+              rows.slice(0, index).forEach(function (other) {
+                const at = FBDATA.settlementSites[other.site];
+                if (at && Math.abs(at.x - site.x) < .08 && Math.abs(at.y - site.y) < .08)
+                  faults.push(province.id + ': ' + row.name + ' is at ' + other.name);
+              });
+            });
+            /* Only curated places force a slot to show from the start. */
+            if (info.authored !== rows.filter(function (row) { return !row.fill; }).length) revealed.push(province.id);
             generated += info.list.filter(function (site) { return !site.authored; }).length;
           });
           resolve({ faults:faults, places:places, earlier:earlier, revealed:revealed, generated:generated,
