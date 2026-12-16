@@ -804,11 +804,14 @@ county's realm knows it, and until then the site keeps its kind.
 ### Names by ruling culture
 
 `data/place_names.js` holds the names one place had under different rulers.
-`FBDATA.placeNameGroups` lists the cultures of each name group, and a culture no group
-lists uses its nearest listed ancestor's. `FBDATA.placeNames` gives a county one entry
-per group, and `FBDATA.placeSiteNames` does the same for single settlements. An entry
-may age into another entry of its list after a year. `js/place_names.js` owns the checks
-(`FB.placeNames.faults`) and the reads: `groupOf(culture, state)`,
+`FBDATA.placeNameGroups` lists the cultures of each name group and the first year it is in
+use, and a culture no group lists uses its nearest listed ancestor's. `FBDATA.placeNames`
+gives a county one entry per group, and `FBDATA.placeSiteNames` does the same for single
+settlements. An entry may age into another entry of its list after a year. The shipped
+table covers the counties of the Iberian peninsula and Mallorca with Latin, Arabic and
+Romance names; a place with no recorded name in a group has no entry for it.
+`js/place_names.js` owns the checks (`FB.placeNames.faults`) and the reads:
+`groupOf(culture, state, year)`,
 `entryFor(county, group)`, `aged(county, entryId, year)` and `headName(county, entryId)`.
 They are pure, draw no random numbers and write nothing. Mods extend the tables by id;
 fields are in `docs/MODDING.md` (Place names by ruling culture). Nothing in play reads

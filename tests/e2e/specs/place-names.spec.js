@@ -23,9 +23,23 @@ test('the shipped tables are valid and cultures find their group through ancesto
     const before = JSON.stringify([FBDATA.placeNameGroups, FBDATA.placeNames, FBDATA.placeSiteNames]);
     const groups = {};
     ['roman', 'hispano_roman', 'gallo_roman', 'arabic', 'andalusi', 'berber', 'moorish', 'iberian',
-      'gothic', 'suevic', 'norse', 'no_such_culture'].forEach(function (id) { groups[id] = names.groupOf(id); });
+      'basque', 'gothic', 'suevic', 'norse', 'no_such_culture'].forEach(function (id) {
+      groups[id] = names.groupOf(id, undefined, 1000);
+    });
+    function county(id, culture, year) {
+      const entry = names.entryFor(id, names.groupOf(culture, undefined, year));
+      const at = entry && names.aged(id, entry.id, year);
+      return at && [at.name, names.headName(id, at.id)];
+    }
     return {
-      faults:names.faults(FBDATA), groups:groups, none:names.groupOf(null),
+      faults:names.faults(FBDATA), groups:groups, none:names.groupOf(null, undefined, 1000),
+      // Later names do not reach back: a Basque or Berber king of 480 changes none.
+      early:[names.groupOf('basque', undefined, 480), names.groupOf('berber', undefined, 480),
+        names.groupOf('hispano_roman', undefined, 480)],
+      iberia:[county('sevilla', 'hispano_roman', 480), county('sevilla', 'gothic', 600),
+        county('sevilla', 'andalusi', 867), county('sevilla', 'iberian', 1250),
+        county('aragon', 'arabic', 800), county('murcia', 'andalusi', 800), county('murcia', 'andalusi', 867),
+        county('coruna', 'iberian', 1100), county('coruna', 'iberian', 1241), county('urgell', 'arabic', 800)],
       unlisted:[names.entryFor('no_such_county', 'latin'), names.entry('no_such_county', 'latin'),
         names.aged('no_such_county', 'latin', 900), names.headName('no_such_county', 'latin')],
       pure:rng === FB.getRngState() &&
@@ -35,9 +49,13 @@ test('the shipped tables are valid and cultures find their group through ancesto
   expect(result).toEqual({
     faults:[],
     groups:{ roman:'latin', hispano_roman:'latin', gallo_roman:'latin', arabic:'arabic', andalusi:'arabic',
-      berber:'arabic', moorish:'mauri', iberian:'iberian_romance', gothic:null, suevic:null, norse:null,
-      no_such_culture:null },
-    none:null, unlisted:[null, null, null, null], pure:true
+      berber:'arabic', moorish:'mauri', iberian:'iberian_romance', basque:'iberian_romance', gothic:null,
+      suevic:null, norse:null, no_such_culture:null },
+    none:null, early:[null, null, 'latin'],
+    iberia:[['Hispalis', 'Hispalis'], null, ['Ishbiliya', 'Ishbiliya'], ['Sevilla', 'Sevilla'],
+      ['Araghun', 'Jaqa'], ['Tudmir', 'Tudmir'], ['Mursiya', 'Mursiya'], ['Faro', 'Faro'],
+      ['A Coruña', 'A Coruña'], null],
+    unlisted:[null, null, null, null], pure:true
   });
 });
 
@@ -47,20 +65,21 @@ test('two JSON mods add their own groups, names, ageing and settlement names', a
     const names = FB.placeNames;
     function id(entry) { return entry && entry.id; }
     return {
-      york:{ group:names.groupOf('norse'), norse:id(names.entryFor('york', names.groupOf('norse'))),
+      york:{ group:names.groupOf('norse', undefined, 866), before:names.groupOf('norse', undefined, 865),
+        norse:id(names.entryFor('york', 'e2e_norse_towns')),
         // No group uses the English entry, so no culture takes it over by itself.
-        english:names.entryFor('york', names.groupOf('english')),
+        english:names.entryFor('york', names.groupOf('english', undefined, 900)),
         head:names.headName('york', 'norse'), aged:id(names.aged('york', 'norse', 1400)) },
-      london:{ group:names.groupOf('e2e_londoner'), parent:names.groupOf('english'),
+      london:{ group:names.groupOf('e2e_londoner', undefined, 480), parent:names.groupOf('english', undefined, 900),
         entry:id(names.entryFor('london', 'e2e_saxon')),
         aged:[800, 886, 887, 1100, 1101].map(function (year) { return id(names.aged('london', 'early', year)); }),
         heads:['early', 'burh', 'late'].map(function (entry) { return names.headName('london', entry); }) },
       site:FBDATA.placeSiteNames.york.names[0].name,
-      shippedGroups:FBDATA.placeNameGroups.latin, faults:names.faults(FBDATA)
+      shippedGroups:FBDATA.placeNameGroups.latin.cultures, faults:names.faults(FBDATA)
     };
   });
   expect(result).toEqual({
-    york:{ group:'e2e_norse_towns', norse:'norse', english:null, head:'Jorvik', aged:'norse' },
+    york:{ group:'e2e_norse_towns', before:null, norse:'norse', english:null, head:'Jorvik', aged:'norse' },
     london:{ group:'e2e_saxon', parent:null, entry:'early',
       aged:['early', 'early', 'burh', 'burh', 'late'], heads:[null, 'Lunden', null] },
     site:'Eoforwicceaster', shippedGroups:['roman'], faults:[]
@@ -79,8 +98,9 @@ test('a faulty table is refused by name before anything changes', async function
       notTable:{ name:'Faulty', placeNames:[] },
       county:{ name:'Faulty', placeNames:{ no_such_county:{ names:[good] } } },
       site:{ name:'Faulty', placeSiteNames:{ no_such_site:{ names:[good] } } },
-      culture:{ name:'Faulty', placeNameGroups:{ probe:['no_such_culture'] } },
-      sharedCulture:{ name:'Faulty', placeNameGroups:{ probe:['roman'] } },
+      culture:{ name:'Faulty', placeNameGroups:{ probe:{ cultures:['no_such_culture'] } } },
+      sharedCulture:{ name:'Faulty', placeNameGroups:{ probe:{ cultures:['roman'] } } },
+      from:{ name:'Faulty', placeNameGroups:{ probe:{ from:'early', cultures:['norse'] } } },
       empty:county([]),
       group:county([{ id:'one', name:'One', group:'no_such_group' }]),
       sameId:county([good, { id:'one', name:'Two' }]),
@@ -98,7 +118,7 @@ test('a faulty table is refused by name before anything changes', async function
   });
   const paths = {
     notTable:'placeNames', county:'placeNames.no_such_county', site:'placeSiteNames.no_such_site',
-    culture:'placeNameGroups.probe[0]', sharedCulture:'placeNameGroups', empty:'placeNames.york.names',
+    culture:'placeNameGroups.probe.cultures[0]', sharedCulture:'placeNameGroups', from:'placeNameGroups.probe.from', empty:'placeNames.york.names',
     group:'placeNames.york.names[0].group', sameId:'placeNames.york.names[0]', sameGroup:'placeNames.york.names',
     untilAlone:'placeNames.york.names', unknownTarget:'placeNames.york.names', circle:'placeNames.york.names',
     markup:'placeNames.york.names[0].name', field:'placeNames.york.colour'

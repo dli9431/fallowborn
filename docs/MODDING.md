@@ -4691,9 +4691,10 @@ is skipped and the head becomes a town as before.
 `data/place_names.js` holds three tables. A mod adds or replaces whole entries by id under
 the same three keys.
 
-`FBDATA.placeNameGroups` maps a group id to the cultures that use its names. A culture
-belongs to one group at most. A culture no group lists uses the group of its nearest listed
-ancestor, and one with no listed ancestor has no names of its own.
+`FBDATA.placeNameGroups` maps a group id to its `cultures`, the cultures that use its
+names, and optionally to `from`, the first year the group is in use. A culture belongs to
+one group at most. A culture no group lists uses the group of its nearest listed ancestor.
+One with no listed ancestor, or whose group is not in use yet, has no names of its own.
 
 `FBDATA.placeNames` maps a county id to its names:
 
@@ -4719,7 +4720,7 @@ anything changes, with a message such as `Invalid data at placeNames.york.names[
 ```json
 {
   "name": "Norse names for York",
-  "placeNameGroups": { "norse_towns": ["norse"] },
+  "placeNameGroups": { "norse_towns": { "from": 866, "cultures": ["norse"] } },
   "placeNames": {
     "york": {
       "head": true,

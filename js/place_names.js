@@ -81,12 +81,15 @@
       test:function (names) { return groupsDistinct(names) && agingHolds(names); } };
   }
   var GROUPS = { type:'object', keys:{ pattern:ID, maxLength:40 },
-    values:{ type:'array', minItems:1, unique:true, items:{ type:'string', ref:{ table:'cultures' } } },
+    values:{ type:'object', fields:{
+      from:{ type:'integer', min:1, max:3000, optional:'absent' },
+      cultures:{ type:'array', minItems:1, unique:true, items:{ type:'string', ref:{ table:'cultures' } } }
+    } },
     /* A culture in two groups would have two names for one place. */
     test:function (table) {
       var seen = Object.create(null);
       return Object.keys(table).every(function (id) {
-        return table[id].every(function (culture) {
+        return table[id].cultures.every(function (culture) {
           if (seen[culture]) return false;
           return (seen[culture] = true);
         });
@@ -119,12 +122,16 @@
     return null;
   }
   /* The name group of a culture: its own, else its nearest listed ancestor's.
-     A lineage starts with the culture itself. */
-  function groupOf(culture, state) {
+     A lineage starts with the culture itself. A group not yet in use in the
+     given year gives null, so its cultures leave every name alone. */
+  function groupOf(culture, state, year) {
     var table = FBDATA.placeNameGroups || {}, ids = Object.keys(table);
     var lineage = culture ? FB.cultureLineage(culture, state) : [];
     for (var i = 0; i < lineage.length; i++) {
-      for (var j = 0; j < ids.length; j++) if (table[ids[j]].indexOf(lineage[i]) >= 0) return ids[j];
+      for (var j = 0; j < ids.length; j++) {
+        var group = table[ids[j]];
+        if (group.cultures.indexOf(lineage[i]) >= 0) return group.from !== undefined && year < group.from ? null : ids[j];
+      }
     }
     return null;
   }

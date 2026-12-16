@@ -3,7 +3,7 @@
   "cultures": {
     "e2e_londoner": { "name": "Londoner", "parent": "english" }
   },
-  "placeNameGroups": { "e2e_saxon": ["e2e_londoner"] },
+  "placeNameGroups": { "e2e_saxon": { "cultures": ["e2e_londoner"] } },
   "placeNames": {
     "london": {
       "names": [
