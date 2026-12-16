@@ -5,6 +5,7 @@ dependsOnRuntime(__filename, [
   'data/cultures.js',
   'data/bookmark_manifest.js',
   'data/settlements_ancient.js',
+  'data/settlement_heads_476.js',
   'data/bookmark_476_wider.js',
   'data/bookmark_476_wider_identities.js',
   'data/bookmark_1066_inhabited.js'
@@ -165,6 +166,37 @@ test('a name set follows the era of the starting date and 476 has no medieval En
     expect({ before:result.before, during:result.during }).toEqual({ before:true, during:true });
     expect(result.generated).toBeGreaterThan(0);
     expect(result.foreign).toEqual([]);
+  });
+
+test('476 main settlements have place names while their counties keep the descriptive labels',
+  async function ({ page }, testInfo) {
+    await openGame(page, testInfo);
+    const result = await page.evaluate(function () {
+      const described = new RegExp('\\b(communities|community|settlements|households|coast|coastal|shore|district|districts|' +
+        'lower|middle|upper|inner|outer|northern|southern|eastern|western|central|southeastern|northwestern|' +
+        'southwestern|valley|interior|plateau|uplands|highlands|foothills|basin|plain|downs|oasis|oases|mouth|' +
+        'lake|lakes|delta|crossings|channels|estuary|approaches|stronghold|headwaters|confluence)\\b', 'i');
+      return new Promise(function (resolve, reject) {
+        FB.activateBookmark('476', null, function (error) {
+          if (error) { reject(error); return; }
+          const labels = [];
+          FB.world.provs.forEach(function (province) {
+            if (province.wasteland) return;
+            FB.world.sitesByProv[province.id].list.forEach(function (site) {
+              if (described.test(site.name)) labels.push(province.id + ':' + site.name);
+            });
+          });
+          const place = FB.world.byId.hannover, head = FB.world.sitesByProv.hannover.list[0];
+          resolve({ labels:labels, county:place.name, head:head.name, site:head.site,
+            shared:FBDATA.settlementSites.hannover_outer_476.names[0].name,
+            baseline:FBDATA.settlementLayouts['476'].hannover[0].name });
+        });
+      });
+    });
+    expect(result.labels).toEqual([]);
+    expect({ county:result.county, head:result.head, site:result.site, shared:result.shared, baseline:result.baseline })
+      .toEqual({ county:'Leine communities', head:'Tulifurdum', site:'hannover_outer_476',
+        shared:'Leine communities', baseline:'Leine communities' });
   });
 
 test('generated names in the 476 Roman counties are Latin and distinct within a county',

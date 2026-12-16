@@ -2564,6 +2564,8 @@ province objects; mods merge full objects as before:
   generated name/location, but it does not force early visibility — development
   reveals it on the normal thresholds (the shipped
   `data/settlements_real.js` uses this for its OpenStreetMap-derived fill).
+  An entry may add `"ownName": true` to keep its own `name` when the shared site has
+  dated `names`, so one date can call a site something other dates do not.
 - Adjacency is computed automatically from the generated shapes. For connections across
   water, add a `straits` pair. Field armies treat an unclassified pair as a `narrow`
   crossing. To opt into a slower passage, add the same lexicographically sorted county

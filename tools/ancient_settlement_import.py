@@ -59,7 +59,7 @@ LANGUAGES = {'la': 0, '': 0, 'grc': 1, 'grc-latn': 1}
 BAD_NAME = re.compile(
     r"[^A-Za-z -]|\b(Ad|In|Sub|Contra|Phrourion|Inter|Trans|Super|Ab|Fl|Flumen|Fluvio|Fluvius|"
     r"Fanum|Villa|Statio|Mutatio|Mansio|Fines|Mons|Monte|Insula|Promunturium|"
-    r"Potamos|Limen|Akra|Templum|Lacus|et|or|of|the)\b|\b[IVXL]+\b")
+    r"[Pp]otamos|Limen|Akra|Templum|Lacus|et|or|of|the)\b|\b[IVXL]+\b")
 COMMON_NOUNS = {
     'Aquae', 'Augusta', 'Augustae', 'Castellum', 'Castra', 'Colonia', 'Fossa',
     'Horrea', 'Municipium', 'Portus', 'Praesidium', 'Praetorium', 'Salinae',

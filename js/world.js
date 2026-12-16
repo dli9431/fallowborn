@@ -586,7 +586,7 @@ window.FB = window.FB || {};
         var renamed = null;
         for (var si = 0; si < next.settlements.length; si++) {
           var entry = next.settlements[si];
-          if (!entry || typeof entry.site !== 'string') continue;
+          if (!entry || typeof entry.site !== 'string' || entry.ownName === true) continue;
           var site = ownKey(siteTable, entry.site) ? siteTable[entry.site] : null;
           var siteName = FB.datedPlaceName(site && site.names !== undefined ? site.names
             : ownKey(siteNames, entry.site) ? siteNames[entry.site] : null,
