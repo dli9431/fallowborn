@@ -452,10 +452,29 @@ FBDATA.cultureDoctrineDefaults = {
 };
 
 /* Settlement name parts per culture — combined pre+suf deterministically by
-   FB.settlementsOf (no RNG draw, so saves stay stable). 'default' covers any
-   culture without its own set. */
+   FB.settlementsOf (no RNG draw, so saves stay stable). A culture without its
+   own set uses its nearest ancestor's. 'default' covers the rest with plain
+   descriptions that suit any region, so it must not imitate one language's
+   place names. Every culture settled in a bundled date needs a set of its own
+   or an ancestor's (tests/e2e/specs/settlement-name-sets.spec.js). */
 FBDATA.settlementNames = {
-  default:  { pre:['Nor','Sud','Alt','Mid','Over','East','West','Kirk','Holm','Thorn'], suf:['wick','stead','mark','field','bridge','haven','ford','combe','shaw','gate'] },
+  default:  { pre:['Upper ','Lower ','Old ','New ','North ','South ','East ','West ','Long ','Broad ','High ','Far ','Near ','Great ','Little ','White '], suf:['Ford','Spring','Meadow','Landing','Pasture','Crossing','Well','Ridge','Bend','Field','Orchard','Hollow','Stone','Bank','Grove','Hearth'] },
+  /* Late antique sets. The Latin ones join a Roman family name to an estate
+     ending (Corneliana, Aureliacum) or a Celtic element (Iuliobriga); they are
+     plausible forms, not attested places. Communities whose own place names
+     are unknown get plain descriptions instead of an invented language. */
+  roman:    { pre:['Aureli','Corneli','Valeri','Iuli','Flavi','Claudi','Octavi','Antoni','Pomponi','Semproni','Servili','Caecili','Aemili','Fabi','Licini','Marci','Calpurni','Domiti','Cassi','Iuni','Luci','Publili','Quincti','Sergi','Terenti','Tulli','Vibi','Petroni','Papiri','Ovidi','Manli','Livi','Hostili','Gelli','Fulvi','Decimi','Curti','Cluenti','Calvisi','Avidi','Anici','Albini','Acili','Vetti'], suf:['anum','ana','anis','anae'] },
+  gallo_roman: { pre:['Novi','Iuli','Claudi','Aureli','Flori','Corneli','Victori','Pauli','Luci','Albini','Cassi','Domiti','Gemini','Antoni','Magni','Sabini','Marci','Carisi','Silvi','Ruffi','Latini','Priscini','Severi','Campani'], suf:['acum','omagus','oialum','odurum','obriga','oritum','odunum'] },
+  hispano_roman: { pre:['Iuli','Flavi','Aureli','Corneli','Valeri','Semproni','Caesari','Claudi','Octavi','Pompei','Lucreti','Fabi','Licini','Marci','Postumi','Servili','Quinti','Terenti','Aemili','Cecili','Baebi','Sertori','Antoni','Publici'], suf:['ana','obriga','anum','anis','anae'] },
+  gothic:   { pre:['Theuda','Amala','Gunthi','Wulfi','Airmana','Frithu','Hildi','Balthi','Sigi','Guda','Waldi','Harja','Marha','Athala','Thiudi','Raihta'], suf:['haims','burgs','thaurp','weihs','gards','staths','marka','akrs'] },
+  vistula_476: { pre:['Upper ','Lower ','Old ','New ','Long ','Broad ','High ','Far ','Alder ','Birch ','Oak ','Amber '], suf:['Clearing','Ford','Meadow','Bend','Bank','Spring','Marsh','Hearth','Landing','Field'] },
+  dnieper_476: { pre:['Upper ','Lower ','Old ','New ','Long ','Broad ','High ','Far ','Pine ','Birch ','Elm ','Black '], suf:['Clearing','Rapids','Meadow','Bend','Bank','Spring','Ravine','Hearth','Landing','Field'] },
+  horn_coastal_476: { pre:['Upper ','Lower ','Old ','New ','North ','South ','Far ','Near ','Coral ','Incense ','White ','Red '], suf:['Anchorage','Landing','Shore','Well','Point','Creek','Market','Spring','Bay','Strand'] },
+  oghuric_476: { pre:['Kara','Ak','Sary','Kok','Kum','Boz','Uzun','Altyn','Bel','Tuz','Ulu','Kyzyl'], suf:['su','tau','kol','bulak','tepe','yurt','ordu','say'] },
+  central_steppe_476: { pre:['Kara','Ak','Sary','Kok','Kum','Boz','Uzun','Altyn','Tas','Tuz','Ulu','Jety'], suf:['su','tau','kol','bulak','tobe','yurt','ordu','say'] },
+  indus_476: { pre:['Deva','Naga','Brahma','Sindhu','Vira','Dharma','Rudra','Surya','Mitra','Nanda','Hamsa','Padma','Jaya','Loha','Simha','Gandha'], suf:['pura','grama','nagara','kota','sthala','vana','tirtha','palli'] },
+  sahelian_476: { pre:['Dama','Sira','Tama','Kala','Nio','Sama','Fara','Bana','Wara','Dia','Gana','Kara','Soro','Mara','Dala','Kumbi'], suf:['dugu','koro','ba','bugu','kunda','ni','so','la'] },
+  abyssinian: { pre:['Addi ','May ','Enda ','Amba ','Debre ','Beta '], suf:['Qirqos','Samuel','Tsion','Haro','Seglamen','Qeyih','Berhan','Dima','Hawzen','Tekle','Abuna'] },
   frankish: { pre:['Mont','Beau','Char','Fontaine','Clair','Vaux','Roche','Bel','Sauv','Ville','Auber','Cour','Neuf','Long','Champ','Fres'], suf:['court','mont','ville','bourg','neuf','ay','oy','illac','son','ruel','liers','mer','gny','lay'] },
   german:   { pre:['Alten','Rothen','Grun','Stein','Wald','Eber','Neu','Hoch','Kirch','Berg','Schwarz','Linden'], suf:['heim','dorf','burg','bach','feld','hausen','stadt','berg','bruck','hafen','ingen','wald'] },
   norman:   { pre:['Mont','Beau','Font','Clair','Val','Saint','Roche','Belle','Longue','Neuf','Grand','Bois'], suf:['ville','bourg','court','mesnil','mont','tot','bec','fleur','mare','hou','vast','ry'] },

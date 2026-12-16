@@ -6380,7 +6380,9 @@ enters a save). `FB.settlementsOf` returns the currently visible records as
 the curated (non-`fill`) authored count, and generated names still come from
 culture-flavored parts in
 `FBDATA.settlementNames` (in `data/cultures.js`; the `settlementNames` mod key merges
-per-culture sets, `default` covers the rest). Size follows current development — the
+per-culture sets; a culture without one uses its nearest ancestor's, and the plain
+descriptive `default` set covers the rest, so give a new unrelated culture its own set
+with at least 16 distinct names). Size follows current development — the
 head grows village → town → city at dev 4/7, the second place becomes a town at 6 —
 never below an authored baseline kind. The "Go into town…" deed lists them and queues
 `visit_village` / `visit_town` / `visit_city` — ordinary event data whose options are

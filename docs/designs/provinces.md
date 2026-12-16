@@ -264,7 +264,9 @@ the sea: a coastal-edge cell leaves the emblem hanging over the smoothed coastli
 so the point first walks toward the county centroid and then, where a concave coast
 blocks that ray, searches its own connected county fragment for clear land (the
 original cell stands only for islets and one-cell coastal strips). Generated slots keep the legacy plain-hash
-culture naming exactly (`FB.settlementName`, `FBDATA.settlementNames` in cultures.js)
+culture naming exactly (`FB.settlementName`, `FBDATA.settlementNames` in cultures.js;
+every culture settled in a bundled date needs a name set of its own or an ancestor's,
+because the shared `default` set is only plain descriptions)
 and take deterministic in-county points that spread across the county — each slot
 draws its own hash-derived angle and radius band scaled to the county, keeping a few
 cells clear of the other sites where the county allows it instead of stacking on the
