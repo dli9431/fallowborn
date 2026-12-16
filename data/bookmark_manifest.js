@@ -155,6 +155,7 @@ if (FB.bookmarkSources && FB.bookmarkSources.manifest) FB.bookmarkSources.manife
     ]},
     {after:'data/communal_revisions.js', files:[
       ['data/settlement_heads_476.js',['476']],
+      ['data/county_names_476.js',['476']],
       ['data/settlements_ancient.js',['476']],
       ['data/story_ruler_agendas.js',['476','1204']],
       ['data/story_ruler_agendas_568.js',['568']],

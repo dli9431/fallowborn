@@ -255,11 +255,13 @@ the normal generated fallback is preserved.
 The 476 world fills its slots from Pleiades instead, because GeoNames cannot name an
 ancient place: `tools/ancient_settlement_import.py` writes `data/settlements_ancient.js`
 (CC BY 3.0), a dated source appended after the curated 476 rows with the same
-`fill: true` rules. Where a 476 county has only a description for a name ("Leine
-communities"), the county keeps it and `data/settlement_heads_476.js` names the main
-settlement (`ownName: true`), with recorded names and illustrative ones in separate
-tables.
-The county-head entry is exempt and keeps the county's name.
+`fill: true` rules. Many 476 counties were authored with a description ("Leine
+communities"). For the current 476 revision `data/county_names_476.js` replaces it with a
+period name for the county and its realm, and `data/settlement_heads_476.js` names the main
+settlement (`ownName: true`). Both group their names by evidence, and neither invents one:
+use a recorded name, then the modern name of a real site occupied around 476, then the
+county's own name. The retained 476 revisions and other dates keep their own labels.
+Otherwise the county-head entry is exempt and keeps the county's name.
 
 At world compilation (`compileSites` in `js/world.js`) every settled county receives an
 ordered record list: authored slots first (never renumbered), then deterministic

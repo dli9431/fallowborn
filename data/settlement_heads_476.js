@@ -2,22 +2,25 @@ FB.bookmarkSources.stage({"source":"data/settlement_heads_476.js","bookmarks":["
 /* =========================================================================
    Fallowborn - MAIN SETTLEMENT NAMES FOR THE CURRENT 476 WORLD
    =========================================================================
-   Many 476 counties carry an English description ("Leine communities")
-   because no county name is attested. The county keeps that description; its
-   main settlement takes a place name here. Only the name of the layout's first
-   row changes: site, position, kind and every saved reference stay, and
-   ownName keeps the row from taking the shared site's dated name. Other dates
-   and the retained 476 baseline are untouched.
+   Many 476 counties were authored with an English description ("Leine
+   communities") that their main settlement repeated. The main settlement
+   takes a place name here; data/county_names_476.js names the county. Only
+   the name of the layout's first row changes: site, position, kind and every
+   saved reference stay, and ownName keeps the row from taking the shared
+   site's dated name. Other dates and the retained 476 baseline are untouched.
+
+   No name here is invented. Prefer a recorded name, then a real site
+   occupied around 476, then the county's own name.
 
    This file loads before data/settlements_ancient.js, which skips a place
    whose name a county already has. Where both name one place, spell it the
    same way here. */
 'use strict';
 var HEADS = {
-  /* Recorded in an ancient or early medieval source, or the accepted name of
-     a site in or near the county's main settlement. Several identifications
-     are debated, above all those of Ptolemy's places beyond the Rhine and
-     Danube, and some names are older or somewhat later than 476. */
+  /* Recorded in an ancient or early medieval source in or near the county.
+     Several identifications are debated, above all those of Ptolemy's places
+     beyond the Rhine and Danube and in Ireland, and some names are older or
+     first written down some centuries later than 476. */
   recorded:{
     /* Hispania */
     ourense:'Aurium', oviedo:'Lucus Asturum', zamora:'Ocelum Duri', burgos:'Deobrigula',
@@ -29,73 +32,80 @@ var HEADS = {
     caen:'Aregenua', blois:'Blesae', quimper:'Aquilonia', le_puy:'Anicium',
     nancy:'Tullum', luxembourg:'Andethanna', liege:'Atuatuca', utrecht:'Traiectum',
     amsterdam:'Flevum', freiburg:'Tarodunum', munich:'Bratananium', frankfurt:'Nida',
-    wurzburg:'Uburzis',
+    wurzburg:'Uburzis', bruges:'Portus Epatiaci', st_brieuc:'Reginca', ulm:'Guntia',
     /* Africa and Egypt */
     tahert:'Columnata', sale:'Sala', barqa:'Barke', rosetta:'Bolbitine',
     luxor:'Diospolis Magna', ghadames_oasis:'Cidamus', awjila_oasis:'Augila',
-    siwa_oasis:'Ammon', dongola:'Tungul', zeila:'Avalites',
+    siwa_oasis:'Ammon', dongola:'Tungul', zeila:'Avalites', soba:'Alwa',
+    aghmat:'Aghmat', sijilmasa:'Sijilmasa',
     /* Danube, Balkans and Pontus */
     szekesfehervar:'Gorsium', moson:'Ad Flexum', ioannina:'Dodona', ras:'Arsa',
     bosna:'Aquae Sulphurae', bratislava:'Gerulata', gyula:'Apulum', cluj:'Napoca',
-    tmutarakan:'Hermonassa', sukhumi:'Sebastopolis',
+    tmutarakan:'Hermonassa', sukhumi:'Sebastopolis', etelkoz:'Turris', sarkel:'Tanais',
+    magas:'Biraparach', samandar:'Balanjar',
     /* Britain and Ireland */
+    cornwall:'Durocornavis', cardigan:'Bremia',
     tamworth:'Letocetum', nottingham:'Margidunum', worcester:'Vertis', warwick:'Alauna',
     northampton:'Bannaventa', bedford:'Magiovinium', cambridge:'Duroliponte',
     stamford:'Durobrivae', gwynedd:'Seguntium', cardiff:'Tamium', scarborough:'Delgovicia',
     bamburgh:'Din Guaire', durham:'Longovicium', lancaster:'Calunium', stirling:'Iudeu',
-    glasgow:'Cathures', whithorn:'Lucopibia', ipswich:'Combretovium', lewes:'Mutuantonis',
-    scone:'Orrea', aberdeen:'Devana', elgin:'Pinnata Castra', iona:'Hii',
-    cashel:'Caisel', ulaid:'Rath Mor', tir_eoghain:'Ailech', tara:'Temair',
-    dublin:'Ath Cliath', kilkenny:'Belach Gabrain', wexford:'Ferna', tuam:'Tuaim',
-    roscommon:'Cruachan', limerick:'Inis Sibtonn', cork:'Corcach',
+    glasgow:'Coria', whithorn:'Lucopibia', ipswich:'Combretovium', lewes:'Mutuantonis',
+    scone:'Orrea', dundee:'Tameia', aberdeen:'Devana', elgin:'Tuesis',
+    inverness:'Airchartdan', iona:'Hii',
+    cashel:'Caisel', ulaid:'Dun Lethglaise', tir_eoghain:'Clochar', tara:'Temair',
+    dublin:'Eblana', kilkenny:'Dunum', wexford:'Manapia', tuam:'Regia',
+    roscommon:'Cruachain', limerick:'Macolicum',
     /* Germania and the north */
     bremen:'Fabiranum', hamburg:'Treva', hannover:'Tulifurdum', braunschweig:'Tulisurgium',
     magdeburg:'Mesuium', erfurt:'Bicurgium', leipzig:'Aregelia', meissen:'Lupfurdum',
+    lubeck:'Marionis', veligrad:'Felicia', nitra:'Nitrava', plzen:'Marobudum',
+    budejovice:'Meliodunum',
     olomouc:'Eburum', brno:'Eburodunum', praha:'Casurgis', mecklenburg:'Laciburgium',
     krakow:'Carrodunum', wroclaw:'Budorigum', gdansk:'Gothiscandza',
+    gniezno:'Setidava', plock:'Ascaucalis', szczecin:'Viritium',
+    kiev:'Azagarium', pereyaslavl:'Serimum', tartu:'Tarbatu',
     hedeby:'Sliesthorp', roskilde:'Hleidra',
-    /* Mesopotamia, Iran, the Caucasus and Arabia */
+    /* Mesopotamia, Iran, the Caucasus, the Indus and Arabia */
     samarra:'Charcha', kufa:'Aqola', basra:'Charax', wasit:'Kashkar',
     qazvin:'Shad Shapur', qom:'Goyman', ardabil:'Ardabil', shiraz:'Seraz', bam:'Bam',
-    hormuz:'Harmozeia', derbent:'Darband', nishapur:'Nev-Shapur', bust:'Bust',
+    hormuz:'Harmozeia', rasht:'Cyropolis', derbent:'Darband', nishapur:'Nev-Shapur', bust:'Bust',
+    eastern_iran_oases:'Tabas', ghor:'Ahangaran', shebar_valley:'Shibar',
     kandahar:'Arachotos', ghazni:'Gazaca', kabul:'Kophen', bamiyan:'Bamikan',
     bukhara:'Numijkat', usrushana:'Bunjikat', chach:'Chach', tiz:'Tesa',
+    panjgur:'Rana', qusdar:'Bauterna', debal:'Barbarikon',
     mansura:'Bahmanabad', sarakhs_oasis:'Sarakhs', nurata_foothills:'Nur',
     van:'Tosp', ani:'Ani', kars:'Kars', tbilisi:'Mtskheta',
-    mecca:'Makka', yamama:'Hajr', qatif:'Khatt', sanaa:'Sanaa', shibam:'Shibam', sohar:'Sohar'
+    mecca:'Makka', yamama:'Gawwan', qatif:'Khatt', sanaa:'Sanaa', shibam:'Shibam', sohar:'Sohar',
+    muscat:'Cryptus', nizwa:'Izki'
   },
-  /* Period-style inventions joined from the same elements as
-     FBDATA.settlementNames, and names first recorded centuries later. They
-     give a village a plausible sound and claim nothing about 476. */
-  illustrative:{
-    bruges:'Menapiacum', st_brieuc:'Corneliacum',
-    cornwall:'Din Tagell', cardigan:'Aber Teivi', dundee:'Din Deru', inverness:'Aber Nes',
-    lewis:'Dun Carloc', man:'Din Manau', galway:'Dun Medraige',
-    groningen:'Aldawerth', lubeck:'Eburlar', nurnberg:'Adalwang', bamberg:'Rotaha',
-    ulm:'Heriburg', veligrad:'Gundifeld', nitra:'Gundiwang', plzen:'Munibah', budejovice:'Adalfeld',
-    arhus:'Aros', viborg:'Vibjorg', ribe:'Ripar', skara:'Skarar', vaxjo:'Varend',
-    kalmar:'Eketorp', birka:'Helgo', visby:'Solvik', agder:'Sandnes', stavanger:'Ogvaldsnes',
-    bergen:'Bjorgvin', oslo:'Anslo', tonsberg:'Borro', trondheim:'Hladir',
-    halogaland:'Borg', norrland:'Hogom',
-    sambia:'Kaupa', natangia:'Tuvangste', samogitia:'Ragaine', vilnius:'Kernava',
-    riga:'Daugmale', jersika:'Jersika', smolensk:'Medgalis', polotsk:'Senlaukis',
-    vitebsk:'Vilava', minsk:'Aukgalis',
-    tallinn:'Lindanise', tartu:'Tarbatu', turku:'Kivimäki', hame:'Metsälahti',
-    savo:'Suursaari', kexholm:'Käkisalmi', novgorod:'Vanhajoki', ladoga:'Aldeigja',
-    pskov:'Kivikoski', rostov:'Järviranta', suzdal:'Metsäjoki', beloozero:'Saarijärvi',
-    bolghar:'Suurjoki', bilyar:'Vanhasalo', upper_kama:'Cherdyn', vychegda_district:'Emva',
-    onega_district:'Äänisranta', torne_district:'Guovjohka',
-    poznan:'Dobragora', gniezno:'Velkapole', plock:'Staragora', szczecin:'Novabrod',
-    kiev:'Velikagora', pereyaslavl:'Suhaluka', chernigov:'Belabereg', kursk:'Kamenabalka',
-    turov:'Sosnabor', volodymyr:'Novapole', lutsk:'Malabrod',
-    etelkoz:'Danakau', magas:'Urskau', sarkel:'Karatepe', atil:'Uluyurt', samandar:'Tuzkol',
-    sarysu_corridor:'Sarybulak', lower_syr_darya:'Jankent',
-    rasht:'Gelan', central_iran_oases:'Kashan', eastern_iran_oases:'Tabas',
-    ghor:'Ahangaran', shebar_valley:'Shibar', panjgur:'Panjgur', qusdar:'Qusdar',
-    debal:'Debal', gomal_valley:'Gomatipura', thar_margin:'Devasthala',
-    muscat:'Masqat', nizwa:'Nizwa', lalibela:'Roha', soba:'Soba',
-    aghmat:'Aghmat', sijilmasa:'Tizimi', draa_oases:'Tinzulin',
-    jenne_district:'Jenne', gao_district:'Kukiya', chad_lakeshore:'Daima'
+  /* No recorded name is known: the modern name of an excavated settlement,
+     stronghold, cemetery or cult place in or near the county. Most were in
+     use around 476; a few are dated only broadly. */
+  excavated:{
+    groningen:'Ezinge', nurnberg:'Houbirg', bamberg:'Reisberg',
+    arhus:'Stavnsager', viborg:'Spangsdal', ribe:'Dankirke', skara:'Finnestorp',
+    vaxjo:'Hamneda', kalmar:'Eketorp', birka:'Helgö', visby:'Vallhagar',
+    agder:'Sosteli', stavanger:'Forsand', bergen:'Skåla', oslo:'Moer',
+    tonsberg:'Rødbøl', trondheim:'Vik', halogaland:'Borg', norrland:'Högom',
+    lewis:'Beirgh', galway:'Rathgurreen', cork:'Garranes',
+    sambia:'Dollkeim', natangia:'Młoteczno', samogitia:'Plinkaigalis', vilnius:'Kernavė',
+    riga:'Ķentes', jersika:'Asote', tallinn:'Proosa',
+    turku:'Spurila', hame:'Rapola', kexholm:'Nukuttalahti',
+    torne_district:'Rakanmäki', ladoga:'Lyubsha', rostov:'Sarskoye', suzdal:'Davydovskoye',
+    smolensk:'Tushemlya', polotsk:'Polotsk', vitebsk:'Zaozerye', minsk:'Bantserov',
+    poznan:'Konarzewo', chernigov:'Vyshenky', kursk:'Dalny', turov:'Snyadin',
+    volodymyr:'Zymne', lutsk:'Ripniv',
+    bolghar:'Staraya Maina', bilyar:'Imenkovo', upper_kama:'Mitino',
+    vychegda_district:'Vanvizdino', atil:'Kirakle-Tobe',
+    sarysu_corridor:'Atasu', lower_syr_darya:'Altyn-Asar',
+    central_iran_oases:'Vigol', thar_margin:'Kahu-jo-Daro',
+    lalibela:'Beta Samati', draa_oases:'Foum Larjam',
+    jenne_district:'Jenne-jeno', gao_district:'Koima', chad_lakeshore:'Daima'
+  },
+  /* Neither is known. The settlement shares the county's name. */
+  shared:{
+    man:'Manavia', savo:'Saimaa', novgorod:'Ilmen', pskov:'Pleskov', beloozero:'Vas',
+    onega_district:'Aunxis', gomal_valley:'Gomati'
   }
 };
 var layout = FBDATA.settlementLayouts['476_wider_v2'];

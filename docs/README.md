@@ -687,7 +687,8 @@ Written in dependency-free vanilla JavaScript.
 Settlement names and locations in `data/settlements_real.js` are derived from the
 [GeoNames](https://www.geonames.org/) geographical database (CC BY 4.0), with optional
 top-up data from OpenStreetMap (© OpenStreetMap contributors, ODbL). Ancient places in
-`data/settlements_ancient.js` are selected and adapted from
+`data/settlements_ancient.js`, and many 476 county names in `data/county_names_476.js`,
+are selected and adapted from
 [Pleiades](https://pleiades.stoa.org/), a gazetteer of ancient places
 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/));
 the curated historical layer in `data/settlements.js` is original work.

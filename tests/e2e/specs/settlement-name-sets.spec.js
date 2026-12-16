@@ -6,6 +6,7 @@ dependsOnRuntime(__filename, [
   'data/bookmark_manifest.js',
   'data/settlements_ancient.js',
   'data/settlement_heads_476.js',
+  'data/county_names_476.js',
   'data/bookmark_476_wider.js',
   'data/bookmark_476_wider_identities.js',
   'data/bookmark_1066_inhabited.js'
@@ -168,7 +169,7 @@ test('a name set follows the era of the starting date and 476 has no medieval En
     expect(result.foreign).toEqual([]);
   });
 
-test('476 main settlements have place names while their counties keep the descriptive labels',
+test('476 counties, realms, settlements and institutions have names instead of descriptions',
   async function ({ page }, testInfo) {
     await openGame(page, testInfo);
     const result = await page.evaluate(function () {
@@ -179,24 +180,45 @@ test('476 main settlements have place names while their counties keep the descri
       return new Promise(function (resolve, reject) {
         FB.activateBookmark('476', null, function (error) {
           if (error) { reject(error); return; }
-          const labels = [];
+          const labels = [], counties = {}, repeated = [], realms = {};
+          /* A realm may be a directional people ("Upper Alamanni") or an imperial court. */
+          const realmLabel = /\b(communities|settlements|households|coast|district|districts|valley|oasis|basin)\b/i;
           FB.world.provs.forEach(function (province) {
             if (province.wasteland) return;
+            if (described.test(province.name)) labels.push(province.id + ':' + province.name);
+            if (counties[province.name]) repeated.push(counties[province.name] + '/' + province.id);
+            counties[province.name] = province.id;
             FB.world.sitesByProv[province.id].list.forEach(function (site) {
               if (described.test(site.name)) labels.push(province.id + ':' + site.name);
             });
           });
+          const world = FB.bookmark('476', 'wider_v2');
+          world.realms.forEach(function (realm) {
+            realms[realm.id] = realm.name;
+            if (realmLabel.test(realm.name)) labels.push(realm.id + ':' + realm.name);
+          });
+          Object.keys(world.localInstitutions).forEach(function (id) {
+            if (described.test(world.localInstitutions[id].city || '')) labels.push(id);
+          });
           const place = FB.world.byId.hannover, head = FB.world.sitesByProv.hannover.list[0];
-          resolve({ labels:labels, county:place.name, head:head.name, site:head.site,
+          const retained = FBDATA.bookmarks['476'].provinces.filter(function (p) { return p.id === 'hannover'; })[0];
+          resolve({ labels:labels, repeated:repeated, county:place.name, head:head.name, site:head.site,
             shared:FBDATA.settlementSites.hannover_outer_476.names[0].name,
-            baseline:FBDATA.settlementLayouts['476'].hannover[0].name });
+            baseline:FBDATA.settlementLayouts['476'].hannover[0].name, retained:retained.name,
+            danes:realms.danes_476, corridor:realms.ghadames_oasis_local_476,
+            temair:world.localInstitutions.tara_community_0_476.city,
+            house:world.opening.actors.van_magnate.dyn });
         });
       });
     });
     expect(result.labels).toEqual([]);
-    expect({ county:result.county, head:result.head, site:result.site, shared:result.shared, baseline:result.baseline })
-      .toEqual({ county:'Leine communities', head:'Tulifurdum', site:'hannover_outer_476',
-        shared:'Leine communities', baseline:'Leine communities' });
+    expect(result.repeated).toEqual([]);
+    expect({ county:result.county, head:result.head, site:result.site, shared:result.shared,
+      baseline:result.baseline, retained:result.retained })
+      .toEqual({ county:'Cherusci', head:'Tulifurdum', site:'hannover_outer_476',
+        shared:'Leine communities', baseline:'Leine communities', retained:'Leine communities' });
+    expect({ danes:result.danes, corridor:result.corridor, temair:result.temair, house:result.house })
+      .toEqual({ danes:'Danes', corridor:'Cidamus', temair:'Temair', house:'Tosp' });
   });
 
 test('generated names in the 476 Roman counties are Latin and distinct within a county',
