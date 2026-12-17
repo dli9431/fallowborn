@@ -1055,9 +1055,22 @@ its own, a one-time toast at muster
 the player to tap it, then tap a province. A host resting on its sovereign's own land refills toward its mustered `size`
 at `balance.armyReinforceRate` per day — the refill is fresh levy plus any drilled
 cohort replacements waiting in `ready` (which claim the room first); other slain
-professionals stay lost until their batches complete, and a host at 0 supply does not reinforce until it has eaten. On the map a host stands on a disc of its realm's
-color — green for yours, red for your war enemy's — so its side reads at a glance, and
-hosts locked with an enemy in one province bear a ⚔ for the day they clash.
+professionals stay lost until their batches complete, and a host at 0 supply does not reinforce until it has eaten. On the map a host is a shield, so its side never
+depends on color alone: yours (and any host under your command) carry the family
+crest on a green heater shield, your war enemy's a red round shield with an
+eight-ray star, and every other realm a ringed round shield in its own color
+(green for allies in a holy war, red for its opposing camp). Spears behind the shield
+show size — one under 300 men, two under 1,000, three at 1,000 or more — and a pennon
+on each spear means mostly riders (more than half the men in mounted unit roles).
+The strength number sits on a small tag below the shield from zoom 1.3. Hosts locked
+with an enemy in one province bear a drawn crossed-swords badge for the day they
+clash, and a cut-off host a drawn broken-road badge; neither uses emoji. Each marker
+is painted once into a small canvas and copied on every frame. The cache holds at most
+`FB.ARMY_MARKER_CACHE_LIMIT` (48) images, keyed by size, side, color, spears, pennons
+and crest, and drops the least recently used; badges share it. The side, position,
+tap-target and battle/cut-off rules are unchanged; only the drawing differs. Drawn
+routes pair a pale halo and a solid line in the same side color with the existing
+dashed line, ending in a drawn flag (a cross for the war enemy) instead of an emoji.
 Map invalidation follows visible host state: raising or disbanding a host, changing its
 route, arriving in a county, changing allied levies, or fighting requests a render.
 Steady reinforcement updates simulation state daily but redraws the map on one shared
@@ -1228,7 +1241,7 @@ rout grace lapses. A host shattered while cut off is destroyed outright rather t
 routed home. The graver `balance.captureChanceEncircled` odds instead of
 `captureChanceBase` apply only when that destroyed force included the primary player
 host; a remote detachment never teleports the protagonist into its rout. The host
-marker bears a ✂ and the Land-tab host card a warning chip while the noose holds. Three field wins no
+marker bears a drawn broken-road badge and the Land-tab host card a warning chip while the noose holds. Three field wins no
 longer end an attacking war by fiat: the beaten
 defender sues for peace and the `war_tribute_offer` event lets the player choose —
 take the tribute (`war_accept_tribute`, the old forced payout) or press on for the

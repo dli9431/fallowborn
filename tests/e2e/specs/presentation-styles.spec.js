@@ -269,22 +269,28 @@ test('map art follows live county culture and player-host badges refresh when th
       s.armies = [{ id:'period-host', realm:'player', at:home, from:home,
         men:400, size:400, units:{ levy:400 }, path:[], moveLeft:0, supply:100 }];
       const canvas = document.createElement('canvas'); canvas.width = 1000; canvas.height = 800;
-      const ctx = canvas.getContext('2d'), blit = ctx.drawImage, crests = [];
+      /* renderArmies copies one cached marker image per host; the family crest
+         is painted into it from the 48 by 56 crest canvas the army code keeps */
+      const ctx = canvas.getContext('2d'), blit = ctx.drawImage, markers = [];
       ctx.drawImage = function (image) {
-        crests.push(image.toDataURL());
+        markers.push(image.toDataURL());
         return blit.apply(this, arguments);
       };
-      const matches = [], variants = [];
+      const matches = [], variants = [], cutOff = FB.hostCutOff;
+      FB.hostCutOff = function () { return false; };
       ['standard', 'chi_rho', 'heraldry'].forEach(function (style) {
         FBDATA.eras.late_antique.emblem = style;
-        crests.length = 0;
+        markers.length = 0;
         FB.renderArmies(ctx, function () { return [400, 400]; }, 2, 1);
         const expected = document.createElement('canvas'); expected.width = 48; expected.height = 56;
         const me = s.chars[s.player.charId];
         FB.drawCrest(expected, me.dyn || me.name, s);
-        matches.push(crests.length === 1 && crests[0] === expected.toDataURL());
-        variants.push(crests[0]);
+        const crest = FB.armyCrest(s);
+        matches.push(markers.length === 1 && crest.width === 48 && crest.height === 56 &&
+          crest.toDataURL() === expected.toDataURL());
+        variants.push(markers[0]);
       });
+      FB.hostCutOff = cutOff;
       return { map:seen, initialCulture:initialCulture,
         liveCulture:FB.countyCulture(s, home), baseUnchanged:province.culture === baseCulture,
         distinct:sitePixels[0] !== sitePixels[1], pureRenders:pureRenders,
