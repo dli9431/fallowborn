@@ -292,7 +292,16 @@ and Maritime Factor strait capacity.
 `provinceId` and `goodId`, signed `production`, `demand`, and `flow` fractions,
 `severe`, and `remaining` seasons. Values and ids are normalized. Re-adding the
 same id replaces it, so continuing war does not stack duplicate disruptions.
-Lean-harvest, pestilence, and recovery effects use this path. Hostile armies add
+Lean-harvest, pestilence, and recovery effects use this path. A lean harvest
+(source `lean_harvest`) takes hold only in a county whose weather gave it a bad
+season: a harvestMult below 1 this season or the season before
+(`FB.weatherLeanHarvest`, js/weather.js). The harvest event carries the shock
+on both outcomes, so the weather, not the household's roll, decides whether
+the county's provisions fall; elsewhere `FB.addMarketShock` declines it and the
+event preview omits it. The county's building famine protection
+(`FB.countyBuildingFamineProtection`) reduces the shock's production and flow
+losses by that share. `FB.leanHarvestShock(state, shock)` gives the shock that
+would apply, or null; it reads only and draws nothing. Hostile armies add
 local food demand and a saved severe war disruption. Legacy nominal finance
 shocks already in a save continue to age out; new material shocks no longer
 enter the coinage index.

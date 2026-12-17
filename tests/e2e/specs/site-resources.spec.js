@@ -13,6 +13,7 @@ const examples = {river:require('../fixtures/authoring/site-resources-river.json
 dependsOnRuntime(__filename,['index.html','data/site_resources.js','data/technology.js','data/political_institutions.js',
   'js/site_resources.js','js/world.js','js/title_ids.js','js/mods.js','js/save.js','js/save_v4.js','js/starts.js',
   'js/main.js','js/bookmark_setup.js','js/lordships.js','js/authority.js','js/politics.js','js/governments.js',
+  'data/climate.js','js/climate.js','js/weather.js',
   'js/government_continuity.js','js/government_selection.js','js/home_authority.js','js/ui_modals.js','js/ui_misc.js']);
 
 async function importExample(page,info,name,ruler) {
@@ -21,7 +22,10 @@ async function importExample(page,info,name,ruler) {
     await openGameWithMods(page,info,fs.readFileSync(path.resolve(__dirname,'../fixtures/authoring/site-resources-' + name + '.json'),'utf8'));
   }
   await page.waitForFunction(function (name) { return window.FB && FB.game && FB.game.bootReady && FBDATA.bookmarks['resource_' + name]; },name);
-  if (!ruler) return beginBookmarkFromTitle(page,'resource_' + name,'resource_' + name + '_household');
+  if (!ruler) {
+    await beginBookmarkFromTitle(page,'resource_' + name,'resource_' + name + '_household');
+    return calmWeather(page);
+  }
   const full = page.locator('#btn-choose-beginning');
   if (await full.isVisible()) await full.click();
   else await page.getByRole('button',{name:'New Game',exact:true}).click();
@@ -32,6 +36,20 @@ async function importExample(page,info,name,ruler) {
   await page.getByRole('button',{name:'Begin Your Story',exact:true}).click();
   await page.getByRole('button',{name:'Begin',exact:true}).click();
   await page.evaluate(function () { FB.game.setPaused(true); });
+  await calmWeather(page);
+}
+
+// Weather scales renewing site capacity (js/weather.js). The cases that begin
+// through importExample pin the profile capacities, so every zone gets fair
+// weather, which leaves them whole; weather-harvest.spec.js covers the
+// weather capacities.
+async function calmWeather(page) {
+  await page.evaluate(function () {
+    Object.keys(FBDATA.climateZones).forEach(function (id) {
+      FBDATA.climateZones[id].weather = [0,1,2,3].map(function () { return {fair:1}; });
+    });
+    FB.weatherReset();
+  });
 }
 
 // Boots the exact fixture JSON before first boot, so the page prepares only

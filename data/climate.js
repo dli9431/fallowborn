@@ -110,9 +110,17 @@ FBDATA.climateZones = {
      multiplier above 0, at most 4, of that class's battle quality there,
      on top of balance.terrainBattleFactors; a class's own id wins over
      its role.
-   - harvestMult, siteCapacity (water, grazing or launching to a multiplier
-     from 0 to 4), seaRisk (0 to 1) and tint (#rrggbb) are declared for
-     later rules and map layers and read by no rule yet.
+   - harvestMult (above 0, at most 4) multiplies the output of farming
+     enterprises in the county (the farmer profession on land terrains).
+     A season or the one before with harvestMult below 1 is a bad season:
+     only there does a lean harvest market shock take hold, reduced by the
+     county's building famine protection.
+   - siteCapacity maps water, grazing or launching to a multiplier from 0
+     to 4 of the renewing capacity of the county's flow and access site
+     resources, fixed for each period by the weather on its first day;
+     stores keep their size.
+   - seaRisk (0 to 1) and tint (#rrggbb) are declared for later rules and
+     map layers and read by no rule yet.
    A hard frost carries hardship on its own, so its drainMult stays small
    and the hardship multiplier sits below its value before weather. */
 FBDATA.weatherKinds = {

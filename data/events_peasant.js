@@ -246,7 +246,10 @@ FBDATA.events.push(
   text:'Scythes hiss in the fields from first light to last. The whole village works, prays, and counts.',
   options:[
     { label:'Bring it in.', desc:'Sweat now, and winter will tell you what it was worth.', chance:'harvest',
-      success:{ text:'A fat harvest! Granaries groan, and there is a surplus to sell.', effects:{ gold:'harvest_good', prestige:2, clearHarvestFlags:true } },
+      success:{ text:'A fat harvest! Granaries groan, and there is a surplus to sell.', effects:{ gold:'harvest_good', prestige:2, clearHarvestFlags:true,
+          marketShock:{ id:'lean_harvest', source:'lean_harvest',
+            provinceId:'home', goodId:'provisions', production:-0.30,
+            flow:-0.12, severe:true, seasons:8 } } },
       failure:{ text:'A thin, sad yield. Winter will have teeth this year.',
         effects:{ gold:1, setFlag:'lean_winter', clearHarvestFlags:true,
           marketShock:{ id:'lean_harvest', source:'lean_harvest',
