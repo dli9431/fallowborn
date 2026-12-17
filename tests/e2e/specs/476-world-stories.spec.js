@@ -158,7 +158,8 @@ test('476 campaign and treaty text names who acts, which county and which years'
         expect(field, entry.id).not.toContain('—');
       }
       expect(entry.desc, entry.id).toContain(rows[index][1]);
-      for (const county of entry.counties) expect(entry.desc, entry.id).toContain(county);
+      // Soft, so one run reports every row whose text misses the map's name.
+      for (const county of entry.counties) expect.soft(entry.desc, entry.id).toContain(county);
       for (const year of entry.years) expect(entry.desc, entry.id).toContain(String(year));
     });
     expect(declarations.filter(function (entry) { return entry.years[0] > 476; })
