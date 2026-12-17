@@ -2242,23 +2242,27 @@ def extract_structured(inv: Inventory) -> None:
             )
     # A county's names by ruling culture are county labels too. A main
     # settlement's own name stays a proper name, like every settlement name.
+    # A region file, place_names_REGION.js, holds its counties in PLACES.
     place_path = DATA / "place_names.js"
-    place_rel = place_path.relative_to(ROOT).as_posix()
-    places = node_object(find_assignment(place_path, "FBDATA", "placeNames")) or {}
-    for province_id, place_node in places.items():
-        place = node_object(place_node) or {}
-        for entry_node in node_array(place.get("names")) or []:
-            entry = node_object(entry_node) or {}
-            name_node = entry.get("name")
-            name = node_string(name_node)
-            entry_id = node_string(entry.get("id"))
-            if not name or not entry_id:
-                continue
-            inv.add(
-                f"province.{province_id}.name.place.{entry_id}", {"text": name},
-                f"{place_rel}:{name_node.line}",
-                f"Province {province_id}, display name under its {entry_id} rulers.", ()
-            )
+    place_tables = [(place_path, find_assignment(place_path, "FBDATA", "placeNames"))]
+    for region_path in sorted(DATA.glob("place_names_*.js")):
+        place_tables.append((region_path, find_local_assignment(region_path, "PLACES")))
+    for table_path, table_node in place_tables:
+        place_rel = table_path.relative_to(ROOT).as_posix()
+        for province_id, place_node in (node_object(table_node) or {}).items():
+            place = node_object(place_node) or {}
+            for entry_node in node_array(place.get("names")) or []:
+                entry = node_object(entry_node) or {}
+                name_node = entry.get("name")
+                name = node_string(name_node)
+                entry_id = node_string(entry.get("id"))
+                if not name or not entry_id:
+                    continue
+                inv.add(
+                    f"province.{province_id}.name.place.{entry_id}", {"text": name},
+                    f"{place_rel}:{name_node.line}",
+                    f"Province {province_id}, display name under its {entry_id} rulers.", ()
+                )
 
     currency = node_object(
         find_assignment(DATA / "map_data.js", "FBDATA", "currency")

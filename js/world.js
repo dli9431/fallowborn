@@ -597,6 +597,11 @@ window.FB = window.FB || {};
         }
         if (renamed) edit().settlements = renamed;
       }
+      /* A county on the base's seed opens with the name its main culture used
+         (data/place_names.js), which wins over its dated name. */
+      var opening = seed && !next.wasteland && next.x === seed.x && next.y === seed.y
+        ? FB.placeNames.opening(next, year) : null;
+      if (opening) Object.assign(edit(), opening);
       return next;
     });
     return out;

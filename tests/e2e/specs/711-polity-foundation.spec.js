@@ -3,6 +3,7 @@ const { test, expect } = require('../support/fixture');
 const { openGame } = require('../support/game/navigation');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/place_names.js', 'js/place_names.js',
   'index.html', 'data/bookmark_711.js', 'data/story_campaigns_711.js',
   'data/technology.js', 'data/map_data.js', 'data/cultures.js', 'data/modifiers.js', 'data/eras.js',
   'js/stories.js', 'js/story_polity_foundation.js', 'js/world.js',
@@ -239,6 +240,8 @@ test('foundation stage lines name the county, the new court and the revolt deadl
     }, STORY);
     // The sheet intro says who wants what; the formation condition stays in the status lines.
     expect(result.intro).toBe('If Toledo falls, Pelayo wants a court of his own in the Asturian uplands, beyond Umayyad rule.');
+    // The counties open with the names their Hispano-Roman residents used.
+    expect([result.county, result.lost]).toEqual(['Asturia', 'Toletum']);
     const county = result.county;
     const formation = 'Asturias can form at ' + county + ' once ' + result.lost +
       ' has fallen: by a peaceful break from a surviving court, or by a revolt that wins.';

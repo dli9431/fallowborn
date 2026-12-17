@@ -117,6 +117,10 @@
     {
       "current": "    let s = names || sets.default || { pre: ['New'], suf: ['town'] };\n    /* A set can carry another form for the era the active date starts in, so\n       fifth-century Franks do not settle in medieval French villages. */\n    if (s.eras && FB.activeEra && ownKey(s.eras, FB.activeEra)) s = s.eras[FB.activeEra];\n",
       "reference": "    const s = names || sets.default || { pre: ['New'], suf: ['town'] };\n"
+    },
+    {
+      "current": "      /* A county on the base's seed opens with the name its main culture used\n         (data/place_names.js), which wins over its dated name. */\n      var opening = seed && !next.wasteland && next.x === seed.x && next.y === seed.y\n        ? FB.placeNames.opening(next, year) : null;\n      if (opening) Object.assign(edit(), opening);\n",
+      "reference": ""
     }
   ],
   "laterRules": [

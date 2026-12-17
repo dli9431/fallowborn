@@ -24,7 +24,7 @@ var HEADS = {
   recorded:{
     /* Hispania */
     ourense:'Aurium', oviedo:'Lucus Asturum', zamora:'Ocelum Duri', burgos:'Deobrigula',
-    santander:'Portus Victoriae', alava:'Suessatium', avila:'Avila', caceres:'Norba',
+    santander:'Portus Victoriae', alava:'Suessatium', avila:'Obila', caceres:'Norba',
     logrono:'Vareia', aragon:'Iacca', almeria:'Turaniana', cuenca:'Valeria',
     guadalajara:'Arriaca', badajoz:'Budua', silves:'Cilpes', albacete:'Saltigi',
     tudela:'Cascantum', urgell:'Urgellum',

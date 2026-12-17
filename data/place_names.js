@@ -12,7 +12,12 @@
      name and the group that uses it. until and becomes age a name into
      another entry after a year. head:true on the county gives its main
      settlement the same name; an entry's own head gives it another.
+     openBefore:{ year, entry } names the entry the county opens with before
+     that year when its main culture has no name of its own for it.
    placeSiteNames: the same for a single settlement, keyed by site id.
+
+   A world opens with the names its counties' main cultures used in its year.
+   The counties of one region may live in data/place_names_REGION.js.
 
    Keep entry ids stable and correct a spelling in place. A county that is
    not listed keeps the name its world gives it. Fields: docs/MODDING.md
@@ -27,10 +32,30 @@ window.FBDATA = window.FBDATA || {};
 
 FBDATA.placeNameGroups = {
   latin:{ cultures:['roman'] },
+  greek:{ cultures:['greek'] },
   arabic:{ from:632, cultures:['arabic', 'andalusi', 'berber'] },
-  /* The medieval names of the Christian realms. Before them every ruler of
-     the peninsula still used the Latin names. */
+  syriac:{ cultures:['syriac'] },
+  coptic:{ cultures:['coptic'] },
+  nubian:{ cultures:['nubian'] },
+  ethiopic:{ cultures:['abyssinian'] },
+  armenian:{ cultures:['armenian'] },
+  georgian:{ cultures:['georgian'] },
+  persian:{ cultures:['persian'] },
+  turkic:{ from:550, cultures:['turkic', 'khazar'] },
+  /* The medieval names of the western realms. Before them their rulers still
+     used the Latin names. */
   iberian_romance:{ from:750, cultures:['iberian', 'basque'] },
+  gallo_romance:{ from:750, cultures:['frankish', 'occitan', 'norman'] },
+  italian:{ from:750, cultures:['italian', 'lombard'] },
+  german:{ from:750, cultures:['german'] },
+  english:{ from:600, cultures:['english'] },
+  norse:{ from:750, cultures:['norse'] },
+  brythonic:{ cultures:['brezhon'] },
+  gaelic:{ cultures:['gaelic'] },
+  slavic:{ from:550, cultures:['slavic', 'rus'] },
+  baltic:{ cultures:['baltic'] },
+  finnic:{ cultures:['finnic', 'sami'] },
+  hungarian:{ from:895, cultures:['magyar'] },
   /* The Mauri kingdoms of late antiquity descend from berber here but did
      not use Arabic names, so they have a group with no names yet. */
   mauri:{ cultures:['moorish'] }
@@ -89,7 +114,8 @@ FBDATA.placeNames = {
     { id:'latin', name:'Cantabri', head:'Portus Victoriae', group:'latin' },
     { id:'romance', name:'Santander', group:'iberian_romance' }
   ] },
-  alava:{ head:true, names:[
+  /* Basque in the early starts, where only Latin names are recorded. */
+  alava:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
     { id:'latin', name:'Veleia', head:'Suessatium', group:'latin' },
     { id:'arabic', name:'Alaba', group:'arabic' },
     { id:'romance', name:'Álava', group:'iberian_romance' }
@@ -110,7 +136,7 @@ FBDATA.placeNames = {
     { id:'romance', name:'Cáceres', group:'iberian_romance' }
   ] },
   /* ----- Navarre and Aragon ----- */
-  pamplona:{ head:true, names:[
+  pamplona:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
     { id:'latin', name:'Pompaelo', group:'latin' },
     { id:'arabic', name:'Banbaluna', group:'arabic' },
     { id:'romance', name:'Pamplona', group:'iberian_romance' }
