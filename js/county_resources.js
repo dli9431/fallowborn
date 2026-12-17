@@ -3,10 +3,13 @@
    (FBDATA.countyResources.terrainDefaults), then changed by the highest
    override layer that names the county: the active bookmark's
    countyResources, the active geography base's countyResources, and the
-   shipped table's overrides. Nothing here is saved and nothing reads the
-   result for production, markets or armies yet; the county sheet shows it.
-   These are county resources, not the physical site resources of
-   js/site_resources.js. */
+   shipped table's overrides. Nothing here is saved; the county sheet shows
+   the result. A kind's market bonus raises the county's seasonal market
+   output of the matching goods (js/market.js) and its riders share eases
+   the provisions of mounted men in hosts drawing on the county
+   (js/logistics.js), both scaled by the county's weather where the kind
+   names one. These are county resources, not the physical site resources
+   of js/site_resources.js. */
 window.FB = window.FB || {};
 
 (function () {
@@ -126,6 +129,89 @@ window.FB = window.FB || {};
     }).join(', ');
   };
 
+  const WEATHER_SCALES = ['harvest', 'grazing', 'sea'];
+
+  /* The multiplier the county's weather today gives a resource kind's
+     effects: harvestMult for 'harvest', the grazing siteCapacity for
+     'grazing', one less the seaRisk for 'sea'; 1 for a kind without a
+     weather scale, before a campaign has a date or without weather. */
+  FB.countyResourceWeather = function (state, provinceId, id) {
+    const def = FB.countyResourceKind(id);
+    const scale = def && typeof def.weather === 'string' ? def.weather : null;
+    if (!scale || !state || !state.date || !FB.weatherFactor) return 1;
+    let value = 1;
+    if (scale === 'harvest') value = FB.weatherFactor(state, provinceId, 'harvestMult');
+    else if (scale === 'grazing') {
+      value = FB.weatherSiteCapacity(state, provinceId, 'grazing', state.date.year, state.date.season);
+    } else if (scale === 'sea') {
+      const kind = FB.weatherKind(FB.weatherAt(state, provinceId));
+      const risk = kind ? Number(kind.seaRisk) : NaN;
+      value = isFinite(risk) ? 1 - Math.max(0, Math.min(1, risk)) : 1;
+    }
+    return isFinite(value) && value >= 0 ? value : 1;
+  };
+
+  /* A county's production bonus per market good from its resources, as
+     {goodId: fraction}: each resource adds its level times the kind's
+     market bonus, scaled by its weather. Goods the market table lacks are
+     left out. Reads only; draws nothing. */
+  FB.countyResourceMarketBonus = function (state, provinceId) {
+    const out = {}, goods = FBDATA.marketGoods || {};
+    FB.countyResourcesAt(state, provinceId).forEach(function (entry) {
+      const def = FB.countyResourceKind(entry.id);
+      if (!def || !plain(def.market)) return;
+      let weather = null;
+      Object.keys(def.market).forEach(function (goodId) {
+        const bonus = Number(def.market[goodId]);
+        if (!own(goods, goodId) || !isFinite(bonus) || bonus <= 0) return;
+        if (weather === null) weather = FB.countyResourceWeather(state, provinceId, entry.id);
+        out[goodId] = (out[goodId] || 0) + entry.level * bonus * weather;
+      });
+    });
+    return out;
+  };
+
+  /* The share, 0 to 1, of a mounted man's extra provisions that a host
+     drawing on the county does not use: each resource with a riders share
+     adds its level times that share, scaled by its weather. */
+  FB.countyResourceRiderRelief = function (state, provinceId) {
+    let relief = 0;
+    FB.countyResourcesAt(state, provinceId).forEach(function (entry) {
+      const def = FB.countyResourceKind(entry.id);
+      const share = def ? Number(def.riders) : NaN;
+      if (!isFinite(share) || share <= 0) return;
+      relief += entry.level * share * FB.countyResourceWeather(state, provinceId, entry.id);
+    });
+    return Math.max(0, Math.min(1, relief));
+  };
+
+  function kindEffectFaults(id, def) {
+    const errors = [], label = 'county resource ' + id;
+    if (def.market !== undefined) {
+      if (!plain(def.market)) errors.push(label + ' market must map market good ids to bonuses.');
+      else Object.keys(def.market).forEach(function (goodId) {
+        const bonus = def.market[goodId];
+        if (!ID.test(goodId)) errors.push(label + ' market names ' + goodId + ', not a snake_case good id.');
+        else if (typeof bonus !== 'number' || !isFinite(bonus) || bonus < 0 || bonus > 1) {
+          errors.push(label + ' gives ' + goodId + ' a market bonus outside 0 to 1.');
+        }
+      });
+    }
+    if (def.weather !== undefined && WEATHER_SCALES.indexOf(def.weather) < 0) {
+      errors.push(label + ' weather must be one of ' + WEATHER_SCALES.join(', ') + '.');
+    }
+    if (def.riders !== undefined && (typeof def.riders !== 'number' || !isFinite(def.riders) ||
+        def.riders < 0 || def.riders * MAX_LEVEL > 1)) {
+      errors.push(label + ' riders must be from 0 to ' + (1 / MAX_LEVEL).toFixed(3) + ' per level.');
+    }
+    Object.keys(def).forEach(function (key) {
+      if (['name', 'market', 'weather', 'riders'].indexOf(key) < 0) {
+        errors.push(label + ' has unknown field ' + key + '.');
+      }
+    });
+    return errors;
+  }
+
   function recordFaults(record, label, kinds) {
     if (!plain(record)) return [label + ' must map resource ids to levels.'];
     const errors = [];
@@ -152,6 +238,7 @@ window.FB = window.FB || {};
       if (!plain(kinds[id]) || typeof kinds[id].name !== 'string' || !kinds[id].name) {
         errors.push('county resource ' + id + ' needs a name.');
       }
+      if (plain(kinds[id])) kindEffectFaults(id, kinds[id]).forEach(function (fault) { errors.push(fault); });
     });
     if (!plain(table.terrainDefaults)) {
       errors.push('countyResources terrainDefaults must be an object keyed by terrain.');

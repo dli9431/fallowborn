@@ -27,6 +27,10 @@ dependsOnFixtureGuard(__filename);
 // through the choices of those hosts, RNG; weather itself draws nothing.
 // Weather also scales farming yield and renewing site capacity, and decides where a
 // lean harvest market shock takes hold, so a weather table change can move them too.
+// County resources (data/county_resources.js) add to each county's seasonal market
+// output and ease mounted men's supply use, so a change to their table or effects
+// moves the season and year hashes and bytes and, through prices and hosts, can move
+// RNG. Their introduction moved only those four records' stocks and prices.
 // Since 0df5e71f every creation step draws on its own stream, which moved every
 // value below once; a step that draws more or less now moves only its own part.
 const baseline = {
@@ -35,22 +39,22 @@ const baseline = {
       refreshes:2, autosaves:0, stateBytes:1983423, sha256:'25bb40a657d002d8150b9b7264f9aca9b10919b1f62952efd757c0093f31655f',
       sortedSha256:'4be9c96a3bd095eebbb8d07336d25ea6793b9f3fb271b440c847890c1efb151d' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1754493679, uid:93,
-      refreshes:4, autosaves:1, stateBytes:2140748, sha256:'05202351e5f85a947172be877d9de0f69582d01ed5bc38dc364eb19a9c4e018c',
-      sortedSha256:'e6e245f182ebd0daab5f808b3ceef1683f65b8c3ba77f17a860e7ae29518622b' },
+      refreshes:4, autosaves:1, stateBytes:2140891, sha256:'551fe108a27aa752455334a9ff47222078ebc84413d07203402be324541225cd',
+      sortedSha256:'88f02ed5e5f84375aa47e01eeef4478013d326e19da8d9a596fc1ea99d41d48e' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:1789631061, uid:133,
-      refreshes:8, autosaves:2, stateBytes:2567729, sha256:'e9b046bad95b6e577b74ac71055bb1272fc868a8612a39266d4a3a9b7f0fae11',
-      sortedSha256:'57f8b4eeedec84e38bcbc951ea9c67c3e334a7f7f611c6eba3a0fc5844b855ec' }
+      refreshes:8, autosaves:2, stateBytes:2567897, sha256:'a7232520bcafe66f89c05d7e54d775176ad2ff7f922d31f01b06dbb2e241d8d6',
+      sortedSha256:'db843029bad1e92b9d8eec582fce4e731a4f6badba803812285f9c896f08eee2' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:755475159, uid:38,
       refreshes:1, autosaves:0, stateBytes:1960150, sha256:'8fe224cb06eb36d0fae7e7f6283867733db73ec228f749d7ae7d98ed11e0b8c0',
       sortedSha256:'0914f45ccf24284f22d7ebd7ba602d68f36d4f0666eaceb0c4992a09cc389889' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:2266420281, uid:103,
-      refreshes:2, autosaves:0, stateBytes:2109835, sha256:'11004b896e9d362794468d54ff4ac08406afa0ba582b2b94c8a65fc92f666204',
-      sortedSha256:'ff9a9aafb6f05c3a61063ce7e7b429403b8434a40eb4ab3a9157ed069c7dc87f' },
+      refreshes:2, autosaves:0, stateBytes:2110042, sha256:'7c3d5771bcc96c28ea04e39c391bc52b20e759ba4dd439cc9d79f48db5a6f000',
+      sortedSha256:'8e55f140a768cd5e07f8cbb2f87518d1d724b0ced803902ada19325ef998e983' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:613026844, uid:142,
-      refreshes:3, autosaves:0, stateBytes:2551654, sha256:'de81ca3d1837aea648050036e1f523c2988589f4302ed6cbfa0ce9e92f1c5643',
-      sortedSha256:'23b5d839e99603a6141cc793399451ff46fe0398606509d4070a2634c281ece1' }
+      refreshes:3, autosaves:0, stateBytes:2551830, sha256:'9035ba8daf261c7edcdb4d5971875a0197cb53b4e76d3c9b500fa4b5067760c0',
+      sortedSha256:'6ce188fc5412f89984dfffc6da286f9d837acb13a747efa278257b92c3ded3a5' }
   ]
 };
 

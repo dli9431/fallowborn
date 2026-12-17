@@ -17,23 +17,31 @@
 
    These resources describe counties. They are separate from the physical
    site resources of js/site_resources.js (water, grazing and similar
-   capacity at a named site). Nothing reads them for production, markets or
-   armies yet; the county sheet only shows them. See docs/MODDING.md
-   (County resources).
+   capacity at a named site). See docs/MODDING.md (County resources).
    ========================================================================= */
 window.FBDATA = window.FBDATA || {};
 
 FBDATA.countyResources = {
-  /* Resource kinds, in display order. */
+  /* Resource kinds, in display order. Effect fields, all optional:
+     - market maps a market good id to its production bonus per level: the
+       county's seasonal output of that good gains level times the bonus,
+       added to its other production bonuses (js/market.js). A good the
+       market table lacks is ignored.
+     - weather scales the kind's bonuses by the county's weather this
+       season (js/weather.js): 'harvest' by harvestMult, 'grazing' by the
+       grazing siteCapacity and 'sea' by one less the seaRisk.
+     - riders is the share per level of a mounted man's extra provisions
+       that a host drawing on the county does not use, scaled by the same
+       weather (js/logistics.js). Resources have no other military use. */
   kinds:{
-    grain:{ name:'Grain' },
-    timber:{ name:'Timber' },
-    wool:{ name:'Wool' },
-    horses:{ name:'Horses' },
-    salt:{ name:'Salt' },
-    iron:{ name:'Iron' },
-    wine:{ name:'Wine' },
-    fish:{ name:'Fish' }
+    grain:{ name:'Grain', market:{ provisions:0.04 }, weather:'harvest' },
+    timber:{ name:'Timber', market:{ materials:0.05 } },
+    wool:{ name:'Wool', market:{ wares:0.05 }, weather:'grazing' },
+    horses:{ name:'Horses', market:{ transport:0.06 }, weather:'grazing', riders:0.15 },
+    salt:{ name:'Salt', market:{ provisions:0.02, wares:0.02 } },
+    iron:{ name:'Iron', market:{ materials:0.06 } },
+    wine:{ name:'Wine', market:{ luxuries:0.06, provisions:0.01 }, weather:'harvest' },
+    fish:{ name:'Fish', market:{ provisions:0.04 }, weather:'sea' }
   },
 
   /* Per terrain, the resources its land yields by development. levelAtDev
