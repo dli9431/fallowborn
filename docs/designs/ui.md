@@ -567,6 +567,29 @@ drawn flag (a pole with a swallow-tailed cloth) standing just below the county c
 `FB.map.homeFlagBox` gives the rectangle that names keep clear of, together with the strip
 below the centre that the earlier glyph held. Hit targets and keyboard behavior did not change.
 
+### Map tiles
+
+`js/map_tiles.js` (`FB.mapTiles`) is a second way to draw the map backdrop. It sits behind an
+internal switch, `FB.mapTiles.setEnabled`, which is off by default; players have no setting for
+it yet, and with it off the map draws exactly as described above. With it on, the backdrop is
+painted in 256-pixel tiles at four zoom levels (1, 2, 4 and 8 tile pixels per world cell, the
+nearest to the current zoom). Each tile has two layers: a ground layer with the terrain tint and
+grain, the sea and its speckle, the coast and the rivers, which changes only with the map look;
+and a realm layer with the realm colors, the birthplace picker's muting and the county borders,
+which is painted again after `FB.map.buildBase` (an ownership or color change). The two layers
+together give the colors of the base image. From zoom 8 the tiles use the flat look of the
+close-zoom backdrop, and the vector county borders draw over them as before.
+
+A frame only copies finished tiles. Missing tiles, visible ones first and then one ring around
+the view, are painted after the frame in short separate tasks, and until then the simple base
+image fills their place, so the map never shows a hole. One memory cap covers every retained map
+canvas (width times height times 4): the visible canvas, the base, flat and highlight images,
+the border caches and the tiles. It is 96 MB on desktop and 32 MB on phones (touch or small
+screens); when a tile does not fit, the tiles farthest from the view are dropped first. On
+phones tiles are painted at a pixel ratio of at most 2, and the world-sized base and flat images
+are dropped while tiles are active; a half-resolution simple base stands in for missing tiles.
+Labels, settlements, overlays and hit testing are unchanged.
+
 ### Settlement markers and the settlement sheet
 
 The canvas adds a settlement layer in screen space between the selection overlay and
