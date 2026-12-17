@@ -35211,6 +35211,18 @@ window.FB = window.FB || {};
       }
       return entry.settIndex < visibleCounts[entry.provId];
     }).map(function (entry) {
+      if (entry.type === 'county') {
+        /* A county's former names depend on the campaign, so they are read per
+           query and never stored in the cached geography index. */
+        const past = searchState && FB.placeNames && FB.placeNames.former
+          ? FB.placeNames.former(searchState, entry.provId) : [];
+        if (!past.length) return entry;
+        return Object.assign({}, entry, {
+          former:past,
+          context:entry.context + ' · ' + FB.T('Formerly {names}', { names:past.join(', ') }),
+          search:entry.search + ' ' + past.join(' ').toLowerCase()
+        });
+      }
       if (entry.type !== 'settlement') return entry;
       const name = FB.settlementDisplayName(searchState, entry.provId, entry.settIndex);
       return Object.assign({}, entry, { name:name, search:name.toLowerCase() + entry.search.slice(entry.name.length) });
@@ -35257,6 +35269,14 @@ window.FB = window.FB || {};
         score = 300 + (30 - Math.min(30, n.length));
       } else if (s.indexOf(q) >= 0) {
         score = 100;
+      }
+      if (entry.former) {
+        /* A former name finds the county, ranked below today's name. */
+        for (let j = 0; j < entry.former.length; j++) {
+          const f = entry.former[j].toLowerCase();
+          const pastScore = f === q ? 1500 : (f.indexOf(q) === 0 ? 900 : (f.indexOf(q) > 0 ? 250 : 0));
+          if (pastScore > score) score = pastScore;
+        }
       }
 
       if (score > 0) {

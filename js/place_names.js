@@ -231,6 +231,8 @@
               name its world opened with
        group  the ruling name group whose wait is running
        since  the turn that wait began, always given with group
+       former the entries the county had after its starting one and before the
+              one it has now, oldest first; absent when there are none
      It never holds a name's text, so a corrected spelling reaches old saves. */
   var YEAR_DAYS = 360;
 
@@ -314,14 +316,19 @@
       var runs = typeof row.group === 'string' && own(FBDATA.placeNameGroups, row.group) &&
         typeof row.since === 'number' && Math.floor(row.since) === row.since &&
         row.since >= 0 && row.since <= state.turn;
-      record(state, pid, known ? row.entry : null, runs ? row.group : null, row.since);
+      var past = [];
+      (Array.isArray(row.former) ? row.former : []).forEach(function (one) {
+        if (typeof one === 'string' && entry(pid, one) && past.indexOf(one) < 0) past.push(one);
+      });
+      record(state, pid, known ? row.entry : null, runs ? row.group : null, row.since, past);
     });
   }
-  function record(state, pid, id, group, since) {
+  function record(state, pid, id, group, since, past) {
     var row = {};
     if (id) row.entry = id;
     if (group) { row.group = group; row.since = since; }
-    if (id || group) state.placeNames[pid] = row;
+    if (past && past.length) row.former = past;
+    if (id || group || row.former) state.placeNames[pid] = row;
     else delete state.placeNames[pid];
   }
 
@@ -339,6 +346,51 @@
     if (changed) redraw();
   }
 
+  /* ---------- what the player sees ---------- */
+
+  /* The English line is registered at boot, so a Chronicle entry from a save
+     renders before any catalogue loads. */
+  FB.msg('news.place.renamed', '{oldName} is now called {newName}.');
+
+  /* Which part of the player's audience a county matters to: 2 when it lies in
+     the player's realm, 1 when the household holds land, a lordship or an
+     enterprise in it, 3 for both, 0 for neither. Read only. */
+  function stake(state, pid) {
+    var player = state.player, realms = state.realms || {}, mask = 0;
+    if (!player) return 0;
+    var ruling = realms.player && realms.player.alive && FB.station.rulesRealm(player, state) ? 'player' : player.liege;
+    var sovereign = (ruling && FB.topRealm(state, ruling)) || (state.owner && state.owner[player.provinceId]) || 'player';
+    var owner = state.owner && state.owner[pid];
+    if (owner && (owner === sovereign || FB.topRealm(state, owner) === sovereign)) mask |= 2;
+    if (state.holder && state.holder[pid] === 'player' ||
+        (Array.isArray(player.enterprises) && player.enterprises.some(function (e) { return !!e && e.provinceId === pid; })) ||
+        (player.charId && FB.holdsSettlementInCounty && FB.holdsSettlementInCounty(state, { kind:'character', id:player.charId }, pid))) mask |= 1;
+    return mask;
+  }
+  /* A Chronicle line for a county the player has a stake in. The descriptor
+     keeps both names, so the line reads as it was written after a later change. */
+  function announce(state, pid, was) {
+    var now = FB.world.byId[pid].name, audience = was !== now ? stake(state, pid) : 0;
+    if (!audience) return;
+    FB.news(state, FB.message('news.place.renamed', { oldName:was, newName:now }),
+      { audience:audience, toast:false });
+  }
+  /* The names a county has had and no longer has, newest first, as the bound
+     world shows them. Empty for a county that never changed. */
+  function former(state, pid) {
+    var row = state && own(state.placeNames, pid) ? state.placeNames[pid] : null;
+    if (!row || !FB.world || !FB.world.byId || !FB.world.byId[pid]) return [];
+    var order = [], began = changeable().began[pid], seen = Object.create(null), out = [];
+    if (began) order.push(began);
+    (Array.isArray(row.former) ? row.former : []).forEach(function (id) { order.push(id); });
+    seen[FB.world.byId[pid].name] = true;
+    for (var i = order.length - 1; i >= 0; i--) {
+      var at = entry(pid, order[i]);
+      if (at && !seen[at.name]) { seen[at.name] = true; out.push(at.name); }
+    }
+    return out;
+  }
+
   /* The name group of the county's top sovereign. seen keeps the answer for
      each sovereign while many counties are read at once. */
   function rulingGroup(state, pid, seen) {
@@ -354,8 +406,9 @@
   /* One county's check. True when its name changed. */
   function check(state, pid, seen) {
     if (FB.world.byId[pid].wasteland) return false;
-    var year = state.date.year, began = changeable().began[pid];
+    var year = state.date.year, began = changeable().began[pid], was = FB.world.byId[pid].name;
     var row = own(state.placeNames, pid) ? state.placeNames[pid] : {};
+    var past = Array.isArray(row.former) ? row.former.slice() : [];
     var had = row.entry || began, now = had ? aged(pid, had, year) : null;
     var group = rulingGroup(state, pid, seen), target = entryFor(pid, group), since = row.since;
     var id = now ? now.id : null;
@@ -367,8 +420,16 @@
       var years = FBDATA.balance[shared ? 'placeNameSharedYears' : 'placeNameTakeoverYears'];
       if (state.turn - since >= years * YEAR_DAYS) { id = target.id; group = null; }
     }
-    record(state, pid, id === began ? null : id, group, since);
-    return id !== had && show(state, pid);
+    /* The starting name is implied, so it is listed only when it was replaced
+       again after another name; a name appears once, at its latest place. */
+    if (id !== had && had && (had !== began || past.length)) {
+      if (past.indexOf(had) >= 0) past.splice(past.indexOf(had), 1);
+      past.push(had);
+    }
+    record(state, pid, id === began ? null : id, group, since, past);
+    var changed = id !== had && show(state, pid);
+    if (changed) announce(state, pid, was);
+    return changed;
   }
   /* The first day of a campaign, and of a save from before this record, starts
      every clock. Each later day checks a few counties, picked by its number. */
@@ -408,6 +469,7 @@
     aged:aged,
     headName:headName,
     starting:starting,
-    opening:opening
+    opening:opening,
+    former:former
   };
 })();

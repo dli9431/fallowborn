@@ -113,12 +113,12 @@ test('the wait is five years where the local people share the ruler’s name gro
     out.dayBefore = P.shown('toledo');
     P.days(1);
     out.after = P.shown('toledo');
-    // Back at its starting name, the county needs no record.
+    // Back at its starting name, the record keeps only the name it left.
     out.record = P.row('toledo');
     return out;
   });
   expect(result).toEqual({ staged:['Toledo', 'Toledo'], people:'arabic', clock:'arabic',
-    dayBefore:['Toledo', 'Toledo'], after:['Tulaytula', 'Tulaytula'], record:null });
+    dayBefore:['Toledo', 'Toledo'], after:['Tulaytula', 'Tulaytula'], record:{ former:['romance'] } });
 });
 
 test('a ruler with no name of its own for the county leaves the name and stops the clock', async function ({ page }, info) {
@@ -456,7 +456,7 @@ test('a JSON mod tunes the waits and its own names change in play', async functi
     return out;
   });
   expect(result).toEqual({ waits:[3, 1, 50], open:['Lundenburh', 'Lundenburh'], norse:'norse', dayBefore:['Lundenburh', 'Lundenburh'],
-    after:['Lundunir', 'Lundunaborg'], back:[['Lundenburh', 'Lundenburh'], null] });
+    after:['Lundunir', 'Lundunaborg'], back:[['Lundenburh', 'Lundenburh'], { former:['norse'] }] });
 });
 
 test('a name marked to age changes in its year whoever rules, and back on reload', async function ({ page }, info) {
