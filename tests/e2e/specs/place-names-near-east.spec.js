@@ -45,7 +45,8 @@ const LANDMARKS = [
   ['fustat', 'coptic', 634, 'Babylon', 'Babylon'],
   ['fustat', 'coptic', 711, null, null],
   ['fustat', 'arabic', 800, 'Fustat', 'Fustat'],
-  ['fustat', 'arabic', 1100, 'al-Qahira', 'al-Qahira'],
+  /* Cairo is a separate site; the main settlement of every start's layout stays Fustat. */
+  ['fustat', 'arabic', 1100, 'al-Qahira', 'Fustat'],
   /* Baghdad was founded in 762 beside Ctesiphon. */
   ['baghdad', 'persian', 634, 'Tisfun', 'Tisfun'],
   ['baghdad', 'arabic', 700, 'al-Madain', 'al-Madain'],
