@@ -38,6 +38,7 @@ window.FBMODS = window.FBMODS || [];
   authoringRoots.push('focusSuccessors');
   authoringRoots.push('captivityProfiles');
   authoringRoots.push('gatheringFactions');
+  authoringRoots.push('mapLook');
   let baseCatalogues = null;
   let baseRootFingerprints = null;
   let installedCatalogues = null;
@@ -859,7 +860,8 @@ window.FBMODS = window.FBMODS || [];
     governmentPowers:true,
     herdKinds:true, herdPerils:true,
     captivityProfiles:true,
-    gatheringFactions:true
+    gatheringFactions:true,
+    mapLook:true
   };
 
   function plainObject(value) {
@@ -3241,6 +3243,12 @@ window.FBMODS = window.FBMODS || [];
     if (own(mod, 'name') && (typeof mod.name !== 'string' || !mod.name)) {
       fail('name', 'must be a non-empty string.');
     }
+    if (own(mod, 'mapLook')) {
+      if (!plainObject(mod.mapLook)) fail('mapLook', 'must be an object of palette sections.');
+      if (/"(__proto__|constructor|prototype)"/.test(JSON.stringify(mod.mapLook))) fail('mapLook', 'holds a reserved key.');
+      const lookFaults = FB.mapLook.catalogFaults(FB.mapLook.merge(FBDATA.mapLook, mod.mapLook));
+      if (lookFaults.length) fail('mapLook', lookFaults.join(' '));
+    }
     if (own(mod, 'bookmarks')) {
       if (!Array.isArray(mod.bookmarks) && !plainObject(mod.bookmarks)) fail('bookmarks', 'must be an object or array.');
       Object.keys(mod.bookmarks).forEach(function (key) {
@@ -3537,11 +3545,13 @@ window.FBMODS = window.FBMODS || [];
     lists.push('focusSuccessors');
     Object.keys(mod).forEach(function (key) {
       if (['name','bookmarks','lexicons','balance','techCaps','forts','tournaments','tournamentRules','intrigue','papacy','papacyRules','abbeys','currency',
-          'bounds','land','seas','rivers','straits','scripted','defaultBookmark'].indexOf(key) >= 0) return;
+          'bounds','land','seas','rivers','straits','scripted','defaultBookmark','mapLook'].indexOf(key) >= 0) return;
       if (lists.indexOf(key) >= 0) staged[key] = combinedList(live[key], mod[key], key);
       else if (own(PUBLIC_KEYS, key) && plainObject(mod[key])) staged[key] = combinedTable(live[key], mod[key], key);
     });
     if (own(mod, 'freedomRoutes')) staged.freedomRoutes = FB.riseFreedom.combineRoutes(live.freedomRoutes, mod.freedomRoutes);
+    // The map look merges key by key inside each section, not by whole row.
+    if (own(mod, 'mapLook') && plainObject(mod.mapLook)) staged.mapLook = FB.mapLook.merge(live.mapLook, mod.mapLook);
     // A former actionPolicies record of a routine-run deed or focus sets that routine.
     var legacyRoutines = FB.legacyActionPolicyRoutines ? FB.legacyActionPolicyRoutines(staged.actionPolicies, staged.deedRoutines, staged.focusRoutines) : null;
     if (legacyRoutines) {
@@ -4192,6 +4202,7 @@ window.FBMODS = window.FBMODS || [];
     if (mod.productionProducerProfiles) mergeTable(FBDATA.productionProducerProfiles, mod.productionProducerProfiles);
     if (mod.maritimeWorkProfiles) mergeTable(FBDATA.maritimeWorkProfiles, mod.maritimeWorkProfiles);
     if (mod.relayServiceProfiles) mergeTable(FBDATA.relayServiceProfiles, mod.relayServiceProfiles);
+    if (mod.mapLook) FBDATA.mapLook = FB.mapLook.merge(FBDATA.mapLook, mod.mapLook);
     if (mod.siteResourceProfiles) mergeTable(FBDATA.siteResourceProfiles, mod.siteResourceProfiles);
     if (mod.buildingOperationProfiles) mergeTable(FBDATA.buildingOperationProfiles, mod.buildingOperationProfiles);
     if (mod.geographies) mergeTable(FBDATA.geographies, mod.geographies);

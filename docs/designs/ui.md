@@ -550,6 +550,23 @@ eight 44-pixel HUD targets (music, zoom in, zoom out, home, map filters,
 Market lens, Events, find) in one rail; shallow landscape maps use a compact
 two-column HUD cluster while preserving the same touch floor.
 
+### Map look
+
+The map's colors come from one data table, `FBDATA.mapLook` (`data/map_look.js`;
+`docs/MODDING.md`, "The map look"), compiled once into numbers and ready-made style
+strings by `FB.mapLook.current()`. `FB.map.buildBase` bakes the land tints by terrain,
+the teal sea, the calmer and coarser sea speckle and the ink-tinted borders and coast
+into the existing base and flat images. It adds no canvas and no per-pixel work beyond
+the old pass, and a frame only copies finished images. Each realm's color is mixed over
+the ground at the table's strength after a light wash toward grey, so neighbours stay
+apart; the player's own realm skips the wash and uses the color and opacity chosen in
+Settings exactly. Place, capital and title names are dark ink on a light halo, realm names
+are translucent dark ink with a faint halo, and wasteland names use their own softer ink.
+The county seat marking is described under Settlement markers. The player's home is a
+drawn flag (a pole with a swallow-tailed cloth) standing just below the county centre;
+`FB.map.homeFlagBox` gives the rectangle that names keep clear of, together with the strip
+below the centre that the earlier glyph held. Hit targets and keyboard behavior did not change.
+
 ### Settlement markers and the settlement sheet
 
 The canvas adds a settlement layer in screen space between the selection overlay and
@@ -560,9 +577,10 @@ markers — circle village, square town, diamond city — never by color alone. 
 12, every currently visible settlement of a county draws as its procedural emblem
 (`js/siteart.js`: a deterministic cottage cluster, towered town, or walled city
 generated from the physical site slug, one fixed canvas cached per rank/site and
-scaled to the zoom at draw), sized in css pixels and growing with zoom up to a cap,
-with a heavier ring spaced clear of the emblem marking the county head (the county
-seat); the map zooms to 80x so dense historical
+scaled to the zoom at draw), sized in css pixels and growing with zoom up to a cap;
+the county head (the county seat) carries a red ruled line under its name, or a
+short red rule under its emblem when the name found no room, and the bare markers of
+the intermediate band keep a ring in the same red; the map zooms to 80x so dense historical
 clusters separate. Settlement name labels live only in this emblem band, so the
 intermediate band stays bare markers. From zoom 6 the backdrop cross-fades from the
 noisy base raster into a flat sibling — one solid tone per county, no baked

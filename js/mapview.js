@@ -4,18 +4,158 @@ window.FB = window.FB || {};
 (function () {
   'use strict';
 
-  const TERRAIN_TINT = {
-    farmland: [168, 192, 112], forest: [111, 159, 95], hills: [176, 160, 112],
-    mountains: [159, 148, 140], desert: [221, 200, 143], steppe: [200, 192, 120],
-    marsh: [127, 160, 143], tundra: [184, 191, 184]
-  };
-  const SEA_TOP = [58, 108, 158], SEA_BOT = [36, 76, 122];
   const DEFAULT_FOCUS_COLOR = '#e8dec4';
-  const POLITICAL_COLOR_STRENGTH = 0.58;
   /* A muted county recedes toward a dark neutral, distinct from the pale
      wasteland wash, so the counties that remain in color read as the choice. */
   const MUTED_COUNTY = [56, 50, 44], MUTED_STRENGTH = 0.68;
   const FOCUS_SHADE = [18, 28, 38];
+
+  /* ---------- map look (data/map_look.js) ----------
+     The palette of the base image, the name labels, the county seat line and
+     the home flag. FB.mapLook.catalogFaults checks a whole table (the mod
+     loader runs it on the merged result), FB.mapLook.merge applies a mod's
+     sparse patch without touching either input, and FB.mapLook.current
+     returns the table compiled once into numbers and ready-made style
+     strings so no frame parses a color. */
+  /* the top-level keys that are not sections of LOOK_SECTIONS */
+  const LOOK_PLAIN_KEYS = { schema:1, terrain:1, ink:1 };
+  function lookObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+  function lookHex(value) {
+    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
+  }
+  function lookRange(a, b) {
+    return function (value) { return typeof value === 'number' && isFinite(value) && value >= a && value <= b; };
+  }
+  const LOOK_SECTIONS = {
+    wasteland: { color:lookHex, mix:lookRange(0, 1) },
+    land: { grain:lookRange(0, 0.3) },
+    realm: { strength:lookRange(0.4, 0.9), wash:lookRange(0, 0.3) },
+    sea: { top:lookHex, bottom:lookHex, void:lookHex, grain:lookRange(0, 12),
+      cell:function (value) { return value === 1 || value === 2 || value === 4 || value === 8 || value === 16; } },
+    borders: { demesne:lookRange(0.2, 1), realm:lookRange(0.2, 1), sovereign:lookRange(0.2, 1), coast:lookRange(0.2, 1) },
+    label: { ink:lookHex, halo:lookHex, haloAlpha:lookRange(0.3, 1), wasteInk:lookHex },
+    seat: { line:lookHex, alpha:lookRange(0.3, 1) },
+    home: { cloth:lookHex, pole:lookHex, edge:lookHex }
+  };
+  function lookLuminance(hex) {
+    const c = FB.hexToRgb(hex).map(function (v) {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function lookContrast(a, b) {
+    const x = lookLuminance(a), y = lookLuminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  function lookDistance(a, b) {
+    const p = FB.hexToRgb(a), q = FB.hexToRgb(b);
+    return Math.sqrt((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]));
+  }
+  function lookRgba(hex, alpha) {
+    const c = FB.hexToRgb(hex);
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (Math.round(alpha * 1000) / 1000) + ')';
+  }
+  const mapLook = FB.mapLook = {};
+
+  mapLook.catalogFaults = function (look) {
+    const out = [];
+    if (!lookObject(look)) return ['mapLook: must be an object.'];
+    Object.keys(look).forEach(function (key) {
+      if (!Object.prototype.hasOwnProperty.call(LOOK_PLAIN_KEYS, key) &&
+          !Object.prototype.hasOwnProperty.call(LOOK_SECTIONS, key)) out.push('mapLook.' + key + ': is not recognized.');
+    });
+    if (look.schema !== 1) out.push('mapLook.schema: must be 1.');
+    const terrain = look.terrain;
+    if (!lookObject(terrain)) out.push('mapLook.terrain: must be an object.');
+    else {
+      const names = Object.keys(terrain);
+      if (names.length > 32) out.push('mapLook.terrain: holds at most 32 terrains.');
+      names.forEach(function (name) {
+        if (!/^[a-z][a-z0-9_]{0,31}$/.test(name)) out.push('mapLook.terrain.' + name + ': needs a snake_case terrain id.');
+        else if (!lookHex(terrain[name])) out.push('mapLook.terrain.' + name + ': must be a #rrggbb color.');
+      });
+      // a terrain without its own tint draws as farmland, so that one is required
+      if (typeof terrain.farmland !== 'string') out.push('mapLook.terrain: needs a farmland color.');
+    }
+    if (!lookHex(look.ink)) out.push('mapLook.ink: must be a #rrggbb color.');
+    Object.keys(LOOK_SECTIONS).forEach(function (section) {
+      const spec = LOOK_SECTIONS[section], row = look[section];
+      if (!lookObject(row)) { out.push('mapLook.' + section + ': must be an object.'); return; }
+      Object.keys(row).forEach(function (key) {
+        if (!Object.prototype.hasOwnProperty.call(spec, key)) out.push('mapLook.' + section + '.' + key + ': is not recognized.');
+      });
+      Object.keys(spec).forEach(function (key) {
+        if (!Object.prototype.hasOwnProperty.call(row, key)) out.push('mapLook.' + section + '.' + key + ': is required.');
+        else if (!spec[key](row[key])) out.push('mapLook.' + section + '.' + key + ': is out of range or not a valid value.');
+      });
+    });
+    if (out.length) return out;
+    /* relations that keep the map readable */
+    const b = look.borders;
+    if (!(b.sovereign <= b.realm && b.realm <= b.demesne)) {
+      out.push('mapLook.borders: sovereign borders must be at least as strong as realm borders, and those as demesne borders.');
+    }
+    if (lookContrast(look.label.ink, look.label.halo) < 4.5) {
+      out.push('mapLook.label: ink and halo need a contrast ratio of at least 4.5.');
+    }
+    if (lookContrast(look.label.wasteInk, look.label.halo) < 3) {
+      out.push('mapLook.label: wasteInk and halo need a contrast ratio of at least 3.');
+    }
+    if (lookContrast(look.home.cloth, look.home.pole) < 3) {
+      out.push('mapLook.home: cloth and pole need a contrast ratio of at least 3.');
+    }
+    Object.keys(look.terrain).forEach(function (name) {
+      [look.sea.top, look.sea.bottom].forEach(function (water) {
+        if (lookDistance(water, look.terrain[name]) < 40) out.push('mapLook.terrain.' + name + ': is too close to the sea colors to read as land.');
+      });
+    });
+    return out;
+  };
+
+  mapLook.merge = function (base, patch) {
+    const out = JSON.parse(JSON.stringify(base));
+    if (!lookObject(patch)) return out;
+    Object.keys(patch).forEach(function (key) {
+      if (lookObject(patch[key]) && lookObject(out[key])) {
+        Object.keys(patch[key]).forEach(function (inner) { out[key][inner] = patch[key][inner]; });
+      } else out[key] = JSON.parse(JSON.stringify(patch[key]));
+    });
+    return out;
+  };
+
+  function compileLook(look) {
+    const terrain = {};
+    Object.keys(look.terrain).forEach(function (name) { terrain[name] = FB.hexToRgb(look.terrain[name]); });
+    const label = look.label;
+    return {
+      source:look, terrain:terrain,
+      wasteland:FB.hexToRgb(look.wasteland.color), wastelandMix:look.wasteland.mix,
+      landGrain:look.land.grain, realmStrength:look.realm.strength, realmWash:look.realm.wash,
+      seaTop:FB.hexToRgb(look.sea.top), seaBottom:FB.hexToRgb(look.sea.bottom), seaVoid:look.sea.void,
+      seaGrain:look.sea.grain, seaShift:Math.round(Math.log(look.sea.cell) / Math.LN2),
+      ink:FB.hexToRgb(look.ink), borders:look.borders,
+      labelInk:label.ink, labelInkDim:lookRgba(label.ink, 0.48),
+      labelHalo:lookRgba(label.halo, label.haloAlpha), labelHaloDim:lookRgba(label.halo, label.haloAlpha * 0.5),
+      realmInk:lookRgba(label.ink, 0.72), realmInkDim:lookRgba(label.ink, 0.34),
+      realmHalo:lookRgba(label.halo, label.haloAlpha * 0.55),
+      wasteInk:lookRgba(label.wasteInk, 0.78), wasteInkDim:lookRgba(label.wasteInk, 0.4),
+      seatLine:lookRgba(look.seat.line, look.seat.alpha), seatLineDim:lookRgba(look.seat.line, look.seat.alpha * 0.5),
+      homeCloth:look.home.cloth, homePole:look.home.pole, homeEdge:look.home.edge
+    };
+  }
+  let compiledLook = null;
+  /* The compiled palette of the current FBDATA.mapLook. A new table object
+     (a mod applied or removed) compiles again; buildBase asks for a fresh
+     compile so an in-place edit is also seen at the next rebuild. */
+  mapLook.current = function (fresh) {
+    const look = FBDATA.mapLook;
+    if (!lookObject(look)) throw new Error('FBDATA.mapLook is missing: data/map_look.js did not run.');
+    if (!compiledLook || fresh || compiledLook.source !== look) compiledLook = compileLook(look);
+    return compiledLook;
+  };
 
   const M = {
     canvas: null, ctx: null,
@@ -250,41 +390,56 @@ window.FB = window.FB || {};
     const fd = flatImg.data;
     // precompute per-province color
     const colors = [], keys = ownerHolderKeys(), owners = keys[0], holders = keys[1];
+    /* palette from data/map_look.js, compiled once per rebuild */
+    const look = mapLook.current(true);
+    const lookTerrain = look.terrain, seaTop = look.seaTop, seaBot = look.seaBottom;
+    const seaShift = look.seaShift, seaGrain = look.seaGrain;
+    const landGrain = look.landGrain, landBase = 1 - landGrain / 2;
+    const inkR = look.ink[0], inkG = look.ink[1], inkB = look.ink[2];
+    const fDemesne = look.borders.demesne, fRealm = look.borders.realm;
+    const fSovereign = look.borders.sovereign, fCoast = look.borders.coast;
     for (let i = 0; i < w.provs.length; i++) {
       const pr = w.provs[i];
-      const tint = TERRAIN_TINT[pr.terrain] || TERRAIN_TINT.farmland;
+      const tint = lookTerrain[pr.terrain] || lookTerrain.farmland;
       let col;
       if (pr.wasteland) {
-        col = FB.mix(tint, [150, 142, 128], 0.35);
+        col = FB.mix(tint, look.wasteland, look.wastelandMix);
         if (M.mutedOf && M.mutedOf(pr.id)) col = FB.mix(col, MUTED_COUNTY, MUTED_STRENGTH);
       } else {
         const own = owners[i] !== '~none' ? owners[i] : null;
         const rc = M.colorOf && own ? M.colorOf(own) : '#888888';
         const opacity = M.colorOpacityOf && own
           ? FB.clamp(M.colorOpacityOf(own), 0, 1) : 1;
-        col = FB.mix(FB.hexToRgb(rc), tint,
-          1 - POLITICAL_COLOR_STRENGTH * opacity);
+        let realm = FB.hexToRgb(rc);
+        /* every realm but the player's own is washed toward grey; the color
+           the player chose in settings is used exactly as chosen */
+        if (own !== 'player' && look.realmWash > 0) {
+          const grey = realm[0] * 0.3 + realm[1] * 0.55 + realm[2] * 0.15;
+          realm = FB.mix(realm, [grey, grey, grey], look.realmWash);
+        }
+        col = FB.mix(realm, tint, 1 - look.realmStrength * opacity);
         if (M.mutedOf && M.mutedOf(pr.id)) col = FB.mix(col, MUTED_COUNTY, MUTED_STRENGTH);
       }
       colors.push(col);
     }
     for (let y = 0; y < H; y++) {
       const seaT = y / H;
+      const seaR = seaTop[0] + (seaBot[0] - seaTop[0]) * seaT;
+      const seaG = seaTop[1] + (seaBot[1] - seaTop[1]) * seaT;
+      const seaB = seaTop[2] + (seaBot[2] - seaTop[2]) * seaT;
       for (let x = 0; x < W; x++) {
         const k = (y * W + x), o = k * 4;
         const v = w.grid[k];
         let r, g, b;
         if (!v) {
-          r = SEA_TOP[0] + (SEA_BOT[0] - SEA_TOP[0]) * seaT;
-          g = SEA_TOP[1] + (SEA_BOT[1] - SEA_TOP[1]) * seaT;
-          b = SEA_TOP[2] + (SEA_BOT[2] - SEA_TOP[2]) * seaT;
+          r = seaR; g = seaG; b = seaB;
           fd[o] = r; fd[o + 1] = g; fd[o + 2] = b; fd[o + 3] = 255;
-          const n = FB.noise2(x >> 2, y >> 2) * 10 - 5;
+          const n = FB.noise2(x >> seaShift, y >> seaShift) * seaGrain - seaGrain / 2;
           r += n; g += n; b += n;
         } else {
           const c = colors[v - 1];
           fd[o] = c[0]; fd[o + 1] = c[1]; fd[o + 2] = c[2]; fd[o + 3] = 255;
-          const n = 0.92 + FB.noise2(x, y) * 0.16;
+          const n = landBase + FB.noise2(x, y) * landGrain;
           r = c[0] * n; g = c[1] * n; b = c[2] * n;
           // borders
           const rv = x + 1 < W ? w.grid[k + 1] : v;
@@ -295,10 +450,11 @@ window.FB = window.FB || {};
             // holders of the same realm, strongest between sovereign realms
             const sameHolder = holders[v - 1] === holders[oth - 1];
             const sameRealm = owners[v - 1] === owners[oth - 1];
-            const f = sameHolder ? 0.85 : sameRealm ? 0.62 : 0.45;
-            r *= f; g *= f; b *= f;
+            const f = sameHolder ? fDemesne : sameRealm ? fRealm : fSovereign;
+            r = inkR + (r - inkR) * f; g = inkG + (g - inkG) * f; b = inkB + (b - inkB) * f;
           } else if (!rv || !dv) {
-            r *= 0.72; g *= 0.72; b *= 0.72; // coastline
+            // coastline
+            r = inkR + (r - inkR) * fCoast; g = inkG + (g - inkG) * fCoast; b = inkB + (b - inkB) * fCoast;
           }
         }
         d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
@@ -1157,7 +1313,7 @@ window.FB = window.FB || {};
 
   function drawSettlements(ctx, z) {
     const el = M.canvas, dpr = M.dpr, sites = FB.world.sitesRender;
-    const detail = z >= SITE_Z_DETAIL;
+    const detail = z >= SITE_Z_DETAIL, look = mapLook.current();
     const m = -40 * dpr, mw = el.width + 80 * dpr, mh = el.height + 48 * dpr;
     /* the frame-level smoothing rule already applies at these zooms,
        including to the scaled emblem blits */
@@ -1222,14 +1378,16 @@ window.FB = window.FB || {};
           ctx.strokeStyle = focused ? 'rgba(24,18,10,0.9)' : 'rgba(24,18,10,0.45)';
           ctx.stroke();
         }
-        // a ring marks the county head (the county seat): spaced clear of the
-        // emblem and drawn heavier so it reads as a frame, not a constraint
-        if (site.index === 0) {
+        /* the county head (the county seat) is marked by a red ruled line under
+           its name in the emblem band; the bare markers of the intermediate
+           band carry no name, so they keep a ring in the same red */
+        const seat = site.index === 0;
+        if (seat && !detail) {
           ctx.beginPath();
           ctx.arc(scrX, scrY, half ? half + 4.5 * u : (rank === 2 ? 6.5 : 5.5) * u,
             0, 6.2832);
           ctx.lineWidth = (half ? 1.8 : 1.3) * u;
-          ctx.strokeStyle = focused ? 'rgba(24,18,10,0.9)' : 'rgba(24,18,10,0.45)';
+          ctx.strokeStyle = focused ? look.seatLine : look.seatLineDim;
           ctx.stroke();
         }
         if (FB.renderFortBadge) {
@@ -1239,6 +1397,7 @@ window.FB = window.FB || {};
         // label, emblem band only: deterministic rectangle rejection in
         // priority order, below the emblem first, above only under pressure
         if (detail) {
+          let seatDrawn = false;
           const fs = Math.round(settlementLabelCssPx(rank) * dpr);
           ctx.font = fs + 'px Georgia';
           const name = FB.settlementDisplayName(FB.state, site.pid, site.index);
@@ -1255,12 +1414,29 @@ window.FB = window.FB || {};
             const rr = M._labelRects[M._rectCount++];
             rr[0] = rx0; rr[1] = ry0; rr[2] = rx1; rr[3] = ry1;
             indexLabelRect(rr);
-            ctx.lineWidth = 2.5 * dpr;
-            ctx.strokeStyle = focused ? 'rgba(20,16,10,0.72)' : 'rgba(20,16,10,0.4)';
-            ctx.fillStyle = focused ? 'rgba(255,250,235,0.95)' : 'rgba(255,250,235,0.5)';
+            ctx.lineWidth = 3 * dpr;
+            ctx.strokeStyle = focused ? look.labelHalo : look.labelHaloDim;
+            ctx.fillStyle = focused ? look.labelInk : look.labelInkDim;
             ctx.strokeText(name, lx, ly);
             ctx.fillText(name, lx, ly);
+            if (seat) {
+              ctx.beginPath();
+              ctx.moveTo(lx - tw / 2, ly + 3 * dpr); ctx.lineTo(lx + tw / 2, ly + 3 * dpr);
+              ctx.lineWidth = 1.3 * dpr;
+              ctx.strokeStyle = focused ? look.seatLine : look.seatLineDim;
+              ctx.stroke();
+              seatDrawn = true;
+            }
             break;
+          }
+          /* a seat whose name found no room keeps a short red rule under its emblem */
+          if (seat && !seatDrawn) {
+            const run = (half || 6 * dpr) * 0.8, ry = scrY + (half || 6 * dpr) + 4 * dpr;
+            ctx.beginPath();
+            ctx.moveTo(scrX - run, ry); ctx.lineTo(scrX + run, ry);
+            ctx.lineWidth = 1.5 * dpr;
+            ctx.strokeStyle = focused ? look.seatLine : look.seatLineDim;
+            ctx.stroke();
           }
         }
         /* a drawn emblem itself blocks later settlement and county labels, so
@@ -1332,7 +1508,7 @@ window.FB = window.FB || {};
   M.render = function () {
     const ctx = M.ctx, el = M.canvas;
     if (!el || !FB.world || !el.width) return;
-    ctx.fillStyle = '#1c3550';
+    ctx.fillStyle = mapLook.current().seaVoid;
     ctx.fillRect(0, 0, el.width, el.height);
     /* close zoom cross-fades the noisy base raster into its flat sibling —
        one solid tone per county with no baked borders — so emblems and
@@ -1442,15 +1618,37 @@ window.FB = window.FB || {};
       const pr = FB.world.byId[M.playerProv];
       if (pr) {
         const s = toScreen(pr.cx, pr.cy);
-        ctx.font = Math.round(13 * M.dpr) + 'px Georgia';
-        ctx.textAlign = 'center';
-        ctx.lineWidth = 3 * M.dpr; ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-        ctx.strokeText('⚑', s[0], s[1] + 14 * M.dpr);
-        ctx.fillStyle = '#ffd24a';
-        ctx.fillText('⚑', s[0], s[1] + 14 * M.dpr);
+        drawHomeFlag(ctx, s[0], s[1] + HOME_FLAG_DROP * M.dpr, M.dpr);
       }
     }
   };
+
+  /* The home flag: a pole with a swallow-tailed cloth, drawn as paths so it
+     needs no image. Its pole foot sits HOME_FLAG_DROP css px below the county
+     centre; M.homeFlagBox gives the screen rectangle names keep clear of. */
+  const HOME_FLAG_DROP = 4;
+  M.homeFlagBox = function (x, y, dpr) {
+    const base = y + HOME_FLAG_DROP * dpr;
+    return [x - 3 * dpr, base - 26 * dpr, x + 19 * dpr, base + 3 * dpr];
+  };
+  function drawHomeFlag(ctx, x, y, u) {
+    const look = mapLook.current();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(u, u);
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -24);
+    ctx.lineWidth = 4; ctx.strokeStyle = look.homePole; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -24); ctx.lineTo(17, -24); ctx.lineTo(12.5, -18.5); ctx.lineTo(17, -13); ctx.lineTo(0, -13);
+    ctx.closePath();
+    ctx.fillStyle = look.homeCloth; ctx.fill();
+    ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -23);
+    ctx.lineWidth = 1.6; ctx.strokeStyle = look.homeEdge; ctx.stroke();
+    ctx.restore();
+  }
 
   /* ---------- input ---------- */
   function ptr(e) {
