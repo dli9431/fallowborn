@@ -129,7 +129,7 @@ window.FB = window.FB || {};
   /* The schema gate for weather kinds and the zones' weather chances
      (data/climate.js), with the ranges of their effect fields. Returns a
      list of faults; empty when valid. */
-  FB.weatherDataFaults = function (weatherKinds, zones) {
+  FB.weatherDataFaults = function (weatherKinds, zones, episodes) {
     const errors = [];
     weatherKinds = weatherKinds === undefined ? FBDATA.weatherKinds : weatherKinds;
     zones = zones === undefined ? FBDATA.climateZones : zones;
@@ -204,8 +204,69 @@ window.FB = window.FB || {};
         if (!(total > 0)) errors.push(label + ' season ' + season + ' needs a chance above 0.');
       });
     });
-    return errors;
+    return errors.concat(episodeFaults(episodes, kinds, zones));
   };
+
+  /* Faults of the long climate episodes (FBDATA.climateEpisodes): each has a
+     years [first, last] (whole years, first not after last, at most
+     2000 apart) and zones, a map from a known climate zone to four objects,
+     Spring to Winter, of weather kind to a number from -1000000 to 1000000
+     added to that zone's chance of the kind. */
+  function episodeFaults(episodes, kinds, zones) {
+    const errors = [];
+    if (episodes === undefined) return errors;
+    if (!plain(episodes)) return ['climateEpisodes must be an object keyed by id.'];
+    const ids = Object.keys(episodes);
+    if (ids.length > 250) errors.push('climateEpisodes may hold at most 250 episodes.');
+    ids.forEach(function (id) {
+      const row = episodes[id], label = 'climate episode ' + id;
+      if (!/^[a-z][a-z0-9_]*$/.test(id)) errors.push(label + ' needs a snake_case id.');
+      if (!plain(row)) {
+        errors.push(label + ' must be an object.');
+        return;
+      }
+      Object.keys(row).forEach(function (field) {
+        if (field !== 'years' && field !== 'zones') {
+          errors.push(label + ' has unknown field ' + field + '.');
+        }
+      });
+      const years = row.years;
+      if (!Array.isArray(years) || years.length !== 2 || !Number.isInteger(years[0]) ||
+          !Number.isInteger(years[1]) || years[0] > years[1] || years[1] - years[0] > 2000) {
+        errors.push(label + ' years must be two whole years, first not after last, at most 2000 apart.');
+      }
+      if (!plain(row.zones) || !Object.keys(row.zones).length) {
+        errors.push(label + ' needs zones, a map from climate zone ids to four seasons of chance changes.');
+        return;
+      }
+      Object.keys(row.zones).forEach(function (zoneId) {
+        const seasons = row.zones[zoneId], where = label + ' zone ' + zoneId;
+        if (!plain(zones) || !own(zones, zoneId)) {
+          errors.push(where + ' is not a known climate zone.');
+          return;
+        }
+        if (!Array.isArray(seasons) || seasons.length !== 4) {
+          errors.push(where + ' needs four seasons of chance changes, Spring to Winter.');
+          return;
+        }
+        seasons.forEach(function (shift, season) {
+          if (!plain(shift)) {
+            errors.push(where + ' season ' + season + ' must map weather kinds to numbers.');
+            return;
+          }
+          Object.keys(shift).forEach(function (kind) {
+            if (!own(kinds, kind) || !plain(kinds[kind])) {
+              errors.push(where + ' season ' + season + ' names unknown weather kind ' + kind + '.');
+            } else if (!finiteIn(shift[kind], -1000000, 1000000)) {
+              errors.push(where + ' season ' + season + ' change of ' + kind +
+                ' must be a number from -1000000 to 1000000.');
+            }
+          });
+        });
+      });
+    });
+    return errors;
+  }
 
   /* The schema gate for the season-kind and zone tables, with the zones'
      weather chances. Returns a list of faults; empty when valid. */
@@ -250,7 +311,7 @@ window.FB = window.FB || {};
     if (typeof defaultZone !== 'string' || !own(zones, defaultZone)) {
       errors.push('defaultClimateZone must name a climate zone.');
     }
-    return errors.concat(FB.weatherDataFaults(weatherKinds, zones));
+    return errors.concat(FB.weatherDataFaults(weatherKinds, zones, FBDATA.climateEpisodes));
   };
 
   /* Faults of a geography base's climate assignment. seedIds, when given

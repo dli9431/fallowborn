@@ -12,6 +12,7 @@ const runtimeInputs=['js/events.js','js/schema.js','js/mods.js','js/systems.js',
   'js/religious_institutions.js','js/industry_laws.js','js/episcopal_claims.js',
   'js/religious_cases.js','js/story_track.js','data/systems.js'];
 dependsOnRuntime(__filename,['js/ui_modals.js','js/world.js']);
+dependsOnRuntime(__filename,['data/events_weather.js','data/climate.js','js/weather.js']);
 dependsOnRuntime(__filename,['data/events_actions_451.js','data/events_actions_568.js','data/events_actions_634.js','data/events_actions_1241.js']);
 // The mobile_life and public_life rows begin camp leaders whom the seeded 476 and 1204 worlds name,
 // so the name in these starts' codes is not pinned.

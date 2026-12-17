@@ -1106,6 +1106,39 @@ governments. These stories add content to existing systems and open no new capab
 they need no technology-impact decision; scheduled games in late antiquity are recorded in
 [tournaments.md](tournaments.md).
 
+## Weather events
+
+An event trigger or option require may name weather with `weatherKinds`, a list of weather
+kind ids from `FBDATA.weatherKinds` (`data/climate.js`). It passes when the weather this
+season in the event's county (the player's county unless the event has a location,
+`FB.weatherAt`) is one of the kinds. A county whose climate zone has no weather never passes,
+and an unknown kind id fails validation at the trigger's path. It is the same derived weather
+that sets hardship, march days and harvests (`js/weather.js`), so an event fires only under
+the weather the player's map and county sheet show. Combine it with `seasonKinds`,
+`terrains` and `coastal` for a place and season; a `seasonKinds` list must still include a
+kind of every climate zone that can host the event
+(`event-pack-validation.spec.js`, season triggers reachable in each zone).
+
+`data/events_weather.js` holds the `weather` pack (all three eras, no dated window), six
+household events with ordinary effects and no new state:
+
+| Event | Weather | Also needs |
+| --- | --- | --- |
+| `weather_river_flood` | wet | spring or autumn, farmland or marsh |
+| `weather_frozen_river` | hard frost | a winter season kind |
+| `weather_murrain` | wet | a summer or autumn season kind, farmland, hills or steppe |
+| `weather_drought_wells` | drought | a summer season kind |
+| `weather_storm_coast` | storms | a coastal county |
+| `weather_good_year` | fair | autumn, farmland |
+
+Each is for households of rank 2 or below. Long climate episodes (`FBDATA.climateEpisodes`,
+`docs/MODDING.md` Climate zones) move how often these happen without any rule of their own:
+the cold after the 536 eruptions makes hard frosts likelier and fair weather rarer in its
+years, so the frozen river and a lean year come more often in those years and zones. The
+events add content to existing systems and open no new gateable capability, so they need no
+technology-impact decision. The new events change the seeded draw of a campaign on any
+day on which one of them is eligible.
+
 ## Localized display
 
 English event data remains authoritative and moddable. Localization is a shadow catalog:
