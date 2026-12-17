@@ -6,6 +6,7 @@
   "placeNameGroups": { "e2e_saxon": { "cultures": ["e2e_londoner"] } },
   "placeNames": {
     "london": {
+      "openBefore": { "year": 900, "entry": "early" },
       "names": [
         { "id": "early", "name": "Lundenwic", "group": "e2e_saxon", "until": 886, "becomes": "burh" },
         { "id": "burh", "name": "Lundenburh", "head": "Lunden", "until": 1100, "becomes": "late" },

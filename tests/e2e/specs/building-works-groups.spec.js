@@ -11,6 +11,8 @@ const towerMod = require('../fixtures/authoring/building-landmark-tower.json');
 test.describe.configure({ mode:'parallel' });
 
 dependsOnRuntime(__filename, [
+  // Toledo opens 867 with its Andalusi name, Tulaytula.
+  'data/place_names.js', 'js/place_names.js',
   'data/buildings_late_antique.js', 'data/buildings_early_medieval.js', 'data/buildings_high_medieval.js', 'data/buildings_landmarks.js',
   'js/ui_modals.js', 'js/ui_misc.js', 'js/ui_panels.js', 'js/ui_topbar.js', 'js/technology.js',
   'css/style.css', 'js/building_operations.js', 'js/building_profiles.js', 'js/fortifications.js',
@@ -178,7 +180,7 @@ test('the ledger groups general, special and landmark entries and shows only wha
 
     // The tower appears only in its own county, as a locked landmark.
     await page.evaluate(function () { FB.ui.showBuildings('toledo'); });
-    await expect(page.locator('#gm-title')).toContainText('Toledo');
+    await expect(page.locator('#gm-title')).toContainText('Tulaytula');
     const toledo = await ledgerRows(page);
     expect(toledo.find(function (row) { return row.id === TOWER; })).toEqual({ id:TOWER, reach:'locked', group:'landmark', shown:false });
     expect(toledo.find(function (row) { return row.id === MINSTER; })).toBeUndefined();
@@ -296,7 +298,7 @@ test('the filter, Raise, profiles, the county picker and Back keep the filter, l
 
     // Another county keeps the filter; Back returns to that county's button.
     await page.locator('#gm-building-county').selectOption('toledo');
-    await expect(page.locator('#gm-title')).toContainText('Toledo');
+    await expect(page.locator('#gm-title')).toContainText('Tulaytula');
     await expect(page.locator('[data-building-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(card(page, TOWER)).toBeVisible();
     await page.locator('#gm-cancel').click();
@@ -481,6 +483,6 @@ test('anyone can see a landmark from the Land and settlement sheets without the 
 
     // A county without a landmark shows no landmark list.
     await page.evaluate(function () { FB.ui.closeModal(); FB.ui.selectProvince('toledo'); FB.ui.refresh(); });
-    await expect(land).toContainText('Toledo');
+    await expect(land).toContainText('Tulaytula');
     await expect(land.locator('.land-landmarks')).toHaveCount(0);
   });

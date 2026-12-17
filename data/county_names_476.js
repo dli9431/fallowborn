@@ -20,7 +20,7 @@ var COUNTIES = {
   period:{
     /* Hispania, Gaul and the Rhine */
     ourense:'Aurium', oviedo:'Asturia', zamora:'Ocelum Duri', burgos:'Turmogidi',
-    santander:'Cantabri', alava:'Veleia', avila:'Avila', caceres:'Norba',
+    santander:'Cantabri', alava:'Veleia', avila:'Obila', caceres:'Norba',
     logrono:'Vareia', aragon:'Iacca', almeria:'Turaniana', cuenca:'Celtiberia',
     guadalajara:'Arriaca', badajoz:'Plagiaria', silves:'Cuneus', albacete:'Saltigi',
     tudela:'Cascantum', urgell:'Urgellum',

@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/place_names.js', 'js/place_names.js',
   'data/bookmark_476_wider.js', 'data/bookmark_476_wider_identities.js', 'data/geography_expansion.js',
   'data/bookmark_867_expansion.js', 'data/government_rollout.js',
   'data/map_data.js', 'data/counties.js', 'data/bookmarks.js',
@@ -158,6 +159,12 @@ for (const id of ['867', '1066']) {
     });
     expect(medieval.slice(0, 3)).toEqual(['Barcelona', 'Split', 'Tunis']);
     expect(medieval[3]).not.toBe('barcelona_476');
+    // A county's main culture chooses among the names of its different rulers.
+    expect(await page.evaluate(function () {
+      return ['sevilla', 'barcelona'].map(function (pid) {
+        return [FB.world.byId[pid].culture, FB.world.byId[pid].name, FB.world.sitesByProv[pid].list[0].name];
+      });
+    })).toEqual([['andalusi', 'Ishbiliya', 'Ishbiliya'], ['iberian', 'Barcelona', 'Barcelona']]);
   });
 }
 

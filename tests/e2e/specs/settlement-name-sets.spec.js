@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'data/place_names.js', 'js/place_names.js',
   'js/world.js',
   'data/cultures.js',
   'data/bookmark_manifest.js',
@@ -220,6 +221,18 @@ test('476 counties, realms, settlements and institutions have names instead of d
         shared:'Leine communities', baseline:'Leine communities', retained:'Leine communities' });
     expect({ danes:result.danes, corridor:result.corridor, temair:result.temair, house:result.house })
       .toEqual({ danes:'Danes', corridor:'Cidamus', temair:'Temair', house:'Tosp' });
+    /* The dated tables and the names by ruling culture agree on these counties. */
+    expect(await page.evaluate(function () {
+      const heads = FBDATA.settlementLayouts['476_wider_v2'];
+      const rows = FB.bookmark('476', 'wider_v2').provinces, apart = [];
+      rows.forEach(function (row) {
+        if (row.wasteland || !FBDATA.placeNames[row.id]) return;
+        const shown = [FB.world.byId[row.id].name, FB.world.sitesByProv[row.id].list[0].name];
+        if (row.name !== shown[0] || heads[row.id][0].name !== shown[1])
+          apart.push([row.id, row.name, shown[0], heads[row.id][0].name, shown[1]]);
+      });
+      return { apart:apart, avila:[FB.world.byId.avila.name, FB.world.sitesByProv.avila.list[0].name] };
+    })).toEqual({ apart:[['mallorca', 'Balearic Islands', 'Maiorica', 'Palma', 'Palma']], avila:['Obila', 'Obila'] });
   });
 
 test('generated names in the 476 Roman counties are Latin and distinct within a county',

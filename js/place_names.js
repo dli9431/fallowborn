@@ -6,9 +6,10 @@
    settlements, and FBDATA.placeNameGroups says which cultures use each group.
    All three are plain data (data/place_names.js) that a mod can extend.
 
-   This file checks those tables and answers which name a culture uses. It
-   reads only its arguments and FBDATA, draws no random numbers and writes
-   nothing. Design: docs/designs/provinces.md (Names by ruling culture).
+   This file checks those tables and answers which name a culture uses, and
+   which name a county opens a world with. It reads only its arguments and
+   FBDATA, draws no random numbers and writes nothing. Design:
+   docs/designs/provinces.md (Names by ruling culture).
    ========================================================================= */
 (function () {
   'use strict';
@@ -76,6 +77,12 @@
       return (seen[entry.group] = true);
     });
   }
+  /* The opening entry is one of the county's own. */
+  function openEntryHolds(open, c) {
+    return Array.isArray(c.parent.names) && c.parent.names.some(function (row) {
+      return !!row && row.id === open.entry;
+    });
+  }
   function nameList(fields) {
     return { type:'array', minItems:1, maxItems:16, uniqueBy:['id'], items:{ type:'object', fields:fields },
       test:function (names) { return groupsDistinct(names) && agingHolds(names); } };
@@ -100,6 +107,12 @@
       /* The main settlement has the county's name; an entry's own head
          gives it a different one. */
       head:{ type:'boolean', value:true, optional:'absent' },
+      /* Before this year a county whose main culture has no name for it
+         opens with this entry. */
+      openBefore:{ type:'object', optional:'absent', test:openEntryHolds, fields:{
+        year:{ type:'integer', min:1, max:3000 },
+        entry:{ type:'string', pattern:ID, maxLength:40 }
+      } },
       names:nameList(wordFields({ head:{ type:'string', nonblank:true, maxLength:40, test:cleanName, optional:'absent' } }))
     } } };
   var SITES = { type:'object', keys:{ test:function (id, c) { return siteKnown(c.data, id); } },
@@ -121,12 +134,11 @@
     for (var i = 0; i < names.length; i++) if (names[i].id === id) return names[i];
     return null;
   }
-  /* The name group of a culture: its own, else its nearest listed ancestor's.
-     A lineage starts with the culture itself. A group not yet in use in the
+  /* The name group of a lineage, which starts with the culture itself: its
+     own, else its nearest listed ancestor's. A group not yet in use in the
      given year gives null, so its cultures leave every name alone. */
-  function groupOf(culture, state, year) {
+  function groupIn(lineage, year) {
     var table = FBDATA.placeNameGroups || {}, ids = Object.keys(table);
-    var lineage = culture ? FB.cultureLineage(culture, state) : [];
     for (var i = 0; i < lineage.length; i++) {
       for (var j = 0; j < ids.length; j++) {
         var group = table[ids[j]];
@@ -135,8 +147,23 @@
     }
     return null;
   }
+  function groupOf(culture, state, year) {
+    return groupIn(culture ? FB.cultureLineage(culture, state) : [], year);
+  }
+  /* A culture's lineage from the authored table. A world is prepared before a
+     campaign's cultures exist, and FB.cultureLineage would compile and cache
+     the table before a date's own cultures join it. */
+  function authoredLineage(culture) {
+    var line = [], table = FBDATA.cultures;
+    while (typeof culture === 'string' && own(table, culture) && line.indexOf(culture) < 0) {
+      line.push(culture);
+      culture = table[culture] && table[culture].parent;
+    }
+    return line;
+  }
+  function places(pid) { return own(FBDATA.placeNames, pid) ? FBDATA.placeNames[pid] : null; }
   function names(pid) {
-    var row = own(FBDATA.placeNames, pid) ? FBDATA.placeNames[pid] : null;
+    var row = places(pid);
     return row ? row.names : null;
   }
   function entry(pid, id) {
@@ -163,6 +190,34 @@
     return at.head !== undefined ? at.head : FBDATA.placeNames[pid].head ? at.name : null;
   }
 
+  /* ---------- opening names ---------- */
+
+  /* The name a county of this main culture opens a world of this year with,
+     and its main settlement's name, which is null when the table leaves the
+     settlement alone. Null when the table has no name for the county. */
+  function starting(pid, culture, year) {
+    var row = places(pid);
+    if (!row || !isFinite(year)) return null;
+    var at = entryFor(pid, groupIn(authoredLineage(culture), year)), open = row.openBefore;
+    if (!at && open && year < open.year) at = entry(pid, open.entry);
+    at = at && aged(pid, at.id, year);
+    return at ? { name:at.name, head:headName(pid, at.id) } : null;
+  }
+  /* The fields of a prepared county row that its opening name changes, or
+     null. The row and its settlements may be shared, so they are only read. */
+  function opening(county, year) {
+    var at = starting(county.id, county.culture, year), out = null;
+    if (!at) return null;
+    if (at.name !== county.name) out = { name:at.name };
+    var first = Array.isArray(county.settlements) ? county.settlements[0] : null;
+    if (at.head && first && first.ownName !== true && first.name !== at.head) {
+      out = out || {};
+      out.settlements = county.settlements.slice();
+      out.settlements[0] = Object.assign({}, first, { name:at.head });
+    }
+    return out;
+  }
+
   FB.placeNames = {
     roots:function () { return ROOTS.slice(); },
     faults:faults,
@@ -170,6 +225,8 @@
     entry:entry,
     entryFor:entryFor,
     aged:aged,
-    headName:headName
+    headName:headName,
+    starting:starting,
+    opening:opening
   };
 })();

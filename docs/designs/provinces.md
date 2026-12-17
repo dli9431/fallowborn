@@ -814,8 +814,23 @@ Romance names; a place with no recorded name in a group has no entry for it.
 `groupOf(culture, state, year)`,
 `entryFor(county, group)`, `aged(county, entryId, year)` and `headName(county, entryId)`.
 They are pure, draw no random numbers and write nothing. Mods extend the tables by id;
-fields are in `docs/MODDING.md` (Place names by ruling culture). Nothing in play reads
-the tables yet: a county's name is still the dated name its world resolves at activation.
+fields and the file format for one region are in `docs/MODDING.md` (Place names by ruling
+culture).
+
+Every world opens with these names. After `resolveGeography` in `js/world.js` has chosen a
+county's dated name, `FB.placeNames.opening` replaces it with the name the county's main
+culture used in the start year, and gives the entry's head name to the first settlement
+unless that row has `ownName`. Generated settlements, which most counties have in 800, keep
+their generated names. The main culture decides, not the ruler: Hispano-Roman
+counties keep Latin names in 711, and Andalusi ones have Arabic names in 867. A county the
+table does not cover, one whose culture has no entry, and one moved off the base's seed all
+keep their names. `openBefore:{ year, entry }` names the entry such a county opens with
+before a year, as Álava and Pamplona do while Basque names are unrecorded.
+`FB.placeNames.starting(county, culture, year)` gives the same answer for any county. Both
+follow parents in the raw `FBDATA.cultures`, because a world is prepared before its cultures
+are compiled. House names that follow a county's name follow its opening name. The names
+each start changed are in `docs/research/place-names-starts.md`. Names do not change during
+play.
 
 ## Presentation
 

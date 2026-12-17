@@ -4705,13 +4705,27 @@ One with no listed ancestor, or whose group is not in use yet, has no names of i
 | `names[].head` | no | The main settlement's name under this entry, when it differs from the county's |
 | `names[].until`, `names[].becomes` | no | Given together: after the year `until`, the name ages into the entry `becomes` of the same list. Entries must not age in a circle |
 | `head` | no | `true` when the main settlement shares the county's name |
+| `openBefore` | no | `{ year, entry }`: before `year`, a county whose main culture has no name of its own for it opens with the entry `entry` of the same list |
 
 `FBDATA.placeSiteNames` does the same for single settlements, keyed by settlement site id,
-with `names` entries that have no `head`.
+with `names` entries that have no `head`. These are checked, but no world reads them yet.
 
-The tables are checked and can be read through `FB.placeNames`; no map label uses them
-yet, so every county keeps the name its world gives it. Keep entry ids stable and correct
-a spelling in place.
+Every start names a listed county for its main culture in the start year. The table wins over
+the county's own `name` and `names` and over the geography's dated names, and the entry's
+head name goes to the county's first settlement unless that settlement has `ownName: true`.
+A county whose world lists no settlements for it, as most are in 800, changes only its own
+name; its generated settlements keep theirs. A county keeps the name its world gives it when it is not listed, when its main culture has
+no entry and `openBefore` does not apply, or when it sits away from the geography's seed for
+that county. To rename a listed county, replace its `placeNames` entry rather than its
+province row. Names do not change during play.
+
+Keep entry ids stable and correct a spelling in place.
+
+The shipped groups are `latin`, `greek`, `arabic` (from 632), `syriac`, `coptic`, `nubian`,
+`ethiopic`, `armenian`, `georgian`, `persian`, `turkic` (550), `iberian_romance` (750),
+`gallo_romance` (750), `italian` (750), `german` (750), `english` (600), `norse` (750),
+`brythonic`, `gaelic`, `slavic` (550), `baltic`, `finnic`, `hungarian` (895) and `mauri`. A
+mod that needs other years or cultures for one of them replaces that group by its id.
 
 The tables are checked against the whole catalogue the mod produces, so a name may use a
 group, culture, county or site the same mod adds. A fault rejects the import before
@@ -4720,18 +4734,46 @@ anything changes, with a message such as `Invalid data at placeNames.york.names[
 ```json
 {
   "name": "Norse names for York",
-  "placeNameGroups": { "norse_towns": { "from": 866, "cultures": ["norse"] } },
+  "placeNameGroups": { "norse": { "from": 866, "cultures": ["norse"] } },
   "placeNames": {
     "york": {
       "head": true,
       "names": [
-        { "id": "english", "name": "Eoforwic" },
-        { "id": "norse", "name": "Jorvik", "group": "norse_towns" }
+        { "id": "english", "name": "Eoforwic", "group": "english" },
+        { "id": "norse", "name": "Jorvik", "group": "norse" }
       ]
     }
   }
 }
 ```
+
+With this mod the Anglo-Saxon county of York and its main settlement open 867 as Eoforwic.
+
+The shipped counties of one region may live in a file of their own,
+`data/place_names_REGION.js`, loaded after `data/place_names.js`. It holds one literal table
+named `PLACES`, which the translation extractor reads, and the same short join:
+
+```js
+(function () {
+  'use strict';
+  var PLACES = {
+    york:{ head:true, names:[
+      { id:'latin', name:'Eboracum', group:'latin' },
+      { id:'english', name:'York', group:'english' }
+    ] }
+  };
+  Object.keys(PLACES).forEach(function (id) {
+    if (Object.prototype.hasOwnProperty.call(FBDATA.placeNames, id)) {
+      throw new Error('County already has place names: ' + id);
+    }
+    FBDATA.placeNames[id] = PLACES[id];
+  });
+})();
+```
+
+A county belongs to one file, so the join throws when another file already named it.
+`loadRegion` in `tests/e2e/support/game/place-names.js` loads such a file into an open game
+and returns its faults, its missing counties and any name two counties share in one group.
 
 ## Buildings
 
