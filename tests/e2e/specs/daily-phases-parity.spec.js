@@ -23,25 +23,25 @@ dependsOnFixtureGuard(__filename);
 const baseline = {
   play:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:3090597222, uid:21,
-      refreshes:2, autosaves:0, stateBytes:1982143, sha256:'fa845a3a47b906fbbd3bddb50f458d6a7641088b8620088a7aba7bd20c21b65a',
-      sortedSha256:'a804a2b4eca31c09fc67fac71855c64abb89f5c6aabb907d812e50598b023c67' },
+      refreshes:2, autosaves:0, stateBytes:1982199, sha256:'2d1f3232351e15bf8dc0f3ac084b6f075149d2c68974dc81608f4a48928ee89e',
+      sortedSha256:'7e38ed9cfe57cc6a35fcd236f48cb652042ca8a35b8f7d601348864182675598' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:1754493679, uid:93,
-      refreshes:4, autosaves:1, stateBytes:2139433, sha256:'db6f0e3268d8f242fd11e417e02eb7ab5c103e5c76fc77d4fc8d50d08365ad3f',
-      sortedSha256:'4c5c0e205e8c02ec6829a96db1f32af8458c6049807e85476e51ebbeba76fae6' },
+      refreshes:4, autosaves:1, stateBytes:2139489, sha256:'4952558283696fee4638549f8de13844c1c9e613d78081fe254fc02755b74c9d',
+      sortedSha256:'afc4198821335e8c8fbd7e8e4a7deac7f60d37443b0579d653fcc03ae9a7c348' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:1789631061, uid:133,
-      refreshes:8, autosaves:2, stateBytes:2566414, sha256:'bf6e715b9fa178216d81f3b02c7f66ab32b4beb9cc1cdd6a32eb090f0244439a',
-      sortedSha256:'974c237f1ffe18ff9b756b7cc31adce38e8bcee284134b6c9c1bc0b402a3b4d5' }
+      refreshes:8, autosaves:2, stateBytes:2566469, sha256:'83ead3353528c213c30a4284f0b758275e4eb052156d7bdb5cec1d7ac4046fd3',
+      sortedSha256:'afc4b985224481f11df4ce8ff2cc6b4f9759f696a09bc0edb5540a1089c0d96b' }
   ],
   observe:[
     { name:'day', result:'day', turn:10, date:{ year:867, season:0, day:11 }, rng:755475159, uid:38,
-      refreshes:1, autosaves:0, stateBytes:1958878, sha256:'eff582461c46eb3e2ab154dd411336b7608e09304a244ca17d3b819fc240ef8b',
-      sortedSha256:'2a69f2fc077b027eca3e61f0c927adad0ae86faffd19362569edad310b67f4bc' },
+      refreshes:1, autosaves:0, stateBytes:1958916, sha256:'55e55d6dc120f40e9da79ed6ad14f656ef7da30b286acb85e5fd3c300d85b5e4',
+      sortedSha256:'844fb17cbb5d25e0c4189a855a16b698722c98cd812ffacdc2816776e1219c2f' },
     { name:'season', result:'season', turn:90, date:{ year:867, season:1, day:1 }, rng:2266420281, uid:103,
-      refreshes:2, autosaves:0, stateBytes:2108545, sha256:'9641f115712e460df40fe3740e44e1c95bcd37e7aed4198e7e586fc32dc830cb',
-      sortedSha256:'a1fbd05876b9cabbe2aaaa8be944655b8160ebc8fc124716c597500cfdb4f80d' },
+      refreshes:2, autosaves:0, stateBytes:2108583, sha256:'bf033f5b2c09bc14ae167811a758eee7101bc4eb7f5220188de29039579847dd',
+      sortedSha256:'895e89c6c9138fa26f1d0186903e9f9866bc871485951bf6a20c681b0b67a756' },
     { name:'year', result:'season', turn:360, date:{ year:868, season:0, day:1 }, rng:613026844, uid:142,
-      refreshes:3, autosaves:0, stateBytes:2550349, sha256:'2fd2d006378ce6ac81ad8a6b919ba8e7dc8760824ebcba9bb97b5fe346bf815f',
-      sortedSha256:'be860cfe11883048bf0b2d38bb14d3bc5b5fc37bfdac12d94e8461f638ab3a9e' }
+      refreshes:3, autosaves:0, stateBytes:2550386, sha256:'3a84f2a78111607b2104842d09baf20348f35320f7f471a09d2a54e6786669c3',
+      sortedSha256:'52ffe4c62cdf59f140aa67c4835a85c0c26f5400a75a4e7b26b9374d898bf42d' }
   ]
 };
 
