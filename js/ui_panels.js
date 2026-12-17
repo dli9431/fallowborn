@@ -7965,6 +7965,17 @@ window.FB = window.FB || {};
       '"><span>' + esc(FB.T(label)) + '</span><b>' + value + '</b></div>';
   }
 
+  /* The county's weather this season and next season's forecast, plain
+     text (js/weather.js). Nothing for a county whose zone has no weather. */
+  function countyWeatherRows(s, pid) {
+    const weather = FB.weatherText ? FB.weatherText(s, pid) : '';
+    const forecast = FB.weatherForecastText ? FB.weatherForecastText(s, pid) : '';
+    return (weather ? landKv('Weather', '<span data-county-weather="' + esc(pid) + '">' +
+      esc(weather) + '</span>') : '') +
+      (forecast ? landKv('Forecast', '<span data-county-forecast="' + esc(pid) + '">' +
+        esc(forecast) + '</span>') : '');
+  }
+
   /* The names a county has had, newest first. Nothing for a county that never
      changed its name, so no label stands alone. */
   function countyFormerNamesRow(s, pid) {
@@ -8617,6 +8628,7 @@ window.FB = window.FB || {};
         landKv('Terrain', esc(terrainName(pr.terrain)) +
           (pr.coastal ? ', ' + esc(FB.T('coastal')) : '')) +
         landKv('Local season', esc(FB.localSeasonText(s, pid))) +
+        countyWeatherRows(s, pid) +
         landKv('County levy (gross)', '~' + esc(menText(s, Math.round(
           (s.dev[pid] || 1) * (FB.countyPopulationFactor ? FB.countyPopulationFactor(s, pid) : 1) * B.levyPerDev *
           (FB.modBonus ? Math.max(0, 1 + FB.modBonus(s, 'levy', pid)) : 1)))));

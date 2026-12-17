@@ -102,9 +102,101 @@ window.FB = window.FB || {};
 
   const KIND_FLAGS ={ hardship:true, fairWeather:true };
 
-  /* The schema gate for the season-kind and zone tables. Returns a list of
-     faults; empty when valid. */
-  FB.validateClimateData = function (kinds, zones, defaultZone) {
+  const WEATHER_FIELDS = {
+    name:true, hardship:true, fairWeather:true, harvestMult:true, marchMult:true,
+    drainMult:true, battleFactors:true, siteCapacity:true, seaRisk:true, tint:true
+  };
+  const WEATHER_MULTS = ['harvestMult', 'marchMult', 'drainMult'];
+  const SITE_UNITS = { water:true, grazing:true, launching:true };
+  function finiteIn(value, min, max, open) {
+    return typeof value === 'number' && isFinite(value) &&
+      (open ? value > min : value >= min) && value <= max;
+  }
+
+  /* The schema gate for weather kinds and the zones' weather chances
+     (data/climate.js). Effect fields are checked although no rule reads
+     them yet. Returns a list of faults; empty when valid. */
+  FB.weatherDataFaults = function (weatherKinds, zones) {
+    const errors = [];
+    weatherKinds = weatherKinds === undefined ? FBDATA.weatherKinds : weatherKinds;
+    zones = zones === undefined ? FBDATA.climateZones : zones;
+    if (weatherKinds !== undefined && !plain(weatherKinds)) {
+      return ['weatherKinds must be an object keyed by id.'];
+    }
+    const kinds = weatherKinds || {};
+    const ids = Object.keys(kinds);
+    if (ids.length > 250) errors.push('weatherKinds may hold at most 250 kinds.');
+    ids.forEach(function (id) {
+      const kind = kinds[id], label = 'weather kind ' + id;
+      if (!/^[a-z][a-z0-9_]*$/.test(id)) errors.push(label + ' needs a snake_case id.');
+      if (!plain(kind) || typeof kind.name !== 'string' || !kind.name) {
+        errors.push(label + ' needs a name.');
+        return;
+      }
+      Object.keys(kind).forEach(function (field) {
+        if (!own(WEATHER_FIELDS, field)) errors.push(label + ' has unknown field ' + field + '.');
+      });
+      Object.keys(KIND_FLAGS).forEach(function (flag) {
+        if (kind[flag] !== undefined && typeof kind[flag] !== 'boolean') {
+          errors.push(label + ' ' + flag + ' must be true or false.');
+        }
+      });
+      WEATHER_MULTS.forEach(function (field) {
+        if (kind[field] !== undefined && !finiteIn(kind[field], 0, 4, true)) {
+          errors.push(label + ' ' + field + ' must be a number above 0 and at most 4.');
+        }
+      });
+      if (kind.seaRisk !== undefined && !finiteIn(kind.seaRisk, 0, 1)) {
+        errors.push(label + ' seaRisk must be a number from 0 to 1.');
+      }
+      if (kind.tint !== undefined &&
+          (typeof kind.tint !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(kind.tint))) {
+        errors.push(label + ' tint must be a #rrggbb colour.');
+      }
+      if (kind.battleFactors !== undefined && (!plain(kind.battleFactors) ||
+          Object.keys(kind.battleFactors).some(function (unit) {
+            return !/^[a-z][a-z0-9_]*$/.test(unit) || !finiteIn(kind.battleFactors[unit], 0, 4, true);
+          }))) {
+        errors.push(label + ' battleFactors must map battle classes to numbers above 0 and at most 4.');
+      }
+      if (kind.siteCapacity !== undefined && (!plain(kind.siteCapacity) ||
+          Object.keys(kind.siteCapacity).some(function (unit) {
+            return !own(SITE_UNITS, unit) || !finiteIn(kind.siteCapacity[unit], 0, 4);
+          }))) {
+        errors.push(label + ' siteCapacity must map water, grazing or launching to numbers from 0 to 4.');
+      }
+    });
+    if (!plain(zones)) return errors;
+    Object.keys(zones).forEach(function (id) {
+      const zone = zones[id];
+      if (!plain(zone) || zone.weather === undefined) return;
+      const label = 'climate zone ' + id + ' weather';
+      if (!Array.isArray(zone.weather) || zone.weather.length !== 4) {
+        errors.push(label + ' needs four seasons of chances, Spring to Winter.');
+        return;
+      }
+      zone.weather.forEach(function (chances, season) {
+        if (!plain(chances)) {
+          errors.push(label + ' season ' + season + ' must map weather kinds to chances.');
+          return;
+        }
+        let total = 0;
+        Object.keys(chances).forEach(function (kind) {
+          if (!own(kinds, kind) || !plain(kinds[kind])) {
+            errors.push(label + ' season ' + season + ' names unknown weather kind ' + kind + '.');
+          } else if (!finiteIn(chances[kind], 0, 1000000)) {
+            errors.push(label + ' season ' + season + ' chance of ' + kind + ' must be a number from 0 to 1000000.');
+          } else total += chances[kind];
+        });
+        if (!(total > 0)) errors.push(label + ' season ' + season + ' needs a chance above 0.');
+      });
+    });
+    return errors;
+  };
+
+  /* The schema gate for the season-kind and zone tables, with the zones'
+     weather chances. Returns a list of faults; empty when valid. */
+  FB.validateClimateData = function (kinds, zones, defaultZone, weatherKinds) {
     const errors = [];
     kinds = kinds === undefined ? FBDATA.seasonKinds : kinds;
     zones = zones === undefined ? FBDATA.climateZones : zones;
@@ -145,7 +237,7 @@ window.FB = window.FB || {};
     if (typeof defaultZone !== 'string' || !own(zones, defaultZone)) {
       errors.push('defaultClimateZone must name a climate zone.');
     }
-    return errors;
+    return errors.concat(FB.weatherDataFaults(weatherKinds, zones));
   };
 
   /* Faults of a geography base's climate assignment. seedIds, when given

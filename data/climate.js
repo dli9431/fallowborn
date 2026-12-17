@@ -19,6 +19,14 @@
    The continental plateau keeps cold winters. southern_temperate turns the
    calendar half a year around. Season kinds and zones are derived, never
    saved. See docs/MODDING.md (Climate zones).
+
+   Weather varies the season from year to year. Each zone may list, for
+   calendar seasons 0 (Spring) to 3 (Winter), the relative chance of each
+   weather kind; js/weather.js derives every county's weather from the
+   campaign's world seed, the season and the county's seed point, so
+   neighbouring counties share it and fronts drift east. The effect fields
+   of a weather kind are declared and validated here but not yet read by
+   any rule. Weather is derived, never saved.
    ========================================================================= */
 window.FBDATA = window.FBDATA || {};
 
@@ -34,20 +42,78 @@ FBDATA.seasonKinds = {
 };
 
 /* seasons lists the season kind of calendar seasons 0 (Spring) to 3
-   (Winter) in order. */
+   (Winter) in order. weather (optional) lists, in the same order, the
+   relative chance of each weather kind; a zone without it has no weather. */
 FBDATA.climateZones = {
   northern_temperate:{ name:'Northern temperate',
-    seasons:['spring', 'summer', 'autumn', 'winter'] },
+    seasons:['spring', 'summer', 'autumn', 'winter'],
+    weather:[
+      { drought:5, fair:55, wet:30, storms:5, hard_frost:5 },
+      { drought:10, fair:60, wet:20, storms:10 },
+      { drought:5, fair:45, wet:35, storms:15 },
+      { fair:45, wet:20, storms:15, hard_frost:20 }
+    ] },
   mediterranean:{ name:'Mediterranean',
-    seasons:['spring', 'dry_summer', 'autumn', 'mild_winter'] },
+    seasons:['spring', 'dry_summer', 'autumn', 'mild_winter'],
+    weather:[
+      { drought:10, fair:65, wet:20, storms:5 },
+      { drought:25, fair:70, storms:5 },
+      { drought:5, fair:55, wet:30, storms:10 },
+      { fair:50, wet:35, storms:10, hard_frost:5 }
+    ] },
   arid:{ name:'Arid',
-    seasons:['spring', 'hot_dry', 'autumn', 'cool_season'] },
+    seasons:['spring', 'hot_dry', 'autumn', 'cool_season'],
+    weather:[
+      { drought:25, fair:65, wet:10 },
+      { drought:35, fair:60, storms:5 },
+      { drought:20, fair:70, wet:10 },
+      { drought:10, fair:65, wet:20, hard_frost:5 }
+    ] },
   continental:{ name:'Continental',
-    seasons:['spring', 'summer', 'autumn', 'winter'] },
+    seasons:['spring', 'summer', 'autumn', 'winter'],
+    weather:[
+      { drought:5, fair:50, wet:30, storms:5, hard_frost:10 },
+      { drought:15, fair:60, wet:15, storms:10 },
+      { drought:5, fair:50, wet:30, storms:10, hard_frost:5 },
+      { fair:40, wet:10, storms:10, hard_frost:40 }
+    ] },
   steppe:{ name:'Steppe',
-    seasons:['spring', 'summer', 'autumn', 'winter'] },
+    seasons:['spring', 'summer', 'autumn', 'winter'],
+    weather:[
+      { drought:15, fair:55, wet:20, storms:5, hard_frost:5 },
+      { drought:30, fair:55, wet:5, storms:10 },
+      { drought:15, fair:60, wet:15, storms:5, hard_frost:5 },
+      { fair:40, storms:15, hard_frost:45 }
+    ] },
   southern_temperate:{ name:'Southern temperate',
-    seasons:['autumn', 'winter', 'spring', 'summer'] }
+    seasons:['autumn', 'winter', 'spring', 'summer'],
+    weather:[
+      { drought:5, fair:45, wet:35, storms:15 },
+      { fair:45, wet:20, storms:15, hard_frost:20 },
+      { drought:5, fair:55, wet:30, storms:5, hard_frost:5 },
+      { drought:10, fair:60, wet:20, storms:10 }
+    ] }
+};
+
+/* Weather kinds, in the order a weather front runs from dry to cold: a
+   county's front value picks the kind whose share of the zone's chances
+   covers it, so neighbouring zones with different tables still lean the
+   same way. Effect fields (all optional, read by no rule yet): hardship
+   and fairWeather (true or false), harvestMult, marchMult and drainMult
+   (multipliers above 0, at most 4), battleFactors (battle class to a
+   multiplier above 0, at most 4, as in balance.terrainBattleFactors),
+   siteCapacity (water, grazing or launching to a multiplier from 0 to 4),
+   seaRisk (0 to 1) and tint (#rrggbb, for a later map layer). */
+FBDATA.weatherKinds = {
+  drought:{ name:'Drought', harvestMult:0.75, drainMult:1.1,
+    siteCapacity:{ water:0.6, grazing:0.6 }, tint:'#c89a4a' },
+  fair:{ name:'Fair', harvestMult:1.05, tint:'#9fbf6a' },
+  wet:{ name:'Wet', harvestMult:0.85, marchMult:1.35,
+    battleFactors:{ cav:0.9, arch:0.9 }, siteCapacity:{ water:1.2 }, tint:'#5f86a8' },
+  storms:{ name:'Storms', marchMult:1.15, seaRisk:0.2,
+    battleFactors:{ arch:0.85 }, tint:'#56607a' },
+  hard_frost:{ name:'Hard frost', hardship:true, harvestMult:0.9, drainMult:1.3,
+    siteCapacity:{ water:0.7, grazing:0.5 }, tint:'#b8d0e0' }
 };
 
 /* The zone of a county whose geography base assigns none. */
