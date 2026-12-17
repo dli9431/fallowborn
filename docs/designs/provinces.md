@@ -520,6 +520,34 @@ At detailed zoom, accepted label and emblem rectangles are indexed in 64-pixel
 screen bins. Settlement and county labels check only nearby obstacles with the
 same exact rectangle-overlap rule, preserving placement priority and hit targets.
 
+**Map name labels never overlap** (`js/map_labels.js`, drawn from `FB.map.render`
+after the settlement layer and before hosts). Names are accepted in priority order and
+a name that does not fit is dropped instead of stacked: realm names (or de jure title
+names under a de jure filter), then sovereign capitals in bold with their star, largest
+realm first, then counties largest first. Each name keeps clear of names already
+accepted, settlement labels and emblems, the home flag and every host's marker; a capital
+or county name may move one line above or below its county's center, and a realm name
+may take its second searched position, before it is dropped. Counties keep their
+existing zoom and size threshold.
+
+Realm names lie along their own land, tilted up to about 34 degrees to follow its long
+axis, sized by its extent between 10 and 28 CSS pixels, in translucent dark ink without
+a halo, in the name's own letter case, beneath the place names. They appear in zoom bands that each span a factor of 1.5
+in CSS zoom from 0.3, and give way to place names from CSS zoom 7.7. Their positions
+are searched once per band, from the land's area-weighted center and its most central
+counties, keeping a position only when 85% of the name's sample points fall on the
+realm's own land and it clears the larger realms' names. The search reruns only after
+an ownership or capital change (`FB.map.setOwnerFns`, `FB.map.buildBase`), a place
+name change (`FB.map.relabel`), a realm rename, a locale, pixel ratio or world change.
+A band already searched keeps drawing its previous positions for one frame while the
+new search runs as a separate task, so a conquest frame never pays for it; panning
+only translates the cached positions, and a frame with an unchanged camera, names and
+obstacles draws the previous frame's labels without fitting. Place name text,
+measured widths and the occupancy grid are reused between frames, and fonts and
+colors are set only when they change. `FB.mapLabels.drawn`
+lists the labels of the last frame with their screen rectangles, and
+`FB.mapLabels.stats` counts searches and reused frames for tests.
+
 These two filters replace county labels with their duchy or kingdom names at wider
 zooms. County labels return from zoom 6 only when the visible counties pass the area
 threshold and their names fit without crowding. Other filters retain ordinary county

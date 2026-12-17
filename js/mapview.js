@@ -125,6 +125,7 @@ window.FB = window.FB || {};
     M.visibleSites.length = 0; // no stale settlement hit targets from the old world
     M._sitePool.length = 0;
     M._rectCount = 0;
+    if (FB.mapLabels) FB.mapLabels.invalidate();
     M.dirty = true;
     M.resize();
     M.fitView();
@@ -212,6 +213,8 @@ window.FB = window.FB || {};
     for (const cap of M.capitals) M.capitalSet[cap] = 1;
     M.holderOf = holderOf || null;
     M.colorOpacityOf = colorOpacityOf || null;
+    // new owners or capitals: realm name positions are searched again
+    if (FB.mapLabels) FB.mapLabels.invalidate();
   };
 
   /* Owner/holder keys per province, shared by the baked base borders and the
@@ -235,6 +238,7 @@ window.FB = window.FB || {};
 
   M.buildBase = function () {
     M.countyBorderCache = null;
+    if (FB.mapLabels) FB.mapLabels.invalidate();
     const w = FB.world, W = w.W, H = w.H;
     const img = M.baseCtx.createImageData(W, H);
     const d = img.data;
@@ -513,8 +517,9 @@ window.FB = window.FB || {};
         const x = (group.cx - sx) * z, y = (group.cy - sy) * z;
         if (x < 0 || y < 0 || x > width || y > height) continue;
         const name = FB.L(definition.name);
-        if (fits(x, y, ctx.measureText(name).width, fs)) {
-          layout.labels.push({ text:name, x:x, y:y });
+        const textWidth = ctx.measureText(name).width;
+        if (fits(x, y, textWidth, fs)) {
+          layout.labels.push({ id:group.id, text:name, x:x, y:y, w:textWidth });
         }
       }
     }
@@ -1147,6 +1152,8 @@ window.FB = window.FB || {};
     }
     return false;
   }
+  // name labels (js/map_labels.js) also yield to placed settlement labels
+  M._settlementLabelBlocked = labelRectBlocked;
 
   function drawSettlements(ctx, z) {
     const el = M.canvas, dpr = M.dpr, sites = FB.world.sitesRender;
@@ -1279,6 +1286,7 @@ window.FB = window.FB || {};
   M.relabel = function () {
     const caches = M.dejureBorderCache || {};
     Object.keys(caches).forEach(function (mode) { if (caches[mode]) caches[mode].labelLayout = null; });
+    if (FB.mapLabels) FB.mapLabels.invalidate();
     M.request();
   };
   M.request = function () {
@@ -1383,55 +1391,11 @@ window.FB = window.FB || {};
     labelRectBins = {};
     if (FB.world.sitesRender && z >= SITE_Z_MID) drawSettlements(ctx, z);
 
+    /* realm names (or de jure title names under a de jure filter), then
+       capitals, then counties by size: js/map_labels.js drops a name that
+       does not fit rather than stacking it */
     const titleLabels = dejureLabelLayout(ctx, sx, sy, z);
-    if (titleLabels && !titleLabels.counties) {
-      ctx.textAlign = 'center';
-      ctx.font = 'bold ' + Math.round(13 * M.dpr) + 'px Georgia';
-      ctx.lineWidth = 3 * M.dpr;
-      ctx.strokeStyle = 'rgba(20,16,10,0.85)';
-      ctx.fillStyle = '#e8dec4';
-      for (let i = 0; i < titleLabels.labels.length; i++) {
-        const label = titleLabels.labels[i];
-        ctx.strokeText(label.text, label.x, label.y);
-        ctx.fillText(label.text, label.x, label.y);
-      }
-    }
-    if (z >= 1.1 * 0.75 && (!titleLabels || titleLabels.counties)) {
-      ctx.textAlign = 'center';
-      for (const pr of FB.world.provs) {
-        if (pr.area * z * z < 1200 * M.dpr) continue;
-        const s = toScreen(pr.cx, pr.cy);
-        if (s[0] < -80 || s[1] < -20 || s[0] > el.width + 80 || s[1] > el.height + 20) continue;
-        const fs = Math.round(10 * M.dpr + Math.min(4, z));
-        ctx.font = (pr.wasteland ? 'italic ' : '') + fs + 'px Georgia';
-        const focused = !M.focusGroupActive ||
-          (M.focusMembers && M.focusMembers[pr.idx]);
-        ctx.lineWidth = 3 * M.dpr;
-        ctx.strokeStyle = focused ? 'rgba(20,16,10,0.7)' : 'rgba(20,16,10,0.38)';
-        ctx.fillStyle = pr.wasteland
-          ? (focused ? 'rgba(230,225,210,0.55)' : 'rgba(230,225,210,0.30)')
-          : (focused ? 'rgba(255,250,235,0.92)' : 'rgba(255,250,235,0.48)');
-        const provinceName = FB.L(pr.name);
-        if (z >= SITE_Z_DETAIL && M._rectCount) {
-          // a county label covered by a placed settlement label steps aside
-          const cw = ctx.measureText(provinceName).width, pad = 2 * M.dpr;
-          if (labelRectBlocked(s[0] - cw / 2 - pad, s[1] - fs - pad,
-              s[0] + cw / 2 + pad, s[1] + pad)) continue;
-        }
-        ctx.strokeText(provinceName, s[0], s[1]);
-        ctx.fillText(provinceName, s[0], s[1]);
-        /* a sovereign capital's ★ rides just left of its county label, so
-           the marker always sits exactly where the name is, at any zoom */
-        if (M.capitalSet[pr.id]) {
-          const starX = s[0] - ctx.measureText(provinceName).width / 2 - 7 * M.dpr;
-          ctx.lineWidth = 2.5 * M.dpr;
-          ctx.strokeStyle = focused ? 'rgba(20,16,10,0.8)' : 'rgba(20,16,10,0.4)';
-          ctx.fillStyle = focused ? '#ffe28a' : 'rgba(255,226,138,0.55)';
-          ctx.strokeText('★', starX, s[1]);
-          ctx.fillText('★', starX, s[1]);
-        }
-      }
-    }
+    if (FB.mapLabels) FB.mapLabels.draw(ctx, sx, sy, z, titleLabels);
     // holy war objectives and temporary occupations sit beneath hosts
     if (FB.state && FB.renderGreatHolyWar) {
       FB.renderGreatHolyWar(ctx, toScreen, z, M.dpr);

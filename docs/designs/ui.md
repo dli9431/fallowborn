@@ -531,8 +531,8 @@ the HUD toggle, or an interaction outside both the chooser and canvas dismisses 
 De jure Duchies and Kingdoms outline every title on the map in pale parchment with a
 dark keyline, while retaining the selected county and title focus.
 At wider zooms these filters show title names instead of county names. County names
-return at close zoom when the visible labels have enough room; other filters keep their
-existing county labels.
+return at close zoom when the visible labels have enough room; other filters show realm,
+capital and county names without overlap, as provinces.md describes.
 
 The map HUD also exposes a **Find location** overlay, with `?` as its desktop
 shortcut. Its local, cached index covers settlements, counties, duchies, and
