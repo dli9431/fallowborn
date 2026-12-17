@@ -152,6 +152,10 @@ None. All 40 have an entry. Corsica and Sardinia, Sicily and the Italian mainlan
 - gallo_romance and norse: no recorded Norman, Frankish or Norse name found for any of these counties.
 - Sardinian and Corsican names (Casteddu, Aiacciu) have no group.
 
+## English names
+
+roma (Rome), venezia (Venice), milano (Milan) and firenze (Florence) have an english entry: the English names the game's 867 and later layouts give their main settlements. They are the established English forms of the same places, so the table knows them as forms and renames those main settlements to the county culture's name (Roma, Venezia, Milano, Firenze). No start has an English main culture in these counties, so no county opens with them.
+
 ## 476 names changed
 
 None. Every latin name is the one the 476 world already uses.

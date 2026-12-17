@@ -214,20 +214,143 @@
     for (var i = 1; i < settlements.length; i++) if (settlements[i] && settlements[i].name === name) return true;
     return false;
   }
+
+  /* A start's name stands unless it is a generic description or another
+     form of the same place. A generic description is an English geographic
+     description of the land, recognised by these words ("Middle Volga",
+     "Asturian uplands", "Kath district"). */
+  var GENERIC = new RegExp('(^|[\\s,(-])(communities|community|settlements|settlement|households|' +
+    'coast|coastal|shore|district|districts|area|lower|middle|upper|inner|outer|northern|southern|eastern|' +
+    'western|central|southeastern|northwestern|southwestern|northeastern|valley|interior|plateau|uplands|' +
+    'highlands|lowlands|foothills|basin|plain|plains|downs|oasis|oases|mouth|lake|lakes|lakeshore|delta|' +
+    'crossing|crossings|channels|estuary|approaches|stronghold|headwaters|confluence|corridor|margin|steppe|' +
+    'marches|marshes|wetland|hills|islands|forest|lands|gardens)(?=$|[\\s,)-])', 'i');
+  function generic(name) { return typeof name === 'string' && GENERIC.test(name); }
+
+  function geographies() {
+    var table = FBDATA.geographies || {};
+    return Object.keys(table).map(function (id) { return table[id]; }).filter(function (g) {
+      return !!g && typeof g === 'object';
+    });
+  }
+  /* Seed rows by county id, built once for each seed list. */
+  var seedIndex = new WeakMap();
+  function seedNames(pid) {
+    var out = [];
+    geographies().forEach(function (g) {
+      [g.provinces, g.provinceAdditions].forEach(function (list) {
+        if (!Array.isArray(list)) return;
+        var index = seedIndex.get(list);
+        if (!index || index.length !== list.length) {
+          index = { length:list.length, rows:Object.create(null) };
+          list.forEach(function (row) { if (row && typeof row.id === 'string') index.rows[row.id] = row; });
+          seedIndex.set(list, index);
+        }
+        var row = index.rows[pid];
+        if (row && typeof row.name === 'string') out.push(row.name);
+      });
+    });
+    return out;
+  }
+  /* Every name the table gives a county or its main settlement. */
+  function tableNames(pid) {
+    var out = [];
+    (names(pid) || []).forEach(function (row) {
+      out.push(row.name);
+      if (row.head !== undefined) out.push(row.head);
+    });
+    return out;
+  }
+  /* Another form of the county's place: a name the table gives it or the
+     name a geography base seeds it with. */
+  function form(pid, name) {
+    return tableNames(pid).indexOf(name) >= 0 || seedNames(pid).indexOf(name) >= 0;
+  }
+  /* The dated name lists that name a county in a prepared world: the row's
+     own, else each base's (world.js resolveGeography). */
+  function countyLists(county) {
+    if (county.names !== undefined) return [county.names];
+    return geographies().map(function (g) {
+      var named = g.names && g.names.provinces;
+      return named && own(named, county.id) ? named[county.id] : null;
+    });
+  }
+  function siteLists(site) {
+    var lists = [own(FBDATA.settlementSites, site) && FBDATA.settlementSites[site] ? FBDATA.settlementSites[site].names : null];
+    geographies().forEach(function (g) {
+      if (g.sites && own(g.sites, site) && g.sites[site]) lists.push(g.sites[site].names);
+      if (g.names && g.names.sites && own(g.names.sites, site)) lists.push(g.names.sites[site]);
+    });
+    return lists;
+  }
+  /* Whether a name is the one a dated list gives for this year, and so was
+     chosen for this start. A generic description never counts. */
+  function datedFor(lists, name, year, culture) {
+    return !generic(name) && lists.some(function (list) {
+      return Array.isArray(list) && FB.datedPlaceName(list, year, culture) === name;
+    });
+  }
+  /* The site each base's default layout puts first in a county. */
+  function usualSites(pid) {
+    var layouts = FBDATA.settlementLayouts || {}, out = [];
+    geographies().forEach(function (g) {
+      var layout = typeof g.defaultLayout === 'string' && own(layouts, g.defaultLayout) ? layouts[g.defaultLayout] : null;
+      var rows = layout && own(layout, pid) && Array.isArray(layout[pid]) ? layout[pid] : null;
+      if (rows && rows[0] && typeof rows[0].site === 'string') out.push(rows[0].site);
+    });
+    return out;
+  }
+  /* Whether the county's name was chosen for this start, so the table leaves
+     the county and its main settlement alone:
+     - the row says so with ownName: true (a mod or a bookmark edit);
+     - a dated name gives it for this year (the row's own list, else its
+       base's), and it is not a generic description;
+     - a row without dated names gives a name that is no generic description
+       and no base seed's name, and its curated main settlement has the same
+       name: either a name the table does not know for the county, or the
+       table's name for a different site than the base's usual one. */
+  function chosen(county, year) {
+    var name = county.name;
+    if (county.ownName === true) return true;
+    if (typeof name !== 'string') return false;
+    if (datedFor(countyLists(county), name, year, county.culture)) return true;
+    var first = Array.isArray(county.settlements) ? county.settlements[0] : null;
+    if (county.names !== undefined || generic(name) || !first || first.fill || first.name !== name ||
+        seedNames(county.id).indexOf(name) >= 0) return false;
+    if (tableNames(county.id).indexOf(name) < 0) return true;
+    var usual = usualSites(county.id);
+    return usual.length > 0 && usual.indexOf(first.site) < 0;
+  }
+  /* Whether the main settlement takes the table's head name. It does only
+     when its name is a generic description, the county's opening name or
+     another form of the place, and neither the start nor the table says
+     otherwise: it has no own name (ownName) and no dated name for this
+     year, another settlement does not hold the new name already, and no
+     other settlement repeats its own name, so validation still sees an
+     authored repeat. */
+  function headTakes(county, head, start, year) {
+    var list = county.settlements, first = Array.isArray(list) ? list[0] : null;
+    if (!head || !first || first.ownName === true || typeof first.name !== 'string' || first.name === head) return false;
+    if (heldByAnother(list, head) || heldByAnother(list, first.name)) return false;
+    if (typeof first.site === 'string' && datedFor(siteLists(first.site), first.name, year, county.culture)) return false;
+    return generic(first.name) || first.name === start || form(county.id, first.name);
+  }
   /* The fields of a prepared county row that its opening name changes, or
      null. The row and its settlements may be shared, so they are only read.
-     The main settlement keeps its name when another settlement of the county
-     already holds the new one; the county's own name still changes. */
+     A name chosen for the start stands with its main settlement's. Otherwise
+     the county takes the table's name and its main settlement the table's
+     head name under headTakes. */
   function opening(county, year) {
     var at = starting(county.id, county.culture, year), out = null;
     if (!at) return null;
-    if (at.name !== county.name) out = { name:at.name };
-    var first = Array.isArray(county.settlements) ? county.settlements[0] : null;
-    if (at.head && first && first.ownName !== true && first.name !== at.head &&
-        !heldByAnother(county.settlements, at.head)) {
+    if (at.name !== county.name) {
+      if (chosen(county, year)) return null;
+      out = { name:at.name };
+    }
+    if (headTakes(county, at.head, county.name, year)) {
       out = out || {};
       out.settlements = county.settlements.slice();
-      out.settlements[0] = Object.assign({}, first, { name:at.head });
+      out.settlements[0] = Object.assign({}, county.settlements[0], { name:at.head });
     }
     return out;
   }

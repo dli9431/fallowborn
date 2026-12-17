@@ -73,7 +73,8 @@
     /* ----- Bavaria and the Danube ----- */
     munich:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
       { id:'latin', name:'Isara', head:'Bratananium', group:'latin' },
-      { id:'german', name:'München', group:'german' }
+      { id:'german', name:'München', group:'german' },
+      { id:'english', name:'Munich', group:'english' }
     ] },
     regensburg:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
       { id:'latin', name:'Castra Regina', group:'latin' },
@@ -163,7 +164,8 @@
     praha:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
       { id:'latin', name:'Boihaemum', head:'Casurgis', group:'latin' },
       { id:'slavic', name:'Praha', group:'slavic' },
-      { id:'german', name:'Prag', group:'german' }
+      { id:'german', name:'Prag', group:'german' },
+      { id:'english', name:'Prague', group:'english' }
     ] },
     plzen:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
       { id:'latin', name:'Marcomanni', head:'Marobudum', group:'latin' },

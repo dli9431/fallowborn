@@ -17,7 +17,8 @@ dependsOnRuntime(__filename,['data/bookmark_manifest.js',
   'data/bookmark_sources.js','data/story_instances.js','js/bookmark_composition.js','js/bookmark_sources.js',
   'js/starts.js','js/story_ruler_agenda.js','js/story_opening_goals.js','js/story_campaign.js','js/stories.js',
   'js/government_selection.js','js/government_administration.js','js/authority.js','js/treasury.js',
-  'js/actions.js','js/wars.js','js/world.js','js/save.js','js/save_v4.js','js/mods.js','js/ui_modals.js'
+  'js/actions.js','js/wars.js','js/world.js','js/save.js','js/save_v4.js','js/mods.js','js/ui_modals.js',
+  'js/place_names.js','data/place_names_near_east.js'
 ]);
 
 async function load(page,info) {
@@ -203,6 +204,23 @@ test('Umar forwards Syrian rows that repeat the campaign action labels and add o
     {label:'Approve the war for Damascus',same:true,appended:true,own:'Your armies march once Medina may declare war.',clean:true},
     {label:'Drop the claim to Damascus',same:true,appended:true,own:'Iraq stays a separate decision.',clean:true}
   ]);
+});
+
+test('Umar forwards the Iraqi rows with the campaign labels, which name the county as the map shows it',async function ({page},info) {
+  await start(page,info,'umar_634');
+  expect(await page.evaluate(function () {
+    const s = FB.state, id = 'umar_court_agenda_634';
+    RA.choose(id,'umar_keep_accounts');
+    RA.choose(id,'umar_keep_syria');
+    const offered = FB.stories.choices(s,id), source = FB.stories.choices(s,'iraqi_front_634');
+    const shown = FB.world.byId[FB.stories.get('iraqi_front_634').declaration.target.provinceId].name;
+    function row(list,choiceId) { return list.find(function (c) { return c.id === choiceId; }); }
+    return [['umar_face_iraq','face_campaign'],['umar_decline_iraq','leave_campaign']].map(function (pair) {
+      const agenda = row(offered,pair[0]), campaign = row(source,pair[1]);
+      return {offered:!!agenda && !!campaign,same:!!agenda && !!campaign && agenda.label === campaign.label,
+        county:!!agenda && agenda.label.indexOf(shown) >= 0};
+    });
+  })).toEqual([{offered:true,same:true,county:true},{offered:true,same:true,county:true}]);
 });
 
 for (const who of ['umar','heraclius']) {

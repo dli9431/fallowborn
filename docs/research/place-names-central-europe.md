@@ -180,6 +180,10 @@ None. Every one of the 50 counties has an entry.
 - hungarian: not given for Polish and Czech counties, which Hungarians did not hold. Sirmium has no Hungarian entry: Szávaszentdemeter was found without an early date and Szerém was not opened.
 - No same-language name replacement with a year that an opened source fixes was found, so no entry uses `until` and `becomes`.
 
+## English names
+
+munich (Munich) and praha (Prague) have an english entry: the English names the game's 867 and later layouts give their main settlements. They are the established English forms of the same places, so the table knows them as forms and renames those main settlements to München and Praha. No start has an English main culture in these counties, so no county opens with them.
+
 ## The 476 names changed
 
 None of the Latin names replaces a name the 476 world already gives its county. Regensburg and Passau, which that world names by their present German names, open 476 as Castra Regina and Batavis. Mainz, Worms and Koblenz keep Mogontiacum, Borbetomagus and Confluentes as in the 451 world. The Nitra settlement keeps Nitrava, and Nürnberg, Bamberg and Poznań keep their excavated-site settlement names, because the table gives them no Latin head.

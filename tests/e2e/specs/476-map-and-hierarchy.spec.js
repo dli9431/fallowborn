@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'js/place_names.js', 'data/place_names_italy.js',
   'data/story_instances.js',
   'data/story_courts_476.js',
   'index.html', 'data/bookmark_476.js',
@@ -283,7 +284,8 @@ test('476 layouts and local climates survive save restore without changing medie
     expect(await page.evaluate(function () {
       return [FB.world.byId.siracusa.name, FB.climateZoneOf('ravenna'),
         FB.seasonKindAt('ravenna', 3)];
-    })).toEqual(['Siracusa','northern_temperate','winter']);
+    // The place name table names the base's Siracusa for its main culture: Greek in 867, Arabic in 1066.
+    })).toEqual([id === '867' ? 'Syrakousai' : 'Saraqusa','northern_temperate','winter']);
   }
 });
 

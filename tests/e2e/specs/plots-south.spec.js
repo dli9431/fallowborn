@@ -5,6 +5,7 @@ const {
   DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
 } = require('../support/data-system-defaults');
 dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
+  'js/place_names.js',
   'data/plots_south.js',
   'data/events_intrigue.js',
   'data/intrigue.js',
@@ -538,8 +539,8 @@ test('the seeded 867 AI years change only which killing a Muslim court starts',
    and without the South rows. */
 const FARMER_PASSES = require('../fixtures/seeded-state/farmer-passes.json');
 const CHANGED_WITH_ROWS = {
-  '1066':{ year:{ stateBytes:2827456,
-    sha256:'037676688dfc63b366b06253c0ceaaa40c43e857446caf704d5780a3d3dd9838',
+  '1066':{ year:{ stateBytes:2828488,
+    sha256:'b6952f25826c2b3d88b688d4fe1a3b069bc4137cb91f66021918e1094810b64d',
     south:['court_poison'] } }
 };
 

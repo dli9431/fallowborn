@@ -5,6 +5,7 @@ const { injectBrowserHarness } = require('../support/game/browser-harness');
 const { describeSharedPage, isSharedPage, activateBookmark } = require('../support/shared-page');
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'js/place_names.js', 'data/place_names.js', 'data/place_names_italy.js', 'data/place_names_africa.js',
   'data/story_household_effects_711_800_1204.js', 'js/story_household_observer.js',
   'data/government_rollout.js','js/government_ecclesiastical.js','js/ecclesiastical_strategies.js',
   'data/islamic_profiles.js','data/islamic_rollout.js',

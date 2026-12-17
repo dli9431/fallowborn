@@ -32,7 +32,8 @@
     milano:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
       { id:'latin', name:'Mediolanum', group:'latin' },
       { id:'german', name:'Mailand', group:'german' },
-      { id:'italian', name:'Milano', group:'italian' }
+      { id:'italian', name:'Milano', group:'italian' },
+      { id:'english', name:'Milan', group:'english' }
     ] },
     /* Papia is recorded from Lombard times, after 568; 600 is approximate. */
     pavia:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
@@ -64,7 +65,8 @@
     venezia:{ head:true, names:[
       { id:'latin', name:'Altinum', group:'latin' },
       { id:'german', name:'Venedig', group:'german' },
-      { id:'italian', name:'Venezia', group:'italian' }
+      { id:'italian', name:'Venezia', group:'italian' },
+      { id:'english', name:'Venice', group:'english' }
     ] },
     aquileia:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
       { id:'latin', name:'Aquileia', group:'latin' },
@@ -95,7 +97,8 @@
     firenze:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
       { id:'latin', name:'Florentia', group:'latin' },
       { id:'german', name:'Florenz', group:'german' },
-      { id:'italian', name:'Firenze', group:'italian' }
+      { id:'italian', name:'Firenze', group:'italian' },
+      { id:'english', name:'Florence', group:'english' }
     ] },
     pisa:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
       { id:'latin', name:'Pisae', group:'latin' },
@@ -125,7 +128,8 @@
     roma:{ head:true, openBefore:{ year:750, entry:'latin' }, names:[
       { id:'latin', name:'Roma', group:'latin' },
       { id:'german', name:'Rom', group:'german' },
-      { id:'italian', name:'Roma', group:'italian' }
+      { id:'italian', name:'Roma', group:'italian' },
+      { id:'english', name:'Rome', group:'english' }
     ] },
     /* No openBefore: the old name here is the Etruscan Volsinii, and the
        medieval town Viterbium is first recorded in the 700s. */

@@ -428,7 +428,9 @@
         var rows = ready(s, stage(t)) ? stage(t).choices.map(function (c) {
           var story = c.operation === 'agenda_story_choice' && context.get(c.storyId), rec = story && FB.stories.record(s, c.storyId);
           var original = rec && story.choices && story.choices(s, rec).filter(function (row) { return row.id === c.choiceId; })[0];
-          return { id:c.id, label:FB.T(c.label), detail:FB.T(c.detail) + (original ? ' ' + original.detail : '') };
+          // A forwarded row shows the source story's own label, which names the county as the map shows it.
+          return { id:c.id, label:original ? original.label : FB.T(c.label),
+            detail:FB.T(c.detail) + (original ? ' ' + original.detail : '') };
         }) : [];
         rows.push(stopRow());
         return rows;

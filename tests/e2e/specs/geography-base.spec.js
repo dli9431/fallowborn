@@ -1,7 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
-  'data/place_names.js', 'js/place_names.js',
+  'data/place_names.js', 'js/place_names.js', 'data/place_names_italy.js',
   'data/bookmark_476_wider.js', 'data/bookmark_476_wider_identities.js', 'data/geography_expansion.js',
   'data/bookmark_867_expansion.js', 'data/government_rollout.js',
   'data/map_data.js', 'data/counties.js', 'data/bookmarks.js',
@@ -157,7 +157,8 @@ for (const id of ['867', '1066']) {
         return FB.world.byId[pid].name;
       }).concat([FB.world.sitesByProv.barcelona.list[0].site]);
     });
-    expect(medieval.slice(0, 3)).toEqual(['Barcelona', 'Split', 'Tunis']);
+    // Split's Italian main culture of 867 names it Spalato through the place name table.
+    expect(medieval.slice(0, 3)).toEqual(['Barcelona', id === '867' ? 'Spalato' : 'Split', 'Tunis']);
     expect(medieval[3]).not.toBe('barcelona_476');
     // A county's main culture chooses among the names of its different rulers.
     expect(await page.evaluate(function () {
@@ -219,8 +220,13 @@ test('a bookmark without layouts of its own falls back to the default layout',
         return p.id === 'roma';
       })[0];
       const expected = FBDATA.settlementLayouts['867'].roma;
+      /* The layout's English Rome is another language's form of the table's head,
+         so the opening shows Roma; every other field and entry is the layout's. */
+      const renamed = expected.slice();
+      renamed[0] = Object.assign({}, expected[0], { name:roma.settlements[0].name });
       return {
-        sameEntries:JSON.stringify(roma.settlements) === JSON.stringify(expected),
+        sameEntries:JSON.stringify(roma.settlements) === JSON.stringify(renamed),
+        romaName:roma.settlements[0].name,
         copied:roma.settlements !== expected && roma.settlements[0] !== expected[0],
         romaHead:FB.world.sitesByProv.roma.list[0].site,
         romaAuthored:FB.world.sitesByProv.roma.list[0].authored,
@@ -230,7 +236,7 @@ test('a bookmark without layouts of its own falls back to the default layout',
         })
       };
     });
-    expect(fallback).toEqual({ sameEntries:true, copied:true, romaHead:'roma',
+    expect(fallback).toEqual({ sameEntries:true, romaName:'Roma', copied:true, romaHead:'roma',
       romaAuthored:true, movedLondonAuthored:false, rawUntouched:true });
   });
 

@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'js/place_names.js', 'data/place_names_italy.js',
   'data/story_courts_476.js',
   'index.html', 'data/bookmark_476.js', 'data/bookmark_476_italy.js',
   'data/bookmark_476_africa.js', 'data/bookmark_476_dalmatia_east.js',
@@ -117,7 +118,8 @@ test('settlement sheets show the period sites and preserve their slots through r
           return before === JSON.stringify(FB.bookmark(index ? '1066' : '867'));
         }) };
     });
-    expect(result).toEqual({ retained:true, names:['Luceria','Volsinii','Altinum'], medieval:true });
+    // data/county_names_476.js dates Arpi for the 476 Foggia county; its main settlement stays Luceria.
+    expect(result).toEqual({ retained:true, names:['Arpi','Volsinii','Altinum'], medieval:true });
   });
 
 test('provincial and island councils use real consent and seasonal AI beyond Ravenna',

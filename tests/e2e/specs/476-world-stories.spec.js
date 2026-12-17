@@ -1,6 +1,7 @@
 'use strict';
 const { dependsOnRuntime } = require('../support/runtime-dependencies');
 dependsOnRuntime(__filename, [
+  'js/place_names.js', 'data/place_names_byzantium.js',
   'data/actions.js', 'tests/e2e/support/game/story-placement.js',
   'data/start_ambitions.js', 'js/story_opening_goals.js',
   'data/story_household_effects_476_493.js', 'js/story_household_observer.js',

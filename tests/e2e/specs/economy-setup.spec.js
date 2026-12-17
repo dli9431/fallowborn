@@ -13,6 +13,7 @@ const {
   DATA_SYSTEM_FILES, dataSystemContentRows, keepDataSystemDefaults
 } = require('../support/data-system-defaults');
 dependsOnRuntime(__filename, DATA_SYSTEM_FILES.concat([
+  'js/place_names.js',
   'index.html',
   'js/balance.js',
   'js/council.js',
@@ -394,19 +395,19 @@ const FORK = {
     RULER_SEASON['867'],
     { label:'institutions', turn:361, date:{ year:868, season:0, day:2 }, rng:3098981096, uid:88,
       hosts:5, aiHosts:4, wars:3, armiesFnv:1857858718,
-      slices:forkSlices(2556747844, 2304349584, 3637113241, 122832441, 2805146083, 1257796087,
-        2910947079, 2759407169, 2479326005, 333448592, 3846711632),
-      calls:'ad6bf33449da8efc23873afbbf1ea8f101071cd0d71e8a7c29096d773fa46e30', stateBytes:2505568,
-      sha256:'59487f97b064082fcca4729168f40a3307c4abc40717f4ea6a088784a47039cf' }
+      slices:forkSlices(2556747844, 2304349584, 3637113241, 122832441, 2805146083, 1275495488,
+        2910947079, 2759407169, 3054039340, 333448592, 3846711632),
+      calls:'ad6bf33449da8efc23873afbbf1ea8f101071cd0d71e8a7c29096d773fa46e30', stateBytes:2506841,
+      sha256:'edd30984bad75a58497aec05c8309e0c711c58cbdca063d55fd73a7e745082bc' }
   ],
   '1066':[
     RULER_SEASON['1066'],
     { label:'institutions', turn:361, date:{ year:1067, season:0, day:2 }, rng:2794427711, uid:65,
       hosts:6, aiHosts:5, wars:4, armiesFnv:3915517787,
-      slices:forkSlices(2491675629, 1484817377, 3720301079, 1788241966, 1996966820, 3222619561,
-        720831867, 634287013, 706757713, 3793793656, 303307329),
-      calls:'f2231dd1de5842e191baf1d2647c498dc4676e2775d2883f7d12e60e691c6d04', stateBytes:2769821,
-      sha256:'cb1ff8008a3574eb701d196d168d225fffb301c2cee84576ca700d5a628bc71a' }
+      slices:forkSlices(2491675629, 1484817377, 3720301079, 1788241966, 1996966820, 3209794027,
+        720831867, 634287013, 3117103696, 3793793656, 303307329),
+      calls:'f2231dd1de5842e191baf1d2647c498dc4676e2775d2883f7d12e60e691c6d04', stateBytes:2770873,
+      sha256:'8449824b7be423f3412a2d567cc3c88b7f7c2f985303d9507c809131667addb5' }
   ]
 };
 
