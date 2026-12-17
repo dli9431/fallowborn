@@ -3388,7 +3388,7 @@
       ],
       "equals": {
         "id": "sirmium_local_451",
-        "name": "Sirmium District",
+        "name": "Sirmium",
         "color": "#8b8975",
         "capital": "sirmium",
         "government": "lineage_kingship",
@@ -3534,7 +3534,7 @@
       ],
       "equals": {
         "id": "gepids_476",
-        "name": "Pannonian Communities",
+        "name": "Gepids",
         "color": "#6c846c",
         "capital": "szekesfehervar",
         "aggression": 0,
@@ -3635,7 +3635,7 @@
       ],
       "equals": {
         "id": "raetian_476",
-        "name": "Raetian Communities",
+        "name": "Raetians",
         "capital": "regensburg",
         "government": "roman_civic",
         "rank": 1,
@@ -3659,7 +3659,7 @@
       ],
       "equals": {
         "id": "morava_476",
-        "name": "Morava Valley Communities",
+        "name": "Quadi",
         "capital": "veligrad",
         "government": "regnum",
         "rank": 1,
@@ -3683,7 +3683,7 @@
       ],
       "equals": {
         "id": "middle_danube_476",
-        "name": "Northern Danubian Communities",
+        "name": "Danubian Suebi",
         "capital": "bratislava",
         "government": "regnum",
         "rank": 1,

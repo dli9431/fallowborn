@@ -263,6 +263,24 @@ use a recorded name, then the modern name of a real site occupied around 476, th
 county's own name. The retained 476 revisions and other dates keep their own labels.
 Otherwise the county-head entry is exempt and keeps the county's name.
 
+Realm names (`data/realm_names_starts.js`). The same descriptions were authored as realm
+names in the 451, 493, 568, 634, 711, 800, 1096, 1204 and 1241 worlds ("Armorican
+Communities", "Lower Don Households", "Arabian Interior"). The file is a lazy contributor
+listed last in the manifest, after every revision composer, and names each realm of the
+fresh revision by its id for the people or region it stands for, as the 476 file does for
+the same realms (the 451 ids repeat the 476 names). Ids, owners, capitals, sites and saved
+references stay. The renamed list is written to the fresh revision only, so a retained
+revision (the baseline, `jewish_samaritan_v3`) keeps its authored names, and a date that is
+not loaded is skipped. An id the date does not hold throws. The 451 congregations that met
+in "Middle Nile communities", "Sanaa district" and "Tara district" take their county's
+named main settlement. An ordinary title (Eastern Roman Empire, Duchy of Upper Lorraine,
+Western Karakhanids) or the name a people is known by (Northern Britons, Upper Alamanni)
+is not a description and keeps its name. `tests/e2e/specs/place-names-realms.spec.js`
+fails when a realm of any of the twelve starts shows a description word, apart from the
+reviewed ordinary names it lists. Sources are in `docs/research/place-names-realms.md`.
+Duchy and kingdom names generated from a realm's old name ("Alan Highland Households
+districts") are not renamed.
+
 At world compilation (`compileSites` in `js/world.js`) every settled county receives an
 ordered record list: authored slots first (never renumbered), then deterministic
 generated slots filling to the maximum eight so a charter completion never projects
